@@ -350,3 +350,41 @@ Decisions:
 
 Checks:
 
+
+## Runner service, results and crash recovery (B.1, B.3, B.5), December 19, 2026
+
+Ryan approved finishing these together. League matches must always play live, so a finished game must never be played again because of a connection problem.
+
+**B.1 Runner service**
+
+- The second season test played weeks 1 to 6 on the real runner: 78 sets and 178 games, with every setting correct. The service was never restarted. Nobody touched weeks 3 to 6. The season clock jumped from set to set, so this does not show a week in real time.
+- New: the service waits out a lost connection or a server restart instead of stopping. Before, an API that went away between games ended the service, and one that went away during an upload threw the finished game out and played it again.
+- If its reply was lost but the game was recorded, the service moves on. If the API gave the set back to the queue during a long outage, the service takes it back, unless another runner has it.
+- Checked with the real service and API, using a saved replay in place of Melee. The server was killed three times during a week: 26 sets and 52 games over two weeks, none lost and none played twice.
+
+**B.3 Results pipeline**
+
+- Standings are worked out from finished sets on every request, so they change as soon as the last game is uploaded.
+- Hand count: a separate script worked out records, division ranks and conference ranks from the runner's own game log. All 78 team-weeks of the season test match.
+- New: clinches before the season ends (`earlyClinches` in `apps/api/src/domain/cpuLeague.ts`): bye, division, playoff spot or eliminated. They count set wins only, so one that depends on a tiebreaker shows up later but is never wrong. A test plays out 12 endings for every clinch in 160 part-finished seasons. The standings page has a Status column, and migration 008 allows the new value.
+
+**B.5 Crash recovery**
+
+- The emulator was killed mid-set during the season test, and only that game was replayed (see Step 0.2).
+- `apps/api/test/runner.e2e.test.ts`: a runner that goes silent for over two minutes loses its set. Another runner carries on from the next game, and the first can no longer record into it.
+- Fixed: a runner that died before its first heartbeat was never marked offline.
+- Not covered: if the runner's PC dies after a game ends but before its upload, that game is played again.
+
+The full-season, league-plan, rules, admin editor, replay and standings-page tests all pass with these changes. The full-season test once ran out of time while sharing two cores with other tests, and passed on its own.
+
+## Command center, December 19, 2026
+
+Ryan asked for a local page to run games from, opened by a taskbar icon that also starts it when it is down. It is in `tools/control` (see its README) and is the one tool that is local on purpose.
+
+Checked:
+
+- The launcher took 1.8 seconds with the server down and 0.2 seconds with it up.
+- A full match ran through the real play code on the hidden desktop, sped up and silent: the balance games stopped, the match finished with every setting confirmed from its replay, and the balance games started again. Stopping a second match partway also worked.
+- Requests from other sites and impossible matches are refused (`tools/control/test_control.py`).
+
+Not checked yet: a match in a visible window with sound, and full screen. Ryan's first match will show that. The league runner (`service.py`) does not take the one-emulator lock yet; that belongs with live league matches.

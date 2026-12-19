@@ -14,8 +14,9 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - See the hosted staging section in apps/web/README.md and tools/hosting/read-only-api.mjs for the temporary read-only preview relay.
 - See tools/hosting/render for Render staging: its settings, the API start script and sync.sh, which copies the API and website into the staging repository.
 - Read tools/runner/README.md for the automated Melee runner, its tests and how match setup works.
+- Read tools/control/README.md for the command center: the local page and icon Ryan uses to play matches and run balance games.
 - Read docs/balance-testing.md for simulation speed, which match settings work in game, and how each setting's effect is measured.
-- The project is a local Git repository on main. Emulators must stay in the background: launch them through tools/runner/background.py so they never take focus from Ryan.
+- The project is a local Git repository on main. Emulators must stay in the background: launch them through tools/runner/background.py so they never take focus from Ryan. The one exception is a match Ryan starts from the command center, which opens in a window.
 
 ## Working agreements
 
@@ -23,6 +24,6 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Keep all decisions, conventions, plans and validation records in the project. Update this index with a short description and relative path for new documents so future agents can locate them.
 - When a step is finished, cross it out in docs/implementation-plan.md in the same commit as its validation record: put ~~ around its number and name, and add "Done" with the date to its last column. Cross out a step only when everything in "Includes" and "Done when" is met and the evidence is recorded. Leave partial or provisional steps open, and remove the cross-out if a step is reopened.
 - Use relevant internet resources and install required tools only when needed, including Docker and Dolphin. Check existing installations first and respect system permissions. Do not commit secrets, personal game files, ISO images, or machine-specific credentials.
+- Build every feature on its own branch, in its own worktree under `.claude/worktrees/<branch>`, and merge it into main when it is done and tested. Edit whatever files the feature needs, even if another agent is changing them too: merge main into your branch, resolve the conflicts there, rerun the tests, then merge into main. The project root stays on main.
 - Use the smallest relevant set of files. Preserve unrelated edits and verify the current checkout before editing.
-- Build every feature on its own branch and merge it into main when it is done. Edit whatever files it needs, even ones another agent is changing, and resolve any conflicts in the merge.
 - Always run tests, builds and other slow checks in the background and keep working. Never wait on them.

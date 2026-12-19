@@ -14,19 +14,37 @@ import sys
 import time
 from pathlib import Path
 
+import pywintypes
 import win32api
 import win32con
 import win32process
 
 import batch
+from background import take_turn
 
 ROOT = Path(__file__).resolve().parents[2]
 NIGHTS = ROOT / '.runner-local' / 'nightly'
 EARLIER = [ROOT / '.runner-local' / 'batches' / name for name in ('first', 'home-step', 'home-quarter')]
 EXPERIMENTS = ['random', 'handicap:0.25']
+RUNNING = NIGHTS / 'running.json'  # the program playing balance games now, for the command center
 LAST_START_MINUTES = 5  # the longest games take about this long
 LOW_MEMORY_MB = 700
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+
+def folder_name(end):
+    return f'{end:%Y-%m-%d}'
+
+
+def created(pid):
+    """When a process started, or None if it has ended. Windows reuses process numbers, so a number alone is not enough."""
+    try:
+        handle = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    except pywintypes.error:
+        return None
+    if win32process.GetExitCodeProcess(handle) != win32con.STILL_ACTIVE:
+        return None
+    return win32process.GetProcessTimes(handle)['CreationTime'].isoformat()
 
 
 def deadline(now, until, max_hours):
@@ -59,13 +77,14 @@ def may_start(end, now=datetime.datetime.now, memory=free_memory_mb, sleep=time.
     return False
 
 
-def emulator_running():
-    found = subprocess.run(['tasklist', '/fo', 'csv', '/nh'], capture_output=True, text=True, creationflags=NO_WINDOW).stdout
-    return 'Slippi_Dolphin_worker' in found
+def report_folders():
+    """Every batch with results so far."""
+    nights = sorted(NIGHTS.iterdir()) if NIGHTS.exists() else []
+    return [folder for folder in [*EARLIER, *nights] if (folder / 'plan.json').exists() and batch.folder_results(folder)]
 
 
 def write_report():
-    folders = [str(folder) for folder in [*EARLIER, *sorted(NIGHTS.iterdir())] if (folder / 'plan.json').exists() and batch.folder_results(folder)]
+    folders = [str(folder) for folder in report_folders()]
     if not folders:
         return
     text = ''
@@ -89,14 +108,16 @@ def main():
     end = deadline(started, args.until, args.max_hours)
     if end is None:
         return print(f'{started:%Y-%m-%d %H:%M} skipped: outside the nightly window')
-    if emulator_running():
-        return print(f'{started:%Y-%m-%d %H:%M} skipped: another emulator is running')
+    turn = take_turn((end - started).total_seconds() - 60 * LAST_START_MINUTES)  # wait for a match someone is watching
+    if turn is None:
+        return print(f'{started:%Y-%m-%d %H:%M} skipped: another run was using the emulator')
+    RUNNING.write_text(json.dumps({'pid': os.getpid(), 'created': created(os.getpid()), 'until': f'{end:%H:%M}', 'folder': folder_name(end)}))
     process = win32api.GetCurrentProcess()
     cores = win32process.GetProcessAffinityMask(process)[1].bit_length()
     win32process.SetProcessAffinityMask(process, 0b11 << max(0, cores - 2))  # the emulator inherits this
     win32process.SetPriorityClass(process, win32process.BELOW_NORMAL_PRIORITY_CLASS)
     ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # stay awake until this program ends
-    folder = NIGHTS / f'{end:%Y-%m-%d}'
+    folder = NIGHTS / folder_name(end)
     plan = folder / 'plan.json'
     if not plan.exists():
         folder.mkdir(exist_ok=True)

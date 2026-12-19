@@ -1,7 +1,8 @@
-"""Launch a Windows program without touching the user's screen, keyboard or mouse.
+"""Launch a Windows program, normally without touching the user's screen, keyboard or mouse.
 
 The program gets its own hidden desktop, so it cannot show a window or take focus. It
-runs below normal priority, inside a job that closes it if the runner dies.
+runs below normal priority, inside a job that closes it if the runner dies. Only a match someone
+asked to watch gets a normal window (window=True).
 """
 
 import subprocess
@@ -15,20 +16,30 @@ import win32process
 import win32service
 
 DESKTOP = 'FantasySmashRunner'
+LOCK = 'FantasySmashOneEmulator'
+
+
+def take_turn(seconds):
+    """Wait until no other run is using the emulator. Returns a handle to keep for as long as this program runs, or None if time ran out."""
+    handle = win32event.CreateMutex(None, False, LOCK)
+    if win32event.WaitForSingleObject(handle, max(0, int(seconds * 1000))) in (win32event.WAIT_OBJECT_0, win32event.WAIT_ABANDONED):
+        return handle
+    return None
 
 
 class BackgroundProcess:
     """The parts of subprocess.Popen that libmelee and the runner use."""
 
-    def __init__(self, command):
-        self._desktop = win32service.CreateDesktop(DESKTOP, 0, win32con.GENERIC_ALL, None)
+    def __init__(self, command, window=False):
+        self._desktop = None if window else win32service.CreateDesktop(DESKTOP, 0, win32con.GENERIC_ALL, None)
         self._job = win32job.CreateJobObject(None, '')
         limits = win32job.QueryInformationJobObject(self._job, win32job.JobObjectExtendedLimitInformation)
         limits['BasicLimitInformation']['LimitFlags'] |= win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         win32job.SetInformationJobObject(self._job, win32job.JobObjectExtendedLimitInformation, limits)
         startup = win32process.STARTUPINFO()
-        startup.lpDesktop = DESKTOP
-        flags = win32con.CREATE_SUSPENDED | win32process.BELOW_NORMAL_PRIORITY_CLASS
+        if not window:
+            startup.lpDesktop = DESKTOP
+        flags = win32con.CREATE_SUSPENDED | (win32con.NORMAL_PRIORITY_CLASS if window else win32process.BELOW_NORMAL_PRIORITY_CLASS)
         self._handle, thread, self.pid, _ = win32process.CreateProcess(
             None, subprocess.list2cmdline([str(part) for part in command]), None, None, False, flags, None, None, startup)
         try:
@@ -51,6 +62,7 @@ class BackgroundProcess:
         return self.poll()
 
 
-def launch(console, disc):
+def launch(console, disc, window=False):
     """Start a libmelee console's Dolphin in the background. Replaces console.run()."""
-    console._process = BackgroundProcess([console.exe_path, '-e', disc, '-u', console.dolphin_home_path])
+    # -b shows only the game, without Dolphin's own menus.
+    console._process = BackgroundProcess([console.exe_path, *(['-b'] if window else []), '-e', disc, '-u', console.dolphin_home_path], window)
