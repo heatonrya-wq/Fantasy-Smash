@@ -6,12 +6,15 @@ Plays automated CPU doubles on Melee NTSC 1.02 through Slippi Dolphin. Every emu
 
 | File | Purpose |
 | --- | --- |
+| `adapter.py` | The game interface: `launch`, `setup_match`, `wait_for_end`, `extract_stats`, `verify`, `close` |
+| `melee_adapter.py` | Melee behind that interface. Pins the disc image by SHA-256 |
+| `service.py` | The runner: claims sets from the API, plays them, checks and uploads each replay |
 | `match.py` | Plays one match from a JSON description and saves the replay |
 | `match_codes.py` | Turns a description into Gecko codes |
 | `run_set.py` | Plays a best-of-N set and resumes after crashes |
 | `background.py` | Hidden, low-priority launching |
 | `verify-replay.ts` | Compares a replay with the description it came from |
-| `replay-winner.ts` | Prints the winning team, using the API's parser |
+| `extract-stats.ts` | Prints a replay's normalized result, using the API's parser |
 | `transform_soak.py` | Plays many Zelda and Sheik matches and checks for transformations |
 | `test_runner.py` | Tests that need no emulator |
 | `smoke.py`, `inspect-replay.ts` | The original free-for-all diagnostic |
@@ -27,10 +30,20 @@ py -3.10 -m venv .runner-venv
 & .runner-venv/Scripts/python.exe tools/runner/test_runner.py
 & .runner-venv/Scripts/python.exe tools/runner/match.py --dolphin $slippi --disc $disc --match tools/runner/matches/doubles-items.json --output .runner-local/replays
 node --import tsx tools/runner/verify-replay.ts tools/runner/matches/doubles-items.json $replay
-& .runner-venv/Scripts/python.exe tools/runner/run_set.py --dolphin $slippi --disc $disc --set tools/runner/matches/short-set.json --folder .runner-local/sets/example
+& .runner-venv/Scripts/python.exe tools/runner/run_set.py --emulator $slippi --image $disc --set tools/runner/matches/short-set.json --folder .runner-local/sets/example
 ```
 
 `--setup-only` stops a match a few seconds after it loads, which is enough to verify its settings. To resume a set, run the same command again. `--speed 0 --no-graphics` runs as fast as the PC allows and needs the mainline Slippi build (`Slippi_Dolphin.exe`).
+
+Only `melee_adapter.py` and the files it uses may know about Melee. `service.py`, `run_set.py` and `adapter.py` stay game-neutral, and a test checks their imports.
+
+## Real season test
+
+`apps/api/src/sim/realSeason.ts` plays the opening weeks of a season with the real runner. It runs the API on a controlled clock, so the schedule, levels, home stages, items, best-of-three sets and chemistry all follow the league's rules. `seasonReport.ts` in the same folder summarizes the results, even while the season is in progress. Give it a database of its own.
+
+On Node 20, set `NODE_OPTIONS=--experimental-detect-module` for anything in `apps/api` that reads replays, including its tests. Node 22, which the Dockerfile uses, does not need it.
+
+The service records a mismatch between a replay and its settings but still uploads the game. Decide before launch whether a mismatch should force a replay.
 
 ## How setup works
 

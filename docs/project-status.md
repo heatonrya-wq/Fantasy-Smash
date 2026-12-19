@@ -98,3 +98,14 @@ Notes for later steps:
 - Handicap values reach the game. Their effect on results is unmeasured and belongs to Steps 0.7 and 0.8.
 - Costumes default to each character's first colour. Team colours still need a costume table before the stream.
 - The item catalog can now take its internal IDs from `match_codes.py`. Add them with the Step 0.2 adapter.
+
+## Step 0.2 and the six-week season test, started December 18, 2026
+
+Ryan asked for the long transform test to run alongside other work, with its games representing whole weeks of a season.
+
+- **Step 0.2:** `tools/runner/adapter.py` defines the game interface and `melee_adapter.py` implements it. The set runner and the new API runner service use only the interface. 10 runner tests pass. The emulator crash tests were done before this change and must be repeated through the service once the season test frees the emulator.
+- **Season test:** weeks 1 to 6, 78 best-of-three sets, about 195 games. Six weeks covers neutral, half and full chemistry. It uses the real season setup with seed 2027 and the Season 1 schedule, with no votes cast. The season clock moves straight from set to set.
+- **Where it runs:** results are in `.runner-local/season-soak`, and the code is a frozen Git worktree in `.runner-local/soak-src`. Stopping is safe: `bash .runner-local/season-soak/run.sh` resumes from the last accepted game.
+- **Database:** the Docker container `fantasy-smash-test-db` on port 55432. The container `fantasy-db-1` belongs to a different project and must not be used.
+- **Limit:** Zelda and Sheik are on one team each, so about 60 of the 195 games test the transform block.
+- The item catalog now holds the internal item IDs.
