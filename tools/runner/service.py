@@ -138,11 +138,12 @@ def main():
     parser.add_argument('--poll', type=float, default=10, help='Seconds between checks for work')
     parser.add_argument('--speed', type=float, default=1)
     parser.add_argument('--no-graphics', action='store_true')
+    parser.add_argument('--worker', type=int, default=0, help='Use a different number for each runner or batch on the same PC')
     args = parser.parse_args()
     token = os.environ.get('RUNNER_TOKEN')
     if not token:
         parser.error('Set RUNNER_TOKEN')
-    adapter = build_adapter(args)
+    adapter = build_adapter(args, args.worker)
     print(json.dumps(adapter.launch()), flush=True)
     Runner(Api(args.api, token), adapter, args.folder.resolve()).run(args.poll)
 
