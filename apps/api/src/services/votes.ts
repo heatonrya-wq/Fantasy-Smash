@@ -4,7 +4,7 @@ import { resolveItems } from './itemVotes.js';
 
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { blindSwap, tally } from '../domain/voting.js';
-import { teamFighters } from './matches.js';
+
 import { setting } from './settings.js';
 
 async function snapshotEligibility(db: Db, windowId: string, teamId: string) {
@@ -170,21 +170,34 @@ async function moveFighter(db: Db, fighterId: string, toTeam: string, fromWeek: 
 }
 
 /** Shareholders of team A propose swapping one of their fighters for one of team B's. Both teams vote in the weekly window. */
-export async function proposeCpuTrade(db: Db, userId: string, input: { seasonId: string; fromTeamId: string; toTeamId: string; give: string; get: string; week: number }) {
-  const shares = await maybe(db, 'select shares from user_team_shares where user_id = $1 and cpu_team_id = $2', [userId, input.fromTeamId]);
-  if (!shares) throw new HttpError(403, 'not_a_shareholder');
-  const { config } = await one(db, 'select config from seasons where id = $1', [input.seasonId]);
+export async function proposeCpuTrade(db: Db, userId: string, input: {
+  seasonId: string; fromTeamId: string; toTeamId: string; give: string; get: string; week: number;
+}, now: Date) {
+  const { seasonId, fromTeamId, toTeamId, give, get, week } = input;
+  if (!toTeamId || !give || !get || fromTeamId === toTeamId || give === get) throw new HttpError(400, 'bad_trade');
+  const { config } = await one(db, 'select config from seasons where id=$1', [seasonId]);
   if (!setting(config, 'votes.trades')) throw new HttpError(409, 'trades_off');
-  const a = await teamFighters(db, input.fromTeamId, input.week), b = await teamFighters(db, input.toTeamId, input.week);
-  if (!a.some(f => f.fighter_id === input.give) || !b.some(f => f.fighter_id === input.get)) throw new HttpError(400, 'fighter_not_on_team');
-  const windows = await many(db, `select id, cpu_team_id from vote_windows where cadence = 'weekly' and status = 'open' and cpu_team_id = any($1)`, [[input.fromTeamId, input.toTeamId]]);
-  if (windows.length !== 2) throw new HttpError(409, 'no_open_weekly_window');
-  const names = await many(db, `select f.id, c.name from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [[input.give, input.get]]);
-  const n = (id: string) => names.find(x => x.id === id)!.name;
-  const prompt = `Trade ${n(input.give)} for ${n(input.get)}?`;
-  const opts = [{ label: 'Approve', value: { approve: true } }, { label: 'Reject', value: { approve: false } }];
-  const qa = await addQuestion(db, windows.find(w => w.cpu_team_id === input.fromTeamId)!.id, 'cpu_trade_approve', prompt, opts, { week: input.week });
-  const qb = await addQuestion(db, windows.find(w => w.cpu_team_id === input.toTeamId)!.id, 'cpu_trade_approve', prompt, opts, { week: input.week });
+  // Lock in stable order so reciprocal proposals cannot create duplicate ballots.
+  const ws = await many(db, `select id,cpu_team_id from vote_windows where season_id=$1 and cadence='weekly'
+    and status='open' and cpu_team_id=any($2) and opens_at<=$3 and closes_at>$3 order by id for update`,
+    [seasonId, [fromTeamId, toTeamId], now]);
+  const a = ws.find(w => w.cpu_team_id === fromTeamId), b = ws.find(w => w.cpu_team_id === toTeamId);
+  if (!a || !b || ws.length !== 2) throw new HttpError(409, 'no_open_weekly_window');
+  if (!await maybe(db, 'select 1 from vote_eligibility where window_id=$1 and user_id=$2 and shares>0', [a.id,userId]))
+    throw new HttpError(403, 'not_a_shareholder');
+  const roster = await many(db, `select m.cpu_team_id, f.id, coalesce(f.nickname,c.name) name, t.name team
+    from cpu_team_memberships m join cpu_teams t on t.id=m.cpu_team_id join fighters f on f.id=m.fighter_id
+    join characters c on c.id=f.character_id where t.season_id=$1 and m.from_week<=$2
+    and (m.to_week is null or m.to_week>=$2) and m.fighter_id=any($3)`, [seasonId,week,[give,get]]);
+  const x = roster.find(f => f.id === give && f.cpu_team_id === fromTeamId);
+  const y = roster.find(f => f.id === get && f.cpu_team_id === toTeamId);
+  if (!x || !y) throw new HttpError(400, 'fighter_not_on_team');
+  if (await maybe(db, `select 1 from cpu_trades t join vote_questions q on q.id=t.approval_a_question_id
+    where q.window_id=any($1) and t.fighter_a_id=any($2) and t.fighter_b_id=any($2)`, [[a.id,b.id],[give,get]]))
+    throw new HttpError(409, 'already_proposed');
+  const opts = [{ label: 'Reject', value: { approve: false } }, { label: 'Approve', value: { approve: true } }];
+  const qa = await addQuestion(db, a.id, 'cpu_trade_approve', `Trade ${x.name} for ${y.name} with ${y.team}?`, opts, { week });
+  const qb = await addQuestion(db, b.id, 'cpu_trade_approve', `Trade ${y.name} for ${x.name} with ${x.team}?`, opts, { week });
   return one(db, `insert into cpu_trades (season_id, kind, team_a_id, team_b_id, fighter_a_id, fighter_b_id, approval_a_question_id, approval_b_question_id, status)
     values ($1,'trade',$2,$3,$4,$5,$6,$7,'proposed') returning *`, [input.seasonId, input.fromTeamId, input.toTeamId, input.give, input.get, qa.id, qb.id]);
 }

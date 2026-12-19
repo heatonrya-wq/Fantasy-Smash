@@ -121,7 +121,9 @@ Found while building. None blocks these pages, and the API was not changed.
 
 ## My Votes
 
-With sign-in configured, open `/votes` from the main menu or navigation. The count shows unanswered questions. Choose an option to save immediately, then change it until the displayed Eastern time deadline. Results show the latest 100 eligible decisions. A blind swap ballot reveals only the choice of entrant. Item proposal links go to the team board.
+With sign-in configured, open `/votes` from the main menu or navigation. The count shows unanswered questions. Choose an option to save immediately, then change it until the displayed Eastern time deadline. Results show the latest 100 eligible decisions. A blind swap ballot reveals only the choice of entrant. Item proposal links go to the team board. Expand Propose a fighter trade on a weekly ballot to choose a fighter from each team. Sending the proposal creates two ballots and casts no vote.
+
+Live countdowns start from the API clock. Test clocks stay fixed until the admin advances the test season. With the Voting setting Show live game-day totals to eligible voters enabled, shareholders see per-option weighted totals on game-day ballots. Totals refresh on a saved vote or the site's normal refresh. Recent results show the full tally, including all winning stage choices. Weekly votes stay private until close.
 
 The API applies migration `010_vote_alerts.sql` on startup. Use a single full worker (`WORKER=1`) for regular weekly and game-day scheduling. The inbox and in-app notifications work without external push credentials. For optional browser delivery, configure the API environment with a matching VAPID key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) and a contact URI (`VAPID_SUBJECT`). Keep the private key on the API server. Serve `/vote-alerts.js` over HTTPS. On a supported device, select Enable vote alerts and grant permission. Turn them off on shared devices before signing out. Delivery supports FCM, Mozilla and Apple Web Push endpoints. Test seasons skip outbound alerts.
 

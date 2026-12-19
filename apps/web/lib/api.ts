@@ -94,6 +94,8 @@ export interface ItemBoard {
 export const getItemBoard = (team: string) => need<ItemBoard>(`/v1/cpu-teams/${id(team)}/item-votes`);
 
 const REFUSED: Record<string, string> = {
+  trades_off: 'Fighter trades are disabled for this season.', no_open_weekly_window: 'Both teams need an open weekly ballot.',
+  fighter_not_on_team: 'The roster changed. Choose fighters from the updated list.', bad_trade: 'Choose one fighter from each team.',
   window_closed: 'Voting has closed for this week.', already_proposed: 'This exchange is already on the ballot.',
   invalid_item_pair: 'Choose one of your items and one from another team or waivers.',
   not_a_shareholder: 'You have no voting shares for this team this week.',

@@ -9,8 +9,23 @@ const active = `${eligible} and w.status='open' and w.opens_at<=clock.instant an
 
 export async function openWindowsForUser(db: Db, user: string, now: Date) {
   return many(db,`select w.*, e.shares, t.name team_name, s.name season_name, clock.instant as server_now,
+    s.test_now is not null as test_clock,
+    case when w.cadence='weekly' and (s.config #>> '{votes,trades}') is distinct from 'false' then
+      (select json_agg(json_build_object('id',f.id,'name',coalesce(f.nickname,c.name),'level',f.level,
+          'team',other.name,'teamId',other.id) order by other.name,c.name)
+       from vote_windows ow join cpu_teams other on other.id=ow.cpu_team_id
+       join season_weeks sw on sw.season_id=ow.season_id and clock.instant between sw.starts_at and sw.ends_at
+       join cpu_team_memberships m on m.cpu_team_id=other.id and m.from_week<=sw.week_number
+         and (m.to_week is null or m.to_week>=sw.week_number)
+       join fighters f on f.id=m.fighter_id join characters c on c.id=f.character_id
+       where ow.season_id=w.season_id and ow.cadence='weekly' and ow.status='open'
+         and ow.opens_at<=clock.instant and ow.closes_at>clock.instant)
+    end as trade_roster,
     (select coalesce(json_agg(json_build_object('id',q.id,'type',q.type,'prompt',q.prompt,
-      'myOptionId',b.option_id,'options',(select json_agg(json_build_object('id',o.id,'label',o.label) order by o.position)
+      'myOptionId',b.option_id,'options',(select json_agg(json_strip_nulls(json_build_object(
+        'id',o.id,'label',o.label,'votes',case when w.cadence='game_day' and s.config #>> '{votes,liveGameDayTallies}'='true'
+          then (select coalesce(sum(v.weight),0) from ballots v where v.question_id=q.id and v.option_id=o.id)
+        end)) order by o.position)
         from vote_options o where o.question_id=q.id)) order by q.type,q.prompt),'[]')
       from vote_questions q left join ballots b on b.question_id=q.id and b.user_id=e.user_id
       where q.window_id=w.id) questions
@@ -26,11 +41,15 @@ export async function voteCount(db: Db, user: string, now: Date) {
 export async function pastVotes(db: Db, user: string, now: Date) {
   // Return this team's winning choice only. A blind swap's incoming fighter stays private.
   return many(db,`select q.id, q.prompt, w.team_name, w.season_name, w.closes_at, o.label choice,
-      q.result->>'label' winner, q.result->>'outcome' outcome, q.result->'votes' votes
+      q.result->>'label' winner, coalesce(q.result->>'outcome',trade.status) outcome, q.result->'votes' votes,
+      (select json_agg(json_build_object('label',op.label,'votes',coalesce((q.result->'totals'->>op.id::text)::int,0),
+        'won',op.id::text=q.result->>'optionId' or coalesce(q.result->'values','[]') @> jsonb_build_array(op.value))
+        order by op.position) from vote_options op where op.question_id=q.id) as tally
     from (select w.id, t.name team_name, s.name season_name, w.closes_at ${eligible}
       and w.status in ('closed','applied') and w.closes_at<=clock.instant) w
     join vote_questions q on q.window_id=w.id
     left join ballots b on b.user_id=$1 and b.question_id=q.id
     left join vote_options o on o.id=b.option_id
+    left join cpu_trades trade on q.id in (trade.approval_a_question_id,trade.approval_b_question_id)
     where q.result is not null order by w.closes_at desc,q.id limit 100`, [user,now]);
 }

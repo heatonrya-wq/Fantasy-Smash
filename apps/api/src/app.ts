@@ -314,7 +314,8 @@ export function buildApp(opts: AppOptions) {
     const u = await user(req);
     const t = await one(pool, 'select season_id from cpu_teams where id = $1', [p(req).id]);
     const b = body(req);
-    return tx(pool, async c => votes.proposeCpuTrade(c, u.id, { seasonId: t.season_id, fromTeamId: p(req).id, toTeamId: b.toTeamId, give: b.give, get: b.get, week: await weekOf(t.season_id) }));
+    const now = await timeOf('season', t.season_id);
+    return tx(pool, async c => votes.proposeCpuTrade(c, u.id, { seasonId: t.season_id, fromTeamId: p(req).id, toTeamId: b.toTeamId, give: b.give, get: b.get, week: (await currentWeek(c, t.season_id, now)).week_number }, now));
   });
 
   // Predictions ---------------------------------------------------------------------
