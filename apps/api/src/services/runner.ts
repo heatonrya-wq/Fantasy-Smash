@@ -14,6 +14,14 @@ export async function registerRunner(db: Db, input: { name: string; gameId: stri
   return { ...r, token };
 }
 
+/** Connects Ryan's PC, or connects it again. A new token cuts off the old one. */
+export async function connectRunner(db: Db) {
+  const token = randomBytes(24).toString('base64url');
+  const r = await one(db, `insert into runners (name, game_id, host, runtime_build, game_image_sha256, status, api_token_hash) values ('command-center','melee','pc','','','offline',$1)
+    on conflict (name) do update set api_token_hash = excluded.api_token_hash returning id, name`, [hash(token)]);
+  return { ...r, token };
+}
+
 export async function authRunner(db: Db, token: string | undefined) {
   if (!token) throw new HttpError(401, 'runner_token_required');
   const r = await maybe(db, 'select * from runners where api_token_hash = $1', [hash(token)]);
@@ -46,7 +54,7 @@ export async function claim(db: Db, runner: any, now: Date) {
 }
 
 export async function jobSettings(db: Db, setId: string) {
-  const s = await one(db, `select s.id, s.best_of, s.home_games_won, s.away_games_won, s.kind, se.config from sets s join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
+  const s = await one(db, `select s.id, s.best_of, s.home_games_won, s.away_games_won, s.kind, s.scheduled_at, se.config from sets s join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
   const ls = await one(db, 'select * from set_locked_settings where set_id = $1', [setId]);
   const fighters: any[] = ls.characters ? Object.entries<any>(ls.characters).map(([id, c]) => ({ id, slug: c.slug, internal_id: c.internalId })) : await many(db, `select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)`,
     [[...ls.home_fighters, ...ls.away_fighters]]);
@@ -57,7 +65,7 @@ export async function jobSettings(db: Db, setId: string) {
   const host = hostOf(s.kind, played.length + 1); // of the next game
   const rules = ls.rules ?? s.config; // sets locked before rules were copied use the season's
   return {
-    set: { id: s.id, kind: s.kind, bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number) },
+    set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number) },
     rules: { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack, itemFrequency: ls.item_frequency },
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;

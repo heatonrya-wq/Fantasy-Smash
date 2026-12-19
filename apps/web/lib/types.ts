@@ -84,6 +84,14 @@ export interface SetDetail extends ScheduledSet {
   points: Array<{ fighter_id: string; avg_game_points: number; set_win_bonus: number; total: number }>;
 }
 
+/** What is on screen now (apps/api/src/services/live.ts). */
+export interface LiveTeam { id: string; name: string; shortName: string; color: string | null; games: number; items: string[]; fighters: Array<{ name: string; level: number }> }
+export type Live = { state: 'none' } | {
+  state: 'next' | 'between' | 'playing' | 'final'; winner: 'home' | 'away' | null; home: LiveTeam; away: LiveTeam;
+  set: { id: string; kind: ScheduledSet['kind']; week: number | null; round: number | null; bestOf: number; scheduledAt: string };
+  game: { number: number; stage: string | null; startedAt: string | null }; games: Array<{ number: number; stage: string; winner: 'home' | 'away' }>;
+};
+
 /** Everything the admin pages can change (apps/api/src/services/admin.ts). */
 export interface EditorRules {
   stocks: number; timerMinutes: number; teamAttack: boolean; itemFrequencyDefault: string; baseHandicap: number; homeHandicap: number;

@@ -47,20 +47,55 @@ th{color:var(--dim);font-size:13px}th button{padding:4px 0;background:none;borde
 .clear .bar i{background:var(--gold)}
 .kinds{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.kinds [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}.kinds button:hover{color:#0c0c13}
 [hidden]{display:none!important}
+a{color:var(--gold)}ol{margin:0 0 16px;padding-left:22px}li{margin:4px 0}.actions select{width:auto;max-width:280px}.actions label span{margin-bottom:3px}.actions .go{align-self:end}
+.link{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline}.link:hover:not(:disabled){background:none;color:#fff}
 @media(max-width:720px){.teams{grid-template-columns:1fr}.options{grid-template-columns:1fr 1fr}nav{margin:0}}
 </style>
 <header>
   <h1>Fantasy <b>Smash</b> Command Center</h1>
   <nav role="tablist">
-    <button role="tab" data-tab="play">Play a match</button><button role="tab" data-tab="balance">Balance games</button><button role="tab" data-tab="results">Results</button>
+    <button role="tab" data-tab="league">League matches</button><button role="tab" data-tab="play">Quick match</button><button role="tab" data-tab="balance">Balance games</button><button role="tab" data-tab="results">Results</button>
   </nav>
 </header>
 <main>
   <section id="now" hidden aria-live="polite"></section>
 
-  <div data-page="play">
+  <div data-page="league">
+    <section id="connect" hidden>
+      <h2>Connect to the live site</h2>
+      <p>Do this once, so this PC can play the league’s matches.</p>
+      <ol>
+        <li><a id="get-code" target="_blank" rel="noopener">Open “Connect a PC” on the website</a> and sign in with your admin account.</li>
+        <li>Press <b>Make a code</b> and copy it.</li>
+        <li>Paste it here.</li>
+      </ol>
+      <form class="actions" id="connect-form"><label><span>Code</span><input type="password" name="code" autocomplete="off" required size="36"></label><button class="go">Connect</button></form>
+    </section>
+    <div id="connected" hidden>
+      <section>
+        <h2>League matches</h2>
+        <p class="dim">Matches play live at their scheduled times, full screen with the scoreboard, and each result goes straight to the website. Any that are overdue play first.</p>
+        <div class="actions">
+          <label><span>Show on</span><select id="screen"></select></label>
+          <button class="go" id="league-on">Turn on</button>
+        </div>
+      </section>
+      <section>
+        <h2>Practice match</h2>
+        <p class="dim">Two league teams with their real levels, items and stages. Friends can follow it on the website, but it never counts.</p>
+        <form class="actions" id="practice">
+          <label><span>Home</span><select name="home" required></select></label><label><span>Away</span><select name="away" required></select></label>
+          <button class="go">Play practice match</button>
+        </form>
+      </section>
+      <p class="dim">Playing for <a id="site" target="_blank" rel="noopener"></a> · <button class="link" id="reconnect">Connect again</button></p>
+    </div>
+  </div>
+
+  <div data-page="play" hidden>
     <section>
       <h2>Set up a match</h2>
+      <p class="dim">Any fighters you like, just on this PC. The website doesn’t see these.</p>
       <form id="match">
         <div class="teams" id="teams"></div>
         <div class="options">
@@ -81,7 +116,7 @@ th{color:var(--dim);font-size:13px}th button{padding:4px 0;background:none;borde
   <div data-page="balance" hidden>
     <section>
       <h2>Balance games</h2>
-      <p class="dim">These play hidden and fast, one at a time, to measure fighters, items, levels and stages. They use two processor cores. They pause while you play a match.</p>
+      <p class="dim">These play hidden and fast, one at a time, to measure fighters, items, levels and stages. They use two processor cores. They pause while a match is on.</p>
       <div class="facts" id="facts"></div>
       <form class="actions" id="balance"><label class="check">Play until <input type="time" name="until" required value="23:50"></label><button class="go">Start</button></form>
       <button id="stop-balance" hidden>Stop balance games</button>
@@ -163,7 +198,64 @@ $('#match').onsubmit = event => {
   });
 };
 
+// League matches
+let league;
+async function showLeague(reconnect = false) {
+  league = await get('/api/league');
+  const on = league.connected && !reconnect;
+  $('#connect').hidden = on; $('#connected').hidden = !on;
+  $('#get-code').href = `${league.site}/admin/runner`; $('#site').href = league.site; $('#site').textContent = new URL(league.site).host;
+  const screen = $('#screen'), chosen = screen.value || localStorage.screen;
+  fill(screen, league.screens.map((s, i) => ({ id: s.id, name: `Screen ${i + 1}${s.primary ? ' (main)' : ''}, ${s.width} × ${s.height}` })));
+  if (league.screens.some(s => s.id === chosen)) screen.value = chosen; else if (league.screens[1]) screen.value = league.screens[1].id;
+  if (on && !$('#practice').home.options.length) loadTeams();
+}
+async function loadTeams() {
+  const form = $('#practice'), button = $('.go', form);
+  button.disabled = true;
+  for (const s of [form.home, form.away]) s.replaceChildren(new Option('Waking the website…', ''));
+  const r = await fetch('/api/teams'), teams = await r.json();
+  if (!r.ok) { say(teams.error); for (const s of [form.home, form.away]) s.replaceChildren(); return; }
+  fill(form.home, teams); fill(form.away, teams);
+  const home = Math.floor(Math.random() * teams.length); form.home.selectedIndex = home; form.away.selectedIndex = (home + 1 + Math.floor(Math.random() * (teams.length - 1))) % teams.length;
+  button.disabled = false;
+}
+$('#connect-form').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.target, b = $('.go', form); b.disabled = true; b.textContent = 'Connecting…';
+  if (await post('/api/connect', { code: form.code.value })) { form.reset(); await showLeague(); }
+  b.disabled = false; b.textContent = 'Connect';
+};
+$('#reconnect').onclick = () => showLeague(true);
+$('#screen').onchange = event => { localStorage.screen = event.target.value; };
+$('#league-on').onclick = () => post('/api/league/start', { screen: $('#screen').value });
+$('#practice').onsubmit = event => { event.preventDefault(); const f = event.target; post('/api/league/start', { screen: $('#screen').value, practice: [f.home.value, f.away.value] }); };
+
 // What is happening now
+const ENDED = ['finished', 'failed', 'off'], running = job => !!job && !ENDED.includes(job.state);
+function showLeagueNow(box) {
+  const job = state.league, on = running(job), recent = job && job.state !== 'off' && Date.now() / 1000 - job.since < 600;
+  box.hidden = !on && !recent;
+  if (box.hidden) { shown = ''; return; }
+  const key = JSON.stringify(job);
+  if (shown === key) return;
+  shown = key;
+  const m = job.match, title = { starting: 'Starting…', waiting: 'League matches are on', soon: 'Next match', playing: m && `Live now: game ${m.game}`, finished: 'Practice match over', failed: 'League matches stopped' }[job.state];
+  box.replaceChildren(make('h2', title));
+  if (m) { const line = make('div', undefined, 'versus'); line.append(make('span', m.home.map(words).join(' + '), 'r'), ' vs ', make('span', m.away.map(words).join(' + '), 'b')); box.append(line); }
+  const score = job.score ?? m?.score;
+  box.append(make('p', {
+    starting: 'The scoreboard opens in a moment. The website can take a minute to wake up.', waiting: 'Waiting for the next scheduled match.',
+    soon: `Starts at ${new Date(job.startsAt * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`,
+    playing: `${m?.practice ? 'Practice match' : 'League match'}, best of ${m?.bestOf}. Games so far: ${score?.join('–')}.`, finished: `Red ${score?.[0]}, Blue ${score?.[1]}.`, failed: job.error,
+  }[job.state], 'dim'));
+  if (!on) return;
+  const row = make('div', undefined, 'actions');
+  if (!job.practice) { const after = make('button', job.stopping ? 'Stopping after this match' : 'Stop after this match'); after.disabled = job.stopping; after.onclick = () => post('/api/league/stop', { now: false }); row.append(after); }
+  const now = make('button', 'Stop now'); now.onclick = () => { now.disabled = true; post('/api/league/stop', { now: true }); }; row.append(now);
+  if (!job.practice && job.state === 'playing') row.append(make('span', 'Stopping now means this game starts over next time.', 'dim'));
+  box.append(row);
+}
 const nameOf = (list, id) => list.find(x => x.id === id)?.name ?? '?';
 const team = (settings, side) => settings.fighters.filter(f => f.team === side).map(f => `${nameOf(options.fighters, f.character)} (${f.level})`).join(' + ');
 function versus(settings) {
@@ -171,7 +263,8 @@ function versus(settings) {
 }
 let shown = '';
 function showNow() {
-  const box = $('#now'), watch = state.watch, on = watch && ['starting', 'playing'].includes(watch.state), recent = watch && Date.now() / 1000 - watch.since < 120;
+  const box = $('#now'), watch = state.watch, on = running(watch), recent = watch && Date.now() / 1000 - watch.since < 120;
+  if (!on && state.league && (running(state.league) || state.league.since > (watch?.since ?? 0))) return showLeagueNow(box);
   box.hidden = !on && !recent;
   if (box.hidden) { shown = ''; return; }
   const key = watch.state + watch.since;
@@ -187,8 +280,8 @@ function showNow() {
 }
 function showState() {
   showNow();
-  const on = state.watch && ['starting', 'playing'].includes(state.watch.state), b = state.balance, paused = on && state.watch.resume;
-  $('#match .go').disabled = on;
+  const b = state.balance, job = [state.watch, state.league].find(running), on = !!job, paused = on && job.resume;
+  $('#match .go').disabled = $('#league-on').disabled = on; $('#practice .go').disabled = on || !$('#practice').home.value;
   $('#balance').hidden = b.running || paused; $('#stop-balance').hidden = !b.running;
   const fact = (value, label) => { const d = make('div'); d.append(make('span', value, 'big'), make('span', label, 'dim')); return d; };
   $('#facts').replaceChildren(fact(b.running ? 'Running' : paused ? 'Paused' : 'Off', b.running ? `until ${b.until}` : paused ? 'carry on after the match' : 'right now'),
@@ -259,7 +352,7 @@ function rangeBar(r) {
 
 function open(tab) {
   $$('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); $$('[data-page]').forEach(p => { p.hidden = p.dataset.page !== tab; });
-  location.hash = tab; if (tab === 'results') loadStats(); if (tab === 'balance') showNightly().catch(() => {});
+  location.hash = tab; if (tab === 'results') loadStats(); if (tab === 'balance') showNightly().catch(() => {}); if (tab === 'league') showLeague().catch(() => {});
 }
 $$('nav button').forEach(b => { b.onclick = () => open(b.dataset.tab); });
 window.onhashchange = () => { const tab = location.hash.slice(1); if ($(`[data-tab="${CSS.escape(tab)}"][aria-selected=false]`)) open(tab); };
@@ -268,6 +361,6 @@ async function refresh() {
   try { state = await get('/api/state'); if (down) location.reload(); showState(); }
   catch { if (!down) say('The command center stopped. Click its taskbar icon to start it.'); down = true; }
 }
-(async () => { options = await get('/api/options'); buildForm(); const tab = location.hash.slice(1); open(['play', 'balance', 'results'].includes(tab) ? tab : 'play'); await refresh(); setInterval(refresh, 2000); })();
+(async () => { options = await get('/api/options'); buildForm(); const tab = location.hash.slice(1); open(['league', 'play', 'balance', 'results'].includes(tab) ? tab : 'league'); await refresh(); setInterval(refresh, 2000); })();
 </script>
 </html>

@@ -1,0 +1,32 @@
+/* Covers the whole page. Sizes follow the window, so a TV and a 1080p stream look the same. */
+.live{position:fixed;inset:0;z-index:50;display:grid;grid-template-columns:133.334vh 1fr;background:#03051a;overflow:hidden;--red:#ff6b6b;--blue:#63a6ff}
+.live-game{height:100vh;display:grid;place-content:center;gap:2vh;text-align:center;padding:4vh;background:radial-gradient(ellipse at 50% 60%,#1b2480,transparent 62%),#03051a}
+.live-game p{margin:0}
+.live-big{font:italic 900 8vh/1.1 var(--display);letter-spacing:-.02em;text-shadow:.4vh .6vh #151a57;text-wrap:balance}
+.live-big i{font-size:.6em;color:var(--light)}
+.live-small{font:bold 3.6vh/1.2 Arial,sans-serif;color:var(--gold);min-height:1.2em}
+.live-side{--u:calc((100vw - 133.334vh) / 24);font-size:var(--u);display:flex;flex-direction:column;gap:1em;padding:1.2em 1.1em;border-left:.15em solid #434b91;background:linear-gradient(160deg,#0a1440,#050821);min-width:0}
+.live-side p,.live-side h2{margin:0}
+.live-brand{font:italic 900 1.75em/1 var(--display);letter-spacing:-.05em}.live-brand strong{color:#ffcf48}
+.live-label{display:flex;justify-content:space-between;font-weight:bold;color:var(--gold);font-size:1.1em}.live-label span{color:var(--light)}
+.live-team{padding:.85em 1em .95em;background:#0b1540;border-left:.4em solid var(--side)}
+.live-team.red{--side:var(--red)}.live-team.blue{--side:var(--blue)}
+.live-team small{display:block;font-size:.82em;letter-spacing:0;color:var(--light)}
+.live-team h2{font:italic 900 1.75em/1.15 Arial,sans-serif;margin:.1em 0 .3em;text-decoration:underline .1em var(--team);text-underline-offset:.18em;text-wrap:balance}
+.live-team p{display:flex;justify-content:space-between;gap:.6em;font-size:1.2em;line-height:1.45}.live-team p b{color:var(--gold);white-space:nowrap}
+.live-team.won{outline:.15em solid var(--gold)}
+.live-wins{display:flex;gap:.4em;margin-bottom:.5em}
+.live-wins i{width:2.1em;height:.6em;border:.1em solid #7486b8;transform:skew(-18deg)}.live-wins i.on{background:var(--gold);border-color:var(--gold)}
+.live-team .live-items{margin-top:.5em}
+.live-games{list-style:none;margin:0;padding:0}
+.live-games li{display:flex;gap:.7em;padding:.4em 0;border-top:1px solid #26336b}
+.live-games span{flex:1;min-width:0;color:var(--light)}.live-games em{font-style:normal;font-weight:bold}.live-games em.red{color:var(--red)}.live-games em.blue{color:var(--blue)}
+.live-games .now em{color:var(--gold)}
+.live-lost{margin-top:auto!important;color:var(--gold)}
+/* Phones and narrow windows: no game to leave room for, so the match card goes on top. */
+@media(max-aspect-ratio:3/2){
+  .live{display:block;overflow:auto}
+  .live-game{height:auto;min-height:26vh;padding:24px}
+  .live-big{font-size:34px}.live-small{font-size:17px}
+  .live-side{font-size:16px;border-left:0;border-top:2px solid #434b91;min-height:74vh}
+}

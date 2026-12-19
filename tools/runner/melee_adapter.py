@@ -32,9 +32,9 @@ def node(script, *arguments):
 class MeleeAdapter(GameAdapter):
     game_id = 'melee'
 
-    def __init__(self, dolphin, disc, port=51443, speed=1, graphics=True, worker=0, window=False, fullscreen=False):
+    def __init__(self, dolphin, disc, port=51443, speed=1, graphics=True, worker=0, window=False, fullscreen=False, frame=None):
         self.dolphin, self.disc = Path(dolphin).resolve(), Path(disc).resolve()
-        self.options = {'port': port + worker, 'worker': worker, 'speed': speed, 'graphics': graphics, 'window': window, 'fullscreen': fullscreen}
+        self.options = {'port': port + worker, 'worker': worker, 'speed': speed, 'graphics': graphics, 'window': window, 'fullscreen': fullscreen, 'frame': frame}
         self.session = None
 
     def launch(self):
@@ -66,6 +66,9 @@ class MeleeAdapter(GameAdapter):
             raise GameFailed('Lost the Slippi connection') from error
         finally:
             self.close()
+
+    def finished_recording(self, folder):
+        return finalized_capture(Path(folder))
 
     def extract_stats(self, recording):
         result = node('extract-stats.ts', recording)

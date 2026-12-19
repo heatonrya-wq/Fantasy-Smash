@@ -21,7 +21,10 @@ from nightly import created
 
 FOLDER = ROOT / '.runner-local' / 'control'
 WATCH = FOLDER / 'watch.json'
+LEAGUE = FOLDER / 'league.json'
+STOP_AFTER = FOLDER / 'stop-after-this-match'  # while this exists, league matches stop once no match is under way
 TASK = 'Fantasy Smash nightly games'
+ENDED = ('finished', 'failed', 'off')
 NO_WINDOW = subprocess.CREATE_NO_WINDOW
 
 
@@ -94,28 +97,36 @@ def resume_balance(watch):
 
 # Matches to watch
 
+def checked(job, problem):
+    """The job as saved, or marked failed if its program has gone."""
+    if job and job['state'] not in ENDED and not alive(job):
+        if not job.get('pid') and time.time() - job['since'] < 15:
+            return job  # still starting
+        job.update(state='failed', error=problem)
+    return job
+
+
+def pause_balance():
+    """Stop the balance games, if they are running. Returns what resume_balance needs."""
+    paused = balance()
+    if not paused:
+        return {}
+    end = nightly.deadline(datetime.datetime.now(), datetime.time.fromisoformat(paused['until']), 24)
+    stop(paused)
+    return {'resume': paused['until'], 'resumeBefore': (end + datetime.timedelta(minutes=1)).isoformat()}
+
+
 def watching():
-    watch = read_json(WATCH)
-    if watch and watch['state'] in ('starting', 'playing') and not alive(watch):
-        if watch['state'] == 'starting' and not watch.get('pid') and time.time() - watch['since'] < 15:
-            return watch
-        watch.update(state='failed', error='The match stopped unexpectedly')
-    return watch
+    return checked(read_json(WATCH), 'The match stopped unexpectedly')
 
 
 def is_watching():
     watch = watching()
-    return bool(watch and watch['state'] in ('starting', 'playing'))
+    return bool(watch and watch['state'] not in ENDED)
 
 
 def start_watch(settings, fullscreen):
-    paused = balance()
-    watch = {'state': 'starting', 'since': time.time(), 'settings': settings, 'fullscreen': fullscreen}
-    if paused:
-        end = nightly.deadline(datetime.datetime.now(), datetime.time.fromisoformat(paused['until']), 24)
-        watch.update(resume=paused['until'], resumeBefore=(end + datetime.timedelta(minutes=1)).isoformat())
-        stop(paused)
-    write_json(WATCH, watch)
+    write_json(WATCH, {'state': 'starting', 'settings': settings, 'fullscreen': fullscreen, **pause_balance(), 'since': time.time()})
     start(Path(__file__).with_name('play.py'))
 
 
@@ -131,6 +142,37 @@ def stop_watch():
 def history(count=10):
     path = FOLDER / 'history.jsonl'
     return [json.loads(line) for line in path.read_text().splitlines()[-count:]][::-1] if path.exists() else []
+
+
+# League matches from the live site
+
+def league():
+    job = checked(read_json(LEAGUE), 'League matches stopped unexpectedly')
+    return job and {**job, 'stopping': STOP_AFTER.exists()}
+
+
+def league_on():
+    job = league()
+    return bool(job and job['state'] not in ENDED)
+
+
+def start_league(screen, practice=None):
+    """Play league matches as they come up or, with a pair of team IDs, one practice match."""
+    STOP_AFTER.unlink(missing_ok=True)
+    write_json(LEAGUE, {'state': 'starting', 'screen': screen, 'practice': practice, **pause_balance(), 'since': time.time()})
+    start(Path(__file__).with_name('league.py'))
+
+
+def stop_league(now):
+    if not now:
+        return STOP_AFTER.touch()
+    job = read_json(LEAGUE)
+    if alive(job):
+        stop(job)
+    job.update(state='off', since=time.time())
+    write_json(LEAGUE, job)
+    STOP_AFTER.unlink(missing_ok=True)
+    resume_balance(job)
 
 
 # The nightly schedule

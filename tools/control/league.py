@@ -1,0 +1,130 @@
+"""Play the live site's matches on a screen here, as they come up, or one practice match. The command center starts this.
+
+Each match goes to the site game by game. What is happening is written to league.json for the command center.
+"""
+
+import datetime
+import json
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools' / 'runner'))
+
+import connection
+import jobs
+import service
+from adapter import GameFailed
+from background import take_turn
+from melee_adapter import MeleeAdapter
+from screen import Frame, Scoreboard, screens
+
+TURN_SECONDS = 60
+RESULT_SECONDS = 45  # how long a result stays up before the next match
+NOTICE_SECONDS = 2
+
+
+class LeagueRunner(service.Runner):
+    def __init__(self, api, adapter, folder, save):
+        super().__init__(api, adapter, folder)
+        self.save, self.practice = save, None
+        self.between = True  # no match is part-way through
+        self.finished = 0  # when the last match ended
+        self.stop = threading.Event()
+
+    def stopping(self):
+        return jobs.STOP_AFTER.exists()
+
+    def play_next(self):
+        if self.between and self.stopping():
+            self.stop.set()
+            return False
+        found = super().play_next()
+        if not found and not self.stop.is_set():
+            self.save(state='waiting', match=None)
+        return found
+
+    def before_game(self, job, number):
+        """Nothing starts early: a match waits for its scheduled time, and for people to see the last result."""
+        names = {side: [p['character'] for _, p in sorted(job['ports'].items()) if p['team'] == side] for side in ('home', 'away')}
+        match = {'game': number, 'bestOf': job['set']['bestOf'], 'score': job['set']['score'], 'practice': job['kind'] == 'exhibition', **names}
+        if number == 1:
+            scheduled = datetime.datetime.fromisoformat(job['set']['scheduledAt'].replace('Z', '+00:00')).timestamp()
+            start = max(scheduled, self.finished + RESULT_SECONDS)
+            if start > time.time():
+                self.save(state='soon', match=match, startsAt=start)
+            while start > time.time():
+                if self.stopping():
+                    # Give it back, so it can be played later.
+                    self.post(f'/runner/jobs/{job["job"]["id"]}/fail', body={'error': 'stopped before the match began'})
+                    self.stop.set()
+                    return False
+                time.sleep(min(NOTICE_SECONDS, max(0.05, start - time.time())))
+        self.between = False
+        self.save(state='playing', match=match, since=time.time())
+        return True
+
+    def after_game(self, job, score):
+        if score is None or max(score) >= job['set']['bestOf'] // 2 + 1:
+            # A lost reply leaves the score unknown. The next claim shows whether the match goes on.
+            self.between, self.finished = True, time.time()
+            if self.practice and score is not None:
+                self.save(state='finished', score=score)
+                self.stop.set()
+
+    def play_practice(self, home, away):
+        job, _ = self.post('/runner/practice', body={'homeTeamId': home, 'awayTeamId': away})
+        self.practice = job['set']['id']
+
+
+def main():
+    status = json.loads(jobs.LEAGUE.read_text())
+    sys.stdout = sys.stderr = (jobs.FOLDER / 'league.log').open('a', encoding='utf8', buffering=1)  # pythonw has no console
+    print(f'--- {datetime.datetime.now():%Y-%m-%d %H:%M}')
+
+    def save(**changes):
+        status.update(changes)
+        jobs.write_json(jobs.LEAGUE, status)
+    save(pid=os.getpid(), created=jobs.created(os.getpid()))
+    turn = scoreboard = adapter = None
+    try:
+        link = connection.load()
+        turn = take_turn(TURN_SECONDS)
+        if turn is None:
+            raise GameFailed('Another run is still using the emulator')
+        found = screens()
+        screen = next((s for s in found if s['id'] == status['screen']), found[0])
+        scoreboard = Scoreboard(link['web'] + '/live', screen, jobs.FOLDER / 'edge')
+        adapter = MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2, window=True, frame=Frame(screen, scoreboard))
+        adapter.launch()
+        runner = LeagueRunner(service.Api(link['api'], link['token']), adapter, jobs.FOLDER / 'league', save)
+        runner.post('/runner/practice/drop')  # left over from a practice match that was stopped
+        if status['practice']:
+            runner.play_practice(*status['practice'])
+        runner.run(poll_seconds=5, stop=runner.stop)
+        if status['practice']:
+            time.sleep(RESULT_SECONDS)  # let people see the result
+        save(state='off' if status['state'] != 'finished' else 'finished', match=status.get('match'))
+    except service.ApiError as error:
+        save(state='failed', error={401: 'The site no longer accepts this PC. Connect it again', 409: 'A league match is already under way. Turn on league matches to finish it'}.get(error.status, str(error)))
+    except GameFailed as error:
+        save(state='failed', error=str(error))
+    except Exception as error:
+        save(state='failed', error=f'{type(error).__name__}: {error}')
+        raise
+    finally:
+        if adapter:
+            adapter.close()
+        if scoreboard:
+            scoreboard.close()
+        if turn is not None:
+            turn.Close()
+        jobs.STOP_AFTER.unlink(missing_ok=True)
+        jobs.resume_balance(status)
+
+
+if __name__ == '__main__':
+    main()

@@ -152,7 +152,7 @@ export async function ingestGame(db: Db, setId: string, input: {
   const done = homeGames >= need || awayGames >= need;
   await db.query(`update sets set home_games_won = $2, away_games_won = $3, status = $4, winner_team_id = $5, completed_at = $6 where id = $1`,
     [setId, homeGames, awayGames, done ? 'complete' : 'live', done ? (homeGames > awayGames ? s.home_team_id : s.away_team_id) : null, done ? now : null]);
-  if (done) await scoreSet(db, setId);
+  if (done && s.kind !== 'exhibition') await scoreSet(db, setId); // practice matches never count
   return { gameId: g.id, setComplete: done, score: [homeGames, awayGames] };
 }
 

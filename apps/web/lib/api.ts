@@ -2,11 +2,13 @@
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { AUTH_ON, sessionToken } from './auth';
-import type { BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, Standing, Team } from './types';
+import type { BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Live, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, Standing, Team } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
 const BASE = (process.env.API_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
+
+export const API_ADDRESS = BASE;
 
 async function call(path: string, init: RequestInit = {}) {
   const token = await sessionToken();
@@ -39,6 +41,7 @@ export const getFighters = (season: string) => need<FighterRow[]>(`/v1/seasons/$
 export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`);
 export const getFighter = (fighter: string) => need<Fighter>(`/v1/fighters/${id(fighter)}`);
 export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
+export const getLive = () => need<Live>('/v1/live');
 export const getItems = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/items`);
 
 export const getLeagues = (season: string) => need<LeagueListing[]>(`/v1/leagues?season=${id(season)}`);
@@ -51,6 +54,8 @@ export const getFantasyTeam = (team: string) => need<FantasyTeam>(`/v1/fantasy-t
 /** For admins only. */
 export const getEditor = (season: string) => need<Editor>(`/admin/seasons/${id(season)}/editor`);
 export const getChanges = (season: string) => need<LeagueChange[]>(`/admin/seasons/${id(season)}/changes`);
+
+export const getRunner = () => need<{ status: string }>('/admin/runners/connection');
 
 /** The signed-in user, or why there isn't one. */
 export const getMe = cache(async (): Promise<Me | 'signed-out' | 'unverified' | 'suspended'> => {

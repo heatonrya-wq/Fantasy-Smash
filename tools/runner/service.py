@@ -1,7 +1,8 @@
 """The runner service: claims sets from the API, plays them and uploads each game.
 
 The API is the source of truth. The service asks for its job again before every game, so
-after any crash it carries on from the last game the API accepted.
+after any crash it carries on from the last game the API accepted. A game that finished here but
+was not sent yet is sent then, never played again.
 """
 
 import argparse
@@ -60,11 +61,22 @@ def game_settings(job, number):
     }, stage['id']
 
 
+def write_safely(path, text):
+    """Replace a file so that a crash or power cut leaves either the old one or the new one."""
+    draft = path.with_suffix('.draft')
+    with draft.open('w') as file:
+        file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(draft, path)
+
+
 class Runner:
     def __init__(self, api, adapter, folder):
         self.api, self.adapter, self.folder = api, adapter, Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         self.failures = 0
+        self.unsent = self.folder / 'unsent.json'
 
     def record(self, **entry):
         with (self.folder / 'games.jsonl').open('a') as log:
@@ -104,35 +116,75 @@ class Runner:
             if again.get('job', {}).get('id') != job['job']['id'] or number in again['set']['gamesPlayed']:
                 raise GameFailed('Another runner took over this set')
 
+    def before_game(self, job, number):
+        """Called before each game. Return False to leave it for later."""
+        return True
+
+    def saved_game(self, job_id, number):
+        """A game that finished on this PC but may not have been sent, because the runner or the PC died first."""
+        try:
+            saved = json.loads(self.unsent.read_text())
+        except (OSError, ValueError):
+            return None
+        if (saved['job'], saved['game']) != (job_id, number):
+            return None
+        recording = self.adapter.finished_recording(self.folder / saved['folder'])
+        return recording and (saved, recording)
+
+    def play(self, settings, folder):
+        """Play one game and return its recording, safely on disk."""
+        self.adapter.setup_match(settings, folder)
+        recording = self.adapter.wait_for_end()
+        with recording.open('rb+') as file:
+            os.fsync(file.fileno())
+        return recording
+
     def play_next(self):
         """Play one game of the current job. Returns False when there is nothing to play."""
         job, _ = self.post('/runner/jobs/claim')
         if job['kind'] == 'idle':
             return False
         path, number = f'/runner/jobs/{job["job"]["id"]}', len(job['set']['gamesPlayed']) + 1
-        settings, stage_id = game_settings(job, number)
-        folder = self.folder / job['set']['id'] / f'game-{number}-{secrets.token_hex(3)}'
-        folder.mkdir(parents=True)
+        saved = self.saved_game(job['job']['id'], number)
+        if saved:
+            game, recording = saved
+        else:
+            if not self.before_game(job, number):
+                return False
+            settings, stage_id = game_settings(job, number)
+            folder = self.folder / job['set']['id'] / f'game-{number}-{secrets.token_hex(3)}'
+            folder.mkdir(parents=True)
+            game = {'job': job['job']['id'], 'game': number, 'settings': settings, 'stage': stage_id, 'folder': str(folder.relative_to(self.folder))}
+            write_safely(self.unsent, json.dumps(game))
+        settings, stage_id = game['settings'], game['stage']
         entry = {'set': job['set']['id'], 'game': number, 'settings': settings}
         started = time.monotonic()
-        self.post(f'{path}/events', body={'type': 'game_started', 'data': {'game': number}})
         try:
-            self.adapter.setup_match(settings, folder)
-            recording = self.adapter.wait_for_end()
+            if saved:
+                entry['recovered'] = True
+            else:
+                self.post(f'{path}/events', body={'type': 'game_started', 'data': {'game': number, 'stageId': stage_id}})
+                recording = self.play(settings, folder)
             entry.update(seconds=round(time.monotonic() - started), replay=str(recording.relative_to(self.folder)))
             entry['mismatches'] = self.adapter.verify(recording, settings)
             score = self.upload(job, number, stage_id, recording)
         except (GameFailed, ApiError, OSError) as error:
             # 422 means the game had no winner. Anything that failed is played again.
+            self.unsent.unlink(missing_ok=True)
             self.failures += 1
             self.record(**entry, error=str(error) or type(error).__name__)
             if self.failures >= MAX_FAILURES:
                 raise
             time.sleep(min(30, 2 ** self.failures))
             return True
+        self.unsent.unlink(missing_ok=True)
         self.failures = 0
         self.record(**entry, score=score)
+        self.after_game(job, score)
         return True
+
+    def after_game(self, job, score):
+        """Called once a game is recorded. The score is None if only its reply was lost."""
 
     def run(self, poll_seconds=10, stop=None):
         stop = stop or threading.Event()

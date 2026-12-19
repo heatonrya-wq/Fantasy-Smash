@@ -205,6 +205,26 @@ class ServiceTests(unittest.TestCase):
                 pass
         return adapter.played
 
+    def test_a_finished_game_survives_the_pc_dying_before_its_upload(self):
+        class PowerCut(BaseException):
+            pass
+
+        class Adapter(FakeAdapter):
+            def finished_recording(self, folder):
+                return next(Path(folder).glob('*'), None)
+        api, adapter = FakeApi(), Adapter([0, 0])
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.object(service.Runner, 'upload', side_effect=PowerCut), self.assertRaises(PowerCut):
+                service.Runner(api, adapter, folder).play_next()
+            runner = service.Runner(api, adapter, folder)
+            while runner.play_next():
+                pass
+            log = [json.loads(line) for line in (Path(folder) / 'games.jsonl').read_text().splitlines()]
+            self.assertFalse((Path(folder) / 'unsent.json').exists())
+        self.assertEqual(len(adapter.played), 2)  # one per game, so the first was not played again
+        self.assertEqual([entry.get('recovered') for entry in log], [True, None])
+        self.assertEqual(len(api.uploads), 2)
+
     def test_an_outage_never_replays_a_finished_game(self):
         refused = urllib.error.URLError('refused')
 

@@ -104,11 +104,14 @@ def wait_for_pipes(prefix=PIPE_NAME, log=print, poll_seconds=2):
 class Session:
     """One emulator playing one match."""
 
-    def __init__(self, match, dolphin, disc, replay_dir, port=51443, speed=1, graphics=True, log=print, worker=0, window=False, fullscreen=False):
-        """With window, the match opens on screen with sound. Otherwise nobody sees or hears it."""
+    def __init__(self, match, dolphin, disc, replay_dir, port=51443, speed=1, graphics=True, log=print, worker=0, window=False, fullscreen=False, frame=None):
+        """With window, the match opens on screen with sound. Otherwise nobody sees or hears it.
+
+        A frame decides where the window goes: frame.hold(pid) keeps it out of sight until frame.show().
+        """
         if not dolphin_is_mainline(dolphin) and (speed != 1 or not graphics):
             raise ValueError('Faster or graphics-free matches need the mainline Slippi build')
-        self.graphics, self.window = graphics, window
+        self.graphics, self.window, self.frame = graphics, window, frame
         self.match, self.disc, self.replay_dir, self.log = match, disc, replay_dir, log
         self.menu = None
         self.pipes = pipe_name(dolphin, worker)
@@ -146,6 +149,8 @@ class Session:
             controller.pipe_path = rf'\\.\pipe\{self.pipes}{controller.port}'
         menus = [melee.MenuHelper() for _ in self.controllers]
         launch(self.console, self.disc, self.window)
+        if self.frame:
+            self.frame.hold(self.console._process.pid)
         # libmelee only allows five seconds, which is too short on a busy PC.
         deadline = time.monotonic() + LAUNCH_SECONDS
         while sum(name.startswith(self.pipes) for name in os.listdir('//./pipe/')) < len(self.controllers):
@@ -170,6 +175,8 @@ class Session:
                 for controller in self.controllers:
                     controller.release_all()
                 self.loaded = time.monotonic()
+                if self.frame:
+                    self.frame.show()
                 return
             if self.menu == melee.Menu.CHARACTER_SELECT:
                 ready = all((player := state.players.get(c.port)) and player.coin_down and player.character == melee.Character.FOX
@@ -244,6 +251,8 @@ class Session:
             worker.terminate()
 
     def close(self):
+        if self.frame:
+            self.frame.release()
         process = self.console._process
         if process is not None:
             process.kill()
