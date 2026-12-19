@@ -357,7 +357,7 @@ Checks:
 - Item votes (2.8) were merged in and now work for teams with any number of items, and follow a test season's own clock. Both are tested.
 - Found and fixed along the way: fighters in a match had no fixed order, so an edited one jumped down the list.
 - Live on Render since December 19, 2026, 5:11 PM ET (806724f), with Ryan's approval. The public pages load, Season 2 is intact, and the admin pages are refused when signed out.
-- Not checked yet: a real match played with edited settings. That belongs to B.17, which stays open.
+- A real match played with edited settings (hidden, normal speed, December 19, 2026, 5:54 PM ET): fighters, levels, stage, items, item frequency, stocks, timer, team attack and handicaps all matched, checked against the edits and again from the replay. This closes B.17.
 
 ## Runner service, results and crash recovery (B.1, B.3, B.5), December 19, 2026
 
