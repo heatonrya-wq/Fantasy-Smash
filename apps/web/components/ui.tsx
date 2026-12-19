@@ -1,0 +1,51 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { etDay, etTime, played, setLabel, statusLabel } from '../lib/format';
+import { marks } from '../lib/marks';
+import type { ScheduledSet, Standing } from '../lib/types';
+
+export type TeamMap = Map<string, Standing>;
+export const teamMap = (rows: Standing[]): TeamMap => new Map(rows.map(t => [t.id, t]));
+
+export const Dot = ({ color }: { color?: string }) => <span className="dot" style={{ background: color ?? '#6479a3' }} aria-hidden="true" />;
+export const Level = ({ n }: { n: number }) => <span className="lvl" title={`CPU level ${n}`}>L{n}</span>;
+
+export function Mark({ slug, size = 's' }: { slug: string; size?: 's' | 'l' }) {
+  return marks[slug] ? <svg className={`mark ${size}`} viewBox="0 0 100 100" aria-hidden="true"><path fillRule="evenodd" d={marks[slug]} /></svg> : null;
+}
+
+export const FighterLink = ({ f, level = true }: { f: { id: string; name: string; slug: string; level: number }; level?: boolean }) => (
+  <span className="name"><Mark slug={f.slug} /><Link href={`/fighters/${f.id}`}>{f.name}</Link>{level && <Level n={f.level} />}</span>
+);
+export const TeamLink = ({ t }: { t: { id: string; name: string; colors?: { primary?: string } } }) => (
+  <span className="name"><Dot color={t.colors?.primary} /><Link href={`/teams/${t.id}`}>{t.name}</Link></span>
+);
+
+export const PageHead = ({ title, children }: { title: string; children?: ReactNode }) => (
+  <div className="sec page-head"><h1>{title}</h1>{children}</div>
+);
+export const Section = ({ title, children }: { title: string; children?: ReactNode }) => (
+  <div className="sec"><h2>{title}</h2>{children}</div>
+);
+export const Stat = ({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) => (
+  <div className="card stat"><small>{label}</small><span className="big">{value}</span>{note && <small>{note}</small>}</div>
+);
+
+export function SetCard({ s, teams, showDay = false }: { s: ScheduledSet; teams: TeamMap; showDay?: boolean }) {
+  const side = (id: string, name: string, won: number) => (
+    <span className={`side ${s.winner_team_id && s.winner_team_id !== id ? 'lost' : ''}`}>
+      <Dot color={teams.get(id)?.colors.primary} /><b>{name}</b>{played(s) && <strong>{won}</strong>}
+    </span>
+  );
+  return (
+    <Link className="card setcard" href={`/sets/${s.id}`}>
+      <span className="top small muted">
+        <span>{showDay ? `${setLabel(s)} · ${etDay(s.scheduled_at)}` : etTime(s.scheduled_at)}</span>
+        <span className={`pill ${s.status === 'live' ? 'red' : ''}`}>{statusLabel(s.status)}</span>
+      </span>
+      {side(s.away_team_id, s.away_name, s.away_games_won)}
+      {side(s.home_team_id, s.home_name, s.home_games_won)}
+      <span className="small muted">at {s.home_name}</span>
+    </Link>
+  );
+}
