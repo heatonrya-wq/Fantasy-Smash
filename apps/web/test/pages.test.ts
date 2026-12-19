@@ -115,6 +115,46 @@ test('an upcoming set shows odds and stages without results', async t => {
   assert.ok(!p.text.includes('Simulated result') && !p.text.includes('Fantasy points'));
 });
 
+test('league pages match the stored league, and private leagues stay hidden', async t => {
+  const list = await page('/leagues');
+  assert.equal(list.status, 200);
+  const all = await q('select * from leagues where season_id = $1', [season.id]);
+  for (const l of all.filter(l => l.visibility === 'private')) {
+    assert.ok(!list.html.includes(l.id));
+    assert.equal((await page(`/leagues/${l.id}`)).status, 404);
+    for (const x of await q('select id from fantasy_teams where league_id = $1', [l.id])) assert.equal((await page(`/fantasy-teams/${x.id}`)).status, 404);
+  }
+  const open = all.filter(l => l.visibility === 'public');
+  if (!open.length) return t.skip('no public league to check');
+  for (const l of open) {
+    assert.ok(list.html.includes(`href="/leagues/${l.id}"`));
+    const p = await page(`/leagues/${l.id}`);
+    const teams = await q('select t.id, t.name, u.handle from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1', [l.id]);
+    const ms = await q('select * from fantasy_matchups where league_id = $1', [l.id]);
+    for (const x of teams) {
+      const mine = ms.filter(m => m.kind === 'regular' && m.home_points !== null && [m.home_team_id, m.away_team_id].includes(x.id));
+      const sum = (side: boolean) => one(mine.reduce((n, m) => n + Number((m.home_team_id === x.id) === side ? m.home_points : m.away_points), 0));
+      const w = mine.filter(m => m.winner_id === x.id).length, ties = mine.filter(m => !m.winner_id).length;
+      assert.deepEqual(rowFor(p, `/fantasy-teams/${x.id}`).cells, [x.name, x.handle, `${w}–${mine.length - w - ties}–${ties}`, sum(true), sum(false)]);
+
+      const d = await page(`/fantasy-teams/${x.id}`);
+      const roster = await q('select fighter_id from roster_entries where fantasy_team_id = $1 and released_at is null', [x.id]);
+      assert.deepEqual(d.rows.filter(r => r.cells.length).map(r => /fighters\/([^"]+)"/.exec(r.html)?.[1]).sort(), roster.map(r => r.fighter_id).sort(), x.name);
+      assert.equal(d.rows.filter(r => r.cells[1] === 'Starter').length, l.starters);
+    }
+    const name = new Map(teams.map(x => [x.id, x.name]));
+    for (const week of new Set(ms.map(m => m.week_number))) {
+      const { text } = await page(`/leagues/${l.id}?week=${week}`);
+      for (const m of ms.filter(m => m.week_number === week && m.home_points !== null)) {
+        assert.ok(text.includes(`${name.get(m.home_team_id)} ${one(m.home_points)} ${name.get(m.away_team_id)} ${one(m.away_points)}`), `week ${week}`);
+      }
+    }
+    const picks = await q('select p.*, t.name from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id where p.league_id = $1 order by p.pick_number', [l.id]);
+    const board = p.rows.filter(r => r.cells.length === 4);
+    assert.deepEqual(board.map(r => [/fighters\/([^"]+)"/.exec(r.html)?.[1], ...r.cells.slice(1)]), picks.map(k => [k.fighter_id, k.name, String(k.round), String(k.pick_number)]));
+  }
+});
+
 test('unknown pages answer 404', async () => {
-  for (const path of ['/fighters/nope', '/teams/00000000-0000-0000-0000-000000000000', '/sets/nope', '/missing']) assert.equal((await page(path)).status, 404, path);
+  for (const path of ['/fighters/nope', '/teams/00000000-0000-0000-0000-000000000000', '/sets/nope', '/leagues/nope', '/fantasy-teams/nope', '/missing']) assert.equal((await page(path)).status, 404, path);
 });

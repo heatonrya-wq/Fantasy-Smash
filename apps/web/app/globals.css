@@ -201,7 +201,7 @@ summary{cursor:pointer;padding:12px 2px;font-weight:bold;color:var(--gold)}
 /* Keep the numbers on screen: short team names, and no level badge where the page already shows it. */
 .wide,td .lvl,.versus .dot,#tabs a[href="/"]{display:none}
 .narrow{display:inline}
-.page td,.page th{padding:9px 6px}
+.page td,.page th{padding:9px 4px}
 .page td:first-child{white-space:normal}
-#tabs a{font-size:14px;padding:11px 6px}
+#tabs a{font-size:13px;padding:11px 4px}
 }

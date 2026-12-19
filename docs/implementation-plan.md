@@ -60,10 +60,10 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 | B.7 | Accounts | Managed auth with email verification; profile (handle, display name, avatar) | 0.5 | Sign up, sign in, edit profile |
 | B.8 | Leagues | Create and join (public or invite code), 2–12 teams, roster/starter/playoff defaults from the league-size table, commissioner settings before the draft | B.7 | A 2-team and a 12-team league both get correct defaults |
 | B.9 | Snake draft | Scheduled live draft, pick timer, autopick queue, levels shown, exclusive ownership enforced | B.8 | A 6-team draft finishes with every pick valid; a disconnected owner autopicks |
-| B.10 | Rosters and lineups | Weekly lineups; each fighter locks at the start of its first set of the week | B.9, B.3 | Locked fighters can’t be moved; unlocked ones can until their set starts |
+| ~~B.10~~ | ~~Rosters and lineups~~ | Weekly lineups; each fighter locks at the start of its first set of the week | B.9, B.3 | Locked fighters can’t be moved; unlocked ones can until their set starts. **Done Dec 18, 2026** |
 | ~~B.11~~ | ~~Head-to-head~~ | Weekly matchups from the regular season schedule; scores from starters’ weekly points; fantasy standings | B.10 | Week results match the sum of starters’ set totals. **Done Dec 18, 2026** |
 | ~~B.12~~ | ~~Waivers~~ | Rolling priority; claims processed weekly after the last set and before the next lineup lock | B.11 | Priority rotates correctly over several weeks. **Done Dec 18, 2026** |
-| B.13 | Owner trades | Propose, accept, 24-hour veto (majority of other owners; none in 2–3 team leagues), week-8 deadline | B.11 | Vetoed trades don’t execute; deadline enforced |
+| ~~B.13~~ | ~~Owner trades~~ | Propose, accept, 24-hour veto (majority of other owners; none in 2–3 team leagues), week-8 deadline | B.11 | Vetoed trades don’t execute; deadline enforced. **Done Dec 18, 2026** |
 | ~~B.14~~ | ~~Fantasy playoffs~~ | Cutoffs by league size (none / top 2 / top 3 with bye / top 4), ending before the fighter playoffs | B.11 | Correct bracket for 3-, 6-, 8- and 12-team leagues. **Done Dec 18, 2026** |
 | B.15 | Fighter and league pages | Season schedule, standings, bracket, CPU team pages, fighter pages (level, stats, game log, points), set pages with stat lines | B.3 | Every stat a fantasy owner needs is visible without leaving the app |
 
@@ -100,7 +100,7 @@ Fantasy owners become shareholders who run the CPU teams. Build order matters he
 | ~~2.3~~ | ~~Game-day votes~~ | Stage ban (opponent’s pool), stage protect (own pool), item frequency; results feed the settings lock | 2.2, B.2 | Locked settings reflect the vote every time. **Done Dec 18, 2026** |
 | 2.4 | Vote overlay | Live tallies and countdown on stream during pregame | 2.2, 1.2 | Viewers see the vote move in real time |
 | 2.5 | Chemistry | Pairs build from neutral: +1 handicap step at 2 weeks, +1 level (or second handicap step at Lvl 9) at 4 weeks; new pairs −1 level for 2 weeks; weekly snapshots; meters on team pages and pregame card | B.3, 0.8 | Chemistry state matches the rules for every team each week |
-| 2.6 | CPU trades | Weekly window; proposals; both teams’ shareholders must approve; membership history; chemistry penalty | 2.2, 2.5 | An approved trade moves fighters and starts the penalty; a rejected one changes nothing |
+| ~~2.6~~ | ~~CPU trades~~ | Weekly window; proposals; both teams’ shareholders must approve; membership history; chemistry penalty | 2.2, 2.5 | An approved trade moves fighters and starts the penalty; a rejected one changes nothing. **Done Dec 18, 2026** |
 | 2.7 | Blind swaps | Weekly pool; each team votes whether to enter and which fighter; executes only with 2+ entries; random shuffle with no team getting its own fighter back; no level limit; chemistry penalty; reveal at next week’s first block | 2.2, 2.5, 1.2 | One entry cancels the round; 2+ entries always produce a valid shuffle |
 | 2.8 | Item roster votes | Approve one-for-one CPU team item trades on both sides and vote on item waiver swaps | 2.2 | Two items stay on each team, lowest-ranked CPU teams get first waiver priority, and ownership history updates |
 | 2.9 | Rivals and identity | Rival declaration (extra billing on stream); team name, colours, costumes, walkout music | 2.2, 1.2 | Votes change what appears on stream and team pages |

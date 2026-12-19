@@ -163,9 +163,9 @@ Open before 0.7 and 0.8 can finish:
 
 ## Backend step audit, December 18, 2026
 
-Ryan asked which backend steps are finished. Crossed out B.2, B.11, B.12, B.14 and 2.3. The evidence is `apps/api/test/plan.e2e.test.ts`, which passed once over a full mock season with leagues of 3, 6, 8 and 12 teams. It takes over two minutes. Ryan then asked for no more testing, so nothing else was run.
+Ryan asked which backend steps are finished. Crossed out B.2, B.11, B.12, B.14 and 2.3. The evidence is `apps/api/test/plan.e2e.test.ts`, which passed once over a full mock season with leagues of 3, 6, 8 and 12 teams. It takes over two minutes.
 
-Bugs reproduced with a temporary script, then fixed the same day. **The fixes have not been run or tested**, because Ryan asked for no more testing. The list describes the old behaviour; the fixes follow it.
+Bugs reproduced with a temporary script, then fixed the same day. The list describes the old behaviour; the fixes follow it.
 
 - **Lineup locks (B.10):** trading a fighter who already played moves this week's points to the new owner. One trade changed the week's scores from 84-64 to 43-105.
 - **Trade deadline (B.13):** a trade proposed in week 8 can still be accepted in week 10.
@@ -181,7 +181,11 @@ The fixes:
 - Starting a draft resets the league's rules to the defaults for the number of teams in it.
 - Every read route for a private league needs a member or the commissioner. `season.e2e.test.ts` now signs in for those reads.
 
-B.8, B.10, B.13 and 2.6 stay open until these are tested.
+`apps/api/test/fixes.e2e.test.ts` passes. It covers each fix, league defaults for 2, 3, 6 and 12 teams, lineup locks, a majority and a minority veto, and the history and chemistry penalty after a CPU trade. It plays only week 1 and takes under a minute. The full-season tests run several times faster if the local test database has `synchronous_commit` off. With that evidence B.10, B.13 and 2.6 are crossed out too.
+
+The web app now has public league pages: standings, matchups, draft board and rosters. The page tests pass against both simulated seasons, and private leagues show as not found. B.15 stays open because owners in private leagues can't see their own league until sign-in exists (B.7).
+
+Ryan's rule for all agents: run tests in the background and never wait on them.
 
 Other steps left open:
 

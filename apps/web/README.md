@@ -48,7 +48,7 @@ They expect simulated data, because they check the "Simulated result" label. Run
 
 ## League pages
 
-Added after the validation below. **They have not been built, type checked or tested.** They show public leagues only: standings, weekly matchups, the draft board and each team's roster. Private leagues need sign-in (B.7) and show as not found. The seed creates only a private league, so its league list is empty.
+They show public leagues only: standings, weekly matchups, the draft board and each team's roster. Private leagues need sign-in (B.7) and show as not found. The seed creates only a private league, so its league list is empty; to see the pages, set `leagues.visibility` to `public` in a local test database.
 
 ## API gaps
 
@@ -65,4 +65,5 @@ Found while building. None blocks these pages, and the API was not changed.
 - Standings, all 26 fighters' points, KOs and game logs, stat lines for 12 sets in each season, every week's schedule, all 13 team pages and the playoff bracket match the database.
 - The type check and production build pass.
 - Checked in a browser at 1280 x 850 and 375 x 812. No page scrolls sideways on a phone. Per-game stat tables scroll inside their own box.
+- League pages were added later the same day. On both seasons, standings, every finished matchup, all six rosters and the draft board match the database.
 - Not tested with real runner results.
