@@ -8,6 +8,8 @@ from pathlib import Path
 import melee
 from melee.slippstream import EnetDisconnected
 
+from background import launch
+
 
 def finalized_capture(replay_dir):
     for capture in replay_dir.glob('*.slp'):
@@ -41,7 +43,7 @@ def run_match(dolphin, disc, replay_dir, port, speed):
     try:
         controllers = [melee.Controller(console, number) for number in range(1, 5)]
         menus = [melee.MenuHelper() for _ in controllers]
-        console.run(iso_path=str(disc))
+        launch(console, disc)
         # The Windows emulator needs time to boot and bind its spectator port.
         time.sleep(4)
         if not console.connect():
