@@ -50,7 +50,13 @@ export function TeamForm({ team, data }: { team: EditorTeam; data: Pick<Editor, 
   const v = e.value;
   const owner = new Map(data.teams.flatMap(t => t.itemIds.map(i => [i, t] as const)));
   const items = data.items.map(i => ({ id: i.id, name: owner.has(i.id) && owner.get(i.id)!.id !== id ? `${i.name} (${owner.get(i.id)!.name})` : i.name }));
+  const spare = { stageIds: data.stages.find(s => !v.stageIds.includes(s.id)), itemIds: data.items.find(i => !owner.has(i.id) && !v.itemIds.includes(i.id)) ?? data.items.find(i => !v.itemIds.includes(i.id)) };
   const slot = (key: 'stageIds' | 'itemIds', i: number, to: string) => e.set({ [key]: v[key].map((x, j) => (j === i ? to : x)) });
+  const list = (key: 'stageIds' | 'itemIds', what: string, options: Option[], least: number) => (<>
+    {v[key].map((s, i) => <div key={i} className="slot"><select aria-label={`${what} ${i + 1}`} value={s} onChange={x => slot(key, i, x.target.value)}><Options list={options} /></select>
+      {v[key].length > least && <button type="button" aria-label={`Remove ${options.find(o => o.id === s)?.name}`} onClick={() => e.set({ [key]: v[key].filter((_, j) => j !== i) })}>Remove</button>}</div>)}
+    {spare[key] && <button type="button" onClick={() => e.set({ [key]: [...v[key], spare[key]!.id] })}>Add {what === 'Item' ? 'an item' : 'a stage'}</button>}
+  </>);
   return (
     <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => saveTeam(id, e.changes)); }}>
       <label>Name<input value={v.name} required maxLength={40} onChange={x => e.set({ name: x.target.value })} /></label>
@@ -58,9 +64,9 @@ export function TeamForm({ team, data }: { team: EditorTeam; data: Pick<Editor, 
       <label>Color<input type="color" value={v.color} onChange={x => e.set({ color: x.target.value })} /></label>
       <label>Logo address (optional)<input type="url" placeholder="https://" value={v.logoUrl} onChange={x => e.set({ logoUrl: x.target.value })} /></label>
       <label>Division<select value={v.divisionId} onChange={x => e.set({ divisionId: x.target.value })}>{data.divisions.map(d => <option key={d.id} value={d.id}>{d.conference} · {d.name}</option>)}</select></label>
-      <fieldset><legend>Home stages</legend>{v.stageIds.map((s, i) => <select key={i} aria-label={`Home stage ${i + 1}`} value={s} onChange={x => slot('stageIds', i, x.target.value)}><Options list={data.stages} /></select>)}</fieldset>
-      <fieldset><legend>Items</legend>{v.itemIds.map((s, i) => <select key={i} aria-label={`Item ${i + 1}`} value={s} onChange={x => slot('itemIds', i, x.target.value)}><Options list={items} /></select>)}
-        <span className="small muted">Taking another team’s item gives them the one it replaces.</span></fieldset>
+      <fieldset><legend>Home stages ({v.stageIds.length})</legend>{list('stageIds', 'Home stage', data.stages, 1)}</fieldset>
+      <fieldset><legend>Items ({v.itemIds.length})</legend>{list('itemIds', 'Item', items, 0)}
+        <span className="small muted">If you take another team’s item, they get one you removed. If you removed none, they have one fewer.</span></fieldset>
       <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save team'}</button>
       <Status state={e.state} />
     </form>

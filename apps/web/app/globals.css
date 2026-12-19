@@ -245,3 +245,5 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#
 .profile .check{display:flex;align-items:center;gap:10px}
 .profile input[type=color]{padding:3px;height:42px;width:80px}
 .teamhead h1 img{vertical-align:middle;margin-right:12px;object-fit:contain}
+.profile .slot{display:flex;gap:8px}
+.profile .slot select{flex:1;min-width:0}

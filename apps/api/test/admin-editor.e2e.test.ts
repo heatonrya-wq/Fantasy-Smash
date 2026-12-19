@@ -90,12 +90,12 @@ test('fighters, teams and rules reach the next match and nothing already locked'
     for (const t of swapped.teams) assert.equal(on(swapped, t.id).length, 2);
 
     const pool = v.teams.find((t: any) => t.id === home).stageIds, newStages = [...pool.slice(0, 2), ...v.stages.map((s: any) => s.id).filter((s: string) => !pool.includes(s)).slice(0, 2)];
-    for (const stageIds of [pool.slice(0, 3), [pool[0], pool[0], pool[1], pool[2]], [...pool.slice(0, 3), first.id], 'x']) await refuse('PATCH', `/cpu-teams/${home}`, { stageIds }, 'bad_stages');
+    for (const stageIds of [[], [pool[0], pool[0], pool[1], pool[2]], [...pool.slice(0, 3), first.id], 'x']) await refuse('PATCH', `/cpu-teams/${home}`, { stageIds }, 'bad_stages');
     await edit('PATCH', `/cpu-teams/${home}`, { stageIds: newStages });
 
     // Taking another team's item hands them the one it replaces.
     const mine = v.teams.find((t: any) => t.id === home).itemIds, theirs = v.teams.find((t: any) => t.id === away).itemIds;
-    for (const itemIds of [[mine[0]], [mine[0], mine[0]], [mine[0], first.id]]) await refuse('PATCH', `/cpu-teams/${home}`, { itemIds }, 'bad_items');
+    for (const itemIds of ['x', [mine[0], mine[0]], [mine[0], first.id]]) await refuse('PATCH', `/cpu-teams/${home}`, { itemIds }, 'bad_items');
     await edit('PATCH', `/cpu-teams/${home}`, { itemIds: [mine[0], theirs[1]] });
     assert.deepEqual((await view()).teams.find((t: any) => t.id === away).itemIds.sort(), [theirs[0], mine[1]].sort());
 
@@ -323,5 +323,50 @@ test('playoff matches and votes stay consistent with edited teams', { timeout: 1
     const { setId } = await edit('POST', `/sets/${p1.id}/replay`, { scheduledAt: new Date(L.at().getTime() + 8 * MINUTE).toISOString() });
     assert.ok(await maybe(db.pool, 'select 1 from playoff_bracket_slots where round = 1 and set_id = $1', [setId]));
     assert.equal(await maybe(db.pool, 'select 1 from playoff_bracket_slots where set_id = $1', [p1.id]), null);
+  } finally { await L.close(); }
+});
+
+test('teams can have different numbers of items and home stages', { timeout: 120_000 }, async () => {
+  const L = await league();
+  const { db, edit, refuse, view } = L;
+  try {
+    const v = await view(), first = await one(db.pool, 'select * from sets order by scheduled_at, id limit 1');
+    const [home, away] = [first.home_team_id, first.away_team_id].map(id => v.teams.find((t: any) => t.id === id)), other = v.teams.find((t: any) => t.id !== home.id && t.id !== away.id);
+    const teamNow = async (id: string) => { const t = (await view()).teams.find((x: any) => x.id === id); return { items: [...t.itemIds].sort(), stages: [...t.stageIds].sort() }; };
+    const sorted = (a: string[]) => [...a].sort();
+    const free = v.items.map((i: any) => i.id).filter((i: string) => !v.teams.some((t: any) => t.itemIds.includes(i)));
+
+    // Three more: one nobody had, and one each from two teams. The one given up goes to only one of them.
+    const more = [home.itemIds[0], free[0], away.itemIds[0], other.itemIds[0]];
+    await edit('PATCH', `/cpu-teams/${home.id}`, { itemIds: more });
+    const change = await L.lastChange();
+    assert.deepEqual((await teamNow(home.id)).items, sorted(more));
+    assert.deepEqual(sorted([(await teamNow(away.id)).items.length, (await teamNow(other.id)).items.length] as any), [1, 2]);
+    const all = (await view()).teams.flatMap((t: any) => t.itemIds);
+    assert.equal(new Set(all).size, all.length, 'no item has two owners');
+
+    // Undo returns each item to the team it came from, unless one has moved on since.
+    const lost = (await teamNow(away.id)).items.length === 1 ? away : other;
+    await edit('PATCH', `/cpu-teams/${lost.id}`, { itemIds: lost.itemIds });
+    await refuse('POST', `/changes/${change.id}/undo`, {}, 'changed_since');
+    await edit('POST', `/changes/${(await L.lastChange()).id}/undo`);
+    await edit('POST', `/changes/${change.id}/undo`);
+    for (const t of [home, away, other]) assert.deepEqual((await teamNow(t.id)).items, sorted(t.itemIds), t.name);
+
+    // No items for one team, many for the other, one home stage, and seven for the visitors.
+    const many7 = v.stages.slice(0, 7).map((s: any) => s.id);
+    await edit('PATCH', `/cpu-teams/${home.id}`, { itemIds: free.slice(0, 6), stageIds: [home.stageIds[0]] });
+    await edit('PATCH', `/cpu-teams/${away.id}`, { itemIds: [], stageIds: many7 });
+    assert.deepEqual([(await teamNow(away.id)).items, (await teamNow(away.id)).stages], [[], sorted(many7)]);
+    await L.tickAt(first.scheduled_at.getTime() - 10 * MINUTE); // opens the stage votes
+    const questions = await many(db.pool, `select q.type, count(*)::int n from vote_questions q join vote_windows w on w.id = q.window_id join vote_options o on o.question_id = q.id where w.set_id = $1 group by 1 order by 1`, [first.id]);
+    assert.deepEqual(questions.filter((q: any) => q.type !== 'item_frequency').map((q: any) => q.n), [1, 1]);
+    await L.restart();
+    await L.lockAt(first.id);
+    const job = await L.play();
+    assert.equal(job.set.id, first.id);
+    assert.deepEqual(job.stagePoolByGame['1'], [home.stageIds[0]]);
+    assert.deepEqual([sorted(job.items.map((i: any) => i.id)), [...new Set(job.items.map((i: any) => i.owner))]], [sorted(free.slice(0, 6)), ['home']]);
+    assert.equal((await L.set(first.id)).status, 'complete');
   } finally { await L.close(); }
 });

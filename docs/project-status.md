@@ -318,7 +318,7 @@ Signed-in admins get an Admin link to `/admin`, with fighters, teams, game rules
 
 - Every edit and every settings lock take turns, so a match can't lock halfway through an edit. Rules and characters are now copied when settings lock, like levels and items already were.
 - Team changes are swaps, because each team has two fighters. Characters also swap, and only until either fighter has played; after that, past results would show the wrong character.
-- Taking another team's item gives that team the replaced one. Teams keep four home stages and two items.
+- Teams can have any number of items, including none, and one or more home stages. Ryan asked for this on December 19, 2026; new seasons still start with two items and four stages. A team that loses an item gets one that was given up, if there is one.
 - Handicaps go in quarter steps, matching the 0.25 home boost.
 - Cancelling a match refunds its open predictions. Replaying keeps the old games on record but stops counting them.
 - History shows who changed what, with old and new values. Undo goes through the same checks and is refused if the value changed again later.

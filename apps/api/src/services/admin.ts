@@ -17,7 +17,6 @@ export const RULE_LIMITS = {
   stocks: [1, 99], timerMinutes: [1, 99], baseHandicap: [1, 9], homeHandicap: [0, 8], chemistrySets: [0, 50],
   bestOf: [1, 3, 5, 7], itemFrequency: ['off', 'very_low', 'low', 'medium', 'high', 'very_high'],
 } as const;
-const HOME_STAGES = 4;
 
 /** One edit at a time per season. lockSettings waits for this too, so a match never locks on half an edit. */
 async function openSeason(db: Db, seasonId: string) {
@@ -157,7 +156,8 @@ async function endRow(db: Db, table: 'home_stage_pool_entries' | 'item_ownership
 export async function setStages(db: Db, by: Editor, id: string, stageIds: unknown) {
   const { season } = await teamOf(db, id);
   const week = await editWeek(db, season.id);
-  if (!ids(stageIds) || stageIds.length !== HOME_STAGES) throw new HttpError(400, 'bad_stages');
+  // A team always has somewhere to host. Beyond that, any number of stages works.
+  if (!ids(stageIds) || !stageIds.length) throw new HttpError(400, 'bad_stages');
   const ok = await many(db, 'select id from stages where id = any($1) and game_id = $2 and internal_id is not null', [stageIds, season.game_id]);
   if (ok.length !== stageIds.length) throw new HttpError(400, 'bad_stages');
   const now = await many(db, 'select * from home_stage_pool_entries where cpu_team_id = $1 and to_week is null order by stage_id', [id]);
@@ -170,22 +170,32 @@ export async function setStages(db: Db, by: Editor, id: string, stageIds: unknow
 }
 
 /** Each item belongs to one team. Taking another team's item gives them the one it replaces. */
-export async function setItems(db: Db, by: Editor, id: string, itemIds: unknown) {
+type ItemMove = { item: string; from: string | null; to: string | null };
+
+/** Hands each item to its new team. null means no team has it. Refuses if an item has moved since `from` was read. */
+async function moveItems(db: Db, seasonId: string, moves: ItemMove[], week: number) {
+  const owners = new Map((await many(db, 'select id, item_id, cpu_team_id from item_ownerships where season_id = $1 and to_week is null', [seasonId])).map(r => [r.item_id, r]));
+  if (moves.some(m => (owners.get(m.item)?.cpu_team_id ?? null) !== m.from)) throw new HttpError(409, 'changed_since');
+  for (const m of moves) {
+    if (m.from) await endRow(db, 'item_ownerships', owners.get(m.item)!.id, week);
+    if (m.to) await db.query('insert into item_ownerships (season_id, item_id, cpu_team_id, from_week) values ($1,$2,$3,$4)', [seasonId, m.item, m.to, week]);
+  }
+}
+
+/** Sets a team's items, as many as wanted. A team that loses one gets one that was given up, while there are any. `undoing` puts back exactly what a change moved. */
+export async function setItems(db: Db, by: Editor, id: string, itemIds: unknown, undoing?: ItemMove[]) {
   const { season } = await teamOf(db, id);
   const week = await editWeek(db, season.id);
-  const now = await many(db, 'select * from item_ownerships where cpu_team_id = $1 and to_week is null order by item_id', [id]);
-  if (!ids(itemIds) || itemIds.length !== now.length) throw new HttpError(400, 'bad_items');
+  if (!ids(itemIds)) throw new HttpError(400, 'bad_items');
   const ok = await many(db, 'select id from items where id = any($1) and game_id = $2 and internal_id is not null', [itemIds, season.game_id]);
   if (ok.length !== itemIds.length) throw new HttpError(400, 'bad_items');
-  const out = now.filter(r => !itemIds.includes(r.item_id)), incoming = itemIds.filter(x => !now.some(r => r.item_id === x));
-  const give = (item: string, team: string) => db.query('insert into item_ownerships (season_id, item_id, cpu_team_id, from_week) values ($1,$2,$3,$4)', [season.id, item, team, week]);
-  for (const [i, item] of incoming.entries()) {
-    const owner = await maybe(db, 'select * from item_ownerships where season_id = $1 and item_id = $2 and to_week is null', [season.id, item]);
-    await endRow(db, 'item_ownerships', out[i]!.id, week);
-    if (owner) { await endRow(db, 'item_ownerships', owner.id, week); await give(out[i]!.item_id, owner.cpu_team_id); }
-    await give(item, id);
-  }
-  return record(db, by, season.id, 'team.items', 'cpu_teams', id, { itemIds: now.map(r => r.item_id) }, { itemIds: [...itemIds].sort() });
+  const owners = await many(db, 'select item_id, cpu_team_id from item_ownerships where season_id = $1 and to_week is null order by item_id', [season.id]);
+  const now: string[] = owners.filter(r => r.cpu_team_id === id).map(r => r.item_id);
+  const taken: ItemMove[] = itemIds.filter(x => !now.includes(x)).map(item => ({ item, from: owners.find(r => r.item_id === item)?.cpu_team_id ?? null, to: id }));
+  const losers = taken.flatMap(m => m.from ?? []);
+  const moves = undoing?.map(m => ({ item: m.item, from: m.to, to: m.from })) ?? [...taken, ...now.filter(x => !itemIds.includes(x)).map((item, i) => ({ item, from: id, to: losers[i] ?? null }))];
+  await moveItems(db, season.id, moves, week);
+  return record(db, by, season.id, 'team.items', 'cpu_teams', id, { itemIds: now, moves }, { itemIds: [...itemIds].sort() });
 }
 
 // Game rules --------------------------------------------------------------------
@@ -401,7 +411,7 @@ export async function undo(db: Db, by: Editor, changeId: unknown) {
       done = await setStages(db, by, id, c.before.stageIds); break;
     case 'team.items':
       still({ itemIds: await rows('select item_id id from item_ownerships where cpu_team_id = $1 and to_week is null order by item_id') });
-      done = await setItems(db, by, id, c.before.itemIds); break;
+      done = await setItems(db, by, id, c.before.itemIds, c.before.moves); break;
     case 'season.rules':
       still(rulesOf((await one(db, 'select config from seasons where id = $1', [id])).config));
       done = await setRules(db, by, id, c.before); break;
@@ -436,7 +446,7 @@ export async function editorView(db: Db, seasonId: string) {
     from cpu_teams t where t.season_id = $1 order by t.name`, [seasonId]);
   return {
     season: { id: season.id, name: season.name, number: season.number, phase: season.phase },
-    rules: rulesOf(season.config), limits: { ...RULE_LIMITS, level: [game.level_min, game.level_max], homeStages: HOME_STAGES },
+    rules: rulesOf(season.config), limits: { ...RULE_LIMITS, level: [game.level_min, game.level_max], homeStages: 1 },
     lockMinutes: season.config.gameDayVote.closesMinutesBefore,
     characters: await catalog('characters', 'and cpu_allowed'), stages: await catalog('stages', 'and internal_id is not null'), items: await catalog('items', 'and internal_id is not null'),
     divisions: await many(db, `select d.id, d.name, c.name conference from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]),

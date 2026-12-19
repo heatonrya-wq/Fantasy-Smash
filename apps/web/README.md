@@ -95,7 +95,7 @@ They show public leagues only: standings, weekly matchups, the draft board and e
 
 ## Admin pages
 
-`/admin` edits fighters, teams, game rules and the schedule, and shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
+`/admin` edits fighters, teams, game rules and the schedule, and shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Teams can have any number of items and one or more home stages. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
 
 ## API gaps
 
