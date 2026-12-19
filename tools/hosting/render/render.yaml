@@ -16,6 +16,12 @@ services:
         value: "0"
       - key: WORKER
         value: "0"
+      - key: WEB_ORIGINS
+        value: https://fantasy-smash-web-staging.onrender.com
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: CLERK_SECRET_KEY # typed in by hand on Render
+        sync: false
   - name: fantasy-smash-web-staging
     type: web
     runtime: docker
@@ -28,6 +34,10 @@ services:
         value: https://fantasy-smash-api-staging.onrender.com
       - key: API_TIMEOUT_MS
         value: "80000"
+      - key: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY # typed in by hand on Render
+        sync: false
+      - key: CLERK_SECRET_KEY # typed in by hand on Render
+        sync: false
 databases:
   - name: fantasy-smash-staging-db
     plan: free

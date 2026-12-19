@@ -264,3 +264,9 @@ Left to do:
 Ryan then approved running the website on Render's free plan too, so that it doesn't depend on a PC. It is in the same `render.yaml`, so the push above creates it. The website image passed all 9 page tests on mid-season data under Render's 512 MB memory limit. Against the live Render API, 10 page addresses loaded, and an unknown fighter gave a 404.
 
 Ryan pushed the staging commits on December 19, 2026, and Render deployed both services from `566361c`. The website is live at https://fantasy-smash-web-staging.onrender.com. Ten live page addresses loaded and an unknown fighter gave a 404. The live API refused signed-out, test-only, made-up-token and admin requests. The demo season stopped after opening night with 2 of 156 sets played, while the header follows the calendar and says Week 5.
+
+## Real sign-in and admins, December 19, 2026
+
+Ryan signed up on the local copy with real Clerk keys through Google. The account was created with a verified email, and it now has the admin role there. Ryan also wants a friend to be an admin. Both need to sign up on the Render website once sign-in is on there, because the local copy has its own database.
+
+Still to check before B.7 is done: saving a profile and picture with a real account, and the admin role on the Render website.

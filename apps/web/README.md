@@ -44,7 +44,7 @@ Local validation used the built Worker and the regular-season API on port 3301. 
 
 The staging API runs at https://fantasy-smash-api-staging.onrender.com on Render's free plan, with a free PostgreSQL 16 database and demo data. Render deploys every push to the private repository `heatonrya-wq/fantasy-smash-render-staging`. To update it from a commit in this repository, run `bash tools/hosting/render/sync.sh <staging repository>` (local copy: `.sites-publish/render-api-source`), then push that repository.
 
-- `render.yaml` also defines the website, `fantasy-smash-web-staging`, built from `apps/web/Dockerfile`. Anyone with its address can open it. Sign-in is off there until it is built with a Clerk key.
+- `render.yaml` also defines the website, `fantasy-smash-web-staging`, built from `apps/web/Dockerfile`. Anyone with its address can open it. Sign-in needs `CLERK_SECRET_KEY` on both services and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` on the website, typed into Render by hand. Set the API's key first, and rebuild the website after adding its keys. Render makes up the API's `ADMIN_TOKEN`.
 - Free services sleep when idle, so the first page after a quiet spell can take a minute or more. The website waits up to 80 seconds for the API (`API_TIMEOUT_MS`).
 - The free database expires on January 18, 2027.
 - The worker is off, so nothing in the demo season moves.
