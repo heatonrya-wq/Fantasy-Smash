@@ -258,7 +258,9 @@ The updated staging image was built and started twice on a throwaway PostgreSQL 
 
 Left to do:
 
-1. Push the prepared staging commits (`.sites-publish/render-api-source`), which needs a GitHub sign-in. Render then deploys them.
+1. ~~Push the prepared staging commits.~~ Done, see below.
 2. Set the staging Site's `API_URL` to the Render address and publish the current Worker build. This needs the Sites tools in ChatGPT. Until then the Site depends on the tunnel and API on Ryan's PC, so keep both running.
 
-Ryan then approved running the website on Render's free plan too, so that it doesn't depend on a PC. It is in the same `render.yaml`, so the push above creates it. The website image passed all 9 page tests on mid-season data under Render's 512 MB memory limit. Against the live Render API, 10 page addresses loaded, and an unknown fighter gave a 404. It is not live until the push.
+Ryan then approved running the website on Render's free plan too, so that it doesn't depend on a PC. It is in the same `render.yaml`, so the push above creates it. The website image passed all 9 page tests on mid-season data under Render's 512 MB memory limit. Against the live Render API, 10 page addresses loaded, and an unknown fighter gave a 404.
+
+Ryan pushed the staging commits on December 19, 2026, and Render deployed both services from `566361c`. The website is live at https://fantasy-smash-web-staging.onrender.com. Ten live page addresses loaded and an unknown fighter gave a 404. The live API refused signed-out, test-only, made-up-token and admin requests. The demo season stopped after opening night with 2 of 156 sets played, while the header follows the calendar and says Week 5.
