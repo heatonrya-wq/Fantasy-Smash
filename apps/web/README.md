@@ -40,6 +40,14 @@ For a hosted staging deployment, configure the staging Site's runtime `API_URL` 
 
 Local validation used the built Worker and the regular-season API on port 3301. All eight page routes rendered, the standings included all 13 API teams, CSS loaded, a React Server Components navigation request returned its component payload, and an invalid fighter returned HTTP 404. The Sites packager accepted the Worker and static assets using a local test manifest.
 
+### Render staging API
+
+The staging API runs at https://fantasy-smash-api-staging.onrender.com on Render's free plan, with a free PostgreSQL 16 database and demo data. Render deploys every push to the private repository `heatonrya-wq/fantasy-smash-render-staging`. To update it from a commit in this repository, run `bash tools/hosting/render/sync.sh <staging repository>` (local copy: `.sites-publish/render-api-source`), then push that repository.
+
+- The free service sleeps when idle, so the first page after a quiet spell can fail while it wakes.
+- The free database expires on January 18, 2027.
+- The worker is off, so nothing in the demo season moves.
+
 ### Hosted staging and permanent API
 
 The owner-only staging Site is https://fantasy-smash-staging.oakounce128.chatgpt.site. The preview uses a temporary Cloudflare Quick Tunnel to the seeded demo API. The tunnel points to `tools/hosting/read-only-api.mjs`, a loopback relay that accepts the GET routes the frontend needs and forwards no caller credentials. The temporary URL changes when the tunnel restarts. Set the new `API_URL` in Sites and redeploy the staging version after a restart.

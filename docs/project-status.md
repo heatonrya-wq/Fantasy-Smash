@@ -247,3 +247,16 @@ Ryan chose Clerk and asked for an admin account in the plan. The API checks Cler
 Evidence: `apps/api/test/accounts.e2e.test.ts` runs Clerk's own token check against throwaway keys, with only the profile lookup faked. The profile form, the unverified and signed-out views and a private league were also checked on the running site the same way.
 
 B.7 stays open until a real sign-up, sign-in and profile picture have been tested with Ryan's Clerk keys, and Ryan's account has the admin role.
+
+## Render staging API, December 19, 2026
+
+Ryan asked this agent to take over the deployment. The other agent had already put a staging API and database on Render's free plan, from code before B.8. It answers health and season requests, and refuses admin and test-only sign-in requests. The Render settings and start script are now in `tools/hosting/render`.
+
+The current Worker build was run locally against the Render API. The menu, standings, schedule, playoffs, fighters, a fighter, a finished set and leagues all loaded, and an unknown fighter gave a 404. The Worker build passes with the sign-in code included and no Clerk keys.
+
+The updated staging image was built and started twice on a throwaway PostgreSQL 16 database, once empty and once as a restart. Both times it served 13 teams from one season and refused signed-out, test-only and admin requests.
+
+Left to do:
+
+1. Push the prepared staging commit (`.sites-publish/render-api-source`), which needs a GitHub sign-in. Render then deploys it.
+2. Set the staging Site's `API_URL` to the Render address and publish the current Worker build. This needs the Sites tools in ChatGPT. Until then the Site depends on the tunnel and API on Ryan's PC, so keep both running.
