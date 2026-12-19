@@ -273,7 +273,7 @@ def main():
     run.add_argument('--no-graphics', action='store_true')
     run.add_argument('--keep-replays', action='store_true')
     run.add_argument('--limit', type=int, help='Stop after this many games for each worker')
-    run.add_argument('--workers', type=int, default=1, help='Emulators to run at once. Two suits a PC in use')
+    run.add_argument('--workers', type=int, default=1, help='Emulators to run at once. Keep this at 1 on a PC in use')
     commands.add_parser('report').add_argument('folders', nargs='+', type=Path)
     commands.add_parser('effects').add_argument('folders', nargs='+', type=Path)
     commands.add_parser('season').add_argument('games', type=Path)
