@@ -28,7 +28,15 @@ Use the port of a local API that serves season data. The preview listens on port
 
 For a hosted staging deployment, configure the staging Site's runtime `API_URL` with a reachable HTTPS base URL for the Fastify API. The frontend sends the data requests from its Worker. Keep the API and PostgreSQL on their own host. The staging deployment needs its own Sites project ID and hosting manifest, and should package the web build from `apps/web/dist`. Use the Sites workflow from a deployment checkout scoped to the frontend. The local preview URL and the prototype Site's project ID are separate from staging.
 
-Local validation used the built Worker and the regular-season API on port 3301. All eight page routes rendered, the standings included all 13 API teams, CSS loaded, a React Server Components navigation request returned its component payload, and an invalid fighter returned HTTP 404. The Sites packager accepted the Worker and static assets using a local test manifest. Hosted staging is pending an HTTPS API endpoint.
+Local validation used the built Worker and the regular-season API on port 3301. All eight page routes rendered, the standings included all 13 API teams, CSS loaded, a React Server Components navigation request returned its component payload, and an invalid fighter returned HTTP 404. The Sites packager accepted the Worker and static assets using a local test manifest.
+
+### Hosted staging and permanent API
+
+The owner-only staging Site is https://fantasy-smash-staging.oakounce128.chatgpt.site. The preview uses a temporary Cloudflare Quick Tunnel to the seeded demo API. The tunnel points to `tools/hosting/read-only-api.mjs`, a loopback relay that accepts the GET routes the frontend needs and forwards no caller credentials. The temporary URL changes when the tunnel restarts. Set the new `API_URL` in Sites and redeploy the staging version after a restart.
+
+For a permanent deployment, build the API from the repository root with `docker build -f apps/api/Dockerfile .`. Run the image on a persistent host with private PostgreSQL. Inject `DATABASE_URL` through that host's secret manager. The image applies migrations at startup and starts with development authentication and the worker disabled. With the worker off, scheduled drafts, pick timers, votes and weekly results don't run, so set `WORKER=1` on one instance for a live season. Local Compose explicitly enables both for development. Use a fresh staging database and seed it once with `node --import tsx src/seed/index.ts` inside the API image. Enable HTTPS and expose the required public read routes. Keep database and runner/admin access private.
+
+Set the staging Site's `API_URL` to the durable HTTPS origin and redeploy. Verify the API's `/health` and the hosted standings, fighter, result and league pages before changing the existing public Site.
 
 For simulated data, run `npm run db:seed -- --until <time>` against an empty database. For a finished season, seed until `2027-03-01T12:00:00Z` and pin the API's clock to the same time with `POST /admin/clock`. Set `WORKER=0` so the API doesn't advance the season by itself.
 
