@@ -15,6 +15,7 @@ export interface SeasonConfig {
   bestOfPlayoff: number;
   itemFrequencyDefault: 'low' | 'medium' | 'high';
   baseHandicap: number;
+  homeHandicap: number;
   chemistry: { halfAtSets: number; fullAtSets: number; penaltySets: number };
   gameDayVote: { opensMinutesBefore: number; closesMinutesBefore: number };
   playoffTeams: number;
@@ -26,7 +27,8 @@ export interface SeasonConfig {
 export const DEFAULT_CONFIG: SeasonConfig = {
   levelRange: [5, 9], format: 'doubles', stocks: 4, timerMinutes: 8, teamAttack: true,
   bestOfRegular: 3, bestOfPlayoff: 5, itemFrequencyDefault: 'medium',
-  baseHandicap: 5, // placeholder: confirm Melee handicap behaviour in the runner proof
+  baseHandicap: 5, // Melee's neutral step. Each step up deals about 15% more knockback and takes about 13% less
+  homeHandicap: 1, // extra steps for the team hosting the game
   chemistry: { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 },
   gameDayVote: { opensMinutesBefore: 15, closesMinutesBefore: 2 },
   playoffTeams: 6, wildcardsPerConference: 1, slotTimesEt: ['19:00', '19:45', '20:30'],

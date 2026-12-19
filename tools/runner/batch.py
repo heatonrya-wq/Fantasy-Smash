@@ -3,14 +3,18 @@
   batch.py plan   --experiment levels:9v5 --blocks 200 --out plan.json
   batch.py run    --plan plan.json --folder <folder> --emulator ... --image ... --speed 0 --no-graphics
   batch.py report <folder> [<folder> ...]
+  batch.py effects <folder> [<folder> ...]
   batch.py season <games.jsonl>      home side and level effects in games the league runner played
 
 Games come in blocks of two: the same teams, ports, stage and items, with the advantage given to
 one team and then to the other. Fighter strength and start positions therefore cancel out.
+The experiment "random" draws every setting at random instead, one game at a time. The effects command then
+estimates what each setting is worth from those games.
 Run the same command again to resume. Finished games are kept.
 """
 
 import argparse
+import concurrent.futures
 import json
 import math
 import os
@@ -45,21 +49,36 @@ def sides(experiment):
     raise ValueError(f'Unknown experiment {experiment}')
 
 
+def random_game(rand):
+    """Any fighters, levels, handicaps, stage and item frequency, with two items for each team."""
+    items = rand.sample(ITEMS, 4)
+    handicaps = [BASE_HANDICAP + rand.randint(0, 2) for _ in range(2)]
+    return {'fighters': [{'character': character, 'team': index // 2, 'level': rand.randint(5, 9), 'handicap': handicaps[index // 2]}
+                         for index, character in enumerate(rand.sample(CHARACTERS, 4))],
+            'stage': rand.choice(STAGES), 'items': items, 'item_owners': {str(item): index // 2 for index, item in enumerate(items)},
+            'item_frequency': rand.choice(['low', 'medium', 'high']), 'stocks': 4, 'minutes': 8, 'team_attack': True}
+
+
 def make_plan(experiments, blocks, seed):
     """Interleave the experiments, so a batch stopped early still covers all of them evenly."""
     rand = random.Random(seed)
-    draw = {name: sides(name) for name in experiments}
+    draw = {name: sides(name) for name in experiments if name != 'random'}
     games = []
     for block in range(blocks):
         for name in experiments:
+            if name == 'random':
+                games += [{'id': f'{name}/{block}/{number}', 'experiment': name, 'block': block, 'favored': None, 'match': random_game(rand)}
+                          for number in (0, 1)]
+                continue
             characters = rand.sample(CHARACTERS, 4)
-            stage, items = rand.choice(STAGES), rand.sample(ITEMS, 2)
+            stage, items = rand.choice(STAGES), rand.sample(ITEMS, 4)
+            owners = {str(item): index // 2 for index, item in enumerate(items)}
             strong, weak = draw[name](rand)
             for favored in (0, 1):
                 fighters = [{'character': character, 'team': index // 2, 'level': (strong if index // 2 == favored else weak)[0],
                              'handicap': (strong if index // 2 == favored else weak)[1]} for index, character in enumerate(characters)]
                 games.append({'id': f'{name}/{block}/{favored}', 'experiment': name, 'block': block, 'favored': favored,
-                              'match': {'fighters': fighters, 'stage': stage, 'items': items, 'item_frequency': 'medium', 'stocks': 4,
+                              'match': {'fighters': fighters, 'stage': stage, 'items': items, 'item_owners': owners, 'item_frequency': 'medium', 'stocks': 4,
                                         'minutes': 8, 'team_attack': True}})
     return {'seed': seed, 'blocks': blocks, 'games': games}
 
@@ -75,18 +94,25 @@ def read_results(path):
     return results
 
 
-def run_batch(plan, folder, adapter, keep_replays=False, limit=None):
+def folder_results(folder):
+    """Results from every worker."""
+    return [result for path in sorted(Path(folder).glob('results-*.jsonl')) for result in read_results(path)]
+
+
+def run_batch(plan, folder, adapter, keep_replays=False, limit=None, worker=0, workers=1):
     folder.mkdir(parents=True, exist_ok=True)
     saved = folder / 'plan.json'
     if saved.exists() and json.loads(saved.read_text()) != plan:
         raise ValueError(f'{folder} already holds a different batch')
-    saved.write_text(json.dumps(plan))
-    path = folder / 'results.jsonl'
+    if not saved.exists():
+        saved.write_text(json.dumps(plan))
+    path = folder / f'results-{worker}.jsonl'
     if path.exists() and not path.read_bytes().endswith(b'\n'):
         with path.open('a') as log:
             log.write('\n')
-    done = {result['id'] for result in read_results(path)}
-    for game in [game for game in plan['games'] if game['id'] not in done][:limit]:
+    done = {result['id'] for result in folder_results(folder)}
+    mine = [game for game in plan['games'][worker::workers] if game['id'] not in done]
+    for game in mine[:limit]:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             settings = {**game['match'], 'delay_frames': secrets.randbelow(180), 'seed': secrets.randbits(32)}
             replays = folder / 'replays' / secrets.token_hex(6)
@@ -136,8 +162,10 @@ def summarize(folders):
     blocks, ports = {}, []
     for number, folder in enumerate(folders):
         games = {game['id']: game for game in json.loads((Path(folder) / 'plan.json').read_text())['games']}
-        for result in read_results(Path(folder) / 'results.jsonl'):
+        for result in folder_results(folder):
             game = games[result['id']]
+            if game['favored'] is None:
+                continue
             blocks.setdefault(game['experiment'], {}).setdefault((number, game['block']), []).append(result['winner'] == game['favored'])
             ports.append(result['winner'] == 0)
     rows = []
@@ -164,6 +192,37 @@ def fit(rows, outcomes, ridge=0.01):
     return beta, np.sqrt(np.diag(np.linalg.inv(information)))
 
 
+def setting_effects(folders):
+    """What each setting is worth to the team that has it, in log-odds, from games with random settings."""
+    games, winners = [], []
+    for folder in folders:
+        plan = {game['id']: game for game in json.loads((Path(folder) / 'plan.json').read_text())['games']}
+        for result in folder_results(folder):
+            game = plan[result['id']]
+            if game['experiment'] == 'random':
+                games.append(game['match'])
+                winners.append(result['winner'] == 0)
+    names = ['ports 1-2', 'level (per step, both fighters)', 'handicap (per step)']
+    names += [f'fighter {character}' for character in CHARACTERS] + [f'item {item}' for item in ITEMS]
+    index = {name: position for position, name in enumerate(names)}
+    rows = []
+    for match in games:
+        row = [0.0] * len(names)
+        row[0] = 1
+        for fighter in match['fighters']:
+            side = 1 if fighter['team'] == 0 else -1
+            row[1] += side * fighter['level'] / 2
+            row[2] += side * fighter['handicap'] / 2
+            row[index[f'fighter {fighter["character"]}']] += side
+        for item, team in match['item_owners'].items():
+            row[index[f'item {item}']] += 1 if team == 0 else -1
+        rows.append(row)
+    if not rows:
+        return 0, []
+    beta, error = fit(rows, winners, ridge=1)
+    return len(rows), [(name, float(value), float(spread)) for name, value, spread in zip(names, beta, error)]
+
+
 def season_effects(entries):
     """Home side and level effects in league games. The home team always has ports 1 and 2."""
     previous, games = {}, []
@@ -178,6 +237,18 @@ def season_effects(entries):
     sets = [score[0] > score[1] for score in previous.values() if max(score) >= 2]
     return {'games': len(games), 'home_game_rate': interval([game['home_win'] for game in games]), 'sets': len(sets),
             'home_set_rate': interval(sets) if sets else None, 'home': (beta[0], error[0]), 'level': (beta[1], error[1])}
+
+
+def run_worker(args, worker):
+    """Play one worker's share of the batch on its own emulator. Returns what stopped it, if anything."""
+    adapter = build_adapter(args, worker)
+    try:
+        adapter.launch()
+        run_batch(json.loads(args.plan.read_text()), args.folder.resolve(), adapter, args.keep_replays, args.limit, worker, args.workers)
+    except (GameFailed, ValueError) as error:
+        return f'worker {worker}: {error}'
+    finally:
+        adapter.close()
 
 
 def percent(pair):
@@ -201,22 +272,23 @@ def main():
     run.add_argument('--speed', type=float, default=1)
     run.add_argument('--no-graphics', action='store_true')
     run.add_argument('--keep-replays', action='store_true')
-    run.add_argument('--limit', type=int, help='Stop after this many games')
+    run.add_argument('--limit', type=int, help='Stop after this many games for each worker')
+    run.add_argument('--workers', type=int, default=1, help='Emulators to run at once. Two suits a PC in use')
     commands.add_parser('report').add_argument('folders', nargs='+', type=Path)
+    commands.add_parser('effects').add_argument('folders', nargs='+', type=Path)
     commands.add_parser('season').add_argument('games', type=Path)
     args = parser.parse_args()
 
     if args.command == 'plan':
         args.out.write_text(json.dumps(make_plan(args.experiment, args.blocks, args.seed)))
     elif args.command == 'run':
-        adapter = build_adapter(args)
-        adapter.launch()
-        try:
-            run_batch(json.loads(args.plan.read_text()), args.folder.resolve(), adapter, args.keep_replays, args.limit)
-        except (GameFailed, ValueError) as error:
-            parser.exit(1, f'Batch stopped: {error}\n')
-        finally:
-            adapter.close()
+        if args.workers == 1:
+            problems = [run_worker(args, 0)]
+        else:
+            with concurrent.futures.ProcessPoolExecutor(args.workers) as pool:
+                problems = list(pool.map(run_worker, [args] * args.workers, range(args.workers)))
+        if any(problems):
+            parser.exit(1, f'Batch stopped: {[problem for problem in problems if problem]}\n')
     elif args.command == 'report':
         rows, ports = summarize(args.folders)
         for row in rows:
@@ -225,6 +297,11 @@ def main():
                   f'about {best_of_three(rate):.0%} of best-of-3 sets, so the underdog wins about {1 - best_of_three(rate):.0%}')
         if ports:
             print(f'Ports 1-2 win {percent(ports)} of games')
+    elif args.command == 'effects':
+        count, effects = setting_effects(args.folders)
+        print(f'{count} games. Log-odds of winning for the team with the setting; 0.1 is about 2.5 points of win rate')
+        for name, value, error in sorted(effects, key=lambda effect: -effect[1]):
+            print(f'{name:34} {value:+.2f} +/- {1.96 * error:.2f}{"  *" if abs(value) > 1.96 * error else ""}')
     else:
         found = season_effects(read_results(args.games))
         print(f'{found["games"]} games: home wins {percent(found["home_game_rate"])}')

@@ -14,6 +14,22 @@ API_URL=http://127.0.0.1:3000 npm -w apps/web run start
 
 `API_URL` defaults to `http://127.0.0.1:3000`. On Node 20 the API needs `NODE_OPTIONS=--experimental-detect-module`.
 
+## ChatGPT Sites build
+
+Use Node 22.19 or later to install dependencies and build the Worker. The existing Next.js commands above still serve the regular development build.
+
+```bash
+npm ci
+npm -w apps/web run build:sites
+npm -w apps/web run preview:sites -- --var API_URL:http://127.0.0.1:3301
+```
+
+Use the port of a local API that serves season data. The preview listens on port 3490. The Worker build uses the existing app routes and server-side API client.
+
+For a hosted staging deployment, configure the staging Site's runtime `API_URL` with a reachable HTTPS base URL for the Fastify API. The frontend sends the data requests from its Worker. Keep the API and PostgreSQL on their own host. The staging deployment needs its own Sites project ID and hosting manifest, and should package the web build from `apps/web/dist`. Use the Sites workflow from a deployment checkout scoped to the frontend. The local preview URL and the prototype Site's project ID are separate from staging.
+
+Local validation used the built Worker and the regular-season API on port 3301. All eight page routes rendered, the standings included all 13 API teams, CSS loaded, a React Server Components navigation request returned its component payload, and an invalid fighter returned HTTP 404. The Sites packager accepted the Worker and static assets using a local test manifest. Hosted staging is pending an HTTPS API endpoint.
+
 For simulated data, run `npm run db:seed -- --until <time>` against an empty database. For a finished season, seed until `2027-03-01T12:00:00Z` and pin the API's clock to the same time with `POST /admin/clock`. Set `WORKER=0` so the API doesn't advance the season by itself.
 
 ## Test it

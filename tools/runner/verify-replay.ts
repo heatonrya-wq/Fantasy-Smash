@@ -10,6 +10,8 @@ const ITEMS = ['capsule', 'box', 'barrel', 'egg', 'party-ball', 'barrel-cannon',
   'super-scope', 'star-rod', 'lip-s-stick', 'fan', 'fire-flower', 'super-mushroom', 'poison-mushroom', 'hammer', 'warp-star', 'screw-attack',
   'bunny-hood', 'metal-box', 'cloaking-device', 'poke-ball'];
 const FREQUENCY: Record<string, number> = { off: 255, very_low: 0, low: 1, medium: 2, high: 3, very_high: 4 };
+// Knockback dealt and taken at handicaps 1 to 9, from the game's own table.
+const RATIOS = [[0.35, 2.857], [0.4, 2.5], [0.46, 2.174], [0.53, 1.887], [0.61, 1.639], [0.7, 1.429], [0.8, 1.25], [0.93, 1.075], [1.07, 0.935]];
 const CHANSEY = 186; // this Pokémon lays eggs, so they can appear without the egg switch
 const ZELDA = 19, SHEIK = 7; // internal IDs, used in frame data
 
@@ -48,16 +50,22 @@ want.fighters.forEach((fighter: any, i: number) => {
   check(`P${i + 1} team`, p?.teamId, fighter.team);
   check(`P${i + 1} stocks`, p?.startStocks, want.stocks ?? 4);
   check(`P${i + 1} handicap`, block[at + 8], fighter.handicap ?? 9);
+  const [dealt, taken] = RATIOS[(fighter.handicap ?? 9) - 1]!;
+  check(`P${i + 1} knockback dealt`, Math.round(block.readFloatBE(at + 0x18) * 1000) / 1000, dealt);
+  check(`P${i + 1} knockback taken`, Math.round(block.readFloatBE(at + 0x1c) * 1000) / 1000, taken);
 });
 
 const frames = Object.values(game.getFrames());
 const spawned = new Map<number, number>();
+const users: Record<string, number[]> = {}; // item -> ports that held or used it
 let transforms = 0;
 let chansey = false;
 const form = new Map<number, number>();
 for (const frame of frames) {
   for (const item of (frame as any).items ?? []) {
     if (item.typeId < ITEMS.length) spawned.set(item.spawnId, item.typeId);
+    const name = ITEMS[item.typeId];
+    if (name && item.owner >= 0 && item.owner < 4 && !(users[name] ??= []).includes(item.owner)) users[name].push(item.owner);
     if (item.typeId === CHANSEY) chansey = true;
   }
   for (const [index, player] of Object.entries((frame as any).players ?? {}) as any) {
@@ -76,7 +84,11 @@ const items: Record<string, number> = {};
 for (const type of spawned.values()) items[ITEMS[type]!] = (items[ITEMS[type]!] ?? 0) + 1;
 for (const item of Object.keys(items)) if (!(want.items ?? []).includes(item) && !(item === 'egg' && chansey)) failures.push(`unexpected item spawned: ${item}`);
 
-const report: Record<string, unknown> = { seed: settings.randomSeed, frames: frames.length, itemsSpawned: items, transforms };
+for (const [item, team] of Object.entries(want.item_owners ?? {})) {
+  for (const port of users[item] ?? []) if (want.fighters[port].team !== team) failures.push(`${item} belongs to team ${team}, but P${port + 1} used it`);
+}
+
+const report: Record<string, unknown> = { seed: settings.randomSeed, frames: frames.length, itemsSpawned: items, itemUsers: users, transforms };
 if (game.getGameEnd()) {
   const parsed = parseReplay(replayPath);
   check('winner found', parsed.winnerTeam !== null, true);

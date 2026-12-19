@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { gameHandicap, hostOf } from '../src/services/matches.js';
 import { MELEE_CHARACTERS, MELEE_HOME_STAGES, MELEE_STAGES, homeStages } from '../src/seed/catalog.js';
 import assert from 'node:assert/strict';
 import { gamePoints, setPoints, type StatLine } from '../src/domain/scoring.js';
@@ -180,4 +181,10 @@ test('themed home stages: any pairing gets four different stages and no stage go
     assert.equal(new Set(pool).size, 4, `${a} + ${b}`);
     for (const own of [a, b].flatMap(f => MELEE_HOME_STAGES[f].slice(0, 2))) assert.ok(pool.includes(own));
   }
+});
+
+test('the home handicap follows the host of each game', () => {
+  assert.deepEqual([1, 2, 3].map(g => hostOf('regular', g)), ['home', 'home', 'home']);
+  assert.deepEqual([1, 2, 3, 4, 5].map(g => hostOf('playoff', g)), ['home', 'away', 'home', 'away', 'home']);
+  assert.deepEqual([gameHandicap(5, true, 1), gameHandicap(5, false, 1), gameHandicap(9, true, 1)], [6, 5, 9]);
 });

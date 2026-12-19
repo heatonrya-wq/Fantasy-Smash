@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev -p 3400",
     "build": "next build",
+    "build:sites": "vite build",
+    "preview:sites": "wrangler dev --config dist/server/wrangler.json --local --ip 127.0.0.1 --port 3490 --inspector-port 0",
     "start": "next start -p 3400",
     "typecheck": "next typegen && tsc -p .",
     "test": "tsx --test test/pages.test.ts"
@@ -15,12 +17,19 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "1.72.3",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-rsc": "0.5.41",
     "pg": "^8.23.1",
+    "react-server-dom-webpack": "19.3.1",
     "tsx": "^4.23.16",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "vinext": "1.4.9",
+    "vite": "8.4.4",
+    "wrangler": "4.176.0"
   }
 }
