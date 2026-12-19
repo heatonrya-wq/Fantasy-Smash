@@ -71,6 +71,8 @@ export interface ParsedEvent {
   blastZone: 'top' | 'side' | 'bottom' | 'star' | 'other';
   /** Hit the camera on the way out. The blast zone of these is 'star' too. */
   screenKo: boolean;
+  /** Which side, for a knockout off the side. */
+  edge: 'left' | 'right' | null;
   /** Opponents who damaged the victim this stock without getting the KO. */
   assists: number[];
   killer: number | null;
@@ -187,7 +189,7 @@ export function trackGame(settings: Settings) {
         const assists = killer === null || teamKill ? [] : [...t.damageBy].filter(([by, dmg]) => by !== killer && dmg > 0 && teamOf.get(by) !== teamOf.get(p.playerIndex)).map(([by]) => by);
         events.push({
           victim: p.playerIndex, stockNumber: t.stockNumber, frame: f, percent: Math.round(t.maxPercent * 10) / 10,
-          blastZone: zone, screenKo: action >= 6 && action <= 10, assists, ...death,
+          blastZone: zone, screenKo: action >= 6 && action <= 10, edge: action === 1 ? 'left' : action === 2 ? 'right' : null, assists, ...death,
         });
         line.stocks_lost++;
         if (killer === null) line.sds++;

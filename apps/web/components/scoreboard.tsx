@@ -59,7 +59,7 @@ function Side({ team, side, need, where, won, stats, gains }: {
         const s = stats?.fighters.find(x => x.id === f.id), points = s ? s.points : f.points, gain = s && gains[f.id];
         return (
           <div className="live-fighter" key={f.id}>
-            <p><span>{f.name}</span>{points === null ? <b>Lv {f.level}</b> : <b className="live-points">{shown(points)}<small> pts</small></b>}</p>
+            <p><span>{f.name}</span>{points === null ? <b>Lv {f.level}</b> : <b className="live-points"><small>{s ? 'This game' : 'Match'} </small>{shown(points)}</b>}</p>
             {gain && <i className={`live-gain ${gain.points < 0 ? 'down' : 'up'}`} key={gain.n} aria-hidden="true">{signed(gain.points)}</i>}
             {s && <small className={s.stocks ? '' : 'out'}>{s.stocks ? `${s.stocks} ${s.stocks === 1 ? 'stock' : 'stocks'} · ${s.percent}%` : 'Out'}<span>Lv {f.level}</span></small>}
           </div>

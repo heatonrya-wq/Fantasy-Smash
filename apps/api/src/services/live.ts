@@ -35,11 +35,11 @@ export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => Liv
   const side = async (which: 'home' | 'away') => {
     const t = await one(db, 'select id, name, short_name, colors from cpu_teams where id = $1', [s[`${which}_team_id`]]);
     const ids: string[] = locked ? locked[`${which}_fighters`] : (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null', [t.id])).map(m => m.fighter_id);
-    const known = await many(db, `select f.id, f.level, coalesce(to_jsonb(f)->>'nickname', c.name) name from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [ids]);
+    const known = await many(db, `select f.id, f.level, coalesce(to_jsonb(f)->>'nickname', c.name) name, c.slug from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [ids]);
     const items = locked ? await many(db, 'select name from items where id = any($1) order by name', [Object.keys(locked.item_owners).filter(i => locked.item_owners[i] === which)]) : [];
     return {
       id: t.id, name: t.name, shortName: t.short_name, color: t.colors.primary ?? null, games: s[`${which}_games_won`] as number, items: items.map(i => i.name as string),
-      fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { id, points: points.get(id) ?? null, name: f.name as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
+      fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { id, points: points.get(id) ?? null, name: f.name as string, slug: f.slug as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
     };
   };
   const homeWon = s.winner_team_id === s.home_team_id;

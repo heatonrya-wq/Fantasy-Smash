@@ -41,33 +41,57 @@
 .live-gain.up,.pop .up{color:#8dffb0}.live-gain.down,.pop .down{color:#ff9d8a}
 @keyframes live-gain{0%{transform:translate(1.2em,0) scale(1.6)}20%{transform:translate(1.2em,-.2em)}80%{opacity:1}100%{transform:translate(1.2em,-1.4em);opacity:0}}
 
-/* Pop-ups over the game. Nothing else on the page may show, and nothing may be half see-through: a keyed window is either there or not. */
+/* Pop-ups over the game: small, at the edges, clear of the fighters, the clock and the damage numbers. Nothing else on the page may show,
+   and nothing may be half see-through: a keyed window is either there or not. Each one slides in, waits and slides out in a single animation. */
 body:has(.pops){background:none;overflow:hidden}
 body:has(.pops)>*{visibility:hidden}
-.pops{--red:#ff6b6b;--blue:#63a6ff;visibility:visible;position:fixed;inset:0;z-index:60}
-.pops.keyed{background:#010203}
-.pop{position:absolute;left:0;top:15vh;width:133.334vh;max-width:100vw;display:grid;justify-items:center;gap:1vh;text-align:center;animation:pop-in .28s cubic-bezier(.2,1.6,.4,1) both}
-.pop p{margin:0}
-.pop-title{font:italic 900 11vh/1 var(--display);letter-spacing:-.04em;color:var(--pop,#ffda69);transform:skew(-6deg);-webkit-text-stroke:1.4vh #05071c;paint-order:stroke fill}
-.pop-who,.pop-points span,.pop.end li{font:bold 3.8vh/1.25 Arial,sans-serif;-webkit-text-stroke:.9vh #05071c;paint-order:stroke fill}
-.pop-who i{color:var(--light);font-weight:normal}
-.pop-points{display:flex;flex-wrap:wrap;justify-content:center;gap:0 3.5vh}
-.pop-points span{font-size:4.4vh}
-.pop b,.live-games em{background:none} /* the site also uses .red for filled labels */
-.pop b.red{color:var(--red)}.pop b.blue{color:var(--blue)}
-.pop.star{--pop:#ffe45c}.pop.screen{--pop:#7fe3ff}.pop.side{--pop:#ffb04a}.pop.bottom{--pop:#b79bff}.pop.spike{--pop:#ff5fd2}.pop.item{--pop:#7dff9b}.pop.bad{--pop:#ff7a66}
-.pop.star .pop-title{animation:pop-star .7s ease-out both}
-.pop.screen .pop-title{animation:pop-screen .5s cubic-bezier(.2,1.8,.4,1) both}
-.pop.side .pop-title{animation:pop-side .4s cubic-bezier(.2,1.4,.4,1) both}
-.pop.bottom .pop-title,.pop.spike .pop-title{animation:pop-drop .4s cubic-bezier(.3,1.7,.5,1) both}
-.pop.bad .pop-title{animation:pop-shake .5s linear both}
-.pop.end ul{list-style:none;margin:0;padding:0;display:grid;gap:1vh;width:100vh}
-.pop.end li{display:grid;grid-template-columns:1fr auto;gap:0 2vh;text-align:left;font-size:3.2vh}
-.pop.end li span{grid-row:2;font-size:2.5vh;color:var(--light)}.pop.end li em{grid-row:1/3;grid-column:2;align-self:center;font:italic 900 4.6vh/1 var(--display);color:var(--gold)}
-@keyframes pop-in{from{transform:scale(.5)}}
-@keyframes pop-star{from{transform:translateY(20vh) scale(.1) rotate(540deg)}to{transform:skew(-6deg)}}
-@keyframes pop-screen{from{transform:scale(3.2)}to{transform:skew(-6deg)}}
-@keyframes pop-side{from{transform:translateX(-70vh)}to{transform:skew(-6deg)}}
-@keyframes pop-drop{from{transform:translateY(-32vh)}to{transform:skew(-6deg)}}
-@keyframes pop-shake{0%,40%,80%{transform:translateX(-2.5vh)}20%,60%{transform:translateX(2.5vh)}100%{transform:skew(-6deg)}}
-@media(prefers-reduced-motion:reduce){.pop,.pop .pop-title,.live-gain{animation:none}.live-gain{display:none}}
+.pops{--red:#ff6b6b;--blue:#63a6ff;--ink:#12091f;visibility:visible;position:fixed;inset:0 auto 0 0;width:133.334vh;max-width:100vw;z-index:60;overflow:hidden}
+body:has(.pops.keyed){background:#010203}
+.pop{--stay:5.5s;position:absolute;display:flex;align-items:center;gap:1.2vh;animation:var(--stay) both}
+.ko-art{width:13vh;height:13vh;flex:none;overflow:visible}
+.pop p,.pop-end p{margin:0}
+.pop-text{font:bold 2.3vh/1.25 Arial,sans-serif;color:#fff;-webkit-text-stroke:.65vh var(--ink);paint-order:stroke fill;white-space:nowrap}
+.pop-text em{font-style:normal}
+.pop-title{font:italic 900 2.9vh/1.15 var(--display);color:var(--pop,#ffda69);letter-spacing:-.02em}
+.pop b,.pop-end b,.live-games em{background:none} /* the site also uses .red for filled labels */
+.pop b.red,.pop-end b.red{color:var(--red)}.pop b.blue,.pop-end b.blue{color:var(--blue)}
+.is-star{--pop:#ffe45c}.is-rocket{--pop:#ff9aa4}.is-blast{--pop:#ffb04a}.is-pit{--pop:#b79bff}.is-glass{--pop:#8ee6ff}.is-anvil{--pop:#ff8fe0}.is-crate{--pop:#8dffa8}.is-ghost{--pop:#e6e0ff}.is-heart{--pop:#ff86a5}
+.face{width:5vh;height:5vh;box-sizing:content-box;vertical-align:middle;border:.3vh solid var(--side,#fff);border-radius:1.1vh;background:#39456f}
+.face.red{--side:var(--red);background:#5a3350}.face.blue{--side:var(--blue);background:#2d4678}
+.pop-gains{display:flex;gap:1.6vh;margin-top:.5vh!important}.from-right .pop-gains{justify-content:flex-end}
+.pop-gains span{display:flex;align-items:center;gap:.7vh}.pop-gains em{font-size:3vh}
+/* The clock is in the middle at the top, so the top one hangs to its left. */
+.from-top{left:5vh;top:-1.5vh;animation-name:peek-top}.from-top .pop-text{padding-top:2vh}
+.from-left{left:-2.5vh;top:34vh;animation-name:peek-left}
+.from-right{left:calc(min(133.334vh,100vw) + 2.5vh);top:34vh;flex-direction:row-reverse;text-align:right;--out:-100%;animation-name:peek-right}
+.from-bottom{left:calc(min(133.334vh,100vw) / 2 - 15vh);bottom:13vh;animation-name:peek-bottom}
+.from-corner{left:3vh;top:14vh;animation-name:smack}
+.from-right.is-blast .ko-art{transform:scaleX(-1)}
+.from-top .ko-art{transform-origin:50% 0;animation:sway 1.3s ease-in-out infinite alternate}
+.from-left .ko-art,.from-right .ko-art{animation:throb .45s ease-in-out 4 alternate}
+.from-right.is-blast .ko-art{animation-name:throb-back}
+.from-bottom .ko-art{animation:bob .7s ease-in-out infinite alternate}
+.is-ghost .ko-art{animation:bob 1.1s ease-in-out infinite alternate}
+.is-heart .ko-art{animation:shudder .18s linear 8 alternate}
+.twinkle{animation:blink .6s steps(2,jump-none) infinite alternate}.flicker{transform-box:fill-box;transform-origin:50% 0;animation:flame .15s linear infinite alternate}
+@keyframes peek-top{0%,100%{transform:translateY(-120%)}6%{transform:translateY(6%)}9%,92%{transform:none}}
+@keyframes peek-left{0%,100%{transform:translateX(-110%)}5%{transform:translateX(5%)}8%,93%{transform:none}}
+@keyframes peek-right{0%,100%{transform:translateX(10%)}5%{transform:translateX(-105%)}8%,93%{transform:translateX(-100%)}}
+@keyframes peek-bottom{0%,100%{transform:translateY(calc(100% + 14vh))}7%{transform:translateY(-8%)}10%,92%{transform:none}}
+@keyframes smack{0%{transform:scale(0)}3%{transform:scale(1.5)}6%,88%{transform:none}100%{transform:translateY(100vh)}}
+@keyframes sway{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+@keyframes throb{to{transform:scale(1.14) rotate(5deg)}}
+@keyframes throb-back{from{transform:scaleX(-1)}to{transform:scale(-1.14,1.14) rotate(5deg)}}
+@keyframes bob{to{transform:translateY(-9%)}}
+@keyframes shudder{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes blink{from{visibility:visible}to{visibility:hidden}}
+@keyframes flame{to{transform:scaleY(.7)}}
+/* The end of a game, small and out of the way of the winners. */
+.pop-end{position:absolute;left:2.5vh;top:14vh;width:44vh;font:bold 2.4vh/1.25 Arial,sans-serif;color:#fff;-webkit-text-stroke:.65vh var(--ink);paint-order:stroke fill;animation:peek-left 8s both}
+.pop-end>p{font:italic 900 2.9vh/1.2 var(--display);color:var(--gold)}
+.pop-end ul{list-style:none;margin:.6vh 0 0;padding:0;display:grid;gap:.7vh}
+.pop-end .face{width:3.4vh;height:3.4vh;border-radius:.8vh}
+.pop-end li{align-items:center;display:grid;grid-template-columns:1fr auto;gap:0 1.5vh}
+.pop-end li .pop-who{display:flex;align-items:center;gap:1vh}
+.pop-end li span:not(.pop-who){grid-column:1/3;font-size:1.8vh;color:var(--light)}.pop-end em{font:italic 900 2.7vh/1.1 var(--display);color:var(--gold)}
+@media(prefers-reduced-motion:reduce){.ko-art,.ko-art *,.live-gain{animation:none!important}.live-gain{display:none}}

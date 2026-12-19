@@ -11,7 +11,7 @@ type Line = ParsedLine & { stocks?: number; percent?: number };
 export type Gain = { fighterId: string; points: number; reasons: string[] };
 export interface LiveKnockout {
   number: number; victimId: string; killerId: string | null;
-  style: 'star' | 'screen' | 'side' | 'bottom' | 'top' | 'other'; sd: boolean; teamKill: boolean; spike: boolean; item: boolean;
+  style: 'star' | 'screen' | 'side' | 'bottom' | 'top' | 'other'; edge: 'left' | 'right' | null; sd: boolean; teamKill: boolean; spike: boolean; item: boolean;
   gains: Gain[];
 }
 export interface LiveStats {
@@ -42,7 +42,7 @@ export function knockout(e: ParsedEvent, number: number, fighterOf: (player: num
   gain(e.victim, 'stock_lost', w.stock_lost);
   if (e.sd) gain(e.victim, 'sd', w.sd);
   return {
-    number, victimId: fighterOf(e.victim), killerId: e.killer === null ? null : fighterOf(e.killer), style: e.screenKo ? 'screen' : e.blastZone,
+    number, victimId: fighterOf(e.victim), killerId: e.killer === null ? null : fighterOf(e.killer), style: e.screenKo ? 'screen' : e.blastZone, edge: e.edge ?? null,
     sd: e.sd, teamKill: e.teamKill, spike: e.spike, item: e.itemKo, gains: [...gains.values()],
   };
 }
