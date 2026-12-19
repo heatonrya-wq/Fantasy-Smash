@@ -403,3 +403,7 @@ Local worksheets in .runner-local/replay-review-0.3/lines.csv and stocks.csv con
 Ryan accepted the other agent's validation and requested no repeat run. This closes the earlier 0.7 entry. See `docs/balance-testing.md` for the prior speed measurements, nightly schedule and experiment settings. The documented pace is about 60 games per hour, or an estimated 480 in eight hours. No new overnight total was measured during closeout.
 
 The existing batch and nightly tools cover hidden accelerated games, resumable batches, level upsets, home and port effects, handicap steps, stages, items and partner effects. Added `batch.py matchups` for head-to-head records from saved games, grouping both doubles rosters across side and port swaps. No changes to the schedule, emulator or season settings. Tuning belongs to 0.8.
+
+## Step 0.8 pending more data, December 19, 2026
+
+Ryan deferred balance changes. Review sample counts and uncertainty for level 5 vs 9 upsets (20–25%), the quarter-step home boost (+8 percentage points after accounting for ports and stage) and full chemistry (about half a level). Nightly runs cover random settings and the home boost. Check for enough paired levels:9v5 and chemistry:full games separately before choosing adjustments. No settings changed.

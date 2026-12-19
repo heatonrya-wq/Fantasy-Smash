@@ -55,7 +55,7 @@ The machinery everything else stands on. Built and tested before any user-facing
 | ~~0.5~~ | ~~Database~~ | Full migration (add the 10 missing tables to `001_init.sql`); migration runner; Melee catalog seed (26 characters, 29 stages, items, moves) | Nothing | Fresh database migrates and seeds in one command. **Done Dec 18, 2026** |
 | ~~0.6~~ | ~~Season setup~~ | Admin tools: create season, roll levels (5–9), form 13 teams and divisions, assign home pools (2 stages per partner, every stage used) and exactly two items per team, leaving the rest on waivers, import the solver’s schedule | 0.5 | Season 1 can be created end to end from a script, using `generate.py` output. **Done Dec 18, 2026** |
 | ~~0.7~~ | ~~Simulation harness~~ | Headless batch runs faster than real time; aggregates by matchup, level, stage, items and handicap | 0.1, 0.3 | About 500 games run overnight on Ryan’s PC (lowered from thousands of sets on December 19, 2026, with Ryan’s approval); results show upset rate, home advantage and handicap-step effects. **Done Dec 19, 2026** |
-| 0.8 | Balance pass | Tune handicap steps and settings against the targets (Lvl 5 beats Lvl 9 \~20–25%, home +8%, full chemistry ≈ half a level) | 0.7 | Targets met within a few points; numbers written back into the season config |
+| 0.8 | Balance pass **Pending more simulation data** | Tune handicap steps and settings against the targets (Lvl 5 beats Lvl 9 \~20–25%, home +8%, full chemistry ≈ half a level) | 0.7 | Await more paired 5 vs 9, quarter-step home and full-chemistry games. Review uncertainty for all three before tuning. Targets met within a few points and numbers written back into the season config |
 
 ## Base: a playable season
 
