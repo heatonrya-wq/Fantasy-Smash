@@ -2,7 +2,7 @@
 
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { fantasyStandingsRows, lineup, lockedFighters, roster, teamWeekPoints } from './fantasy.js';
-import { computeStandings, oddsForSet, teamChemistry } from './matches.js';
+import { clinches, computeStandings, oddsForSet, teamChemistry } from './matches.js';
 import { liveTally } from './votes.js';
 import { currentWeek } from './season.js';
 
@@ -16,7 +16,8 @@ export async function cpuStandings(db: Db, seasonId: string, now: Date) {
   const w = await currentWeek(db, seasonId, now);
   const rows = await computeStandings(db, seasonId, w.week_number);
   const teams = await many(db, 'select id, name, short_name, colors from cpu_teams where season_id = $1', [seasonId]);
-  return rows.map(r => ({ ...r, ...teams.find(t => t.id === r.id) }));
+  const { clinch } = await clinches(db, seasonId, rows, w.week_number);
+  return rows.map(r => ({ ...r, clinch: clinch.get(r.id) ?? null, ...teams.find(t => t.id === r.id) }));
 }
 
 export async function schedule(db: Db, seasonId: string, week?: number, teamId?: string) {

@@ -9,6 +9,7 @@ export interface Season extends SeasonListing { regular_weeks: number; playoff_r
 export interface Standing {
   id: string; name: string; short_name: string; colors: { primary?: string }; division: string; conference: string;
   wins: number; losses: number; gamesWon: number; gamesLost: number; divisionRank: number; conferenceRank: number;
+  clinch?: 'bye' | 'division' | 'wildcard' | 'playoff' | 'eliminated' | null;
 }
 
 export interface ScheduledSet {

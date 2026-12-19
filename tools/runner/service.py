@@ -5,6 +5,7 @@ after any crash it carries on from the last game the API accepted.
 """
 
 import argparse
+import http.client
 import json
 import os
 import secrets
@@ -18,6 +19,7 @@ from adapter import GameFailed
 
 HEARTBEAT_SECONDS = 30
 MAX_FAILURES = 5  # in a row
+CONNECTION_ERRORS = (OSError, http.client.HTTPException)
 
 
 class ApiError(RuntimeError):
@@ -71,9 +73,40 @@ class Runner:
             os.fsync(log.fileno())
         print(json.dumps(entry), flush=True)
 
+    def post(self, path, **options):
+        """Post to the API, waiting out a lost connection or a server restart. Returns the reply and whether it took more than one try."""
+        tries = 0
+        while True:
+            try:
+                return self.api.post(path, **options), tries > 0
+            except (ApiError, *CONNECTION_ERRORS) as error:
+                if isinstance(error, ApiError) and error.status < 500:
+                    error.retried = tries > 0
+                    raise
+                tries += 1
+                print(f'The API did not answer ({error}). Trying again', flush=True)
+                time.sleep(min(30, 2 ** min(tries, 5)))
+
+    def upload(self, job, number, stage_id, recording):
+        """Upload a finished game. It is never played again just because the connection failed."""
+        path = f'/runner/jobs/{job["job"]["id"]}/games/{number}/replay'
+        options = {'raw': recording.read_bytes(), 'headers': {'x-stage-id': stage_id}}
+        for last_try in (False, True):
+            try:
+                return self.post(path, **options)[0]['score']
+            except ApiError as error:
+                if error.status == 409 and error.retried:
+                    return None  # an earlier try was recorded, but its reply was lost
+                if error.status != 403 or last_try:
+                    raise
+            # After a long silence the API puts the job back in the queue. Take it back, unless another runner has it.
+            again, _ = self.post('/runner/jobs/claim')
+            if again.get('job', {}).get('id') != job['job']['id'] or number in again['set']['gamesPlayed']:
+                raise GameFailed('Another runner took over this set')
+
     def play_next(self):
         """Play one game of the current job. Returns False when there is nothing to play."""
-        job = self.api.post('/runner/jobs/claim')
+        job, _ = self.post('/runner/jobs/claim')
         if job['kind'] == 'idle':
             return False
         path, number = f'/runner/jobs/{job["job"]["id"]}', len(job['set']['gamesPlayed']) + 1
@@ -82,13 +115,13 @@ class Runner:
         folder.mkdir(parents=True)
         entry = {'set': job['set']['id'], 'game': number, 'settings': settings}
         started = time.monotonic()
-        self.api.post(f'{path}/events', {'type': 'game_started', 'data': {'game': number}})
+        self.post(f'{path}/events', body={'type': 'game_started', 'data': {'game': number}})
         try:
             self.adapter.setup_match(settings, folder)
             recording = self.adapter.wait_for_end()
             entry.update(seconds=round(time.monotonic() - started), replay=str(recording.relative_to(self.folder)))
             entry['mismatches'] = self.adapter.verify(recording, settings)
-            result = self.api.post(f'{path}/games/{number}/replay', raw=recording.read_bytes(), headers={'x-stage-id': stage_id})
+            score = self.upload(job, number, stage_id, recording)
         except (GameFailed, ApiError, OSError) as error:
             # 422 means the game had no winner. Anything that failed is played again.
             self.failures += 1
@@ -98,7 +131,7 @@ class Runner:
             time.sleep(min(30, 2 ** self.failures))
             return True
         self.failures = 0
-        self.record(**entry, score=result['score'])
+        self.record(**entry, score=score)
         return True
 
     def run(self, poll_seconds=10, stop=None):
@@ -108,9 +141,9 @@ class Runner:
             while not stop.wait(HEARTBEAT_SECONDS):
                 try:
                     self.api.post('/runner/heartbeat', {'status': 'online'})
-                except (ApiError, OSError) as error:
+                except (ApiError, *CONNECTION_ERRORS) as error:
                     print(f'Heartbeat failed: {error}', flush=True)
-        self.api.post('/runner/heartbeat', {'status': 'online'})
+        self.post('/runner/heartbeat', body={'status': 'online'})
         threading.Thread(target=beat, daemon=True).start()
         try:
             while not stop.is_set():

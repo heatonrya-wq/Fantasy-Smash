@@ -365,7 +365,7 @@ create table cpu_standings (
   division_rank smallint not null,
   conference_rank smallint not null,
   seed          smallint,                       -- once clinched
-  clinch        text check (clinch in ('division','wildcard','bye','eliminated')),
+  clinch        text check (clinch in ('division','wildcard','bye','playoff','eliminated')),
   primary key (season_id, week_number, cpu_team_id)
 );
 

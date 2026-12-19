@@ -41,7 +41,7 @@ export async function claim(db: Db, runner: any, now: Date) {
         order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now]);
   }
   if (!job) return { kind: 'idle' as const };
-  await db.query(`update runners set status = 'busy' where id = $1`, [runner.id]);
+  await db.query(`update runners set status = 'busy', last_heartbeat_at = $2 where id = $1`, [runner.id, now]);
   return { kind: job.kind, job, ...(job.set_id ? await jobSettings(db, job.set_id) : {}) };
 }
 

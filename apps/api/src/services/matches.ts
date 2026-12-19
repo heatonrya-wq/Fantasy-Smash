@@ -2,7 +2,7 @@
 
 import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { chemistry, standings as rankStandings, playoffSeeds, overallSeedOrder } from '../domain/cpuLeague.js';
+import { chemistry, earlyClinches, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../domain/scoring.js';
 import { setOdds } from '../domain/odds.js';
 import type { ParsedGame } from '../parser/slp.js';
@@ -191,18 +191,28 @@ export async function computeStandings(db: Db, seasonId: string, throughWeek: nu
   return rankStandings(teams, results);
 }
 
+/** Playoff seeds and what each team has clinched. Seeds are set once no regular sets are left. */
+export async function clinches(db: Db, seasonId: string, rows: Row[], throughWeek: number) {
+  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
+  const left = await many(db, `select t.id, count(*)::int n from sets s join season_weeks w on w.id = s.week_id join cpu_teams t on t.id in (s.home_team_id, s.away_team_id)
+    where s.season_id = $1 and s.kind = 'regular' and s.status <> 'void' and not (s.status = 'complete' and w.week_number <= $2) group by t.id`, [seasonId, throughWeek]);
+  if (left.length) return { order: [] as string[], clinch: earlyClinches(rows, new Map(left.map(r => [r.id, r.n])), config.wildcardsPerConference) };
+  const seeds = playoffSeeds(rows, config.wildcardsPerConference), order = overallSeedOrder(rows, seeds);
+  const clinch = new Map<string, Clinch>(rows.map(r => {
+    const seed = order.indexOf(r.id) + 1;
+    return [r.id, !seed ? 'eliminated' : seed <= 2 ? 'bye' : seeds.find(x => x.teamId === r.id)!.via];
+  }));
+  return { order, clinch };
+}
+
 export async function snapshotStandings(db: Db, seasonId: string, week: number) {
-  const season = await one(db, 'select config, regular_weeks from seasons where id = $1', [seasonId]);
   const rows = await computeStandings(db, seasonId, week);
-  const final = week >= season.regular_weeks;
-  const seeds = final ? playoffSeeds(rows, season.config.wildcardsPerConference) : [];
-  const order = final ? overallSeedOrder(rows, seeds) : [];
+  const { order, clinch } = await clinches(db, seasonId, rows, week);
   await db.query('delete from cpu_standings where season_id = $1 and week_number = $2', [seasonId, week]);
   for (const r of rows) {
     const seed = order.indexOf(r.id) + 1 || null;
-    const clinch = !final ? null : seed === null ? 'eliminated' : seed <= 2 ? 'bye' : seeds.find(x => x.teamId === r.id)!.via === 'division' ? 'division' : 'wildcard';
     await db.query(`insert into cpu_standings values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-      [seasonId, week, r.id, r.wins, r.losses, r.gamesWon, r.gamesLost, r.divisionRank, r.conferenceRank, seed, clinch]);
+      [seasonId, week, r.id, r.wins, r.losses, r.gamesWon, r.gamesLost, r.divisionRank, r.conferenceRank, seed, clinch.get(r.id) ?? null]);
   }
   return { rows, order };
 }
