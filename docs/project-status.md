@@ -153,3 +153,31 @@ Open before 0.7 and 0.8 can finish:
 - **Speed.** Season games average 103 seconds (35 an hour). Measuring one experiment to about 4 points either way needs roughly 800 games, or about 23 hours. Thousands of sets a night needs parallel emulators or a faster build. Controller pipe names are shared, so parallel emulators need a way around the menus first.
 - **Home advantage has no source.** `setupSeason` deals home stages at random, but the spec says each should suit its partner. With random stages, only the home items and the start positions could favor the home team, so the +8% target is unlikely to be met by design. Ryan needs to decide how stages are matched to fighters.
 - **Home is always ports 1 and 2.** An advantage from start positions would look like home advantage. `batch.py report` measures it separately.
+
+## Backend step audit, December 18, 2026
+
+Ryan asked which backend steps are finished. Crossed out B.2, B.11, B.12, B.14 and 2.3. The evidence is `apps/api/test/plan.e2e.test.ts`, which passed once over a full mock season with leagues of 3, 6, 8 and 12 teams. It takes over two minutes. Ryan then asked for no more testing, so nothing else was run.
+
+Bugs reproduced with a temporary script, not fixed yet:
+
+- **Lineup locks (B.10):** trading a fighter who already played moves this week's points to the new owner. One trade changed the week's scores from 84-64 to 43-105.
+- **Trade deadline (B.13):** a trade proposed in week 8 can still be accepted in week 10.
+- **CPU trades (2.6):** two approved trades for the same fighter in one week leave one team with 1 fighter and another with 3.
+- **League size (B.8):** a 12-team league that drafts with 3 teams keeps the 12-team rules, such as 2-fighter rosters and a 4-team playoff.
+- **Private leagues (B.8):** anyone with the league ID can read a private league's chat. The draft, matchup, standings and roster routes have no membership check in the code either.
+
+Other steps left open:
+
+| Step | What is missing |
+| --- | --- |
+| B.1 | A full week on the real runner without a restart |
+| B.3 | Clinches before the regular season ends |
+| B.5 | Crash tests repeated through the runner service |
+| B.8 | Commissioner settings before the draft |
+| B.9 | Scheduled start, pick timer, and autopick for an absent owner |
+| 1.7 | Exhibition predictions |
+| 2.1 | Real phone verification and the activity requirement |
+| 2.2 | Notifications when a vote opens |
+| 2.5 | Chemistry on the pregame card |
+| 2.7 | The reveal at the next week's first block |
+| 2.9 | Team name, colours, costumes and music votes |

@@ -6,7 +6,7 @@ The application organized into a base set of features and the tiers built on top
 
 **Status (Dec 18, 2026):** the backend for Tier 0 items 0.3–0.6 and most of Base and Tier 2 exists and is tested without the game: database (0.5), season setup (0.6), stats parser on real replays (0.3), scoring (0.4), runner API and crash resume (B.1, B.5), settings lock (B.2), results pipeline and standings (B.3), fighter playoffs (B.4), leagues, snake draft, lineups with locks, head-to-head, rolling waivers, owner trades, fantasy playoffs (B.8–B.14), read APIs for pages (B.15), predictions (1.7), and voting with shares, game-day votes, chemistry, CPU trades, blind swaps and rivals (2.1–2.3, 2.5–2.7, 2.9 rivals only). In progress: the real runner (0.1, 0.2), simulation harness (0.7) and web app (B.15, read-only pages built). Not started: balance pass (0.8), stream and broadcast (B.6, Tier 1 except predictions), accounts beyond dev auth (B.7), item roster and identity votes, deployment.
 
-**Crossed-out steps are finished:** everything in "Done when" is met and the evidence is recorded in docs/project-status.md or the README. Steps that are partly built or provisional are not crossed out.
+**Crossed-out steps are finished:** everything in "Includes" and "Done when" is met and the evidence is recorded in docs/project-status.md or the README. Steps that are partly built or provisional are not crossed out.
 
 ## Tier map
 
@@ -47,7 +47,7 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 | # | Feature | Includes | Depends on | Done when |
 | --- | --- | --- | --- | --- |
 | B.1 | Runner service | Runner API (heartbeat, claim job, locked settings, events, replay upload, game/job complete); job queue; runs scheduled league sets on its own | 0.2, 0.5 | A week of scheduled sets plays unattended on the dev PC |
-| B.2 | Settings lock | At each set’s countdown: stage pool from the home team’s pool, home items, levels, secret RNG delay; stage revealed at game load | B.1, 0.6 | Locked settings are stored before every set and never exposed publicly (seed, delay) |
+| ~~B.2~~ | ~~Settings lock~~ | At each set’s countdown: stage pool from the home team’s pool, home items, levels, secret RNG delay; stage revealed at game load | B.1, 0.6 | Locked settings are stored before every set and never exposed publicly (seed, delay). **Done Dec 18, 2026** |
 | B.3 | Results pipeline | Worker jobs: parse replay → stat lines → fighter set points; set results; CPU standings with division and conference ranks, clinches, seeds | 0.3, 0.4, B.1 | Standings update within a minute of a set ending and match a hand count |
 | ~~B.4~~ | ~~Fighter playoffs~~ | 6-team bracket (division winners + wildcards), top-2 byes, best of five, alternating home field with the higher seed hosting games 1, 3, 5 | B.3 | A simulated season runs from week 1 through the final. **Done Dec 18, 2026** |
 | B.5 | Crash recovery | Runner event log; resume a set from the last completed game; watchdog for stale heartbeats | B.1 | Killing Dolphin mid-set loses no completed games |
@@ -61,10 +61,10 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 | B.8 | Leagues | Create and join (public or invite code), 2–12 teams, roster/starter/playoff defaults from the league-size table, commissioner settings before the draft | B.7 | A 2-team and a 12-team league both get correct defaults |
 | B.9 | Snake draft | Scheduled live draft, pick timer, autopick queue, levels shown, exclusive ownership enforced | B.8 | A 6-team draft finishes with every pick valid; a disconnected owner autopicks |
 | B.10 | Rosters and lineups | Weekly lineups; each fighter locks at the start of its first set of the week | B.9, B.3 | Locked fighters can’t be moved; unlocked ones can until their set starts |
-| B.11 | Head-to-head | Weekly matchups from the regular season schedule; scores from starters’ weekly points; fantasy standings | B.10 | Week results match the sum of starters’ set totals |
-| B.12 | Waivers | Rolling priority; claims processed weekly after the last set and before the next lineup lock | B.11 | Priority rotates correctly over several weeks |
+| ~~B.11~~ | ~~Head-to-head~~ | Weekly matchups from the regular season schedule; scores from starters’ weekly points; fantasy standings | B.10 | Week results match the sum of starters’ set totals. **Done Dec 18, 2026** |
+| ~~B.12~~ | ~~Waivers~~ | Rolling priority; claims processed weekly after the last set and before the next lineup lock | B.11 | Priority rotates correctly over several weeks. **Done Dec 18, 2026** |
 | B.13 | Owner trades | Propose, accept, 24-hour veto (majority of other owners; none in 2–3 team leagues), week-8 deadline | B.11 | Vetoed trades don’t execute; deadline enforced |
-| B.14 | Fantasy playoffs | Cutoffs by league size (none / top 2 / top 3 with bye / top 4), ending before the fighter playoffs | B.11 | Correct bracket for 3-, 6-, 8- and 12-team leagues |
+| ~~B.14~~ | ~~Fantasy playoffs~~ | Cutoffs by league size (none / top 2 / top 3 with bye / top 4), ending before the fighter playoffs | B.11 | Correct bracket for 3-, 6-, 8- and 12-team leagues. **Done Dec 18, 2026** |
 | B.15 | Fighter and league pages | Season schedule, standings, bracket, CPU team pages, fighter pages (level, stats, game log, points), set pages with stat lines | B.3 | Every stat a fantasy owner needs is visible without leaving the app |
 
 ### Production
@@ -97,7 +97,7 @@ Fantasy owners become shareholders who run the CPU teams. Build order matters he
 | --- | --- | --- | --- | --- |
 | 2.1 | Verified shareholders | Phone verification; shares derived from rosters (one per account per fighter, any number of leagues); activity requirement | B.7, B.10 | A user’s share count per CPU team is correct across multiple leagues |
 | 2.2 | Vote engine | Vote windows (game-day and weekly), eligibility snapshot at open, weighted ballots, change-until-close, tally, apply result; push notifications on open | 2.1 | A window opens, takes weighted votes, closes on time and records results |
-| 2.3 | Game-day votes | Stage ban (opponent’s pool), stage protect (own pool), item frequency; results feed the settings lock | 2.2, B.2 | Locked settings reflect the vote every time |
+| ~~2.3~~ | ~~Game-day votes~~ | Stage ban (opponent’s pool), stage protect (own pool), item frequency; results feed the settings lock | 2.2, B.2 | Locked settings reflect the vote every time. **Done Dec 18, 2026** |
 | 2.4 | Vote overlay | Live tallies and countdown on stream during pregame | 2.2, 1.2 | Viewers see the vote move in real time |
 | 2.5 | Chemistry | Pairs build from neutral: +1 handicap step at 2 weeks, +1 level (or second handicap step at Lvl 9) at 4 weeks; new pairs −1 level for 2 weeks; weekly snapshots; meters on team pages and pregame card | B.3, 0.8 | Chemistry state matches the rules for every team each week |
 | 2.6 | CPU trades | Weekly window; proposals; both teams’ shareholders must approve; membership history; chemistry penalty | 2.2, 2.5 | An approved trade moves fighters and starts the penalty; a rejected one changes nothing |
