@@ -312,7 +312,7 @@ The live site doesn't play matches, so edits there won't reach real games until 
 
 ## Admin editor for the CPU league (B.17), December 19, 2026
 
-Built and tested, but **still open**: the last check, a real Melee match played with edited settings and confirmed from its replay, has not run. The balance runs had the only emulator.
+Finished December 19, 2026. The last check, a real Melee match played with edited settings and confirmed from its replay, is recorded in the next section.
 
 Signed-in admins get an Admin link to `/admin`, with fighters, teams, game rules, schedule and history. How it works:
 
