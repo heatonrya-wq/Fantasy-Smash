@@ -277,6 +277,29 @@ def team_characters(match, team):
     return sorted(fighter['character'] for fighter in match['fighters'] if fighter['team'] == team)
 
 
+def matchup_records(games):
+    """Group by both doubles rosters, independent of ports and partner order."""
+    records = {}
+    for match, result in games:
+        sides = [tuple(team_characters(match, team)) for team in (0, 1)]
+        left, right = sorted(sides)
+        if result['winner'] not in (0, 1) or left == right:
+            continue
+        wins = records.setdefault((left, right), [0, 0])
+        wins[0 if sides[result['winner']] == left else 1] += 1
+    return records
+
+
+def print_matchups(folders, min_games):
+    records = matchup_records(played_games(folders))
+    print('Doubles matchups by games played (all settings combined)')
+    for teams, wins in sorted(records.items(), key=lambda row: (-sum(row[1]), row[0])):
+        total = sum(wins)
+        if total >= min_games:
+            a, b = (' + '.join(CHARACTER_NAMES[c] for c in team) for team in teams)
+            print(f'{a} vs {b}   {wins[0]}-{wins[1]}   {total} games   {wins[0] / total:.1%} for {a}')
+
+
 def fighter_stage_effects(games, chances, min_games):
     return beyond_expected(games, chances, lambda match, team: [(character, match['stage']) for character in team_characters(match, team)], min_games)
 
@@ -384,6 +407,9 @@ def main():
     run.add_argument('--workers', type=int, default=1, help='Emulators to run at once. Keep this at 1 on a PC in use')
     commands.add_parser('report').add_argument('folders', nargs='+', type=Path)
     commands.add_parser('effects').add_argument('folders', nargs='+', type=Path)
+    matchups = commands.add_parser('matchups', help='Head-to-head records by doubles roster')
+    matchups.add_argument('folders', nargs='+', type=Path)
+    matchups.add_argument('--min-games', type=int, default=1)
     stats = commands.add_parser('stats')
     stats.add_argument('folders', nargs='+', type=Path)
     stats.add_argument('--min-games', type=int, default=20, help='Fewest games for a fighter and stage pair')
@@ -408,6 +434,8 @@ def main():
                   f'about {best_of_three(rate):.0%} of best-of-3 sets, so the underdog wins about {1 - best_of_three(rate):.0%}')
         if ports:
             print(f'Ports 1-2 win {percent(ports)} of games')
+    elif args.command == 'matchups':
+        print_matchups(args.folders, args.min_games)
     elif args.command == 'stats':
         print_stats(args.folders, args.min_games)
     elif args.command == 'effects':

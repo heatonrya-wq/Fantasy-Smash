@@ -397,3 +397,9 @@ Local worksheets in .runner-local/replay-review-0.3/lines.csv and stocks.csv con
 | Game_20261218T234802.slp | 5047 | P3 SD | Waived |
 | Game_20261218T235508.slp | 7250 | P2 KO without spike bonus by P3 | Waived |
 | Game_20261219T000736.slp | 1817 | P4 Spike by P2 | Waived |
+
+## Step 0.7 simulation harness completed December 19, 2026
+
+Ryan accepted the other agent's validation and requested no repeat run. This closes the earlier 0.7 entry. See `docs/balance-testing.md` for the prior speed measurements, nightly schedule and experiment settings. The documented pace is about 60 games per hour, or an estimated 480 in eight hours. No new overnight total was measured during closeout.
+
+The existing batch and nightly tools cover hidden accelerated games, resumable batches, level upsets, home and port effects, handicap steps, stages, items and partner effects. Added `batch.py matchups` for head-to-head records from saved games, grouping both doubles rosters across side and port swaps. No changes to the schedule, emulator or season settings. Tuning belongs to 0.8.
