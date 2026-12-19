@@ -195,7 +195,7 @@ export async function setItems(db: Db, by: Editor, id: string, itemIds: unknown,
   const losers = taken.flatMap(m => m.from ?? []);
   const moves = undoing?.map(m => ({ item: m.item, from: m.to, to: m.from })) ?? [...taken, ...now.filter(x => !itemIds.includes(x)).map((item, i) => ({ item, from: id, to: losers[i] ?? null }))];
   await moveItems(db, season.id, moves, week);
-  return record(db, by, season.id, 'team.items', 'cpu_teams', id, { itemIds: now, moves }, { itemIds: [...itemIds].sort() });
+  return record(db, by, season.id, 'team.items', 'cpu_teams', id, { itemIds: now, ...(moves.length ? { moves } : {}) }, { itemIds: [...itemIds].sort() });
 }
 
 // Game rules --------------------------------------------------------------------
