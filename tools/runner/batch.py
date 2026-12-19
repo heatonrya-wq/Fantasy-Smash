@@ -4,12 +4,13 @@
   batch.py run    --plan plan.json --folder <folder> --emulator ... --image ... --speed 0 --no-graphics
   batch.py report <folder> [<folder> ...]
   batch.py effects <folder> [<folder> ...]
+  batch.py stats <folder> [<folder> ...]    fighters, items, levels, stages, partners and fighters by stage
   batch.py season <games.jsonl>      home side and level effects in games the league runner played
 
 Games come in blocks of two: the same teams, ports, stage and items, with the advantage given to
 one team and then to the other. Fighter strength and start positions therefore cancel out.
 The experiment "random" draws every setting at random instead, one game at a time. The effects command then
-estimates what each setting is worth from those games.
+estimates what each setting is worth from every game.
 Run the same command again to resume. Finished games are kept.
 """
 
@@ -23,11 +24,19 @@ import secrets
 from pathlib import Path
 
 from adapter import GameFailed
+from match_codes import ITEM_NAMES
 from service import build_adapter
 
 MAX_ATTEMPTS = 3
 BASE_HANDICAP = 5
 CHARACTERS = range(26)
+CHARACTER_NAMES = ['Captain Falcon', 'Donkey Kong', 'Fox', 'Mr. Game & Watch', 'Kirby', 'Bowser', 'Link', 'Luigi', 'Mario', 'Marth', 'Mewtwo', 'Ness', 'Peach',
+                   'Pikachu', 'Ice Climbers', 'Jigglypuff', 'Samus', 'Yoshi', 'Zelda', 'Sheik', 'Falco', 'Young Link', 'Dr. Mario', 'Roy', 'Pichu', 'Ganondorf']
+STAGE_NAMES = {2: 'Fountain of Dreams', 3: 'Pokemon Stadium', 4: "Princess Peach's Castle", 5: 'Kongo Jungle', 6: 'Brinstar', 7: 'Corneria', 8: "Yoshi's Story",
+               9: 'Onett', 10: 'Mute City', 11: 'Rainbow Cruise', 12: 'Jungle Japes', 13: 'Great Bay', 14: 'Hyrule Temple', 15: 'Brinstar Depths',
+               16: "Yoshi's Island", 17: 'Green Greens', 18: 'Fourside', 19: 'Mushroom Kingdom I', 20: 'Mushroom Kingdom II', 22: 'Venom', 23: 'Poke Floats',
+               24: 'Big Blue', 25: 'Icicle Mountain', 27: 'Flat Zone', 28: 'Dream Land N64', 29: "Yoshi's Island N64", 30: 'Kongo Jungle N64',
+               31: 'Battlefield', 32: 'Final Destination'}
 STAGES = [stage for stage in range(2, 33) if stage not in (21, 26)]
 ITEMS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
 
@@ -52,7 +61,7 @@ def sides(experiment):
 def random_game(rand):
     """Any fighters, levels, handicaps, stage and item frequency, with two items for each team."""
     items = rand.sample(ITEMS, 4)
-    handicaps = [BASE_HANDICAP + rand.randint(0, 2) for _ in range(2)]
+    handicaps = [BASE_HANDICAP + rand.choice([0, 0.25, 0.5, 1]) for _ in range(2)]
     return {'fighters': [{'character': character, 'team': index // 2, 'level': rand.randint(5, 9), 'handicap': handicaps[index // 2]}
                          for index, character in enumerate(rand.sample(CHARACTERS, 4))],
             'stage': rand.choice(STAGES), 'items': items, 'item_owners': {str(item): index // 2 for index, item in enumerate(items)},
@@ -99,7 +108,7 @@ def folder_results(folder):
     return [result for path in sorted(Path(folder).glob('results-*.jsonl')) for result in read_results(path)]
 
 
-def run_batch(plan, folder, adapter, keep_replays=False, limit=None, worker=0, workers=1):
+def run_batch(plan, folder, adapter, keep_replays=False, limit=None, worker=0, workers=1, before_game=lambda: True):
     folder.mkdir(parents=True, exist_ok=True)
     saved = folder / 'plan.json'
     if saved.exists() and json.loads(saved.read_text()) != plan:
@@ -113,6 +122,8 @@ def run_batch(plan, folder, adapter, keep_replays=False, limit=None, worker=0, w
     done = {result['id'] for result in folder_results(folder)}
     mine = [game for game in plan['games'][worker::workers] if game['id'] not in done]
     for game in mine[:limit]:
+        if not before_game():
+            return
         for attempt in range(1, MAX_ATTEMPTS + 1):
             settings = {**game['match'], 'delay_frames': secrets.randbelow(180), 'seed': secrets.randbits(32)}
             replays = folder / 'replays' / secrets.token_hex(6)
@@ -129,7 +140,7 @@ def run_batch(plan, folder, adapter, keep_replays=False, limit=None, worker=0, w
             except (GameFailed, OSError) as error:
                 print(f'{game["id"]} attempt {attempt} failed: {error}', flush=True)
                 continue
-            result = {'id': game['id'], 'winner': stats['winnerTeam'], 'lines': stats['lines'], 'replay': str(replay.relative_to(folder))}
+            result = {'id': game['id'], 'winner': stats['winnerTeam'], 'frames': stats.get('durationFrames'), 'lines': stats['lines'], 'replay': str(replay.relative_to(folder))}
             if not keep_replays:
                 for file in replays.iterdir():
                     file.unlink()
@@ -192,21 +203,22 @@ def fit(rows, outcomes, ridge=0.01):
     return beta, np.sqrt(np.diag(np.linalg.inv(information)))
 
 
-def setting_effects(folders):
-    """What each setting is worth to the team that has it, in log-odds, from games with random settings."""
-    games, winners = [], []
+def played_games(folders):
+    """Every finished batch game with its settings and result."""
+    games = []
     for folder in folders:
         plan = {game['id']: game for game in json.loads((Path(folder) / 'plan.json').read_text())['games']}
-        for result in folder_results(folder):
-            game = plan[result['id']]
-            if game['experiment'] == 'random':
-                games.append(game['match'])
-                winners.append(result['winner'] == 0)
+        games += [(plan[result['id']]['match'], result) for result in folder_results(folder)]
+    return games
+
+
+def fit_settings(games):
+    """Model who wins from the settings alone. Returns the named effects and each game's expected chance for team 0."""
     names = ['ports 1-2', 'level (per step, both fighters)', 'handicap (per step)']
     names += [f'fighter {character}' for character in CHARACTERS] + [f'item {item}' for item in ITEMS]
     index = {name: position for position, name in enumerate(names)}
     rows = []
-    for match in games:
+    for match, _ in games:
         row = [0.0] * len(names)
         row[0] = 1
         for fighter in match['fighters']:
@@ -214,13 +226,103 @@ def setting_effects(folders):
             row[1] += side * fighter['level'] / 2
             row[2] += side * fighter['handicap'] / 2
             row[index[f'fighter {fighter["character"]}']] += side
-        for item, team in match['item_owners'].items():
+        for item, team in match.get('item_owners', {}).items():
             row[index[f'item {item}']] += 1 if team == 0 else -1
         rows.append(row)
     if not rows:
-        return 0, []
-    beta, error = fit(rows, winners, ridge=1)
-    return len(rows), [(name, float(value), float(spread)) for name, value, spread in zip(names, beta, error)]
+        return [], []
+    beta, error = fit(rows, [result['winner'] == 0 for _, result in games], ridge=1)
+    chances = [1 / (1 + math.exp(-sum(x * weight for x, weight in zip(row, beta)))) for row in rows]
+    return [(name, float(value), float(spread)) for name, value, spread in zip(names, beta, error)], chances
+
+
+def setting_effects(folders):
+    """What each setting is worth to the team that has it, in log-odds."""
+    games = played_games(folders)
+    return len(games), fit_settings(games)[0]
+
+
+def stage_stats(games):
+    """Pace and self-destructs on each stage, and how often the team with the higher total level wins there."""
+    stages = {}
+    for match, result in games:
+        row = stages.setdefault(match['stage'], {'games': 0, 'sds': 0, 'stocks': 0, 'damage': 0, 'minutes': [], 'higher_level_wins': []})
+        row['games'] += 1
+        row['sds'] += sum(line['sds'] for line in result['lines'])
+        row['stocks'] += sum(line['stocks_lost'] for line in result['lines'])
+        row['damage'] += sum(line['damage_dealt'] for line in result['lines'])
+        if result.get('frames'):
+            row['minutes'].append(result['frames'] / 3600)
+        gap = sum(fighter['level'] * (1 if fighter['team'] == 0 else -1) for fighter in match['fighters'])
+        if gap:
+            row['higher_level_wins'].append((gap > 0) == (result['winner'] == 0))
+    return stages
+
+
+def beyond_expected(games, chances, keys, min_games):
+    """Win-rate points above what the fighters, levels, items and boosts predict, for each key. keys(match, team) lists a team's keys."""
+    cells = {}
+    for (match, result), chance in zip(games, chances):
+        for team, side in ((0, 1), (1, -1)):
+            for key in keys(match, team):
+                cell = cells.setdefault(key, [0, 0.0, 0.0])
+                cell[0] += 1
+                cell[1] += side * ((result['winner'] == 0) - chance)
+                cell[2] += chance * (1 - chance)
+    found = [(*key, count, 100 * total / count, 196 * math.sqrt(spread) / count) for key, (count, total, spread) in cells.items() if count >= min_games]
+    return sorted(found, key=lambda row: -row[3]), len(cells)
+
+
+def team_characters(match, team):
+    return sorted(fighter['character'] for fighter in match['fighters'] if fighter['team'] == team)
+
+
+def fighter_stage_effects(games, chances, min_games):
+    return beyond_expected(games, chances, lambda match, team: [(character, match['stage']) for character in team_characters(match, team)], min_games)
+
+
+def partner_effects(games, chances, min_games):
+    return beyond_expected(games, chances, lambda match, team: [tuple(team_characters(match, team))], min_games)
+
+
+def points(log_odds):
+    """Change in win rate, in points, for an otherwise even match."""
+    return 100 / (1 + math.exp(-log_odds)) - 50
+
+
+def print_stats(folders, min_games):
+    games = played_games(folders)
+    effects, chances = fit_settings(games)
+    print(f'{len(games)} games. Points of win rate for the team with the setting, in an otherwise even match. * = clear of zero')
+
+    def label(name):
+        kind, _, value = name.partition(' ')
+        if kind == 'fighter':
+            return CHARACTER_NAMES[int(value)]
+        return ITEM_NAMES[int(value)] if kind == 'item' else name
+    for title, kind in (('SETTINGS', ''), ('FIGHTERS', 'fighter '), ('ITEMS', 'item ')):
+        print(f'\n{title}')
+        chosen = [effect for effect in effects if (effect[0].startswith(kind) if kind else not effect[0].startswith(('fighter ', 'item ')))]
+        for name, value, error in sorted(chosen, key=lambda effect: -effect[1]):
+            count = sum(str(name.split()[-1]) in match.get('item_owners', {}) if kind == 'item ' else any(f['character'] == int(name.split()[-1]) for f in match['fighters'])
+                        for match, _ in games) if kind else len(games)
+            low, high = points(value - 1.96 * error), points(value + 1.96 * error)
+            print(f'{label(name):34} {points(value):+6.1f}  ({low:+.0f} to {high:+.0f})  {count} games{"  *" if low * high > 0 else ""}')
+    print('\nSTAGES (games, minutes, self-destruct share, damage per stock, higher-level team wins)')
+    for stage, row in sorted(stage_stats(games).items(), key=lambda entry: -entry[1]['games']):
+        minutes = f'{sum(row["minutes"]) / len(row["minutes"]):.1f}' if row['minutes'] else '-'
+        wins = row['higher_level_wins']
+        print(f'{STAGE_NAMES[stage]:24} {row["games"]:4} {minutes:>5} {row["sds"] / max(1, row["stocks"]):5.0%} {row["damage"] / max(1, row["stocks"]):5.0f}  '
+              f'{f"{sum(wins)} of {len(wins)}" if wins else "-"}')
+    print('\nThe next two lists show wins beyond what the fighters, levels, items and boosts predict. With this many pairs, about 1 in 20')
+    print('looks clear of zero by luck. Confirm a pair in new games before using it.')
+    fighters = len(CHARACTERS)
+    for title, effect, total, second in (('PARTNERS', partner_effects, fighters * (fighters - 1) // 2, CHARACTER_NAMES),
+                                         ('FIGHTERS BY STAGE', fighter_stage_effects, fighters * len(STAGES), STAGE_NAMES)):
+        cells, seen = effect(games, chances, min_games)
+        print(f'\n{title}: {seen} of {total} pairs seen, {len(cells)} with at least {min_games} games')
+        for one, two, count, value, margin in cells[:15] + cells[max(15, len(cells) - 15):]:
+            print(f'{CHARACTER_NAMES[one]:18} {second[two]:24} {value:+6.1f} +/- {margin:.0f}  {count} games')
 
 
 def season_effects(entries):
@@ -239,12 +341,12 @@ def season_effects(entries):
             'home_set_rate': interval(sets) if sets else None, 'home': (beta[0], error[0]), 'level': (beta[1], error[1])}
 
 
-def run_worker(args, worker):
+def run_worker(args, worker, before_game=lambda: True):
     """Play one worker's share of the batch on its own emulator. Returns what stopped it, if anything."""
     adapter = build_adapter(args, worker)
     try:
         adapter.launch()
-        run_batch(json.loads(args.plan.read_text()), args.folder.resolve(), adapter, args.keep_replays, args.limit, worker, args.workers)
+        run_batch(json.loads(args.plan.read_text()), args.folder.resolve(), adapter, args.keep_replays, args.limit, worker, args.workers, before_game)
     except (GameFailed, ValueError) as error:
         return f'worker {worker}: {error}'
     finally:
@@ -276,6 +378,9 @@ def main():
     run.add_argument('--workers', type=int, default=1, help='Emulators to run at once. Keep this at 1 on a PC in use')
     commands.add_parser('report').add_argument('folders', nargs='+', type=Path)
     commands.add_parser('effects').add_argument('folders', nargs='+', type=Path)
+    stats = commands.add_parser('stats')
+    stats.add_argument('folders', nargs='+', type=Path)
+    stats.add_argument('--min-games', type=int, default=20, help='Fewest games for a fighter and stage pair')
     commands.add_parser('season').add_argument('games', type=Path)
     args = parser.parse_args()
 
@@ -297,6 +402,8 @@ def main():
                   f'about {best_of_three(rate):.0%} of best-of-3 sets, so the underdog wins about {1 - best_of_three(rate):.0%}')
         if ports:
             print(f'Ports 1-2 win {percent(ports)} of games')
+    elif args.command == 'stats':
+        print_stats(args.folders, args.min_games)
     elif args.command == 'effects':
         count, effects = setting_effects(args.folders)
         print(f'{count} games. Log-odds of winning for the team with the setting; 0.1 is about 2.5 points of win rate')

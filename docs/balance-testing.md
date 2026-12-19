@@ -22,3 +22,18 @@ How we measure what each league setting is worth. Tool: `tools/runner/batch.py` 
 ## Measuring every setting
 
 There are about a trillion combinations, so we cannot play them all. The `random` experiment draws every setting at random, and `batch.py effects` estimates what each one adds. Swapped pairs (`levels:9v5`, `handicap:1`, `chemistry:full`) measure one thing precisely. Pairs that matter together, such as a fighter on a certain stage, are not modeled yet.
+
+## Nightly runs
+
+Ryan asked for nightly runs on December 19, 2026. The Windows scheduled task **Fantasy Smash nightly games** starts `tools/runner/nightly.py` at midnight and stops by 8:00 AM.
+
+- **Load:** one hidden emulator on two cores at below normal priority. A new game waits while less than 700 MB of memory is free.
+- **Pace:** about 60 games an hour on two cores, so about 480 a night. The most in one night is 600.
+- **Games:** half have every setting at random. Half are swapped pairs testing the quarter-step home boost.
+- **When it runs:** Ryan must be signed in (locked is fine) and the PC on or asleep. The task wakes it. If the PC is off at midnight, that night is skipped. It also skips if another emulator is running.
+- **Results:** `.runner-local/nightly/report.txt` is rewritten each morning from every batch so far. `nightly.log` records each night. Replays are not kept, only each game's settings and stats.
+- **Pause or resume:** `Disable-ScheduledTask 'Fantasy Smash nightly games'`, or `Enable-ScheduledTask`.
+
+`batch.py stats` reports settings, fighters, items, levels, stages, partners and fighters by stage, each with a margin of error. Partner and stage results are wins beyond what the fighters, levels, items and boosts already predict.
+
+At about 480 games a night, the 325 partner pairs get about 3 games each and the 754 fighter and stage pairs get about 2.5 each. At 100 games a pair the margin is still about 10 points, so expect broad fighter, item and level results within days, and reliable pairs after about a month (partners) to six weeks (stages).
