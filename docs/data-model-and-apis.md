@@ -842,6 +842,8 @@ All routes are under `/v1`, return JSON and use the auth provider’s session to
 | Competition | `GET /leagues/{id}/matchups?week=` | Head-to-head scores, live during the week |
 | Competition | `GET /leagues/{id}/standings` | Fantasy standings and playoff picture |
 | Social | `GET /leagues/{id}/messages`, `POST /leagues/{id}/messages` | League chat and announcements |
+| Voting | `GET /cpu-teams/{id}/item-votes` | Signed-in team board, available items, voting weight, personal choices and recent decisions |
+| Voting | `POST /cpu-teams/{id}/item-votes` | Propose one exchange using `{give, get}` item IDs. The current owner determines the second ballot or waiver status. Returns `questionId`. Cast a separate ballot to approve. |
 | Voting | `GET /vote-windows?team=&status=open` | Open windows the user can vote in |
 | Voting | `GET /vote-windows/{id}` | Questions, options, the user’s weight, live tallies (tallies only if shown on stream) |
 | Voting | `PUT /vote-questions/{id}/ballot` | Cast or change a ballot until close |

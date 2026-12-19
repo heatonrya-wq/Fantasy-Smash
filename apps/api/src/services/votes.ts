@@ -1,3 +1,4 @@
+import { resolveItems } from './itemVotes.js';
 // Shareholder voting: windows, eligibility snapshots, ballots, tallies and applying results
 // (stage bans/protects, item frequency, blind swaps, CPU trades, rivals).
 
@@ -67,7 +68,7 @@ export async function openWeeklyWindows(db: Db, seasonId: string, week: number, 
 }
 
 export async function castBallot(db: Db, userId: string, questionId: string, optionId: string, now: Date) {
-  const q = await one(db, `select q.*, w.status, w.opens_at, w.closes_at from vote_questions q join vote_windows w on w.id = q.window_id where q.id = $1`, [questionId]);
+  const q = await one(db, `select q.*, w.status, w.opens_at, w.closes_at from vote_questions q join vote_windows w on w.id = q.window_id where q.id = $1 for share of w`, [questionId]);
   if (q.status !== 'open' || now < q.opens_at || now >= q.closes_at) throw new HttpError(409, 'window_closed');
   const opt = await maybe(db, 'select id from vote_options where id = $1 and question_id = $2', [optionId, questionId]);
   if (!opt) throw new HttpError(400, 'bad_option');
@@ -86,7 +87,7 @@ export async function liveTally(db: Db, questionId: string) {
 }
 
 export async function closeWindow(db: Db, windowId: string) {
-  const w = await one(db, 'select * from vote_windows where id = $1', [windowId]);
+  const w = await one(db, 'select * from vote_windows where id = $1 for update', [windowId]);
   if (w.status !== 'open') return w;
   const qs = await many(db, 'select * from vote_questions where window_id = $1', [windowId]);
   for (const q of qs) {
@@ -147,7 +148,10 @@ export async function applyWeekly(db: Db, seasonId: string, week: number, rand =
     }
     await db.query('update cpu_trades set status = $2, effective_week = $3 where id = $1', [t.id, ok && !busy ? 'completed' : 'rejected', ok && !busy ? week + 1 : null]);
   }
-  await db.query(`update vote_windows set status = 'applied' where season_id = $1 and cadence = 'weekly' and status = 'closed'`, [seasonId]);
+  await resolveItems(db, seasonId, week, qs);
+  await db.query(`update vote_windows w set status = 'applied' from season_weeks sw
+    where sw.season_id=$1 and sw.week_number=$2 and w.season_id=sw.season_id and w.cadence='weekly'
+      and w.status='closed' and w.opens_at between sw.starts_at and sw.ends_at`, [seasonId, week]);
   return { blindSwap: swap, entries: entries.length };
 }
 

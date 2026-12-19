@@ -116,9 +116,11 @@ export async function openWindowsForUser(db: Db, userId: string, now: Date) {
   return Promise.all(ws.map(async w => {
     const qs = await many(db, 'select id, type, prompt from vote_questions where window_id = $1', [w.id]);
     return { ...w, questions: await Promise.all(qs.map(async q => {
-      const t = await liveTally(db, q.id);
+      const options = q.type === 'item_roster'
+        ? await many(db, 'select id,label from vote_options where question_id=$1 order by position', [q.id])
+        : (await liveTally(db, q.id)).options;
       const mine = await maybe(db, 'select option_id from ballots where question_id = $1 and user_id = $2', [q.id, userId]);
-      return { ...q, options: t.options, myOptionId: mine?.option_id ?? null };
+      return { ...q, options, myOptionId: mine?.option_id ?? null };
     })) };
   }));
 }
