@@ -151,5 +151,12 @@ The frozen season copy has this fix too. Its API and parser are unchanged.
 Open before 0.7 and 0.8 can finish:
 
 - **Speed.** Season games average 103 seconds (35 an hour). Measuring one experiment to about 4 points either way needs roughly 800 games, or about 23 hours. Thousands of sets a night needs parallel emulators or a faster build. Controller pipe names are shared, so parallel emulators need a way around the menus first.
-- **Home advantage has no source.** `setupSeason` deals home stages at random, but the spec says each should suit its partner. With random stages, only the home items and the start positions could favor the home team, so the +8% target is unlikely to be met by design. Ryan needs to decide how stages are matched to fighters.
+- **Home stages are now themed** (Ryan's decision, December 18, 2026). The list is `MELEE_HOME_STAGES` in `apps/api/src/seed/catalog.ts`. The stages may not make CPUs play better, so the +8% home target still has to be measured and may need another source. The running season test and the prototype still use random stages.
 - **Home is always ports 1 and 2.** An advantage from start positions would look like home advantage. `batch.py report` measures it separately.
+
+### Direction from Ryan, December 18, 2026
+
+- Faster parallel testing is a priority.
+- **Eventually:** measure every league setting (fighters, levels, stages, items, item frequency, handicap, chemistry, home perks) and how much each helps or hurts. There are far too many combinations to play each one, so sample settings at random and fit a model of each effect and the important pairs.
+- The runner PC has 6 cores and had about 2 GB of memory free with one emulator running, so expect a few emulators at once, not dozens.
+- More home-advantage ideas are under discussion. None is decided.

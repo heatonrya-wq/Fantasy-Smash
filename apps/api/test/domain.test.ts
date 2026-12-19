@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { MELEE_CHARACTERS, MELEE_HOME_STAGES, MELEE_STAGES, homeStages } from '../src/seed/catalog.js';
 import assert from 'node:assert/strict';
 import { gamePoints, setPoints, type StatLine } from '../src/domain/scoring.js';
 import { leagueDefaults, snakeOrder, roundRobin, fantasyPlayoffPlan, rankFantasy } from '../src/domain/leagueRules.js';
@@ -165,4 +166,18 @@ test('trade veto majority and prediction payouts', () => {
   assert.equal(predictionPayout(100, 0.5, true), 200);
   assert.equal(predictionPayout(100, 0.5, false), 0);
   assert.equal(predictionPayout(100, 0.99, true), 105);
+});
+
+test('themed home stages: any pairing gets four different stages and no stage goes unused', () => {
+  const stages = new Set(MELEE_STAGES.map(([, slug]) => slug));
+  const fighters = MELEE_CHARACTERS.map(([, slug]) => slug);
+  assert.deepEqual(Object.keys(MELEE_HOME_STAGES).sort(), [...fighters].sort());
+  assert.ok(Object.values(MELEE_HOME_STAGES).flat().every(slug => stages.has(slug)));
+  assert.equal(new Set(Object.values(MELEE_HOME_STAGES).flatMap(list => list.slice(0, 2))).size, stages.size);
+  for (const a of fighters) for (const b of fighters) {
+    if (a === b) continue;
+    const pool = homeStages(a, b).flat();
+    assert.equal(new Set(pool).size, 4, `${a} + ${b}`);
+    for (const own of [a, b].flatMap(f => MELEE_HOME_STAGES[f].slice(0, 2))) assert.ok(pool.includes(own));
+  }
 });
