@@ -199,7 +199,7 @@ $('#match').onsubmit = event => {
 };
 
 // League matches
-let league;
+let league, teamsFrom; // the site the team list came from
 async function showLeague(reconnect = false) {
   league = await get('/api/league');
   const on = league.connected && !reconnect;
@@ -208,22 +208,23 @@ async function showLeague(reconnect = false) {
   const screen = $('#screen'), chosen = screen.value || localStorage.screen;
   fill(screen, league.screens.map((s, i) => ({ id: s.id, name: `Screen ${i + 1}${s.primary ? ' (main)' : ''}, ${s.width} × ${s.height}` })).concat({ id: 'hidden', name: 'Nowhere (play hidden)' }));
   if (chosen === 'hidden' || league.screens.some(s => s.id === chosen)) screen.value = chosen; else if (league.screens[1]) screen.value = league.screens[1].id;
-  if (on && !$('#practice').home.options.length) loadTeams();
+  if (on && teamsFrom !== league.site) loadTeams();
 }
 async function loadTeams() {
-  const form = $('#practice'), button = $('.go', form);
+  const form = $('#practice'), button = $('.go', form), site = league.site;
   button.disabled = true;
   for (const s of [form.home, form.away]) s.replaceChildren(new Option('Waking the website…', ''));
   const r = await fetch('/api/teams'), teams = await r.json();
+  if (site !== league.site) return; // connected to another site meanwhile
   if (!r.ok) { say(teams.error); for (const s of [form.home, form.away]) s.replaceChildren(); return; }
-  fill(form.home, teams); fill(form.away, teams);
+  teamsFrom = site; fill(form.home, teams); fill(form.away, teams);
   const home = Math.floor(Math.random() * teams.length); form.home.selectedIndex = home; form.away.selectedIndex = (home + 1 + Math.floor(Math.random() * (teams.length - 1))) % teams.length;
   button.disabled = false;
 }
 $('#connect-form').onsubmit = async event => {
   event.preventDefault();
   const form = event.target, b = $('.go', form); b.disabled = true; b.textContent = 'Connecting…';
-  if (await post('/api/connect', { code: form.code.value })) { form.reset(); await showLeague(); }
+  if (await post('/api/connect', { code: form.code.value })) { form.reset(); teamsFrom = null; await showLeague(); }
   b.disabled = false; b.textContent = 'Connect';
 };
 $('#reconnect').onclick = () => showLeague(true);

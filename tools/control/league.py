@@ -126,7 +126,8 @@ def main():
             time.sleep(RESULT_SECONDS)  # let people see the result
         save(state='off' if status['state'] != 'finished' else 'finished', match=status.get('match'))
     except service.ApiError as error:
-        save(state='failed', error={401: 'The site no longer accepts this PC. Connect it again', 409: 'A league match is already under way. Turn on league matches to finish it'}.get(error.status, str(error)))
+        save(state='failed', error={400: 'The site doesn’t have those teams. Reload this page and choose again',
+                                         401: 'The site no longer accepts this PC. Connect it again', 409: 'A league match is already under way. Turn on league matches to finish it'}.get(error.status, str(error)))
     except GameFailed as error:
         save(state='failed', error=str(error))
     except Exception as error:
