@@ -285,3 +285,5 @@ Leagues can only be created before a season starts, so the staging start script 
 Evidence: two signed-in browsers, one at phone size, went from creating a league to a saved Week 1 lineup using only the site. The database was built the way staging starts. The run also checked a late draft time, a wrong invite code, leaving and rejoining, the queue after a reload, automatic picks, and that a friend can't edit the owner's lineup. The sessions used throwaway keys, not real Clerk accounts. `league-settings.e2e.test.ts` covers the new API checks.
 
 Still without pages: waivers, trades, voting, predictions, the message board and admin actions.
+
+Ryan asked the agent to push this one, and Render deployed it from `ba7f73d` on December 19, 2026. On the live site the main pages load, Season 2 is open for leagues, and signed-out visitors are sent to sign in before creating or joining. No real account has created a league there yet. A push to the staging repository has to name its owner's GitHub account: `git -c credential.https://github.com.username=heatonrya-wq push origin main`.
