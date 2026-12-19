@@ -41,6 +41,27 @@ export interface Fighter {
   log: LogEntry[]; career: { games: number; kos: number; sds: number; team_kills: number };
 }
 
+export interface LeagueListing { id: string; name: string; max_teams: number; status: LeagueStatus; teams: number }
+export type LeagueStatus = 'forming' | 'drafting' | 'active' | 'playoffs' | 'complete';
+export interface League {
+  id: string; season_id: string; name: string; visibility: 'public' | 'private'; max_teams: number; roster_size: number; starters: number;
+  playoff_teams: number; regular_weeks: number; status: LeagueStatus; currentWeek: number;
+  teams: Array<{ id: string; name: string; handle: string }>;
+  standings: Array<{ id: string; wins: number; losses: number; ties: number; pointsFor: number; pointsAgainst: number }>;
+}
+export interface Matchup {
+  id: string; week_number: number; kind: 'regular' | 'playoff'; home_team_id: string; away_team_id: string; home_name: string; away_name: string;
+  home_points: number; away_points: number; winner_id: string | null; live?: boolean;
+}
+export interface Draft {
+  status: string; current_pick: number;
+  picks: Array<{ id: string; round: number; pick_number: number; fantasy_team_id: string; team_name: string; fighter_id: string | null; autopicked: boolean }>;
+}
+export interface FantasyTeam {
+  id: string; league_id: string; season_id: string; name: string; handle: string; week: number; weekPoints: number;
+  roster: Array<{ fighter_id: string; level: number; name: string; starter: boolean; locked: boolean; weekPoints: number | null }>;
+}
+
 export interface StatLine {
   game_id: string; fighter_id: string; kos: number; ko_assists: number; stocks_lost: number; sds: number; team_kills: number;
   stocks_remaining: number; damage_dealt: number; source: string;

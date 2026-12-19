@@ -1,6 +1,6 @@
 # Fantasy Smash web app
 
-Read-only pages for the CPU league, built with Next.js: main menu, standings, schedule, playoffs, fighters, CPU teams and set results. Pages are rendered on the server from the public `/v1` API. The browser never calls the API, and no page needs an account.
+Read-only pages for the CPU league, built with Next.js: main menu, standings, schedule, playoffs, fighters, CPU teams, set results and public fantasy leagues. Pages are rendered on the server from the public `/v1` API. The browser never calls the API, and no page needs an account.
 
 ## Run it
 
@@ -45,6 +45,10 @@ They expect simulated data, because they check the "Simulated result" label. Run
 - Pages refresh every 30 seconds while the tab is visible, until the season is complete.
 - Simulated results are labelled on set pages and in the header.
 - Times are Eastern.
+
+## League pages
+
+Added after the validation below. **They have not been built, type checked or tested.** They show public leagues only: standings, weekly matchups, the draft board and each team's roster. Private leagues need sign-in (B.7) and show as not found. The seed creates only a private league, so its league list is empty.
 
 ## API gaps
 

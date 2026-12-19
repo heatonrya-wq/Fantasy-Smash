@@ -7,6 +7,7 @@ const MENU = [
   ['/schedule', 'Schedule', 'Browse results and upcoming sets by week.'],
   ['/playoffs', 'Playoffs', 'Follow the six-team bracket.'],
   ['/fighters', 'Fighters', 'Compare all 26 fighters.'],
+  ['/leagues', 'Leagues', 'Follow public fantasy leagues.'],
 ] as const;
 
 /** The prototype's main menu: hover, focus or the arrow keys move the selection. */

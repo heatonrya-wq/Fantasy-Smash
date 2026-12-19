@@ -21,6 +21,10 @@ const STATUS: Record<SetStatus, string> = {
 export const statusLabel = (s: SetStatus) => STATUS[s];
 export const played = (s: { status: SetStatus }) => s.status === 'complete' || s.status === 'live';
 
+export const LEAGUE_STATUS = {
+  forming: 'Open to join', drafting: 'Drafting', active: 'In season', playoffs: 'Playoffs', complete: 'Complete',
+} as const;
+
 export const CHEMISTRY = {
   penalty: 'New pair: level penalty', neutral: 'Neutral', half: 'Half chemistry', full: 'Full chemistry',
 } as const;
