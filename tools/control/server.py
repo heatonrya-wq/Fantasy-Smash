@@ -1,0 +1,176 @@
+"""The command center: a web page on this PC only, for running matches and balance games. See README.md."""
+
+import json
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from common import HERE, PORT, code_version
+
+import jobs  # adds tools/runner to the path
+import batch
+import nightly
+from match_codes import ITEM_FREQUENCY, Match
+
+VERSION = code_version()
+HOSTS = {f'127.0.0.1:{PORT}', f'localhost:{PORT}'}
+HOME_BOOST = 0.25  # keep in step with homeHandicap in apps/api/src/services/season.ts
+MIN_PAIR_GAMES = 10
+changing = threading.Lock()  # one start or stop at a time
+found_stats = {}
+
+
+class Refused(Exception):
+    """A request that cannot be done, with a message for the person."""
+
+
+def options():
+    return {'fighters': [{'id': number, 'name': name} for number, name in enumerate(batch.CHARACTER_NAMES)],
+            'stages': [{'id': number, 'name': name} for number, name in batch.STAGE_NAMES.items()],
+            'items': [{'id': number, 'name': batch.ITEM_NAMES[number]} for number in batch.ITEMS], 'frequencies': list(ITEM_FREQUENCY)}
+
+
+def state():
+    return {'watch': jobs.watching(), 'balance': jobs.balance_status(), 'memory': nightly.free_memory_mb(), 'history': jobs.history()}
+
+
+def stats():
+    """Everything the balance games show so far. Only worked out again when there are new games."""
+    folders = nightly.report_folders()
+    games = batch.played_games(folders)
+    if found_stats.get('games') != len(games):
+        effects, chances = batch.fit_settings(games)
+        boost = next((row for row in batch.summarize(folders)[0] if row['experiment'] == f'handicap:{HOME_BOOST}'), None)
+        pairs = {}
+        for name, effect, second in (('partners', batch.partner_effects, batch.CHARACTER_NAMES), ('fighterStages', batch.fighter_stage_effects, batch.STAGE_NAMES)):
+            pairs[name] = [{'name': f'{batch.CHARACTER_NAMES[one]} + {second[two]}', 'points': value, 'low': value - margin, 'high': value + margin,
+                            'games': count, 'clear': abs(value) > margin} for one, two, count, value, margin in effect(games, chances, MIN_PAIR_GAMES)[0]]
+        stages = [{'name': batch.STAGE_NAMES[stage], 'games': row['games'], 'minutes': sum(row['minutes']) / len(row['minutes']) if row['minutes'] else None,
+                   'sds': 100 * row['sds'] / max(1, row['stocks']), 'damage': row['damage'] / max(1, row['stocks'])}
+                  for stage, row in sorted(batch.stage_stats(games).items(), key=lambda entry: -entry[1]['games'])]
+        found_stats.clear()
+        found_stats.update(games=len(games), boost=boost, minPairGames=MIN_PAIR_GAMES, stages=stages, **batch.effect_rows(games, effects), **pairs)
+    return found_stats
+
+
+def match_settings(form):
+    """Turn the page's form into match settings, or refuse it with a reason."""
+    try:
+        fighters = [{'character': int(fighter['character']), 'level': int(fighter['level']), 'team': index // 2, 'costume': 0,
+                     'handicap': batch.BASE_HANDICAP + (HOME_BOOST if form['home'] == index // 2 else 0)} for index, fighter in enumerate(form['fighters'])]
+        owners = {str(int(item)): team for team in (0, 1) for item in form['items'][team]}
+        if len(owners) != sum(len(items) for items in form['items']):
+            raise Refused('Each item can belong to only one team')
+        settings = {'fighters': fighters, 'stage': int(form['stage']), 'items': [int(item) for item in owners], 'item_owners': owners,
+                    'item_frequency': form['frequency'] if owners else 'off', 'stocks': int(form['stocks']), 'minutes': 8, 'team_attack': True}
+        Match.from_dict(settings)
+    except (KeyError, TypeError, ValueError, IndexError) as error:
+        raise Refused(f'That match is not possible: {error}') from error
+    return settings
+
+
+def play(form):
+    settings = match_settings(form)
+    if jobs.is_watching():
+        raise Refused('A match is already playing')
+    jobs.start_watch(settings, bool(form.get('fullscreen')))
+
+
+def stop_match(_):
+    if not jobs.is_watching():
+        raise Refused('No match is playing')
+    jobs.stop_watch()
+
+
+def start_balance(form):
+    if jobs.is_watching():
+        raise Refused('Wait for the match to finish, or stop it first')
+    if jobs.balance():
+        raise Refused('Balance games are already running')
+    try:
+        jobs.start_balance(form['until'])
+    except (KeyError, TypeError, ValueError) as error:
+        raise Refused('Choose a stop time') from error
+
+
+def stop_balance(_):
+    running, watch = jobs.balance(), jobs.watching()
+    if watch and watch.get('resume') and jobs.is_watching():
+        raise Refused('They are already paused for the match')
+    if not running:
+        raise Refused('Balance games are not running')
+    jobs.stop(running)
+
+
+def set_nightly(form):
+    jobs.set_nightly(form.get('on') is True)
+
+
+GETS = {'/api/options': options, '/api/state': state, '/api/stats': stats, '/api/nightly': lambda: {'on': jobs.nightly_on()}}
+POSTS = {'/api/play': play, '/api/stop': stop_match, '/api/balance/start': start_balance, '/api/balance/stop': stop_balance, '/api/nightly': set_nightly}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, status, body, kind='application/json'):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(status)
+        for name, value in {'Content-Type': kind, 'Content-Length': len(data), 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY'}.items():
+            self.send_header(name, str(value))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def allowed(self):
+        """Other websites open in the browser must not be able to use this page's controls."""
+        if self.headers.get('Host') in HOSTS and (self.command == 'GET' or self.headers.get('X-Fantasy-Smash') == '1'):
+            return True
+        self.reply(403, {'error': 'Not allowed'})
+        return False
+
+    def do_GET(self):
+        if not self.allowed():
+            return
+        if self.path == '/api/version':
+            return self.reply(200, VERSION.encode(), 'text/plain')
+        if self.path in ('/', '/icon.ico'):
+            name, kind = ('index.html', 'text/html; charset=utf-8') if self.path == '/' else ('icon.ico', 'image/x-icon')
+            return self.reply(200, (HERE / name).read_bytes(), kind)
+        if self.path not in GETS:
+            return self.reply(404, {'error': 'Not found'})
+        self.reply(200, GETS[self.path]())
+
+    def do_POST(self):
+        if not self.allowed():
+            return
+        form = json.loads(self.rfile.read(int(self.headers.get('Content-Length') or 0)) or b'{}')
+        if self.path == '/api/quit':  # the launcher replaces an old copy; games keep running
+            self.reply(200, {'ok': True})
+            return threading.Thread(target=self.server.shutdown).start()
+        if self.path not in POSTS:
+            return self.reply(404, {'error': 'Not found'})
+        try:
+            with changing:
+                POSTS[self.path](form)
+            self.reply(200, {'ok': True})
+        except (Refused, RuntimeError) as error:
+            self.reply(409, {'error': str(error)})
+
+    def log_message(self, *_):
+        pass
+
+
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False  # on Windows, reuse would let two copies share the port
+
+
+def main():
+    jobs.FOLDER.mkdir(parents=True, exist_ok=True)
+    if sys.stderr is None:  # pythonw has no console
+        sys.stdout = sys.stderr = (jobs.FOLDER / 'server.log').open('a', encoding='utf8', buffering=1)
+    with Server(('127.0.0.1', PORT), Handler) as server:
+        server.serve_forever()
+
+
+if __name__ == '__main__':
+    main()

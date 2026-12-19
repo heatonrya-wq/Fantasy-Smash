@@ -290,24 +290,30 @@ def points(log_odds):
     return 100 / (1 + math.exp(-log_odds)) - 50
 
 
+def effect_rows(games, effects):
+    """Effects as win-rate points with a 95% range, strongest first, grouped into settings, fighters and items."""
+    rows = {'settings': [], 'fighters': [], 'items': []}
+    for name, value, error in sorted(effects, key=lambda effect: -effect[1]):
+        kind, _, number = name.partition(' ')
+        count = len(games)
+        if kind == 'fighter':
+            name, count = CHARACTER_NAMES[int(number)], sum(any(f['character'] == int(number) for f in match['fighters']) for match, _ in games)
+        elif kind == 'item':
+            name, count = ITEM_NAMES[int(number)], sum(number in match.get('item_owners', {}) for match, _ in games)
+        low, high = points(value - 1.96 * error), points(value + 1.96 * error)
+        rows[{'fighter': 'fighters', 'item': 'items'}.get(kind, 'settings')].append(
+            {'name': name, 'points': points(value), 'low': low, 'high': high, 'games': count, 'clear': low * high > 0})
+    return rows
+
+
 def print_stats(folders, min_games):
     games = played_games(folders)
     effects, chances = fit_settings(games)
     print(f'{len(games)} games. Points of win rate for the team with the setting, in an otherwise even match. * = clear of zero')
-
-    def label(name):
-        kind, _, value = name.partition(' ')
-        if kind == 'fighter':
-            return CHARACTER_NAMES[int(value)]
-        return ITEM_NAMES[int(value)] if kind == 'item' else name
-    for title, kind in (('SETTINGS', ''), ('FIGHTERS', 'fighter '), ('ITEMS', 'item ')):
-        print(f'\n{title}')
-        chosen = [effect for effect in effects if (effect[0].startswith(kind) if kind else not effect[0].startswith(('fighter ', 'item ')))]
-        for name, value, error in sorted(chosen, key=lambda effect: -effect[1]):
-            count = sum(str(name.split()[-1]) in match.get('item_owners', {}) if kind == 'item ' else any(f['character'] == int(name.split()[-1]) for f in match['fighters'])
-                        for match, _ in games) if kind else len(games)
-            low, high = points(value - 1.96 * error), points(value + 1.96 * error)
-            print(f'{label(name):34} {points(value):+6.1f}  ({low:+.0f} to {high:+.0f})  {count} games{"  *" if low * high > 0 else ""}')
+    for title, rows in effect_rows(games, effects).items():
+        print(f'\n{title.upper()}')
+        for row in rows:
+            print(f'{row["name"]:34} {row["points"]:+6.1f}  ({row["low"]:+.0f} to {row["high"]:+.0f})  {row["games"]} games{"  *" if row["clear"] else ""}')
     print('\nSTAGES (games, minutes, self-destruct share, damage per stock, higher-level team wins)')
     for stage, row in sorted(stage_stats(games).items(), key=lambda entry: -entry[1]['games']):
         minutes = f'{sum(row["minutes"]) / len(row["minutes"]):.1f}' if row['minutes'] else '-'

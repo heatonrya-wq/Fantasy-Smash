@@ -14,8 +14,9 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - See the hosted staging section in apps/web/README.md and tools/hosting/read-only-api.mjs for the temporary read-only preview relay.
 - See tools/hosting/render for Render staging: its settings, the API start script and sync.sh, which copies the API and website into the staging repository.
 - Read tools/runner/README.md for the automated Melee runner, its tests and how match setup works.
+- Read tools/control/README.md for the command center: the local page and icon Ryan uses to play matches and run balance games.
 - Read docs/balance-testing.md for simulation speed, which match settings work in game, and how each setting's effect is measured.
-- The project is a local Git repository on main. Emulators must stay in the background: launch them through tools/runner/background.py so they never take focus from Ryan.
+- The project is a local Git repository on main. Emulators must stay in the background: launch them through tools/runner/background.py so they never take focus from Ryan. The one exception is a match Ryan starts from the command center, which opens in a window.
 
 ## Working agreements
 

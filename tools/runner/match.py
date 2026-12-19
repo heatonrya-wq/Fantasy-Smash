@@ -22,6 +22,7 @@ STALL_SECONDS = 15
 REPLAY_STALL_SECONDS = 60
 LAUNCH_SECONDS = 120
 STAGE_RETRY_STEPS = 180
+VICTORY_SECONDS = 8  # how long a watched match stays open after it ends
 
 
 class MatchFailed(GameFailed):
@@ -103,15 +104,16 @@ def wait_for_pipes(prefix=PIPE_NAME, log=print, poll_seconds=2):
 class Session:
     """One emulator playing one match."""
 
-    def __init__(self, match, dolphin, disc, replay_dir, port=51443, speed=1, graphics=True, log=print, worker=0):
+    def __init__(self, match, dolphin, disc, replay_dir, port=51443, speed=1, graphics=True, log=print, worker=0, window=False, fullscreen=False):
+        """With window, the match opens on screen with sound. Otherwise nobody sees or hears it."""
         if not dolphin_is_mainline(dolphin) and (speed != 1 or not graphics):
             raise ValueError('Faster or graphics-free matches need the mainline Slippi build')
-        self.graphics = graphics
+        self.graphics, self.window = graphics, window
         self.match, self.disc, self.replay_dir, self.log = match, disc, replay_dir, log
         self.menu = None
         self.pipes = pipe_name(dolphin, worker)
         dolphin = private_emulator(dolphin, worker)
-        self.console = melee.Console(path=str(dolphin), fullscreen=False, disable_audio=True, polling_mode=True, polling_timeout=1,
+        self.console = melee.Console(path=str(dolphin), fullscreen=fullscreen, disable_audio=not window, polling_mode=True, polling_timeout=1,
                                      replay_dir=str(replay_dir), replay_monthly_folders=False, save_replays=True, slippi_port=port,
                                      emulation_speed=speed, gfx_backend='' if graphics else 'Null')
 
@@ -143,7 +145,7 @@ class Session:
         for controller in self.controllers:
             controller.pipe_path = rf'\\.\pipe\{self.pipes}{controller.port}'
         menus = [melee.MenuHelper() for _ in self.controllers]
-        launch(self.console, self.disc)
+        launch(self.console, self.disc, self.window)
         # libmelee only allows five seconds, which is too short on a busy PC.
         deadline = time.monotonic() + LAUNCH_SECONDS
         while sum(name.startswith(self.pipes) for name in os.listdir('//./pipe/')) < len(self.controllers):
@@ -214,6 +216,8 @@ class Session:
             capture = finalized_capture(self.replay_dir)
             if capture:
                 self.log(f'Match ended {time.monotonic() - self.loaded:.0f}s after loading')
+                if self.window:
+                    time.sleep(VICTORY_SECONDS)
                 return capture
             if self.console._process.poll() is not None:
                 raise MatchFailed('Dolphin exited')

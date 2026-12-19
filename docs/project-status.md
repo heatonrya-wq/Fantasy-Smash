@@ -358,3 +358,15 @@ Ryan approved finishing these together. League matches must always play live, so
 - Not covered: if the runner's PC dies after a game ends but before its upload, that game is played again.
 
 The full-season, league-plan, rules, admin editor, replay and standings-page tests all pass with these changes. The full-season test once ran out of time while sharing two cores with other tests, and passed on its own.
+
+## Command center, December 19, 2026
+
+Ryan asked for a local page to run games from, opened by a taskbar icon that also starts it when it is down. It is in `tools/control` (see its README) and is the one tool that is local on purpose.
+
+Checked:
+
+- The launcher took 1.8 seconds with the server down and 0.2 seconds with it up.
+- A full match ran through the real play code on the hidden desktop, sped up and silent: the balance games stopped, the match finished with every setting confirmed from its replay, and the balance games started again. Stopping a second match partway also worked.
+- Requests from other sites and impossible matches are refused (`tools/control/test_control.py`).
+
+Not checked yet: a match in a visible window with sound, and full screen. Ryan's first match will show that. The league runner (`service.py`) does not take the one-emulator lock yet; that belongs with live league matches.

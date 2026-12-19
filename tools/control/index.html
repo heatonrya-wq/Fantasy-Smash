@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command Center · Fantasy Smash</title>
+<link rel="icon" href="/icon.ico">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffda69;--line:#34466f;--dim:#adbfe5;--panel:#0a1430;--red:#ff7d7d;--blue:#7fb4ff;--good:#7fe3a1}
+body{margin:0;color:#fff;background:radial-gradient(ellipse at 85% 76%,#10114b,transparent 50%) fixed,#02030f;font:16px/1.45 Arial,sans-serif;font-variant-numeric:tabular-nums;min-height:100vh}
+header,main{width:min(1080px,94%);margin:auto}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;padding:20px 0 14px;border-bottom:2px solid #434b91}
+h1{margin:0;font:italic 900 26px/1.1 "Arial Black",Arial,sans-serif;letter-spacing:-1px}
+h1 b{color:var(--gold)}
+h2{margin:0 0 12px;font:italic 900 20px/1.2 Arial,sans-serif}
+nav{display:flex;gap:6px;margin-left:auto}
+button,select,input{font:inherit;color:#fff;background:#071128;border:1px solid #6479a3;padding:8px 12px;min-width:0}
+button{cursor:pointer;font-weight:bold}
+button:hover:not(:disabled),nav [aria-selected=true],.go{background:linear-gradient(#fff794,#ffbd23);color:#0c0c13;border-color:#fff5bc}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff887;outline-offset:2px}
+main{padding:20px 0 60px}
+section{background:var(--panel);border:1px solid var(--line);padding:20px;margin-bottom:18px}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+fieldset{border:1px solid var(--line);border-top:4px solid var(--team);margin:0;padding:14px;min-width:0}
+legend{padding:0 6px;font-weight:bold;color:var(--team)}
+.pair{display:grid;grid-template-columns:1fr 92px;gap:8px;margin-bottom:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+select{width:100%}
+label span{display:block;font-size:13px;color:var(--dim);margin-bottom:3px}
+.options{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.go{font-size:19px;padding:12px 26px}
+.check{display:flex;align-items:center;gap:8px}.check input{width:18px;height:18px}
+.dim{color:var(--dim)}p{margin:0 0 12px;max-width:70ch}
+#now{border-color:var(--gold)}
+.versus{font-size:20px;font-weight:bold;margin-bottom:6px}.r{color:var(--red)}.b{color:var(--blue)}
+.big{font:900 34px/1 Arial,sans-serif;display:block}
+.facts{display:flex;flex-wrap:wrap;gap:14px 40px;margin-bottom:18px}
+#message{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#5b1620;border:1px solid #ff8d8d;padding:12px 18px;max-width:90%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid #1d2b50;white-space:nowrap}
+th{color:var(--dim);font-size:13px}.n{text-align:right}
+.bar{position:relative;width:260px;height:14px;background:linear-gradient(90deg,transparent calc(50% - 1px),#6479a3 0 calc(50% + 1px),transparent 0)}
+.bar i{position:absolute;top:5px;height:4px;background:#5d74a8}.bar b{position:absolute;top:1px;width:4px;height:12px;margin-left:-2px;background:#fff}
+.clear .bar i{background:var(--gold)}
+.kinds{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.kinds [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}.kinds button:hover{color:#0c0c13}
+[hidden]{display:none!important}
+@media(max-width:720px){.teams{grid-template-columns:1fr}.options{grid-template-columns:1fr 1fr}nav{margin:0}}
+</style>
+<header>
+  <h1>Fantasy <b>Smash</b> Command Center</h1>
+  <nav role="tablist">
+    <button role="tab" data-tab="play">Play a match</button><button role="tab" data-tab="balance">Balance games</button><button role="tab" data-tab="results">Results</button>
+  </nav>
+</header>
+<main>
+  <section id="now" hidden aria-live="polite"></section>
+
+  <div data-page="play">
+    <section>
+      <h2>Set up a match</h2>
+      <form id="match">
+        <div class="teams" id="teams"></div>
+        <div class="options">
+          <label><span>Stage</span><select name="stage"></select></label>
+          <label><span>How often items appear</span><select name="frequency"></select></label>
+          <label><span>Stocks each</span><select name="stocks"></select></label>
+          <label><span>Home team (small boost)</span><select name="home"><option value="">Neither</option><option value="0">Red</option><option value="1">Blue</option></select></label>
+        </div>
+        <div class="actions">
+          <button class="go">Play live</button><button type="button" id="random">Randomize</button>
+          <label class="check"><input type="checkbox" name="fullscreen">Full screen</label>
+        </div>
+      </form>
+    </section>
+    <section><h2>Recent matches</h2><div id="history"></div></section>
+  </div>
+
+  <div data-page="balance" hidden>
+    <section>
+      <h2>Balance games</h2>
+      <p class="dim">These play hidden and fast, one at a time, to measure fighters, items, levels and stages. They use two processor cores. They pause while you play a match.</p>
+      <div class="facts" id="facts"></div>
+      <form class="actions" id="balance"><label class="check">Play until <input type="time" name="until" required value="23:50"></label><button class="go">Start</button></form>
+      <button id="stop-balance" hidden>Stop balance games</button>
+    </section>
+    <section>
+      <h2>Every night</h2>
+      <p id="nightly-text" class="dim">Checking…</p>
+      <button id="nightly" disabled>Turn off</button>
+    </section>
+  </div>
+
+  <div data-page="results" hidden>
+    <section>
+      <h2>What wins</h2>
+      <p id="results-text" class="dim">Working it out…</p>
+      <div class="kinds" id="kinds"></div>
+      <div class="scroll" id="table"></div>
+    </section>
+  </div>
+</main>
+<div id="message" role="alert" hidden></div>
+<script>
+const $ = (query, from = document) => from.querySelector(query), $$ = (query, from = document) => [...from.querySelectorAll(query)];
+const make = (tag, text, className) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (className) e.className = className; return e; };
+const words = s => { const t = s.replace(/-s-/g, '’s ').replace(/[-_]/g, ' '); return t[0].toUpperCase() + t.slice(1); };
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+let options, state, stats, kind = 'fighters', nightlyOn = null;
+
+let hideMessage;
+function say(text) {
+  const box = $('#message'); box.textContent = text; box.hidden = false;
+  clearTimeout(hideMessage); hideMessage = setTimeout(() => { box.hidden = true; }, 7000);
+}
+async function get(path) { const r = await fetch(path); if (!r.ok) throw new Error('The command center had a problem'); return r.json(); }
+async function post(path, body = {}) {
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'X-Fantasy-Smash': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const reply = await r.json();
+    if (!r.ok) { say(reply.error); return false; }
+    await refresh(); return true;
+  } catch { say('The command center is not running. Click its taskbar icon to start it.'); return false; }
+}
+
+// Match form
+const fill = (select, list) => select.replaceChildren(...list.map(({ id, name }) => new Option(name, id)));
+function buildForm() {
+  const fighters = [...options.fighters].sort((a, b) => a.name.localeCompare(b.name));
+  const items = [{ id: '', name: 'No item' }, ...options.items.map(i => ({ id: i.id, name: words(i.name) })).sort((a, b) => a.name.localeCompare(b.name))];
+  $('#teams').replaceChildren(...['Red', 'Blue'].map(team => {
+    const set = make('fieldset'); set.style.setProperty('--team', `var(--${team.toLowerCase()})`); set.append(make('legend', `${team} team`));
+    const choice = (name, label, list) => { const l = make('label'), s = make('select'); s.name = name; fill(s, list); l.append(make('span', label), s); return l; };
+    for (const n of [1, 2]) { const row = make('div', undefined, 'pair'); row.append(choice('character', `Fighter ${n}`, fighters), choice('level', 'Level', [9, 8, 7, 6, 5, 4, 3, 2, 1].map(id => ({ id, name: id })))); set.append(row); }
+    const row = make('div', undefined, 'two'); row.append(choice('item', 'Item 1', items), choice('item', 'Item 2', items)); set.append(row);
+    return set;
+  }));
+  const form = $('#match');
+  fill(form.stage, [...options.stages].sort((a, b) => a.name.localeCompare(b.name)));
+  fill(form.frequency, options.frequencies.map(id => ({ id, name: words(id) })));
+  fill(form.stocks, [1, 2, 3, 4, 5, 6].map(id => ({ id, name: id })));
+  randomize(); form.stocks.value = 4; form.frequency.value = 'medium';
+}
+function randomize() {
+  const shuffled = list => [...list].sort(() => Math.random() - 0.5);
+  const fighters = shuffled(options.fighters), items = shuffled(options.items);
+  $$('[name=character]').forEach((s, i) => { s.value = fighters[i].id; });
+  $$('[name=level]').forEach(s => { s.value = pick([5, 6, 7, 8, 9]); });
+  $$('[name=item]').forEach((s, i) => { s.value = items[i].id; });
+  $('#match').stage.value = pick(options.stages).id;
+}
+$('#random').onclick = randomize;
+$('#match').onsubmit = event => {
+  event.preventDefault();
+  const form = event.target, sides = $$('fieldset', form), values = (side, name) => $$(`[name=${name}]`, side).map(s => s.value);
+  post('/api/play', {
+    fighters: sides.flatMap(side => { const levels = values(side, 'level'); return values(side, 'character').map((character, i) => ({ character, level: levels[i] })); }),
+    items: sides.map(side => values(side, 'item').filter(Boolean)), stage: form.stage.value, frequency: form.frequency.value, stocks: form.stocks.value,
+    home: form.home.value === '' ? null : Number(form.home.value), fullscreen: form.fullscreen.checked,
+  });
+};
+
+// What is happening now
+const nameOf = (list, id) => list.find(x => x.id === id)?.name ?? '?';
+const team = (settings, side) => settings.fighters.filter(f => f.team === side).map(f => `${nameOf(options.fighters, f.character)} (${f.level})`).join(' + ');
+function versus(settings) {
+  const line = make('div', undefined, 'versus'); line.append(make('span', team(settings, 0), 'r'), ' vs ', make('span', team(settings, 1), 'b')); return line;
+}
+let shown = '';
+function showNow() {
+  const box = $('#now'), watch = state.watch, on = watch && ['starting', 'playing'].includes(watch.state), recent = watch && Date.now() / 1000 - watch.since < 120;
+  box.hidden = !on && !recent;
+  if (box.hidden) { shown = ''; return; }
+  const key = watch.state + watch.since;
+  if (shown !== key) {
+    shown = key;
+    const title = { starting: 'Opening the match…', playing: 'Live now', finished: watch.winner === null ? 'Nobody won' : `${['Red', 'Blue'][watch.winner]} team wins!`, failed: watch.error }[watch.state];
+    box.replaceChildren(make('h2', title), versus(watch.settings), make('p', '', 'dim'));
+    if (watch.wrong?.length) box.append(make('p', `Melee did not use every setting: ${watch.wrong.join('; ')}`));
+    if (on) { const stop = make('button', 'Stop match'); stop.onclick = () => { stop.disabled = true; post('/api/stop'); }; box.append(stop); }
+  }
+  const stage = nameOf(options.stages, watch.settings.stage), since = Date.now() / 1000 - watch.since;
+  $('p', box).textContent = watch.state === 'starting' ? `${stage} · The game window opens in a moment and goes through the menus by itself.` : watch.state === 'playing' ? `${stage} · ${clock(since)}` : stage;
+}
+function showState() {
+  showNow();
+  const on = state.watch && ['starting', 'playing'].includes(state.watch.state), b = state.balance, paused = on && state.watch.resume;
+  $('#match .go').disabled = on;
+  $('#balance').hidden = b.running || paused; $('#stop-balance').hidden = !b.running;
+  const fact = (value, label) => { const d = make('div'); d.append(make('span', value, 'big'), make('span', label, 'dim')); return d; };
+  $('#facts').replaceChildren(fact(b.running ? 'Running' : paused ? 'Paused' : 'Off', b.running ? `until ${b.until}` : paused ? 'carry on after the match' : 'right now'),
+    ...(b.running ? [fact(b.thisRun.toLocaleString(), 'games today')] : []), fact(b.total.toLocaleString(), 'games in all'),
+    fact(`${(state.memory / 1024).toFixed(1)} GB`, state.memory < 700 ? 'memory free: too low, so games wait' : 'memory free'));
+  const rows = state.history.map(h => {
+    const d = make('tr'), teams = make('td'); teams.append(versus(h.settings)); teams.firstChild.style.cssText = 'font-size:16px;margin:0';
+    d.append(teams, make('td', nameOf(options.stages, h.settings.stage)), make('td', h.winner === null ? 'No winner' : `${['Red', 'Blue'][h.winner]} won`), make('td', new Date(h.since * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), 'dim'));
+    return d;
+  });
+  if (rows.length) { const t = make('table'), wrap = make('div', undefined, 'scroll'); t.append(...rows); wrap.append(t); $('#history').replaceChildren(wrap); } else $('#history').replaceChildren(make('p', 'Matches you play will show up here.', 'dim'));
+}
+$('#balance').onsubmit = async event => { event.preventDefault(); const b = $('.go', event.target); b.disabled = true; if (await post('/api/balance/start', { until: event.target.until.value })) await new Promise(r => setTimeout(r, 2500)); await refresh(); b.disabled = false; };
+$('#stop-balance').onclick = () => post('/api/balance/stop');
+
+async function showNightly() {
+  nightlyOn = (await get('/api/nightly')).on;
+  const b = $('#nightly'); b.disabled = nightlyOn === null; b.textContent = nightlyOn ? 'Turn off' : 'Turn on';
+  $('#nightly-text').textContent = nightlyOn === null ? 'The nightly schedule is not set up on this PC.' : nightlyOn ? 'On. Balance games play from midnight to 8 AM. Leave the PC on or asleep, and stay signed in.' : 'Off. No games will play overnight.';
+}
+$('#nightly').onclick = async () => { $('#nightly').disabled = true; await post('/api/nightly', { on: !nightlyOn }); await showNightly(); };
+
+// Results
+const KINDS = { fighters: 'Fighters', items: 'Items', settings: 'Levels and boosts', stages: 'Stages', partners: 'Partners', fighterStages: 'Fighters by stage' };
+$('#kinds').replaceChildren(...Object.entries(KINDS).map(([id, name]) => { const b = make('button', name); b.onclick = () => { kind = id; showStats(); }; b.dataset.kind = id; return b; }));
+const signed = n => `${n > 0 ? '+' : ''}${n.toFixed(0)}`;
+async function loadStats() { try { stats = await get('/api/stats'); showStats(); } catch (e) { say(e.message); } }
+function showStats() {
+  if (!stats) return;
+  $$('#kinds button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === kind));
+  const b = stats.boost, rows = stats[kind];
+  $('#results-text').textContent = `From ${stats.games.toLocaleString()} games. ` + (kind === 'stages' ? 'How matches play out on each stage.' : 'Points added to the chance of winning an even match. The line is the likely range, and gold means the difference is real and not luck.')
+    + (b ? ` Home team with its boost wins ${(100 * b.favored_win_rate).toFixed(0)}%, give or take ${(100 * b.margin).toFixed(0)} (target 58%).` : '');
+  const table = make('table'), head = make('tr'), cell = (text, n) => make('td', text, n ? 'n' : '');
+  if (!rows.length) return $('#table').replaceChildren(make('p', `No pair has ${stats.minPairGames} games yet. This fills in over the coming nights.`, 'dim'));
+  if (kind === 'stages') {
+    head.append(...['Stage', 'Games', 'Minutes', 'Self-destructs', 'Damage per stock'].map((t, i) => make('th', t, i ? 'n' : '')));
+    table.append(head, ...rows.map(r => { const tr = make('tr'); tr.append(cell(r.name), cell(r.games, 1), cell(r.minutes?.toFixed(1) ?? '–', 1), cell(`${r.sds.toFixed(0)}%`, 1), cell(r.damage.toFixed(0), 1)); return tr; }));
+  } else {
+    head.append(make('th', ''), make('th', 'Points', 'n'), make('th', 'Likely range'), make('th', ''), make('th', 'Games', 'n'));
+    table.append(head, ...rows.map(r => {
+      const tr = make('tr', undefined, r.clear ? 'clear' : ''), bar = make('div', undefined, 'bar'), range = make('i'), dot = make('b'), at = p => Math.max(0, Math.min(100, 50 + p));
+      range.style.left = `${at(r.low)}%`; range.style.width = `${at(r.high) - at(r.low)}%`; dot.style.left = `${at(r.points)}%`; bar.append(range, dot);
+      const td = make('td'); td.append(bar); tr.append(cell(words(r.name)), cell(signed(r.points), 1), td, make('td', `${signed(r.low)} to ${signed(r.high)}`, 'dim'), cell(r.games, 1)); return tr;
+    }));
+  }
+  $('#table').replaceChildren(table);
+}
+
+function open(tab) {
+  $$('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab)); $$('[data-page]').forEach(p => { p.hidden = p.dataset.page !== tab; });
+  location.hash = tab; if (tab === 'results') loadStats(); if (tab === 'balance') showNightly().catch(() => {});
+}
+$$('nav button').forEach(b => { b.onclick = () => open(b.dataset.tab); });
+window.onhashchange = () => { const tab = location.hash.slice(1); if ($(`[data-tab="${CSS.escape(tab)}"][aria-selected=false]`)) open(tab); };
+let down = false;
+async function refresh() {
+  try { state = await get('/api/state'); if (down) location.reload(); showState(); }
+  catch { if (!down) say('The command center stopped. Click its taskbar icon to start it.'); down = true; }
+}
+(async () => { options = await get('/api/options'); buildForm(); const tab = location.hash.slice(1); open(['play', 'balance', 'results'].includes(tab) ? tab : 'play'); await refresh(); setInterval(refresh, 2000); })();
+</script>
+</html>

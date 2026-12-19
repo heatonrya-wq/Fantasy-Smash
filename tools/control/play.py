@@ -1,0 +1,63 @@
+"""Play one match live in a window, for people to watch. The command center starts this.
+
+It writes what is happening to watch.json. If balance games were paused for the match, it starts them again afterwards.
+"""
+
+import datetime
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools' / 'runner'))
+
+import jobs
+from adapter import GameFailed
+from background import take_turn
+from melee_adapter import MeleeAdapter
+
+TURN_SECONDS = 60
+
+
+def main():
+    watch = json.loads(jobs.WATCH.read_text())
+    sys.stdout = sys.stderr = (jobs.FOLDER / 'play.log').open('a', encoding='utf8', buffering=1)  # pythonw has no console
+
+    def save(**changes):
+        watch.update(changes)
+        jobs.write_json(jobs.WATCH, watch)
+    save(pid=os.getpid(), created=jobs.created(os.getpid()))
+    adapter = MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=1,
+                           window=True, fullscreen=watch['fullscreen'])
+    turn = None
+    try:
+        turn = take_turn(TURN_SECONDS)
+        if turn is None:
+            raise GameFailed('Another run is still using the emulator')
+        folder = jobs.FOLDER / 'matches' / datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S')
+        folder.mkdir(parents=True)
+        adapter.setup_match(watch['settings'], folder)
+        save(state='playing', since=time.time())
+        replay = adapter.wait_for_end()
+        stats = adapter.extract_stats(replay)
+        wrong = adapter.verify(replay, watch['settings'])
+        save(state='finished', since=time.time(), winner=stats['winnerTeam'], lines=stats['lines'], wrong=wrong, replay=str(replay))
+        with (jobs.FOLDER / 'history.jsonl').open('a') as history:
+            history.write(json.dumps({key: watch[key] for key in ('settings', 'winner', 'lines', 'since')}) + '\n')
+    except GameFailed as error:
+        closed = watch['state'] == 'playing' and str(error) == 'Dolphin exited'
+        save(state='failed', since=time.time(), error='The game window was closed' if closed else str(error))
+    except Exception as error:
+        save(state='failed', since=time.time(), error=f'{type(error).__name__}: {error}')
+        raise
+    finally:
+        adapter.close()
+        if turn is not None:
+            turn.Close()
+        jobs.resume_balance(watch)
+
+
+if __name__ == '__main__':
+    main()
