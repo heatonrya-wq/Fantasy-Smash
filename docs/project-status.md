@@ -330,3 +330,5 @@ Checks:
 - Runner settings without an emulator: after edits to levels, a partner, a character, stages, items and every match rule, then an API restart, the runner was given exactly the edited values.
 
 Limits: predictions already settled on a match that is later cancelled or replayed are not reversed. Weeks that are final can't be edited until B.18. The live site plays no matches until B.20.
+
+Pushed to the live staging site on December 19, 2026 with Ryan's approval. Both deploys are live; signed out, the six main pages return 200, admin pages go to sign-in and the admin API returns 403. Not yet checked there with a real admin account.
