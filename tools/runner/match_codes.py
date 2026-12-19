@@ -5,6 +5,7 @@ need to start any two-player game. Slippi records the same block in the replay h
 which lets verify-replay.ts check every setting independently.
 """
 
+import struct
 from dataclasses import dataclass, field
 
 # External character IDs, as used by Slippi and the API catalog.
@@ -21,6 +22,18 @@ ITEM_BITS = {
 }
 ITEM_NAMES = {bit: name for name, bit in ITEM_BITS.items()}
 ITEM_FREQUENCY = {'off': 0xFF, 'very_low': 0, 'low': 1, 'medium': 2, 'high': 3, 'very_high': 4}
+
+# Knockback dealt and taken at each handicap from 1 to 9 (the game's table at 803B7930). The menus normally copy these into
+# the match settings. We skip the menus, so setup_words does it. The handicap number alone only changes escape times.
+HANDICAP_RATIOS = (0x803B7930, ((0.35, 2.857), (0.4, 2.5), (0.46, 2.174), (0.53, 1.887), (0.61, 1.639), (0.7, 1.429), (0.8, 1.25),
+                                (0.93, 1.075), (1.07, 0.935)))
+
+# Every place a fighter picks up, catches or (as a CPU) goes after an item: the address of its call, the function called
+# and the register holding the fighter. The last is for items used by touching them, such as mushrooms.
+ITEM_CHECKS = (
+    (0x80094170, 0x8026B1A4, 28), (0x80094320, 0x8026B1A4, 26), (0x800A375C, 0x8026B1A4, 29),
+    (0x800A5FB8, 0x8026B1A4, 26), (0x800A6240, 0x8026B1A4, 27), (0x80081A98, 0x8026BC68, 27),
+)
 
 # Character table entries for down-B, replaced with the same character's neutral-B so
 # neither can transform. Tables are indexed by internal character ID.
@@ -44,6 +57,7 @@ class Match:
     fighters: list
     stage: int
     items: list = field(default_factory=list)
+    item_owners: dict = field(default_factory=dict)  # item -> the only team that can use it
     item_frequency: str = 'off'
     stocks: int = 4
     minutes: int = 8
@@ -57,6 +71,8 @@ class Match:
         data = dict(data)
         # Accept the catalog's internal item IDs as well as names.
         data['items'] = [ITEM_NAMES.get(item, item) for item in data.get('items', [])]
+        data['item_owners'] = {ITEM_NAMES.get(int(item) if str(item).isdigit() else item, item): team
+                               for item, team in data.get('item_owners', {}).items()}
         match = cls(fighters=[Fighter(**fighter) for fighter in data.pop('fighters')], **data)
         match.validate()
         return match
@@ -82,9 +98,16 @@ class Match:
         require(self.item_frequency in ITEM_FREQUENCY, f'Unknown item frequency {self.item_frequency}')
         for item in self.items:
             require(item in ITEM_BITS, f'Unknown item {item}')
+        for item, team in self.item_owners.items():
+            require(item in self.items, f'{item} has an owner but is not in the match')
+            require(team in teams, f'{item} belongs to a team that is not playing')
 
     def item_mask(self):
         return sum(1 << ITEM_BITS[item] for item in set(self.items))
+
+
+def float_word(value):
+    return struct.unpack('>I', struct.pack('>f', value))[0]
 
 
 def setup_words(match):
@@ -101,13 +124,14 @@ def setup_words(match):
     ]
     for index, fighter in enumerate(match.fighters):
         base = 0x60 + 0x24 * index
+        attack, defense = HANDICAP_RATIOS[1][fighter.handicap - 1]
         words += [
             (base + 0x00, fighter.character << 24 | 1 << 16 | match.stocks << 8 | fighter.costume),
             (base + 0x04, 0x00FF0000),
             (base + 0x08, fighter.handicap << 24 | fighter.team << 16 | 0x7800),
             (base + 0x0C, 0x40000400 | fighter.level),
             (base + 0x10, 0), (base + 0x14, 0),
-            (base + 0x18, 0x3F800000), (base + 0x1C, 0x3F800000), (base + 0x20, 0x3F800000),
+            (base + 0x18, float_word(attack)), (base + 0x1C, float_word(defense)), (base + 0x20, 0x3F800000),
         ]
     return words
 
@@ -141,6 +165,21 @@ def preload_ops(match):
     return ops + load_r12(0x80018254) + [0x7D8903A6, 0x4E800421]  # mtctr r12; bctrl
 
 
+def item_check_ops(match, function, fighter):
+    """Ask the game's own question about an item (r3), but answer no if it belongs to the other team."""
+    owned = [(team, ITEM_BITS[item]) for item, owner in match.item_owners.items() for team in {f.team for f in match.fighters} if team != owner]
+    ops = [0x8083002C, 0x80840010,               # r4 = item->kind
+           0x88A0061B | fighter << 16,           # r5 = fighter->team
+           0x54A5402E,                           # r5 = team << 8
+           0x7CA52214]                           # r5 += r4 (a kind above 255 would look like another team's)
+    for position, (team, kind) in enumerate(owned):
+        ops.append(0x2C050000 | team << 8 | kind)                 # cmpwi r5, team << 8 | kind
+        remaining = 2 * (len(owned) - position) - 1 + 5
+        ops.append(0x41820000 | 4 * remaining)                    # beq blocked
+    ops += load_r12(function) + [0x7D8903A6, 0x4E800421]          # mtctr r12; bctrl
+    return ops + [0x48000008, 0x38600000]                         # b done; blocked: li r3, 0
+
+
 def gecko_codes(match):
     """Return (name, lines) for each code."""
     ops = []
@@ -153,16 +192,29 @@ def gecko_codes(match):
         ('Fantasy Smash: Match Setup', hook(0x8016E744, ops)),
         ('Fantasy Smash: Preload Fighters', hook(0x80266BB4, preload_ops(match)) + hook(0x8025BBBC, preload_ops(match))),
     ]
+    if match.item_owners:
+        codes.append(('Fantasy Smash: Team Items',
+                      [line for address, function, fighter in ITEM_CHECKS for line in hook(address, item_check_ops(match, function, fighter))]))
     if match.block_transform:
         codes.append(('Fantasy Smash: Block Transform',
                       [f'04{address & 0xFFFFFF:06X} {value:08X} #{note}' for address, value, note in TRANSFORM_BLOCK]))
     return codes
 
 
-def install(ini_path, match):
+def skip_drawing_code():
+    """Skip the main loop's draw call during a match (VS mode, scene 2). The menus need it.
+
+    This doubles the speed. Hit sparks use random numbers when drawn, so the same seed plays out differently.
+    """
+    ops = [0x3C608047, 0x60639D30, 0x88630003,  # r3 = current scene
+           0x2C030002, 0x41820014]              # cmpwi r3, 2; beq past the call
+    return 'Fantasy Smash: Skip Drawing', hook(0x801A5044, [*ops, *load_r12(0x80390FC0), 0x7D8903A6, 0x4E800421])
+
+
+def install(ini_path, match, draw=True):
     """Add and enable the codes in the Dolphin profile that libmelee generated."""
     text = ini_path.read_text()
-    codes = gecko_codes(match)
+    codes = gecko_codes(match) + ([] if draw else [skip_drawing_code()])
     if text.count('[Gecko_Enabled]') != 1:
         raise ValueError(f'Unexpected Gecko settings file: {ini_path}')
     enabled = ''.join(f'$Optional: {name}\n' for name, _ in codes)

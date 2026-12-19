@@ -12,7 +12,7 @@ import batch
 import run_set
 import service
 from adapter import GameAdapter, GameFailed
-from match_codes import Match, gecko_codes, setup_words
+from match_codes import Match, gecko_codes, item_check_ops, setup_words
 
 HERE = Path(__file__).parent
 DESCRIPTION = json.loads((HERE / 'matches' / 'short-set.json').read_text())
@@ -61,6 +61,25 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(words[0x10], 300)
         self.assertEqual((words[0x20], words[0x24]), (0x4, 0x40))
         self.assertEqual(words[0x60 + 0x24], 0x13010100)  # CPU Sheik with one stock
+
+    def test_handicap_sets_the_knockback_ratios(self):
+        fighters = [{**fighter, 'handicap': 6} for fighter in self.match()['fighters']]
+        words = dict(setup_words(Match.from_dict(self.match(fighters=fighters))))
+        self.assertEqual((words[0x78], words[0x7C]), (0x3F333333, 0x3FB6E979))  # 0.7 and 1.429
+
+    def test_items_belong_to_one_team(self):
+        match = Match.from_dict(self.match(items=['bob-omb', 'hammer'], item_owners={'6': 0, 'hammer': 1}))
+        self.assertEqual(match.item_owners, {'bob-omb': 0, 'hammer': 1})
+        ops = item_check_ops(match, 0x8026B1A4, 28)
+        self.assertIn(0x2C050106, ops)  # team 1 cannot use item 6
+        self.assertIn(0x2C05001C, ops)  # team 0 cannot use item 28
+        blocked = len(ops) - 1
+        for position, op in enumerate(ops):
+            if op >> 16 == 0x4182:
+                self.assertEqual(position + (op & 0xFFFF) // 4, blocked)
+        for owners in ({'fan': 0}, {'hammer': 2}):
+            with self.assertRaises(ValueError):
+                Match.from_dict(self.match(items=['hammer'], item_owners=owners))
 
     def test_codes_are_complete_lines(self):
         for seed in (None, 7):
@@ -226,11 +245,27 @@ class BatchTests(unittest.TestCase):
         first, second = self.Simulated(fail_on=(2,)), self.Simulated()
         with contextlib.redirect_stdout(io.StringIO()):
             batch.run_batch(plan, self.folder, first, limit=4)
-            with (self.folder / 'results.jsonl').open('a') as log:
+            with (self.folder / 'results-0.jsonl').open('a') as log:
                 log.write('{"id": "handi')
             batch.run_batch(plan, self.folder, second)
         self.assertEqual((first.calls, second.calls), (5, 6))
-        self.assertEqual(len({r['id'] for r in batch.read_results(self.folder / 'results.jsonl')}), 10)
+        self.assertEqual(len({r['id'] for r in batch.folder_results(self.folder)}), 10)
+
+    def test_workers_share_a_batch(self):
+        plan = batch.make_plan(['random'], 10, seed=1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            for worker in (0, 1, 2):
+                batch.run_batch(plan, self.folder, self.Simulated(seed=worker), worker=worker, workers=3)
+        self.assertEqual(sorted(r['id'] for r in batch.folder_results(self.folder)), sorted(game['id'] for game in plan['games']))
+
+    def test_effects_find_what_wins(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            batch.run_batch(batch.make_plan(['random'], 400, seed=1), self.folder, self.Simulated())
+        count, effects = batch.setting_effects([self.folder])
+        effects = {name: (value, error) for name, value, error in effects}
+        self.assertEqual(count, 800)
+        self.assertGreater(effects['level (per step, both fighters)'][0], 3 * effects['level (per step, both fighters)'][1])
+        self.assertLess(abs(effects['item 6'][0]), 4 * effects['item 6'][1])
 
     def test_season_effects_separate_home_from_levels(self):
         import math

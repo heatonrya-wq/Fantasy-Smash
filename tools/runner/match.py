@@ -19,6 +19,8 @@ from smoke import finalized_capture
 
 
 STALL_SECONDS = 15
+REPLAY_STALL_SECONDS = 60
+LAUNCH_SECONDS = 120
 STAGE_RETRY_STEPS = 180
 
 
@@ -27,7 +29,34 @@ class MatchFailed(GameFailed):
 
 
 def dolphin_is_mainline(path):
-    return Path(path).name == 'Slippi_Dolphin.exe'
+    return Path(path).name.startswith('Slippi_Dolphin')
+
+
+PIPE_NAME = 'slippibot'
+
+
+def pipe_name(dolphin, worker):
+    """Controller pipe prefix for a worker. Only the mainline build gets its own."""
+    return f'fsbot{worker:04d}' if dolphin_is_mainline(dolphin) else PIPE_NAME
+
+
+def private_emulator(dolphin, worker):
+    """A copy of mainline Slippi with its own controller pipe names, so several can run at once.
+
+    Every Slippi emulator creates pipes called slippibot1 to slippibot4, and they cannot be renamed in its settings.
+    """
+    dolphin = Path(dolphin)
+    if not dolphin_is_mainline(dolphin):
+        return dolphin
+    copy = dolphin.with_name(f'Slippi_Dolphin_worker{worker}.exe')
+    original = dolphin.read_bytes()
+    old, new = (f'\\\\.\\pipe\\{name}\0'.encode() for name in (PIPE_NAME, pipe_name(dolphin, worker)))
+    if original.count(old) != 1 or len(old) != len(new):
+        raise ValueError(f'{dolphin} does not have the expected controller pipe name')
+    patched = original.replace(old, new)
+    if not copy.exists() or copy.read_bytes() != patched:
+        copy.write_bytes(patched)
+    return copy
 
 
 _read_version = console_module.get_dolphin_version
@@ -58,13 +87,13 @@ def skip_dialogs(ini_path):
         config.write(file)
 
 
-def wait_for_pipes(log=print, poll_seconds=2):
+def wait_for_pipes(prefix=PIPE_NAME, log=print, poll_seconds=2):
     """Wait until no other emulator owns the controller pipes.
 
-    Their names are fixed, and Slippi's replay player creates them too. If it is open, our button presses go to it.
+    Slippi's replay player creates the standard ones. If it is open, our button presses go to it.
     """
     warned = False
-    while any(name.lower().startswith('slippibot') for name in os.listdir('//./pipe/')):
+    while any(name.startswith(prefix) for name in os.listdir('//./pipe/')):
         if not warned:
             log('Waiting: another Slippi emulator is open (perhaps the replay player)')
             warned = True
@@ -74,11 +103,14 @@ def wait_for_pipes(log=print, poll_seconds=2):
 class Session:
     """One emulator playing one match."""
 
-    def __init__(self, match, dolphin, disc, replay_dir, port=51443, speed=1, graphics=True, log=print):
+    def __init__(self, match, dolphin, disc, replay_dir, port=51443, speed=1, graphics=True, log=print, worker=0):
         if not dolphin_is_mainline(dolphin) and (speed != 1 or not graphics):
             raise ValueError('Faster or graphics-free matches need the mainline Slippi build')
+        self.graphics = graphics
         self.match, self.disc, self.replay_dir, self.log = match, disc, replay_dir, log
         self.menu = None
+        self.pipes = pipe_name(dolphin, worker)
+        dolphin = private_emulator(dolphin, worker)
         self.console = melee.Console(path=str(dolphin), fullscreen=False, disable_audio=True, polling_mode=True, polling_timeout=1,
                                      replay_dir=str(replay_dir), replay_monthly_folders=False, save_replays=True, slippi_port=port,
                                      emulation_speed=speed, gfx_backend='' if graphics else 'Null')
@@ -100,24 +132,33 @@ class Session:
 
     def load(self):
         """Boot the game and go through the menus. Returns once the match has loaded."""
-        wait_for_pipes(self.log)
+        wait_for_pipes(self.pipes, self.log)
         self.started = time.monotonic()
         home = Path(self.console.dolphin_home_path)
         if self.console.is_mainline:
             skip_dialogs(home / 'Config' / 'Dolphin.ini')
-        install(home / 'GameSettings' / 'GALE01r2.ini', self.match)
+        install(home / 'GameSettings' / 'GALE01r2.ini', self.match, draw=self.graphics)
         # Two menu players are enough to start a game. The setup code supplies all four CPUs.
         self.controllers = [melee.Controller(self.console, number) for number in (1, 2)]
+        for controller in self.controllers:
+            controller.pipe_path = rf'\\.\pipe\{self.pipes}{controller.port}'
         menus = [melee.MenuHelper() for _ in self.controllers]
         launch(self.console, self.disc)
-        time.sleep(4)
+        # libmelee only allows five seconds, which is too short on a busy PC.
+        deadline = time.monotonic() + LAUNCH_SECONDS
+        while sum(name.startswith(self.pipes) for name in os.listdir('//./pipe/')) < len(self.controllers):
+            if self.console._process.poll() is not None:
+                raise MatchFailed('Dolphin exited')
+            if time.monotonic() > deadline:
+                raise MatchFailed(f'Dolphin was not ready within {LAUNCH_SECONDS}s')
+            time.sleep(0.25)
         if not self.console.connect():
             raise MatchFailed('Slippi did not accept the spectator connection')
         for controller in self.controllers:
             if not controller.connect():
                 raise MatchFailed(f'Could not connect controller {controller.port}')
         self.last_state = time.monotonic()
-        deadline = time.monotonic() + 60 + self.match.delay_frames / 60
+        deadline = time.monotonic() + LAUNCH_SECONDS + self.match.delay_frames / 30
         waited = choosing = 0
         while time.monotonic() < deadline:
             state = self.step()
@@ -148,6 +189,8 @@ class Session:
         """Wait for the match to end and return its replay. With stop_after, end early after that many frames."""
         # Allow for slow emulation and sudden death beyond the in-game clock.
         deadline = self.loaded + self.match.minutes * 60 + 180
+        if stop_after is None:
+            return self._wait_for_replay(deadline)
         first_frame, next_check = None, 0
         while time.monotonic() < deadline:
             if time.monotonic() >= next_check:
@@ -163,21 +206,45 @@ class Session:
                     return next(self.replay_dir.glob('*.slp'))
         raise MatchFailed('The match did not end in time')
 
+    def _wait_for_replay(self, deadline):
+        """Wait without reading game states, which saves a lot of work for the emulator and for us."""
+        self._stop_worker()
+        size, grew = 0, time.monotonic()
+        while time.monotonic() < deadline:
+            capture = finalized_capture(self.replay_dir)
+            if capture:
+                self.log(f'Match ended {time.monotonic() - self.loaded:.0f}s after loading')
+                return capture
+            if self.console._process.poll() is not None:
+                raise MatchFailed('Dolphin exited')
+            now = sum(path.stat().st_size for path in self.replay_dir.glob('*.slp'))
+            if now != size:
+                size, grew = now, time.monotonic()
+            elif time.monotonic() - grew > REPLAY_STALL_SECONDS:
+                raise MatchFailed(f'The replay stopped growing for {REPLAY_STALL_SECONDS}s')
+            time.sleep(0.5)
+        raise MatchFailed('The match did not end in time')
+
+    def _stop_worker(self):
+        """End the connection worker. libmelee waits for it forever, and it never exits while blocked on states nobody reads."""
+        client = self.console._slippstream
+        worker = client._worker
+        if worker is None:
+            return
+        if worker.pid is None:
+            client._worker = None
+            return
+        client._shutdown.set()
+        worker.join(1)
+        if worker.is_alive():
+            worker.terminate()
+
     def close(self):
-        # Stop the emulator and then the connection worker ourselves. libmelee waits for the worker forever,
-        # and the worker never exits if it is blocked sending states that nobody reads.
-        process, client = self.console._process, self.console._slippstream
+        process = self.console._process
         if process is not None:
             process.kill()
             process.wait()
-        worker = client._worker
-        if worker is not None and worker.pid is not None:
-            client._shutdown.set()
-            worker.join(2)
-            if worker.is_alive():
-                worker.terminate()
-        elif worker is not None:
-            client._worker = None
+        self._stop_worker()
         self.console.stop()
 
 

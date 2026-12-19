@@ -32,9 +32,9 @@ def node(script, *arguments):
 class MeleeAdapter(GameAdapter):
     game_id = 'melee'
 
-    def __init__(self, dolphin, disc, port=51443, speed=1, graphics=True):
+    def __init__(self, dolphin, disc, port=51443, speed=1, graphics=True, worker=0):
         self.dolphin, self.disc = Path(dolphin).resolve(), Path(disc).resolve()
-        self.options = {'port': port, 'speed': speed, 'graphics': graphics}
+        self.options = {'port': port + worker, 'worker': worker, 'speed': speed, 'graphics': graphics}
         self.session = None
 
     def launch(self):
@@ -76,7 +76,7 @@ class MeleeAdapter(GameAdapter):
     def verify(self, recording, settings):
         match = Match.from_dict(settings)
         request = Path(recording).with_suffix('.request.json')
-        request.write_text(json.dumps({**settings, 'items': match.items}))
+        request.write_text(json.dumps({**settings, 'items': match.items, 'item_owners': match.item_owners}))
         result = node('verify-replay.ts', request, recording)
         if result.returncode == 0:
             return []
