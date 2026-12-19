@@ -12,6 +12,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read prototype/README.md for the interactive demo, source files and tests. This is the current UI. The older Next.js app at C:\Users\Ryan\fantasy-smash is separate. Do not use that path for this project.
 - Read apps/web/README.md for the real web app (Next.js, reads the API): how to run it, its tests, validation and API gaps. It is read-only so far.
 - Read tools/runner/README.md for the automated Melee runner, its tests and how match setup works.
+- Read docs/balance-testing.md for simulation speed, which match settings work in game, and how each setting's effect is measured.
 - The project is a local Git repository on main. Emulators must stay in the background: launch them through tools/runner/background.py so they never take focus from Ryan.
 
 ## Working agreements
