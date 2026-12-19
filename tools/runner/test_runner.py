@@ -3,12 +3,15 @@
 import contextlib
 import io
 import json
+import struct
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import batch
+import datetime
+import nightly
 import run_set
 import service
 from adapter import GameAdapter, GameFailed
@@ -66,6 +69,16 @@ class MatchTests(unittest.TestCase):
         fighters = [{**fighter, 'handicap': 6} for fighter in self.match()['fighters']]
         words = dict(setup_words(Match.from_dict(self.match(fighters=fighters))))
         self.assertEqual((words[0x78], words[0x7C]), (0x3F333333, 0x3FB6E979))  # 0.7 and 1.429
+
+    def test_part_steps_fall_between_whole_steps(self):
+        fighters = [{**fighter, 'handicap': 5.25} for fighter in self.match()['fighters']]
+        words = dict(setup_words(Match.from_dict(self.match(fighters=fighters))))
+        self.assertEqual(words[0x68] >> 24, 5)
+        dealt, taken = (struct.unpack('>f', struct.pack('>I', words[offset]))[0] for offset in (0x78, 0x7C))
+        self.assertAlmostEqual(dealt / 0.61, (0.7 / 0.61) ** 0.25, places=5)  # about 3.5% more
+        self.assertAlmostEqual(taken / 1.639, (1.429 / 1.639) ** 0.25, places=5)  # about 3.4% less
+        with self.assertRaises(ValueError):
+            Match.from_dict(self.match(fighters=[{**fighter, 'handicap': 9.25} for fighter in fighters]))
 
     def test_items_belong_to_one_team(self):
         match = Match.from_dict(self.match(items=['bob-omb', 'hammer'], item_owners={'6': 0, 'hammer': 1}))
@@ -267,6 +280,50 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(count, 800)
         self.assertGreater(effects['level (per step, both fighters)'][0], 3 * effects['level (per step, both fighters)'][1])
         self.assertLess(abs(effects['item 6'][0]), 4 * effects['item 6'][1])
+
+    def test_stage_stats_find_a_fighter_who_likes_a_stage(self):
+        games = []
+        for number in range(400):  # fighter 2 always wins on stage 31 and is average on stage 32
+            stage, home = 31 + number % 2, number // 2 % 2
+            others = [3 + (number + step) % 9 for step in (0, 3, 6)]
+            characters = [2, *others] if home == 0 else [others[0], others[1], 2, others[2]]
+            winner = home if stage == 31 else number // 4 % 2
+            games.append(({'stage': stage, 'fighters': [{'character': c, 'team': i // 2, 'level': 7, 'handicap': 5} for i, c in enumerate(characters)]},
+                          {'winner': winner, 'frames': 3600, 'lines': [{'sds': 1, 'stocks_lost': 4, 'damage_dealt': 400}] * 4}))
+        cells, _ = batch.fighter_stage_effects(games, batch.fit_settings(games)[1], 20)
+        found = {(character, stage): (value, margin) for character, stage, _, value, margin in cells}
+        self.assertGreater(found[2, 31][0], found[2, 31][1])
+        self.assertLess(found[2, 32][0], 0)
+        self.assertEqual((batch.stage_stats(games)[31]['games'], batch.stage_stats(games)[31]['sds']), (200, 800))
+
+    def test_partner_stats_find_a_good_pair(self):
+        games = []
+        for number in range(600):  # fighters 1 and 2 win together but lose with anyone else
+            kind = number % 3
+            a, b, c = [3 + (number + step) % 20 for step in (0, 5, 11)]
+            characters = [[1, 2, a, b], [1, a, b, c], [2, a, b, c]][kind]
+            games.append(({'stage': 31, 'fighters': [{'character': c, 'team': i // 2, 'level': 7, 'handicap': 5} for i, c in enumerate(characters)]},
+                          {'winner': 0 if kind == 0 else 1}))
+        cells, _ = batch.partner_effects(games, batch.fit_settings(games)[1], 20)
+        pair = next(row for row in cells if row[:2] == (1, 2))
+        self.assertEqual(pair[2], 200)
+        self.assertGreater(pair[3], pair[4])
+
+    def test_nightly_keeps_to_its_window(self):
+        at = lambda hour, minute=0, day=20: datetime.datetime(2026, 12, day, hour, minute)
+        eight = datetime.time(8)
+        self.assertEqual(nightly.deadline(at(0), eight, 8.25), at(8))
+        self.assertEqual(nightly.deadline(at(23, 50), eight, 8.25), at(8, day=21))
+        self.assertIsNone(nightly.deadline(at(14), eight, 8.25))  # started late, so the night is skipped
+        self.assertTrue(nightly.may_start(at(8), now=lambda: at(7), memory=lambda: 2000))
+        self.assertFalse(nightly.may_start(at(8), now=lambda: at(7, 56), memory=lambda: 2000))
+
+    def test_nightly_waits_for_memory(self):
+        free, naps = iter([100, 100, 100, 2000]), []
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(nightly.may_start(datetime.datetime(2026, 12, 20, 8), now=lambda: datetime.datetime(2026, 12, 20, 3),
+                                              memory=lambda: next(free), sleep=naps.append))
+        self.assertEqual(naps, [60, 60])
 
     def test_season_effects_separate_home_from_levels(self):
         import math

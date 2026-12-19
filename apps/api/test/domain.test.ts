@@ -186,5 +186,5 @@ test('themed home stages: any pairing gets four different stages and no stage go
 test('the home handicap follows the host of each game', () => {
   assert.deepEqual([1, 2, 3].map(g => hostOf('regular', g)), ['home', 'home', 'home']);
   assert.deepEqual([1, 2, 3, 4, 5].map(g => hostOf('playoff', g)), ['home', 'away', 'home', 'away', 'home']);
-  assert.deepEqual([gameHandicap(5, true, 1), gameHandicap(5, false, 1), gameHandicap(9, true, 1)], [6, 5, 9]);
+  assert.deepEqual([gameHandicap(5, true, 1), gameHandicap(5, false, 1), gameHandicap(9, true, 1), gameHandicap(5, true, 0.25)], [6, 5, 9, 5.25]);
 });

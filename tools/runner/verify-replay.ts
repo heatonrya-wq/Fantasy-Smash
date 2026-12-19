@@ -17,6 +17,11 @@ const KNOCKABLE = new Set(['green-shell', 'red-shell', 'mr-saturn', 'party-ball'
 const PICKING_UP = new Set([92, 93]); // light and heavy pickup actions
 // Attacks (44-69), shields (178-182) and special moves (341 and up) can hit or reflect an item, which also changes its owner.
 const canDeflect = (action: number) => (action >= 44 && action <= 69) || (action >= 178 && action <= 182) || action >= 341;
+// Between two whole steps, each ratio changes by an even percentage. Matches knockback_ratios in match_codes.py.
+const ratio = (handicap: number, column: 0 | 1) => {
+  const low = Math.floor(handicap), below = RATIOS[low - 1]![column]!;
+  return low === handicap ? below : below * (RATIOS[low]![column]! / below) ** (handicap - low);
+};
 const CHANSEY = 186; // this Pokémon lays eggs, so they can appear without the egg switch
 const ZELDA = 19, SHEIK = 7; // internal IDs, used in frame data
 
@@ -54,10 +59,10 @@ want.fighters.forEach((fighter: any, i: number) => {
   check(`P${i + 1} level`, p?.cpuLevel, fighter.level);
   check(`P${i + 1} team`, p?.teamId, fighter.team);
   check(`P${i + 1} stocks`, p?.startStocks, want.stocks ?? 4);
-  check(`P${i + 1} handicap`, block[at + 8], fighter.handicap ?? 9);
-  const [dealt, taken] = RATIOS[(fighter.handicap ?? 9) - 1]!;
-  check(`P${i + 1} knockback dealt`, Math.round(block.readFloatBE(at + 0x18) * 1000) / 1000, dealt);
-  check(`P${i + 1} knockback taken`, Math.round(block.readFloatBE(at + 0x1c) * 1000) / 1000, taken);
+  const handicap = fighter.handicap ?? 9, round = (value: number) => Math.round(value * 1000) / 1000;
+  check(`P${i + 1} handicap`, block[at + 8], Math.floor(handicap));
+  check(`P${i + 1} knockback dealt`, round(block.readFloatBE(at + 0x18)), round(ratio(handicap, 0)));
+  check(`P${i + 1} knockback taken`, round(block.readFloatBE(at + 0x1c)), round(ratio(handicap, 1)));
 });
 
 const frames = Object.values(game.getFrames());

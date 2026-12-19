@@ -48,7 +48,7 @@ class Fighter:
     character: int
     level: int
     team: int  # 0 red, 1 blue, 2 green
-    handicap: int = 9
+    handicap: float = 9  # 5 is neutral. Parts of a step are allowed, such as 5.25
     costume: int = 0
 
 
@@ -110,6 +110,15 @@ def float_word(value):
     return struct.unpack('>I', struct.pack('>f', value))[0]
 
 
+def knockback_ratios(handicap):
+    """Knockback dealt and taken. Between two whole steps, each ratio changes by an even percentage."""
+    table, low = HANDICAP_RATIOS[1], int(handicap)
+    part = handicap - low
+    if not part:
+        return table[low - 1]
+    return tuple(below * (above / below) ** part for below, above in zip(table[low - 1], table[low]))
+
+
 def setup_words(match):
     """Offset/value pairs for the match-setup block, based on a recorded doubles game."""
     mask = match.item_mask()
@@ -124,11 +133,11 @@ def setup_words(match):
     ]
     for index, fighter in enumerate(match.fighters):
         base = 0x60 + 0x24 * index
-        attack, defense = HANDICAP_RATIOS[1][fighter.handicap - 1]
+        attack, defense = knockback_ratios(fighter.handicap)
         words += [
             (base + 0x00, fighter.character << 24 | 1 << 16 | match.stocks << 8 | fighter.costume),
             (base + 0x04, 0x00FF0000),
-            (base + 0x08, fighter.handicap << 24 | fighter.team << 16 | 0x7800),
+            (base + 0x08, int(fighter.handicap) << 24 | fighter.team << 16 | 0x7800),
             (base + 0x0C, 0x40000400 | fighter.level),
             (base + 0x10, 0), (base + 0x14, 0),
             (base + 0x18, float_word(attack)), (base + 0x1C, float_word(defense)), (base + 0x20, 0x3F800000),
