@@ -8,6 +8,18 @@ The application organized into a base set of features and the tiers built on top
 
 **Crossed-out steps are finished:** everything in "Includes" and "Done when" is met and the evidence is recorded in docs/project-status.md or the README. Steps that are partly built or provisional are not crossed out.
 
+## Current focus: local watching (December 19, 2026)
+
+Ryan's decision, **for now**: put off anything that involves the live stream or public participation. Assume everyone watches together on a local TV. Features such as voting are still wanted. This changes the order of work, not the long-term plan, and nothing below is cancelled.
+
+| | Steps |
+| --- | --- |
+| **Put off** | Basic stream (B.6), broadcast blocks (1.2), Twitch chat polls (1.6), Twitch extension (4.7), public stats API (4.8), cross-league leaderboard (3.7), rented servers (B.16), and open public sign-up. Phone verification in 2.1 only matters with strangers, so it waits too |
+| **Keep, shown on the TV or in the app instead of a stream** | Vote tallies (2.4), computer odds (1.3), postgame highlights (1.4), blind swap reveals (2.7), rivals and identity (2.9), and the scoreboard from B.6 |
+| **Unchanged** | Balance, runner, results, crash recovery, fantasy leagues, voting (2.1 shares, 2.2), chemistry, item votes and the admin editor |
+
+Not decided yet: how a match gets onto the TV, and how people in the room vote. The runner currently plays hidden and faster than real time, so watching needs either a visible normal-speed match or a replay of a finished one.
+
 ## Tier map
 
 **UI and hosting update (Dec 19, 2026):** the public Week 5 prototype includes an 11-section How to Play guide with the revised item rules. The site is a browser-local demo. Ryan authorized Tier 0, and docs/project-status.md records the runner proof and foundation validation to date.
