@@ -882,7 +882,7 @@ Machine-authenticated with each runner’s API token. The runner pulls work; the
 
 ### Admin API
 
-Restricted to admins; every write lands in the audit log.
+Restricted to admins; every write lands in the audit log. Steps B.17 to B.19 in the implementation plan add routes to edit the rest of the league.
 
 | Method and path | Purpose |
 | --- | --- |

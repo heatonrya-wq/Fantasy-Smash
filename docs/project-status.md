@@ -287,3 +287,19 @@ Evidence: two signed-in browsers, one at phone size, went from creating a league
 Still without pages: waivers, trades, voting, predictions, the message board and admin actions.
 
 Ryan asked the agent to push this one, and Render deployed it from `ba7f73d` on December 19, 2026. On the live site the main pages load, Season 2 is open for leagues, and signed-out visitors are sent to sign in before creating or joining. No real account has created a league there yet. A push to the staging repository has to name its owner's GitHub account: `git -c credential.https://github.com.username=heatonrya-wq push origin main`.
+
+## Admin editor added to the plan, December 19, 2026
+
+Ryan wants admins to be able to edit anything about the league, with edits saved and used in played games. He asked for it to be added to the plan. It is steps B.17 to B.20, and building has not been approved yet.
+
+What the current code does, checked by reading it:
+
+- Already reaches a match: character, level, handicap, home stages, items, item frequency, stocks, timer, team attack and best of 3 or 5.
+- Admins can only create and set up seasons, register runners, void a match, correct ten player stats, and change who is an admin. There are no admin pages.
+- Stocks, timer and team attack are read when the runner asks for the match, not when its settings lock. B.17 has to lock them too, or an edit could change a match partway through.
+- Best of 3 or 5 is copied onto each match when it is scheduled, so changing the rule must also update matches that haven't been played.
+- Team, stage and item changes are stored by week, so a change in the middle of a week needs its own handling.
+- Voiding a match doesn't recalculate standings that are already final, and a stat correction can't change who won.
+- The audit log doesn't record which admin made a change.
+
+The live site doesn't play matches, so edits there won't reach real games until B.20.

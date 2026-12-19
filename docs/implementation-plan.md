@@ -67,6 +67,23 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 | ~~B.14~~ | ~~Fantasy playoffs~~ | Cutoffs by league size (none / top 2 / top 3 with bye / top 4), ending before the fighter playoffs | B.11 | Correct bracket for 3-, 6-, 8- and 12-team leagues. **Done Dec 18, 2026** |
 | B.15 | Fighter and league pages | Season schedule, standings, bracket, CPU team pages, fighter pages (level, stats, game log, points), set pages with stat lines | B.3 | Every stat a fantasy owner needs is visible without leaving the app |
 
+### League admin
+
+Admins can edit anything about the league from the website. Edits are saved and used by the matches that are played. Build in this order; none of it is approved to start yet.
+
+| # | Feature | Includes | Depends on | Done when |
+| --- | --- | --- | --- | --- |
+| B.17 | Admin editor: the CPU league | Admin pages, hidden from everyone else. Fighters: level, character, team. Teams: name, colors, logo, division, home stages, items. Game rules: stocks, timer, team attack, item frequency, handicaps, best of 3 or 5, chemistry. Schedule: date, time, home and away teams; add, cancel or replay a match. Edits follow the rules below | B.2, B.7 | An admin can change each item on the site and it survives a restart; the next real Melee match uses the new level, stage, items and rules, confirmed from its replay; non-admins are refused on every admin page and route |
+| B.18 | Admin editor: results and scoring | Match winner, game scores and player stats; points for each stat, applied from now on or to the whole season; standings, fighter points and fantasy results recalculate | B.17, B.3 | Standings, fighter points and fantasy results after a correction match a hand count, including for a week that was already final |
+| B.19 | Admin editor: fantasy leagues | Any league’s settings, owners, rosters, lineups, draft picks and matchups | B.17, B.8–B.14 | An admin can change each item in a league they don’t own, and no fighter ends up on two rosters in one league |
+| B.20 | Connect the runner to the live site | The Melee runner plays the live site’s scheduled matches, so admin edits there reach real games | B.1, B.17 | A match edited on the live site is played with the new settings and its result appears there |
+
+Rules for every admin edit:
+
+- **Timing:** settings lock 2 minutes before a match. An edit applies to the next match that isn’t locked. An admin can re-lock a locked match that hasn’t started. A match being played finishes on its old settings.
+- **Impossible values are refused:** anything Melee can’t run, such as level 12 or a team with three fighters.
+- **History:** each change records who made it, when, and the old and new values. Undo is offered where it is still possible.
+
 ### Production
 
 | # | Feature | Includes | Depends on | Done when |
