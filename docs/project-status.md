@@ -121,7 +121,12 @@ Bugs found and fixed in `apps/api/src/parser/slp.ts`:
 - **Grabs, pummels and throws** were credited to nobody, because the game leaves its last-hit field empty.
 - **Off-screen damage** (1% a second) was credited to the last attacker and extended their KO credit.
 
-Rules to confirm: a KO within 10 seconds of an opponent's hit counts for that opponent, even if an ownerless Bob-omb explosion came in between. A spike is any bottom-blast-zone KO within one second of the hit.
+Ryan accepted Step 0.3 for now on December 18, 2026, with these two rules as provisional:
+
+- A KO counts for an opponent who hit the fighter within 10 seconds of the death, even if an ownerless Bob-omb explosion came in between.
+- A spike is any bottom-blast-zone KO within one second of the hit.
+
+**LATER:** validate both against how the Melee community defines KO credit, self-destructs and spikes (including meteor smashes), then adjust the parser and scoring if needed. Ryan may also still watch some replays.
 
 Games played by the season test are scored by its frozen copy of the old parser. Re-parse the saved replays before using its stats. Set results and chemistry are unaffected, because winners are decided by stocks.
 
