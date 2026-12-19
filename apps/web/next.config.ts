@@ -10,5 +10,7 @@ const config: NextConfig = {
   // Packages are hoisted to the repository root.
   turbopack: { root },
   outputFileTracingRoot: root,
+  // The Docker image carries only the files the server needs.
+  output: process.env.STANDALONE ? 'standalone' : undefined,
 };
 export default config;

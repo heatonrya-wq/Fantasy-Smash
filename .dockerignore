@@ -8,7 +8,15 @@
 !apps/api/src/
 !apps/api/src/**
 !apps/web/
-!apps/web/package.json
+!apps/web/**
+apps/web/**/node_modules
+apps/web/.next
+apps/web/dist
+apps/web/.vinext
+apps/web/.wrangler
+apps/web/.env*
+apps/web/.dev.vars*
+apps/web/*.tsbuildinfo
 !db/
 !db/migrations/
 !db/migrations/*.sql

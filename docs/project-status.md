@@ -258,5 +258,7 @@ The updated staging image was built and started twice on a throwaway PostgreSQL 
 
 Left to do:
 
-1. Push the prepared staging commit (`.sites-publish/render-api-source`), which needs a GitHub sign-in. Render then deploys it.
+1. Push the prepared staging commits (`.sites-publish/render-api-source`), which needs a GitHub sign-in. Render then deploys them.
 2. Set the staging Site's `API_URL` to the Render address and publish the current Worker build. This needs the Sites tools in ChatGPT. Until then the Site depends on the tunnel and API on Ryan's PC, so keep both running.
+
+Ryan then approved running the website on Render's free plan too, so that it doesn't depend on a PC. It is in the same `render.yaml`, so the push above creates it. The website image passed all 9 page tests on mid-season data under Render's 512 MB memory limit. Against the live Render API, 10 page addresses loaded, and an unknown fighter gave a 404. It is not live until the push.

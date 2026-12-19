@@ -16,6 +16,18 @@ services:
         value: "0"
       - key: WORKER
         value: "0"
+  - name: fantasy-smash-web-staging
+    type: web
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    envVars:
+      - key: API_URL
+        value: https://fantasy-smash-api-staging.onrender.com
+      - key: API_TIMEOUT_MS
+        value: "80000"
 databases:
   - name: fantasy-smash-staging-db
     plan: free

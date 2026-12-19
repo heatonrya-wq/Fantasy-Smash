@@ -4,11 +4,13 @@ import { notFound } from 'next/navigation';
 import { sessionToken } from './auth';
 import type { BracketSlot, Draft, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, Standing, Team } from './types';
 
+/** Longer where the API sleeps when idle and needs time to wake. */
+const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
 const BASE = (process.env.API_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
 
 async function call(path: string, init: RequestInit = {}) {
   const token = await sessionToken();
-  return fetch(`${BASE}${path}`, { ...init, cache: 'no-store', signal: AbortSignal.timeout(10_000), headers: { ...init.headers, ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  return fetch(`${BASE}${path}`, { ...init, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: { ...init.headers, ...(token ? { authorization: `Bearer ${token}` } : {}) } });
 }
 
 const get = cache(async (path: string): Promise<unknown> => {
