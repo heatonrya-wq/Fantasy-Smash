@@ -20,7 +20,7 @@ const get = cache(async (path: string): Promise<unknown> => {
   if (!r.ok) throw new Error(`API ${r.status} for ${path}`);
   return r.json();
 });
-const need = async <T>(path: string) => ((await get(path)) ?? notFound()) as T;
+export const need = async <T>(path: string) => ((await get(path)) ?? notFound()) as T;
 const id = encodeURIComponent;
 
 export const getSeasons = async () => (await get('/v1/seasons')) as SeasonListing[];
@@ -115,4 +115,12 @@ export const isMock = (s: SetDetail) => s.games.some(g => g.lines.some(l => l.so
 export const seasonIsMock = cache(async (season: string) => {
   const last = (await getSchedule(season)).findLast(s => s.status === 'complete');
   return last ? isMock(await getSet(last.id)) : false;
+});
+
+export const pendingVotes = cache(async () => {
+  try {
+    return await viewer() ? (await need<{ pending: number }>('/v1/me/votes/count')).pending : 0;
+  } catch {
+    return 0; // Navigation must still work during API outages.
+  }
 });

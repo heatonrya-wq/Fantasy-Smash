@@ -1,0 +1,16 @@
+.votes .vote-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.votes .vote-head select{max-width:100%}
+.votes .vote-head small[role=status]:not(:empty){display:block;margin-top:8px}
+.vote-window,.vote-history{margin-top:18px}
+.vote-window h2{margin:5px 0}
+.vote-window .grid{margin:12px 0 16px}
+.votes .ballot{margin:0;min-width:0;padding:14px;border:1px solid var(--line);background:#02091e91}
+.votes .ballot legend{font-weight:bold;padding:0 6px;color:var(--light)}
+.votes .ballot .actions{display:flex;gap:7px;flex-wrap:wrap}
+.votes button{min-height:44px}
+.votes .ballot button[aria-pressed=true]{background:linear-gradient(#fff794,#ffbd23);color:#0c0c13}
+.votes .ballot button:disabled{opacity:.7}
+.votes .vote-error{color:#ffadad}
+.votes strong{color:var(--gold)}
+.votes :focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(max-width:600px){.votes .ballot button{flex:auto}.votes .vote-head{align-items:start}.votes .vote-head select{width:100%}}

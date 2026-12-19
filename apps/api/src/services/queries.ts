@@ -3,7 +3,7 @@
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { fantasyStandingsRows, lineup, lockedFighters, roster, teamWeekPoints } from './fantasy.js';
 import { clinches, computeStandings, oddsForSet, teamChemistry } from './matches.js';
-import { liveTally } from './votes.js';
+export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
 
 export async function seasonSummary(db: Db, seasonId: string, now: Date) {
@@ -108,19 +108,4 @@ export async function freeAgentList(db: Db, leagueId: string) {
   return many(db, `select f.id, f.level, c.name, coalesce((select sum(p.total) from fighter_set_points p where p.fighter_id = f.id), 0) season_points
     from fighters f join characters c on c.id = f.character_id join leagues l on l.season_id = f.season_id
     where l.id = $1 and f.id not in (select fighter_id from roster_entries where league_id = $1 and released_at is null) order by season_points desc`, [leagueId]);
-}
-
-export async function openWindowsForUser(db: Db, userId: string, now: Date) {
-  const ws = await many(db, `select w.*, e.shares, t.name team_name from vote_windows w join vote_eligibility e on e.window_id = w.id and e.user_id = $1
-    join cpu_teams t on t.id = w.cpu_team_id where w.status = 'open' and w.closes_at > $2 order by w.closes_at`, [userId, now]);
-  return Promise.all(ws.map(async w => {
-    const qs = await many(db, 'select id, type, prompt from vote_questions where window_id = $1', [w.id]);
-    return { ...w, questions: await Promise.all(qs.map(async q => {
-      const options = q.type === 'item_roster'
-        ? await many(db, 'select id,label from vote_options where question_id=$1 order by position', [q.id])
-        : (await liveTally(db, q.id)).options;
-      const mine = await maybe(db, 'select option_id from ballots where question_id = $1 and user_id = $2', [q.id, userId]);
-      return { ...q, options, myOptionId: mine?.option_id ?? null };
-    })) };
-  }));
 }

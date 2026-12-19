@@ -1,0 +1,34 @@
+import { revalidatePath } from 'next/cache';
+import { need, send } from '../../lib/api';
+import { signedIn } from '../../lib/signed-in';
+import { Inbox, type VotingWindow, type Decision } from './inbox';
+import { Alerts } from './alerts';
+import './votes.css';
+
+export const metadata = { title: 'My Votes' };
+
+export default async function VotesPage() {
+  const me = await signedIn('/votes');
+  const [windows, history, push] = await Promise.all([
+    need<VotingWindow[]>('/v1/vote-windows'),
+    need<Decision[]>('/v1/me/votes/history'),
+    need<{ publicKey: string | null }>('/v1/me/votes/push'),
+  ]);
+  async function cast(question: string, optionId: string) {
+    'use server';
+    const result = await send('PUT', `/v1/vote-questions/${encodeURIComponent(question)}/ballot`, { optionId });
+    revalidatePath('/votes');
+    return result.error ?? null;
+  }
+  async function alerts(enabled: boolean, subscription: PushSubscriptionJSON) {
+    'use server';
+    const result = await send(enabled ? 'PUT' : 'DELETE', '/v1/me/votes/push', subscription);
+    return result.error ?? null;
+  }
+  return <div className="page votes">
+    <div className="vote-head"><h1>My Votes</h1>
+      <Alerts publicKey={push.publicKey} save={alerts} user={me.id} />
+    </div>
+    <Inbox key={me.id} windows={windows} history={history} cast={cast} />
+  </div>;
+}

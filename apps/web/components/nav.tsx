@@ -1,28 +1,9 @@
-'use client';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { ClientTabs } from './nav-client';
+import { pendingVotes } from '../lib/api';
+import { AUTH_ON } from '../lib/auth';
 
-const TABS = [['/', 'Main Menu'], ['/standings', 'Standings'], ['/schedule', 'Schedule'], ['/playoffs', 'Playoffs'], ['/fighters', 'Fighters'], ['/leagues', 'Leagues']] as const;
-const PARENT: Record<string, string> = { teams: '/standings', sets: '/schedule', 'fantasy-teams': '/leagues' };
+export { AutoRefresh } from './nav-client';
 
-export function Tabs() {
-  const path = usePathname();
-  const top = path.split('/')[1] ?? '';
-  const active = PARENT[top] ?? `/${top}`;
-  return (
-    <nav id="tabs" aria-label="League navigation">
-      {TABS.map(([href, label]) => <Link key={href} href={href} aria-current={href === active ? 'page' : undefined}>{label}</Link>)}
-    </nav>
-  );
-}
-
-/** Re-reads the page's data every 30 seconds while the tab is visible. */
-export function AutoRefresh() {
-  const router = useRouter();
-  useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible') router.refresh(); }, 30_000);
-    return () => clearInterval(t);
-  }, [router]);
-  return null;
+export async function Tabs() {
+  return <ClientTabs showVotes={AUTH_ON} pending={await pendingVotes()} />;
 }

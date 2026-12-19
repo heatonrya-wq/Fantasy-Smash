@@ -8,6 +8,8 @@ import type { AuthProvider } from './auth.js';
 import { HttpError, many, maybe, one, tx } from './db.js';
 import * as edit from './services/admin.js';
 import * as fantasy from './services/fantasy.js';
+import { pastVotes, voteCount } from './services/voteInbox.js';
+import { pushConfig, subscribe } from './services/votePush.js';
 import * as votes from './services/votes.js';
 import * as predictions from './services/predictions.js';
 import * as q from './services/queries.js';
@@ -120,6 +122,21 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/me/shares', async req => {
     const u = await user(req);
     return many(pool, 'select s.cpu_team_id, t.name, s.shares from user_team_shares s join cpu_teams t on t.id = s.cpu_team_id where s.user_id = $1', [u.id]);
+  });
+  app.get('/v1/me/votes/count', async req => voteCount(pool, (await user(req)).id, clock()));
+  app.get('/v1/me/votes/history', async req => pastVotes(pool, (await user(req)).id, clock()));
+  app.get('/v1/me/votes/push', async req => {
+    await user(req);
+    return { publicKey: pushConfig()?.publicKey ?? null };
+  });
+  app.put('/v1/me/votes/push', async req => {
+    const u = await user(req);
+    return tx(pool, c => subscribe(c, u.id, body(req)));
+  });
+  app.delete('/v1/me/votes/push', async req => {
+    const u = await user(req);
+    await pool.query('delete from vote_push_subscriptions where user_id=$1 and endpoint=$2',[u.id,body(req).endpoint]);
+    return { enabled: false };
   });
   app.get('/v1/me/notifications', async req => {
     const u = await user(req);
@@ -257,7 +274,7 @@ export function buildApp(opts: AppOptions) {
   });
   app.get('/v1/vote-questions/:id/tally', async req => {
     const q = await one(pool, `select type, result from vote_questions where id=$1`, [p(req).id]);
-    if (q.type === 'item_roster' && !q.result) throw new HttpError(403, 'vote_in_progress');
+    if (!q.result) throw new HttpError(403, 'vote_in_progress');
     return votes.liveTally(pool, p(req).id);
   });
   app.put('/v1/vote-questions/:id/ballot', async req => {

@@ -17,6 +17,7 @@ FROM node:22-slim
 WORKDIR /app
 COPY --from=build /app/apps/web/.next/standalone ./
 COPY --from=build /app/apps/web/.next/static apps/web/.next/static
+COPY --from=build /app/apps/web/public apps/web/public
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3400
 USER node
 CMD ["node", "apps/web/server.js"]
