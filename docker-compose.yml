@@ -12,6 +12,7 @@ services:
     environment:
       DATABASE_URL: postgres://app@db:5432/smash
       DEV_AUTH: "1"
+      WORKER: "1"
       ADMIN_TOKEN: dev-admin
       PORT: "3000"
     ports: ["3000:3000"]

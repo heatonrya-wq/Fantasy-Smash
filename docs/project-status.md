@@ -202,3 +202,11 @@ Other steps left open:
 | 2.5 | Chemistry on the pregame card |
 | 2.7 | The reveal at the next week's first block |
 | 2.9 | Team name, colours, costumes and music votes |
+
+## Hosted integrated preview, December 19, 2026
+
+Published the current API-backed frontend from `e5fc292` to the owner-only staging Site at https://fantasy-smash-staging.oakounce128.chatgpt.site. Sites project `appgprj_6b260d77f7c88191a19fe023b9dc3933`, deployment `appgdep_6b260e08df048191a1299f23d4842f44`. Verified hosted HTTP 200 responses with real render output for standings, a fighter, a completed set and leagues. Anonymous access returned HTTP 401. The deployment contains the web Worker build and hosting manifest.
+
+The temporary API connection uses a Cloudflare Quick Tunnel to a loopback relay against the seeded simulation API. The relay serves only the public GET paths the frontend needs. Verified that identity and admin requests return 404 and POST returns 405. The tunnel and local API must keep running to use the preview. The public prototype remains on the existing Site. Permanent cutover requires an external Fastify and PostgreSQL host. Ryan confirmed there is no hosting account yet.
+
+The API Docker image built from a restricted context of roughly 500 KB. On an isolated PostgreSQL 16 database, all three migrations and the demo seed passed. The image ran as a non-root user, returned HTTP 200 for health, served the 13 CPU teams, and rejected both development identity and admin requests. The isolated test containers were stopped after verification. The preview relay and temporary tunnel remain running for review.

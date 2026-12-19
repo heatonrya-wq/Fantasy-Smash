@@ -1,0 +1,16 @@
+*
+!package.json
+!package-lock.json
+!apps/
+!apps/api/
+!apps/api/Dockerfile
+!apps/api/package.json
+!apps/api/src/
+!apps/api/src/**
+!apps/web/
+!apps/web/package.json
+!db/
+!db/migrations/
+!db/migrations/*.sql
+!db/seed/
+!db/seed/demo-season.json
