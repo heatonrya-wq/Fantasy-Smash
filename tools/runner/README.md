@@ -57,3 +57,13 @@ The menus only start a two-player game. Gecko codes do the rest:
 Item bit numbers in `match_codes.py` are the game's internal item IDs. Chansey, from a Poké Ball, lays eggs even when the egg item is off.
 
 Replays contain the seed, so do not publish one before its game has been shown. Keep game files, emulators and replays in the ignored local folders.
+
+## Watching replays
+
+The Slippi Launcher (2.15.2) is installed on the runner PC and points at the Melee 1.02 disc image and the local replay folders. Pass a replay's path to it to play that game:
+
+`"%LOCALAPPDATA%\Programs\Slippi Launcher\Slippi Launcher.exe" "<full path>.slp"`
+
+- The launcher's stats page says doubles replays are "probably corrupted". It only supports 1v1 stats, and the replay still plays.
+- Its settings are in `%APPDATA%\Slippi Launcher\Settings`. No account is needed for playback.
+- The window opens on the visible desktop, so don't open it while Ryan is gaming.
