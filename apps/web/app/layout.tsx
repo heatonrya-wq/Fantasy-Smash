@@ -63,7 +63,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         {news && <p className="news" role="status">{news.text}</p>}
         {admin && h && (h.season.test_now || h.season.phase === 'setup') && <TestBar season={h.season} />}
         <main id="app">{children}</main>
-        {h && h.season.phase !== 'complete' && <AutoRefresh />}
+        <AutoRefresh activeSeason={!!h && h.season.phase !== 'complete'} />
   </>);
   return (
     <html lang="en">

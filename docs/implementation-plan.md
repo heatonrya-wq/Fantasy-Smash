@@ -126,7 +126,7 @@ Turns the stream into a 24/7 hostless channel and makes the app feel live.
 | 1.5 | Exhibitions | Runner plays non-league matches whenever no league set is due; zero fantasy impact | B.1 | The stream never sits idle between blocks |
 | 1.6 | Twitch chat polls | Chat bot for unweighted exhibition votes (characters, stage, items) | 1.5 | Chat votes set the next exhibition’s settings |
 | 1.7 | Predictions | Free points ledger and balance, picks on league sets and exhibitions until lock, settlement, season leaderboard | B.3, 1.5 | Points settle correctly after each set; leaderboard updates |
-| 1.8 | League chat and notifications | Chat with system announcements (draft, trades, waivers, results); in-app notifications | B.8 | Members get announcements for every league event |
+| ~~1.8~~ | ~~League chat and notifications~~ | Chat with system announcements (draft, trades, waivers, results); in-app notifications | B.8 | Members get announcements for every league event. **Done Dec 19, 2026** |
 | 1.9 | Draft projections | Projected fantasy points per fighter from simulations, shown in the draft room | 0.7, B.9 | Every fighter has a projection before the draft |
 
 ## Tier 2: fan ownership
