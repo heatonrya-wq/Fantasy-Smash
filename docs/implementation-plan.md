@@ -128,6 +128,8 @@ Turns the stream into a 24/7 hostless channel and makes the app feel live.
 | 1.6 | Twitch chat polls | Chat bot for unweighted exhibition votes (characters, stage, items) | 1.5 | Chat votes set the next exhibition’s settings |
 | 1.7 | Predictions | Free points ledger and balance, picks on league sets and exhibitions until lock, settlement, season leaderboard | B.3, 1.5 | Points settle correctly after each set; leaderboard updates |
 | ~~1.8~~ | ~~League chat and notifications~~ | Chat with system announcements (draft, trades, waivers, results); in-app notifications | B.8 | Members get announcements for every league event. **Done Dec 19, 2026** |
+| 1.10 | Live player scores | The back end updates fighters’ points, fantasy matchup scores and league standings in real time during a game, from the same live feed as the stats overlay. Live scores are marked as provisional and never replace the official result. Asked for by Ryan on December 19, 2026, for later | 1.1, 1.11, B.11 | Fantasy scores move within a second or two of a knockout, and after each game they equal the official result, including after a lost connection or a replayed game |
+| 1.11 | Live stats overlay | Live points, damage and stocks for all four fighters on the scoreboard; pop-ups over the game for each kind of knockout and bonus | B.6, B.20 | Each live total equals the official result at the end of every game; pop-ups appear within a second; the game does not slow down; a failed overlay never stops a match |
 | 1.9 | Draft projections | Projected fantasy points per fighter from simulations, shown in the draft room | 0.7, B.9 | Every fighter has a projection before the draft |
 
 ## Tier 2: fan ownership

@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, type CSSProperties } from 'react';
-import type { Live, LiveTeam } from '../lib/types';
+import { useState, type CSSProperties } from 'react';
+import type { Live, LiveStats, LiveTeam } from '../lib/types';
+import { points as shown, signed, useLive, useNews } from './live-feed';
 import './scoreboard.css';
 
-const POLL_MS = 3000;
 const ROUNDS = ['Playoffs', 'Wild Card', 'Quarterfinals', 'Semifinals', 'Grand Finals'];
 
 /**
@@ -12,28 +12,16 @@ const ROUNDS = ['Playoffs', 'Wild Card', 'Quarterfinals', 'Semifinals', 'Grand F
  * and a stream would put its game capture in the same place.
  */
 export function Scoreboard({ first }: { first: Live }) {
-  const [live, setLive] = useState(first);
-  const [lost, setLost] = useState(false);
-  const [now, setNow] = useState<number | null>(null); // unknown until the page is in the browser, so both renders match
-  useEffect(() => {
-    let stopped = false, timer: ReturnType<typeof setTimeout>;
-    const load = async () => {
-      try {
-        const r = await fetch('/live/data', { cache: 'no-store' });
-        if (!r.ok) throw new Error();
-        const next = await r.json();
-        if (!stopped) { setLive(next); setLost(false); }
-      } catch { if (!stopped) setLost(true); }
-      if (!stopped) { setNow(Date.now()); timer = setTimeout(load, POLL_MS); }
-    };
-    load();
-    return () => { stopped = true; clearTimeout(timer); };
-  }, []);
+  const { live, lost, now, stats } = useLive(first);
+  const [gains, setGains] = useState<Record<string, { n: number; points: number }>>({});
+  useNews(stats, k => setGains(g => ({ ...g, ...Object.fromEntries(k.gains.map(x => [x.fighterId, { n: (g[x.fighterId]?.n ?? 0) + 1, points: x.points }])) })));
 
   if (live.state === 'none') return <div className="live"><div className="live-game"><p className="live-big">No matches scheduled</p></div><div className="live-side"><Brand /></div></div>;
   const { set, home, away, game, games } = live, need = Math.ceil(set.bestOf / 2);
   const label = set.kind === 'exhibition' ? 'Practice match' : set.kind === 'playoff' ? ROUNDS[set.round ?? 0] ?? 'Playoffs' : `Week ${set.week}`;
   const winner = live.winner && live[live.winner];
+  // During a game: this game's points. Afterwards: the match score, which is the average of its games.
+  const current = live.state === 'playing' && stats?.game === game.number ? stats : null;
   return (
     <div className="live" data-state={live.state}>
       <div className="live-game">
@@ -45,8 +33,8 @@ export function Scoreboard({ first }: { first: Live }) {
       <div className="live-side">
         <Brand />
         <p className="live-label">{label}<span>Best of {set.bestOf}</span></p>
-        <Side team={home} side="red" need={need} where="Home" won={live.winner === 'home'} />
-        <Side team={away} side="blue" need={need} where="Away" won={live.winner === 'away'} />
+        <Side team={home} side="red" need={need} where="Home" won={live.winner === 'home'} stats={current} gains={gains} />
+        <Side team={away} side="blue" need={need} where="Away" won={live.winner === 'away'} stats={current} gains={gains} />
         <ol className="live-games">
           {games.map(g => <li key={g.number}><b>Game {g.number}</b><span>{g.stage}</span><em className={g.winner === 'home' ? 'red' : 'blue'}>{live[g.winner].shortName}</em></li>)}
           {live.state === 'playing' && <li className="now"><b>Game {game.number}</b><span>{game.stage}</span><em>Live</em></li>}
@@ -59,13 +47,24 @@ export function Scoreboard({ first }: { first: Live }) {
 
 const Brand = () => <Link className="live-brand" href="/">FANTASY <strong>SMASH</strong></Link>;
 
-function Side({ team, side, need, where, won }: { team: LiveTeam; side: 'red' | 'blue'; need: number; where: string; won: boolean }) {
+function Side({ team, side, need, where, won, stats, gains }: {
+  team: LiveTeam; side: 'red' | 'blue'; need: number; where: string; won: boolean; stats: LiveStats | null; gains: Record<string, { n: number; points: number }>;
+}) {
   return (
     <section className={`live-team ${side}${won ? ' won' : ''}`} style={{ '--team': team.color ?? '#fff' } as CSSProperties}>
       <small>{where} · {side === 'red' ? 'Red' : 'Blue'} costumes</small>
       <h2>{team.name}</h2>
       <div className="live-wins" aria-label={`${team.games} games won`}>{Array.from({ length: need }, (_, i) => <i key={i} className={i < team.games ? 'on' : ''} />)}</div>
-      {team.fighters.map(f => <p key={f.name}>{f.name}<b>Lv {f.level}</b></p>)}
+      {team.fighters.map(f => {
+        const s = stats?.fighters.find(x => x.id === f.id), points = s ? s.points : f.points, gain = s && gains[f.id];
+        return (
+          <div className="live-fighter" key={f.id}>
+            <p><span>{f.name}</span>{points === null ? <b>Lv {f.level}</b> : <b className="live-points">{shown(points)}<small> pts</small></b>}</p>
+            {gain && <i className={`live-gain ${gain.points < 0 ? 'down' : 'up'}`} key={gain.n} aria-hidden="true">{signed(gain.points)}</i>}
+            {s && <small className={s.stocks ? '' : 'out'}>{s.stocks ? `${s.stocks} ${s.stocks === 1 ? 'stock' : 'stocks'} · ${s.percent}%` : 'Out'}<span>Lv {f.level}</span></small>}
+          </div>
+        );
+      })}
       {team.items.length > 0 && <small className="live-items">{team.items.join(' · ')}</small>}
     </section>
   );

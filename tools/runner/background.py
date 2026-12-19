@@ -49,6 +49,10 @@ class BackgroundProcess:
             raise
         win32process.ResumeThread(thread)
 
+    def pids(self):
+        """This program and everything it started. Edge often hands its window to a second copy of itself."""
+        return win32job.QueryInformationJobObject(self._job, win32job.JobObjectBasicProcessIdList)
+
     def poll(self):
         code = win32process.GetExitCodeProcess(self._handle)
         return None if code == win32con.STILL_ACTIVE else code

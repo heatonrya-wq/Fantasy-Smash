@@ -1,5 +1,6 @@
 // The scoreboard follows the runner, and practice matches never count.
 
+import http from 'node:http';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from '../src/app.js';
@@ -49,6 +50,31 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     const stage = await one(db.pool, 'select name from stages where id = $1', [practice.stagePoolByGame[1][0]]);
     assert.deepEqual([seen.state, seen.set.kind, seen.game.number, seen.game.stage], ['playing', 'exhibition', 1, stage.name]);
     assert.ok(seen.home.items.length && seen.away.items.length);
+
+    // Points while game 1 is being played.
+    const idOf = (port: number) => practice.ports[port].fighterId as string;
+    const line = (port: number, changes: object = {}) => ({ playerIndex: port - 1, port, kos: 0, ko_assists: 0, stocks_lost: 0, sds: 0, team_kills: 0, stocks_remaining: 0, damage_dealt: 0,
+      damage_to_partner: 0, spike_kos: 0, item_kos: 0, last_standing: false, game_win: false, shutout: false, comeback: false, stocks: 4, percent: 0, ...changes });
+    const ko = (changes: object) => ({ victim: 2, stockNumber: 1, frame: 900, percent: 80, blastZone: 'bottom', screenKo: false, assists: [], killer: 0, sd: false, teamKill: false, spike: false, killMove: null, itemKo: false, ...changes });
+    const state = { game: 1, done: false, lines: [line(1, { kos: 1, spike_kos: 1, damage_dealt: 150 }), line(2, { ko_assists: 1 }), line(3, { stocks_lost: 1, stocks: 3, percent: 12.4 }), line(4, { stocks_lost: 1, sds: 1, stocks: 3 })],
+      events: [ko({ spike: true, assists: [1] }), ko({ victim: 3, killer: null, sd: true, blastZone: 'star', screenKo: true })] };
+    const url = `/runner/jobs/${practice.job.id}/live`;
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    let text = '';
+    const stream = http.get(`http://127.0.0.1:${(app.server.address() as any).port}/v1/live/stream`, r => r.setEncoding('utf8').on('data', chunk => { text += chunk; }));
+    while (!text) await new Promise(done => setTimeout(done, 20));
+    await call(url, b!, state, 403);
+    await call(url, a!, { ...state, lines: [{ ...state.lines[0], kos: 'x' }] }, 400);
+    await call(url, a!, state);
+    while (!/data: .*\n/.test(text)) await new Promise(done => setTimeout(done, 20));
+    const told = JSON.parse(text.slice(text.indexOf('data: ') + 6).split('\n')[0]!);
+    assert.deepEqual(told.fighters.map((f: any) => [f.id, f.points, f.stocks, f.percent]), [[idOf(1), 4.5, 4, 0], [idOf(2), 1, 4, 0], [idOf(3), -1, 3, 12], [idOf(4), -3, 3, 0]]);
+    assert.deepEqual(told.knockouts.map((k: any) => [k.style, k.victimId, k.killerId, k.gains.map((g: any) => [g.fighterId, g.points])]), [
+      ['bottom', idOf(3), idOf(1), [[idOf(1), 3], [idOf(2), 1], [idOf(3), -1]]], ['screen', idOf(4), null, [[idOf(4), -3]]]]);
+    assert.deepEqual((await live()).stats, told);
+    stream.destroy();
+    assert.equal((await one(db.pool, 'select count(*)::int n from game_stat_lines')).n, 0); // only shown, never recorded
+
     const after = await play(a, practice, 1);
     seen = await live();
     assert.deepEqual([seen.state, seen.game.number, seen.home.games, seen.away.games], ['between', 2, ...after.score]); // game 1's announcement is out of date
@@ -56,6 +82,7 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     seen = await live();
     assert.equal(seen.state, 'final');
     assert.equal(seen[seen.winner].games, 2);
+    assert.ok([...seen.home.fighters, ...seen.away.fighters].every((f: any) => typeof f.points === 'number'));
     assert.equal((await one(db.pool, 'select count(*)::int n from fighter_set_points')).n, 0);
     now = new Date(now.getTime() + 200_000);
     assert.equal((await live()).state, 'next');

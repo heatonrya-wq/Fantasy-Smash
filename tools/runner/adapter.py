@@ -23,6 +23,10 @@ class GameAdapter(ABC):
     def setup_match(self, settings, folder):
         """Start the emulator with these settings and return once the match has loaded."""
 
+    def follow(self, folder):
+        """Yield where the game stands while it is being played, ending with "done": True. Only for showing it live, so it may yield nothing."""
+        return iter(())
+
     @abstractmethod
     def wait_for_end(self):
         """Block until the match ends, close the emulator and return the recording's path."""

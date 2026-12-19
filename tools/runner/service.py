@@ -20,6 +20,7 @@ from adapter import GameFailed
 
 HEARTBEAT_SECONDS = 30
 MAX_FAILURES = 5  # in a row
+LIVE_TIMEOUT_SECONDS = 3
 CONNECTION_ERRORS = (OSError, http.client.HTTPException)
 
 
@@ -33,11 +34,11 @@ class Api:
     def __init__(self, url, token):
         self.url, self.token = url.rstrip('/'), token
 
-    def post(self, path, body=None, raw=None, headers=None):
+    def post(self, path, body=None, raw=None, headers=None, timeout=120):
         request = urllib.request.Request(self.url + path, method='POST', data=raw if raw is not None else json.dumps(body or {}).encode(), headers={
             'authorization': f'Bearer {self.token}', 'content-type': 'application/json' if raw is None else 'application/octet-stream', **(headers or {})})
         try:
-            with urllib.request.urlopen(request, timeout=120) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.loads(response.read())
         except urllib.error.HTTPError as error:
             raise ApiError(error.code, error.read().decode(errors='replace')[:500]) from error
@@ -69,6 +70,49 @@ def write_safely(path, text):
         file.flush()
         os.fsync(file.fileno())
     os.replace(draft, path)
+
+
+class LiveFeed:
+    """Sends where the game stands to the site while it is played. It only ever skips ahead or goes quiet: it never holds up a game or fails one."""
+
+    def __init__(self, api, adapter, path, number, folder):
+        self.api, self.path, self.number = api, path, number
+        self.changed, self.latest, self.over = threading.Condition(), None, False
+        threading.Thread(target=self.read, args=(adapter, folder), daemon=True).start()
+        self.sender = threading.Thread(target=self.send, daemon=True)
+        self.sender.start()
+
+    def read(self, adapter, folder):
+        try:
+            for state in adapter.follow(folder):
+                self.tell(state)
+        except Exception as error:  # noqa: BLE001 - whatever went wrong, the match goes on
+            print(f'Live stats stopped: {type(error).__name__}: {error}', flush=True)
+        finally:
+            self.tell(None)
+
+    def tell(self, state):
+        with self.changed:
+            self.latest, self.over = state or self.latest, state is None
+            self.changed.notify()
+
+    def send(self):
+        sent = None
+        while True:
+            with self.changed:
+                self.changed.wait_for(lambda: self.over or self.latest is not sent)
+                state, over = self.latest, self.over
+            if state is not sent:
+                try:
+                    self.api.post(f'{self.path}/live', {'game': self.number, **state}, timeout=LIVE_TIMEOUT_SECONDS)
+                except ApiError as error:
+                    if error.status < 500:
+                        return print(f'The site does not take live stats: {error}', flush=True)
+                except CONNECTION_ERRORS:
+                    time.sleep(1)  # the next one carries everything so far
+                sent = state
+            elif over:
+                return
 
 
 class Runner:
@@ -138,9 +182,10 @@ class Runner:
         recording = self.adapter.finished_recording(self.folder / saved['folder'])
         return recording and (saved, recording)
 
-    def play(self, settings, folder):
+    def play(self, settings, folder, path, number):
         """Play one game and return its recording, safely on disk."""
         self.adapter.setup_match(settings, folder)
+        LiveFeed(self.api, self.adapter, path, number, folder)
         recording = self.adapter.wait_for_end()
         with recording.open('rb+') as file:
             os.fsync(file.fileno())
@@ -171,7 +216,7 @@ class Runner:
                 entry['recovered'] = True
             else:
                 self.post(f'{path}/events', body={'type': 'game_started', 'data': {'game': number, 'stageId': stage_id}})
-                recording = self.play(settings, folder)
+                recording = self.play(settings, folder, path, number)
             entry.update(seconds=round(time.monotonic() - started), replay=str(recording.relative_to(self.folder)))
             entry['mismatches'] = self.adapter.verify(recording, settings)
             if entry['mismatches']:

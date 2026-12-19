@@ -488,3 +488,14 @@ The owner API and web changes need to ship together with the 1.8 inbox and migra
 The standalone production build and seven web rendering tests passed. Local Chromium used a disposable database and a development identity in an isolated web copy. At 390 by 844 the owner submitted and cancelled a waiver claim and sent and withdrew an offer. At desktop width the owner opened an incoming offer from Inbox, accepted it and verified history and ownership. An initial run used different dates in the fixture and API. With synchronized clocks the trade completed before lock. Advancing the clock to a locked week separately confirmed the accepted trade stayed pending without changing the roster.
 
 API type checking and all four final API scenarios passed (transactions, trades and locks, league chat, and vote inbox). The four-owner scenario covers simultaneous interest in one fighter, rolling priority, private losses, cancellation, rejecting and withdrawing offers, vetoes, two-for-two settlement and notifications. A regression initially failed when its randomly chosen current shareholder was absent from the weekly voter snapshot. The fixture now selects an eligible user from that snapshot. No voting rules changed.
+
+## Live stats overlay (1.11), December 19, 2026, in progress
+
+On the `live-stats` branch. Not live and not merged: Ryan tries it on a test copy first.
+
+- **How it works:** `tools/runner/live-stats.ts` follows the recording while the game writes it, with the same parser as the official result (`trackGame` in `slp.ts`). The PC posts the whole game so far to `/runner/jobs/:id/live`. The API turns it into points with the season's own weights, keeps it in memory only, and sends it to everyone watching over `/v1/live/stream`. The official result still comes only from the finished recording.
+- **Pages:** `/live` shows points, stocks and damage for each fighter. `/live/overlay` has only the pop-ups on a clear background, for OBS or for the command center, which shows it as a see-through window over the game.
+- **Decision (Ryan):** live visuals are tested by Ryan on this PC alongside the site work, before any push.
+- **Bug found:** a recording that was cut off, for example by closing the game window, was accepted as a win for whoever was ahead. The API now refuses it and the game is played again. The live site still has the old behaviour until the next push.
+
+Checks so far: on five real recordings the live tracker gave the same stats and knockouts as the finished parser, and live totals equaled the recorded results through the test copy. The pop-up window stays hidden if its page is missing, if the site is down, or if it cannot be see-through. Still to check: pop-ups over a real game on a screen, and whether the game keeps its speed.

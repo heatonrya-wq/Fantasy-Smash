@@ -69,6 +69,10 @@ export interface ParsedEvent {
   frame: number;
   percent: number;
   blastZone: 'top' | 'side' | 'bottom' | 'star' | 'other';
+  /** Hit the camera on the way out. The blast zone of these is 'star' too. */
+  screenKo: boolean;
+  /** Opponents who damaged the victim this stock without getting the KO. */
+  assists: number[];
   killer: number | null;
   sd: boolean;
   teamKill: boolean;
@@ -98,15 +102,14 @@ function blastZone(actionStateId: number | null | undefined): ParsedEvent['blast
   }
 }
 
-export function parseReplay(source: string | Buffer): ParsedGame {
-  const game = new SlippiGame(source as any);
-  const settings = game.getSettings();
-  if (!settings) throw new Error('replay has no game settings');
+type Settings = NonNullable<ReturnType<SlippiGame['getSettings']>>;
+type Frame = ReturnType<SlippiGame['getFrames']>[number];
+
+/** Follows a game frame by frame. It works on a finished replay and on one that is still being recorded. */
+export function trackGame(settings: Settings) {
   const players = settings.players.filter(p => p.type !== 3);
   const isTeams = !!settings.isTeams;
   const teamOf = new Map<number, number>(players.map(p => [p.playerIndex, isTeams ? (p.teamId ?? p.playerIndex) : p.playerIndex]));
-  const frames = game.getFrames();
-  const order = Object.keys(frames).map(Number).sort((a, b) => a - b);
 
   type Track = {
     stocks: number | null; percent: number; maxPercent: number; stockNumber: number;
@@ -130,8 +133,7 @@ export function parseReplay(source: string | Buffer): ParsedGame {
   // Slippi 3.16+ tags every move and item with an instance ID, and every victim with the instance that last hit them.
   const instances = new Map<number, { by: number; item: boolean }>();
 
-  for (const f of order) {
-    const fr = frames[f];
+  const add = (f: number, fr: Frame) => {
     for (const p of players) {
       for (const post of [fr.players?.[p.playerIndex]?.post, fr.followers?.[p.playerIndex]?.post]) {
         if (post?.instanceId) instances.set(post.instanceId, { by: p.playerIndex, item: isItemSwing(post.actionStateId ?? 0) });
@@ -182,9 +184,10 @@ export function parseReplay(source: string | Buffer): ParsedGame {
         const zone = blastZone(post.actionStateId);
         const death = resolveDeath(p.playerIndex, post.lastHitBy, t.lastHit, f, zone, teamOf);
         const { killer, teamKill, spike, itemKo } = death;
+        const assists = killer === null || teamKill ? [] : [...t.damageBy].filter(([by, dmg]) => by !== killer && dmg > 0 && teamOf.get(by) !== teamOf.get(p.playerIndex)).map(([by]) => by);
         events.push({
           victim: p.playerIndex, stockNumber: t.stockNumber, frame: f, percent: Math.round(t.maxPercent * 10) / 10,
-          blastZone: zone, ...death,
+          blastZone: zone, screenKo: action >= 6 && action <= 10, assists, ...death,
         });
         line.stocks_lost++;
         if (killer === null) line.sds++;
@@ -194,9 +197,7 @@ export function parseReplay(source: string | Buffer): ParsedGame {
           k.kos++;
           if (spike) k.spike_kos++;
           if (itemKo) k.item_kos++;
-          for (const [by, dmg] of t.damageBy) {
-            if (by !== killer && dmg > 0 && teamOf.get(by) !== teamOf.get(p.playerIndex)) lines.get(by)!.ko_assists++;
-          }
+          for (const by of assists) lines.get(by)!.ko_assists++;
         }
         t.stockNumber++;
         t.lastHit = null;
@@ -218,49 +219,63 @@ export function parseReplay(source: string | Buffer): ParsedGame {
       const others = [...teamStocks].filter(([o]) => o !== team).map(([, v]) => v);
       if (s === 1 && others.length && others.every(v => v >= 2)) brink.set(team, true);
     }
-  }
+  };
 
-  for (const p of players) lines.get(p.playerIndex)!.stocks_remaining = track.get(p.playerIndex)!.stocks ?? 0;
+  /** Where everyone stands now. The bonuses for the end of a game are left out. */
+  const now = () => players.map(p => {
+    const { stocks, percent } = track.get(p.playerIndex)!;
+    return { ...lines.get(p.playerIndex)!, stocks: stocks ?? 0, percent };
+  });
 
-  const end = game.getGameEnd();
-  const method = end?.gameEndMethod;
-  const endReason: ParsedGame['endReason'] = method === 1 ? 'time' : method === 2 || method === 3 ? 'stocks' : method === 7 ? 'no_contest' : 'unknown';
-  const teamTotals = new Map<number, { stocks: number; percent: number }>();
-  for (const p of players) {
-    const team = teamOf.get(p.playerIndex)!;
-    const cur = teamTotals.get(team) ?? { stocks: 0, percent: 0 };
-    const tr = track.get(p.playerIndex)!;
-    cur.stocks += tr.stocks ?? 0;
-    if ((tr.stocks ?? 0) > 0) cur.percent += tr.percent;
-    teamTotals.set(team, cur);
-  }
-  let winnerTeam: number | null = null;
-  if (endReason !== 'no_contest') {
-    const ranked = [...teamTotals].sort((a, b) => b[1].stocks - a[1].stocks || a[1].percent - b[1].percent);
-    const [first, second] = ranked;
-    if (first && (!second || first[1].stocks > second[1].stocks || first[1].percent < second[1].percent)) winnerTeam = first[0];
-  }
-  const survivors = players.filter(p => (track.get(p.playerIndex)!.stocks ?? 0) > 0);
-  const winnerLost = players.filter(p => teamOf.get(p.playerIndex) === winnerTeam).reduce((a, p) => a + lines.get(p.playerIndex)!.stocks_lost, 0);
-  for (const p of players) {
-    const l = lines.get(p.playerIndex)!;
-    l.damage_dealt = Math.round(l.damage_dealt * 10) / 10;
-    l.damage_to_partner = Math.round(l.damage_to_partner * 10) / 10;
-    l.damage_taken = Math.round(l.damage_taken * 10) / 10;
-    l.game_win = winnerTeam !== null && l.teamId === winnerTeam;
-    l.last_standing = survivors.length === 1 && survivors[0].playerIndex === p.playerIndex && players.length > 2;
-    l.shutout = l.game_win && winnerLost === 0;
-    l.comeback = l.game_win && !!brink.get(l.teamId);
-  }
+  const finish = (method: number | null | undefined): Pick<ParsedGame, 'isTeams' | 'endReason' | 'winnerTeam' | 'lines' | 'events'> => {
+    for (const p of players) lines.get(p.playerIndex)!.stocks_remaining = track.get(p.playerIndex)!.stocks ?? 0;
 
+    const endReason: ParsedGame['endReason'] = method === 1 ? 'time' : method === 2 || method === 3 ? 'stocks' : method === 7 ? 'no_contest' : 'unknown';
+    const teamTotals = new Map<number, { stocks: number; percent: number }>();
+    for (const p of players) {
+      const team = teamOf.get(p.playerIndex)!;
+      const cur = teamTotals.get(team) ?? { stocks: 0, percent: 0 };
+      const tr = track.get(p.playerIndex)!;
+      cur.stocks += tr.stocks ?? 0;
+      if ((tr.stocks ?? 0) > 0) cur.percent += tr.percent;
+      teamTotals.set(team, cur);
+    }
+    let winnerTeam: number | null = null;
+    if (endReason !== 'no_contest') {
+      const ranked = [...teamTotals].sort((a, b) => b[1].stocks - a[1].stocks || a[1].percent - b[1].percent);
+      const [first, second] = ranked;
+      if (first && (!second || first[1].stocks > second[1].stocks || first[1].percent < second[1].percent)) winnerTeam = first[0];
+    }
+    const survivors = players.filter(p => (track.get(p.playerIndex)!.stocks ?? 0) > 0);
+    const winnerLost = players.filter(p => teamOf.get(p.playerIndex) === winnerTeam).reduce((a, p) => a + lines.get(p.playerIndex)!.stocks_lost, 0);
+    for (const p of players) {
+      const l = lines.get(p.playerIndex)!;
+      l.damage_dealt = Math.round(l.damage_dealt * 10) / 10;
+      l.damage_to_partner = Math.round(l.damage_to_partner * 10) / 10;
+      l.damage_taken = Math.round(l.damage_taken * 10) / 10;
+      l.game_win = winnerTeam !== null && l.teamId === winnerTeam;
+      l.last_standing = survivors.length === 1 && survivors[0].playerIndex === p.playerIndex && players.length > 2;
+      l.shutout = l.game_win && winnerLost === 0;
+      l.comeback = l.game_win && !!brink.get(l.teamId);
+    }
+
+    return { isTeams, endReason, winnerTeam, lines: [...lines.values()], events };
+  };
+  return { add, now, finish, events };
+}
+
+export function parseReplay(source: string | Buffer): ParsedGame {
+  const game = new SlippiGame(source as any);
+  const settings = game.getSettings();
+  if (!settings) throw new Error('replay has no game settings');
+  const frames = game.getFrames();
+  const order = Object.keys(frames).map(Number).sort((a, b) => a - b);
+  const tracked = trackGame(settings);
+  for (const f of order) tracked.add(f, frames[f]!);
   return {
     stageId: settings.stageId ?? null,
-    isTeams,
-    durationFrames: order.length ? order[order.length - 1] : 0,
-    endReason,
-    winnerTeam,
-    lines: [...lines.values()],
-    events,
+    durationFrames: order.length ? order[order.length - 1]! : 0,
     slpVersion: settings.slpVersion ?? null,
+    ...tracked.finish(game.getGameEnd()?.gameEndMethod),
   };
 }

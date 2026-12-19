@@ -106,7 +106,8 @@ export async function completeGameFromReplay(db: Db, runner: any, jobId: string,
   const job = await one(db, 'select * from runner_jobs where id = $1', [jobId]);
   if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
   const parsed = parseReplay(replay);
-  if (parsed.endReason === 'no_contest' || parsed.winnerTeam === null) throw new HttpError(422, 'no_result', 'replay has no winner; replay the game');
+  // A recording without the game's own ending was cut off, for example by closing its window. Whoever was ahead has not won.
+  if (['no_contest', 'unknown'].includes(parsed.endReason) || parsed.winnerTeam === null) throw new HttpError(422, 'no_result', 'the game was not played to its end; replay the game');
   const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id));
   const sha = createHash('sha256').update(replay).digest('hex');
   const r = await ingestGame(db, job.set_id, {

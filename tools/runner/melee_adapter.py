@@ -36,7 +36,7 @@ class MeleeAdapter(GameAdapter):
     def __init__(self, dolphin, disc, port=51443, speed=1, graphics=True, worker=0, window=False, fullscreen=False, frame=None):
         self.dolphin, self.disc = Path(dolphin).resolve(), Path(disc).resolve()
         self.options = {'port': port + worker, 'worker': worker, 'speed': speed, 'graphics': graphics, 'window': window, 'fullscreen': fullscreen, 'frame': frame}
-        self.session = None
+        self.session = self.follower = None
 
     def launch(self):
         for path in (self.dolphin, self.disc):
@@ -59,6 +59,15 @@ class MeleeAdapter(GameAdapter):
         except BaseException:
             self.close()
             raise
+
+    def follow(self, folder):
+        # The program ends when its input closes, so it never outlives this one.
+        self.follower = subprocess.Popen(['node', '--import', 'tsx', str(HERE / 'live-stats.ts'), str(folder)], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL, text=True, encoding='utf8',
+                                         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
+        with self.follower as process:
+            for line in process.stdout:
+                yield json.loads(line)
 
     def wait_for_end(self):
         try:
@@ -88,6 +97,9 @@ class MeleeAdapter(GameAdapter):
         return found or [f'checker failed: {result.stderr.strip()[-300:]}']
 
     def close(self):
+        if self.follower is not None:
+            follower, self.follower = self.follower, None
+            follower.kill()
         if self.session is not None:
             session, self.session = self.session, None
             session.close()
