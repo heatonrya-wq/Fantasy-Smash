@@ -52,6 +52,7 @@ def game_settings(job, number):
                       'team': 0 if fighter['team'] == 'home' else 1}
                      for _, fighter in sorted(job['ports'].items(), key=lambda entry: int(entry[0]))],
         'stage': stage['internal_id'], 'items': [item['internal_id'] for item in job['items']],
+        'item_owners': {str(item['internal_id']): 0 if item['owner'] == 'home' else 1 for item in job['items'] if item.get('owner')},
         'item_frequency': job['rules']['itemFrequency'], 'stocks': job['rules']['stocks'], 'minutes': job['rules']['timerMinutes'],
         'team_attack': job['rules']['teamAttack'], 'delay_frames': job['rngDelayFrames'], 'seed': secrets.randbits(32),
     }, stage['id']

@@ -81,7 +81,8 @@ Viewers could otherwise simulate matches in their own Dolphin and know results i
 | Regular-season stages | All games of a set draw from the home team’s pool |
 | Playoff stages | Home field alternates; higher seed hosts games 1, 3, 5 |
 | Team items | Exactly two items per CPU team. Remaining items start on waivers. |
-| Items in a match | The home team’s items only |
+| Items in a match | Both teams’ items appear, and each item can be used only by the team that owns it |
+| Home handicap | The home team gets one extra handicap step in the games it hosts (about 15% more knockback dealt, 13% less taken). The size is still to be tuned against the +8% target |
 | Random handicaps | Not used; every modifier must have an in-world reason (chemistry, training) |
 
 ### Item moves and exclusive use
@@ -94,7 +95,7 @@ Melee’s item settings apply to the whole match, so any player can pick up any 
 2. Block pickups by the other team.
 3. Tint items in their team’s colour.
 
-Check that CPUs ignore items they cannot use. Use the home team’s item settings until the mod is validated. With exclusive use enabled, both teams bring their items in every match.
+The mod is built (`ITEM_CHECKS` in `tools/runner/match_codes.py`). Goals 1 and 2 are done, and CPUs do not go after items they cannot use. Goal 3, tinting, is not started. An item can still hit anyone, including its owner’s opponents and partner. Both teams bring their items in every match.
 
 ## 4. Chemistry, levels and balance targets
 

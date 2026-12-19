@@ -158,7 +158,7 @@ class FakeApi:
                     'rules': {'stocks': 4, 'timerMinutes': 8, 'teamAttack': True, 'itemFrequency': 'medium'},
                     'ports': {str(port): {**fighter, 'characterInternalId': port, 'team': 'home' if port < 3 else 'away'} for port in (4, 3, 2, 1)},
                     'stagePoolByGame': {'1': ['a'], '2': ['b'], '3': ['a']}, 'rngDelayFrames': 12,
-                    'stages': [{'id': 'a', 'internal_id': 31}, {'id': 'b', 'internal_id': 8}], 'items': [{'slug': 'bob-omb', 'internal_id': 6}]}
+                    'stages': [{'id': 'a', 'internal_id': 31}, {'id': 'b', 'internal_id': 8}], 'items': [{'slug': 'bob-omb', 'internal_id': 6, 'owner': 'away'}]}
         if path.endswith('/replay'):
             self.games.append(len(self.games) + 1)
             self.uploads.append(headers['x-stage-id'])
@@ -180,7 +180,8 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(['error' in entry for entry in log], [False, True, False])
         fighters = adapter.played[0]['fighters']
         self.assertEqual([(f['character'], f['level'], f['handicap'], f['team']) for f in fighters], [(1, 6, 6, 0), (2, 6, 6, 0), (3, 6, 6, 1), (4, 6, 6, 1)])
-        self.assertEqual(Match.from_dict(adapter.played[0]).items, ['bob-omb'])
+        match = Match.from_dict(adapter.played[0])
+        self.assertEqual((match.items, match.item_owners), (['bob-omb'], {'bob-omb': 1}))
 
     def test_only_the_adapter_knows_melee(self):
         for name in ('service.py', 'run_set.py', 'adapter.py'):

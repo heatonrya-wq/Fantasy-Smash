@@ -2,7 +2,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { ingestGame, mapParsed, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
+import { gameHandicap, hostOf, ingestGame, mapParsed, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
 import { parseReplay } from '../parser/slp.js';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
@@ -54,15 +54,18 @@ export async function jobSettings(db: Db, setId: string) {
   const items = await many(db, `select id, slug, internal_id from items where id = any($1)`, [ls.item_ids]);
   const ports = await portAssignment(db, setId);
   const played = await many(db, 'select game_number from match_games where set_id = $1 order by game_number', [setId]);
+  const host = hostOf(s.kind, played.length + 1); // of the next game
   return {
     set: { id: s.id, kind: s.kind, bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number) },
     rules: { stocks: s.config.stocks, timerMinutes: s.config.timerMinutes, teamAttack: s.config.teamAttack, itemFrequency: ls.item_frequency },
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;
-      return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team: ls.home_fighters.includes(f) ? 'home' : 'away', ...ls.fighter_mods[f] }];
+      const team = ls.home_fighters.includes(f) ? 'home' : 'away';
+      return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...ls.fighter_mods[f],
+        handicap: gameHandicap(ls.fighter_mods[f].handicap, team === host, ls.home_handicap) }];
     })),
     stagePoolByGame: ls.stage_pool.games,
-    stages, items, rngDelayFrames: ls.rng_delay_frames,
+    stages, items: items.map(i => ({ ...i, owner: ls.item_owners[i.id] ?? null })), rngDelayFrames: ls.rng_delay_frames,
   };
 }
 

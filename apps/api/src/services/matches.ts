@@ -28,6 +28,12 @@ async function setWithWeek(db: Db, setId: string) {
     left join season_weeks w on w.id = s.week_id where s.id = $1`, [setId]);
 }
 
+/** Who hosts a game. Playoff sets alternate, starting with the higher seed. */
+export const hostOf = (kind: string, gameNumber: number): 'home' | 'away' => kind === 'playoff' && gameNumber % 2 === 0 ? 'away' : 'home';
+
+/** A fighter's handicap in one game: the locked value plus the home boost, up to Melee's limit of 9. */
+export const gameHandicap = (locked: number, isHost: boolean, homeHandicap: number) => Math.min(9, locked + (isHost ? homeHandicap : 0));
+
 /** Lock a set's settings at the countdown. Applies closed game-day vote results (bans, protects, item frequency). */
 export async function lockSettings(db: Db, setId: string, now: Date) {
   const s = await setWithWeek(db, setId);
@@ -56,16 +62,18 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const homePool = usable(await pool(s.home_team_id));
   const awayPool = usable(await pool(s.away_team_id));
   const games: Record<string, string[]> = {};
-  for (let g = 1; g <= s.best_of; g++) games[g] = s.kind === 'playoff' && g % 2 === 0 ? awayPool : homePool;
-  const items = (await many(db, `select item_id from item_ownerships where cpu_team_id = $1 and from_week <= $2 and (to_week is null or to_week >= $2)`,
-    [s.home_team_id, week])).map(r => r.item_id);
+  for (let g = 1; g <= s.best_of; g++) games[g] = hostOf(s.kind, g) === 'away' ? awayPool : homePool;
+  const owned = await many(db, `select item_id, cpu_team_id from item_ownerships where cpu_team_id = any($1) and from_week <= $2 and (to_week is null or to_week >= $2)`,
+    [[s.home_team_id, s.away_team_id], week]);
+  const items = owned.map(r => r.item_id);
+  const itemOwners = Object.fromEntries(owned.map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
   const mods = Object.fromEntries([...home, ...away].map(f => [f.fighterId, {
     level: f.level, effectiveLevel: f.effectiveLevel, handicap: cfg.baseHandicap + f.handicapMod, chemistry: f.state,
   }]));
-  const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters)
-    values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
+  const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters,
+    item_owners, home_handicap) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
     [setId, now, { games }, JSON.stringify(items), frequency, mods, randomInt(0, 600),
-      JSON.stringify(home.map(f => f.fighterId)), JSON.stringify(away.map(f => f.fighterId))]);
+      JSON.stringify(home.map(f => f.fighterId)), JSON.stringify(away.map(f => f.fighterId)), itemOwners, cfg.homeHandicap ?? 0]);
   await db.query(`update sets set status = 'locked' where id = $1`, [setId]);
   await db.query(`update vote_windows set status = 'applied' where set_id = $1 and status = 'closed'`, [setId]);
   return row;
@@ -115,10 +123,11 @@ export async function ingestGame(db: Db, setId: string, input: {
   const g = await one(db, `insert into match_games (set_id, game_number, stage_id, status, started_at, ended_at, duration_frames, end_reason, winner_team_id, replay_key, replay_sha256, parser_version)
     values ($1,$2,$3,'complete',$4,$4,$5,$6,$7,$8,$9,$10) returning id`,
     [setId, input.gameNumber, input.stageId, now, input.durationFrames, input.endReason, winnerTeam, input.replayKey ?? null, input.replaySha256 ?? null, input.parserVersion ?? null]);
-  const mods = ls.fighter_mods;
+  const mods = ls.fighter_mods, host = hostOf(s.kind, input.gameNumber);
   for (const [i, f] of [...homeF, ...awayF].entries()) {
     await db.query(`insert into game_participants (game_id, fighter_id, cpu_team_id, port, effective_level, handicap) values ($1,$2,$3,$4,$5,$6)`,
-      [g.id, f, homeF.includes(f) ? s.home_team_id : s.away_team_id, i + 1, mods[f].effectiveLevel, mods[f].handicap]);
+      [g.id, f, homeF.includes(f) ? s.home_team_id : s.away_team_id, i + 1, mods[f].effectiveLevel,
+        gameHandicap(mods[f].handicap, homeF.includes(f) === (host === 'home'), ls.home_handicap)]);
   }
   for (const l of input.lines) {
     await db.query(`insert into game_stat_lines (game_id, fighter_id, kos, ko_assists, stocks_lost, sds, team_kills, stocks_remaining, damage_dealt,
