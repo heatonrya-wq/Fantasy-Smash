@@ -9,6 +9,10 @@ The canonical root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Start at AG
 - The Week 5 demo uses local browser storage and 26 custom fighter insignia. No live multiplayer. Tests passed for profiles, sets, lineup locks, swaps and draft. Browser checks covered menu alignment, phone layout, search, voting and draft persistence.
 - Awaiting user UI validation. Step 0.1 runner proof has not started in this UI thread. Check for other agents' work before starting.
 
+## Read-only web app (B.15), December 18, 2026
+
+Ryan approved a first version of the real web app, built on the `web-app` branch apart from the Tier 0 work. It shows standings, schedule, playoffs, fighters, CPU teams and set results from the API, using the prototype's look. Validation and the API gaps found are in `apps/web/README.md`. Sign-in, drafting, lineups, voting, league pages and hosting are not part of it. Awaiting Ryan's review.
+
 ## Hosting
 The standalone demo is live at https://fantasy-smash.oakounce128.chatgpt.site and accessible to anyone with the link. It uses the existing Sites project appgprj_6b25badfd3d48191afb30d92fd233a9b with public access. Only prototype/index.html was copied into the deployment as dist/index.html, alongside the required Sites hosting manifest. Exclude the repo, agent notes, credentials and game files from future publications.
 

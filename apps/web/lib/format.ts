@@ -1,0 +1,32 @@
+import type { ScheduledSet, SetStatus } from './types';
+
+const TZ = 'America/New_York';
+const day = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
+const time = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+
+export const pts = (n: number) => n.toFixed(1);
+export const etDay = (iso: string) => day.format(new Date(iso));
+export const etTime = (iso: string) => `${time.format(new Date(iso))} ET`;
+/** Replay frames (60 a second) as m:ss. */
+export const clock = (frames: number) => `${Math.floor(frames / 3600)}:${String(Math.floor(frames / 60) % 60).padStart(2, '0')}`;
+
+const ROUNDS: Record<number, string> = { 1: 'First round', 2: 'Semifinal', 3: 'Final' };
+export const roundLabel = (round: number) => ROUNDS[round] ?? 'Playoffs';
+export const setLabel = (s: Pick<ScheduledSet, 'kind' | 'playoff_round' | 'week'>) =>
+  s.kind === 'playoff' ? roundLabel(s.playoff_round ?? 0) : s.kind === 'exhibition' ? 'Exhibition' : `Week ${s.week}`;
+
+const STATUS: Record<SetStatus, string> = {
+  scheduled: 'Upcoming', voting: 'Voting open', locked: 'Starting', live: 'Live', complete: 'Final', postponed: 'Postponed', void: 'Void',
+};
+export const statusLabel = (s: SetStatus) => STATUS[s];
+export const played = (s: { status: SetStatus }) => s.status === 'complete' || s.status === 'live';
+
+export const CHEMISTRY = {
+  penalty: 'New pair: level penalty', neutral: 'Neutral', half: 'Half chemistry', full: 'Full chemistry',
+} as const;
+
+export function groupBy<T>(rows: T[], key: (r: T) => string) {
+  const m = new Map<string, T[]>();
+  for (const r of rows) m.set(key(r), [...(m.get(key(r)) ?? []), r]);
+  return [...m];
+}

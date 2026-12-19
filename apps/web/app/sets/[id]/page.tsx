@@ -1,0 +1,94 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
+import { currentSeason, getFighters, getItems, getSet, getStandings, getTeam, isMock } from '../../../lib/api';
+import { clock, etDay, etTime, played, pts, setLabel, statusLabel } from '../../../lib/format';
+import type { StockEvent } from '../../../lib/types';
+
+type Props = { params: Promise<{ id: string }> };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const s = await getSet((await params).id);
+  return { title: `${s.away_name} at ${s.home_name}` };
+}
+
+export default async function SetPage({ params }: Props) {
+  const s = await getSet((await params).id);
+  const [fighters, rows, home, away, season] = await Promise.all([
+    getFighters(s.season_id), getStandings(s.season_id), getTeam(s.home_team_id), getTeam(s.away_team_id), currentSeason(),
+  ]);
+  const teams = teamMap(rows);
+  const byId = new Map(fighters.map(f => [f.id, f]));
+  // Locked settings record who actually played. Before that, show the current pairs.
+  const homeIds = s.settings?.home_fighters ?? home.fighters.map(f => f.id);
+  const awayIds = s.settings?.away_fighters ?? away.fighters.map(f => f.id);
+  const order = [...awayIds, ...homeIds];
+  const name = (id: string | null) => (id && byId.get(id)?.name) || 'Unknown';
+  const color = (id: string) => teams.get(homeIds.includes(id) ? s.home_team_id : s.away_team_id)?.colors.primary;
+  const items = s.settings && season ? (await getItems(season.game_id)).filter(i => s.settings!.item_ids.includes(i.id)) : home.items;
+  const done = s.status === 'complete';
+
+  const side = (id: string, label: string, ids: string[]) => (
+    <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>
+      <span className="pair">{ids.map(f => `${name(f)} (L${byId.get(f)?.level})`).join(' & ')}</span></div>
+  );
+  const event = (e: StockEvent) => {
+    const victim = <b>{name(e.victim_fighter_id)}</b>;
+    const at = e.death_percent === null ? '' : ` at ${Math.round(e.death_percent)}%`;
+    if (e.is_sd) return <>{victim} self-destructed{at}</>;
+    if (!e.killer_fighter_id) return <>{victim} lost a stock{at}</>;
+    return <><b>{name(e.killer_fighter_id)}</b> {e.is_team_kill ? 'team-killed' : 'KO’d'} {victim}{at}{e.is_spike && ' with a spike'}</>;
+  };
+
+  return (
+    <div className="page">
+      <Link className="back" href={`/schedule?week=${s.week}`}>‹ Schedule</Link>
+      <div className="card">
+        <div className="sec" style={{ marginTop: 0 }}><h1 style={{ fontSize: 22 }}>{setLabel(s)}</h1>
+          <span className="small muted">{etDay(s.scheduled_at)} · {etTime(s.scheduled_at)} · best of {s.best_of}</span></div>
+        <div className="versus">
+          {side(s.away_team_id, 'AWAY', awayIds)}
+          <div style={{ textAlign: 'center' }}><span className="score-big">{played(s) ? `${s.away_games_won}–${s.home_games_won}` : 'VS'}</span>
+            <span className={`pill ${s.status === 'live' ? 'red' : ''}`}>{statusLabel(s.status)}</span></div>
+          {side(s.home_team_id, 'HOME', homeIds)}
+        </div>
+        {isMock(s) && <p style={{ textAlign: 'center', marginBottom: 0 }}><span className="pill mock">Simulated result</span></p>}
+      </div>
+
+      {!played(s) && s.status !== 'void' && (<>
+        <Section title="Before the set" />
+        <div className="grid">
+          {s.odds && <div className="card"><small className="label">Estimated win chance</small>
+            <p>{away.name} <b>{Math.round(s.odds.away * 100)}%</b></p><p>{home.name} <b>{Math.round(s.odds.home * 100)}%</b></p></div>}
+          <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b>{x.name}</b></p>)}
+            {s.kind === 'playoff' && <p className="muted">{away.name} hosts games 2 and 4.</p>}</div>
+          <div className="card"><small className="label">Items</small>{items.map(i => <p key={i.id}><b>{i.name}</b></p>)}</div>
+        </div></>)}
+
+      {done && (<>
+        <Section title="Fantasy points"><span className="small muted">Average per game, plus the set-win bonus</span></Section>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Fighter</th><th className="n">Average</th><th className="n">Bonus</th><th className="n">Total</th></tr></thead>
+          <tbody>{s.points.toSorted((a, b) => b.total - a.total).map(p => (
+            <tr key={p.fighter_id}><td><Dot color={color(p.fighter_id)} /><FighterLink f={byId.get(p.fighter_id)!} /></td>
+              <td className="n">{pts(p.avg_game_points)}</td><td className="n">{p.set_win_bonus ? `+${p.set_win_bonus}` : '–'}</td><td className="n"><b>{pts(p.total)}</b></td></tr>
+          ))}</tbody>
+        </table></div></>)}
+
+      {s.games.map(g => (
+        <section key={g.id}>
+          <Section title={`Game ${g.game_number}: ${g.stage}`}><span className="small muted">{teams.get(g.winner_team_id)?.name} won{g.duration_frames ? ` in ${clock(g.duration_frames)}` : ''}</span></Section>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Fighter</th><th className="n">KOs</th><th className="n">Assists</th><th className="n">SDs</th><th className="n">TKs</th><th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
+            <tbody>{order.map(id => {
+              const l = g.lines.find(x => x.fighter_id === id);
+              return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={byId.get(id)!} /></td><td className="n">{l.kos}</td><td className="n">{l.ko_assists}</td><td className="n">{l.sds}</td>
+                <td className="n">{l.team_kills}</td><td className="n">{l.stocks_remaining}</td><td className="n">{Math.round(l.damage_dealt)}%</td></tr>;
+            })}</tbody>
+          </table></div>
+          {g.events.length > 0 && <details><summary>Every stock ({g.events.length})</summary><ol className="feed">{g.events.map(e => <li key={e.id}><time>{clock(e.death_frame)}</time> {event(e)}</li>)}</ol></details>}
+        </section>
+      ))}
+      {s.games.length > 0 && <p className="small muted">SD: self-destruct. TK: team-kill.</p>}
+    </div>
+  );
+}

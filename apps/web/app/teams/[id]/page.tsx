@@ -1,0 +1,38 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { FighterLink, Section, SetCard, teamMap } from '../../../components/ui';
+import { getStandings, getTeam } from '../../../lib/api';
+import { CHEMISTRY } from '../../../lib/format';
+
+type Props = { params: Promise<{ id: string }> };
+export const generateMetadata = async ({ params }: Props): Promise<Metadata> => ({ title: (await getTeam((await params).id)).name });
+
+export default async function TeamPage({ params }: Props) {
+  const t = await getTeam((await params).id);
+  const rows = await getStandings(t.season_id);
+  const teams = teamMap(rows);
+  const r = teams.get(t.id)!;
+  const chem = t.fighters[0]?.chemistry;
+  const done = t.schedule.filter(s => s.status === 'complete').reverse();
+  const upcoming = t.schedule.filter(s => s.status !== 'complete' && s.status !== 'void');
+  return (
+    <div className="page">
+      <Link className="back" href="/standings">‹ Standings</Link>
+      <div className="teamhead" style={{ ['--team' as string]: t.colors.primary }}>
+        <div>{t.conference} · {t.division}<h1>{t.name}</h1>
+          <div className="row"><span className="pill">{r.wins}–{r.losses}</span><span className="pill">No. {r.divisionRank} in {t.division}</span></div></div>
+      </div>
+      <br />
+      <div className="grid">
+        <div className="card"><small className="label">Fighters</small>{t.fighters.map(f => <p key={f.id}><FighterLink f={f} /></p>)}</div>
+        {chem && <div className="card"><small className="label">Chemistry</small><p><b>{CHEMISTRY[chem.state]}</b></p>
+          {t.fighters.map(f => f.chemistry && f.chemistry.effectiveLevel !== f.level && <p key={f.id} className="muted">{f.name} plays at level {f.chemistry.effectiveLevel}</p>)}</div>}
+        <div className="card"><small className="label">Home stages</small>{t.homePool.map(s => <p key={s.id}><b>{s.name}</b>{s.has_hazards && <span className="muted"> · hazards</span>}</p>)}</div>
+        <div className="card"><small className="label">Items at home</small>{t.items.map(i => <p key={i.id}><b>{i.name}</b></p>)}</div>
+        {t.rivals.length > 0 && <div className="card"><small className="label">Rivals</small>{t.rivals.map(x => <p key={x.rival_team_id + x.declared_week}><Link href={`/teams/${x.rival_team_id}`}>{x.name}</Link> <span className="muted">since week {x.declared_week}</span></p>)}</div>}
+      </div>
+      {upcoming.length > 0 && <><Section title="Upcoming" /><div className="grid">{upcoming.map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}</div></>}
+      {done.length > 0 && <><Section title="Results" /><div className="grid">{done.map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}</div></>}
+    </div>
+  );
+}

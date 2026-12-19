@@ -36,6 +36,7 @@ The fake clock: `POST /admin/clock {"at": "..."}` pins the API's clock (and `/ad
 | `apps/api/src/app.ts` | HTTP routes |
 | `apps/api/src/sim/` | Mock game generator and an HTTP mock runner |
 | `apps/api/test/` | Unit, parser and end-to-end tests |
+| `apps/web/` | Read-only web app: standings, schedule, playoffs, fighters, teams and set results |
 | `prototype/` | Clickable UI prototype (static) |
 
 ## How a week runs (tick)
@@ -73,7 +74,7 @@ The fake clock: `POST /admin/clock {"at": "..."}` pins the API's clock (and `/ad
 
 ## Not built yet
 
-Web app (the prototype is static), real runner (needs the ISO), OBS/broadcast, Twitch chat polls, exhibitions scheduling, object storage for replays, simulation harness, notifications delivery, awards/perks (Tier 3).
+Web app sign-in, drafting, lineups and voting (the read-only pages are in `apps/web`), real runner (needs the ISO), OBS/broadcast, Twitch chat polls, exhibitions scheduling, object storage for replays, simulation harness, notifications delivery, awards/perks (Tier 3).
 
 ## API
 
