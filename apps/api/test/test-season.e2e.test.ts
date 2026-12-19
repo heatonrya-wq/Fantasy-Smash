@@ -145,7 +145,10 @@ test('a test season runs from draft to champion, and corrections reach everythin
     const g = await one(pool, 'select g.id, g.set_id, l.fighter_id from match_games g join game_stat_lines l on l.game_id = g.id join sets s on s.id = g.set_id where s.season_id = $1 order by g.id, l.fighter_id limit 1', [id]);
     await refuse('PATCH', `/sets/${g.set_id}/result`, { games: { [g.id]: { lines: { [g.fighter_id]: { kos: -1 } } } } }, 'bad_stat');
     await refuse('PATCH', `/sets/${g.set_id}/result`, { games: { [g.id]: { lines: { [g.fighter_id]: { game_win: true } } } } }, 'bad_stat');
+    const order = async () => (await call('GET', `/v1/sets/${g.set_id}`, 'boss')).b.games.find((x: any) => x.id === g.id).lines.map((l: any) => l.fighter_id), listed = await order();
     await edit('PATCH', `/sets/${g.set_id}/result`, { games: { [g.id]: { lines: { [g.fighter_id]: { kos: 40, damage_dealt: 1234.5, shutout: true } } } } });
+    assert.equal(listed.length, 4);
+    assert.deepEqual(await order(), listed, 'an edited fighter keeps its place in the list');
     await check();
     await refuse('PATCH', `${T}/scoring`, { weights: { ko: 1000 } }, 'bad_points');
     await refuse('PATCH', `${T}/scoring`, { weights: { nope: 1 } }, 'bad_points');

@@ -350,6 +350,12 @@ Decisions:
 
 Checks:
 
+- The whole API suite passed on the code merged with main: accounts, admin editor (4), admin tools (6), rules and schedule logic (16), draft, fixes, league settings, plan, league rules, runner, test season and a full real season (6 minutes). 3 parser tests passed. The 8 parser tests and 1 replay test that need fetched replay files were skipped; this work doesn't touch the parser.
+- The test season suite runs a season from draft to champion, then checks corrected results, playoff seeds and fantasy scores against separate counts, undoes them, and checks that the real season didn't change.
+- In a browser, on a production build: every admin section saves and is refused to visitors and other accounts; visitors can't see a test season; the draft clock, league, lineup, a refused and a saved result correction, history, the champion and the way back to the real season all work. Jumping from week 1 to the end of the season took 31 to 36 seconds.
+- At 360 and 390 pixels wide no admin page is wider than the screen. The item editor on Teams was, and was fixed.
+- Found and fixed along the way: fighters in a match had no fixed order, so an edited one jumped down the list.
+- Not checked yet: a real match played with edited settings. That belongs to B.17, which stays open.
 
 ## Runner service, results and crash recovery (B.1, B.3, B.5), December 19, 2026
 

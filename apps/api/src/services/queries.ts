@@ -63,7 +63,7 @@ export async function setDetail(db: Db, setId: string) {
   const ls = await maybe(db, 'select locked_at, stage_pool, item_ids, item_frequency, fighter_mods, home_fighters, away_fighters from set_locked_settings where set_id = $1', [setId]);
   const games = await many(db, `select g.id, g.game_number, g.stage_id, st.name stage, g.winner_team_id, g.duration_frames, g.end_reason from match_games g
     join stages st on st.id = g.stage_id where g.set_id = $1 order by g.game_number`, [setId]);
-  const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1)`, [games.map(g => g.id)]);
+  const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1) order by array_position($2::uuid[], l.fighter_id), l.fighter_id`, [games.map(g => g.id), [...(ls?.away_fighters ?? []), ...(ls?.home_fighters ?? [])]]);
   const events = await many(db, `select * from stock_events where game_id = any($1) order by death_frame`, [games.map(g => g.id)]);
   const points = await many(db, 'select fighter_id, avg_game_points, set_win_bonus, total from fighter_set_points where set_id = $1', [setId]);
   return { ...s, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls, games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };

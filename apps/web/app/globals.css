@@ -261,7 +261,7 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#
 .news{margin:0;padding:10px 16px;background:#ffbd23;color:#0c0c13;font-weight:bold;text-align:center}
 .testbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:10px 16px;background:#3b1463;border-bottom:2px solid #a56bff}
 .portrait{object-fit:contain;border-radius:8px}
-.profile label{grid-template-columns:minmax(0,1fr)}
+.profile,.profile fieldset,.profile label{grid-template-columns:minmax(0,1fr)}
 .profile label select{width:100%;min-width:0}
 .admin .bulk .pairline select{min-width:0;max-width:none}
 .admin .bulk td input[type=number]{min-width:64px}
