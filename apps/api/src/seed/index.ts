@@ -1,5 +1,6 @@
 // Dev seed: catalog, a demo season from the solver schedule, a 6-team league, and (optionally) simulated play up to a date.
 // Usage: npm run seed -- [--schedule path] [--start 2026-11-18] [--until 2026-12-18T23:30:00Z] [--reset]
+// With --number 2 --start <Wednesday> it adds only an empty season, open for new leagues.
 
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -14,7 +15,8 @@ import { tick } from '../services/tick.js';
 import { mockGame } from '../sim/mockGame.js';
 import { rng } from '../domain/odds.js';
 
-const { values } = parseArgs({ options: { start: { type: 'string' }, schedule: { type: 'string' }, until: { type: 'string' }, reset: { type: 'boolean', default: false } } });
+const { values } = parseArgs({ options: { start: { type: 'string' }, schedule: { type: 'string' }, until: { type: 'string' }, number: { type: 'string', default: '1' }, reset: { type: 'boolean', default: false } } });
+const number = Number(values.number);
 const schedule: ScheduleFile & { start: string } = JSON.parse(readFileSync(
   values.schedule ?? new URL('../../../../db/seed/demo-season.json', import.meta.url), 'utf8',
 ));
@@ -39,19 +41,23 @@ if (values.reset) {
 await migrate(pool);
 await seedCatalog(pool);
 
-const existing = await many(pool, `select id from seasons where game_id = 'melee' and number = 1`);
+const existing = await many(pool, `select id from seasons where game_id = 'melee' and number = $1`, [number]);
 if (existing.length) {
-  console.log('season 1 already exists; use --reset to rebuild');
+  console.log(`season ${number} already exists; use --reset to rebuild`);
   await pool.end();
   process.exit(0);
 }
 
-const season = await tx(pool, c => createSeason(c, { gameId: 'melee', number: 1, name: 'Season 1', startsOn }));
+const season = await tx(pool, c => createSeason(c, { gameId: 'melee', number, name: `Season ${number}`, startsOn }));
 await tx(pool, c => setupSeason(c, season.id, schedule, TEAMS, {
   seed: 7, conferenceNames: { A: 'Sky Conference', B: 'Ground Conference' },
   divisionNames: { A1: 'Gale Division', A2: 'Ember Division', B1: 'Tide Division', B2: 'Stone Division' },
 }));
 console.log(`season ${season.id} created`);
+if (number !== 1) {
+  await pool.end();
+  process.exit(0);
+}
 
 const handles = ['ryan', 'kenji', 'maya_m', 'dre', 't_lee', 'og_sam'];
 const users: any[] = [];

@@ -270,3 +270,18 @@ Ryan pushed the staging commits on December 19, 2026, and Render deployed both s
 Ryan signed up on the local copy with real Clerk keys through Google. The account was created with a verified email, and it now has the admin role there. Ryan also wants a friend to be an admin. Both need to sign up on the Render website once sign-in is on there, because the local copy has its own database.
 
 Still to check before B.7 is done: saving a profile and picture with a real account, and the admin role on the Render website.
+
+## League, draft and lineup pages, December 19, 2026
+
+Ryan approved these pages. On the website, signed-in owners can now:
+
+- create a league, or join one with an invite link, a code or a public league's page
+- as commissioner, change settings, remove teams and start the draft
+- queue fighters before and during the draft, and pick when it is their turn
+- choose starters, with fighters locked once they have played that week
+
+Leagues can only be created before a season starts, so the staging start script adds Season 2, starting January 6, 2027. It becomes the season the website shows. Staging runs drafts only (`WORKER=drafts`), because nothing there plays the matches.
+
+Evidence: two signed-in browsers, one at phone size, went from creating a league to a saved Week 1 lineup using only the site. The database was built the way staging starts. The run also checked a late draft time, a wrong invite code, leaving and rejoining, the queue after a reload, automatic picks, and that a friend can't edit the owner's lineup. The sessions used throwaway keys, not real Clerk accounts. `league-settings.e2e.test.ts` covers the new API checks.
+
+Still without pages: waivers, trades, voting, predictions, the message board and admin actions.

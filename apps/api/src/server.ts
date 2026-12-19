@@ -17,6 +17,7 @@ await app.listen({ port: Number(process.env.PORT ?? 3000), host: '0.0.0.0' });
 console.log(`api listening on ${process.env.PORT ?? 3000}`);
 
 // In-process worker loop. Split into its own process when traffic needs it.
+// WORKER=0 turns it off, and WORKER=drafts runs only drafts, for a demo where nothing plays the matches.
 if (process.env.WORKER !== '0') {
   const every = (ms: number, work: typeof tick) => {
     const loop = async () => {
@@ -25,6 +26,6 @@ if (process.env.WORKER !== '0') {
     };
     loop();
   };
-  every(30_000, tick);
+  if (process.env.WORKER !== 'drafts') every(30_000, tick);
   every(2_000, tickDrafts); // pick timers are too short for the main loop
 }

@@ -19,6 +19,11 @@ test('the commissioner runs the league until the draft starts', { timeout: 60_00
     const admin = { 'x-admin-token': 'adm' };
     const season = await ok('POST', '/admin/seasons', null, { gameId: 'melee', number: 1, name: 'S1', startsOn: '2026-11-18' }, admin);
     await ok('POST', `/admin/seasons/${season.id}/setup`, null, { schedule: scheduleFile(), teams: TEAM_SPECS, options: { seed: 3 } }, admin);
+    const draft = { seasonId: season.id, name: 'X', visibility: 'public', maxTeams: 4, teamName: 'T' };
+    for (const [change, error] of [[{ name: ' ' }, 'bad_name'], [{ name: 'x'.repeat(41) }, 'bad_name'], [{ visibility: 'open' }, 'bad_visibility'], [{ teamName: undefined }, 'bad_team_name']] as const) {
+      assert.equal((await call('POST', '/v1/leagues', 'boss', { ...draft, ...change })).b.error, error);
+    }
+    assert.equal((await one(db.pool, 'select count(*)::int n from leagues')).n, 0, 'a refused league leaves nothing behind');
     const { id } = await ok('POST', '/v1/leagues', 'boss', { seasonId: season.id, name: 'Old', visibility: 'public', maxTeams: 12, teamName: 'Boss' });
     const url = `/v1/leagues/${id}`;
     const join = (as: string) => call('POST', `${url}/join`, as, { teamName: as });
@@ -50,8 +55,13 @@ test('the commissioner runs the league until the draft starts', { timeout: 60_00
     assert.equal((await join('d')).b.error, 'league_full');
     const drop = (as: string, who: string) => call('DELETE', `${url}/teams/${team.get(who)}`, as);
     assert.equal((await drop('b', 'a')).b.error, 'not_your_team');
+    const boss0 = (await row()).id; // a real ID that isn't a fighter
     const fighter = (await many(db.pool, 'select id from fighters limit 1'))[0]!.id;
-    await ok('PUT', `/v1/fantasy-teams/${team.get('a')}/draft-queue`, 'a', { fighterIds: [fighter] });
+    const queue = `/v1/fantasy-teams/${team.get('a')}/draft-queue`;
+    await ok('PUT', queue, 'a', { fighterIds: [fighter] });
+    for (const bad of [undefined, [fighter, fighter], [boss0]]) assert.equal((await call('PUT', queue, 'a', { fighterIds: bad })).b.error, 'bad_queue');
+    assert.deepEqual((await ok('GET', queue, 'a')).fighterIds, [fighter]);
+    for (const method of ['GET', 'PUT']) assert.equal((await call(method, queue, 'boss', method === 'PUT' ? { fighterIds: [] } : undefined)).b.error, 'not_your_team');
     assert.equal((await drop('a', 'a')).s, 200);
     assert.equal((await drop('boss', 'b')).s, 200);
     const boss = (await ok('GET', url, null)).teams.find((t: any) => t.handle === 'boss').id;

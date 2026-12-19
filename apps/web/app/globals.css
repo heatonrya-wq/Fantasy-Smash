@@ -219,3 +219,20 @@ summary{cursor:pointer;padding:12px 2px;font-weight:bold;color:var(--gold)}
 .profile img{border-radius:50%;object-fit:cover}
 .profile p{margin:0;min-height:1.3em}
 .bad{color:#ff9c90}
+.actions{flex-wrap:wrap;margin:14px 0}
+.page a.btn{display:inline-block;padding:9px 16px;font:bold italic 15px Arial;color:#0c0c13}
+.profile select{background:#0a1128;color:#fff;border:1px solid #485785;padding:10px;font:16px Arial}
+.invite{justify-content:space-between;flex-wrap:wrap}
+.code{font:bold 20px monospace;color:#ffe066;margin-left:6px;user-select:all}
+.draftroom{margin:14px 0}
+.draftroom.turn{border-color:#ffbd23;box-shadow:0 0 14px #ffbd2355}
+.draftroom ol{margin:10px 0 16px;padding-left:24px}
+.draftroom li{padding:5px 0}
+.draftroom li .name{display:inline-flex}
+.draftroom li .acts{float:right}
+.draftroom .pool{max-height:420px;overflow:auto}
+.draftroom .pool th{position:sticky;top:0;z-index:1}
+.acts{display:inline-flex;gap:6px}
+.acts button{padding:5px 10px;font-size:14px}
+.lineup{justify-content:space-between;margin:12px 0}
+input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#ffbd23}

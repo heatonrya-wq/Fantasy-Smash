@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { DraftRoom } from '../../../components/draft-room';
+import { Invite, JoinLeagueForm, LeagueSettings, RemoveTeam, StartDraft } from '../../../components/league-forms';
 import { LiveDraft } from '../../../components/live-draft';
 import { FighterLink, PageHead, Section } from '../../../components/ui';
-import { getDraft, getFighters, getLeague, getMatchups } from '../../../lib/api';
+import { getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getStandings, viewer } from '../../../lib/api';
 import { etDay, etTime, LEAGUE_STATUS, pts } from '../../../lib/format';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ week?: string | string[] }> };
@@ -14,7 +16,10 @@ export default async function LeaguePage({ params, searchParams }: Props) {
   const weeks = Array.from({ length: l.regular_weeks + playoffWeeks }, (_, i) => i + 1);
   const asked = Number((await searchParams).week);
   const week = weeks.includes(asked) ? asked : Math.min(l.currentWeek, weeks.length);
-  const [matchups, draft, fighters] = await Promise.all([getMatchups(l.id, week), getDraft(l.id), getFighters(l.season_id)]);
+  const [matchups, draft, fighters, me] = await Promise.all([getMatchups(l.id, week), getDraft(l.id), getFighters(l.season_id), viewer()]);
+  const mine = me?.teams.find(t => t.league_id === l.id);
+  const commissioner = me?.id === l.commissioner_id;
+  const forming = l.status === 'forming';
   const teams = new Map(l.teams.map(t => [t.id, t]));
   const byId = new Map(fighters.map(f => [f.id, f]));
   const upcoming = week > l.currentWeek;
@@ -29,24 +34,41 @@ export default async function LeaguePage({ params, searchParams }: Props) {
             return <tr key={p.id}><td>{f ? <FighterLink f={f} /> : 'Not picked yet'}{p.autopicked && <> <span className="pill">Auto</span></>}</td><td>{p.team_name}</td><td className="n">{p.round}</td><td className="n">{p.pick_number}</td></tr>;
           })}</tbody>
         </table></div></>);
+  // Owners can line up a queue before the draft, and pick during it.
+  const drafting = mine && (forming || onClock) ? mine : null;
+  const [queue, cpuTeams] = drafting ? await Promise.all([getDraftQueue(drafting.id), getStandings(l.season_id)]) : [[], []];
+  const cpuTeam = new Map(cpuTeams.map(t => [t.id, t.name]));
+  const taken = new Set(draft?.picks.map(p => p.fighter_id));
+  const left = fighters.filter(f => !taken.has(f.id)).sort((a, b) => b.level - a.level || a.name.localeCompare(b.name))
+    .map(f => ({ id: f.id, name: f.name, slug: f.slug, level: f.level, team: cpuTeam.get(f.cpu_team_id ?? '') ?? null }));
+  const room = drafting && <DraftRoom leagueId={l.id} teamId={drafting.id} myTurn={onClock?.fantasy_team_id === drafting.id} fighters={left} queue={queue} />;
   return (
     <div className="page">
       <Link className="back" href="/leagues">‹ Leagues</Link>
       <PageHead title={l.name}><span className="small muted">{LEAGUE_STATUS[l.status]} · {l.teams.length} teams · {l.roster_size} rostered, {l.starters} starting</span></PageHead>
-      {l.status === 'forming' && <p className="notice">{l.draft_at ? `The draft is set for ${etDay(l.draft_at)}, ${etTime(l.draft_at)}. It needs at least two teams.` : 'The draft hasn’t been scheduled yet.'}</p>}
+      {forming && <p className="notice">{l.draft_at ? `The draft is set for ${etDay(l.draft_at)}, ${etTime(l.draft_at)}. It needs at least two teams.` : 'The draft hasn’t been scheduled yet.'}</p>}
+      {forming && commissioner && (<>
+        {l.invite_code && <Invite code={l.invite_code} />}
+        {l.teams.length > 1 ? <p className="row actions"><StartDraft leagueId={l.id} teams={l.teams.length} /></p> : <p className="small muted">You can start the draft once another team joins.</p>}
+        <LeagueSettings league={l} />
+      </>)}
+      {forming && me && !mine && l.teams.length < l.max_teams && <JoinLeagueForm leagueId={l.id} />}
       {draft && onClock && (
         <LiveDraft pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
           owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} />
       )}
+      {!forming && room}
       {!drafted && board}
       <div className="table-wrap"><table>
-        <thead><tr><th>Team</th><th>Owner</th><th className="n">W–L–T</th><th className="n">For</th><th className="n">Against</th></tr></thead>
+        <thead><tr><th>Team</th><th>Owner</th><th className="n">W–L–T</th><th className="n">For</th><th className="n">Against</th>{forming && mine && <th aria-label="Actions" />}</tr></thead>
         <tbody>{l.standings.map((r, i) => (
           <tr key={r.id} className={i + 1 === l.playoff_teams ? 'cut' : ''}><td><Link href={`/fantasy-teams/${r.id}`}>{teams.get(r.id)?.name}</Link></td><td>{teams.get(r.id)?.handle}</td>
-            <td className="n"><b>{r.wins}–{r.losses}–{r.ties}</b></td><td className="n">{pts(r.pointsFor)}</td><td className="n">{pts(r.pointsAgainst)}</td></tr>
+            <td className="n"><b>{r.wins}–{r.losses}–{r.ties}</b></td><td className="n">{pts(r.pointsFor)}</td><td className="n">{pts(r.pointsAgainst)}</td>
+            {forming && mine && <td className="n">{r.id !== mine.id ? commissioner && <RemoveTeam leagueId={l.id} team={{ id: r.id, name: teams.get(r.id)?.name ?? '' }} /> : !commissioner && <RemoveTeam leagueId={l.id} team={mine} own />}</td>}</tr>
         ))}</tbody>
       </table></div>
       <p className="small muted">{l.playoff_teams ? `The top ${l.playoff_teams} teams make the playoffs.` : 'No playoffs: the best record wins.'}</p>
+      {forming && room}
 
       {drafted && (<>
       <Section title="Matchups" />

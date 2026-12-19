@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { LineupForm } from '../../../components/lineup-form';
 import { FighterLink, PageHead } from '../../../components/ui';
-import { getFantasyTeam, getFighters, getLeague } from '../../../lib/api';
+import { getFantasyTeam, getFighters, getLeague, viewer } from '../../../lib/api';
 import { pts } from '../../../lib/format';
 
 type Props = { params: Promise<{ id: string }> };
@@ -17,11 +18,18 @@ export default async function FantasyTeamPage({ params }: Props) {
   const { team, league } = await load((await params).id);
   const byId = new Map((await getFighters(team.season_id)).map(f => [f.id, f]));
   const roster = [...team.roster].sort((a, b) => Number(b.starter) - Number(a.starter));
+  const mine = roster.length > 0 && (league.status === 'active' || league.status === 'playoffs') && (await viewer())?.id === team.user_id;
   return (
     <div className="page">
       <Link className="back" href={`/leagues/${league.id}`}>‹ {league.name}</Link>
       <PageHead title={team.name}><span className="small muted">{team.handle} · week {team.week}: {pts(team.weekPoints)} points</span></PageHead>
-      {roster.length ? (
+      {mine ? (<>
+        <p className="small muted">Choose {league.starters} starters. A fighter locks when their first set of the week starts.</p>
+        <LineupForm key={team.week} teamId={team.id} week={team.week} starters={league.starters} rows={roster.map(r => {
+          const f = byId.get(r.fighter_id);
+          return { id: r.fighter_id, name: r.name, slug: f?.slug ?? '', level: r.level, starter: r.starter, locked: r.locked, week: r.weekPoints, season: f?.season_points ?? 0 };
+        })} />
+      </>) : roster.length ? (
         <div className="table-wrap"><table>
           <thead><tr><th>Fighter</th><th>Slot</th><th>Lineup</th><th className="n">Week {team.week}</th><th className="n">Season</th></tr></thead>
           <tbody>{roster.map(r => {

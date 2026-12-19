@@ -1,7 +1,7 @@
 // Server-side client for the API. Signed-in visitors send their session token, so they also see their private leagues. Pages call this; the browser never talks to the API directly.
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import { sessionToken } from './auth';
+import { AUTH_ON, sessionToken } from './auth';
 import type { BracketSlot, Draft, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, Standing, Team } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
@@ -49,6 +49,7 @@ export const getFantasyTeam = (team: string) => need<FantasyTeam>(`/v1/fantasy-t
 
 /** The signed-in user, or why there isn't one. */
 export const getMe = cache(async (): Promise<Me | 'signed-out' | 'unverified' | 'suspended'> => {
+  if (!(await sessionToken())) return 'signed-out';
   const r = await call('/v1/me');
   if (r.ok) return r.json();
   if (r.status === 401) return 'signed-out';
@@ -58,15 +59,37 @@ export const getMe = cache(async (): Promise<Me | 'signed-out' | 'unverified' | 
   throw new Error(`API ${r.status} for /v1/me`);
 });
 
-/** Returns a message to show when the change was refused. */
-export async function saveProfile(change: Record<string, string>): Promise<string | null> {
-  const r = await call('/v1/me', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) });
-  if (r.ok) return null;
-  const messages: Record<string, string> = {
-    bad_handle: 'Handles use 3 to 20 letters, numbers or underscores.', handle_taken: 'That handle is taken.',
-    bad_display_name: 'Display names use 1 to 40 characters.', session_expired: 'Your session has ended. Sign in again.',
-  };
-  return messages[((await r.json().catch(() => ({}))) as { error?: string }).error ?? ''] ?? 'Your profile couldn’t be saved. Try again.';
+/** The signed-in user on pages that also work without one. */
+export const viewer = cache(async (): Promise<Me | null> => {
+  const me = AUTH_ON ? await getMe() : null;
+  return typeof me === 'object' ? me : null;
+});
+export const getDraftQueue = async (team: string) => ((await get(`/v1/fantasy-teams/${id(team)}/draft-queue`)) as { fighterIds: string[] } | null)?.fighterIds ?? [];
+
+const REFUSED: Record<string, string> = {
+  bad_handle: 'Handles use 3 to 20 letters, numbers or underscores.', handle_taken: 'That handle is taken.',
+  bad_display_name: 'Display names use 1 to 40 characters.', sign_in_required: 'Sign in first.', session_expired: 'Your session has ended. Sign in again.',
+  email_not_verified: 'Verify your email address first.', account_suspended: 'This account is suspended.',
+  bad_name: 'League names use 1 to 40 characters.', bad_team_name: 'Team names use 1 to 40 characters.', bad_league_size: 'Leagues have 2 to 12 teams.',
+  bad_draft_time: 'The draft must be set for before the season starts.', season_started: 'This season has started, so new leagues are closed.',
+  league_closed: 'This league has already started drafting.', league_full: 'This league is full.', invite_required: 'That invite code isn’t right.',
+  not_found: 'That invite code isn’t right.', conflict: 'You already have a team in this league.', too_many_teams: 'More teams than that have already joined.',
+  commissioner_only: 'Only the commissioner can do that.', draft_started: 'The draft has started, so this can’t change.', already_started: 'The draft has already started.',
+  need_two_teams: 'The draft needs at least two teams.', not_your_pick: 'It isn’t your pick.', pick_time_expired: 'Time ran out, so this pick is being made for you.',
+  fighter_unavailable: 'That fighter has just been taken.', draft_not_live: 'The draft isn’t running.', fighter_locked: 'A fighter you moved has already played this week.',
+  wrong_starter_count: 'Choose the right number of starters.', not_on_roster: 'Your roster has changed. Check your lineup and save again.',
+};
+
+/** Makes a change as the signed-in user. `error` is a message to show when it was refused. */
+export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown): Promise<{ data?: T; error?: string }> {
+  try {
+    const r = await call(path, { method, ...(change === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) }) });
+    const data = await r.json().catch(() => ({}));
+    if (r.ok) return { data };
+    return { error: REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.' };
+  } catch {
+    return { error: 'The league server didn’t answer. Try again.' };
+  }
 }
 
 export const isMock = (s: SetDetail) => s.games.some(g => g.lines.some(l => l.source === 'mock'));

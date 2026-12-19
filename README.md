@@ -123,6 +123,7 @@ Web app sign-in, drafting, lineups and voting (the read-only pages are in `apps/
 | GET | `/v1/leagues/:id/draft` |
 | POST | `/v1/leagues/:id/draft/start` |
 | POST | `/v1/leagues/:id/draft/picks` |
+| GET | `/v1/fantasy-teams/:id/draft-queue` |
 | PUT | `/v1/fantasy-teams/:id/draft-queue` |
 | GET | `/v1/fantasy-teams/:id` |
 | PUT | `/v1/fantasy-teams/:id/lineups/:week` |

@@ -8,6 +8,9 @@ import { AutoRefresh, Tabs } from '../components/nav';
 import { currentSeason, seasonIsMock } from '../lib/api';
 import { AUTH_ON } from '../lib/auth';
 
+/** The season's first day, such as Jan 6. */
+const startDay = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: { default: 'Fantasy Smash', template: '%s · Fantasy Smash' },
@@ -45,7 +48,7 @@ async function headerData() {
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const h = await headerData();
-  const phase = h && (h.season.phase === 'complete' ? 'Complete' : h.season.phase === 'playoffs' ? 'Playoffs' : `Week ${h.season.currentWeek}`);
+  const phase = h && (h.season.phase === 'complete' ? 'Complete' : h.season.phase === 'playoffs' ? 'Playoffs' : h.season.phase === 'drafting' ? `Starts ${startDay(h.season.starts_on)}` : `Week ${h.season.currentWeek}`);
   const page = (<>
         <a className="skip" href="#app">Skip to content</a>
         <Space />

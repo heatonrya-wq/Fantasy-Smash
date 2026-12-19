@@ -14,8 +14,8 @@ services:
           property: connectionString
       - key: DEV_AUTH
         value: "0"
-      - key: WORKER
-        value: "0"
+      - key: WORKER # drafts only: nothing plays the demo matches
+        value: drafts
       - key: WEB_ORIGINS
         value: https://fantasy-smash-web-staging.onrender.com
       - key: ADMIN_TOKEN

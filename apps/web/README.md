@@ -22,7 +22,7 @@ Sign-in uses Clerk and is off until `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` is set a
 node --experimental-detect-module --env-file=apps/web/.env.local --import tsx apps/api/src/server.ts
 ```
 
-Signed-in owners get an account page (handle, display name, picture) and can open their private leagues. Without keys every page works as it does for a visitor.
+Signed-in owners get an account page (handle, display name, picture). They can create a league, join one by invite link or code, queue and draft fighters, and set their lineup. Commissioners can change settings, remove teams and start the draft. Without keys every page works as it does for a visitor.
 
 ## ChatGPT Sites build
 
@@ -47,7 +47,7 @@ The staging API runs at https://fantasy-smash-api-staging.onrender.com on Render
 - `render.yaml` also defines the website, `fantasy-smash-web-staging`, built from `apps/web/Dockerfile`. Anyone with its address can open it. Sign-in needs `CLERK_SECRET_KEY` on both services and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` on the website, typed into Render by hand. Set the API's key first, and rebuild the website after adding its keys. Render makes up the API's `ADMIN_TOKEN`.
 - Free services sleep when idle, so the first page after a quiet spell can take a minute or more. The website waits up to 80 seconds for the API (`API_TIMEOUT_MS`).
 - The free database expires on January 18, 2027.
-- The worker is off, so nothing in the demo season moves.
+- `WORKER=drafts` runs only drafts, so nothing plays the matches. The start script adds Season 2, starting January 6, 2027, so people can create leagues and draft.
 
 ### Hosted staging and permanent API
 

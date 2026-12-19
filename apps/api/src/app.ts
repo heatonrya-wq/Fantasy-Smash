@@ -181,14 +181,9 @@ export function buildApp(opts: AppOptions) {
   });
   app.put('/v1/fantasy-teams/:id/draft-queue', async req => {
     const u = await user(req);
-    const t = await one(pool, 'select user_id from fantasy_teams where id = $1', [p(req).id]);
-    if (t.user_id !== u.id) throw new HttpError(403, 'not_your_team');
-    return tx(pool, async c => {
-      await c.query('delete from draft_queues where fantasy_team_id = $1', [p(req).id]);
-      for (const [i, f] of (body(req).fighterIds as string[]).entries()) await c.query('insert into draft_queues values ($1,$2,$3)', [p(req).id, f, i + 1]);
-      return { ok: true };
-    });
+    return tx(pool, c => fantasy.setDraftQueue(c, u.id, p(req).id, body(req).fighterIds));
   });
+  app.get('/v1/fantasy-teams/:id/draft-queue', async req => fantasy.draftQueue(pool, (await user(req)).id, p(req).id));
   app.get('/v1/fantasy-teams/:id', async req => {
     const t = await one(pool, 'select league_id from fantasy_teams where id = $1', [p(req).id]);
     await league(req, t.league_id);
