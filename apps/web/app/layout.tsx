@@ -4,8 +4,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AccountLink } from '../components/account-link';
+import { TestBar } from '../components/admin-tools';
 import { AutoRefresh, Tabs } from '../components/nav';
-import { currentSeason, seasonIsMock, viewer } from '../lib/api';
+import { currentSeason, getAnnouncement, seasonIsMock, viewer } from '../lib/api';
 import { AUTH_ON } from '../lib/auth';
 
 /** The season's first day, such as Jan 6. */
@@ -47,18 +48,20 @@ async function headerData() {
 }
 
 export default async function Layout({ children }: { children: ReactNode }) {
-  const h = await headerData();
+  const h = await headerData(), news = await getAnnouncement().catch(() => null);
   const admin = (await viewer().catch(() => null))?.isAdmin ?? false;
-  const phase = h && (h.season.phase === 'complete' ? 'Complete' : h.season.phase === 'playoffs' ? 'Playoffs' : h.season.phase === 'drafting' ? `Starts ${startDay(h.season.starts_on)}` : `Week ${h.season.currentWeek}`);
+  const phase = h && (h.season.phase === 'complete' ? 'Complete' : h.season.phase === 'playoffs' ? 'Playoffs' : ['setup', 'drafting'].includes(h.season.phase) ? `Starts ${startDay(h.season.starts_on)}` : `Week ${h.season.currentWeek}`);
   const page = (<>
         <a className="skip" href="#app">Skip to content</a>
         <Space />
         <header>
           <Link className="brand" href="/"><i />FANTASY <strong>SMASH</strong></Link>
-          {h && <div className="status">{h.season.name} <b>{phase}</b>{h.mock && <span className="mock">Simulated data</span>}</div>}
+          {h && <div className="status">{h.season.name} <b>{h.season.paused ? 'Paused' : phase}</b>{h.mock && <span className="mock">Simulated data</span>}</div>}
           {AUTH_ON && <AccountLink admin={admin} />}
         </header>
         <Tabs />
+        {news && <p className="news" role="status">{news.text}</p>}
+        {admin && h && (h.season.test_now || h.season.phase === 'setup') && <TestBar season={h.season} />}
         <main id="app">{children}</main>
         {h && h.season.phase !== 'complete' && <AutoRefresh />}
   </>);

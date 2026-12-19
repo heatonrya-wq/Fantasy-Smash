@@ -18,7 +18,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       <PageHead title="Schedule"><span className="small muted">All times Eastern</span></PageHead>
       <nav className="seg weeks" aria-label="Week">
         <span className="muted">Week</span>
-        {weeks.map(w => <Link key={w} href={`/schedule?week=${w}`} aria-label={w > season.regular_weeks ? undefined : `Week ${w}`} aria-current={w === week ? 'page' : undefined}>{w > season.regular_weeks ? roundLabel(w - season.regular_weeks) : w}</Link>)}
+        {weeks.map(w => <Link key={w} href={`/schedule?week=${w}`} aria-label={w > season.regular_weeks ? undefined : `Week ${w}`} aria-current={w === week ? 'page' : undefined}>{w > season.regular_weeks ? roundLabel(w - season.regular_weeks, season.playoff_rounds) : w}</Link>)}
       </nav>
       {groupBy(shown, s => etDay(s.scheduled_at)).map(([day, list]) => (
         <section key={day}><Section title={day} /><div className="grid">{list.map(s => <SetCard key={s.id} s={s} teams={teams} />)}</div></section>

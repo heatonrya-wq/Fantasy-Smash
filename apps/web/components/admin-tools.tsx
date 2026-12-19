@@ -1,0 +1,412 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useState, useTransition } from 'react';
+import * as act from '../app/admin/actions';
+import type { Editor, SavedSetting, SeasonListing, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
+import { etDay, etTime } from '../lib/format';
+import { Options, Status, useEdit, type Option } from './admin-forms';
+import { LocalTime } from './local-time';
+
+const blank = (n: number) => (Number.isNaN(n) ? '' : n);
+const each = <T,>(ids: string[], f: (id: string) => T) => Object.fromEntries(ids.map(id => [id, f(id)])) as Record<string, T>;
+/** The entries of `now` that differ from `was`, or nothing at all. */
+const diff = <T,>(was: Record<string, T>, now: Record<string, T>) => {
+  const out = Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k]));
+  return out.length ? Object.fromEntries(out) : undefined;
+};
+
+// Settings described by the API ----------------------------------------------------
+
+export function SettingsForm({ seasonId, settings, groups }: { seasonId: string; settings: SavedSetting[]; groups: string[] }) {
+  const e = useEdit<Record<string, unknown>>(Object.fromEntries(settings.map(s => [s.key, s.value])));
+  const field = (s: SavedSetting) => {
+    const v = e.value[s.key], set = (x: unknown) => e.set({ [s.key]: x }), note = s.note && <span className="small muted">{s.note}</span>;
+    if (s.type === 'switch' && !s.optional) return <label key={s.key} className="check"><input type="checkbox" checked={v as boolean} onChange={x => set(x.target.checked)} /> {s.label}</label>;
+    if (s.type === 'number') return <label key={s.key}>{s.label}<input type="number" required={!s.optional} min={s.min} max={s.max} step={s.step ?? 1} placeholder={s.optional ? 'Same as the regular season' : undefined} value={v === null ? '' : blank(v as number)} onChange={x => set(x.target.value === '' && s.optional ? null : x.target.valueAsNumber)} />{note}</label>;
+    const options: Array<[string | number | boolean, string]> = s.type === 'switch' ? [[true, 'Yes'], [false, 'No']] : s.options!;
+    return <label key={s.key}>{s.label}<select value={String(v)} onChange={x => set(x.target.value === 'null' ? null : options.find(([o]) => String(o) === x.target.value)![0])}>{s.optional && <option value="null">Same as the regular season</option>}{options.map(([o, l]) => <option key={String(o)} value={String(o)}>{l}</option>)}</select>{note}</label>;
+  };
+  return (
+    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveSettings(seasonId, e.changes)); }}>
+      {groups.map(g => <fieldset key={g}><legend>{g}</legend>{settings.filter(s => s.group === g).map(field)}</fieldset>)}
+      <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save settings'}</button>
+      <Status state={e.state} />
+    </form>
+  );
+}
+
+// Every team at once -----------------------------------------------------------------
+
+export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
+  const ids = data.teams.map(t => t.id), team = (id: string) => data.teams.find(t => t.id === id)!;
+  const owner = new Map(data.teams.flatMap(t => t.itemIds.map(i => [i, t.id] as const)));
+  const saved = {
+    teams: each(ids, id => ({ name: team(id).name, shortName: team(id).shortName, color: team(id).color ?? '#6479a3', divisionId: team(id).divisionId })),
+    pairs: each(ids, id => data.fighters.filter(f => f.teamId === id).map(f => f.id)),
+    levels: Object.fromEntries(data.fighters.map(f => [f.id, f.level])),
+    chemistry: each(ids, id => tools.chemistry[id]!.matches),
+    stages: each(ids, id => [...team(id).stageIds].sort()),
+    owners: Object.fromEntries(data.items.map(i => [i.id, owner.get(i.id) ?? null])) as Record<string, string | null>,
+  };
+  const e = useEdit(saved), v = e.value, [lo, hi] = data.limits.level;
+  const fighters = data.fighters.map(f => ({ id: f.id, name: f.name })), name = (f: string) => fighters.find(x => x.id === f)?.name;
+  const changes = { teams: diff(saved.teams, v.teams), pairs: diff(saved.pairs, v.pairs), levels: diff(saved.levels, v.levels), chemistry: diff(saved.chemistry, v.chemistry), stages: diff(saved.stages, v.stages), owners: diff(saved.owners, v.owners) };
+  const changed = Object.values(changes).some(Boolean);
+  const put = <K extends keyof typeof saved>(key: K, id: string, to: (typeof saved)[K][string]) => e.set({ [key]: { ...v[key], [id]: to } } as Partial<typeof saved>);
+  /** Choosing a fighter who is on another team trades the two, so no one is on two teams. */
+  const place = (t: string, i: number, f: string) => {
+    const from = ids.find(x => v.pairs[x]!.includes(f))!, out = v.pairs[t]![i]!, pairs = { ...v.pairs, [t]: v.pairs[t]!.map((x, j) => (j === i ? f : x)) };
+    pairs[from] = (from === t ? pairs[t]! : v.pairs[from]!).map((x, j) => (x === f && !(from === t && j === i) ? out : x));
+    e.set({ pairs });
+  };
+  const save = (
+    <div className="row actions">
+      <button type="button" className="on" disabled={e.busy || !changed} onClick={() => e.run(() => act.saveTeams(data.season.id, changes))}>{e.busy ? 'Saving…' : 'Save all teams'}</button>
+      <Status state={e.state} />
+    </div>
+  );
+  return (<>
+    {save}
+    <div className="table-wrap"><table className="bulk">
+      <thead><tr><th>Team</th><th>Short</th><th>Color</th><th>Division</th><th>Fighters and levels</th><th>Matches together</th></tr></thead>
+      <tbody>{ids.map(id => {
+        const t = v.teams[id]!, edit = (c: Partial<typeof t>) => put('teams', id, { ...t, ...c }), who = team(id).name;
+        return (
+          <tr key={id}>
+            <td><input aria-label={`Name of ${who}`} maxLength={40} value={t.name} onChange={x => edit({ name: x.target.value })} /></td>
+            <td><input aria-label={`Short name of ${who}`} size={4} maxLength={4} value={t.shortName} onChange={x => edit({ shortName: x.target.value })} /></td>
+            <td><input type="color" aria-label={`Color of ${who}`} value={t.color} onChange={x => edit({ color: x.target.value })} /></td>
+            <td><select aria-label={`Division of ${who}`} value={t.divisionId} onChange={x => edit({ divisionId: x.target.value })}>{data.divisions.map(d => <option key={d.id} value={d.id}>{d.conference} · {d.name}</option>)}</select></td>
+            <td>{v.pairs[id]!.map((f, i) => (
+              <div key={i} className="pairline">
+                <select aria-label={`Fighter ${i + 1} of ${who}`} value={f} onChange={x => place(id, i, x.target.value)}><Options list={fighters} /></select>
+                <select aria-label={`Level of ${name(f)}`} value={v.levels[f]} onChange={x => put('levels', f, Number(x.target.value))}>{Array.from({ length: hi - lo + 1 }, (_, n) => lo + n).map(n => <option key={n}>{n}</option>)}</select>
+              </div>
+            ))}</td>
+            <td><input type="number" aria-label={`Matches together for ${who}`} min={0} max={100} value={blank(v.chemistry[id]!)} onChange={x => put('chemistry', id, x.target.valueAsNumber)} /></td>
+          </tr>
+        );
+      })}</tbody>
+    </table></div>
+    <p className="small muted">Matches together decide a pair’s chemistry. They go on counting from the number you set.</p>
+    <div className="sec"><h2>Who has each item</h2></div>
+    <div className="pick-grid">{data.items.map(i => <label key={i.id}>{i.name}<select value={v.owners[i.id] ?? ''} onChange={x => put('owners', i.id, x.target.value || null)}><option value="">Nobody</option>{ids.map(t => <option key={t} value={t}>{v.teams[t]!.name}</option>)}</select></label>)}</div>
+    <div className="sec"><h2>Home stages</h2></div>
+    <div className="table-wrap"><table className="ticks">
+      <thead><tr><th>Stage</th>{ids.map(t => <th key={t} title={v.teams[t]!.name}>{v.teams[t]!.shortName}</th>)}</tr></thead>
+      <tbody>{data.stages.map(s => (
+        <tr key={s.id}><td>{s.name}</td>{ids.map(t => {
+          const has = v.stages[t]!.includes(s.id);
+          return <td key={t}><input type="checkbox" aria-label={`${s.name} is a home stage of ${v.teams[t]!.name}`} checked={has} disabled={has && v.stages[t]!.length === 1} onChange={() => put('stages', t, has ? v.stages[t]!.filter(x => x !== s.id) : [...v.stages[t]!, s.id].sort())} /></td>;
+        })}</tr>
+      ))}</tbody>
+    </table></div>
+    {save}
+  </>);
+}
+
+export function LevelTools({ seasonId, limits, range }: { seasonId: string; limits: Editor['limits']; range: [number, number] }) {
+  const e = useEdit({ from: range[0], to: range[1] }), v = e.value, [lo, hi] = limits.level;
+  const go = (how: 'reroll' | 'balance', ask: string) => { if (confirm(ask)) e.run(() => act.newLevels(seasonId, { how, ...v })); };
+  const pick = (label: string, key: 'from' | 'to') => <label>{label} <select value={v[key]} onChange={x => e.set({ [key]: Number(x.target.value) })}>{Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => <option key={n}>{n}</option>)}</select></label>;
+  return (
+    <div className="row actions">
+      {pick('Levels from', 'from')}{pick('to', 'to')}
+      <button type="button" disabled={e.busy || v.from > v.to} onClick={() => go('reroll', 'Give every fighter a new random level?')}>Reroll all levels</button>
+      <button type="button" disabled={e.busy || v.from > v.to} onClick={() => go('balance', 'Give every fighter a new level, with the same total for every team?')}>Balance the teams</button>
+      <Status state={e.state} done="Done. You can undo it in History." />
+    </div>
+  );
+}
+
+// The season -----------------------------------------------------------------------------
+
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
+  const e = useEdit({ name: data.season.name, ...tools.calendar }), v = e.value, { name, ...calendar } = e.changes, open = ['setup', 'drafting'].includes(data.season.phase);
+  const rebuild = Object.keys(calendar).some(k => k !== 'startsOn');
+  const save = async () => {
+    if (name !== undefined) { const r = await act.renameSeason(data.season.id, name); if (r.error) return r; }
+    return Object.keys(calendar).length ? act.saveCalendar(data.season.id, calendar) : { ok: true };
+  };
+  return (
+    <form className="card profile" onSubmit={x => { x.preventDefault(); if (!rebuild || confirm('This makes a new schedule and replaces every match. It can’t be undone. Go ahead?')) e.run(save); }}>
+      <label>Season name<input required maxLength={40} value={v.name} onChange={x => e.set({ name: x.target.value })} /></label>
+      <fieldset disabled={!open}><legend>Calendar</legend>
+        {!open && <span className="small muted">The season has started, so its calendar is set. You can still move, add and cancel matches in Schedule.</span>}
+        <label>First week<input type="date" required value={v.startsOn} onChange={x => e.set({ startsOn: x.target.value })} /><span className="small muted">Any day in that week. Weeks start on Monday.</span></label>
+        <label>Regular season weeks<input type="number" required min={1} max={30} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
+        <label>Matches a week for each team<select value={v.matchesPerWeek} onChange={x => e.set({ matchesPerWeek: Number(x.target.value) })}>{[2, 4, 6, 8, 10, 12].map(n => <option key={n}>{n}</option>)}</select></label>
+        <div>{DAYS.map((d, i) => <label key={d} className="check"><input type="checkbox" checked={v.matchDays.includes(i)} onChange={x => e.set({ matchDays: x.target.checked ? [...v.matchDays, i].sort() : v.matchDays.filter(y => y !== i) })} /> {d}</label>)}</div>
+        {v.slotTimesEt.map((t, i) => <div key={i} className="slot"><input type="time" required aria-label={`Match time ${i + 1}, Eastern`} value={t} onChange={x => e.set({ slotTimesEt: v.slotTimesEt.map((y, j) => (j === i ? x.target.value : y)) })} />
+          {v.slotTimesEt.length > 1 && <button type="button" aria-label={`Remove ${t}`} onClick={() => e.set({ slotTimesEt: v.slotTimesEt.filter((_, j) => j !== i) })}>Remove</button>}</div>)}
+        <button type="button" onClick={() => e.set({ slotTimesEt: [...v.slotTimesEt, ''] })}>Add a time</button>
+        <span className="small muted">Times are Eastern, with one match at each. The season needs {data.teams.length * v.matchesPerWeek / 2} a week and this fits {v.matchDays.length * v.slotTimesEt.length}.</span>
+      </fieldset>
+      <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save season'}</button>
+      <Status state={e.state} />
+    </form>
+  );
+}
+
+export function DivisionsForm({ data, tools }: { data: Editor; tools: Tools }) {
+  const e = useEdit({
+    conferences: tools.conferences.map(c => ({ id: c.id as string | null, name: c.name, divisions: c.divisions.map(d => ({ key: d.id, id: d.id as string | null, name: d.name })) })),
+    place: Object.fromEntries(tools.conferences.flatMap(c => c.divisions.flatMap(d => d.teamIds.map(t => [t, d.id])))) as Record<string, string>,
+  }), v = e.value, fixed = ['playoffs', 'complete'].includes(data.season.phase);
+  const set = (ci: number, change: object | null) => e.set({ conferences: change === null ? v.conferences.filter((_, i) => i !== ci) : v.conferences.map((c, i) => (i === ci ? { ...c, ...change } : c)) });
+  const fresh = () => ({ key: crypto.randomUUID(), id: null, name: '' });
+  const save = () => act.saveDivisions(data.season.id, v.conferences.map(c => ({ id: c.id, name: c.name, divisions: c.divisions.map(d => ({ id: d.id, name: d.name, teamIds: data.teams.filter(t => v.place[t.id] === d.key).map(t => t.id) })) })));
+  return (
+    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(save); }}>
+      {fixed && <span className="small muted">The playoffs have started, so divisions can’t change.</span>}
+      {v.conferences.map((c, ci) => (
+        <fieldset key={c.id ?? ci} disabled={fixed}><legend>Conference {ci + 1}</legend>
+          <div className="slot"><input aria-label={`Name of conference ${ci + 1}`} required maxLength={40} value={c.name} onChange={x => set(ci, { name: x.target.value })} />
+            {v.conferences.length > 1 && <button type="button" onClick={() => set(ci, null)}>Remove</button>}</div>
+          {c.divisions.map((d, di) => <div key={d.key} className="slot"><input aria-label={`Name of division ${di + 1} in ${c.name || 'the new conference'}`} required maxLength={40} placeholder="Division name" value={d.name} onChange={x => set(ci, { divisions: c.divisions.map((y, j) => (j === di ? { ...y, name: x.target.value } : y)) })} />
+            {c.divisions.length > 1 && <button type="button" onClick={() => set(ci, { divisions: c.divisions.filter((_, j) => j !== di) })}>Remove</button>}</div>)}
+          <button type="button" onClick={() => set(ci, { divisions: [...c.divisions, fresh()] })}>Add a division</button>
+        </fieldset>
+      ))}
+      <button type="button" disabled={fixed} onClick={() => e.set({ conferences: [...v.conferences, { id: null, name: '', divisions: [fresh()] }] })}>Add a conference</button>
+      <fieldset disabled={fixed}><legend>Teams</legend>{data.teams.map(t => {
+        const here = v.conferences.some(c => c.divisions.some(d => d.key === v.place[t.id]));
+        return <label key={t.id}>{t.name}<select required value={here ? v.place[t.id] : ''} onChange={x => e.set({ place: { ...v.place, [t.id]: x.target.value } })}>{!here && <option value="">Choose a division</option>}
+          {v.conferences.map((c, ci) => <optgroup key={ci} label={c.name || 'New conference'}>{c.divisions.map(d => <option key={d.key} value={d.key}>{d.name || 'New division'}</option>)}</optgroup>)}</select></label>;
+      })}</fieldset>
+      <button disabled={fixed || e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save divisions'}</button>
+      <Status state={e.state} />
+    </form>
+  );
+}
+
+export function SeasonSwitches({ season }: { season: Editor['season'] }) {
+  const e = useEdit({}), id = season.id;
+  return (
+    <div className="card profile">
+      {season.phase === 'setup' ? (<>
+        <p>Only admins can see {season.name}. When you open it, everyone sees it instead of the season before, and leagues can form.</p>
+        <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Open ${season.name} to everyone? You can’t hide it again.`)) e.run(() => act.openSeason(id)); }}>Open to everyone</button>
+      </>) : season.phase !== 'complete' && (<>
+        <p>{season.paused ? 'The league is paused. No votes open, no matches start, and drafts wait.' : 'Pausing stops votes, matches and drafts until you continue.'}</p>
+        <button type="button" disabled={e.busy} onClick={() => { if (!season.paused || confirm('Continue the league? Matches whose time has passed start right away, so move them first if you don’t want that.')) e.run(() => act.pauseSeason(id, !season.paused)); }}>{season.paused ? 'Continue the league' : 'Pause the league'}</button>
+      </>)}
+      <Status state={e.state} done="Done." />
+    </div>
+  );
+}
+
+export function Presets({ seasonId, presets }: { seasonId: string; presets: Tools['presets'] }) {
+  const e = useEdit({ name: '', preset: '', settings: true, teams: true }), v = e.value, chosen = presets.find(p => p.id === v.preset);
+  const pick = (key: 'settings' | 'teams', label: string) => <label className="check"><input type="checkbox" checked={v[key]} onChange={x => e.set({ [key]: x.target.checked })} /> {label}</label>;
+  return (
+    <div className="card profile">
+      <label>Save this season’s setup as<input maxLength={40} value={v.name} placeholder="Name" onChange={x => e.set({ name: x.target.value })} /></label>
+      <button type="button" disabled={e.busy || !v.name.trim()} onClick={() => { if (!presets.some(p => p.name === v.name.trim()) || confirm(`Replace the preset ${v.name.trim()}?`)) e.run(() => act.savePreset(seasonId, v.name)); }}>Save preset</button>
+      {presets.length > 0 && (<>
+        <label>Load a preset<select value={chosen ? v.preset : ''} onChange={x => e.set({ preset: x.target.value })}><option value="">Choose one</option><Options list={presets} /></select></label>
+        {pick('settings', 'Rules, settings and points')}{pick('teams', 'Teams, fighters, levels, stages and items')}
+        <div className="row actions">
+          <button type="button" disabled={e.busy || !chosen || !(v.settings || v.teams)} onClick={() => { if (confirm(`Load ${chosen!.name} into this season?`)) e.run(() => act.loadPreset(seasonId, chosen!.id, { settings: v.settings, teams: v.teams })); }}>Load preset</button>
+          <button type="button" disabled={e.busy || !chosen} onClick={() => { if (confirm(`Delete the preset ${chosen!.name}? This can’t be undone.`)) e.run(() => act.deletePreset(chosen!.id)); }}>Delete preset</button>
+        </div>
+      </>)}
+      <Status state={e.state} done="Done." />
+    </div>
+  );
+}
+
+export function NewSeason({ seasons, presets, from }: { seasons: SeasonListing[]; presets: Tools['presets']; from: string }) {
+  const e = useEdit({ name: '', startsOn: '', source: `season:${from}`, keepTeams: true }), v = e.value, router = useRouter();
+  const create = async (test: boolean) => {
+    const [kind, id] = v.source.split(':');
+    const r = await act.createSeason({ name: v.name || 'Test season', ...(v.startsOn ? { startsOn: v.startsOn } : {}), ...(kind === 'season' ? { fromSeason: id } : kind === 'preset' ? { fromPreset: id } : {}), keepTeams: v.keepTeams, test });
+    if (r.id) router.push(`/admin/${test ? 'test' : 'season'}?season=${r.id}`);
+    return r;
+  };
+  return (
+    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => create(false)); }}>
+      <label>Name<input maxLength={40} value={v.name} placeholder="Season 3" onChange={x => e.set({ name: x.target.value })} /></label>
+      <label>First week<input type="date" value={v.startsOn} onChange={x => e.set({ startsOn: x.target.value })} /></label>
+      <label>Start from<select value={v.source} onChange={x => e.set({ source: x.target.value })}>
+        <optgroup label="Copy a season">{seasons.map(s => <option key={s.id} value={`season:${s.id}`}>{s.name}</option>)}</optgroup>
+        {presets.length > 0 && <optgroup label="Use a preset">{presets.map(p => <option key={p.id} value={`preset:${p.id}`}>{p.name}</option>)}</optgroup>}
+        <option value="none">Nothing: standard settings and random teams</option></select></label>
+      {v.source !== 'none' && <label className="check"><input type="checkbox" checked={v.keepTeams} onChange={x => e.set({ keepTeams: x.target.checked })} /> Keep the same pairs, levels, stages and items</label>}
+      <div className="row actions">
+        <button disabled={e.busy || !v.name.trim() || !v.startsOn}>{e.busy ? 'Creating…' : 'Create season'}</button>
+        <button type="button" disabled={e.busy} onClick={() => e.run(() => create(true))}>Create test season</button>
+      </div>
+      <span className="small muted">A new season stays hidden until you open it. A test season has its own clock and made-up results, and only admins see it.</span>
+      <Status state={e.state} done="Created." />
+    </form>
+  );
+}
+
+// Test seasons ------------------------------------------------------------------------------
+
+const JUMPS: Array<[act.JumpTo, string]> = [['next', 'Next event'], ['week', 'End of the week'], ['playoffs', 'Start of the playoffs'], ['end', 'End of the season']];
+
+/** Long jumps come back in parts, so this asks again until the API says it's there. */
+function useJump(seasonId: string) {
+  const [log, setLog] = useState<Array<{ at: string; text: string }>>([]), [state, setState] = useState<act.Result>({}), [busy, start] = useTransition();
+  const go = (to: act.JumpTo) => start(async () => {
+    const all: typeof log = [];
+    setState({});
+    for (;;) {
+      const r = await act.jump(seasonId, to);
+      all.push(...(r.happened ?? []));
+      setLog([...all]);
+      if (r.error || r.done) { setState(r.error ? { error: r.error } : { ok: true }); return; }
+    }
+  });
+  return { go, log, busy, state };
+}
+const When = ({ at }: { at: string }) => <time dateTime={at} className="muted">{etDay(at)}, {etTime(at)}</time>;
+
+export function TestPanel({ seasonId, test, viewing }: { seasonId: string; test: TestView; viewing: boolean }) {
+  const j = useJump(seasonId), e = useEdit({}), over = !test.upcoming.length;
+  return (<>
+    <div className="card profile">
+      <p>It’s <b>{etDay(test.now)}, {etTime(test.now)}</b> in this season. {test.played} matches played, {test.left} to go.{test.openVotes > 0 && ` ${test.openVotes} votes are open.`}</p>
+      <div className="row actions">{JUMPS.map(([to, label]) => <button key={to} type="button" disabled={j.busy || over || (to === 'playoffs' && ['playoffs', 'complete'].includes(test.phase))} onClick={() => j.go(to)}>{label}</button>)}</div>
+      <Status state={j.busy ? {} : j.state} done="Jumped." />{j.busy && <span role="status" className="muted">Jumping… {j.log.at(-1)?.text}</span>}
+      <div className="row actions">
+        <button type="button" disabled={e.busy} onClick={() => e.run(() => act.viewSeason(viewing ? null : seasonId))}>{viewing ? 'Show the real season on the site' : 'Show this season on the site'}</button>
+        {['setup', 'drafting'].includes(test.phase) && <button type="button" disabled={e.busy} onClick={() => e.run(() => act.fillLeagues(seasonId))}>Fill leagues with test owners</button>}
+      </div>
+      <Status state={e.state} done="Done." />
+      <span className="small muted">Only you see this season on the site. To try a draft, show it on the site, create a league there, then fill it with test owners, who pick for themselves.</span>
+    </div>
+    {j.log.length > 0 && <><div className="sec"><h2>What just happened</h2></div><ol className="feed">{j.log.slice(-30).map((h, i) => <li key={i}><When at={h.at} /> {h.text}</li>)}</ol></>}
+    <div className="sec"><h2>Coming up</h2></div>
+    {over ? <p className="notice">This season is over.</p> : <ol className="feed">{test.upcoming.map((u, i) => <li key={i}><When at={u.at} /> {u.text}</li>)}</ol>}
+  </>);
+}
+
+/** Shown on every page while an admin looks at a test season. */
+export function TestBar({ season }: { season: { id: string; name: string; test_now: string | null; phase: string } }) {
+  const j = useJump(season.id), [leaving, start] = useTransition();
+  return (
+    <div className="testbar" role="region" aria-label="Test season">
+      <span><b>{season.name}</b> {season.test_now && <>{etDay(season.test_now)}, {etTime(season.test_now)}</>}</span>
+      {season.test_now && season.phase !== 'complete' && <button type="button" disabled={j.busy} onClick={() => j.go('next')}>{j.busy ? 'Jumping…' : 'Jump to next event'}</button>}
+      <span role="status" className="small">{j.state.error ?? j.log.at(-1)?.text}</span>
+      <button type="button" disabled={leaving} onClick={() => start(async () => { await act.viewSeason(null); })}>Back to the real season</button>
+    </div>
+  );
+}
+
+// Points and results ----------------------------------------------------------------------------
+
+const POINTS: Record<string, string> = {
+  game_win: 'Game won', ko: 'KO', ko_assist: 'KO assist', stock_lost: 'Stock lost', sd: 'Self-destruct', team_kill: 'Team-kill', stock_remaining: 'Stock left', damage_per_100: 'Every 100% damage to opponents',
+  partner_damage_per_100: 'Every 100% damage to partner', spike_ko: 'Spike KO', item_ko: 'Item KO', shutout: 'Shutout', comeback: 'Comeback', last_standing: 'Last one standing',
+};
+
+export function ScoringForm({ seasonId, scoring }: { seasonId: string; scoring: Tools['scoring'] }) {
+  const e = useEdit<Record<string, number>>({ ...scoring.weights, setWinBonus: scoring.setWinBonus }), [whole, setWhole] = useState(false);
+  const field = (k: string, label: string) => <label key={k}>{label}<input type="number" required min={-100} max={100} step={0.01} value={blank(e.value[k]!)} onChange={x => e.set({ [k]: x.target.valueAsNumber })} /></label>;
+  return (
+    <form className="card profile" onSubmit={x => {
+      x.preventDefault();
+      const { setWinBonus, ...weights } = e.changes;
+      if (!whole || confirm('Work out the whole season again with these points? Fantasy results that are already final can change.')) e.run(() => act.saveScoring(seasonId, { weights, setWinBonus, wholeSeason: whole }));
+    }}>
+      {Object.entries(POINTS).map(([k, label]) => field(k, label))}
+      {field('setWinBonus', 'Bonus for winning the match')}
+      <label className="check"><input type="checkbox" checked={whole} onChange={x => setWhole(x.target.checked)} /> Also change matches already played this season</label>
+      <button disabled={e.busy || !(e.changed || whole)}>{e.busy ? 'Saving…' : 'Save points'}</button>
+      <Status state={e.state} />
+    </form>
+  );
+}
+
+const STATS: Array<[string, string]> = [['kos', 'KOs'], ['ko_assists', 'Assists'], ['stocks_lost', 'Stocks lost'], ['sds', 'SDs'], ['team_kills', 'TKs'], ['stocks_remaining', 'Stocks left'], ['damage_dealt', 'Damage'], ['damage_to_partner', 'To partner'], ['spike_kos', 'Spikes'], ['item_kos', 'Item KOs']];
+const FLAGS: Array<[string, string]> = [['last_standing', 'Last standing'], ['shutout', 'Shutout'], ['comeback', 'Comeback']];
+
+export function ResultForm({ s, names }: { s: SetDetail; names: Record<string, string> }) {
+  const teams = [{ id: s.away_team_id, name: s.away_name }, { id: s.home_team_id, name: s.home_name }];
+  const saved = {
+    winners: Object.fromEntries(s.games.map(g => [g.id, g.winner_team_id])) as Record<string, string>, score: [s.home_games_won, s.away_games_won],
+    lines: Object.fromEntries(s.games.flatMap(g => g.lines.map(l => [`${g.id} ${l.fighter_id}`, { ...Object.fromEntries(STATS.map(([k]) => [k, (l as any)[k] as number])), last_standing: l.last_standing, shutout: !!l.extras?.shutout, comeback: !!l.extras?.comeback }]))) as Record<string, Record<string, number | boolean>>,
+  };
+  const e = useEdit(saved), v = e.value, setLine = (id: string, change: Record<string, number | boolean>) => e.set({ lines: { ...v.lines, [id]: { ...v.lines[id], ...change } } });
+  const save = () => {
+    const games: Record<string, { winnerTeamId?: string; lines?: Record<string, object> }> = {};
+    for (const [g, w] of Object.entries(diff(saved.winners, v.winners) ?? {})) games[g] = { winnerTeamId: w };
+    for (const [key, l] of Object.entries(diff(saved.lines, v.lines) ?? {})) { const [g, f] = key.split(' ') as [string, string]; games[g] = { ...games[g], lines: { ...games[g]?.lines, [f]: diff(saved.lines[key]!, l)! } }; }
+    return act.saveResult(s.id, { games, ...(e.changes.score ? { score: v.score } : {}) });
+  };
+  const won = (i: number) => <input type="number" required min={0} max={Math.ceil(s.best_of / 2)} value={blank(v.score[i]!)} onChange={x => e.set({ score: v.score.map((n, j) => (j === i ? x.target.valueAsNumber : n)) })} />;
+  return (
+    <form className="result" onSubmit={x => { x.preventDefault(); e.run(save); }}>
+      <div className="profile card"><label>{s.away_name} won{won(1)}</label><label>{s.home_name} won{won(0)}</label>
+        <span className="small muted">{s.games.length ? 'This follows the games when you change who won one, unless you set it yourself.' : 'No games were played, so nobody earns fighter points. Use this for a forfeit.'}</span></div>
+      {s.games.map(g => (
+        <section key={g.id}>
+          <div className="sec"><h2>Game {g.game_number}: {g.stage}</h2><label>Won by <select value={v.winners[g.id]} onChange={x => e.set({ winners: { ...v.winners, [g.id]: x.target.value } })}><Options list={teams} /></select></label></div>
+          <div className="table-wrap"><table className="bulk">
+            <thead><tr><th>Fighter</th>{STATS.map(([k, l]) => <th key={k}>{l}</th>)}{FLAGS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
+            <tbody>{g.lines.map(l => {
+              const id = `${g.id} ${l.fighter_id}`, line = v.lines[id]!, who = names[l.fighter_id] ?? 'Unknown';
+              return (
+                <tr key={id}><td>{who}</td>
+                  {STATS.map(([k, label]) => <td key={k}><input type="number" required min={0} step={k.startsWith('damage') ? 0.1 : 1} aria-label={`${label}, ${who}, game ${g.game_number}`} value={blank(line[k] as number)} onChange={x => setLine(id, { [k]: x.target.valueAsNumber })} /></td>)}
+                  {FLAGS.map(([k, label]) => <td key={k}><input type="checkbox" aria-label={`${label}, ${who}, game ${g.game_number}`} checked={line[k] as boolean} onChange={x => setLine(id, { [k]: x.target.checked })} /></td>)}
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+        </section>
+      ))}
+      <div className="row actions"><button className="on" disabled={e.busy || (!e.changed && s.status === 'complete')}>{e.busy ? 'Saving…' : 'Save result'}</button><Status state={e.state} done="Saved. Standings, points and fantasy results are up to date." /></div>
+    </form>
+  );
+}
+
+// People ---------------------------------------------------------------------------------------------
+
+function UserLine({ u, me }: { u: UserRow; me: boolean }) {
+  const e = useEdit({ handle: u.handle, displayName: u.displayName }), v = e.value;
+  return (
+    <tr>
+      <td><input aria-label={`Display name of ${u.handle}`} maxLength={40} value={v.displayName} onChange={x => e.set({ displayName: x.target.value })} /></td>
+      <td><input aria-label={`Handle of ${u.handle}`} maxLength={20} value={v.handle} onChange={x => e.set({ handle: x.target.value })} /></td>
+      <td>{u.isAdmin && <span className="pill gold">Admin</span>} {u.status === 'suspended' && <span className="pill red">Suspended</span>}</td>
+      <td><span className="acts">
+        <button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveUser(u.id, e.changes))}>Save</button>
+        {!me && <button type="button" disabled={e.busy} onClick={() => { if (confirm(u.isAdmin ? `Remove ${u.handle} as an admin?` : `Make ${u.handle} an admin? They can change everything, including who is an admin.`)) e.run(() => act.saveUser(u.id, { isAdmin: !u.isAdmin })); }}>{u.isAdmin ? 'Remove admin' : 'Make admin'}</button>}
+        {!me && <button type="button" disabled={e.busy} onClick={() => { if (u.status === 'suspended' || confirm(`Suspend ${u.handle}? They can’t use their account until you lift it.`)) e.run(() => act.saveUser(u.id, { status: u.status === 'suspended' ? 'active' : 'suspended' })); }}>{u.status === 'suspended' ? 'Lift suspension' : 'Suspend'}</button>}
+      </span><Status state={e.state} /></td>
+    </tr>
+  );
+}
+
+export function People({ users, changes, me, query, seasonId }: { users: UserRow[]; changes: SiteChange[]; me: string; query: string; seasonId: string }) {
+  const say = (c: SiteChange) => {
+    if (c.action === 'site.announcement') return c.after.text ? `Announcement: ${c.after.text}` : 'Announcement removed';
+    const what = { handle: 'handle', displayName: 'display name', status: 'status', isAdmin: 'admin' } as Record<string, string>, show = (x: unknown) => (typeof x === 'boolean' ? (x ? 'yes' : 'no') : String(x));
+    return `${c.target}: ${Object.keys(c.after).map(k => `${what[k]} from ${show(c.before[k])} to ${show(c.after[k])}`).join(', ')}`;
+  };
+  return (<>
+    <form className="row actions" action="/admin/people"><input type="hidden" name="season" value={seasonId} /><input name="q" type="search" aria-label="Find a person" placeholder="Name or handle" defaultValue={query} /><button>Find</button></form>
+    {users.length ? <div className="table-wrap"><table className="bulk"><thead><tr><th>Name</th><th>Handle</th><th>Role</th><th aria-label="Actions" /></tr></thead><tbody>{users.map(u => <UserLine key={u.id} u={u} me={u.id === me} />)}</tbody></table></div> : <p className="notice">Nobody matches that. People appear here after they first sign in.</p>}
+    {changes.length > 0 && <><div className="sec"><h2>Recent changes</h2></div><ul className="feed">{changes.map(c => <li key={c.id}><When at={c.at} /> {say(c)} <span className="muted">by {c.by ?? 'Script'}</span></li>)}</ul></>}
+  </>);
+}
+
+export function AnnouncementForm({ now }: { now: { text: string; until: string | null } | null }) {
+  const e = useEdit({ text: now?.text ?? '', until: now?.until ?? '' }), v = e.value;
+  return (
+    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveAnnouncement({ text: v.text, until: v.until || null })); }}>
+      <label>Announcement<input maxLength={300} value={v.text} onChange={x => e.set({ text: x.target.value })} /><span className="small muted">Shown at the top of every page. Empty it to remove it.</span></label>
+      <LocalTime label="Show until (optional, your time zone)" value={v.until} onChange={until => e.set({ until })} />
+      <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save announcement'}</button>
+      <Status state={e.state} />
+    </form>
+  );
+}
+export type { Option };

@@ -8,7 +8,7 @@ import { Mark } from './ui';
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Holds only what the admin changed, so a refresh updates everything else and a save sends nothing it shouldn't. */
-function useEdit<T extends object>(saved: T) {
+export function useEdit<T extends object>(saved: T) {
   const [draft, setDraft] = useState<Partial<T>>({});
   const [state, setState] = useState<Result>({});
   const [busy, start] = useTransition();
@@ -20,14 +20,14 @@ function useEdit<T extends object>(saved: T) {
     run: (act: () => Promise<Result>) => start(async () => { const r = await act(); setState(r); if (r.ok) setDraft({}); }),
   };
 }
-const Status = ({ state, done = 'Saved.' }: { state: Result; done?: string }) => <span role="status" className={state.error ? 'bad' : 'muted'}>{state.error ?? (state.ok ? done : '')}</span>;
-type Option = { id: string; name: string };
-const Options = ({ list }: { list: Option[] }) => list.map(o => <option key={o.id} value={o.id}>{o.name}</option>);
+export const Status = ({ state, done = 'Saved.' }: { state: Result; done?: string }) => <span role="status" className={state.error ? 'bad' : 'muted'}>{state.error ?? (state.ok ? done : '')}</span>;
+export type Option = { id: string; name: string };
+export const Options = ({ list }: { list: Option[] }) => list.map(o => <option key={o.id} value={o.id}>{o.name}</option>);
 
 // Fighters ------------------------------------------------------------------------
 
 export function FighterRow({ f, data }: { f: EditorFighter; data: Pick<Editor, 'characters' | 'teams' | 'fighters' | 'limits'> }) {
-  const e = useEdit({ level: f.level, characterId: f.characterId, swapWith: '' });
+  const e = useEdit({ level: f.level, characterId: f.characterId, swapWith: '', nickname: f.nickname ?? '', pictureUrl: f.pictureUrl ?? '' });
   const teams = new Map(data.teams.map(t => [t.id, t.name]));
   const [lo, hi] = data.limits.level;
   const others = data.fighters.filter(x => x.teamId !== f.teamId).map(x => ({ id: x.id, name: `${x.name}, ${teams.get(x.teamId)}` })).sort((a, b) => a.name.localeCompare(b.name));
@@ -37,6 +37,8 @@ export function FighterRow({ f, data }: { f: EditorFighter; data: Pick<Editor, '
       <td><select aria-label={`Level of ${f.name}`} value={e.value.level} onChange={x => e.set({ level: Number(x.target.value) })}>{Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => <option key={n}>{n}</option>)}</select></td>
       <td><select aria-label={`Swap teams: ${f.name}`} value={e.value.swapWith} onChange={x => e.set({ swapWith: x.target.value })}><option value="">Stay on this team</option><Options list={others} /></select></td>
       <td><select aria-label={`Character of ${f.name}`} disabled={f.played} title={f.played ? 'Has already played this season' : undefined} value={e.value.characterId} onChange={x => e.set({ characterId: x.target.value })}><Options list={data.characters} /></select></td>
+      <td><input aria-label={`Nickname of ${f.name}`} maxLength={40} placeholder={f.character} value={e.value.nickname} onChange={x => e.set({ nickname: x.target.value })} /></td>
+      <td><input type="url" aria-label={`Picture of ${f.name}`} placeholder="https://" value={e.value.pictureUrl} onChange={x => e.set({ pictureUrl: x.target.value })} /></td>
       <td className="n"><Status state={e.state} /> <button type="button" className="on" disabled={e.busy || !e.changed} aria-label={`Save ${f.name}`} onClick={() => e.run(() => saveFighter(f.id, e.changes))}>{e.busy ? 'Saving…' : 'Save'}</button></td>
     </tr>
   );
@@ -44,9 +46,11 @@ export function FighterRow({ f, data }: { f: EditorFighter; data: Pick<Editor, '
 
 // Teams ---------------------------------------------------------------------------
 
-export function TeamForm({ team, data }: { team: EditorTeam; data: Pick<Editor, 'divisions' | 'stages' | 'items' | 'teams'> }) {
+export function TeamForm({ team, data, chemistry, partners, pair }: { team: EditorTeam; data: Pick<Editor, 'divisions' | 'stages' | 'items' | 'teams'>; chemistry: { matches: number; state: string }; partners: Record<string, string | null>; pair: Option[] }) {
   const { id, ...fields } = team;
-  const e = useEdit({ ...fields, color: fields.color ?? '#6479a3', logoUrl: fields.logoUrl ?? '' });
+  const e = useEdit({ ...fields, color: fields.color ?? '#6479a3', logoUrl: fields.logoUrl ?? '', chemistryMatches: chemistry.matches, partners });
+  // A stage that was just removed has no partner to save, and a new one starts without one.
+  const changes = e.changes.partners ? { ...e.changes, partners: Object.fromEntries(Object.entries(e.changes.partners).filter(([s, f]) => e.value.stageIds.includes(s) && f !== (partners[s] ?? null))) } : e.changes;
   const v = e.value;
   const owner = new Map(data.teams.flatMap(t => t.itemIds.map(i => [i, t] as const)));
   const items = data.items.map(i => ({ id: i.id, name: owner.has(i.id) && owner.get(i.id)!.id !== id ? `${i.name} (${owner.get(i.id)!.name})` : i.name }));
@@ -58,13 +62,15 @@ export function TeamForm({ team, data }: { team: EditorTeam; data: Pick<Editor, 
     {spare[key] && <button type="button" onClick={() => e.set({ [key]: [...v[key], spare[key]!.id] })}>Add {what === 'Item' ? 'an item' : 'a stage'}</button>}
   </>);
   return (
-    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => saveTeam(id, e.changes)); }}>
+    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => saveTeam(id, changes)); }}>
       <label>Name<input value={v.name} required maxLength={40} onChange={x => e.set({ name: x.target.value })} /></label>
       <label>Short name<input value={v.shortName} required maxLength={4} onChange={x => e.set({ shortName: x.target.value })} /></label>
       <label>Color<input type="color" value={v.color} onChange={x => e.set({ color: x.target.value })} /></label>
       <label>Logo address (optional)<input type="url" placeholder="https://" value={v.logoUrl} onChange={x => e.set({ logoUrl: x.target.value })} /></label>
       <label>Division<select value={v.divisionId} onChange={x => e.set({ divisionId: x.target.value })}>{data.divisions.map(d => <option key={d.id} value={d.id}>{d.conference} · {d.name}</option>)}</select></label>
       <fieldset><legend>Home stages ({v.stageIds.length})</legend>{list('stageIds', 'Home stage', data.stages, 1)}</fieldset>
+      <fieldset><legend>Whose home each stage is</legend>{v.stageIds.map(s => <label key={s}>{data.stages.find(x => x.id === s)?.name}<select value={v.partners[s] ?? ''} onChange={x => e.set({ partners: { ...v.partners, [s]: x.target.value || null } })}><option value="">Both</option><Options list={pair} /></select></label>)}</fieldset>
+      <label>Matches together<input type="number" required min={0} max={100} value={Number.isNaN(v.chemistryMatches) ? '' : v.chemistryMatches} onChange={x => e.set({ chemistryMatches: x.target.valueAsNumber })} /><span className="small muted">Now: {chemistry.state}. It goes on counting from the number you set.</span></label>
       <fieldset><legend>Items ({v.itemIds.length})</legend>{list('itemIds', 'Item', items, 0)}
         <span className="small muted">If you take another team’s item, they get one you removed. If you removed none, they have one fewer.</span></fieldset>
       <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save team'}</button>
@@ -141,6 +147,38 @@ export function MatchEditor({ s, teams, final }: { s: ScheduledSet; teams: Optio
       </div>
       <Status state={e.state} />
     </form>
+  );
+}
+
+const OWN = (s: ScheduledSet) => ({
+  stocks: s.overrides.stocks ?? null, timerMinutes: s.overrides.timerMinutes ?? null, teamAttack: s.overrides.teamAttack ?? null, itemFrequencyDefault: s.overrides.itemFrequencyDefault ?? null,
+  bestOf: s.overrides.bestOf ?? null, itemIds: s.overrides.itemIds ?? null, stages: s.overrides.stages ?? {},
+});
+
+/** Rules for one match. Anything left alone follows the game rules. */
+export function MatchRulesForm({ s, data }: { s: ScheduledSet; data: Pick<Editor, 'stages' | 'items' | 'limits'> }) {
+  const e = useEdit(OWN(s)), v = e.value, games = v.bestOf ?? s.best_of;
+  const num = (label: string, key: 'stocks' | 'timerMinutes') => <label>{label}<input type="number" min={data.limits[key][0]} max={data.limits[key][1]} placeholder="Same as the rules" value={v[key] ?? ''} onChange={x => e.set({ [key]: x.target.value === '' ? null : x.target.valueAsNumber })} /></label>;
+  const pick = (label: string, value: string, options: Array<[string, string]>, set: (v: string | null) => void) => <label>{label}<select value={value} onChange={x => set(x.target.value || null)}><option value="">Same as the rules</option>{options.map(([o, l]) => <option key={o} value={o}>{l}</option>)}</select></label>;
+  const save = () => {
+    const stages = Object.fromEntries(Object.entries(v.stages).filter(([n, id]) => id && Number(n) <= games)), rest = Object.fromEntries(Object.entries({ ...v, stages: undefined }).filter(([, x]) => x !== null && x !== undefined));
+    return saveMatch(s.id, { overrides: { ...rest, ...(Object.keys(stages).length ? { stages } : {}) } });
+  };
+  return (
+    <details>
+      <summary>Rules for this match{Object.keys(s.overrides).length > 0 && ' (changed)'}</summary>
+      <form className="profile" onSubmit={x => { x.preventDefault(); e.run(save); }}>
+        {num('Stocks', 'stocks')}{num('Timer (minutes)', 'timerMinutes')}
+        {pick('Partners can hit each other', v.teamAttack === null ? '' : String(v.teamAttack), [['true', 'Yes'], ['false', 'No']], x => e.set({ teamAttack: x === null ? null : x === 'true' }))}
+        {pick('Items appear', v.itemFrequencyDefault ?? '', data.limits.itemFrequency.map(f => [f, FREQUENCY[f]!]), itemFrequencyDefault => e.set({ itemFrequencyDefault }))}
+        {pick('Length', v.bestOf === null ? '' : String(v.bestOf), data.limits.bestOf.map(n => [String(n), n === 1 ? 'One game' : `Best of ${n}`]), x => e.set({ bestOf: x === null ? null : Number(x) }))}
+        <fieldset><legend>Stage for each game</legend>{Array.from({ length: games }, (_, i) => String(i + 1)).map(n => <label key={n}>Game {n}<select value={v.stages[n] ?? ''} onChange={x => e.set({ stages: { ...v.stages, [n]: x.target.value } })}><option value="">From the home stages</option><Options list={data.stages} /></select></label>)}</fieldset>
+        <label className="check"><input type="checkbox" checked={v.itemIds !== null} onChange={x => e.set({ itemIds: x.target.checked ? [] : null })} /> Choose the items</label>
+        {v.itemIds && <fieldset><legend>Items ({v.itemIds.length})</legend>{data.items.map(i => <label key={i.id} className="check"><input type="checkbox" checked={v.itemIds!.includes(i.id)} onChange={x => e.set({ itemIds: x.target.checked ? [...v.itemIds!, i.id].sort() : v.itemIds!.filter(y => y !== i.id) })} /> {i.name}</label>)}</fieldset>}
+        <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save rules'}</button>
+        <Status state={e.state} />
+      </form>
+    </details>
   );
 }
 

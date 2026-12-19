@@ -4,6 +4,7 @@
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { blindSwap, tally } from '../domain/voting.js';
 import { teamFighters } from './matches.js';
+import { setting } from './settings.js';
 
 async function snapshotEligibility(db: Db, windowId: string, teamId: string) {
   await db.query(`insert into vote_eligibility (window_id, user_id, shares)
@@ -27,39 +28,44 @@ export async function openGameDayWindows(db: Db, setId: string, now: Date) {
   if (s.status !== 'scheduled') throw new HttpError(409, 'set_not_scheduled');
   const closes = new Date(s.scheduled_at.getTime() - s.config.gameDayVote.closesMinutesBefore * 60000);
   const homePool = await poolOptions(db, s.home_team_id, s.week_number);
+  const on = (key: string) => setting(s.config, `votes.${key}`);
   const out = [];
   for (const [teamId, side] of [[s.home_team_id, 'home'], [s.away_team_id, 'away']] as const) {
+    if (side === 'home' ? !on('stageProtect') && !on('itemFrequency') : !on('stageBan')) continue;
     const w = await one(db, `insert into vote_windows (season_id, cpu_team_id, set_id, cadence, opens_at, closes_at, status) values ($1,$2,$3,'game_day',$4,$5,'open') returning *`,
       [s.season_id, teamId, setId, now, closes]);
     await snapshotEligibility(db, w.id, teamId);
     if (side === 'home') {
-      await addQuestion(db, w.id, 'stage_protect', 'Protect a stage in your home pool', homePool.map(p => ({ label: p.name, value: { stageId: p.stage_id } })));
-      await addQuestion(db, w.id, 'item_frequency', 'Item frequency for this home set', ['low', 'medium', 'high'].map(f => ({ label: f[0].toUpperCase() + f.slice(1), value: { frequency: f } })));
+      if (on('stageProtect')) await addQuestion(db, w.id, 'stage_protect', 'Protect a stage in your home pool', homePool.map(p => ({ label: p.name, value: { stageId: p.stage_id } })), { count: on('protects') });
+      if (on('itemFrequency')) await addQuestion(db, w.id, 'item_frequency', 'Item frequency for this home set', ['low', 'medium', 'high'].map(f => ({ label: f[0].toUpperCase() + f.slice(1), value: { frequency: f } })));
     } else {
-      await addQuestion(db, w.id, 'stage_ban', 'Ban a stage from the home pool', homePool.map(p => ({ label: p.name, value: { stageId: p.stage_id } })));
+      await addQuestion(db, w.id, 'stage_ban', 'Ban a stage from the home pool', homePool.map(p => ({ label: p.name, value: { stageId: p.stage_id } })), { count: on('bans') });
     }
     out.push(w);
   }
-  await db.query(`update sets set status = 'voting' where id = $1`, [setId]);
+  if (out.length) await db.query(`update sets set status = 'voting' where id = $1`, [setId]);
   return out;
 }
 
 /** Weekly window per team: blind swap entry and rival declaration. CPU trade approvals are added when proposed. */
 export async function openWeeklyWindows(db: Db, seasonId: string, week: number, opens: Date, closes: Date) {
-  const teams = await many(db, `select t.id, t.division_id from cpu_teams t where t.season_id = $1`, [seasonId]);
+  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
+  const swaps = setting(config, 'votes.blindSwap'), rivals = setting(config, 'votes.rivals');
+  if (!swaps && !rivals && !setting(config, 'votes.trades')) return [];
+  const teams = await many(db, `select t.id, t.division_id from cpu_teams t where t.season_id = $1 and not exists (select 1 from vote_windows w where w.cpu_team_id = t.id and w.cadence = 'weekly' and w.opens_at > $2 and w.opens_at < $3)`,
+    [seasonId, new Date(+closes - 7 * 86_400_000), closes]);
+  if (!teams.length) return [];
   const all = await many(db, 'select id, name, division_id from cpu_teams where season_id = $1', [seasonId]);
   const out = [];
   for (const t of teams) {
-    const exists = await maybe(db, `select id from vote_windows where cpu_team_id = $1 and cadence = 'weekly' and opens_at = $2`, [t.id, opens]);
-    if (exists) continue;
     const w = await one(db, `insert into vote_windows (season_id, cpu_team_id, cadence, opens_at, closes_at, status) values ($1,$2,'weekly',$3,$4,'open') returning *`,
       [seasonId, t.id, opens, closes]);
     await snapshotEligibility(db, w.id, t.id);
     const fighters = await many(db, `select m.fighter_id, c.name, f.level from cpu_team_memberships m join fighters f on f.id = m.fighter_id
       join characters c on c.id = f.character_id where m.cpu_team_id = $1 and m.to_week is null`, [t.id]);
-    await addQuestion(db, w.id, 'blind_swap_entry', "Throw a fighter into this week's blind swap pool?",
+    if (swaps) await addQuestion(db, w.id, 'blind_swap_entry', "Throw a fighter into this week's blind swap pool?",
       [{ label: 'Stay put', value: { fighterId: null } }, ...fighters.map(f => ({ label: `Throw in Lvl ${f.level} ${f.name}`, value: { fighterId: f.fighter_id } }))], { week });
-    await addQuestion(db, w.id, 'rival', 'Declare a rival', [{ label: 'No rival', value: { teamId: null } },
+    if (rivals) await addQuestion(db, w.id, 'rival', 'Declare a rival', [{ label: 'No rival', value: { teamId: null } },
       ...all.filter(x => x.division_id === t.division_id && x.id !== t.id).map(x => ({ label: x.name, value: { teamId: x.id } }))], { week });
     out.push(w);
   }
@@ -93,7 +99,10 @@ export async function closeWindow(db: Db, windowId: string) {
     const t = await liveTally(db, q.id);
     // No votes: questions with a "do nothing" first option fall back to it; others record no result.
     const opt = t.winner ? await one(db, 'select * from vote_options where id = $1', [t.winner]) : null;
-    await db.query('update vote_questions set result = $2 where id = $1', [q.id, opt ? { optionId: opt.id, label: opt.label, value: opt.value, totals: t.totals, votes: t.votes } : { value: null, votes: 0 }]);
+    // Stage votes can pick several. The most votes win, and ties go to the one listed first.
+    const top = (await many(db, 'select id, value from vote_options where question_id = $1 order by position', [q.id])).filter(o => t.totals[o.id]! > 0)
+      .sort((x, y) => t.totals[y.id]! - t.totals[x.id]!).slice(0, q.params.count ?? 1).map(o => o.value);
+    await db.query('update vote_questions set result = $2 where id = $1', [q.id, opt ? { optionId: opt.id, label: opt.label, value: opt.value, ...(q.params.count > 1 ? { values: top } : {}), totals: t.totals, votes: t.votes } : { value: null, votes: 0 }]);
   }
   await db.query(`update vote_windows set status = 'closed' where id = $1`, [windowId]);
   return one(db, 'select * from vote_windows where id = $1', [windowId]);
@@ -160,6 +169,8 @@ async function moveFighter(db: Db, fighterId: string, toTeam: string, fromWeek: 
 export async function proposeCpuTrade(db: Db, userId: string, input: { seasonId: string; fromTeamId: string; toTeamId: string; give: string; get: string; week: number }) {
   const shares = await maybe(db, 'select shares from user_team_shares where user_id = $1 and cpu_team_id = $2', [userId, input.fromTeamId]);
   if (!shares) throw new HttpError(403, 'not_a_shareholder');
+  const { config } = await one(db, 'select config from seasons where id = $1', [input.seasonId]);
+  if (!setting(config, 'votes.trades')) throw new HttpError(409, 'trades_off');
   const a = await teamFighters(db, input.fromTeamId, input.week), b = await teamFighters(db, input.toTeamId, input.week);
   if (!a.some(f => f.fighter_id === input.give) || !b.some(f => f.fighter_id === input.get)) throw new HttpError(400, 'fighter_not_on_team');
   const windows = await many(db, `select id, cpu_team_id from vote_windows where cadence = 'weekly' and status = 'open' and cpu_team_id = any($1)`, [[input.fromTeamId, input.toTeamId]]);

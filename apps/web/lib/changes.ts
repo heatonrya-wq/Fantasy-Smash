@@ -4,17 +4,19 @@ import type { Editor, LeagueChange, ScheduledSet } from './types';
 const FIELDS: Record<string, string> = {
   name: 'name', shortName: 'short name', color: 'color', logoUrl: 'logo', divisionId: 'division', homeTeamId: 'home team', awayTeamId: 'away team', scheduledAt: 'time',
   stocks: 'stocks', timerMinutes: 'timer', teamAttack: 'team attack', itemFrequencyDefault: 'items', baseHandicap: 'handicap', homeHandicap: 'home handicap',
-  bestOfRegular: 'regular season best of', bestOfPlayoff: 'playoff best of', halfAtSets: 'half chemistry', fullAtSets: 'full chemistry', penaltySets: 'new pair matches',
+  nickname: 'nickname', pictureUrl: 'picture', startsOn: 'first week', regularWeeks: 'weeks', matchDays: 'match days', slotTimesEt: 'match times', matchesPerWeek: 'matches a week',
+  visibility: 'visibility', maxTeams: 'teams', draftAt: 'draft', rosterSize: 'roster size', starters: 'starters', playoffTeams: 'playoff teams', tradeVeto: 'vetoes', tradeDeadlineWeek: 'trade deadline', commissioner: 'commissioner',
+  owner: 'owner', waiverPriority: 'waiver place', overrides: 'own rules', bestOfRegular: 'regular season best of', bestOfPlayoff: 'playoff best of', halfAtSets: 'half chemistry', fullAtSets: 'full chemistry', penaltySets: 'new pair matches',
 };
 
 /** One line saying what an admin changed, with the old and new values. */
-export function describeChange(c: LeagueChange, data: Editor, schedule: ScheduledSet[]): string {
+export function describeChange(c: LeagueChange, data: Editor, schedule: ScheduledSet[], settings: Record<string, string>, leagues: Map<string, string>): string {
   const names = new Map([...data.characters, ...data.stages, ...data.items, ...data.divisions, ...data.teams, ...data.fighters].map(x => [x.id, x.name]));
   const name = (id: unknown) => names.get(String(id)) ?? 'Unknown';
-  const show = (k: string, v: any): string => v === null || v === undefined || v === '' ? 'none' : k === 'scheduledAt' ? `${etDay(v)}, ${etTime(v)}` : k.endsWith('Id') ? name(v)
+  const show = (k: string, v: any): string => v === null || v === undefined || v === '' ? 'none' : k === 'overrides' ? (Object.keys(v).length ? 'some' : 'none') : k === 'matchDays' ? v.map((d: number) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d]).join(' ') : Array.isArray(v) ? v.join(', ') : ['scheduledAt', 'draftAt'].includes(k) ? `${etDay(v)}, ${etTime(v)}` : k.endsWith('Id') ? name(v)
     : typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v).replace('_', ' ');
   const flat = (o: any) => { const { chemistry, ...rest } = o; return { ...rest, ...chemistry }; };
-  const diff = () => { const a = flat(c.before), b = flat(c.after); return Object.keys(b).filter(k => a[k] !== b[k]).map(k => `${FIELDS[k] ?? k} from ${show(k, a[k])} to ${show(k, b[k])}`).join(', '); };
+  const diff = () => { const a = flat(c.before), b = flat(c.after); return Object.keys(b).filter(k => a[k] !== b[k]).map(k => `${FIELDS[k] ?? settings[k] ?? k} from ${show(k, a[k])} to ${show(k, b[k])}`).join(', '); };
   const list = (a: string[], b: string[]) => `${a.filter(x => !b.includes(x)).map(name).join(', ') || 'nothing'} out, ${b.filter(x => !a.includes(x)).map(name).join(', ') || 'nothing'} in`;
   const s = schedule.find(x => x.id === c.entityId), match = s ? `${s.away_name} at ${s.home_name}` : 'A match';
   switch (c.action) {
@@ -31,6 +33,29 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
     case 'set.restore': return `${match}: put back`;
     case 'set.replay': return `${match}: replayed`;
     case 'set.relock': return `${match}: locked again with the latest settings`;
+    case 'set.result': return `${match}: result corrected`;
+    case 'season.settings': return `Settings: ${diff()}`;
+    case 'season.name': return `Season renamed from ${c.before.name} to ${c.after.name}`;
+    case 'season.calendar': return `Calendar: ${diff()}`;
+    case 'season.divisions': return 'Divisions and conferences changed';
+    case 'season.levels': return `New levels for ${Object.keys(c.after).length} fighters`;
+    case 'season.items': return `Items moved: ${Object.keys(c.after).map(name).join(', ')}`;
+    case 'season.pause': return c.after.paused ? 'League paused' : 'League continued';
+    case 'season.create': return 'Season created';
+    case 'season.open': return 'Season opened to everyone';
+    case 'season.scoring': return `Fantasy points changed${c.after.wholeSeason ? ' for the whole season' : ''}`;
+    case 'fighter.look': return `${name(c.entityId)}: ${diff()}`;
+    case 'team.chemistry': return `${name(c.entityId)}: matches together from ${c.before.matches} to ${c.after.matches}`;
+    case 'team.partners': return `${name(c.entityId)}: ${Object.keys(c.after).map(s => `${name(s)} is ${c.after[s] ? `${name(c.after[s])}’s` : 'both partners’'} home`).join(', ')}`;
+    case 'league.edit': return `${leagues.get(c.entityId) ?? 'A league'}: ${diff()}`;
+    case 'league.team': return `Fantasy team: ${diff()}`;
+    case 'league.team_add': return `Fantasy team ${c.after.name} added for ${c.after.owner}`;
+    case 'league.team_remove': return `Fantasy team ${c.before.name} removed`;
+    case 'league.rosters': return `${leagues.get(c.entityId) ?? 'A league'}: rosters of ${Object.keys(c.after.rosters).length} teams changed`;
+    case 'league.lineup': return `Week ${c.after.week} lineup: ${list(c.before.starters, c.after.starters)}`;
+    case 'league.pick': return `Draft pick ${c.after.pick}: ${name(c.before.fighterId)} to ${name(c.after.fighterId)}`;
+    case 'league.draft': return `${leagues.get(c.entityId) ?? 'A league'}: draft ${c.after.paused ? 'paused' : 'continued'}`;
+    case 'league.matchup': return `Fantasy matchup in week ${c.after.week} changed`;
     default: return c.action;
   }
 }

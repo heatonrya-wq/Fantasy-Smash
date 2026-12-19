@@ -63,7 +63,7 @@ export type Clinch = 'bye' | 'division' | 'wildcard' | 'playoff' | 'eliminated';
  * What each team is already sure of before the regular season ends. remaining: regular sets each team still has to play.
  * Only set wins count, because tiebreakers can still change. So a clinch is never wrong, but one that depends on a tie shows up later.
  */
-export function earlyClinches(rows: Row[], remaining: Map<string, number>, wildcardsPerConference = 1): Map<string, Clinch> {
+export function earlyClinches(rows: Row[], remaining: Map<string, number>, wildcardsPerConference = 1, byes = 2): Map<string, Clinch> {
   const most = (r: Row) => r.wins + (remaining.get(r.id) ?? 0);
   const found = new Map<string, Clinch>();
   for (const team of rows) {
@@ -77,17 +77,23 @@ export function earlyClinches(rows: Row[], remaining: Map<string, number>, wildc
     const could = ahead(r => most(r) >= team.wins), must = ahead(r => r.wins > most(team));
     if (could.rivals === 0) {
       const contenders = new Set(others.filter(r => r.division !== team.division && most(r) >= team.wins).map(r => r.division));
-      found.set(team.id, contenders.size <= 1 ? 'bye' : 'division');
+      found.set(team.id, contenders.size < byes ? 'bye' : 'division');
     } else if (could.wildcards < wildcardsPerConference) found.set(team.id, 'playoff');
     else if (must.rivals > 0 && must.wildcards >= wildcardsPerConference) found.set(team.id, 'eliminated');
   }
   return found;
 }
 
-/**
- * 6-team bracket: overall seeds 1-6 ordered by record; seeds 1-2 get byes.
- * Round 1: 3v6, 4v5. Round 2: 1 vs lowest remaining, 2 vs other. Final: round-2 winners.
- */
+/** Rounds a bracket needs, and how many top seeds skip the first one. Six teams: three rounds and two byes. */
+export function bracketShape(teams: number) {
+  const rounds = Math.ceil(Math.log2(Math.max(2, teams)));
+  return { rounds, byes: 2 ** rounds - teams };
+}
+
+/** Pairs a round from the teams still in, best seed first: best against worst. The better seed hosts first. */
+export const roundPairs = <T>(alive: T[]): Array<[T, T]> => Array.from({ length: alive.length / 2 }, (_, i) => [alive[i]!, alive[alive.length - 1 - i]!]);
+
+/** Every playoff team from best seed to worst: division winners by record, then wildcards by record. */
 export function overallSeedOrder(rows: Row[], seeds: Seed[]): string[] {
   const order = rows.map(r => r.id);
   const winners = seeds.filter(s => s.via === 'division').map(s => s.teamId).sort((a, b) => order.indexOf(a) - order.indexOf(b));
@@ -102,7 +108,8 @@ export function playoffHomeIsHigherSeed(gameNumber: number) {
 
 // Chemistry -----------------------------------------------------------------
 
-export interface ChemistryParams { halfAtSets: number; fullAtSets: number; penaltySets: number }
+/** The effects have defaults, because seasons saved before they could be changed don't list them. */
+export interface ChemistryParams { halfAtSets: number; fullAtSets: number; penaltySets: number; penaltyLevels?: number; halfHandicap?: number; fullHandicap?: number; fullLevels?: number }
 export const DEFAULT_CHEMISTRY: ChemistryParams = { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 };
 
 export type ChemistryState = 'penalty' | 'neutral' | 'half' | 'full';
@@ -120,11 +127,13 @@ export function chemistry(setsTogether: number, newPair: boolean, level: number,
     state = building >= p.fullAtSets ? 'full' : building >= p.halfAtSets ? 'half' : 'neutral';
   }
   let levelMod = 0, handicapMod = 0;
-  if (state === 'penalty') levelMod = -1;
-  if (state === 'half') handicapMod = 1;
+  if (state === 'penalty') levelMod = -(p.penaltyLevels ?? 1);
+  if (state === 'half') handicapMod = p.halfHandicap ?? 1;
   if (state === 'full') {
-    handicapMod = 1;
-    if (level >= 9) handicapMod = 2; else levelMod = 1;
+    // Levels stop at 9, so each level that doesn't fit becomes a step of handicap.
+    const levels = p.fullLevels ?? 1, over = Math.min(levels, Math.max(0, level + levels - 9));
+    levelMod = levels - over;
+    handicapMod = (p.fullHandicap ?? 1) + over;
   }
   return { state, levelMod, handicapMod, effectiveLevel: Math.max(1, Math.min(9, level + levelMod)) };
 }

@@ -179,7 +179,7 @@ th[aria-sort=descending] button:after{content:" ▾"}
 .versus .tname{font:italic 900 clamp(17px,3vw,25px)/1.15 Arial;display:block}
 .versus .score-big{font:italic 900 clamp(34px,7vw,56px)/1 Arial;margin:0;display:block;white-space:nowrap}
 .versus .pair{display:block;color:var(--light);font-size:14px;margin-top:5px}
-.bracket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:center}
+.bracket{display:grid;grid-template-columns:repeat(var(--rounds,3),minmax(0,1fr));gap:22px;align-items:center}
 .bracket .round{display:grid;gap:14px;align-content:center}
 .bracket h2{font-size:20px}
 .champ{border:2px solid var(--gold);padding:18px;text-align:center;background:linear-gradient(110deg,#4b3a10,#0a0e22);margin-bottom:18px}
@@ -247,3 +247,22 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#
 .teamhead h1 img{vertical-align:middle;margin-right:12px;object-fit:contain}
 .profile .slot{display:flex;gap:8px}
 .profile .slot select{flex:1;min-width:0}
+.bulk input:not([type=checkbox]):not([type=color]),.bulk select,.pick-grid select,.actions input,.actions select,.sec select{background:#0a1128;color:#fff;border:1px solid #485785;padding:7px;font:14px Arial;width:100%;min-width:64px}
+.actions input,.actions select,.sec select{width:auto}
+.bulk input[type=color]{padding:2px;height:34px;width:52px}
+.bulk td{padding:7px 6px}
+.bulk td:first-child input{min-width:150px}
+.pairline{display:grid;grid-template-columns:1fr 64px;gap:6px;margin:3px 0}
+.pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:12px 0}
+.pick-grid label{display:grid;gap:4px;font-size:14px}
+.ticks th,.ticks td{text-align:center;padding:6px}
+.ticks th:first-child,.ticks td:first-child{text-align:left;white-space:nowrap}
+.admin fieldset:disabled{opacity:.65}
+.news{margin:0;padding:10px 16px;background:#ffbd23;color:#0c0c13;font-weight:bold;text-align:center}
+.testbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:10px 16px;background:#3b1463;border-bottom:2px solid #a56bff}
+.portrait{object-fit:contain;border-radius:8px}
+.profile label{grid-template-columns:minmax(0,1fr)}
+.profile label select{width:100%;min-width:0}
+.admin .bulk .pairline select{min-width:0;max-width:none}
+.admin .bulk td input[type=number]{min-width:64px}
+.admin .grid+.table-wrap{margin-top:14px}

@@ -1,5 +1,6 @@
 // Season setup: create season and weeks, roll levels, form teams, assign pools and items, import the schedule.
 
+import type { ChemistryParams } from '../domain/cpuLeague.js';
 import { homeStages } from '../seed/catalog.js';
 import type pg from 'pg';
 import { HttpError, many, one, type Db } from '../db.js';
@@ -16,12 +17,14 @@ export interface SeasonConfig {
   itemFrequencyDefault: 'low' | 'medium' | 'high';
   baseHandicap: number;
   homeHandicap: number;
-  chemistry: { halfAtSets: number; fullAtSets: number; penaltySets: number };
+  chemistry: ChemistryParams;
   gameDayVote: { opensMinutesBefore: number; closesMinutesBefore: number };
-  playoffTeams: number;
   wildcardsPerConference: number;
   scoringRulesetId?: string;
   slotTimesEt: string[];
+  matchDays?: number[]; // 0 is Monday
+  matchesPerWeek?: number; // for each team
+  [key: string]: unknown; // everything in settings.ts
 }
 
 export const DEFAULT_CONFIG: SeasonConfig = {
@@ -31,7 +34,7 @@ export const DEFAULT_CONFIG: SeasonConfig = {
   homeHandicap: 0.25, // extra steps for the team hosting the game. A whole step won about 79% of games; the target is 58%
   chemistry: { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 },
   gameDayVote: { opensMinutesBefore: 15, closesMinutesBefore: 2 },
-  playoffTeams: 6, wildcardsPerConference: 1, slotTimesEt: ['19:00', '19:45', '20:30'],
+  wildcardsPerConference: 1, slotTimesEt: ['19:00', '19:45', '20:30'], matchDays: [2, 3, 4, 5, 6], matchesPerWeek: 2,
 };
 
 export async function createSeason(db: Db, input: {
@@ -44,13 +47,17 @@ export async function createSeason(db: Db, input: {
   const season = await one(db, `insert into seasons (game_id, number, name, phase, regular_weeks, playoff_rounds, starts_on, config)
     values ($1,$2,$3,'setup',$4,$5,$6,$7) returning *`,
     [input.gameId, input.number, input.name, regularWeeks, playoffRounds, input.startsOn, config]);
-  // Weeks run Monday 00:00 to Sunday 23:59:59 America/New_York; match days are Wed-Sun.
+  await insertWeeks(db, season.id, input.startsOn, regularWeeks, playoffRounds);
+  return season;
+}
+
+/** Weeks run Monday 00:00 to Sunday 23:59:59 America/New_York. `startsOn` is the first week's Wednesday. Weeks that exist are left alone. */
+export async function insertWeeks(db: Db, seasonId: string, startsOn: string, regularWeeks: number, playoffRounds: number) {
   await db.query(`insert into season_weeks (season_id, week_number, phase, starts_at, ends_at)
     select $1, w, case when w <= $2 then 'regular' else 'playoffs' end,
       ((($3::date - 2) + (w - 1) * 7)::timestamp) at time zone 'America/New_York',
       ((($3::date - 2) + (w - 1) * 7 + 7)::timestamp) at time zone 'America/New_York' - interval '1 second'
-    from generate_series(1, $4::int) w`, [season.id, regularWeeks, input.startsOn, regularWeeks + playoffRounds]);
-  return season;
+    from generate_series(1, $4::int) w on conflict (season_id, week_number) do nothing`, [seasonId, regularWeeks, startsOn, regularWeeks + playoffRounds]);
 }
 
 export interface TeamSpec { name: string; shortName: string; color: string }

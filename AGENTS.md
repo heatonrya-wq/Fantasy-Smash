@@ -24,4 +24,5 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - When a step is finished, cross it out in docs/implementation-plan.md in the same commit as its validation record: put ~~ around its number and name, and add "Done" with the date to its last column. Cross out a step only when everything in "Includes" and "Done when" is met and the evidence is recorded. Leave partial or provisional steps open, and remove the cross-out if a step is reopened.
 - Use relevant internet resources and install required tools only when needed, including Docker and Dolphin. Check existing installations first and respect system permissions. Do not commit secrets, personal game files, ISO images, or machine-specific credentials.
 - Use the smallest relevant set of files. Preserve unrelated edits and verify the current checkout before editing.
+- Build every feature on its own branch and merge it into main when it is done. Edit whatever files it needs, even ones another agent is changing, and resolve any conflicts in the merge.
 - Always run tests, builds and other slow checks in the background and keep working. Never wait on them.

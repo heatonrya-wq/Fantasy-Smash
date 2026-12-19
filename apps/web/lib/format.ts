@@ -10,10 +10,10 @@ export const etTime = (iso: string) => `${time.format(new Date(iso))} ET`;
 /** Replay frames (60 a second) as m:ss. */
 export const clock = (frames: number) => `${Math.floor(frames / 3600)}:${String(Math.floor(frames / 60) % 60).padStart(2, '0')}`;
 
-const ROUNDS: Record<number, string> = { 1: 'First round', 2: 'Semifinal', 3: 'Final' };
-export const roundLabel = (round: number) => ROUNDS[round] ?? 'Playoffs';
-export const setLabel = (s: Pick<ScheduledSet, 'kind' | 'playoff_round' | 'week'>) =>
-  s.kind === 'playoff' ? roundLabel(s.playoff_round ?? 0) : s.kind === 'exhibition' ? 'Exhibition' : `Week ${s.week}`;
+/** Named from the end, because the number of rounds depends on how many teams get in. */
+export const roundLabel = (round: number, rounds: number) => (round === rounds ? 'Final' : round === rounds - 1 ? 'Semifinal' : round === 1 ? 'First round' : 'Quarterfinal');
+export const setLabel = (s: Pick<ScheduledSet, 'kind' | 'playoff_round' | 'playoff_rounds' | 'week'>) =>
+  s.kind === 'playoff' ? roundLabel(s.playoff_round ?? 0, s.playoff_rounds) : s.kind === 'exhibition' ? 'Exhibition' : `Week ${s.week}`;
 
 const STATUS: Record<SetStatus, string> = {
   scheduled: 'Upcoming', voting: 'Voting open', locked: 'Starting', live: 'Live', complete: 'Final', postponed: 'Postponed', void: 'Void',

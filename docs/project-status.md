@@ -332,3 +332,21 @@ Checks:
 Limits: predictions already settled on a match that is later cancelled or replayed are not reversed. Weeks that are final can't be edited until B.18. The live site plays no matches until B.20.
 
 Pushed to the live staging site on December 19, 2026 with Ryan's approval. Both deploys are live; signed out, the six main pages return 200, admin pages go to sign-in and the admin API returns 403. Not yet checked there with a real admin account.
+
+## Admin tools, corrections, fantasy editing and test mode, December 19, 2026
+
+Ryan picked these from a list of 36 ideas and asked for every tool whose feature already exists, with the rest on the roadmap. He also asked for a way to jump the clock to the next event, to try a whole season alone. They are steps B.18, B.19, B.21 and B.22.
+
+Decisions:
+
+- **Test seasons are separate.** They keep their own clock in `seasons.test_now`, only admins see them, and the Melee runner never gets their matches. A real season can't be jumped.
+- **New seasons stay hidden** until an admin opens them to everyone.
+- **Settings that decide what already happened lock:** the calendar once a match has locked, divisions and wildcards once the playoffs start.
+- **Corrections recalculate everything after them,** including final weeks, seeds and later rounds. A winner can't change once the next round was played with the old one.
+- **Points belong to a version.** Changing them in one season ties every other season to the version it was using.
+- **Home stages stay with the team** when a fighter leaves, and belong to nobody until an admin says whose they are. The design spec still lists this as an open question.
+- **Waiting for the runner (B.23):** costumes in the game, and letting Zelda and Sheik transform. **Voting pages** are B.24; the settings for votes work now.
+- **How we work:** every feature gets its own branch and conflicts are resolved when merging, so agents no longer avoid each other's files.
+
+Checks:
+

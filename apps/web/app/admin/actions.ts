@@ -1,10 +1,12 @@
 'use server';
 import { revalidatePath } from 'next/cache';
-import { send } from '../../lib/api';
+import { cookies } from 'next/headers';
+import { send, VIEW_COOKIE } from '../../lib/api';
 import type { EditorRules } from '../../lib/types';
 
 // The API checks that the caller is an admin and that Melee can run the result. These pass the change on and say what happened.
-export interface Result { ok?: boolean; error?: string }
+export interface Result { ok?: boolean; error?: string; id?: string }
+export type JumpTo = 'next' | 'week' | 'playoffs' | 'end';
 const id = encodeURIComponent;
 
 const REFUSED: Record<string, string> = {
@@ -22,16 +24,32 @@ const REFUSED: Record<string, string> = {
   regular_weeks_only: 'Choose a time in the regular season.', playoff_week_fixed: 'A playoff match has to stay in its own week.', same_week_only: 'The replay has to be in the same week.',
   bad_teams: 'Choose two different teams.', team_busy: 'One of those teams already has a match at that time.', not_in_bracket: 'Only teams in the bracket can play in the playoffs.',
   playoff_needs_winner: 'A playoff match needs a winner, so it can’t be cancelled. Replay it instead.',
+  bad_setting: 'One of those values is out of range.', bad_vote_times: 'Votes have to open before they close.',
+  too_many_fighters: 'Those rosters need more fighters than there are.', too_many_starters: 'There can’t be more starters than fighters on a roster.', too_many_playoff_teams: 'There can’t be more playoff teams than teams.',
+  bad_game_number: 'This match doesn’t have that many games.', bad_divisions: 'Give every conference and division a name and at least one division.', bad_division_name: 'Names use 1 to 40 characters.', division_name_taken: 'Two of those have the same name.',
+  teams_not_placed: 'Put every team in a division.', bad_nickname: 'Nicknames use up to 40 characters.', nickname_taken: 'Another fighter has that name.', bad_picture: 'The picture must be a web address that starts with https://.',
+  bad_chemistry_matches: 'Use a whole number from 0 to 100.', bad_partner: 'Choose one of this team’s fighters.', fighter_used_twice: 'A fighter can only be on one team. Reload the page and try again.',
+  bad_weeks: 'Use 1 to 30 weeks.', bad_days: 'Choose at least one day.', bad_times: 'Give every match time a different time.', bad_matches_per_week: 'Choose an even number of matches a week.',
+  schedule_does_not_fit: 'Those days and times don’t have room for every match. Add days or times, or play fewer matches a week.', bad_date: 'Choose a date.', start_in_past: 'That week has already started.',
+  season_has_started: 'The season has started, so this can’t change.', season_has_picks: 'People have already made predictions on these matches, so the schedule can’t be rebuilt.', leagues_have_drafted: 'A fantasy league has already drafted, so the number of weeks can’t change.',
+  draft_after_start: 'A fantasy draft is set for after that date. Move the draft first.', bad_season_name: 'Season names use 1 to 40 characters.', bad_preset_name: 'Preset names use 1 to 40 characters.', preset_does_not_fit: 'That preset doesn’t fit this season’s teams or fighters.',
+  nothing_to_change: 'Choose what to load.', season_not_ready: 'Finish setting the season up first.', not_yourself: 'You can’t remove or suspend yourself. Ask another admin.', bad_announcement: 'Announcements use up to 300 characters.',
+  match_is_live: 'That match is being played. Wait until it finishes.', bad_result: 'Those results don’t fit this match.', bad_score: 'That score isn’t possible in this match.', bad_stat: 'One of those stats isn’t possible.',
+  match_needs_winner: 'A match needs a winner.', match_was_played: 'That match has games, so it can’t go back to being unplayed. Replay it instead.', next_round_played: 'The next round has been played with the old result, so the winner can’t change.', bad_points: 'Points run from -100 to 100, with up to two decimals.',
+  not_a_league_match: 'Exhibitions don’t count, so they can’t be changed.', season_paused: 'The season is paused. Continue it first.', not_a_test_season: 'That only works in a test season.', already_jumping: 'It’s already jumping. Give it a moment.', no_open_league: 'There’s no league waiting for owners. Create one on the Leagues page first.',
+  event_is_stuck: 'The next event didn’t finish, so the season stopped there.', unknown_user: 'Nobody has that handle. They need to have signed in once.', owner_has_team: 'That person already has a team in this league.', last_team: 'A league needs at least one team.', bad_waiver_place: 'Choose a place in the waiver order.',
+  not_drafted_yet: 'This league hasn’t drafted yet.', bad_roster: 'Those rosters don’t fit this league.', fighter_on_two_rosters: 'Another team in this league has that fighter.', fighter_has_played: 'One of those fighters has played this week, so they can’t move until it ends.', bad_lineup: 'Those starters don’t fit this team.',
+  pick_not_made: 'That pick hasn’t been made.', roster_has_changed: 'One of those teams has changed its roster since the draft. Edit the rosters instead.',
   cannot_undo: 'That can’t be undone.', already_undone: 'That was already undone.', changed_since: 'This was changed again later. Undo the later change first.',
 };
 
 async function change(...args: Parameters<typeof send>): Promise<Result> {
-  const { error, code } = await send(...args);
+  const { error, code, data } = await send<{ id?: unknown }>(...args);
   revalidatePath('/', 'layout');
-  return error ? { error: REFUSED[code ?? ''] ?? error } : { ok: true };
+  return error ? { error: REFUSED[code ?? ''] ?? error } : { ok: true, ...(typeof data?.id === 'string' ? { id: data.id } : {}) };
 }
 
-export async function saveFighter(fighter: string, edit: { level?: number; characterId?: string; swapWith?: string }): Promise<Result> {
+export async function saveFighter(fighter: string, edit: { level?: number; characterId?: string; swapWith?: string; nickname?: string; pictureUrl?: string }): Promise<Result> {
   const { swapWith, ...rest } = edit;
   if (Object.keys(rest).length) {
     const r = await change('PATCH', `/admin/fighters/${id(fighter)}`, rest);
@@ -47,3 +65,50 @@ export const cancelMatch = async (match: string) => change('POST', `/admin/sets/
 export const replayMatch = async (match: string, scheduledAt: string) => change('POST', `/admin/sets/${id(match)}/replay`, { scheduledAt });
 export const relockMatch = async (match: string) => change('POST', `/admin/sets/${id(match)}/relock`);
 export const undoChange = async (entry: number) => change('POST', `/admin/changes/${Number(entry)}/undo`);
+
+// The whole season
+const season = (s: string) => `/admin/seasons/${id(s)}`;
+export const saveSettings = async (s: string, edit: object) => change('PATCH', `${season(s)}/settings`, edit);
+export const saveTeams = async (s: string, edit: object) => change('PATCH', `${season(s)}/teams`, edit);
+export const saveCalendar = async (s: string, edit: object) => change('PATCH', `${season(s)}/calendar`, edit);
+export const saveScoring = async (s: string, edit: object) => change('PATCH', `${season(s)}/scoring`, edit);
+export const saveDivisions = async (s: string, conferences: object[]) => change('PUT', `${season(s)}/divisions`, { conferences });
+export const newLevels = async (s: string, how: object) => change('POST', `${season(s)}/levels`, how);
+export const renameSeason = async (s: string, name: string) => change('PATCH', season(s), { name });
+export const openSeason = async (s: string) => change('POST', `${season(s)}/open`);
+export const pauseSeason = async (s: string, paused: boolean) => change('POST', `${season(s)}/pause`, { paused });
+export const createSeason = async (input: object) => change('POST', '/admin/seasons/new', input);
+export const savePreset = async (s: string, name: string) => change('POST', `${season(s)}/presets`, { name });
+export const loadPreset = async (s: string, preset: string, what: object) => change('POST', `${season(s)}/presets/${id(preset)}/load`, what);
+export const deletePreset = async (preset: string) => change('DELETE', `/admin/presets/${id(preset)}`);
+export const saveResult = async (match: string, result: object) => change('PATCH', `/admin/sets/${id(match)}/result`, result);
+
+// Test seasons
+export async function jump(s: string, to: JumpTo): Promise<Result & { done?: boolean; happened?: Array<{ at: string; text: string }> }> {
+  const { error, code, data } = await send<{ done: boolean; happened: Array<{ at: string; text: string }> }>('POST', `${season(s)}/test/jump`, { to });
+  if (error || data?.done) revalidatePath('/', 'layout');
+  return error ? { error: REFUSED[code ?? ''] ?? error } : data!;
+}
+export const fillLeagues = async (s: string) => change('POST', `${season(s)}/test/owners`);
+/** Shows one season across the whole site, to this admin only. Null goes back to the current one. */
+export async function viewSeason(s: string | null): Promise<Result> {
+  const jar = await cookies();
+  if (s) jar.set(VIEW_COOKIE, s, { httpOnly: true, sameSite: 'lax', path: '/' }); else jar.delete(VIEW_COOKIE);
+  revalidatePath('/', 'layout');
+  return { ok: true };
+}
+
+// Fantasy leagues
+export const saveLeague = async (league: string, edit: object) => change('PATCH', `/admin/leagues/${id(league)}`, edit);
+export const addLeagueTeam = async (league: string, team: object) => change('POST', `/admin/leagues/${id(league)}/teams`, team);
+export const saveLeagueTeam = async (team: string, edit: object) => change('PATCH', `/admin/fantasy-teams/${id(team)}`, edit);
+export const removeLeagueTeam = async (team: string) => change('DELETE', `/admin/fantasy-teams/${id(team)}`);
+export const saveRosters = async (league: string, rosters: Record<string, string[]>) => change('PUT', `/admin/leagues/${id(league)}/rosters`, { rosters });
+export const saveLineup = async (team: string, week: number, starters: string[]) => change('PUT', `/admin/fantasy-teams/${id(team)}/lineups/${Number(week)}`, { starters });
+export const savePick = async (pick: string, fighterId: string) => change('PATCH', `/admin/draft-picks/${id(pick)}`, { fighterId });
+export const pauseDraft = async (league: string, paused: boolean) => change('POST', `/admin/leagues/${id(league)}/draft/pause`, { paused });
+export const saveMatchup = async (matchup: string, edit: object) => change('PATCH', `/admin/matchups/${id(matchup)}`, edit);
+
+// People
+export const saveUser = async (user: string, edit: object) => change('PATCH', `/admin/users/${id(user)}`, edit);
+export const saveAnnouncement = async (edit: object) => change('PUT', '/admin/announcement', edit);

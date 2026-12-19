@@ -3,16 +3,17 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 /** Who is picking and how long they have. Counts down here and re-reads the board every few seconds. */
-export function LiveDraft({ pick, total, round, team, owner, secondsLeft }: { pick: number; total: number; round: number; team: string; owner: string; secondsLeft: number }) {
+export function LiveDraft({ pick, total, round, team, owner, secondsLeft, stopped = false }: { pick: number; total: number; round: number; team: string; owner: string; secondsLeft: number; stopped?: boolean }) {
   const router = useRouter();
   const [left, setLeft] = useState(secondsLeft);
   useEffect(() => {
     const end = Date.now() + secondsLeft * 1000;
     const show = () => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
     show();
+    if (stopped) return; // a test season's clock only moves when an admin jumps
     const t = setInterval(show, 250);
     return () => clearInterval(t);
-  }, [pick, secondsLeft]);
+  }, [pick, secondsLeft, stopped]);
   useEffect(() => {
     const t = setInterval(() => { if (document.visibilityState === 'visible') router.refresh(); }, 3000);
     return () => clearInterval(t);
