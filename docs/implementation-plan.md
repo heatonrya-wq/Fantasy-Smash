@@ -83,6 +83,7 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 | ~~B.11~~ | ~~Head-to-head~~ | Weekly matchups from the regular season schedule; scores from starters’ weekly points; fantasy standings | B.10 | Week results match the sum of starters’ set totals. **Done Dec 18, 2026** |
 | ~~B.12~~ | ~~Waivers~~ | Rolling priority; claims processed weekly after the last set and before the next lineup lock | B.11 | Priority rotates correctly over several weeks. **Done Dec 18, 2026** |
 | ~~B.13~~ | ~~Owner trades~~ | Propose, accept, 24-hour veto (majority of other owners; none in 2–3 team leagues), week-8 deadline | B.11 | Vetoed trades don’t execute; deadline enforced. **Done Dec 18, 2026** |
+| ~~B.25~~ | ~~Owner roster management~~ | Free agents, waiver claims and order, trade offers, review, history and inbox links | B.12, B.13, 1.8 | Owners can manage claims and trades on the site and see outcomes. **Done Dec 19, 2026** |
 | ~~B.14~~ | ~~Fantasy playoffs~~ | Cutoffs by league size (none / top 2 / top 3 with bye / top 4), ending before the fighter playoffs | B.11 | Correct bracket for 3-, 6-, 8- and 12-team leagues. **Done Dec 18, 2026** |
 | B.15 | Fighter and league pages | Season schedule, standings, bracket, CPU team pages, fighter pages (level, stats, game log, points), set pages with stat lines | B.3 | Every stat a fantasy owner needs is visible without leaving the app |
 

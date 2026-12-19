@@ -258,6 +258,11 @@ export function buildApp(opts: AppOptions) {
     const now = await timeOf('fantasyTeam', p(req).id);
     return tx(pool, c => fantasy.setLineup(c, u.id, p(req).id, +p(req).week, body(req).starters, now));
   });
+  app.get('/v1/leagues/:id/transactions', async req => {
+    const u = await user(req);
+    const id = p(req).id;
+    return fantasy.transactions(pool, id, u.id, await timeOf('league', id));
+  });
   app.get('/v1/leagues/:id/free-agents', async req => { await league(req, p(req).id); return q.freeAgentList(pool, p(req).id); });
   app.post('/v1/leagues/:id/waiver-claims', async req => {
     const u = await user(req);
@@ -280,7 +285,7 @@ export function buildApp(opts: AppOptions) {
     app.post(`/v1/trades/:id/${action}`, async req => {
       const u = await user(req);
       const now = await timeOf('trade', p(req).id);
-      return tx(pool, c => fantasy.respondTrade(c, u.id, p(req).id, action === 'accept', now));
+      return tx(pool, c => fantasy.respondTrade(c, u.id, p(req).id, action, now));
     });
   }
   app.post('/v1/trades/:id/veto', async req => {

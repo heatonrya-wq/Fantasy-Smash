@@ -128,7 +128,10 @@ test('trades, locks, league size and privacy', { timeout: 300_000 }, async () =>
     // Two approved CPU trades want the same fighter, and a third is turned down.
     const cpu = await many(db.pool, `select t.id, array_agg(m.fighter_id order by m.fighter_id) f from cpu_teams t join cpu_team_memberships m on m.cpu_team_id = t.id and m.to_week is null group by t.id order by t.id`);
     const propose = async (x: any, y: any, give: string, get: string, approve: boolean) => {
-      const w = await one(db.pool, 'select u.handle from user_team_shares s join users u on u.id = s.user_id where s.cpu_team_id = $1 limit 1', [x.id]);
+      // Trades can change current ownership after the weekly electorate has been fixed.
+      const w = await one(db.pool, `select u.handle from vote_windows w join vote_eligibility e on e.window_id=w.id
+        join users u on u.id=e.user_id where w.cpu_team_id=$1 and w.cadence='weekly' and w.status='open'
+        and e.shares>0 order by u.handle limit 1`, [x.id]);
       const t = await ok('POST', `/v1/cpu-teams/${x.id}/trade-proposals`, w.handle, { toTeamId: y.id, give, get });
       for (const q of [t.approval_a_question_id, t.approval_b_question_id]) {
         const option = await one(db.pool, `select id from vote_options where question_id = $1 and label = $2`, [q, approve ? 'Approve' : 'Reject']);

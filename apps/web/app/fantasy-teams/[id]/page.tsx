@@ -22,7 +22,7 @@ export default async function FantasyTeamPage({ params }: Props) {
   return (
     <div className="page">
       <Link className="back" href={`/leagues/${league.id}`}>‹ {league.name}</Link>
-      <PageHead title={team.name}><span className="small muted">{team.handle} · week {team.week}: {pts(team.weekPoints)} points</span></PageHead>
+      <PageHead title={team.name}>{mine && <Link className="pill" href={`/leagues/${league.id}/roster`}>Manage roster</Link>}<span className="small muted">{team.handle} · week {team.week}: {pts(team.weekPoints)} points</span></PageHead>
       {mine ? (<>
         <p className="small muted">Choose {league.starters} starters. A fighter locks when their first set of the week starts.</p>
         <LineupForm key={team.week} teamId={team.id} week={team.week} starters={league.starters} rows={roster.map(r => {

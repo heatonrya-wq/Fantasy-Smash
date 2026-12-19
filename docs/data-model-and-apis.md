@@ -834,11 +834,12 @@ All routes are under `/v1`, return JSON and use the auth provider’s session to
 | Draft | `PUT /fantasy-teams/{id}/draft-queue` | Ranked autopick queue |
 | Rosters | `GET /fantasy-teams/{id}` | Roster, lineup, record, waiver priority |
 | Lineups | `PUT /fantasy-teams/{id}/lineups/{week}` | Set starters; locked fighters can’t move |
+| Roster | `GET /leagues/{id}/transactions` | Members only. League clock, trade deadline, veto hours, priority order, rosters, own claims and league awards, own offers and reviewed trades. Returns veto counts and whether the caller voted. |
 | Waivers | `GET /leagues/{id}/free-agents` | Unrostered fighters |
 | Waivers | `POST /leagues/{id}/waiver-claims`, `DELETE /waiver-claims/{id}` | Submit or cancel a claim |
 | Trades | `POST /leagues/{id}/trades` | Propose a fighter trade |
-| Trades | `POST /trades/{id}/accept`, `/reject`, `/cancel` | Respond |
-| Trades | `POST /trades/{id}/veto` | Veto vote during the 24-hour window |
+| Trades | `POST /trades/{id}/accept`, `/reject`, `/cancel` | Recipient accepts or rejects. Sender cancels. |
+| Trades | `POST /trades/{id}/veto` | Uninvolved owners vote during the configured window (default 24 hours) |
 | Competition | `GET /leagues/{id}/matchups?week=` | Head-to-head scores, live during the week |
 | Competition | `GET /leagues/{id}/standings` | Fantasy standings and playoff picture |
 | Social | `GET /leagues/{id}/messages`, `POST /leagues/{id}/messages` | Latest 200 messages, newest first. Public leagues allow public reads. Private reads and all posts require membership. Send `{body}` with 1 to 1000 characters. Only system events generate announcements. |

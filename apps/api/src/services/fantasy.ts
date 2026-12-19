@@ -350,24 +350,57 @@ export async function scheduleFantasyPlayoffs(db: Db, leagueId: string, finished
   return created;
 }
 
+// Keep the board and settlement on the same priority rules.
+async function waiverOrder(db: Db, leagueId: string, regularWeeks: number, standings: boolean) {
+  if (standings) return (await fantasyStandingsRows(db, leagueId, regularWeeks)).reverse();
+  return many<{ id: string }>(db, 'select id from fantasy_teams where league_id=$1 order by waiver_priority, id', [leagueId]);
+}
+
+export async function transactions(db: Db, leagueId: string, userId: string, now: Date) {
+  const mine = await maybe(db, 'select id from fantasy_teams where league_id=$1 and user_id=$2', [leagueId, userId]);
+  if (!mine) throw new HttpError(403, 'members_only');
+  const l = await one(db, `select l.*, s.config from leagues l join seasons s on s.id=l.season_id where l.id=$1`, [leagueId]);
+  const week = (await currentWeek(db, l.season_id, now)).week_number;
+  const order = setting(l.config, 'fantasy.waiverOrder');
+  const priority = await waiverOrder(db, leagueId, l.regular_weeks, order === 'standings');
+  const teams = await many(db, `select t.id,t.name, array(select fighter_id from roster_entries r
+    where r.fantasy_team_id=t.id and r.released_at is null order by r.acquired_at,r.fighter_id) roster
+    from fantasy_teams t where t.league_id=$1 order by t.name`, [leagueId]);
+  const claims = await many(db, `select id,fantasy_team_id,add_fighter_id,drop_fighter_id,week_number,status,created_at,processed_at
+    from waiver_claims where league_id=$1 and (fantasy_team_id=$2 or status='won') order by created_at,id`, [leagueId,mine.id]);
+  const trades = await many(db, `select o.*,
+    array(select fighter_id from owner_trade_items where trade_id=o.id and from_team_id=o.proposer_id order by fighter_id) give,
+    array(select fighter_id from owner_trade_items where trade_id=o.id and from_team_id=o.counterparty_id order by fighter_id) receive,
+    (select count(*)::int from owner_trade_vetoes where trade_id=o.id) vetoes,
+    exists(select 1 from owner_trade_vetoes where trade_id=o.id and fantasy_team_id=$2) voted
+    from owner_trades o where league_id=$1 and (status in ('accepted','completed','vetoed','expired')
+      or proposer_id=$2 or counterparty_id=$2) order by proposed_at desc,id`, [leagueId,mine.id]);
+  return { mine: mine.id, now, week, order, priority: priority.map(t => t.id), teams, claims, trades,
+    deadline: l.trade_deadline_week, vetoHours: l.trade_veto ? setting(l.config, 'fantasy.vetoHours') : 0 };
+}
+
 // Waivers ---------------------------------------------------------------------
 
 export async function claimWaiver(db: Db, userId: string, teamId: string, add: string, drop: string | null, week: number) {
   const t = await one(db, 'select * from fantasy_teams where id = $1', [teamId]);
   if (t.user_id !== userId) throw new HttpError(403, 'not_your_team');
+  const l = await one(db, 'select status, roster_size from leagues where id=$1 for update', [t.league_id]);
+  if (!['active','playoffs'].includes(l.status)) throw new HttpError(409, 'rosters_closed');
+  if (!drop && (await roster(db, teamId)).length >= l.roster_size) throw new HttpError(400, 'choose_drop');
   const fa = await freeAgents(db, t.league_id);
   if (!fa.some(f => f.id === add)) throw new HttpError(409, 'not_a_free_agent');
+  if (await maybe(db, `select 1 from waiver_claims where fantasy_team_id=$1 and add_fighter_id=$2 and status='pending'`, [teamId,add]))
+    throw new HttpError(409, 'claim_pending');
   if (drop && !(await roster(db, teamId)).some(r => r.fighter_id === drop)) throw new HttpError(400, 'drop_not_on_roster');
   return one(db, `insert into waiver_claims (league_id, fantasy_team_id, add_fighter_id, drop_fighter_id, week_number, status) values ($1,$2,$3,$4,$5,'pending') returning *`,
     [t.league_id, teamId, add, drop, week]);
 }
 
 export async function runWaivers(db: Db, leagueId: string, now: Date) {
-  const l = await one(db, 'select * from leagues where id = $1', [leagueId]);
+  const l = await one(db, 'select * from leagues where id = $1 for update', [leagueId]);
   const { config } = await one(db, 'select config from seasons where id = $1', [l.season_id]);
-  let teams: Array<{ id: string }> = await many(db, 'select id from fantasy_teams where league_id = $1 order by waiver_priority', [leagueId]);
-  if (setting(config, 'fantasy.waiverOrder') === 'standings') teams = (await fantasyStandingsRows(db, leagueId, l.regular_weeks)).reverse();
-  const claims = await many(db, `select * from waiver_claims where league_id = $1 and status = 'pending' order by created_at`, [leagueId]);
+  const teams = await waiverOrder(db, leagueId, l.regular_weeks, setting(config, 'fantasy.waiverOrder') === 'standings');
+  const claims = await many(db, `select * from waiver_claims where league_id = $1 and status = 'pending' order by created_at,id for update`, [leagueId]);
   if (!claims.length) return { processed: 0 };
   const rosters = new Map<string, Set<string>>();
   for (const t of teams) rosters.set(t.id, new Set((await roster(db, t.id)).map(r => r.fighter_id)));
@@ -388,12 +421,14 @@ export async function runWaivers(db: Db, leagueId: string, now: Date) {
 // Owner trades -----------------------------------------------------------------
 
 export async function proposeTrade(db: Db, userId: string, input: { fromTeamId: string; toTeamId: string; give: string[]; get: string[] }, week: number, now: Date) {
-  const from = await one(db, 'select t.*, l.trade_deadline_week from fantasy_teams t join leagues l on l.id = t.league_id where t.id = $1', [input.fromTeamId]);
+  const from = await one(db, 'select t.*, l.trade_deadline_week, l.status from fantasy_teams t join leagues l on l.id = t.league_id where t.id = $1', [input.fromTeamId]);
   if (from.user_id !== userId) throw new HttpError(403, 'not_your_team');
+  if (!['active','playoffs'].includes(from.status)) throw new HttpError(409, 'rosters_closed');
   if (week > from.trade_deadline_week) throw new HttpError(409, 'trade_deadline_passed');
   const to = await one(db, 'select * from fantasy_teams where id = $1', [input.toTeamId]);
   if (to.league_id !== from.league_id || to.id === from.id) throw new HttpError(400, 'bad_counterparty');
-  if (!input.give.length || !input.get.length) throw new HttpError(400, 'empty_trade');
+  if (!Array.isArray(input.give) || !Array.isArray(input.get) || !input.give.length || !input.get.length) throw new HttpError(400, 'empty_trade');
+  if ([input.give,input.get].some(ids => new Set(ids).size !== ids.length)) throw new HttpError(400, 'duplicate_fighter');
   if (input.give.length !== input.get.length) throw new HttpError(400, 'uneven_trade', 'rosters are fixed size: trade the same number of fighters each way');
   const fr = (await roster(db, from.id)).map(r => r.fighter_id), tr = (await roster(db, to.id)).map(r => r.fighter_id);
   if (!input.give.every(f => fr.includes(f)) || !input.get.every(f => tr.includes(f))) throw new HttpError(400, 'not_on_roster');
@@ -404,16 +439,18 @@ export async function proposeTrade(db: Db, userId: string, input: { fromTeamId: 
   return trade;
 }
 
-export async function respondTrade(db: Db, userId: string, tradeId: string, accept: boolean, now: Date) {
-  const t = await one(db, `select o.*, c.user_id counter_user, p.user_id proposer_user, l.trade_veto, l.trade_deadline_week, l.season_id, s.config from owner_trades o
-    join fantasy_teams c on c.id = o.counterparty_id join fantasy_teams p on p.id = o.proposer_id join leagues l on l.id = o.league_id join seasons s on s.id = l.season_id where o.id = $1`, [tradeId]);
+export async function respondTrade(db: Db, userId: string, tradeId: string, action: 'accept' | 'reject' | 'cancel', now: Date) {
+  const t = await one(db, `select o.*, c.user_id counter_user, p.user_id proposer_user, l.trade_veto, l.trade_deadline_week, l.status league_status, l.season_id, s.config from owner_trades o
+    join fantasy_teams c on c.id = o.counterparty_id join fantasy_teams p on p.id = o.proposer_id join leagues l on l.id = o.league_id join seasons s on s.id = l.season_id where o.id = $1 for update of o`, [tradeId]);
   if (t.status !== 'proposed') throw new HttpError(409, 'not_pending');
-  if (!accept && t.proposer_user === userId) {
+  if (action === 'cancel') {
+    if (t.proposer_user !== userId) throw new HttpError(403, 'not_your_trade');
     await db.query(`update owner_trades set status = 'cancelled' where id = $1`, [tradeId]);
     return { status: 'cancelled' };
   }
   if (t.counter_user !== userId) throw new HttpError(403, 'not_your_trade');
-  if (!accept) { await db.query(`update owner_trades set status = 'rejected' where id = $1`, [tradeId]); return { status: 'rejected' }; }
+  if (action === 'reject') { await db.query(`update owner_trades set status = 'rejected' where id = $1`, [tradeId]); return { status: 'rejected' }; }
+  if (!['active','playoffs'].includes(t.league_status)) throw new HttpError(409, 'rosters_closed');
   if ((await currentWeek(db, t.season_id, now)).week_number > t.trade_deadline_week) throw new HttpError(409, 'trade_deadline_passed');
   const vetoHours = t.trade_veto ? setting(t.config, 'fantasy.vetoHours') : 0;
   const deadline = new Date(now.getTime() + vetoHours * 3600 * 1000);
@@ -423,8 +460,8 @@ export async function respondTrade(db: Db, userId: string, tradeId: string, acce
 }
 
 export async function vetoTrade(db: Db, userId: string, tradeId: string, now: Date) {
-  const t = await one(db, 'select * from owner_trades where id = $1', [tradeId]);
-  if (t.status !== 'accepted' || now > t.veto_deadline) throw new HttpError(409, 'veto_closed');
+  const t = await one(db, 'select * from owner_trades where id = $1 for update', [tradeId]);
+  if (t.status !== 'accepted' || now >= t.veto_deadline) throw new HttpError(409, 'veto_closed');
   const mine = await maybe(db, 'select id from fantasy_teams where league_id = $1 and user_id = $2', [t.league_id, userId]);
   if (!mine || mine.id === t.proposer_id || mine.id === t.counterparty_id) throw new HttpError(403, 'cannot_veto');
   await db.query('insert into owner_trade_vetoes (trade_id, fantasy_team_id, cast_at) values ($1,$2,$3) on conflict do nothing', [tradeId, mine.id, now]);
@@ -447,7 +484,7 @@ async function anyLocked(db: Db, seasonId: string, fighterIds: string[], now: Da
  */
 export async function completeTrade(db: Db, tradeId: string, now: Date) {
   const t = await one(db, `select o.*, (select count(*)::int from fantasy_teams where league_id = o.league_id) teams, l.trade_veto, l.season_id
-    from owner_trades o join leagues l on l.id = o.league_id where o.id = $1`, [tradeId]);
+    from owner_trades o join leagues l on l.id = o.league_id where o.id = $1 for update of o`, [tradeId]);
   if (t.status !== 'accepted') return { status: t.status };
   const { v } = await one(db, 'select count(*)::int v from owner_trade_vetoes where trade_id = $1', [tradeId]);
   if (tradeVetoed(t.teams, v, t.trade_veto)) {

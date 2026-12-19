@@ -1,0 +1,15 @@
+.moves{max-width:860px;margin-inline:auto;overflow-wrap:anywhere}
+.moves article{margin:9px 0}
+.moves .move-row,.moves fieldset label{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.moves .move-row>:last-child,.moves fieldset span{margin-left:auto}
+.moves .claim{padding-top:14px;margin-top:12px;border-top:1px solid var(--line)}
+.moves .swap{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.moves fieldset{margin:0}
+.moves legend,.moves [role=status]{color:var(--gold);font-weight:bold}
+.moves fieldset label,.moves li{padding:9px 0;border-bottom:1px solid var(--line)}
+.moves fieldset label{cursor:pointer}
+.moves fieldset label:has(:checked){color:var(--gold)}
+.moves input{accent-color:var(--gold);width:18px;height:18px}
+.moves select{max-width:100%}
+.moves [role=alert]{color:#ffb8b8}
+@media(max-width:620px){.moves .swap{grid-template-columns:1fr}.moves .seg button{flex:1 1 40%}.moves .move-row{gap:8px}}

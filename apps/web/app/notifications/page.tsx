@@ -37,6 +37,8 @@ export default async function Inbox() {
           <time dateTime={created_at}>{etDay(created_at)} · {etTime(created_at)}</time>
         </div>
         <p>{vote ? `Voting opened for ${data.team}.` : <>{data.handle && <b>@{data.handle} </b>}{data.body}</>}</p>
+        {(kind === 'waiver' || kind === 'announcement') && data.leagueId &&
+          <Link className="pill" href={`/leagues/${data.leagueId}/roster`}>Manage roster</Link>}
         {!read_at && <MarkRead mark={mark} ids={[id]} />}
       </article>;
     })}
