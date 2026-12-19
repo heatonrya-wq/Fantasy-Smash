@@ -128,6 +128,12 @@ No transformations in the 24 finished season and batch games with Zelda or Sheik
 
 The first season test was dropped at 15 of 78 sets with Ryan's approval, because it ran without working handicaps, themed stages or team-only items. Its files are kept. The new one is in `.runner-local/season-2`, with its code frozen in `.runner-local/season2-src` and database `season_2`. Resume it with `bash .runner-local/season-2/run.sh`. It uses the one-step home boost, which early results suggest is too strong, so do not read its standings as balanced.
 
+**Finished December 19, 2026.** All 78 sets (178 games) played, with no setting mismatches and no duplicate games. The only failed game was the deliberate crash test. The runner log ends with a connection error because the season server closes first; this is harmless.
+
+- **Home advantage is far too strong:** the home team won 145 of 178 games (81%) and 71 of 78 sets (91%). The target is about 58%. This includes the one-step home boost, themed stages and any advantage from ports 1 and 2, so it does not isolate the boost.
+- **Home boost alone:** the paired `handicap:1` test stood at 77% +/- 13 points after 31 of 60 games. Results are in `.runner-local/batches/home-step`. Whole handicap steps look too coarse, so the next idea is to set a smaller knockback ratio directly. Chemistry uses the same steps and needs the same review.
+- **Transform block:** no transformations in this season's 53 games with Zelda or Sheik. With the earlier season and batch games, that is 75 games.
+
 ## Step 0.3 parser check on real doubles, December 18, 2026
 
 Checked the parser against 20 finished four-CPU replays from the runner (207 stocks lost, 29 team-kills, 7 self-destructs): 18 doubles matches and the two early free-for-alls. `tools/runner/raw_stats.py` works out the same stats from the raw replay bytes and shares no code with the parser. `compare_stats.py` compares the two. Every KO, assist, self-destruct, team-kill and item KO agrees. Damage agrees within 3% per fighter per game. An assistant also reviewed the evidence for the self-destructs, item KOs and spikes; **Ryan has not yet hand-checked any replays**.
