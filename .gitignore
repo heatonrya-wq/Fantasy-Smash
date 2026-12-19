@@ -9,4 +9,10 @@ apps/api/test/fixtures/*.slp
 
 # Publishing checkout has its own repository
 .sites-publish/
+
+# Local Worker builds and preview bindings
+apps/web/dist/
+apps/web/.vinext/
+apps/web/.wrangler/
+apps/web/.dev.vars*
 __pycache__/
