@@ -12,7 +12,7 @@ from collections import defaultdict
 SD_WINDOW = 600
 
 
-def read(path):
+def read(path, followers=None):
     data = open(path, 'rb').read()
     raw_length = int.from_bytes(data[11:15], 'big') or len(data)
     at, end = 15, min(len(data), 15 + raw_length)
@@ -31,9 +31,16 @@ def read(path):
         elif kind == 0x38 and not event[6]:  # post-frame, leaders only
             frame = struct.unpack('>i', event[1:5])[0]
             frames[frame][event[5]] = {
+                'hitlag': struct.unpack_from('>f', event, 0x49)[0],
+                'attack_y': struct.unpack_from('>f', event, 0x41)[0],
                 'action': struct.unpack('>H', event[8:10])[0], 'percent': struct.unpack('>f', event[0x16:0x1A])[0], 'last_by': event[0x20],
                 'stocks': event[0x21], 'hit_by': struct.unpack('>H', event[0x51:0x53])[0], 'instance': struct.unpack('>H', event[0x53:0x55])[0],
                 'x': struct.unpack('>f', event[0xA:0xE])[0], 'y': struct.unpack('>f', event[0xE:0x12])[0]}
+        elif kind == 0x38 and followers is not None:
+            # Nana contributes attacks to the leader's port, never extra stocks.
+            frame = struct.unpack_from('>i', event, 1)[0]
+            followers[frame].append((event[5], struct.unpack_from('>H', event, 0x53)[0],
+                                     struct.unpack_from('>H', event, 8)[0]))
         elif kind == 0x3B:
             frame = struct.unpack('>i', event[1:5])[0]
             items[frame].append({'type': struct.unpack('>H', event[5:7])[0], 'owner': struct.unpack('>b', event[0x2A:0x2B])[0],
@@ -45,10 +52,10 @@ def read(path):
 
 
 def analyse(path):
-    start, frames, items, ending = read(path)
+    followers = defaultdict(list)
+    start, frames, items, ending = read(path, followers)
     players = [i for i in range(4) if start[5 + 0x60 + 0x24 * i + 1] != 3]
     team = {i: start[5 + 0x60 + 0x24 * i + 9] if start[5 + 8] else i for i in players}
-    last_tick = {}
     swings = {}  # instance ID -> the attacker's action
     owner_of = {}  # instance ID -> ('player', port) or ('item', type, owner)
     before, hits, deaths, damage = {}, defaultdict(list), [], []
@@ -57,6 +64,10 @@ def analyse(path):
             if post['instance']:
                 owner_of[post['instance']] = ('player', port)
                 swings[post['instance']] = post['action']
+        for port, instance, action in followers.get(frame, []):
+            if instance:
+                owner_of[instance] = ('player', port)
+                swings[instance] = action
         for item in items[frame]:
             if item['instance']:
                 owner_of[item['instance']] = ('item', item['type'], item['owner'])
@@ -68,12 +79,13 @@ def analyse(path):
             launched = old and post['hit_by'] not in (0, old['hit_by']) and 75 <= post['action'] <= 91
             if old and (post['percent'] > old['percent'] + 0.001 or launched):
                 source = owner_of.get(post['hit_by'])
-                # Off-screen damage is exactly 1%, once a second, with no new hit.
-                fresh = post['hit_by'] != old['hit_by']
-                gap = frame - last_tick.get(port, -999)
-                last_tick[port] = frame
-                lingering = not fresh and abs(post['percent'] - old['percent'] - 1) < 0.01 and gap >= 30
+                # Also seen at 24-frame intervals on stage. A new instance
+                # or hitlag distinguishes a direct hit from ticking damage.
+                tick = abs(post['percent'] - old['percent'] - 1) < 0.01
+                pummel = post['action'] in (225, 228)
+                lingering = tick and not pummel and post['hit_by'] == old['hit_by'] and not post['hitlag']
                 hit = {'frame': frame, 'victim': port, 'amount': max(0, post['percent'] - old['percent']), 'last_by': post['last_by'],
+                       'attack_y': post['attack_y'], 'action': post['action'],
                        'lingering': lingering, 'source': source,
                        'swing': bool(source and source[0] == 'player' and 120 <= swings.get(post['hit_by'], 0) <= 143)}
                 hits[port].append(hit)
@@ -92,7 +104,7 @@ def lines(path):
     """Stat lines worked out independently: the instance ID first, then the last-hit-by field."""
     game = analyse(path)
     team = game['team']
-    stats = {port: {'kos': 0, 'ko_assists': 0, 'stocks_lost': 0, 'sds': 0, 'team_kills': 0, 'item_kos': 0, 'damage_dealt': 0.0,
+    stats = {port: {'kos': 0, 'ko_assists': 0, 'stocks_lost': 0, 'sds': 0, 'team_kills': 0, 'spike_kos': 0, 'item_kos': 0, 'damage_dealt': 0.0,
                     'damage_to_partner': 0.0, 'stocks_remaining': game['stocks'].get(port, 0)} for port in game['players']}
 
     def attacker(hit):
@@ -110,15 +122,25 @@ def lines(path):
         victim = death['victim']
         stats[victim]['stocks_lost'] += 1
         credited = [(attacker(hit), hit) for hit in death['hits'] if attacker(hit) is not None]
-        if not credited or death['frame'] - credited[-1][1]['frame'] > SD_WINDOW:
+        # Read the game's KO owner directly at stock loss. Throws can leave
+        # this field empty, so check the prior grab's instance in that case.
+        killer = death['last_by']
+        if killer not in team and credited:
+            by, grab = credited[-1]
+            action = grab['action']
+            if (223 <= action <= 232 or 239 <= action <= 243 or 266 <= action <= 292 or 302 <= action <= 305) and death['frame'] - grab['frame'] <= SD_WINDOW:
+                killer = by
+        if killer not in team or killer == victim:
             stats[victim]['sds'] += 1
             continue
-        killer, last = credited[-1]
         if team[killer] == team[victim]:
             stats[killer]['team_kills'] += 1
             continue
         stats[killer]['kos'] += 1
-        source = last['source']
+        last = next((hit for by, hit in reversed(credited) if by == killer), None)
+        if last and death['action'] == 0 and death['frame'] - last['frame'] <= 60 and last['attack_y'] < 0:
+            stats[killer]['spike_kos'] += 1
+        source = last and last['source']
         stats[killer]['item_kos'] += bool(source and (source[0] == 'item' and (source[1] < 42 or 160 < source[1] < 208) or last['swing']))
         for helper in {by for by, hit in credited if hit['amount']} - {killer}:
             stats[helper]['ko_assists'] += team[helper] != team[victim]

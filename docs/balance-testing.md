@@ -37,3 +37,7 @@ Ryan asked for nightly runs on December 19, 2026. The Windows scheduled task **F
 `batch.py stats` reports settings, fighters, items, levels, stages, partners and fighters by stage, each with a margin of error. Partner and stage results are wins beyond what the fighters, levels, items and boosts already predict.
 
 At about 480 games a night, the 325 partner pairs get about 3 games each and the 754 fighter and stage pairs get about 2.5 each. At 100 games a pair the margin is still about 10 points, so expect broad fighter, item and level results within days, and reliable pairs after about a month (partners) to six weeks (stages).
+
+## Head-to-head records
+
+Run `python tools/runner/batch.py matchups .runner-local/nightly/2026-12-19` from the project root with the runner environment. Supply additional batch folders to combine nights. Add `--min-games 5` to hide matchups played fewer than five times. Each row groups the same two doubles rosters even when players switch ports or teams switch sides. The record and win percentage read from the first roster's perspective. These are raw game outcomes across all settings. Use the paired experiments to estimate the effect of a single setting.
