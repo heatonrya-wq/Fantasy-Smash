@@ -2,7 +2,7 @@
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { AUTH_ON, sessionToken } from './auth';
-import type { BracketSlot, Draft, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, Standing, Team } from './types';
+import type { BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, Standing, Team } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -23,9 +23,10 @@ const get = cache(async (path: string): Promise<unknown> => {
 const need = async <T>(path: string) => ((await get(path)) ?? notFound()) as T;
 const id = encodeURIComponent;
 
+export const getSeasons = async () => (await get('/v1/seasons')) as SeasonListing[];
 /** The newest season that has been set up, or null when there is none. */
 export const currentSeason = cache(async (): Promise<Season | null> => {
-  const list = (await get('/v1/seasons')) as SeasonListing[];
+  const list = await getSeasons();
   const s = list.find(x => x.phase !== 'setup');
   return s ? need<Season>(`/v1/seasons/${s.id}`) : null;
 });
@@ -46,6 +47,10 @@ export const getMatchups = (league: string, week: number) => need<Matchup[]>(`/v
 /** Null until the draft has started. */
 export const getDraft = (league: string) => get(`/v1/leagues/${id(league)}/draft`) as Promise<Draft | null>;
 export const getFantasyTeam = (team: string) => need<FantasyTeam>(`/v1/fantasy-teams/${id(team)}`);
+
+/** For admins only. */
+export const getEditor = (season: string) => need<Editor>(`/admin/seasons/${id(season)}/editor`);
+export const getChanges = (season: string) => need<LeagueChange[]>(`/admin/seasons/${id(season)}/changes`);
 
 /** The signed-in user, or why there isn't one. */
 export const getMe = cache(async (): Promise<Me | 'signed-out' | 'unverified' | 'suspended'> => {
@@ -81,12 +86,12 @@ const REFUSED: Record<string, string> = {
 };
 
 /** Makes a change as the signed-in user. `error` is a message to show when it was refused. */
-export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown): Promise<{ data?: T; error?: string }> {
+export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown): Promise<{ data?: T; error?: string; code?: string }> {
   try {
     const r = await call(path, { method, ...(change === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) }) });
     const data = await r.json().catch(() => ({}));
     if (r.ok) return { data };
-    return { error: REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.' };
+    return { error: REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.', code: data.error };
   } catch {
     return { error: 'The league server didn’t answer. Try again.' };
   }

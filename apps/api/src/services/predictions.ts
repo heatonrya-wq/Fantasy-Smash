@@ -50,6 +50,15 @@ export async function settleSet(db: Db, setId: string) {
   return open.length;
 }
 
+/** Returns every open stake on a set whose teams changed. The predictions go too, so people can pick again. */
+export async function refundPredictions(db: Db, setId: string) {
+  const open = await many(db, `delete from predictions p using sets s where p.set_id = $1 and p.status = 'open' and s.id = p.set_id returning p.*, s.season_id`, [setId]);
+  for (const p of open) {
+    await db.query('update prediction_balances set balance = balance + $3 where user_id = $1 and season_id = $2', [p.user_id, p.season_id, p.stake]);
+    await db.query(`insert into prediction_ledger (user_id, season_id, delta, reason, ref_id) values ($1,$2,$3,'refund',$4)`, [p.user_id, p.season_id, p.stake, p.id]);
+  }
+}
+
 export async function leaderboard(db: Db, seasonId: string, limit = 50) {
   return many(db, `select u.handle, b.balance from prediction_balances b join users u on u.id = b.user_id where b.season_id = $1 order by b.balance desc, u.handle limit $2`, [seasonId, limit]);
 }

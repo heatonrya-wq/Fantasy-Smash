@@ -18,8 +18,9 @@ export async function teamChemistry(db: Db, teamId: string, week: number, cfg: S
   const formed = Math.max(...mem.map(m => m.from_week));
   const newPair = mem.some(m => m.from_week === formed && m.joined_via !== 'initial');
   const { n } = await one(db, `select count(*)::int n from sets s join season_weeks w on w.id = s.week_id
+    join set_locked_settings l on l.set_id = s.id and (l.home_fighters @> $4::jsonb or l.away_fighters @> $4::jsonb)
     where (s.home_team_id = $1 or s.away_team_id = $1) and s.status = 'complete' and w.week_number >= $2 and w.week_number <= $3`,
-    [teamId, formed, week]);
+    [teamId, formed, week, JSON.stringify(mem.map(m => m.fighter_id))]);
   return mem.map(m => ({ fighterId: m.fighter_id, level: m.level, ...chemistry(n, newPair, m.level, cfg.chemistry) }));
 }
 
@@ -36,6 +37,8 @@ export const gameHandicap = (locked: number, isHost: boolean, homeHandicap: numb
 
 /** Lock a set's settings at the countdown. Applies closed game-day vote results (bans, protects, item frequency). */
 export async function lockSettings(db: Db, setId: string, now: Date) {
+  // Waits for an admin edit that is being saved, so a match never locks on half of it.
+  await db.query('select 1 from seasons where id = (select season_id from sets where id = $1) for share', [setId]);
   const s = await setWithWeek(db, setId);
   if (!['scheduled', 'voting'].includes(s.status)) throw new HttpError(409, 'already_locked');
   const cfg: SeasonConfig = s.config;
@@ -70,10 +73,13 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const mods = Object.fromEntries([...home, ...away].map(f => [f.fighterId, {
     level: f.level, effectiveLevel: f.effectiveLevel, handicap: cfg.baseHandicap + f.handicapMod, chemistry: f.state,
   }]));
+  const rules = { stocks: cfg.stocks, timerMinutes: cfg.timerMinutes, teamAttack: cfg.teamAttack };
+  const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
+    [Object.keys(mods)])).map(f => [f.id, { slug: f.slug, internalId: f.internal_id }]));
   const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters,
-    item_owners, home_handicap) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
+    item_owners, home_handicap, rules, characters) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *`,
     [setId, now, { games }, JSON.stringify(items), frequency, mods, randomInt(0, 600),
-      JSON.stringify(home.map(f => f.fighterId)), JSON.stringify(away.map(f => f.fighterId)), itemOwners, cfg.homeHandicap ?? 0]);
+      JSON.stringify(home.map(f => f.fighterId)), JSON.stringify(away.map(f => f.fighterId)), itemOwners, cfg.homeHandicap ?? 0, rules, characters]);
   await db.query(`update sets set status = 'locked' where id = $1`, [setId]);
   await db.query(`update vote_windows set status = 'applied' where set_id = $1 and status = 'closed'`, [setId]);
   return row;
@@ -242,6 +248,11 @@ export async function createPlayoffRound(db: Db, seasonId: string, round: number
 
 export async function oddsForSet(db: Db, setId: string) {
   const s = await setWithWeek(db, setId);
+  const ls = await maybe(db, 'select fighter_mods, home_fighters, away_fighters from set_locked_settings where set_id = $1', [setId]);
+  if (ls) {
+    const levels = (side: string[]) => side.map(f => ls.fighter_mods[f].effectiveLevel);
+    return setOdds(levels(ls.home_fighters), levels(ls.away_fighters), s.best_of);
+  }
   const week = s.week_number ?? 1;
   const h = await teamChemistry(db, s.home_team_id, week, s.config);
   const a = await teamChemistry(db, s.away_team_id, week, s.config);

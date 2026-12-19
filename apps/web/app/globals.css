@@ -236,3 +236,11 @@ summary{cursor:pointer;padding:12px 2px;font-weight:bold;color:var(--gold)}
 .acts button{padding:5px 10px;font-size:14px}
 .lineup{justify-content:space-between;margin:12px 0}
 input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#ffbd23}
+.admin td select{width:100%;max-width:230px}
+.admin td .small{display:block}
+.admin .match{margin:10px 0}
+.profile fieldset{display:grid;gap:8px;border:1px solid #485785;padding:10px 12px 12px;margin:0;min-width:0}
+.profile legend{font-weight:bold;padding:0 6px}
+.profile .check{display:flex;align-items:center;gap:10px}
+.profile input[type=color]{padding:3px;height:42px;width:80px}
+.teamhead h1 img{vertical-align:middle;margin-right:12px;object-fit:contain}

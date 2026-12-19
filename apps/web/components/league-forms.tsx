@@ -1,27 +1,20 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
 import { createLeague, joinLeague, removeTeam, startDraft, updateLeague, type Result } from '../app/leagues/actions';
+import { LocalTime } from './local-time';
 import { useForm } from './use-form';
 
 const Status = ({ state, done }: { state: Result; done?: string }) => <p role="status" className={state.error ? 'bad' : ''}>{state.error ?? (state.ok ? done : '')}</p>;
 
-/** A time in the visitor's own time zone, sent as an exact moment. */
 function DraftTime({ value }: { value?: string | null }) {
-  const [local, setLocal] = useState('');
-  // The server doesn't know the visitor's time zone, so the stored time is filled in here.
-  useEffect(() => {
-    if (!value) return setLocal('');
-    const d = new Date(value);
-    setLocal(new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16));
-  }, [value]);
-  const at = local ? new Date(local) : null;
-  return (
-    <label>Draft time (your time zone, optional)
-      <input type="datetime-local" value={local} onChange={e => setLocal(e.target.value)} />
-      <input type="hidden" name="draftAt" value={at && !Number.isNaN(at.getTime()) ? at.toISOString() : ''} />
+  const [at, setAt] = useState(value ?? '');
+  useEffect(() => setAt(value ?? ''), [value]);
+  return (<>
+    <LocalTime label="Draft time (your time zone, optional)" value={at} onChange={setAt}>
       <span className="small muted">The draft starts by itself then. The commissioner can also start it at any time.</span>
-    </label>
-  );
+    </LocalTime>
+    <input type="hidden" name="draftAt" value={at} />
+  </>);
 }
 
 function LeagueFields({ name, visibility = 'private', maxTeams = 6, draftAt }: { name?: string; visibility?: string; maxTeams?: number; draftAt?: string | null }) {

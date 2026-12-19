@@ -214,8 +214,11 @@ export async function lockedFighters(db: Db, seasonId: string, week: number, now
   const rows = await many(db, `select m.fighter_id, min(s.scheduled_at) first_set, bool_or(s.status <> 'scheduled' and s.status <> 'voting') started
     from sets s join season_weeks w on w.id = s.week_id
     join cpu_team_memberships m on m.cpu_team_id in (s.home_team_id, s.away_team_id) and m.from_week <= w.week_number and (m.to_week is null or m.to_week >= w.week_number)
-    where s.season_id = $1 and w.week_number = $2 group by m.fighter_id`, [seasonId, week]);
-  return new Set(rows.filter(r => r.started || r.first_set <= now).map(r => r.fighter_id));
+    where s.season_id = $1 and w.week_number = $2 and s.status <> 'void' group by m.fighter_id`, [seasonId, week]);
+  // A fighter an admin moved after their match locked is still locked for the week.
+  const played = await many(db, `select distinct jsonb_array_elements_text(l.home_fighters || l.away_fighters) fighter_id from set_locked_settings l join sets s on s.id = l.set_id
+    join season_weeks w on w.id = s.week_id where s.season_id = $1 and w.week_number = $2 and s.status <> 'void'`, [seasonId, week]);
+  return new Set([...rows.filter(r => r.started || r.first_set <= now), ...played].map(r => r.fighter_id));
 }
 
 export async function roster(db: Db, teamId: string) {

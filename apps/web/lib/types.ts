@@ -29,7 +29,7 @@ export interface Team {
   homePool: Array<{ id: string; name: string; has_hazards: boolean; source_fighter_id: string | null }>;
   items: Array<{ id: string; name: string }>;
   rivals: Array<{ rival_team_id: string; name: string; declared_week: number }>;
-  schedule: ScheduledSet[];
+  schedule: ScheduledSet[]; logo_url: string | null;
 }
 
 export interface LogEntry {
@@ -82,3 +82,21 @@ export interface SetDetail extends ScheduledSet {
   games: Array<{ id: string; game_number: number; stage: string; winner_team_id: string; duration_frames: number | null; end_reason: string | null; lines: StatLine[]; events: StockEvent[] }>;
   points: Array<{ fighter_id: string; avg_game_points: number; set_win_bonus: number; total: number }>;
 }
+
+/** Everything the admin pages can change (apps/api/src/services/admin.ts). */
+export interface EditorRules {
+  stocks: number; timerMinutes: number; teamAttack: boolean; itemFrequencyDefault: string; baseHandicap: number; homeHandicap: number;
+  bestOfRegular: number; bestOfPlayoff: number; chemistry: { halfAtSets: number; fullAtSets: number; penaltySets: number };
+}
+export interface EditorTeam { id: string; name: string; shortName: string; color: string | null; logoUrl: string | null; divisionId: string; stageIds: string[]; itemIds: string[] }
+export interface EditorFighter { id: string; level: number; characterId: string; name: string; slug: string; teamId: string; played: boolean }
+type Range = [number, number];
+export interface Editor {
+  season: { id: string; name: string; number: number; phase: Phase }; rules: EditorRules; lockMinutes: number;
+  limits: { level: Range; stocks: Range; timerMinutes: Range; baseHandicap: Range; homeHandicap: Range; chemistrySets: Range; bestOf: number[]; itemFrequency: string[] };
+  characters: Array<{ id: string; name: string }>; stages: Array<{ id: string; name: string }>; items: Array<{ id: string; name: string }>;
+  divisions: Array<{ id: string; name: string; conference: string }>;
+  weeks: Array<{ number: number; phase: 'regular' | 'playoffs'; startsAt: string; endsAt: string; final: boolean }>;
+  teams: EditorTeam[]; fighters: EditorFighter[];
+}
+export interface LeagueChange { id: number; action: string; entityId: string; before: any; after: any; at: string; by: string | null; undone: boolean; canUndo: boolean }

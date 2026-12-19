@@ -1,0 +1,446 @@
+// Admin edits to the CPU league: fighters, teams, game rules and the schedule.
+// An edit reaches every match whose settings haven't locked. Locked matches keep the copy made at the lock.
+// Each change is recorded with who made it and the old and new values, and undo applies the old value through the same checks.
+
+import { isDeepStrictEqual } from 'node:util';
+import { HttpError, many, maybe, one, type Db } from '../db.js';
+import { lockSettings } from './matches.js';
+import { refundPredictions } from './predictions.js';
+import type { SeasonConfig } from './season.js';
+
+/** Who is making the change. Scripts using the admin token have no user. */
+export interface Editor { id: string | null; now: Date }
+type Change = { id: number | null };
+
+/** What a match can run, from tools/runner/match_codes.py. */
+export const RULE_LIMITS = {
+  stocks: [1, 99], timerMinutes: [1, 99], baseHandicap: [1, 9], homeHandicap: [0, 8], chemistrySets: [0, 50],
+  bestOf: [1, 3, 5, 7], itemFrequency: ['off', 'very_low', 'low', 'medium', 'high', 'very_high'],
+} as const;
+const HOME_STAGES = 4;
+
+/** One edit at a time per season. lockSettings waits for this too, so a match never locks on half an edit. */
+async function openSeason(db: Db, seasonId: string) {
+  return one(db, 'select * from seasons where id = $1 for no key update', [seasonId]);
+}
+
+async function record(db: Db, by: Editor, seasonId: string, action: string, entity: string, entityId: string, before: object, after: object): Promise<Change> {
+  if (isDeepStrictEqual(before, after)) return { id: null };
+  return one(db, `insert into audit_log (actor_id, season_id, action, entity, entity_id, before, after, at) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
+    [by.id, seasonId, action, entity, entityId, before, after, by.now]);
+}
+
+/** Rosters, stages and items are stored by week. Edits start from the earliest week that can still have matches to play. */
+export async function editWeek(db: Db, seasonId: string): Promise<number> {
+  const w = await maybe(db, 'select min(week_number)::int n from season_weeks where season_id = $1 and finalized_at is null', [seasonId]);
+  if (!w?.n) throw new HttpError(409, 'season_over');
+  return w.n;
+}
+
+const whole = (v: unknown, [lo, hi]: readonly [number, number]) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+const ids = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string') && new Set(v).size === v.length;
+
+// Fighters --------------------------------------------------------------------
+
+async function fighterOf(db: Db, id: string) {
+  const { season_id } = await one(db, 'select season_id from fighters where id = $1', [id]);
+  const season = await openSeason(db, season_id);
+  return { season, fighter: await one(db, 'select * from fighters where id = $1', [id]) };
+}
+
+export async function setLevel(db: Db, by: Editor, id: string, level: unknown) {
+  const { season, fighter } = await fighterOf(db, id);
+  await editWeek(db, season.id);
+  const game = await one(db, 'select level_min, level_max from games where id = $1', [season.game_id]);
+  if (!whole(level, [game.level_min, game.level_max])) throw new HttpError(400, 'bad_level', `levels run from ${game.level_min} to ${game.level_max}`);
+  await db.query('update fighters set level = $2 where id = $1', [id, level]);
+  return record(db, by, season.id, 'fighter.level', 'fighters', id, { level: fighter.level }, { level });
+}
+
+/** Every character belongs to one fighter, so a fighter trades characters with whoever has the new one. */
+export async function setCharacter(db: Db, by: Editor, id: string, characterId: unknown) {
+  const { season, fighter } = await fighterOf(db, id);
+  await editWeek(db, season.id);
+  if (typeof characterId !== 'string') throw new HttpError(400, 'bad_character');
+  if (characterId === fighter.character_id) return { id: null };
+  const c = await maybe(db, 'select * from characters where id = $1', [characterId]);
+  if (!c || c.game_id !== season.game_id || !c.cpu_allowed) throw new HttpError(400, 'bad_character');
+  const other = await maybe(db, 'select id from fighters where season_id = $1 and character_id = $2', [season.id, characterId]);
+  const both = other ? [id, other.id] : [id];
+  // Past results name a fighter by their character, so changing it would rewrite them.
+  if (await maybe(db, `select 1 from set_locked_settings l join sets s on s.id = l.set_id where s.season_id = $1 and s.status in ('live','complete','void')
+    and (l.home_fighters ?| $2 or l.away_fighters ?| $2) limit 1`, [season.id, both])) throw new HttpError(409, 'character_has_played');
+  await db.query(`update fighters set character_id = case when id = $1 then $2::uuid else $3::uuid end where id = any($4)`, [id, characterId, fighter.character_id, both]);
+  return record(db, by, season.id, 'fighter.character', 'fighters', id, { characterId: fighter.character_id }, { characterId });
+}
+
+const membership = (db: Db, fighterId: string) => one(db, 'select * from cpu_team_memberships where fighter_id = $1 and to_week is null', [fighterId]);
+
+async function putOnTeam(db: Db, fighterId: string, teamId: string, week: number, via: string) {
+  await db.query('delete from cpu_team_memberships where fighter_id = $1 and from_week >= $2', [fighterId, week]);
+  await db.query('update cpu_team_memberships set to_week = $2 where fighter_id = $1 and to_week is null', [fighterId, week - 1]);
+  // Going back to last week's team, such as when undoing a swap, carries on where that pair left off.
+  const back = await db.query('update cpu_team_memberships set to_week = null where fighter_id = $1 and cpu_team_id = $2 and to_week = $3', [fighterId, teamId, week - 1]);
+  if (!back.rowCount) await db.query('insert into cpu_team_memberships (cpu_team_id, fighter_id, from_week, joined_via) values ($1,$2,$3,$4)', [teamId, fighterId, week, via]);
+}
+
+/** Two fighters trade teams, so every team always has exactly two. `restore` puts back how each had joined. */
+export async function swapTeams(db: Db, by: Editor, id: string, withId: unknown, restore?: [string, string]) {
+  const { season } = await fighterOf(db, id);
+  const week = await editWeek(db, season.id);
+  const other = typeof withId === 'string' ? await maybe(db, 'select id from fighters where id = $1 and season_id = $2', [withId, season.id]) : null;
+  if (!other) throw new HttpError(400, 'bad_fighter');
+  const a = await membership(db, id), b = await membership(db, other.id);
+  if (a.cpu_team_id === b.cpu_team_id) throw new HttpError(400, 'same_team');
+  // Before either team has played there is no chemistry to lose, so the new pairs start fresh.
+  const started = await maybe(db, `select 1 from match_games g join sets s on s.id = g.set_id where s.season_id = $1
+    and (s.home_team_id = any($2) or s.away_team_id = any($2)) limit 1`, [season.id, [a.cpu_team_id, b.cpu_team_id]]);
+  const via = started ? 'admin' : 'initial';
+  await putOnTeam(db, id, b.cpu_team_id, week, restore?.[0] ?? via);
+  await putOnTeam(db, other.id, a.cpu_team_id, week, restore?.[1] ?? via);
+  return record(db, by, season.id, 'fighter.swap', 'fighters', id,
+    { with: other.id, teamId: a.cpu_team_id, withTeamId: b.cpu_team_id, via: [a.joined_via, b.joined_via] }, { with: other.id, teamId: b.cpu_team_id, withTeamId: a.cpu_team_id });
+}
+
+// Teams -----------------------------------------------------------------------
+
+const teamFields = (t: any) => ({ name: t.name, shortName: t.short_name, color: t.colors?.primary ?? null, logoUrl: t.logo_url, divisionId: t.division_id });
+
+async function teamOf(db: Db, id: string) {
+  const { season_id } = await one(db, 'select season_id from cpu_teams where id = $1', [id]);
+  const season = await openSeason(db, season_id);
+  return { season, team: await one(db, 'select * from cpu_teams where id = $1', [id]) };
+}
+
+const only = <T extends object>(from: T, keys: string[]) => Object.fromEntries(keys.map(k => [k, (from as any)[k]]));
+
+export async function editTeam(db: Db, by: Editor, id: string, change: any) {
+  const { season, team } = await teamOf(db, id);
+  const old = teamFields(team), next: any = { ...old };
+  for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = typeof change[k] === 'string' ? change[k].trim() : change[k];
+  if (next.logoUrl === '') next.logoUrl = null;
+  if (typeof next.name !== 'string' || !next.name || next.name.length > 40) throw new HttpError(400, 'bad_team_name');
+  if (typeof next.shortName !== 'string' || !/^[A-Za-z0-9]{2,4}$/.test(next.shortName)) throw new HttpError(400, 'bad_short_name');
+  next.shortName = next.shortName.toUpperCase();
+  if (next.color !== null && !/^#[0-9a-f]{6}$/i.test(next.color)) throw new HttpError(400, 'bad_color');
+  if (next.logoUrl !== null && (typeof next.logoUrl !== 'string' || next.logoUrl.length > 1000 || !/^https:\/\/[^\s"'<>]+$/.test(next.logoUrl))) throw new HttpError(400, 'bad_logo');
+  if (await maybe(db, 'select 1 from cpu_teams where season_id = $1 and id <> $2 and (lower(name) = lower($3) or lower(short_name) = lower($4))', [season.id, id, next.name, next.shortName])) {
+    throw new HttpError(409, 'team_name_taken');
+  }
+  const moving = next.divisionId !== old.divisionId;
+  if (moving) {
+    if (['playoffs', 'complete'].includes(season.phase)) throw new HttpError(409, 'divisions_final');
+    if (typeof next.divisionId !== 'string' || !await maybe(db, 'select 1 from divisions d join conferences c on c.id = d.conference_id where d.id = $1 and c.season_id = $2', [next.divisionId, season.id])) {
+      throw new HttpError(400, 'bad_division');
+    }
+  }
+  await db.query('update cpu_teams set name = $2, short_name = $3, colors = $4, logo_url = $5, division_id = $6 where id = $1',
+    [id, next.name, next.shortName, { ...team.colors, ...(next.color ? { primary: next.color } : {}) }, next.logoUrl, next.divisionId]);
+  if (moving) {
+    // The playoffs need a winner from every division and enough other teams for the wildcards.
+    const sizes = await many(db, `select c.id conference, count(distinct d.id)::int divisions, count(t.id)::int teams, bool_or(t.id is null) empty from conferences c
+      join divisions d on d.conference_id = c.id left join cpu_teams t on t.division_id = d.id where c.season_id = $1 group by c.id`, [season.id]);
+    if (sizes.some(c => c.empty || c.teams < c.divisions + season.config.wildcardsPerConference)) throw new HttpError(409, 'division_too_small');
+  }
+  const changed = Object.keys(old).filter(k => (old as any)[k] !== next[k]);
+  return record(db, by, season.id, 'team.edit', 'cpu_teams', id, only(old, changed), only(next, changed));
+}
+
+/** Ends what a team had from `week` on. A row that only started then never applied, so it goes. */
+async function endRow(db: Db, table: 'home_stage_pool_entries' | 'item_ownerships', id: string, week: number) {
+  const gone = await db.query(`delete from ${table} where id = $1 and from_week >= $2`, [id, week]);
+  if (!gone.rowCount) await db.query(`update ${table} set to_week = $2 where id = $1`, [id, week - 1]);
+}
+
+export async function setStages(db: Db, by: Editor, id: string, stageIds: unknown) {
+  const { season } = await teamOf(db, id);
+  const week = await editWeek(db, season.id);
+  if (!ids(stageIds) || stageIds.length !== HOME_STAGES) throw new HttpError(400, 'bad_stages');
+  const ok = await many(db, 'select id from stages where id = any($1) and game_id = $2 and internal_id is not null', [stageIds, season.game_id]);
+  if (ok.length !== stageIds.length) throw new HttpError(400, 'bad_stages');
+  const now = await many(db, 'select * from home_stage_pool_entries where cpu_team_id = $1 and to_week is null order by stage_id', [id]);
+  const out = now.filter(r => !stageIds.includes(r.stage_id));
+  for (const r of out) await endRow(db, 'home_stage_pool_entries', r.id, week);
+  for (const [i, stage] of stageIds.filter(s => !now.some(r => r.stage_id === s)).entries()) {
+    await db.query('insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,$4)', [id, stage, out[i]?.source_fighter_id ?? null, week]);
+  }
+  return record(db, by, season.id, 'team.stages', 'cpu_teams', id, { stageIds: now.map(r => r.stage_id) }, { stageIds: [...stageIds].sort() });
+}
+
+/** Each item belongs to one team. Taking another team's item gives them the one it replaces. */
+export async function setItems(db: Db, by: Editor, id: string, itemIds: unknown) {
+  const { season } = await teamOf(db, id);
+  const week = await editWeek(db, season.id);
+  const now = await many(db, 'select * from item_ownerships where cpu_team_id = $1 and to_week is null order by item_id', [id]);
+  if (!ids(itemIds) || itemIds.length !== now.length) throw new HttpError(400, 'bad_items');
+  const ok = await many(db, 'select id from items where id = any($1) and game_id = $2 and internal_id is not null', [itemIds, season.game_id]);
+  if (ok.length !== itemIds.length) throw new HttpError(400, 'bad_items');
+  const out = now.filter(r => !itemIds.includes(r.item_id)), incoming = itemIds.filter(x => !now.some(r => r.item_id === x));
+  const give = (item: string, team: string) => db.query('insert into item_ownerships (season_id, item_id, cpu_team_id, from_week) values ($1,$2,$3,$4)', [season.id, item, team, week]);
+  for (const [i, item] of incoming.entries()) {
+    const owner = await maybe(db, 'select * from item_ownerships where season_id = $1 and item_id = $2 and to_week is null', [season.id, item]);
+    await endRow(db, 'item_ownerships', out[i]!.id, week);
+    if (owner) { await endRow(db, 'item_ownerships', owner.id, week); await give(out[i]!.item_id, owner.cpu_team_id); }
+    await give(item, id);
+  }
+  return record(db, by, season.id, 'team.items', 'cpu_teams', id, { itemIds: now.map(r => r.item_id) }, { itemIds: [...itemIds].sort() });
+}
+
+// Game rules --------------------------------------------------------------------
+
+const RULES = ['stocks', 'timerMinutes', 'teamAttack', 'itemFrequencyDefault', 'baseHandicap', 'homeHandicap', 'bestOfRegular', 'bestOfPlayoff', 'chemistry'] as const;
+export const rulesOf = (cfg: SeasonConfig) => only({ ...cfg, homeHandicap: cfg.homeHandicap ?? 0 }, [...RULES]) as Pick<SeasonConfig, typeof RULES[number]>;
+
+export async function setRules(db: Db, by: Editor, seasonId: string, change: any) {
+  const season = await openSeason(db, seasonId);
+  await editWeek(db, seasonId);
+  const old = rulesOf(season.config), next: any = { ...old };
+  for (const k of RULES) if (change[k] !== undefined) next[k] = k === 'chemistry' ? { ...old.chemistry, ...change[k] } : change[k];
+  for (const k of ['stocks', 'timerMinutes', 'baseHandicap', 'homeHandicap'] as const) if (!whole(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
+  for (const k of ['bestOfRegular', 'bestOfPlayoff'] as const) if (!RULE_LIMITS.bestOf.includes(next[k])) throw new HttpError(400, 'bad_rule', k);
+  if (typeof next.teamAttack !== 'boolean') throw new HttpError(400, 'bad_rule', 'teamAttack');
+  if (!RULE_LIMITS.itemFrequency.includes(next.itemFrequencyDefault)) throw new HttpError(400, 'bad_rule', 'itemFrequencyDefault');
+  next.chemistry = only(next.chemistry, ['halfAtSets', 'fullAtSets', 'penaltySets']);
+  if (Object.values(next.chemistry).some(n => !whole(n, RULE_LIMITS.chemistrySets)) || next.chemistry.halfAtSets > next.chemistry.fullAtSets) throw new HttpError(400, 'bad_chemistry');
+  await db.query('update seasons set config = config || $2::jsonb where id = $1', [seasonId, next]);
+  // Each match stores its own length, so matches that haven't locked are updated too.
+  await db.query(`update sets set best_of = case kind when 'playoff' then $2::int else $3::int end where season_id = $1 and kind <> 'exhibition' and status in ('scheduled','voting')`,
+    [seasonId, next.bestOfPlayoff, next.bestOfRegular]);
+  const changed = RULES.filter(k => !isDeepStrictEqual((old as any)[k], next[k]));
+  return record(db, by, seasonId, 'season.rules', 'seasons', seasonId, only(old, changed as any), only(next, changed as any));
+}
+
+// Schedule ----------------------------------------------------------------------
+
+async function setOf(db: Db, id: string) {
+  const { season_id } = await one(db, 'select season_id from sets where id = $1', [id]);
+  const season = await openSeason(db, season_id);
+  const set = await one(db, `select s.*, w.week_number, w.finalized_at from sets s left join season_weeks w on w.id = s.week_id where s.id = $1 for no key update of s`, [id]);
+  if (set.kind === 'exhibition') throw new HttpError(400, 'not_a_league_match');
+  return { season, set };
+}
+
+const setFields = (s: any) => ({ homeTeamId: s.home_team_id, awayTeamId: s.away_team_id, scheduledAt: new Date(s.scheduled_at).toISOString() });
+
+/** The week a match at this time belongs to. The time must leave room for the settings to lock first. */
+async function weekAt(db: Db, season: any, value: unknown, now: Date) {
+  const at = new Date(typeof value === 'string' || value instanceof Date ? value : NaN);
+  if (Number.isNaN(at.getTime())) throw new HttpError(400, 'bad_time');
+  if (at.getTime() <= now.getTime() + season.config.gameDayVote.closesMinutesBefore * 60_000) throw new HttpError(400, 'time_too_soon');
+  const week = await maybe(db, 'select * from season_weeks where season_id = $1 and starts_at <= $2 and ends_at >= $2', [season.id, at]);
+  if (!week) throw new HttpError(400, 'outside_season');
+  if (week.finalized_at) throw new HttpError(409, 'week_final');
+  return { at, week };
+}
+
+async function checkTeams(db: Db, season: any, setId: string | null, home: unknown, away: unknown, at: Date) {
+  if (typeof home !== 'string' || typeof away !== 'string' || home === away) throw new HttpError(400, 'bad_teams');
+  if ((await many(db, 'select id from cpu_teams where season_id = $1 and id = any($2)', [season.id, [home, away]])).length !== 2) throw new HttpError(400, 'bad_teams');
+  if (await maybe(db, `select 1 from sets where season_id = $1 and scheduled_at = $2 and status <> 'void' and ($3::uuid is null or id <> $3) and (home_team_id = any($4) or away_team_id = any($4))`,
+    [season.id, at, setId, [home, away]])) throw new HttpError(409, 'team_busy');
+}
+
+const cancelVotes = (db: Db, setId: string) => db.query(`update vote_windows set status = 'cancelled' where set_id = $1`, [setId]);
+
+/** Holds the runner off a locked match. Refuses once the runner has taken it. */
+async function holdUnstarted(db: Db, set: any) {
+  const job = await maybe(db, `select * from runner_jobs where set_id = $1 and status in ('queued','claimed','running') for update`, [set.id]);
+  if (!['scheduled', 'voting', 'locked'].includes(set.status) || (job && job.status !== 'queued')) throw new HttpError(409, 'match_started');
+  return job;
+}
+
+/** Takes a match that hasn't started back to its plain scheduled state, so it votes and locks again. */
+async function unlock(db: Db, set: any) {
+  const job = await holdUnstarted(db, set);
+  if (job) await db.query(`update runner_jobs set status = 'cancelled' where id = $1`, [job.id]);
+  await db.query('delete from set_locked_settings where set_id = $1', [set.id]);
+  await cancelVotes(db, set.id);
+  await db.query(`update sets set status = 'scheduled' where id = $1`, [set.id]);
+}
+
+const bestOf = (season: any, kind: string) => (kind === 'playoff' ? season.config.bestOfPlayoff : season.config.bestOfRegular);
+
+export async function editSet(db: Db, by: Editor, id: string, change: any) {
+  const { season, set } = await setOf(db, id);
+  if (set.status === 'void') throw new HttpError(409, 'match_cancelled');
+  const old = setFields(set), next: any = { ...old };
+  for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = change[k];
+  const { at, week } = await weekAt(db, season, next.scheduledAt, by.now);
+  next.scheduledAt = at.toISOString();
+  if (isDeepStrictEqual(old, next)) return { id: null };
+  if (set.kind === 'playoff' ? week.id !== set.week_id : week.phase !== 'regular') throw new HttpError(409, set.kind === 'playoff' ? 'playoff_week_fixed' : 'regular_weeks_only');
+  await unlock(db, set);
+  const teamsChanged = next.homeTeamId !== old.homeTeamId || next.awayTeamId !== old.awayTeamId;
+  if (set.kind === 'playoff' && teamsChanged) await changePlayoffTeams(db, by, season, set, next);
+  await checkTeams(db, season, id, next.homeTeamId, next.awayTeamId, at);
+  if (teamsChanged) await refundPredictions(db, id);
+  await db.query('update sets set home_team_id = $2, away_team_id = $3, scheduled_at = $4, week_id = $5, best_of = $6 where id = $1',
+    [id, next.homeTeamId, next.awayTeamId, at, week.id, bestOf(season, set.kind)]);
+  const changed = Object.keys(old).filter(k => (old as any)[k] !== next[k]);
+  return record(db, by, season.id, 'set.edit', 'sets', id, only(old, changed), only(next, changed));
+}
+
+/** Playoff matches only use teams in the bracket. A team already in another match this round trades places with the one it replaces. */
+async function changePlayoffTeams(db: Db, by: Editor, season: any, set: any, next: any) {
+  const bracket = new Set((await many(db, 'select cpu_team_id from playoff_bracket_slots where season_id = $1 and round = 0', [season.id])).map(r => r.cpu_team_id));
+  if (![next.homeTeamId, next.awayTeamId].every(t => bracket.has(t))) throw new HttpError(400, 'not_in_bracket');
+  const others = await many(db, `select * from sets where season_id = $1 and kind = 'playoff' and playoff_round = $2 and id <> $3 and status <> 'void' for no key update`, [season.id, set.playoff_round, set.id]);
+  const left = [set.home_team_id, set.away_team_id].filter(t => t !== next.homeTeamId && t !== next.awayTeamId);
+  for (const team of [next.homeTeamId, next.awayTeamId].filter(t => t !== set.home_team_id && t !== set.away_team_id)) {
+    const other = others.find(s => s.home_team_id === team || s.away_team_id === team), replaced = left.shift();
+    if (!other) continue;
+    const side = other.home_team_id === team ? 'home_team_id' : 'away_team_id', before = setFields(other);
+    await unlock(db, other);
+    await refundPredictions(db, other.id);
+    await db.query(`update sets set ${side} = $2 where id = $1`, [other.id, replaced]);
+    other[side] = replaced;
+    await db.query('update playoff_bracket_slots set cpu_team_id = $2 where set_id = $1', [other.id, other.home_team_id]);
+    const after = setFields(other), key = side === 'home_team_id' ? 'homeTeamId' : 'awayTeamId';
+    await record(db, by, season.id, 'set.edit', 'sets', other.id, only(before, [key]), only(after, [key]));
+  }
+  await db.query('update playoff_bracket_slots set cpu_team_id = $2 where set_id = $1', [set.id, next.homeTeamId]);
+}
+
+export async function addSet(db: Db, by: Editor, seasonId: string, input: any) {
+  const season = await openSeason(db, seasonId);
+  const { at, week } = await weekAt(db, season, input.scheduledAt, by.now);
+  if (week.phase !== 'regular') throw new HttpError(409, 'regular_weeks_only');
+  await checkTeams(db, season, null, input.homeTeamId, input.awayTeamId, at);
+  const set = await one(db, `insert into sets (season_id, week_id, kind, home_team_id, away_team_id, best_of, scheduled_at, status) values ($1,$2,'regular',$3,$4,$5,$6,'scheduled') returning *`,
+    [seasonId, week.id, input.homeTeamId, input.awayTeamId, bestOf(season, 'regular'), at]);
+  return { ...await record(db, by, seasonId, 'set.add', 'sets', set.id, {}, setFields(set)), setId: set.id };
+}
+
+/** Stops a match counting. What was played stays on record, but earns no points. */
+async function voidSet(db: Db, set: any) {
+  if (set.finalized_at) throw new HttpError(409, 'week_final');
+  await db.query(`update runner_jobs set status = 'cancelled' where set_id = $1 and status in ('queued','claimed','running')`, [set.id]);
+  await cancelVotes(db, set.id);
+  await db.query('delete from fighter_set_points where set_id = $1', [set.id]);
+  await db.query(`update sets set status = 'void' where id = $1`, [set.id]);
+}
+
+export async function cancelSet(db: Db, by: Editor, id: string) {
+  const { season, set } = await setOf(db, id);
+  if (set.status === 'void') return { id: null };
+  if (set.kind === 'playoff') throw new HttpError(409, 'playoff_needs_winner');
+  if (set.status === 'locked') await unlock(db, set);
+  if (!['live', 'complete'].includes(set.status)) await refundPredictions(db, id); // the match may be restored, and people can then pick again
+  await voidSet(db, set);
+  return record(db, by, season.id, 'set.cancel', 'sets', id, { status: set.status === 'voting' || set.status === 'locked' ? 'scheduled' : set.status }, { status: 'void' });
+}
+
+/** Cancels a match that has started and plays it again as a new one, so the first attempt stays on record. */
+export async function replaySet(db: Db, by: Editor, id: string, input: any) {
+  const { season, set } = await setOf(db, id);
+  if (!['live', 'complete'].includes(set.status)) throw new HttpError(409, 'not_played_yet');
+  const { at, week } = await weekAt(db, season, input.scheduledAt, by.now);
+  if (week.id !== set.week_id) throw new HttpError(409, 'same_week_only');
+  await voidSet(db, set);
+  await checkTeams(db, season, id, set.home_team_id, set.away_team_id, at);
+  const again = await one(db, `insert into sets (season_id, week_id, kind, playoff_round, home_team_id, away_team_id, best_of, scheduled_at, status) values ($1,$2,$3,$4,$5,$6,$7,$8,'scheduled') returning id`,
+    [season.id, set.week_id, set.kind, set.playoff_round, set.home_team_id, set.away_team_id, bestOf(season, set.kind), at]);
+  await db.query('update playoff_bracket_slots set set_id = $2 where set_id = $1', [id, again.id]);
+  return { ...await record(db, by, season.id, 'set.replay', 'sets', id, { status: set.status }, { status: 'void', setId: again.id }), setId: again.id };
+}
+
+/** Locks a match again with the latest settings. Its votes still count. */
+export async function relockSet(db: Db, by: Editor, id: string) {
+  const { season, set } = await setOf(db, id);
+  if (set.status !== 'locked') throw new HttpError(409, set.status === 'live' ? 'match_started' : 'not_locked');
+  await holdUnstarted(db, set);
+  const before = await one(db, 'select locked_at from set_locked_settings where set_id = $1', [id]);
+  await db.query('delete from set_locked_settings where set_id = $1', [id]);
+  await db.query(`update sets set status = 'scheduled', best_of = $2 where id = $1`, [id, bestOf(season, set.kind)]);
+  const row = await lockSettings(db, id, by.now);
+  return record(db, by, season.id, 'set.relock', 'sets', id, { lockedAt: before.locked_at.toISOString() }, { lockedAt: row.locked_at.toISOString() });
+}
+
+// History and undo --------------------------------------------------------------
+
+const UNDOABLE = ['fighter.level', 'fighter.character', 'fighter.swap', 'team.edit', 'team.stages', 'team.items', 'season.rules', 'set.edit', 'set.add', 'set.cancel'];
+
+export async function changes(db: Db, seasonId: string, limit = 100) {
+  const rows = await many(db, `select a.id, a.action, a.entity_id, a.before, a.after, a.at, a.undone_by, u.handle from audit_log a left join users u on u.id = a.actor_id
+    where a.season_id = $1 order by a.id desc limit $2`, [seasonId, limit]);
+  return rows.map(r => ({ id: r.id, action: r.action, entityId: r.entity_id, before: r.before, after: r.after, at: r.at, by: r.handle, undone: r.undone_by !== null,
+    canUndo: r.undone_by === null && UNDOABLE.includes(r.action) && !(r.action === 'set.cancel' && r.before.status !== 'scheduled') }));
+}
+
+export async function undo(db: Db, by: Editor, changeId: unknown) {
+  if (!/^\d{1,15}$/.test(String(changeId))) throw new HttpError(404, 'not_found');
+  const found = await one(db, 'select season_id from audit_log where id = $1', [changeId]);
+  if (!found.season_id) throw new HttpError(409, 'cannot_undo');
+  await openSeason(db, found.season_id);
+  const c = await one(db, 'select * from audit_log where id = $1', [changeId]);
+  if (c.undone_by) throw new HttpError(409, 'already_undone');
+  if (!UNDOABLE.includes(c.action)) throw new HttpError(409, 'cannot_undo');
+  const id = c.entity_id as string;
+  // Undoing over someone's later change would lose it, so the value must still be the one this change set.
+  const still = (current: object) => { if (!isDeepStrictEqual(only(current, Object.keys(c.after)), c.after)) throw new HttpError(409, 'changed_since'); };
+  const rows = async (sql: string) => (await many(db, sql, [id])).map(r => r.id);
+  let done: Change;
+  switch (c.action) {
+    case 'fighter.level':
+      still(await one(db, 'select level from fighters where id = $1', [id]));
+      done = await setLevel(db, by, id, c.before.level); break;
+    case 'fighter.character':
+      still(await one(db, 'select character_id "characterId" from fighters where id = $1', [id]));
+      done = await setCharacter(db, by, id, c.before.characterId); break;
+    case 'fighter.swap':
+      still({ with: c.after.with, teamId: (await membership(db, id)).cpu_team_id, withTeamId: (await membership(db, c.after.with)).cpu_team_id });
+      done = await swapTeams(db, by, id, c.after.with, c.before.via); break;
+    case 'team.edit':
+      still(teamFields(await one(db, 'select * from cpu_teams where id = $1', [id])));
+      done = await editTeam(db, by, id, c.before); break;
+    case 'team.stages':
+      still({ stageIds: await rows('select stage_id id from home_stage_pool_entries where cpu_team_id = $1 and to_week is null order by stage_id') });
+      done = await setStages(db, by, id, c.before.stageIds); break;
+    case 'team.items':
+      still({ itemIds: await rows('select item_id id from item_ownerships where cpu_team_id = $1 and to_week is null order by item_id') });
+      done = await setItems(db, by, id, c.before.itemIds); break;
+    case 'season.rules':
+      still(rulesOf((await one(db, 'select config from seasons where id = $1', [id])).config));
+      done = await setRules(db, by, id, c.before); break;
+    case 'set.edit':
+      still(setFields(await one(db, 'select * from sets where id = $1', [id])));
+      done = await editSet(db, by, id, c.before); break;
+    case 'set.add':
+      await holdUnstarted(db, await one(db, 'select * from sets where id = $1', [id]));
+      done = await cancelSet(db, by, id); break;
+    default: { // set.cancel
+      const { season, set } = await setOf(db, id);
+      if (set.status !== 'void' || c.before.status !== 'scheduled') throw new HttpError(409, set.status === 'void' ? 'cannot_undo' : 'changed_since');
+      const { at } = await weekAt(db, season, set.scheduled_at, by.now);
+      await checkTeams(db, season, id, set.home_team_id, set.away_team_id, at);
+      await db.query(`update sets set status = 'scheduled', best_of = $2 where id = $1`, [id, bestOf(season, set.kind)]);
+      done = await record(db, by, season.id, 'set.restore', 'sets', id, { status: 'void' }, { status: 'scheduled' });
+    }
+  }
+  await db.query('update audit_log set undone_by = $2 where id = $1', [changeId, done.id]);
+  return done;
+}
+
+// What the admin pages show -------------------------------------------------------
+
+export async function editorView(db: Db, seasonId: string) {
+  const season = await one(db, 'select * from seasons where id = $1', [seasonId]);
+  const game = await one(db, 'select level_min, level_max from games where id = $1', [season.game_id]);
+  const catalog = async (table: string, where = '') => many(db, `select id, name, slug from ${table} where game_id = $1 ${where} order by name`, [season.game_id]);
+  const teams = await many(db, `select t.id, t.name, t.short_name "shortName", t.colors->>'primary' color, t.logo_url "logoUrl", t.division_id "divisionId",
+      (select coalesce(json_agg(stage_id), '[]') from home_stage_pool_entries p where p.cpu_team_id = t.id and p.to_week is null) "stageIds",
+      (select coalesce(json_agg(item_id), '[]') from item_ownerships o where o.cpu_team_id = t.id and o.to_week is null) "itemIds"
+    from cpu_teams t where t.season_id = $1 order by t.name`, [seasonId]);
+  return {
+    season: { id: season.id, name: season.name, number: season.number, phase: season.phase },
+    rules: rulesOf(season.config), limits: { ...RULE_LIMITS, level: [game.level_min, game.level_max], homeStages: HOME_STAGES },
+    lockMinutes: season.config.gameDayVote.closesMinutesBefore,
+    characters: await catalog('characters', 'and cpu_allowed'), stages: await catalog('stages', 'and internal_id is not null'), items: await catalog('items', 'and internal_id is not null'),
+    divisions: await many(db, `select d.id, d.name, c.name conference from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]),
+    weeks: await many(db, `select week_number number, phase, starts_at "startsAt", ends_at "endsAt", finalized_at is not null final from season_weeks where season_id = $1 order by week_number`, [seasonId]),
+    teams,
+    fighters: await many(db, `select f.id, f.level, f.character_id "characterId", c.name, c.slug, m.cpu_team_id "teamId", exists(select 1 from set_locked_settings l join sets s on s.id = l.set_id where s.season_id = $1
+        and s.status in ('live','complete','void') and (l.home_fighters ? f.id::text or l.away_fighters ? f.id::text)) played
+      from fighters f join characters c on c.id = f.character_id join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null where f.season_id = $1 order by c.name`, [seasonId]),
+  };
+}

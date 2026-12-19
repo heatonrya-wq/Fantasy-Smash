@@ -48,16 +48,17 @@ export async function claim(db: Db, runner: any, now: Date) {
 export async function jobSettings(db: Db, setId: string) {
   const s = await one(db, `select s.id, s.best_of, s.home_games_won, s.away_games_won, s.kind, se.config from sets s join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
   const ls = await one(db, 'select * from set_locked_settings where set_id = $1', [setId]);
-  const fighters = await many(db, `select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)`,
+  const fighters: any[] = ls.characters ? Object.entries<any>(ls.characters).map(([id, c]) => ({ id, slug: c.slug, internal_id: c.internalId })) : await many(db, `select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)`,
     [[...ls.home_fighters, ...ls.away_fighters]]);
   const stages = await many(db, `select id, slug, internal_id from stages where id = any($1)`, [Object.values(ls.stage_pool.games).flat()]);
   const items = await many(db, `select id, slug, internal_id from items where id = any($1)`, [ls.item_ids]);
   const ports = await portAssignment(db, setId);
   const played = await many(db, 'select game_number from match_games where set_id = $1 order by game_number', [setId]);
   const host = hostOf(s.kind, played.length + 1); // of the next game
+  const rules = ls.rules ?? s.config; // sets locked before rules were copied use the season's
   return {
     set: { id: s.id, kind: s.kind, bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number) },
-    rules: { stocks: s.config.stocks, timerMinutes: s.config.timerMinutes, teamAttack: s.config.teamAttack, itemFrequency: ls.item_frequency },
+    rules: { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack, itemFrequency: ls.item_frequency },
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;
       const team = ls.home_fighters.includes(f) ? 'home' : 'away';
@@ -111,7 +112,7 @@ export async function failJob(db: Db, runner: any, jobId: string, error: string,
   const job = await one(db, 'select * from runner_jobs where id = $1', [jobId]);
   if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
   // Back in the queue; completed games are kept so the next claim resumes mid-set.
-  await db.query(`update runner_jobs set status = 'queued', runner_id = null, error = $2 where id = $1`, [jobId, error]);
+  await db.query(`update runner_jobs set status = 'queued', runner_id = null, error = $2 where id = $1 and status in ('claimed','running')`, [jobId, error]);
   await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, 'crashed', { error }]);
 }
 

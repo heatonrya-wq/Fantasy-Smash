@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AccountLink } from '../components/account-link';
 import { AutoRefresh, Tabs } from '../components/nav';
-import { currentSeason, seasonIsMock } from '../lib/api';
+import { currentSeason, seasonIsMock, viewer } from '../lib/api';
 import { AUTH_ON } from '../lib/auth';
 
 /** The season's first day, such as Jan 6. */
@@ -48,6 +48,7 @@ async function headerData() {
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const h = await headerData();
+  const admin = (await viewer().catch(() => null))?.isAdmin ?? false;
   const phase = h && (h.season.phase === 'complete' ? 'Complete' : h.season.phase === 'playoffs' ? 'Playoffs' : h.season.phase === 'drafting' ? `Starts ${startDay(h.season.starts_on)}` : `Week ${h.season.currentWeek}`);
   const page = (<>
         <a className="skip" href="#app">Skip to content</a>
@@ -55,7 +56,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <header>
           <Link className="brand" href="/"><i />FANTASY <strong>SMASH</strong></Link>
           {h && <div className="status">{h.season.name} <b>{phase}</b>{h.mock && <span className="mock">Simulated data</span>}</div>}
-          {AUTH_ON && <AccountLink />}
+          {AUTH_ON && <AccountLink admin={admin} />}
         </header>
         <Tabs />
         <main id="app">{children}</main>

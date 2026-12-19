@@ -2,7 +2,7 @@
 // so a missed or repeated tick never double-applies anything. Tests drive it with a fake clock.
 
 import type pg from 'pg';
-import { many, one, tx, type Db } from '../db.js';
+import { many, maybe, one, tx, type Db } from '../db.js';
 import { createPlayoffRound, lockSettings, snapshotStandings, teamChemistry } from './matches.js';
 import { completeTrade, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs, tickDrafts } from './fantasy.js';
 import { applyWeekly, closeWindow, openGameDayWindows, openWeeklyWindows } from './votes.js';
@@ -35,11 +35,18 @@ export async function tick(pool: pg.Pool, now: Date, log: (m: string) => void = 
     await tx(pool, c => closeWindow(c, w.id));
   }
   // Lock settings at the countdown and queue the runner.
-  const toLock = await many(pool, `select s.id from sets s join seasons se on se.id = s.season_id where s.status in ('scheduled','voting')
-    and s.kind <> 'exhibition' and s.scheduled_at - make_interval(mins => (se.config->'gameDayVote'->>'closesMinutesBefore')::int) <= $1`, [now]);
-  for (const s of toLock) {
-    await tx(pool, async c => { await lockSettings(c, s.id, now); await queueSetJob(c, s.id); });
-    log(`locked set ${s.id}`);
+  const lockDue = `select s.id from sets s join seasons se on se.id = s.season_id where s.status in ('scheduled','voting')
+    and s.kind <> 'exhibition' and s.scheduled_at - make_interval(mins => (se.config->'gameDayVote'->>'closesMinutesBefore')::int) <= $1`;
+  for (const s of await many(pool, lockDue, [now])) {
+    const locked = await tx(pool, async c => {
+      // An admin may have just moved or cancelled this match, so look again once no edit is being saved.
+      await c.query('select 1 from seasons where id = (select season_id from sets where id = $1) for share', [s.id]);
+      if (!await maybe(c, `${lockDue} and s.id = $2`, [now, s.id])) return false;
+      await lockSettings(c, s.id, now);
+      await queueSetJob(c, s.id);
+      return true;
+    });
+    if (locked) log(`locked set ${s.id}`);
   }
   // Owner trades whose veto window has passed.
   for (const t of await many(pool, `select id from owner_trades where status = 'accepted' and veto_deadline <= $1`, [now])) {

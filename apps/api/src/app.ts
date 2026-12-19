@@ -5,6 +5,7 @@ import Fastify, { type FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import type { AuthProvider } from './auth.js';
 import { HttpError, many, maybe, one, tx } from './db.js';
+import * as edit from './services/admin.js';
 import * as fantasy from './services/fantasy.js';
 import * as votes from './services/votes.js';
 import * as predictions from './services/predictions.js';
@@ -81,9 +82,12 @@ export function buildApp(opts: AppOptions) {
     const given = Buffer.from(String(req.headers['x-admin-token'] ?? '')), wanted = Buffer.from(opts.adminToken ?? '');
     return wanted.length > 0 && given.length === wanted.length && timingSafeEqual(given, wanted);
   };
-  /** Admin routes take the admin token (scripts) or a signed-in admin. */
-  const admin = async (req: FastifyRequest) => {
-    if (!hasAdminToken(req) && !(await user(req, false))?.is_admin) throw new HttpError(403, 'admin_only');
+  /** Admin routes take the admin token (scripts) or a signed-in admin. Returns who is making the change, for the audit log. */
+  const admin = async (req: FastifyRequest): Promise<edit.Editor> => {
+    if (hasAdminToken(req)) return { id: null, now: clock() };
+    const u = await user(req, false);
+    if (!u?.is_admin) throw new HttpError(403, 'admin_only');
+    return { id: u.id, now: clock() };
   };
   const runnerOf = (req: FastifyRequest) => runner.authRunner(pool, (req.headers.authorization ?? '').replace(/^Bearer /, '') || undefined);
   const body = (req: FastifyRequest) => (req.body ?? {}) as any;
@@ -303,16 +307,37 @@ export function buildApp(opts: AppOptions) {
     clock = at ? () => at : (opts.now ?? (() => new Date()));
     return { now: clock().toISOString() };
   });
-  app.post('/admin/sets/:id/void', async req => {
-    await admin(req);
+  // Editing the league
+  app.get('/admin/seasons/:id/editor', async req => { await admin(req); return edit.editorView(pool, p(req).id); });
+  app.get('/admin/seasons/:id/changes', async req => { await admin(req); return edit.changes(pool, p(req).id); });
+  app.post('/admin/changes/:id/undo', async req => { const by = await admin(req); return tx(pool, c => edit.undo(c, by, p(req).id)); });
+  app.patch('/admin/seasons/:id/rules', async req => { const by = await admin(req); return tx(pool, c => edit.setRules(c, by, p(req).id, body(req))); });
+  app.patch('/admin/fighters/:id', async req => {
+    const by = await admin(req), b = body(req);
     return tx(pool, async c => {
-      await c.query(`update sets set status = 'void' where id = $1`, [p(req).id]);
-      await c.query('insert into audit_log (action, entity, entity_id) values ($1,$2,$3)', ['void_set', 'sets', p(req).id]);
+      if (b.level !== undefined) await edit.setLevel(c, by, p(req).id, b.level);
+      if (b.characterId !== undefined) await edit.setCharacter(c, by, p(req).id, b.characterId);
       return { ok: true };
     });
   });
+  app.post('/admin/fighters/:id/swap', async req => { const by = await admin(req); return tx(pool, c => edit.swapTeams(c, by, p(req).id, body(req).with)); });
+  app.patch('/admin/cpu-teams/:id', async req => {
+    const by = await admin(req), { stageIds, itemIds, ...b } = body(req);
+    return tx(pool, async c => {
+      await edit.editTeam(c, by, p(req).id, b);
+      if (stageIds !== undefined) await edit.setStages(c, by, p(req).id, stageIds);
+      if (itemIds !== undefined) await edit.setItems(c, by, p(req).id, itemIds);
+      return { ok: true };
+    });
+  });
+  app.post('/admin/seasons/:id/sets', async req => { const by = await admin(req); return tx(pool, c => edit.addSet(c, by, p(req).id, body(req))); });
+  app.patch('/admin/sets/:id', async req => { const by = await admin(req); return tx(pool, c => edit.editSet(c, by, p(req).id, body(req))); });
+  app.post('/admin/sets/:id/void', async req => { const by = await admin(req); return tx(pool, c => edit.cancelSet(c, by, p(req).id)); });
+  app.post('/admin/sets/:id/replay', async req => { const by = await admin(req); return tx(pool, c => edit.replaySet(c, by, p(req).id, body(req))); });
+  app.post('/admin/sets/:id/relock', async req => { const by = await admin(req); return tx(pool, c => edit.relockSet(c, by, p(req).id)); });
+
   app.patch('/admin/stat-lines/:gameId/:fighterId', async req => {
-    await admin(req);
+    const by = await admin(req);
     const b = body(req);
     const cols = ['kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaining', 'damage_dealt', 'damage_to_partner', 'spike_kos', 'item_kos'].filter(k => k in b);
     if (!cols.length) throw new HttpError(400, 'nothing_to_change');
@@ -320,7 +345,7 @@ export function buildApp(opts: AppOptions) {
       const before = await one(c, 'select * from game_stat_lines where game_id = $1 and fighter_id = $2', [p(req).gameId, p(req).fighterId]);
       const after = await one(c, `update game_stat_lines set ${cols.map((k, i) => `${k} = $${i + 3}`).join(', ')}, source = 'manual' where game_id = $1 and fighter_id = $2 returning *`,
         [p(req).gameId, p(req).fighterId, ...cols.map(k => b[k])]);
-      await c.query('insert into audit_log (action, entity, before, after) values ($1,$2,$3,$4)', ['stat_correction', 'game_stat_lines', before, after]);
+      await c.query('insert into audit_log (actor_id, action, entity, before, after) values ($1,$2,$3,$4,$5)', [by.id, 'stat_correction', 'game_stat_lines', before, after]);
       const g = await one(c, 'select set_id from match_games where id = $1', [p(req).gameId]);
       const { scoreSet } = await import('./services/matches.js');
       await scoreSet(c, g.set_id);

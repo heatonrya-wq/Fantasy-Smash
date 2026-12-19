@@ -19,7 +19,7 @@ export default async function TeamPage({ params }: Props) {
     <div className="page">
       <Link className="back" href="/standings">‹ Standings</Link>
       <div className="teamhead" style={{ ['--team' as string]: t.colors.primary }}>
-        <div>{t.conference} · {t.division}<h1>{t.name}</h1>
+        <div>{t.conference} · {t.division}<h1>{t.logo_url && <img src={t.logo_url} alt="" width={44} height={44} />}{t.name}</h1>
           <div className="row"><span className="pill">{r.wins}–{r.losses}</span><span className="pill">No. {r.divisionRank} in {t.division}</span></div></div>
       </div>
       <br />

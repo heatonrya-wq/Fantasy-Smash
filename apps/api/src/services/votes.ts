@@ -106,7 +106,9 @@ export async function closeWindow(db: Db, windowId: string) {
 export async function applyWeekly(db: Db, seasonId: string, week: number, rand = Math.random) {
   const qs = await many(db, `select q.*, w.cpu_team_id from vote_questions q join vote_windows w on w.id = q.window_id
     where w.season_id = $1 and w.cadence = 'weekly' and w.status = 'closed' and (q.params->>'week')::int = $2`, [seasonId, week]);
-  const entries = qs.filter(q => q.type === 'blind_swap_entry' && q.result?.value?.fighterId).map(q => ({ teamId: q.cpu_team_id, fighterId: q.result.value.fighterId, questionId: q.id }));
+  // An admin may have moved a fighter after the vote. Those results no longer fit the rosters, so they are dropped.
+  const teamNow = new Map((await many(db, 'select m.fighter_id, m.cpu_team_id from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id where t.season_id = $1 and m.to_week is null', [seasonId])).map(m => [m.fighter_id, m.cpu_team_id]));
+  const entries = qs.filter(q => q.type === 'blind_swap_entry' && q.result?.value?.fighterId && teamNow.get(q.result.value.fighterId) === q.cpu_team_id).map(q => ({ teamId: q.cpu_team_id, fighterId: q.result.value.fighterId, questionId: q.id }));
   const round = await one(db, `insert into blind_swap_rounds (season_id, week_number, status) values ($1,$2,'open')
     on conflict (season_id, week_number) do update set week_number = excluded.week_number returning *`, [seasonId, week]);
   const swap = blindSwap(entries, rand);
@@ -130,7 +132,8 @@ export async function applyWeekly(db: Db, seasonId: string, week: number, rand =
     const b = await one(db, 'select result from vote_questions where id = $1', [t.approval_b_question_id]);
     if (!a.result || !b.result) continue;
     const approvals = [a, b].reduce((n, q) => n + (q.result.value?.approve ? q.result.totals[q.result.optionId] : 0), 0);
-    voted.push({ ...t, ok: a.result.value?.approve && b.result.value?.approve, approvals });
+    const inPlace = teamNow.get(t.fighter_a_id) === t.team_a_id && teamNow.get(t.fighter_b_id) === t.team_b_id;
+    voted.push({ ...t, ok: inPlace && a.result.value?.approve && b.result.value?.approve, approvals });
   }
   // A fighter moves at most once a week: blind swaps first, then the approved trade with the most approval votes.
   voted.sort((x, y) => y.approvals - x.approvals || x.id.localeCompare(y.id));
