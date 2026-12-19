@@ -30,7 +30,7 @@ export default async function TeamPage({ params }: Props) {
           {t.fighters.map(f => f.chemistry && f.chemistry.effectiveLevel !== f.level && <p key={f.id} className="muted">{f.name} plays at level {f.chemistry.effectiveLevel}</p>)}</div>}
         <div className="card"><small className="label">Home stages</small>{t.homePool.map(s => <p key={s.id}><b>{s.name}</b>{s.has_hazards && <span className="muted"> · hazards</span>}</p>)}</div>
         <div className="card"><small className="label">Team items</small>{t.items.map(i => <p key={i.id}><b>{i.name}</b></p>)}
-          {AUTH_ON && <Link href={`/teams/${t.id}/items`}>Item votes &amp; waivers �</Link>}</div>
+          {AUTH_ON && <Link href={`/teams/${t.id}/items`}>Item votes &amp; waivers ›</Link>}</div>
         {t.rivals.length > 0 && <div className="card"><small className="label">Rivals</small>{t.rivals.map(x => <p key={x.rival_team_id + x.declared_week}><Link href={`/teams/${x.rival_team_id}`}>{x.name}</Link> <span className="muted">since week {x.declared_week}</span></p>)}</div>}
       </div>
       {upcoming.length > 0 && <><Section title="Upcoming" /><div className="grid">{upcoming.map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}</div></>}
