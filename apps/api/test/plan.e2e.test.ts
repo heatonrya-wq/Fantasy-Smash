@@ -60,9 +60,9 @@ test('plan evidence: locks, votes, head-to-head, waivers and fantasy playoffs ov
       await tickAt(new Date(at - 10 * MINUTE));
 
       if (claimed && set.week_number > claimed.week) {
-        const won = await many(db.pool, `select fantasy_team_id from waiver_claims where league_id = $1 and week_number = $2 and status = 'won'`, [six.id, claimed.week]);
+        const won: any[] = await many(db.pool, `select fantasy_team_id from waiver_claims where league_id = $1 and week_number = $2 and status = 'won'`, [six.id, claimed.week]);
         assert.deepEqual(won.map(w => w.fantasy_team_id), [expectedPriority[0]], `week ${claimed.week}: the first team in line wins`);
-        const owner = await one(db.pool, 'select fantasy_team_id from roster_entries where league_id = $1 and fighter_id = $2 and released_at is null', [six.id, claimed.add]);
+        const owner: any = await one(db.pool, 'select fantasy_team_id from roster_entries where league_id = $1 and fighter_id = $2 and released_at is null', [six.id, claimed.add]);
         assert.equal(owner.fantasy_team_id, expectedPriority[0]);
         expectedPriority = [...expectedPriority.slice(1), expectedPriority[0]!];
         assert.deepEqual(await priority(), expectedPriority, `week ${claimed.week}: the winner moves to the back`);
