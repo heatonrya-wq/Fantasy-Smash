@@ -41,7 +41,7 @@ label span{display:block;font-size:13px;color:var(--dim);margin-bottom:3px}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{padding:7px 10px;text-align:left;border-bottom:1px solid #1d2b50;white-space:nowrap}
-th{color:var(--dim);font-size:13px}.n{text-align:right}
+th{color:var(--dim);font-size:13px}th button{padding:4px 0;background:none;border:0;color:inherit;font-size:13px}th button:hover:not(:disabled){background:none;color:#fff;text-decoration:underline}[aria-sort]{color:var(--gold)}.n{text-align:right}
 .bar{position:relative;width:260px;height:14px;background:linear-gradient(90deg,transparent calc(50% - 1px),#6479a3 0 calc(50% + 1px),transparent 0)}
 .bar i{position:absolute;top:5px;height:4px;background:#5d74a8}.bar b{position:absolute;top:1px;width:4px;height:12px;margin-left:-2px;background:#fff}
 .clear .bar i{background:var(--gold)}
@@ -214,28 +214,47 @@ $('#nightly').onclick = async () => { $('#nightly').disabled = true; await post(
 // Results
 const KINDS = { fighters: 'Fighters', items: 'Items', settings: 'Levels and boosts', stages: 'Stages', partners: 'Partners', fighterStages: 'Fighters by stage' };
 $('#kinds').replaceChildren(...Object.entries(KINDS).map(([id, name]) => { const b = make('button', name); b.onclick = () => { kind = id; showStats(); }; b.dataset.kind = id; return b; }));
-const signed = n => `${n > 0 ? '+' : ''}${n.toFixed(0)}`;
-async function loadStats() { try { stats = await get('/api/stats'); showStats(); } catch (e) { say(e.message); } }
+const signed = n => { const r = Math.round(n) || 0; return `${r > 0 ? '+' : ''}${r}`; };
+async function loadStats() { try { stats = await get('/api/stats'); for (const k in NAMES) for (const row of stats[k]) if ('low' in row) row.width = row.high - row.low; showStats(); } catch (e) { say(e.message); } }
 function showStats() {
   if (!stats) return;
   $$('#kinds button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === kind));
   const b = stats.boost, rows = stats[kind];
-  $('#results-text').textContent = `From ${stats.games.toLocaleString()} games. ` + (kind === 'stages' ? 'How matches play out on each stage.' : 'Points added to the chance of winning an even match. The line is the likely range, and gold means the difference is real and not luck.')
+  $('#results-text').textContent = `From ${stats.games.toLocaleString()} games. ` + (kind === 'stages' ? 'How matches play out on each stage.' : 'Points added to the chance of winning an even match. The line is the likely range, and gold means the difference is probably real, not luck.')
     + (b ? ` Home team with its boost wins ${(100 * b.favored_win_rate).toFixed(0)}%, give or take ${(100 * b.margin).toFixed(0)} (target 58%).` : '');
-  const table = make('table'), head = make('tr'), cell = (text, n) => make('td', text, n ? 'n' : '');
   if (!rows.length) return $('#table').replaceChildren(make('p', `No pair has ${stats.minPairGames} games yet. This fills in over the coming nights.`, 'dim'));
-  if (kind === 'stages') {
-    head.append(...['Stage', 'Games', 'Minutes', 'Self-destructs', 'Damage per stock'].map((t, i) => make('th', t, i ? 'n' : '')));
-    table.append(head, ...rows.map(r => { const tr = make('tr'); tr.append(cell(r.name), cell(r.games, 1), cell(r.minutes?.toFixed(1) ?? '–', 1), cell(`${r.sds.toFixed(0)}%`, 1), cell(r.damage.toFixed(0), 1)); return tr; }));
-  } else {
-    head.append(make('th', ''), make('th', 'Points', 'n'), make('th', 'Likely range'), make('th', ''), make('th', 'Games', 'n'));
-    table.append(head, ...rows.map(r => {
-      const tr = make('tr', undefined, r.clear ? 'clear' : ''), bar = make('div', undefined, 'bar'), range = make('i'), dot = make('b'), at = p => Math.max(0, Math.min(100, 50 + p));
-      range.style.left = `${at(r.low)}%`; range.style.width = `${at(r.high) - at(r.low)}%`; dot.style.left = `${at(r.points)}%`; bar.append(range, dot);
-      const td = make('td'); td.append(bar); tr.append(cell(words(r.name)), cell(signed(r.points), 1), td, make('td', `${signed(r.low)} to ${signed(r.high)}`, 'dim'), cell(r.games, 1)); return tr;
-    }));
+  const columns = COLUMNS[kind === 'stages' ? 'stages' : 'effects'], sort = sorts[kind] ??= { by: kind === 'stages' ? 'games' : 'points', down: true };
+  const table = make('table'), head = make('tr');
+  for (const [key, label, , n] of columns) {
+    const th = make('th', undefined, n ? 'n' : ''), on = sort.by === key;
+    const b = make('button', (key === 'name' ? NAMES[kind] : label) + (on ? (sort.down ? ' ▼' : ' ▲') : '')); b.dataset.sort = key;
+    if (on) th.setAttribute('aria-sort', sort.down ? 'descending' : 'ascending');
+    b.onclick = () => { sorts[kind] = { by: key, down: on ? !sort.down : key !== 'name' }; showStats(); $(`[data-sort=${key}]`).focus(); };
+    th.append(b); head.append(th);
   }
+  const order = (x, y) => {
+    const p = x[sort.by], q = y[sort.by];
+    if (p == null || q == null) return (p == null) - (q == null); // unknown goes last either way
+    return (typeof p === 'string' ? p.localeCompare(q) : p - q) * (sort.down ? -1 : 1);
+  };
+  table.append(head, ...[...rows].sort(order).map(r => {
+    const tr = make('tr', undefined, r.clear ? 'clear' : '');
+    for (const [, , show, n] of columns) { const td = make('td', undefined, n ? 'n' : ''); td.append(show(r)); tr.append(td); }
+    return tr;
+  }));
   $('#table').replaceChildren(table);
+}
+// Each column: what it sorts by, its heading, what it shows, and whether it lines up on the right.
+const NAMES = { fighters: 'Fighter', items: 'Item', settings: 'Setting', stages: 'Stage', partners: 'Partners', fighterStages: 'Fighter and stage' }, sorts = {};
+const COLUMNS = {
+  effects: [['name', '', r => words(r.name)], ['points', 'Points', r => signed(r.points), true], ['low', 'Low end', r => signed(r.low), true],
+    ['high', 'High end', r => signed(r.high), true], ['games', 'Games', r => String(r.games), true], ['width', 'Likely range', rangeBar]],
+  stages: [['name', '', r => r.name], ['games', 'Games', r => String(r.games), true], ['minutes', 'Minutes', r => r.minutes?.toFixed(1) ?? '–', true],
+    ['sds', 'Self-destructs', r => `${r.sds.toFixed(0)}%`, true], ['damage', 'Damage per stock', r => r.damage.toFixed(0), true]],
+};
+function rangeBar(r) {
+  const bar = make('div', undefined, 'bar'), range = make('i'), dot = make('b'), at = p => Math.max(0, Math.min(100, 50 + p));
+  range.style.left = `${at(r.low)}%`; range.style.width = `${at(r.high) - at(r.low)}%`; dot.style.left = `${at(r.points)}%`; bar.append(range, dot); return bar;
 }
 
 function open(tab) {
