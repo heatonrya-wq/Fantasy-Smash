@@ -65,11 +65,11 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 
 | # | Feature | Includes | Depends on | Done when |
 | --- | --- | --- | --- | --- |
-| B.1 | Runner service | Runner API (heartbeat, claim job, locked settings, events, replay upload, game/job complete); job queue; runs scheduled league sets on its own | 0.2, 0.5 | A week of scheduled sets plays unattended on the dev PC |
+| ~~B.1~~ | ~~Runner service~~ | Runner API (heartbeat, claim job, locked settings, events, replay upload, game/job complete); job queue; runs scheduled league sets on its own | 0.2, 0.5 | A week of scheduled sets plays unattended on the dev PC. **Done Dec 19, 2026** |
 | ~~B.2~~ | ~~Settings lock~~ | At each set’s countdown: stage pool from the home team’s pool, home items, levels, secret RNG delay; stage revealed at game load | B.1, 0.6 | Locked settings are stored before every set and never exposed publicly (seed, delay). **Done Dec 18, 2026** |
-| B.3 | Results pipeline | Worker jobs: parse replay → stat lines → fighter set points; set results; CPU standings with division and conference ranks, clinches, seeds | 0.3, 0.4, B.1 | Standings update within a minute of a set ending and match a hand count |
+| ~~B.3~~ | ~~Results pipeline~~ | Worker jobs: parse replay → stat lines → fighter set points; set results; CPU standings with division and conference ranks, clinches, seeds | 0.3, 0.4, B.1 | Standings update within a minute of a set ending and match a hand count. **Done Dec 19, 2026** |
 | ~~B.4~~ | ~~Fighter playoffs~~ | 6-team bracket (division winners + wildcards), top-2 byes, best of five, alternating home field with the higher seed hosting games 1, 3, 5 | B.3 | A simulated season runs from week 1 through the final. **Done Dec 18, 2026** |
-| B.5 | Crash recovery | Runner event log; resume a set from the last completed game; watchdog for stale heartbeats | B.1 | Killing Dolphin mid-set loses no completed games |
+| ~~B.5~~ | ~~Crash recovery~~ | Runner event log; resume a set from the last completed game; watchdog for stale heartbeats | B.1 | Killing Dolphin mid-set loses no completed games. **Done Dec 19, 2026** |
 | B.6 | Basic stream | OBS controlled by the runner: live game, a simple scoreboard overlay (teams, levels, score, stage) as a browser source | B.1 | Every league set appears on Twitch with a correct scoreboard |
 
 ### Fantasy

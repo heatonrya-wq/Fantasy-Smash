@@ -332,3 +332,29 @@ Checks:
 Limits: predictions already settled on a match that is later cancelled or replayed are not reversed. Weeks that are final can't be edited until B.18. The live site plays no matches until B.20.
 
 Pushed to the live staging site on December 19, 2026 with Ryan's approval. Both deploys are live; signed out, the six main pages return 200, admin pages go to sign-in and the admin API returns 403. Not yet checked there with a real admin account.
+
+## Runner service, results and crash recovery (B.1, B.3, B.5), December 19, 2026
+
+Ryan approved finishing these together. League matches must always play live, so a finished game must never be played again because of a connection problem.
+
+**B.1 Runner service**
+
+- The second season test played weeks 1 to 6 on the real runner: 78 sets and 178 games, with every setting correct. The service was never restarted. Nobody touched weeks 3 to 6. The season clock jumped from set to set, so this does not show a week in real time.
+- New: the service waits out a lost connection or a server restart instead of stopping. Before, an API that went away between games ended the service, and one that went away during an upload threw the finished game out and played it again.
+- If its reply was lost but the game was recorded, the service moves on. If the API gave the set back to the queue during a long outage, the service takes it back, unless another runner has it.
+- Checked with the real service and API, using a saved replay in place of Melee. The server was killed three times during a week: 26 sets and 52 games over two weeks, none lost and none played twice.
+
+**B.3 Results pipeline**
+
+- Standings are worked out from finished sets on every request, so they change as soon as the last game is uploaded.
+- Hand count: a separate script worked out records, division ranks and conference ranks from the runner's own game log. All 78 team-weeks of the season test match.
+- New: clinches before the season ends (`earlyClinches` in `apps/api/src/domain/cpuLeague.ts`): bye, division, playoff spot or eliminated. They count set wins only, so one that depends on a tiebreaker shows up later but is never wrong. A test plays out 12 endings for every clinch in 160 part-finished seasons. The standings page has a Status column, and migration 008 allows the new value.
+
+**B.5 Crash recovery**
+
+- The emulator was killed mid-set during the season test, and only that game was replayed (see Step 0.2).
+- `apps/api/test/runner.e2e.test.ts`: a runner that goes silent for over two minutes loses its set. Another runner carries on from the next game, and the first can no longer record into it.
+- Fixed: a runner that died before its first heartbeat was never marked offline.
+- Not covered: if the runner's PC dies after a game ends but before its upload, that game is played again.
+
+The full-season, league-plan, rules, admin editor, replay and standings-page tests all pass with these changes. The full-season test once ran out of time while sharing two cores with other tests, and passed on its own.
