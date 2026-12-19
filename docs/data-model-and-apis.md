@@ -827,9 +827,9 @@ All routes are under `/v1`, return JSON and use the auth provider’s session to
 | Leagues | `GET /leagues/{id}`, `PATCH /leagues/{id}` | Read; commissioner edits settings before the draft |
 | Leagues | `POST /leagues/{id}/join` | Join a public league or with an invite code |
 | Leagues | `DELETE /leagues/{id}/teams/{teamId}` | Leave, or commissioner removes before the draft |
-| Draft | `GET /leagues/{id}/draft` | State, order, picks, timer |
-| Draft | `POST /leagues/{id}/draft/start` | Commissioner starts early |
-| Draft | `POST /leagues/{id}/draft/picks` | Make a pick (snake) |
+| Draft | `GET /leagues/{id}/draft` | State, order, picks, timer (`secondsLeft`) |
+| Draft | `POST /leagues/{id}/draft/start` | Commissioner starts early. Otherwise the draft starts itself at `draft_at`, once the league has two teams |
+| Draft | `POST /leagues/{id}/draft/picks` | Make a pick (snake). Refused once the 90-second clock runs out; the worker then picks from the owner’s queue, else the highest level left |
 | Draft | `POST /leagues/{id}/draft/bids` | Nominate or bid (auction) |
 | Draft | `PUT /fantasy-teams/{id}/draft-queue` | Ranked autopick queue |
 | Rosters | `GET /fantasy-teams/{id}` | Roster, lineup, record, waiver priority |

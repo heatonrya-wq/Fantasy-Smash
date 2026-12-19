@@ -1,7 +1,8 @@
 // Fantasy leagues: create/join, snake draft, lineups, head-to-head, standings, waivers, owner trades, playoffs.
 
 import { randomBytes } from 'node:crypto';
-import { HttpError, many, maybe, one, type Db } from '../db.js';
+import type pg from 'pg';
+import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import { leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
 import { processWaivers, tradeVetoed } from '../domain/voting.js';
 import { currentWeek } from './season.js';
@@ -13,6 +14,10 @@ export async function createLeague(db: Db, userId: string, input: {
   if (!['setup', 'drafting'].includes(season.phase)) throw new HttpError(409, 'season_started', 'leagues are created before the season starts');
   if (!Number.isInteger(input.maxTeams) || input.maxTeams < 2 || input.maxTeams > 12) throw new HttpError(400, 'bad_league_size', 'leagues have 2 to 12 teams');
   const d = leagueDefaults(input.maxTeams, season.regular_weeks);
+  if (input.draftAt) {
+    const { opens } = await one(db, 'select min(starts_at) opens from season_weeks where season_id = $1', [input.seasonId]);
+    if (!(new Date(input.draftAt) < opens)) throw new HttpError(400, 'bad_draft_time', 'the draft must be scheduled before the season starts');
+  }
   if (input.draftType === 'auction') throw new HttpError(501, 'auction_not_built', 'auction drafts are a Tier 3 feature');
   const league = await one(db, `insert into leagues (season_id, name, visibility, invite_code, max_teams, roster_size, starters, draft_type, draft_at,
       trade_deadline_week, trade_veto, playoff_teams, regular_weeks, commissioner_id, status)
@@ -32,9 +37,15 @@ export async function joinLeague(db: Db, userId: string, leagueId: string, teamN
   return one(db, `insert into fantasy_teams (league_id, user_id, name, waiver_priority) values ($1,$2,$3,$4) returning *`, [leagueId, userId, teamName, n + 1]);
 }
 
+/** The commissioner starts the draft, at any time before it is scheduled. */
 export async function startDraft(db: Db, userId: string, leagueId: string, now: Date, rand = Math.random) {
-  const l = await one(db, 'select l.*, s.regular_weeks season_weeks from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
+  const l = await one(db, 'select commissioner_id from leagues where id = $1', [leagueId]);
   if (l.commissioner_id !== userId) throw new HttpError(403, 'commissioner_only');
+  return beginDraft(db, leagueId, now, rand);
+}
+
+async function beginDraft(db: Db, leagueId: string, now: Date, rand = Math.random) {
+  const l = await one(db, 'select l.*, s.regular_weeks season_weeks from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
   if (l.status !== 'forming') throw new HttpError(409, 'already_started');
   const teams = await many(db, 'select id from fantasy_teams where league_id = $1', [leagueId]);
   if (teams.length < 2) throw new HttpError(409, 'need_two_teams');
@@ -48,15 +59,34 @@ export async function startDraft(db: Db, userId: string, leagueId: string, now: 
       [leagueId, Math.floor(i / order.length) + 1, i + 1, order[idx]]);
   }
   await db.query(`insert into drafts (league_id, status, current_pick, started_at) values ($1,'live',1,$2)`, [leagueId, now]);
+  await db.query('update drafts set pick_deadline = started_at + make_interval(secs => pick_seconds) where league_id = $1', [leagueId]);
   await db.query(`update leagues set status = 'drafting', max_teams = $2, roster_size = $3, starters = $4, trade_veto = $5, playoff_teams = $6, regular_weeks = $7 where id = $1`,
     [leagueId, order.length, rules.rosterSize, rules.starters, rules.tradeVeto, rules.playoffTeams, rules.regularWeeks]);
-  return draftState(db, leagueId);
+  return draftState(db, leagueId, now);
 }
 
-export async function draftState(db: Db, leagueId: string) {
+/** Start drafts whose time has come and pick for owners whose time ran out. Runs every couple of seconds. */
+export async function tickDrafts(pool: pg.Pool, now: Date, log: (m: string) => void = () => {}) {
+  // A league with fewer than two teams waits for a second one to join.
+  const due = await many(pool, `select l.id from leagues l join seasons s on s.id = l.season_id where l.status = 'forming' and l.draft_at <= $1
+    and s.phase in ('setup','drafting') and (select count(*) from fantasy_teams t where t.league_id = l.id) >= 2`, [now]);
+  for (const l of due) {
+    await tx(pool, c => beginDraft(c, l.id, now)).then(() => log(`draft started in league ${l.id}`), e => log(`draft ${l.id}: ${e.message}`));
+  }
+  for (const d of await many(pool, `select league_id from drafts where status = 'live' and pick_deadline <= $1`, [now])) {
+    await tx(pool, async c => {
+      // The owner, or another worker, may have picked since the query above.
+      const live = await maybe(c, `select 1 from drafts where league_id = $1 and status = 'live' and pick_deadline <= $2 for update`, [d.league_id, now]);
+      if (live) await makePick(c, null, d.league_id, null, now);
+    }).catch(e => log(`autopick in league ${d.league_id}: ${e.message}`));
+  }
+}
+
+export async function draftState(db: Db, leagueId: string, now: Date) {
   const d = await one(db, 'select * from drafts where league_id = $1', [leagueId]);
   const picks = await many(db, `select p.*, t.name team_name from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id where p.league_id = $1 order by pick_number`, [leagueId]);
-  return { ...d, picks, onTheClock: picks.find(p => p.pick_number === d.current_pick) ?? null };
+  const secondsLeft = d.status === 'live' ? Math.max(0, Math.ceil((d.pick_deadline.getTime() - now.getTime()) / 1000)) : null;
+  return { ...d, secondsLeft, picks, onTheClock: picks.find(p => p.pick_number === d.current_pick) ?? null };
 }
 
 async function freeAgents(db: Db, leagueId: string) {
@@ -65,11 +95,13 @@ async function freeAgents(db: Db, leagueId: string) {
     order by f.level desc, c.name`, [leagueId]);
 }
 
+/** Pick for the team on the clock. Without a fighter, take the first one available from the owner's queue, else the highest level left. */
 export async function makePick(db: Db, userId: string | null, leagueId: string, fighterId: string | null, now: Date) {
   const d = await one(db, 'select * from drafts where league_id = $1 for update', [leagueId]);
   if (d.status !== 'live') throw new HttpError(409, 'draft_not_live');
   const pick = await one(db, `select p.*, t.user_id from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id where p.league_id = $1 and p.pick_number = $2`, [leagueId, d.current_pick]);
   if (userId && pick.user_id !== userId) throw new HttpError(403, 'not_your_pick');
+  if (userId && now >= d.pick_deadline) throw new HttpError(409, 'pick_time_expired', 'time ran out, so this pick is being made automatically');
   const available = await freeAgents(db, leagueId);
   let choice = fighterId;
   let auto = false;
@@ -84,13 +116,13 @@ export async function makePick(db: Db, userId: string | null, leagueId: string, 
     [leagueId, pick.fantasy_team_id, choice, now]);
   const { total } = await one(db, 'select count(*)::int total from draft_picks where league_id = $1', [leagueId]);
   if (d.current_pick >= total) await finishDraft(db, leagueId, now);
-  else await db.query('update drafts set current_pick = current_pick + 1 where league_id = $1', [leagueId]);
-  return draftState(db, leagueId);
+  else await db.query('update drafts set current_pick = current_pick + 1, pick_deadline = $2::timestamptz + make_interval(secs => pick_seconds) where league_id = $1', [leagueId, now]);
+  return draftState(db, leagueId, now);
 }
 
 async function finishDraft(db: Db, leagueId: string, now: Date) {
   const l = await one(db, 'select * from leagues where id = $1', [leagueId]);
-  await db.query(`update drafts set status = 'complete', completed_at = $2 where league_id = $1`, [leagueId, now]);
+  await db.query(`update drafts set status = 'complete', completed_at = $2, pick_deadline = null where league_id = $1`, [leagueId, now]);
   await db.query(`update leagues set status = 'active' where id = $1`, [leagueId]);
   const teams = await many(db, 'select id, draft_slot from fantasy_teams where league_id = $1 order by draft_slot', [leagueId]);
   // Waiver priority starts in reverse draft order.

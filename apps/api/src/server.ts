@@ -1,6 +1,7 @@
 import { buildApp } from './app.js';
 import { createPool } from './db.js';
 import { migrate } from './migrate.js';
+import { tickDrafts } from './services/fantasy.js';
 import { tick } from './services/tick.js';
 
 const pool = createPool();
@@ -11,9 +12,13 @@ console.log(`api listening on ${process.env.PORT ?? 3000}`);
 
 // In-process worker loop. Split into its own process when traffic needs it.
 if (process.env.WORKER !== '0') {
-  const loop = async () => {
-    try { await tick(pool, new Date(), m => console.log(`[tick] ${m}`)); } catch (e) { console.error('[tick] failed', e); }
-    setTimeout(loop, 30_000);
+  const every = (ms: number, work: typeof tick) => {
+    const loop = async () => {
+      try { await work(pool, new Date(), m => console.log(`[tick] ${m}`)); } catch (e) { console.error('[tick] failed', e); }
+      setTimeout(loop, ms);
+    };
+    loop();
   };
-  loop();
+  every(30_000, tick);
+  every(2_000, tickDrafts); // pick timers are too short for the main loop
 }

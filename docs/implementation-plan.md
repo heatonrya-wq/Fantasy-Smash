@@ -59,7 +59,7 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 | --- | --- | --- | --- | --- |
 | B.7 | Accounts | Managed auth with email verification; profile (handle, display name, avatar) | 0.5 | Sign up, sign in, edit profile |
 | B.8 | Leagues | Create and join (public or invite code), 2–12 teams, roster/starter/playoff defaults from the league-size table, commissioner settings before the draft | B.7 | A 2-team and a 12-team league both get correct defaults |
-| B.9 | Snake draft | Scheduled live draft, pick timer, autopick queue, levels shown, exclusive ownership enforced | B.8 | A 6-team draft finishes with every pick valid; a disconnected owner autopicks |
+| ~~B.9~~ | ~~Snake draft~~ | Scheduled live draft, pick timer, autopick queue, levels shown, exclusive ownership enforced | B.8 | A 6-team draft finishes with every pick valid; a disconnected owner autopicks. **Done Dec 19, 2026** |
 | ~~B.10~~ | ~~Rosters and lineups~~ | Weekly lineups; each fighter locks at the start of its first set of the week | B.9, B.3 | Locked fighters can’t be moved; unlocked ones can until their set starts. **Done Dec 18, 2026** |
 | ~~B.11~~ | ~~Head-to-head~~ | Weekly matchups from the regular season schedule; scores from starters’ weekly points; fantasy standings | B.10 | Week results match the sum of starters’ set totals. **Done Dec 18, 2026** |
 | ~~B.12~~ | ~~Waivers~~ | Rolling priority; claims processed weekly after the last set and before the next lineup lock | B.11 | Priority rotates correctly over several weeks. **Done Dec 18, 2026** |

@@ -195,10 +195,20 @@ Other steps left open:
 | B.3 | Clinches before the regular season ends |
 | B.5 | Crash tests repeated through the runner service |
 | B.8 | Commissioner settings before the draft |
-| B.9 | Scheduled start, pick timer, and autopick for an absent owner |
 | 1.7 | Exhibition predictions |
 | 2.1 | Real phone verification and the activity requirement |
 | 2.2 | Notifications when a vote opens |
 | 2.5 | Chemistry on the pregame card |
 | 2.7 | The reveal at the next week's first block |
 | 2.9 | Team name, colours, costumes and music votes |
+
+## Snake draft (B.9), December 19, 2026
+
+Ryan approved this step. Drafts now run themselves:
+
+- A draft starts at its scheduled time, once the league has two teams. The commissioner can start it earlier. It must be scheduled before the season starts.
+- Each pick gets 90 seconds (`drafts.pick_seconds`). When time runs out, the owner gets the first available fighter from their queue, else the highest level left. Late picks are refused.
+- The worker checks drafts every 2 seconds (`tickDrafts`), because the main loop's 30 seconds is too slow.
+- The league page shows the scheduled time, who is picking, the countdown and which picks were automatic. Picking on the site needs sign-in (B.7).
+
+Evidence: `apps/api/test/draft.e2e.test.ts` runs a 6-team draft with one absent owner. It finishes with 24 different fighters, follows the queue in order and skips a fighter someone else took. It also covers late picks, two workers at once, an early start and a league waiting for a second team. A draft on the real clock started 1.3 seconds after its scheduled time and made its first automatic pick 91 seconds later. The page was checked at 1280 x 850 and 375 x 812.

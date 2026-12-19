@@ -41,7 +41,7 @@ The fake clock: `POST /admin/clock {"at": "..."}` pins the API's clock (and `/ad
 
 ## How a week runs (tick)
 
-`tick(now)` is idempotent and runs every 30 s:
+`tick(now)` is idempotent and runs every 30 s. Drafts also run every 2 s through `tickDrafts`, which starts scheduled drafts and picks for owners whose 90 seconds ran out:
 
 1. Season goes `drafting -> regular` at week 1.
 2. Weekly vote windows open at the start of each regular week (blind swap entry, rival), close at week end.

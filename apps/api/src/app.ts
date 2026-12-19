@@ -118,7 +118,7 @@ export function buildApp(opts: AppOptions) {
     const l = await one(pool, 'select id from leagues where invite_code = $1', [body(req).inviteCode]);
     return tx(pool, c => fantasy.joinLeague(c, u.id, l.id, body(req).teamName, body(req).inviteCode));
   });
-  app.get('/v1/leagues/:id/draft', async req => { await league(req, p(req).id); return fantasy.draftState(pool, p(req).id); });
+  app.get('/v1/leagues/:id/draft', async req => { await league(req, p(req).id); return fantasy.draftState(pool, p(req).id, clock()); });
   app.post('/v1/leagues/:id/draft/start', async req => {
     const u = await user(req);
     return tx(pool, c => fantasy.startDraft(c, u.id, p(req).id, clock()));

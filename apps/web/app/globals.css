@@ -205,3 +205,7 @@ summary{cursor:pointer;padding:12px 2px;font-weight:bold;color:var(--gold)}
 .page td:first-child{white-space:normal}
 #tabs a{font-size:13px;padding:11px 4px}
 }
+.clock{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:14px 0;border-color:#ffbd23}
+.clock h3{margin:4px 0}
+.clock b{font:bold italic 34px Arial;color:#ffe066;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clock b.low{color:#ff7a6b}

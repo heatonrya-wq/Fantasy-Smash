@@ -45,7 +45,7 @@ export interface LeagueListing { id: string; name: string; max_teams: number; st
 export type LeagueStatus = 'forming' | 'drafting' | 'active' | 'playoffs' | 'complete';
 export interface League {
   id: string; season_id: string; name: string; visibility: 'public' | 'private'; max_teams: number; roster_size: number; starters: number;
-  playoff_teams: number; regular_weeks: number; status: LeagueStatus; currentWeek: number;
+  playoff_teams: number; regular_weeks: number; status: LeagueStatus; currentWeek: number; draft_at: string | null;
   teams: Array<{ id: string; name: string; handle: string }>;
   standings: Array<{ id: string; wins: number; losses: number; ties: number; pointsFor: number; pointsAgainst: number }>;
 }
@@ -54,7 +54,7 @@ export interface Matchup {
   home_points: number; away_points: number; winner_id: string | null; live?: boolean;
 }
 export interface Draft {
-  status: string; current_pick: number;
+  status: string; current_pick: number; secondsLeft: number | null;
   picks: Array<{ id: string; round: number; pick_number: number; fantasy_team_id: string; team_name: string; fighter_id: string | null; autopicked: boolean }>;
 }
 export interface FantasyTeam {

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { LiveDraft } from '../../../components/live-draft';
 import { FighterLink, PageHead, Section } from '../../../components/ui';
 import { getDraft, getFighters, getLeague, getMatchups } from '../../../lib/api';
-import { LEAGUE_STATUS, pts } from '../../../lib/format';
+import { etDay, etTime, LEAGUE_STATUS, pts } from '../../../lib/format';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ week?: string | string[] }> };
 export const generateMetadata = async ({ params }: Props): Promise<Metadata> => ({ title: (await getLeague((await params).id)).name });
@@ -17,10 +18,27 @@ export default async function LeaguePage({ params, searchParams }: Props) {
   const teams = new Map(l.teams.map(t => [t.id, t]));
   const byId = new Map(fighters.map(f => [f.id, f]));
   const upcoming = week > l.currentWeek;
+  const drafted = l.status !== 'forming' && l.status !== 'drafting';
+  const onClock = draft?.status === 'live' ? draft.picks.find(p => p.pick_number === draft.current_pick) : undefined;
+  const board = draft && (<>
+        <Section title="Draft board"><span className="small muted">Snake draft</span></Section>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Fighter</th><th>Team</th><th className="n">Round</th><th className="n">Pick</th></tr></thead>
+          <tbody>{draft.picks.map(p => {
+            const f = p.fighter_id ? byId.get(p.fighter_id) : undefined;
+            return <tr key={p.id}><td>{f ? <FighterLink f={f} /> : 'Not picked yet'}{p.autopicked && <> <span className="pill">Auto</span></>}</td><td>{p.team_name}</td><td className="n">{p.round}</td><td className="n">{p.pick_number}</td></tr>;
+          })}</tbody>
+        </table></div></>);
   return (
     <div className="page">
       <Link className="back" href="/leagues">‹ Leagues</Link>
       <PageHead title={l.name}><span className="small muted">{LEAGUE_STATUS[l.status]} · {l.teams.length} teams · {l.roster_size} rostered, {l.starters} starting</span></PageHead>
+      {l.status === 'forming' && <p className="notice">{l.draft_at ? `The draft is set for ${etDay(l.draft_at)}, ${etTime(l.draft_at)}. It needs at least two teams.` : 'The draft hasn’t been scheduled yet.'}</p>}
+      {draft && onClock && (
+        <LiveDraft pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
+          owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} />
+      )}
+      {!drafted && board}
       <div className="table-wrap"><table>
         <thead><tr><th>Team</th><th>Owner</th><th className="n">W–L–T</th><th className="n">For</th><th className="n">Against</th></tr></thead>
         <tbody>{l.standings.map((r, i) => (
@@ -30,6 +48,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
       </table></div>
       <p className="small muted">{l.playoff_teams ? `The top ${l.playoff_teams} teams make the playoffs.` : 'No playoffs: the best record wins.'}</p>
 
+      {drafted && (<>
       <Section title="Matchups" />
       <nav className="seg weeks" aria-label="Week">
         <span className="muted">Week</span>
@@ -45,16 +64,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
           </div>
         ))}</div>
       ) : <p className="notice">No matchups are set for this week.</p>}
-
-      {draft && (<>
-        <Section title="Draft board"><span className="small muted">Snake draft</span></Section>
-        <div className="table-wrap"><table>
-          <thead><tr><th>Fighter</th><th>Team</th><th className="n">Round</th><th className="n">Pick</th></tr></thead>
-          <tbody>{draft.picks.map(p => {
-            const f = p.fighter_id ? byId.get(p.fighter_id) : undefined;
-            return <tr key={p.id}><td>{f ? <FighterLink f={f} /> : 'Not picked yet'}</td><td>{p.team_name}</td><td className="n">{p.round}</td><td className="n">{p.pick_number}</td></tr>;
-          })}</tbody>
-        </table></div></>)}
+      {board}</>)}
     </div>
   );
 }

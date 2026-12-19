@@ -4,12 +4,13 @@
 import type pg from 'pg';
 import { many, one, tx, type Db } from '../db.js';
 import { createPlayoffRound, lockSettings, snapshotStandings, teamChemistry } from './matches.js';
-import { completeTrade, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs } from './fantasy.js';
+import { completeTrade, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs, tickDrafts } from './fantasy.js';
 import { applyWeekly, closeWindow, openGameDayWindows, openWeeklyWindows } from './votes.js';
 import { queueSetJob, requeueStale } from './runner.js';
 import { settleSet } from './predictions.js';
 
 export async function tick(pool: pg.Pool, now: Date, log: (m: string) => void = () => {}) {
+  await tickDrafts(pool, now, log);
   const seasons = await many(pool, `select * from seasons where phase in ('drafting','regular','playoffs')`);
   for (const season of seasons) {
     const cfg = season.config;
