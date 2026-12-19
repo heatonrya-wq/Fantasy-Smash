@@ -1,3 +1,4 @@
+import { unreadCount } from '../lib/unread';
 import { AUTH_ON } from '../lib/auth';
 import Link from 'next/link';
 import { Menu } from '../components/menu';
@@ -23,7 +24,7 @@ export default async function Home() {
   return (
     <section className="console">
       <h1>Main Menu</h1>
-      <Menu showVotes={AUTH_ON} pending={await pendingVotes()} />
+      <Menu showVotes={AUTH_ON} pending={await pendingVotes()} unread={await unreadCount()} />
       <aside>
         {next.length > 0 && <><h3>Up next</h3>{next.map(fixture)}<br /></>}
         <h3>Latest results</h3>{results.length ? results.map(fixture) : <p>No sets played yet.</p>}

@@ -811,7 +811,7 @@ All routes are under `/v1`, return JSON and use the auth provider’s session to
 | Account | `GET /me` | Profile, verification state, current leagues |
 | Account | `PATCH /me` | Handle, display name, avatar, notification settings |
 | Account | `GET /me/shares` | Shares held per CPU team right now |
-| Account | `GET /me/notifications`, `POST /me/notifications/read` | Inbox |
+| Account | `GET /me/notifications`, `GET /me/notifications/count`, `POST /me/notifications/read` | Up to 100, unread first. Count returns `{unread}`. Send `{ids}` with 1 to 100 notification UUIDs to mark your own as read. Returns `{updated}`. |
 | Catalog | `GET /games`, `GET /games/{game}/characters`, `/stages`, `/items` | Per-game catalogs |
 | Season | `GET /seasons`, `GET /seasons/{id}` | Season list and config (format, rules, weeks) |
 | Season | `GET /seasons/{id}/standings?week=` | CPU standings, clinches, playoff picture |
@@ -841,7 +841,7 @@ All routes are under `/v1`, return JSON and use the auth provider’s session to
 | Trades | `POST /trades/{id}/veto` | Veto vote during the 24-hour window |
 | Competition | `GET /leagues/{id}/matchups?week=` | Head-to-head scores, live during the week |
 | Competition | `GET /leagues/{id}/standings` | Fantasy standings and playoff picture |
-| Social | `GET /leagues/{id}/messages`, `POST /leagues/{id}/messages` | League chat and announcements |
+| Social | `GET /leagues/{id}/messages`, `POST /leagues/{id}/messages` | Latest 200 messages, newest first. Public leagues allow public reads. Private reads and all posts require membership. Send `{body}` with 1 to 1000 characters. Only system events generate announcements. |
 | Voting | `GET /cpu-teams/{id}/item-votes` | Signed-in team board, available items, voting weight, personal choices and recent decisions |
 | Voting | `POST /cpu-teams/{id}/item-votes` | Propose one exchange using `{give, get}` item IDs. The current owner determines the second ballot or waiver status. Returns `questionId`. Cast a separate ballot to approve. |
 | Voting | `GET /vote-windows` | Open eligible windows across seasons with shares, deadlines, options and the user's saved choices, season clock and weekly fighter choices. Live option totals are restricted to eligible game-day voters when enabled. |

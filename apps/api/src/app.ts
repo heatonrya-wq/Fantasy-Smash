@@ -160,7 +160,23 @@ export function buildApp(opts: AppOptions) {
   });
   app.get('/v1/me/notifications', async req => {
     const u = await user(req);
-    return many(pool, 'select * from notifications where user_id = $1 order by created_at desc limit 100', [u.id]);
+    return many(pool, `select * from member_inbox where user_id=$1
+      order by (read_at is null) desc, created_at desc, id desc limit 100`, [u.id]);
+  });
+  app.get('/v1/me/notifications/count', async req => {
+    const u = await user(req);
+    return one(pool, 'select count(*)::int unread from member_inbox where user_id=$1 and read_at is null', [u.id]);
+  });
+  app.post('/v1/me/notifications/read', async req => {
+    const u = await user(req);
+    const ids = body(req).ids;
+    if (!Array.isArray(ids) || !ids.length || ids.length > 100 ||
+        ids.some(id => typeof id !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))) {
+      throw new HttpError(400, 'invalid_notification_ids');
+    }
+    const result = await pool.query(`update notifications set read_at=now()
+      where user_id=$1 and id=any($2::uuid[]) and read_at is null`, [u.id, ids]);
+    return { updated: result.rowCount };
   });
 
   // Catalog & season --------------------------------------------------------
@@ -283,15 +299,17 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/leagues/:id/messages', async req => {
     await league(req, p(req).id);
     return many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle from league_messages m left join users u on u.id = m.user_id
-    where m.league_id = $1 order by m.created_at desc limit 200`, [p(req).id]);
+    where m.league_id = $1 order by m.created_at desc, m.id desc limit 200`, [p(req).id]);
   });
   app.post('/v1/leagues/:id/messages', async req => {
     const u = await user(req);
     const member = await maybe(pool, 'select id from fantasy_teams where league_id = $1 and user_id = $2', [p(req).id, u.id]);
     if (!member) throw new HttpError(403, 'members_only');
-    const text = String(body(req).body ?? '').trim().slice(0, 1000);
+    const raw = body(req).body;
+    const text = typeof raw === 'string' ? raw.trim() : '';
+    if (text.length > 1000 || text.includes('\0')) throw new HttpError(400, 'invalid_message');
     if (!text) throw new HttpError(400, 'empty_message');
-    return one(pool, `insert into league_messages (league_id, user_id, kind, body, created_at) values ($1,$2,'chat',$3,$4) returning *`, [p(req).id, u.id, text, clock()]);
+    return one(pool, `insert into league_messages (league_id, user_id, kind, body, created_at) values ($1,$2,'chat',$3,clock_timestamp()) returning *`, [p(req).id, u.id, text]);
   });
 
   // Voting ------------------------------------------------------------------------

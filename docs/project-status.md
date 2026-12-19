@@ -470,3 +470,11 @@ Checks, using a local copy started with the live start script and the real runne
 - A scheduled league match with the player killed in game 2: started, result to be added here.
 - Runner tests (28), command center tests (9) and the scoreboard and practice test pass. The Match PC page is refused to visitors and other accounts, and fits a phone.
 - **Not checked yet:** the game window beside the scoreboard on a real screen. Only Ryan starts visible matches, so a practice match from the command center is the check. The live site itself is checked after the update.
+
+## 1.8 League chat and notifications, December 19, 2026
+
+Open League chat from the league page. Public chat is readable by visitors. Only members can post or read private chat. The latest 200 entries refresh every eight seconds while visible. Messages are plain text up to 1,000 characters. Migration 011 adds database triggers so draft starts, picks (including automatic picks), draft completion, trade status changes, waiver awards and weekly results arrive with the underlying transaction. A changed score posts a correction. Repeating the same score adds nothing. Unsuccessful waiver claims go only to the claimant.
+
+The main menu and tabs link to Inbox. It lists unread alerts first and lets owners mark one or the displayed batch as read. New chat goes to other members and announcements go to every member. Membership controls access to league previews and unread counts. Existing vote alerts link to My Votes. League messages use in-app delivery only. The migration covers new events going forward. The next Render release needs the migration, API and web updates together.
+
+After integrating 44639a1, all five API scenarios passed (draft, trades and privacy, chat, season corrections, vote inbox), as did five web rendering tests, API type checking and the standalone web build. The extended chat test confirmed delivery to both members, private losses, no duplicate score on rerun, account-scoped reads, 101 alerts across batches and removal of private previews after leaving. Local headless Chromium with a development identity and disposable PostgreSQL database sent a message at 390 by 844, verified the composer cleared and the page fit, marked an alert read and followed the desktop link back to chat. Live Clerk and Render deployment remain outside this check.
