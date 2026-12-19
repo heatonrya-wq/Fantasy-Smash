@@ -1,0 +1,150 @@
+"""The runner service: claims sets from the API, plays them and uploads each game.
+
+The API is the source of truth. The service asks for its job again before every game, so
+after any crash it carries on from the last game the API accepted.
+"""
+
+import argparse
+import json
+import os
+import secrets
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from adapter import GameFailed
+
+HEARTBEAT_SECONDS = 30
+MAX_FAILURES = 5  # in a row
+
+
+class ApiError(RuntimeError):
+    def __init__(self, status, text):
+        super().__init__(f'API {status}: {text}')
+        self.status = status
+
+
+class Api:
+    def __init__(self, url, token):
+        self.url, self.token = url.rstrip('/'), token
+
+    def post(self, path, body=None, raw=None, headers=None):
+        request = urllib.request.Request(self.url + path, method='POST', data=raw if raw is not None else json.dumps(body or {}).encode(), headers={
+            'authorization': f'Bearer {self.token}', 'content-type': 'application/json' if raw is None else 'application/octet-stream', **(headers or {})})
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                return json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            raise ApiError(error.code, error.read().decode(errors='replace')[:500]) from error
+
+
+def game_settings(job, number):
+    """Turn the API's locked set into one game's settings. Returns them with the stage's catalog ID."""
+    stages = {stage['id']: stage for stage in job['stages']}
+    stage = stages[secrets.choice(job['stagePoolByGame'][str(number)])]
+    missing = [item['slug'] for item in job['items'] if item['internal_id'] is None]
+    if missing:
+        raise ValueError(f'Items without an internal ID: {missing}. Seed the catalog again')
+    return {
+        'fighters': [{'character': fighter['characterInternalId'], 'level': fighter['effectiveLevel'], 'handicap': fighter['handicap'],
+                      'team': 0 if fighter['team'] == 'home' else 1}
+                     for _, fighter in sorted(job['ports'].items(), key=lambda entry: int(entry[0]))],
+        'stage': stage['internal_id'], 'items': [item['internal_id'] for item in job['items']],
+        'item_frequency': job['rules']['itemFrequency'], 'stocks': job['rules']['stocks'], 'minutes': job['rules']['timerMinutes'],
+        'team_attack': job['rules']['teamAttack'], 'delay_frames': job['rngDelayFrames'], 'seed': secrets.randbits(32),
+    }, stage['id']
+
+
+class Runner:
+    def __init__(self, api, adapter, folder):
+        self.api, self.adapter, self.folder = api, adapter, Path(folder)
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.failures = 0
+
+    def record(self, **entry):
+        with (self.folder / 'games.jsonl').open('a') as log:
+            log.write(json.dumps(entry) + '\n')
+            log.flush()
+            os.fsync(log.fileno())
+        print(json.dumps(entry), flush=True)
+
+    def play_next(self):
+        """Play one game of the current job. Returns False when there is nothing to play."""
+        job = self.api.post('/runner/jobs/claim')
+        if job['kind'] == 'idle':
+            return False
+        path, number = f'/runner/jobs/{job["job"]["id"]}', len(job['set']['gamesPlayed']) + 1
+        settings, stage_id = game_settings(job, number)
+        folder = self.folder / job['set']['id'] / f'game-{number}-{secrets.token_hex(3)}'
+        folder.mkdir(parents=True)
+        entry = {'set': job['set']['id'], 'game': number, 'settings': settings}
+        started = time.monotonic()
+        self.api.post(f'{path}/events', {'type': 'game_started', 'data': {'game': number}})
+        try:
+            self.adapter.setup_match(settings, folder)
+            recording = self.adapter.wait_for_end()
+            entry.update(seconds=round(time.monotonic() - started), replay=str(recording.relative_to(self.folder)))
+            entry['mismatches'] = self.adapter.verify(recording, settings)
+            result = self.api.post(f'{path}/games/{number}/replay', raw=recording.read_bytes(), headers={'x-stage-id': stage_id})
+        except (GameFailed, ApiError, OSError) as error:
+            # 422 means the game had no winner. Anything that failed is played again.
+            self.failures += 1
+            self.record(**entry, error=str(error) or type(error).__name__)
+            if self.failures >= MAX_FAILURES:
+                raise
+            time.sleep(min(30, 2 ** self.failures))
+            return True
+        self.failures = 0
+        self.record(**entry, score=result['score'])
+        return True
+
+    def run(self, poll_seconds=10, stop=None):
+        stop = stop or threading.Event()
+
+        def beat():
+            while not stop.wait(HEARTBEAT_SECONDS):
+                try:
+                    self.api.post('/runner/heartbeat', {'status': 'online'})
+                except (ApiError, OSError) as error:
+                    print(f'Heartbeat failed: {error}', flush=True)
+        self.api.post('/runner/heartbeat', {'status': 'online'})
+        threading.Thread(target=beat, daemon=True).start()
+        try:
+            while not stop.is_set():
+                if not self.play_next():
+                    stop.wait(poll_seconds)
+        finally:
+            stop.set()
+            self.adapter.close()
+
+
+def build_adapter(args):
+    if args.game == 'melee':
+        from melee_adapter import MeleeAdapter
+        return MeleeAdapter(args.emulator, args.image, speed=args.speed, graphics=not args.no_graphics)
+    raise ValueError(f'No adapter for {args.game}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--game', default='melee')
+    parser.add_argument('--api', default='http://127.0.0.1:3000')
+    parser.add_argument('--emulator', required=True, type=Path)
+    parser.add_argument('--image', required=True, type=Path)
+    parser.add_argument('--folder', required=True, type=Path, help='Where recordings and the game log are kept')
+    parser.add_argument('--poll', type=float, default=10, help='Seconds between checks for work')
+    parser.add_argument('--speed', type=float, default=1)
+    parser.add_argument('--no-graphics', action='store_true')
+    args = parser.parse_args()
+    token = os.environ.get('RUNNER_TOKEN')
+    if not token:
+        parser.error('Set RUNNER_TOKEN')
+    adapter = build_adapter(args)
+    print(json.dumps(adapter.launch()), flush=True)
+    Runner(Api(args.api, token), adapter, args.folder.resolve()).run(args.poll)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,89 @@
+"""Melee on Slippi Dolphin, behind the runner's game interface."""
+
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+from melee.slippstream import EnetDisconnected
+
+from adapter import GameAdapter, GameFailed
+from match import Session
+from match_codes import Match
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+DISC_SHA256 = '0de05981a34156b9cedcef73c73d4244ac05cf6149ab3c9cfed917698819e464'  # NTSC 1.02
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as file:
+        while chunk := file.read(1 << 22):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def node(script, *arguments):
+    return subprocess.run(['node', '--import', 'tsx', str(HERE / script), *map(str, arguments)], cwd=ROOT, capture_output=True, text=True,
+                          encoding='utf8', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+
+class MeleeAdapter(GameAdapter):
+    game_id = 'melee'
+
+    def __init__(self, dolphin, disc, port=51443, speed=1, graphics=True):
+        self.dolphin, self.disc = Path(dolphin).resolve(), Path(disc).resolve()
+        self.options = {'port': port, 'speed': speed, 'graphics': graphics}
+        self.session = None
+
+    def launch(self):
+        for path in (self.dolphin, self.disc):
+            if not path.is_file():
+                raise FileNotFoundError(path)
+        image = sha256(self.disc)
+        if image != DISC_SHA256:
+            raise ValueError('The disc image is not the pinned Melee NTSC 1.02 image')
+        return {'runtimeBuild': f'{self.dolphin.name} {sha256(self.dolphin)[:16]}', 'gameImageSha256': image}
+
+    def setup_match(self, settings, folder):
+        match = Match.from_dict(settings)
+        self.close()
+        self.session = Session(match, self.dolphin, self.disc, Path(folder), log=lambda message: None, **self.options)
+        try:
+            self.session.load()
+        except EnetDisconnected as error:
+            self.close()
+            raise GameFailed('Lost the Slippi connection') from error
+        except BaseException:
+            self.close()
+            raise
+
+    def wait_for_end(self):
+        try:
+            return self.session.finish()
+        except EnetDisconnected as error:
+            raise GameFailed('Lost the Slippi connection') from error
+        finally:
+            self.close()
+
+    def extract_stats(self, recording):
+        result = node('extract-stats.ts', recording)
+        if result.returncode:
+            raise GameFailed(f'Could not read the replay: {result.stderr.strip()[-300:]}')
+        return json.loads(result.stdout)
+
+    def verify(self, recording, settings):
+        match = Match.from_dict(settings)
+        request = Path(recording).with_suffix('.request.json')
+        request.write_text(json.dumps({**settings, 'items': match.items}))
+        result = node('verify-replay.ts', request, recording)
+        if result.returncode == 0:
+            return []
+        found = [line[2:] for line in result.stderr.splitlines() if line.startswith('- ')]
+        return found or [f'checker failed: {result.stderr.strip()[-300:]}']
+
+    def close(self):
+        if self.session is not None:
+            session, self.session = self.session, None
+            session.close()

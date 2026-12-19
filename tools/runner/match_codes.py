@@ -19,6 +19,7 @@ ITEM_BITS = {
     'super-mushroom': 26, 'poison-mushroom': 27, 'hammer': 28, 'warp-star': 29, 'screw-attack': 30, 'bunny-hood': 31,
     'metal-box': 32, 'cloaking-device': 33, 'poke-ball': 34,
 }
+ITEM_NAMES = {bit: name for name, bit in ITEM_BITS.items()}
 ITEM_FREQUENCY = {'off': 0xFF, 'very_low': 0, 'low': 1, 'medium': 2, 'high': 3, 'very_high': 4}
 
 # Character table entries for down-B, replaced with the same character's neutral-B so
@@ -54,6 +55,8 @@ class Match:
     @classmethod
     def from_dict(cls, data):
         data = dict(data)
+        # Accept the catalog's internal item IDs as well as names.
+        data['items'] = [ITEM_NAMES.get(item, item) for item in data.get('items', [])]
         match = cls(fighters=[Fighter(**fighter) for fighter in data.pop('fighters')], **data)
         match.validate()
         return match

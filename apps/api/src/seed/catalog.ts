@@ -34,10 +34,14 @@ export const MELEE_STAGES: Array<[number, string, string, boolean]> = [
   [30, 'kongo-jungle-n64', 'Kongo Jungle N64', false], [31, 'battlefield', 'Battlefield', false], [32, 'final-destination', 'Final Destination', false],
 ];
 
-// Item switch items; internal IDs to be filled in from the runner proof.
-export const MELEE_ITEMS = ['Beam Sword', 'Home-Run Bat', 'Fan', 'Star Rod', "Lip's Stick", 'Ray Gun', 'Fire Flower', 'Super Scope', 'Green Shell',
-  'Red Shell', 'Mr. Saturn', 'Bob-omb', 'Motion-Sensor Bomb', 'Freezie', 'Party Ball', 'Barrel Cannon', 'Hammer', 'Poké Ball', 'Heart Container',
-  'Maxim Tomato', 'Warp Star', 'Super Mushroom', 'Poison Mushroom', 'Starman', 'Bunny Hood', 'Metal Box', 'Cloaking Device', 'Screw Attack', 'Food', 'Flipper'];
+// Item switch items with their in-game item IDs (the bit numbers of the item switch; see tools/runner/match_codes.py).
+export const MELEE_ITEMS: Array<[number, string]> = [
+  [12, 'Beam Sword'], [11, 'Home-Run Bat'], [24, 'Fan'], [22, 'Star Rod'], [23, "Lip's Stick"], [16, 'Ray Gun'], [25, 'Fire Flower'],
+  [21, 'Super Scope'], [14, 'Green Shell'], [15, 'Red Shell'], [7, 'Mr. Saturn'], [6, 'Bob-omb'], [19, 'Motion-Sensor Bomb'], [17, 'Freezie'],
+  [4, 'Party Ball'], [5, 'Barrel Cannon'], [28, 'Hammer'], [34, 'Poké Ball'], [8, 'Heart Container'], [9, 'Maxim Tomato'], [29, 'Warp Star'],
+  [26, 'Super Mushroom'], [27, 'Poison Mushroom'], [10, 'Starman'], [31, 'Bunny Hood'], [32, 'Metal Box'], [33, 'Cloaking Device'],
+  [30, 'Screw Attack'], [18, 'Food'], [20, 'Flipper'],
+];
 
 export const STAT_DEFINITIONS: Array<[string, string]> = [
   ['kos', 'KOs'], ['ko_assists', 'KO assists'], ['stocks_lost', 'Stocks lost'], ['sds', 'Self-destructs'], ['team_kills', 'Team-kills'],
@@ -58,8 +62,9 @@ export async function seedCatalog(db: Db) {
   for (const [id, s, name, hazards] of MELEE_STAGES) {
     await db.query(`insert into stages (game_id, slug, name, internal_id, has_hazards) values ('melee',$1,$2,$3,$4) on conflict (game_id, slug) do nothing`, [s, name, id, hazards]);
   }
-  for (const name of MELEE_ITEMS) {
-    await db.query(`insert into items (game_id, slug, name) values ('melee',$1,$2) on conflict (game_id, slug) do nothing`, [slug(name), name]);
+  for (const [id, name] of MELEE_ITEMS) {
+    await db.query(`insert into items (game_id, slug, name, internal_id) values ('melee',$1,$2,$3)
+      on conflict (game_id, slug) do update set internal_id = excluded.internal_id`, [slug(name), name, id]);
   }
   const knownMoves = Object.values(MoveId)
     .filter((id): id is MoveId => typeof id === 'number')

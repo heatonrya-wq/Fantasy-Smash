@@ -6,19 +6,13 @@ import { parseArgs } from 'node:util';
 import { createPool, many, one, tx } from '../db.js';
 import { migrate } from '../migrate.js';
 import { seedCatalog } from './catalog.js';
+import { TEAMS } from './teams.js';
 import { createSeason, setupSeason, type ScheduleFile } from '../services/season.js';
 import { createLeague, joinLeague, makePick, startDraft } from '../services/fantasy.js';
 import { claim, completeGameFromLines, logEvent, registerRunner } from '../services/runner.js';
 import { tick } from '../services/tick.js';
 import { mockGame } from '../sim/mockGame.js';
 import { rng } from '../domain/odds.js';
-
-const TEAMS = [
-  ['Sky Comets', 'SKY', '#e8202a'], ['Thunder Gulls', 'THG', '#f5a300'], ['Riptide', 'RIP', '#0091d5'], ['Lava Lords', 'LAV', '#d4451c'],
-  ['Ghost Lights', 'GST', '#7b5cd6'], ['Rocket Boys', 'RKT', '#1f6bff'], ['Glacier Kings', 'GLK', '#26a6b8'], ['Hornet Swarm', 'HRN', '#c99a00'],
-  ['Storm Front', 'STF', '#4b6584'], ['Iron Knights', 'IRN', '#6d6d78'], ['Cyclone Club', 'CYC', '#12a36b'], ['Meteor Mob', 'MTR', '#b03a8c'],
-  ['Phantom Five', 'PHN', '#2b2b38'],
-].map(([name, shortName, color]) => ({ name, shortName, color }));
 
 const { values } = parseArgs({ options: { start: { type: 'string' }, schedule: { type: 'string' }, until: { type: 'string' }, reset: { type: 'boolean', default: false } } });
 const schedule: ScheduleFile & { start: string } = JSON.parse(readFileSync(

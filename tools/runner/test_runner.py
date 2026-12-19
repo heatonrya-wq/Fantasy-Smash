@@ -9,11 +9,44 @@ from pathlib import Path
 from unittest import mock
 
 import run_set
-from match import MatchFailed
+import service
+from adapter import GameAdapter, GameFailed
 from match_codes import Match, gecko_codes, setup_words
 
 HERE = Path(__file__).parent
 DESCRIPTION = json.loads((HERE / 'matches' / 'short-set.json').read_text())
+
+
+class FakeAdapter(GameAdapter):
+    """Plays scripted outcomes: a winner, or an exception to raise."""
+    game_id = 'fake'
+
+    def __init__(self, outcomes):
+        self.outcomes, self.played = iter(outcomes), []
+
+    def launch(self):
+        return {}
+
+    def setup_match(self, settings, folder):
+        self.played.append(settings)
+        self.folder = folder
+
+    def wait_for_end(self):
+        outcome = next(self.outcomes)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        recording = self.folder / 'game.rec'
+        recording.write_text(json.dumps({'winnerTeam': outcome}))
+        return recording
+
+    def extract_stats(self, recording):
+        return json.loads(recording.read_text())
+
+    def verify(self, recording, settings):
+        return []
+
+    def close(self):
+        pass
 
 
 class MatchTests(unittest.TestCase):
@@ -56,28 +89,19 @@ class SetTests(unittest.TestCase):
         self.played = []
 
     def play(self, outcomes):
-        """Run the set with scripted outcomes: a winning team, or an exception."""
-        outcomes = iter(outcomes)
-
-        def player(match, dolphin, disc, replay_dir, port, log):
-            outcome = next(outcomes)
-            self.played.append((match.stage, match.seed))
-            if isinstance(outcome, BaseException):
-                raise outcome
-            (replay_dir / 'game.slp').write_text(str(outcome))
-            return replay_dir / 'game.slp'
-
-        def winner(replay):
-            return {'None': None}.get(replay.read_text(), replay.read_text())
-        with mock.patch.object(run_set, 'winner', winner), contextlib.redirect_stdout(io.StringIO()):
-            return run_set.run_set(DESCRIPTION, self.folder, None, None, player=player)
+        adapter = FakeAdapter(outcomes)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return run_set.run_set(DESCRIPTION, self.folder, adapter)
+        finally:
+            self.played += [(settings['stage'], settings['seed']) for settings in adapter.played]
 
     def test_stops_when_decided(self):
-        self.assertEqual(self.play([1, 1]), '1')
+        self.assertEqual(self.play([1, 1]), 1)
         self.assertEqual([stage for stage, _ in self.played], [31, 8])
 
     def test_crash_replays_only_that_game_with_a_new_seed(self):
-        self.assertEqual(self.play([0, MatchFailed('Dolphin exited'), 1, 0]), '0')
+        self.assertEqual(self.play([0, GameFailed('Dolphin exited'), 1, 0]), 0)
         self.assertEqual([stage for stage, _ in self.played], [31, 8, 8, 2])
         self.assertEqual(len({seed for _, seed in self.played}), 4)
 
@@ -87,16 +111,62 @@ class SetTests(unittest.TestCase):
         with (self.folder / 'set.jsonl').open('a') as log:
             log.write('{"type": "game_comp')  # power lost while writing
         self.played.clear()
-        self.assertEqual(self.play([1, 1]), '1')
+        self.assertEqual(self.play([1, 1]), 1)
         self.assertEqual([stage for stage, _ in self.played], [8, 2])
 
     def test_gives_up_after_repeated_failures(self):
-        with self.assertRaises(MatchFailed):
-            self.play([MatchFailed('x')] * 3)
+        with self.assertRaises(GameFailed):
+            self.play([GameFailed('x')] * 3)
 
     def test_no_winner_is_replayed(self):
-        self.assertEqual(self.play([None, 1, 1]), '1')
+        self.assertEqual(self.play([None, 1, 1]), 1)
         self.assertEqual([stage for stage, _ in self.played], [31, 31, 8])
+
+
+class FakeApi:
+    """The parts of the runner API the service relies on."""
+
+    def __init__(self):
+        self.games, self.idle, self.uploads = [], False, []
+
+    def post(self, path, body=None, raw=None, headers=None):
+        if path.endswith('/claim'):
+            if self.idle:
+                return {'kind': 'idle'}
+            fighter = {'characterInternalId': 2, 'level': 5, 'effectiveLevel': 6, 'handicap': 6}
+            return {'kind': 'league_set', 'job': {'id': 'j'}, 'set': {'id': 's', 'gamesPlayed': list(self.games)},
+                    'rules': {'stocks': 4, 'timerMinutes': 8, 'teamAttack': True, 'itemFrequency': 'medium'},
+                    'ports': {str(port): {**fighter, 'characterInternalId': port, 'team': 'home' if port < 3 else 'away'} for port in (4, 3, 2, 1)},
+                    'stagePoolByGame': {'1': ['a'], '2': ['b'], '3': ['a']}, 'rngDelayFrames': 12,
+                    'stages': [{'id': 'a', 'internal_id': 31}, {'id': 'b', 'internal_id': 8}], 'items': [{'slug': 'bob-omb', 'internal_id': 6}]}
+        if path.endswith('/replay'):
+            self.games.append(len(self.games) + 1)
+            self.uploads.append(headers['x-stage-id'])
+            self.idle = len(self.games) == 2
+            return {'score': [len(self.games), 0]}
+        return {'ok': True}
+
+
+class ServiceTests(unittest.TestCase):
+    def test_plays_a_claimed_set_and_replays_a_crashed_game(self):
+        api, adapter = FakeApi(), FakeAdapter([0, GameFailed('Dolphin exited'), 0])
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()), mock.patch.object(service.time, 'sleep'):
+            runner = service.Runner(api, adapter, folder)
+            while runner.play_next():
+                pass
+            log = [json.loads(line) for line in (Path(folder) / 'games.jsonl').read_text().splitlines()]
+        self.assertEqual([settings['stage'] for settings in adapter.played], [31, 8, 8])
+        self.assertEqual(api.uploads, ['a', 'b'])
+        self.assertEqual(['error' in entry for entry in log], [False, True, False])
+        fighters = adapter.played[0]['fighters']
+        self.assertEqual([(f['character'], f['level'], f['handicap'], f['team']) for f in fighters], [(1, 6, 6, 0), (2, 6, 6, 0), (3, 6, 6, 1), (4, 6, 6, 1)])
+        self.assertEqual(Match.from_dict(adapter.played[0]).items, ['bob-omb'])
+
+    def test_only_the_adapter_knows_melee(self):
+        for name in ('service.py', 'run_set.py', 'adapter.py'):
+            lines = (HERE / name).read_text().splitlines()
+            imports = [line for line in lines if line.startswith(('import ', 'from '))]
+            self.assertFalse([line for line in imports if 'melee' in line or 'match' in line or 'slippi' in line], name)
 
 
 if __name__ == '__main__':

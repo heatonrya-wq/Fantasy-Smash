@@ -11,6 +11,7 @@ import melee
 import melee.console as console_module
 from melee.slippstream import EnetDisconnected
 
+from adapter import GameFailed
 from background import launch
 from match_codes import Match, install
 from smoke import finalized_capture
@@ -19,7 +20,7 @@ from smoke import finalized_capture
 STALL_SECONDS = 15
 
 
-class MatchFailed(RuntimeError):
+class MatchFailed(GameFailed):
     pass
 
 
@@ -55,77 +56,107 @@ def skip_dialogs(ini_path):
         config.write(file)
 
 
+class Session:
+    """One emulator playing one match."""
+
+    def __init__(self, match, dolphin, disc, replay_dir, port=51443, speed=1, graphics=True, log=print):
+        if not dolphin_is_mainline(dolphin) and (speed != 1 or not graphics):
+            raise ValueError('Faster or graphics-free matches need the mainline Slippi build')
+        self.match, self.disc, self.replay_dir, self.log = match, disc, replay_dir, log
+        self.menu = None
+        self.console = melee.Console(path=str(dolphin), fullscreen=False, disable_audio=True, polling_mode=True, polling_timeout=1,
+                                     replay_dir=str(replay_dir), replay_monthly_folders=False, save_replays=True, slippi_port=port,
+                                     emulation_speed=speed, gfx_backend='' if graphics else 'Null')
+
+    def step(self):
+        """Next game state, or None. Raises if the emulator has exited or stalled."""
+        if self.console._process.poll() is not None:
+            raise MatchFailed('Dolphin exited')
+        state = self.console.step()
+        if state is None:
+            if time.monotonic() - self.last_state > STALL_SECONDS:
+                raise MatchFailed(f'No game state for {STALL_SECONDS}s after {self.menu.name if self.menu else "startup"}')
+            return None
+        self.last_state = time.monotonic()
+        if state.menu_state != self.menu:
+            self.menu = state.menu_state
+            self.log(f'{time.monotonic() - self.started:5.1f}s {self.menu.name}')
+        return state
+
+    def load(self):
+        """Boot the game and go through the menus. Returns once the match has loaded."""
+        self.started = time.monotonic()
+        home = Path(self.console.dolphin_home_path)
+        if self.console.is_mainline:
+            skip_dialogs(home / 'Config' / 'Dolphin.ini')
+        install(home / 'GameSettings' / 'GALE01r2.ini', self.match)
+        # Two menu players are enough to start a game. The setup code supplies all four CPUs.
+        self.controllers = [melee.Controller(self.console, number) for number in (1, 2)]
+        menus = [melee.MenuHelper() for _ in self.controllers]
+        launch(self.console, self.disc)
+        time.sleep(4)
+        if not self.console.connect():
+            raise MatchFailed('Slippi did not accept the spectator connection')
+        for controller in self.controllers:
+            if not controller.connect():
+                raise MatchFailed(f'Could not connect controller {controller.port}')
+        self.last_state = time.monotonic()
+        deadline = time.monotonic() + 60 + self.match.delay_frames / 60
+        waited = 0
+        while time.monotonic() < deadline:
+            state = self.step()
+            if state is None:
+                continue
+            if self.menu == melee.Menu.IN_GAME:
+                for controller in self.controllers:
+                    controller.release_all()
+                self.loaded = time.monotonic()
+                return
+            if self.menu == melee.Menu.CHARACTER_SELECT:
+                ready = all((player := state.players.get(c.port)) and player.coin_down and player.character == melee.Character.FOX
+                            for c in self.controllers)
+                waited += ready
+                for controller, helper in zip(self.controllers, menus):
+                    helper.choose_character(melee.Character.FOX, state, controller,
+                                            start=ready and waited > self.match.delay_frames and controller.port == 1)
+            else:
+                menus[0].menu_helper_simple(state, self.controllers[0], melee.Character.FOX, melee.Stage.BATTLEFIELD, autostart=True)
+        raise MatchFailed(f'Timed out at {self.menu.name if self.menu else "startup"}')
+
+    def finish(self, stop_after=None):
+        """Wait for the match to end and return its replay. With stop_after, end early after that many frames."""
+        # Allow for slow emulation and sudden death beyond the in-game clock.
+        deadline = self.loaded + self.match.minutes * 60 + 180
+        first_frame, next_check = None, 0
+        while time.monotonic() < deadline:
+            if time.monotonic() >= next_check:
+                next_check = time.monotonic() + 1
+                capture = finalized_capture(self.replay_dir)
+                if capture:
+                    self.log(f'Match ended {time.monotonic() - self.loaded:.0f}s after loading')
+                    return capture
+            state = self.step()
+            if state is not None and stop_after is not None and self.menu == melee.Menu.IN_GAME:
+                first_frame = state.frame if first_frame is None else first_frame
+                if state.frame > first_frame + stop_after:
+                    return next(self.replay_dir.glob('*.slp'))
+        raise MatchFailed('The match did not end in time')
+
+    def close(self):
+        self.console.stop()
+
+
 def play(match, dolphin, disc, replay_dir, port=51443, stop_after=None, speed=1, graphics=True, log=print):
-    """Run the match and return its replay. With stop_after, end early after that many frames.
+    """Run one match and return its replay.
 
     Speed and graphics only take effect with the mainline Slippi build. Speed 0 is unlimited.
     """
-    if not dolphin_is_mainline(dolphin) and (speed != 1 or not graphics):
-        raise ValueError('Faster or graphics-free matches need the mainline Slippi build')
-    console = melee.Console(path=str(dolphin), fullscreen=False, disable_audio=True, polling_mode=True, polling_timeout=1,
-                            replay_dir=str(replay_dir), replay_monthly_folders=False, save_replays=True, slippi_port=port, emulation_speed=speed,
-                            gfx_backend='' if graphics else 'Null')
-    started = time.monotonic()
+    session = Session(match, dolphin, disc, replay_dir, port, speed, graphics, log)
     try:
-        if console.is_mainline:
-            skip_dialogs(Path(console.dolphin_home_path) / 'Config' / 'Dolphin.ini')
-        install(Path(console.dolphin_home_path) / 'GameSettings' / 'GALE01r2.ini', match)
-        # Two menu players are enough to start a game. The setup code supplies all four CPUs.
-        controllers = [melee.Controller(console, number) for number in (1, 2)]
-        menus = [melee.MenuHelper() for _ in controllers]
-        launch(console, disc)
-        time.sleep(4)
-        if not console.connect():
-            raise MatchFailed('Slippi did not accept the spectator connection')
-        for controller in controllers:
-            if not controller.connect():
-                raise MatchFailed(f'Could not connect controller {controller.port}')
-        deadline = time.monotonic() + 60 + match.delay_frames / 60
-        last_state = time.monotonic()
-        waited, in_game_at, first_frame, next_check, menu = 0, None, None, 0, None
-        while time.monotonic() < deadline:
-            if console._process.poll() is not None:
-                raise MatchFailed('Dolphin exited')
-            state = console.step()
-            if in_game_at is not None and time.monotonic() >= next_check:
-                next_check = time.monotonic() + 1
-                capture = finalized_capture(replay_dir)
-                if capture:
-                    log(f'Match ended {time.monotonic() - in_game_at:.0f}s after loading')
-                    return capture
-            if state is None:
-                if time.monotonic() - last_state > STALL_SECONDS:
-                    raise MatchFailed(f'No game state for {STALL_SECONDS}s after {menu.name if menu else "startup"}')
-                continue
-            last_state = time.monotonic()
-            if state.menu_state != menu:
-                menu = state.menu_state
-                log(f'{time.monotonic() - started:5.1f}s {menu.name}')
-            if menu == melee.Menu.IN_GAME:
-                if in_game_at is None:
-                    for controller in controllers:
-                        controller.release_all()
-                    in_game_at = time.monotonic()
-                    # Allow for a stalled emulator beyond the in-game clock.
-                    deadline = in_game_at + match.minutes * 60 + 120
-                if stop_after is not None:
-                    first_frame = state.frame if first_frame is None else first_frame
-                    if state.frame > first_frame + stop_after:
-                        return next(replay_dir.glob('*.slp'))
-            elif in_game_at is not None:
-                continue
-            elif menu == melee.Menu.CHARACTER_SELECT:
-                ready = all((player := state.players.get(c.port)) and player.coin_down and player.character == melee.Character.FOX
-                            for c in controllers)
-                waited += ready
-                for controller, helper in zip(controllers, menus):
-                    helper.choose_character(melee.Character.FOX, state, controller,
-                                            start=ready and waited > match.delay_frames and controller.port == 1)
-            else:
-                menus[0].menu_helper_simple(state, controllers[0], melee.Character.FOX, melee.Stage.BATTLEFIELD, autostart=True)
-        raise MatchFailed(f'Timed out at {menu.name if menu else "startup"}')
+        session.load()
+        return session.finish(stop_after)
     finally:
-        console.stop()
+        session.close()
 
 
 def main():
