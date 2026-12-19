@@ -20,6 +20,12 @@ export default async function VotesPage() {
     revalidatePath('/votes');
     return result.error ?? null;
   }
+  async function propose(from: string, toTeamId: string, give: string, get: string) {
+    'use server';
+    const result = await send('POST', `/v1/cpu-teams/${encodeURIComponent(from)}/trade-proposals`, { toTeamId, give, get });
+    revalidatePath('/votes');
+    return result.error ?? null;
+  }
   async function alerts(enabled: boolean, subscription: PushSubscriptionJSON) {
     'use server';
     const result = await send(enabled ? 'PUT' : 'DELETE', '/v1/me/votes/push', subscription);
@@ -29,6 +35,6 @@ export default async function VotesPage() {
     <div className="vote-head"><h1>My Votes</h1>
       <Alerts publicKey={push.publicKey} save={alerts} user={me.id} />
     </div>
-    <Inbox key={me.id} windows={windows} history={history} cast={cast} />
+    <Inbox key={me.id} windows={windows} history={history} cast={cast} propose={propose} />
   </div>;
 }

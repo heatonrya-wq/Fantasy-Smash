@@ -137,7 +137,8 @@ Fantasy owners are shareholders in the CPU teams their fighters play on and vote
 | Where votes happen | On the website/app, not Twitch chat, because votes need verified accounts and share weights |
 | On stream | The overlay shows live tallies and the countdown |
 | Game-day votes | Open shortly before each game and close at the pre-game countdown, so results add last-minute uncertainty |
-| Trade votes | Weekly window |
+| Trade votes | Weekly window. Each side votes on its own offer. A tied or empty ballot does not approve a fighter trade. |
+| Website tallies | Hidden until close by default. Admins may show current weighted game-day totals to eligible team voters. Weekly totals always stay hidden until close. |
 | Anti-farming | One share per account per fighter (no matter how many leagues), verified accounts only (email and phone), account must be active in a league |
 | Captain role | None |
 | Notifications | Shareholders get a push notification when their team’s window opens |

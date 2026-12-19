@@ -14,3 +14,16 @@
 .votes strong{color:var(--gold)}
 .votes :focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-width:600px){.votes .ballot button{flex:auto}.votes .vote-head{align-items:start}.votes .vote-head select{width:100%}}
+.vote-clock{display:grid;gap:4px;font-variant-numeric:tabular-nums}
+.vote-clock strong{font:bold italic 20px Arial}
+.vote-clock small,.vote-tally small{color:var(--light)}
+.vote-tally{border-top:1px solid var(--line);padding:12px 0 6px;margin:10px 0}
+.vote-count{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(45px,1fr) 3ch;align-items:center;gap:10px;margin:7px 0;font-size:14px;overflow-wrap:anywhere}
+.vote-count progress{width:100%;height:10px;accent-color:var(--gold)}
+.vote-count b{text-align:right;font-variant-numeric:tabular-nums}
+.vote-trade{border-top:1px solid var(--line);margin-bottom:12px}
+.vote-trade summary{cursor:pointer;color:var(--gold);font-weight:bold;padding:14px 0 4px}
+.vote-trade label{display:grid;gap:6px;min-width:0;font-weight:bold}
+.vote-trade select{width:100%;font-size:16px}
+.vote-trade button:disabled{opacity:.6}
+.vote-trade [role=status]:empty{display:none}

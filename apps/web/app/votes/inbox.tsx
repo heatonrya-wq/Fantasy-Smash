@@ -1,19 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
+import { FighterTrade, type FighterChoice, type Propose } from './trade';
+import { useEffect, useState, useTransition } from 'react';
 import { etDay, etTime } from '../../lib/format';
 
 type Question = {
   id: string; type: string; prompt: string; myOptionId: string | null;
-  options: { id: string; label: string }[];
+  options: { id: string; label: string; votes?: number }[];
 };
 export type VotingWindow = {
   id: string; cpu_team_id: string; team_name: string; season_name: string; shares: number;
+  server_now?: string; test_clock?: boolean; trade_roster?: FighterChoice[] | null;
   cadence: 'weekly' | 'game_day'; set_id: string | null; closes_at: string; questions: Question[];
 };
 export type Decision = {
   id: string; team_name: string; season_name: string; prompt: string; closes_at: string;
+  tally: { label: string; votes: number; won: boolean }[];
   choice: string | null; winner: string | null; outcome: string | null; votes: number;
 };
 type Cast = (question: string, option: string) => Promise<string | null>;
@@ -37,13 +40,65 @@ function Ballot({ q, cast }: { q: Question; cast: Cast }) {
           try { setError(await cast(q.id, o.id)); }
           catch { setError('Unable to save. Refresh to check your vote.'); }
         })}>{o.id === q.myOptionId && '✓ '}{o.label}</button>)}</div>
+    {q.options.some(o => o.votes !== undefined) && <Tally rows={q.options} live />}
     <small role="status" className={error ? 'vote-error' : 'muted'}>
       {pending ? 'Saving…' : error ?? (choice ? `Saved · ${choice.label}` : 'Choose an option to vote')}
     </small>
   </fieldset>;
 }
 
-export function Inbox({ windows, history, cast }: { windows: VotingWindow[]; history: Decision[]; cast: Cast }) {
+function Tally({ rows, live = false }: { rows: {label: string; votes?: number; won?: boolean}[]; live?: boolean }) {
+  const total = rows.reduce((n, r) => n + (r.votes ?? 0), 0);
+  return <div className="vote-tally">
+    <small className="label">{live ? 'Live' : 'Final'} · {total} weighted {total === 1 ? 'vote' : 'votes'}</small>
+    {rows.map((r, i) => <div className="vote-count" key={i}>
+      <span>{r.won && '✓ '}{r.label}</span>
+      <progress aria-label={r.label} max={total || 1} value={r.votes ?? 0} />
+      <b>{r.votes ?? 0}</b>
+    </div>)}
+  </div>;
+}
+
+export function timeLeft(ms: number) {
+  const seconds = Math.ceil(ms / 1000);
+  if (seconds <= 0) return 'Closed';
+  const mm = Math.floor(seconds / 60);
+  const hh = Math.floor(mm / 60);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${hh >= 24 ? Math.floor(hh / 24) + 'd ' : ''}${hh ? pad(hh % 24) + ':' : ''}${pad(mm % 60)}:${pad(seconds % 60)} left`;
+}
+
+function WindowCard({ w, cast, propose }: { w: VotingWindow; cast: Cast; propose?: Propose }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    setElapsed(0);
+    if (w.test_clock || !w.server_now) return;
+    const start = Date.now();
+    const timer = setInterval(() => setElapsed(Date.now() - start), 1000);
+    return () => clearInterval(timer);
+  }, [w.server_now, w.test_clock]);
+  const remaining = w.server_now ? Date.parse(w.closes_at) - Date.parse(w.server_now) - elapsed : null;
+  const closed = remaining !== null && remaining <= 0;
+  return <section className="card vote-window">
+    <div className="vote-head">
+      <div><small className="label">{w.season_name} · {w.cadence === 'weekly' ? 'Weekly' : 'Game day'}</small>
+        <h2><Link href={`/teams/${w.cpu_team_id}`}>{w.team_name}</Link> <span className="pill">{w.shares} {w.shares === 1 ? 'share' : 'shares'}</span></h2></div>
+      <div className="vote-clock">
+        {remaining !== null && <strong role="timer">{w.test_clock && 'Test clock · '}{timeLeft(remaining)}</strong>}
+        <small>Closes {deadline(w.closes_at)}</small>
+      </div>
+    </div>
+    {closed ? <p>Voting closed. Results will appear after settlement.</p> : <>
+      <div className="grid">{w.questions.map(q => <Ballot key={q.id} q={q} cast={cast} />)}</div>
+      {w.cadence === 'weekly' ? <>
+        {propose && w.trade_roster && <FighterTrade team={w.cpu_team_id} roster={w.trade_roster} propose={propose} />}
+        {w.trade_roster && <Link href={`/teams/${w.cpu_team_id}/items`}>Propose an item exchange ›</Link>}
+      </> : w.set_id && <Link href={`/sets/${w.set_id}`}>View match ›</Link>}
+    </>}
+  </section>;
+}
+
+export function Inbox({ windows, history, cast, propose }: { windows: VotingWindow[]; history: Decision[]; cast: Cast; propose?: Propose }) {
   const [view, select] = useState('Open');
   const [team, change] = useState('');
   const teams = new Map(windows.map(w => [w.cpu_team_id, w.team_name]));
@@ -60,23 +115,15 @@ export function Inbox({ windows, history, cast }: { windows: VotingWindow[]; his
     {view === 'Open' ? <>
       {visible.length ? <p aria-live="polite"><strong>{questions.length - pending} of {questions.length} saved</strong> · Choose again to change your vote before closing.</p>
         : <p className="notice">No ballots open for you right now. Your shares are counted when voting opens for each team.</p>}
-      {visible.map(w => <section key={w.id} className="card vote-window">
-        <div className="vote-head">
-          <div><small className="label">{w.season_name} · {w.cadence === 'weekly' ? 'Weekly' : 'Game day'}</small>
-            <h2><Link href={`/teams/${w.cpu_team_id}`}>{w.team_name}</Link></h2></div>
-          <div><span className="pill">{w.shares} {w.shares === 1 ? 'share' : 'shares'}</span> Closes {deadline(w.closes_at)}</div>
-        </div>
-        <div className="grid">{w.questions.map(q => <Ballot key={q.id} q={q} cast={cast} />)}</div>
-        {w.cadence === 'weekly' ? <Link href={`/teams/${w.cpu_team_id}/items`}>Propose an item exchange ›</Link>
-          : w.set_id && <Link href={`/sets/${w.set_id}`}>View match ›</Link>}
-      </section>)}
+      {visible.map(w => <WindowCard key={w.id} w={w} cast={cast} propose={propose} />)}
     </> : history.length ? <div className="grid vote-history">{history.map(h =>
       <article className="card" key={h.id}>
         <small className="label">{h.season_name} · {h.team_name}</small>
         <p><b>{h.prompt}</b></p>
-        <p>Winning choice <strong>{h.winner ?? 'No votes'}</strong>{h.outcome && ` · ${h.outcome}`}</p>
+        <p>Selected <strong>{h.tally.filter(o => o.won).map(o => o.label).join(', ') || h.winner || 'No votes'}</strong>{h.outcome && ` · ${h.outcome}`}</p>
         <p className="muted">Your vote · {h.choice ?? 'Abstained'}</p>
-        <small>{h.votes} weighted votes · {deadline(h.closes_at)}</small>
+        <Tally rows={h.tally} />
+        <small>{deadline(h.closes_at)}</small>
       </article>)}</div> : <p className="notice">Your teams’ decisions will appear here after voting closes.</p>}
   </>;
 }
