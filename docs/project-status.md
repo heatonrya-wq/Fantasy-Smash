@@ -114,6 +114,20 @@ Ryan asked for the long transform test to run alongside other work, with its gam
 - **Limit:** Zelda and Sheik are on one team each, so about 60 of the 195 games test the transform block.
 - The item catalog now holds the internal item IDs.
 
+### Step 0.2 finished, December 19, 2026
+
+- **Interface:** `service.py` and `run_set.py` use only the methods in `adapter.py`. The one Melee reference in the service is where it picks the adapter for `--game melee`. Melee code is in `melee_adapter.py` and the files it uses.
+- **Real use:** the second season test plays through it. Its first 12 finished games matched every requested setting. All 18 runner tests pass.
+- **Crash test through the service:** the season's emulator was killed during game 2 of a set. The service reported the failure, kept game 1, replayed only game 2 and finished the set 2-0. The database holds each game once.
+
+### Transform block progress (Step 0.1 stays open)
+
+No transformations in the 24 finished season and batch games with Zelda or Sheik, about 87 fighter-minutes. As a control, the same counter finds 13 in the one saved game played with the block off (the earlier check reported 14; the difference is unexplained). The target is a few hundred games.
+
+### Second season test
+
+The first season test was dropped at 15 of 78 sets with Ryan's approval, because it ran without working handicaps, themed stages or team-only items. Its files are kept. The new one is in `.runner-local/season-2`, with its code frozen in `.runner-local/season2-src` and database `season_2`. Resume it with `bash .runner-local/season-2/run.sh`. It uses the one-step home boost, which early results suggest is too strong, so do not read its standings as balanced.
+
 ## Step 0.3 parser check on real doubles, December 18, 2026
 
 Checked the parser against 20 finished four-CPU replays from the runner (207 stocks lost, 29 team-kills, 7 self-destructs): 18 doubles matches and the two early free-for-alls. `tools/runner/raw_stats.py` works out the same stats from the raw replay bytes and shares no code with the parser. `compare_stats.py` compares the two. Every KO, assist, self-destruct, team-kill and item KO agrees. Damage agrees within 3% per fighter per game. An assistant also reviewed the evidence for the self-destructs, item KOs and spikes; **Ryan has not yet hand-checked any replays**.
