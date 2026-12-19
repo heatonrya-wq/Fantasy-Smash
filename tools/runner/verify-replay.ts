@@ -12,6 +12,9 @@ const ITEMS = ['capsule', 'box', 'barrel', 'egg', 'party-ball', 'barrel-cannon',
 const FREQUENCY: Record<string, number> = { off: 255, very_low: 0, low: 1, medium: 2, high: 3, very_high: 4 };
 // Knockback dealt and taken at handicaps 1 to 9, from the game's own table.
 const RATIOS = [[0.35, 2.857], [0.4, 2.5], [0.46, 2.174], [0.53, 1.887], [0.61, 1.639], [0.7, 1.429], [0.8, 1.25], [0.93, 1.075], [1.07, 0.935]];
+// Attacking or stomping these sends them moving, and the game then counts the attacker as their owner. That is not a pickup.
+const KNOCKABLE = new Set(['green-shell', 'red-shell', 'mr-saturn', 'party-ball', 'barrel-cannon', 'freezie', 'bob-omb']);
+const PICKING_UP = new Set([92, 93]); // light and heavy pickup actions
 const CHANSEY = 186; // this Pokémon lays eggs, so they can appear without the egg switch
 const ZELDA = 19, SHEIK = 7; // internal IDs, used in frame data
 
@@ -57,7 +60,7 @@ want.fighters.forEach((fighter: any, i: number) => {
 
 const frames = Object.values(game.getFrames());
 const spawned = new Map<number, number>();
-const users: Record<string, number[]> = {}; // item -> ports that held or used it
+const users: Record<string, number[]> = {}; // item -> ports that picked it up or used it
 let transforms = 0;
 let chansey = false;
 const form = new Map<number, number>();
@@ -65,7 +68,8 @@ for (const frame of frames) {
   for (const item of (frame as any).items ?? []) {
     if (item.typeId < ITEMS.length) spawned.set(item.spawnId, item.typeId);
     const name = ITEMS[item.typeId];
-    if (name && item.owner >= 0 && item.owner < 4 && !(users[name] ??= []).includes(item.owner)) users[name].push(item.owner);
+    const picksUp = PICKING_UP.has((frame as any).players?.[item.owner]?.post?.actionStateId);
+    if (name && item.owner >= 0 && item.owner < 4 && (picksUp || !KNOCKABLE.has(name)) && !(users[name] ??= []).includes(item.owner)) users[name].push(item.owner);
     if (item.typeId === CHANSEY) chansey = true;
   }
   for (const [index, player] of Object.entries((frame as any).players ?? {}) as any) {
