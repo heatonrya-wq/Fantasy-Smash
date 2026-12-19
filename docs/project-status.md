@@ -451,3 +451,22 @@ Migration 010 queues in-app alerts for the opening questions and subsequent prop
 My Votes shows countdowns based on the API time and a fixed test clock that moves with the admin controls. Eligible game-day voters see weighted option totals only if the admin enables votes.liveGameDayTallies (off by default). Weekly totals remain private until close. Results show all options, including multiple selected stages. Weekly fighter offers use the voter snapshot and current week rosters, check both windows against the season clock, reject reciprocal duplicates and present each offer from the voting team's perspective. A tie leaves the fighters in place.
 
 Four API scenarios passed (voting pages, inbox, item votes and trade/lock regressions), along with three web tests, API type checking and the standalone Next.js production build. Local headless Chromium used an isolated copy of the site with a development account in place of Clerk and a temporary PostgreSQL database. At 390 by 844, changed Low to High, saw the two weighted votes move and proposed a fighter trade. Confirmed both teams received ballots and the page fit the viewport. At 1280 by 850, used Jump to next event, opened Recent results and checked that the completed test match locked High. The API test also rejected a late ballot and verified no runner jobs. No real matches, live accounts or deployment involved.
+
+## Runner connected to the live site (B.20), December 19, 2026
+
+Built on the `live-matches` branch, which stopped part-way at its usage limit.
+
+- **How it works:** an admin makes a code on Admin → Match PC and pastes it into the command center. League matches then play live at their scheduled times, on a screen with the scoreboard or hidden, and each game goes straight to the site. Matches that are overdue play first.
+- **Practice matches** use two league teams' real settings and never count.
+- **Match PC page:** whether the PC is on, what it is playing, what is waiting, and this week's failed games or wrong settings.
+- **The live server now runs the whole league clock** (`WORKER=1`), not only drafts. Season 1 is a demo, so the start script pauses it. Otherwise the PC would have been given its old, unplayed matches.
+- **Menu freeze explained:** Dolphin freezes in the menus when it has to draw on a hidden desktop. Hidden matches therefore never draw. Matches on a real screen were never affected.
+
+Checks, using a local copy started with the live start script and the real runner, hidden, at normal speed:
+
+- With the full clock running, Season 1 stayed paused and none of its matches were queued.
+- A practice match used settings edited through the admin routes (level 3, 1 stock, 3 minutes, no team attack). Its replay matched them.
+- The connection was cut for 150 seconds during game 1. The site put the match back in the queue, the PC took it back, and the finished game was sent once and not replayed. The match ended with one result per game, and the Season 2 standings did not change.
+- A scheduled league match with the player killed in game 2: started, result to be added here.
+- Runner tests (28), command center tests (9) and the scoreboard and practice test pass. The Match PC page is refused to visitors and other accounts, and fits a phone.
+- **Not checked yet:** the game window beside the scoreboard on a real screen. Only Ryan starts visible matches, so a practice match from the command center is the check. The live site itself is checked after the update.
