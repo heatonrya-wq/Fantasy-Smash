@@ -1,16 +1,24 @@
 import Link from 'next/link';
 import { PageHead } from '../../components/ui';
-import { getLeagues, requireSeason } from '../../lib/api';
+import { getLeagues, getMe, requireSeason } from '../../lib/api';
+import { AUTH_ON } from '../../lib/auth';
 import { LEAGUE_STATUS } from '../../lib/format';
 
 export const metadata = { title: 'Leagues' };
 
 export default async function Leagues() {
   const season = await requireSeason();
-  const leagues = await getLeagues(season.id);
+  const [leagues, me] = await Promise.all([getLeagues(season.id), AUTH_ON ? getMe() : null]);
+  const mine = me && typeof me === 'object' ? me.teams : [];
   return (
     <div className="page">
       <PageHead title="Leagues"><span className="small muted">Public fantasy leagues</span></PageHead>
+      {mine.length > 0 && (
+        <div className="table-wrap"><table>
+          <thead><tr><th>Your leagues</th><th>Your team</th></tr></thead>
+          <tbody>{mine.map(t => <tr key={t.id}><td><Link href={`/leagues/${t.league_id}`}>{t.league_name}</Link></td><td><Link href={`/fantasy-teams/${t.id}`}>{t.name}</Link></td></tr>)}</tbody>
+        </table></div>
+      )}
       {leagues.length ? (
         <div className="table-wrap"><table>
           <thead><tr><th>League</th><th className="n">Teams</th><th>Status</th></tr></thead>

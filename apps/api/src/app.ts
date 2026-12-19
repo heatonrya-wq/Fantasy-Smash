@@ -1,7 +1,9 @@
-// HTTP API: public /v1, runner /runner, admin /admin. Dev auth stands in for the managed auth provider.
+// HTTP API: public /v1, runner /runner, admin /admin. Tests and local demos can use dev auth instead of signing in.
 
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyRequest } from 'fastify';
 import type pg from 'pg';
+import type { AuthProvider } from './auth.js';
 import { HttpError, many, maybe, one, tx } from './db.js';
 import * as fantasy from './services/fantasy.js';
 import * as votes from './services/votes.js';
@@ -14,6 +16,8 @@ import { tick } from './services/tick.js';
 export interface AppOptions {
   pool: pg.Pool;
   now?: () => Date;
+  auth?: AuthProvider;
+  /** Trust the x-user-handle header. Never on a public server. */
   devAuth?: boolean;
   adminToken?: string;
 }
@@ -33,19 +37,53 @@ export function buildApp(opts: AppOptions) {
     return reply.status(500).send({ error: 'internal' });
   });
 
-  /** Dev auth: the x-user-handle header names the user; unknown handles are created already verified. */
+  /** The signed-in user. Without `required`, visitors who are signed out or not verified yet count as signed out. */
+  async function user(req: FastifyRequest, required: false): Promise<any | null>;
+  async function user(req: FastifyRequest, required?: true): Promise<any>;
   async function user(req: FastifyRequest, required = true) {
-    const handle = req.headers['x-user-handle'];
-    if (typeof handle !== 'string' || !handle) {
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
+    const found = token ? await accountFor(token) : await devUser(req);
+    if (!found) {
       if (required) throw new HttpError(401, 'sign_in_required');
       return null;
     }
+    if (found.status !== 'active') throw new HttpError(403, 'account_suspended');
+    if (!found.email_verified) {
+      if (required) throw new HttpError(403, 'email_not_verified', 'verify your email address first');
+      return null;
+    }
+    return found;
+  }
+
+  async function accountFor(token: string) {
+    if (!opts.auth) throw new HttpError(501, 'auth_not_configured', 'connect the managed auth provider');
+    const subject = await opts.auth.verify(token);
+    if (!subject) throw new HttpError(401, 'session_expired', 'sign in again');
+    const known = await maybe(pool, 'select * from users where auth_subject = $1', [subject]);
+    if (known?.email_verified) return known;
+    // First visit, or still waiting for the email to be verified.
+    const f = await opts.auth.profile(subject);
+    const handle = `player_${randomBytes(4).toString('hex')}`;
+    return one(pool, `insert into users (auth_subject, handle, display_name, avatar_url, email_verified, phone_verified) values ($1,$2,$3,$4,$5,$6)
+      on conflict (auth_subject) do update set email_verified = excluded.email_verified, phone_verified = excluded.phone_verified returning *`,
+      [subject, handle, f.displayName ?? handle, f.avatarUrl, f.emailVerified, f.phoneVerified]);
+  }
+
+  /** Dev auth: the x-user-handle header names the user; unknown handles are created already verified. */
+  async function devUser(req: FastifyRequest) {
+    const handle = req.headers['x-user-handle'];
+    if (typeof handle !== 'string' || !handle) return null;
     if (!opts.devAuth) throw new HttpError(501, 'auth_not_configured', 'connect the managed auth provider');
     return one(pool, `insert into users (auth_subject, handle, display_name, email_verified, phone_verified) values ($1,$1,$1,true,true)
       on conflict (handle) do update set handle = excluded.handle returning *`, [handle]);
   }
-  const admin = (req: FastifyRequest) => {
-    if (!opts.adminToken || req.headers['x-admin-token'] !== opts.adminToken) throw new HttpError(403, 'admin_only');
+  const hasAdminToken = (req: FastifyRequest) => {
+    const given = Buffer.from(String(req.headers['x-admin-token'] ?? '')), wanted = Buffer.from(opts.adminToken ?? '');
+    return wanted.length > 0 && given.length === wanted.length && timingSafeEqual(given, wanted);
+  };
+  /** Admin routes take the admin token (scripts) or a signed-in admin. */
+  const admin = async (req: FastifyRequest) => {
+    if (!hasAdminToken(req) && !(await user(req, false))?.is_admin) throw new HttpError(403, 'admin_only');
   };
   const runnerOf = (req: FastifyRequest) => runner.authRunner(pool, (req.headers.authorization ?? '').replace(/^Bearer /, '') || undefined);
   const body = (req: FastifyRequest) => (req.body ?? {}) as any;
@@ -60,13 +98,19 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/me', async req => {
     const u = await user(req);
     const teams = await many(pool, `select t.id, t.name, l.id league_id, l.name league_name from fantasy_teams t join leagues l on l.id = t.league_id where t.user_id = $1`, [u.id]);
-    return { id: u.id, handle: u.handle, displayName: u.display_name, emailVerified: u.email_verified, phoneVerified: u.phone_verified, teams };
+    return { id: u.id, handle: u.handle, displayName: u.display_name, avatarUrl: u.avatar_url, isAdmin: u.is_admin, emailVerified: u.email_verified, phoneVerified: u.phone_verified, teams };
   });
   app.patch('/v1/me', async req => {
     const u = await user(req);
     const b = body(req);
-    return one(pool, 'update users set display_name = coalesce($2, display_name), avatar_url = coalesce($3, avatar_url), settings = coalesce($4, settings) where id = $1 returning id, handle, display_name, avatar_url, settings',
-      [u.id, b.displayName ?? null, b.avatarUrl ?? null, b.settings ?? null]);
+    const text = (v: unknown) => (v === undefined ? null : typeof v === 'string' ? v.trim() : '');
+    const handle = text(b.handle), displayName = text(b.displayName), avatarUrl = text(b.avatarUrl);
+    if (handle !== null && !/^[A-Za-z0-9_]{3,20}$/.test(handle)) throw new HttpError(400, 'bad_handle', 'use 3 to 20 letters, numbers or underscores');
+    if (displayName !== null && (!displayName || displayName.length > 40)) throw new HttpError(400, 'bad_display_name', 'use 1 to 40 characters');
+    if (avatarUrl !== null && (avatarUrl.length > 1000 || !/^https:\/\/[^\s"'<>]+$/.test(avatarUrl))) throw new HttpError(400, 'bad_avatar');
+    if (handle !== null && await maybe(pool, 'select 1 from users where lower(handle) = lower($1) and id <> $2', [handle, u.id])) throw new HttpError(409, 'handle_taken', 'that handle is taken');
+    return one(pool, 'update users set handle = coalesce($5, handle), display_name = coalesce($2, display_name), avatar_url = coalesce($3, avatar_url), settings = coalesce($4, settings) where id = $1 returning id, handle, display_name, avatar_url, settings',
+      [u.id, displayName, avatarUrl, b.settings ?? null, handle]);
   });
   app.get('/v1/me/shares', async req => {
     const u = await user(req);
@@ -249,18 +293,23 @@ export function buildApp(opts: AppOptions) {
   app.post('/runner/jobs/:id/fail', async req => { const r = await runnerOf(req); return tx(pool, c => runner.failJob(c, r, p(req).id, body(req).error ?? 'unknown', clock())); });
 
   // Admin --------------------------------------------------------------------------
-  app.post('/admin/seasons', async req => { admin(req); return tx(pool, c => createSeason(c, body(req))); });
-  app.post('/admin/seasons/:id/setup', async req => { admin(req); const b = body(req); return tx(pool, c => setupSeason(c, p(req).id, b.schedule, b.teams, b.options ?? { seed: Date.now() })); });
-  app.post('/admin/runners', async req => { admin(req); return runner.registerRunner(pool, body(req)); });
-  app.post('/admin/tick', async req => { admin(req); const log: string[] = []; await tick(pool, clock(), m => log.push(m)); return { log }; });
+  // Only the token can make an admin, so a signed-in admin can't add others.
+  app.post('/admin/users/:handle/admin', async req => {
+    if (!hasAdminToken(req)) throw new HttpError(403, 'admin_token_required');
+    return one(pool, 'update users set is_admin = $2 where lower(handle) = lower($1) returning handle, is_admin', [p(req).handle, body(req).isAdmin !== false]);
+  });
+  app.post('/admin/seasons', async req => { await admin(req); return tx(pool, c => createSeason(c, body(req))); });
+  app.post('/admin/seasons/:id/setup', async req => { await admin(req); const b = body(req); return tx(pool, c => setupSeason(c, p(req).id, b.schedule, b.teams, b.options ?? { seed: Date.now() })); });
+  app.post('/admin/runners', async req => { await admin(req); return runner.registerRunner(pool, body(req)); });
+  app.post('/admin/tick', async req => { await admin(req); const log: string[] = []; await tick(pool, clock(), m => log.push(m)); return { log }; });
   app.post('/admin/clock', async req => {
-    admin(req);
+    await admin(req);
     const at = body(req).at ? new Date(body(req).at) : null;
     clock = at ? () => at : (opts.now ?? (() => new Date()));
     return { now: clock().toISOString() };
   });
   app.post('/admin/sets/:id/void', async req => {
-    admin(req);
+    await admin(req);
     return tx(pool, async c => {
       await c.query(`update sets set status = 'void' where id = $1`, [p(req).id]);
       await c.query('insert into audit_log (action, entity, entity_id) values ($1,$2,$3)', ['void_set', 'sets', p(req).id]);
@@ -268,7 +317,7 @@ export function buildApp(opts: AppOptions) {
     });
   });
   app.patch('/admin/stat-lines/:gameId/:fighterId', async req => {
-    admin(req);
+    await admin(req);
     const b = body(req);
     const cols = ['kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaining', 'damage_dealt', 'damage_to_partner', 'spike_kos', 'item_kos'].filter(k => k in b);
     if (!cols.length) throw new HttpError(400, 'nothing_to_change');

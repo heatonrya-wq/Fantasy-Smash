@@ -1,4 +1,5 @@
 import { buildApp } from './app.js';
+import { clerkAuth } from './auth.js';
 import { createPool } from './db.js';
 import { migrate } from './migrate.js';
 import { tickDrafts } from './services/fantasy.js';
@@ -6,7 +7,12 @@ import { tick } from './services/tick.js';
 
 const pool = createPool();
 await migrate(pool);
-const app = buildApp({ pool, devAuth: process.env.DEV_AUTH === '1', adminToken: process.env.ADMIN_TOKEN });
+const { CLERK_SECRET_KEY, CLERK_JWT_KEY, WEB_ORIGINS = '', DEV_AUTH } = process.env;
+if (CLERK_SECRET_KEY && DEV_AUTH === '1') throw new Error('DEV_AUTH lets anyone act as any user. Turn it off where real sign-in is on.');
+const auth = CLERK_SECRET_KEY
+  ? clerkAuth({ secretKey: CLERK_SECRET_KEY, jwtKey: CLERK_JWT_KEY?.replace(/\\n/g, '\n'), authorizedParties: WEB_ORIGINS.split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean) })
+  : undefined;
+const app = buildApp({ pool, auth, devAuth: DEV_AUTH === '1', adminToken: process.env.ADMIN_TOKEN });
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: '0.0.0.0' });
 console.log(`api listening on ${process.env.PORT ?? 3000}`);
 

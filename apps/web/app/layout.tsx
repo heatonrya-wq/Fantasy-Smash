@@ -1,9 +1,12 @@
 import './globals.css';
+import { ClerkProvider } from '@clerk/nextjs';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { AccountLink } from '../components/account-link';
 import { AutoRefresh, Tabs } from '../components/nav';
 import { currentSeason, seasonIsMock } from '../lib/api';
+import { AUTH_ON } from '../lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -43,19 +46,21 @@ async function headerData() {
 export default async function Layout({ children }: { children: ReactNode }) {
   const h = await headerData();
   const phase = h && (h.season.phase === 'complete' ? 'Complete' : h.season.phase === 'playoffs' ? 'Playoffs' : `Week ${h.season.currentWeek}`);
-  return (
-    <html lang="en">
-      <body>
+  const page = (<>
         <a className="skip" href="#app">Skip to content</a>
         <Space />
         <header>
           <Link className="brand" href="/"><i />FANTASY <strong>SMASH</strong></Link>
           {h && <div className="status">{h.season.name} <b>{phase}</b>{h.mock && <span className="mock">Simulated data</span>}</div>}
+          {AUTH_ON && <AccountLink />}
         </header>
         <Tabs />
         <main id="app">{children}</main>
         {h && h.season.phase !== 'complete' && <AutoRefresh />}
-      </body>
+  </>);
+  return (
+    <html lang="en">
+      <body>{AUTH_ON ? <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">{page}</ClerkProvider> : page}</body>
     </html>
   );
 }

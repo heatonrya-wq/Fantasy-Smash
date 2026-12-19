@@ -225,3 +225,11 @@ Evidence: `apps/api/test/draft.e2e.test.ts` runs a 6-team draft with one absent 
 Ryan approved this step. Before the draft, the commissioner can change the league's name, visibility, size and draft time (`PATCH /v1/leagues/:id`). Roster size, starters, vetoes and playoffs follow the size. Owners can leave, and the commissioner can remove anyone else (`DELETE /v1/leagues/:id/teams/:teamId`). The commissioner can't leave. Everything is fixed once the draft starts.
 
 Evidence: `apps/api/test/league-settings.e2e.test.ts` covers each change, refusals for other users and bad values, and the lock at the draft. `fixes.e2e.test.ts` checks the defaults for 2 and 12 teams. The web app has no settings page yet, because it needs sign-in (B.7).
+
+## Accounts (B.7, built, waiting for Clerk keys), December 19, 2026
+
+Ryan chose Clerk and asked for an admin account in the plan. The API checks Clerk session tokens, creates an account on the first visit, and refuses signed-out visitors, expired or forged sessions, sessions from other sites, unverified emails and suspended accounts. Owners can change their handle, display name and picture. Members can open their private leagues on the site. An admin role, given only with the admin token, opens the admin routes to a signed-in account. Test-only sign-in can't run alongside real sign-in.
+
+Evidence: `apps/api/test/accounts.e2e.test.ts` runs Clerk's own token check against throwaway keys, with only the profile lookup faked. The profile form, the unverified and signed-out views and a private league were also checked on the running site the same way.
+
+B.7 stays open until a real sign-up, sign-in and profile picture have been tested with Ryan's Clerk keys, and Ryan's account has the admin role.

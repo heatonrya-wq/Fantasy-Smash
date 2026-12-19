@@ -57,7 +57,7 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 
 | # | Feature | Includes | Depends on | Done when |
 | --- | --- | --- | --- | --- |
-| B.7 | Accounts | Managed auth with email verification; profile (handle, display name, avatar) | 0.5 | Sign up, sign in, edit profile |
+| B.7 | Accounts | Managed auth (Clerk) with email verification; profile (handle, display name, avatar); an admin role on Ryan’s account for running seasons, with the shared admin token kept for scripts | 0.5 | Sign up, sign in, edit profile; an admin account can use the admin routes and other accounts can’t |
 | ~~B.8~~ | ~~Leagues~~ | Create and join (public or invite code), 2–12 teams, roster/starter/playoff defaults from the league-size table, commissioner settings before the draft | B.7 | A 2-team and a 12-team league both get correct defaults. **Done Dec 19, 2026** |
 | ~~B.9~~ | ~~Snake draft~~ | Scheduled live draft, pick timer, autopick queue, levels shown, exclusive ownership enforced | B.8 | A 6-team draft finishes with every pick valid; a disconnected owner autopicks. **Done Dec 19, 2026** |
 | ~~B.10~~ | ~~Rosters and lineups~~ | Weekly lineups; each fighter locks at the start of its first set of the week | B.9, B.3 | Locked fighters can’t be moved; unlocked ones can until their set starts. **Done Dec 18, 2026** |

@@ -21,6 +21,18 @@ Pass `--schedule <path>` to import a new file from `tools/schedule/generate.py`.
 
 Dev auth: send `x-user-handle: <handle>` on requests; unknown handles are created as verified users. Admin routes need `x-admin-token`. Runner routes need `authorization: Bearer <runner token>`.
 
+### Real accounts
+
+Sign-in uses Clerk. The API checks Clerk's session token, sent as `authorization: Bearer <token>`, and creates the account on the first visit. Accounts need a verified email address. Settings are listed in `apps/web/.env.example`: the API needs `CLERK_SECRET_KEY` and `WEB_ORIGINS`, and refuses to start if `DEV_AUTH=1` is also set.
+
+Admin routes accept either the admin token or a signed-in admin. Make someone an admin with the token, after their first sign-in:
+
+```bash
+curl -X POST -H "x-admin-token: $ADMIN_TOKEN" http://localhost:3000/admin/users/<handle>/admin
+```
+
+Send `{"isAdmin": false}` as JSON to take the role away. A signed-in admin can't add other admins.
+
 The fake clock: `POST /admin/clock {"at": "..."}` pins the API's clock (and `/admin/tick`) for demos. The in-process worker (`WORKER=0` disables it) ticks on real time every 30 s.
 
 ## Layout

@@ -12,6 +12,7 @@
     "test": "tsx --test test/pages.test.ts"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.15.3",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -1,6 +1,6 @@
 # Fantasy Smash web app
 
-Read-only pages for the CPU league, built with Next.js: main menu, standings, schedule, playoffs, fighters, CPU teams, set results and public fantasy leagues. Pages are rendered on the server from the public `/v1` API. The browser never calls the API, and no page needs an account.
+Read-only pages for the CPU league, built with Next.js: main menu, standings, schedule, playoffs, fighters, CPU teams, set results and public fantasy leagues. Pages are rendered on the server from the public `/v1` API. The browser never calls the API. Only the account page needs an account.
 
 ## Run it
 
@@ -13,6 +13,16 @@ API_URL=http://127.0.0.1:3000 npm -w apps/web run start
 ```
 
 `API_URL` defaults to `http://127.0.0.1:3000`. On Node 20 the API needs `NODE_OPTIONS=--experimental-detect-module`.
+
+## Sign-in
+
+Sign-in uses Clerk and is off until `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` is set at build time. Copy `.env.example` to `.env.local` and fill in the keys from the Clerk dashboard. In Clerk, turn on sign-up with email and the email verification code. Then start the API with the same file, from the repository root, and the site as usual:
+
+```bash
+node --experimental-detect-module --env-file=apps/web/.env.local --import tsx apps/api/src/server.ts
+```
+
+Signed-in owners get an account page (handle, display name, picture) and can open their private leagues. Without keys every page works as it does for a visitor.
 
 ## ChatGPT Sites build
 

@@ -41,6 +41,10 @@ export interface Fighter {
   log: LogEntry[]; career: { games: number; kos: number; sds: number; team_kills: number };
 }
 
+export interface Me {
+  id: string; handle: string; displayName: string; avatarUrl: string | null; isAdmin: boolean; emailVerified: boolean;
+  teams: Array<{ id: string; name: string; league_id: string; league_name: string }>;
+}
 export interface LeagueListing { id: string; name: string; max_teams: number; status: LeagueStatus; teams: number }
 export type LeagueStatus = 'forming' | 'drafting' | 'active' | 'playoffs' | 'complete';
 export interface League {

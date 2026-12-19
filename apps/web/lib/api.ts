@@ -1,12 +1,18 @@
-// Server-side client for the public read API. Pages call this; the browser never talks to the API directly.
+// Server-side client for the API. Signed-in visitors send their session token, so they also see their private leagues. Pages call this; the browser never talks to the API directly.
 import { cache } from 'react';
 import { notFound } from 'next/navigation';
-import type { BracketSlot, Draft, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, ScheduledSet, Season, SeasonListing, SetDetail, Standing, Team } from './types';
+import { sessionToken } from './auth';
+import type { BracketSlot, Draft, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, Standing, Team } from './types';
 
 const BASE = (process.env.API_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
 
+async function call(path: string, init: RequestInit = {}) {
+  const token = await sessionToken();
+  return fetch(`${BASE}${path}`, { ...init, cache: 'no-store', signal: AbortSignal.timeout(10_000), headers: { ...init.headers, ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+}
+
 const get = cache(async (path: string): Promise<unknown> => {
-  const r = await fetch(`${BASE}${path}`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+  const r = await call(path);
   // The API answers 404 for an unknown ID, 400 for one that is not a UUID and 403 for a private league.
   if ([400, 403, 404].includes(r.status)) return null;
   if (!r.ok) throw new Error(`API ${r.status} for ${path}`);
@@ -38,6 +44,28 @@ export const getMatchups = (league: string, week: number) => need<Matchup[]>(`/v
 /** Null until the draft has started. */
 export const getDraft = (league: string) => get(`/v1/leagues/${id(league)}/draft`) as Promise<Draft | null>;
 export const getFantasyTeam = (team: string) => need<FantasyTeam>(`/v1/fantasy-teams/${id(team)}`);
+
+/** The signed-in user, or why there isn't one. */
+export const getMe = cache(async (): Promise<Me | 'signed-out' | 'unverified' | 'suspended'> => {
+  const r = await call('/v1/me');
+  if (r.ok) return r.json();
+  if (r.status === 401) return 'signed-out';
+  const { error } = await r.json();
+  if (error === 'email_not_verified') return 'unverified';
+  if (error === 'account_suspended') return 'suspended';
+  throw new Error(`API ${r.status} for /v1/me`);
+});
+
+/** Returns a message to show when the change was refused. */
+export async function saveProfile(change: Record<string, string>): Promise<string | null> {
+  const r = await call('/v1/me', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) });
+  if (r.ok) return null;
+  const messages: Record<string, string> = {
+    bad_handle: 'Handles use 3 to 20 letters, numbers or underscores.', handle_taken: 'That handle is taken.',
+    bad_display_name: 'Display names use 1 to 40 characters.', session_expired: 'Your session has ended. Sign in again.',
+  };
+  return messages[((await r.json().catch(() => ({}))) as { error?: string }).error ?? ''] ?? 'Your profile couldn’t be saved. Try again.';
+}
 
 export const isMock = (s: SetDetail) => s.games.some(g => g.lines.some(l => l.source === 'mock'));
 
