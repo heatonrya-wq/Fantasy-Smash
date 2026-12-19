@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import batch
 import run_set
 import service
 from adapter import GameAdapter, GameFailed
@@ -167,6 +168,83 @@ class ServiceTests(unittest.TestCase):
             lines = (HERE / name).read_text().splitlines()
             imports = [line for line in lines if line.startswith(('import ', 'from '))]
             self.assertFalse([line for line in imports if 'melee' in line or 'match' in line or 'slippi' in line], name)
+
+
+class BatchTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    class Simulated:
+        """A game where the better team wins with a known chance and ports 1-2 have an edge."""
+
+        def __init__(self, seed=0, fail_on=()):
+            import random
+            self.random, self.calls, self.fail_on = random.Random(seed), 0, fail_on
+
+        def setup_match(self, settings, folder):
+            self.calls += 1
+            if self.calls in self.fail_on:
+                raise GameFailed('crash')
+            power = [sum(f['level'] + f['handicap'] for f in settings['fighters'] if f['team'] == team) for team in (0, 1)]
+            chance = 0.5 + (0.25 if power[0] > power[1] else -0.25) + 0.1
+            self.winner = 0 if self.random.random() < chance else 1
+            self.replay = folder / 'game.slp'
+            self.replay.write_text('x')
+
+        def wait_for_end(self):
+            return self.replay
+
+        def extract_stats(self, recording):
+            return {'winnerTeam': self.winner, 'lines': []}
+
+        def verify(self, recording, settings):
+            return []
+
+    def test_blocks_swap_only_the_advantage(self):
+        plan = batch.make_plan(['levels:9v5', 'handicap:2', 'chemistry:full'], 20, seed=3)
+        self.assertEqual(len(plan['games']), 120)
+        for first, second in zip(plan['games'][::2], plan['games'][1::2]):
+            for game in (first, second):
+                Match.from_dict(game['match'])
+            self.assertEqual([f['character'] for f in first['match']['fighters']], [f['character'] for f in second['match']['fighters']])
+            self.assertEqual([(f['level'], f['handicap']) for f in first['match']['fighters']][:2],
+                             [(f['level'], f['handicap']) for f in second['match']['fighters']][2:])
+            self.assertEqual((first['match']['stage'], first['match']['items']), (second['match']['stage'], second['match']['items']))
+
+    def test_report_recovers_the_advantage_despite_a_port_edge(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            batch.run_batch(batch.make_plan(['levels:9v5'], 400, seed=1), self.folder, self.Simulated())
+        rows, ports = batch.summarize([self.folder])
+        self.assertLess(abs(rows[0]['favored_win_rate'] - 0.75), 0.06)
+        self.assertLess(abs(ports[0] - 0.6), 0.06)
+        self.assertFalse(any((self.folder / 'replays').iterdir()))
+
+    def test_resumes_without_repeating_games(self):
+        plan = batch.make_plan(['handicap:1'], 5, seed=1)
+        first, second = self.Simulated(fail_on=(2,)), self.Simulated()
+        with contextlib.redirect_stdout(io.StringIO()):
+            batch.run_batch(plan, self.folder, first, limit=4)
+            with (self.folder / 'results.jsonl').open('a') as log:
+                log.write('{"id": "handi')
+            batch.run_batch(plan, self.folder, second)
+        self.assertEqual((first.calls, second.calls), (5, 6))
+        self.assertEqual(len({r['id'] for r in batch.read_results(self.folder / 'results.jsonl')}), 10)
+
+    def test_season_effects_separate_home_from_levels(self):
+        import math
+        import random
+        rand, entries = random.Random(5), []
+        for number in range(3000):
+            levels = [rand.randint(5, 9) for _ in range(4)]
+            gap = (levels[0] + levels[1] - levels[2] - levels[3]) / 2
+            home = rand.random() < 1 / (1 + math.exp(-(0.3 + 0.5 * gap)))
+            entries.append({'set': str(number), 'score': [int(home), int(not home)],
+                            'settings': {'fighters': [{'level': level, 'team': i // 2} for i, level in enumerate(levels)]}})
+        found = batch.season_effects(entries)
+        self.assertLess(abs(found['home'][0] - 0.3), 0.15)
+        self.assertLess(abs(found['level'][0] - 0.5), 0.1)
 
 
 if __name__ == '__main__':

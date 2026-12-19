@@ -16,6 +16,7 @@ Plays automated CPU doubles on Melee NTSC 1.02 through Slippi Dolphin. Every emu
 | `verify-replay.ts` | Compares a replay with the description it came from |
 | `extract-stats.ts` | Prints a replay's normalized result, using the API's parser |
 | `raw_stats.py`, `compare_stats.py` | Independent stats from raw replay bytes, and a comparison with the API's parser |
+| `batch.py` | Simulation batches for balance testing: plan, run (resumable), report, and home/level effects in season games |
 | `transform_soak.py` | Plays many Zelda and Sheik matches and checks for transformations |
 | `test_runner.py` | Tests that need no emulator |
 | `smoke.py`, `inspect-replay.ts` | The original free-for-all diagnostic |

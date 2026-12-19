@@ -139,3 +139,13 @@ The season test (weeks 1-6) stopped making progress after 12 sets and was restar
 Fixed in `tools/runner/match.py`: the runner waits while those pipes exist, and cleanup stops the emulator and worker itself. Both were checked on the real emulator. It also chooses the stage again if the stage-select screen stays up, for two earlier timeouts there. That cause is a guess, and the retry has not been seen to trigger yet.
 
 The frozen season copy has this fix too. Its API and parser are unchanged.
+
+## Step 0.7 simulation harness, started December 18, 2026
+
+`tools/runner/batch.py` plans, runs and reports simulation batches. It covers level gaps, handicap steps and full chemistry. Each matchup is played twice with the advantage swapped, so fighter strength and start positions cancel out. Four unit tests cover it with a simulated game. **No batch has run on the real emulator yet**, because the season test is using it.
+
+Open before 0.7 and 0.8 can finish:
+
+- **Speed.** Season games average 103 seconds (35 an hour). Measuring one experiment to about 4 points either way needs roughly 800 games, or about 23 hours. Thousands of sets a night needs parallel emulators or a faster build. Controller pipe names are shared, so parallel emulators need a way around the menus first.
+- **Home advantage has no source.** `setupSeason` deals home stages at random, but the spec says each should suit its partner. With random stages, only the home items and the start positions could favor the home team, so the +8% target is unlikely to be met by design. Ryan needs to decide how stages are matched to fighters.
+- **Home is always ports 1 and 2.** An advantage from start positions would look like home advantage. `batch.py report` measures it separately.
