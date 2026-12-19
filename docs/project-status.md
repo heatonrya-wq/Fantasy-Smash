@@ -467,9 +467,9 @@ Checks, using a local copy started with the live start script and the real runne
 - With the full clock running, Season 1 stayed paused and none of its matches were queued.
 - A practice match used settings edited through the admin routes (level 3, 1 stock, 3 minutes, no team attack). Its replay matched them.
 - The connection was cut for 150 seconds during game 1. The site put the match back in the queue, the PC took it back, and the finished game was sent once and not replayed. The match ended with one result per game, and the Season 2 standings did not change.
-- A scheduled league match with the player killed in game 2: started, result to be added here.
+- A scheduled league match began on time, to the second. The player was killed twice in game 2. The first restart crashed because of a missing import, which was fixed and is now tested. After that only the cut-off game was played again. The match ended 1–2 with games 1, 2 and 3 recorded once each, points for all four fighters, and every replay matching its settings.
 - Runner tests (28), command center tests (9) and the scoreboard and practice test pass. The Match PC page is refused to visitors and other accounts, and fits a phone.
-- **Not checked yet:** the game window beside the scoreboard on a real screen. Only Ryan starts visible matches, so a practice match from the command center is the check. The live site itself is checked after the update.
+- **Not checked yet:** the game window beside the scoreboard on a real screen. Only Ryan starts visible matches, so a practice match from the command center is the check. Live on Render since December 19, 2026, 5:50 PM ET (44639a1), with Ryan's approval: the full clock is on, Season 1 is paused, and the runner routes refuse callers without a key. B.20 stays open until a match played through the live site shows its result there.
 
 ## 1.8 League chat and notifications, December 19, 2026
 
