@@ -1,0 +1,1432 @@
+{
+ "divisions": {
+  "A1": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "A2": [
+   4,
+   5,
+   6
+  ],
+  "B1": [
+   7,
+   8,
+   9
+  ],
+  "B2": [
+   10,
+   11,
+   12
+  ]
+ },
+ "start": "2026-11-18",
+ "sets": [
+  {
+   "week": 1,
+   "day": 0,
+   "slot": 0,
+   "home": 2,
+   "away": 0,
+   "date": "2026-11-18",
+   "time_et": "19:00"
+  },
+  {
+   "week": 1,
+   "day": 0,
+   "slot": 1,
+   "home": 12,
+   "away": 1,
+   "date": "2026-11-18",
+   "time_et": "19:45"
+  },
+  {
+   "week": 1,
+   "day": 1,
+   "slot": 0,
+   "home": 5,
+   "away": 4,
+   "date": "2026-11-19",
+   "time_et": "19:00"
+  },
+  {
+   "week": 1,
+   "day": 1,
+   "slot": 1,
+   "home": 7,
+   "away": 9,
+   "date": "2026-11-19",
+   "time_et": "19:45"
+  },
+  {
+   "week": 1,
+   "day": 2,
+   "slot": 0,
+   "home": 6,
+   "away": 0,
+   "date": "2026-11-20",
+   "time_et": "19:00"
+  },
+  {
+   "week": 1,
+   "day": 2,
+   "slot": 1,
+   "home": 3,
+   "away": 5,
+   "date": "2026-11-20",
+   "time_et": "19:45"
+  },
+  {
+   "week": 1,
+   "day": 2,
+   "slot": 2,
+   "home": 11,
+   "away": 12,
+   "date": "2026-11-20",
+   "time_et": "20:30"
+  },
+  {
+   "week": 1,
+   "day": 3,
+   "slot": 0,
+   "home": 10,
+   "away": 3,
+   "date": "2026-11-21",
+   "time_et": "19:00"
+  },
+  {
+   "week": 1,
+   "day": 3,
+   "slot": 1,
+   "home": 7,
+   "away": 8,
+   "date": "2026-11-21",
+   "time_et": "19:45"
+  },
+  {
+   "week": 1,
+   "day": 3,
+   "slot": 2,
+   "home": 9,
+   "away": 11,
+   "date": "2026-11-21",
+   "time_et": "20:30"
+  },
+  {
+   "week": 1,
+   "day": 4,
+   "slot": 0,
+   "home": 1,
+   "away": 2,
+   "date": "2026-11-22",
+   "time_et": "19:00"
+  },
+  {
+   "week": 1,
+   "day": 4,
+   "slot": 1,
+   "home": 6,
+   "away": 4,
+   "date": "2026-11-22",
+   "time_et": "19:45"
+  },
+  {
+   "week": 1,
+   "day": 4,
+   "slot": 2,
+   "home": 10,
+   "away": 8,
+   "date": "2026-11-22",
+   "time_et": "20:30"
+  },
+  {
+   "week": 2,
+   "day": 0,
+   "slot": 0,
+   "home": 3,
+   "away": 1,
+   "date": "2026-11-25",
+   "time_et": "19:00"
+  },
+  {
+   "week": 2,
+   "day": 0,
+   "slot": 1,
+   "home": 6,
+   "away": 12,
+   "date": "2026-11-25",
+   "time_et": "19:45"
+  },
+  {
+   "week": 2,
+   "day": 1,
+   "slot": 0,
+   "home": 4,
+   "away": 3,
+   "date": "2026-11-26",
+   "time_et": "19:00"
+  },
+  {
+   "week": 2,
+   "day": 1,
+   "slot": 1,
+   "home": 11,
+   "away": 8,
+   "date": "2026-11-26",
+   "time_et": "19:45"
+  },
+  {
+   "week": 2,
+   "day": 2,
+   "slot": 0,
+   "home": 1,
+   "away": 0,
+   "date": "2026-11-27",
+   "time_et": "19:00"
+  },
+  {
+   "week": 2,
+   "day": 2,
+   "slot": 1,
+   "home": 7,
+   "away": 2,
+   "date": "2026-11-27",
+   "time_et": "19:45"
+  },
+  {
+   "week": 2,
+   "day": 2,
+   "slot": 2,
+   "home": 11,
+   "away": 10,
+   "date": "2026-11-27",
+   "time_et": "20:30"
+  },
+  {
+   "week": 2,
+   "day": 3,
+   "slot": 0,
+   "home": 7,
+   "away": 4,
+   "date": "2026-11-28",
+   "time_et": "19:00"
+  },
+  {
+   "week": 2,
+   "day": 3,
+   "slot": 1,
+   "home": 5,
+   "away": 6,
+   "date": "2026-11-28",
+   "time_et": "19:45"
+  },
+  {
+   "week": 2,
+   "day": 3,
+   "slot": 2,
+   "home": 9,
+   "away": 12,
+   "date": "2026-11-28",
+   "time_et": "20:30"
+  },
+  {
+   "week": 2,
+   "day": 4,
+   "slot": 0,
+   "home": 0,
+   "away": 10,
+   "date": "2026-11-29",
+   "time_et": "19:00"
+  },
+  {
+   "week": 2,
+   "day": 4,
+   "slot": 1,
+   "home": 2,
+   "away": 5,
+   "date": "2026-11-29",
+   "time_et": "19:45"
+  },
+  {
+   "week": 2,
+   "day": 4,
+   "slot": 2,
+   "home": 8,
+   "away": 9,
+   "date": "2026-11-29",
+   "time_et": "20:30"
+  },
+  {
+   "week": 3,
+   "day": 0,
+   "slot": 0,
+   "home": 2,
+   "away": 3,
+   "date": "2026-12-02",
+   "time_et": "19:00"
+  },
+  {
+   "week": 3,
+   "day": 0,
+   "slot": 1,
+   "home": 12,
+   "away": 7,
+   "date": "2026-12-02",
+   "time_et": "19:45"
+  },
+  {
+   "week": 3,
+   "day": 1,
+   "slot": 0,
+   "home": 0,
+   "away": 3,
+   "date": "2026-12-03",
+   "time_et": "19:00"
+  },
+  {
+   "week": 3,
+   "day": 1,
+   "slot": 1,
+   "home": 6,
+   "away": 1,
+   "date": "2026-12-03",
+   "time_et": "19:45"
+  },
+  {
+   "week": 3,
+   "day": 2,
+   "slot": 0,
+   "home": 7,
+   "away": 0,
+   "date": "2026-12-04",
+   "time_et": "19:00"
+  },
+  {
+   "week": 3,
+   "day": 2,
+   "slot": 1,
+   "home": 5,
+   "away": 8,
+   "date": "2026-12-04",
+   "time_et": "19:45"
+  },
+  {
+   "week": 3,
+   "day": 2,
+   "slot": 2,
+   "home": 12,
+   "away": 11,
+   "date": "2026-12-04",
+   "time_et": "20:30"
+  },
+  {
+   "week": 3,
+   "day": 3,
+   "slot": 0,
+   "home": 2,
+   "away": 6,
+   "date": "2026-12-05",
+   "time_et": "19:00"
+  },
+  {
+   "week": 3,
+   "day": 3,
+   "slot": 1,
+   "home": 11,
+   "away": 4,
+   "date": "2026-12-05",
+   "time_et": "19:45"
+  },
+  {
+   "week": 3,
+   "day": 3,
+   "slot": 2,
+   "home": 9,
+   "away": 10,
+   "date": "2026-12-05",
+   "time_et": "20:30"
+  },
+  {
+   "week": 3,
+   "day": 4,
+   "slot": 0,
+   "home": 9,
+   "away": 1,
+   "date": "2026-12-06",
+   "time_et": "19:00"
+  },
+  {
+   "week": 3,
+   "day": 4,
+   "slot": 1,
+   "home": 4,
+   "away": 5,
+   "date": "2026-12-06",
+   "time_et": "19:45"
+  },
+  {
+   "week": 3,
+   "day": 4,
+   "slot": 2,
+   "home": 10,
+   "away": 8,
+   "date": "2026-12-06",
+   "time_et": "20:30"
+  },
+  {
+   "week": 4,
+   "day": 0,
+   "slot": 0,
+   "home": 0,
+   "away": 2,
+   "date": "2026-12-09",
+   "time_et": "19:00"
+  },
+  {
+   "week": 4,
+   "day": 0,
+   "slot": 1,
+   "home": 6,
+   "away": 4,
+   "date": "2026-12-09",
+   "time_et": "19:45"
+  },
+  {
+   "week": 4,
+   "day": 1,
+   "slot": 0,
+   "home": 3,
+   "away": 12,
+   "date": "2026-12-10",
+   "time_et": "19:00"
+  },
+  {
+   "week": 4,
+   "day": 1,
+   "slot": 1,
+   "home": 8,
+   "away": 7,
+   "date": "2026-12-10",
+   "time_et": "19:45"
+  },
+  {
+   "week": 4,
+   "day": 2,
+   "slot": 0,
+   "home": 2,
+   "away": 1,
+   "date": "2026-12-11",
+   "time_et": "19:00"
+  },
+  {
+   "week": 4,
+   "day": 2,
+   "slot": 1,
+   "home": 9,
+   "away": 7,
+   "date": "2026-12-11",
+   "time_et": "19:45"
+  },
+  {
+   "week": 4,
+   "day": 2,
+   "slot": 2,
+   "home": 10,
+   "away": 11,
+   "date": "2026-12-11",
+   "time_et": "20:30"
+  },
+  {
+   "week": 4,
+   "day": 3,
+   "slot": 0,
+   "home": 5,
+   "away": 0,
+   "date": "2026-12-12",
+   "time_et": "19:00"
+  },
+  {
+   "week": 4,
+   "day": 3,
+   "slot": 1,
+   "home": 3,
+   "away": 4,
+   "date": "2026-12-12",
+   "time_et": "19:45"
+  },
+  {
+   "week": 4,
+   "day": 3,
+   "slot": 2,
+   "home": 9,
+   "away": 8,
+   "date": "2026-12-12",
+   "time_et": "20:30"
+  },
+  {
+   "week": 4,
+   "day": 4,
+   "slot": 0,
+   "home": 11,
+   "away": 1,
+   "date": "2026-12-13",
+   "time_et": "19:00"
+  },
+  {
+   "week": 4,
+   "day": 4,
+   "slot": 1,
+   "home": 5,
+   "away": 6,
+   "date": "2026-12-13",
+   "time_et": "19:45"
+  },
+  {
+   "week": 4,
+   "day": 4,
+   "slot": 2,
+   "home": 10,
+   "away": 12,
+   "date": "2026-12-13",
+   "time_et": "20:30"
+  },
+  {
+   "week": 5,
+   "day": 0,
+   "slot": 0,
+   "home": 4,
+   "away": 2,
+   "date": "2026-12-16",
+   "time_et": "19:00"
+  },
+  {
+   "week": 5,
+   "day": 0,
+   "slot": 1,
+   "home": 12,
+   "away": 8,
+   "date": "2026-12-16",
+   "time_et": "19:45"
+  },
+  {
+   "week": 5,
+   "day": 1,
+   "slot": 0,
+   "home": 5,
+   "away": 1,
+   "date": "2026-12-17",
+   "time_et": "19:00"
+  },
+  {
+   "week": 5,
+   "day": 1,
+   "slot": 1,
+   "home": 8,
+   "away": 10,
+   "date": "2026-12-17",
+   "time_et": "19:45"
+  },
+  {
+   "week": 5,
+   "day": 2,
+   "slot": 0,
+   "home": 1,
+   "away": 3,
+   "date": "2026-12-18",
+   "time_et": "19:00"
+  },
+  {
+   "week": 5,
+   "day": 2,
+   "slot": 1,
+   "home": 6,
+   "away": 2,
+   "date": "2026-12-18",
+   "time_et": "19:45"
+  },
+  {
+   "week": 5,
+   "day": 2,
+   "slot": 2,
+   "home": 4,
+   "away": 5,
+   "date": "2026-12-18",
+   "time_et": "20:30"
+  },
+  {
+   "week": 5,
+   "day": 3,
+   "slot": 0,
+   "home": 0,
+   "away": 9,
+   "date": "2026-12-19",
+   "time_et": "19:00"
+  },
+  {
+   "week": 5,
+   "day": 3,
+   "slot": 1,
+   "home": 6,
+   "away": 7,
+   "date": "2026-12-19",
+   "time_et": "19:45"
+  },
+  {
+   "week": 5,
+   "day": 3,
+   "slot": 2,
+   "home": 12,
+   "away": 11,
+   "date": "2026-12-19",
+   "time_et": "20:30"
+  },
+  {
+   "week": 5,
+   "day": 4,
+   "slot": 0,
+   "home": 3,
+   "away": 0,
+   "date": "2026-12-20",
+   "time_et": "19:00"
+  },
+  {
+   "week": 5,
+   "day": 4,
+   "slot": 1,
+   "home": 10,
+   "away": 7,
+   "date": "2026-12-20",
+   "time_et": "19:45"
+  },
+  {
+   "week": 5,
+   "day": 4,
+   "slot": 2,
+   "home": 11,
+   "away": 9,
+   "date": "2026-12-20",
+   "time_et": "20:30"
+  },
+  {
+   "week": 6,
+   "day": 0,
+   "slot": 0,
+   "home": 2,
+   "away": 1,
+   "date": "2026-12-23",
+   "time_et": "19:00"
+  },
+  {
+   "week": 6,
+   "day": 0,
+   "slot": 1,
+   "home": 3,
+   "away": 6,
+   "date": "2026-12-23",
+   "time_et": "19:45"
+  },
+  {
+   "week": 6,
+   "day": 1,
+   "slot": 0,
+   "home": 0,
+   "away": 1,
+   "date": "2026-12-24",
+   "time_et": "19:00"
+  },
+  {
+   "week": 6,
+   "day": 1,
+   "slot": 1,
+   "home": 7,
+   "away": 5,
+   "date": "2026-12-24",
+   "time_et": "19:45"
+  },
+  {
+   "week": 6,
+   "day": 2,
+   "slot": 0,
+   "home": 3,
+   "away": 2,
+   "date": "2026-12-25",
+   "time_et": "19:00"
+  },
+  {
+   "week": 6,
+   "day": 2,
+   "slot": 1,
+   "home": 8,
+   "away": 4,
+   "date": "2026-12-25",
+   "time_et": "19:45"
+  },
+  {
+   "week": 6,
+   "day": 2,
+   "slot": 2,
+   "home": 12,
+   "away": 9,
+   "date": "2026-12-25",
+   "time_et": "20:30"
+  },
+  {
+   "week": 6,
+   "day": 3,
+   "slot": 0,
+   "home": 11,
+   "away": 7,
+   "date": "2026-12-26",
+   "time_et": "19:00"
+  },
+  {
+   "week": 6,
+   "day": 3,
+   "slot": 1,
+   "home": 9,
+   "away": 8,
+   "date": "2026-12-26",
+   "time_et": "19:45"
+  },
+  {
+   "week": 6,
+   "day": 3,
+   "slot": 2,
+   "home": 10,
+   "away": 12,
+   "date": "2026-12-26",
+   "time_et": "20:30"
+  },
+  {
+   "week": 6,
+   "day": 4,
+   "slot": 0,
+   "home": 0,
+   "away": 5,
+   "date": "2026-12-27",
+   "time_et": "19:00"
+  },
+  {
+   "week": 6,
+   "day": 4,
+   "slot": 1,
+   "home": 4,
+   "away": 6,
+   "date": "2026-12-27",
+   "time_et": "19:45"
+  },
+  {
+   "week": 6,
+   "day": 4,
+   "slot": 2,
+   "home": 10,
+   "away": 11,
+   "date": "2026-12-27",
+   "time_et": "20:30"
+  },
+  {
+   "week": 7,
+   "day": 0,
+   "slot": 0,
+   "home": 12,
+   "away": 2,
+   "date": "2026-12-30",
+   "time_et": "19:00"
+  },
+  {
+   "week": 7,
+   "day": 0,
+   "slot": 1,
+   "home": 5,
+   "away": 6,
+   "date": "2026-12-30",
+   "time_et": "19:45"
+  },
+  {
+   "week": 7,
+   "day": 1,
+   "slot": 0,
+   "home": 1,
+   "away": 3,
+   "date": "2026-12-31",
+   "time_et": "19:00"
+  },
+  {
+   "week": 7,
+   "day": 1,
+   "slot": 1,
+   "home": 8,
+   "away": 11,
+   "date": "2026-12-31",
+   "time_et": "19:45"
+  },
+  {
+   "week": 7,
+   "day": 2,
+   "slot": 0,
+   "home": 2,
+   "away": 0,
+   "date": "2027-01-01",
+   "time_et": "19:00"
+  },
+  {
+   "week": 7,
+   "day": 2,
+   "slot": 1,
+   "home": 1,
+   "away": 4,
+   "date": "2027-01-01",
+   "time_et": "19:45"
+  },
+  {
+   "week": 7,
+   "day": 2,
+   "slot": 2,
+   "home": 10,
+   "away": 7,
+   "date": "2027-01-01",
+   "time_et": "20:30"
+  },
+  {
+   "week": 7,
+   "day": 3,
+   "slot": 0,
+   "home": 0,
+   "away": 6,
+   "date": "2027-01-02",
+   "time_et": "19:00"
+  },
+  {
+   "week": 7,
+   "day": 3,
+   "slot": 1,
+   "home": 5,
+   "away": 4,
+   "date": "2027-01-02",
+   "time_et": "19:45"
+  },
+  {
+   "week": 7,
+   "day": 3,
+   "slot": 2,
+   "home": 9,
+   "away": 11,
+   "date": "2027-01-02",
+   "time_et": "20:30"
+  },
+  {
+   "week": 7,
+   "day": 4,
+   "slot": 0,
+   "home": 8,
+   "away": 3,
+   "date": "2027-01-03",
+   "time_et": "19:00"
+  },
+  {
+   "week": 7,
+   "day": 4,
+   "slot": 1,
+   "home": 7,
+   "away": 12,
+   "date": "2027-01-03",
+   "time_et": "19:45"
+  },
+  {
+   "week": 7,
+   "day": 4,
+   "slot": 2,
+   "home": 10,
+   "away": 9,
+   "date": "2027-01-03",
+   "time_et": "20:30"
+  },
+  {
+   "week": 8,
+   "day": 0,
+   "slot": 0,
+   "home": 11,
+   "away": 0,
+   "date": "2027-01-06",
+   "time_et": "19:00"
+  },
+  {
+   "week": 8,
+   "day": 0,
+   "slot": 1,
+   "home": 12,
+   "away": 10,
+   "date": "2027-01-06",
+   "time_et": "19:45"
+  },
+  {
+   "week": 8,
+   "day": 1,
+   "slot": 0,
+   "home": 5,
+   "away": 12,
+   "date": "2027-01-07",
+   "time_et": "19:00"
+  },
+  {
+   "week": 8,
+   "day": 1,
+   "slot": 1,
+   "home": 6,
+   "away": 11,
+   "date": "2027-01-07",
+   "time_et": "19:45"
+  },
+  {
+   "week": 8,
+   "day": 2,
+   "slot": 0,
+   "home": 1,
+   "away": 8,
+   "date": "2027-01-08",
+   "time_et": "19:00"
+  },
+  {
+   "week": 8,
+   "day": 2,
+   "slot": 1,
+   "home": 4,
+   "away": 6,
+   "date": "2027-01-08",
+   "time_et": "19:45"
+  },
+  {
+   "week": 8,
+   "day": 2,
+   "slot": 2,
+   "home": 9,
+   "away": 7,
+   "date": "2027-01-08",
+   "time_et": "20:30"
+  },
+  {
+   "week": 8,
+   "day": 3,
+   "slot": 0,
+   "home": 1,
+   "away": 2,
+   "date": "2027-01-09",
+   "time_et": "19:00"
+  },
+  {
+   "week": 8,
+   "day": 3,
+   "slot": 1,
+   "home": 7,
+   "away": 3,
+   "date": "2027-01-09",
+   "time_et": "19:45"
+  },
+  {
+   "week": 8,
+   "day": 3,
+   "slot": 2,
+   "home": 4,
+   "away": 10,
+   "date": "2027-01-09",
+   "time_et": "20:30"
+  },
+  {
+   "week": 8,
+   "day": 4,
+   "slot": 0,
+   "home": 3,
+   "away": 0,
+   "date": "2027-01-10",
+   "time_et": "19:00"
+  },
+  {
+   "week": 8,
+   "day": 4,
+   "slot": 1,
+   "home": 5,
+   "away": 2,
+   "date": "2027-01-10",
+   "time_et": "19:45"
+  },
+  {
+   "week": 8,
+   "day": 4,
+   "slot": 2,
+   "home": 8,
+   "away": 9,
+   "date": "2027-01-10",
+   "time_et": "20:30"
+  },
+  {
+   "week": 9,
+   "day": 0,
+   "slot": 0,
+   "home": 1,
+   "away": 0,
+   "date": "2027-01-13",
+   "time_et": "19:00"
+  },
+  {
+   "week": 9,
+   "day": 0,
+   "slot": 1,
+   "home": 3,
+   "away": 2,
+   "date": "2027-01-13",
+   "time_et": "19:45"
+  },
+  {
+   "week": 9,
+   "day": 1,
+   "slot": 0,
+   "home": 4,
+   "away": 5,
+   "date": "2027-01-14",
+   "time_et": "19:00"
+  },
+  {
+   "week": 9,
+   "day": 1,
+   "slot": 1,
+   "home": 10,
+   "away": 9,
+   "date": "2027-01-14",
+   "time_et": "19:45"
+  },
+  {
+   "week": 9,
+   "day": 2,
+   "slot": 0,
+   "home": 6,
+   "away": 10,
+   "date": "2027-01-15",
+   "time_et": "19:00"
+  },
+  {
+   "week": 9,
+   "day": 2,
+   "slot": 1,
+   "home": 7,
+   "away": 11,
+   "date": "2027-01-15",
+   "time_et": "19:45"
+  },
+  {
+   "week": 9,
+   "day": 2,
+   "slot": 2,
+   "home": 8,
+   "away": 12,
+   "date": "2027-01-15",
+   "time_et": "20:30"
+  },
+  {
+   "week": 9,
+   "day": 3,
+   "slot": 0,
+   "home": 0,
+   "away": 2,
+   "date": "2027-01-16",
+   "time_et": "19:00"
+  },
+  {
+   "week": 9,
+   "day": 3,
+   "slot": 1,
+   "home": 12,
+   "away": 4,
+   "date": "2027-01-16",
+   "time_et": "19:45"
+  },
+  {
+   "week": 9,
+   "day": 3,
+   "slot": 2,
+   "home": 5,
+   "away": 11,
+   "date": "2027-01-16",
+   "time_et": "20:30"
+  },
+  {
+   "week": 9,
+   "day": 4,
+   "slot": 0,
+   "home": 1,
+   "away": 6,
+   "date": "2027-01-17",
+   "time_et": "19:00"
+  },
+  {
+   "week": 9,
+   "day": 4,
+   "slot": 1,
+   "home": 3,
+   "away": 9,
+   "date": "2027-01-17",
+   "time_et": "19:45"
+  },
+  {
+   "week": 9,
+   "day": 4,
+   "slot": 2,
+   "home": 7,
+   "away": 8,
+   "date": "2027-01-17",
+   "time_et": "20:30"
+  },
+  {
+   "week": 10,
+   "day": 0,
+   "slot": 0,
+   "home": 0,
+   "away": 4,
+   "date": "2027-01-20",
+   "time_et": "19:00"
+  },
+  {
+   "week": 10,
+   "day": 0,
+   "slot": 1,
+   "home": 5,
+   "away": 3,
+   "date": "2027-01-20",
+   "time_et": "19:45"
+  },
+  {
+   "week": 10,
+   "day": 1,
+   "slot": 0,
+   "home": 3,
+   "away": 1,
+   "date": "2027-01-21",
+   "time_et": "19:00"
+  },
+  {
+   "week": 10,
+   "day": 1,
+   "slot": 1,
+   "home": 6,
+   "away": 5,
+   "date": "2027-01-21",
+   "time_et": "19:45"
+  },
+  {
+   "week": 10,
+   "day": 2,
+   "slot": 0,
+   "home": 8,
+   "away": 0,
+   "date": "2027-01-22",
+   "time_et": "19:00"
+  },
+  {
+   "week": 10,
+   "day": 2,
+   "slot": 1,
+   "home": 1,
+   "away": 7,
+   "date": "2027-01-22",
+   "time_et": "19:45"
+  },
+  {
+   "week": 10,
+   "day": 2,
+   "slot": 2,
+   "home": 11,
+   "away": 12,
+   "date": "2027-01-22",
+   "time_et": "20:30"
+  },
+  {
+   "week": 10,
+   "day": 3,
+   "slot": 0,
+   "home": 2,
+   "away": 8,
+   "date": "2027-01-23",
+   "time_et": "19:00"
+  },
+  {
+   "week": 10,
+   "day": 3,
+   "slot": 1,
+   "home": 4,
+   "away": 9,
+   "date": "2027-01-23",
+   "time_et": "19:45"
+  },
+  {
+   "week": 10,
+   "day": 3,
+   "slot": 2,
+   "home": 7,
+   "away": 10,
+   "date": "2027-01-23",
+   "time_et": "20:30"
+  },
+  {
+   "week": 10,
+   "day": 4,
+   "slot": 0,
+   "home": 2,
+   "away": 11,
+   "date": "2027-01-24",
+   "time_et": "19:00"
+  },
+  {
+   "week": 10,
+   "day": 4,
+   "slot": 1,
+   "home": 9,
+   "away": 6,
+   "date": "2027-01-24",
+   "time_et": "19:45"
+  },
+  {
+   "week": 10,
+   "day": 4,
+   "slot": 2,
+   "home": 12,
+   "away": 10,
+   "date": "2027-01-24",
+   "time_et": "20:30"
+  },
+  {
+   "week": 11,
+   "day": 0,
+   "slot": 0,
+   "home": 0,
+   "away": 3,
+   "date": "2027-01-27",
+   "time_et": "19:00"
+  },
+  {
+   "week": 11,
+   "day": 0,
+   "slot": 1,
+   "home": 10,
+   "away": 5,
+   "date": "2027-01-27",
+   "time_et": "19:45"
+  },
+  {
+   "week": 11,
+   "day": 1,
+   "slot": 0,
+   "home": 1,
+   "away": 5,
+   "date": "2027-01-28",
+   "time_et": "19:00"
+  },
+  {
+   "week": 11,
+   "day": 1,
+   "slot": 1,
+   "home": 11,
+   "away": 7,
+   "date": "2027-01-28",
+   "time_et": "19:45"
+  },
+  {
+   "week": 11,
+   "day": 2,
+   "slot": 0,
+   "home": 6,
+   "away": 3,
+   "date": "2027-01-29",
+   "time_et": "19:00"
+  },
+  {
+   "week": 11,
+   "day": 2,
+   "slot": 1,
+   "home": 11,
+   "away": 8,
+   "date": "2027-01-29",
+   "time_et": "19:45"
+  },
+  {
+   "week": 11,
+   "day": 2,
+   "slot": 2,
+   "home": 12,
+   "away": 9,
+   "date": "2027-01-29",
+   "time_et": "20:30"
+  },
+  {
+   "week": 11,
+   "day": 3,
+   "slot": 0,
+   "home": 0,
+   "away": 1,
+   "date": "2027-01-30",
+   "time_et": "19:00"
+  },
+  {
+   "week": 11,
+   "day": 3,
+   "slot": 1,
+   "home": 2,
+   "away": 4,
+   "date": "2027-01-30",
+   "time_et": "19:45"
+  },
+  {
+   "week": 11,
+   "day": 3,
+   "slot": 2,
+   "home": 8,
+   "away": 12,
+   "date": "2027-01-30",
+   "time_et": "20:30"
+  },
+  {
+   "week": 11,
+   "day": 4,
+   "slot": 0,
+   "home": 2,
+   "away": 10,
+   "date": "2027-01-31",
+   "time_et": "19:00"
+  },
+  {
+   "week": 11,
+   "day": 4,
+   "slot": 1,
+   "home": 4,
+   "away": 6,
+   "date": "2027-01-31",
+   "time_et": "19:45"
+  },
+  {
+   "week": 11,
+   "day": 4,
+   "slot": 2,
+   "home": 7,
+   "away": 9,
+   "date": "2027-01-31",
+   "time_et": "20:30"
+  },
+  {
+   "week": 12,
+   "day": 0,
+   "slot": 0,
+   "home": 9,
+   "away": 2,
+   "date": "2027-02-03",
+   "time_et": "19:00"
+  },
+  {
+   "week": 12,
+   "day": 0,
+   "slot": 1,
+   "home": 8,
+   "away": 6,
+   "date": "2027-02-03",
+   "time_et": "19:45"
+  },
+  {
+   "week": 12,
+   "day": 1,
+   "slot": 0,
+   "home": 0,
+   "away": 12,
+   "date": "2027-02-04",
+   "time_et": "19:00"
+  },
+  {
+   "week": 12,
+   "day": 1,
+   "slot": 1,
+   "home": 2,
+   "away": 3,
+   "date": "2027-02-04",
+   "time_et": "19:45"
+  },
+  {
+   "week": 12,
+   "day": 2,
+   "slot": 0,
+   "home": 4,
+   "away": 1,
+   "date": "2027-02-05",
+   "time_et": "19:00"
+  },
+  {
+   "week": 12,
+   "day": 2,
+   "slot": 1,
+   "home": 6,
+   "away": 5,
+   "date": "2027-02-05",
+   "time_et": "19:45"
+  },
+  {
+   "week": 12,
+   "day": 2,
+   "slot": 2,
+   "home": 11,
+   "away": 10,
+   "date": "2027-02-05",
+   "time_et": "20:30"
+  },
+  {
+   "week": 12,
+   "day": 3,
+   "slot": 0,
+   "home": 4,
+   "away": 0,
+   "date": "2027-02-06",
+   "time_et": "19:00"
+  },
+  {
+   "week": 12,
+   "day": 3,
+   "slot": 1,
+   "home": 9,
+   "away": 5,
+   "date": "2027-02-06",
+   "time_et": "19:45"
+  },
+  {
+   "week": 12,
+   "day": 3,
+   "slot": 2,
+   "home": 12,
+   "away": 7,
+   "date": "2027-02-06",
+   "time_et": "20:30"
+  },
+  {
+   "week": 12,
+   "day": 4,
+   "slot": 0,
+   "home": 1,
+   "away": 10,
+   "date": "2027-02-07",
+   "time_et": "19:00"
+  },
+  {
+   "week": 12,
+   "day": 4,
+   "slot": 1,
+   "home": 3,
+   "away": 11,
+   "date": "2027-02-07",
+   "time_et": "19:45"
+  },
+  {
+   "week": 12,
+   "day": 4,
+   "slot": 2,
+   "home": 8,
+   "away": 7,
+   "date": "2027-02-07",
+   "time_et": "20:30"
+  }
+ ]
+}

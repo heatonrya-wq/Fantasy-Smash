@@ -1,0 +1,145 @@
+# Fantasy Smash implementation plan
+
+Dec 18, 2026 · @Ryan
+
+The application organized into a base set of features and the tiers built on top of it, in build order. Each tier only depends on the tiers before it. Feature details are in the design spec and the data model doc; this plan says what to build, in what order, and when each piece counts as done.
+
+**Status (Dec 18, 2026):** the backend for Tier 0 items 0.3–0.6 and most of Base and Tier 2 exists and is tested without the game: database (0.5), season setup (0.6), stats parser on real replays (0.3), scoring (0.4), runner API and crash resume (B.1, B.5), settings lock (B.2), results pipeline and standings (B.3), fighter playoffs (B.4), leagues, snake draft, lineups with locks, head-to-head, rolling waivers, owner trades, fantasy playoffs (B.8–B.14), read APIs for pages (B.15), predictions (1.7), and voting with shares, game-day votes, chemistry, CPU trades, blind swaps and rivals (2.1–2.3, 2.5–2.7, 2.9 rivals only). Not started: the real runner (0.1, 0.2), simulation harness (0.7–0.8), stream and broadcast (B.6, Tier 1 except predictions), accounts beyond dev auth (B.7), the web app, item roster and identity votes, deployment.
+
+## Tier map
+
+**UI and hosting update (Dec 19, 2026):** the public Week 5 prototype includes an 11-section How to Play guide with the revised item rules. The site is a browser-local demo. Ryan authorized Tier 0, and docs/project-status.md records the runner proof and foundation validation to date.
+
+| Tier | Name | What it delivers | Launch? |
+| --- | --- | --- | --- |
+| 0 | Foundation | Automated CPU matches, replay stats, database, simulation harness, season setup. Nothing user-facing | Required |
+| Base | A playable season | The CPU league plays a full season on stream; people sign up, draft and play weekly head-to-head fantasy | Required |
+| 1 | Broadcast and engagement | The 24/7 hostless broadcast: pregame/postgame blocks, live scoring, exhibitions, predictions, chat | Required |
+| 2 | Fan ownership | Shares and voting: stage bans, items, trades, blind swaps, chemistry, rivals, team identity | Recommended for launch: it’s the core identity of the product |
+| 3 | Rewards and social | Trophies, rings, playoff perks, highlight clips, recap cards, pick’em, leaderboards, auction drafts | After launch |
+| 4 | Expansion | Exclusive items, training, bounties, the other four Smash games, Twitch extension, public API, monetization | After launch |
+
+**Launch line (February 2027 placeholder):** Tier 0 + Base + Tier 1 + Tier 2. If time runs short, launch with Tier 2’s game-day votes (stage ban, stage protect, item frequency) and add trades, blind swaps and chemistry within the first weeks of the season, before the week-8 trade deadline matters.
+
+## Tier 0: foundation
+
+The machinery everything else stands on. Built and tested before any user-facing work.
+
+| # | Feature | Includes | Depends on | Done when |
+| --- | --- | --- | --- | --- |
+| 0.1 | Runner proof | Python + libmelee + Slippi Dolphin (NTSC 1.02); automated menus for 4 CPUs (characters, levels, teams, team attack, items, item frequency, handicap, stage); Sheik via hold-A; Gecko code blocking CPU transform; secret random frame delay; game-end detection; `.slp` saved | Nothing | Every item on the runner test list (design spec section 13) passes on Ryan’s PC |
+| 0.2 | Game adapter interface | `launch`, `setupMatch`, `waitForEnd`, `extractStats`; Melee as the first adapter | 0.1 | The runner calls only the interface; no Melee-specific code outside the adapter |
+| 0.3 | Stats parser | slippi-js stat lines and stock events; doubles attribution (KO credit by last hit, assists, team-kills, friendly damage); SDs; Ice Climbers merging | 0.1 | Normalized stat lines match hand-checked results on 10+ real doubles replays, including team-kills and SDs |
+| 0.4 | Scoring engine | v1 scoring weights, per-game points, set averaging, +5 set-win bonus, weekly sums; rulesets versioned | 0.3 | Unit tests cover every scoring row and the 2–0 vs 2–1 averaging case |
+| 0.5 | Database | Full migration (add the 10 missing tables to `001_init.sql`); migration runner; Melee catalog seed (26 characters, 29 stages, items, moves) | Nothing | Fresh database migrates and seeds in one command |
+| 0.6 | Season setup | Admin tools: create season, roll levels (5–9), form 13 teams and divisions, assign home pools (2 stages per partner, every stage used) and exactly two items per team, leaving the rest on waivers, import the solver’s schedule | 0.5 | Season 1 can be created end to end from a script, using `generate.py` output |
+| 0.7 | Simulation harness | Headless batch runs faster than real time; aggregates by matchup, level, stage, items and handicap | 0.1, 0.3 | Thousands of sets run overnight; results show upset rate, home advantage and handicap-step effects |
+| 0.8 | Balance pass | Tune handicap steps and settings against the targets (Lvl 5 beats Lvl 9 \~20–25%, home +8%, full chemistry ≈ half a level) | 0.7 | Targets met within a few points; numbers written back into the season config |
+
+## Base: a playable season
+
+The smallest product that is still Fantasy Smash: the CPU league plays a full season on stream, and people play fantasy against their friends. No voting yet; home pools and items are fixed for the season.
+
+### League runtime
+
+| # | Feature | Includes | Depends on | Done when |
+| --- | --- | --- | --- | --- |
+| B.1 | Runner service | Runner API (heartbeat, claim job, locked settings, events, replay upload, game/job complete); job queue; runs scheduled league sets on its own | 0.2, 0.5 | A week of scheduled sets plays unattended on the dev PC |
+| B.2 | Settings lock | At each set’s countdown: stage pool from the home team’s pool, home items, levels, secret RNG delay; stage revealed at game load | B.1, 0.6 | Locked settings are stored before every set and never exposed publicly (seed, delay) |
+| B.3 | Results pipeline | Worker jobs: parse replay → stat lines → fighter set points; set results; CPU standings with division and conference ranks, clinches, seeds | 0.3, 0.4, B.1 | Standings update within a minute of a set ending and match a hand count |
+| B.4 | Fighter playoffs | 6-team bracket (division winners + wildcards), top-2 byes, best of five, alternating home field with the higher seed hosting games 1, 3, 5 | B.3 | A simulated season runs from week 1 through the final |
+| B.5 | Crash recovery | Runner event log; resume a set from the last completed game; watchdog for stale heartbeats | B.1 | Killing Dolphin mid-set loses no completed games |
+| B.6 | Basic stream | OBS controlled by the runner: live game, a simple scoreboard overlay (teams, levels, score, stage) as a browser source | B.1 | Every league set appears on Twitch with a correct scoreboard |
+
+### Fantasy
+
+| # | Feature | Includes | Depends on | Done when |
+| --- | --- | --- | --- | --- |
+| B.7 | Accounts | Managed auth with email verification; profile (handle, display name, avatar) | 0.5 | Sign up, sign in, edit profile |
+| B.8 | Leagues | Create and join (public or invite code), 2–12 teams, roster/starter/playoff defaults from the league-size table, commissioner settings before the draft | B.7 | A 2-team and a 12-team league both get correct defaults |
+| B.9 | Snake draft | Scheduled live draft, pick timer, autopick queue, levels shown, exclusive ownership enforced | B.8 | A 6-team draft finishes with every pick valid; a disconnected owner autopicks |
+| B.10 | Rosters and lineups | Weekly lineups; each fighter locks at the start of its first set of the week | B.9, B.3 | Locked fighters can’t be moved; unlocked ones can until their set starts |
+| B.11 | Head-to-head | Weekly matchups from the regular season schedule; scores from starters’ weekly points; fantasy standings | B.10 | Week results match the sum of starters’ set totals |
+| B.12 | Waivers | Rolling priority; claims processed weekly after the last set and before the next lineup lock | B.11 | Priority rotates correctly over several weeks |
+| B.13 | Owner trades | Propose, accept, 24-hour veto (majority of other owners; none in 2–3 team leagues), week-8 deadline | B.11 | Vetoed trades don’t execute; deadline enforced |
+| B.14 | Fantasy playoffs | Cutoffs by league size (none / top 2 / top 3 with bye / top 4), ending before the fighter playoffs | B.11 | Correct bracket for 3-, 6-, 8- and 12-team leagues |
+| B.15 | Fighter and league pages | Season schedule, standings, bracket, CPU team pages, fighter pages (level, stats, game log, points), set pages with stat lines | B.3 | Every stat a fantasy owner needs is visible without leaving the app |
+
+### Production
+
+| # | Feature | Includes | Depends on | Done when |
+| --- | --- | --- | --- | --- |
+| B.16 | Deployment | Runner on a rented GPU server; API, worker, web, Postgres and Redis on a separate server; replays in object storage; backups | B.1–B.15 | Two-week unattended soak test with no lost sets |
+
+## Tier 1: broadcast and engagement
+
+Turns the stream into a 24/7 hostless channel and makes the app feel live.
+
+| # | Feature | Includes | Depends on | Done when |
+| --- | --- | --- | --- | --- |
+| 1.1 | Live updates | WebSocket channels (`set`, `league`, `matchup`, `user`, `overlay`); live set scores and fantasy points during sets | B.3 | Fantasy matchup scores move within seconds of each game ending |
+| 1.2 | Broadcast blocks | Wed–Sun schedule at 7:00 / 7:45 / 8:30 PM ET; \~45-minute blocks: pregame matchup card, stage reveal, game breaks, postgame | B.6, 1.1 | A full night of blocks runs with correct scene changes and no host |
+| 1.3 | Computer odds | Simulation-based win probability shown in the pregame card | 0.7, 1.2 | Odds appear for every league set |
+| 1.4 | Postgame highlights | Auto-cut KO highlights from replay frames and stock events; fantasy point leaders; standings changes | 1.2, 0.3 | Each postgame shows the set’s KOs and top scorers |
+| 1.5 | Exhibitions | Runner plays non-league matches whenever no league set is due; zero fantasy impact | B.1 | The stream never sits idle between blocks |
+| 1.6 | Twitch chat polls | Chat bot for unweighted exhibition votes (characters, stage, items) | 1.5 | Chat votes set the next exhibition’s settings |
+| 1.7 | Predictions | Free points ledger and balance, picks on league sets and exhibitions until lock, settlement, season leaderboard | B.3, 1.5 | Points settle correctly after each set; leaderboard updates |
+| 1.8 | League chat and notifications | Chat with system announcements (draft, trades, waivers, results); in-app notifications | B.8 | Members get announcements for every league event |
+| 1.9 | Draft projections | Projected fantasy points per fighter from simulations, shown in the draft room | 0.7, B.9 | Every fighter has a projection before the draft |
+
+## Tier 2: fan ownership
+
+Fantasy owners become shareholders who run the CPU teams. Build order matters here: game-day votes first, then the systems that change team rosters.
+
+| # | Feature | Includes | Depends on | Done when |
+| --- | --- | --- | --- | --- |
+| 2.1 | Verified shareholders | Phone verification; shares derived from rosters (one per account per fighter, any number of leagues); activity requirement | B.7, B.10 | A user’s share count per CPU team is correct across multiple leagues |
+| 2.2 | Vote engine | Vote windows (game-day and weekly), eligibility snapshot at open, weighted ballots, change-until-close, tally, apply result; push notifications on open | 2.1 | A window opens, takes weighted votes, closes on time and records results |
+| 2.3 | Game-day votes | Stage ban (opponent’s pool), stage protect (own pool), item frequency; results feed the settings lock | 2.2, B.2 | Locked settings reflect the vote every time |
+| 2.4 | Vote overlay | Live tallies and countdown on stream during pregame | 2.2, 1.2 | Viewers see the vote move in real time |
+| 2.5 | Chemistry | Pairs build from neutral: +1 handicap step at 2 weeks, +1 level (or second handicap step at Lvl 9) at 4 weeks; new pairs −1 level for 2 weeks; weekly snapshots; meters on team pages and pregame card | B.3, 0.8 | Chemistry state matches the rules for every team each week |
+| 2.6 | CPU trades | Weekly window; proposals; both teams’ shareholders must approve; membership history; chemistry penalty | 2.2, 2.5 | An approved trade moves fighters and starts the penalty; a rejected one changes nothing |
+| 2.7 | Blind swaps | Weekly pool; each team votes whether to enter and which fighter; executes only with 2+ entries; random shuffle with no team getting its own fighter back; no level limit; chemistry penalty; reveal at next week’s first block | 2.2, 2.5, 1.2 | One entry cancels the round; 2+ entries always produce a valid shuffle |
+| 2.8 | Item roster votes | Approve one-for-one CPU team item trades on both sides and vote on item waiver swaps | 2.2 | Two items stay on each team, lowest-ranked CPU teams get first waiver priority, and ownership history updates |
+| 2.9 | Rivals and identity | Rival declaration (extra billing on stream); team name, colours, costumes, walkout music | 2.2, 1.2 | Votes change what appears on stream and team pages |
+
+## Tier 3: rewards and social
+
+After launch. Everything here is cosmetic or social; nothing changes competition.
+
+| # | Feature | Includes | Depends on |
+| --- | --- | --- | --- |
+| 3.1 | Prizes by league size | Trophy (2–3 teams), ring (4–6), flair (7–9), permanent title (10–12); lesser versions for runners-up and playoff teams | B.14 |
+| 3.2 | Trophy case and profiles | Public profiles with trophies, rings, titles and flair | 3.1 |
+| 3.3 | Fighter playoff perks | Trophy tiers per fighter held, championship rings, league chat announcements, unlockable stickers and emotes | B.4, 1.8 |
+| 3.4 | Highlight clips | Shareable clips of a fighter’s playoff KOs cut from replays | 1.4 |
+| 3.5 | Season recap cards | Shareable card: team, best fighter, biggest week, playoff results | B.14 |
+| 3.6 | Playoff pick’em | Bracket picks during the fighter playoffs, with leaderboard and badges | B.4 |
+| 3.7 | Cross-league leaderboard | Champions ranked with wins in bigger leagues weighted more | 3.1 |
+| 3.8 | Auction draft | Nominations, bidding, budgets as a league option | B.9 |
+
+## Tier 4: expansion
+
+After launch, roughly in order of value. Several items still need design decisions (marked).
+
+| # | Feature | Includes | Depends on |
+| --- | --- | --- | --- |
+| 4.1 | Standby runner | A second runner that takes over if the primary fails | B.16 |
+| 4.2 | Training budget (needs design) | Candidates: boost and fatigue, points from losses, stage specialist, banking | 2.2, 2.5 |
+| 4.3 | Bounty votes (needs design) | Bounty on an opposing fighter; the team that KOs it collects training points | 4.2 |
+| 4.4 | Exclusive-items mod | Test a Gecko mod that lets both playing teams bring their two items, restricts use to the owning team, and makes CPUs ignore unusable items | 0.1 |
+| 4.5 | Second game | Adapter, parser, catalog and config for the next Smash game (Smash 64, Brawl, Smash 4 or Ultimate) | 0.2 |
+| 4.6 | Remaining games | The other adapters; a runner per game for overlapping seasons | 4.5 |
+| 4.7 | Twitch extension | Viewers link accounts and vote with their shares on stream | 2.2 |
+| 4.8 | Public stats API | Read-only API for community tools | B.15 |
+| 4.9 | Monetization (needs design) | Non-prize revenue: ads, subs and bits, premium tier, cosmetics, merch | Tier 3 |
+
+## Cross-cutting rules for every tier
+
+- **Game-agnostic:** every row carries `game_id`; nothing outside a game adapter or catalog may assume Melee.
+- **Secrets stay secret:** RNG seeds, frame delays and vote results before close never reach a public API, page or overlay.
+- **History, not overwrites:** memberships, rosters, pools and items keep from/to weeks so any past week can be rebuilt.
+- **Tests with each feature:** scoring, schedule, waivers, playoffs, vote tallies and blind swap shuffles get unit tests; the runner gets the test list in the design spec.
+- **Everything automated is audited:** admin actions and stat corrections write to the audit log.
+- **Mock data is labelled:** until the runner exists, generated results use `source = 'mock'`.
+- **Keep it simple:** one TypeScript codebase for API, worker and web; one Python runner; Postgres and Redis. No extra services until traffic demands them.

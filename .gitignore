@@ -1,0 +1,12 @@
+node_modules
+.runner-venv/
+.runner-local/
+.env
+apps/api/test/fixtures/*.slp
+*.log
+
+*.[iI][sS][oO]
+
+# Publishing checkout has its own repository
+.sites-publish/
+__pycache__/

@@ -1,0 +1,116 @@
+// Read models for the public API. Secrets (RNG delay, unrevealed vote results) never leave here.
+
+import { HttpError, many, maybe, one, type Db } from '../db.js';
+import { fantasyStandingsRows, lineup, lockedFighters, roster, teamWeekPoints } from './fantasy.js';
+import { computeStandings, oddsForSet, teamChemistry } from './matches.js';
+import { liveTally } from './votes.js';
+import { currentWeek } from './season.js';
+
+export async function seasonSummary(db: Db, seasonId: string, now: Date) {
+  const s = await one(db, 'select id, game_id, number, name, phase, regular_weeks, playoff_rounds, starts_on, config from seasons where id = $1', [seasonId]);
+  const w = await currentWeek(db, seasonId, now);
+  return { ...s, currentWeek: w.week_number };
+}
+
+export async function cpuStandings(db: Db, seasonId: string, now: Date) {
+  const w = await currentWeek(db, seasonId, now);
+  const rows = await computeStandings(db, seasonId, w.week_number);
+  const teams = await many(db, 'select id, name, short_name, colors from cpu_teams where season_id = $1', [seasonId]);
+  return rows.map(r => ({ ...r, ...teams.find(t => t.id === r.id) }));
+}
+
+export async function schedule(db: Db, seasonId: string, week?: number, teamId?: string) {
+  return many(db, `select s.id, w.week_number week, s.kind, s.playoff_round, s.scheduled_at, s.status, s.best_of, s.home_team_id, s.away_team_id,
+      s.home_games_won, s.away_games_won, s.winner_team_id, h.name home_name, a.name away_name
+    from sets s join season_weeks w on w.id = s.week_id join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id
+    where s.season_id = $1 and ($2::int is null or w.week_number = $2) and ($3::uuid is null or $3 in (s.home_team_id, s.away_team_id))
+    order by s.scheduled_at`, [seasonId, week ?? null, teamId ?? null]);
+}
+
+export async function cpuTeam(db: Db, teamId: string, now: Date) {
+  const t = await one(db, `select t.*, d.name division, c.name conference from cpu_teams t join divisions d on d.id = t.division_id
+    join conferences c on c.id = d.conference_id where t.id = $1`, [teamId]);
+  const season = await one(db, 'select * from seasons where id = $1', [t.season_id]);
+  const w = (await currentWeek(db, t.season_id, now)).week_number;
+  const chem = await teamChemistry(db, teamId, w, season.config);
+  const fighters = await many(db, `select f.id, f.level, c.name, c.slug from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [chem.map(c => c.fighterId)]);
+  const pool = await many(db, `select s.id, s.name, s.has_hazards, p.source_fighter_id from home_stage_pool_entries p join stages s on s.id = p.stage_id
+    where p.cpu_team_id = $1 and p.from_week <= $2 and (p.to_week is null or p.to_week >= $2)`, [teamId, w]);
+  const items = await many(db, `select i.id, i.name from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, w]);
+  const rivals = await many(db, `select r.rival_team_id, t.name, r.declared_week from rivalries r join cpu_teams t on t.id = r.rival_team_id where r.cpu_team_id = $1 order by r.declared_week desc`, [teamId]);
+  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: chem.find(c => c.fighterId === f.id) })), homePool: pool, items, rivals,
+    schedule: await schedule(db, t.season_id, undefined, teamId) };
+}
+
+export async function fighter(db: Db, fighterId: string) {
+  const f = await one(db, `select f.*, c.name, c.slug, m.cpu_team_id from fighters f join characters c on c.id = f.character_id
+    left join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null where f.id = $1`, [fighterId]);
+  const log = await many(db, `select s.id set_id, w.week_number week, p.total points, p.avg_game_points, p.set_win_bonus,
+      (select json_agg(json_build_object('game', g.game_number, 'kos', l.kos, 'sds', l.sds, 'team_kills', l.team_kills, 'stocks_lost', l.stocks_lost, 'damage', l.damage_dealt, 'win', l.game_win) order by g.game_number)
+       from game_stat_lines l join match_games g on g.id = l.game_id where g.set_id = s.id and l.fighter_id = f.id) games
+    from fighter_set_points p join sets s on s.id = p.set_id join season_weeks w on w.id = s.week_id join fighters f on f.id = p.fighter_id
+    where p.fighter_id = $1 order by s.scheduled_at`, [fighterId]);
+  const career = await one(db, `select count(*)::int games, coalesce(sum(l.kos),0)::int kos, coalesce(sum(l.sds),0)::int sds, coalesce(sum(l.team_kills),0)::int team_kills
+    from game_stat_lines l join fighters f on f.id = l.fighter_id where f.character_id = $1`, [f.character_id]);
+  const projection = await maybe(db, 'select projected_pts from fighter_projections where fighter_id = $1 order by week_number desc limit 1', [fighterId]);
+  return { ...f, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, projection: projection?.projected_pts ?? null };
+}
+
+export async function setDetail(db: Db, setId: string) {
+  const s = await one(db, `select s.*, h.name home_name, a.name away_name, w.week_number week from sets s join cpu_teams h on h.id = s.home_team_id
+    join cpu_teams a on a.id = s.away_team_id left join season_weeks w on w.id = s.week_id where s.id = $1`, [setId]);
+  const ls = await maybe(db, 'select locked_at, stage_pool, item_ids, item_frequency, fighter_mods, home_fighters, away_fighters from set_locked_settings where set_id = $1', [setId]);
+  const games = await many(db, `select g.id, g.game_number, g.stage_id, st.name stage, g.winner_team_id, g.duration_frames, g.end_reason from match_games g
+    join stages st on st.id = g.stage_id where g.set_id = $1 order by g.game_number`, [setId]);
+  const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1)`, [games.map(g => g.id)]);
+  const events = await many(db, `select * from stock_events where game_id = any($1) order by death_frame`, [games.map(g => g.id)]);
+  const points = await many(db, 'select fighter_id, avg_game_points, set_win_bonus, total from fighter_set_points where set_id = $1', [setId]);
+  return { ...s, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls, games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
+}
+
+export async function leagueDetail(db: Db, leagueId: string, userId: string | null, now: Date) {
+  const l = await one(db, 'select * from leagues where id = $1', [leagueId]);
+  const member = userId ? await maybe(db, 'select id from fantasy_teams where league_id = $1 and user_id = $2', [leagueId, userId]) : null;
+  if (l.visibility === 'private' && !member && l.commissioner_id !== userId) throw new HttpError(403, 'private_league');
+  const teams = await many(db, `select t.id, t.name, t.draft_slot, t.waiver_priority, u.handle from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 order by t.draft_slot nulls last, t.joined_at`, [leagueId]);
+  const w = (await currentWeek(db, l.season_id, now)).week_number;
+  const standings = await fantasyStandingsRows(db, leagueId, w);
+  const { invite_code, ...pub } = l;
+  return { ...pub, invite_code: l.commissioner_id === userId ? invite_code : undefined, currentWeek: w, teams, standings };
+}
+
+export async function matchups(db: Db, leagueId: string, week: number) {
+  const ms = await many(db, `select m.*, h.name home_name, a.name away_name from fantasy_matchups m join fantasy_teams h on h.id = m.home_team_id
+    join fantasy_teams a on a.id = m.away_team_id where m.league_id = $1 and m.week_number = $2`, [leagueId, week]);
+  return Promise.all(ms.map(async m => m.home_points !== null ? m : ({
+    ...m, live: true, home_points: (await teamWeekPoints(db, m.home_team_id, week)).total, away_points: (await teamWeekPoints(db, m.away_team_id, week)).total,
+  })));
+}
+
+export async function fantasyTeam(db: Db, teamId: string, now: Date) {
+  const t = await one(db, `select t.*, l.season_id, l.starters, l.roster_size, u.handle from fantasy_teams t join leagues l on l.id = t.league_id join users u on u.id = t.user_id where t.id = $1`, [teamId]);
+  const w = (await currentWeek(db, t.season_id, now)).week_number;
+  const locked = await lockedFighters(db, t.season_id, w, now);
+  const lu = await lineup(db, teamId, w);
+  const pts = await teamWeekPoints(db, teamId, w);
+  return { ...t, week: w, roster: (await roster(db, teamId)).map(r => ({ ...r, starter: lu.starters.includes(r.fighter_id), locked: locked.has(r.fighter_id), weekPoints: pts.byFighter[r.fighter_id] ?? null })), weekPoints: pts.total };
+}
+
+export async function freeAgentList(db: Db, leagueId: string) {
+  return many(db, `select f.id, f.level, c.name, coalesce((select sum(p.total) from fighter_set_points p where p.fighter_id = f.id), 0) season_points
+    from fighters f join characters c on c.id = f.character_id join leagues l on l.season_id = f.season_id
+    where l.id = $1 and f.id not in (select fighter_id from roster_entries where league_id = $1 and released_at is null) order by season_points desc`, [leagueId]);
+}
+
+export async function openWindowsForUser(db: Db, userId: string, now: Date) {
+  const ws = await many(db, `select w.*, e.shares, t.name team_name from vote_windows w join vote_eligibility e on e.window_id = w.id and e.user_id = $1
+    join cpu_teams t on t.id = w.cpu_team_id where w.status = 'open' and w.closes_at > $2 order by w.closes_at`, [userId, now]);
+  return Promise.all(ws.map(async w => {
+    const qs = await many(db, 'select id, type, prompt from vote_questions where window_id = $1', [w.id]);
+    return { ...w, questions: await Promise.all(qs.map(async q => {
+      const t = await liveTally(db, q.id);
+      const mine = await maybe(db, 'select option_id from ballots where question_id = $1 and user_id = $2', [q.id, userId]);
+      return { ...q, options: t.options, myOptionId: mine?.option_id ?? null };
+    })) };
+  }));
+}

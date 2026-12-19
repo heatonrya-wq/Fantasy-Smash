@@ -1,0 +1,21 @@
+# Fantasy Smash agent index
+
+The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Work here and read this index before making changes. If the root is read-only, report the limitation before treating any temporary copy as authoritative.
+
+## Find the right material
+
+- Read docs/project-status.md for current decisions, UI validation, hosting and the next approval.
+- Read docs/implementation-plan.md for build order and acceptance criteria.
+- Read docs/design-spec.md for rules and runner tests.
+- Read docs/data-model-and-apis.md for service contracts.
+- Read README.md for the December backend and season setup.
+- Read prototype/README.md for the interactive demo, source files and tests. This is the current UI. The older Next.js app at C:\Users\Ryan\fantasy-smash is separate. Do not use that path for this project.
+- Read tools/runner/README.md for the local Slippi diagnostic and its verification limits.
+
+## Working agreements
+
+- Before each numbered step, explain the plan and validation criteria and wait for Ryan's approval. After it, report results and wait for validation before advancing.
+- Keep all decisions, conventions, plans and validation records in the project. Update this index with a short description and relative path for new documents so future agents can locate them.
+- Use relevant internet resources and install required tools only when needed, including Docker and Dolphin. Check existing installations first and respect system permissions. Do not commit secrets, personal game files, ISO images, or machine-specific credentials.
+- Use the smallest relevant set of files. Preserve unrelated edits and verify the current checkout before editing.
+

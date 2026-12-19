@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { SlippiGame } from '@slippi/slippi-js/node';
+import { parseReplay } from '../src/parser/slp.js';
+
+const fx = (n: string) => fileURLToPath(new URL(`./fixtures/${n}.slp`, import.meta.url));
+const has = (n: string) => existsSync(fx(n));
+const skip = !has('doubles') ? 'run scripts/fetch-fixtures.sh first' : undefined;
+
+test('doubles replay: every death is accounted for exactly once', { skip }, () => {
+  const g = parseReplay(fx('doubles'));
+  assert.equal(g.isTeams, true);
+  assert.equal(g.lines.length, 4);
+  const lost = g.lines.reduce((a, l) => a + l.stocks_lost, 0);
+  const credited = g.lines.reduce((a, l) => a + l.kos + l.team_kills + l.sds, 0);
+  assert.equal(lost, credited);
+  assert.equal(lost, g.events.length);
+  assert.ok(g.winnerTeam !== null);
+  for (const l of g.lines) assert.equal(l.game_win, l.teamId === g.winnerTeam);
+  const winners = g.lines.filter(l => l.game_win);
+  assert.ok(winners.some(l => l.stocks_remaining > 0));
+  assert.ok(g.lines.filter(l => !l.game_win).every(l => l.stocks_remaining === 0));
+  // team-kills are credited to a partner, never an opponent
+  for (const e of g.events.filter(e => e.teamKill)) {
+    const v = g.lines.find(l => l.playerIndex === e.victim)!, k = g.lines.find(l => l.playerIndex === e.killer)!;
+    assert.equal(v.teamId, k.teamId);
+  }
+  assert.ok(g.lines.reduce((a, l) => a + l.team_kills, 0) > 0, 'this fixture has team-kills');
+  assert.equal(g.lines.filter(l => l.last_standing).length, 1);
+});
+
+for (const name of ['test', 'sheik_vs_ics_yoshis']) {
+  test(`1v1 replay ${name}: KO credit matches slippi-js`, { skip }, () => {
+    const g = parseReplay(fx(name));
+    const s = new SlippiGame(fx(name)).getStats()!;
+    for (const o of s.overall) {
+      const l = g.lines.find(x => x.playerIndex === o.playerIndex)!;
+      assert.equal(l.kos + 0, o.killCount - g.lines.filter(x => x.playerIndex !== o.playerIndex).reduce((a, x) => a + x.sds, 0));
+      assert.ok(Math.abs(l.damage_dealt - o.totalDamage) <= o.totalDamage * 0.03 + 6, `damage ${l.damage_dealt} vs ${o.totalDamage}`);
+    }
+    assert.equal(g.lines.find(l => l.game_win)!.stocks_remaining > 0, true);
+  });
+}
+
+test('Ice Climbers: Nana does not create extra lines or deaths', { skip }, () => {
+  const g = parseReplay(fx('sheik_vs_ics_yoshis'));
+  assert.equal(g.lines.length, 2);
+  const ics = g.lines.find(l => l.characterId === 14)!;
+  assert.equal(ics.stocks_lost, 4);
+});
+
+test('no-contest replays have no winner', { skip }, () => {
+  const g = parseReplay(fx('unranked_game1'));
+  assert.equal(g.endReason, 'no_contest');
+  assert.equal(g.winnerTeam, null);
+});

@@ -1,0 +1,145 @@
+// Season setup: create season and weeks, roll levels, form teams, assign pools and items, import the schedule.
+
+import type pg from 'pg';
+import { HttpError, many, one, type Db } from '../db.js';
+import { rng } from '../domain/odds.js';
+
+export interface SeasonConfig {
+  levelRange: [number, number];
+  format: 'doubles';
+  stocks: number;
+  timerMinutes: number;
+  teamAttack: boolean;
+  bestOfRegular: number;
+  bestOfPlayoff: number;
+  itemFrequencyDefault: 'low' | 'medium' | 'high';
+  baseHandicap: number;
+  chemistry: { halfAtSets: number; fullAtSets: number; penaltySets: number };
+  gameDayVote: { opensMinutesBefore: number; closesMinutesBefore: number };
+  playoffTeams: number;
+  wildcardsPerConference: number;
+  scoringRulesetId?: string;
+  slotTimesEt: string[];
+}
+
+export const DEFAULT_CONFIG: SeasonConfig = {
+  levelRange: [5, 9], format: 'doubles', stocks: 4, timerMinutes: 8, teamAttack: true,
+  bestOfRegular: 3, bestOfPlayoff: 5, itemFrequencyDefault: 'medium',
+  baseHandicap: 5, // placeholder: confirm Melee handicap behaviour in the runner proof
+  chemistry: { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 },
+  gameDayVote: { opensMinutesBefore: 15, closesMinutesBefore: 2 },
+  playoffTeams: 6, wildcardsPerConference: 1, slotTimesEt: ['19:00', '19:45', '20:30'],
+};
+
+export async function createSeason(db: Db, input: {
+  gameId: string; number: number; name: string; startsOn: string; regularWeeks?: number; playoffRounds?: number;
+  config?: Partial<SeasonConfig>; scoringRulesetId?: string;
+}) {
+  const config = { ...DEFAULT_CONFIG, ...input.config, scoringRulesetId: input.scoringRulesetId };
+  const regularWeeks = input.regularWeeks ?? 12;
+  const playoffRounds = input.playoffRounds ?? 3;
+  const season = await one(db, `insert into seasons (game_id, number, name, phase, regular_weeks, playoff_rounds, starts_on, config)
+    values ($1,$2,$3,'setup',$4,$5,$6,$7) returning *`,
+    [input.gameId, input.number, input.name, regularWeeks, playoffRounds, input.startsOn, config]);
+  // Weeks run Monday 00:00 to Sunday 23:59:59 America/New_York; match days are Wed-Sun.
+  await db.query(`insert into season_weeks (season_id, week_number, phase, starts_at, ends_at)
+    select $1, w, case when w <= $2 then 'regular' else 'playoffs' end,
+      ((($3::date - 2) + (w - 1) * 7)::timestamp) at time zone 'America/New_York',
+      ((($3::date - 2) + (w - 1) * 7 + 7)::timestamp) at time zone 'America/New_York' - interval '1 second'
+    from generate_series(1, $4::int) w`, [season.id, regularWeeks, input.startsOn, regularWeeks + playoffRounds]);
+  return season;
+}
+
+export interface TeamSpec { name: string; shortName: string; color: string }
+export interface ScheduleFile {
+  divisions: Record<string, number[]>;
+  sets: Array<{ week: number; day: number; slot: number; home: number; away: number; date: string; time_et: string }>;
+}
+
+/**
+ * Full Melee-style setup from the solver's schedule file: conferences/divisions from the division keys
+ * (first letter = conference), random fighter levels and pairs, home pools (2 stages per partner, every stage used),
+ * two items per team with unassigned items on waivers, then every regular-season set.
+ */
+export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFile, teams: TeamSpec[], opts: {
+  seed: number; conferenceNames?: Record<string, string>; divisionNames?: Record<string, string>;
+}) {
+  const season = await one(db, 'select * from seasons where id = $1', [seasonId]);
+  const cfg: SeasonConfig = season.config;
+  const rand = rng(opts.seed);
+  const shuffle = <T>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
+  const chars = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [season.game_id]);
+  const teamCount = Object.values(schedule.divisions).flat().length;
+  if (chars.length !== teamCount * 2) throw new HttpError(400, 'roster_mismatch', `${chars.length} characters for ${teamCount} doubles teams`);
+  if (teams.length !== teamCount) throw new HttpError(400, 'team_specs', `need ${teamCount} team specs`);
+
+  const itemsPerTeam = 2;
+  const catalogItems = await many(db, 'select id from items where game_id = $1 order by slug', [season.game_id]);
+  if (catalogItems.length < teamCount * itemsPerTeam) {
+    throw new HttpError(400, 'too_few_items', `need ${teamCount * itemsPerTeam} distinct items`);
+  }
+
+  const [lo, hi] = cfg.levelRange;
+  const fighters = [];
+  for (const c of shuffle(chars)) {
+    const level = lo + Math.floor(rand() * (hi - lo + 1));
+    fighters.push(await one(db, 'insert into fighters (season_id, character_id, level) values ($1,$2,$3) returning *', [seasonId, c.id, level]));
+  }
+
+  const confIds = new Map<string, string>();
+  const divIds = new Map<string, string>();
+  for (const key of Object.keys(schedule.divisions)) {
+    const ck = key[0];
+    if (!confIds.has(ck)) {
+      const c = await one(db, 'insert into conferences (season_id, name) values ($1,$2) returning id', [seasonId, opts.conferenceNames?.[ck] ?? `Conference ${ck}`]);
+      confIds.set(ck, c.id);
+    }
+    const d = await one(db, 'insert into divisions (conference_id, name) values ($1,$2) returning id', [confIds.get(ck), opts.divisionNames?.[key] ?? `Division ${key}`]);
+    divIds.set(key, d.id);
+  }
+  const divOfIdx = new Map<number, string>();
+  for (const [k, idxs] of Object.entries(schedule.divisions)) for (const i of idxs) divOfIdx.set(i, k);
+
+  const stages = shuffle(await many(db, 'select id from stages where game_id = $1', [season.game_id]));
+  const items = shuffle(catalogItems);
+  const slotsNeeded = teamCount * 4;
+  const stageSlots = [...stages, ...shuffle(stages)].slice(0, slotsNeeded);
+  if (stages.length > slotsNeeded) throw new HttpError(400, 'too_many_stages', 'not every stage fits in the pools');
+
+  const teamIds: string[] = [];
+  for (let i = 0; i < teamCount; i++) {
+    const spec = teams[i];
+    const t = await one(db, `insert into cpu_teams (season_id, division_id, name, short_name, colors) values ($1,$2,$3,$4,$5) returning id`,
+      [seasonId, divIds.get(divOfIdx.get(i)!), spec.name, spec.shortName, { primary: spec.color }]);
+    teamIds.push(t.id);
+    const pair = [fighters[2 * i], fighters[2 * i + 1]];
+    for (const f of pair) {
+      await db.query(`insert into cpu_team_memberships (cpu_team_id, fighter_id, from_week, joined_via) values ($1,$2,1,'initial')`, [t.id, f.id]);
+    }
+    for (let k = 0; k < 4; k++) {
+      await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`,
+        [t.id, stageSlots[4 * i + k].id, pair[Math.floor(k / 2)].id]);
+    }
+  }
+  for (let k = 0; k < teamCount * itemsPerTeam; k++) {
+    await db.query(`insert into item_ownerships (season_id, item_id, cpu_team_id, from_week) values ($1,$2,$3,1)`,
+      [seasonId, items[k].id, teamIds[k % teamCount]]);
+  }
+
+  const weeks = new Map((await many(db, 'select id, week_number from season_weeks where season_id = $1', [seasonId])).map(w => [w.week_number, w.id]));
+  for (const s of schedule.sets) {
+    await db.query(`insert into sets (season_id, week_id, kind, home_team_id, away_team_id, best_of, scheduled_at, status)
+      values ($1,$2,'regular',$3,$4,$5, ($6::date + $7::time) at time zone 'America/New_York', 'scheduled')`,
+      [seasonId, weeks.get(s.week), teamIds[s.home], teamIds[s.away], cfg.bestOfRegular, s.date, s.time_et]);
+  }
+  await db.query(`update seasons set phase = 'drafting' where id = $1`, [seasonId]);
+  return { fighters: fighters.length, teams: teamIds.length, sets: schedule.sets.length };
+}
+
+export async function currentWeek(db: Db, seasonId: string, now: Date) {
+  const w = await many(db, `select week_number, phase, starts_at, ends_at from season_weeks where season_id = $1 order by week_number`, [seasonId]);
+  return w.find(x => now >= x.starts_at && now <= x.ends_at) ?? (now < w[0].starts_at ? w[0] : w[w.length - 1]);
+}
+
+export type { pg };

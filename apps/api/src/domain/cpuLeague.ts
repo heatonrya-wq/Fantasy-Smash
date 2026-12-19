@@ -1,0 +1,103 @@
+// CPU league standings, tiebreakers, playoff seeding and chemistry.
+
+export interface SetResult { home: string; away: string; homeGames: number; awayGames: number; week: number }
+export interface TeamInfo { id: string; division: string; conference: string }
+export interface Row {
+  id: string; division: string; conference: string;
+  wins: number; losses: number; gamesWon: number; gamesLost: number;
+  divisionRank?: number; conferenceRank?: number;
+}
+
+function h2h(results: SetResult[], a: string, b: string) {
+  let w = 0;
+  for (const r of results) {
+    if (r.home === a && r.away === b) w += r.homeGames > r.awayGames ? 1 : -1;
+    if (r.home === b && r.away === a) w += r.awayGames > r.homeGames ? 1 : -1;
+  }
+  return w;
+}
+
+/** Tiebreak order: set wins, head-to-head set record, game differential, games won, then id for stability. */
+export function standings(teams: TeamInfo[], results: SetResult[]): Row[] {
+  const rows = new Map<string, Row>(teams.map(t => [t.id, { ...t, wins: 0, losses: 0, gamesWon: 0, gamesLost: 0 }]));
+  for (const r of results) {
+    const h = rows.get(r.home)!, a = rows.get(r.away)!;
+    h.gamesWon += r.homeGames; h.gamesLost += r.awayGames;
+    a.gamesWon += r.awayGames; a.gamesLost += r.homeGames;
+    if (r.homeGames > r.awayGames) { h.wins++; a.losses++; } else { a.wins++; h.losses++; }
+  }
+  const cmp = (x: Row, y: Row) =>
+    y.wins - x.wins || h2h(results, y.id, x.id) || (y.gamesWon - y.gamesLost) - (x.gamesWon - x.gamesLost) ||
+    y.gamesWon - x.gamesWon || x.id.localeCompare(y.id);
+  const all = [...rows.values()].sort(cmp);
+  for (const key of ['division', 'conference'] as const) {
+    const groups = new Map<string, Row[]>();
+    for (const r of all) groups.set(r[key], [...(groups.get(r[key]) ?? []), r]);
+    for (const g of groups.values()) g.forEach((r, i) => { r[key === 'division' ? 'divisionRank' : 'conferenceRank'] = i + 1; });
+  }
+  return all;
+}
+
+export interface Seed { conference: string; seed: number; teamId: string; via: 'division' | 'wildcard' }
+
+/**
+ * Per conference: division winners take seeds 1-2 (ordered by record), the best remaining team is the wildcard (seed 3).
+ * Overall seeding across conferences for byes: the two best division winners get round-1 byes.
+ */
+export function playoffSeeds(rows: Row[], wildcardsPerConference = 1): Seed[] {
+  const seeds: Seed[] = [];
+  const confs = [...new Set(rows.map(r => r.conference))];
+  for (const c of confs) {
+    const inConf = rows.filter(r => r.conference === c);
+    const winners = inConf.filter(r => r.divisionRank === 1);
+    const rest = inConf.filter(r => r.divisionRank !== 1).slice(0, wildcardsPerConference);
+    winners.forEach((r, i) => seeds.push({ conference: c, seed: i + 1, teamId: r.id, via: 'division' }));
+    rest.forEach((r, i) => seeds.push({ conference: c, seed: winners.length + i + 1, teamId: r.id, via: 'wildcard' }));
+  }
+  return seeds;
+}
+
+/**
+ * 6-team bracket: overall seeds 1-6 ordered by record; seeds 1-2 get byes.
+ * Round 1: 3v6, 4v5. Round 2: 1 vs lowest remaining, 2 vs other. Final: round-2 winners.
+ */
+export function overallSeedOrder(rows: Row[], seeds: Seed[]): string[] {
+  const order = rows.map(r => r.id);
+  const winners = seeds.filter(s => s.via === 'division').map(s => s.teamId).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const wild = seeds.filter(s => s.via === 'wildcard').map(s => s.teamId).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return [...winners, ...wild];
+}
+
+/** Home side for game n (1-based) of a playoff set: higher seed hosts games 1, 3, 5. */
+export function playoffHomeIsHigherSeed(gameNumber: number) {
+  return gameNumber % 2 === 1;
+}
+
+// Chemistry -----------------------------------------------------------------
+
+export interface ChemistryParams { halfAtSets: number; fullAtSets: number; penaltySets: number }
+export const DEFAULT_CHEMISTRY: ChemistryParams = { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 };
+
+export type ChemistryState = 'penalty' | 'neutral' | 'half' | 'full';
+
+/**
+ * setsTogether: sets this pair has played together before the set being evaluated.
+ * newPair: the pair formed by a trade or blind swap (season-start pairs have no penalty).
+ */
+export function chemistry(setsTogether: number, newPair: boolean, level: number, p: ChemistryParams = DEFAULT_CHEMISTRY) {
+  let state: ChemistryState;
+  let building = setsTogether;
+  if (newPair && setsTogether < p.penaltySets) state = 'penalty';
+  else {
+    if (newPair) building = setsTogether - p.penaltySets;
+    state = building >= p.fullAtSets ? 'full' : building >= p.halfAtSets ? 'half' : 'neutral';
+  }
+  let levelMod = 0, handicapMod = 0;
+  if (state === 'penalty') levelMod = -1;
+  if (state === 'half') handicapMod = 1;
+  if (state === 'full') {
+    handicapMod = 1;
+    if (level >= 9) handicapMod = 2; else levelMod = 1;
+  }
+  return { state, levelMod, handicapMod, effectiveLevel: Math.max(1, Math.min(9, level + levelMod)) };
+}

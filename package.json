@@ -1,0 +1,18 @@
+{
+  "name": "fantasy-smash",
+  "private": true,
+  "workspaces": [
+    "apps/api"
+  ],
+  "scripts": {
+    "db:migrate": "npm -w apps/api run migrate",
+    "db:seed": "npm -w apps/api run seed",
+    "dev:api": "npm -w apps/api run dev",
+    "dev:web": "npm -w apps/web run dev",
+    "build": "npm -w apps/web run build",
+    "start": "npm -w apps/api run start",
+    "test": "npm -w apps/api test",
+    "mock-runner": "npm -w apps/api run mock-runner",
+    "typecheck": "npm -w apps/api run typecheck"
+  }
+}

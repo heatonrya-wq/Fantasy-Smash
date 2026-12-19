@@ -1,0 +1,78 @@
+// Game catalogs. Melee IDs are the in-game external IDs Slippi uses (characterId, stageId).
+
+import type { Db } from '../db.js';
+import { MoveId, moves } from '@slippi/slippi-js/node';
+import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
+
+export const GAMES = [
+  { id: 'melee', name: 'Super Smash Bros. Melee', runtime: 'slippi-dolphin', level_min: 1, level_max: 9 },
+  { id: 'ssb64', name: 'Super Smash Bros.', runtime: 'mupen64plus', level_min: 1, level_max: 9 },
+  { id: 'brawl', name: 'Super Smash Bros. Brawl', runtime: 'dolphin', level_min: 1, level_max: 9 },
+  { id: 'smash4', name: 'Super Smash Bros. for Wii U', runtime: 'cemu', level_min: 1, level_max: 9 },
+  { id: 'ultimate', name: 'Super Smash Bros. Ultimate', runtime: 'switch-emu', level_min: 1, level_max: 9 },
+];
+
+export const MELEE_CHARACTERS: Array<[number, string, string]> = [
+  [0, 'captain-falcon', 'Captain Falcon'], [1, 'donkey-kong', 'Donkey Kong'], [2, 'fox', 'Fox'], [3, 'mr-game-and-watch', 'Mr. Game & Watch'],
+  [4, 'kirby', 'Kirby'], [5, 'bowser', 'Bowser'], [6, 'link', 'Link'], [7, 'luigi', 'Luigi'], [8, 'mario', 'Mario'], [9, 'marth', 'Marth'],
+  [10, 'mewtwo', 'Mewtwo'], [11, 'ness', 'Ness'], [12, 'peach', 'Peach'], [13, 'pikachu', 'Pikachu'], [14, 'ice-climbers', 'Ice Climbers'],
+  [15, 'jigglypuff', 'Jigglypuff'], [16, 'samus', 'Samus'], [17, 'yoshi', 'Yoshi'], [18, 'zelda', 'Zelda'], [19, 'sheik', 'Sheik'],
+  [20, 'falco', 'Falco'], [21, 'young-link', 'Young Link'], [22, 'dr-mario', 'Dr. Mario'], [23, 'roy', 'Roy'], [24, 'pichu', 'Pichu'],
+  [25, 'ganondorf', 'Ganondorf'],
+];
+
+export const MELEE_STAGES: Array<[number, string, string, boolean]> = [
+  [2, 'fountain-of-dreams', 'Fountain of Dreams', false], [3, 'pokemon-stadium', 'Pokémon Stadium', true],
+  [4, 'princess-peachs-castle', "Princess Peach's Castle", true], [5, 'kongo-jungle', 'Kongo Jungle', true], [6, 'brinstar', 'Brinstar', true],
+  [7, 'corneria', 'Corneria', true], [8, 'yoshis-story', "Yoshi's Story", false], [9, 'onett', 'Onett', true], [10, 'mute-city', 'Mute City', true],
+  [11, 'rainbow-cruise', 'Rainbow Cruise', true], [12, 'jungle-japes', 'Jungle Japes', true], [13, 'great-bay', 'Great Bay', true],
+  [14, 'hyrule-temple', 'Temple', false], [15, 'brinstar-depths', 'Brinstar Depths', true], [16, 'yoshis-island', "Yoshi's Island", true],
+  [17, 'green-greens', 'Green Greens', true], [18, 'fourside', 'Fourside', true], [19, 'mushroom-kingdom', 'Mushroom Kingdom', true],
+  [20, 'mushroom-kingdom-ii', 'Mushroom Kingdom II', true], [22, 'venom', 'Venom', true], [23, 'poke-floats', 'Poké Floats', true],
+  [24, 'big-blue', 'Big Blue', true], [25, 'icicle-mountain', 'Icicle Mountain', true], [27, 'flat-zone', 'Flat Zone', true],
+  [28, 'dream-land-n64', 'Dream Land N64', false], [29, 'yoshis-island-n64', "Yoshi's Island N64", false],
+  [30, 'kongo-jungle-n64', 'Kongo Jungle N64', false], [31, 'battlefield', 'Battlefield', false], [32, 'final-destination', 'Final Destination', false],
+];
+
+// Item switch items; internal IDs to be filled in from the runner proof.
+export const MELEE_ITEMS = ['Beam Sword', 'Home-Run Bat', 'Fan', 'Star Rod', "Lip's Stick", 'Ray Gun', 'Fire Flower', 'Super Scope', 'Green Shell',
+  'Red Shell', 'Mr. Saturn', 'Bob-omb', 'Motion-Sensor Bomb', 'Freezie', 'Party Ball', 'Barrel Cannon', 'Hammer', 'Poké Ball', 'Heart Container',
+  'Maxim Tomato', 'Warp Star', 'Super Mushroom', 'Poison Mushroom', 'Starman', 'Bunny Hood', 'Metal Box', 'Cloaking Device', 'Screw Attack', 'Food', 'Flipper'];
+
+export const STAT_DEFINITIONS: Array<[string, string]> = [
+  ['kos', 'KOs'], ['ko_assists', 'KO assists'], ['stocks_lost', 'Stocks lost'], ['sds', 'Self-destructs'], ['team_kills', 'Team-kills'],
+  ['stocks_remaining', 'Stocks left'], ['damage_dealt', 'Damage to opponents'], ['damage_to_partner', 'Damage to partner'],
+  ['spike_kos', 'Spike/meteor KOs'], ['item_kos', 'Item KOs'], ['last_standing', 'Last fighter standing'], ['game_win', 'Game win'],
+];
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+export async function seedCatalog(db: Db) {
+  for (const g of GAMES) {
+    await db.query(`insert into games (id, name, runtime, level_min, level_max) values ($1,$2,$3,$4,$5) on conflict (id) do nothing`,
+      [g.id, g.name, g.runtime, g.level_min, g.level_max]);
+  }
+  for (const [id, s, name] of MELEE_CHARACTERS) {
+    await db.query(`insert into characters (game_id, slug, name, internal_id) values ('melee',$1,$2,$3) on conflict (game_id, slug) do nothing`, [s, name, id]);
+  }
+  for (const [id, s, name, hazards] of MELEE_STAGES) {
+    await db.query(`insert into stages (game_id, slug, name, internal_id, has_hazards) values ('melee',$1,$2,$3,$4) on conflict (game_id, slug) do nothing`, [s, name, id, hazards]);
+  }
+  for (const name of MELEE_ITEMS) {
+    await db.query(`insert into items (game_id, slug, name) values ('melee',$1,$2) on conflict (game_id, slug) do nothing`, [slug(name), name]);
+  }
+  const knownMoves = Object.values(MoveId)
+    .filter((id): id is MoveId => typeof id === 'number')
+    .map(id => moves.getMoveInfo(id))
+    .filter(move => move.id !== moves.UnknownMove.id);
+  await db.query(`insert into moves (game_id, internal_id, name)
+    select 'melee', id, name from jsonb_to_recordset($1::jsonb) as move(id integer, name text)
+    on conflict (game_id, internal_id) do nothing`, [JSON.stringify(knownMoves)]);
+  for (const [key, name] of STAT_DEFINITIONS) {
+    await db.query(`insert into stat_definitions (key, game_id, name) values ($1, null, $2) on conflict do nothing`, [key, name]);
+  }
+  const existing = await db.query(`select id from scoring_rulesets where name = 'v1' and version = 1`);
+  if (!existing.rowCount) {
+    await db.query(`insert into scoring_rulesets (game_id, name, version, weights, set_win_bonus) values (null, 'v1', 1, $1, $2)`, [V1_WEIGHTS, V1_SET_WIN_BONUS]);
+  }
+}

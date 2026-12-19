@@ -1,0 +1,121 @@
+// Runner API support: registration, job queue, settings hand-off, event log, crash-safe resume.
+
+import { createHash, randomBytes } from 'node:crypto';
+import { HttpError, many, maybe, one, type Db } from '../db.js';
+import { ingestGame, mapParsed, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
+import { parseReplay } from '../parser/slp.js';
+
+const hash = (t: string) => createHash('sha256').update(t).digest('hex');
+
+export async function registerRunner(db: Db, input: { name: string; gameId: string; host: string; runtimeBuild: string; gameImageSha256: string }) {
+  const token = randomBytes(24).toString('base64url');
+  const r = await one(db, `insert into runners (name, game_id, host, runtime_build, game_image_sha256, status, api_token_hash) values ($1,$2,$3,$4,$5,'offline',$6) returning id, name`,
+    [input.name, input.gameId, input.host, input.runtimeBuild, input.gameImageSha256, hash(token)]);
+  return { ...r, token };
+}
+
+export async function authRunner(db: Db, token: string | undefined) {
+  if (!token) throw new HttpError(401, 'runner_token_required');
+  const r = await maybe(db, 'select * from runners where api_token_hash = $1', [hash(token)]);
+  if (!r) throw new HttpError(401, 'bad_runner_token');
+  return r;
+}
+
+export async function heartbeat(db: Db, runnerId: string, status: string, now: Date) {
+  await db.query('update runners set status = $2, last_heartbeat_at = $3 where id = $1', [runnerId, status, now]);
+  await db.query(`update runner_jobs set heartbeat_at = $2 where runner_id = $1 and status in ('claimed','running')`, [runnerId, now]);
+}
+
+export async function queueSetJob(db: Db, setId: string) {
+  const existing = await maybe(db, `select id from runner_jobs where set_id = $1 and status in ('queued','claimed','running')`, [setId]);
+  if (existing) return existing;
+  return one(db, `insert into runner_jobs (kind, set_id, status) values ('league_set',$1,'queued') returning *`, [setId]);
+}
+
+/** Claim the next job. A job this runner already holds (after a crash) comes back first, with games already played. */
+export async function claim(db: Db, runner: any, now: Date) {
+  let job = await maybe(db, `select * from runner_jobs where runner_id = $1 and status in ('claimed','running') order by claimed_at limit 1`, [runner.id]);
+  if (!job) {
+    job = await maybe(db, `update runner_jobs set runner_id = $1, status = 'claimed', claimed_at = $2, heartbeat_at = $2, attempts = attempts + 1
+      where id = (select j.id from runner_jobs j left join sets s on s.id = j.set_id where j.status = 'queued'
+        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now]);
+  }
+  if (!job) return { kind: 'idle' as const };
+  await db.query(`update runners set status = 'busy' where id = $1`, [runner.id]);
+  return { kind: job.kind, job, ...(job.set_id ? await jobSettings(db, job.set_id) : {}) };
+}
+
+export async function jobSettings(db: Db, setId: string) {
+  const s = await one(db, `select s.id, s.best_of, s.home_games_won, s.away_games_won, s.kind, se.config from sets s join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
+  const ls = await one(db, 'select * from set_locked_settings where set_id = $1', [setId]);
+  const fighters = await many(db, `select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)`,
+    [[...ls.home_fighters, ...ls.away_fighters]]);
+  const stages = await many(db, `select id, slug, internal_id from stages where id = any($1)`, [Object.values(ls.stage_pool.games).flat()]);
+  const items = await many(db, `select id, slug, internal_id from items where id = any($1)`, [ls.item_ids]);
+  const ports = await portAssignment(db, setId);
+  const played = await many(db, 'select game_number from match_games where set_id = $1 order by game_number', [setId]);
+  return {
+    set: { id: s.id, kind: s.kind, bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number) },
+    rules: { stocks: s.config.stocks, timerMinutes: s.config.timerMinutes, teamAttack: s.config.teamAttack, itemFrequency: ls.item_frequency },
+    ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
+      const fi = fighters.find(x => x.id === f)!;
+      return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team: ls.home_fighters.includes(f) ? 'home' : 'away', ...ls.fighter_mods[f] }];
+    })),
+    stagePoolByGame: ls.stage_pool.games,
+    stages, items, rngDelayFrames: ls.rng_delay_frames,
+  };
+}
+
+export async function logEvent(db: Db, runner: any, jobId: string, type: string, data: object, now: Date) {
+  const job = await one(db, 'select * from runner_jobs where id = $1', [jobId]);
+  if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
+  if (type === 'game_started' && job.status === 'claimed') await db.query(`update runner_jobs set status = 'running' where id = $1`, [jobId]);
+  if (type === 'game_started' && job.set_id) await db.query(`update sets set status = 'live' where id = $1 and status = 'locked'`, [job.set_id]);
+  await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, type, data]);
+}
+
+export async function completeGameFromReplay(db: Db, runner: any, jobId: string, gameNumber: number, stageId: string, replay: Buffer, now: Date) {
+  const job = await one(db, 'select * from runner_jobs where id = $1', [jobId]);
+  if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
+  const parsed = parseReplay(replay);
+  if (parsed.endReason === 'no_contest' || parsed.winnerTeam === null) throw new HttpError(422, 'no_result', 'replay has no winner; replay the game');
+  const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id));
+  const sha = createHash('sha256').update(replay).digest('hex');
+  const r = await ingestGame(db, job.set_id, {
+    gameNumber, stageId, durationFrames: parsed.durationFrames, endReason: parsed.endReason === 'time' ? 'time' : 'stocks',
+    lines, events, source: 'slp', replayKey: `replays/${job.set_id}/${gameNumber}.slp`, replaySha256: sha, parserVersion: 'fs-1',
+  }, now);
+  await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, 'replay_uploaded', { gameNumber, sha }]);
+  if (r.setComplete) await finishJob(db, jobId, now);
+  return r;
+}
+
+export async function completeGameFromLines(db: Db, runner: any, jobId: string, input: {
+  gameNumber: number; stageId: string; durationFrames: number; endReason: 'stocks' | 'time'; lines: IngestLine[]; events: IngestEvent[]; source?: 'mock' | 'manual';
+}, now: Date) {
+  const job = await one(db, 'select * from runner_jobs where id = $1', [jobId]);
+  if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
+  const r = await ingestGame(db, job.set_id, { ...input, source: input.source ?? 'mock' }, now);
+  if (r.setComplete) await finishJob(db, jobId, now);
+  return r;
+}
+
+async function finishJob(db: Db, jobId: string, now: Date) {
+  await db.query(`update runner_jobs set status = 'complete', finished_at = $2 where id = $1`, [jobId, now]);
+}
+
+export async function failJob(db: Db, runner: any, jobId: string, error: string, now: Date) {
+  const job = await one(db, 'select * from runner_jobs where id = $1', [jobId]);
+  if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
+  // Back in the queue; completed games are kept so the next claim resumes mid-set.
+  await db.query(`update runner_jobs set status = 'queued', runner_id = null, error = $2 where id = $1`, [jobId, error]);
+  await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, 'crashed', { error }]);
+}
+
+/** Watchdog: jobs whose runner stopped heartbeating go back in the queue. */
+export async function requeueStale(db: Db, now: Date, staleSeconds = 120) {
+  const r = await db.query(`update runner_jobs set status = 'queued', runner_id = null, error = 'stale heartbeat'
+    where status in ('claimed','running') and heartbeat_at < $1 returning id`, [new Date(now.getTime() - staleSeconds * 1000)]);
+  await db.query(`update runners set status = 'offline' where last_heartbeat_at < $1`, [new Date(now.getTime() - staleSeconds * 1000)]);
+  return r.rowCount;
+}

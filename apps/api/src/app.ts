@@ -1,0 +1,272 @@
+// HTTP API: public /v1, runner /runner, admin /admin. Dev auth stands in for the managed auth provider.
+
+import Fastify, { type FastifyRequest } from 'fastify';
+import type pg from 'pg';
+import { HttpError, many, maybe, one, tx } from './db.js';
+import * as fantasy from './services/fantasy.js';
+import * as votes from './services/votes.js';
+import * as predictions from './services/predictions.js';
+import * as q from './services/queries.js';
+import * as runner from './services/runner.js';
+import { createSeason, setupSeason, currentWeek } from './services/season.js';
+import { tick } from './services/tick.js';
+
+export interface AppOptions {
+  pool: pg.Pool;
+  now?: () => Date;
+  devAuth?: boolean;
+  adminToken?: string;
+}
+
+export function buildApp(opts: AppOptions) {
+  const { pool } = opts;
+  let clock = opts.now ?? (() => new Date());
+  const app = Fastify({ logger: false, bodyLimit: 20 * 1024 * 1024 });
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_r, body, done) => done(null, body));
+
+  app.setErrorHandler((err: any, _req, reply) => {
+    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
+    if (err.code === '23505') return reply.status(409).send({ error: 'conflict', message: err.detail });
+    if (err.code === '22P02' || err.code === '23503') return reply.status(400).send({ error: 'bad_reference', message: err.message });
+    if (err.validation) return reply.status(400).send({ error: 'validation', message: err.message });
+    console.error(err);
+    return reply.status(500).send({ error: 'internal' });
+  });
+
+  /** Dev auth: the x-user-handle header names the user; unknown handles are created already verified. */
+  async function user(req: FastifyRequest, required = true) {
+    const handle = req.headers['x-user-handle'];
+    if (typeof handle !== 'string' || !handle) {
+      if (required) throw new HttpError(401, 'sign_in_required');
+      return null;
+    }
+    if (!opts.devAuth) throw new HttpError(501, 'auth_not_configured', 'connect the managed auth provider');
+    return one(pool, `insert into users (auth_subject, handle, display_name, email_verified, phone_verified) values ($1,$1,$1,true,true)
+      on conflict (handle) do update set handle = excluded.handle returning *`, [handle]);
+  }
+  const admin = (req: FastifyRequest) => {
+    if (!opts.adminToken || req.headers['x-admin-token'] !== opts.adminToken) throw new HttpError(403, 'admin_only');
+  };
+  const runnerOf = (req: FastifyRequest) => runner.authRunner(pool, (req.headers.authorization ?? '').replace(/^Bearer /, '') || undefined);
+  const body = (req: FastifyRequest) => (req.body ?? {}) as any;
+  const p = (req: FastifyRequest) => req.params as any;
+  const qs = (req: FastifyRequest) => req.query as any;
+  const weekOf = async (seasonId: string) => (await currentWeek(pool, seasonId, clock())).week_number as number;
+
+  app.get('/health', async () => ({ ok: true, now: clock().toISOString() }));
+
+  // Account ---------------------------------------------------------------
+  app.get('/v1/me', async req => {
+    const u = await user(req);
+    const teams = await many(pool, `select t.id, t.name, l.id league_id, l.name league_name from fantasy_teams t join leagues l on l.id = t.league_id where t.user_id = $1`, [u.id]);
+    return { id: u.id, handle: u.handle, displayName: u.display_name, emailVerified: u.email_verified, phoneVerified: u.phone_verified, teams };
+  });
+  app.patch('/v1/me', async req => {
+    const u = await user(req);
+    const b = body(req);
+    return one(pool, 'update users set display_name = coalesce($2, display_name), avatar_url = coalesce($3, avatar_url), settings = coalesce($4, settings) where id = $1 returning id, handle, display_name, avatar_url, settings',
+      [u.id, b.displayName ?? null, b.avatarUrl ?? null, b.settings ?? null]);
+  });
+  app.get('/v1/me/shares', async req => {
+    const u = await user(req);
+    return many(pool, 'select s.cpu_team_id, t.name, s.shares from user_team_shares s join cpu_teams t on t.id = s.cpu_team_id where s.user_id = $1', [u.id]);
+  });
+  app.get('/v1/me/notifications', async req => {
+    const u = await user(req);
+    return many(pool, 'select * from notifications where user_id = $1 order by created_at desc limit 100', [u.id]);
+  });
+
+  // Catalog & season --------------------------------------------------------
+  app.get('/v1/games', async () => many(pool, 'select id, name, level_min, level_max from games order by id'));
+  for (const kind of ['characters', 'stages', 'items'] as const) {
+    app.get(`/v1/games/:game/${kind}`, async req => many(pool, `select * from ${kind} where game_id = $1 order by name`, [p(req).game]));
+  }
+  app.get('/v1/seasons', async () => many(pool, 'select id, game_id, number, name, phase, starts_on from seasons order by starts_on desc'));
+  app.get('/v1/seasons/:id', async req => q.seasonSummary(pool, p(req).id, clock()));
+  app.get('/v1/seasons/:id/standings', async req => q.cpuStandings(pool, p(req).id, clock()));
+  app.get('/v1/seasons/:id/schedule', async req => q.schedule(pool, p(req).id, qs(req).week ? +qs(req).week : undefined, qs(req).team));
+  app.get('/v1/seasons/:id/bracket', async req => many(pool, `select b.*, t.name team_name from playoff_bracket_slots b left join cpu_teams t on t.id = b.cpu_team_id where b.season_id = $1 order by round, slot`, [p(req).id]));
+  app.get('/v1/seasons/:id/fighters', async req => many(pool, `select f.id, f.level, c.name, c.slug, m.cpu_team_id,
+      coalesce((select sum(total) from fighter_set_points sp where sp.fighter_id = f.id), 0) season_points,
+      (select projected_pts from fighter_projections fp where fp.fighter_id = f.id order by week_number desc limit 1) projection
+    from fighters f join characters c on c.id = f.character_id left join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null
+    where f.season_id = $1 order by season_points desc`, [p(req).id]));
+  app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, clock()));
+  app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
+  app.get('/v1/sets/:id', async req => q.setDetail(pool, p(req).id));
+  app.get('/v1/games/:id/replay', async req => {
+    const g = await one(pool, 'select replay_key from match_games where id = $1', [p(req).id]);
+    if (!g.replay_key) throw new HttpError(404, 'no_replay');
+    return { key: g.replay_key, url: null, note: 'signed URLs come from object storage once it is configured' };
+  });
+
+  // Leagues -------------------------------------------------------------------
+  app.get('/v1/leagues', async req => many(pool, `select l.id, l.name, l.max_teams, l.status, (select count(*)::int from fantasy_teams t where t.league_id = l.id) teams
+    from leagues l where l.visibility = 'public' and ($1::uuid is null or l.season_id = $1) order by l.created_at desc limit 100`, [qs(req).season ?? null]));
+  app.post('/v1/leagues', async req => {
+    const u = await user(req);
+    return tx(pool, c => fantasy.createLeague(c, u.id, body(req)));
+  });
+  app.get('/v1/leagues/:id', async req => q.leagueDetail(pool, p(req).id, (await user(req, false))?.id ?? null, clock()));
+  app.post('/v1/leagues/:id/join', async req => {
+    const u = await user(req);
+    return tx(pool, c => fantasy.joinLeague(c, u.id, p(req).id, body(req).teamName, body(req).inviteCode));
+  });
+  app.post('/v1/leagues/join-by-code', async req => {
+    const u = await user(req);
+    const l = await one(pool, 'select id from leagues where invite_code = $1', [body(req).inviteCode]);
+    return tx(pool, c => fantasy.joinLeague(c, u.id, l.id, body(req).teamName, body(req).inviteCode));
+  });
+  app.get('/v1/leagues/:id/draft', async req => fantasy.draftState(pool, p(req).id));
+  app.post('/v1/leagues/:id/draft/start', async req => {
+    const u = await user(req);
+    return tx(pool, c => fantasy.startDraft(c, u.id, p(req).id, clock()));
+  });
+  app.post('/v1/leagues/:id/draft/picks', async req => {
+    const u = await user(req);
+    return tx(pool, c => fantasy.makePick(c, u.id, p(req).id, body(req).fighterId, clock()));
+  });
+  app.put('/v1/fantasy-teams/:id/draft-queue', async req => {
+    const u = await user(req);
+    const t = await one(pool, 'select user_id from fantasy_teams where id = $1', [p(req).id]);
+    if (t.user_id !== u.id) throw new HttpError(403, 'not_your_team');
+    return tx(pool, async c => {
+      await c.query('delete from draft_queues where fantasy_team_id = $1', [p(req).id]);
+      for (const [i, f] of (body(req).fighterIds as string[]).entries()) await c.query('insert into draft_queues values ($1,$2,$3)', [p(req).id, f, i + 1]);
+      return { ok: true };
+    });
+  });
+  app.get('/v1/fantasy-teams/:id', async req => q.fantasyTeam(pool, p(req).id, clock()));
+  app.put('/v1/fantasy-teams/:id/lineups/:week', async req => {
+    const u = await user(req);
+    return tx(pool, c => fantasy.setLineup(c, u.id, p(req).id, +p(req).week, body(req).starters, clock()));
+  });
+  app.get('/v1/leagues/:id/free-agents', async req => q.freeAgentList(pool, p(req).id));
+  app.post('/v1/leagues/:id/waiver-claims', async req => {
+    const u = await user(req);
+    const team = await one(pool, 'select t.id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.league_id = $1 and t.user_id = $2', [p(req).id, u.id]);
+    return tx(pool, async c => fantasy.claimWaiver(c, u.id, team.id, body(req).add, body(req).drop ?? null, await weekOf(team.season_id)));
+  });
+  app.delete('/v1/waiver-claims/:id', async req => {
+    const u = await user(req);
+    const r = await pool.query(`update waiver_claims c set status = 'cancelled' from fantasy_teams t where c.id = $1 and t.id = c.fantasy_team_id and t.user_id = $2 and c.status = 'pending'`, [p(req).id, u.id]);
+    if (!r.rowCount) throw new HttpError(404, 'not_found');
+    return { ok: true };
+  });
+  app.post('/v1/leagues/:id/trades', async req => {
+    const u = await user(req);
+    const from = await one(pool, 'select t.id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.league_id = $1 and t.user_id = $2', [p(req).id, u.id]);
+    const b = body(req);
+    return tx(pool, async c => fantasy.proposeTrade(c, u.id, { fromTeamId: from.id, toTeamId: b.toTeamId, give: b.give, get: b.get }, await weekOf(from.season_id), clock()));
+  });
+  for (const action of ['accept', 'reject', 'cancel'] as const) {
+    app.post(`/v1/trades/:id/${action}`, async req => {
+      const u = await user(req);
+      return tx(pool, c => fantasy.respondTrade(c, u.id, p(req).id, action === 'accept', clock()));
+    });
+  }
+  app.post('/v1/trades/:id/veto', async req => {
+    const u = await user(req);
+    return tx(pool, c => fantasy.vetoTrade(c, u.id, p(req).id, clock()));
+  });
+  app.get('/v1/leagues/:id/matchups', async req => {
+    const l = await one(pool, 'select season_id from leagues where id = $1', [p(req).id]);
+    return q.matchups(pool, p(req).id, qs(req).week ? +qs(req).week : await weekOf(l.season_id));
+  });
+  app.get('/v1/leagues/:id/standings', async req => {
+    const l = await one(pool, 'select season_id from leagues where id = $1', [p(req).id]);
+    return fantasy.fantasyStandingsRows(pool, p(req).id, await weekOf(l.season_id));
+  });
+  app.get('/v1/leagues/:id/messages', async req => many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle from league_messages m left join users u on u.id = m.user_id
+    where m.league_id = $1 order by m.created_at desc limit 200`, [p(req).id]));
+  app.post('/v1/leagues/:id/messages', async req => {
+    const u = await user(req);
+    const member = await maybe(pool, 'select id from fantasy_teams where league_id = $1 and user_id = $2', [p(req).id, u.id]);
+    if (!member) throw new HttpError(403, 'members_only');
+    const text = String(body(req).body ?? '').trim().slice(0, 1000);
+    if (!text) throw new HttpError(400, 'empty_message');
+    return one(pool, `insert into league_messages (league_id, user_id, kind, body, created_at) values ($1,$2,'chat',$3,$4) returning *`, [p(req).id, u.id, text, clock()]);
+  });
+
+  // Voting ------------------------------------------------------------------------
+  app.get('/v1/vote-windows', async req => q.openWindowsForUser(pool, (await user(req)).id, clock()));
+  app.get('/v1/vote-questions/:id/tally', async req => votes.liveTally(pool, p(req).id));
+  app.put('/v1/vote-questions/:id/ballot', async req => {
+    const u = await user(req);
+    return tx(pool, c => votes.castBallot(c, u.id, p(req).id, body(req).optionId, clock()));
+  });
+  app.post('/v1/cpu-teams/:id/trade-proposals', async req => {
+    const u = await user(req);
+    const t = await one(pool, 'select season_id from cpu_teams where id = $1', [p(req).id]);
+    const b = body(req);
+    return tx(pool, async c => votes.proposeCpuTrade(c, u.id, { seasonId: t.season_id, fromTeamId: p(req).id, toTeamId: b.toTeamId, give: b.give, get: b.get, week: await weekOf(t.season_id) }));
+  });
+
+  // Predictions ---------------------------------------------------------------------
+  app.post('/v1/sets/:id/predictions', async req => {
+    const u = await user(req);
+    return tx(pool, c => predictions.predict(c, u.id, p(req).id, body(req).teamId, body(req).stake, clock()));
+  });
+  app.get('/v1/me/predictions', async req => many(pool, 'select * from predictions where user_id = $1 order by created_at desc', [(await user(req)).id]));
+  app.get('/v1/leaderboards/predictions', async req => predictions.leaderboard(pool, qs(req).season));
+
+  // Runner -------------------------------------------------------------------------
+  app.post('/runner/heartbeat', async req => { const r = await runnerOf(req); await runner.heartbeat(pool, r.id, body(req).status ?? 'online', clock()); return { ok: true }; });
+  app.post('/runner/jobs/claim', async req => { const r = await runnerOf(req); return tx(pool, c => runner.claim(c, r, clock())); });
+  app.get('/runner/jobs/:id/settings', async req => {
+    const r = await runnerOf(req);
+    const j = await one(pool, 'select * from runner_jobs where id = $1', [p(req).id]);
+    if (j.runner_id !== r.id) throw new HttpError(403, 'not_your_job');
+    return runner.jobSettings(pool, j.set_id);
+  });
+  app.post('/runner/jobs/:id/events', async req => { const r = await runnerOf(req); await runner.logEvent(pool, r, p(req).id, body(req).type, body(req).data ?? {}, clock()); return { ok: true }; });
+  app.post('/runner/jobs/:id/games/:n/replay', async req => {
+    const r = await runnerOf(req);
+    const stageId = (req.headers['x-stage-id'] as string) ?? '';
+    if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'send the .slp as application/octet-stream');
+    return tx(pool, c => runner.completeGameFromReplay(c, r, p(req).id, +p(req).n, stageId, req.body as Buffer, clock()));
+  });
+  app.post('/runner/jobs/:id/games/:n', async req => {
+    const r = await runnerOf(req);
+    return tx(pool, c => runner.completeGameFromLines(c, r, p(req).id, { ...body(req), gameNumber: +p(req).n }, clock()));
+  });
+  app.post('/runner/jobs/:id/fail', async req => { const r = await runnerOf(req); return tx(pool, c => runner.failJob(c, r, p(req).id, body(req).error ?? 'unknown', clock())); });
+
+  // Admin --------------------------------------------------------------------------
+  app.post('/admin/seasons', async req => { admin(req); return tx(pool, c => createSeason(c, body(req))); });
+  app.post('/admin/seasons/:id/setup', async req => { admin(req); const b = body(req); return tx(pool, c => setupSeason(c, p(req).id, b.schedule, b.teams, b.options ?? { seed: Date.now() })); });
+  app.post('/admin/runners', async req => { admin(req); return runner.registerRunner(pool, body(req)); });
+  app.post('/admin/tick', async req => { admin(req); const log: string[] = []; await tick(pool, clock(), m => log.push(m)); return { log }; });
+  app.post('/admin/clock', async req => {
+    admin(req);
+    const at = body(req).at ? new Date(body(req).at) : null;
+    clock = at ? () => at : (opts.now ?? (() => new Date()));
+    return { now: clock().toISOString() };
+  });
+  app.post('/admin/sets/:id/void', async req => {
+    admin(req);
+    return tx(pool, async c => {
+      await c.query(`update sets set status = 'void' where id = $1`, [p(req).id]);
+      await c.query('insert into audit_log (action, entity, entity_id) values ($1,$2,$3)', ['void_set', 'sets', p(req).id]);
+      return { ok: true };
+    });
+  });
+  app.patch('/admin/stat-lines/:gameId/:fighterId', async req => {
+    admin(req);
+    const b = body(req);
+    const cols = ['kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaining', 'damage_dealt', 'damage_to_partner', 'spike_kos', 'item_kos'].filter(k => k in b);
+    if (!cols.length) throw new HttpError(400, 'nothing_to_change');
+    return tx(pool, async c => {
+      const before = await one(c, 'select * from game_stat_lines where game_id = $1 and fighter_id = $2', [p(req).gameId, p(req).fighterId]);
+      const after = await one(c, `update game_stat_lines set ${cols.map((k, i) => `${k} = $${i + 3}`).join(', ')}, source = 'manual' where game_id = $1 and fighter_id = $2 returning *`,
+        [p(req).gameId, p(req).fighterId, ...cols.map(k => b[k])]);
+      await c.query('insert into audit_log (action, entity, before, after) values ($1,$2,$3,$4)', ['stat_correction', 'game_stat_lines', before, after]);
+      const g = await one(c, 'select set_id from match_games where id = $1', [p(req).gameId]);
+      const { scoreSet } = await import('./services/matches.js');
+      await scoreSet(c, g.set_id);
+      return after;
+    });
+  });
+
+  return app;
+}

@@ -1,0 +1,74 @@
+# Project status, December 18, 2026
+
+The canonical root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Start at AGENTS.md. Keep the local ISO outside version control.
+
+## UI before Step 0
+- The active demo is prototype/index.html. Open directly or serve its directory locally. The old chat preview uses an extracted copy and should be replaced with a server rooted here after handoff.
+- Edit app.js, season.js, guide.js, shell.html and arcade.css. From prototype run node build.cjs and node test.cjs. Do not edit the generated HTML by hand.
+- Keep the Melee-style offset bars, gold edges, yellow selection, wireframe background and compact broadcast scores. The bar face overlaps a half-ring with a straight, flat edge. The SVG cap in app.js and CSS in arcade.css share the bar height. Check idle and selected states on desktop and mobile.
+- The Week 5 demo uses local browser storage and 26 custom fighter insignia. No live multiplayer. Tests passed for profiles, sets, lineup locks, swaps and draft. Browser checks covered menu alignment, phone layout, search, voting and draft persistence.
+- Awaiting user UI validation. Step 0.1 runner proof has not started in this UI thread. Check for other agents' work before starting.
+
+## Hosting
+The standalone demo is live at https://fantasy-smash.oakounce128.chatgpt.site and accessible to anyone with the link. It uses the existing Sites project appgprj_6b25badfd3d48191afb30d92fd233a9b with public access. Only prototype/index.html was copied into the deployment as dist/index.html, alongside the required Sites hosting manifest. Exclude the repo, agent notes, credentials and game files from future publications.
+
+## Handoff verified December 18, 2026
+
+Restored Fantasy-Smash-Project.zip from the earlier session into the canonical folder. Writes succeeded here. The existing ISO stayed in place and is ignored by Git. Its local SHA-256 is 0DE05981A34156B9CEDCEF73C73D4244AC05CF6149AB3C9CFED917698819E464.
+
+The rebuilt prototype, standalone Fantasy-Smash.html and response from http://127.0.0.1:49314/ matched byte for byte. The existing server may serve a separate copy. Use prototype/index.html for future edits after rebuilding. Serve only the standalone HTML if starting a new preview. The Node UI checks passed. Backend and runner were not tested in this handoff.
+
+Next review the right ends of the menu bars in idle and selected states with Ryan. Preserve the rectangular face overlapping the half-target. Wait for UI sign-off before proposing Step 0.1.
+
+## Publishing retry, December 18, 2026
+
+The existing Fantasy Smash Site was owner-only with zero versions and no live URL. The prototype Node tests passed. The Sites workflow could not open its source repository. Git reported that the workspace proxy at 127.0.0.1 refused the connection to git.chatgpt-team.site on port 443. No deployment or access change occurred. Retry with the same Site when its Git endpoint is reachable from the workspace.
+
+## Publication verified, December 18, 2026
+
+Retried with fresh source credentials after network access was enabled. Reused the existing Sites project and set its audience to public (anyone with the link). Sites confirmed deployment succeeded, and get_site confirmed the live URL and public access.
+
+- Live URL: https://fantasy-smash.oakounce128.chatgpt.site
+- Saved version: 1, appgprj_6b25badfd3d48191afb30d92fd233a9b~appgver_f879db81ce5c81919c51cef48d32b8b6
+- Deployment: appgdep_6b25c231b2708191944b51340962a606
+- Source commit: 92e9b9765fe5e8f0e2475c4bb206efc9b5e0c9ec
+- Local publishing checkout: .sites-publish/.sites-checkout. Its tracked source contains only .openai/hosting.json and dist/index.html. Use the Sites workflow here for future publication; prototype/index.html remains authoritative.
+- Validation: node test.cjs passed in prototype. The copied HTML matched prototype/index.html byte for byte. The saved archive contained two files: the HTML and required hosting manifest. No ISO, backend, credentials or project documentation was uploaded.
+- An unauthenticated HTTP request returned 200 with text/html. The served page preserved the complete original HTML, with only a Cloudflare challenge script inserted by hosting. No new interactive browser QA was performed for this unchanged prototype.
+
+Publication is complete. UI sign-off and Step 0.1 remain pending as recorded above.
+
+## Game guide published, December 18, 2026
+
+Ryan requested an organised explanation of Fantasy Smash with selectable detail sections, followed by the existing implementation plan. Added How to Play to the main menu and navigation. The guide is live at https://fantasy-smash.oakounce128.chatgpt.site/#about with 11 directly linkable sections: overview; drafting and weekly play; CPU league; stages and items; scoring; shares and voting; trades and chemistry; playoffs and rewards; broadcast and predictions; demo and roadmap; FAQ.
+
+The content distinguishes current local practice actions from planned live features and provisional balance values. Scoring reads the existing demo weights; league defaults match apps/api/src/domain/leagueRules.ts, including the nine-team correction. Source lives in prototype/guide.js, embedded by build.cjs into the standalone prototype/index.html. Navigation supports browser history, keyboard focus, previous/next sections and a sticky horizontal section selector on phones. The existing menu-bar geometry was retained.
+
+- Site: appgprj_6b25badfd3d48191afb30d92fd233a9b; public access retained.
+- Saved version: 2, appgprj_6b25badfd3d48191afb30d92fd233a9b~appgver_a2d3bb98dafc81918c3fda8f3b37ebb4.
+- Deployment: appgdep_6b25c4ac6d188191bf828ba2c455c9ba; Sites returned succeeded and the live URL.
+- Source commit: 1beddff0b22f67644d0966978f9746c6c5cda763.
+- Checks: prototype build, JavaScript syntax checks and Node tests passed. Tests cover direct routes for all 11 sections, active selection, unknown-section fallback, unchanged practice state and existing screen/lineup/draft behaviour.
+- Browser validation: desktop screenshots, all 11 section selections at 390 × 844, FAQ expansion with Enter, main-menu arrow-key wrapping and Enter, selected-content focus/scrolling, and zero captured console errors. The live guide and its phone layout were verified after deployment; no document-level horizontal overflow was observed. Temporary viewport overrides were reset.
+- Publishing retained only dist/index.html and the required hosting manifest. No backend, ISO, credentials or documentation was uploaded.
+
+### Step 0.1 runner proof proposal
+
+Ryan subsequently authorized all of Tier 0. See the progress record below for the current state.
+
+Proposed work: inspect and pin the existing Python and Dolphin/Slippi installations, create an isolated runner environment, implement local four-CPU match setup and replay capture, and run the design-spec runner checklist. The game file remains local. The current read-only inventory found Python 3.10 and Docker, no installed libmelee in Python 3.10, and Dolphin-related folders; the correct Slippi Dolphin executable/build is not yet verified. No runner tools were installed and no game was launched during the guide work.
+
+Acceptance: automate characters, levels, teams, team attack, items/frequency, handicap and stage; verify outcome variation from frame delay; verify Sheik startup and blocked transformations over repeated games; reliably detect game end and parse saved .slp files; measure headless speed; and verify recovery from a mid-set crash without losing completed games. Record actual evidence and unresolved failures before requesting approval for Step 0.2. Subsequent work follows docs/implementation-plan.md through foundation, the playable season, broadcast/engagement and fan ownership, with per-step validation.
+
+## Item rules and Tier 0 progress, December 19, 2026
+
+Ryan approved work across all of Tier 0. The guide now explains the two-item team roster, shareholder-approved item trades, and one-for-one waiver swaps with priority for the lowest-ranked CPU teams. Both teams can bring their own items if the exclusive-use mod passes testing. The current match settings continue to use the home team's items. Item vote and waiver settlement implementation belongs to Step 2.8, with exclusive use still tracked separately in Step 4.4.
+
+- Published the updated guide to https://fantasy-smash.oakounce128.chatgpt.site/#about-stages-items as Sites version 3, source commit `28cac202209631ca83879a5a212d3429bc710eec`, deployment `appgdep_6b25c7b416748191ba69fc954a15f90c`. Verified HTTP 200 and the new text in the served artifact. The archive contained only the standalone HTML and the required hosting manifest.
+- **0.1 partial.** Installed libmelee 0.47.3 and official Windows Slippi Dolphin 3.7.0 into isolated project-local directories. `tools/runner/smoke.py` connects to the game-state stream and all four controllers, sets four different CPU levels, and starts a four-CPU free-for-all on Battlefield using the local disc image. Both full matches ended on stocks. The backend parsed both completed replays, confirmed CPU levels 5, 6, 8 and 9 in the first, and produced four stat lines and 15 stock events for each. The second run exercised the finalized replay check. Slippi reset the requested 6× speed to 1×, and the run took 222 seconds including startup. Automated doubles settings, items, handicap, Sheik and transform checks, delay variation, headless speed and emulator crash recovery remain open. The current libmelee character helper explicitly rejects selecting Sheik as a CPU, so verify a separate setup path for that match.
+- **0.2 open.** The real game adapter is still pending the doubles runner proof.
+- **0.3 partial.** The replay parser and API ingestion passed with public Slippi replay fixtures, including a real doubles match. Fixed fixture paths on Windows so these tests execute. The ten hand-checked doubles replays and real runner replays remain open.
+- **0.4 verified.** Existing tests cover every scoring row, set averaging, and the set-win bonus.
+- **0.5 verified.** Fresh PostgreSQL 16 databases migrated and seeded with the documented seed command. Added the missing move seed from the existing Slippi move library. A fresh seed verified 26 Melee characters, 29 stages, 30 items and 30 named moves. Real doubles replay ingestion and type checking passed again after that addition.
+- **0.6 verified.** Generated and imported a fresh 156-set OR-Tools schedule, shifted to a new Wednesday. SQL verified 26 fighters, 13 teams, 26 rostered items, two items per team, and the four unassigned waiver items. The full 21-test API suite passed, including the season run and real replay ingestion. API type checking and prototype tests also passed.
+- **0.7 and 0.8 open.** The real headless doubles harness and balance calibration require completed, repeatable doubles matches. The mock season verifies the service workflow. Real win-rate and balance targets still require emulator data.
