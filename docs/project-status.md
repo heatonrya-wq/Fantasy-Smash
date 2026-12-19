@@ -370,3 +370,30 @@ Checked:
 - Requests from other sites and impossible matches are refused (`tools/control/test_control.py`).
 
 Not checked yet: a match in a visible window with sound, and full screen. Ryan's first match will show that. The league runner (`service.py`) does not take the one-emulator lock yet; that belongs with live league matches.
+
+## Step 0.3 replay validation, December 19, 2026
+
+Automated checks passed. Keep 0.3 open pending Ryan's hand comparison of at least ten doubles matches. This supersedes the two provisional rules from December 18 for newly parsed games. No stored results were recalculated.
+
+- [Melee KO property](https://www.ssbwiki.com/KO#KO_property) and [self-destructs](https://www.ssbwiki.com/Self-destruct) describe last-hit credit clearing after recovery. Use the recorded owner on stock loss. A self-hit or cleared owner normally yields an SD. Keep the ten-second fallback only for missing data or instance-only grabs and throws. Grounded idle or movement clears that throw fallback. A timed fallback is still an approximation.
+- [Spikes](https://www.ssbwiki.com/Spike) and [meteor smashes](https://www.ssbwiki.com/Meteor_smash) both launch down. The combined fantasy bonus requires negative attack Y on the credited hit and a bottom exit within 60 frames. This is a scoring heuristic. It cannot identify the original hitbox angle or distinguish meteor cancellation. Missing velocity earns no bonus.
+- Checked 18 finished doubles games, 72 fighter lines and 237 deaths. Opponent KOs changed from 188 to 151, team-kills from 35 to 30, SDs from 14 to 56, assists from 169 to 137, item KOs from 14 to 10 and spikes from 9 to 2. Review the large SD change before applying to old seasons. Weights unchanged.
+- The independent raw-byte reader now includes follower attacks on the leader's port and distinguishes recurring 1% ticks from pummels and hits with hitlag. Repeated ticks also appeared on stage every 24 frames. Both readers agreed exactly on KOs, assists, stocks lost and remaining, SDs, team-kills, item and spike KOs. Opponent and partner damage agreed within 0.2 per fighter. Both readers use the same scoring policy, so agreement alone cannot validate that policy.
+- Node 20 with NODE_OPTIONS=--experimental-detect-module, parser and domain suites 27 passed, zero skipped. API TypeScript check passed. No emulator, deployment or live database changes.
+
+### Hand review queue
+
+Local worksheets in .runner-local/replay-review-0.3/lines.csv and stocks.csv contain all 18 matches with relative replay paths. Ports start at 1, playerIndex, victim and killer start at 0. Record an independent tally before checking the expected lines. Compare all four fighters including friendly damage and assists, then mark reviewed and record discrepancies here. Frames are Slippi frame numbers. The first two replays are in apps/api/test/fixtures, the others under .runner-local/batches/first/replays.
+
+| Replay | Check at frame | Expected event | Reviewed |
+| --- | --- | --- | --- |
+| runner_cloaking.slp | 12764 | P4 Spike by P1 | Pending |
+| runner_pokemon.slp | 7315 | P1 SD | Pending |
+| Game_20261218T235307.slp | 9182 | P2 KO without spike bonus by P3 | Pending |
+| Game_20261218T234840.slp | 6609 | P1 Team-kill by P2 | Pending |
+| Game_20261218T235457.slp | 8252 | P2 KO without spike bonus by P4 | Pending |
+| Game_20261218T234521.slp | 6479 | P3 KO without spike bonus by P1 | Pending |
+| Game_20261219T000608.slp | 3453 | P1 Team-kill by P2 | Pending |
+| Game_20261218T234802.slp | 5047 | P3 SD | Pending |
+| Game_20261218T235508.slp | 7250 | P2 KO without spike bonus by P3 | Pending |
+| Game_20261219T000736.slp | 1817 | P4 Spike by P2 | Pending |
