@@ -5,8 +5,8 @@ import Link from 'next/link';
 export function AccountLink() {
   return (
     <div className="account">
-      <Show when="signed-out"><SignInButton><button type="button">Sign in</button></SignInButton></Show>
-      <Show when="signed-in"><Link href="/account">Account</Link><UserButton /></Show>
+      <Show when="signed-out"><SignInButton><button type="button" className="signin-btn">Sign in</button></SignInButton></Show>
+      <Show when="signed-in"><Link href="/account">Account</Link><UserButton appearance={{ elements: { userButtonAvatarBox: { width: 36, height: 36 } } }} /></Show>
     </div>
   );
 }
