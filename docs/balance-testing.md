@@ -8,7 +8,8 @@ How we measure what each league setting is worth. Tool: `tools/runner/batch.py` 
 | --- | --- |
 | Handicap | **Was broken until commit e42ae84.** Melee turns the handicap into knockback ratios on a menu we skip, so every match before that ran at 1.0. This covers all 15 sets of the first season test. The ratios are now set from the game's own table, and the replay checker tests them. |
 | Team-only items | Built. Every pickup, catch and CPU item search goes through five calls to one game function, plus one for items used by touch. Our code answers "no" when the item belongs to the other team. A fighter can still knock an enemy shell or Bob-omb away by attacking it, and any item can still hit anyone. |
-| Home handicap | One extra step for whoever hosts the game. The size is a first guess. |
+| Home handicap | A quarter step for whoever hosts the game, approved by Ryan on December 19, 2026. A full step won 79% +/- 11 points of 38 paired games. A quarter step should land near the 58% target, but that is an estimate until the `handicap:0.25` batch is in. |
+| Part steps | Handicaps can be fractions. Knockback dealt and taken change by an even percentage between two whole steps. The game's own handicap number, which only affects escape times, stays at the lower whole step. |
 | Themed home stages | Built, effect unknown. |
 
 ## Speed

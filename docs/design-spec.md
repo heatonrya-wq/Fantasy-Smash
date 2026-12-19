@@ -82,7 +82,7 @@ Viewers could otherwise simulate matches in their own Dolphin and know results i
 | Playoff stages | Home field alternates; higher seed hosts games 1, 3, 5 |
 | Team items | Exactly two items per CPU team. Remaining items start on waivers. |
 | Items in a match | Both teams’ items appear, and each item can be used only by the team that owns it |
-| Home handicap | The home team gets one extra handicap step in the games it hosts (about 15% more knockback dealt, 13% less taken). The size is still to be tuned against the +8% target |
+| Home handicap | The home team gets a quarter of a handicap step in the games it hosts (about 3.5% more knockback dealt, 3.4% less taken). A full step was far too strong. The size is still to be tested against the +8% target |
 | Random handicaps | Not used; every modifier must have an in-world reason (chemistry, training) |
 
 ### Item moves and exclusive use

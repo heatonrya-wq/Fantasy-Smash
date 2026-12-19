@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +67,16 @@ class MatchTests(unittest.TestCase):
         fighters = [{**fighter, 'handicap': 6} for fighter in self.match()['fighters']]
         words = dict(setup_words(Match.from_dict(self.match(fighters=fighters))))
         self.assertEqual((words[0x78], words[0x7C]), (0x3F333333, 0x3FB6E979))  # 0.7 and 1.429
+
+    def test_part_steps_fall_between_whole_steps(self):
+        fighters = [{**fighter, 'handicap': 5.25} for fighter in self.match()['fighters']]
+        words = dict(setup_words(Match.from_dict(self.match(fighters=fighters))))
+        self.assertEqual(words[0x68] >> 24, 5)
+        dealt, taken = (struct.unpack('>f', struct.pack('>I', words[offset]))[0] for offset in (0x78, 0x7C))
+        self.assertAlmostEqual(dealt / 0.61, (0.7 / 0.61) ** 0.25, places=5)  # about 3.5% more
+        self.assertAlmostEqual(taken / 1.639, (1.429 / 1.639) ** 0.25, places=5)  # about 3.4% less
+        with self.assertRaises(ValueError):
+            Match.from_dict(self.match(fighters=[{**fighter, 'handicap': 9.25} for fighter in fighters]))
 
     def test_items_belong_to_one_team(self):
         match = Match.from_dict(self.match(items=['bob-omb', 'hammer'], item_owners={'6': 0, 'hammer': 1}))

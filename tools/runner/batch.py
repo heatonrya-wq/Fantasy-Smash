@@ -38,8 +38,8 @@ def sides(experiment):
     if kind == 'levels':  # levels:9v5
         high, low = (int(level) for level in value.split('v'))
         return lambda rand: ((high, BASE_HANDICAP), (low, BASE_HANDICAP))
-    if kind == 'handicap':  # handicap:2 is two steps above the base
-        return lambda rand: (lambda level: ((level, BASE_HANDICAP + int(value)), (level, BASE_HANDICAP)))(rand.randint(5, 9))
+    if kind == 'handicap':  # handicap:0.25 is a quarter step above the base
+        return lambda rand: (lambda level: ((level, BASE_HANDICAP + float(value)), (level, BASE_HANDICAP)))(rand.randint(5, 9))
     if kind == 'chemistry' and value == 'full':  # the same rules as apps/api/src/domain/cpuLeague.ts
         def full(rand):
             level = rand.randint(5, 9)
