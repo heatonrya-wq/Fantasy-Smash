@@ -844,7 +844,9 @@ All routes are under `/v1`, return JSON and use the auth provider’s session to
 | Social | `GET /leagues/{id}/messages`, `POST /leagues/{id}/messages` | League chat and announcements |
 | Voting | `GET /cpu-teams/{id}/item-votes` | Signed-in team board, available items, voting weight, personal choices and recent decisions |
 | Voting | `POST /cpu-teams/{id}/item-votes` | Propose one exchange using `{give, get}` item IDs. The current owner determines the second ballot or waiver status. Returns `questionId`. Cast a separate ballot to approve. |
-| Voting | `GET /vote-windows?team=&status=open` | Open windows the user can vote in |
+| Voting | `GET /vote-windows` | Open eligible windows across seasons with shares, deadlines, options and the user's saved choices. No live counts. |
+| Voting | `GET /me/votes/count`, `GET /me/votes/history` | Unanswered question count and the latest 100 closed questions for eligible teams |
+| Voting | `GET /me/votes/push`, `PUT /me/votes/push`, `DELETE /me/votes/push` | Read the public application key, subscribe this device or remove its endpoint |
 | Voting | `GET /vote-windows/{id}` | Questions, options, the user’s weight, live tallies (tallies only if shown on stream) |
 | Voting | `PUT /vote-questions/{id}/ballot` | Cast or change a ballot until close |
 | Voting | `POST /cpu-teams/{id}/trade-proposals` | Shareholders propose a CPU trade for the weekly window |

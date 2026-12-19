@@ -118,3 +118,11 @@ Found while building. None blocks these pages, and the API was not changed.
 - Checked in a browser at 1280 x 850 and 375 x 812. No page scrolls sideways on a phone. Per-game stat tables scroll inside their own box.
 - League pages were added later the same day. On both seasons, standings, every finished matchup, all six rosters and the draft board match the database.
 - Not tested with real runner results.
+
+## My Votes
+
+With sign-in configured, open `/votes` from the main menu or navigation. The count shows unanswered questions. Choose an option to save immediately, then change it until the displayed Eastern time deadline. Results show the latest 100 eligible decisions. A blind swap ballot reveals only the choice of entrant. Item proposal links go to the team board.
+
+The API applies migration `010_vote_alerts.sql` on startup. Use a single full worker (`WORKER=1`) for regular weekly and game-day scheduling. The inbox and in-app notifications work without external push credentials. For optional browser delivery, configure the API environment with a matching VAPID key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) and a contact URI (`VAPID_SUBJECT`). Keep the private key on the API server. Serve `/vote-alerts.js` over HTTPS. On a supported device, select Enable vote alerts and grant permission. Turn them off on shared devices before signing out. Delivery supports FCM, Mozilla and Apple Web Push endpoints. Test seasons skip outbound alerts.
+
+Run `node --import tsx --test test/votes.test.tsx` from apps/web to check rendering. The API tests in `apps/api/test/vote-inbox.e2e.test.ts` use a temporary database and a simulated push transport.

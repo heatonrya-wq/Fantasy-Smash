@@ -136,7 +136,7 @@ Fantasy owners become shareholders who run the CPU teams. Build order matters he
 | # | Feature | Includes | Depends on | Done when |
 | --- | --- | --- | --- | --- |
 | 2.1 | Verified shareholders | Phone verification; shares derived from rosters (one per account per fighter, any number of leagues); activity requirement | B.7, B.10 | A user’s share count per CPU team is correct across multiple leagues |
-| 2.2 | Vote engine | Vote windows (game-day and weekly), eligibility snapshot at open, weighted ballots, change-until-close, tally, apply result; push notifications on open | 2.1 | A window opens, takes weighted votes, closes on time and records results |
+| ~~2.2~~ | ~~Vote engine~~ | Vote windows (game-day and weekly), eligibility snapshot at open, weighted ballots, change-until-close, tally, apply result; push notifications on open | 2.1 | A window opens, takes weighted votes, closes on time and records results. **Done Dec 19, 2026** |
 | ~~2.3~~ | ~~Game-day votes~~ | Stage ban (opponent’s pool), stage protect (own pool), item frequency; results feed the settings lock | 2.2, B.2 | Locked settings reflect the vote every time. **Done Dec 18, 2026** |
 | 2.4 | Vote overlay | Live tallies and countdown on stream during pregame | 2.2, 1.2 | Viewers see the vote move in real time |
 | 2.5 | Chemistry | Pairs build from neutral: +1 handicap step at 2 weeks, +1 level (or second handicap step at Lvl 9) at 4 weeks; new pairs −1 level for 2 weeks; weekly snapshots; meters on team pages and pregame card | B.3, 0.8 | Chemistry state matches the rules for every team each week |
