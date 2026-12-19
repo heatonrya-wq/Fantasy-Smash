@@ -10,6 +10,7 @@ from melee.slippstream import EnetDisconnected
 from adapter import GameAdapter, GameFailed
 from match import Session
 from match_codes import Match
+from smoke import finalized_capture
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]

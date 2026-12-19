@@ -248,6 +248,15 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual([entry.get('recovered') for entry in log], [True, None])
         self.assertEqual(len(api.uploads), 2)
 
+    def test_the_melee_adapter_tells_finished_recordings_from_cut_off_ones(self):
+        from melee_adapter import MeleeAdapter
+        adapter = MeleeAdapter('emulator.exe', 'disc.iso')
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertIsNone(adapter.finished_recording(folder))
+            self.assertIsNone(adapter.finished_recording(Path(folder) / 'missing'))
+            (Path(folder) / 'Game_1.slp').write_bytes(b'{U\x03raw[$U#l\x00\x00\x00\x00' + bytes(400))
+            self.assertIsNone(adapter.finished_recording(folder))
+
     def test_an_outage_never_replays_a_finished_game(self):
         refused = urllib.error.URLError('refused')
 
