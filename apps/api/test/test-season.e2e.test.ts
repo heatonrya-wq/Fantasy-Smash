@@ -60,6 +60,15 @@ test('a test season runs from draft to champion, and corrections reach everythin
     assert.deepEqual(kinds, ['season_start', 'votes_open', 'match', 'votes_open']);
     assert.equal((await one(pool, `select count(*)::int n from sets where season_id = $1 and status = 'complete'`, [id])).n, 1);
     assert.equal((await one(pool, 'select count(*)::int n from runner_jobs')).n, 0, 'the Melee runner never sees a test match');
+    // Item votes follow the test season's own clock.
+    const mineToo = await one(pool, `select w.id, w.cpu_team_id from vote_windows w join vote_eligibility e on e.window_id = w.id join users u on u.id = e.user_id
+      where w.season_id = $1 and w.cadence = 'weekly' and w.status = 'open' and u.handle = 'boss' limit 1`, [id]);
+    const board = await ok('GET', `/v1/cpu-teams/${mineToo.cpu_team_id}/item-votes`, 'boss');
+    assert.ok(board.closes && board.shares > 0);
+    const swap = { give: board.items.find((i: any) => i.owner === mineToo.cpu_team_id).id, get: board.items.find((i: any) => !i.owner).id };
+    const { questionId } = await ok('POST', `/v1/cpu-teams/${mineToo.cpu_team_id}/item-votes`, 'boss', swap);
+    const yes = (await ok('GET', `/v1/cpu-teams/${mineToo.cpu_team_id}/item-votes`, 'boss')).questions.find((q: any) => q.id === questionId).options[1];
+    await ok('PUT', `/v1/vote-questions/${questionId}/ballot`, 'boss', { optionId: yes.id });
     // The real clock running on doesn't move a test season.
     await L.tickAt(L.at());
     assert.equal(+new Date((await edit('GET', `${T}/test`)).now), clock);

@@ -354,6 +354,7 @@ Checks:
 - The test season suite runs a season from draft to champion, then checks corrected results, playoff seeds and fantasy scores against separate counts, undoes them, and checks that the real season didn't change.
 - In a browser, on a production build: every admin section saves and is refused to visitors and other accounts; visitors can't see a test season; the draft clock, league, lineup, a refused and a saved result correction, history, the champion and the way back to the real season all work. Jumping from week 1 to the end of the season took 31 to 36 seconds.
 - At 360 and 390 pixels wide no admin page is wider than the screen. The item editor on Teams was, and was fixed.
+- Item votes (2.8) were merged in and now work for teams with any number of items, and follow a test season's own clock. Both are tested.
 - Found and fixed along the way: fighters in a match had no fixed order, so an edited one jumped down the list.
 - Not checked yet: a real match played with edited settings. That belongs to B.17, which stays open.
 

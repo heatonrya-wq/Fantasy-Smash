@@ -277,10 +277,11 @@ export function buildApp(opts: AppOptions) {
 
   // Voting ------------------------------------------------------------------------
   app.get('/v1/vote-windows', async req => q.openWindowsForUser(pool, (await user(req)).id, clock()));
-  app.get('/v1/cpu-teams/:id/item-votes', async req => itemBoard(pool, p(req).id, (await user(req)).id, clock()));
+  app.get('/v1/cpu-teams/:id/item-votes', async req => itemBoard(pool, p(req).id, (await user(req)).id, await timeOf('cpuTeam', p(req).id)));
   app.post('/v1/cpu-teams/:id/item-votes', async req => {
     const u = await user(req), b = body(req);
-    return tx(pool, c => proposeItems(c, p(req).id, u.id, b.give, b.get, clock()));
+    const now = await timeOf('cpuTeam', p(req).id);
+    return tx(pool, c => proposeItems(c, p(req).id, u.id, b.give, b.get, now));
   });
   app.get('/v1/vote-questions/:id/tally', async req => {
     const q = await one(pool, `select type, result from vote_questions where id=$1`, [p(req).id]);

@@ -96,7 +96,7 @@ export const getItemBoard = (team: string) => need<ItemBoard>(`/v1/cpu-teams/${i
 const REFUSED: Record<string, string> = {
   window_closed: 'Voting has closed for this week.', already_proposed: 'This exchange is already on the ballot.',
   invalid_item_pair: 'Choose one of your items and one from another team or waivers.',
-  invalid_item_roster: 'Both teams need two items before trading.', not_a_shareholder: 'You have no voting shares for this team this week.',
+  not_a_shareholder: 'You have no voting shares for this team this week.',
   bad_handle: 'Handles use 3 to 20 letters, numbers or underscores.', handle_taken: 'That handle is taken.',
   bad_display_name: 'Display names use 1 to 40 characters.', sign_in_required: 'Sign in first.', session_expired: 'Your session has ended. Sign in again.',
   email_not_verified: 'Verify your email address first.', account_suspended: 'This account is suspended.',
