@@ -8,17 +8,24 @@ The application organized into a base set of features and the tiers built on top
 
 **Crossed-out steps are finished:** everything in "Includes" and "Done when" is met and the evidence is recorded in docs/project-status.md or the README. Steps that are partly built or provisional are not crossed out.
 
-## Current focus: local watching (December 19, 2026)
+## Current focus: friends first, stream later (December 19, 2026)
 
-Ryan's decision, **for now**: put off anything that involves the live stream or public participation. Assume everyone watches together on a local TV. Features such as voting are still wanted. This changes the order of work, not the long-term plan, and nothing below is cancelled.
+Ryan's decisions, **for now**:
+
+- Put off the live stream and open public participation. Everyone watches together on a TV, and friends use the app on its deployed server.
+- **League matches always play live, at normal speed.** Never play a league match ahead of time and show it as a replay. Fans must not be able to suspect that a result was known early.
+- **Build nothing that only works locally.** Everything must carry over to a stream later. The TV shows the same live game and the same web page overlay that OBS would send to Twitch.
+
+This changes the order of work. Nothing below is cancelled.
 
 | | Steps |
 | --- | --- |
-| **Put off** | Basic stream (B.6), broadcast blocks (1.2), Twitch chat polls (1.6), Twitch extension (4.7), public stats API (4.8), cross-league leaderboard (3.7), rented servers (B.16), and open public sign-up. Phone verification in 2.1 only matters with strangers, so it waits too |
-| **Keep, shown on the TV or in the app instead of a stream** | Vote tallies (2.4), computer odds (1.3), postgame highlights (1.4), blind swap reveals (2.7), rivals and identity (2.9), and the scoreboard from B.6 |
+| **Put off** | Sending to Twitch (part of B.6), the 24/7 broadcast (1.2), Twitch chat polls (1.6), Twitch extension (4.7), public stats API (4.8), cross-league leaderboard (3.7), the rented GPU server for the runner (part of B.16), and open public sign-up. Phone verification in 2.1 waits too |
+| **Keep, shown on the TV for now** | The live game and scoreboard overlay (the rest of B.6), vote tallies (2.4), computer odds (1.3), postgame highlights of finished matches (1.4), blind swap reveals (2.7), rivals and identity (2.9) |
+| **Needed sooner** | Connect the runner to the live site (B.20), because friends use the deployed app while the runner stays on Ryan's PC |
 | **Unchanged** | Balance, runner, results, crash recovery, fantasy leagues, voting (2.1 shares, 2.2), chemistry, item votes and the admin editor |
 
-Not decided yet: how a match gets onto the TV, and how people in the room vote. The runner currently plays hidden and faster than real time, so watching needs either a visible normal-speed match or a replay of a finished one.
+Balance simulations are not league matches. They keep running hidden and fast.
 
 ## Tier map
 
