@@ -131,3 +131,11 @@ Ryan accepted Step 0.3 for now on December 18, 2026, with these two rules as pro
 Games played by the season test are scored by its frozen copy of the old parser. Re-parse the saved replays before using its stats. Set results and chemistry are unaffected, because winners are decided by stocks.
 
 On Node 20, the API tests need `NODE_OPTIONS=--experimental-detect-module`.
+
+## Season test interruption, December 18, 2026
+
+The season test (weeks 1-6) stopped making progress after 12 sets and was restarted the same evening. No finished game was lost. Opening Slippi's replay player caused it: the player creates controller pipes with the runner's names, so the runner's menu inputs went to the wrong emulator. After the third timeout, cleanup hung because libmelee waits forever for its connection worker.
+
+Fixed in `tools/runner/match.py`: the runner waits while those pipes exist, and cleanup stops the emulator and worker itself. Both were checked on the real emulator. It also chooses the stage again if the stage-select screen stays up, for two earlier timeouts there. That cause is a guess, and the retry has not been seen to trigger yet.
+
+The frozen season copy has this fix too. Its API and parser are unchanged.

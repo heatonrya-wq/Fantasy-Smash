@@ -3,6 +3,7 @@
 import argparse
 import configparser
 import json
+import os
 import tempfile
 import time
 from pathlib import Path
@@ -18,6 +19,7 @@ from smoke import finalized_capture
 
 
 STALL_SECONDS = 15
+STAGE_RETRY_STEPS = 180
 
 
 class MatchFailed(GameFailed):
@@ -56,6 +58,19 @@ def skip_dialogs(ini_path):
         config.write(file)
 
 
+def wait_for_pipes(log=print, poll_seconds=2):
+    """Wait until no other emulator owns the controller pipes.
+
+    Their names are fixed, and Slippi's replay player creates them too. If it is open, our button presses go to it.
+    """
+    warned = False
+    while any(name.lower().startswith('slippibot') for name in os.listdir('//./pipe/')):
+        if not warned:
+            log('Waiting: another Slippi emulator is open (perhaps the replay player)')
+            warned = True
+        time.sleep(poll_seconds)
+
+
 class Session:
     """One emulator playing one match."""
 
@@ -85,6 +100,7 @@ class Session:
 
     def load(self):
         """Boot the game and go through the menus. Returns once the match has loaded."""
+        wait_for_pipes(self.log)
         self.started = time.monotonic()
         home = Path(self.console.dolphin_home_path)
         if self.console.is_mainline:
@@ -102,7 +118,7 @@ class Session:
                 raise MatchFailed(f'Could not connect controller {controller.port}')
         self.last_state = time.monotonic()
         deadline = time.monotonic() + 60 + self.match.delay_frames / 60
-        waited = 0
+        waited = choosing = 0
         while time.monotonic() < deadline:
             state = self.step()
             if state is None:
@@ -120,6 +136,11 @@ class Session:
                     helper.choose_character(melee.Character.FOX, state, controller,
                                             start=ready and waited > self.match.delay_frames and controller.port == 1)
             else:
+                if self.menu == melee.Menu.STAGE_SELECT:
+                    # The helper presses A only once, and the game can miss it. Choose again if the screen stays.
+                    choosing += 1
+                    if choosing % STAGE_RETRY_STEPS == 0:
+                        menus[0].stage_selected = False
                 menus[0].menu_helper_simple(state, self.controllers[0], melee.Character.FOX, melee.Stage.BATTLEFIELD, autostart=True)
         raise MatchFailed(f'Timed out at {self.menu.name if self.menu else "startup"}')
 
@@ -143,6 +164,20 @@ class Session:
         raise MatchFailed('The match did not end in time')
 
     def close(self):
+        # Stop the emulator and then the connection worker ourselves. libmelee waits for the worker forever,
+        # and the worker never exits if it is blocked sending states that nobody reads.
+        process, client = self.console._process, self.console._slippstream
+        if process is not None:
+            process.kill()
+            process.wait()
+        worker = client._worker
+        if worker is not None and worker.pid is not None:
+            client._shutdown.set()
+            worker.join(2)
+            if worker.is_alive():
+                worker.terminate()
+        elif worker is not None:
+            client._worker = None
         self.console.stop()
 
 

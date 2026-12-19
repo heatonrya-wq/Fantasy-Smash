@@ -66,4 +66,5 @@ The Slippi Launcher (2.15.2) is installed on the runner PC and points at the Mel
 
 - The launcher's stats page says doubles replays are "probably corrupted". It only supports 1v1 stats, and the replay still plays.
 - Its settings are in `%APPDATA%\Slippi Launcher\Settings`. No account is needed for playback.
+- The replay player and the runner use the same controller pipe names. The runner waits between games while the player is open, so close the player afterwards. If it opens while a game is loading, that game can fail and is retried.
 - The window opens on the visible desktop, so don't open it while Ryan is gaming.
