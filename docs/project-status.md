@@ -109,3 +109,20 @@ Ryan asked for the long transform test to run alongside other work, with its gam
 - **Database:** the Docker container `fantasy-smash-test-db` on port 55432. The container `fantasy-db-1` belongs to a different project and must not be used.
 - **Limit:** Zelda and Sheik are on one team each, so about 60 of the 195 games test the transform block.
 - The item catalog now holds the internal item IDs.
+
+## Step 0.3 parser check on real doubles, December 18, 2026
+
+Checked the parser against 20 finished four-CPU replays from the runner (207 stocks lost, 29 team-kills, 7 self-destructs): 18 doubles matches and the two early free-for-alls. `tools/runner/raw_stats.py` works out the same stats from the raw replay bytes and shares no code with the parser. `compare_stats.py` compares the two. Every KO, assist, self-destruct, team-kill and item KO agrees. Damage agrees within 3% per fighter per game. An assistant also reviewed the evidence for the self-destructs, item KOs and spikes; **Ryan has not yet hand-checked any replays**.
+
+Bugs found and fixed in `apps/api/src/parser/slp.ts`:
+
+- **Item KOs** were never counted. They now cover item-switch items, swings of held items, and Pokémon.
+- **Cloaking Device:** a cloaked fighter can be launched without taking damage. Those KOs were scored as self-destructs.
+- **Grabs, pummels and throws** were credited to nobody, because the game leaves its last-hit field empty.
+- **Off-screen damage** (1% a second) was credited to the last attacker and extended their KO credit.
+
+Rules to confirm: a KO within 10 seconds of an opponent's hit counts for that opponent, even if an ownerless Bob-omb explosion came in between. A spike is any bottom-blast-zone KO within one second of the hit.
+
+Games played by the season test are scored by its frozen copy of the old parser. Re-parse the saved replays before using its stats. Set results and chemistry are unaffected, because winners are decided by stocks.
+
+On Node 20, the API tests need `NODE_OPTIONS=--experimental-detect-module`.

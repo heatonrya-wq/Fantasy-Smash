@@ -56,3 +56,29 @@ test('no-contest replays have no winner', { skip }, () => {
   assert.equal(g.endReason, 'no_contest');
   assert.equal(g.winnerTeam, null);
 });
+
+// CPU doubles recorded by tools/runner. These stay local, like the other fixtures. The expected deaths were reviewed by hand.
+const runnerGame = (n: string) => ({ skip: !has(n) ? `${n}.slp is only on the runner PC` : undefined });
+
+test('cloaked fighters launched without damage are KOs, not self-destructs', runnerGame('runner_cloaking'), () => {
+  const g = parseReplay(fx('runner_cloaking'));
+  const launched = g.events.find(e => e.frame === 10104)!;
+  assert.equal(launched.blastZone, 'star');
+  assert.equal(launched.sd, false);
+  assert.deepEqual(g.events.filter(e => e.sd).map(e => e.frame), [2114]);
+});
+
+test('item KOs are counted, and character projectiles are not items', runnerGame('runner_cloaking'), () => {
+  const g = parseReplay(fx('runner_cloaking'));
+  const items = g.events.filter(e => e.itemKo);
+  assert.ok(items.length >= 2);
+  assert.equal(g.lines.reduce((a, l) => a + l.item_kos, 0), items.length);
+  assert.equal(g.events.find(e => e.frame === 8297)!.itemKo, false);
+});
+
+test('off-screen damage does not extend KO credit', runnerGame('runner_pokemon'), () => {
+  const g = parseReplay(fx('runner_pokemon'));
+  assert.deepEqual(g.events.filter(e => e.sd).map(e => e.frame), [3848, 3861, 8461]);
+  assert.equal(g.lines.reduce((a, l) => a + l.kos + l.team_kills + l.sds, 0), g.lines.reduce((a, l) => a + l.stocks_lost, 0));
+  assert.ok(g.lines.every(l => l.damage_to_partner === 0), 'team attack was off');
+});

@@ -8,6 +8,15 @@ export const SD_WINDOW_FRAMES = 600; // 10 seconds
 /** A bottom blast-zone KO within this many frames (1 s) of the hit counts as a spike/meteor. Heuristic; tune on real CPU replays. */
 export const SPIKE_WINDOW_FRAMES = 60;
 
+/** Item-switch items and what they fire (0-41), then Pokémon and their attacks (161-207). Types in between belong to characters. */
+const isSwitchItem = (type: number) => type <= 41 || (type >= 161 && type <= 207);
+/** Swinging a held beam sword, bat, parasol, fan, star rod or lip's stick. */
+const isItemSwing = (action: number) => action >= 120 && action <= 143;
+/** Reeling from a hit. */
+const isLaunched = (action: number) => action >= 75 && action <= 91;
+/** Grabbed, pummeled or thrown (223-244), or held by a character's special grab (266-292, 302-305). */
+const isHeld = (action: number) => (action >= 223 && action <= 244) || (action >= 266 && action <= 292) || (action >= 302 && action <= 305);
+
 export interface ParsedLine {
   playerIndex: number;
   port: number;
@@ -42,6 +51,7 @@ export interface ParsedEvent {
   teamKill: boolean;
   spike: boolean;
   killMove: number | null;
+  itemKo: boolean;
 }
 
 export interface ParsedGame {
@@ -77,12 +87,13 @@ export function parseReplay(source: string | Buffer): ParsedGame {
 
   type Track = {
     stocks: number | null; percent: number; maxPercent: number; stockNumber: number;
-    lastHit: { by: number; frame: number; move: number | null } | null; damageBy: Map<number, number>;
+    hitInstance: number;
+    lastHit: { by: number; frame: number; move: number | null; item: boolean } | null; damageBy: Map<number, number>;
   };
   const track = new Map<number, Track>();
   const lines = new Map<number, ParsedLine>();
   for (const p of players) {
-    track.set(p.playerIndex, { stocks: null, percent: 0, maxPercent: 0, stockNumber: 1, lastHit: null, damageBy: new Map() });
+    track.set(p.playerIndex, { stocks: null, percent: 0, maxPercent: 0, stockNumber: 1, hitInstance: 0, lastHit: null, damageBy: new Map() });
     lines.set(p.playerIndex, {
       playerIndex: p.playerIndex, port: p.port, characterId: p.characterId ?? -1, teamId: teamOf.get(p.playerIndex)!,
       cpuLevel: p.type === 1 ? (p.cpuLevel ?? null) : null, kos: 0, ko_assists: 0, stocks_lost: 0, sds: 0, team_kills: 0,
@@ -93,9 +104,19 @@ export function parseReplay(source: string | Buffer): ParsedGame {
   const teams = [...new Set(teamOf.values())];
   const brink = new Map<number, boolean>(teams.map(t => [t, false]));
   const events: ParsedEvent[] = [];
+  // Slippi 3.16+ tags every move and item with an instance ID, and every victim with the instance that last hit them.
+  const instances = new Map<number, { by: number; item: boolean }>();
 
   for (const f of order) {
     const fr = frames[f];
+    for (const p of players) {
+      for (const post of [fr.players?.[p.playerIndex]?.post, fr.followers?.[p.playerIndex]?.post]) {
+        if (post?.instanceId) instances.set(post.instanceId, { by: p.playerIndex, item: isItemSwing(post.actionStateId ?? 0) });
+      }
+    }
+    for (const item of fr.items ?? []) {
+      if (item.instanceId) instances.set(item.instanceId, { by: item.owner ?? -1, item: isSwitchItem(item.typeId ?? 42) });
+    }
     for (const p of players) {
       const post = fr.players?.[p.playerIndex]?.post;
       if (!post) continue;
@@ -104,17 +125,27 @@ export function parseReplay(source: string | Buffer): ParsedGame {
       const stocks = post.stocksRemaining ?? null;
       const pct = post.percent ?? 0;
 
-      if (pct > t.percent + 0.001) {
-        const delta = pct - t.percent;
-        line.damage_taken += delta;
-        const by = post.lastHitBy;
-        if (by !== null && by !== undefined && by !== p.playerIndex && lines.has(by)) {
+      const action = post.actionStateId ?? 0;
+      const hitInstance = post.instanceHitBy ?? 0;
+      const newInstance = hitInstance !== 0 && hitInstance !== t.hitInstance;
+      const delta = Math.max(0, pct - t.percent);
+      const hurt = delta > 0.001;
+      if (hurt) line.damage_taken += delta;
+      // Off-screen fighters lose 1% a second. That has no new instance, hitlag or hold, and belongs to nobody.
+      const offScreen = Math.abs(delta - 1) < 0.01 && instances.size > 0 && !newInstance && !isHeld(action) && !post.hitlagRemaining;
+      // A fighter with a Cloaking Device can be launched without taking damage, so a launch counts as a hit too.
+      const landed = hurt ? !offScreen : newInstance && isLaunched(action);
+      if (landed) {
+        // The game leaves lastHitBy empty for grabs, pummels and throws, so fall back to whoever owns the move or item.
+        const source = instances.get(hitInstance);
+        const by = lines.has(post.lastHitBy ?? -1) ? post.lastHitBy! : source?.by;
+        if (by !== undefined && by !== p.playerIndex && lines.has(by)) {
           const attacker = lines.get(by)!;
           if (teamOf.get(by) === teamOf.get(p.playerIndex)) attacker.damage_to_partner += delta;
           else attacker.damage_dealt += delta;
           t.damageBy.set(by, (t.damageBy.get(by) ?? 0) + delta);
           const attackerPost = fr.players?.[by]?.post;
-          t.lastHit = { by, frame: f, move: attackerPost?.lastAttackLanded ?? null };
+          t.lastHit = { by, frame: f, move: attackerPost?.lastAttackLanded ?? null, item: source?.item ?? false };
         }
       }
 
@@ -123,10 +154,11 @@ export function parseReplay(source: string | Buffer): ParsedGame {
         const zone = blastZone(post.actionStateId);
         const killer = hit ? hit.by : null;
         const teamKill = killer !== null && teamOf.get(killer) === teamOf.get(p.playerIndex);
+        const itemKo = killer !== null && !teamKill && hit!.item;
         const spike = killer !== null && !teamKill && zone === 'bottom' && f - hit!.frame <= SPIKE_WINDOW_FRAMES;
         events.push({
           victim: p.playerIndex, stockNumber: t.stockNumber, frame: f, percent: Math.round(t.maxPercent * 10) / 10,
-          blastZone: zone, killer, sd: killer === null, teamKill, spike, killMove: hit?.move ?? null,
+          blastZone: zone, killer, sd: killer === null, teamKill, spike, killMove: hit?.move ?? null, itemKo,
         });
         line.stocks_lost++;
         if (killer === null) line.sds++;
@@ -135,6 +167,7 @@ export function parseReplay(source: string | Buffer): ParsedGame {
           const k = lines.get(killer)!;
           k.kos++;
           if (spike) k.spike_kos++;
+          if (itemKo) k.item_kos++;
           for (const [by, dmg] of t.damageBy) {
             if (by !== killer && dmg > 0 && teamOf.get(by) !== teamOf.get(p.playerIndex)) lines.get(by)!.ko_assists++;
           }
@@ -144,6 +177,7 @@ export function parseReplay(source: string | Buffer): ParsedGame {
         t.damageBy = new Map();
         t.maxPercent = 0;
       }
+      t.hitInstance = post.instanceHitBy ?? 0;
       t.stocks = stocks;
       t.percent = pct;
       t.maxPercent = Math.max(t.maxPercent, pct);
