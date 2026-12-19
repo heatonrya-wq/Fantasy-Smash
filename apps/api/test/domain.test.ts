@@ -4,7 +4,7 @@ import { MELEE_CHARACTERS, MELEE_HOME_STAGES, MELEE_STAGES, homeStages } from '.
 import assert from 'node:assert/strict';
 import { gamePoints, setPoints, type StatLine } from '../src/domain/scoring.js';
 import { leagueDefaults, snakeOrder, roundRobin, fantasyPlayoffPlan, rankFantasy } from '../src/domain/leagueRules.js';
-import { standings, playoffSeeds, overallSeedOrder, chemistry, playoffHomeIsHigherSeed } from '../src/domain/cpuLeague.js';
+import { standings, playoffSeeds, overallSeedOrder, earlyClinches, chemistry, playoffHomeIsHigherSeed } from '../src/domain/cpuLeague.js';
 import { tally, blindSwap, processWaivers, tradeVetoed, predictionPayout } from '../src/domain/voting.js';
 
 const base: StatLine = {
@@ -187,4 +187,40 @@ test('the home handicap follows the host of each game', () => {
   assert.deepEqual([1, 2, 3].map(g => hostOf('regular', g)), ['home', 'home', 'home']);
   assert.deepEqual([1, 2, 3, 4, 5].map(g => hostOf('playoff', g)), ['home', 'away', 'home', 'away', 'home']);
   assert.deepEqual([gameHandicap(5, true, 1), gameHandicap(5, false, 1), gameHandicap(9, true, 1), gameHandicap(5, true, 0.25)], [6, 5, 9, 5.25]);
+});
+
+test('early clinches are never wrong, however the season ends', () => {
+  let seed = 7;
+  const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const teams = [4, 3, 3, 3].flatMap((size, d) => Array.from({ length: size }, (_, i) => ({ id: `${d}${i}`, division: `d${d}`, conference: `c${d >> 1}` })));
+  const finish = (known: any[], left: any[], favorite?: string, unlucky?: string) => {
+    const rows = standings(teams, [...known, ...left.map(g => {
+      const homeWins = favorite && [g.home, g.away].includes(favorite) ? g.home === favorite : unlucky && [g.home, g.away].includes(unlucky) ? g.away === unlucky : rand() < 0.5;
+      return { ...g, homeGames: homeWins ? 2 : 0, awayGames: homeWins ? 0 : 2 };
+    })]);
+    const seeds = playoffSeeds(rows);
+    return { order: overallSeedOrder(rows, seeds), seeds };
+  };
+  const seen: Record<string, number> = {};
+  for (let season = 0; season < 40; season++) {
+    const strength = new Map(teams.map(t => [t.id, rand()]));
+    const games = Array.from({ length: 2 }, () => teams.flatMap((a, i) => teams.slice(i + 1).map(b => ({ home: a.id, away: b.id, week: 1, order: rand() })))).flat().sort((a, b) => a.order - b.order);
+    for (const played of [100, 125, 145, 153]) {
+      const known = games.slice(0, played).map(g => { const w = rand() < 0.5 + (strength.get(g.home)! - strength.get(g.away)!) * 0.8; return { ...g, homeGames: w ? 2 : 1, awayGames: w ? 1 : 2 }; });
+      const left = games.slice(played);
+      const found = earlyClinches(standings(teams, known), new Map(teams.map(t => [t.id, left.filter(g => [g.home, g.away].includes(t.id)).length])));
+      for (const [id, clinch] of found) {
+        seen[clinch] = (seen[clinch] ?? 0) + 1;
+        for (let ending = 0; ending < 12; ending++) {
+          const { order, seeds } = finish(known, left, clinch === 'eliminated' ? id : undefined, clinch === 'eliminated' ? undefined : id);
+          const place = order.indexOf(id) + 1;
+          if (clinch === 'eliminated') assert.equal(place, 0);
+          else assert.ok(place > 0, `${clinch} but missed the playoffs`);
+          if (clinch === 'bye') assert.ok(place <= 2);
+          if (clinch === 'division' || clinch === 'bye') assert.equal(seeds.find(x => x.teamId === id)!.via, 'division');
+        }
+      }
+    }
+  }
+  for (const kind of ['bye', 'division', 'playoff', 'eliminated']) assert.ok(seen[kind]! > 5, `${kind} was seen ${seen[kind]} times`);
 });

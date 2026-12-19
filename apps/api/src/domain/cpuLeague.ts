@@ -57,6 +57,33 @@ export function playoffSeeds(rows: Row[], wildcardsPerConference = 1): Seed[] {
   return seeds;
 }
 
+export type Clinch = 'bye' | 'division' | 'wildcard' | 'playoff' | 'eliminated';
+
+/**
+ * What each team is already sure of before the regular season ends. remaining: regular sets each team still has to play.
+ * Only set wins count, because tiebreakers can still change. So a clinch is never wrong, but one that depends on a tie shows up later.
+ */
+export function earlyClinches(rows: Row[], remaining: Map<string, number>, wildcardsPerConference = 1): Map<string, Clinch> {
+  const most = (r: Row) => r.wins + (remaining.get(r.id) ?? 0);
+  const found = new Map<string, Clinch>();
+  for (const team of rows) {
+    const others = rows.filter(r => r.id !== team.id);
+    const divisions = [...new Set(others.filter(r => r.conference === team.conference).map(r => r.division))];
+    // Teams of the conference ahead of this one, split into its division rivals and the wildcard places the others would fill.
+    const ahead = (isAhead: (r: Row) => boolean) => {
+      const count = (division: string) => others.filter(r => r.division === division && r.conference === team.conference && isAhead(r)).length;
+      return { rivals: count(team.division), wildcards: divisions.reduce((sum, d) => sum + Math.max(0, count(d) - 1), 0) };
+    };
+    const could = ahead(r => most(r) >= team.wins), must = ahead(r => r.wins > most(team));
+    if (could.rivals === 0) {
+      const contenders = new Set(others.filter(r => r.division !== team.division && most(r) >= team.wins).map(r => r.division));
+      found.set(team.id, contenders.size <= 1 ? 'bye' : 'division');
+    } else if (could.wildcards < wildcardsPerConference) found.set(team.id, 'playoff');
+    else if (must.rivals > 0 && must.wildcards >= wildcardsPerConference) found.set(team.id, 'eliminated');
+  }
+  return found;
+}
+
 /**
  * 6-team bracket: overall seeds 1-6 ordered by record; seeds 1-2 get byes.
  * Round 1: 3v6, 4v5. Round 2: 1 vs lowest remaining, 2 vs other. Final: round-2 winners.

@@ -6,6 +6,7 @@ import json
 import struct
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -195,6 +196,64 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual([(f['character'], f['level'], f['handicap'], f['team']) for f in fighters], [(1, 6, 6, 0), (2, 6, 6, 0), (3, 6, 6, 1), (4, 6, 6, 1)])
         match = Match.from_dict(adapter.played[0])
         self.assertEqual((match.items, match.item_owners), (['bob-omb'], {'bob-omb': 1}))
+
+    def play(self, api, games):
+        adapter = FakeAdapter([0] * games)
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()), mock.patch.object(service.time, 'sleep'):
+            runner = service.Runner(api, adapter, folder)
+            while runner.play_next():
+                pass
+        return adapter.played
+
+    def test_an_outage_never_replays_a_finished_game(self):
+        refused = urllib.error.URLError('refused')
+
+        class Flaky(FakeApi):
+            """Every kind of request fails a few times first."""
+            troubles = {'/claim': [refused, service.ApiError(503, 'restarting')], '/events': [refused], '/replay': [refused, TimeoutError(), service.ApiError(502, 'bad gateway')]}
+
+            def post(self, path, **options):
+                trouble = self.troubles['/' + path.rsplit('/', 1)[1]]
+                if trouble:
+                    raise trouble.pop(0)
+                return super().post(path, **options)
+        api = Flaky()
+        self.assertEqual(len(self.play(api, 2)), 2)
+        self.assertEqual(api.uploads, ['a', 'b'])
+
+    def test_an_upload_with_a_lost_reply_counts_once(self):
+        class LostReply(FakeApi):
+            tries = 0
+
+            def post(self, path, **options):
+                if path.endswith('/replay'):
+                    self.tries += 1
+                    if self.tries == 1:
+                        super().post(path, **options)
+                        raise ConnectionResetError()
+                    if self.tries == 2:
+                        raise service.ApiError(409, 'duplicate_game')
+                return super().post(path, **options)
+        api = LostReply()
+        self.assertEqual(len(self.play(api, 2)), 2)
+        self.assertEqual(api.uploads, ['a', 'b'])
+
+    def test_takes_its_set_back_after_a_long_silence(self):
+        class Requeued(FakeApi):
+            held = False
+
+            def post(self, path, **options):
+                if path.endswith('/claim'):
+                    self.held = True
+                if path.endswith('/replay') and self.held and not self.games:
+                    self.held, self.games_before = False, True
+                    if not getattr(self, 'silent', False):
+                        self.silent = True
+                        raise service.ApiError(403, 'not_your_job')
+                return super().post(path, **options)
+        api = Requeued()
+        self.assertEqual(len(self.play(api, 2)), 2)
+        self.assertEqual(api.uploads, ['a', 'b'])
 
     def test_only_the_adapter_knows_melee(self):
         for name in ('service.py', 'run_set.py', 'adapter.py'):
