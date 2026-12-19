@@ -109,6 +109,14 @@ export function buildApp(opts: AppOptions) {
     return tx(pool, c => fantasy.createLeague(c, u.id, body(req)));
   });
   app.get('/v1/leagues/:id', async req => q.leagueDetail(pool, p(req).id, (await user(req, false))?.id ?? null, clock()));
+  app.patch('/v1/leagues/:id', async req => {
+    const u = await user(req);
+    return tx(pool, c => fantasy.updateLeague(c, u.id, p(req).id, body(req)));
+  });
+  app.delete('/v1/leagues/:id/teams/:teamId', async req => {
+    const u = await user(req);
+    return tx(pool, c => fantasy.removeTeam(c, u.id, p(req).id, p(req).teamId));
+  });
   app.post('/v1/leagues/:id/join', async req => {
     const u = await user(req);
     return tx(pool, c => fantasy.joinLeague(c, u.id, p(req).id, body(req).teamName, body(req).inviteCode));

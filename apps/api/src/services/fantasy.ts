@@ -7,17 +7,23 @@ import { leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan
 import { processWaivers, tradeVetoed } from '../domain/voting.js';
 import { currentWeek } from './season.js';
 
+function checkSize(n: unknown): asserts n is number {
+  if (!Number.isInteger(n) || (n as number) < 2 || (n as number) > 12) throw new HttpError(400, 'bad_league_size', 'leagues have 2 to 12 teams');
+}
+
+async function checkDraftTime(db: Db, seasonId: string, draftAt: string) {
+  const { opens } = await one(db, 'select min(starts_at) opens from season_weeks where season_id = $1', [seasonId]);
+  if (!(new Date(draftAt) < opens)) throw new HttpError(400, 'bad_draft_time', 'the draft must be scheduled before the season starts');
+}
+
 export async function createLeague(db: Db, userId: string, input: {
   seasonId: string; name: string; visibility: 'public' | 'private'; maxTeams: number; draftType?: 'snake' | 'auction'; draftAt?: string; teamName: string;
 }) {
   const season = await one(db, 'select * from seasons where id = $1', [input.seasonId]);
   if (!['setup', 'drafting'].includes(season.phase)) throw new HttpError(409, 'season_started', 'leagues are created before the season starts');
-  if (!Number.isInteger(input.maxTeams) || input.maxTeams < 2 || input.maxTeams > 12) throw new HttpError(400, 'bad_league_size', 'leagues have 2 to 12 teams');
+  checkSize(input.maxTeams);
   const d = leagueDefaults(input.maxTeams, season.regular_weeks);
-  if (input.draftAt) {
-    const { opens } = await one(db, 'select min(starts_at) opens from season_weeks where season_id = $1', [input.seasonId]);
-    if (!(new Date(input.draftAt) < opens)) throw new HttpError(400, 'bad_draft_time', 'the draft must be scheduled before the season starts');
-  }
+  if (input.draftAt) await checkDraftTime(db, input.seasonId, input.draftAt);
   if (input.draftType === 'auction') throw new HttpError(501, 'auction_not_built', 'auction drafts are a Tier 3 feature');
   const league = await one(db, `insert into leagues (season_id, name, visibility, invite_code, max_teams, roster_size, starters, draft_type, draft_at,
       trade_deadline_week, trade_veto, playoff_teams, regular_weeks, commissioner_id, status)
@@ -35,6 +41,38 @@ export async function joinLeague(db: Db, userId: string, leagueId: string, teamN
   const { n } = await one(db, 'select count(*)::int n from fantasy_teams where league_id = $1', [leagueId]);
   if (n >= l.max_teams) throw new HttpError(409, 'league_full');
   return one(db, `insert into fantasy_teams (league_id, user_id, name, waiver_priority) values ($1,$2,$3,$4) returning *`, [leagueId, userId, teamName, n + 1]);
+}
+
+/** The commissioner changes settings before the draft. Roster, starter, veto and playoff rules follow the league size. */
+export async function updateLeague(db: Db, userId: string, leagueId: string, input: { name?: string; visibility?: string; maxTeams?: number; draftAt?: string | null }) {
+  const l = await one(db, 'select l.*, s.regular_weeks season_weeks from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
+  if (l.commissioner_id !== userId) throw new HttpError(403, 'commissioner_only');
+  if (l.status !== 'forming') throw new HttpError(409, 'draft_started', 'settings are fixed once the draft starts');
+  const unknown = Object.keys(input).filter(k => !['name', 'visibility', 'maxTeams', 'draftAt'].includes(k));
+  if (unknown.length) throw new HttpError(400, 'unknown_setting', `cannot change ${unknown.join(', ')}`);
+  const { name = l.name, visibility = l.visibility, maxTeams = l.max_teams, draftAt = l.draft_at } = input;
+  if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'bad_name');
+  if (!['public', 'private'].includes(visibility)) throw new HttpError(400, 'bad_visibility');
+  checkSize(maxTeams);
+  const { n } = await one(db, 'select count(*)::int n from fantasy_teams where league_id = $1', [leagueId]);
+  if (maxTeams < n) throw new HttpError(409, 'too_many_teams', `${n} teams have already joined`);
+  if (input.draftAt) await checkDraftTime(db, l.season_id, input.draftAt);
+  const d = leagueDefaults(maxTeams, l.season_weeks);
+  return one(db, `update leagues set name = $2, visibility = $3, max_teams = $4, draft_at = $5, roster_size = $6, starters = $7, trade_veto = $8, playoff_teams = $9, regular_weeks = $10
+    where id = $1 returning *`, [leagueId, name.trim(), visibility, maxTeams, draftAt || null, d.rosterSize, d.starters, d.tradeVeto, d.playoffTeams, d.regularWeeks]);
+}
+
+/** Before the draft, owners can leave and the commissioner can remove anyone else. */
+export async function removeTeam(db: Db, userId: string, leagueId: string, teamId: string) {
+  const l = await one(db, 'select * from leagues where id = $1 for update', [leagueId]);
+  const t = await one(db, 'select * from fantasy_teams where id = $1 and league_id = $2', [teamId, leagueId]);
+  if (t.user_id !== userId && l.commissioner_id !== userId) throw new HttpError(403, 'not_your_team');
+  if (l.status !== 'forming') throw new HttpError(409, 'draft_started', 'teams are fixed once the draft starts');
+  if (t.user_id === l.commissioner_id) throw new HttpError(409, 'commissioner_cannot_leave');
+  for (const table of ['draft_queues', 'waiver_claims']) await db.query(`delete from ${table} where fantasy_team_id = $1`, [teamId]);
+  await db.query('delete from fantasy_teams where id = $1', [teamId]);
+  await db.query('update fantasy_teams set waiver_priority = waiver_priority - 1 where league_id = $1 and waiver_priority > $2', [leagueId, t.waiver_priority]);
+  return { ok: true };
 }
 
 /** The commissioner starts the draft, at any time before it is scheduled. */

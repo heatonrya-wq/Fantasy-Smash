@@ -194,7 +194,6 @@ Other steps left open:
 | B.1 | A full week on the real runner without a restart |
 | B.3 | Clinches before the regular season ends |
 | B.5 | Crash tests repeated through the runner service |
-| B.8 | Commissioner settings before the draft |
 | 1.7 | Exhibition predictions |
 | 2.1 | Real phone verification and the activity requirement |
 | 2.2 | Notifications when a vote opens |
@@ -220,3 +219,9 @@ Ryan approved this step. Drafts now run themselves:
 - The league page shows the scheduled time, who is picking, the countdown and which picks were automatic. Picking on the site needs sign-in (B.7).
 
 Evidence: `apps/api/test/draft.e2e.test.ts` runs a 6-team draft with one absent owner. It finishes with 24 different fighters, follows the queue in order and skips a fighter someone else took. It also covers late picks, two workers at once, an early start and a league waiting for a second team. A draft on the real clock started 1.3 seconds after its scheduled time and made its first automatic pick 91 seconds later. The page was checked at 1280 x 850 and 375 x 812.
+
+## Leagues (B.8), December 19, 2026
+
+Ryan approved this step. Before the draft, the commissioner can change the league's name, visibility, size and draft time (`PATCH /v1/leagues/:id`). Roster size, starters, vetoes and playoffs follow the size. Owners can leave, and the commissioner can remove anyone else (`DELETE /v1/leagues/:id/teams/:teamId`). The commissioner can't leave. Everything is fixed once the draft starts.
+
+Evidence: `apps/api/test/league-settings.e2e.test.ts` covers each change, refusals for other users and bad values, and the lock at the draft. `fixes.e2e.test.ts` checks the defaults for 2 and 12 teams. The web app has no settings page yet, because it needs sign-in (B.7).

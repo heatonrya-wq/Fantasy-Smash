@@ -104,6 +104,8 @@ Web app sign-in, drafting, lineups and voting (the read-only pages are in `apps/
 | GET | `/v1/leagues` |
 | POST | `/v1/leagues` |
 | GET | `/v1/leagues/:id` |
+| PATCH | `/v1/leagues/:id` |
+| DELETE | `/v1/leagues/:id/teams/:teamId` |
 | POST | `/v1/leagues/:id/join` |
 | POST | `/v1/leagues/join-by-code` |
 | GET | `/v1/leagues/:id/draft` |
