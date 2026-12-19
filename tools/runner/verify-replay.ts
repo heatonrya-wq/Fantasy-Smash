@@ -15,6 +15,8 @@ const RATIOS = [[0.35, 2.857], [0.4, 2.5], [0.46, 2.174], [0.53, 1.887], [0.61, 
 // Attacking or stomping these sends them moving, and the game then counts the attacker as their owner. That is not a pickup.
 const KNOCKABLE = new Set(['green-shell', 'red-shell', 'mr-saturn', 'party-ball', 'barrel-cannon', 'freezie', 'bob-omb']);
 const PICKING_UP = new Set([92, 93]); // light and heavy pickup actions
+// Attacks (44-69), shields (178-182) and special moves (341 and up) can hit or reflect an item, which also changes its owner.
+const canDeflect = (action: number) => (action >= 44 && action <= 69) || (action >= 178 && action <= 182) || action >= 341;
 const CHANSEY = 186; // this Pokémon lays eggs, so they can appear without the egg switch
 const ZELDA = 19, SHEIK = 7; // internal IDs, used in frame data
 
@@ -60,6 +62,7 @@ want.fighters.forEach((fighter: any, i: number) => {
 
 const frames = Object.values(game.getFrames());
 const spawned = new Map<number, number>();
+const owners = new Map<number, number>(); // item -> port that last owned it
 const users: Record<string, number[]> = {}; // item -> ports that picked it up or used it
 let transforms = 0;
 let chansey = false;
@@ -68,8 +71,12 @@ for (const frame of frames) {
   for (const item of (frame as any).items ?? []) {
     if (item.typeId < ITEMS.length) spawned.set(item.spawnId, item.typeId);
     const name = ITEMS[item.typeId];
-    const picksUp = PICKING_UP.has((frame as any).players?.[item.owner]?.post?.actionStateId);
-    if (name && item.owner >= 0 && item.owner < 4 && (picksUp || !KNOCKABLE.has(name)) && !(users[name] ??= []).includes(item.owner)) users[name].push(item.owner);
+    if (name && item.owner >= 0 && item.owner < 4 && owners.get(item.spawnId) !== item.owner) {
+      const action = (frame as any).players?.[item.owner]?.post?.actionStateId ?? 0;
+      const used = PICKING_UP.has(action) || (!KNOCKABLE.has(name) && !canDeflect(action));
+      if (used && !(users[name] ??= []).includes(item.owner)) users[name].push(item.owner);
+      owners.set(item.spawnId, item.owner);
+    }
     if (item.typeId === CHANSEY) chansey = true;
   }
   for (const [index, player] of Object.entries((frame as any).players ?? {}) as any) {
