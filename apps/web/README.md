@@ -93,6 +93,10 @@ They expect simulated data, because they check the "Simulated result" label. Run
 
 They show public leagues only: standings, weekly matchups, the draft board and each team's roster. Private leagues need sign-in (B.7) and show as not found. The seed creates only a private league, so its league list is empty; to see the pages, set `leagues.visibility` to `public` in a local test database.
 
+## Admin pages
+
+`/admin` edits fighters, teams, game rules and the schedule, and shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
+
 ## API gaps
 
 Found while building. None blocks these pages, and the API was not changed.

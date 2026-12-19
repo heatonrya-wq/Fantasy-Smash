@@ -882,7 +882,7 @@ Machine-authenticated with each runner’s API token. The runner pulls work; the
 
 ### Admin API
 
-Restricted to admins; every write lands in the audit log. Steps B.17 to B.19 in the implementation plan add routes to edit the rest of the league.
+Restricted to admins; every write lands in the audit log. Steps B.18 and B.19 in the implementation plan add routes for results, scoring and fantasy leagues.
 
 | Method and path | Purpose |
 | --- | --- |
@@ -892,7 +892,14 @@ Restricted to admins; every write lands in the audit log. Steps B.17 to B.19 in 
 | `POST /admin/seasons/{id}/pools` | Assign home stage pools and items |
 | `POST /admin/seasons/{id}/schedule` | Import the solver’s schedule |
 | `POST /admin/seasons/{id}/phase` | Advance phase (drafting, regular, playoffs, complete) |
-| `POST /admin/sets/{id}/void`, `/replay` | Void or replay a set |
+| `GET /admin/seasons/{id}/editor` | Everything the admin pages can change, with its limits |
+| `PATCH /admin/fighters/{id}` | Level or character. A character trades with its current holder |
+| `POST /admin/fighters/{id}/swap` | Trade teams with another fighter |
+| `PATCH /admin/cpu-teams/{id}` | Name, short name, color, logo, division, home stages, items |
+| `PATCH /admin/seasons/{id}/rules` | Stocks, timer, team attack, items, handicaps, best of, chemistry |
+| `POST /admin/seasons/{id}/sets`, `PATCH /admin/sets/{id}` | Add a match, or change its time or teams |
+| `POST /admin/sets/{id}/void`, `/replay`, `/relock` | Cancel or replay a match, or lock it again with the latest settings |
+| `GET /admin/seasons/{id}/changes`, `POST /admin/changes/{id}/undo` | Who changed what, and undo |
 | `PATCH /admin/stat-lines/{gameId}/{fighterId}` | Manual stat correction, then rescore |
 | `POST /admin/scoring-rulesets` | New scoring version |
 | `POST /admin/users/{id}/suspend` | Moderation |

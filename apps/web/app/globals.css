@@ -236,7 +236,8 @@ summary{cursor:pointer;padding:12px 2px;font-weight:bold;color:var(--gold)}
 .acts button{padding:5px 10px;font-size:14px}
 .lineup{justify-content:space-between;margin:12px 0}
 input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#ffbd23}
-.admin td select{width:100%;max-width:230px}
+.admin td select{width:100%;min-width:72px;max-width:230px}
+.admin td:nth-child(n+3) select{min-width:170px}
 .admin td .small{display:block}
 .admin .match{margin:10px 0}
 .profile fieldset{display:grid;gap:8px;border:1px solid #485785;padding:10px 12px 12px;margin:0;min-width:0}

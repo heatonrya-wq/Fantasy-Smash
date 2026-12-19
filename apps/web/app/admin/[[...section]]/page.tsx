@@ -26,8 +26,8 @@ export default async function Admin({ params, searchParams }: Props) {
   return (
     <div className="page admin">
       <PageHead title="Admin"><span className="small muted">{data.season.name}</span></PageHead>
-      {seasons.length > 1 && <nav className="seg" aria-label="Season">{seasons.map(s => <Link key={s.id} className={`opt ${s.id === seasonId ? 'on' : ''}`} href={`/admin${section && `/${section}`}?season=${s.id}`}>{s.name}</Link>)}</nav>}
-      <nav className="seg" aria-label="Admin sections">{SECTIONS.map(([s, label]) => <Link key={s} className={`opt ${s === section ? 'on' : ''}`} aria-current={s === section ? 'page' : undefined} href={to(s)}>{label}</Link>)}</nav>
+      {seasons.length > 1 && <nav className="seg weeks" aria-label="Season">{seasons.map(s => <Link key={s.id} aria-current={s.id === seasonId ? 'page' : undefined} href={`/admin${section && `/${section}`}?season=${s.id}`}>{s.name}</Link>)}</nav>}
+      <nav className="seg weeks" aria-label="Admin sections">{SECTIONS.map(([s, label]) => <Link key={s} aria-current={s === section ? 'page' : undefined} href={to(s)}>{label}</Link>)}</nav>
       {section !== 'history' && <p className="small muted">Changes reach every match that hasn’t locked. Settings lock {data.lockMinutes} minutes before a match.</p>}
       {await body()}
     </div>
@@ -49,7 +49,7 @@ export default async function Admin({ params, searchParams }: Props) {
     if (section === 'teams') {
       const team = data.teams.find(t => t.id === one('team')) ?? data.teams[0]!;
       return (<>
-        <nav className="seg" aria-label="Team">{data.teams.map(t => <Link key={t.id} className={`opt ${t.id === team.id ? 'on' : ''}`} href={to('teams', `&team=${t.id}`)}>{t.name}</Link>)}</nav>
+        <nav className="seg weeks" aria-label="Team">{data.teams.map(t => <Link key={t.id} aria-current={t.id === team.id ? 'page' : undefined} href={to('teams', `&team=${t.id}`)}>{t.name}</Link>)}</nav>
         <TeamForm key={team.id} team={team} data={{ divisions: data.divisions, stages: data.stages, items: data.items, teams: data.teams }} />
       </>);
     }
@@ -60,7 +60,7 @@ export default async function Admin({ params, searchParams }: Props) {
       const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number);
       const label = (w: typeof week) => (w.phase === 'playoffs' ? roundLabel(w.number - data.weeks.filter(x => x.phase === 'regular').length) : `Week ${w.number}`);
       return (<>
-        <nav className="seg" aria-label="Week">{data.weeks.map(w => <Link key={w.number} className={`opt ${w.number === week.number ? 'on' : ''}`} href={to('schedule', `&week=${w.number}`)}>{label(w)}</Link>)}</nav>
+        <nav className="seg weeks" aria-label="Week">{data.weeks.map(w => <Link key={w.number} aria-current={w.number === week.number ? 'page' : undefined} href={to('schedule', `&week=${w.number}`)}>{label(w)}</Link>)}</nav>
         <AddMatch seasonId={seasonId} teams={data.teams} />
         {sets.length ? sets.map(s => (
           <details key={s.id} className="card match">

@@ -74,8 +74,8 @@ const FREQUENCY: Record<string, string> = { off: 'Off', very_low: 'Very low', lo
 export function RulesForm({ seasonId, rules, limits }: { seasonId: string; rules: EditorRules; limits: Editor['limits'] }) {
   const e = useEdit(rules), v = e.value;
   // An emptied box is not a number yet, so it is sent as one the API refuses.
-  const num = (label: string, value: number, [min, max]: [number, number], set: (n: number) => void, note?: string) => (
-    <label>{label}<input type="number" required min={min} max={max} value={Number.isNaN(value) ? '' : value} onChange={x => set(x.target.valueAsNumber)} />{note && <span className="small muted">{note}</span>}</label>
+  const num = (label: string, value: number, [min, max]: [number, number], set: (n: number) => void, note?: string, step = 1) => (
+    <label>{label}<input type="number" required min={min} max={max} step={step} value={Number.isNaN(value) ? '' : value} onChange={x => set(x.target.valueAsNumber)} />{note && <span className="small muted">{note}</span>}</label>
   );
   const best = (label: string, value: number, set: (n: number) => void) => <label>{label}<select value={value} onChange={x => set(Number(x.target.value))}>{limits.bestOf.map(n => <option key={n} value={n}>{n === 1 ? 'One game' : `Best of ${n}`}</option>)}</select></label>;
   const chem = (change: Partial<EditorRules['chemistry']>) => e.set({ chemistry: { ...v.chemistry, ...change } });
@@ -88,8 +88,8 @@ export function RulesForm({ seasonId, rules, limits }: { seasonId: string; rules
         <span className="small muted">The home team’s vote replaces this for a match.</span></label>
       {best('Regular season matches', v.bestOfRegular, bestOfRegular => e.set({ bestOfRegular }))}
       {best('Playoff matches', v.bestOfPlayoff, bestOfPlayoff => e.set({ bestOfPlayoff }))}
-      {num('Handicap', v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), '5 is even. Higher hits harder and flies less far.')}
-      {num('Extra handicap at home', v.homeHandicap, limits.homeHandicap, homeHandicap => e.set({ homeHandicap }))}
+      {num('Handicap', v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), '5 is even. Higher hits harder and flies less far. Goes in quarters.', 0.25)}
+      {num('Extra handicap at home', v.homeHandicap, limits.homeHandicap, homeHandicap => e.set({ homeHandicap }), 'Goes in quarters. A whole step won about 79% of test games.', 0.25)}
       {num('Matches together for half chemistry', v.chemistry.halfAtSets, limits.chemistrySets, halfAtSets => chem({ halfAtSets }))}
       {num('Matches together for full chemistry', v.chemistry.fullAtSets, limits.chemistrySets, fullAtSets => chem({ fullAtSets }))}
       {num('Matches a new pair plays a level lower', v.chemistry.penaltySets, limits.chemistrySets, penaltySets => chem({ penaltySets }))}

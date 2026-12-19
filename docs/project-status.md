@@ -296,7 +296,7 @@ Ryan asked the agent to push this one, and Render deployed it from `ba7f73d` on 
 
 ## Admin editor added to the plan, December 19, 2026
 
-Ryan wants admins to be able to edit anything about the league, with edits saved and used in played games. He asked for it to be added to the plan. It is steps B.17 to B.20, and building has not been approved yet.
+Ryan wants admins to be able to edit anything about the league, with edits saved and used in played games. He asked for it to be added to the plan. It is steps B.17 to B.20, and Ryan approved building B.17 the same day.
 
 What the current code does, checked by reading it:
 
@@ -309,3 +309,24 @@ What the current code does, checked by reading it:
 - The audit log doesn't record which admin made a change.
 
 The live site doesn't play matches, so edits there won't reach real games until B.20.
+
+## Admin editor for the CPU league (B.17), December 19, 2026
+
+Built and tested, but **still open**: the last check, a real Melee match played with edited settings and confirmed from its replay, has not run. The balance runs had the only emulator.
+
+Signed-in admins get an Admin link to `/admin`, with fighters, teams, game rules, schedule and history. How it works:
+
+- Every edit and every settings lock take turns, so a match can't lock halfway through an edit. Rules and characters are now copied when settings lock, like levels and items already were.
+- Team changes are swaps, because each team has two fighters. Characters also swap, and only until either fighter has played; after that, past results would show the wrong character.
+- Taking another team's item gives that team the replaced one. Teams keep four home stages and two items.
+- Handicaps go in quarter steps, matching the 0.25 home boost.
+- Cancelling a match refunds its open predictions. Replaying keeps the old games on record but stops counting them.
+- History shows who changed what, with old and new values. Undo goes through the same checks and is refused if the value changed again later.
+
+Checks:
+
+- API: the editor's 3 tests pass, covering each edit, the refusals, undo, locks, replays and playoffs. The season, plan, accounts, league settings, rules, fixes and draft tests pass with it, and 15 domain tests.
+- Browser: an admin edited a fighter, team, rules and matches, reloaded and undid a change. Every admin page gave another account a 404 and sent a visitor to sign in. No sideways scrolling at phone width.
+- Runner settings without an emulator: after edits to levels, a partner, a character, stages, items and every match rule, then an API restart, the runner was given exactly the edited values.
+
+Limits: predictions already settled on a match that is later cancelled or replayed are not reversed. Weeks that are final can't be edited until B.18. The live site plays no matches until B.20.
