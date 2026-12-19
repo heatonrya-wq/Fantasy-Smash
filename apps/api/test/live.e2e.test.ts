@@ -42,7 +42,8 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     await call('/runner/practice', a!, { ...pair, awayTeamId: 'nonsense' }, 400);
     const practice = await call('/runner/practice', a!, pair);
     await call('/runner/practice', b!, pair, 409);
-    assert.equal((await live()).state, 'between');
+    seen = await live();
+    assert.deepEqual([seen.state, seen.set.id], ['next', practice.set.id]);
     await start(a, practice, 1);
     seen = await live();
     const stage = await one(db.pool, 'select name from stages where id = $1', [practice.stagePoolByGame[1][0]]);
@@ -64,6 +65,18 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     const [old, fresh] = [await call('/admin/runners/connection', admin), await call('/admin/runners/connection', admin)].map(r => ({ authorization: `Bearer ${r.token}` }));
     await call('/runner/heartbeat', old!, {}, 401);
     await call('/runner/heartbeat', fresh!);
+
+    // What admins see: whether the PC is there, what it plays, and problems it reported.
+    const view = async (headers = admin as Record<string, string>) => { const r = await app.inject({ method: 'GET', url: '/admin/runners/connection', headers }); return { code: r.statusCode, ...JSON.parse(r.body) }; };
+    assert.equal((await view({ 'x-user-handle': 'kenji' })).code, 403);
+    assert.deepEqual([(await view()).status, (await view()).playing, (await view()).problems], ['online', null, []]);
+    const shown = await call('/runner/practice', fresh!, pair);
+    assert.deepEqual([(await view()).playing.set_id, (await view()).playing.kind], [shown.set.id, 'exhibition']);
+    await call(`/runner/jobs/${shown.job.id}/events`, fresh!, { type: 'game_failed', data: { game: 1, error: 'Dolphin exited' } });
+    assert.deepEqual((await view()).problems.map((p: any) => [p.type, p.game, p.error]), [['game_failed', 1, 'Dolphin exited']]);
+    await call('/runner/practice/drop', fresh!);
+    now = new Date(now.getTime() + 150_000);
+    assert.equal((await view()).status, 'offline');
 
     // One that is stopped early is void, and the runner is free again.
     const dropped = await call('/runner/practice', a!, pair);

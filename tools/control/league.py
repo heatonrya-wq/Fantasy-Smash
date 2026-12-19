@@ -3,6 +3,7 @@
 Each match goes to the site game by game. What is happening is written to league.json for the command center.
 """
 
+import ctypes
 import datetime
 import json
 import os
@@ -25,6 +26,19 @@ from screen import Frame, Scoreboard, screens
 TURN_SECONDS = 60
 RESULT_SECONDS = 45  # how long a result stays up before the next match
 NOTICE_SECONDS = 2
+HIDDEN = 'hidden'  # play without showing anything
+ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 1, 2
+
+
+def stay_awake(screen_too):
+    """Windows may not sleep while this program runs. It forgets this when the program ends."""
+    ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | (ES_DISPLAY_REQUIRED if screen_too else 0))
+
+
+def emulator(screen, scoreboard):
+    """On a screen the game has a window and sound. Hidden, it can't draw at all: it freezes on a desktop nobody can see."""
+    shown = {'window': True, 'frame': Frame(screen, scoreboard)} if screen else {'graphics': False}
+    return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2, **shown)
 
 
 class LeagueRunner(service.Runner):
@@ -95,10 +109,13 @@ def main():
         turn = take_turn(TURN_SECONDS)
         if turn is None:
             raise GameFailed('Another run is still using the emulator')
-        found = screens()
-        screen = next((s for s in found if s['id'] == status['screen']), found[0])
-        scoreboard = Scoreboard(link['web'] + '/live', screen, jobs.FOLDER / 'edge')
-        adapter = MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2, window=True, frame=Frame(screen, scoreboard))
+        screen = None
+        if status['screen'] != HIDDEN:
+            found = screens()
+            screen = next((s for s in found if s['id'] == status['screen']), found[0])
+            scoreboard = Scoreboard(link['web'] + '/live', screen, jobs.FOLDER / 'edge')
+        stay_awake(screen)
+        adapter = emulator(screen, scoreboard)
         adapter.launch()
         runner = LeagueRunner(service.Api(link['api'], link['token']), adapter, jobs.FOLDER / 'league', save)
         runner.post('/runner/practice/drop')  # left over from a practice match that was stopped

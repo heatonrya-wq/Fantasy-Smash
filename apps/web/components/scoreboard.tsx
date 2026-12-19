@@ -30,7 +30,7 @@ export function Scoreboard({ first }: { first: Live }) {
     return () => { stopped = true; clearTimeout(timer); };
   }, []);
 
-  if (live.state === 'none') return <div className="live"><div className="live-game"><p className="live-big">No matches scheduled</p></div><aside className="live-side"><Brand /></aside></div>;
+  if (live.state === 'none') return <div className="live"><div className="live-game"><p className="live-big">No matches scheduled</p></div><div className="live-side"><Brand /></div></div>;
   const { set, home, away, game, games } = live, need = Math.ceil(set.bestOf / 2);
   const label = set.kind === 'exhibition' ? 'Practice match' : set.kind === 'playoff' ? ROUNDS[set.round ?? 0] ?? 'Playoffs' : `Week ${set.week}`;
   const winner = live.winner && live[live.winner];
@@ -42,7 +42,7 @@ export function Scoreboard({ first }: { first: Live }) {
         {live.state === 'playing' && <><p className="live-small">Game {game.number}</p><p className="live-big">{game.stage}</p></>}
         {live.state === 'final' && winner && <><p className="live-small">Final</p><p className="live-big">{winner.name} win {Math.max(home.games, away.games)}–{Math.min(home.games, away.games)}</p></>}
       </div>
-      <aside className="live-side">
+      <div className="live-side">
         <Brand />
         <p className="live-label">{label}<span>Best of {set.bestOf}</span></p>
         <Side team={home} side="red" need={need} where="Home" won={live.winner === 'home'} />
@@ -52,7 +52,7 @@ export function Scoreboard({ first }: { first: Live }) {
           {live.state === 'playing' && <li className="now"><b>Game {game.number}</b><span>{game.stage}</span><em>Live</em></li>}
         </ol>
         {lost && <p className="live-lost" role="status">Reconnecting…</p>}
-      </aside>
+      </div>
     </div>
   );
 }

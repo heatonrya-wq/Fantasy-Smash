@@ -5,7 +5,7 @@
 .live-big{font:italic 900 8vh/1.1 var(--display);letter-spacing:-.02em;text-shadow:.4vh .6vh #151a57;text-wrap:balance}
 .live-big i{font-size:.6em;color:var(--light)}
 .live-small{font:bold 3.6vh/1.2 Arial,sans-serif;color:var(--gold);min-height:1.2em}
-.live-side{--u:calc((100vw - 133.334vh) / 24);font-size:var(--u);display:flex;flex-direction:column;gap:1em;padding:1.2em 1.1em;border-left:.15em solid #434b91;background:linear-gradient(160deg,#0a1440,#050821);min-width:0}
+.live-side{--u:calc((100vw - 133.334vh) / 20.5);font-size:var(--u);display:flex;flex-direction:column;gap:1em;padding:1.2em 1.1em;border-left:.15em solid #434b91;background:linear-gradient(160deg,#0a1440,#050821);min-width:0}
 .live-side p,.live-side h2{margin:0}
 .live-brand{font:italic 900 1.75em/1 var(--display);letter-spacing:-.05em}.live-brand strong{color:#ffcf48}
 .live-label{display:flex;justify-content:space-between;font-weight:bold;color:var(--gold);font-size:1.1em}.live-label span{color:var(--light)}

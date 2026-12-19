@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Live, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { AdminLeagueRow, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -67,7 +67,7 @@ export const getLeagueEditor = (league: string, week?: number) => need<LeagueEdi
 export const findUsers = (q: string) => need<{ users: UserRow[]; changes: SiteChange[] }>(`/admin/users?q=${id(q)}`);
 
 export const getAnnouncement = async () => ((await get('/v1/announcement')) as { announcement: { text: string; until: string | null } | null } | null)?.announcement ?? null;
-export const getRunner = () => need<{ status: string }>('/admin/runners/connection');
+export const getRunner = () => need<RunnerView>('/admin/runners/connection');
 
 /** The signed-in user, or why there isn't one. */
 export const getMe = cache(async (): Promise<Me | 'signed-out' | 'unverified' | 'suspended'> => {

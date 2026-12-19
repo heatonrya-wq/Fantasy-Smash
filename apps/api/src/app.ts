@@ -360,7 +360,7 @@ export function buildApp(opts: AppOptions) {
   });
   app.post('/admin/seasons', async req => { await admin(req); return tx(pool, c => createSeason(c, body(req))); });
   app.post('/admin/seasons/:id/setup', async req => { await admin(req); const b = body(req); return tx(pool, c => setupSeason(c, p(req).id, b.schedule, b.teams, b.options ?? { seed: Date.now() })); });
-  app.get('/admin/runners/connection', async req => { await admin(req); return (await maybe(pool, `select status, last_heartbeat_at from runners where name = 'command-center'`)) ?? { status: 'none' }; });
+  app.get('/admin/runners/connection', async req => { await admin(req); return runner.runnerView(pool, clock()); });
   app.post('/admin/runners/connection', async req => { await admin(req); return tx(pool, c => runner.connectRunner(c)); });
   app.post('/admin/runners', async req => { await admin(req); return runner.registerRunner(pool, body(req)); });
   app.post('/admin/tick', async req => { await admin(req); const log: string[] = []; await tick(pool, clock(), m => log.push(m)); return { log }; });

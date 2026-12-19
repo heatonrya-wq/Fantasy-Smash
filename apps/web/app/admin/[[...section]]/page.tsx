@@ -30,7 +30,7 @@ export default async function Admin({ params, searchParams }: Props) {
     <div className="page admin">
       <PageHead title="Admin"><span className="small muted">{data.season.name}</span></PageHead>
       {seasons.length > 1 && <nav className="seg weeks" aria-label="Season">{seasons.map(s => <Link key={s.id} aria-current={s.id === seasonId ? 'page' : undefined} href={`/admin${section && `/${section}`}?season=${s.id}`}>{s.name}{s.test ? ` (test ${s.number - 1000})` : s.phase === 'setup' ? ' (hidden)' : ''}</Link>)}</nav>}
-      <nav className="seg weeks" aria-label="Admin sections">{SECTIONS.map(([s, label]) => <Link key={s} aria-current={s === section ? 'page' : undefined} href={to(s)}>{label}</Link>)}</nav>
+      <nav className="seg weeks" aria-label="Admin sections">{SECTIONS.map(([s, label]) => <Link key={s} aria-current={s === section ? 'page' : undefined} href={to(s)}>{label}</Link>)}<Link href="/admin/runner">Match PC</Link></nav>
       {['', 'teams', 'all-teams', 'rules', 'schedule'].includes(section) && <p className="small muted">Changes reach every match that hasn’t locked. Settings lock {data.lockMinutes} minutes before a match.</p>}
       {await body()}
     </div>

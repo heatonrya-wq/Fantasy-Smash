@@ -22,6 +22,22 @@ export async function connectRunner(db: Db) {
   return { ...r, token };
 }
 
+const STALE_SECONDS = 120;
+
+/** For admins: is the PC there, what is it playing, what is waiting, and what went wrong this week. */
+export async function runnerView(db: Db, now: Date) {
+  const r = await maybe(db, `select id, status, last_heartbeat_at from runners where name = 'command-center'`);
+  const teams = `h.name home, a.name away, s.kind, s.scheduled_at from runner_jobs j join sets s on s.id = j.set_id join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id`;
+  const seen = r?.last_heartbeat_at && now.getTime() - r.last_heartbeat_at.getTime() < STALE_SECONDS * 1000;
+  return {
+    status: !r ? 'none' : seen ? r.status : 'offline', lastSeen: r?.last_heartbeat_at ?? null,
+    playing: await maybe(db, `select s.id set_id, s.home_games_won home_games, s.away_games_won away_games, ${teams} where j.status in ('claimed','running') order by j.claimed_at desc limit 1`),
+    waiting: await many(db, `select s.id set_id, ${teams} where j.status = 'queued' order by s.scheduled_at limit 20`),
+    problems: await many(db, `select e.at, e.type, e.data->>'error' error, (e.data->>'game')::int game, s.id set_id, ${teams} join runner_events e on e.job_id = j.id
+      where e.type in ('game_failed','wrong_settings','crashed') and e.at > $1 order by e.at desc limit 20`, [new Date(now.getTime() - 7 * 86_400_000)]),
+  };
+}
+
 export async function authRunner(db: Db, token: string | undefined) {
   if (!token) throw new HttpError(401, 'runner_token_required');
   const r = await maybe(db, 'select * from runners where api_token_hash = $1', [hash(token)]);
@@ -125,7 +141,7 @@ export async function failJob(db: Db, runner: any, jobId: string, error: string,
 }
 
 /** Watchdog: jobs whose runner stopped heartbeating go back in the queue. */
-export async function requeueStale(db: Db, now: Date, staleSeconds = 120) {
+export async function requeueStale(db: Db, now: Date, staleSeconds = STALE_SECONDS) {
   const r = await db.query(`update runner_jobs set status = 'queued', runner_id = null, error = 'stale heartbeat'
     where status in ('claimed','running') and heartbeat_at < $1 returning id`, [new Date(now.getTime() - staleSeconds * 1000)]);
   await db.query(`update runners set status = 'offline' where last_heartbeat_at < $1`, [new Date(now.getTime() - staleSeconds * 1000)]);

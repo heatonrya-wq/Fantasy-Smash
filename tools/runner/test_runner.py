@@ -205,6 +205,29 @@ class ServiceTests(unittest.TestCase):
                 pass
         return adapter.played
 
+    def test_problems_reach_the_site_but_never_stop_a_match(self):
+        class Wrong(FakeAdapter):
+            def verify(self, recording, settings):
+                return ['stocks: 3 instead of 4']
+
+        class Reports(FakeApi):
+            def __init__(self):
+                super().__init__()
+                self.reports = []
+
+            def post(self, path, body=None, **options):
+                if path.endswith('/events') and body['type'] != 'game_started':
+                    self.reports.append((body['type'], body['data']['game']))
+                    raise urllib.error.URLError('refused')
+                return super().post(path, body=body, **options)
+        api = Reports()
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()), mock.patch.object(service.time, 'sleep'):
+            runner = service.Runner(api, Wrong([0, GameFailed('Dolphin exited'), 0]), folder)
+            while runner.play_next():
+                pass
+        self.assertEqual(api.reports, [('wrong_settings', 1), ('game_failed', 2), ('wrong_settings', 2)])
+        self.assertEqual(api.uploads, ['a', 'b'])
+
     def test_a_finished_game_survives_the_pc_dying_before_its_upload(self):
         class PowerCut(BaseException):
             pass

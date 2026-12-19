@@ -65,7 +65,7 @@ a{color:var(--gold)}ol{margin:0 0 16px;padding-left:22px}li{margin:4px 0}.action
       <h2>Connect to the live site</h2>
       <p>Do this once, so this PC can play the league’s matches.</p>
       <ol>
-        <li><a id="get-code" target="_blank" rel="noopener">Open “Connect a PC” on the website</a> and sign in with your admin account.</li>
+        <li><a id="get-code" target="_blank" rel="noopener">Open “Match PC” on the website</a> and sign in with your admin account.</li>
         <li>Press <b>Make a code</b> and copy it.</li>
         <li>Paste it here.</li>
       </ol>
@@ -74,7 +74,7 @@ a{color:var(--gold)}ol{margin:0 0 16px;padding-left:22px}li{margin:4px 0}.action
     <div id="connected" hidden>
       <section>
         <h2>League matches</h2>
-        <p class="dim">Matches play live at their scheduled times, full screen with the scoreboard, and each result goes straight to the website. Any that are overdue play first.</p>
+        <p class="dim">Matches play live at their scheduled times, full screen with the scoreboard or hidden, and each result goes straight to the website. Any that are overdue play first.</p>
         <div class="actions">
           <label><span>Show on</span><select id="screen"></select></label>
           <button class="go" id="league-on">Turn on</button>
@@ -206,8 +206,8 @@ async function showLeague(reconnect = false) {
   $('#connect').hidden = on; $('#connected').hidden = !on;
   $('#get-code').href = `${league.site}/admin/runner`; $('#site').href = league.site; $('#site').textContent = new URL(league.site).host;
   const screen = $('#screen'), chosen = screen.value || localStorage.screen;
-  fill(screen, league.screens.map((s, i) => ({ id: s.id, name: `Screen ${i + 1}${s.primary ? ' (main)' : ''}, ${s.width} × ${s.height}` })));
-  if (league.screens.some(s => s.id === chosen)) screen.value = chosen; else if (league.screens[1]) screen.value = league.screens[1].id;
+  fill(screen, league.screens.map((s, i) => ({ id: s.id, name: `Screen ${i + 1}${s.primary ? ' (main)' : ''}, ${s.width} × ${s.height}` })).concat({ id: 'hidden', name: 'Nowhere (play hidden)' }));
+  if (chosen === 'hidden' || league.screens.some(s => s.id === chosen)) screen.value = chosen; else if (league.screens[1]) screen.value = league.screens[1].id;
   if (on && !$('#practice').home.options.length) loadTeams();
 }
 async function loadTeams() {
@@ -245,7 +245,7 @@ function showLeagueNow(box) {
   if (m) { const line = make('div', undefined, 'versus'); line.append(make('span', m.home.map(words).join(' + '), 'r'), ' vs ', make('span', m.away.map(words).join(' + '), 'b')); box.append(line); }
   const score = job.score ?? m?.score;
   box.append(make('p', {
-    starting: 'The scoreboard opens in a moment. The website can take a minute to wake up.', waiting: 'Waiting for the next scheduled match.',
+    starting: 'The website can take a minute to wake up.', waiting: 'Waiting for the next scheduled match. This PC stays awake until you turn this off.',
     soon: `Starts at ${new Date(job.startsAt * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`,
     playing: `${m?.practice ? 'Practice match' : 'League match'}, best of ${m?.bestOf}. Games so far: ${score?.join('–')}.`, finished: `Red ${score?.[0]}, Blue ${score?.[1]}.`, failed: job.error,
   }[job.state], 'dim'));

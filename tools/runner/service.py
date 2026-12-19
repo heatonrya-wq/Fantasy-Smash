@@ -99,6 +99,13 @@ class Runner:
                 print(f'The API did not answer ({error}). Trying again', flush=True)
                 time.sleep(min(30, 2 ** min(tries, 5)))
 
+    def report(self, path, type, **data):
+        """Tell the site about a problem, so admins can see it. Playing on matters more, so this never waits or fails."""
+        try:
+            self.api.post(f'{path}/events', {'type': type, 'data': data})
+        except (ApiError, *CONNECTION_ERRORS) as error:
+            print(f'Could not report a problem: {error}', flush=True)
+
     def upload(self, job, number, stage_id, recording):
         """Upload a finished game. It is never played again just because the connection failed."""
         path = f'/runner/jobs/{job["job"]["id"]}/games/{number}/replay'
@@ -167,12 +174,15 @@ class Runner:
                 recording = self.play(settings, folder)
             entry.update(seconds=round(time.monotonic() - started), replay=str(recording.relative_to(self.folder)))
             entry['mismatches'] = self.adapter.verify(recording, settings)
+            if entry['mismatches']:
+                self.report(path, 'wrong_settings', game=number, error='; '.join(entry['mismatches'])[:500])
             score = self.upload(job, number, stage_id, recording)
         except (GameFailed, ApiError, OSError) as error:
             # 422 means the game had no winner. Anything that failed is played again.
             self.unsent.unlink(missing_ok=True)
             self.failures += 1
             self.record(**entry, error=str(error) or type(error).__name__)
+            self.report(path, 'game_failed', game=number, error=(str(error) or type(error).__name__)[:500])
             if self.failures >= MAX_FAILURES:
                 raise
             time.sleep(min(30, 2 ** self.failures))

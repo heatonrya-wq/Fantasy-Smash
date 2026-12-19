@@ -47,7 +47,8 @@ The staging API runs at https://fantasy-smash-api-staging.onrender.com on Render
 - `render.yaml` also defines the website, `fantasy-smash-web-staging`, built from `apps/web/Dockerfile`. Anyone with its address can open it. Sign-in needs `CLERK_SECRET_KEY` on both services and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` on the website, typed into Render by hand. Set the API's key first, and rebuild the website after adding its keys. Render makes up the API's `ADMIN_TOKEN`.
 - Free services sleep when idle, so the first page after a quiet spell can take a minute or more. The website waits up to 80 seconds for the API (`API_TIMEOUT_MS`).
 - The free database expires on January 18, 2027.
-- `WORKER=drafts` runs only drafts, so nothing plays the matches. The start script adds Season 2, starting January 6, 2027, so people can create leagues and draft.
+- `WORKER=1` runs the whole league clock: drafts, votes, locking matches, match jobs and weekly results. The start script adds Season 2, starting January 6, 2027, and pauses Season 1 at every start. Season 1 is only a demo, and without the pause its old matches would all be handed to the PC that plays Melee.
+- The PC connects with a code from Admin → Match PC. See `tools/control/README.md`. While league matches are on, the PC asks the API for work every few seconds, which also keeps the free server awake.
 
 ### Hosted staging and permanent API
 

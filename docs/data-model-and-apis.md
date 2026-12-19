@@ -877,7 +877,8 @@ Machine-authenticated with each runner’s API token. The runner pulls work; the
 | `POST /runner/heartbeat` | Status, versions, current job |
 | `POST /runner/jobs/claim` | Claim the next due job (league set first, else exhibition or simulation) |
 | `GET /runner/jobs/{id}/settings` | Locked settings, including the secret RNG delay; only after lock |
-| `POST /runner/jobs/{id}/events` | State changes for the event log and live updates |
+| `POST /runner/jobs/{id}/events` | State changes for the event log and live updates: `game_started` (with the stage), `game_failed`, `wrong_settings` |
+| `POST /runner/practice`, `/runner/practice/drop` | Start a practice match between two league teams with their real settings (it never counts), or end it early |
 | `POST /runner/games/{id}/replay-upload` | Get a signed upload URL for the `.slp` |
 | `POST /runner/games/{id}/complete` | Winner, frames, end reason, replay checksum |
 | `POST /runner/jobs/{id}/complete`, `/fail` | Finish or fail the job (retries a crashed game) |
@@ -922,6 +923,7 @@ Restricted to admins; every write lands in the audit log.
 | `GET /admin/users`, `PATCH /admin/users/{id}` | Find people; names, suspension, admin role |
 | `PUT /admin/announcement`, `GET /v1/announcement` | The message at the top of the site |
 | `POST /admin/runners`, `POST /admin/sim-batches` | Register a runner, queue a simulation batch |
+| `GET /admin/runners/connection`, `POST /admin/runners/connection` | Whether the match PC is on, what it plays, what waits and this week’s problems; or make its new code, which cuts off the old one |
 
 ### Background jobs
 

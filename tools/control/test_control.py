@@ -86,6 +86,13 @@ class Layout(unittest.TestCase):
         self.assertEqual(screen.game_area({'left': 2560, 'top': -10, 'width': 1920, 'height': 1080}), (2560, -10, 1440, 1080))
 
 
+class Hidden(unittest.TestCase):
+    def test_nothing_is_drawn_unless_there_is_a_screen(self):
+        with mock.patch.object(league, 'MeleeAdapter') as adapter, mock.patch.object(league.Path, 'glob', return_value=iter(['disc', 'disc'])):
+            league.emulator(None, None)
+            self.assertEqual(adapter.call_args.kwargs, {'worker': 2, 'graphics': False})
+
+
 class Timing(unittest.TestCase):
     def runner(self, folder):
         self.saved = []

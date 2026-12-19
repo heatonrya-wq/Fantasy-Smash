@@ -140,3 +140,11 @@ export interface LeagueEditor {
   draft: { status: string; currentPick: number; picks: Array<{ id: string; number: number; round: number; teamId: string; fighterId: string | null }> } | null;
   matchups: Array<{ id: string; kind: string; homeTeamId: string; awayTeamId: string; homePoints: number | null; awayPoints: number | null }>;
 }
+
+/** The PC that plays the matches, for admins. */
+interface RunnerMatch { set_id: string; home: string; away: string; kind: string; scheduled_at: string }
+export interface RunnerView {
+  status: 'none' | 'offline' | 'online' | 'busy'; lastSeen: string | null;
+  playing: (RunnerMatch & { home_games: number; away_games: number }) | null; waiting: RunnerMatch[];
+  problems: Array<RunnerMatch & { at: string; type: string; error: string | null; game: number | null }>;
+}
