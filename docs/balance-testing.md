@@ -16,7 +16,7 @@ How we measure what each league setting is worth. Tool: `tools/runner/batch.py` 
 - Drawing is skipped during matches. On the same match, one emulator went from 1.85x to 3.76x real time, and CPU use fell from 1.6 to 1.3 cores.
 - With the same seed, drawn and undrawn games are identical until drawing uses a random number (hit sparks do). After that the luck differs. The rules do not: off-screen damage still works, and an early comparison of damage, stocks and self-destructs looked similar. It needs more games.
 - Each emulator has its own controller pipes, so several can run at once, and Slippi's replay player no longer interferes.
-- Emulators run at low priority and give way to everything else. Four at once filled the CPU and left 0.6 GB of memory. Use `--workers 2` while the PC is in use.
+- Emulators run at low priority and give way to everything else. Four at once filled the CPU and left 0.6 GB of memory. Two at once also slowed the PC too much for Ryan, so **run one emulator at a time in total, limited to two cores**. Ryan is fine with slower results (December 19, 2026).
 
 ## Measuring every setting
 
