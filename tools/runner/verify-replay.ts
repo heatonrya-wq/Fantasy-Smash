@@ -10,6 +10,7 @@ const ITEMS = ['capsule', 'box', 'barrel', 'egg', 'party-ball', 'barrel-cannon',
   'super-scope', 'star-rod', 'lip-s-stick', 'fan', 'fire-flower', 'super-mushroom', 'poison-mushroom', 'hammer', 'warp-star', 'screw-attack',
   'bunny-hood', 'metal-box', 'cloaking-device', 'poke-ball'];
 const FREQUENCY: Record<string, number> = { off: 255, very_low: 0, low: 1, medium: 2, high: 3, very_high: 4 };
+const CHANSEY = 186; // this Pokémon lays eggs, so they can appear without the egg switch
 const ZELDA = 19, SHEIK = 7; // internal IDs, used in frame data
 
 const [matchPath, replayPath] = process.argv.slice(2);
@@ -52,9 +53,13 @@ want.fighters.forEach((fighter: any, i: number) => {
 const frames = Object.values(game.getFrames());
 const spawned = new Map<number, number>();
 let transforms = 0;
+let chansey = false;
 const form = new Map<number, number>();
 for (const frame of frames) {
-  for (const item of (frame as any).items ?? []) if (item.typeId < ITEMS.length) spawned.set(item.spawnId, item.typeId);
+  for (const item of (frame as any).items ?? []) {
+    if (item.typeId < ITEMS.length) spawned.set(item.spawnId, item.typeId);
+    if (item.typeId === CHANSEY) chansey = true;
+  }
   for (const [index, player] of Object.entries((frame as any).players ?? {}) as any) {
     const id = player?.post?.internalCharacterId;
     if (id !== ZELDA && id !== SHEIK) continue;
@@ -69,7 +74,7 @@ want.fighters.forEach((fighter: any, i: number) => {
 check('transformations', transforms, 0);
 const items: Record<string, number> = {};
 for (const type of spawned.values()) items[ITEMS[type]!] = (items[ITEMS[type]!] ?? 0) + 1;
-for (const item of Object.keys(items)) if (!(want.items ?? []).includes(item)) failures.push(`unexpected item spawned: ${item}`);
+for (const item of Object.keys(items)) if (!(want.items ?? []).includes(item) && !(item === 'egg' && chansey)) failures.push(`unexpected item spawned: ${item}`);
 
 const report: Record<string, unknown> = { seed: settings.randomSeed, frames: frames.length, itemsSpawned: items, transforms };
 if (game.getGameEnd()) {

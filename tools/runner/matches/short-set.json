@@ -1,0 +1,16 @@
+{
+  "best_of": 3,
+  "stages": [31, 8, 2],
+  "match": {
+    "fighters": [
+      { "character": 2, "level": 9, "team": 0 },
+      { "character": 19, "level": 9, "team": 0 },
+      { "character": 18, "level": 5, "team": 1 },
+      { "character": 9, "level": 5, "team": 1 }
+    ],
+    "items": ["beam-sword", "bob-omb"],
+    "item_frequency": "medium",
+    "stocks": 1,
+    "minutes": 3
+  }
+}

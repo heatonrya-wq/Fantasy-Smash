@@ -21,8 +21,8 @@ class MatchFailed(RuntimeError):
     pass
 
 
-def play(match, dolphin, disc, replay_dir, port=51443, setup_only=False, log=print):
-    """Run the match and return its replay. With setup_only, stop once the match has loaded."""
+def play(match, dolphin, disc, replay_dir, port=51443, stop_after=None, log=print):
+    """Run the match and return its replay. With stop_after, end early after that many frames."""
     console = melee.Console(path=str(dolphin), fullscreen=False, disable_audio=True, polling_mode=True, polling_timeout=1,
                             replay_dir=str(replay_dir), replay_monthly_folders=False, save_replays=True, slippi_port=port)
     started = time.monotonic()
@@ -66,9 +66,9 @@ def play(match, dolphin, disc, replay_dir, port=51443, setup_only=False, log=pri
                     in_game_at = time.monotonic()
                     # Allow for a stalled emulator beyond the in-game clock.
                     deadline = in_game_at + match.minutes * 60 + 120
-                if setup_only:
+                if stop_after is not None:
                     first_frame = state.frame if first_frame is None else first_frame
-                    if state.frame > first_frame + 240:
+                    if state.frame > first_frame + stop_after:
                         return next(replay_dir.glob('*.slp'))
             elif in_game_at is not None:
                 continue
@@ -105,7 +105,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     replay_dir = Path(tempfile.mkdtemp(prefix='match-', dir=args.output.resolve()))
     try:
-        replay = play(match, args.dolphin.resolve(), args.disc.resolve(), replay_dir, args.port, args.setup_only)
+        replay = play(match, args.dolphin.resolve(), args.disc.resolve(), replay_dir, args.port, 240 if args.setup_only else None)
     except (MatchFailed, EnetDisconnected) as error:
         parser.exit(1, f'Match failed: {error or type(error).__name__}\n')
     print(f'Replay: {replay}')
