@@ -7,7 +7,7 @@ export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
 
 export async function seasonSummary(db: Db, seasonId: string, now: Date) {
-  const s = await one(db, 'select id, game_id, number, name, phase, regular_weeks, playoff_rounds, starts_on, config from seasons where id = $1', [seasonId]);
+  const s = await one(db, 'select id, game_id, number, name, phase, regular_weeks, playoff_rounds, starts_on, paused_at is not null paused, test_now, config from seasons where id = $1', [seasonId]);
   const w = await currentWeek(db, seasonId, now);
   return { ...s, currentWeek: w.week_number };
 }
@@ -22,8 +22,8 @@ export async function cpuStandings(db: Db, seasonId: string, now: Date) {
 
 export async function schedule(db: Db, seasonId: string, week?: number, teamId?: string) {
   return many(db, `select s.id, w.week_number week, s.kind, s.playoff_round, s.scheduled_at, s.status, s.best_of, s.home_team_id, s.away_team_id,
-      s.home_games_won, s.away_games_won, s.winner_team_id, h.name home_name, a.name away_name
-    from sets s join season_weeks w on w.id = s.week_id join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id
+      s.home_games_won, s.away_games_won, s.winner_team_id, s.overrides, n.playoff_rounds, h.name home_name, a.name away_name
+    from sets s join seasons n on n.id = s.season_id join season_weeks w on w.id = s.week_id join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id
     where s.season_id = $1 and ($2::int is null or w.week_number = $2) and ($3::uuid is null or $3 in (s.home_team_id, s.away_team_id))
     order by s.scheduled_at`, [seasonId, week ?? null, teamId ?? null]);
 }
@@ -34,7 +34,7 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
   const season = await one(db, 'select * from seasons where id = $1', [t.season_id]);
   const w = (await currentWeek(db, t.season_id, now)).week_number;
   const chem = await teamChemistry(db, teamId, w, season.config);
-  const fighters = await many(db, `select f.id, f.level, c.name, c.slug from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [chem.map(c => c.fighterId)]);
+  const fighters = await many(db, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [chem.map(c => c.fighterId)]);
   const pool = await many(db, `select s.id, s.name, s.has_hazards, p.source_fighter_id from home_stage_pool_entries p join stages s on s.id = p.stage_id
     where p.cpu_team_id = $1 and p.from_week <= $2 and (p.to_week is null or p.to_week >= $2)`, [teamId, w]);
   const items = await many(db, `select i.id, i.name from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, w]);
@@ -44,7 +44,7 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
 }
 
 export async function fighter(db: Db, fighterId: string) {
-  const f = await one(db, `select f.*, c.name, c.slug, m.cpu_team_id from fighters f join characters c on c.id = f.character_id
+  const f = await one(db, `select f.*, coalesce(f.nickname, c.name) name, c.name "character", c.slug, m.cpu_team_id from fighters f join characters c on c.id = f.character_id
     left join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null where f.id = $1`, [fighterId]);
   const log = await many(db, `select s.id set_id, w.week_number week, p.total points, p.avg_game_points, p.set_win_bonus,
       (select json_agg(json_build_object('game', g.game_number, 'kos', l.kos, 'sds', l.sds, 'team_kills', l.team_kills, 'stocks_lost', l.stocks_lost, 'damage', l.damage_dealt, 'win', l.game_win) order by g.game_number)
@@ -52,18 +52,18 @@ export async function fighter(db: Db, fighterId: string) {
     from fighter_set_points p join sets s on s.id = p.set_id join season_weeks w on w.id = s.week_id join fighters f on f.id = p.fighter_id
     where p.fighter_id = $1 order by s.scheduled_at`, [fighterId]);
   const career = await one(db, `select count(*)::int games, coalesce(sum(l.kos),0)::int kos, coalesce(sum(l.sds),0)::int sds, coalesce(sum(l.team_kills),0)::int team_kills
-    from game_stat_lines l join fighters f on f.id = l.fighter_id where f.character_id = $1`, [f.character_id]);
+    from game_stat_lines l join fighters f on f.id = l.fighter_id join seasons s on s.id = f.season_id where f.character_id = $1 and (s.test_now is null or s.id = $2)`, [f.character_id, f.season_id]);
   const projection = await maybe(db, 'select projected_pts from fighter_projections where fighter_id = $1 order by week_number desc limit 1', [fighterId]);
   return { ...f, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, projection: projection?.projected_pts ?? null };
 }
 
 export async function setDetail(db: Db, setId: string) {
-  const s = await one(db, `select s.*, h.name home_name, a.name away_name, w.week_number week from sets s join cpu_teams h on h.id = s.home_team_id
+  const s = await one(db, `select s.*, n.playoff_rounds, h.name home_name, a.name away_name, w.week_number week from sets s join seasons n on n.id = s.season_id join cpu_teams h on h.id = s.home_team_id
     join cpu_teams a on a.id = s.away_team_id left join season_weeks w on w.id = s.week_id where s.id = $1`, [setId]);
   const ls = await maybe(db, 'select locked_at, stage_pool, item_ids, item_frequency, fighter_mods, home_fighters, away_fighters from set_locked_settings where set_id = $1', [setId]);
   const games = await many(db, `select g.id, g.game_number, g.stage_id, st.name stage, g.winner_team_id, g.duration_frames, g.end_reason from match_games g
     join stages st on st.id = g.stage_id where g.set_id = $1 order by g.game_number`, [setId]);
-  const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1)`, [games.map(g => g.id)]);
+  const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1) order by array_position($2::uuid[], l.fighter_id), l.fighter_id`, [games.map(g => g.id), [...(ls?.away_fighters ?? []), ...(ls?.home_fighters ?? [])]]);
   const events = await many(db, `select * from stock_events where game_id = any($1) order by death_frame`, [games.map(g => g.id)]);
   const points = await many(db, 'select fighter_id, avg_game_points, set_win_bonus, total from fighter_set_points where set_id = $1', [setId]);
   return { ...s, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls, games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
@@ -105,7 +105,7 @@ export async function fantasyTeam(db: Db, teamId: string, now: Date) {
 }
 
 export async function freeAgentList(db: Db, leagueId: string) {
-  return many(db, `select f.id, f.level, c.name, coalesce((select sum(p.total) from fighter_set_points p where p.fighter_id = f.id), 0) season_points
+  return many(db, `select f.id, f.level, coalesce(f.nickname, c.name) name, coalesce((select sum(p.total) from fighter_set_points p where p.fighter_id = f.id), 0) season_points
     from fighters f join characters c on c.id = f.character_id join leagues l on l.season_id = f.season_id
     where l.id = $1 and f.id not in (select fighter_id from roster_entries where league_id = $1 and released_at is null) order by season_points desc`, [leagueId]);
 }

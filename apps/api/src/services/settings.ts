@@ -1,0 +1,112 @@
+// Season settings beyond the basic game rules. One table says what exists, its limits and how the site labels it,
+// so adding a setting here is enough for the API to check it and for the admin page to show it.
+
+import { HttpError } from '../db.js';
+
+export type Setting = { label: string; group: string; note?: string; value: unknown } & (
+  | { type: 'number'; min: number; max: number; step?: number; optional?: boolean }
+  | { type: 'switch'; optional?: boolean }
+  | { type: 'choice'; options: Array<[string | number, string]>; optional?: boolean });
+
+const FREQUENCY: Array<[string, string]> = [['off', 'Off'], ['very_low', 'Very low'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['very_high', 'Very high']];
+const ROSTER: Record<number, [number, number, number]> = {
+  2: [12, 6, 0], 3: [8, 5, 0], 4: [6, 4, 2], 5: [4, 3, 2], 6: [4, 3, 2], 7: [3, 2, 3], 8: [3, 2, 3], 9: [2, 2, 3], 10: [2, 2, 4], 11: [2, 2, 4], 12: [2, 2, 4],
+};
+const FIGHTERS = 26;
+
+export const SETTINGS: Record<string, Setting> = {
+  // Blank means the same as the regular season.
+  'playoffRules.stocks': { group: 'Playoffs', label: 'Stocks', type: 'number', min: 1, max: 99, optional: true, value: null },
+  'playoffRules.timerMinutes': { group: 'Playoffs', label: 'Timer (minutes)', type: 'number', min: 1, max: 99, optional: true, value: null },
+  'playoffRules.teamAttack': { group: 'Playoffs', label: 'Partners can hit each other', type: 'switch', optional: true, value: null },
+  'playoffRules.itemFrequencyDefault': { group: 'Playoffs', label: 'Items appear', type: 'choice', options: FREQUENCY, optional: true, value: null },
+  'playoffRules.baseHandicap': { group: 'Playoffs', label: 'Handicap', type: 'number', min: 1, max: 9, step: 0.25, optional: true, value: null },
+  'playoffRules.homeHandicap': { group: 'Playoffs', label: 'Extra handicap at home', type: 'number', min: 0, max: 8, step: 0.25, optional: true, value: null },
+  'wildcardsPerConference': { group: 'Playoffs', label: 'Wildcards in each conference', type: 'number', min: 0, max: 5, value: 1, note: 'Every division winner also gets in. Byes and the number of rounds follow from how many teams that makes.' },
+
+  'chemistry.penaltyLevels': { group: 'Chemistry', label: 'Levels a new pair loses', type: 'number', min: 0, max: 8, value: 1 },
+  'chemistry.halfHandicap': { group: 'Chemistry', label: 'Handicap for half chemistry', type: 'number', min: 0, max: 8, step: 0.25, value: 1 },
+  'chemistry.fullHandicap': { group: 'Chemistry', label: 'Handicap for full chemistry', type: 'number', min: 0, max: 8, step: 0.25, value: 1 },
+  'chemistry.fullLevels': { group: 'Chemistry', label: 'Levels full chemistry adds', type: 'number', min: 0, max: 8, value: 1, note: 'A level 9 can’t go higher, so each level it misses becomes a step of handicap.' },
+
+  'votes.stageBan': { group: 'Voting', label: 'Visitors ban a stage', type: 'switch', value: true },
+  'votes.bans': { group: 'Voting', label: 'Stages banned', type: 'number', min: 1, max: 10, value: 1 },
+  'votes.stageProtect': { group: 'Voting', label: 'Home team protects a stage', type: 'switch', value: true },
+  'votes.protects': { group: 'Voting', label: 'Stages protected', type: 'number', min: 1, max: 10, value: 1 },
+  'votes.itemFrequency': { group: 'Voting', label: 'Home team picks how often items appear', type: 'switch', value: true },
+  'votes.blindSwap': { group: 'Voting', label: 'Blind swaps', type: 'switch', value: true },
+  'votes.trades': { group: 'Voting', label: 'Trades between CPU teams', type: 'switch', value: true },
+  'votes.rivals': { group: 'Voting', label: 'Rivals', type: 'switch', value: true },
+  'gameDayVote.opensMinutesBefore': { group: 'Voting', label: 'Match votes open (minutes before)', type: 'number', min: 1, max: 1440, value: 15 },
+  'gameDayVote.closesMinutesBefore': { group: 'Voting', label: 'Match votes close and settings lock (minutes before)', type: 'number', min: 1, max: 120, value: 2 },
+  'weeklyVote.opensHoursAfter': { group: 'Voting', label: 'Weekly votes open (hours after Monday starts)', type: 'number', min: 0, max: 160, value: 0 },
+  'weeklyVote.closesHoursBefore': { group: 'Voting', label: 'Weekly votes close (hours before Sunday ends)', type: 'number', min: 0, max: 160, value: 0 },
+
+  'fantasy.pickSeconds': { group: 'Fantasy', label: 'Seconds for each draft pick', type: 'number', min: 10, max: 86400, value: 90, note: 'Reaches drafts that haven’t started.' },
+  'fantasy.waiverOrder': { group: 'Fantasy', label: 'Waiver order', type: 'choice', options: [['rolling', 'Rolling: a winning claim goes to the back'], ['standings', 'Worst record first, every week']], value: 'rolling' },
+  'fantasy.tradeDeadlineWeek': { group: 'Fantasy', label: 'Last week for trades', type: 'number', min: 0, max: 30, value: 8, note: '0 turns trades off.' },
+  'fantasy.vetoHours': { group: 'Fantasy', label: 'Hours to veto a trade', type: 'number', min: 0, max: 168, value: 24, note: '0 turns vetoes off. Leagues of 2 or 3 never have them.' },
+  ...Object.fromEntries(Object.entries(ROSTER).flatMap(([n, [rosterSize, starters, playoffTeams]]) => [
+    [`fantasy.sizes.${n}.rosterSize`, { group: 'League sizes', label: `${n} teams: roster`, type: 'number', min: 1, max: 13, value: rosterSize }],
+    [`fantasy.sizes.${n}.starters`, { group: 'League sizes', label: `${n} teams: starters`, type: 'number', min: 1, max: 13, value: starters }],
+    [`fantasy.sizes.${n}.playoffTeams`, { group: 'League sizes', label: `${n} teams: playoff teams`, type: 'choice', options: [[0, 'None'], [2, '2'], [3, '3'], [4, '4']], value: playoffTeams }],
+  ] as Array<[string, Setting]>)),
+};
+
+const read = (config: any, key: string) => key.split('.').reduce((o, k) => o?.[k], config);
+
+/** One setting, with its default for seasons saved before it existed. */
+export const setting = (config: any, key: string): any => read(config, key) ?? SETTINGS[key]!.value;
+export const allSettings = (config: any) => Object.fromEntries(Object.keys(SETTINGS).map(k => [k, setting(config, k)]));
+
+/** Puts flat settings into a copy of a season's config. */
+export function withSettings(config: any, flat: Record<string, unknown>) {
+  const out = structuredClone(config);
+  for (const [key, value] of Object.entries(flat)) {
+    const path = key.split('.'), last = path.pop()!;
+    let at = out;
+    for (const k of path) at = at[k] ??= {};
+    at[last] = value;
+  }
+  return out;
+}
+
+const refuse = (key: string) => { throw new HttpError(400, 'bad_setting', SETTINGS[key]?.label ?? key); };
+
+/** Refuses unknown settings, values out of range and combinations that can't work. */
+export function checkSettings(config: any, change: Record<string, unknown>) {
+  for (const [key, v] of Object.entries(change)) {
+    const s = Object.hasOwn(SETTINGS, key) ? SETTINGS[key]! : refuse(key);
+    if (v === null && s.optional) continue;
+    const ok = s.type === 'number' ? typeof v === 'number' && v >= s.min && v <= s.max && Number.isInteger(v / (s.step ?? 1))
+      : s.type === 'switch' ? typeof v === 'boolean' : s.options.some(([o]) => o === v);
+    if (!ok) refuse(key);
+  }
+  const next = allSettings(withSettings(config, change));
+  if (next['gameDayVote.opensMinutesBefore'] <= next['gameDayVote.closesMinutesBefore']) throw new HttpError(400, 'bad_vote_times');
+  if (next['weeklyVote.opensHoursAfter'] + next['weeklyVote.closesHoursBefore'] >= 166) throw new HttpError(400, 'bad_vote_times');
+  for (const n of Object.keys(ROSTER).map(Number)) checkLeagueSizes(n, next[`fantasy.sizes.${n}.rosterSize`], next[`fantasy.sizes.${n}.starters`], next[`fantasy.sizes.${n}.playoffTeams`]);
+}
+
+/** Every fighter belongs to at most one team in a league, so the rosters have to fit the 26 fighters. */
+export function checkLeagueSizes(teams: number, rosterSize: number, starters: number, playoffTeams: number) {
+  if (rosterSize * teams > FIGHTERS) throw new HttpError(400, 'too_many_fighters', `${teams} teams`);
+  if (starters > rosterSize) throw new HttpError(400, 'too_many_starters', `${teams} teams`);
+  if (playoffTeams > teams) throw new HttpError(400, 'too_many_playoff_teams', `${teams} teams`);
+}
+
+export const sizesFor = (config: any, teams: number) => ({
+  rosterSize: setting(config, `fantasy.sizes.${teams}.rosterSize`) as number, starters: setting(config, `fantasy.sizes.${teams}.starters`) as number,
+  playoffTeams: setting(config, `fantasy.sizes.${teams}.playoffTeams`) as number,
+});
+
+/** The game rules one match uses: the season's, then the playoffs' own, then the match's own. */
+export function matchRules(config: any, set: { kind: string; overrides?: any }) {
+  const own = set.overrides ?? {};
+  const pick = (key: string) => own[key] ?? (set.kind === 'playoff' ? setting(config, `playoffRules.${key}`) : null) ?? config[key];
+  return {
+    stocks: pick('stocks') as number, timerMinutes: pick('timerMinutes') as number, teamAttack: pick('teamAttack') as boolean,
+    itemFrequency: pick('itemFrequencyDefault') as string, baseHandicap: pick('baseHandicap') as number, homeHandicap: (pick('homeHandicap') ?? 0) as number,
+  };
+}
+export const matchLength = (config: any, set: { kind: string; overrides?: any }): number => set.overrides?.bestOf ?? (set.kind === 'playoff' ? config.bestOfPlayoff : config.bestOfRegular);

@@ -1,8 +1,9 @@
 // Server-side client for the API. Signed-in visitors send their session token, so they also see their private leagues. Pages call this; the browser never talks to the API directly.
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AUTH_ON, sessionToken } from './auth';
-import type { BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, Standing, Team } from './types';
+import type { AdminLeagueRow, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -24,10 +25,13 @@ export const need = async <T>(path: string) => ((await get(path)) ?? notFound())
 const id = encodeURIComponent;
 
 export const getSeasons = async () => (await get('/v1/seasons')) as SeasonListing[];
-/** The newest season that has been set up, or null when there is none. */
+/** Holds the season an admin chose to see instead of the current one. */
+export const VIEW_COOKIE = 'view_season';
+/** The newest season that is open to everyone, or the one an admin chose to see. Null when there is none. */
 export const currentSeason = cache(async (): Promise<Season | null> => {
   const list = await getSeasons();
-  const s = list.find(x => x.phase !== 'setup');
+  const chosen = (await cookies()).get(VIEW_COOKIE)?.value;
+  const s = (chosen && (await viewer())?.isAdmin && list.find(x => x.id === chosen)) || list.find(x => x.phase !== 'setup' && !x.test);
   return s ? need<Season>(`/v1/seasons/${s.id}`) : null;
 });
 export const requireSeason = async () => (await currentSeason()) ?? notFound();
@@ -40,6 +44,7 @@ export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`)
 export const getFighter = (fighter: string) => need<Fighter>(`/v1/fighters/${id(fighter)}`);
 export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
 export const getItems = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/items`);
+export const getStages = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/stages`);
 
 export const getLeagues = (season: string) => need<LeagueListing[]>(`/v1/leagues?season=${id(season)}`);
 export const getLeague = (league: string) => need<League>(`/v1/leagues/${id(league)}`);
@@ -51,6 +56,14 @@ export const getFantasyTeam = (team: string) => need<FantasyTeam>(`/v1/fantasy-t
 /** For admins only. */
 export const getEditor = (season: string) => need<Editor>(`/admin/seasons/${id(season)}/editor`);
 export const getChanges = (season: string) => need<LeagueChange[]>(`/admin/seasons/${id(season)}/changes`);
+
+export const getTools = (season: string) => need<Tools>(`/admin/seasons/${id(season)}/tools`);
+export const getTest = (season: string) => need<TestView>(`/admin/seasons/${id(season)}/test`);
+export const getAdminLeagues = (season: string) => need<AdminLeagueRow[]>(`/admin/seasons/${id(season)}/leagues`);
+export const getLeagueEditor = (league: string, week?: number) => need<LeagueEditor>(`/admin/leagues/${id(league)}${week ? `?week=${week}` : ''}`);
+export const findUsers = (q: string) => need<{ users: UserRow[]; changes: SiteChange[] }>(`/admin/users?q=${id(q)}`);
+
+export const getAnnouncement = async () => ((await get('/v1/announcement')) as { announcement: { text: string; until: string | null } | null } | null)?.announcement ?? null;
 
 /** The signed-in user, or why there isn't one. */
 export const getMe = cache(async (): Promise<Me | 'signed-out' | 'unverified' | 'suspended'> => {
@@ -83,7 +96,7 @@ export const getItemBoard = (team: string) => need<ItemBoard>(`/v1/cpu-teams/${i
 const REFUSED: Record<string, string> = {
   window_closed: 'Voting has closed for this week.', already_proposed: 'This exchange is already on the ballot.',
   invalid_item_pair: 'Choose one of your items and one from another team or waivers.',
-  invalid_item_roster: 'Both teams need two items before trading.', not_a_shareholder: 'You have no voting shares for this team this week.',
+  not_a_shareholder: 'You have no voting shares for this team this week.',
   bad_handle: 'Handles use 3 to 20 letters, numbers or underscores.', handle_taken: 'That handle is taken.',
   bad_display_name: 'Display names use 1 to 40 characters.', sign_in_required: 'Sign in first.', session_expired: 'Your session has ended. Sign in again.',
   email_not_verified: 'Verify your email address first.', account_suspended: 'This account is suspended.',

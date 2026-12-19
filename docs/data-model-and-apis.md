@@ -884,7 +884,7 @@ Machine-authenticated with each runner’s API token. The runner pulls work; the
 
 ### Admin API
 
-Restricted to admins; every write lands in the audit log. Steps B.18 and B.19 in the implementation plan add routes for results, scoring and fantasy leagues.
+Restricted to admins; every write lands in the audit log.
 
 | Method and path | Purpose |
 | --- | --- |
@@ -900,11 +900,25 @@ Restricted to admins; every write lands in the audit log. Steps B.18 and B.19 in
 | `PATCH /admin/cpu-teams/{id}` | Name, short name, color, logo, division, home stages, items |
 | `PATCH /admin/seasons/{id}/rules` | Stocks, timer, team attack, items, handicaps, best of, chemistry |
 | `POST /admin/seasons/{id}/sets`, `PATCH /admin/sets/{id}` | Add a match, or change its time or teams |
+| `PATCH /admin/sets/{id}` with `overrides` | Rules for one match: stocks, timer, team attack, items, length, stage for each game |
 | `POST /admin/sets/{id}/void`, `/replay`, `/relock` | Cancel or replay a match, or lock it again with the latest settings |
 | `GET /admin/seasons/{id}/changes`, `POST /admin/changes/{id}/undo` | Who changed what, and undo |
-| `PATCH /admin/stat-lines/{gameId}/{fighterId}` | Manual stat correction, then rescore |
-| `POST /admin/scoring-rulesets` | New scoring version |
-| `POST /admin/users/{id}/suspend` | Moderation |
+| `PATCH /admin/sets/{id}/result` | Correct game winners, stats or the score, or give a result to a match nobody played. Recalculates everything after it |
+| `PATCH /admin/seasons/{id}/scoring` | Points for each stat, from now on or for the whole season |
+| `GET /admin/seasons/{id}/tools` | Settings with their limits, calendar, divisions, chemistry, partners, points, presets |
+| `PATCH /admin/seasons/{id}/settings`, `/calendar`, `/teams` | Season settings, weeks and match times, or every team in one save |
+| `PUT /admin/seasons/{id}/divisions` | Conferences, divisions and which teams are in them |
+| `POST /admin/seasons/{id}/levels` | Reroll or balance all levels |
+| `POST /admin/seasons/{id}/pause`, `/open`, `PATCH /admin/seasons/{id}` | Pause, show a new season to everyone, rename |
+| `POST /admin/seasons/new` | A season copied from another, a preset or the defaults. `test: true` makes a test season |
+| `POST /admin/seasons/{id}/presets`, `.../presets/{id}/load`, `DELETE /admin/presets/{id}` | Save, load and delete presets |
+| `GET /admin/seasons/{id}/test`, `POST .../test/jump`, `.../test/owners` | Test seasons: what is next, jump to it, fill leagues with test owners |
+| `GET /admin/seasons/{id}/leagues`, `GET`/`PATCH /admin/leagues/{id}` | Fantasy leagues and their settings |
+| `POST /admin/leagues/{id}/teams`, `PATCH`/`DELETE /admin/fantasy-teams/{id}` | Fantasy teams and owners |
+| `PUT /admin/leagues/{id}/rosters`, `PUT /admin/fantasy-teams/{id}/lineups/{week}` | Rosters and lineups, including final weeks |
+| `PATCH /admin/draft-picks/{id}`, `POST /admin/leagues/{id}/draft/pause`, `PATCH /admin/matchups/{id}` | Draft picks, pausing a draft, matchups |
+| `GET /admin/users`, `PATCH /admin/users/{id}` | Find people; names, suspension, admin role |
+| `PUT /admin/announcement`, `GET /v1/announcement` | The message at the top of the site |
 | `POST /admin/runners`, `POST /admin/sim-batches` | Register a runner, queue a simulation batch |
 
 ### Background jobs

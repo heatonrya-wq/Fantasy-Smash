@@ -1,9 +1,9 @@
 import { many, one, type Db } from '../db.js';
 
-// Compatible with the admin test-season clock when that optional column exists.
+// Test seasons advance separately from the wall clock.
 const eligible = `from vote_eligibility e join vote_windows w on w.id=e.window_id
   join cpu_teams t on t.id=w.cpu_team_id join seasons s on s.id=w.season_id
-  cross join lateral (select coalesce((to_jsonb(s)->>'test_now')::timestamptz,$2::timestamptz) as instant) clock
+  cross join lateral (select coalesce(s.test_now,$2::timestamptz) as instant) clock
   where e.user_id=$1 and e.shares>0`;
 const active = `${eligible} and w.status='open' and w.opens_at<=clock.instant and w.closes_at>clock.instant`;
 

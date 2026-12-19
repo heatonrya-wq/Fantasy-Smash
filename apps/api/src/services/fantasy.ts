@@ -3,25 +3,26 @@
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
-import { leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
+import { fantasyPlayoffWeeks, leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
 import { processWaivers, tradeVetoed } from '../domain/voting.js';
 import { currentWeek } from './season.js';
+import { setting, sizesFor } from './settings.js';
 
-function cleanName(v: unknown, code: string) {
+export function cleanName(v: unknown, code: string) {
   const name = typeof v === 'string' ? v.trim() : '';
   if (!name || name.length > 40) throw new HttpError(400, code, 'use 1 to 40 characters');
   return name;
 }
 
-function checkVisibility(v: unknown) {
+export function checkVisibility(v: unknown) {
   if (v !== 'public' && v !== 'private') throw new HttpError(400, 'bad_visibility');
 }
 
-function checkSize(n: unknown): asserts n is number {
+export function checkSize(n: unknown): asserts n is number {
   if (!Number.isInteger(n) || (n as number) < 2 || (n as number) > 12) throw new HttpError(400, 'bad_league_size', 'leagues have 2 to 12 teams');
 }
 
-async function checkDraftTime(db: Db, seasonId: string, draftAt: string) {
+export async function checkDraftTime(db: Db, seasonId: string, draftAt: string) {
   const { opens } = await one(db, 'select min(starts_at) opens from season_weeks where season_id = $1', [seasonId]);
   if (!(new Date(draftAt) < opens)) throw new HttpError(400, 'bad_draft_time', 'the draft must be scheduled before the season starts');
 }
@@ -34,14 +35,14 @@ export async function createLeague(db: Db, userId: string, input: {
   const name = cleanName(input.name, 'bad_name');
   checkVisibility(input.visibility);
   checkSize(input.maxTeams);
-  const d = leagueDefaults(input.maxTeams, season.regular_weeks);
+  const d = leagueDefaults(input.maxTeams, season.regular_weeks, sizesFor(season.config, input.maxTeams));
   if (input.draftAt) await checkDraftTime(db, input.seasonId, input.draftAt);
   if (input.draftType === 'auction') throw new HttpError(501, 'auction_not_built', 'auction drafts are a Tier 3 feature');
   const league = await one(db, `insert into leagues (season_id, name, visibility, invite_code, max_teams, roster_size, starters, draft_type, draft_at,
       trade_deadline_week, trade_veto, playoff_teams, regular_weeks, commissioner_id, status)
-    values ($1,$2,$3,$4,$5,$6,$7,'snake',$8,8,$9,$10,$11,$12,'forming') returning *`,
+    values ($1,$2,$3,$4,$5,$6,$7,'snake',$8,$13,$9,$10,$11,$12,'forming') returning *`,
     [input.seasonId, name, input.visibility, randomBytes(4).toString('hex'), input.maxTeams, d.rosterSize, d.starters, input.draftAt ?? null,
-      d.tradeVeto, d.playoffTeams, d.regularWeeks, userId]);
+      d.tradeVeto, d.playoffTeams, d.regularWeeks, userId, setting(season.config, 'fantasy.tradeDeadlineWeek')]);
   await joinLeague(db, userId, league.id, input.teamName);
   return league;
 }
@@ -57,7 +58,7 @@ export async function joinLeague(db: Db, userId: string, leagueId: string, teamN
 
 /** The commissioner changes settings before the draft. Roster, starter, veto and playoff rules follow the league size. */
 export async function updateLeague(db: Db, userId: string, leagueId: string, input: { name?: string; visibility?: string; maxTeams?: number; draftAt?: string | null }) {
-  const l = await one(db, 'select l.*, s.regular_weeks season_weeks from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
+  const l = await one(db, 'select l.*, s.regular_weeks season_weeks, s.config from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
   if (l.commissioner_id !== userId) throw new HttpError(403, 'commissioner_only');
   if (l.status !== 'forming') throw new HttpError(409, 'draft_started', 'settings are fixed once the draft starts');
   const unknown = Object.keys(input).filter(k => !['name', 'visibility', 'maxTeams', 'draftAt'].includes(k));
@@ -69,10 +70,14 @@ export async function updateLeague(db: Db, userId: string, leagueId: string, inp
   const { n } = await one(db, 'select count(*)::int n from fantasy_teams where league_id = $1', [leagueId]);
   if (maxTeams < n) throw new HttpError(409, 'too_many_teams', `${n} teams have already joined`);
   if (input.draftAt) await checkDraftTime(db, l.season_id, input.draftAt);
-  const d = leagueDefaults(maxTeams, l.season_weeks);
-  return one(db, `update leagues set name = $2, visibility = $3, max_teams = $4, draft_at = $5, roster_size = $6, starters = $7, trade_veto = $8, playoff_teams = $9, regular_weeks = $10
-    where id = $1 returning *`, [leagueId, newName, visibility, maxTeams, draftAt || null, d.rosterSize, d.starters, d.tradeVeto, d.playoffTeams, d.regularWeeks]);
+  // Sizes an admin chose for this league stay until the number of teams changes.
+  const keep = l.custom_rules && maxTeams === l.max_teams;
+  const d = keep ? ownRules(l) : leagueDefaults(maxTeams, l.season_weeks, sizesFor(l.config, maxTeams));
+  return one(db, `update leagues set name = $2, visibility = $3, max_teams = $4, draft_at = $5, roster_size = $6, starters = $7, trade_veto = $8, playoff_teams = $9, regular_weeks = $10, custom_rules = $11
+    where id = $1 returning *`, [leagueId, newName, visibility, maxTeams, draftAt || null, d.rosterSize, d.starters, d.tradeVeto, d.playoffTeams, d.regularWeeks, keep]);
 }
+
+export const ownRules = (l: any) => ({ rosterSize: l.roster_size, starters: l.starters, tradeVeto: l.trade_veto, playoffTeams: l.playoff_teams, regularWeeks: l.season_weeks - fantasyPlayoffWeeks(l.playoff_teams) });
 
 /** Before the draft, owners can leave and the commissioner can remove anyone else. */
 export async function removeTeam(db: Db, userId: string, leagueId: string, teamId: string) {
@@ -95,20 +100,20 @@ export async function startDraft(db: Db, userId: string, leagueId: string, now: 
 }
 
 async function beginDraft(db: Db, leagueId: string, now: Date, rand = Math.random) {
-  const l = await one(db, 'select l.*, s.regular_weeks season_weeks from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
+  const l = await one(db, 'select l.*, s.regular_weeks season_weeks, s.config from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
   if (l.status !== 'forming') throw new HttpError(409, 'already_started');
   const teams = await many(db, 'select id from fantasy_teams where league_id = $1', [leagueId]);
   if (teams.length < 2) throw new HttpError(409, 'need_two_teams');
   const order = teams.map(t => t.id).sort(() => rand() - 0.5);
   for (const [i, t] of order.entries()) await db.query('update fantasy_teams set draft_slot = $2 where id = $1', [t, i + 1]);
   // A league can draft before it fills up, so its rules come from the teams that are actually in it.
-  const rules = leagueDefaults(order.length, l.season_weeks);
+  const rules = l.custom_rules && l.playoff_teams <= order.length ? ownRules(l) : leagueDefaults(order.length, l.season_weeks, sizesFor(l.config, order.length));
   const picks = snakeOrder(order.length, rules.rosterSize);
   for (const [i, idx] of picks.entries()) {
     await db.query('insert into draft_picks (league_id, round, pick_number, fantasy_team_id) values ($1,$2,$3,$4)',
       [leagueId, Math.floor(i / order.length) + 1, i + 1, order[idx]]);
   }
-  await db.query(`insert into drafts (league_id, status, current_pick, started_at) values ($1,'live',1,$2)`, [leagueId, now]);
+  await db.query(`insert into drafts (league_id, status, current_pick, started_at, pick_seconds) values ($1,'live',1,$2,$3)`, [leagueId, now, setting(l.config, 'fantasy.pickSeconds')]);
   await db.query('update drafts set pick_deadline = started_at + make_interval(secs => pick_seconds) where league_id = $1', [leagueId]);
   await db.query(`update leagues set status = 'drafting', max_teams = $2, roster_size = $3, starters = $4, trade_veto = $5, playoff_teams = $6, regular_weeks = $7 where id = $1`,
     [leagueId, order.length, rules.rosterSize, rules.starters, rules.tradeVeto, rules.playoffTeams, rules.regularWeeks]);
@@ -116,14 +121,15 @@ async function beginDraft(db: Db, leagueId: string, now: Date, rand = Math.rando
 }
 
 /** Start drafts whose time has come and pick for owners whose time ran out. Runs every couple of seconds. */
-export async function tickDrafts(pool: pg.Pool, now: Date, log: (m: string) => void = () => {}) {
+export async function tickDrafts(pool: pg.Pool, now: Date, log: (m: string) => void = () => {}, only: string | null = null) {
+  const mine = '(case when $2::uuid is null then s.test_now is null else s.id = $2::uuid end)';
   // A league with fewer than two teams waits for a second one to join.
-  const due = await many(pool, `select l.id from leagues l join seasons s on s.id = l.season_id where l.status = 'forming' and l.draft_at <= $1
-    and s.phase in ('setup','drafting') and (select count(*) from fantasy_teams t where t.league_id = l.id) >= 2`, [now]);
+  const due = await many(pool, `select l.id from leagues l join seasons s on s.id = l.season_id where l.status = 'forming' and l.draft_at <= $1 and s.paused_at is null and ${mine}
+    and s.phase in ('setup','drafting') and (select count(*) from fantasy_teams t where t.league_id = l.id) >= 2`, [now, only]);
   for (const l of due) {
     await tx(pool, c => beginDraft(c, l.id, now)).then(() => log(`draft started in league ${l.id}`), e => log(`draft ${l.id}: ${e.message}`));
   }
-  for (const d of await many(pool, `select league_id from drafts where status = 'live' and pick_deadline <= $1`, [now])) {
+  for (const d of await many(pool, `select d.league_id from drafts d join leagues l on l.id = d.league_id join seasons s on s.id = l.season_id where d.status = 'live' and d.pick_deadline <= $1 and s.paused_at is null and ${mine}`, [now, only])) {
     await tx(pool, async c => {
       // The owner, or another worker, may have picked since the query above.
       const live = await maybe(c, `select 1 from drafts where league_id = $1 and status = 'live' and pick_deadline <= $2 for update`, [d.league_id, now]);
@@ -163,8 +169,8 @@ export async function setDraftQueue(db: Db, userId: string, teamId: string, figh
   return { fighterIds };
 }
 
-async function freeAgents(db: Db, leagueId: string) {
-  return many(db, `select f.id, f.level, c.name from fighters f join characters c on c.id = f.character_id join leagues l on l.season_id = f.season_id
+export async function freeAgents(db: Db, leagueId: string) {
+  return many(db, `select f.id, f.level, coalesce(f.nickname, c.name) name from fighters f join characters c on c.id = f.character_id join leagues l on l.season_id = f.season_id
     where l.id = $1 and f.id not in (select fighter_id from roster_entries where league_id = $1 and released_at is null)
     order by f.level desc, c.name`, [leagueId]);
 }
@@ -222,7 +228,7 @@ export async function lockedFighters(db: Db, seasonId: string, week: number, now
 }
 
 export async function roster(db: Db, teamId: string) {
-  return many(db, `select r.fighter_id, f.level, c.name, r.acquired_via from roster_entries r join fighters f on f.id = r.fighter_id
+  return many(db, `select r.fighter_id, f.level, coalesce(f.nickname, c.name) name, r.acquired_via from roster_entries r join fighters f on f.id = r.fighter_id
     join characters c on c.id = f.character_id where r.fantasy_team_id = $1 and r.released_at is null order by f.level desc, c.name`, [teamId]);
 }
 
@@ -241,9 +247,11 @@ export async function lineup(db: Db, teamId: string, week: number) {
   return { starters: starters.slice(0, t.starters), bench: ros.map(r => r.fighter_id).filter(f => !starters.slice(0, t.starters).includes(f)) };
 }
 
-export async function setLineup(db: Db, userId: string, teamId: string, week: number, starters: string[], now: Date) {
+/** `byAdmin` can set anyone's lineup, also after fighters have played. */
+export async function setLineup(db: Db, userId: string | null, teamId: string, week: number, starters: string[], now: Date, byAdmin = false) {
   const t = await one(db, `select t.*, l.starters, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.id = $1`, [teamId]);
-  if (t.user_id !== userId) throw new HttpError(403, 'not_your_team');
+  if (!byAdmin && t.user_id !== userId) throw new HttpError(403, 'not_your_team');
+  if (!Array.isArray(starters)) throw new HttpError(400, 'wrong_starter_count');
   if (new Set(starters).size !== t.starters || starters.length !== t.starters) throw new HttpError(400, 'wrong_starter_count', `start exactly ${t.starters}`);
   const ros = (await roster(db, teamId)).map(r => r.fighter_id);
   if (!starters.every(s => ros.includes(s))) throw new HttpError(400, 'not_on_roster');
@@ -251,7 +259,7 @@ export async function setLineup(db: Db, userId: string, teamId: string, week: nu
   const locked = await lockedFighters(db, t.season_id, week, now);
   for (const f of ros) {
     const was = current.starters.includes(f), will = starters.includes(f);
-    if (was !== will && locked.has(f)) throw new HttpError(409, 'fighter_locked', `${f} has already played this week`);
+    if (!byAdmin && was !== will && locked.has(f)) throw new HttpError(409, 'fighter_locked', `${f} has already played this week`);
   }
   await db.query('delete from lineup_slots where fantasy_team_id = $1 and week_number = $2', [teamId, week]);
   for (const f of ros) await db.query('insert into lineup_slots values ($1,$2,$3,$4)', [teamId, week, f, starters.includes(f) ? 'starter' : 'bench']);
@@ -277,6 +285,11 @@ export async function finalizeLeagueWeek(db: Db, leagueId: string, week: number)
     for (const f of lu.starters) await db.query(`insert into lineup_slots values ($1,$2,$3,'starter')`, [t.id, week, f]);
     for (const f of lu.bench) await db.query(`insert into lineup_slots values ($1,$2,$3,'bench')`, [t.id, week, f]);
   }
+  await scoreLeagueWeek(db, leagueId, week);
+}
+
+/** Scores a week's matchups from its saved lineups and updates the standings. Can run again after a correction. */
+export async function scoreLeagueWeek(db: Db, leagueId: string, week: number) {
   const ms = await many(db, 'select * from fantasy_matchups where league_id = $1 and week_number = $2', [leagueId, week]);
   for (const m of ms) {
     const h = (await teamWeekPoints(db, m.home_team_id, week)).total, a = (await teamWeekPoints(db, m.away_team_id, week)).total;
@@ -298,7 +311,7 @@ export async function fantasyStandingsRows(db: Db, leagueId: string, throughWeek
   return rankFantasy([...rec.values()]) as Array<{ id: string; wins: number; losses: number; ties: number; pointsFor: number; pointsAgainst: number }>;
 }
 
-async function snapshotFantasyStandings(db: Db, leagueId: string, week: number) {
+export async function snapshotFantasyStandings(db: Db, leagueId: string, week: number) {
   const rows = await fantasyStandingsRows(db, leagueId, week);
   await db.query('delete from fantasy_standings where league_id = $1 and week_number = $2', [leagueId, week]);
   for (const [i, r] of rows.entries()) {
@@ -307,27 +320,33 @@ async function snapshotFantasyStandings(db: Db, leagueId: string, week: number) 
   }
 }
 
-/** Create the fantasy playoff matchups for the week after the regular season (and the final after semis). */
-export async function scheduleFantasyPlayoffs(db: Db, leagueId: string, finishedWeek: number) {
-  const l = await one(db, 'select * from leagues where id = $1', [leagueId]);
+/** The fantasy playoff pairs for the week after `finishedWeek`, best seed first. */
+export async function fantasyPlayoffPairs(db: Db, l: any, finishedWeek: number): Promise<Array<[string, string]>> {
+  const leagueId = l.id;
   if (l.playoff_teams === 0) return [];
   const plan = fantasyPlayoffPlan(l.playoff_teams, l.regular_weeks + 1);
   const step = plan.find(p => p.week === finishedWeek + 1);
   if (!step) return [];
   const seeds = (await fantasyStandingsRows(db, leagueId, l.regular_weeks)).slice(0, l.playoff_teams).map(r => r.id);
-  const created = [];
+  const created: Array<[string, string]> = [];
   if (step.round === 'semifinal' || (step.round === 'final' && l.playoff_teams === 2)) {
-    for (const [a, b] of step.pairs) created.push([seeds[a - 1], seeds[b - 1]]);
+    for (const [a, b] of step.pairs) created.push([seeds[a - 1]!, seeds[b - 1]!]);
   } else {
     const semis = await many(db, `select * from fantasy_matchups where league_id = $1 and kind = 'playoff' and week_number = $2`, [leagueId, finishedWeek]);
     const winners = semis.map(s => s.winner_id ?? (s.home_points >= s.away_points ? s.home_team_id : s.away_team_id));
-    if (l.playoff_teams === 3) created.push([seeds[0], winners[0]]);
+    if (l.playoff_teams === 3) created.push([seeds[0]!, winners[0]]);
     else created.push(winners.sort((x, y) => seeds.indexOf(x) - seeds.indexOf(y)) as [string, string]);
   }
+  return created;
+}
+
+/** Create the fantasy playoff matchups for the week after the regular season (and the final after semis). */
+export async function scheduleFantasyPlayoffs(db: Db, leagueId: string, finishedWeek: number) {
+  const l = await one(db, 'select * from leagues where id = $1', [leagueId]), created = await fantasyPlayoffPairs(db, l, finishedWeek);
   for (const [h, a] of created) {
-    await db.query(`insert into fantasy_matchups (league_id, week_number, kind, home_team_id, away_team_id) values ($1,$2,'playoff',$3,$4)`, [leagueId, step.week, h, a]);
+    await db.query(`insert into fantasy_matchups (league_id, week_number, kind, home_team_id, away_team_id) values ($1,$2,'playoff',$3,$4)`, [leagueId, finishedWeek + 1, h, a]);
   }
-  if (finishedWeek === l.regular_weeks) await db.query(`update leagues set status = 'playoffs' where id = $1`, [leagueId]);
+  if (created.length && finishedWeek === l.regular_weeks) await db.query(`update leagues set status = 'playoffs' where id = $1`, [leagueId]);
   return created;
 }
 
@@ -345,7 +364,9 @@ export async function claimWaiver(db: Db, userId: string, teamId: string, add: s
 
 export async function runWaivers(db: Db, leagueId: string, now: Date) {
   const l = await one(db, 'select * from leagues where id = $1', [leagueId]);
-  const teams = await many(db, 'select id from fantasy_teams where league_id = $1 order by waiver_priority', [leagueId]);
+  const { config } = await one(db, 'select config from seasons where id = $1', [l.season_id]);
+  let teams: Array<{ id: string }> = await many(db, 'select id from fantasy_teams where league_id = $1 order by waiver_priority', [leagueId]);
+  if (setting(config, 'fantasy.waiverOrder') === 'standings') teams = (await fantasyStandingsRows(db, leagueId, l.regular_weeks)).reverse();
   const claims = await many(db, `select * from waiver_claims where league_id = $1 and status = 'pending' order by created_at`, [leagueId]);
   if (!claims.length) return { processed: 0 };
   const rosters = new Map<string, Set<string>>();
@@ -384,8 +405,8 @@ export async function proposeTrade(db: Db, userId: string, input: { fromTeamId: 
 }
 
 export async function respondTrade(db: Db, userId: string, tradeId: string, accept: boolean, now: Date) {
-  const t = await one(db, `select o.*, c.user_id counter_user, p.user_id proposer_user, l.trade_veto, l.trade_deadline_week, l.season_id from owner_trades o
-    join fantasy_teams c on c.id = o.counterparty_id join fantasy_teams p on p.id = o.proposer_id join leagues l on l.id = o.league_id where o.id = $1`, [tradeId]);
+  const t = await one(db, `select o.*, c.user_id counter_user, p.user_id proposer_user, l.trade_veto, l.trade_deadline_week, l.season_id, s.config from owner_trades o
+    join fantasy_teams c on c.id = o.counterparty_id join fantasy_teams p on p.id = o.proposer_id join leagues l on l.id = o.league_id join seasons s on s.id = l.season_id where o.id = $1`, [tradeId]);
   if (t.status !== 'proposed') throw new HttpError(409, 'not_pending');
   if (!accept && t.proposer_user === userId) {
     await db.query(`update owner_trades set status = 'cancelled' where id = $1`, [tradeId]);
@@ -394,9 +415,10 @@ export async function respondTrade(db: Db, userId: string, tradeId: string, acce
   if (t.counter_user !== userId) throw new HttpError(403, 'not_your_trade');
   if (!accept) { await db.query(`update owner_trades set status = 'rejected' where id = $1`, [tradeId]); return { status: 'rejected' }; }
   if ((await currentWeek(db, t.season_id, now)).week_number > t.trade_deadline_week) throw new HttpError(409, 'trade_deadline_passed');
-  const deadline = t.trade_veto ? new Date(now.getTime() + 24 * 3600 * 1000) : now;
+  const vetoHours = t.trade_veto ? setting(t.config, 'fantasy.vetoHours') : 0;
+  const deadline = new Date(now.getTime() + vetoHours * 3600 * 1000);
   await db.query(`update owner_trades set status = 'accepted', accepted_at = $2, veto_deadline = $3 where id = $1`, [tradeId, now, deadline]);
-  if (!t.trade_veto) return completeTrade(db, tradeId, now);
+  if (!vetoHours) return completeTrade(db, tradeId, now);
   return { status: 'accepted', vetoDeadline: deadline };
 }
 

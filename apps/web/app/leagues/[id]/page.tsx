@@ -4,7 +4,7 @@ import { DraftRoom } from '../../../components/draft-room';
 import { Invite, JoinLeagueForm, LeagueSettings, RemoveTeam, StartDraft } from '../../../components/league-forms';
 import { LiveDraft } from '../../../components/live-draft';
 import { FighterLink, PageHead, Section } from '../../../components/ui';
-import { getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getStandings, viewer } from '../../../lib/api';
+import { currentSeason, getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getStandings, viewer } from '../../../lib/api';
 import { etDay, etTime, LEAGUE_STATUS, pts } from '../../../lib/format';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ week?: string | string[] }> };
@@ -16,7 +16,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
   const weeks = Array.from({ length: l.regular_weeks + playoffWeeks }, (_, i) => i + 1);
   const asked = Number((await searchParams).week);
   const week = weeks.includes(asked) ? asked : Math.min(l.currentWeek, weeks.length);
-  const [matchups, draft, fighters, me] = await Promise.all([getMatchups(l.id, week), getDraft(l.id), getFighters(l.season_id), viewer()]);
+  const [matchups, draft, fighters, me, season] = await Promise.all([getMatchups(l.id, week), getDraft(l.id), getFighters(l.season_id), viewer(), currentSeason()]);
   const mine = me?.teams.find(t => t.league_id === l.id);
   const commissioner = me?.id === l.commissioner_id;
   const forming = l.status === 'forming';
@@ -55,7 +55,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
       {forming && me && !mine && l.teams.length < l.max_teams && <JoinLeagueForm leagueId={l.id} />}
       {draft && onClock && (
         <LiveDraft pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
-          owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} />
+          owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} stopped={!!season?.test_now && season.id === l.season_id} />
       )}
       {!forming && room}
       {!drafted && board}

@@ -95,7 +95,11 @@ They show public leagues only: standings, weekly matchups, the draft board and e
 
 ## Admin pages
 
-`/admin` edits fighters, teams, game rules and the schedule, and shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
+`/admin` edits everything about the league: fighters, teams, rules, votes, points, schedule, results, the season’s calendar and divisions, fantasy leagues, people and the announcement. It also shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Teams can have any number of items and one or more home stages. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
+
+Most season settings come from one list, `apps/api/src/services/settings.ts`. Adding a setting there makes the API check it and the page show it.
+
+**Test mode** (`/admin/test`) makes a test season with its own clock and jumps it from event to event with made-up results. Only admins see test seasons. "Show this season on the site" sets a cookie that makes every page use that season, for that admin only.
 
 ## API gaps
 

@@ -318,7 +318,7 @@ Signed-in admins get an Admin link to `/admin`, with fighters, teams, game rules
 
 - Every edit and every settings lock take turns, so a match can't lock halfway through an edit. Rules and characters are now copied when settings lock, like levels and items already were.
 - Team changes are swaps, because each team has two fighters. Characters also swap, and only until either fighter has played; after that, past results would show the wrong character.
-- Taking another team's item gives that team the replaced one. Teams keep four home stages and two items.
+- Teams can have any number of items, including none, and one or more home stages. Ryan asked for this on December 19, 2026; new seasons still start with two items and four stages. A team that loses an item gets one that was given up, if there is one.
 - Handicaps go in quarter steps, matching the 0.25 home boost.
 - Cancelling a match refunds its open predictions. Replaying keeps the old games on record but stops counting them.
 - History shows who changed what, with old and new values. Undo goes through the same checks and is refused if the value changed again later.
@@ -332,6 +332,31 @@ Checks:
 Limits: predictions already settled on a match that is later cancelled or replayed are not reversed. Weeks that are final can't be edited until B.18. The live site plays no matches until B.20.
 
 Pushed to the live staging site on December 19, 2026 with Ryan's approval. Both deploys are live; signed out, the six main pages return 200, admin pages go to sign-in and the admin API returns 403. Not yet checked there with a real admin account.
+
+## Admin tools, corrections, fantasy editing and test mode, December 19, 2026
+
+Ryan picked these from a list of 36 ideas and asked for every tool whose feature already exists, with the rest on the roadmap. He also asked for a way to jump the clock to the next event, to try a whole season alone. They are steps B.18, B.19, B.21 and B.22.
+
+Decisions:
+
+- **Test seasons are separate.** They keep their own clock in `seasons.test_now`, only admins see them, and the Melee runner never gets their matches. A real season can't be jumped.
+- **New seasons stay hidden** until an admin opens them to everyone.
+- **Settings that decide what already happened lock:** the calendar once a match has locked, divisions and wildcards once the playoffs start.
+- **Corrections recalculate everything after them,** including final weeks, seeds and later rounds. A winner can't change once the next round was played with the old one.
+- **Points belong to a version.** Changing them in one season ties every other season to the version it was using.
+- **Home stages stay with the team** when a fighter leaves, and belong to nobody until an admin says whose they are. The design spec still lists this as an open question.
+- **Waiting for the runner (B.23):** costumes in the game, and letting Zelda and Sheik transform. **Voting pages** are B.24; the settings for votes work now.
+- **How we work:** every feature gets its own branch and conflicts are resolved when merging, so agents no longer avoid each other's files.
+
+Checks:
+
+- The whole API suite passed on the code merged with main: accounts, admin editor (4), admin tools (6), rules and schedule logic (16), draft, fixes, league settings, plan, league rules, runner, test season and a full real season (6 minutes). 3 parser tests passed. The 8 parser tests and 1 replay test that need fetched replay files were skipped; this work doesn't touch the parser.
+- The test season suite runs a season from draft to champion, then checks corrected results, playoff seeds and fantasy scores against separate counts, undoes them, and checks that the real season didn't change.
+- In a browser, on a production build: every admin section saves and is refused to visitors and other accounts; visitors can't see a test season; the draft clock, league, lineup, a refused and a saved result correction, history, the champion and the way back to the real season all work. Jumping from week 1 to the end of the season took 31 to 36 seconds.
+- At 360 and 390 pixels wide no admin page is wider than the screen. The item editor on Teams was, and was fixed.
+- Item votes (2.8) were merged in and now work for teams with any number of items, and follow a test season's own clock. Both are tested.
+- Found and fixed along the way: fighters in a match had no fixed order, so an edited one jumped down the list.
+- Not checked yet: a real match played with edited settings. That belongs to B.17, which stays open.
 
 ## Runner service, results and crash recovery (B.1, B.3, B.5), December 19, 2026
 

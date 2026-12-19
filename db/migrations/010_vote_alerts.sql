@@ -33,7 +33,9 @@ begin
     returning id,user_id
   )
   insert into vote_push_queue(subscription_id,notification_id,window_id)
-  select s.id,a.id,new.window_id from alerts a join vote_push_subscriptions s on s.user_id=a.user_id;
+  select s.id,a.id,new.window_id from alerts a join vote_push_subscriptions s on s.user_id=a.user_id
+  join vote_windows w on w.id=new.window_id join seasons se on se.id=w.season_id
+  where se.test_now is null;
   return new;
 end $$;
 create trigger vote_question_alert after insert on vote_questions

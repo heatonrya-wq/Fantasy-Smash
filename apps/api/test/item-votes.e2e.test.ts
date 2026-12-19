@@ -31,6 +31,9 @@ test('shareholders exchange items in weekly windows and preserve history', async
       const u = await one(pool, 'insert into users(auth_subject,handle,display_name,email_verified) values($1,$1,$1,true) returning id',[handle]);
       await pool.query('insert into vote_eligibility values($1,$2,$3)',[ws.find(w => w.cpu_team_id === team).id,u.id,weight]);
     }
+    // An admin can give a team a different number of items. One for one exchanges still work, and the number stays.
+    const spare = (await request(path(a))).items.filter((i: any) => !i.owner).at(-1);
+    await pool.query('insert into item_ownerships (season_id,item_id,cpu_team_id,from_week) values ($1,$2,$3,1)', [s.id, spare.id, b]);
     const { items } = await request(path(a));
     const ids = (team: string|null) => items.filter((i: any) => i.owner === team).map((i: any) => i.id);
     const [x,y] = ids(a), [z,w] = ids(b), [free] = ids(null);
@@ -83,8 +86,8 @@ test('shareholders exchange items in weekly windows and preserve history', async
     assert.equal(owner(ids(c)[1]),c);
     assert.equal(owner(ids(d)[1]),d);
     assert.equal(owner(ids(null)[1]),undefined);
-    assert.equal(after.length,26);
-    for (const win of ws) assert.equal(after.filter(i=>i.cpu_team_id===win.cpu_team_id).length,2);
+    assert.equal(after.length,27);
+    for (const win of ws) assert.equal(after.filter(i=>i.cpu_team_id===win.cpu_team_id).length,win.cpu_team_id===b?3:2);
     assert.deepEqual((await request(path(c),'carol')).history.map((h:any)=>h.outcome).sort(),['rejected','roster changed']);
   } finally {
     await app.close();

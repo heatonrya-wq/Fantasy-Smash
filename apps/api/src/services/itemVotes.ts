@@ -36,6 +36,7 @@ export async function itemBoard(db: Db, team: string, user: string, now: Date) {
     shares: w?.shares ?? 0, closes: w?.closes_at ?? null, questions, history };
 }
 
+// Exchanges are one for one, so teams keep whatever number of items an admin gave them.
 // Each side votes from its own perspective. Never trust a client-supplied owner.
 export async function proposeItems(db: Db, team: string, user: string, give: string, get: string, now: Date) {
   const ws = await windows(db, team, user, now, true);
@@ -47,8 +48,6 @@ export async function proposeItems(db: Db, team: string, user: string, give: str
   if (!from || from.owner !== team || !to || to.owner === team) throw new HttpError(400, 'invalid_item_pair');
   const b = ws.find(x => x.team === to.owner);
   if (to.owner && !b) throw new HttpError(409, 'window_closed');
-  if ([team, to.owner].some(id => id && items.filter(i => i.owner === id).length !== 2))
-    throw new HttpError(409, 'invalid_item_roster');
   if (await maybe(db, `select id from vote_questions where type='item_roster' and window_id=$1
       and params->>'give'=$2 and params->>'get'=$3`, [a.id, give, get]))
     throw new HttpError(409, 'already_proposed');
@@ -93,8 +92,7 @@ export async function resolveItems(db: Db, season: string, week: number, questio
     const team = q.cpu_team_id;
     const source = owned.find(i => i.item_id === p.give), target = owned.find(i => i.item_id === p.get);
     const current = source?.id === p.source && source.cpu_team_id === team && source.from_week <= week &&
-      (p.other ? target?.id === p.target && target.cpu_team_id === p.other && target.from_week <= week : !target) &&
-      [team, p.other].every(id => !id || owned.filter(i => i.cpu_team_id === id).length === 2);
+      (p.other ? target?.id === p.target && target.cpu_team_id === p.other && target.from_week <= week : !target);
     let outcome = 'rejected';
     if (approvals(q) && (!p.other || (other?.cpu_team_id === p.other && approvals(other)))) {
       if (!current) outcome = 'roster changed';

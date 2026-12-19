@@ -37,7 +37,7 @@ export async function claim(db: Db, runner: any, now: Date) {
   let job = await maybe(db, `select * from runner_jobs where runner_id = $1 and status in ('claimed','running') order by claimed_at limit 1`, [runner.id]);
   if (!job) {
     job = await maybe(db, `update runner_jobs set runner_id = $1, status = 'claimed', claimed_at = $2, heartbeat_at = $2, attempts = attempts + 1
-      where id = (select j.id from runner_jobs j left join sets s on s.id = j.set_id where j.status = 'queued'
+      where id = (select j.id from runner_jobs j left join sets s on s.id = j.set_id left join seasons se on se.id = s.season_id where j.status = 'queued' and se.paused_at is null and se.test_now is null
         order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now]);
   }
   if (!job) return { kind: 'idle' as const };

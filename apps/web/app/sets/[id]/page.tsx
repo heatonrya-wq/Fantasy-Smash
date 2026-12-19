@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
-import { currentSeason, getFighters, getItems, getSet, getStandings, getTeam, isMock } from '../../../lib/api';
+import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
 import { clock, etDay, etTime, played, pts, setLabel, statusLabel } from '../../../lib/format';
 import type { StockEvent } from '../../../lib/types';
 
@@ -25,6 +25,7 @@ export default async function SetPage({ params }: Props) {
   const name = (id: string | null) => (id && byId.get(id)?.name) || 'Unknown';
   const color = (id: string) => teams.get(homeIds.includes(id) ? s.home_team_id : s.away_team_id)?.colors.primary;
   const items = s.settings && season ? (await getItems(season.game_id)).filter(i => s.settings!.item_ids.includes(i.id)) : home.items;
+  const fixed = Object.entries(s.overrides.stages ?? {}), stages = fixed.length && season ? await getStages(season.game_id) : [];
   const done = s.status === 'complete';
 
   const side = (id: string, label: string, ids: string[]) => (
@@ -59,7 +60,7 @@ export default async function SetPage({ params }: Props) {
         <div className="grid">
           {s.odds && <div className="card"><small className="label">Estimated win chance</small>
             <p>{away.name} <b>{Math.round(s.odds.away * 100)}%</b></p><p>{home.name} <b>{Math.round(s.odds.home * 100)}%</b></p></div>}
-          <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b>{x.name}</b></p>)}
+          <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b>{x.name}</b></p>)}{fixed.map(([n, id]) => <p key={n}>Game {n}: <b>{stages.find(x => x.id === id)?.name}</b></p>)}
             {s.kind === 'playoff' && <p className="muted">{away.name} hosts games 2 and 4.</p>}</div>
           <div className="card"><small className="label">Items</small>{items.map(i => <p key={i.id}><b>{i.name}</b></p>)}</div>
         </div></>)}

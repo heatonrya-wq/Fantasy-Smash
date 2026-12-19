@@ -13,11 +13,10 @@ const ROSTER: Record<number, [number, number]> = {
   7: [3, 2], 8: [3, 2], 9: [2, 2], 10: [2, 2], 11: [2, 2], 12: [2, 2],
 };
 
-export function leagueDefaults(teams: number, seasonRegularWeeks = 12): LeagueDefaults {
+export function leagueDefaults(teams: number, seasonRegularWeeks = 12, sizes?: Pick<LeagueDefaults, 'rosterSize' | 'starters' | 'playoffTeams'>): LeagueDefaults {
   if (!Number.isInteger(teams) || teams < 2 || teams > 12) throw new Error('leagues have 2 to 12 teams');
-  const [rosterSize, starters] = ROSTER[teams];
-  const playoffTeams = teams <= 3 ? 0 : teams <= 6 ? 2 : teams <= 9 ? 3 : 4;
-  const playoffWeeks = playoffTeams === 0 ? 0 : playoffTeams === 2 ? 1 : 2;
+  const [rosterSize, starters, playoffTeams] = sizes ? [sizes.rosterSize, sizes.starters, sizes.playoffTeams] : [...ROSTER[teams], teams <= 3 ? 0 : teams <= 6 ? 2 : teams <= 9 ? 3 : 4];
+  const playoffWeeks = fantasyPlayoffWeeks(playoffTeams);
   return { rosterSize, starters, playoffTeams, tradeVeto: teams > 3, regularWeeks: seasonRegularWeeks - playoffWeeks };
 }
 
@@ -48,6 +47,8 @@ export function roundRobin<T>(ids: T[], weeks: number): Array<Array<[T, T]>> {
   }
   return Array.from({ length: weeks }, (_, w) => rounds[w % rounds.length]);
 }
+
+export const fantasyPlayoffWeeks = (playoffTeams: number) => (playoffTeams === 0 ? 0 : playoffTeams === 2 ? 1 : 2);
 
 export interface FantasyRecord { id: string; wins: number; losses: number; ties: number; pointsFor: number }
 
