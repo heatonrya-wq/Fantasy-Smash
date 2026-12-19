@@ -1,5 +1,6 @@
 // Season setup: create season and weeks, roll levels, form teams, assign pools and items, import the schedule.
 
+import { homeStages } from '../seed/catalog.js';
 import type pg from 'pg';
 import { HttpError, many, one, type Db } from '../db.js';
 import { rng } from '../domain/odds.js';
@@ -84,7 +85,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   const fighters = [];
   for (const c of shuffle(chars)) {
     const level = lo + Math.floor(rand() * (hi - lo + 1));
-    fighters.push(await one(db, 'insert into fighters (season_id, character_id, level) values ($1,$2,$3) returning *', [seasonId, c.id, level]));
+    fighters.push({ ...await one(db, 'insert into fighters (season_id, character_id, level) values ($1,$2,$3) returning *', [seasonId, c.id, level]), slug: c.slug });
   }
 
   const confIds = new Map<string, string>();
@@ -101,7 +102,8 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   const divOfIdx = new Map<number, string>();
   for (const [k, idxs] of Object.entries(schedule.divisions)) for (const i of idxs) divOfIdx.set(i, k);
 
-  const stages = shuffle(await many(db, 'select id from stages where game_id = $1', [season.game_id]));
+  const stages = shuffle(await many(db, 'select id, slug from stages where game_id = $1', [season.game_id]));
+  const stageBySlug = new Map(stages.map(s => [s.slug, s.id]));
   const items = shuffle(catalogItems);
   const slotsNeeded = teamCount * 4;
   const stageSlots = [...stages, ...shuffle(stages)].slice(0, slotsNeeded);
@@ -117,9 +119,11 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
     for (const f of pair) {
       await db.query(`insert into cpu_team_memberships (cpu_team_id, fighter_id, from_week, joined_via) values ($1,$2,1,'initial')`, [t.id, f.id]);
     }
+    // Melee's home stages follow each fighter's theme. Games without themes get random ones.
+    const themed = season.game_id === 'melee' ? homeStages(pair[0].slug, pair[1].slug).flat().map(slug => stageBySlug.get(slug)) : null;
     for (let k = 0; k < 4; k++) {
       await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`,
-        [t.id, stageSlots[4 * i + k].id, pair[Math.floor(k / 2)].id]);
+        [t.id, themed ? themed[k] : stageSlots[4 * i + k].id, pair[Math.floor(k / 2)].id]);
     }
   }
   for (let k = 0; k < teamCount * itemsPerTeam; k++) {

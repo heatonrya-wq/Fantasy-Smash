@@ -76,7 +76,7 @@ Viewers could otherwise simulate matches in their own Dolphin and know results i
 | --- | --- |
 | Secret seed | Every game gets a secret random RNG state (a random number of frames waited on the menus) so no one can replay it exactly |
 | Stage reveal | The stage is revealed only when the game loads |
-| Home stage pool | 4 stages per team, 2 suited to each partner; across all pools every Melee stage is used |
+| Home stage pool | 4 stages per team, 2 matched to each partner by theme (Fox: Corneria and Venom); across all pools every Melee stage is used |
 | Hazard stages | Stay in the pools (Icicle Mountain, Big Blue, Poké Floats, etc.); the chaos is part of the fun |
 | Regular-season stages | All games of a set draw from the home team’s pool |
 | Playoff stages | Home field alternates; higher seed hosts games 1, 3, 5 |
