@@ -2,6 +2,13 @@
 
 The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Work here and read this index before making changes. If the root is read-only, report the limitation before treating any temporary copy as authoritative.
 
+## Shared activity log for all agents
+
+- Always use the single local log at `C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash\docs\agent-activity.log` on the canonical checkout, including when working in another worktree. It is intentionally ignored by Git so every branch shares the same live record. Create it on first append if missing.
+- Before starting any task, read recent entries and check branches, worktrees and uncommitted changes. Append your intended scope before editing or launching jobs. Coordinate overlapping work first. Include investigations, tests, deployments and background jobs.
+- Append progress at meaningful milestones, scope changes, blockers and handoffs. Always append a closing entry when you finish, pause or stop. Include verification, remaining work and any running jobs. Use one line per entry in the format `local timestamp with offset | agent | branch or worktree | status | scope and details`. Never overwrite another agent's entries or include secrets.
+- Keep lasting decisions and validation in the tracked project docs. This log is for coordination across agents.
+
 ## Find the right material
 
 - Read docs/project-status.md for current decisions, UI validation, hosting and the next approval.
