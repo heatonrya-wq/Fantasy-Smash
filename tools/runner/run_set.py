@@ -5,6 +5,7 @@ resume after the runner itself stops: finished games are kept and the next one s
 """
 
 import argparse
+import functools
 import json
 import os
 import secrets
@@ -106,9 +107,12 @@ def main():
     parser.add_argument('--set', required=True, type=Path, help='Set description (JSON)')
     parser.add_argument('--folder', required=True, type=Path, help="The set's folder. Reuse it to resume")
     parser.add_argument('--port', type=int, default=51443)
+    parser.add_argument('--speed', type=float, default=1, help='Emulation speed, 0 for unlimited (mainline build only)')
+    parser.add_argument('--no-graphics', action='store_true', help='Skip drawing the game (mainline build only)')
     args = parser.parse_args()
+    player = functools.partial(play, speed=args.speed, graphics=not args.no_graphics)
     try:
-        run_set(json.loads(args.set.read_text()), args.folder.resolve(), args.dolphin.resolve(), args.disc.resolve(), args.port)
+        run_set(json.loads(args.set.read_text()), args.folder.resolve(), args.dolphin.resolve(), args.disc.resolve(), args.port, player)
     except (MatchFailed, ValueError) as error:
         parser.exit(1, f'Set stopped: {error}\n')
 

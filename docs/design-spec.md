@@ -414,13 +414,13 @@ Deferred past launch: exclusive-items mod, adapters for the other four games (th
 
 ### Runner proof test list
 
-- [ ] Menus fully automated for 4 CPUs: characters, levels, teams, team attack, items, item frequency, handicap, stage
-- [ ] Random frame delay before match start changes the game’s outcome (seed works)
-- [ ] Holding A at stage load starts Sheik for a CPU
+- [x] Menus fully automated for 4 CPUs: characters, levels, teams, team attack, items, item frequency, handicap, stage
+- [x] Random frame delay before match start changes the game’s outcome (seed works)
+- [x] Sheik starts as a CPU (set directly in match setup instead of holding A)
 - [ ] Gecko code blocks CPU transform; no CPU Zelda or Sheik transforms over a few hundred simulated games
-- [ ] Game end detected reliably; `.slp` saved and readable by slippi-js
-- [ ] Headless runs faster than real time for the simulation harness
-- [ ] Crash recovery: kill Dolphin mid-set and resume from the last completed game
+- [x] Game end detected reliably; `.slp` saved and readable by slippi-js
+- [x] Headless runs faster than real time for the simulation harness
+- [x] Crash recovery: kill Dolphin mid-set and resume from the last completed game
 
 ## 14. Open questions and parked topics
 

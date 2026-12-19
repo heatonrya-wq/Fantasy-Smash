@@ -1,12 +1,14 @@
 """Play one automated CPU doubles match from a JSON description and save its replay."""
 
 import argparse
+import configparser
 import json
 import tempfile
 import time
 from pathlib import Path
 
 import melee
+import melee.console as console_module
 from melee.slippstream import EnetDisconnected
 
 from background import launch
@@ -21,12 +23,52 @@ class MatchFailed(RuntimeError):
     pass
 
 
-def play(match, dolphin, disc, replay_dir, port=51443, stop_after=None, log=print):
-    """Run the match and return its replay. With stop_after, end early after that many frames."""
+def dolphin_is_mainline(path):
+    return Path(path).name == 'Slippi_Dolphin.exe'
+
+
+_read_version = console_module.get_dolphin_version
+
+
+def _dolphin_version(path):
+    """libmelee runs the emulator just to read its version. Identify mainline by name instead."""
+    if dolphin_is_mainline(path):
+        return console_module.DolphinVersion(mainline=True, version='unknown', build=console_module.DolphinBuild.NETPLAY)
+    return _read_version(path)
+
+
+console_module.get_dolphin_version = _dolphin_version
+
+
+def skip_dialogs(ini_path):
+    """Answer mainline Dolphin's prompts in advance. Nobody can click them on a hidden desktop."""
+    config = configparser.ConfigParser()
+    config.optionxform = str
+    config.read(ini_path)
+    for section, values in {'Analytics': {'PermissionAsked': 'True', 'Enabled': 'False'},
+                            'Interface': {'ConfirmStop': 'False', 'UsePanicHandlers': 'False'},
+                            'AutoUpdate': {'UpdateTrack': ''}}.items():
+        if not config.has_section(section):
+            config.add_section(section)
+        config[section].update(values)
+    with ini_path.open('w') as file:
+        config.write(file)
+
+
+def play(match, dolphin, disc, replay_dir, port=51443, stop_after=None, speed=1, graphics=True, log=print):
+    """Run the match and return its replay. With stop_after, end early after that many frames.
+
+    Speed and graphics only take effect with the mainline Slippi build. Speed 0 is unlimited.
+    """
+    if not dolphin_is_mainline(dolphin) and (speed != 1 or not graphics):
+        raise ValueError('Faster or graphics-free matches need the mainline Slippi build')
     console = melee.Console(path=str(dolphin), fullscreen=False, disable_audio=True, polling_mode=True, polling_timeout=1,
-                            replay_dir=str(replay_dir), replay_monthly_folders=False, save_replays=True, slippi_port=port)
+                            replay_dir=str(replay_dir), replay_monthly_folders=False, save_replays=True, slippi_port=port, emulation_speed=speed,
+                            gfx_backend='' if graphics else 'Null')
     started = time.monotonic()
     try:
+        if console.is_mainline:
+            skip_dialogs(Path(console.dolphin_home_path) / 'Config' / 'Dolphin.ini')
         install(Path(console.dolphin_home_path) / 'GameSettings' / 'GALE01r2.ini', match)
         # Two menu players are enough to start a game. The setup code supplies all four CPUs.
         controllers = [melee.Controller(console, number) for number in (1, 2)]
@@ -94,6 +136,8 @@ def main():
     parser.add_argument('--output', required=True, type=Path, help='Parent directory for the recording')
     parser.add_argument('--port', type=int, default=51443, help='Local Slippi spectator port')
     parser.add_argument('--setup-only', action='store_true', help='Stop a few seconds after the match loads')
+    parser.add_argument('--speed', type=float, default=1, help='Emulation speed, 0 for unlimited (mainline build only)')
+    parser.add_argument('--no-graphics', action='store_true', help='Skip drawing the game (mainline build only)')
     args = parser.parse_args()
     for path in (args.dolphin, args.disc, args.match):
         if not path.is_file():
@@ -105,7 +149,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     replay_dir = Path(tempfile.mkdtemp(prefix='match-', dir=args.output.resolve()))
     try:
-        replay = play(match, args.dolphin.resolve(), args.disc.resolve(), replay_dir, args.port, 240 if args.setup_only else None)
+        replay = play(match, args.dolphin.resolve(), args.disc.resolve(), replay_dir, args.port, 240 if args.setup_only else None,
+                      args.speed, not args.no_graphics)
     except (MatchFailed, EnetDisconnected) as error:
         parser.exit(1, f'Match failed: {error or type(error).__name__}\n')
     print(f'Replay: {replay}')

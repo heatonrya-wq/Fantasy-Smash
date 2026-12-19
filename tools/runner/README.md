@@ -1,15 +1,45 @@
-# Local Slippi diagnostic
+# Melee runner
 
-`smoke.py` launches Slippi with a temporary profile, drives four controller pipes and starts four CPUs on Battlefield. It exercises the Slippi connection and character, CPU level and stage setup using a free-for-all. The full doubles rules, team selection, handicap, item switches and gameplay recovery are part of the remaining runner proof.
+Plays automated CPU doubles on Melee NTSC 1.02 through Slippi Dolphin. Every emulator starts on a hidden Windows desktop at low priority, so it cannot open a window or take keyboard or mouse focus. It closes if the runner stops. Run one emulator at a time, because Slippi uses fixed controller pipe names on Windows.
 
-With Python 3.10 and the Windows build of Slippi Dolphin 3.7.0, run from the project root in PowerShell. Supply the full paths to your local Slippi executable and Melee image.
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `match.py` | Plays one match from a JSON description and saves the replay |
+| `match_codes.py` | Turns a description into Gecko codes |
+| `run_set.py` | Plays a best-of-N set and resumes after crashes |
+| `background.py` | Hidden, low-priority launching |
+| `verify-replay.ts` | Compares a replay with the description it came from |
+| `replay-winner.ts` | Prints the winning team, using the API's parser |
+| `transform_soak.py` | Plays many Zelda and Sheik matches and checks for transformations |
+| `test_runner.py` | Tests that need no emulator |
+| `smoke.py`, `inspect-replay.ts` | The original free-for-all diagnostic |
+| `matches/` | Example descriptions |
+
+## Setup and use
+
+Python 3.10, from the project root in PowerShell. Set `$slippi` and `$disc` to your local Slippi executable and Melee image.
 
 ```powershell
 py -3.10 -m venv .runner-venv
 & .runner-venv/Scripts/python.exe -m pip install -r tools/runner/requirements.txt
-& .runner-venv/Scripts/python.exe tools/runner/smoke.py --dolphin $slippiExe --disc $meleeImage --output .runner-local/replays
+& .runner-venv/Scripts/python.exe tools/runner/test_runner.py
+& .runner-venv/Scripts/python.exe tools/runner/match.py --dolphin $slippi --disc $disc --match tools/runner/matches/doubles-items.json --output .runner-local/replays
+node --import tsx tools/runner/verify-replay.ts tools/runner/matches/doubles-items.json $replay
+& .runner-venv/Scripts/python.exe tools/runner/run_set.py --dolphin $slippi --disc $disc --set tools/runner/matches/short-set.json --folder .runner-local/sets/example
 ```
 
-The probe uses local spectator port 51443 and starts a separate emulator process. Close any other runner instance using that port or the controller pipes before launching. The output directory contains a fresh subdirectory for each run. Pass `--speed` to test faster emulation with the same graphical build.
+`--setup-only` stops a match a few seconds after it loads, which is enough to verify its settings. To resume a set, run the same command again. `--speed 0 --no-graphics` runs as fast as the PC allows and needs the mainline Slippi build (`Slippi_Dolphin.exe`).
 
-From the project root with the API dependencies installed, inspect a completed capture with `node --import tsx tools/runner/inspect-replay.ts $replayPath`. This requires an end record and runs the backend parser. The output reports the stage, teams flag, players, CPU levels and parsed stock events. Keep game files and generated replays local.
+## How setup works
+
+The menus only start a two-player game. Gecko codes do the rest:
+
+- **Match Setup** (hook at `8016E744`) overwrites the game's match-setup block with the fighters, levels, teams, team attack, handicaps, stage, items, stocks, timer and optional RNG seed. CPU Sheik is set directly, so holding A is not needed.
+- **Preload Fighters** (hooks at `80266BB4` and `8025BBBC`) queues the real fighters and stage while the menus are open. Without it, a fighter not picked in the menus hangs the match on load.
+- **Block Transform** points Zelda and Sheik's down-B at their neutral-B, so they use that move more often than usual.
+
+Item bit numbers in `match_codes.py` are the game's internal item IDs. Chansey, from a Poké Ball, lays eggs even when the egg item is off.
+
+Replays contain the seed, so do not publish one before its game has been shown. Keep game files, emulators and replays in the ignored local folders.

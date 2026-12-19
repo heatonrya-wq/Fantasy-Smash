@@ -72,3 +72,29 @@ Ryan approved work across all of Tier 0. The guide now explains the two-item tea
 - **0.5 verified.** Fresh PostgreSQL 16 databases migrated and seeded with the documented seed command. Added the missing move seed from the existing Slippi move library. A fresh seed verified 26 Melee characters, 29 stages, 30 items and 30 named moves. Real doubles replay ingestion and type checking passed again after that addition.
 - **0.6 verified.** Generated and imported a fresh 156-set OR-Tools schedule, shifted to a new Wednesday. SQL verified 26 fighters, 13 teams, 26 rostered items, two items per team, and the four unassigned waiver items. The full 21-test API suite passed, including the season run and real replay ingestion. API type checking and prototype tests also passed.
 - **0.7 and 0.8 open.** The real headless doubles harness and balance calibration require completed, repeatable doubles matches. The mock season verifies the service workflow. Real win-rate and balance targets still require emulator data.
+
+## Version control and runner proof, December 18, 2026
+
+Ryan asked for version control and for the plan to continue. The project root is now a local Git repository on `main`, with no remote. The disc image, replays, emulators, Python environment and `.sites-publish` (which has its own repository) are ignored.
+
+Ryan also asked that the runner never take over the PC. Emulators now start on a hidden desktop at low priority. A check during the hidden load tests found no emulator windows on the visible desktop. Keep this behaviour for all future emulator work.
+
+Step 0.1 against the design spec's runner test list:
+
+| Check | Result |
+| --- | --- |
+| Automated setup for four CPUs | Passed. Two different doubles setups played to the end, and the replays matched every requested setting. Team attack was also confirmed from play: 74 to 140 partner damage per fighter when on, zero when off |
+| Outcome varies | Passed. The same seed gave identical positions, damage and actions for all 897 frames compared. Different seeds diverged by about frame 100. Seeds also differ on every launch. `run_set.py` picks a secret seed and delay for each game |
+| CPU Sheik start | Passed, set directly rather than by holding A |
+| Transform block | One full match each way: 14 transformations with the block off, 0 with it on. **The check over a few hundred games is still open** (`transform_soak.py`) |
+| Game end and replay | Passed. Every match left to finish was detected, saved and parsed |
+| Faster than real time | Passed at about 2.2 times real time, without graphics, at low priority with a game running on the PC |
+| Crash recovery | Passed. Killing Dolphin in game 2 replayed only game 2. Killing the runner in game 2 left no emulator behind, and a restart resumed at game 2 |
+
+Notes for later steps:
+
+- Fast runs use the official mainline Slippi 4.0.0-beta.21, downloaded to `.runner-local/mainline-beta21` with its published SHA-256 confirmed (`973c4a9a71c5946a1872253fcfed6a21b8123bb73cfd03862e53c5577b3c5d43`). Slippi 3.7.0 stays at normal speed. Choose and pin one build for the season.
+- 2.2 times real time is too slow for the Step 0.7 goal of thousands of sets overnight. That step needs several emulators at once or a faster build.
+- Handicap values reach the game. Their effect on results is unmeasured and belongs to Steps 0.7 and 0.8.
+- Costumes default to each character's first colour. Team colours still need a costume table before the stream.
+- The item catalog can now take its internal IDs from `match_codes.py`. Add them with the Step 0.2 adapter.
