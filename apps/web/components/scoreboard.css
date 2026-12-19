@@ -48,44 +48,44 @@ body:has(.pops)>*{visibility:hidden}
 .pops{--red:#ff6b6b;--blue:#63a6ff;--ink:#12091f;visibility:visible;position:fixed;inset:0 auto 0 0;width:133.334vh;max-width:100vw;z-index:60;overflow:hidden}
 body:has(.pops.keyed){background:#010203}
 .pop{--stay:5.5s;position:absolute;display:flex;align-items:center;gap:1.2vh;animation:var(--stay) both}
-.ko-art{width:13vh;height:13vh;flex:none;overflow:visible}
+/* The fighter who was knocked out, coming back in over the edge they left by. */
+.ko-face{position:relative;width:11vh;height:11vh;flex:none}
+.ko-face .face{position:relative;display:block;width:100%;height:100%;border:0;border-radius:0;background:none!important}
+.ko-face>b{position:relative;font-size:2.3vh;white-space:normal}
+.red-out{--out-colour:var(--red)}.blue-out{--out-colour:var(--blue)}
+.fx{position:absolute;overflow:visible}
 .pop p,.pop-end p{margin:0}
-.pop-text{font:bold 2.3vh/1.25 Arial,sans-serif;color:#fff;-webkit-text-stroke:.65vh var(--ink);paint-order:stroke fill;white-space:nowrap}
+.pop-text{position:relative;z-index:1;font:bold 2.3vh/1.25 Arial,sans-serif;color:#fff;-webkit-text-stroke:.65vh var(--ink);paint-order:stroke fill;white-space:nowrap}
 .pop-text em{font-style:normal}
-.pop-title{font:italic 900 2.9vh/1.15 var(--display);color:var(--pop,#ffda69);letter-spacing:-.02em}
+.pop-title{font:italic 900 2.9vh/1.15 var(--display);color:#fff;letter-spacing:-.02em}
 .pop b,.pop-end b,.live-games em{background:none} /* the site also uses .red for filled labels */
 .pop b.red,.pop-end b.red{color:var(--red)}.pop b.blue,.pop-end b.blue{color:var(--blue)}
-.is-star{--pop:#ffe45c}.is-rocket{--pop:#ff9aa4}.is-blast{--pop:#ffb04a}.is-pit{--pop:#b79bff}.is-glass{--pop:#8ee6ff}.is-anvil{--pop:#ff8fe0}.is-crate{--pop:#8dffa8}.is-ghost{--pop:#e6e0ff}.is-heart{--pop:#ff86a5}
 .face{width:5vh;height:5vh;box-sizing:content-box;vertical-align:middle;border:.3vh solid var(--side,#fff);border-radius:1.1vh;background:#39456f}
 .face.red{--side:var(--red);background:#5a3350}.face.blue{--side:var(--blue);background:#2d4678}
+.pop-title em{margin-left:1vh}
 .pop-gains{display:flex;gap:1.6vh;margin-top:.5vh!important}.from-right .pop-gains{justify-content:flex-end}
 .pop-gains span{display:flex;align-items:center;gap:.7vh}.pop-gains em{font-size:3vh}
 /* The clock is in the middle at the top, so the top one hangs to its left. */
-.from-top{left:5vh;top:-1.5vh;animation-name:peek-top}.from-top .pop-text{padding-top:2vh}
-.from-left{left:-2.5vh;top:34vh;animation-name:peek-left}
-.from-right{left:calc(min(133.334vh,100vw) + 2.5vh);top:34vh;flex-direction:row-reverse;text-align:right;--out:-100%;animation-name:peek-right}
-.from-bottom{left:calc(min(133.334vh,100vw) / 2 - 15vh);bottom:13vh;animation-name:peek-bottom}
-.from-corner{left:3vh;top:14vh;animation-name:smack}
-.from-right.is-blast .ko-art{transform:scaleX(-1)}
-.from-top .ko-art{transform-origin:50% 0;animation:sway 1.3s ease-in-out infinite alternate}
-.from-left .ko-art,.from-right .ko-art{animation:throb .45s ease-in-out 4 alternate}
-.from-right.is-blast .ko-art{animation-name:throb-back}
-.from-bottom .ko-art{animation:bob .7s ease-in-out infinite alternate}
-.is-ghost .ko-art{animation:bob 1.1s ease-in-out infinite alternate}
-.is-heart .ko-art{animation:shudder .18s linear 8 alternate}
-.twinkle{animation:blink .6s steps(2,jump-none) infinite alternate}.flicker{transform-box:fill-box;transform-origin:50% 0;animation:flame .15s linear infinite alternate}
+.from-top{left:8vh;top:-2.5vh;animation-name:peek-top}.from-top .pop-text{padding-top:3vh}
+.from-left{left:-3vh;top:36vh;animation-name:peek-left}
+.from-right{left:calc(min(133.334vh,100vw) + 3vh);top:36vh;flex-direction:row-reverse;text-align:right;animation-name:peek-right}
+.from-bottom{left:calc(min(133.334vh,100vw) / 2 - 14vh);bottom:13vh;animation-name:peek-bottom}
+.from-corner{left:4vh;top:16vh;animation-name:smack}
+.from-left .ko-face .face{transform:rotate(14deg)}.from-right .ko-face .face{transform:rotate(-14deg)}.from-corner .ko-face .face{transform:rotate(-20deg)}
+/* The blast shoots in from the edge, then is gone. The face stays. */
+.fx-blast{left:0;top:-1vh;width:34vh;height:13vh;transform-origin:0 50%}.fx-blast path{transform-origin:0 50%;animation:beam .7s .1s cubic-bezier(.1,.8,.3,1) both}.beam{fill:var(--out-colour,#ffda69)}
+.from-right .fx-blast{left:auto;right:0;transform-origin:100% 50%;transform:scaleX(-1)}.from-right .fx-blast{transform-origin:50% 50%}
+.from-bottom .fx-blast{left:5.5vh;top:4.5vh;transform:rotate(-90deg)}
+.from-top .fx-blast{left:5.5vh;top:-6.5vh;width:26vh;transform:rotate(90deg)}
+.fx-glint{z-index:1;right:-2vh;top:5vh;width:8vh;height:8vh}.fx-glint path{animation:glint 1.1s .35s ease-in-out 3 both}
+.fx-crack{inset:-3vh;width:17vh;height:17vh}.fx-crack path{fill:none;stroke:#fff;stroke-width:1.6;stroke-linejoin:bevel}
+@keyframes beam{0%{transform:scale(0,1.2)}35%{transform:scale(1,1)}100%{transform:scale(1,0)}}
+@keyframes glint{0%,60%,100%{transform:scale(0) rotate(0)}30%{transform:scale(1) rotate(45deg)}}
 @keyframes peek-top{0%,100%{transform:translateY(-120%)}6%{transform:translateY(6%)}9%,92%{transform:none}}
 @keyframes peek-left{0%,100%{transform:translateX(-110%)}5%{transform:translateX(5%)}8%,93%{transform:none}}
 @keyframes peek-right{0%,100%{transform:translateX(10%)}5%{transform:translateX(-105%)}8%,93%{transform:translateX(-100%)}}
 @keyframes peek-bottom{0%,100%{transform:translateY(calc(100% + 14vh))}7%{transform:translateY(-8%)}10%,92%{transform:none}}
 @keyframes smack{0%{transform:scale(0)}3%{transform:scale(1.5)}6%,88%{transform:none}100%{transform:translateY(100vh)}}
-@keyframes sway{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
-@keyframes throb{to{transform:scale(1.14) rotate(5deg)}}
-@keyframes throb-back{from{transform:scaleX(-1)}to{transform:scale(-1.14,1.14) rotate(5deg)}}
-@keyframes bob{to{transform:translateY(-9%)}}
-@keyframes shudder{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
-@keyframes blink{from{visibility:visible}to{visibility:hidden}}
-@keyframes flame{to{transform:scaleY(.7)}}
 /* The end of a game, small and out of the way of the winners. */
 .pop-end{position:absolute;left:2.5vh;top:14vh;width:44vh;font:bold 2.4vh/1.25 Arial,sans-serif;color:#fff;-webkit-text-stroke:.65vh var(--ink);paint-order:stroke fill;animation:peek-left 8s both}
 .pop-end>p{font:italic 900 2.9vh/1.2 var(--display);color:var(--gold)}
@@ -94,4 +94,4 @@ body:has(.pops.keyed){background:#010203}
 .pop-end li{align-items:center;display:grid;grid-template-columns:1fr auto;gap:0 1.5vh}
 .pop-end li .pop-who{display:flex;align-items:center;gap:1vh}
 .pop-end li span:not(.pop-who){grid-column:1/3;font-size:1.8vh;color:var(--light)}.pop-end em{font:italic 900 2.7vh/1.1 var(--display);color:var(--gold)}
-@media(prefers-reduced-motion:reduce){.ko-art,.ko-art *,.live-gain{animation:none!important}.live-gain{display:none}}
+@media(prefers-reduced-motion:reduce){.fx,.fx *,.live-gain{animation:none!important}.live-gain,.fx-blast{display:none}}
