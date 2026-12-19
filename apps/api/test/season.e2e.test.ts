@@ -107,7 +107,7 @@ test('a full season runs end to end through the API', { timeout: 600_000 }, asyn
 
     // Week 1 lineup: ryan benches his best-level fighter (allowed before any set).
     const ryanTeam = (await ok('GET', '/v1/me', { as: 'ryan' })).teams[0];
-    const ryanRoster = (await ok('GET', `/v1/fantasy-teams/${ryanTeam.id}`)).roster;
+    const ryanRoster = (await ok('GET', `/v1/fantasy-teams/${ryanTeam.id}`, { as: 'ryan' })).roster;
     const starters = ryanRoster.slice(1).map((r: any) => r.fighter_id);
     await ok('PUT', `/v1/fantasy-teams/${ryanTeam.id}/lineups/1`, { as: 'ryan', body: { starters } });
     assert.equal((await call('PUT', `/v1/fantasy-teams/${ryanTeam.id}/lineups/1`, { as: 'kenji', body: { starters } })).status, 403);
@@ -156,16 +156,16 @@ test('a full season runs end to end through the API', { timeout: 600_000 }, asyn
       }
       // Week 3: a waiver claim and an owner trade.
       if (!claimed && now > new Date('2026-12-01T12:00:00Z')) {
-        const fa = await ok('GET', `/v1/leagues/${league.id}/free-agents`);
-        const mine = (await ok('GET', `/v1/fantasy-teams/${ryanTeam.id}`)).roster;
+        const fa = await ok('GET', `/v1/leagues/${league.id}/free-agents`, { as: 'ryan' });
+        const mine = (await ok('GET', `/v1/fantasy-teams/${ryanTeam.id}`, { as: 'ryan' })).roster;
         await ok('POST', `/v1/leagues/${league.id}/waiver-claims`, { as: 'ryan', body: { add: fa[0].id, drop: mine[mine.length - 1].fighter_id } });
         claimed = true;
       }
       if (!traded && now > new Date('2026-12-02T12:00:00Z')) {
         const teams = (await ok('GET', `/v1/leagues/${league.id}`, { as: 'ryan' })).teams;
         const kenji = teams.find((t: any) => t.handle === 'kenji');
-        const mine = (await ok('GET', `/v1/fantasy-teams/${ryanTeam.id}`)).roster;
-        const theirs = (await ok('GET', `/v1/fantasy-teams/${kenji.id}`)).roster;
+        const mine = (await ok('GET', `/v1/fantasy-teams/${ryanTeam.id}`, { as: 'ryan' })).roster;
+        const theirs = (await ok('GET', `/v1/fantasy-teams/${kenji.id}`, { as: 'ryan' })).roster;
         assert.equal((await call('POST', `/v1/leagues/${league.id}/trades`, { as: 'ryan', body: { toTeamId: kenji.id, give: [mine[0].fighter_id], get: [] } })).status, 400);
         const t = await ok('POST', `/v1/leagues/${league.id}/trades`, { as: 'ryan', body: { toTeamId: kenji.id, give: [mine[0].fighter_id], get: [theirs[0].fighter_id] } });
         await ok('POST', `/v1/trades/${t.id}/accept`, { as: 'kenji' });
@@ -214,7 +214,7 @@ test('a full season runs end to end through the API', { timeout: 600_000 }, asyn
     const fp = await many(db.pool, `select * from fantasy_matchups where league_id = $1 and kind = 'playoff'`, [league.id]);
     assert.equal(fp.length, 1, '6-team league: top 2 play one final');
     assert.ok(fp[0].home_points !== null);
-    const st = await ok('GET', `/v1/leagues/${league.id}/standings`);
+    const st = await ok('GET', `/v1/leagues/${league.id}/standings`, { as: 'ryan' });
     assert.equal(st.reduce((a: number, r: any) => a + r.wins + r.losses + r.ties, 0), 11 * 6);
     const standings = await ok('GET', `/v1/seasons/${season.id}/standings`);
     assert.equal(standings.reduce((a: number, r: any) => a + r.wins, 0), 156);

@@ -68,10 +68,17 @@ export async function setDetail(db: Db, setId: string) {
   return { ...s, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls, games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
 }
 
-export async function leagueDetail(db: Db, leagueId: string, userId: string | null, now: Date) {
+/** The league, or 403 if it is private and the user is neither a member nor the commissioner. */
+export async function visibleLeague(db: Db, leagueId: string, userId: string | null) {
   const l = await one(db, 'select * from leagues where id = $1', [leagueId]);
+  if (l.visibility !== 'private' || (userId && l.commissioner_id === userId)) return l;
   const member = userId ? await maybe(db, 'select id from fantasy_teams where league_id = $1 and user_id = $2', [leagueId, userId]) : null;
-  if (l.visibility === 'private' && !member && l.commissioner_id !== userId) throw new HttpError(403, 'private_league');
+  if (!member) throw new HttpError(403, 'private_league');
+  return l;
+}
+
+export async function leagueDetail(db: Db, leagueId: string, userId: string | null, now: Date) {
+  const l = await visibleLeague(db, leagueId, userId);
   const teams = await many(db, `select t.id, t.name, t.draft_slot, t.waiver_priority, u.handle from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 order by t.draft_slot nulls last, t.joined_at`, [leagueId]);
   const w = (await currentWeek(db, l.season_id, now)).week_number;
   const standings = await fantasyStandingsRows(db, leagueId, w);

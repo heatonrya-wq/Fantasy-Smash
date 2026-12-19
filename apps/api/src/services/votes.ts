@@ -124,14 +124,23 @@ export async function applyWeekly(db: Db, seasonId: string, week: number, rand =
     await db.query('insert into rivalries (season_id, cpu_team_id, rival_team_id, declared_week) values ($1,$2,$3,$4)', [seasonId, q.cpu_team_id, q.result.value.teamId, week]);
   }
   const trades = await many(db, `select * from cpu_trades where season_id = $1 and status = 'proposed'`, [seasonId]);
+  const voted = [];
   for (const t of trades) {
-    const [a, b] = await Promise.all([t.approval_a_question_id, t.approval_b_question_id].map(id => one(db, 'select result from vote_questions where id = $1', [id])));
+    const a = await one(db, 'select result from vote_questions where id = $1', [t.approval_a_question_id]);
+    const b = await one(db, 'select result from vote_questions where id = $1', [t.approval_b_question_id]);
     if (!a.result || !b.result) continue;
-    const ok = a.result.value?.approve && b.result.value?.approve;
-    const busy = swap.executed && swap.moves.some(m => [t.fighter_a_id, t.fighter_b_id].includes(m.sent));
+    const approvals = [a, b].reduce((n, q) => n + (q.result.value?.approve ? q.result.totals[q.result.optionId] : 0), 0);
+    voted.push({ ...t, ok: a.result.value?.approve && b.result.value?.approve, approvals });
+  }
+  // A fighter moves at most once a week: blind swaps first, then the approved trade with the most approval votes.
+  voted.sort((x, y) => y.approvals - x.approvals || x.id.localeCompare(y.id));
+  const moved = new Set<string>(swap.moves.map(m => m.sent));
+  for (const { ok, ...t } of voted) {
+    const busy = moved.has(t.fighter_a_id) || moved.has(t.fighter_b_id);
     if (ok && !busy) {
       await moveFighter(db, t.fighter_a_id, t.team_b_id, week + 1, 'trade');
       await moveFighter(db, t.fighter_b_id, t.team_a_id, week + 1, 'trade');
+      moved.add(t.fighter_a_id).add(t.fighter_b_id);
     }
     await db.query('update cpu_trades set status = $2, effective_week = $3 where id = $1', [t.id, ok && !busy ? 'completed' : 'rejected', ok && !busy ? week + 1 : null]);
   }

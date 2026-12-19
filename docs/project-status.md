@@ -158,13 +158,23 @@ Open before 0.7 and 0.8 can finish:
 
 Ryan asked which backend steps are finished. Crossed out B.2, B.11, B.12, B.14 and 2.3. The evidence is `apps/api/test/plan.e2e.test.ts`, which passed once over a full mock season with leagues of 3, 6, 8 and 12 teams. It takes over two minutes. Ryan then asked for no more testing, so nothing else was run.
 
-Bugs reproduced with a temporary script, not fixed yet:
+Bugs reproduced with a temporary script, then fixed the same day. **The fixes have not been run or tested**, because Ryan asked for no more testing. The list describes the old behaviour; the fixes follow it.
 
 - **Lineup locks (B.10):** trading a fighter who already played moves this week's points to the new owner. One trade changed the week's scores from 84-64 to 43-105.
 - **Trade deadline (B.13):** a trade proposed in week 8 can still be accepted in week 10.
 - **CPU trades (2.6):** two approved trades for the same fighter in one week leave one team with 1 fighter and another with 3.
 - **League size (B.8):** a 12-team league that drafts with 3 teams keeps the 12-team rules, such as 2-fighter rosters and a 4-team playoff.
 - **Private leagues (B.8):** anyone with the league ID can read a private league's chat. The draft, matchup, standings and roster routes have no membership check in the code either.
+
+The fixes:
+
+- A trade involving a fighter who has played this week waits until the week is finalized. Otherwise each arriving fighter takes the departing fighter's lineup slot. A trade whose fighter has left the roster now expires instead of being retried forever.
+- The week 8 deadline also applies to accepting a trade. One accepted in time can still finish later.
+- A fighter moves between CPU teams at most once a week. Blind swaps come first, then the approved trade with the most approval votes; the others are rejected.
+- Starting a draft resets the league's rules to the defaults for the number of teams in it.
+- Every read route for a private league needs a member or the commissioner. `season.e2e.test.ts` now signs in for those reads.
+
+B.8, B.10, B.13 and 2.6 stay open until these are tested.
 
 Other steps left open:
 

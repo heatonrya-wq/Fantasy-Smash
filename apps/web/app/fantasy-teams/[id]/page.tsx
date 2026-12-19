@@ -6,7 +6,7 @@ import { pts } from '../../../lib/format';
 
 type Props = { params: Promise<{ id: string }> };
 
-// The team route doesn't check league privacy, so load the league first: it is not found when private.
+// Both routes answer 403 for a private league, which shows as not found.
 async function load(id: string) {
   const team = await getFantasyTeam(id);
   return { team, league: await getLeague(team.league_id) };

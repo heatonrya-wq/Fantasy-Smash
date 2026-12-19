@@ -51,6 +51,7 @@ export function buildApp(opts: AppOptions) {
   const body = (req: FastifyRequest) => (req.body ?? {}) as any;
   const p = (req: FastifyRequest) => req.params as any;
   const qs = (req: FastifyRequest) => req.query as any;
+  const league = async (req: FastifyRequest, id: string) => q.visibleLeague(pool, id, (await user(req, false))?.id ?? null);
   const weekOf = async (seasonId: string) => (await currentWeek(pool, seasonId, clock())).week_number as number;
 
   app.get('/health', async () => ({ ok: true, now: clock().toISOString() }));
@@ -117,7 +118,7 @@ export function buildApp(opts: AppOptions) {
     const l = await one(pool, 'select id from leagues where invite_code = $1', [body(req).inviteCode]);
     return tx(pool, c => fantasy.joinLeague(c, u.id, l.id, body(req).teamName, body(req).inviteCode));
   });
-  app.get('/v1/leagues/:id/draft', async req => fantasy.draftState(pool, p(req).id));
+  app.get('/v1/leagues/:id/draft', async req => { await league(req, p(req).id); return fantasy.draftState(pool, p(req).id); });
   app.post('/v1/leagues/:id/draft/start', async req => {
     const u = await user(req);
     return tx(pool, c => fantasy.startDraft(c, u.id, p(req).id, clock()));
@@ -136,12 +137,16 @@ export function buildApp(opts: AppOptions) {
       return { ok: true };
     });
   });
-  app.get('/v1/fantasy-teams/:id', async req => q.fantasyTeam(pool, p(req).id, clock()));
+  app.get('/v1/fantasy-teams/:id', async req => {
+    const t = await one(pool, 'select league_id from fantasy_teams where id = $1', [p(req).id]);
+    await league(req, t.league_id);
+    return q.fantasyTeam(pool, p(req).id, clock());
+  });
   app.put('/v1/fantasy-teams/:id/lineups/:week', async req => {
     const u = await user(req);
     return tx(pool, c => fantasy.setLineup(c, u.id, p(req).id, +p(req).week, body(req).starters, clock()));
   });
-  app.get('/v1/leagues/:id/free-agents', async req => q.freeAgentList(pool, p(req).id));
+  app.get('/v1/leagues/:id/free-agents', async req => { await league(req, p(req).id); return q.freeAgentList(pool, p(req).id); });
   app.post('/v1/leagues/:id/waiver-claims', async req => {
     const u = await user(req);
     const team = await one(pool, 'select t.id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.league_id = $1 and t.user_id = $2', [p(req).id, u.id]);
@@ -170,15 +175,18 @@ export function buildApp(opts: AppOptions) {
     return tx(pool, c => fantasy.vetoTrade(c, u.id, p(req).id, clock()));
   });
   app.get('/v1/leagues/:id/matchups', async req => {
-    const l = await one(pool, 'select season_id from leagues where id = $1', [p(req).id]);
+    const l = await league(req, p(req).id);
     return q.matchups(pool, p(req).id, qs(req).week ? +qs(req).week : await weekOf(l.season_id));
   });
   app.get('/v1/leagues/:id/standings', async req => {
-    const l = await one(pool, 'select season_id from leagues where id = $1', [p(req).id]);
+    const l = await league(req, p(req).id);
     return fantasy.fantasyStandingsRows(pool, p(req).id, await weekOf(l.season_id));
   });
-  app.get('/v1/leagues/:id/messages', async req => many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle from league_messages m left join users u on u.id = m.user_id
-    where m.league_id = $1 order by m.created_at desc limit 200`, [p(req).id]));
+  app.get('/v1/leagues/:id/messages', async req => {
+    await league(req, p(req).id);
+    return many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle from league_messages m left join users u on u.id = m.user_id
+    where m.league_id = $1 order by m.created_at desc limit 200`, [p(req).id]);
+  });
   app.post('/v1/leagues/:id/messages', async req => {
     const u = await user(req);
     const member = await maybe(pool, 'select id from fantasy_teams where league_id = $1 and user_id = $2', [p(req).id, u.id]);

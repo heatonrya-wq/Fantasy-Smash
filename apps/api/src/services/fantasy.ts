@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
 import { processWaivers, tradeVetoed } from '../domain/voting.js';
+import { currentWeek } from './season.js';
 
 export async function createLeague(db: Db, userId: string, input: {
   seasonId: string; name: string; visibility: 'public' | 'private'; maxTeams: number; draftType?: 'snake' | 'auction'; draftAt?: string; teamName: string;
@@ -32,20 +33,23 @@ export async function joinLeague(db: Db, userId: string, leagueId: string, teamN
 }
 
 export async function startDraft(db: Db, userId: string, leagueId: string, now: Date, rand = Math.random) {
-  const l = await one(db, 'select * from leagues where id = $1 for update', [leagueId]);
+  const l = await one(db, 'select l.*, s.regular_weeks season_weeks from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
   if (l.commissioner_id !== userId) throw new HttpError(403, 'commissioner_only');
   if (l.status !== 'forming') throw new HttpError(409, 'already_started');
   const teams = await many(db, 'select id from fantasy_teams where league_id = $1', [leagueId]);
   if (teams.length < 2) throw new HttpError(409, 'need_two_teams');
   const order = teams.map(t => t.id).sort(() => rand() - 0.5);
   for (const [i, t] of order.entries()) await db.query('update fantasy_teams set draft_slot = $2 where id = $1', [t, i + 1]);
-  const picks = snakeOrder(order.length, l.roster_size);
+  // A league can draft before it fills up, so its rules come from the teams that are actually in it.
+  const rules = leagueDefaults(order.length, l.season_weeks);
+  const picks = snakeOrder(order.length, rules.rosterSize);
   for (const [i, idx] of picks.entries()) {
     await db.query('insert into draft_picks (league_id, round, pick_number, fantasy_team_id) values ($1,$2,$3,$4)',
       [leagueId, Math.floor(i / order.length) + 1, i + 1, order[idx]]);
   }
   await db.query(`insert into drafts (league_id, status, current_pick, started_at) values ($1,'live',1,$2)`, [leagueId, now]);
-  await db.query(`update leagues set status = 'drafting', max_teams = $2 where id = $1`, [leagueId, Math.max(order.length, 2)]);
+  await db.query(`update leagues set status = 'drafting', max_teams = $2, roster_size = $3, starters = $4, trade_veto = $5, playoff_teams = $6, regular_weeks = $7 where id = $1`,
+    [leagueId, order.length, rules.rosterSize, rules.starters, rules.tradeVeto, rules.playoffTeams, rules.regularWeeks]);
   return draftState(db, leagueId);
 }
 
@@ -271,7 +275,7 @@ export async function proposeTrade(db: Db, userId: string, input: { fromTeamId: 
 }
 
 export async function respondTrade(db: Db, userId: string, tradeId: string, accept: boolean, now: Date) {
-  const t = await one(db, `select o.*, c.user_id counter_user, p.user_id proposer_user, l.trade_veto from owner_trades o
+  const t = await one(db, `select o.*, c.user_id counter_user, p.user_id proposer_user, l.trade_veto, l.trade_deadline_week, l.season_id from owner_trades o
     join fantasy_teams c on c.id = o.counterparty_id join fantasy_teams p on p.id = o.proposer_id join leagues l on l.id = o.league_id where o.id = $1`, [tradeId]);
   if (t.status !== 'proposed') throw new HttpError(409, 'not_pending');
   if (!accept && t.proposer_user === userId) {
@@ -280,6 +284,7 @@ export async function respondTrade(db: Db, userId: string, tradeId: string, acce
   }
   if (t.counter_user !== userId) throw new HttpError(403, 'not_your_trade');
   if (!accept) { await db.query(`update owner_trades set status = 'rejected' where id = $1`, [tradeId]); return { status: 'rejected' }; }
+  if ((await currentWeek(db, t.season_id, now)).week_number > t.trade_deadline_week) throw new HttpError(409, 'trade_deadline_passed');
   const deadline = t.trade_veto ? new Date(now.getTime() + 24 * 3600 * 1000) : now;
   await db.query(`update owner_trades set status = 'accepted', accepted_at = $2, veto_deadline = $3 where id = $1`, [tradeId, now, deadline]);
   if (!t.trade_veto) return completeTrade(db, tradeId, now);
@@ -295,8 +300,22 @@ export async function vetoTrade(db: Db, userId: string, tradeId: string, now: Da
   return { ok: true };
 }
 
+/** True if any of the fighters has played in a week that isn't finalized yet. */
+async function anyLocked(db: Db, seasonId: string, fighterIds: string[], now: Date) {
+  const weeks = await many(db, 'select week_number from season_weeks where season_id = $1 and starts_at <= $2 and finalized_at is null', [seasonId, now]);
+  for (const w of weeks) {
+    const locked = await lockedFighters(db, seasonId, w.week_number, now);
+    if (fighterIds.some(f => locked.has(f))) return true;
+  }
+  return false;
+}
+
+/**
+ * Finish an accepted trade once its veto window has passed. If a traded fighter has already played this week, the trade
+ * stays accepted and tick() retries it, so it goes through after the week is finalized and the points stay put.
+ */
 export async function completeTrade(db: Db, tradeId: string, now: Date) {
-  const t = await one(db, `select o.*, (select count(*)::int from fantasy_teams where league_id = o.league_id) teams, l.trade_veto
+  const t = await one(db, `select o.*, (select count(*)::int from fantasy_teams where league_id = o.league_id) teams, l.trade_veto, l.season_id
     from owner_trades o join leagues l on l.id = o.league_id where o.id = $1`, [tradeId]);
   if (t.status !== 'accepted') return { status: t.status };
   const { v } = await one(db, 'select count(*)::int v from owner_trade_vetoes where trade_id = $1', [tradeId]);
@@ -305,12 +324,31 @@ export async function completeTrade(db: Db, tradeId: string, now: Date) {
     return { status: 'vetoed' };
   }
   const items = await many(db, 'select * from owner_trade_items where trade_id = $1', [tradeId]);
-  for (const it of items) {
-    const r = await db.query('update roster_entries set released_at = $3 where fantasy_team_id = $1 and fighter_id = $2 and released_at is null', [it.from_team_id, it.fighter_id, now]);
-    if (r.rowCount !== 1) {
-      await db.query(`update owner_trades set status = 'expired' where id = $1`, [tradeId]);
-      throw new HttpError(409, 'roster_changed', 'a traded fighter is no longer on the roster');
+  const rosters = new Map<string, string[]>();
+  for (const teamId of [t.proposer_id, t.counterparty_id]) rosters.set(teamId, (await roster(db, teamId)).map(r => r.fighter_id));
+  if (items.some(it => !rosters.get(it.from_team_id)!.includes(it.fighter_id))) {
+    await db.query(`update owner_trades set status = 'expired' where id = $1`, [tradeId]);
+    return { status: 'expired' };
+  }
+  if (await anyLocked(db, t.season_id, items.map(it => it.fighter_id), now)) return { status: 'accepted', waitingForWeekEnd: true };
+
+  // Each arriving fighter takes a departing fighter's slot this week, so a bench fighter who already played can't move up.
+  const week = await currentWeek(db, t.season_id, now);
+  const { finalized_at } = await one(db, 'select finalized_at from season_weeks where season_id = $1 and week_number = $2', [t.season_id, week.week_number]);
+  if (!finalized_at) {
+    for (const teamId of [t.proposer_id, t.counterparty_id]) {
+      const { starters } = await lineup(db, teamId, week.week_number);
+      const out = items.filter(it => it.from_team_id === teamId).map(it => it.fighter_id);
+      const incoming = items.filter(it => it.from_team_id !== teamId).map(it => it.fighter_id);
+      await db.query('delete from lineup_slots where fantasy_team_id = $1 and week_number = $2', [teamId, week.week_number]);
+      for (const f of rosters.get(teamId)!) {
+        const i = out.indexOf(f);
+        await db.query('insert into lineup_slots values ($1,$2,$3,$4)', [teamId, week.week_number, i < 0 ? f : incoming[i], starters.includes(f) ? 'starter' : 'bench']);
+      }
     }
+  }
+  for (const it of items) {
+    await db.query('update roster_entries set released_at = $3 where fantasy_team_id = $1 and fighter_id = $2 and released_at is null', [it.from_team_id, it.fighter_id, now]);
     const toTeam = it.from_team_id === t.proposer_id ? t.counterparty_id : t.proposer_id;
     await db.query(`insert into roster_entries (league_id, fantasy_team_id, fighter_id, acquired_via, acquired_at) values ($1,$2,$3,'trade',$4)`, [t.league_id, toTeam, it.fighter_id, now]);
   }
