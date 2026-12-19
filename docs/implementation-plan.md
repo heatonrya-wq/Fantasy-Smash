@@ -142,7 +142,7 @@ Fantasy owners become shareholders who run the CPU teams. Build order matters he
 | 2.5 | Chemistry | Pairs build from neutral: +1 handicap step at 2 weeks, +1 level (or second handicap step at Lvl 9) at 4 weeks; new pairs −1 level for 2 weeks; weekly snapshots; meters on team pages and pregame card | B.3, 0.8 | Chemistry state matches the rules for every team each week |
 | ~~2.6~~ | ~~CPU trades~~ | Weekly window; proposals; both teams’ shareholders must approve; membership history; chemistry penalty | 2.2, 2.5 | An approved trade moves fighters and starts the penalty; a rejected one changes nothing. **Done Dec 18, 2026** |
 | 2.7 | Blind swaps | Weekly pool; each team votes whether to enter and which fighter; executes only with 2+ entries; random shuffle with no team getting its own fighter back; no level limit; chemistry penalty; reveal at next week’s first block | 2.2, 2.5, 1.2 | One entry cancels the round; 2+ entries always produce a valid shuffle |
-| 2.8 | Item roster votes | Approve one-for-one CPU team item trades on both sides and vote on item waiver swaps | 2.2 | Two items stay on each team, lowest-ranked CPU teams get first waiver priority, and ownership history updates |
+| ~~2.8~~ | ~~Item roster votes~~ | Approve one-for-one CPU team item trades on both sides and vote on item waiver swaps | 2.2 | Two items stay on each team, lowest-ranked CPU teams get first waiver priority, and ownership history updates. **Done Dec 19, 2026** |
 | 2.9 | Rivals and identity | Rival declaration (extra billing on stream); team name, colours, costumes, walkout music | 2.2, 1.2 | Votes change what appears on stream and team pages |
 
 ## Tier 3: rewards and social

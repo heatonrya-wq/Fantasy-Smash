@@ -1,3 +1,4 @@
+import { itemBoard, proposeItems } from './services/itemVotes.js';
 // HTTP API: public /v1, runner /runner, admin /admin. Tests and local demos can use dev auth instead of signing in.
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
@@ -276,7 +277,16 @@ export function buildApp(opts: AppOptions) {
 
   // Voting ------------------------------------------------------------------------
   app.get('/v1/vote-windows', async req => q.openWindowsForUser(pool, (await user(req)).id, clock()));
-  app.get('/v1/vote-questions/:id/tally', async req => votes.liveTally(pool, p(req).id));
+  app.get('/v1/cpu-teams/:id/item-votes', async req => itemBoard(pool, p(req).id, (await user(req)).id, clock()));
+  app.post('/v1/cpu-teams/:id/item-votes', async req => {
+    const u = await user(req), b = body(req);
+    return tx(pool, c => proposeItems(c, p(req).id, u.id, b.give, b.get, clock()));
+  });
+  app.get('/v1/vote-questions/:id/tally', async req => {
+    const q = await one(pool, `select type, result from vote_questions where id=$1`, [p(req).id]);
+    if (q.type === 'item_roster' && !q.result) throw new HttpError(403, 'vote_in_progress');
+    return votes.liveTally(pool, p(req).id);
+  });
   app.put('/v1/vote-questions/:id/ballot', async req => {
     const u = await user(req);
     const now = await timeOf('question', p(req).id);

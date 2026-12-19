@@ -89,6 +89,8 @@ Viewers could otherwise simulate matches in their own Dolphin and know results i
 
 Shareholders can vote to exchange one of their items for an item owned by another team. Both teams must approve. They can also vote to exchange one of their own items for an unassigned item on waivers. The outgoing item returns to waivers. Resolve competing claims in reverse CPU standings order, lowest-ranked team first. Each team keeps two items.
 
+Weekly item ballots use the shares held when the window opened. Proposing an exchange does not cast a ballot. Approvals must outweigh rejections on each participating team. Ties and empty ballots keep the item. At weekly settlement, resolve approved direct trades first by combined approval weight, then waiver claims from the lowest team up using the regular standings tiebreakers. For conflicts within a team's claims, higher approval weight wins. Equal support uses the proposal's primary question ID in ascending order. Each item moves at most once. Stale proposals are skipped. Changes start next week, so dropped items become available in the next window.
+
 Melee’s item settings apply to the whole match, so any player can pick up any item. Test a Gecko mod with these goals:
 
 1. Spawn only the two competing teams’ items.

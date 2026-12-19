@@ -431,3 +431,9 @@ The existing batch and nightly tools cover hidden accelerated games, resumable b
 ## Step 0.8 pending more data, December 19, 2026
 
 Ryan deferred balance changes. Review sample counts and uncertainty for level 5 vs 9 upsets (20–25%), the quarter-step home boost (+8 percentage points after accounting for ports and stage) and full chemistry (about half a level). Nightly runs cover random settings and the home boost. Check for enough paired levels:9v5 and chemistry:full games separately before choosing adjustments. No settings changed.
+
+## Step 2.8 item roster votes completed December 19, 2026
+
+Signed-in users can open Item votes & waivers from a CPU team page. Shareholders can propose an exchange and vote using the existing weekly eligibility snapshot. Both sides must approve direct trades. Waiver priority is reverse CPU standings at settlement. See the design spec for tie and conflict rules. The existing weekly worker applies the changes from the following week. The two-item check applies to shareholder exchanges, including when an admin edit invalidates a proposal. No new migration.
+
+The item-vote API integration test, domain suite and admin-editor suite passed (20 tests, none skipped). The temporary PostgreSQL season retained 26 assigned items across 13 two-item teams with prior ownership intact. Covered a delayed weekly opening, authorization, hidden open tallies, weighted approval, missing second approval, ties, conflicting claims, a stale ownership record and the closing deadline. API and web TypeScript checks passed. A server-render check covered the two exchange choices and a saved ballot. No hosted deployment or signed-in browser test performed.
