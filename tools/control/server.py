@@ -11,8 +11,11 @@ from common import HERE, PORT, code_version
 
 import jobs  # adds tools/runner to the path
 import batch
+import connection
 import nightly
+import service
 from match_codes import ITEM_FREQUENCY, Match
+from screen import screens
 
 VERSION = code_version()
 HOSTS = {f'127.0.0.1:{PORT}', f'localhost:{PORT}'}
@@ -33,7 +36,7 @@ def options():
 
 
 def state():
-    return {'watch': jobs.watching(), 'balance': jobs.balance_status(), 'memory': nightly.free_memory_mb(), 'history': jobs.history()}
+    return {'watch': jobs.watching(), 'league': jobs.league(), 'balance': jobs.balance_status(), 'memory': nightly.free_memory_mb(), 'history': jobs.history()}
 
 
 def stats():
@@ -71,10 +74,16 @@ def match_settings(form):
     return settings
 
 
-def play(form):
-    settings = match_settings(form)
+def refuse_if_busy():
     if jobs.is_watching():
         raise Refused('A match is already playing')
+    if jobs.league_on():
+        raise Refused('League matches are on. Turn them off first')
+
+
+def play(form):
+    settings = match_settings(form)
+    refuse_if_busy()
     jobs.start_watch(settings, bool(form.get('fullscreen')))
 
 
@@ -85,8 +94,7 @@ def stop_match(_):
 
 
 def start_balance(form):
-    if jobs.is_watching():
-        raise Refused('Wait for the match to finish, or stop it first')
+    refuse_if_busy()
     if jobs.balance():
         raise Refused('Balance games are already running')
     try:
@@ -97,19 +105,64 @@ def start_balance(form):
 
 def stop_balance(_):
     running, watch = jobs.balance(), jobs.watching()
-    if watch and watch.get('resume') and jobs.is_watching():
+    if watch and watch.get('resume') and jobs.is_watching() or jobs.league_on():
         raise Refused('They are already paused for the match')
     if not running:
         raise Refused('Balance games are not running')
     jobs.stop(running)
 
 
+def league():
+    link = connection.load()
+    return {'site': link['web'] if link else connection.SITE, 'connected': bool(link), 'screens': screens()}
+
+
+def teams():
+    link = connection.load()
+    try:
+        return connection.teams(link) if link else []
+    except (OSError, ValueError) as error:
+        raise Refused('The live site didn’t answer. Try again in a minute') from error
+
+
+def connect(form):
+    if jobs.league_on():
+        raise Refused('Turn off league matches first')
+    try:
+        link = connection.read_code(str(form.get('code', '')))
+        service.Api(link['api'], link['token']).post('/runner/heartbeat', {'status': 'online'})
+    except ValueError as error:
+        raise Refused(str(error)) from error
+    except service.ApiError as error:
+        raise Refused('The site didn’t accept that code. Get a new one') from error
+    except service.CONNECTION_ERRORS as error:
+        raise Refused('The live site didn’t answer. Try again in a minute') from error
+    connection.save(link)
+
+
+def start_league(form):
+    refuse_if_busy()
+    if not connection.load():
+        raise Refused('Connect this PC to the live site first')
+    practice = form.get('practice')
+    if practice is not None and (len(practice) != 2 or practice[0] == practice[1] or not all(practice)):
+        raise Refused('Choose two different teams')
+    jobs.start_league(str(form.get('screen', '')), practice)
+
+
+def stop_league(form):
+    if not jobs.league_on():
+        raise Refused('League matches are not on')
+    jobs.stop_league(form.get('now') is True)
+
+
 def set_nightly(form):
     jobs.set_nightly(form.get('on') is True)
 
 
-GETS = {'/api/options': options, '/api/state': state, '/api/stats': stats, '/api/nightly': lambda: {'on': jobs.nightly_on()}}
-POSTS = {'/api/play': play, '/api/stop': stop_match, '/api/balance/start': start_balance, '/api/balance/stop': stop_balance, '/api/nightly': set_nightly}
+GETS = {'/api/options': options, '/api/state': state, '/api/stats': stats, '/api/nightly': lambda: {'on': jobs.nightly_on()}, '/api/league': league, '/api/teams': teams}
+POSTS = {'/api/play': play, '/api/stop': stop_match, '/api/balance/start': start_balance, '/api/balance/stop': stop_balance, '/api/nightly': set_nightly,
+         '/api/connect': connect, '/api/league/start': start_league, '/api/league/stop': stop_league}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -138,7 +191,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, (HERE / name).read_bytes(), kind)
         if self.path not in GETS:
             return self.reply(404, {'error': 'Not found'})
-        self.reply(200, GETS[self.path]())
+        try:
+            self.reply(200, GETS[self.path]())
+        except Refused as error:
+            self.reply(409, {'error': str(error)})
 
     def do_POST(self):
         if not self.allowed():

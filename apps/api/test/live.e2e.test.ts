@@ -1,0 +1,88 @@
+// The scoreboard follows the runner, and practice matches never count.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildApp } from '../src/app.js';
+import { many, one } from '../src/db.js';
+import { mockGame } from '../src/sim/mockGame.js';
+import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
+
+test('the scoreboard follows a match, and practice matches never count', { timeout: 120_000 }, async () => {
+  const db = await freshDb();
+  let now = new Date('2026-11-10T12:00:00Z');
+  const app = buildApp({ pool: db.pool, now: () => now, devAuth: true, adminToken: 'adm' });
+  const admin = { 'x-admin-token': 'adm' };
+  const call = async (url: string, headers: Record<string, string>, payload: any = {}, expected = 200) => {
+    const r = await app.inject({ method: 'POST', url, headers, payload });
+    if (expected === 200) assert.ok(r.statusCode < 300, `${url} -> ${r.statusCode} ${r.body}`); else assert.equal(r.statusCode, expected, r.body);
+    return JSON.parse(r.body);
+  };
+  const live = async () => JSON.parse((await app.inject({ method: 'GET', url: '/v1/live' })).body);
+  const start = (runner: any, job: any, game: number) => call(`/runner/jobs/${job.job.id}/events`, runner, { type: 'game_started', data: { game, stageId: job.stagePoolByGame[game][0] } });
+  const play = async (runner: any, job: any, game: number) => {
+    const side = (team: string) => Object.values<any>(job.ports).filter(p => p.team === team).map(p => ({ id: p.fighterId, level: p.effectiveLevel }));
+    const g = mockGame(side('home'), side('away'), Math.random);
+    return call(`/runner/jobs/${job.job.id}/games/${game}`, runner, { stageId: job.stagePoolByGame[game][0], durationFrames: g.durationFrames, endReason: 'stocks', lines: g.lines, events: g.events });
+  };
+  const finish = async (runner: any, job: any) => { for (let game = 1; ; game++) { await start(runner, job, game); if ((await play(runner, job, game)).setComplete) return game; } };
+  try {
+    assert.equal((await live()).state, 'none');
+    const season = await call('/admin/seasons', admin, { gameId: 'melee', number: 1, name: 'S1', startsOn: '2026-11-18' });
+    await call(`/admin/seasons/${season.id}/setup`, admin, { schedule: scheduleFile(), teams: TEAM_SPECS, options: { seed: 3 } });
+    const [a, b] = await Promise.all(['a', 'b'].map(async name => ({ authorization: `Bearer ${(await call('/admin/runners', admin, { name, gameId: 'melee', host: 't', runtimeBuild: 'b', gameImageSha256: 'x' })).token}` })));
+    const first = await one(db.pool, 'select * from sets where season_id = $1 order by scheduled_at limit 1', [season.id]);
+    let seen = await live();
+    assert.deepEqual([seen.state, seen.set.id, seen.home.fighters.length], ['next', first.id, 2]);
+
+    // Practice, before the season starts.
+    const teams = await many(db.pool, 'select id from cpu_teams where season_id = $1 order by name limit 2', [season.id]);
+    const pair = { homeTeamId: teams[0].id, awayTeamId: teams[1].id };
+    await call('/runner/practice', {}, pair, 401);
+    await call('/runner/practice', a!, { ...pair, awayTeamId: pair.homeTeamId }, 400);
+    await call('/runner/practice', a!, { ...pair, awayTeamId: 'nonsense' }, 400);
+    const practice = await call('/runner/practice', a!, pair);
+    await call('/runner/practice', b!, pair, 409);
+    assert.equal((await live()).state, 'between');
+    await start(a, practice, 1);
+    seen = await live();
+    const stage = await one(db.pool, 'select name from stages where id = $1', [practice.stagePoolByGame[1][0]]);
+    assert.deepEqual([seen.state, seen.set.kind, seen.game.number, seen.game.stage], ['playing', 'exhibition', 1, stage.name]);
+    assert.ok(seen.home.items.length && seen.away.items.length);
+    const after = await play(a, practice, 1);
+    seen = await live();
+    assert.deepEqual([seen.state, seen.game.number, seen.home.games, seen.away.games], ['between', 2, ...after.score]); // game 1's announcement is out of date
+    for (let game = 2; ; game++) { await start(a, practice, game); if ((await play(a, practice, game)).setComplete) break; }
+    seen = await live();
+    assert.equal(seen.state, 'final');
+    assert.equal(seen[seen.winner].games, 2);
+    assert.equal((await one(db.pool, 'select count(*)::int n from fighter_set_points')).n, 0);
+    now = new Date(now.getTime() + 200_000);
+    assert.equal((await live()).state, 'next');
+
+    // Connecting the PC again cuts off its old token. Only admins can.
+    await call('/admin/runners/connection', { 'x-user-handle': 'kenji' }, {}, 403);
+    const [old, fresh] = [await call('/admin/runners/connection', admin), await call('/admin/runners/connection', admin)].map(r => ({ authorization: `Bearer ${r.token}` }));
+    await call('/runner/heartbeat', old!, {}, 401);
+    await call('/runner/heartbeat', fresh!);
+
+    // One that is stopped early is void, and the runner is free again.
+    const dropped = await call('/runner/practice', a!, pair);
+    assert.equal((await call('/runner/practice/drop', a!)).dropped, 1);
+    assert.equal((await one(db.pool, 'select status from sets where id = $1', [dropped.set.id])).status, 'void');
+    assert.equal((await call('/runner/jobs/claim', a!)).kind, 'idle');
+
+    // A league match does count. Dropping practice doesn't touch it.
+    now = new Date(first.scheduled_at.getTime() - 60_000);
+    await call('/admin/tick', admin);
+    const job = await call('/runner/jobs/claim', a!);
+    assert.deepEqual([job.set.id, job.set.scheduledAt], [first.id, first.scheduled_at.toISOString()]);
+    assert.equal((await call('/runner/practice/drop', a!)).dropped, 0);
+    await finish(a, job);
+    assert.equal((await one(db.pool, 'select count(*)::int n from fighter_set_points')).n, 4);
+    const standings = JSON.parse((await app.inject({ method: 'GET', url: `/v1/seasons/${season.id}/standings` })).body);
+    assert.equal(standings.reduce((n: number, t: any) => n + t.wins, 0), 1);
+  } finally {
+    await app.close();
+    await db.drop();
+  }
+});

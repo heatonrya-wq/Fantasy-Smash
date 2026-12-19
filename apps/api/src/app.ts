@@ -18,6 +18,7 @@ import * as votes from './services/votes.js';
 import * as predictions from './services/predictions.js';
 import * as q from './services/queries.js';
 import * as runner from './services/runner.js';
+import * as live from './services/live.js';
 import { createSeason, setupSeason, currentWeek } from './services/season.js';
 import { tick } from './services/tick.js';
 
@@ -182,6 +183,7 @@ export function buildApp(opts: AppOptions) {
     where f.season_id = $1 order by season_points desc`, [p(req).id]));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));
   app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
+  app.get('/v1/live', async () => live.liveNow(pool, clock()));
   app.get('/v1/sets/:id', async req => q.setDetail(pool, p(req).id));
   app.get('/v1/games/:id/replay', async req => {
     const g = await one(pool, 'select replay_key from match_games where id = $1', [p(req).id]);
@@ -346,6 +348,8 @@ export function buildApp(opts: AppOptions) {
     const r = await runnerOf(req);
     return tx(pool, c => runner.completeGameFromLines(c, r, p(req).id, { ...body(req), gameNumber: +p(req).n }, clock()));
   });
+  app.post('/runner/practice', async req => { const r = await runnerOf(req); return tx(pool, c => live.startPractice(c, r, body(req).homeTeamId, body(req).awayTeamId, clock())); });
+  app.post('/runner/practice/drop', async req => { const r = await runnerOf(req); return tx(pool, c => live.dropPractice(c, r)); });
   app.post('/runner/jobs/:id/fail', async req => { const r = await runnerOf(req); return tx(pool, c => runner.failJob(c, r, p(req).id, body(req).error ?? 'unknown', clock())); });
 
   // Admin --------------------------------------------------------------------------
@@ -356,6 +360,8 @@ export function buildApp(opts: AppOptions) {
   });
   app.post('/admin/seasons', async req => { await admin(req); return tx(pool, c => createSeason(c, body(req))); });
   app.post('/admin/seasons/:id/setup', async req => { await admin(req); const b = body(req); return tx(pool, c => setupSeason(c, p(req).id, b.schedule, b.teams, b.options ?? { seed: Date.now() })); });
+  app.get('/admin/runners/connection', async req => { await admin(req); return (await maybe(pool, `select status, last_heartbeat_at from runners where name = 'command-center'`)) ?? { status: 'none' }; });
+  app.post('/admin/runners/connection', async req => { await admin(req); return tx(pool, c => runner.connectRunner(c)); });
   app.post('/admin/runners', async req => { await admin(req); return runner.registerRunner(pool, body(req)); });
   app.post('/admin/tick', async req => { await admin(req); const log: string[] = []; await tick(pool, clock(), m => log.push(m)); return { log }; });
   app.post('/admin/clock', async req => {

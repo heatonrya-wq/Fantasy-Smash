@@ -1,0 +1,109 @@
+"""The TV layout: the scoreboard page fills a screen, and the game window sits in the space the page leaves for it."""
+
+import ctypes
+import threading
+import time
+from pathlib import Path
+
+import win32api
+import win32con
+import win32gui
+import win32process
+
+from background import BackgroundProcess
+
+EDGE = Path(r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')
+AWAY = -20000  # far off every screen
+FLAGS = win32con.SWP_NOACTIVATE | win32con.SWP_NOOWNERZORDER
+
+# Without this, Windows scales the sizes it reports on some screens. It fails harmlessly if it was already set.
+ctypes.windll.shcore.SetProcessDpiAwareness(2)
+
+
+def screens():
+    found = []
+    for handle, _, (left, top, right, bottom) in win32api.EnumDisplayMonitors():
+        info = win32api.GetMonitorInfo(handle)
+        found.append({'id': info['Device'], 'primary': bool(info['Flags'] & win32con.MONITORINFOF_PRIMARY), 'left': left, 'top': top, 'width': right - left, 'height': bottom - top})
+    return sorted(found, key=lambda screen: not screen['primary'])
+
+
+def game_area(screen):
+    """The left 4:3 part of the screen. Matches .live in apps/web/components/scoreboard.css."""
+    return screen['left'], screen['top'], min(screen['width'], round(screen['height'] * 4 / 3)), screen['height']
+
+
+def windows_of(pid):
+    found = []
+
+    def check(window, _):
+        if win32process.GetWindowThreadProcessId(window)[1] == pid and win32gui.IsWindowVisible(window) and not win32gui.GetWindow(window, win32con.GW_OWNER):
+            found.append(window)
+    win32gui.EnumWindows(check, None)
+    return found
+
+
+class Scoreboard:
+    """The scoreboard page, full screen in its own browser window. It closes with this program."""
+
+    def __init__(self, url, screen, folder):
+        self.process = BackgroundProcess([
+            EDGE, f'--app={url}', f'--user-data-dir={folder}', f'--window-position={screen["left"]},{screen["top"]}', '--start-fullscreen',
+            '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-background-mode', '--disable-sync'], window=True)
+
+    def in_front(self):
+        return win32process.GetWindowThreadProcessId(win32gui.GetForegroundWindow())[1] == self.process.pid
+
+    def close(self):
+        self.process.kill()
+
+
+class Frame:
+    """Keeps the game window out of sight while it goes through the menus, then puts it in its place on the screen."""
+
+    def __init__(self, screen, scoreboard=None):
+        self.area, self.scoreboard = game_area(screen), scoreboard
+        self.stopped, self.shown, self.thread = threading.Event(), False, None
+
+    def hold(self, pid):
+        self.release()
+        self.stopped, self.shown = threading.Event(), False
+        self.thread = threading.Thread(target=self._watch, args=(pid, self.stopped), daemon=True)
+        self.thread.start()
+
+    def show(self):
+        self.shown = True
+
+    def release(self):
+        self.stopped.set()
+        if self.thread:
+            self.thread.join()
+
+    def _watch(self, pid, stopped):
+        placed = None
+        while not stopped.wait(0.3 if placed else 0.03):
+            try:
+                windows = windows_of(pid)
+                if not self.shown:
+                    for window in windows:
+                        if win32gui.GetWindowRect(window)[0] > AWAY / 2:
+                            win32gui.SetWindowPos(window, 0, AWAY, 0, 0, 0, FLAGS | win32con.SWP_NOSIZE | win32con.SWP_NOZORDER)
+                elif windows and placed not in windows:
+                    placed = max(windows, key=lambda window: (lambda r: (r[2] - r[0]) * (r[3] - r[1]))(win32gui.GetWindowRect(window)))
+                    self.place(placed)
+                elif placed and self.scoreboard and self.scoreboard.in_front():
+                    self.raise_(placed)  # someone clicked the scoreboard, which would cover the game
+            except win32gui.error:
+                pass  # a window closed while we were looking at it
+
+    def place(self, window):
+        style = win32gui.GetWindowLong(window, win32con.GWL_STYLE)
+        win32gui.SetWindowLong(window, win32con.GWL_STYLE, style & ~(win32con.WS_CAPTION | win32con.WS_THICKFRAME | win32con.WS_SYSMENU | win32con.WS_MAXIMIZEBOX | win32con.WS_MINIMIZEBOX))
+        win32gui.SetWindowPos(window, 0, *self.area, FLAGS | win32con.SWP_FRAMECHANGED | win32con.SWP_NOZORDER)
+        self.raise_(window)
+
+    @staticmethod
+    def raise_(window):
+        """Windows only lets a background program raise a window by making it always-on-top for a moment."""
+        for layer in (win32con.HWND_TOPMOST, win32con.HWND_NOTOPMOST):
+            win32gui.SetWindowPos(window, layer, 0, 0, 0, 0, FLAGS | win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)

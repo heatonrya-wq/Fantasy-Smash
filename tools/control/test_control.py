@@ -1,11 +1,17 @@
 """Quick checks that need no emulator. Run: .runner-venv\\Scripts\\python.exe tools/control/test_control.py"""
 
+import base64
 import http.client
+import datetime
 import json
+import tempfile
 import threading
 import unittest
 from unittest import mock
 
+import connection
+import league
+import screen
 import server
 from common import HEADERS
 
@@ -59,6 +65,58 @@ class Requests(unittest.TestCase):
         with mock.patch.object(server.jobs, 'is_watching', return_value=True), mock.patch.object(server.jobs, 'start_watch') as start:
             self.assertEqual(self.send('POST', '/api/play', headers=HEADERS, body=json.dumps(form())), 409)
             start.assert_not_called()
+
+
+def code(**changes):
+    link = {'api': 'https://api.example', 'web': 'https://web.example/', 'token': 't', **changes}
+    return 'fs1.' + base64.urlsafe_b64encode(json.dumps(link).encode()).decode().rstrip('=')
+
+
+class Connection(unittest.TestCase):
+    def test_codes(self):
+        self.assertEqual(connection.read_code(f' {code()} '), {'api': 'https://api.example', 'web': 'https://web.example', 'token': 't'})
+        connection.read_code(code(api='http://localhost:3000', web='http://127.0.0.1:3001'))
+        for bad in ('', 'fs1.nonsense', code()[:-9], code(api='http://api.example'), code(web='file:///c:/x')):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                connection.read_code(bad)
+
+
+class Layout(unittest.TestCase):
+    def test_the_game_fills_the_left_of_the_screen(self):
+        self.assertEqual(screen.game_area({'left': 2560, 'top': -10, 'width': 1920, 'height': 1080}), (2560, -10, 1440, 1080))
+
+
+class Timing(unittest.TestCase):
+    def runner(self, folder):
+        self.saved = []
+        runner = league.LeagueRunner(mock.Mock(), mock.Mock(), folder, lambda **changes: self.saved.append(changes))
+        runner.post = mock.Mock(return_value=({}, False))
+        return runner
+
+    def job(self, scheduled):
+        return {'kind': 'league_set', 'job': {'id': 'j'}, 'ports': {'1': {'team': 'home', 'character': 'fox'}, '2': {'team': 'away', 'character': 'roy'}},
+                'set': {'bestOf': 3, 'score': [0, 0], 'scheduledAt': scheduled}}
+
+    def test_nothing_starts_early(self):
+        clock = [1_797_700_000.0]
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(league.time, 'time', lambda: clock[0]), \
+                mock.patch.object(league.time, 'sleep', lambda seconds: clock.__setitem__(0, clock[0] + seconds)), mock.patch.object(league.LeagueRunner, 'stopping', return_value=False) as stopping:
+            runner = self.runner(folder)
+            at = datetime.datetime.fromtimestamp(clock[0] + 300, datetime.timezone.utc)
+            self.assertTrue(runner.before_game(self.job(at.isoformat().replace('+00:00', 'Z')), 1))
+            self.assertGreaterEqual(clock[0], at.timestamp())
+            self.assertEqual([s['state'] for s in self.saved], ['soon', 'playing'])
+            # The result of one match stays up before the next one, even when that is overdue.
+            runner.after_game(self.job(''), [2, 1])
+            ended = clock[0]
+            self.assertTrue(runner.before_game(self.job(at.isoformat()), 1))
+            self.assertGreaterEqual(clock[0], ended + league.RESULT_SECONDS)
+            # Turned off while waiting: the match goes back in the queue.
+            stopping.return_value = True
+            runner.after_game(self.job(''), [2, 1])
+            self.assertFalse(runner.before_game(self.job(at.isoformat()), 1))
+            self.assertIn('/fail', runner.post.call_args.args[0])
+            self.assertTrue(runner.stop.is_set())
 
 
 if __name__ == '__main__':

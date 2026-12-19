@@ -1,0 +1,73 @@
+// What is on screen now, for the scoreboard, and practice matches that a runner can start at any time.
+
+import { HttpError, many, maybe, one, type Db } from '../db.js';
+import { lockSettings } from './matches.js';
+import { jobSettings } from './runner.js';
+
+const FINAL_SECONDS = 180; // how long a finished match stays up
+
+// Test and paused seasons are never on screen. Reading the row as JSON also works before those columns exist.
+const SHOWN = `to_jsonb(se)->>'test_now' is null and to_jsonb(se)->>'paused_at' is null`;
+
+/** The match being played, else the one that just ended, else the next one. */
+export async function liveNow(db: Db, now: Date) {
+  const playing = await maybe(db, `select s.id, j.id job_id from runner_jobs j join sets s on s.id = j.set_id
+    where j.status in ('claimed','running') and s.status in ('locked','live') order by (s.status = 'live') desc, j.claimed_at desc limit 1`);
+  const final = playing ? null : await maybe(db, `select s.id from runner_jobs j join sets s on s.id = j.set_id
+    where j.status = 'complete' and s.status = 'complete' and s.completed_at > $1 order by s.completed_at desc limit 1`, [new Date(now.getTime() - FINAL_SECONDS * 1000)]);
+  const next = playing || final ? null : await maybe(db, `select s.id from sets s join seasons se on se.id = s.season_id
+    where s.status in ('scheduled','voting','locked') and s.kind <> 'exhibition' and s.scheduled_at > $1 and se.phase <> 'setup' and ${SHOWN} order by s.scheduled_at limit 1`, [now]);
+  const found = playing ?? final ?? next;
+  if (!found) return { state: 'none' as const };
+
+  const s = await one(db, `select s.*, w.week_number from sets s left join season_weeks w on w.id = s.week_id where s.id = $1`, [found.id]);
+  const games = await many(db, `select g.game_number number, st.name stage, (g.winner_team_id = $2) home_won from match_games g join stages st on st.id = g.stage_id
+    where g.set_id = $1 order by g.game_number`, [s.id, s.home_team_id]);
+  // The runner says which game and stage it is on. An announcement for a game that is already recorded is out of date.
+  const started = playing && await maybe(db, `select at, data from runner_events where job_id = $1 and type = 'game_started' order by id desc limit 1`, [playing.job_id]);
+  const current = started && started.data.game === games.length + 1 ? started : null;
+  const stage = current?.data.stageId ? await maybe(db, 'select name from stages where id::text = $1', [current.data.stageId]) : null;
+  const locked = await maybe(db, 'select home_fighters, away_fighters, fighter_mods, characters, item_ids, item_owners from set_locked_settings where set_id = $1', [s.id]);
+
+  const side = async (which: 'home' | 'away') => {
+    const t = await one(db, 'select id, name, short_name, colors from cpu_teams where id = $1', [s[`${which}_team_id`]]);
+    const ids: string[] = locked ? locked[`${which}_fighters`] : (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null', [t.id])).map(m => m.fighter_id);
+    const known = await many(db, `select f.id, f.level, coalesce(to_jsonb(f)->>'nickname', c.name) name from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [ids]);
+    const items = locked ? await many(db, 'select name from items where id = any($1) order by name', [Object.keys(locked.item_owners).filter(i => locked.item_owners[i] === which)]) : [];
+    return {
+      id: t.id, name: t.name, shortName: t.short_name, color: t.colors.primary ?? null, games: s[`${which}_games_won`] as number, items: items.map(i => i.name as string),
+      fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { name: f.name as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
+    };
+  };
+  const homeWon = s.winner_team_id === s.home_team_id;
+  return {
+    state: final ? 'final' as const : next ? 'next' as const : current ? 'playing' as const : 'between' as const,
+    set: { id: s.id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, scheduledAt: s.scheduled_at },
+    home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
+    game: { number: final ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
+    games: games.map(g => ({ number: g.number, stage: g.stage, winner: g.home_won ? 'home' : 'away' })),
+  };
+}
+
+/** A practice match between two teams, with their real settings. It has no week, so it never counts. */
+export async function startPractice(db: Db, runner: any, homeTeamId: string, awayTeamId: string, now: Date) {
+  if (homeTeamId === awayTeamId) throw new HttpError(400, 'bad_teams', 'choose two different teams');
+  const teams = await many(db, `select t.id, t.season_id, se.phase, ${SHOWN} shown from cpu_teams t join seasons se on se.id = t.season_id where t.id::text = any($1)`, [[String(homeTeamId), String(awayTeamId)]]);
+  if (teams.length !== 2 || teams[0].season_id !== teams[1].season_id || teams.some(t => !t.shown || ['setup', 'complete'].includes(t.phase))) throw new HttpError(400, 'bad_teams', 'choose two teams from the current season');
+  await one(db, 'select id from runners where id = $1 for update', [runner.id]);
+  if (await maybe(db, `select 1 from runner_jobs where status in ('claimed','running') or (status = 'queued' and kind = 'exhibition')`)) throw new HttpError(409, 'match_running', 'another match is already being played');
+  const { config } = await one(db, 'select config from seasons where id = $1', [teams[0].season_id]);
+  const set = await one(db, `insert into sets (season_id, kind, home_team_id, away_team_id, best_of, scheduled_at, status) values ($1,'exhibition',$2,$3,$4,$5,'scheduled') returning id`,
+    [teams[0].season_id, homeTeamId, awayTeamId, config.bestOfRegular ?? 3, now]);
+  await lockSettings(db, set.id, now);
+  // This runner gets it straight away, ahead of anything in the queue.
+  const job = await one(db, `insert into runner_jobs (kind, set_id, runner_id, status, claimed_at, heartbeat_at, attempts) values ('exhibition',$1,$2,'claimed',$3,$3,1) returning *`, [set.id, runner.id, now]);
+  return { kind: job.kind, job, ...await jobSettings(db, set.id) };
+}
+
+/** Ends a practice match early. League matches can't be dropped this way. */
+export async function dropPractice(db: Db, runner: any) {
+  const dropped = await many(db, `update runner_jobs set status = 'cancelled' where runner_id = $1 and kind = 'exhibition' and status in ('queued','claimed','running') returning set_id`, [runner.id]);
+  await db.query(`update sets set status = 'void' where id = any($1) and status <> 'complete'`, [dropped.map(d => d.set_id)]);
+  return { dropped: dropped.length };
+}

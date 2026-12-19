@@ -3,11 +3,13 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { AdminLeagueRow, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Live, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
 const BASE = (process.env.API_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
+
+export const API_ADDRESS = BASE;
 
 async function call(path: string, init: RequestInit = {}) {
   const token = await sessionToken();
@@ -43,6 +45,7 @@ export const getFighters = (season: string) => need<FighterRow[]>(`/v1/seasons/$
 export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`);
 export const getFighter = (fighter: string) => need<Fighter>(`/v1/fighters/${id(fighter)}`);
 export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
+export const getLive = () => need<Live>('/v1/live');
 export const getItems = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/items`);
 export const getStages = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/stages`);
 
@@ -64,6 +67,7 @@ export const getLeagueEditor = (league: string, week?: number) => need<LeagueEdi
 export const findUsers = (q: string) => need<{ users: UserRow[]; changes: SiteChange[] }>(`/admin/users?q=${id(q)}`);
 
 export const getAnnouncement = async () => ((await get('/v1/announcement')) as { announcement: { text: string; until: string | null } | null } | null)?.announcement ?? null;
+export const getRunner = () => need<{ status: string }>('/admin/runners/connection');
 
 /** The signed-in user, or why there isn't one. */
 export const getMe = cache(async (): Promise<Me | 'signed-out' | 'unverified' | 'suspended'> => {

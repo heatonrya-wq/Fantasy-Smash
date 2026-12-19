@@ -52,7 +52,8 @@ export async function fighter(db: Db, fighterId: string) {
     from fighter_set_points p join sets s on s.id = p.set_id join season_weeks w on w.id = s.week_id join fighters f on f.id = p.fighter_id
     where p.fighter_id = $1 order by s.scheduled_at`, [fighterId]);
   const career = await one(db, `select count(*)::int games, coalesce(sum(l.kos),0)::int kos, coalesce(sum(l.sds),0)::int sds, coalesce(sum(l.team_kills),0)::int team_kills
-    from game_stat_lines l join fighters f on f.id = l.fighter_id join seasons s on s.id = f.season_id where f.character_id = $1 and (s.test_now is null or s.id = $2)`, [f.character_id, f.season_id]);
+    from game_stat_lines l join fighters f on f.id = l.fighter_id join seasons se on se.id = f.season_id join match_games g on g.id = l.game_id join sets s on s.id = g.set_id
+    where f.character_id = $1 and (se.test_now is null or se.id = $2) and s.kind <> 'exhibition'`, [f.character_id, f.season_id]);
   const projection = await maybe(db, 'select projected_pts from fighter_projections where fighter_id = $1 order by week_number desc limit 1', [fighterId]);
   return { ...f, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, projection: projection?.projected_pts ?? null };
 }

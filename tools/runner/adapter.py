@@ -27,6 +27,10 @@ class GameAdapter(ABC):
     def wait_for_end(self):
         """Block until the match ends, close the emulator and return the recording's path."""
 
+    def finished_recording(self, folder):
+        """The recording of a match that ended in this folder, or None. Used after a crash, before the upload."""
+        return None
+
     @abstractmethod
     def extract_stats(self, recording):
         """Return normalized results, including winnerTeam (None if there was no winner)."""
