@@ -460,7 +460,7 @@ Built on the `live-matches` branch, which stopped part-way at its usage limit.
 - **Practice matches** use two league teams' real settings and never count.
 - **Match PC page:** whether the PC is on, what it is playing, what is waiting, and this week's failed games or wrong settings.
 - **The live server now runs the whole league clock** (`WORKER=1`), not only drafts. Season 1 is a demo, so the start script pauses it. Otherwise the PC would have been given its old, unplayed matches.
-- **Menu freeze explained:** Dolphin freezes in the menus when it has to draw on a hidden desktop. Hidden matches therefore never draw. Matches on a real screen were never affected.
+- **Menu freeze explained:** Dolphin freezes in the menus when it has to draw on a hidden desktop. Hidden matches therefore never draw. One game on a real screen also stopped in the menus (December 19, 2026, game 2 of a practice match), while its window was still parked off the screen. The runner started it again by itself.
 
 Checks, using a local copy started with the live start script and the real runner, hidden, at normal speed:
 
