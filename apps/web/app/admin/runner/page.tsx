@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ConnectPc } from '../../../components/connect-pc';
+import { ConnectPc, Priority } from '../../../components/connect-pc';
 import { PageHead, Section } from '../../../components/ui';
 import { getRunner } from '../../../lib/api';
 import { etDay, etTime } from '../../../lib/format';
@@ -24,8 +24,15 @@ export default async function RunnerPage() {
     <div className="page admin">
       <Link className="back" href="/admin">‹ Admin</Link>
       <PageHead title="Match PC" />
+      <Section title="Match PCs" />
+      <p>Turn on League matches in each desktop app. The lowest number goes first. Ties use PC name. Priority changes take effect between sets.</p>
+      {r.computers?.map(pc => <div className="card" key={pc.id}>
+        <b>{pc.name}</b> <span className="pill">{pc.role}</span>
+        {pc.lastSeen && <p className="small muted">Last seen {when(pc.lastSeen)}</p>}
+        <Priority id={pc.id} name={pc.name} priority={pc.priority} />
+      </div>)}
       <div className="card">
-        <p><b>{STATUS[r.status]}</b></p>
+        <p><b>{r.computers?.length ? (r.computers.find(pc=>pc.role==='active')?.name ?? 'No active PC') : STATUS[r.status]}</b></p>
         {r.lastSeen && r.status === 'offline' && <p className="muted">Last seen {when(r.lastSeen)}.</p>}
         {r.playing && <p>Now: {match(r.playing)}, {r.playing.away_games}–{r.playing.home_games}. <Link href="/live">Open the scoreboard</Link></p>}
       </div>
@@ -36,7 +43,7 @@ export default async function RunnerPage() {
         <p className="card" key={i}><b>{PROBLEM[p.type]}</b>: {match(p)}{p.game && `, game ${p.game}`} <span className="muted">{when(p.at)}</span>{p.error && <><br /><span className="small muted">{p.error}</span></>}</p>))}
       <Section title="Connect a PC" />
       <div className="card">
-        <p>The command center on the PC that runs Melee needs a code to play this site’s matches. A new code replaces the last one, so only one PC can play at a time.</p>
+        <p>The command center on the PC that runs Melee needs a code to play this site’s matches. Give each PC a different name. Reusing a name replaces only that PC’s code. Turn off league matches before reconnecting it.</p>
         <ConnectPc />
       </div>
     </div>

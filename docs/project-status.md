@@ -657,3 +657,9 @@ The guide, mobile and messages suites passed (12 tests). Isolated Chromium fixtu
 Admin → Schedule lets an admin select a match by week, set a title and mark a holiday special. Home shows the current week and Schedule shows the chosen week. The last scheduled eligible match is the default. Practice matches, postponed and void matches, and unfilled slots are excluded. The title and holiday flag stay with the week if its match becomes ineligible. This is display only. No timing or scoring changes.
 
 Migration 020 required. Isolated Postgres API test passed on Node 22 (selection, fallback, permissions, persistence, week boundaries and audit record). Web rendering test and API and web TypeScript checks passed. No signed-in browser or production validation. No deployment.
+
+## Match PC election and release, December 20, 2026
+
+Migration 021 assigns priorities to named PCs. Admin → Match PC makes a separate code for each name. Reusing an inactive name rotates its credential. Lower numbers take priority with a name tie-break. Pairing and opening the application do not participate in the election. A manually enabled desktop renews every eight seconds. One active session owns the scheduled queue, keeps the current set through a priority change and yields between sets. After 60 seconds without renewal the next eligible PC can resume a set using the games already recorded. Practice and rehearsal use separate paths.
+
+Removed dormant prediction routes and automatic point settlement from this release. No records were deleted. The public schedule headliner uses migration 020. Node 22 isolated database tests passed for priority, stale assignment rejection, parallel election, admin access, reassignment and headliners. Web production build (webpack) and type checks passed.

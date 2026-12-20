@@ -17,7 +17,7 @@ import * as fantasy from './services/fantasy.js';
 import { pastVotes, voteCount } from './services/voteInbox.js';
 import { pushConfig, subscribe } from './services/votePush.js';
 import * as votes from './services/votes.js';
-import * as predictions from './services/predictions.js';
+import * as pcs from './services/matchPcs.js';
 import * as q from './services/queries.js';
 import * as runner from './services/runner.js';
 import * as live from './services/live.js';
@@ -113,7 +113,10 @@ export function buildApp(opts: AppOptions) {
     if (!u?.is_admin) throw new HttpError(403, 'admin_only');
     return { id: u.id, now: clock() };
   };
-  const runnerOf = (req: FastifyRequest) => runner.authRunner(pool, (req.headers.authorization ?? '').replace(/^Bearer /, '') || undefined);
+  const runnerOf = async (req: FastifyRequest) => ({
+    ...await runner.authRunner(pool, (req.headers.authorization ?? '').replace(/^Bearer /, '') || undefined),
+    session: req.headers['x-match-session'],
+  });
   const body = (req: FastifyRequest) => (req.body ?? {}) as any;
   const p = (req: FastifyRequest) => req.params as any;
   const qs = (req: FastifyRequest) => req.query as any;
@@ -135,7 +138,7 @@ export function buildApp(opts: AppOptions) {
     return fantasy.draftState(pool, leagueId, now);
   };
 
-  app.get('/health', async () => ({ ok: true, now: clock().toISOString() }));
+  app.get('/health', async () => ({ ok: true, now: clock().toISOString(), matchPcVersion: 2 }));
 
   // Account ---------------------------------------------------------------
   app.get('/v1/me', async req => {
@@ -410,15 +413,6 @@ export function buildApp(opts: AppOptions) {
     return tx(pool, async c => votes.proposeCpuTrade(c, u.id, { seasonId: t.season_id, fromTeamId: p(req).id, toTeamId: b.toTeamId, give: b.give, get: b.get, week: (await currentWeek(c, t.season_id, now)).week_number }, now));
   });
 
-  // Predictions ---------------------------------------------------------------------
-  app.post('/v1/sets/:id/predictions', async req => {
-    const u = await user(req);
-    const now = await timeOf('set', p(req).id);
-    return tx(pool, c => predictions.predict(c, u.id, p(req).id, body(req).teamId, body(req).stake, now));
-  });
-  app.get('/v1/me/predictions', async req => many(pool, 'select * from predictions where user_id = $1 order by created_at desc', [(await user(req)).id]));
-  app.get('/v1/leaderboards/predictions', async req => predictions.leaderboard(pool, qs(req).season));
-
   // Runner -------------------------------------------------------------------------
   app.post('/runner/rehearsal/list', async req => { await runnerOf(req); return rehearsal.choices(pool); });
   app.post('/runner/rehearsal/start', async req => {
@@ -437,6 +431,10 @@ export function buildApp(opts: AppOptions) {
       throw new HttpError(400,'bad_video');
     await pool.query('update test_broadcasts set video=$2 where ticket=$1',[b.ticket,videoId && { id:videoId, delay, since:clock() }]);
     return { ok:true };
+  });
+  app.post('/runner/lease', async req => {
+    const r = await runnerOf(req);
+    return tx(pool,c => pcs.lease(c,r,body(req).session,body(req).stop === true,clock()));
   });
   app.post('/runner/heartbeat', async req => { const r = await runnerOf(req); if (body(req).ticket) await rehearsal.session(pool,r.id,body(req).ticket); await runner.heartbeat(pool, r.id, body(req).status ?? 'online', clock()); return { ok: true }; });
   app.post('/runner/jobs/claim', async req => { const r = await runnerOf(req); return tx(pool, c => runner.claim(c, r, clock())); });
@@ -463,7 +461,17 @@ export function buildApp(opts: AppOptions) {
     return result;
   });
   app.post('/runner/jobs/:id/live', async req => { const r = await runnerOf(req); return (await feedFor(p(req).id)).put(pool, r, p(req).id, body(req)); });
-  app.post('/runner/video', async req => { await runnerOf(req); return video.set(pool, body(req), clock()); });
+  app.post('/runner/video', async req => {
+    const r = await runnerOf(req);
+    return tx(pool,async c => {
+      await pcs.lock(c);
+      if (r.pc_priority != null && !await pcs.owns(c,r,clock()) &&
+          (await maybe(c,'select id from runners where pc_active and pc_until > $1',[clock()]) ||
+           (body(req).videoId && !await maybe(c,`select 1 from runner_jobs where runner_id=$1 and kind='exhibition' and status in ('claimed','running') limit 1`,[r.id]))))
+        throw new HttpError(403,'not_active_pc');
+      return video.set(c,body(req),clock());
+    });
+  });
   app.post('/runner/practice', async req => { const r = await runnerOf(req); return tx(pool, c => live.startPractice(c, r, body(req).homeTeamId, body(req).awayTeamId, clock())); });
   app.post('/runner/practice/drop', async req => { const r = await runnerOf(req); return tx(pool, c => live.dropPractice(c, r)); });
   app.post('/runner/jobs/:id/fail', async req => { const r = await runnerOf(req); return tx(pool, c => runner.failJob(c, r, p(req).id, body(req).error ?? 'unknown', clock())); });
@@ -477,7 +485,14 @@ export function buildApp(opts: AppOptions) {
   app.post('/admin/seasons', async req => { await admin(req); return tx(pool, c => createSeason(c, body(req))); });
   app.post('/admin/seasons/:id/setup', async req => { await admin(req); const b = body(req); return tx(pool, c => setupSeason(c, p(req).id, b.schedule, b.teams, b.options ?? { seed: Date.now() })); });
   app.get('/admin/runners/connection', async req => { await admin(req); return runner.runnerView(pool, clock()); });
-  app.post('/admin/runners/connection', async req => { await admin(req); return tx(pool, c => runner.connectRunner(c)); });
+  app.post('/admin/runners/connection', async req => {
+    const by = await admin(req);
+    return tx(pool,c => runner.connectRunner(c,body(req).name,by));
+  });
+  app.patch('/admin/runners/:id/priority',async req => {
+    const by = await admin(req);
+    return tx(pool,c => pcs.priority(c,by,p(req).id,body(req).priority));
+  });
   app.post('/admin/runners', async req => { await admin(req); return runner.registerRunner(pool, body(req)); });
   app.post('/admin/tick', async req => { await admin(req); const log: string[] = []; await tick(pool, clock(), m => log.push(m)); return { log }; });
   app.post('/admin/clock', async req => {

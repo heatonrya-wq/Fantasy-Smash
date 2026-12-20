@@ -192,6 +192,7 @@ export interface LeagueEditor {
 /** The PC that plays the matches, for admins. */
 interface RunnerMatch { set_id: string; home: string; away: string; kind: string; scheduled_at: string }
 export interface RunnerView {
+  computers?: {id:string; name:string; priority:number; role:'off'|'standby'|'active'; lastSeen:string|null}[];
   status: 'none' | 'offline' | 'online' | 'busy'; lastSeen: string | null;
   playing: (RunnerMatch & { home_games: number; away_games: number }) | null; waiting: RunnerMatch[];
   problems: Array<RunnerMatch & { at: string; type: string; error: string | null; game: number | null }>;

@@ -7,7 +7,6 @@ import { createPlayoffRound, lockSettings, snapshotStandings, teamChemistry } fr
 import { completeTrade, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs, tickDrafts } from './fantasy.js';
 import { applyWeekly, closeWindow, openGameDayWindows, openWeeklyWindows } from './votes.js';
 import { queueSetJob, requeueStale } from './runner.js';
-import { settleSet } from './predictions.js';
 import { setting } from './settings.js';
 
 const HOUR = 3_600_000;
@@ -58,10 +57,6 @@ export async function tick(pool: pg.Pool, now: Date, log: (m: string) => void = 
   // Owner trades whose veto window has passed.
   for (const t of await many(pool, `select o.id from owner_trades o join leagues l on l.id = o.league_id join seasons se on se.id = l.season_id where o.status = 'accepted' and o.veto_deadline <= $1 and ${mine(2)}`, [now, only])) {
     await tx(pool, c => completeTrade(c, t.id, now)).catch(e => log(`trade ${t.id}: ${e.message}`));
-  }
-  // Predictions on finished or voided sets.
-  for (const s of await many(pool, `select distinct p.set_id from predictions p join sets s on s.id = p.set_id join seasons se on se.id = s.season_id where p.status = 'open' and s.status in ('complete','void') and ${mine(1)}`, [only])) {
-    await tx(pool, c => settleSet(c, s.set_id));
   }
   // Finalize weeks that have ended with every set played.
   for (const season of await many(pool, `select * from seasons se where phase in ('regular','playoffs') and paused_at is null and ${mine(1)}`, [only])) {
