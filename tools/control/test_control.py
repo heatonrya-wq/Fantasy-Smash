@@ -152,7 +152,7 @@ class Streaming(unittest.TestCase):
             self.assertEqual((sources[name]['settings']['window'].split(':')[-1], sources[name]['settings']['priority']), ('Slippi_Dolphin_worker2.exe', 2))
         items = {i['name']: i for i in sources['Match']['settings']['items']}
         self.assertEqual([items['Game']['visible'], sources['Game sound']['muted']], [False, True])  # menus stay out until the game starts
-        self.assertEqual([sources[n]['settings']['url'] for n in ('Scoreboard', 'Pop-ups')], ['https://web.example/live', 'https://web.example/live/overlay'])
+        self.assertEqual([sources[n]['settings']['url'] for n in ('Scoreboard', 'Pop-ups')], ['https://web.example/live?tv', 'https://web.example/live/overlay'])
 
     def test_the_key_is_kept_secret(self):
         with mock.patch.object(server.jobs, 'league_on', return_value=False):

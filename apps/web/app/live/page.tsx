@@ -4,6 +4,7 @@ import { getLive } from '../../lib/api';
 
 export const metadata: Metadata = { title: 'Live' };
 
-export default async function LivePage() {
-  return <Scoreboard first={await getLive()} />;
+/** With ?tv it is the scoreboard next to the game itself, on the TV and in the stream: never the video, and nothing held back. */
+export default async function LivePage({ searchParams }: { searchParams: Promise<{ tv?: string }> }) {
+  return <Scoreboard first={await getLive()} tv={(await searchParams).tv !== undefined} />;
 }

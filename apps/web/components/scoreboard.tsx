@@ -12,8 +12,8 @@ const ROUNDS = ['Playoffs', 'Wild Card', 'Quarterfinals', 'Semifinals', 'Grand F
  * and the stream's game picture goes in the same place. Someone in a league who opens it while there is a video sees the video instead, which has this scoreboard in it.
  * On a phone the scoreboard stays, under the video and in step with it.
  */
-export function Scoreboard({ first }: { first: Live }) {
-  const { live, lost, now, stats, video, synced } = useLive(first, true);
+export function Scoreboard({ first, tv = false }: { first: Live; tv?: boolean }) {
+  const { live, lost, now, stats, video, synced } = useLive(first, !tv);
   const [gains, setGains] = useState<Record<string, { n: number; points: number }>>({});
   useNews(stats, k => setGains(g => ({ ...g, ...Object.fromEntries(k.gains.map(x => [x.fighterId, { n: (g[x.fighterId]?.n ?? 0) + 1, points: x.points }])) })));
 

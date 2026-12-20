@@ -184,7 +184,7 @@ def main():
         elif status['screen'] != HIDDEN:
             found = screens()
             screen = next((s for s in found if s['id'] == status['screen']), found[0])
-            scoreboard = Scoreboard(link['web'] + '/live', screen, jobs.FOLDER / 'edge')
+            scoreboard = Scoreboard(link['web'] + '/live?tv', screen, jobs.FOLDER / 'edge')
             popups = show_popups(link, screen)
         stay_awake(screen and screen is not OFF_SCREEN)
         api = service.Api(link['api'], link['token'])

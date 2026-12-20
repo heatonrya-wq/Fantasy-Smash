@@ -135,6 +135,9 @@ class Frame:
         self.shown = True
         self.on_show(True)
 
+    def over(self):
+        self.on_show(False)
+
     def release(self):
         self.stopped.set()
         if self.thread:

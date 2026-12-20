@@ -84,7 +84,7 @@ def source(name, kind, settings, sound=False):
 
 def scene(web):
     """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone."""
-    pages = {'scoreboard': f'{web}/live', 'popups': f'{web}/live/overlay'}
+    pages = {'scoreboard': f'{web}/live?tv', 'popups': f'{web}/live/overlay'}
 
     def page(url):
         return {'url': url, 'width': 1920, 'height': 1080, 'fps': 60, 'shutdown': False, 'restart_when_active': False, 'reroute_audio': True, 'is_local_file': False, 'webpage_control_level': 0}

@@ -41,7 +41,7 @@ local function look()
   return found
 end
 
--- Off means OBS lets go of the game completely. Attaching to it while it is in its menus makes it freeze.
+-- Off means OBS lets go of the game completely. Attaching while it is in its menus made it freeze there far more often.
 local function show_game(on)
   local match = obs.obs_get_source_by_name('Match')
   if match then

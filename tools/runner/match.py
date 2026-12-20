@@ -107,7 +107,7 @@ class Session:
     def __init__(self, match, dolphin, disc, replay_dir, port=51443, speed=1, graphics=True, log=print, worker=0, window=False, fullscreen=False, frame=None):
         """With window, the match opens on screen with sound. Otherwise nobody sees or hears it.
 
-        A frame decides where the window goes: frame.hold(pid) keeps it out of sight until frame.show().
+        A frame decides where the window goes: frame.hold(pid) keeps it out of sight until frame.show(). frame.over() says the match has ended and Melee is going back to its menus.
         """
         if not dolphin_is_mainline(dolphin) and (speed != 1 or not graphics):
             raise ValueError('Faster or graphics-free matches need the mainline Slippi build')
@@ -223,6 +223,8 @@ class Session:
             capture = finalized_capture(self.replay_dir)
             if capture:
                 self.log(f'Match ended {time.monotonic() - self.loaded:.0f}s after loading')
+                if self.frame:
+                    self.frame.over()
                 if self.window:
                     time.sleep(VICTORY_SECONDS)
                 return capture
