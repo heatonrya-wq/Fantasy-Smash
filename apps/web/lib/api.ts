@@ -46,6 +46,8 @@ export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`)
 export const getFighter = (fighter: string) => need<Fighter>(`/v1/fighters/${id(fighter)}`);
 export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
 export const getLive = () => need<Live>('/v1/live');
+/** Stays open for as long as someone is watching, so it has no time limit. */
+export const openLiveStream = (signal: AbortSignal) => fetch(`${BASE}/v1/live/stream`, { cache: 'no-store', signal });
 export const getItems = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/items`);
 export const getStages = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/stages`);
 

@@ -5,6 +5,7 @@ import threading
 import time
 from pathlib import Path
 
+import pywintypes
 import win32api
 import win32con
 import win32gui
@@ -14,6 +15,7 @@ from background import BackgroundProcess
 
 EDGE = Path(r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')
 AWAY = -20000  # far off every screen
+CLEAR = 0x030201  # the colour of the empty part of the pop-up page, as blue, green, red. Matches .pops.keyed in apps/web/components/scoreboard.css.
 FLAGS = win32con.SWP_NOACTIVATE | win32con.SWP_NOOWNERZORDER
 
 # Without this, Windows scales the sizes it reports on some screens. It fails harmlessly if it was already set.
@@ -33,11 +35,11 @@ def game_area(screen):
     return screen['left'], screen['top'], min(screen['width'], round(screen['height'] * 4 / 3)), screen['height']
 
 
-def windows_of(pid):
+def windows_of(pids):
     found = []
 
     def check(window, _):
-        if win32process.GetWindowThreadProcessId(window)[1] == pid and win32gui.IsWindowVisible(window) and not win32gui.GetWindow(window, win32con.GW_OWNER):
+        if win32process.GetWindowThreadProcessId(window)[1] in pids and win32gui.IsWindowVisible(window) and not win32gui.GetWindow(window, win32con.GW_OWNER):
             found.append(window)
     win32gui.EnumWindows(check, None)
     return found
@@ -52,10 +54,66 @@ class Scoreboard:
             '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-background-mode', '--disable-sync'], window=True)
 
     def in_front(self):
-        return win32process.GetWindowThreadProcessId(win32gui.GetForegroundWindow())[1] == self.process.pid
+        return win32process.GetWindowThreadProcessId(win32gui.GetForegroundWindow())[1] in self.process.pids()
 
     def close(self):
         self.process.kill()
+
+
+class PopUps:
+    """The knockout pop-ups: the site's pop-up page over the whole screen, with its empty part see-through and clicks going straight through.
+
+    It only shows while the page really is see-through. An error page, or a browser that draws another way, stays hidden, because it would cover the game.
+    """
+
+    def __init__(self, url, screen, folder):
+        self.screen, self.stopped = screen, threading.Event()
+        # Without graphics acceleration Edge draws in a way that Windows can make one colour see-through.
+        self.process = BackgroundProcess([
+            EDGE, f'--app={url}', f'--user-data-dir={folder}', f'--window-position={screen["left"]},{screen["top"]}', '--start-fullscreen', '--disable-gpu',
+            '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-background-mode', '--disable-sync',
+            '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'], window=True)
+        self.thread = threading.Thread(target=self._watch, daemon=True)
+        self.thread.start()
+
+    def _watch(self):
+        known = set()
+        while not self.stopped.wait(0.02 if not known else 0.5):
+            try:
+                for window in windows_of(self.process.pids()):
+                    if window not in known:
+                        self.clear(window)
+                        known.add(window)
+                    self.show(window, is_clear(window))
+            except (win32gui.error, pywintypes.error):
+                known = {window for window in known if win32gui.IsWindow(window)}
+
+    def clear(self, window):
+        style = win32gui.GetWindowLong(window, win32con.GWL_EXSTYLE)
+        win32gui.SetWindowLong(window, win32con.GWL_EXSTYLE, style | win32con.WS_EX_LAYERED | win32con.WS_EX_TRANSPARENT | win32con.WS_EX_NOACTIVATE | win32con.WS_EX_TOOLWINDOW)
+        win32gui.SetLayeredWindowAttributes(window, CLEAR, 0, win32con.LWA_ALPHA)  # nothing at all until it is known to be clear
+
+    @staticmethod
+    def show(window, clear):
+        win32gui.SetLayeredWindowAttributes(window, CLEAR, 255 if clear else 0, win32con.LWA_COLORKEY | win32con.LWA_ALPHA)
+        win32gui.SetWindowPos(window, win32con.HWND_TOPMOST, 0, 0, 0, 0, FLAGS | win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)
+
+    def close(self):
+        self.stopped.set()
+        self.process.kill()
+
+
+def is_clear(window):
+    """Whether most of what a window has drawn is the see-through colour."""
+    left, top, right, bottom = win32gui.GetClientRect(window)
+    if right < 400 or bottom < 300:
+        return False
+    device = win32gui.GetDC(window)
+    try:
+        spots = [(x, y) for x in range(5, right, right // 8) for y in range(5, bottom, bottom // 6)]
+        return sum(win32gui.GetPixel(device, *spot) == CLEAR for spot in spots) > len(spots) / 2
+    finally:
+        win32gui.ReleaseDC(window, device)
 
 
 class Frame:
@@ -83,7 +141,7 @@ class Frame:
         placed = None
         while not stopped.wait(0.3 if placed else 0.03):
             try:
-                windows = windows_of(pid)
+                windows = windows_of([pid])
                 if not self.shown:
                     for window in windows:
                         if win32gui.GetWindowRect(window)[0] > AWAY / 2:

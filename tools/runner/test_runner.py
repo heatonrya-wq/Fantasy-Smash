@@ -5,6 +5,7 @@ import io
 import json
 import struct
 import tempfile
+import time
 import unittest
 import urllib.error
 from pathlib import Path
@@ -227,6 +228,34 @@ class ServiceTests(unittest.TestCase):
                 pass
         self.assertEqual(api.reports, [('wrong_settings', 1), ('game_failed', 2), ('wrong_settings', 2)])
         self.assertEqual(api.uploads, ['a', 'b'])
+
+    def test_live_stats_never_hold_up_or_fail_a_match(self):
+        class Live(FakeAdapter):
+            def follow(self, folder):
+                yield {'done': False, 'lines': [], 'events': []}
+                raise ValueError('half a line')
+
+        class Site(FakeApi):
+            def __init__(self, error):
+                super().__init__()
+                self.error, self.live = error, []
+
+            def post(self, path, body=None, timeout=None, **options):
+                if path.endswith('/live'):
+                    self.live.append(body)
+                    if self.error:
+                        raise self.error
+                    return {'ok': True}
+                return super().post(path, body=body, **options)
+        for error in (None, OSError('no network'), service.ApiError(404, 'an older site'), service.ApiError(500, 'down')):
+            with self.subTest(error), tempfile.TemporaryDirectory() as folder:
+                api = Site(error)
+                runner = service.Runner(api, Live([1, 1]), folder)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    runner.play_next()
+                    time.sleep(0.2)
+                self.assertEqual(runner.failures, 0)
+                self.assertEqual(api.live[0], {'game': 1, 'done': False, 'lines': [], 'events': []})
 
     def test_a_finished_game_survives_the_pc_dying_before_its_upload(self):
         class PowerCut(BaseException):

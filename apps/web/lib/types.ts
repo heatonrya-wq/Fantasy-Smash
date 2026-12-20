@@ -90,9 +90,18 @@ export interface SetDetail extends ScheduledSet {
 }
 
 /** What is on screen now (apps/api/src/services/live.ts). */
-export interface LiveTeam { id: string; name: string; shortName: string; color: string | null; games: number; items: string[]; fighters: Array<{ name: string; level: number }> }
+export interface LiveTeam { id: string; name: string; shortName: string; color: string | null; games: number; items: string[]; fighters: Array<{ id: string; name: string; slug: string; level: number; points: number | null }> }
+export interface LiveKnockout {
+  number: number; victimId: string; killerId: string | null; style: 'star' | 'screen' | 'side' | 'bottom' | 'top' | 'other'; edge: 'left' | 'right' | null;
+  sd: boolean; teamKill: boolean; spike: boolean; item: boolean; gains: Array<{ fighterId: string; points: number; reasons: string[] }>;
+}
+/** The game being played, as it stands. Provisional: the official result comes from the finished recording. */
+export interface LiveStats {
+  setId: string; game: number; done: boolean; knockouts: LiveKnockout[];
+  fighters: Array<{ id: string; points: number; stocks: number; percent: number; breakdown: Record<string, number> }>;
+}
 export type Live = { state: 'none' } | {
-  state: 'next' | 'between' | 'playing' | 'final'; winner: 'home' | 'away' | null; home: LiveTeam; away: LiveTeam;
+  state: 'next' | 'between' | 'playing' | 'final'; winner: 'home' | 'away' | null; home: LiveTeam; away: LiveTeam; stats: LiveStats | null;
   set: { id: string; kind: ScheduledSet['kind']; week: number | null; round: number | null; bestOf: number; scheduledAt: string };
   game: { number: number; stage: string | null; startedAt: string | null }; games: Array<{ number: number; stage: string; winner: 'home' | 'away' }>;
 };

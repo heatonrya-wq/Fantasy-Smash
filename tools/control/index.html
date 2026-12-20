@@ -198,6 +198,8 @@ $('#match').onsubmit = event => {
   });
 };
 
+if (location.port !== '3190') { document.title = 'TEST COPY'; const b = document.createElement('p'); b.textContent = 'TEST COPY: try new things here. Nothing reaches the live site.'; b.style.cssText = 'margin:0;padding:10px;background:#ffcf48;color:#000;font-weight:bold;text-align:center'; document.body.prepend(b); }
+
 // League matches
 let league, teamsFrom; // the site the team list came from
 async function showLeague(reconnect = false) {

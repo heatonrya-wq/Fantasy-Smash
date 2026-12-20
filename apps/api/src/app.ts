@@ -19,8 +19,11 @@ import * as predictions from './services/predictions.js';
 import * as q from './services/queries.js';
 import * as runner from './services/runner.js';
 import * as live from './services/live.js';
+import { liveStats } from './services/liveStats.js';
 import { createSeason, setupSeason, currentWeek } from './services/season.js';
 import { tick } from './services/tick.js';
+
+const MAX_STREAMS = 500, MAX_WAITING_BYTES = 64 * 1024;
 
 export interface AppOptions {
   pool: pg.Pool;
@@ -34,6 +37,7 @@ export interface AppOptions {
 export function buildApp(opts: AppOptions) {
   const { pool } = opts;
   let clock = opts.now ?? (() => new Date());
+  const stats = liveStats();
   const app = Fastify({ logger: false, bodyLimit: 20 * 1024 * 1024 });
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_r, body, done) => done(null, body));
 
@@ -199,7 +203,24 @@ export function buildApp(opts: AppOptions) {
     where f.season_id = $1 order by season_points desc`, [p(req).id]));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));
   app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
-  app.get('/v1/live', async () => live.liveNow(pool, clock()));
+  app.get('/v1/live', async () => live.liveNow(pool, clock(), stats.of));
+  // Points and knockouts the moment they happen, as server-sent events. Each message is the whole game so far.
+  const streams = new Set<() => void>();
+  app.addHook('preClose', async () => { for (const end of streams) end(); });
+  app.get('/v1/live/stream', (req, reply) => {
+    if (streams.size >= MAX_STREAMS) throw new HttpError(503, 'too_many_watching');
+    reply.hijack();
+    const out = reply.raw, send = (text: string) => { if (out.writableLength < MAX_WAITING_BYTES) out.write(text); }; // someone on a slow connection skips ahead
+    out.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
+    const tell = (s: object) => send(`data: ${JSON.stringify(s)}\n\n`);
+    const unwatch = stats.watch(tell), alive = setInterval(() => send(': still here\n\n'), 15_000);
+    const end = () => { unwatch(); clearInterval(alive); streams.delete(end); out.end(); };
+    streams.add(end);
+    req.raw.on('close', end);
+    send(': connected\n\n');
+    const now = stats.latest();
+    if (now) tell(now);
+  });
   app.get('/v1/sets/:id', async req => q.setDetail(pool, p(req).id));
   app.get('/v1/games/:id/replay', async req => {
     const g = await one(pool, 'select replay_key from match_games where id = $1', [p(req).id]);
@@ -372,6 +393,7 @@ export function buildApp(opts: AppOptions) {
     const r = await runnerOf(req);
     return tx(pool, c => runner.completeGameFromLines(c, r, p(req).id, { ...body(req), gameNumber: +p(req).n }, clock()));
   });
+  app.post('/runner/jobs/:id/live', async req => { const r = await runnerOf(req); return stats.put(pool, r, p(req).id, body(req)); });
   app.post('/runner/practice', async req => { const r = await runnerOf(req); return tx(pool, c => live.startPractice(c, r, body(req).homeTeamId, body(req).awayTeamId, clock())); });
   app.post('/runner/practice/drop', async req => { const r = await runnerOf(req); return tx(pool, c => live.dropPractice(c, r)); });
   app.post('/runner/jobs/:id/fail', async req => { const r = await runnerOf(req); return tx(pool, c => runner.failJob(c, r, p(req).id, body(req).error ?? 'unknown', clock())); });

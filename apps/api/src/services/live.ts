@@ -1,7 +1,9 @@
 // What is on screen now, for the scoreboard, and practice matches that a runner can start at any time.
 
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { lockSettings } from './matches.js';
+import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
+import type { LiveStats } from './liveStats.js';
+import { lockSettings, rulesetFor } from './matches.js';
 import { jobSettings } from './runner.js';
 
 const FINAL_SECONDS = 180; // how long a finished match stays up
@@ -10,7 +12,7 @@ const FINAL_SECONDS = 180; // how long a finished match stays up
 const SHOWN = `to_jsonb(se)->>'test_now' is null and to_jsonb(se)->>'paused_at' is null`;
 
 /** The match being played, else the one that just ended, else the next one. */
-export async function liveNow(db: Db, now: Date) {
+export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => LiveStats | null = () => null) {
   const playing = await maybe(db, `select s.id, j.id job_id from runner_jobs j join sets s on s.id = j.set_id
     where j.status in ('claimed','running') and s.status in ('locked','live') order by (s.status = 'live') desc, j.claimed_at desc limit 1`);
   const final = playing ? null : await maybe(db, `select s.id from runner_jobs j join sets s on s.id = j.set_id
@@ -29,14 +31,15 @@ export async function liveNow(db: Db, now: Date) {
   const stage = current?.data.stageId ? await maybe(db, 'select name from stages where id::text = $1', [current.data.stageId]) : null;
   const locked = await maybe(db, 'select home_fighters, away_fighters, fighter_mods, characters, item_ids, item_owners from set_locked_settings where set_id = $1', [s.id]);
 
+  const points = await matchPoints(db, s);
   const side = async (which: 'home' | 'away') => {
     const t = await one(db, 'select id, name, short_name, colors from cpu_teams where id = $1', [s[`${which}_team_id`]]);
     const ids: string[] = locked ? locked[`${which}_fighters`] : (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null', [t.id])).map(m => m.fighter_id);
-    const known = await many(db, `select f.id, f.level, coalesce(to_jsonb(f)->>'nickname', c.name) name from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [ids]);
+    const known = await many(db, `select f.id, f.level, coalesce(to_jsonb(f)->>'nickname', c.name) name, c.slug from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [ids]);
     const items = locked ? await many(db, 'select name from items where id = any($1) order by name', [Object.keys(locked.item_owners).filter(i => locked.item_owners[i] === which)]) : [];
     return {
       id: t.id, name: t.name, shortName: t.short_name, color: t.colors.primary ?? null, games: s[`${which}_games_won`] as number, items: items.map(i => i.name as string),
-      fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { name: f.name as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
+      fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { id, points: points.get(id) ?? null, name: f.name as string, slug: f.slug as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
     };
   };
   const homeWon = s.winner_team_id === s.home_team_id;
@@ -46,7 +49,21 @@ export async function liveNow(db: Db, now: Date) {
     home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
     game: { number: final ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
     games: games.map(g => ({ number: g.number, stage: g.stage, winner: g.home_won ? 'home' : 'away' })),
+    stats: playing || final ? statsOf(s.id) : null,
   };
+}
+
+/** Each fighter's match score so far: the average of their games, plus the bonus for winning the match. */
+async function matchPoints(db: Db, s: any) {
+  const lines = await many(db, `select l.*, m.cpu_team_id from game_stat_lines l join match_games g on g.id = l.game_id
+    join game_participants m on m.game_id = l.game_id and m.fighter_id = l.fighter_id where g.set_id = $1 and g.status = 'complete'`, [s.id]);
+  if (!lines.length) return new Map<string, number>();
+  const { config, game_id } = await one(db, 'select config, game_id from seasons where id = $1', [s.season_id]);
+  const rules = await rulesetFor(db, config, game_id);
+  return new Map([...new Set(lines.map(l => l.fighter_id as string))].map(id => {
+    const own = lines.filter(l => l.fighter_id === id);
+    return [id, setPoints(own.map(l => ({ ...l, shutout: l.extras?.shutout, comeback: l.extras?.comeback }) as any), s.winner_team_id === own[0]!.cpu_team_id, { ...V1_WEIGHTS, ...rules.weights }, rules.set_win_bonus ?? V1_SET_WIN_BONUS).total];
+  }));
 }
 
 /** A practice match between two teams, with their real settings. It has no week, so it never counts. */

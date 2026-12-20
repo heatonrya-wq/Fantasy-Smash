@@ -21,7 +21,7 @@ import service
 from adapter import GameFailed
 from background import take_turn
 from melee_adapter import MeleeAdapter
-from screen import Frame, Scoreboard, screens
+from screen import Frame, PopUps, Scoreboard, screens
 
 TURN_SECONDS = 60
 RESULT_SECONDS = 45  # how long a result stays up before the next match
@@ -39,6 +39,14 @@ def emulator(screen, scoreboard):
     """On a screen the game has a window and sound. Hidden, it can't draw at all: it freezes on a desktop nobody can see."""
     shown = {'window': True, 'frame': Frame(screen, scoreboard)} if screen else {'graphics': False}
     return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2, **shown)
+
+
+def show_popups(link, screen):
+    """Knockouts over the game. The scoreboard shows the points as well, so a match never depends on this."""
+    try:
+        return PopUps(link['web'] + '/live/overlay?key', screen, jobs.FOLDER / 'edge-popups')
+    except Exception as error:  # noqa: BLE001
+        print(f'No pop-ups: {type(error).__name__}: {error}')
 
 
 class LeagueRunner(service.Runner):
@@ -103,7 +111,7 @@ def main():
         status.update(changes)
         jobs.write_json(jobs.LEAGUE, status)
     save(pid=os.getpid(), created=jobs.created(os.getpid()))
-    turn = scoreboard = adapter = None
+    turn = scoreboard = popups = adapter = None
     try:
         link = connection.load()
         turn = take_turn(TURN_SECONDS)
@@ -114,6 +122,7 @@ def main():
             found = screens()
             screen = next((s for s in found if s['id'] == status['screen']), found[0])
             scoreboard = Scoreboard(link['web'] + '/live', screen, jobs.FOLDER / 'edge')
+            popups = show_popups(link, screen)
         stay_awake(screen)
         adapter = emulator(screen, scoreboard)
         adapter.launch()
@@ -138,6 +147,8 @@ def main():
             adapter.close()
         if scoreboard:
             scoreboard.close()
+        if popups:
+            popups.close()
         if turn is not None:
             turn.Close()
         jobs.STOP_AFTER.unlink(missing_ok=True)
