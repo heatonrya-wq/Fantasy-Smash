@@ -61,12 +61,12 @@ export interface GuideSection { id: string; label: string; tag: string; title: s
 
 export const GUIDE: GuideSection[] = [
   {
-    id: 'overview', label: 'The big picture', tag: 'START HERE', title: 'A Smash season. A fantasy team. Your decisions.',
-    intro: 'The computer plays Melee. You draft the fighters, follow their season and vote on what happens to their teams.',
+    id: 'overview', label: 'Overview', tag: 'START HERE', title: 'How Fantasy Smash works',
+    intro: 'Draft fighters from the same computer-controlled Melee season as your friends. Each week, your starters earn points from their matches.',
     body: r => <>
       <div className="guide-pair">
-        <section><span className="guide-label">THE FIGHTER LEAGUE</span><h3>One season everyone shares</h3><p>All 26 Melee characters are paired into 13 doubles teams. The game’s own CPUs control them. They play a 12-week season with standings, rivals and playoffs.</p></section>
-        <section><span className="guide-label">YOUR FANTASY LEAGUE</span><h3>You against your friends</h3><p>Draft individual fighters. Each week, pick your starters and face another owner. Your starters score points for what they do in their real matches.</p></section>
+        <section><span className="guide-label">THE FIGHTER LEAGUE</span><h3>Doubles matches</h3><p>All 26 Melee characters are paired into 13 doubles teams. The game’s own CPUs control them. They play a 12-week season with standings, rivals and playoffs.</p></section>
+        <section><span className="guide-label">YOUR FANTASY LEAGUE</span><h3>Weekly matchups</h3><p>You face one other owner each week. Whoever scores more points wins the matchup.</p></section>
       </div>
       <h3>Your fighters give you votes</h3>
       <p>Every fighter on your roster makes you a shareholder in that fighter’s doubles team. Shareholders from all fantasy leagues vote together on stages, items, trades and rivals. Those votes change the matches everyone watches.</p>
@@ -84,7 +84,7 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'getting-started', label: 'Leagues & the draft', tag: 'BEFORE THE SEASON', title: 'Join a league. Draft your fighters.',
+    id: 'getting-started', label: 'Leagues & the draft', tag: 'BEFORE THE SEASON', title: 'Joining a league and drafting fighters',
     intro: 'Leagues have 2 to 12 owners. Within a league, each fighter belongs to one owner only.',
     body: r => <>
       <ol>
@@ -116,7 +116,7 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'your-week', label: 'Your week', tag: 'PLAYING EACH WEEK', title: 'Set your lineup. Beat one owner.',
+    id: 'your-week', label: 'Your week', tag: 'PLAYING EACH WEEK', title: 'Weekly lineups and matchups',
     intro: 'Each week you face one other owner. The team with more points from its starters wins.',
     body: r => <>
       <h3>When things happen</h3>
@@ -143,7 +143,7 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'scoring', label: 'Scoring', tag: 'POINTS', title: 'How fighters score.',
+    id: 'scoring', label: 'Scoring', tag: 'POINTS', title: 'How fighters score',
     intro: 'Score each game, take the average, then add a bonus for winning the match. A week is the sum of both matches.',
     body: () => {
       const set = setPoints([GAME_1, GAME_2], true);
@@ -167,7 +167,7 @@ export const GUIDE: GuideSection[] = [
     },
   },
   {
-    id: 'roster-moves', label: 'Waivers & trades', tag: 'CHANGING YOUR ROSTER', title: 'Find someone better.',
+    id: 'roster-moves', label: 'Waivers & trades', tag: 'CHANGING YOUR ROSTER', title: 'Waiver claims and trades',
     intro: 'Claim fighters nobody owns, or trade with another owner. Both are under Manage roster on your league’s page.',
     body: () => <>
       <h3>Waivers: claiming a free fighter</h3>
@@ -191,8 +191,8 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'fighter-league', label: 'The fighter league', tag: 'THE SEASON', title: '26 fighters. 13 doubles teams.',
-    intro: 'This is the real competition under every fantasy league. It has its own teams, standings and champion.',
+    id: 'fighter-league', label: 'The fighter league', tag: 'THE SEASON', title: 'The doubles season',
+    intro: 'All fantasy leagues use results from the same doubles matches.',
     body: r => <>
       <Table head={['Match rule', r.season?.name ?? 'This season']} rows={[
         ['Fighters', 'One of each Melee character. Zelda and Sheik are separate, and Ice Climbers count as one fighter'],
@@ -214,7 +214,7 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'stages-items', label: 'Stages, items & home', tag: 'MATCH CONDITIONS', title: 'Home field changes the fight.',
+    id: 'stages-items', label: 'Stages, items & home', tag: 'MATCH CONDITIONS', title: 'Stages, items and home advantage',
     intro: 'The home team brings its own stages and a small boost. Both teams bring their own items.',
     body: r => <>
       <h3>Home stages</h3>
@@ -239,7 +239,7 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'chemistry', label: 'Levels & chemistry', tag: 'TEAMWORK', title: 'Partners get better together.',
+    id: 'chemistry', label: 'Levels & chemistry', tag: 'TEAMWORK', title: 'Fighter levels and team chemistry',
     intro: 'A pair that stays together earns a boost. A new pair starts a level down.',
     body: () => <>
       <h3>Levels</h3><p>A fighter’s CPU level runs from 1 to 9 and sets how well the computer plays. It doesn’t change during the season, except while a new pair is settling in.</p>
@@ -259,7 +259,7 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'voting', label: 'Voting', tag: 'YOUR SAY', title: 'Own a fighter. Vote for the team.',
+    id: 'voting', label: 'Voting', tag: 'YOUR SAY', title: 'Who can vote and when',
     intro: 'Owners from every league vote together, and the results change real matches.',
     body: r => <>
       <h3>Your shares</h3>
@@ -291,7 +291,7 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'playoffs', label: 'Playoffs', tag: 'THE FINISH', title: 'Two races. Two champions.',
+    id: 'playoffs', label: 'Playoffs', tag: 'THE FINISH', title: 'Fighter and fantasy playoffs',
     intro: 'Your fantasy league finishes in week 12. Then the doubles teams play their own playoffs.',
     body: r => <>
       <div className="guide-pair">
@@ -313,8 +313,8 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'watching', label: 'Match nights', tag: 'WATCH LIVE', title: 'Wednesday to Sunday, 7 PM ET.',
-    intro: 'Open Live on a match night. It follows the whole evening by itself.',
+    id: 'watching', label: 'Match nights', tag: 'WATCH LIVE', title: 'When to watch',
+    intro: 'Open Live on match nights to follow each game as it happens.',
     body: r => <>
       <Table head={['Part of the show', 'What you see']} rows={[
         ['Opening, 10 minutes before', 'A countdown, tonight’s matches and the standings.'],
@@ -337,8 +337,8 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'commissioners', label: 'Running a league', tag: 'FOR COMMISSIONERS', title: 'You made the league. Here is your job.',
-    intro: 'Whoever creates a league is its commissioner. Most of it runs by itself.',
+    id: 'commissioners', label: 'Running a league', tag: 'FOR COMMISSIONERS', title: 'Commissioner duties',
+    intro: 'The owner who creates the league is its commissioner.',
     body: () => <>
       <ol>
         <li><b>Create it</b> on <Link href="/leagues">Leagues</Link> before the season starts. Choose a name, the number of owners and whether it is public or private.</li>
@@ -353,8 +353,8 @@ export const GUIDE: GuideSection[] = [
     </>,
   },
   {
-    id: 'faq', label: 'Questions & terms', tag: 'QUICK ANSWERS', title: 'Questions you may have.',
-    intro: 'Short answers, then the words you will see around the site.',
+    id: 'faq', label: 'Questions & terms', tag: 'QUICK ANSWERS', title: 'Frequently asked questions',
+    intro: 'Select a question to see its answer.',
     body: r => <>
       <Ask q="Do I need to know Melee?">No. High levels, wins and knockouts are good. You can learn the rest by watching.</Ask>
       <Ask q="Do I play the matches myself?">No. The game’s CPUs play every match. You choose fighters and vote.</Ask>

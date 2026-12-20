@@ -1,0 +1,56 @@
+/* Shared website and installed app */
+body:not(:has(.live, .scoreboard, .show, .overlay)) {
+  background: radial-gradient(ellipse at top right, #10264a, transparent 60%) fixed, #080e1d;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  --line: #32425e;
+}
+#space { opacity: .16 }
+#waves { animation: none }
+header { border-bottom: 1px solid #30405a }
+.brand { font-size: clamp(20px, 3vw, 28px); letter-spacing: -1px }
+#tabs { flex-wrap: wrap; gap: 4px; padding: 6px 0 14px }
+#tabs a {
+  padding: 13px 8px;
+  font: 600 15px/1.3 "Segoe UI", system-ui, sans-serif;
+  background: transparent; color: #b9c9e2; border-color: transparent;
+}
+#tabs a:hover, #tabs a:focus-visible { background: #182842; color: white; outline-offset: -3px }
+#tabs a[aria-current] { background: transparent; color: var(--gold); border-color: currentColor }
+#tabs .live-tab { color: #ff979d }
+.page h1, .page h2, .season-board h1 {
+  font-family: inherit; font-style: normal; font-weight: 700; letter-spacing: -.035em;
+}
+.season-board {
+  display: grid; grid-template-columns: 1.24fr 1fr; gap: 20px;
+  padding: 24px 0 40px; align-items: start;
+}
+.season-board h1 { grid-column: 1/-1; font-size: clamp(26px, 4vw, 34px) }
+.season-board > div {
+  min-width: 0; padding: 8px 20px; background: #101c30;
+  border: 1px solid #2b3c58; border-radius: 14px;
+}
+.season-board h2 { font: 700 19px/1.3 "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em }
+.season-board h2 a {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 13px 0; flex-wrap: wrap;
+}
+.season-board h2 span { font-size: 14px; font-weight: 600; color: var(--gold); letter-spacing: 0 }
+.season-board p { color: var(--light) }
+.season-board .fixture { min-height: 52px; border: 0; border-top: 1px solid #283952 }
+.season-board .fixture:hover { background: #192942; text-decoration: none }
+.fixtures .fixture b { width: auto; min-width: 18% }
+.fixtures .fixture time { color: #d7e6ff; text-align: right }
+.fixtures h2:not(:first-child) { margin-top: 16px }
+.leaders .fixture > span:first-child { color: var(--light); width: 1.3em }
+.leaders strong { margin-left: auto; white-space: nowrap }
+@media(min-width:761px) and (max-width:960px) {
+  #tabs { gap: 1px }
+  #tabs a { font-size: 14px; padding-inline: 3px }
+}
+@media(max-width:760px) {
+  .season-board { grid-template-columns: 1fr; gap: 14px; padding-top: 18px }
+  .season-board > div { padding: 4px 14px }
+  .dock { background: #101c30; border-color: #32425e }
+  .dock a,.dock button { font-family: inherit }
+  .more-sheet { background: #101c30 }
+}

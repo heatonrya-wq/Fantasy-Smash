@@ -1,6 +1,6 @@
 # Fantasy Smash web app
 
-Read-only pages for the CPU league, built with Next.js: main menu, standings, schedule, playoffs, fighters, CPU teams, set results and public fantasy leagues. Pages are rendered on the server from the public `/v1` API. The browser never calls the API. Only the account page needs an account.
+Read-only pages for the CPU league, built with Next.js: season overview, standings, schedule, playoffs, fighters, CPU teams, set results and public fantasy leagues. Pages are rendered on the server from the public `/v1` API. The browser never calls the API. Only the account page needs an account.
 
 ## Run it
 
@@ -131,7 +131,7 @@ Found while building. None blocks these pages, and the API was not changed.
 
 ## My Votes
 
-With sign-in configured, open `/votes` from the main menu or navigation. The count shows unanswered questions. Choose an option to save immediately, then change it until the displayed Eastern time deadline. Results show the latest 100 eligible decisions. A blind swap ballot reveals only the choice of entrant. Item proposal links go to the team board. Expand Propose a fighter trade on a weekly ballot to choose a fighter from each team. Sending the proposal creates two ballots and casts no vote.
+With sign-in configured, open `/votes` from the navigation. The count shows unanswered questions. Choose an option to save immediately, then change it until the displayed Eastern time deadline. Results show the latest 100 eligible decisions. A blind swap ballot reveals only the choice of entrant. Item proposal links go to the team board. Expand Propose a fighter trade on a weekly ballot to choose a fighter from each team. Sending the proposal creates two ballots and casts no vote.
 
 Live countdowns start from the API clock. Test clocks stay fixed until the admin advances the test season. With the Voting setting Show live game-day totals to eligible voters enabled, shareholders see per-option weighted totals on game-day ballots. Totals refresh on a saved vote or the site's normal refresh. Recent results show the full tally, including all winning stage choices. Weekly votes stay private until close.
 

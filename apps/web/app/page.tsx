@@ -1,17 +1,15 @@
 import { MyWeek } from '../components/my-week';
-import { unreadCount } from '../lib/unread';
 import { AUTH_ON } from '../lib/auth';
 import Link from 'next/link';
 import { LiveBanner } from '../components/live-banner';
-import { Menu } from '../components/menu';
 import { Dot, teamMap } from '../components/ui';
-import { currentSeason, getOnNow, getSchedule, getStandings, pendingVotes } from '../lib/api';
+import { currentSeason, getOnNow, getSchedule, getStandings } from '../lib/api';
 import { etDay, etTime, played } from '../lib/format';
 import type { ScheduledSet } from '../lib/types';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ team?: string }> }) {
   const season = await currentSeason();
-  if (!season) return <div className="page"><h1>No season yet</h1><p className="notice">Season pages appear here once a season has been set up.</p></div>;
+  if (!season) return <div className="page"><h1>No season scheduled</h1><Link className="more" href="/about">How to Play</Link></div>;
   const [rows, all, live] = await Promise.all([getStandings(season.id), getSchedule(season.id), getOnNow()]);
   const sets = all.filter(s => s.id !== live?.set.id); // the banner shows that one
   const teams = teamMap(rows);
@@ -27,15 +25,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
   return (<>
     {live && <LiveBanner live={live} />}
     {AUTH_ON && <MyWeek selected={(await searchParams).team} />}
-    <section className="console">
-      <h1>Main Menu</h1>
-      <Menu showVotes={AUTH_ON} pending={await pendingVotes()} unread={await unreadCount()} />
-      <aside>
-        {next.length > 0 && <><h3>Up next</h3>{next.map(fixture)}<br /></>}
-        <h3>Latest results</h3>{results.length ? results.map(fixture) : <p>No sets played yet.</p>}
-        <br /><h3>Top teams</h3>
-        {rows.slice(0, 3).map(t => <Link key={t.id} className="fixture" href={`/teams/${t.id}`}><Dot color={t.colors.primary} />{t.name}<time>{t.wins}–{t.losses}</time></Link>)}
-      </aside>
+    <section className="season-board">
+      <h1>Season overview</h1>
+      <div className="fixtures">
+        <h2><Link href={next[0]?.week ? `/schedule?week=${next[0].week}` : '/schedule'}>Up next <span>Schedule →</span></Link></h2>
+        {next.length ? next.map(fixture) : <p>No upcoming matches.</p>}
+        <h2><Link href={results[0]?.week ? `/schedule?week=${results[0].week}` : '/schedule'}>Latest results <span>{results[0]?.week ? `Week ${results[0].week}` : 'Schedule'} →</span></Link></h2>
+        {results.length ? results.map(fixture) : <p>No matches played yet.</p>}
+      </div>
+      <div className="leaders">
+        <h2><Link href="/standings">Top teams <span>Standings →</span></Link></h2>
+        {rows.slice(0, 5).map((t, i) => <Link key={t.id} className="fixture" href={`/teams/${t.id}`}>
+          <span>{i + 1}</span><Dot color={t.colors.primary} />{t.name}<strong>{t.wins}–{t.losses}</strong>
+        </Link>)}
+        {!rows.length && <p>No teams yet.</p>}
+      </div>
     </section>
   </>);
 }

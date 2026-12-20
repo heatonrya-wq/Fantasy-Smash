@@ -645,3 +645,9 @@ Checked:
 - **Seen in the run:** votes often tie, because only a few owners hold shares in a team. A tie goes to the option listed first, which favors the first choice: 65 of 249 match votes tied in one six-week run, and "Low" items won 44 of 82 votes, 19 of them on ties.
 - **Ties are now random:** Ryan asked for that after the run, for every kind of vote. One tied choice is drawn when voting closes and saved with the result. My Votes and the guide say when it happened.
 
+
+## Website, installed web app and offline Quick Match, December 20, 2026
+
+Home uses the same navigation as other pages. The season overview links to the relevant schedule week and standings. The guide opens on the selected topic. Quick Match groups team and match settings separately and shows the recording folder when recording is selected. The standalone Windows package is separate.
+
+The guide, mobile and messages suites passed (12 tests). Isolated Chromium fixtures for Home and offline Quick Match fit 320, 375, 768 and 1280 CSS pixels with no page overflow. The tablet and desktop tabs stayed on one row with Live and both counters. Checked the recording disclosure without launching a game. Web TypeScript passed excluding vite.config.ts, which could not resolve @cloudflare/vite-plugin in this checkout. No signed-in or live-site checks, installer changes or deployment.

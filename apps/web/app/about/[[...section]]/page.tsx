@@ -19,24 +19,17 @@ export default async function About({ params }: Props) {
   const i = find((await params).section), section = GUIDE[i];
   if (!section) notFound();
   const rules = guideRules(await currentSeason().catch(() => null)); // the guide still works when the API is down
-  const Heading = i ? 'h1' : 'h2';
   return <div className="page guide">
-    {i === 0 && <section className="guide-hero">
-      <span className="guide-label">HOW TO PLAY</span>
-      <h1>What is Fantasy Smash?</h1>
-      <p>A fantasy league for Super Smash Bros. Melee. The computer plays the matches. You draft the fighters and vote on their teams.</p>
-      <div className="guide-facts"><span><b>26</b>fighters</span><span><b>13</b>doubles teams</span><span><b>12</b>weeks</span><span><b>5</b>nights a week</span></div>
-    </section>}
     <div className="guide-layout">
       <GuideNav sections={GUIDE.map(({ id, label }) => ({ id, label }))} current={section.id} />
       <article className="guide-content">
-        <span className="guide-label">{section.tag}</span>
-        <Heading className="guide-title">{section.title}</Heading>
+
+        <h1 className="guide-title">{section.title}</h1>
         <p className="guide-intro">{section.intro}</p>
         {section.body(rules)}
         <div className="guide-next">
           {i > 0 ? <Link href={href(i - 1)}>← {GUIDE[i - 1]!.label}</Link> : <span />}
-          {i < GUIDE.length - 1 ? <Link href={href(i + 1)}>Next: {GUIDE[i + 1]!.label} →</Link> : <Link href="/leagues">Find a league →</Link>}
+          {i < GUIDE.length - 1 ? <Link href={href(i + 1)}>{GUIDE[i + 1]!.label} →</Link> : <Link href="/leagues">Find a league →</Link>}
         </div>
       </article>
     </div>
