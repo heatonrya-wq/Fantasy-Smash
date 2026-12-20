@@ -37,7 +37,7 @@ test('mobile alerts are separate, leased, retried and removable', async () => {
       await pool.query(`insert into vote_options(question_id,label,value,position) values ($1,'A','{}',0),($1,'B','{}',1)`,[q.id]);
       return q.id;
     };
-    await question('rival');
+    const questionId=await question('rival');
     now = start;
     await api('me/mobile-push',sub);
     assert.equal((await one(pool,'select count(*) from vote_push_subscriptions')).count,0);
@@ -63,8 +63,19 @@ test('mobile alerts are separate, leased, retried and removable', async () => {
     await flushMobilePush(pool,new Date(+now+121000),record);
     assert.equal(sent.length,5);
     assert.equal(sent[4],'draft');
+    await api('me/mobile-push',sub,'jo',200,'DELETE');
+    assert.equal((await one(pool,'select count(*) from mobile_push_subscriptions')).count,1);
     await api('me/mobile-push',sub,'alex',200,'DELETE');
     assert.equal((await one(pool,'select count(*) from mobile_push_delivery')).count,0);
+    // Jo has a ballot but no team. Once answered, no reminders should go to this device.
+    await api('me/mobile-push',sub,'jo');
+    const option=await one(pool,'select id from vote_options where question_id=$1 and position=0',[questionId]);
+    await pool.query('insert into ballots(question_id,user_id,option_id,weight) values ($1,$2,$3,1)',[questionId,jo.id,option.id]);
+    await flushMobilePush(pool,now,record);
+    assert.equal(sent.length,5);
+    await question('team_name');
+    await flushMobilePush(pool,now,async () => { throw { statusCode:410 }; });
+    assert.equal((await one(pool,'select count(*) from mobile_push_subscriptions')).count,0);
   } finally {
     keys.forEach((k,i)=>{if(saved[i]===undefined) delete process.env[k]; else process.env[k]=saved[i];});
     await app.close();
