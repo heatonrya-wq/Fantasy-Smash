@@ -276,6 +276,52 @@ test('the move to 30 minutes apart keeps every match, its order and anything an 
   } finally { await L.close(); }
 });
 
+test('the rarer lines: blind swaps, old teams and partners, new levels and stages, and a quick game', { timeout: 120_000 }, async () => {
+  const L = await league(), { edit } = L, pool = L.db.pool;
+  try {
+    const { id } = await edit('POST', '/seasons/new', { name: 'Rare', fromSeason: L.season.id, test: true, regularWeeks: 6 });
+    const next = (teams = '', args: string[] = []) => one(pool, `select s.*, w.week_number from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and s.status not in ('complete','cancelled') and s.kind = 'regular' ${teams} order by s.scheduled_at limit 1`, [id, ...args]);
+    const line = async (s: any, kind: string) => (await pregameLines(pool, s)).find(c => c.kind === kind)?.text;
+    assert.equal(await line(await next(), 'First match'), 'It’s the first match of the season for both teams.');
+    for (let i = 0; i < 2; i++) for (;;) { const r = await edit('POST', `/seasons/${id}/test/jump`, { to: 'week' }); if (r.done) break; }
+
+    const name = async (f: string) => (await one(pool, 'select c.name from fighters f join characters c on c.id = f.character_id where f.id = $1', [f])).name;
+    const team = async (x: string) => (await one(pool, 'select name from cpu_teams where id = $1', [x])).name;
+    const pair = async (x: string) => (await many(pool, 'select fighter_id f from cpu_team_memberships where cpu_team_id = $1 and to_week is null order by 1', [x])).map(r => r.f as string);
+    const s = await next(), wk = s.week_number, H = s.home_team_id, A = s.away_team_id;
+    const X = (await one(pool, 'select id from cpu_teams where season_id = $1 and id <> all($2) order by name limit 1', [id, [H, A]])).id;
+    const [h] = await pair(H), [a] = await pair(A), [x1, x2] = await pair(X);
+    /** Two fighters change places at the end of last week. */
+    const swap = async (f: string, from: string, g: string, to: string, via: string) => {
+      await pool.query('update cpu_team_memberships set to_week = $2 where fighter_id = any($1) and to_week is null', [[f, g], wk - 1]);
+      for (const [who, where] of [[f, to], [g, from]]) await pool.query('insert into cpu_team_memberships (cpu_team_id, fighter_id, from_week, joined_via) values ($1,$2,$3,$4)', [where, who, wk, via]);
+    };
+    await swap(h!, H, x1!, X, 'blind_swap');
+    const round = (await one(pool, `insert into blind_swap_rounds (season_id, week_number, status) values ($1,$2,'executed') on conflict (season_id, week_number) do update set status = 'executed' returning id`, [id, wk - 1])).id;
+    const q = (await one(pool, 'select q.id from vote_questions q join vote_windows w on w.id = q.window_id where w.season_id = $1 limit 1', [id])).id;
+    await pool.query('insert into blind_swap_entries (round_id, cpu_team_id, fighter_id, entry_question_id, received_fighter_id) values ($1,$2,$3,$4,$5), ($1,$6,$5,$4,$3)', [round, H, h, q, x1, X]);
+    assert.equal(await line(s, 'Blind swap'), `${await team(H)} threw ${await name(h!)} into the week ${wk - 1} blind swap and drew ${await name(x1!)}. No refunds.`);
+
+    await swap(a!, A, x2!, X, 'trade'); // the other half of the old pair goes to tonight's other team
+    assert.match((await line(s, 'Old partners'))!, new RegExp(`were partners until week ${wk - 1}\\. Tonight they’re on opposite sides\\.$`));
+    const back = await next('and $2 in (s.home_team_id, s.away_team_id) and $3 in (s.home_team_id, s.away_team_id)', [X, H]).catch(() => null) ?? { ...s, away_team_id: X };
+    assert.match((await line(back, 'Old team'))!, new RegExp(`played for .+ until week ${wk - 1}\\. Tonight .+ on the other side\\.$`));
+    assert.equal(await line(back, 'Old partners'), undefined, 'one line about the same move');
+
+    const stage = await one(pool, `select id, name from stages where game_id = 'melee' and not exists (select 1 from home_stage_pool_entries p where p.stage_id = stages.id and p.cpu_team_id = $1) limit 1`, [H]);
+    await pool.query('insert into home_stage_pool_entries (cpu_team_id, stage_id, from_week) values ($1,$2,$3)', [H, stage.id, wk]);
+    assert.match((await line(s, 'New stage'))!, new RegExp(`^${stage.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} is new to ${await team(H)}.* home stages\\.$`));
+
+    const { level } = await one(pool, 'select level from fighters where id = $1', [x1]), to = level === 9 ? 8 : level + 1;
+    await edit('PATCH', `/fighters/${x1}`, { level: to });
+    assert.match((await line(s, 'New level'))!, new RegExp(`now level ${to}, ${to > level ? 'up' : 'down'} from ${level}\\.$`));
+
+    const done = await one(pool, `select * from sets where season_id = $1 and status = 'complete' order by scheduled_at limit 1`, [id]);
+    await pool.query('update match_games set duration_frames = $2 where set_id = $1 and game_number = 1', [done.id, 125 * 60]);
+    assert.equal((await gameLines(pool, done, 1)).find(c => c.kind === 'Quick one')?.text, 'That took 2:05. Blink and you missed it.');
+  } finally { await L.close(); }
+});
+
 test('choosing lines', () => {
   const c = (key: string, score: number, x: Partial<Candidate> = {}): Candidate => ({ key, kind: key, score, text: key, ...x });
   const pick = (...a: Parameters<typeof choose>) => choose(...a).map(s => s.key);

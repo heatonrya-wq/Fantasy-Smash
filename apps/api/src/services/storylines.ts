@@ -37,7 +37,7 @@ async function facts(db: Db, set: any) {
   const points = await many(db, `select p.fighter_id, p.total, s.id set_id from fighter_set_points p join sets s on s.id = p.set_id
     where s.season_id = $1 and s.kind <> 'exhibition' and s.id <> $2 and s.scheduled_at < $3 order by s.scheduled_at`, [season.id, set.id, set.scheduled_at]);
   return {
-    season, week, fighters, played, members, points,
+    set: set.id as string, season, week, fighters, played, members, points,
     team: (id: string) => teams.get(id) ?? 'A team',
     fighter: (id: string) => fighters.get(id)?.name ?? 'A fighter',
     of: (id: string) => played.filter(p => p.home === id || p.away === id),
@@ -99,7 +99,10 @@ async function changes(db: Db, f: Facts, teamId: string, rival: string): Promise
   const lastWeek = await one(db, 'select starts_at from season_weeks where season_id = $1 and week_number = $2', [f.season.id, Math.max(1, f.week - 1)]);
   for (const m of mine) {
     const level = f.fighters.get(m.fighter_id)!.level, who = f.fighter(m.fighter_id);
-    const c = f.played.length && await maybe(db, `select before from audit_log where action = 'fighter.level' and entity_id = $1 and undone_by is null and at > $2 and after->>'level' = $3 order by at desc limit 1`, [m.fighter_id, lastWeek.starts_at, String(level)]);
+    // A test season runs ahead of the real dates in this log, so there the line is simply used once.
+    const c = f.played.length && await maybe(db, `select before from audit_log where action = 'fighter.level' and entity_id = $1 and undone_by is null and after->>'level' = $3
+      and (at > $2 or $4 and not exists (select 1 from show_stories p join sets s on s.id = p.set_id where s.season_id = $5 and p.set_id <> $6 and p.stories @> $7)) order by at desc limit 1`,
+      [m.fighter_id, lastWeek.starts_at, String(level), !!f.season.test_now, f.season.id, f.set, JSON.stringify([{ key: `level:${m.fighter_id}:${level}` }])]);
     if (c && c.before.level !== level) add({ key: `level:${m.fighter_id}:${level}`, kind: 'New level', score: 88, text: `${who} ${is(who)} now level ${level}, ${level > c.before.level ? 'up' : 'down'} from ${c.before.level}.` });
   }
   return out;
@@ -337,9 +340,10 @@ export async function storiesFor(db: Db, set: any, part: string, night: any[]): 
   const of = (tonight: boolean) => rows.filter(r => ids.includes(r.set_id) === tonight).flatMap(r => r.stories as Story[]), said = of(true), game = /^game (\d+)$/.exec(part)?.[1];
   let all = part === 'pregame' ? await pregameLines(db, set) : game ? await gameLines(db, set, +game) : await nightLines(db, night.filter(n => n.status === 'complete'));
   // The same kind of line about another game is nearly the same sentence, so it goes to the back.
-  // Before and after a match that matters less, except for a joke, which only works once in ten days.
+  // Before a match that matters less, and the wrap-up is about how things turned out. The playoffs always matter. A joke only works once in ten days.
   const recent = of(false);
-  all = all.map(c => said.some(s => s.kind === c.kind) || JOKES.has(c.kind) && recent.some(s => s.kind === c.kind) ? { ...c, score: c.score - (game || JOKES.has(c.kind) ? 70 : 15) } : c);
+  all = all.filter(c => !JOKES.has(c.kind) || ![...said, ...recent].some(s => s.kind === c.kind))
+    .map(c => said.some(s => s.kind === c.kind) ? { ...c, score: c.score - (game ? 70 : part === 'pregame' && !c.kind.startsWith('Playoff') ? 15 : 0) } : c);
   const picked = choose(all, part === 'pregame' ? LIMITS.pregame : game ? LIMITS.game : LIMITS.wrapup, new Set(said.map(s => s.key)), new Set(recent.map(s => s.key)));
   await db.query('insert into show_stories (set_id, part, stories) values ($1,$2,$3) on conflict do nothing', [set.id, part, JSON.stringify(picked)]);
   return (await saved()) ?? picked;

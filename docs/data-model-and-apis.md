@@ -917,6 +917,8 @@ Restricted to admins; every write lands in the audit log.
 | `POST /admin/seasons/new` | A season copied from another, a preset or the defaults. `test: true` makes a test season |
 | `POST /admin/seasons/{id}/presets`, `.../presets/{id}/load`, `DELETE /admin/presets/{id}` | Save, load and delete presets |
 | `GET /admin/seasons/{id}/test`, `POST .../test/jump`, `.../test/owners` | Test seasons: what is next, jump to it, fill leagues with test owners |
+| `GET /v1/live` → `show` | The match-night show: `screen` (opening, pregame, game, break, postgame or wrapup), `until`, and what that screen needs. Null when no show is on. `?season={id}` gives an admin the same for a test season |
+| `POST .../test/jump` with `to: show` | Step a test season to the next part of the stream |
 | `GET /admin/seasons/{id}/leagues`, `GET`/`PATCH /admin/leagues/{id}` | Fantasy leagues and their settings |
 | `POST /admin/leagues/{id}/teams`, `PATCH`/`DELETE /admin/fantasy-teams/{id}` | Fantasy teams and owners |
 | `PUT /admin/leagues/{id}/rosters`, `PUT /admin/fantasy-teams/{id}/lineups/{week}` | Rosters and lineups, including final weeks |

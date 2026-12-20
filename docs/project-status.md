@@ -563,3 +563,17 @@ Ryan asked for a way to save any match played from the command center. "Save a v
 - **Refused:** a hidden match, which has no picture, and less than 5 GB of free space.
 - **Not checked:** saving while sending to YouTube, which waits for the account.
 - **Checked with real matches:** two quick matches, one stopped part-way (its video still plays), and a best-of-3 practice match on a throwaway site. That one became a single 8:46 video of 403 MB with both games, live scores, pop-ups and the result, though one game failed to start and was replayed. Closing OBS took about a minute after that match, after the result was sent. Repeated twice, it took one second.
+
+## Match-night show (1.12 to 1.17), December 19, 2026, built, not yet on the live site
+
+Ryan approved the plan, the storyline list and a mostly straight tone with some lighthearted lines. Season 1 history doesn't count, and nothing about fantasy leagues or owners is shown, because everyone shares one stream.
+
+- **The server decides the screen** (`apps/api/src/services/show.ts`) from the schedule and the match being played: opening, pregame, each game, each break, postgame, wrap-up. The stream starts 10 minutes before the first match and ends after the wrap-up. A match that runs long pushes the next one back.
+- **Storylines** (`storylines.ts`): all possible lines are worked out from the season's records, then at most 3 are shown before a match and 1 in each break and wrap-up. Trades, swaps and item changes always come first. No line appears twice in a night, and a joke runs at most once in ten days.
+- **Stepping through a show:** in a test season, an admin presses "Next part of the stream" on the live page. Real seasons can't be moved.
+- **Times:** matches are at 7:00, 7:30 and 8:00 PM ET. Migration `013_match_night.sql` moves Season 2 when it is deployed, and leaves matches an admin moved by hand.
+- **Music:** three placeholder tracks made by `tools/control/make_music.py`, in a folder outside Git.
+- **Tests:** all of the API's, including 6 new show tests and the ones that use real recordings; control 20; runner 35; website unit tests 10. The show tests run a night with a 2-0, a long match, a cancelled match and a restart; check storylines against separate counts; compare every "clinched" and "knocked out" line of a 12-week season with who really made the playoffs; step through its whole playoffs; and make every kind of storyline come up. The migration was run on a season with the old times: every match kept its date, order and teams, a hand-moved match stayed, and no team played twice at once.
+- **Looked at:** every screen at 1920 x 1080, and the pregame and wrap-up at phone size.
+- **Real OBS recording:** the music faded out within a second of a game coming up, was fully silent through it, and came back after. OBS refused to go on with a sound file from outside the folder. There was no real game in this recording.
+- **Not checked:** a real match night with real Melee games (1.19), and the website's page tests, which need a seeded database.
