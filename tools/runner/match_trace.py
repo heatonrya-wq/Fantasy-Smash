@@ -9,7 +9,8 @@ The trace file is JSON lines: one "start" record, then "sample" records, then on
   start   {"kind": "start", "version": 1, "game": id, "settings": requested, "read": settings read from memory, "fps": 60}
   sample  {"kind": "sample", "frame": n, "fighters": [{"stocks": s, "percent": p, "hitBy": index or null, "item": bool, "zone": str or null}, ...]}
   end     {"kind": "end", "frame": n, "reason": "stocks" | "time" | "no_contest" | "unknown"}
-Fighters are listed in the order of settings["fighters"]. hitBy is the index of whoever last damaged them.
+Fighters are listed in the order of settings["fighters"]. hitBy is the index of whoever last damaged them. A game that
+credits knockouts itself adds "koBy" (the scorer, or -1 for a self-destruct) on the sample where a stock is lost.
 """
 
 import json
@@ -60,7 +61,12 @@ class Tracker:
         state, line = self.state[victim], self.lines[victim]
         recent = [hit for hit in state['hits'] if frame - hit[0] <= SD_WINDOW_SECONDS * self.fps]
         killer, item = (recent[-1][1], recent[-1][2]) if recent else (None, False)
-        assists = sorted({hit[1] for hit in recent[:-1] if frame - hit[0] <= ASSIST_WINDOW_SECONDS * self.fps and hit[1] != killer
+        helpers = recent[:-1]
+        if 'koBy' in now:  # the game credited this knockout itself; -1 is a self-destruct
+            killer = now['koBy'] if now['koBy'] >= 0 else None
+            item = bool(item and recent[-1][1] == killer)
+            helpers = recent
+        assists = sorted({hit[1] for hit in helpers if frame - hit[0] <= ASSIST_WINDOW_SECONDS * self.fps and hit[1] != killer
                           and self.teams[hit[1]] != self.teams[victim]})
         team_kill = killer is not None and self.teams[killer] == self.teams[victim]
         line['stocks_lost'] += 1

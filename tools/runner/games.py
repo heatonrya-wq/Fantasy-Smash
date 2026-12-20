@@ -49,6 +49,9 @@ class Game:
         if self.id == 'melee':
             from melee_adapter import MeleeAdapter
             return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', image, **options)
+        if self.id == 'ssb64':
+            from ssb64_adapter import Ssb64Adapter
+            return Ssb64Adapter(image, **options)
         if self.id == 'fake':
             from fake_adapter import FakeAdapter
             return FakeAdapter(image, **options)
@@ -64,6 +67,16 @@ def _melee():
                 tuple(ITEM_FREQUENCY), pinned=DISC_SHA256)
 
 
+# Smash 64's own IDs (ssb-decomp-re: FTKind, GRKind and ITKind). Items 4 and up can be switched on; 0 to 3 are containers.
+SSB64 = Game('ssb64', 'Super Smash Bros.', 'the Super Smash Bros. (USA) N64 ROM', ('.z64',),
+             ['Mario', 'Fox', 'Donkey Kong', 'Samus', 'Luigi', 'Link', 'Yoshi', 'Captain Falcon', 'Kirby', 'Pikachu', 'Jigglypuff', 'Ness'],
+             {0: "Peach's Castle", 1: 'Sector Z', 2: 'Kongo Jungle', 3: 'Planet Zebes', 4: 'Hyrule Castle', 5: "Yoshi's Island",
+              6: 'Dream Land', 7: 'Saffron City', 8: 'Mushroom Kingdom'},
+             {4: 'Maxim Tomato', 5: 'Heart Container', 6: 'Star', 7: 'Beam Sword', 8: 'Home-Run Bat', 9: 'Fan', 10: 'Star Rod',
+              11: 'Ray Gun', 12: 'Fire Flower', 13: 'Hammer', 14: 'Motion-Sensor Bomb', 15: 'Bob-omb', 16: 'Bumper',
+              17: 'Green Shell', 18: 'Red Shell', 19: 'Poké Ball'},
+             ('off', 'very_low', 'low', 'medium', 'high', 'very_high'), range(1, 10), range(1, 100))
+
 FAKE = Game('fake', 'Test game', 'a test image', ('.fake',), ['Red One', 'Red Two', 'Blue One', 'Blue Two', 'Spare'], {1: 'Test Stage'},
             {1: 'Test Item'}, ('off', 'low'), range(1, 10), range(1, 10))
 
@@ -74,6 +87,8 @@ def get(game_id):
     if game_id not in _cache:
         if game_id == 'melee':
             _cache[game_id] = _melee()
+        elif game_id == 'ssb64':
+            _cache[game_id] = SSB64
         elif game_id == 'fake':
             _cache[game_id] = FAKE
         else:
