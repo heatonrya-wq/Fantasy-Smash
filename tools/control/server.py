@@ -46,7 +46,6 @@ def stats():
     games = batch.played_games(folders)
     if found_stats.get('games') != len(games):
         effects, chances = batch.fit_settings(games)
-        boost = next((row for row in batch.summarize(folders)[0] if row['experiment'] == f'handicap:{HOME_BOOST}'), None)
         pairs = {}
         for name, effect, second in (('partners', batch.partner_effects, batch.CHARACTER_NAMES), ('fighterStages', batch.fighter_stage_effects, batch.STAGE_NAMES)):
             pairs[name] = [{'name': f'{batch.CHARACTER_NAMES[one]} + {second[two]}', 'points': value, 'low': value - margin, 'high': value + margin,
@@ -55,7 +54,7 @@ def stats():
                    'sds': 100 * row['sds'] / max(1, row['stocks']), 'damage': row['damage'] / max(1, row['stocks']), 'fantasy': row['fantasy'] / row['games']}
                   for stage, row in sorted(batch.stage_stats(games).items(), key=lambda entry: -entry[1]['games'])]
         found_stats.clear()
-        found_stats.update(games=len(games), boost=boost, minPairGames=MIN_PAIR_GAMES, stages=stages, **batch.effect_rows(games, effects), **pairs)
+        found_stats.update(games=len(games), boosts=batch.boost_rows(folders), minPairGames=MIN_PAIR_GAMES, stages=stages, **batch.effect_rows(games, effects), **pairs)
     return found_stats
 
 

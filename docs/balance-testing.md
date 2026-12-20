@@ -29,7 +29,7 @@ Ryan asked for nightly runs on December 19, 2026. The Windows scheduled task **F
 
 - **Load:** one hidden emulator on two cores at below normal priority. A new game waits while less than 700 MB of memory is free.
 - **Pace:** about 60 games an hour on two cores, so about 480 a night. The most in one night is 600.
-- **Games:** half have every setting at random. Half are swapped pairs testing the quarter-step home boost.
+- **Games:** from December 20, 2026, a fifth have every setting at random. The rest are swapped pairs testing four home boosts evenly: a sixteenth, an eighth, three sixteenths and a quarter of a step (Ryan's request, because a quarter may be too strong). That is about 95 games for each boost a night, good to about 10 points either way. If the experiments change, the same day gets a second folder.
 - **When it runs:** Ryan must be signed in (locked is fine) and the PC on or asleep. The task wakes it. If the PC is off at midnight, that night is skipped. It also skips if another emulator is running.
 - **Results:** `.runner-local/nightly/report.txt` is rewritten each morning from every batch so far. `nightly.log` records each night. Replays are not kept, only each game's settings and stats.
 - **Pause or resume:** `Disable-ScheduledTask 'Fantasy Smash nightly games'`, or `Enable-ScheduledTask`.

@@ -25,7 +25,7 @@ from background import take_turn
 ROOT = Path(__file__).resolve().parents[2]
 NIGHTS = ROOT / '.runner-local' / 'nightly'
 EARLIER = [ROOT / '.runner-local' / 'batches' / name for name in ('first', 'home-step', 'home-quarter')]
-EXPERIMENTS = ['random', 'handicap:0.25']
+EXPERIMENTS = ['random', *(f'handicap:{step}' for step in batch.HOME_STEPS)]
 RUNNING = NIGHTS / 'running.json'  # the program playing balance games now, for the command center
 LAST_START_MINUTES = 5  # the longest games take about this long
 LOW_MEMORY_MB = 700
@@ -33,7 +33,14 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
 def folder_name(end):
-    return f'{end:%Y-%m-%d}'
+    """The day's folder. If the experiments changed since its games were planned, the day gets another one."""
+    day = f'{end:%Y-%m-%d}'
+    for number in range(1, 100):
+        name = day if number == 1 else f'{day}-{number}'
+        plan = NIGHTS / name / 'plan.json'
+        if not plan.exists() or {game['experiment'] for game in json.loads(plan.read_text())['games']} == set(EXPERIMENTS):
+            return name
+    raise RuntimeError(f'Too many folders for {day}')
 
 
 def created(pid):
@@ -111,13 +118,14 @@ def main():
     turn = take_turn((end - started).total_seconds() - 60 * LAST_START_MINUTES)  # wait for a match someone is watching
     if turn is None:
         return print(f'{started:%Y-%m-%d %H:%M} skipped: another run was using the emulator')
-    RUNNING.write_text(json.dumps({'pid': os.getpid(), 'created': created(os.getpid()), 'until': f'{end:%H:%M}', 'folder': folder_name(end)}))
+    name = folder_name(end)
+    RUNNING.write_text(json.dumps({'pid': os.getpid(), 'created': created(os.getpid()), 'until': f'{end:%H:%M}', 'folder': name}))
     process = win32api.GetCurrentProcess()
     cores = win32process.GetProcessAffinityMask(process)[1].bit_length()
     win32process.SetProcessAffinityMask(process, 0b11 << max(0, cores - 2))  # the emulator inherits this
     win32process.SetPriorityClass(process, win32process.BELOW_NORMAL_PRIORITY_CLASS)
     ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # stay awake until this program ends
-    folder = NIGHTS / folder_name(end)
+    folder = NIGHTS / name
     plan = folder / 'plan.json'
     if not plan.exists():
         folder.mkdir(exist_ok=True)

@@ -29,6 +29,7 @@ from service import build_adapter
 
 MAX_ATTEMPTS = 3
 BASE_HANDICAP = 5
+HOME_STEPS = [0.0625, 0.125, 0.1875, 0.25]  # the home boosts being compared, in handicap steps
 CHARACTERS = range(26)
 CHARACTER_NAMES = ['Captain Falcon', 'Donkey Kong', 'Fox', 'Mr. Game & Watch', 'Kirby', 'Bowser', 'Link', 'Luigi', 'Mario', 'Marth', 'Mewtwo', 'Ness', 'Peach',
                    'Pikachu', 'Ice Climbers', 'Jigglypuff', 'Samus', 'Yoshi', 'Zelda', 'Sheik', 'Falco', 'Young Link', 'Dr. Mario', 'Roy', 'Pichu', 'Ganondorf']
@@ -64,7 +65,7 @@ def sides(experiment):
 def random_game(rand):
     """Any fighters, levels, handicaps, stage and item frequency, with two items for each team."""
     items = rand.sample(ITEMS, 4)
-    handicaps = [BASE_HANDICAP + rand.choice([0, 0.25, 0.5, 1]) for _ in range(2)]
+    handicaps = [BASE_HANDICAP + rand.choice([0, *HOME_STEPS]) for _ in range(2)]
     return {'fighters': [{'character': character, 'team': index // 2, 'level': rand.randint(5, 9), 'handicap': handicaps[index // 2]}
                          for index, character in enumerate(rand.sample(CHARACTERS, 4))],
             'stage': rand.choice(STAGES), 'items': items, 'item_owners': {str(item): index // 2 for index, item in enumerate(items)},
@@ -189,6 +190,29 @@ def summarize(folders):
             rate, margin = interval(complete)
             rows.append({'experiment': name, 'blocks': len(complete), 'favored_win_rate': rate, 'margin': margin})
     return rows, interval(ports) if ports else None
+
+
+def boost_rows(folders):
+    """How often the boosted team wins at each size of boost, from swapped pairs. The range (Wilson's) holds up from the first few games."""
+    won = {step: [] for step in HOME_STEPS}
+    for folder in folders:
+        plan, pairs = {game['id']: game for game in json.loads((Path(folder) / 'plan.json').read_text())['games']}, {}
+        for result in folder_results(folder):
+            game = plan[result['id']]
+            if game['experiment'].startswith('handicap:'):
+                pairs.setdefault((game['experiment'], game['block']), []).append(result['winner'] == game['favored'])
+        for (name, _), wins in pairs.items():
+            if len(wins) == 2:
+                won.setdefault(float(name.partition(':')[2]), []).extend(wins)
+    rows = []
+    for step, wins in sorted(won.items()):
+        row = {'name': {0.0625: 'Sixteenth', 0.125: 'Eighth', 0.1875: 'Three sixteenths', 0.25: 'Quarter', 1: 'Full step', 2: 'Two steps'}.get(step, f'{step:g} steps'), 'step': step, 'games': len(wins), 'points': None, 'low': None, 'high': None}
+        if wins:
+            count, rate, z = len(wins), sum(wins) / len(wins), 1.96
+            middle, reach = rate + z * z / (2 * count), z * math.sqrt(rate * (1 - rate) / count + z * z / (4 * count * count))
+            row.update(points=100 * rate, low=100 * (middle - reach) / (1 + z * z / count), high=100 * (middle + reach) / (1 + z * z / count))
+        rows.append(row)
+    return rows
 
 
 def fit(rows, outcomes, ridge=0.01):

@@ -486,6 +486,32 @@ class BatchTests(unittest.TestCase):
         self.assertTrue(nightly.may_start(at(8), now=lambda: at(7), memory=lambda: 2000))
         self.assertFalse(nightly.may_start(at(8), now=lambda: at(7, 56), memory=lambda: 2000))
 
+    def test_nightly_plans_again_when_the_experiments_change(self):
+        end = datetime.datetime(2026, 12, 20, 8)
+        with mock.patch.object(nightly, 'NIGHTS', self.folder):
+            self.assertEqual(nightly.folder_name(end), '2026-12-20')
+            for name, experiments in (('2026-12-20', ['random', 'handicap:0.25']), ('2026-12-20-2', nightly.EXPERIMENTS)):
+                (self.folder / name).mkdir()
+                (self.folder / name / 'plan.json').write_text(json.dumps(batch.make_plan(experiments, 2, seed=1)))
+                self.assertEqual(nightly.folder_name(end), '2026-12-20-2')
+
+    def test_home_steps_are_played_evenly_and_compared(self):
+        plan = batch.make_plan(nightly.EXPERIMENTS, 60, seed=20261220)
+        gaps = {}
+        for game in plan['games']:
+            Match.from_dict({**game['match'], 'seed': 1})
+            if game['favored'] is not None:
+                boosts = [game['match']['fighters'][index]['handicap'] for index in (0, 2)]
+                self.assertGreater(boosts[game['favored']], boosts[1 - game['favored']])
+                gaps[abs(boosts[0] - boosts[1])] = gaps.get(abs(boosts[0] - boosts[1]), 0) + 1
+        self.assertEqual(gaps, {0.0625: 120, 0.125: 120, 0.1875: 120, 0.25: 120})
+        with contextlib.redirect_stdout(io.StringIO()):
+            batch.run_batch(plan, self.folder, self.Simulated(), limit=12)
+        rows = batch.boost_rows([self.folder])
+        self.assertEqual([row['step'] for row in rows], batch.HOME_STEPS)
+        json.dumps(rows, allow_nan=False)
+        self.assertTrue(all(row['low'] <= row['points'] <= row['high'] for row in rows if row['games']))
+
     def test_nightly_waits_for_memory(self):
         free, naps = iter([100, 100, 100, 2000]), []
         with contextlib.redirect_stdout(io.StringIO()):
