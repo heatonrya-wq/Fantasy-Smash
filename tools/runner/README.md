@@ -2,6 +2,14 @@
 
 Plays automated CPU doubles on Melee NTSC 1.02 through Slippi Dolphin. Every emulator starts on a hidden Windows desktop at low priority, so it cannot open a window or take keyboard or mouse focus. It closes if the runner stops. Run one emulator at a time, because Slippi uses fixed controller pipe names on Windows.
 
+## Smash 64 trace checks
+
+Run `py -3 tools/runner/audit_ssb64.py --timeline MATCH_FOLDER` from the repository root on a finished Smash 64 match. Pass multiple folders to check a batch. Each folder must contain the original `ssb64.raw.jsonl` and `Game.trace.jsonl`. A failed check returns a nonzero exit code.
+
+The checker compares requested settings with BizHawk's memory readback, then compares each trace sample with the game's stocks, percentages and cumulative KO and self-destruct counters. It also requires the results scene. For video review, align the first battle sample with the recording and check each listed loss against the HUD. Ports are numbered 1 to 4. Each row shows the frame, victim, credited player or SD, and stocks after that frame. Simultaneous losses share the same final stock counts.
+
+On December 20, 2026, the first nine finished G.1 batch matches (folders 0 through 8) passed with 51 stock losses. Seven tests passed with `py -3 -m unittest discover -s tools/runner -p test_audit_ssb64.py`. Video agreement, actual item spawns and the rest of the unattended batch still require separate verification.
+
 ## Files
 
 | File | Purpose |
