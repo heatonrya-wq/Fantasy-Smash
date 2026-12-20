@@ -40,6 +40,7 @@ export const requireSeason = async () => (await currentSeason()) ?? notFound();
 
 export const getStandings = (season: string) => need<Standing[]>(`/v1/seasons/${id(season)}/standings`);
 export const getSchedule = (season: string) => need<ScheduledSet[]>(`/v1/seasons/${id(season)}/schedule`);
+export const getPractice = (season: string) => need<ScheduledSet[]>(`/v1/seasons/${id(season)}/practice`);
 export const getBracket = (season: string) => need<BracketSlot[]>(`/v1/seasons/${id(season)}/bracket`);
 export const getFighters = (season: string) => need<FighterRow[]>(`/v1/seasons/${id(season)}/fighters`);
 export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`);

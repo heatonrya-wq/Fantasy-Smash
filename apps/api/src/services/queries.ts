@@ -28,6 +28,14 @@ export async function schedule(db: Db, seasonId: string, week?: number, teamId?:
     order by s.scheduled_at`, [seasonId, week ?? null, teamId ?? null]);
 }
 
+/** Practice matches have no week, so the schedule leaves them out. Same shape, newest first. */
+export async function practiceMatches(db: Db, seasonId: string) {
+  return many(db, `select s.id, null week, s.kind, s.playoff_round, s.scheduled_at, s.status, s.best_of, s.home_team_id, s.away_team_id,
+      s.home_games_won, s.away_games_won, s.winner_team_id, s.overrides, n.playoff_rounds, h.name home_name, a.name away_name
+    from sets s join seasons n on n.id = s.season_id join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id
+    where s.season_id = $1 and s.kind = 'exhibition' and s.status in ('live','complete') order by s.scheduled_at desc limit 50`, [seasonId]);
+}
+
 export async function cpuTeam(db: Db, teamId: string, now: Date) {
   const t = await one(db, `select t.*, d.name division, c.name conference from cpu_teams t join divisions d on d.id = t.division_id
     join conferences c on c.id = d.conference_id where t.id = $1`, [teamId]);

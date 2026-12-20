@@ -13,7 +13,7 @@ export const clock = (frames: number) => `${Math.floor(frames / 3600)}:${String(
 /** Named from the end, because the number of rounds depends on how many teams get in. */
 export const roundLabel = (round: number, rounds: number) => (round === rounds ? 'Final' : round === rounds - 1 ? 'Semifinal' : round === 1 ? 'First round' : 'Quarterfinal');
 export const setLabel = (s: Pick<ScheduledSet, 'kind' | 'playoff_round' | 'playoff_rounds' | 'week'>) =>
-  s.kind === 'playoff' ? roundLabel(s.playoff_round ?? 0, s.playoff_rounds) : s.kind === 'exhibition' ? 'Exhibition' : `Week ${s.week}`;
+  s.kind === 'playoff' ? roundLabel(s.playoff_round ?? 0, s.playoff_rounds) : s.kind === 'exhibition' ? 'Practice match' : `Week ${s.week}`;
 
 const STATUS: Record<SetStatus, string> = {
   scheduled: 'Upcoming', voting: 'Voting open', locked: 'Starting', live: 'Live', complete: 'Final', postponed: 'Postponed', void: 'Void',

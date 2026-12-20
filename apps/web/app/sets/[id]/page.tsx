@@ -42,10 +42,10 @@ export default async function SetPage({ params }: Props) {
 
   return (
     <div className="page">
-      <Link className="back" href={`/schedule?week=${s.week}`}>‹ Schedule</Link>
+      <Link className="back" href={`/schedule?week=${s.kind === 'exhibition' ? 'practice' : s.week}`}>‹ {s.kind === 'exhibition' ? 'Practice matches' : 'Schedule'}</Link>
       <div className="card">
         <div className="sec" style={{ marginTop: 0 }}><h1 style={{ fontSize: 22 }}>{setLabel(s)}</h1>
-          <span className="small muted">{etDay(s.scheduled_at)} · {etTime(s.scheduled_at)} · best of {s.best_of}</span></div>
+          <span className="small muted">{etDay(s.scheduled_at)} · {etTime(s.scheduled_at)} · best of {s.best_of}{s.status === 'live' && <> · <Link href="/live">Watch live</Link></>}</span></div>
         <div className="versus">
           {side(s.away_team_id, 'AWAY', awayIds)}
           <div style={{ textAlign: 'center' }}><span className="score-big">{played(s) ? `${s.away_games_won}–${s.home_games_won}` : 'VS'}</span>

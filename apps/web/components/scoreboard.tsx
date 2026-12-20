@@ -32,7 +32,7 @@ export function Scoreboard({ first }: { first: Live }) {
       </div>
       <div className="live-side">
         <Brand />
-        <p className="live-label">{label}<span>Best of {set.bestOf}</span></p>
+        <p className="live-label"><Link href={`/sets/${set.id}`}>{label}</Link><span>Best of {set.bestOf}</span></p>
         <Side team={home} side="red" need={need} where="Home" won={live.winner === 'home'} stats={current} gains={gains} />
         <Side team={away} side="blue" need={need} where="Away" won={live.winner === 'away'} stats={current} gains={gains} />
         <ol className="live-games">
