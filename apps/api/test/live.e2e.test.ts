@@ -108,6 +108,9 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     // One that is stopped early is void, and the runner is free again.
     const dropped = await call('/runner/practice', a!, pair);
     assert.equal((await call('/runner/practice/drop', a!)).dropped, 1);
+    // The practice list keeps the finished match, newest first, without the dropped ones.
+    const listed = JSON.parse((await app.inject({ method: 'GET', url: `/v1/seasons/${season.id}/practice` })).body);
+    assert.deepEqual(listed.map((s: any) => [s.id, s.kind, s.status]), [[practice.set.id, 'exhibition', 'complete']]);
     assert.equal((await one(db.pool, 'select status from sets where id = $1', [dropped.set.id])).status, 'void');
     assert.equal((await call('/runner/jobs/claim', a!)).kind, 'idle');
 

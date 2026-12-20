@@ -194,6 +194,7 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/announcement', async () => ({ announcement: await tools.announcement(pool, clock()) }));
   app.get('/v1/seasons/:id', async req => q.seasonSummary(pool, p(req).id, await timeOf('season', p(req).id)));
   app.get('/v1/seasons/:id/standings', async req => q.cpuStandings(pool, p(req).id, await timeOf('season', p(req).id)));
+  app.get('/v1/seasons/:id/practice', async req => q.practiceMatches(pool, p(req).id));
   app.get('/v1/seasons/:id/schedule', async req => q.schedule(pool, p(req).id, qs(req).week ? +qs(req).week : undefined, qs(req).team));
   app.get('/v1/seasons/:id/bracket', async req => many(pool, `select b.*, t.name team_name from playoff_bracket_slots b left join cpu_teams t on t.id = b.cpu_team_id where b.season_id = $1 order by round, slot`, [p(req).id]));
   app.get('/v1/seasons/:id/fighters', async req => many(pool, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug, f.picture_url, m.cpu_team_id,
