@@ -26,8 +26,9 @@ import overnight
 import matchnight
 import play
 import stream
-from match_codes import ITEM_FREQUENCY, Match
-from melee_adapter import DISC_SHA256, sha256, node_command
+import games
+from match_codes import Match
+from melee_adapter import node_command
 
 DISC = jobs.FOLDER / 'disc.json'
 RUN = r'Software\Microsoft\Windows\CurrentVersion\Run'
@@ -54,22 +55,42 @@ def startup():
         return False
 
 
-def verify(path):
-    if path.suffix.lower() != '.iso' or not path.is_file() or sha256(path) != DISC_SHA256:
-        raise ValueError('Choose an unmodified Melee NTSC 1.02 ISO.')
+def verify(path, game='melee'):
+    """Raises ValueError unless the file is this game's image. Returns its fingerprint."""
+    return games.get(game).check_image(path)
 
 
-def settings(fighters, stage, stocks, home, items, frequency):
+def read_disc():
+    """The chosen image of each game. Older versions kept only Melee's path, which overnight.py still reads."""
+    kept = jobs.read_json(DISC) or {}
+    chosen = dict(kept.get('games') or {})
+    if kept.get('path') and 'melee' not in chosen:
+        chosen['melee'] = {'path': kept['path']}
+    return chosen
+
+
+def save_disc(game, path, fingerprint):
+    chosen = read_disc()
+    noticed = game in chosen and chosen[game].get('sha256') not in (None, fingerprint)
+    chosen[game] = {'path': str(path), 'sha256': fingerprint}
+    jobs.write_json(DISC, {'path': chosen.get('melee', {}).get('path'), 'games': chosen})
+    return noticed
+
+
+def settings(fighters, stage, stocks, home, items, frequency, game='melee'):
     owners = {str(item): index // 2 for index, item in enumerate(items) if item is not None}
     if len(owners) != sum(item is not None for item in items):
         raise ValueError('Choose each item only once.')
+    # Only Melee has a home boost so far. Each game's boost is decided in its own step (docs/multi-game-plan.md).
+    boost = 5.1875 if game == 'melee' else 5
     data = dict(fighters=[dict(character=c, level=l, team=i // 2, costume=0,
-                               handicap=5.1875 if home == i // 2 else 5)
+                               handicap=boost if home == i // 2 else 5)
                           for i, (c, l) in enumerate(fighters)],
                 stage=stage, stocks=stocks, minutes=8, team_attack=True,
                 items=list(map(int, owners)), item_owners=owners,
                 item_frequency=frequency if owners else 'off')
-    Match.from_dict(data)
+    if game == 'melee':
+        Match.from_dict(data)
     return data
 
 
@@ -104,9 +125,10 @@ class Center:
         self.ready = False
         self.busy = False
         self.result = None
+        self.image = None
         self.fighters, self.items = [], []
-        self.stages = sorted(batch.STAGES, key=batch.STAGE_NAMES.get)
-        self.item_ids = [None] + sorted(batch.ITEMS, key=batch.ITEM_NAMES.get)
+        self.games = games.playable()
+        self.game = self.games[0]
 
         def row(parent=window, color=BG):
             frame = tk.Frame(parent, bg=color)
@@ -145,8 +167,11 @@ class Center:
         button(header, 'League matches', self.league.show, True)
         self.auto = toggle(header, 'Open at sign-in', startup(), lambda: self.guard(lambda: set_startup(self.auto.get())))
         disc = row()
-        button(disc, 'Choose ISO', lambda: self.choose(filedialog.askopenfilename(filetypes=[('Melee disc', '*.iso')])))
-        self.disc = label(disc, 'Drop your Melee NTSC 1.02 ISO anywhere in this window.', '#b6caf0')
+        self.picker = choice(disc, [g.name for g in self.games], width=30)
+        self.picker.bind('<<ComboboxSelected>>', lambda _: self.guard(lambda: self.set_game(self.games[self.picker.current()])))
+        button(disc, 'Choose game file', lambda: self.choose(filedialog.askopenfilename(
+            filetypes=[(self.game.name, ' '.join('*' + kind for kind in self.game.image_kinds))])))
+        self.disc = label(disc, '', '#b6caf0')
         teams = row()
         for side, name, color in [(0, 'RED TEAM', '#ff909a'), (1, 'BLUE TEAM', '#86bbff')]:
             panel = tk.Frame(teams, bg=PANEL)
@@ -154,17 +179,16 @@ class Center:
             label(row(panel, PANEL), name, color, 12)
             for _ in range(2):
                 line = row(panel, PANEL)
-                self.fighters.append((choice(line, batch.CHARACTER_NAMES, width=20),
-                                      choice(line, [f'Lv. {n}' for n in range(1, 10)], 8, 7)))
+                self.fighters.append((choice(line, ['-'], width=20), choice(line, ['-'], width=7)))
             line = row(panel, PANEL)
             for _ in range(2):
-                self.items.append(choice(line, ['No item'] + [batch.ITEM_NAMES[i] for i in self.item_ids[1:]], width=13))
+                self.items.append(choice(line, ['-'], width=13))
         rules = row()
-        self.stage = choice(rules, [batch.STAGE_NAMES[i] for i in self.stages], width=23)
-        self.stocks = choice(rules, [f'{n} stocks' for n in range(1, 100)], 3, 9)
+        self.stage = choice(rules, ['-'], width=23)
+        self.stocks = choice(rules, ['-'], width=9)
         self.home = choice(rules, ['Red home', 'Blue home', 'Neutral'], 2, 11)
-        self.frequency = choice(rules, [f'Items: {f.replace("_", " ")}' for f in ITEM_FREQUENCY], 3, 16)
-        self.shuffle()
+        self.frequency = choice(rules, ['-'], width=16)
+        self.set_game(self.game, choose=False)
         actions = row()
         self.play = button(actions, 'Play match', self.start, True)
         button(actions, 'Shuffle', self.shuffle)
@@ -191,7 +215,7 @@ class Center:
             button(files, name, lambda folder=path: self.open_folder(folder))
         accept_files(window, self.choose)
         if not check:
-            self.choose((jobs.read_json(DISC) or {}).get('path'))
+            self.choose(read_disc().get(self.game.id, {}).get('path'))
             self.refresh()
 
     def guard(self, command):
@@ -204,41 +228,70 @@ class Center:
         folder.mkdir(parents=True, exist_ok=True)
         os.startfile(folder)
 
+    def set_game(self, game, choose=True):
+        """Show this game's fighters, stages and items, and its chosen file."""
+        if self.busy:
+            raise ValueError('Wait until the game file has been checked.')
+        self.game, self.ready, self.image = game, False, None
+        self.picker.current(self.games.index(game))
+        self.stages = sorted(game.stages, key=game.stages.get)
+        self.item_ids = [None] + sorted(game.items, key=game.items.get)
+        for fighter, level in self.fighters:
+            fighter['values'] = game.characters
+            level['values'] = [f'Lv. {n}' for n in game.levels]
+            level.current(len(game.levels) - 1)
+        for item in self.items:
+            item['values'] = ['No item'] + [game.items[i] for i in self.item_ids[1:]]
+            item.current(0)
+        self.stage['values'] = [game.stages[i] for i in self.stages]
+        self.stocks['values'] = [f'{n} stocks' for n in game.stocks]
+        self.stocks.current(min(3, len(game.stocks) - 1))
+        self.frequency['values'] = [f'Items: {f.replace("_", " ")}' for f in game.item_frequencies]
+        self.frequency.current(min(3, len(game.item_frequencies) - 1))
+        self.shuffle()
+        self.disc.config(text=f'Drop {game.image_label} anywhere in this window.')
+        if choose:
+            self.choose(read_disc().get(game.id, {}).get('path'))
+
     def choose(self, raw):
         if not raw or self.busy:
             return
-        path = Path(raw)
+        path, game = Path(raw), self.game
         self.ready, self.busy = False, True
-        self.disc.config(text='Checking disc image…')
+        self.disc.config(text='Checking game file…')
         def check_disc():
             try:
-                verify(path)
-                jobs.write_json(DISC, {'path': str(path)})
-                self.result = (path, None)
+                changed = save_disc(game.id, path, verify(path, game.id))
+                self.result = (game, path, 'Changed since last time   /   ' if changed else '', None)
             except (OSError, ValueError) as error:
-                self.result = (None, str(error))
+                self.result = (game, None, '', str(error))
         threading.Thread(target=check_disc, daemon=True).start()
 
     def shuffle(self):
-        for (fighter, _), index in zip(self.fighters, random.sample(range(26), 4)):
+        for (fighter, _), index in zip(self.fighters, random.sample(range(len(self.game.characters)), 4)):
             fighter.current(index)
         self.stage.current(random.randrange(len(self.stages)))
 
     def start(self):
         if not self.ready or jobs.is_watching() or jobs.league_on():
             return
-        match = settings([(f.current(), l.current()+1) for f,l in self.fighters],
-                         self.stages[self.stage.current()], self.stocks.current()+1, self.home.current(),
-                         [self.item_ids[i.current()] for i in self.items], list(ITEM_FREQUENCY)[self.frequency.current()])
+        game = self.game
+        if not game.ready:
+            raise ValueError(f'{game.name} can’t be played yet.')
+        match = settings([(f.current(), game.levels[l.current()]) for f,l in self.fighters],
+                         self.stages[self.stage.current()], game.stocks[self.stocks.current()], self.home.current(),
+                         [self.item_ids[i.current()] for i in self.items], game.item_frequencies[self.frequency.current()], game.id)
         if self.record.get() and (not stream.PROGRAM.exists() or not stream.room()):
             raise ValueError('Recording needs OBS and at least 5 GB free.')
-        jobs.start_watch(match, self.full.get(), self.record.get())
+        jobs.start_watch(match, self.full.get(), self.record.get(), game.id, self.image)
 
     def stop(self):
         if jobs.is_watching() and jobs.watching().get('pid'):
             jobs.stop_watch()
 
     def simulate(self):
+        if self.game.id != 'melee':
+            raise ValueError('Balance games are Melee only for now.')
         if self.ready and not jobs.is_watching() and not jobs.league_on() and not jobs.balance():
             datetime.time.fromisoformat(self.until.get())
             jobs.start_balance(self.until.get())
@@ -262,11 +315,13 @@ class Center:
 
     def refresh(self):
         if self.result:
-            path, error = self.result
-            self.result, self.busy, self.ready = None, False, bool(path)
-            if path:
-                os.environ['FS_LOCAL_DISC'] = str(path)
-            self.disc.config(text=f'Verified   /   {path.name[:56]}' if path else error[:75])
+            game, path, note, error = self.result
+            self.result, self.busy = None, False
+            if game is self.game:
+                self.ready, self.image = bool(path), path
+                self.disc.config(text=f'{note}Verified   /   {path.name[:56]}' if path else error[:75])
+            if path and game.id == 'melee':
+                os.environ['FS_LOCAL_DISC'] = str(path)  # league matches and balance games play Melee
         try:
             game = jobs.watching() or {}
             playing = jobs.is_watching() or jobs.league_on()

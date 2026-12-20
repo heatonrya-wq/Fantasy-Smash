@@ -1,0 +1,86 @@
+"""Every game the runner can play, and what the local tools need to show and check for each.
+
+Catalog IDs are the game's own internal IDs, as in the site's catalog (apps/api/src/seed/catalog.ts).
+An image is checked by its fingerprint. Melee's is pinned to the NTSC 1.02 disc. The others are recorded the first
+time a file is chosen, so a changed file is noticed.
+"""
+
+import hashlib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as file:
+        for block in iter(lambda: file.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+@dataclass(frozen=True)
+class Game:
+    id: str
+    name: str
+    image_label: str  # what Ryan chooses, in words
+    image_kinds: tuple  # file extensions, lower case
+    characters: list  # names, by internal ID
+    stages: dict  # internal ID: name
+    items: dict = field(default_factory=dict)  # internal ID: name
+    item_frequencies: tuple = ('off',)
+    levels: range = range(1, 10)
+    stocks: range = range(1, 100)
+    pinned: str = None  # the one accepted image fingerprint, if any
+    ready: bool = True  # False until its adapter is built: shown, but can't be played
+
+    def check_image(self, path):
+        """Raises ValueError unless this file can be this game's image. Returns its fingerprint."""
+        path = Path(path)
+        if path.suffix.lower() not in self.image_kinds or not path.is_file():
+            raise ValueError(f'Choose {self.image_label}.')
+        found = sha256(path)
+        if self.pinned and found != self.pinned:
+            raise ValueError(f'Choose {self.image_label}.')
+        return found
+
+    def adapter(self, image, **options):
+        if self.id == 'melee':
+            from melee_adapter import MeleeAdapter
+            return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', image, **options)
+        if self.id == 'fake':
+            from fake_adapter import FakeAdapter
+            return FakeAdapter(image, **options)
+        raise ValueError(f'{self.name} can’t be played yet')
+
+
+def _melee():
+    import batch
+    from match_codes import ITEM_FREQUENCY
+    from melee_adapter import DISC_SHA256
+    return Game('melee', 'Super Smash Bros. Melee', 'an unmodified Melee NTSC 1.02 ISO', ('.iso',), batch.CHARACTER_NAMES,
+                {stage: batch.STAGE_NAMES[stage] for stage in batch.STAGES}, {item: batch.ITEM_NAMES[item] for item in batch.ITEMS},
+                tuple(ITEM_FREQUENCY), pinned=DISC_SHA256)
+
+
+FAKE = Game('fake', 'Test game', 'a test image', ('.fake',), ['Red One', 'Red Two', 'Blue One', 'Blue Two', 'Spare'], {1: 'Test Stage'},
+            {1: 'Test Item'}, ('off', 'low'), range(1, 10), range(1, 10))
+
+_cache = {}
+
+
+def get(game_id):
+    if game_id not in _cache:
+        if game_id == 'melee':
+            _cache[game_id] = _melee()
+        elif game_id == 'fake':
+            _cache[game_id] = FAKE
+        else:
+            raise ValueError(f'Unknown game {game_id}')
+    return _cache[game_id]
+
+
+def playable():
+    """The games shown in the local tools, in order. The test game is only for tests."""
+    return [get('melee')]

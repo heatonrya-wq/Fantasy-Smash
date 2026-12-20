@@ -16,8 +16,7 @@ sys.path.insert(0, str(ROOT / 'tools' / 'runner'))
 import jobs
 from adapter import GameFailed
 from background import take_turn
-from batch import CHARACTER_NAMES
-from melee_adapter import MeleeAdapter
+import games
 from screen import Cues
 from stream import Stream
 
@@ -33,8 +32,9 @@ def main():
         jobs.write_json(jobs.WATCH, watch)
     save(pid=os.getpid(), created=jobs.created(os.getpid()))
     video = cues = None
+    game = games.get(watch.get('game', 'melee'))
     if watch.get('record'):
-        fighters = [CHARACTER_NAMES[f['character']] for f in watch['settings']['fighters']]
+        fighters = [game.characters[f['character']] for f in watch['settings']['fighters']]
         video, shown = Stream(None), []
 
         def on_show(on):
@@ -48,14 +48,15 @@ def main():
             video.attach()
             video.record(f'{" + ".join(fighters[:2])} vs {" + ".join(fighters[2:])}')
         cues = Cues(on_show, near, watch['fullscreen'])
-    adapter = MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', Path(os.environ['FS_LOCAL_DISC']) if 'FS_LOCAL_DISC' in os.environ else next(ROOT.glob('*v1.02).iso')), worker=2,
-                           window=True, fullscreen=watch['fullscreen'], frame=cues)
+    image = watch.get('image') or os.environ.get('FS_LOCAL_DISC')
+    image = Path(image) if image else next(ROOT.glob('*v1.02).iso'))
+    adapter = game.adapter(image, worker=2, window=True, fullscreen=watch['fullscreen'], frame=cues)
     turn = None
     try:
         turn = take_turn(TURN_SECONDS)
         if turn is None:
             raise GameFailed('Another run is still using the emulator')
-        if 'FS_LOCAL_DISC' in os.environ:
+        if watch.get('image') or 'FS_LOCAL_DISC' in os.environ:
             adapter.launch()
         if video:
             video.start()
@@ -70,7 +71,7 @@ def main():
         wrong = adapter.verify(replay, watch['settings'])
         save(state='finished', since=time.time(), winner=stats['winnerTeam'], lines=stats['lines'], wrong=wrong, replay=str(replay))
         with (jobs.FOLDER / 'history.jsonl').open('a') as history:
-            history.write(json.dumps({key: watch[key] for key in ('settings', 'winner', 'lines', 'since')}) + '\n')
+            history.write(json.dumps({'game': game.id, **{key: watch[key] for key in ('settings', 'winner', 'lines', 'since')}}) + '\n')
     except GameFailed as error:
         closed = watch['state'] == 'playing' and str(error) == 'Dolphin exited'
         save(state='failed', since=time.time(), error='The game window was closed' if closed else str(error))

@@ -136,8 +136,9 @@ def is_watching():
     return bool(watch and watch['state'] not in ENDED)
 
 
-def start_watch(settings, fullscreen, record=False):
-    write_json(WATCH, {'state': 'starting', 'settings': settings, 'fullscreen': fullscreen, 'record': record, **pause_balance(), 'since': time.time()})
+def start_watch(settings, fullscreen, record=False, game='melee', image=None):
+    write_json(WATCH, {'state': 'starting', 'game': game, 'image': image and str(image), 'settings': settings, 'fullscreen': fullscreen, 'record': record,
+                       **pause_balance(), 'since': time.time()})
     start(Path(__file__).with_name('play.py'))
 
 
