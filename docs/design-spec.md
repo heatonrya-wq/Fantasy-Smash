@@ -281,9 +281,11 @@ The stream runs 24/7 with no host. League sets are scheduled events; exhibitions
 | --- | --- |
 | Match days | Wednesday through Sunday |
 | Sets per day | 2 on Wednesday and Thursday, 3 on Friday, Saturday and Sunday (13 per week) |
-| Start time | First block 7:00 PM ET; blocks at 7:00, 7:45 and 8:30 PM |
+| Start time | First match 7:00 PM ET; matches at 7:00, 7:30 and 8:00 PM (changed from 45 minutes apart on December 19, 2026; built in step 1.13) |
 | Between blocks and off-days | Nonstop exhibition matches with no fantasy impact; chat votes set characters, stage and items |
 | Predictions | Free prediction points on every match |
+
+**For now (December 19, 2026):** the stream runs on match nights only, for friends. The format of a night is under "The match-night show" in docs/implementation-plan.md. The block below is the plan for the public channel.
 
 ### Broadcast block (about 45 minutes per league set)
 

@@ -22,7 +22,7 @@ This changes the order of work. Nothing below is cancelled.
 | --- | --- |
 | **Put off** | Sending to Twitch (part of B.6), the 24/7 broadcast (1.2), Twitch chat polls (1.6), Twitch extension (4.7), public stats API (4.8), cross-league leaderboard (3.7), the rented GPU server for the runner (part of B.16), and open public sign-up. Phone verification in 2.1 waits too |
 | **Keep, shown on the TV for now** | The live game and scoreboard overlay (the rest of B.6), vote tallies (2.4), computer odds (1.3), postgame highlights of finished matches (1.4), blind swap reveals (2.7), rivals and identity (2.9) |
-| **Needed sooner** | A database that doesn't expire on January 18, 2027 (B.27). Connect the runner to the live site (B.20), because friends use the deployed app while the runner stays on Ryan's PC. The friends-only YouTube stream (B.26) |
+| **Needed sooner** | A database that doesn't expire on January 18, 2027 (B.27). Connect the runner to the live site (B.20), because friends use the deployed app while the runner stays on Ryan's PC. The friends-only YouTube stream (B.26). The match-night show (1.12 to 1.19) |
 | **Unchanged** | Balance, runner, results, crash recovery, fantasy leagues, voting (2.1 shares, 2.2), chemistry, item votes and the admin editor |
 
 Balance simulations are not league matches. They keep running hidden and fast.
@@ -146,6 +146,38 @@ Turns the stream into a 24/7 hostless channel and makes the app feel live.
 | 1.10 | Live player scores | The back end updates fighters’ points, fantasy matchup scores and league standings in real time during a game, from the same live feed as the stats overlay. A fighter’s points are the average of the set’s games, so nothing counts toward a user’s fantasy score until the whole set is complete (decided by Ryan on December 19, 2026). During a set, live points are shown next to the score, marked as provisional, and never added to it. Asked for by Ryan on December 19, 2026, for later | 1.1, 1.11, B.11 | Live points move within a second or two of a knockout. A user’s score changes once per set, when it is complete, and equals the official result, including after a lost connection or a replayed game |
 | 1.11 | Live stats overlay | Live points, damage and stocks for all four fighters on the scoreboard; pop-ups over the game for each kind of knockout and bonus | B.6, B.20 | Each live total equals the official result at the end of every game; pop-ups appear within a second; the game does not slow down; a failed overlay never stops a match |
 | 1.9 | Draft projections | Projected fantasy points per fighter from simulations, shown in the draft room | 0.7, B.9 | Every fighter has a projection before the draft |
+
+### The match-night show (December 19, 2026)
+
+Ryan approved this format and asked for all of it. A night runs about 90 minutes with three matches, or an hour with two (Wednesday and Thursday). Every screen is a page on the site, so the TV and the stream show the same thing.
+
+| Time | On screen |
+| --- | --- |
+| 6:50 PM ET | Opening: countdown, tonight's matches, standings, music |
+| 6:55 | Pregame: teams, levels, chemistry, recent form, and which fantasy owners have someone playing. Last call for votes |
+| 6:58 | Votes close, and what won is shown. The stage itself stays secret |
+| 7:00 | Game 1. The stage is revealed when it loads |
+| Between games | About 1 minute: score, best fighter so far, fantasy points |
+| After a match | 2 to 3 minutes: winner, best knockouts, top fantasy scorers, changes in the standings. Then the next match's pregame |
+| 7:30 and 8:00 | Matches 2 and 3, the same way |
+| About 8:20 | Wrap-up: results, every fantasy matchup, the next matches. Then the stream ends |
+
+| # | Feature | Includes | Depends on | Done when |
+| --- | --- | --- | --- | --- |
+| 1.12 | Show timeline | The server decides which screen is on from the schedule and the match being played. The match PC opens the stream 10 minutes before the first match, leaves about 1 minute between games, and ends after the wrap-up. A match that runs long pushes the rest back | B.26 | A test clock runs a 2-match and a 3-match night in the right order, including a 2-0, a match that runs long, a cancelled match and a restart halfway. No match starts before its scheduled time |
+| 1.13 | Matches 30 minutes apart | 7:00, 7:30 and 8:00 PM ET in place of 7:00, 7:45 and 8:30, for new seasons and for Season 2, which hasn't started. Matches an admin moved by hand keep their time | 0.6 | All 156 Season 2 matches keep their date, order and teams. No team plays twice at once. Vote closing and lineup locks follow the new times |
+| 1.14 | Opening and pregame screens | Opening countdown with tonight's matches and the standings; pregame card; which votes are open and the time left, then what won. No vote counts before closing | 1.12, 2.2, 2.5 | Both screens match the site's own pages for the same teams. The secret stage and unfinished vote counts never reach the page or the public API |
+| 1.15 | Break and postgame screens | After each game: score, best fighter, fantasy points. After each match: winner, top scorers, changes in the standings | 1.12, 1.10 | Every number equals the official result, checked on real recordings for a 2-0 and a 2-1. Standings show only once the match is recorded |
+| 1.16 | Wrap-up screen | Tonight's results, every league's fantasy matchups so far, the next matches | 1.15 | Correct after a 2-match night, a 3-match night and the last night of a week. Private leagues show only to their members, so the stream shows only leagues whose owners allow it |
+| 1.17 | Music | Plays on every screen except the games, and fades out before "Ready". Played by OBS from one folder on the match PC. Music files stay out of Git | 1.12 | Never heard over a game. The privacy guard allows sound files from that folder only. The stream still works with the folder empty |
+| 1.18 | Knockout highlights | OBS keeps the last few seconds of the game in memory and saves a clip at each knockout. The postgame screen plays the best three. Clips are deleted after the night | 1.15 | Clips show the right knockouts from a real match. The game keeps full speed while they are saved. The guard allows only clips from that folder. A missing clip never holds up the show |
+| 1.19 | Full rehearsal | A whole 3-match night against a test copy of the site, with real Melee games, recorded to a file | 1.12 to 1.18 | The recording is checked screen by screen: right order, right numbers, no menus, no desktop, sound right throughout. Then one night on the real YouTube stream |
+
+- **Build order:** top to bottom. Each step can go live without the ones after it.
+- **Replaces** the scene changes of 1.2 and all of 1.4 for now. The 24/7 channel, exhibitions and computer odds stay put off.
+- **Spoilers:** the site's pages stay in step with the video, as in B.26. The TV and OBS are never delayed.
+- **A failed screen never stops a match:** the scoreboard shown today is the fallback.
+- **Ryan chooses:** the music, and whether the friends' league's matchups may show on the stream. Suggested: tracks marked "no attribution required" in YouTube's Audio Library, which are safe on YouTube.
 
 ## Tier 2: fan ownership
 
