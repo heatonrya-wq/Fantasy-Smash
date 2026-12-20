@@ -247,7 +247,7 @@ export function NewSeason({ seasons, presets, from }: { seasons: SeasonListing[]
 
 // Test seasons ------------------------------------------------------------------------------
 
-const JUMPS: Array<[act.JumpTo, string]> = [['next', 'Next event'], ['week', 'End of the week'], ['playoffs', 'Start of the playoffs'], ['end', 'End of the season']];
+const JUMPS: Array<[act.JumpTo, string]> = [['next', 'Next event'], ['show', 'Next part of the stream'], ['week', 'End of the week'], ['playoffs', 'Start of the playoffs'], ['end', 'End of the season']];
 
 /** Long jumps come back in parts, so this asks again until the API says it's there. */
 function useJump(seasonId: string) {
@@ -278,6 +278,7 @@ export function TestPanel({ seasonId, test, viewing }: { seasonId: string; test:
         {['setup', 'drafting'].includes(test.phase) && <button type="button" disabled={e.busy} onClick={() => e.run(() => act.fillLeagues(seasonId))}>Fill leagues with test owners</button>}
       </div>
       <Status state={e.state} done="Done." />
+      <span className="small muted">“Next part of the stream” goes through a match night one screen at a time. Show this season on the site, then open the <a href="/live">live page</a> to watch it and move on from there.</span>
       <span className="small muted">Only you see this season on the site. To try a draft, show it on the site, create a league there, then fill it with test owners, who pick for themselves.</span>
     </div>
     {j.log.length > 0 && <><div className="sec"><h2>What just happened</h2></div><ol className="feed">{j.log.slice(-30).map((h, i) => <li key={i}><When at={h.at} /> {h.text}</li>)}</ol></>}

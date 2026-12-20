@@ -400,7 +400,7 @@ The full table definitions and endpoint lists are in [Fantasy Smash data model a
 
 | Piece | State |
 | --- | --- |
-| Season schedule generator (`tools/schedule/generate.py`) | Working. Generates the 12-week schedule with rivalry weighting, 12 home/12 away per team, Wed–Sun slots at 7:00/7:45/8:30 PM ET, 2/2/3/3/3 sets per day, no team twice in one day, no back-to-back repeat opponents. Solves in about 30 seconds |
+| Season schedule generator (`tools/schedule/generate.py`) | Working. Generates the 12-week schedule with rivalry weighting, 12 home/12 away per team, Wed–Sun slots at 7:00/7:30/8:00 PM ET, 2/2/3/3/3 sets per day, no team twice in one day, no back-to-back repeat opponents. Solves in about 30 seconds |
 | Demo schedule (`demo-season.json`) | Generated with a start of Nov 18, 2026, so the current date falls in week 5 for demo data. Real season 1 uses `--start 2027-02-03` |
 | Postgres migration (`001_init.sql`) | First draft; loads cleanly into Postgres 16 (57 tables and views, including the blind swap tables). Missing tables listed in section 12; no seed data or application code uses it yet |
 | API, worker, web app, runner | Built Dec 18: TypeScript API with 63 routes, worker tick, season setup, scoring, fantasy (draft, lineups, waivers, trades, playoffs), voting (game-day and weekly, blind swaps, CPU trades), predictions, runner API with crash resume, and a frame-based doubles .slp parser. 21 tests pass, including a full simulated season through HTTP and a real doubles replay upload. Web app and real runner not started |

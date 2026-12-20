@@ -188,11 +188,17 @@ export async function scoreSet(db: Db, setId: string, useCurrent = false) {
   }
 }
 
-export async function computeStandings(db: Db, seasonId: string, throughWeek: number) {
+/** The teams and the regular-season results up to a week. Leaves out `without`, to see the table as it was before that match. */
+export async function seasonResults(db: Db, seasonId: string, throughWeek: number, without: string | null = null) {
   const teams = await many(db, `select t.id, d.name division, c.name conference from cpu_teams t join divisions d on d.id = t.division_id
     join conferences c on c.id = d.conference_id where t.season_id = $1`, [seasonId]);
   const results = await many(db, `select s.home_team_id home, s.away_team_id away, s.home_games_won "homeGames", s.away_games_won "awayGames", w.week_number week
-    from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and s.kind = 'regular' and s.status = 'complete' and w.week_number <= $2`, [seasonId, throughWeek]);
+    from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and s.kind = 'regular' and s.status = 'complete' and w.week_number <= $2 and s.id is distinct from $3::uuid`, [seasonId, throughWeek, without]);
+  return { teams, results };
+}
+
+export async function computeStandings(db: Db, seasonId: string, throughWeek: number) {
+  const { teams, results } = await seasonResults(db, seasonId, throughWeek);
   return rankStandings(teams, results);
 }
 

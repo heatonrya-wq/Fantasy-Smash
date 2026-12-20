@@ -1,9 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useState, type CSSProperties } from 'react';
 import type { Live, LiveStats, LiveTeam } from '../lib/types';
 import { points as shown, signed, useLive, useNews, type Video } from './live-feed';
+import { ShowScreen, ShowSide, useClock } from './show-screens';
 import './scoreboard.css';
+import './show-screens.css';
+
+const TestShow = lazy(() => import('./test-show'));
 
 const ROUNDS = ['Playoffs', 'Wild Card', 'Quarterfinals', 'Semifinals', 'Grand Finals'];
 
@@ -13,39 +17,43 @@ const ROUNDS = ['Playoffs', 'Wild Card', 'Quarterfinals', 'Semifinals', 'Grand F
  * On a phone the scoreboard stays, under the video and in step with it.
  */
 export function Scoreboard({ first, tv = false }: { first: Live; tv?: boolean }) {
-  const { live, lost, now, stats, video, synced } = useLive(first, !tv);
+  const { live, lost, stats, video, synced, refresh } = useLive(first, !tv), clock = useClock(live.test?.now ?? null);
   const [gains, setGains] = useState<Record<string, { n: number; points: number }>>({});
   useNews(stats, k => setGains(g => ({ ...g, ...Object.fromEntries(k.gains.map(x => [x.fighterId, { n: (g[x.fighterId]?.n ?? 0) + 1, points: x.points }])) })));
 
   const id = video && 'id' in video ? video.id : null;
   if (!synced) return <div className="live" data-video={id ? '' : undefined}><div className="live-game">{id ? <Player id={id} /> : <p className="live-small">Loading…</p>}</div><div className="live-side"><Brand /><p className="live-wait" role="status">Waiting for the video to catch up…</p></div></div>;
-  if (live.state === 'none' && !id) return <div className="live"><div className="live-game"><p className="live-big">No matches scheduled</p></div><div className="live-side"><Brand /></div></div>;
+  const skip = live.test && !tv && <Suspense><TestShow {...live.test} onMoved={refresh} /></Suspense>;
+  if (live.state === 'none' && !id) return <div className="live"><div className="live-game"><p className="live-big">No matches scheduled</p></div><div className="live-side"><Brand /></div>{skip}</div>;
   if (live.state === 'none') return <div className="live" data-video=""><div className="live-game"><Player id={id!} /></div><div className="live-side"><Brand /></div></div>;
   const { set, home, away, game, games } = live, need = Math.ceil(set.bestOf / 2);
   const label = set.kind === 'exhibition' ? 'Practice match' : set.kind === 'playoff' ? ROUNDS[set.round ?? 0] ?? 'Playoffs' : `Week ${set.week}`;
   const winner = live.winner && live[live.winner];
   // During a game: this game's points. Afterwards: the match score, which is the average of its games.
   const current = live.state === 'playing' && stats?.game === game.number ? stats : null;
+  const whole = live.show && (live.show.screen === 'opening' || live.show.screen === 'wrapup'), screen = !id && live.show && live.show.screen !== 'game';
   return (
     <div className="live" data-state={live.state} data-video={id ? '' : undefined}>
-      <div className="live-game">{id ? <Player id={id} /> : <>
-        {live.state === 'next' && <><p className="live-small">Up next</p><p className="live-big">{away.name}<br /><i>at</i> {home.name}</p><p className="live-small">{now && startsIn(set.scheduledAt, now)}</p></>}
+      <div className="live-game">{id ? <Player id={id} /> : screen ? <ShowScreen live={live} now={clock} label={label} /> : <>
+        {live.state === 'next' && <><p className="live-small">Up next</p><p className="live-big">{away.name}<br /><i>at</i> {home.name}</p><p className="live-small">{clock && startsIn(set.scheduledAt, clock)}</p></>}
         {live.state === 'between' && <><p className="live-small">Coming up</p><p className="live-big">Game {game.number}</p></>}
         {live.state === 'playing' && <><p className="live-small">Game {game.number}</p><p className="live-big">{game.stage}</p></>}
         {live.state === 'final' && winner && <><p className="live-small">Final</p><p className="live-big">{winner.name} win {Math.max(home.games, away.games)}–{Math.min(home.games, away.games)}</p></>}
       </>}</div>
       <div className="live-side">
         <Brand />
+        {whole ? <ShowSide show={live.show!} /> : <>
         <p className="live-label"><Link href={`/sets/${set.id}`}>{label}</Link><span>Best of {set.bestOf}</span></p>
         <Side team={home} side="red" need={need} where="Home" won={live.winner === 'home'} stats={current} gains={gains} />
         <Side team={away} side="blue" need={need} where="Away" won={live.winner === 'away'} stats={current} gains={gains} />
         <ol className="live-games">
           {games.map(g => <li key={g.number}><b>Game {g.number}</b><span>{g.stage}</span><em className={g.winner === 'home' ? 'red' : 'blue'}>{live[g.winner].shortName}</em></li>)}
           {live.state === 'playing' && <li className="now"><b>Game {game.number}</b><span>{game.stage}</span><em>Live</em></li>}
-        </ol>
+        </ol></>}
         <NoVideo video={video} />
         {lost && <p className="live-lost" role="status">Reconnecting…</p>}
       </div>
+      {skip}
     </div>
   );
 }

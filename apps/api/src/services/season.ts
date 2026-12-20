@@ -34,7 +34,7 @@ export const DEFAULT_CONFIG: SeasonConfig = {
   homeHandicap: 0.25, // extra steps for the team hosting the game. A whole step won about 79% of games; the target is 58%
   chemistry: { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 },
   gameDayVote: { opensMinutesBefore: 15, closesMinutesBefore: 2 },
-  wildcardsPerConference: 1, slotTimesEt: ['19:00', '19:45', '20:30'], matchDays: [2, 3, 4, 5, 6], matchesPerWeek: 2,
+  wildcardsPerConference: 1, slotTimesEt: ['19:00', '19:30', '20:00'], matchDays: [2, 3, 4, 5, 6], matchesPerWeek: 2,
 };
 
 export async function createSeason(db: Db, input: {

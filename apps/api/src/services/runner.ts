@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { gameHandicap, hostOf, ingestGame, mapParsed, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
 import { parseReplay } from '../parser/slp.js';
+import { startsAt } from './show.js';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 
@@ -70,7 +71,7 @@ export async function claim(db: Db, runner: any, now: Date) {
 }
 
 export async function jobSettings(db: Db, setId: string) {
-  const s = await one(db, `select s.id, s.best_of, s.home_games_won, s.away_games_won, s.kind, s.scheduled_at, se.config from sets s join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
+  const s = await one(db, `select s.id, s.season_id, s.best_of, s.home_games_won, s.away_games_won, s.kind, s.scheduled_at, se.config from sets s join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
   const ls = await one(db, 'select * from set_locked_settings where set_id = $1', [setId]);
   const fighters: any[] = ls.characters ? Object.entries<any>(ls.characters).map(([id, c]) => ({ id, slug: c.slug, internal_id: c.internalId })) : await many(db, `select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)`,
     [[...ls.home_fighters, ...ls.away_fighters]]);
@@ -81,7 +82,7 @@ export async function jobSettings(db: Db, setId: string) {
   const host = hostOf(s.kind, played.length + 1); // of the next game
   const rules = ls.rules ?? s.config; // sets locked before rules were copied use the season's
   return {
-    set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number) },
+    set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, startsAt: await startsAt(db, s as any), bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number) },
     rules: { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack, itemFrequency: ls.item_frequency },
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;

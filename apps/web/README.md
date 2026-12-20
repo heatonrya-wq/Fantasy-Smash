@@ -102,6 +102,12 @@ Most season settings come from one list, `apps/api/src/services/settings.ts`. Ad
 
 **Test mode** (`/admin/test`) makes a test season with its own clock and jumps it from event to event with made-up results. Only admins see test seasons. "Show this season on the site" sets a cookie that makes every page use that season, for that admin only.
 
+## Match-night show
+
+`/live` shows the screens of a match night where the game goes (`components/show-screens.tsx`), and `/live?tv` shows the same on the TV and the stream. The API decides which screen is on. While an admin is viewing a test season, `/live` follows that season and has a "Next part of the stream" button. Nobody else sees it.
+
+To try it, make a test season in Admin, view it, then open `/live`. In development, open the site as `localhost`, not `127.0.0.1`, or buttons do nothing.
+
 ## API gaps
 
 Found while building. None blocks these pages, and the API was not changed.
