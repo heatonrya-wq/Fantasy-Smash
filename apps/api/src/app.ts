@@ -213,14 +213,14 @@ export function buildApp(opts: AppOptions) {
     reply.hijack();
     const out = reply.raw, send = (text: string) => { if (out.writableLength < MAX_WAITING_BYTES) out.write(text); }; // someone on a slow connection skips ahead
     out.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
-    const tell = (s: object) => send(`data: ${JSON.stringify(s)}\n\n`);
+    const tell = (event: 'stats' | 'result', data: object) => send(`${event === 'stats' ? '' : `event: ${event}\n`}data: ${JSON.stringify(data)}\n\n`);
     const unwatch = stats.watch(tell), alive = setInterval(() => send(': still here\n\n'), 15_000);
     const end = () => { unwatch(); clearInterval(alive); streams.delete(end); out.end(); };
     streams.add(end);
     req.raw.on('close', end);
     send(': connected\n\n');
     const now = stats.latest();
-    if (now) tell(now);
+    if (now) tell('stats', now);
   });
   app.get('/v1/sets/:id', async req => q.setDetail(pool, p(req).id));
   app.get('/v1/games/:id/replay', async req => {
@@ -388,11 +388,15 @@ export function buildApp(opts: AppOptions) {
     const r = await runnerOf(req);
     const stageId = (req.headers['x-stage-id'] as string) ?? '';
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'send the .slp as application/octet-stream');
-    return tx(pool, c => runner.completeGameFromReplay(c, r, p(req).id, +p(req).n, stageId, req.body as Buffer, clock()));
+    const result = await tx(pool, c => runner.completeGameFromReplay(c, r, p(req).id, +p(req).n, stageId, req.body as Buffer, clock()));
+    stats.recorded(p(req).id, result.setComplete);
+    return result;
   });
   app.post('/runner/jobs/:id/games/:n', async req => {
     const r = await runnerOf(req);
-    return tx(pool, c => runner.completeGameFromLines(c, r, p(req).id, { ...body(req), gameNumber: +p(req).n }, clock()));
+    const result = await tx(pool, c => runner.completeGameFromLines(c, r, p(req).id, { ...body(req), gameNumber: +p(req).n }, clock()));
+    stats.recorded(p(req).id, result.setComplete);
+    return result;
   });
   app.post('/runner/jobs/:id/live', async req => { const r = await runnerOf(req); return stats.put(pool, r, p(req).id, body(req)); });
   app.post('/runner/practice', async req => { const r = await runnerOf(req); return tx(pool, c => live.startPractice(c, r, body(req).homeTeamId, body(req).awayTeamId, clock())); });

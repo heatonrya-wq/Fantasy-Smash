@@ -99,9 +99,13 @@ export async function leagueDetail(db: Db, leagueId: string, userId: string | nu
 export async function matchups(db: Db, leagueId: string, week: number) {
   const ms = await many(db, `select m.*, h.name home_name, a.name away_name from fantasy_matchups m join fantasy_teams h on h.id = m.home_team_id
     join fantasy_teams a on a.id = m.away_team_id where m.league_id = $1 and m.week_number = $2`, [leagueId, week]);
-  return Promise.all(ms.map(async m => m.home_points !== null ? m : ({
-    ...m, live: true, home_points: (await teamWeekPoints(db, m.home_team_id, week)).total, away_points: (await teamWeekPoints(db, m.away_team_id, week)).total,
-  })));
+  return Promise.all(ms.map(async m => {
+    if (m.home_points !== null) return m;
+    const [home, away] = [await teamWeekPoints(db, m.home_team_id, week), await teamWeekPoints(db, m.away_team_id, week)];
+    // Who starts, so points in a match being played can be shown next to the score.
+    const names = await many(db, 'select f.id, coalesce(f.nickname, c.name) name from fighters f join characters c on c.id = f.character_id where f.id = any($1) order by name', [[...Object.keys(home.byFighter), ...Object.keys(away.byFighter)]]);
+    return { ...m, live: true, home_points: home.total, away_points: away.total, home_starters: names.filter(n => n.id in home.byFighter), away_starters: names.filter(n => n.id in away.byFighter) };
+  }));
 }
 
 export async function fantasyTeam(db: Db, teamId: string, now: Date) {

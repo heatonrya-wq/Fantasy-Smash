@@ -4,6 +4,21 @@ import type { Live, LiveKnockout, LiveStats } from '../lib/types';
 
 const POLL_MS = 3000, RETRY_MS = 5000;
 
+/** Keeps the live stream open, and opens it again when it drops. Returns a function that closes it. */
+export function openStream(on: { stats: (s: LiveStats) => void; result?: () => void; open?: () => void; lost?: () => void }) {
+  let source: EventSource, timer: ReturnType<typeof setTimeout>;
+  const open = () => {
+    source = new EventSource('/live/stream');
+    source.onopen = () => on.open?.();
+    source.onmessage = event => on.stats(JSON.parse(event.data));
+    source.addEventListener('result', () => on.result?.());
+    // The browser reconnects by itself after a dropped connection, but not after a refusal.
+    source.onerror = () => { on.lost?.(); if (source.readyState === EventSource.CLOSED) timer = setTimeout(open, RETRY_MS); };
+  };
+  open();
+  return () => { clearTimeout(timer); source.close(); };
+}
+
 /** The match on screen. Who is playing is asked for every few seconds; points and knockouts arrive as they happen. */
 export function useLive(first: Live) {
   const [live, setLive] = useState(first);
@@ -25,18 +40,7 @@ export function useLive(first: Live) {
     load();
     return () => { stopped = true; clearTimeout(timer); };
   }, []);
-  useEffect(() => {
-    let source: EventSource, timer: ReturnType<typeof setTimeout>;
-    const open = () => {
-      source = new EventSource('/live/stream');
-      source.onopen = () => { streaming.current = true; };
-      source.onmessage = event => setStats(JSON.parse(event.data));
-      // The browser reconnects by itself after a dropped connection, but not after a refusal.
-      source.onerror = () => { streaming.current = false; if (source.readyState === EventSource.CLOSED) timer = setTimeout(open, RETRY_MS); };
-    };
-    open();
-    return () => { clearTimeout(timer); source.close(); };
-  }, []);
+  useEffect(() => openStream({ stats: setStats, open: () => { streaming.current = true; }, lost: () => { streaming.current = false; } }), []);
   return { live, lost, now, stats: live.state !== 'none' && stats?.setId === live.set.id ? stats : null };
 }
 

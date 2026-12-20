@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { DraftRoom } from '../../../components/draft-room';
 import { Invite, JoinLeagueForm, LeagueSettings, RemoveTeam, StartDraft } from '../../../components/league-forms';
 import { LiveDraft } from '../../../components/live-draft';
+import { LiveNote, LivePoints, LiveScores, LiveStarters } from '../../../components/live-scores';
 import { FighterLink, PageHead, Section } from '../../../components/ui';
 import { currentSeason, getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getStandings, viewer } from '../../../lib/api';
 import { etDay, etTime, LEAGUE_STATUS, pts } from '../../../lib/format';
@@ -76,16 +77,18 @@ export default async function LeaguePage({ params, searchParams }: Props) {
         <span className="muted">Week</span>
         {weeks.map(w => <Link key={w} href={`/leagues/${l.id}?week=${w}`} aria-label={`Week ${w}`} aria-current={w === week ? 'page' : undefined}>{w}</Link>)}
       </nav>
-      {matchups.length ? (
+      {matchups.length ? (<LiveScores>
         <div className="grid">{matchups.map(m => (
           <div key={m.id} className="card">
             <div className="row small muted"><span>{m.kind === 'playoff' ? 'Playoffs' : `Week ${m.week_number}`}</span><span className="pill" style={{ marginLeft: 'auto' }}>{upcoming ? 'Upcoming' : m.live ? 'In progress' : 'Final'}</span></div>
-            {([[m.home_team_id, m.home_name, m.home_points], [m.away_team_id, m.away_name, m.away_points]] as const).map(([team, name, points]) => (
-              <p key={team} className="row"><Link href={`/fantasy-teams/${team}`}>{name}</Link>{!upcoming && <b style={{ marginLeft: 'auto' }}>{pts(points)}</b>}</p>
-            ))}
+            {([[m.home_team_id, m.home_name, m.home_points, m.home_starters], [m.away_team_id, m.away_name, m.away_points, m.away_starters]] as const).map(([team, name, points, starters = []]) => (<div key={team}>
+              <p className="row"><Link href={`/fantasy-teams/${team}`}>{name}</Link><span className="row" style={{ marginLeft: 'auto' }}><LivePoints week={week} fighters={starters.map(f => f.id)} />{!upcoming && <b>{pts(points)}</b>}</span></p>
+              <LiveStarters week={week} fighters={starters} />
+            </div>))}
           </div>
         ))}</div>
-      ) : <p className="notice">No matchups are set for this week.</p>}
+        <LiveNote week={week} fighters={matchups.flatMap(m => [...m.home_starters ?? [], ...m.away_starters ?? []]).map(f => f.id)} />
+      </LiveScores>) : <p className="notice">No matchups are set for this week.</p>}
       {board}</>)}
     </div>
   );

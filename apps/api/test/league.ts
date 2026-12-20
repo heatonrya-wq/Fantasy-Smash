@@ -47,5 +47,5 @@ export async function league() {
     return job;
   };
   return { db, season, call, ok, edit, refuse, view, lastChange, tickAt, lockAt, play, set, run, token, setNow: (d: Date) => { now = d; }, at: () => now,
-    restart: async () => { await app.close(); app = open(); }, close: async () => { await app.close(); await db.drop(); } };
+    restart: async () => { await app.close(); app = open(); }, listen: (port = 0) => app.listen({ port, host: '127.0.0.1' }), close: async () => { await app.close(); await db.drop(); } };
 }

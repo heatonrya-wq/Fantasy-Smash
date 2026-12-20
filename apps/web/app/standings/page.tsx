@@ -1,3 +1,4 @@
+import { LiveScores } from '../../components/live-scores';
 import { PageHead, Section, TeamLink } from '../../components/ui';
 import { getStandings, requireSeason } from '../../lib/api';
 import { groupBy } from '../../lib/format';
@@ -14,6 +15,7 @@ export default async function Standings() {
   const started = rows.some(r => r.wins + r.losses > 0);
   return (
     <div className="page">
+      <LiveScores />
       <PageHead title="Standings" />
       <p className="lede">Division winners{wildcards > 0 && ` and ${wildcards === 1 ? 'one wildcard' : `${wildcards} wildcards`} from each conference`} make the playoffs. {started && season.phase === 'regular' && 'Seeds show where teams stand today.'}</p>
       {groupBy(rows, r => r.conference).sort(([a], [b]) => a.localeCompare(b)).map(([conference, inConf]) => (
