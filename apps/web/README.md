@@ -135,3 +135,29 @@ Live countdowns start from the API clock. Test clocks stay fixed until the admin
 The API applies migration `010_vote_alerts.sql` on startup. Use a single full worker (`WORKER=1`) for regular weekly and game-day scheduling. The inbox and in-app notifications work without external push credentials. For optional browser delivery, configure the API environment with a matching VAPID key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) and a contact URI (`VAPID_SUBJECT`). Keep the private key on the API server. Serve `/vote-alerts.js` over HTTPS. On a supported device, select Enable vote alerts and grant permission. Turn them off on shared devices before signing out. Delivery supports FCM, Mozilla and Apple Web Push endpoints. Test seasons skip outbound alerts.
 
 Run `node --import tsx --test test/votes.test.tsx` from apps/web to check rendering. The API tests in `apps/api/test/vote-inbox.e2e.test.ts` use a temporary database and a simulated push transport.
+
+## Android installation
+
+Open the HTTPS site in Chrome on Android. Tap **More** in the phone navigation, then **Install Fantasy Smash** if offered. Otherwise use Chrome’s **Add to Home screen** menu and choose **Install** if available. Launch from the FS icon. Android uses the manifest icon and background for the startup screen. The app uses the same site and needs a connection. No service worker caches league pages or account data.
+
+At widths up to 760 px, the bottom bar replaces the desktop tabs. My Team opens a sole team directly. Otherwise it opens Account for sign-in or team selection. Without account support that slot shows Standings. During a match, Live takes the Schedule slot and Schedule moves to More.
+
+Run `node --import tsx --test test/mobile.test.tsx` from apps/web. For a device check, install from HTTPS, open the icon, confirm the standalone window and launch colors, sign in, open a team, close and reopen, and check that the Android Back gesture and More menu work.
+
+### December 19, 2026 validation
+
+The production build passed with sign-in configured. All 13 component and manifest tests passed. With a local sample season and accounts off, Chromium reported no manifest or installability errors. Home fit at 320, 360, 390, 430, 760 and 1280 px without horizontal overflow. Checked the bottom bar, Schedule, More, Escape, Fighters and desktop navigation to Leagues. The development toolbar overlaps Home in phone previews, so use the production build for a device check.
+
+The local sign-in run reached the Clerk development handshake and timed out with a Node 20.11 internal connection assertion. Sign-in, the Android installation prompt, standalone launch and a signed-in team visit still require validation. No deployment was made.
+
+### Android dashboard, live chat and alerts
+
+On phones, Home shows the owner’s weekly matchup, points, starter and lock counts, and shortcuts for lineup, chat, voting and Inbox. Choose a team at the top if you have more than one. Team selection is limited to the current account. The lineup page has larger checkboxes and a sticky save bar. Reset discards unsaved selections. The server still enforces team ownership and lineup locks.
+
+During a broadcast, open Live and switch between Scores and League chat. The player stays mounted. Chat reads the newest 30 messages every eight seconds while visible, through the existing league permissions. Switching leagues resets the composer. The full chat page keeps the longer history. The TV route omits the mobile controls.
+
+Open **Inbox → League alerts on this device** to opt in. This subscription is separate from the vote-opening alerts on My Votes. The API needs migration 014, the same VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT as vote alerts, and the full worker enabled. The worker checks every 30 seconds. Draft and unanswered ballot reminders start 15 minutes before the deadline, match reminders 10 minutes before play. Completed matches are eligible for 30 minutes. Match alerts cover the seasons you participate in. Test seasons, paused seasons and exhibition matches are excluded. Only the event category goes to the device. On shared devices, disable alerts before signing out.
+
+**Local checks, December 19, 2026.** The production build and 17 web tests passed after merging the match-night show. In Chromium, a component fixture with sample team data and simulated actions fit widths 320, 360, 390, 430, 760 and 1280. Checked locked starters, invalid count, reset, save, league switching, message submission and player frame continuity. All 11 selected API tests passed across chat, scoring, live matches, the match-night show and alerts. Database tests used a throwaway PostgreSQL 16 container and a simulated push sender. The alert tests also passed after adding cases for another account attempting to unsubscribe a device, answered ballots and expired endpoints. No real notifications went out.
+
+**Still open.** On an HTTPS Android installation, sign in, reload a saved lineup, test chat during a real stream and check notification permission, delivery, tap destination and unsubscribe. The browser fixture used a placeholder frame and simulated actions. It did not establish real playback, persistence or device delivery.

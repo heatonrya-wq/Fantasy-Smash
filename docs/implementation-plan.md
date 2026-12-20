@@ -251,3 +251,15 @@ After launch, roughly in order of value. Several items still need design decisio
 - **Everything automated is audited:** admin actions and stat corrections write to the audit log.
 - **Mock data is labelled:** until the runner exists, generated results use `source = 'mock'`.
 - **Keep it simple:** one TypeScript codebase for API, worker and web; one Python runner; Postgres and Redis. No extra services until traffic demands them.
+
+## Android web app
+
+| Step | Includes | Done when |
+| --- | --- | --- |
+| Android 1. Install and phone navigation | Standalone manifest, launcher icons, Android launch colors, bottom navigation and installation help | Android installs over HTTPS and opens standalone, sign-in and team access work, phone navigation fits and desktop tabs still work. Browser checks recorded in apps/web/README.md. Device and sign-in checks remain open. |
+| Android 2. Dashboard and team management | Team selection, matchup and points, voting and inbox counts, lineup changes and reset | Owner can switch teams and save a valid lineup on a phone. Check persistence after a reload and keep locked fighters unchanged. |
+| Android 3. Live viewing and chat | Phone scoreboard, league chat alongside the player, TV layout preserved | A signed-in viewer can read and post in the right league without interrupting playback. Check with a real broadcast. |
+| Android 4. Push notifications | Separate device opt-in in Inbox, draft and match reminders, results and open voting deadlines | Delivery, retries and unsubscribe pass in isolation. Verify Android receives a real alert, opens the right page and stops after unsubscribe. |
+| Android 5. Optional Play Store distribution | Not approved | Decide whether to distribute through the store after device validation. |
+
+Android 2–4 were approved together. Implementation and provisional validation are recorded in apps/web/README.md. Keep each step open until its device checks pass.

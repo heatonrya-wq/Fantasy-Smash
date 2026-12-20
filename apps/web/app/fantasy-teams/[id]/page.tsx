@@ -1,3 +1,4 @@
+import { saveLineup } from '../../leagues/actions';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LineupForm } from '../../../components/lineup-form';
@@ -28,7 +29,7 @@ export default async function FantasyTeamPage({ params }: Props) {
       <LiveNote week={team.week} fighters={starters} />
       {mine ? (<>
         <p className="small muted">Choose {league.starters} starters. A fighter locks when their first set of the week starts.</p>
-        <LineupForm key={team.week} teamId={team.id} week={team.week} starters={league.starters} rows={roster.map(r => {
+        <LineupForm saveAction={saveLineup} key={team.id + team.week} teamId={team.id} week={team.week} starters={league.starters} rows={roster.map(r => {
           const f = byId.get(r.fighter_id);
           return { id: r.fighter_id, name: r.name, slug: f?.slug ?? '', level: r.level, starter: r.starter, locked: r.locked, week: r.weekPoints, season: f?.season_points ?? 0 };
         })} />
