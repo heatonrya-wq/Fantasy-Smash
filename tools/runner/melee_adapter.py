@@ -25,8 +25,15 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def node_command(script):
+    bundled = ROOT / 'runtime' / 'node.exe'
+    if bundled.exists():
+        return [str(bundled), str(HERE / Path(script).with_suffix('.cjs'))]
+    return ['node', '--import', 'tsx', str(HERE / script)]
+
+
 def node(script, *arguments):
-    return subprocess.run(['node', '--import', 'tsx', str(HERE / script), *map(str, arguments)], cwd=ROOT, capture_output=True, text=True,
+    return subprocess.run([*node_command(script), *map(str, arguments)], cwd=ROOT, capture_output=True, text=True,
                           encoding='utf8', creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
 
@@ -66,7 +73,7 @@ class MeleeAdapter(GameAdapter):
 
     def _start_follower(self, folder):
         # The program ends when its input closes, so it never outlives this one.
-        self.follower = subprocess.Popen(['node', '--import', 'tsx', str(HERE / 'live-stats.ts'), str(folder)], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.follower = subprocess.Popen([*node_command('live-stats.ts'), str(folder)], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.DEVNULL, text=True, encoding='utf8',
                                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
 

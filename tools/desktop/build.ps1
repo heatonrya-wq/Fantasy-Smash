@@ -1,0 +1,48 @@
+param([Parameter(Mandatory)][string]$Assets,[Parameter(Mandatory)][string]$Compiler,[switch]$StageOnly,[string]$Stage)
+$ErrorActionPreference='Stop'
+$repo=(Resolve-Path "$PSScriptRoot\..\..").Path
+if (!$Stage) { $Stage=Join-Path $env:TEMP ("FantasyBuild-"+[guid]::NewGuid()) }
+$payload="$Stage\app"
+$runtime="$payload\runtime"
+$python=(py -3.10 -c 'import sys;print(sys.base_prefix)')
+function Copy-RuntimeTree($source,$dest) {
+    robocopy $source $dest /E /XD __pycache__ site-packages test tests idlelib ensurepip /XF *.pyc *.pdb /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) {throw "Cannot copy $source"}
+}
+function Expand-Checked($file,$hash,$dest) {
+    if ((Get-FileHash $file).Hash -ne $hash){throw "Unexpected build of $file"}
+    [IO.Compression.ZipFile]::ExtractToDirectory($file,$dest)
+}
+if (!(Test-Path $payload)) {
+    New-Item -ItemType Directory -Path $runtime,"$payload\tools\runner","$payload\tools\control","$payload\tools\desktop" | Out-Null
+    Copy-Item "$python\*.dll","$python\python*.exe","$python\LICENSE.txt",(Get-Command node.exe).Source $runtime
+    foreach($sub in 'Lib','DLLs','tcl'){Copy-RuntimeTree "$python\$sub" "$runtime\$sub"}
+    $site="$runtime\Lib\site-packages"
+    New-Item -ItemType Directory $site | Out-Null
+    $source="$Assets\.runner-venv\Lib\site-packages"
+    foreach($part in 'pythoncom.py','win32','win32com','win32comext','pywin32_system32','pywin32.pth','pywin32-*.dist-info','melee','melee-*.dist-info','numpy','numpy.libs','numpy-*.dist-info','ubjson','py_ubjson*','enet*.pyd','pyenet*.dist-info','packaging','packaging-*.dist-info','typing_extensions*'){
+        foreach($entry in Get-Item "$source\$part"){
+            if($entry.PSIsContainer){Copy-RuntimeTree $entry.FullName "$site\$($entry.Name)"}
+            else {Copy-Item $entry.FullName $site}
+        }
+    }
+    Expand-Checked "$Assets\.runner-local\mainline-beta21\win.zip" '973C4A9A71C5946A1872253FCFED6A21B8123BB73CFD03862E53C5577B3C5D43' "$payload\.runner-local\mainline-beta21\app"
+    Expand-Checked "$Assets\.runner-local\obs\download\obs.zip" '18A68C325ADBDA6F6082D5281021A8D1E35A6432842800618E8690B71925C107' "$payload\.runner-local\obs\app"
+    New-Item -ItemType File "$payload\.runner-local\obs\app\portable_mode.txt" -Force | Out-Null
+}
+foreach($file in 'jobs.py','play.py','screen.py','stream.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
+foreach($file in 'adapter','background','batch','match','match_codes','melee_adapter','nightly','smoke'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
+foreach($file in 'live-stats','extract-stats','verify-replay'){
+    & "$repo\node_modules\.bin\esbuild.cmd" "$repo\tools\runner\$file.ts" --bundle --platform=node --target=node20 "--outfile=$payload\tools\runner\$file.cjs" --legal-comments=external
+    if($LASTEXITCODE){throw "Bundling failed for $file"}
+}
+Copy-Item "$PSScriptRoot\desktop.py" "$payload\tools\desktop"
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 "/win32icon:$repo\tools\control\icon.ico" "/out:$payload\FantasySmash.exe" "$PSScriptRoot\Launcher.cs"
+if($LASTEXITCODE){throw 'Launcher compilation failed'}
+& "$runtime\python.exe" -E -s -B "$payload\tools\desktop\desktop.py" --check
+if($LASTEXITCODE){throw 'Runtime validation failed'}
+if($StageOnly){return}
+if(Get-ChildItem $payload -Recurse -File -Include *.iso,*.slp,*.bin.secret,connection.bin,stream.bin,*.log,*.env,*.pyc,watch.json,history.jsonl){throw 'Unexpected state in installer'}
+& $Compiler "/DStage=$Stage" "$PSScriptRoot\setup.iss"
+if($LASTEXITCODE){throw 'Installer failed'}
+Write-Output "$Stage\FantasySmashSetup.exe"

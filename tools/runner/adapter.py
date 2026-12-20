@@ -46,3 +46,10 @@ class GameAdapter(ABC):
     @abstractmethod
     def close(self):
         """Stop the emulator if it is running. Safe to call at any time."""
+
+
+def build_adapter(args, worker=0):
+    if args.game == 'melee':
+        from melee_adapter import MeleeAdapter
+        return MeleeAdapter(args.emulator, args.image, speed=args.speed, graphics=not args.no_graphics, worker=worker)
+    raise ValueError(f'No adapter for {args.game}')

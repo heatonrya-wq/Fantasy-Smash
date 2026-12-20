@@ -48,13 +48,15 @@ def main():
             video.attach()
             video.record(f'{" + ".join(fighters[:2])} vs {" + ".join(fighters[2:])}')
         cues = Cues(on_show, near, watch['fullscreen'])
-    adapter = MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2,
+    adapter = MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', Path(os.environ['FS_LOCAL_DISC']) if 'FS_LOCAL_DISC' in os.environ else next(ROOT.glob('*v1.02).iso')), worker=2,
                            window=True, fullscreen=watch['fullscreen'], frame=cues)
     turn = None
     try:
         turn = take_turn(TURN_SECONDS)
         if turn is None:
             raise GameFailed('Another run is still using the emulator')
+        if 'FS_LOCAL_DISC' in os.environ:
+            adapter.launch()
         if video:
             video.start()
             if not video.ready():

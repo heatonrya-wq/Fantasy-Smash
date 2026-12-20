@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from adapter import GameFailed
+from adapter import GameFailed, build_adapter
 
 HEARTBEAT_SECONDS = 30
 MAX_FAILURES = 5  # in a row
@@ -263,13 +263,6 @@ class Runner:
         finally:
             stop.set()
             self.adapter.close()
-
-
-def build_adapter(args, worker=0):
-    if args.game == 'melee':
-        from melee_adapter import MeleeAdapter
-        return MeleeAdapter(args.emulator, args.image, speed=args.speed, graphics=not args.no_graphics, worker=worker)
-    raise ValueError(f'No adapter for {args.game}')
 
 
 def main():

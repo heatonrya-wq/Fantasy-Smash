@@ -28,7 +28,7 @@ from pathlib import Path
 
 from adapter import GameFailed
 from match_codes import ITEM_NAMES
-from service import build_adapter
+from adapter import build_adapter
 
 MAX_ATTEMPTS = 3
 BASE_HANDICAP = 5
