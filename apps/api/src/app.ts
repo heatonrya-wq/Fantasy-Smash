@@ -6,6 +6,7 @@ import Fastify, { type FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import type { AuthProvider } from './auth.js';
 import { HttpError, many, maybe, one, tx } from './db.js';
+import { limits } from './limits.js';
 import * as edit from './services/admin.js';
 import * as leagues from './services/leagues.js';
 import * as results from './services/results.js';
@@ -24,7 +25,8 @@ import { videos } from './services/video.js';
 import { createSeason, setupSeason, currentWeek } from './services/season.js';
 import { tick } from './services/tick.js';
 
-const MAX_STREAMS = 500, MAX_WAITING_BYTES = 64 * 1024;
+const MAX_STREAMS = 500, MAX_STREAMS_EACH = 20, MAX_WAITING_BYTES = 64 * 1024;
+const PUBLIC_BODY = 64 * 1024, STAFF_BODY = 1024 * 1024, REPLAY_BODY = 20 * 1024 * 1024; // the most anyone can send at once, in bytes
 
 export interface AppOptions {
   pool: pg.Pool;
@@ -33,6 +35,8 @@ export interface AppOptions {
   /** Trust the x-user-handle header. Never on a public server. */
   devAuth?: boolean;
   adminToken?: string;
+  /** Lets the website say which visitor a request is for. See limits.ts. */
+  webKey?: string;
 }
 
 export function buildApp(opts: AppOptions) {
@@ -40,7 +44,10 @@ export function buildApp(opts: AppOptions) {
   let clock = opts.now ?? (() => new Date());
   const stats = liveStats();
   const video = videos();
-  const app = Fastify({ logger: false, bodyLimit: 20 * 1024 * 1024 });
+  const app = Fastify({ logger: false, bodyLimit: STAFF_BODY });
+  const limit = limits(opts.webKey);
+  app.addHook('onRoute', route => { if (route.url.startsWith('/v1/')) route.bodyLimit = PUBLIC_BODY; });
+  app.addHook('onRequest', async req => limit.check(req)); // before the body is read
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_r, body, done) => done(null, body));
 
   app.setErrorHandler((err: any, _req, reply) => {
@@ -48,6 +55,7 @@ export function buildApp(opts: AppOptions) {
     if (err.code === '23505') return reply.status(409).send({ error: 'conflict', message: err.detail });
     if (err.code === '22P02' || err.code === '23503') return reply.status(400).send({ error: 'bad_reference', message: err.message });
     if (err.validation) return reply.status(400).send({ error: 'validation', message: err.message });
+    if (err.statusCode >= 400 && err.statusCode < 500) return reply.status(err.statusCode).send({ error: err.statusCode === 413 ? 'too_large' : 'bad_request', message: err.message });
     console.error(err);
     return reply.status(500).send({ error: 'internal' });
   });
@@ -209,19 +217,21 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/live', async () => ({ ...await live.liveNow(pool, clock(), stats.of), video: await video.about(pool, clock()) }));
   app.get('/v1/live/video', async req => video.watch(pool, await user(req), clock()));
   // Points and knockouts the moment they happen, as server-sent events. Each message is the whole game so far.
-  const streams = new Set<() => void>();
-  app.addHook('preClose', async () => { for (const end of streams) end(); });
+  const streams = new Map<() => void, string | null>(); // how to end each one, and who is watching
+  app.addHook('preClose', async () => { for (const end of [...streams.keys()]) end(); });
   // `delay` is how many seconds the video is behind, so a page can hold the news back until it has been seen.
   app.get('/v1/live/stream', async (req, reply) => {
     await video.about(pool, clock());
     if (streams.size >= MAX_STREAMS) throw new HttpError(503, 'too_many_watching');
+    const visitor = limit.visitor(req);
+    if (visitor && [...streams.values()].filter(v => v === visitor).length >= MAX_STREAMS_EACH) throw new HttpError(429, 'too_many_watching');
     reply.hijack();
     const out = reply.raw, send = (text: string) => { if (out.writableLength < MAX_WAITING_BYTES) out.write(text); }; // someone on a slow connection skips ahead
     out.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' });
     const tell = (event: 'stats' | 'result', data: object) => send(`${event === 'stats' ? '' : `event: ${event}\n`}data: ${JSON.stringify({ ...data, delay: video.delay(clock()) })}\n\n`);
     const unwatch = stats.watch(tell), alive = setInterval(() => send(': still here\n\n'), 15_000);
     const end = () => { unwatch(); clearInterval(alive); streams.delete(end); out.end(); };
-    streams.add(end);
+    streams.set(end, visitor);
     req.raw.on('close', end);
     send(': connected\n\n');
     const now = stats.latest();
@@ -389,7 +399,8 @@ export function buildApp(opts: AppOptions) {
     return runner.jobSettings(pool, j.set_id);
   });
   app.post('/runner/jobs/:id/events', async req => { const r = await runnerOf(req); await runner.logEvent(pool, r, p(req).id, body(req).type, body(req).data ?? {}, clock()); return { ok: true }; });
-  app.post('/runner/jobs/:id/games/:n/replay', async req => {
+  // The only route that takes large uploads, so the token is checked before the recording is read.
+  app.post('/runner/jobs/:id/games/:n/replay', { bodyLimit: REPLAY_BODY, onRequest: async req => { await runnerOf(req); } }, async req => {
     const r = await runnerOf(req);
     const stageId = (req.headers['x-stage-id'] as string) ?? '';
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'send the .slp as application/octet-stream');

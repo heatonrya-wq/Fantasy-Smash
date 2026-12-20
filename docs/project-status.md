@@ -538,3 +538,16 @@ Checks so far: on five real recordings the live tracker gave the same stats and 
 - While a runner is playing a match or about to start one, including practice matches, the home page shows a banner linking to `/live`, and every other page has a Live tab. Otherwise neither is shown. Pages check every 30 seconds during a season.
 - `/v1/live` has `onNow`, which is true in that time. The banner leaves the score out while there is a video, because the video is behind the game.
 - Pushed to the live site (c323866) at Ryan's request before testing. Afterwards the live, video and live score API tests and 5 web tests passed, seven live pages returned 200, and a local practice match showed the banner and tab at desktop and phone sizes. Not yet seen on the live site with a real match.
+
+## Security fixes, December 19, 2026
+
+After a security review, Ryan asked for every fix that needs no infrastructure change. The rest are steps B.27 to B.29 and 2.1 in docs/implementation-plan.md.
+
+- **Request limits** (`apps/api/src/limits.ts`): each visitor gets 600 requests a minute, 120 of them changes and 10 of them attempts to join a league. The match PC gets 6,000. Programs on the same computer have no limit. Counts live in memory, so they only work with one API server.
+- **Who is asking:** the website tells the API each visitor's address, proved with a key made from the Clerk secret that both services already have. If only one service has that secret, everyone on the website shares one limit.
+- **Sizes:** public requests can be 64 KB, admin and runner requests 1 MB, and recordings 20 MB. The runner's token is checked before a recording is read.
+- **Live connections:** 20 per visitor, 500 in total.
+- **Website headers:** other sites can't show this one in a frame, and browsers must use HTTPS.
+- **Voting:** a verified email is enough (migration `012_vote_without_phone.sql`). Ryan dropped the phone requirement for now. Before this, nobody who signed up could vote, because Clerk had phone numbers turned off.
+- **Removed** `@fastify/static` and `@fastify/cors`, which nothing used. The first had a high-severity warning.
+- **Checked:** type checks, the website build, all 57 API tests (the recording tests ran separately with the recordings in place) and the website's unit tests. The new headers were seen on the built site. Not yet on the live site, where visitor addresses coming through Render still need a check.

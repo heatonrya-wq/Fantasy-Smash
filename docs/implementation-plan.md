@@ -22,7 +22,7 @@ This changes the order of work. Nothing below is cancelled.
 | --- | --- |
 | **Put off** | Sending to Twitch (part of B.6), the 24/7 broadcast (1.2), Twitch chat polls (1.6), Twitch extension (4.7), public stats API (4.8), cross-league leaderboard (3.7), the rented GPU server for the runner (part of B.16), and open public sign-up. Phone verification in 2.1 waits too |
 | **Keep, shown on the TV for now** | The live game and scoreboard overlay (the rest of B.6), vote tallies (2.4), computer odds (1.3), postgame highlights of finished matches (1.4), blind swap reveals (2.7), rivals and identity (2.9) |
-| **Needed sooner** | Connect the runner to the live site (B.20), because friends use the deployed app while the runner stays on Ryan's PC. The friends-only YouTube stream (B.26) |
+| **Needed sooner** | A database that doesn't expire on January 18, 2027 (B.27). Connect the runner to the live site (B.20), because friends use the deployed app while the runner stays on Ryan's PC. The friends-only YouTube stream (B.26) |
 | **Unchanged** | Balance, runner, results, crash recovery, fantasy leagues, voting (2.1 shares, 2.2), chemistry, item votes and the admin editor |
 
 Balance simulations are not league matches. They keep running hidden and fast.
@@ -124,6 +124,9 @@ Rules for every admin edit:
 
 | # | Feature | Includes | Depends on | Done when |
 | --- | --- | --- | --- | --- |
+| B.27 | Keep the live database | A paid database plan with automatic backups. The free database expires **January 18, 2027**, 12 days after Season 2 starts | Ryan's go-ahead on cost | A backup is restored to a spare database and matches the live one. Do this before January 18 |
+| B.28 | Production sign-in | A Clerk production setup on our own domain, in place of the development keys; bot protection on; throwaway and plus-sign email addresses refused; two-step sign-in required for admins | B.7, a domain | A new person signs up on the live site with production keys, and an admin can't get in without the second step |
+| B.29 | Protection from floods | A firewall or request limit in front of the website. The API has its own limit per visitor, but nothing stops a flood aimed at the website itself | B.16 or a domain | A flood of page requests from one address is refused and the site stays up for others |
 | B.16 | Deployment | Runner on a rented GPU server; API, worker, web, Postgres and Redis on a separate server; replays in object storage; backups | B.1–B.15 | Two-week unattended soak test with no lost sets |
 
 ## Tier 1: broadcast and engagement
@@ -150,7 +153,7 @@ Fantasy owners become shareholders who run the CPU teams. Build order matters he
 
 | # | Feature | Includes | Depends on | Done when |
 | --- | --- | --- | --- | --- |
-| 2.1 | Verified shareholders | Phone verification; shares derived from rosters (one per account per fighter, any number of leagues); activity requirement | B.7, B.10 | A user’s share count per CPU team is correct across multiple leagues |
+| 2.1 | Verified shareholders | Phone verification, which needs phone numbers turned on in Clerk. Ryan dropped the requirement for now on December 19, 2026, so a verified email is enough to vote and one person could vote through several accounts. To bring it back, add `phone_verified` to the `current_shares` view again and make the API check for a phone after the email is verified; shares derived from rosters (one per account per fighter, any number of leagues); activity requirement | B.7, B.10 | A user’s share count per CPU team is correct across multiple leagues |
 | ~~2.2~~ | ~~Vote engine~~ | Vote windows (game-day and weekly), eligibility snapshot at open, weighted ballots, change-until-close, tally, apply result; push notifications on open | 2.1 | A window opens, takes weighted votes, closes on time and records results. **Done Dec 19, 2026** |
 | ~~2.3~~ | ~~Game-day votes~~ | Stage ban (opponent’s pool), stage protect (own pool), item frequency; results feed the settings lock | 2.2, B.2 | Locked settings reflect the vote every time. **Done Dec 18, 2026** |
 | 2.4 | Vote overlay | Live tallies and countdown on stream during pregame | 2.2, 1.2 | Viewers see the vote move in real time |

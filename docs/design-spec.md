@@ -139,7 +139,7 @@ Fantasy owners are shareholders in the CPU teams their fighters play on and vote
 | Game-day votes | Open shortly before each game and close at the pre-game countdown, so results add last-minute uncertainty |
 | Trade votes | Weekly window. Each side votes on its own offer. A tied or empty ballot does not approve a fighter trade. |
 | Website tallies | Hidden until close by default. Admins may show current weighted game-day totals to eligible team voters. Weekly totals always stay hidden until close. |
-| Anti-farming | One share per account per fighter (no matter how many leagues), verified accounts only (email and phone), account must be active in a league |
+| Anti-farming | One share per account per fighter (no matter how many leagues), verified accounts only (email for now; phone comes with step 2.1), account must be active in a league |
 | Captain role | None |
 | Notifications | Shareholders get a push notification when their team’s window opens |
 
@@ -331,7 +331,7 @@ Keep it simple to start. Stats are global and leagues are views of them: each ma
 | Database | Postgres | Source of truth |
 | Cache and queue | Redis | Job queue, live vote counts, pub/sub |
 | File storage | S3-compatible object storage | Every `.slp` replay |
-| Auth | Managed provider with email and phone verification | One verified account per person |
+| Auth | Managed provider with email verification; phone comes with step 2.1 | One verified account per person |
 | Schedule | Offline Python script with OR-Tools CP-SAT | Generates each season’s schedule |
 
 ### Hosting
