@@ -6,12 +6,13 @@ import { useEffect } from 'react';
 const TABS = [['/', 'Main Menu'], ['/standings', 'Standings'], ['/schedule', 'Schedule'], ['/playoffs', 'Playoffs'], ['/fighters', 'Fighters'], ['/leagues', 'Leagues']] as const;
 const PARENT: Record<string, string> = { teams: '/standings', sets: '/schedule', 'fantasy-teams': '/leagues' };
 
-export function ClientTabs({ showVotes, pending, unread = 0 }: { unread?: number; showVotes: boolean; pending: number }) {
+export function ClientTabs({ showVotes, pending, unread = 0, live = false }: { live?: boolean; unread?: number; showVotes: boolean; pending: number }) {
   const path = usePathname();
   const top = path.split('/')[1] ?? '';
   const active = PARENT[top] ?? `/${top}`;
   return (
     <nav id="tabs" aria-label="League navigation">
+      {live && <Link className="live-tab" href="/live"><i className="live-dot" aria-hidden="true" />Live</Link>}
       {TABS.map(([href, label]) => <Link key={href} href={href} aria-current={href === active ? 'page' : undefined}>{label}</Link>)}
       {showVotes && <Link href="/votes" aria-current={active === '/votes' ? 'page' : undefined}>My Votes
         <span aria-live="polite">{pending > 0 ? ` (${pending})` : ''}</span></Link>}

@@ -106,7 +106,8 @@ export interface LiveStats {
 export interface LiveVideo { delay: number; since: string }
 export type Live = { state: 'none'; video: LiveVideo | null } | {
   video: LiveVideo | null;
-  state: 'next' | 'between' | 'playing' | 'final'; winner: 'home' | 'away' | null; home: LiveTeam; away: LiveTeam; stats: LiveStats | null;
+  /** A runner is playing it or about to start it. */
+  onNow: boolean; state: 'next' | 'between' | 'playing' | 'final'; winner: 'home' | 'away' | null; home: LiveTeam; away: LiveTeam; stats: LiveStats | null;
   set: { id: string; kind: ScheduledSet['kind']; week: number | null; round: number | null; bestOf: number; scheduledAt: string };
   game: { number: number; stage: string | null; startedAt: string | null }; games: Array<{ number: number; stage: string; winner: 'home' | 'away' }>;
 };

@@ -1,16 +1,18 @@
 import { unreadCount } from '../lib/unread';
 import { AUTH_ON } from '../lib/auth';
 import Link from 'next/link';
+import { LiveBanner } from '../components/live-banner';
 import { Menu } from '../components/menu';
 import { Dot, teamMap } from '../components/ui';
-import { currentSeason, getSchedule, getStandings, pendingVotes } from '../lib/api';
+import { currentSeason, getOnNow, getSchedule, getStandings, pendingVotes } from '../lib/api';
 import { etDay, etTime, played } from '../lib/format';
 import type { ScheduledSet } from '../lib/types';
 
 export default async function Home() {
   const season = await currentSeason();
   if (!season) return <div className="page"><h1>No season yet</h1><p className="notice">Season pages appear here once a season has been set up.</p></div>;
-  const [rows, sets] = await Promise.all([getStandings(season.id), getSchedule(season.id)]);
+  const [rows, all, live] = await Promise.all([getStandings(season.id), getSchedule(season.id), getOnNow()]);
+  const sets = all.filter(s => s.id !== live?.set.id); // the banner shows that one
   const teams = teamMap(rows);
   const results = sets.filter(played).slice(-2).reverse();
   const next = sets.filter(s => ['scheduled', 'voting', 'locked'].includes(s.status)).slice(0, 2);
@@ -21,7 +23,8 @@ export default async function Home() {
       <time dateTime={s.scheduled_at}>{played(s) ? `${s.status === 'live' ? 'Live ' : ''}${s.away_games_won}–${s.home_games_won}` : `${etDay(s.scheduled_at).split(',')[0]} ${etTime(s.scheduled_at)}`}</time>
     </Link>
   );
-  return (
+  return (<>
+    {live && <LiveBanner live={live} />}
     <section className="console">
       <h1>Main Menu</h1>
       <Menu showVotes={AUTH_ON} pending={await pendingVotes()} unread={await unreadCount()} />
@@ -32,5 +35,5 @@ export default async function Home() {
         {rows.slice(0, 3).map(t => <Link key={t.id} className="fixture" href={`/teams/${t.id}`}><Dot color={t.colors.primary} />{t.name}<time>{t.wins}–{t.losses}</time></Link>)}
       </aside>
     </section>
-  );
+  </>);
 }

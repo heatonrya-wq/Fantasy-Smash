@@ -266,3 +266,13 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#
 .admin .bulk .pairline select{min-width:0;max-width:none}
 .admin .bulk td input[type=number]{min-width:64px}
 .admin .grid+.table-wrap{margin-top:14px}
+.live-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff4438;margin-right:8px}
+.live-banner{display:flex;align-items:center;gap:10px 18px;width:91%;margin:18px auto 0;padding:14px 18px;color:#fff;background:#0d1830;border:1px solid #546489;border-left:4px solid #ff4438}
+.live-banner:hover{border-color:#fff473;text-decoration:none}
+.live-now,.live-go{white-space:nowrap;font:bold italic 17px Arial}
+.live-match{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-width:0}
+.live-match b{display:inline-flex;align-items:center;gap:8px}
+.live-match strong{font-size:20px;color:var(--gold)}
+.live-match em,.live-match small{color:var(--light)}
+.live-go{padding:9px 16px;background:#ffbd23;color:#0c0c13}
+@media(max-width:760px){.live-banner{flex-wrap:wrap;justify-content:space-between}.live-match{order:3;flex-basis:100%}.live-go{padding:7px 12px;font-size:15px}}

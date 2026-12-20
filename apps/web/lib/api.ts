@@ -47,6 +47,11 @@ export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`)
 export const getFighter = (fighter: string) => need<Fighter>(`/v1/fighters/${id(fighter)}`);
 export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
 export const getLive = () => need<Live>('/v1/live');
+/** The match a runner is playing or about to start, for links to the live page. Null when there is none or the API can't say, so it never breaks a page. */
+export const getOnNow = cache(async () => {
+  const live = await getLive().catch(() => null);
+  return live && live.state !== 'none' && live.onNow ? live : null;
+});
 /** Stays open for as long as someone is watching, so it has no time limit. */
 export const openLiveStream = (signal: AbortSignal) => fetch(`${BASE}/v1/live/stream`, { cache: 'no-store', signal });
 /** The video's ID for people in a league, or why there is none to show. */

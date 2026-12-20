@@ -530,3 +530,9 @@ Checks so far: on five real recordings the live tracker gave the same stats and 
 - **Graphics driver:** updated from 560.94 to 621.47 on December 19, 2026, because the old one was too old for OBS. OBS now encodes on the graphics card at 1080p60, 6000 kbps. In a one-stock test game, 40 seconds of video covered 40 seconds of the game's clock, and 14 of 5,508 frames (0.3%) were lost. With an older driver it falls back to the processor at 720p60.
 - **On the live site since December 19, 2026, about 9:07 PM ET (fb16d90),** merged and pushed by Codex at Ryan's request. The live page loads, and the video address asks signed-out visitors to sign in.
 - **Left to do:** stream to Ryan's real channel, check that YouTube lets that channel's unlisted streams be embedded, measure the real delay and set it, watch on a friend's phone and computer, and run a whole match night.
+
+## Live now banner and Live tab, December 19, 2026
+
+- While a runner is playing a match or about to start one, including practice matches, the home page shows a banner linking to `/live`, and every other page has a Live tab. Otherwise neither is shown. Pages check every 30 seconds during a season.
+- `/v1/live` has `onNow`, which is true in that time. The banner leaves the score out while there is a video, because the video is behind the game.
+- Pushed to the live site (c323866) at Ryan's request before testing. Afterwards the live, video and live score API tests and 5 web tests passed, seven live pages returned 200, and a local practice match showed the banner and tab at desktop and phone sizes. Not yet seen on the live site with a real match.

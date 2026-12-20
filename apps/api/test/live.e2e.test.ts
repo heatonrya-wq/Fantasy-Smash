@@ -33,7 +33,7 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     const [a, b] = await Promise.all(['a', 'b'].map(async name => ({ authorization: `Bearer ${(await call('/admin/runners', admin, { name, gameId: 'melee', host: 't', runtimeBuild: 'b', gameImageSha256: 'x' })).token}` })));
     const first = await one(db.pool, 'select * from sets where season_id = $1 order by scheduled_at limit 1', [season.id]);
     let seen = await live();
-    assert.deepEqual([seen.state, seen.set.id, seen.home.fighters.length], ['next', first.id, 2]);
+    assert.deepEqual([seen.state, seen.onNow, seen.set.id, seen.home.fighters.length], ['next', false, first.id, 2]);
 
     // Practice, before the season starts.
     const teams = await many(db.pool, 'select id from cpu_teams where season_id = $1 order by name limit 2', [season.id]);
@@ -44,7 +44,7 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     const practice = await call('/runner/practice', a!, pair);
     await call('/runner/practice', b!, pair, 409);
     seen = await live();
-    assert.deepEqual([seen.state, seen.set.id], ['next', practice.set.id]);
+    assert.deepEqual([seen.state, seen.onNow, seen.set.id], ['next', true, practice.set.id]);
     await start(a, practice, 1);
     seen = await live();
     const stage = await one(db.pool, 'select name from stages where id = $1', [practice.stagePoolByGame[1][0]]);
@@ -80,7 +80,7 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     assert.deepEqual([seen.state, seen.game.number, seen.home.games, seen.away.games], ['between', 2, ...after.score]); // game 1's announcement is out of date
     for (let game = 2; ; game++) { await start(a, practice, game); if ((await play(a, practice, game)).setComplete) break; }
     seen = await live();
-    assert.equal(seen.state, 'final');
+    assert.deepEqual([seen.state, seen.onNow], ['final', false]);
     assert.equal(seen[seen.winner].games, 2);
     assert.ok([...seen.home.fighters, ...seen.away.fighters].every((f: any) => typeof f.points === 'number'));
     assert.equal((await one(db.pool, 'select count(*)::int n from fighter_set_points')).n, 0);
