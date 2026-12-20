@@ -19,6 +19,7 @@ import nightly
 import run_set
 import service
 from adapter import GameAdapter, GameFailed
+from match import keep_shaders
 from match_codes import Match, gecko_codes, item_check_ops, setup_words
 
 HERE = Path(__file__).parent
@@ -116,6 +117,21 @@ class MatchTests(unittest.TestCase):
                         {'fighters': [{**fighters[0], 'team': 1}, *fighters[1:]]}, {'fighters': [{**fighters[0], 'level': 10}, *fighters[1:]]}):
             with self.assertRaises(ValueError):
                 Match.from_dict(self.match(**changes))
+
+
+class ShaderTests(unittest.TestCase):
+    def test_shaders_outlive_the_settings_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kept, game = Path(folder, 'kept'), Path(folder, 'game')
+            keep_shaders(kept, game)  # the first game has none to start from
+            (game / 'Shaders').mkdir(parents=True)
+            (game / 'Shaders/D3D-uber-ps.cache').write_bytes(b'one')
+            (game / 'GALE01.uidcache').write_bytes(b'two')
+            (game / 'other.txt').write_bytes(b'no')
+            keep_shaders(game, kept)
+            keep_shaders(kept, Path(folder, 'next'))
+            found = {path.name: path.read_bytes() for path in Path(folder, 'next').rglob('*') if path.is_file()}
+            self.assertEqual(found, {'D3D-uber-ps.cache': b'one', 'GALE01.uidcache': b'two'})
 
 
 class SetTests(unittest.TestCase):

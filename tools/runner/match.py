@@ -4,6 +4,7 @@ import argparse
 import configparser
 import json
 import os
+import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -88,6 +89,22 @@ def skip_dialogs(ini_path):
         config.write(file)
 
 
+def keep_shaders(kept, cache):
+    """Copy Dolphin's shader caches. Building them again froze the first seconds of every game.
+
+    Dolphin drops a damaged end by itself, so a cache from a game that was cut off is fine.
+    """
+    for source in kept.rglob('*.*cache'):
+        target = cache / source.relative_to(kept)
+        partial = target.with_name(f'{target.name}.{os.getpid()}')
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, partial)
+            os.replace(partial, target)
+        except OSError:
+            partial.unlink(missing_ok=True)  # only costs a stutter
+
+
 def wait_for_pipes(prefix=PIPE_NAME, log=print, poll_seconds=2):
     """Wait until no other emulator owns the controller pipes.
 
@@ -119,6 +136,9 @@ class Session:
         self.console = melee.Console(path=str(dolphin), fullscreen=fullscreen, disable_audio=not window, polling_mode=True, polling_timeout=1,
                                      replay_dir=str(replay_dir), replay_monthly_folders=False, save_replays=True, slippi_port=port,
                                      emulation_speed=speed, gfx_backend='' if graphics else 'Null')
+        # Every game gets a new settings folder, so its shaders are kept next to the emulator.
+        self.keeps_shaders = graphics and self.console.is_mainline
+        self.shaders = dolphin.with_name('ShaderCache')
 
     def step(self):
         """Next game state, or None. Raises if the emulator has exited or stalled."""
@@ -143,6 +163,8 @@ class Session:
         if self.console.is_mainline:
             skip_dialogs(home / 'Config' / 'Dolphin.ini')
         install(home / 'GameSettings' / 'GALE01r2.ini', self.match, draw=self.graphics)
+        if self.keeps_shaders:
+            keep_shaders(self.shaders, home / 'Cache')
         # Two menu players are enough to start a game. The setup code supplies all four CPUs.
         self.controllers = [melee.Controller(self.console, number) for number in (1, 2)]
         for controller in self.controllers:
@@ -259,6 +281,8 @@ class Session:
         if process is not None:
             process.kill()
             process.wait()
+        if self.keeps_shaders:
+            keep_shaders(Path(self.console.dolphin_home_path) / 'Cache', self.shaders)
         self._stop_worker()
         self.console.stop()
 
