@@ -36,6 +36,7 @@ LOUDER = 3.0  # the game's loudest moments measured 18 dB below full, which is t
 DELAY = 15  # seconds the video is behind the game, until someone measures it
 MAX_DELAY = 120
 START_SECONDS, READY_SECONDS, CHECK_SECONDS, RETRY_SECONDS = 60, 40, 2, 30
+QUIET_SECONDS = 10  # one unreadable answer from OBS is not a failure
 ROOM_GB = 5  # a best of 3 takes about half of one
 
 
@@ -169,7 +170,7 @@ class Stream:
         self.want = {'stream': False, 'record': False, 'near': False, 'game': False}
         self.state, self.error = 'off', None
         self.lock, self.closed = threading.RLock(), threading.Event()
-        self.started = 0
+        self.started = self.worked = 0  # when OBS was started, and when it last did what was asked
 
     def start(self):
         if self.state != 'off':
@@ -236,7 +237,7 @@ class Stream:
         deadline = time.monotonic() + 15
         while self._running() and time.monotonic() < deadline:
             status = jobs.read_json(FOLDER / 'status.json') or {}
-            if not status.get('streaming') and not status.get('recording'):
+            if status and not status.get('streaming') and not status.get('recording'):
                 break
             time.sleep(0.2)
         self.closed.set()
@@ -285,7 +286,7 @@ class Stream:
         status = jobs.read_json(FOLDER / 'status.json') or {}
         if status.get('problem'):
             self.state, self.error = 'blocked', status['problem']
-        elif self._running() and (status.get('streaming') if self.key else status):
-            self.state, self.error = 'live', None
-        elif time.monotonic() - self.started > START_SECONDS:
-            self.state, self.error = 'failed', 'YouTube isn’t getting the video. Check the stream key and the internet connection' if self.key else 'OBS didn’t start'
+        elif self._running() and (status.get('streaming') if self.key else status and (status.get('recording') or not self.want['record'])):
+            self.state, self.error, self.worked = 'live', None, time.monotonic()
+        elif time.monotonic() - self.started > START_SECONDS and time.monotonic() - self.worked > QUIET_SECONDS:
+            self.state, self.error = 'failed', 'YouTube isn’t getting the video. Check the stream key and the internet connection' if self.key else 'OBS isn’t saving it'

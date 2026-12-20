@@ -234,6 +234,16 @@ class Streaming(unittest.TestCase):
         self.assertFalse(saving.want['record'])
         self.assertEqual(sorted(v.name for v in videos.iterdir()), ['2026-12-19 19-00-00 A match that failed.mp4', '2026-12-19 20-00-00 Fox + Falco vs Mr. Game & Watch + DrMario.mp4', 'old.mp4'])
 
+    def test_one_unreadable_answer_is_not_a_failure(self):
+        saving, clock, answer = stream.Stream(None), [1000.0], [{'recording': True}]
+        saving.want['record'], saving.started = True, 900.0
+        with mock.patch.object(saving, '_running', return_value=True), mock.patch.object(stream.time, 'monotonic', side_effect=lambda: clock[0]), \
+                mock.patch.object(stream.jobs, 'read_json', side_effect=lambda path: answer[0]):
+            for answer[0], later, state in (({'recording': True}, 0, 'live'), (None, 2, 'live'), ({'recording': False}, 10, 'failed'), ({'recording': True}, 2, 'live')):
+                clock[0] += later
+                saving._read()
+                self.assertEqual(saving.state, state)
+
     def test_without_a_site_only_the_game_is_shown(self):
         self.assertEqual(sorted(s['id'] for s in stream.scene(None)['sources']), ['game_capture', 'scene', 'wasapi_process_output_capture'])
 

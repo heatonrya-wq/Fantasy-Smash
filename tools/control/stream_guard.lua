@@ -2,6 +2,7 @@
 -- There is no network control of OBS: requests come from want.json and the answer goes to status.json, both in this PC's private folder.
 local obs = obslua
 local folder, game, pages = '', '', {}
+local stream, record, game_on, near = false, false, false, false -- the last request, kept if the file can't be read for a moment
 local problem, ticks, recording, tried = nil, 0, false, -25
 
 local KINDS = { scene = true, game_capture = true, wasapi_process_output_capture = true, browser_source = true }
@@ -67,7 +68,6 @@ local function tick()
   ticks = ticks + 1
   problem = problem or look() -- a problem stays until OBS is started again
   local want = obs.obs_data_create_from_json_file(folder .. '/want.json')
-  local stream, record, game_on, near = false, false, false, false
   if want then
     stream, record = obs.obs_data_get_bool(want, 'stream'), obs.obs_data_get_bool(want, 'record')
     game_on, near = obs.obs_data_get_bool(want, 'game'), obs.obs_data_get_bool(want, 'near')

@@ -58,7 +58,7 @@ def main():
         if video:
             video.start()
             if not video.ready():
-                save(video=f'No video was saved: {video.error}')
+                save(video=f'No video was saved: {video.error or "OBS didn’t start"}')
         folder = jobs.FOLDER / 'matches' / datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S')
         folder.mkdir(parents=True)
         adapter.setup_match(watch['settings'], folder)
