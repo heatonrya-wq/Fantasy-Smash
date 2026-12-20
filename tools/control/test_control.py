@@ -13,6 +13,7 @@ import connection
 import league
 import screen
 import server
+import stream
 from common import HEADERS
 
 
@@ -124,6 +125,73 @@ class Timing(unittest.TestCase):
             self.assertFalse(runner.before_game(self.job(at.isoformat()), 1))
             self.assertIn('/fail', runner.post.call_args.args[0])
             self.assertTrue(runner.stop.is_set())
+
+
+
+class Streaming(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for name, value in (('SECRETS', league.Path(folder.name) / 'stream.bin'), ('FOLDER', league.Path(folder.name) / 'stream')):
+            patch = mock.patch.object(stream, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_links(self):
+        for link in ('https://youtu.be/abc-DEF_123?si=x', 'https://www.youtube.com/watch?v=abc-DEF_123&t=1', 'youtube.com/live/abc-DEF_123',
+                     'https://studio.youtube.com/video/abc-DEF_123/livestreaming'):
+            self.assertEqual(stream.video_id(link), 'abc-DEF_123', link)
+        for bad in ('', 'abc-DEF_123', 'https://evil.test/watch?v=abc-DEF_123', 'https://youtu.be/short', 'https://www.youtube.com/@someone/live'):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                stream.video_id(bad)
+
+    def test_only_the_game_and_the_site_can_be_shown(self):
+        sources = {s['name']: s for s in stream.scene('https://web.example')['sources']}
+        self.assertEqual(sorted(s['id'] for s in sources.values()), ['browser_source', 'browser_source', 'game_capture', 'scene', 'wasapi_process_output_capture'])
+        for name in ('Game', 'Game sound'):
+            self.assertEqual((sources[name]['settings']['window'].split(':')[-1], sources[name]['settings']['priority']), ('Slippi_Dolphin_worker2.exe', 2))
+        self.assertFalse(sources['Game']['enabled'])  # menus stay hidden until the game starts
+        self.assertEqual([sources[n]['settings']['url'] for n in ('Scoreboard', 'Pop-ups')], ['https://web.example/live', 'https://web.example/live/overlay'])
+
+    def test_the_key_is_kept_secret(self):
+        with mock.patch.object(server.jobs, 'league_on', return_value=False):
+            server.set_stream({'video': 'https://youtu.be/abc-DEF_123', 'key': 'very-secret', 'delay': '12'})
+            server.set_stream({'video': 'https://youtu.be/abc-DEF_124', 'key': '', 'delay': 12})  # an empty key keeps the saved one
+            for bad in ({'video': 'nonsense'}, {'video': 'https://youtu.be/abc-DEF_124', 'delay': 'x'}, {'video': 'https://youtu.be/abc-DEF_124', 'delay': 500}):
+                with self.subTest(bad), self.assertRaises(server.Refused):
+                    server.set_stream(bad)
+        self.assertEqual(stream.load(), {'video': 'abc-DEF_124', 'key': 'very-secret', 'delay': 12})
+        self.assertNotIn(b'very-secret', stream.SECRETS.read_bytes())
+        self.assertNotIn('very-secret', json.dumps(stream.view()))
+
+    def test_the_stream_stays_on_between_matches_of_a_night(self):
+        with tempfile.TemporaryDirectory() as folder:
+            broadcast, upcoming = mock.Mock(), [None]
+            broadcast.stream.state = 'live'
+            runner = league.LeagueRunner(mock.Mock(), mock.Mock(), folder, lambda **changes: None, broadcast, lambda: upcoming[0])
+            runner.finished = league.time.time()
+            runner.rest()
+            broadcast.stop.assert_not_called()  # people are still looking at the result
+            runner.finished -= league.RESULT_SECONDS + 1
+            upcoming[0] = league.time.time() + 1800
+            runner.rest()
+            broadcast.stop.assert_not_called()
+            upcoming[0] = league.time.time() + 24 * 3600
+            runner.rest()
+            broadcast.stop.assert_called_once()
+
+    def test_a_stream_needs_a_picture_and_a_key(self):
+        ready = {'installed': True, 'key': True, 'video': 'abc-DEF_123', 'delay': 15}
+        with mock.patch.object(server, 'refuse_if_busy'), mock.patch.object(server.connection, 'load', return_value={'web': 'x'}), mock.patch.object(server.jobs, 'start_league') as start, \
+                mock.patch.object(server.stream, 'view', side_effect=lambda: ready):
+            for form in ({'screen': 'hidden', 'stream': True}, {'screen': 'offscreen'}):
+                with self.subTest(form), self.assertRaises(server.Refused):
+                    server.start_league(form)
+            server.start_league({'screen': 'offscreen', 'stream': True})
+            start.assert_called_once_with('offscreen', None, True)
+            ready = {**ready, 'key': False}
+            with self.assertRaises(server.Refused):
+                server.start_league({'screen': 'offscreen', 'stream': True})
 
 
 if __name__ == '__main__':

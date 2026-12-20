@@ -2,34 +2,38 @@
 import Link from 'next/link';
 import { useState, type CSSProperties } from 'react';
 import type { Live, LiveStats, LiveTeam } from '../lib/types';
-import { points as shown, signed, useLive, useNews } from './live-feed';
+import { points as shown, signed, useLive, useNews, type Video } from './live-feed';
 import './scoreboard.css';
 
 const ROUNDS = ['Playoffs', 'Wild Card', 'Quarterfinals', 'Semifinals', 'Grand Finals'];
 
 /**
  * The live scoreboard. On a 16:9 screen the left 4:3 area is left clear for the game: the command center puts the game window there on the TV,
- * and a stream would put its game capture in the same place.
+ * and the stream's game picture goes in the same place. Someone in a league who opens it while there is a video sees the video instead, which has this scoreboard in it.
+ * On a phone the scoreboard stays, under the video and in step with it.
  */
 export function Scoreboard({ first }: { first: Live }) {
-  const { live, lost, now, stats } = useLive(first);
+  const { live, lost, now, stats, video, synced } = useLive(first, true);
   const [gains, setGains] = useState<Record<string, { n: number; points: number }>>({});
   useNews(stats, k => setGains(g => ({ ...g, ...Object.fromEntries(k.gains.map(x => [x.fighterId, { n: (g[x.fighterId]?.n ?? 0) + 1, points: x.points }])) })));
 
-  if (live.state === 'none') return <div className="live"><div className="live-game"><p className="live-big">No matches scheduled</p></div><div className="live-side"><Brand /></div></div>;
+  const id = video && 'id' in video ? video.id : null;
+  if (!synced) return <div className="live" data-video={id ? '' : undefined}><div className="live-game">{id ? <Player id={id} /> : <p className="live-small">Loading…</p>}</div><div className="live-side"><Brand /><p className="live-wait" role="status">Waiting for the video to catch up…</p></div></div>;
+  if (live.state === 'none' && !id) return <div className="live"><div className="live-game"><p className="live-big">No matches scheduled</p></div><div className="live-side"><Brand /></div></div>;
+  if (live.state === 'none') return <div className="live" data-video=""><div className="live-game"><Player id={id!} /></div><div className="live-side"><Brand /></div></div>;
   const { set, home, away, game, games } = live, need = Math.ceil(set.bestOf / 2);
   const label = set.kind === 'exhibition' ? 'Practice match' : set.kind === 'playoff' ? ROUNDS[set.round ?? 0] ?? 'Playoffs' : `Week ${set.week}`;
   const winner = live.winner && live[live.winner];
   // During a game: this game's points. Afterwards: the match score, which is the average of its games.
   const current = live.state === 'playing' && stats?.game === game.number ? stats : null;
   return (
-    <div className="live" data-state={live.state}>
-      <div className="live-game">
+    <div className="live" data-state={live.state} data-video={id ? '' : undefined}>
+      <div className="live-game">{id ? <Player id={id} /> : <>
         {live.state === 'next' && <><p className="live-small">Up next</p><p className="live-big">{away.name}<br /><i>at</i> {home.name}</p><p className="live-small">{now && startsIn(set.scheduledAt, now)}</p></>}
         {live.state === 'between' && <><p className="live-small">Coming up</p><p className="live-big">Game {game.number}</p></>}
         {live.state === 'playing' && <><p className="live-small">Game {game.number}</p><p className="live-big">{game.stage}</p></>}
         {live.state === 'final' && winner && <><p className="live-small">Final</p><p className="live-big">{winner.name} win {Math.max(home.games, away.games)}–{Math.min(home.games, away.games)}</p></>}
-      </div>
+      </>}</div>
       <div className="live-side">
         <Brand />
         <p className="live-label"><Link href={`/sets/${set.id}`}>{label}</Link><span>Best of {set.bestOf}</span></p>
@@ -39,10 +43,24 @@ export function Scoreboard({ first }: { first: Live }) {
           {games.map(g => <li key={g.number}><b>Game {g.number}</b><span>{g.stage}</span><em className={g.winner === 'home' ? 'red' : 'blue'}>{live[g.winner].shortName}</em></li>)}
           {live.state === 'playing' && <li className="now"><b>Game {game.number}</b><span>{game.stage}</span><em>Live</em></li>}
         </ol>
+        <NoVideo video={video} />
         {lost && <p className="live-lost" role="status">Reconnecting…</p>}
       </div>
     </div>
   );
+}
+
+/** YouTube's player, with a way out for when it refuses to play on other sites. */
+const Player = ({ id }: { id: string }) => (
+  <div className="live-video">
+    <iframe src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`} title="Live video of the match" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+    <p><Brand /><a href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noopener noreferrer">Video not playing? Open it on YouTube</a></p>
+  </div>
+);
+
+function NoVideo({ video }: { video: Video }) {
+  if (!video || 'id' in video) return null;
+  return <p className="live-wait">{video.why === 'join' ? <>Live video is for league members. <Link href="/leagues">Join a league</Link></> : <>League members can watch live. <Link href="/sign-in?redirect_url=/live">Sign in</Link></>}</p>;
 }
 
 const Brand = () => <Link className="live-brand" href="/">FANTASY <strong>SMASH</strong></Link>;

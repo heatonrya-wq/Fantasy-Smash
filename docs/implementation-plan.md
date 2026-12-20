@@ -71,7 +71,7 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 | ~~B.4~~ | ~~Fighter playoffs~~ | 6-team bracket (division winners + wildcards), top-2 byes, best of five, alternating home field with the higher seed hosting games 1, 3, 5 | B.3 | A simulated season runs from week 1 through the final. **Done Dec 18, 2026** |
 | ~~B.5~~ | ~~Crash recovery~~ | Runner event log; resume a set from the last completed game; watchdog for stale heartbeats | B.1 | Killing Dolphin mid-set loses no completed games. **Done Dec 19, 2026** |
 | B.6 | Basic stream | OBS controlled by the runner: live game, a simple scoreboard overlay (teams, levels, score, stage) as a browser source | B.1 | Every league set appears on Twitch with a correct scoreboard |
-| B.26 | Friends-only YouTube stream | OBS, using B.6's setup, sends the game, its sound and the knockout pop-ups to YouTube as an unlisted live stream, which starts and ends with each league match. The video plays on the live page for signed-in league members only. Live points are held back to match the video. Details below | B.6, B.7, B.20 | A practice match plays on the site on a friend's phone and computer with sound and pop-ups; a signed-out visitor gets neither the video nor its link; points never show before the moment on video; the game keeps full speed on Ryan's PC; a league match starts and ends its stream with no clicks |
+| B.26 | Friends-only YouTube stream | OBS, using B.6's setup, sends the game, its sound and the knockout pop-ups to YouTube as an unlisted live stream, which starts with the first league match of a night and ends after the last. The video plays on the live page for signed-in league members only. Live points are held back to match the video. Details below | B.6, B.7, B.20 | A practice match plays on the site on a friend's phone and computer with sound and pop-ups; a signed-out visitor gets neither the video nor its link; points never show before the moment on video; the game keeps full speed on Ryan's PC; a match night starts and ends its stream with no clicks, after its link is pasted |
 
 **B.26, friends-only YouTube stream.** Ryan chose this on December 19, 2026, so friends can watch from anywhere without a public broadcast. Twitch stays the plan for going public.
 
@@ -80,6 +80,8 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 - **Privacy:** anyone with an unlisted link can watch, so the server must send the link only to signed-in league members.
 - **Spoilers:** delay live points, knockout pop-ups, stocks, damage and results for everyone watching the video. The TV and the copy of the pop-ups that OBS captures stay immediate.
 - **Going public later:** keep the stream's destination a setting, so moving to Twitch doesn't change the scene or the overlays.
+- **Built December 19, 2026,** except the parts that need Ryan's YouTube account. Evidence and what is left are in docs/project-status.md.
+- **One link per night:** an unlisted video only plays by its own ID, and YouTube makes a new one for each broadcast, so Ryan pastes the link. Making the broadcast automatically needs a Google API sign-in, which can come later.
 - **Still open:** whether recordings stay on YouTube after a match. YouTube keeps them as unlisted videos by default.
 
 ### Fantasy

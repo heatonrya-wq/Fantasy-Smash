@@ -15,6 +15,7 @@ from background import BackgroundProcess
 
 EDGE = Path(r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')
 AWAY = -20000  # far off every screen
+OFF_SCREEN = {'id': 'offscreen', 'primary': False, 'left': AWAY, 'top': 0, 'width': 1920, 'height': 1080}  # drawn and heard, but on no screen: only the stream shows it
 CLEAR = 0x030201  # the colour of the empty part of the pop-up page, as blue, green, red. Matches .pops.keyed in apps/web/components/scoreboard.css.
 FLAGS = win32con.SWP_NOACTIVATE | win32con.SWP_NOOWNERZORDER
 
@@ -119,23 +120,26 @@ def is_clear(window):
 class Frame:
     """Keeps the game window out of sight while it goes through the menus, then puts it in its place on the screen."""
 
-    def __init__(self, screen, scoreboard=None):
-        self.area, self.scoreboard = game_area(screen), scoreboard
+    def __init__(self, screen, scoreboard=None, on_show=lambda shown: None):
+        self.area, self.scoreboard, self.on_show = game_area(screen), scoreboard, on_show
         self.stopped, self.shown, self.thread = threading.Event(), False, None
 
     def hold(self, pid):
         self.release()
+        self.on_show(False)
         self.stopped, self.shown = threading.Event(), False
         self.thread = threading.Thread(target=self._watch, args=(pid, self.stopped), daemon=True)
         self.thread.start()
 
     def show(self):
         self.shown = True
+        self.on_show(True)
 
     def release(self):
         self.stopped.set()
         if self.thread:
             self.thread.join()
+            self.on_show(False)
 
     def _watch(self, pid, stopped):
         placed = None

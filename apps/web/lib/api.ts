@@ -49,6 +49,14 @@ export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
 export const getLive = () => need<Live>('/v1/live');
 /** Stays open for as long as someone is watching, so it has no time limit. */
 export const openLiveStream = (signal: AbortSignal) => fetch(`${BASE}/v1/live/stream`, { cache: 'no-store', signal });
+/** The video's ID for people in a league, or why there is none to show. */
+export async function getVideo(): Promise<{ id: string | null } | { why: 'sign-in' | 'join' }> {
+  const r = await call('/v1/live/video');
+  if (r.ok) return r.json();
+  if (r.status === 401) return { why: 'sign-in' };
+  if (r.status === 403) return { why: (await r.json()).error === 'not_in_a_league' ? 'join' : 'sign-in' };
+  throw new Error(`API ${r.status} for /v1/live/video`);
+}
 export const getItems = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/items`);
 export const getStages = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/stages`);
 

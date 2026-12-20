@@ -78,8 +78,20 @@ a{color:var(--gold)}ol{margin:0 0 16px;padding-left:22px}li{margin:4px 0}.action
         <p class="dim">Matches play live at their scheduled times, full screen with the scoreboard or hidden, and each result goes straight to the website. Any that are overdue play first.</p>
         <div class="actions">
           <label><span>Show on</span><select id="screen"></select></label>
+          <label class="check"><input type="checkbox" id="stream-on">Stream to YouTube</label>
           <button class="go" id="league-on">Turn on</button>
         </div>
+      </section>
+      <section>
+        <h2>YouTube stream</h2>
+        <p class="dim">Friends watch on the website. Only the game, its sound and the scoreboard are sent, never anything else on this PC. Make a new unlisted stream in YouTube Studio for each match night and paste its link here.</p>
+        <form class="actions" id="stream">
+          <label><span>YouTube link</span><input name="video" autocomplete="off" required size="34"></label>
+          <label><span>Stream key</span><input type="password" name="key" autocomplete="off" size="24"></label>
+          <label><span>Video delay, seconds</span><input type="number" name="delay" min="0" max="120" required></label>
+          <button class="go">Save</button>
+        </form>
+        <p class="dim" id="stream-note"></p>
       </section>
       <section>
         <h2>Practice match</h2>
@@ -209,10 +221,24 @@ async function showLeague(reconnect = false) {
   $('#connect').hidden = on; $('#connected').hidden = !on;
   $('#get-code').href = `${league.site}/admin/runner`; $('#site').href = league.site; $('#site').textContent = new URL(league.site).host;
   const screen = $('#screen'), chosen = screen.value || localStorage.screen;
-  fill(screen, league.screens.map((s, i) => ({ id: s.id, name: `Screen ${i + 1}${s.primary ? ' (main)' : ''}, ${s.width} × ${s.height}` })).concat({ id: 'hidden', name: 'Nowhere (play hidden)' }));
-  if (chosen === 'hidden' || league.screens.some(s => s.id === chosen)) screen.value = chosen; else if (league.screens[1]) screen.value = league.screens[1].id;
+  fill(screen, league.screens.map((s, i) => ({ id: s.id, name: `Screen ${i + 1}${s.primary ? ' (main)' : ''}, ${s.width} × ${s.height}` })).concat({ id: 'offscreen', name: 'Only on the stream' }, { id: 'hidden', name: 'Nowhere (play hidden)' }));
+  if (['hidden', 'offscreen'].includes(chosen) || league.screens.some(s => s.id === chosen)) screen.value = chosen; else if (league.screens[1]) screen.value = league.screens[1].id;
   if (on && teamsFrom !== league.site) loadTeams();
+  showStream();
 }
+function showStream() {
+  const s = league.stream, f = $('#stream'), ready = s.installed && s.key && s.video;
+  if (!f.contains(document.activeElement)) { f.video.value = s.video ? `https://youtu.be/${s.video}` : ''; f.delay.value = s.delay; }
+  f.key.required = !s.key; f.key.placeholder = s.key ? 'Saved. Leave empty to keep it' : '';
+  $('#stream-on').disabled = !ready; $('#stream-on').checked = ready && localStorage.stream === 'on';
+  $('#stream-note').textContent = !s.installed ? 'OBS is missing from this PC, so nothing can be streamed yet.' : 'The key is kept encrypted on this PC. Points on the website wait for the delay, so nobody sees a knockout before it is on the video.';
+}
+$('#stream-on').onchange = event => { localStorage.stream = event.target.checked ? 'on' : 'off'; };
+$('#stream').onsubmit = async event => {
+  event.preventDefault();
+  const f = event.target;
+  if (await post('/api/stream', { video: f.video.value, key: f.key.value, delay: f.delay.value })) { f.key.value = ''; document.activeElement.blur(); await showLeague(); say('Saved'); }
+};
 async function loadTeams() {
   const form = $('#practice'), button = $('.go', form), site = league.site;
   button.disabled = true;
@@ -232,8 +258,8 @@ $('#connect-form').onsubmit = async event => {
 };
 $('#reconnect').onclick = () => showLeague(true);
 $('#screen').onchange = event => { localStorage.screen = event.target.value; };
-$('#league-on').onclick = () => post('/api/league/start', { screen: $('#screen').value });
-$('#practice').onsubmit = event => { event.preventDefault(); const f = event.target; post('/api/league/start', { screen: $('#screen').value, practice: [f.home.value, f.away.value] }); };
+$('#league-on').onclick = () => post('/api/league/start', { screen: $('#screen').value, stream: $('#stream-on').checked });
+$('#practice').onsubmit = event => { event.preventDefault(); const f = event.target; post('/api/league/start', { screen: $('#screen').value, stream: $('#stream-on').checked, practice: [f.home.value, f.away.value] }); };
 
 // What is happening now
 const ENDED = ['finished', 'failed', 'off'], running = job => !!job && !ENDED.includes(job.state);
@@ -254,6 +280,8 @@ function showLeagueNow(box) {
     playing: `${m?.practice ? 'Practice match' : 'League match'}, best of ${m?.bestOf}. Games so far: ${score?.join('–')}.`, finished: `Red ${score?.[0]}, Blue ${score?.[1]}.`, failed: job.error,
   }[job.state], 'dim'));
   if (!on) return;
+  const sending = job.stream && job.streaming;
+  if (sending) box.append(make('p', { off: 'The stream starts with the next match.', starting: 'YouTube stream: starting…', live: 'YouTube stream: live.', failed: `YouTube stream: not working. ${sending.error}. The match goes on.`, blocked: `YouTube stream: stopped to protect your privacy, because ${sending.error}. The match goes on.` }[sending.state], 'dim'));
   const row = make('div', undefined, 'actions');
   if (!job.practice) { const after = make('button', job.stopping ? 'Stopping after this match' : 'Stop after this match'); after.disabled = job.stopping; after.onclick = () => post('/api/league/stop', { now: false }); row.append(after); }
   const now = make('button', 'Stop now'); now.onclick = () => { now.disabled = true; post('/api/league/stop', { now: true }); }; row.append(now);

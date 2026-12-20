@@ -14,6 +14,7 @@ import batch
 import connection
 import nightly
 import service
+import stream
 from match_codes import ITEM_FREQUENCY, Match
 from screen import screens
 
@@ -114,7 +115,7 @@ def stop_balance(_):
 
 def league():
     link = connection.load()
-    return {'site': link['web'] if link else connection.SITE, 'connected': bool(link), 'screens': screens()}
+    return {'site': link['web'] if link else connection.SITE, 'connected': bool(link), 'screens': screens(), 'stream': stream.view()}
 
 
 def teams():
@@ -147,13 +148,51 @@ def start_league(form):
     practice = form.get('practice')
     if practice is not None and (len(practice) != 2 or practice[0] == practice[1] or not all(practice)):
         raise Refused('Choose two different teams')
-    jobs.start_league(str(form.get('screen', '')), practice)
+    screen, sending = str(form.get('screen', '')), form.get('stream') is True
+    if sending:
+        kept = stream.view()
+        if screen == 'hidden':
+            raise Refused('A hidden match has no picture to stream. Choose a screen, or “Only on the stream”')
+        if not (kept['installed'] and kept['key'] and kept['video']):
+            raise Refused('Save the YouTube link and stream key first')
+    elif screen == 'offscreen':
+        raise Refused('Turn on the YouTube stream, or choose a screen')
+    jobs.start_league(screen, practice, sending)
 
 
 def stop_league(form):
     if not jobs.league_on():
         raise Refused('League matches are not on')
-    jobs.stop_league(form.get('now') is True)
+    now, sending = form.get('now') is True, jobs.league().get('stream')
+    jobs.stop_league(now)
+    if now and sending:
+        threading.Thread(target=take_video_down, daemon=True).start()
+
+
+def take_video_down():
+    """The program that would have told the site was ended."""
+    link = connection.load()
+    try:
+        service.Api(link['api'], link['token']).post('/runner/video', {'videoId': None})
+    except (service.ApiError, *service.CONNECTION_ERRORS) as error:
+        print(f'The site still shows the video: {error}')
+
+
+def set_stream(form):
+    if jobs.league_on():
+        raise Refused('Turn off league matches first')
+    changes = {}
+    try:
+        changes['video'] = stream.video_id(str(form.get('video', '')))
+        changes['delay'] = int(form.get('delay', stream.DELAY))
+    except ValueError as error:
+        raise Refused('Copy the link from YouTube again' if 'video' not in changes else 'The delay is a number of seconds') from error
+    if not 0 <= changes['delay'] <= stream.MAX_DELAY:
+        raise Refused(f'The delay is 0 to {stream.MAX_DELAY} seconds')
+    key = str(form.get('key', '')).strip()
+    if key:
+        changes['key'] = key
+    stream.save(**changes)
 
 
 def set_nightly(form):
@@ -162,7 +201,7 @@ def set_nightly(form):
 
 GETS = {'/api/options': options, '/api/state': state, '/api/stats': stats, '/api/nightly': lambda: {'on': jobs.nightly_on()}, '/api/league': league, '/api/teams': teams}
 POSTS = {'/api/play': play, '/api/stop': stop_match, '/api/balance/start': start_balance, '/api/balance/stop': stop_balance, '/api/nightly': set_nightly,
-         '/api/connect': connect, '/api/league/start': start_league, '/api/league/stop': stop_league}
+         '/api/connect': connect, '/api/stream': set_stream, '/api/league/start': start_league, '/api/league/stop': stop_league}
 
 
 class Handler(BaseHTTPRequestHandler):

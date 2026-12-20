@@ -21,11 +21,14 @@ import service
 from adapter import GameFailed
 from background import take_turn
 from melee_adapter import MeleeAdapter
-from screen import Frame, PopUps, Scoreboard, screens
+from screen import OFF_SCREEN, Frame, PopUps, Scoreboard, screens
+from stream import Stream
+import stream
 
 TURN_SECONDS = 60
 RESULT_SECONDS = 45  # how long a result stays up before the next match
 NOTICE_SECONDS = 2
+BREAK_SECONDS = 2 * 60 * 60  # the stream stays on between matches unless the next one is further away than this
 HIDDEN = 'hidden'  # play without showing anything
 ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 1, 2
 
@@ -35,9 +38,9 @@ def stay_awake(screen_too):
     ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | (ES_DISPLAY_REQUIRED if screen_too else 0))
 
 
-def emulator(screen, scoreboard):
+def emulator(screen, scoreboard, on_show=lambda shown: None):
     """On a screen the game has a window and sound. Hidden, it can't draw at all: it freezes on a desktop nobody can see."""
-    shown = {'window': True, 'frame': Frame(screen, scoreboard)} if screen else {'graphics': False}
+    shown = {'window': True, 'frame': Frame(screen, scoreboard, on_show)} if screen else {'graphics': False}
     return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2, **shown)
 
 
@@ -49,10 +52,40 @@ def show_popups(link, screen):
         print(f'No pop-ups: {type(error).__name__}: {error}')
 
 
+class Broadcast:
+    """The stream and what the site knows about it. A match goes on whatever happens here."""
+
+    def __init__(self, link, api, kept):
+        self.api, self.kept, self.told = api, kept, False
+        self.stream = Stream(link['web'], kept['key'])
+
+    def start(self):
+        if not self.told:
+            self.told = self._tell({'videoId': self.kept['video'], 'delay': self.kept.get('delay', stream.DELAY)})
+        self.stream.start()
+
+    def stop(self):
+        if self.stream.state == 'off':
+            return
+        self.stream.stop()
+        time.sleep(self.kept.get('delay', stream.DELAY))  # people watching see the end this much later
+        self._tell({'videoId': None})
+        self.told = False
+
+    def _tell(self, video):
+        try:
+            self.api.post('/runner/video', video)
+            return True
+        except (service.ApiError, *service.CONNECTION_ERRORS) as error:
+            print(f'The site doesn’t know about the video: {error}')
+            return False
+
+
 class LeagueRunner(service.Runner):
-    def __init__(self, api, adapter, folder, save):
+    def __init__(self, api, adapter, folder, save, broadcast=None, next_match=lambda: None):
         super().__init__(api, adapter, folder)
         self.save, self.practice = save, None
+        self.broadcast, self.next_match = broadcast, next_match
         self.between = True  # no match is part-way through
         self.finished = 0  # when the last match ended
         self.stop = threading.Event()
@@ -67,12 +100,26 @@ class LeagueRunner(service.Runner):
         found = super().play_next()
         if not found and not self.stop.is_set():
             self.save(state='waiting', match=None)
+            self.rest()
         return found
+
+    def rest(self):
+        """End the stream once the last result has been up for a while, unless another match is coming up soon."""
+        if not self.broadcast or self.broadcast.stream.state == 'off' or time.time() < self.finished + RESULT_SECONDS:
+            return
+        try:
+            start = self.next_match()
+        except (OSError, ValueError):
+            return  # ask again next time
+        if start is None or start > time.time() + BREAK_SECONDS:
+            self.broadcast.stop()
 
     def before_game(self, job, number):
         """Nothing starts early: a match waits for its scheduled time, and for people to see the last result."""
         names = {side: [p['character'] for _, p in sorted(job['ports'].items()) if p['team'] == side] for side in ('home', 'away')}
         match = {'game': number, 'bestOf': job['set']['bestOf'], 'score': job['set']['score'], 'practice': job['kind'] == 'exhibition', **names}
+        if self.broadcast:
+            self.broadcast.start()
         if number == 1:
             scheduled = datetime.datetime.fromisoformat(job['set']['scheduledAt'].replace('Z', '+00:00')).timestamp()
             start = max(scheduled, self.finished + RESULT_SECONDS)
@@ -102,31 +149,51 @@ class LeagueRunner(service.Runner):
         self.practice = job['set']['id']
 
 
+def watch_stream(sending, save):
+    """Keep the command center up to date about the stream."""
+    told = None
+    while True:
+        now = {'state': sending.state, 'error': sending.error}
+        if now != told:
+            save(streaming=now)
+            told = now
+        time.sleep(1)
+
+
 def main():
     status = json.loads(jobs.LEAGUE.read_text())
     sys.stdout = sys.stderr = (jobs.FOLDER / 'league.log').open('a', encoding='utf8', buffering=1)  # pythonw has no console
     print(f'--- {datetime.datetime.now():%Y-%m-%d %H:%M}')
 
+    saving = threading.Lock()
+
     def save(**changes):
-        status.update(changes)
-        jobs.write_json(jobs.LEAGUE, status)
+        with saving:
+            status.update(changes)
+            jobs.write_json(jobs.LEAGUE, status)
     save(pid=os.getpid(), created=jobs.created(os.getpid()))
-    turn = scoreboard = popups = adapter = None
+    turn = scoreboard = popups = adapter = broadcast = None
     try:
         link = connection.load()
         turn = take_turn(TURN_SECONDS)
         if turn is None:
             raise GameFailed('Another run is still using the emulator')
         screen = None
-        if status['screen'] != HIDDEN:
+        if status['screen'] == OFF_SCREEN['id']:
+            screen = OFF_SCREEN
+        elif status['screen'] != HIDDEN:
             found = screens()
             screen = next((s for s in found if s['id'] == status['screen']), found[0])
             scoreboard = Scoreboard(link['web'] + '/live', screen, jobs.FOLDER / 'edge')
             popups = show_popups(link, screen)
-        stay_awake(screen)
-        adapter = emulator(screen, scoreboard)
+        stay_awake(screen and screen is not OFF_SCREEN)
+        api = service.Api(link['api'], link['token'])
+        if status.get('stream'):
+            broadcast = Broadcast(link, api, stream.load())
+            threading.Thread(target=watch_stream, args=(broadcast.stream, save), daemon=True).start()
+        adapter = emulator(screen, scoreboard, broadcast.stream.show_game if broadcast else lambda shown: None)
         adapter.launch()
-        runner = LeagueRunner(service.Api(link['api'], link['token']), adapter, jobs.FOLDER / 'league', save)
+        runner = LeagueRunner(api, adapter, jobs.FOLDER / 'league', save, broadcast, lambda: connection.next_match(link))
         runner.post('/runner/practice/drop')  # left over from a practice match that was stopped
         if status['practice']:
             runner.play_practice(*status['practice'])
@@ -149,6 +216,8 @@ def main():
             scoreboard.close()
         if popups:
             popups.close()
+        if broadcast:
+            broadcast.stop()
         if turn is not None:
             turn.Close()
         jobs.STOP_AFTER.unlink(missing_ok=True)

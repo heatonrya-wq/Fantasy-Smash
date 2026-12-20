@@ -30,7 +30,7 @@ def take_turn(seconds):
 class BackgroundProcess:
     """The parts of subprocess.Popen that libmelee and the runner use."""
 
-    def __init__(self, command, window=False):
+    def __init__(self, command, window=False, folder=None):
         self._desktop = None if window else win32service.CreateDesktop(DESKTOP, 0, win32con.GENERIC_ALL, None)
         self._job = win32job.CreateJobObject(None, '')
         limits = win32job.QueryInformationJobObject(self._job, win32job.JobObjectExtendedLimitInformation)
@@ -41,7 +41,7 @@ class BackgroundProcess:
             startup.lpDesktop = DESKTOP
         flags = win32con.CREATE_SUSPENDED | (win32con.NORMAL_PRIORITY_CLASS if window else win32process.BELOW_NORMAL_PRIORITY_CLASS)
         self._handle, thread, self.pid, _ = win32process.CreateProcess(
-            None, subprocess.list2cmdline([str(part) for part in command]), None, None, False, flags, None, None, startup)
+            None, subprocess.list2cmdline([str(part) for part in command]), None, None, False, flags, None, folder and str(folder), startup)
         try:
             win32job.AssignProcessToJobObject(self._job, self._handle)
         except pywintypes.error:
@@ -60,6 +60,10 @@ class BackgroundProcess:
     def kill(self):
         if self.poll() is None:
             win32api.TerminateProcess(self._handle, 1)
+
+    def kill_all(self):
+        """End this program and everything it started."""
+        win32job.TerminateJobObject(self._job, 1)
 
     def wait(self):
         win32event.WaitForSingleObject(self._handle, win32event.INFINITE)

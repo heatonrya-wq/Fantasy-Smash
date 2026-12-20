@@ -71,7 +71,7 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     assert.deepEqual(told.fighters.map((f: any) => [f.id, f.points, f.stocks, f.percent]), [[idOf(1), 4.5, 4, 0], [idOf(2), 1, 4, 0], [idOf(3), -1, 3, 12], [idOf(4), -3, 3, 0]]);
     assert.deepEqual(told.knockouts.map((k: any) => [k.style, k.victimId, k.killerId, k.gains.map((g: any) => [g.fighterId, g.points])]), [
       ['bottom', idOf(3), idOf(1), [[idOf(1), 3], [idOf(2), 1], [idOf(3), -1]]], ['screen', idOf(4), null, [[idOf(4), -3]]]]);
-    assert.deepEqual((await live()).stats, told);
+    assert.deepEqual({ ...(await live()).stats, delay: 0 }, told); // no video, so nothing waits
     stream.destroy();
     assert.equal((await one(db.pool, 'select count(*)::int n from game_stat_lines')).n, 0); // only shown, never recorded
 

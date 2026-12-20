@@ -99,10 +99,13 @@ export interface LiveKnockout {
 }
 /** The game being played, as it stands. Provisional: the official result comes from the finished recording. */
 export interface LiveStats {
-  setId: string; game: number; done: boolean; week: number | null; over: boolean; knockouts: LiveKnockout[];
+  setId: string; game: number; done: boolean; week: number | null; over: boolean; delay?: number; knockouts: LiveKnockout[];
   fighters: Array<{ id: string; points: number; matchPoints: number; stocks: number; percent: number; breakdown: Record<string, number> }>;
 }
-export type Live = { state: 'none' } | {
+/** There is a video of the matches, this many seconds behind the game. `since` changes with the video. */
+export interface LiveVideo { delay: number; since: string }
+export type Live = { state: 'none'; video: LiveVideo | null } | {
+  video: LiveVideo | null;
   state: 'next' | 'between' | 'playing' | 'final'; winner: 'home' | 'away' | null; home: LiveTeam; away: LiveTeam; stats: LiveStats | null;
   set: { id: string; kind: ScheduledSet['kind']; week: number | null; round: number | null; bestOf: number; scheduledAt: string };
   game: { number: number; stage: string | null; startedAt: string | null }; games: Array<{ number: number; stage: string; winner: 'home' | 'away' }>;

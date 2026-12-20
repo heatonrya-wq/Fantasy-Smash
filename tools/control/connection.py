@@ -1,6 +1,7 @@
 """The link between this PC and the live site. The code from the site's admin page is kept encrypted for this Windows account."""
 
 import base64
+import datetime
 import json
 import urllib.parse
 import urllib.request
@@ -45,6 +46,12 @@ def load():
 def get(link, path, timeout=WAKE_SECONDS):
     with urllib.request.urlopen(link['api'] + path, timeout=timeout) as reply:
         return json.loads(reply.read())
+
+
+def next_match(link):
+    """When the next match starts, in seconds, or None."""
+    live = get(link, '/v1/live')
+    return datetime.datetime.fromisoformat(live['set']['scheduledAt'].replace('Z', '+00:00')).timestamp() if live['state'] != 'none' else None
 
 
 def teams(link):
