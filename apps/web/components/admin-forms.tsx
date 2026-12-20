@@ -100,8 +100,8 @@ export function RulesForm({ seasonId, rules, limits }: { seasonId: string; rules
         <span className="small muted">The home team’s vote replaces this for a match.</span></label>
       {best('Regular season matches', v.bestOfRegular, bestOfRegular => e.set({ bestOfRegular }))}
       {best('Playoff matches', v.bestOfPlayoff, bestOfPlayoff => e.set({ bestOfPlayoff }))}
-      {num('Handicap', v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), '5 is even. Higher hits harder and flies less far. Goes in quarters.', 0.25)}
-      {num('Extra handicap at home', v.homeHandicap, limits.homeHandicap, homeHandicap => e.set({ homeHandicap }), 'Goes in quarters. A whole step won about 79% of test games.', 0.25)}
+      {num('Handicap', v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), '5 is even. Higher hits harder and flies less far. Goes in sixteenths (0.0625).', 0.0625)}
+      {num('Extra handicap at home', v.homeHandicap, limits.homeHandicap, homeHandicap => e.set({ homeHandicap }), 'Goes in sixteenths (0.0625). In test games, 0.1875 is worth about 57% of games and a whole step about 81%.', 0.0625)}
       {num('Matches together for half chemistry', v.chemistry.halfAtSets, limits.chemistrySets, halfAtSets => chem({ halfAtSets }))}
       {num('Matches together for full chemistry', v.chemistry.fullAtSets, limits.chemistrySets, fullAtSets => chem({ fullAtSets }))}
       {num('Matches a new pair plays a level lower', v.chemistry.penaltySets, limits.chemistrySets, penaltySets => chem({ penaltySets }))}

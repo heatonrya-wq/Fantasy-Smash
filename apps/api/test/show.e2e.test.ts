@@ -217,7 +217,15 @@ test('a whole season: the race is called right, and the playoffs can be stepped 
     const sets = await many(pool, `select * from sets where season_id = $1 and kind = 'regular' order by scheduled_at`, [id]), kinds = new Set<string>();
     for (const s of sets.slice(-30)) {
       const before = sets.filter(p => p.scheduled_at < s.scheduled_at), winner = s.winner_team_id, loser = [s.home_team_id, s.away_team_id].find(t => t !== winner);
-      for (const c of await pregameLines(pool, s)) {
+      // As it was before this match: the later ones haven't been played, or the race would look settled too early.
+      const then = await pool.connect();
+      let lines: Awaited<ReturnType<typeof pregameLines>>;
+      try {
+        await then.query('begin');
+        await then.query(`update sets set status = 'scheduled' where season_id = $1 and kind = 'regular' and status = 'complete' and scheduled_at >= $2 and id <> $3`, [id, s.scheduled_at, s.id]);
+        lines = await pregameLines(then, s);
+      } finally { await then.query('rollback'); then.release(); }
+      for (const c of lines) {
         kinds.add(c.kind);
         const [what, team] = c.key.split(':');
         // Whatever was said about the race has to agree with how the season ended.
@@ -331,4 +339,22 @@ test('choosing lines', () => {
   assert.deepEqual(pick([c('a', 90, { team: 'x' }), c('b', 80, { team: 'x' }), c('c', 70, { team: 'x' }), c('d', 60)], 3), ['a', 'b', 'd'], 'two about one team');
   assert.deepEqual(pick([c('a', 90), c('b', 80)], 3, new Set(['a'])), ['b'], 'nothing twice in a night');
   assert.deepEqual(pick([c('a', 90), c('b', 80)], 1, new Set(), new Set(['a'])), ['b'], 'last time’s lines drop down');
+});
+
+test('the new strengths reach seasons that haven’t started and keep what an admin chose', { timeout: 60_000 }, async () => {
+  const L = await league(), pool = L.db.pool;
+  try {
+    const old = { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 };
+    const after = async (phase: string, homeHandicap: number, chemistry: object) => {
+      await pool.query('update seasons set phase = $2, config = config || $3::jsonb where id = $1', [L.season.id, phase, { homeHandicap, chemistry }]);
+      await pool.query(`delete from schema_migrations where name = '017_balance_strengths.sql'`);
+      await migrate(pool, () => {});
+      const { config } = await one(pool, 'select config from seasons where id = $1', [L.season.id]);
+      return [config.homeHandicap, config.chemistry];
+    };
+    assert.deepEqual(await after('drafting', 0.25, old), [0.1875, old]);
+    assert.deepEqual(await after('setup', 0.25, { ...old, penaltyLevels: 1, halfHandicap: 1, fullHandicap: 0.5, fullLevels: 1 }), [0.1875, { ...old, penaltyLevels: 1, fullHandicap: 0.5 }]);
+    assert.deepEqual(await after('drafting', 0.5, old), [0.5, old]);
+    assert.deepEqual(await after('regular', 0.25, { ...old, halfHandicap: 1 }), [0.25, { ...old, halfHandicap: 1 }]);
+  } finally { await L.close(); }
 });

@@ -31,7 +31,7 @@ test('runner uploads a doubles .slp and the set gets real stats', { skip: !exist
     assert.equal(Object.keys(job.ports).length, 4);
     assert.ok(Number.isInteger(job.rngDelayFrames));
     const ports: any[] = Object.values(job.ports);
-    assert.deepEqual(ports.map(p => [p.team, p.handicap]), [['home', 5.25], ['home', 5.25], ['away', 5], ['away', 5]], 'the home team gets a quarter step');
+    assert.deepEqual(ports.map(p => [p.team, p.handicap]), [['home', 5.1875], ['home', 5.1875], ['away', 5], ['away', 5]], 'the home team gets three sixteenths of a step');
     assert.deepEqual(job.items.map((i: any) => i.owner).sort(), ['away', 'away', 'home', 'home'], 'both teams bring their two items');
     const stageId = job.stagePoolByGame['1'][0];
     const r = await app.inject({
@@ -50,7 +50,7 @@ test('runner uploads a doubles .slp and the set gets real stats', { skip: !exist
     const g = await one(db.pool, 'select winner_team_id from match_games where set_id = $1', [first.id]);
     assert.equal(g.winner_team_id, first.home_team_id);
     const recorded = await many(db.pool, 'select p.handicap from game_participants p join match_games m on m.id = p.game_id where m.set_id = $1 order by p.port', [first.id]);
-    assert.deepEqual(recorded.map(p => p.handicap), [5.25, 5.25, 5, 5]);
+    assert.deepEqual(recorded.map(p => p.handicap), [5.1875, 5.1875, 5, 5]);
     const dup = await app.inject({
       method: 'POST', url: `/runner/jobs/${job.job.id}/games/1/replay`,
       headers: { authorization: `Bearer ${reg.token}`, 'content-type': 'application/octet-stream', 'x-stage-id': stageId }, payload: readFileSync(replay),

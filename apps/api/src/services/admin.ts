@@ -39,8 +39,8 @@ export async function editWeek(db: Db, seasonId: string): Promise<number> {
 }
 
 export const whole = (v: unknown, [lo, hi]: readonly [number, number]) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
-/** Handicaps can be part of a step, stored exactly in quarters. */
-export const quarters = (v: unknown, range: readonly [number, number]) => typeof v === 'number' && Number.isInteger(v * 4) && v >= range[0] && v <= range[1];
+/** Handicaps can be part of a step, stored exactly in sixteenths. */
+export const sixteenths = (v: unknown, range: readonly [number, number]) => typeof v === 'number' && Number.isInteger(v * 16) && v >= range[0] && v <= range[1];
 export const ids = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string') && new Set(v).size === v.length;
 
 // Fighters --------------------------------------------------------------------
@@ -213,7 +213,7 @@ export async function setRules(db: Db, by: Editor, seasonId: string, change: any
   const old = rulesOf(season.config), next: any = { ...old };
   for (const k of RULES) if (change[k] !== undefined) next[k] = k === 'chemistry' ? { ...old.chemistry, ...change[k] } : change[k];
   for (const k of ['stocks', 'timerMinutes'] as const) if (!whole(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
-  for (const k of ['baseHandicap', 'homeHandicap'] as const) if (!quarters(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
+  for (const k of ['baseHandicap', 'homeHandicap'] as const) if (!sixteenths(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
   for (const k of ['bestOfRegular', 'bestOfPlayoff'] as const) if (!RULE_LIMITS.bestOf.includes(next[k])) throw new HttpError(400, 'bad_rule', k);
   if (typeof next.teamAttack !== 'boolean') throw new HttpError(400, 'bad_rule', 'teamAttack');
   if (!RULE_LIMITS.itemFrequency.includes(next.itemFrequencyDefault)) throw new HttpError(400, 'bad_rule', 'itemFrequencyDefault');

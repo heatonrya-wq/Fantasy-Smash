@@ -2,6 +2,7 @@
 // so adding a setting here is enough for the API to check it and for the admin page to show it.
 
 import { HttpError } from '../db.js';
+import { CHEMISTRY_EFFECTS } from '../domain/cpuLeague.js';
 
 export type Setting = { label: string; group: string; note?: string; value: unknown } & (
   | { type: 'number'; min: number; max: number; step?: number; optional?: boolean }
@@ -20,14 +21,14 @@ export const SETTINGS: Record<string, Setting> = {
   'playoffRules.timerMinutes': { group: 'Playoffs', label: 'Timer (minutes)', type: 'number', min: 1, max: 99, optional: true, value: null },
   'playoffRules.teamAttack': { group: 'Playoffs', label: 'Partners can hit each other', type: 'switch', optional: true, value: null },
   'playoffRules.itemFrequencyDefault': { group: 'Playoffs', label: 'Items appear', type: 'choice', options: FREQUENCY, optional: true, value: null },
-  'playoffRules.baseHandicap': { group: 'Playoffs', label: 'Handicap', type: 'number', min: 1, max: 9, step: 0.25, optional: true, value: null },
-  'playoffRules.homeHandicap': { group: 'Playoffs', label: 'Extra handicap at home', type: 'number', min: 0, max: 8, step: 0.25, optional: true, value: null },
+  'playoffRules.baseHandicap': { group: 'Playoffs', label: 'Handicap', type: 'number', min: 1, max: 9, step: 0.0625, optional: true, value: null },
+  'playoffRules.homeHandicap': { group: 'Playoffs', label: 'Extra handicap at home', type: 'number', min: 0, max: 8, step: 0.0625, optional: true, value: null },
   'wildcardsPerConference': { group: 'Playoffs', label: 'Wildcards in each conference', type: 'number', min: 0, max: 5, value: 1, note: 'Every division winner also gets in. Byes and the number of rounds follow from how many teams that makes.' },
 
-  'chemistry.penaltyLevels': { group: 'Chemistry', label: 'Levels a new pair loses', type: 'number', min: 0, max: 8, value: 1 },
-  'chemistry.halfHandicap': { group: 'Chemistry', label: 'Handicap for half chemistry', type: 'number', min: 0, max: 8, step: 0.25, value: 1 },
-  'chemistry.fullHandicap': { group: 'Chemistry', label: 'Handicap for full chemistry', type: 'number', min: 0, max: 8, step: 0.25, value: 1 },
-  'chemistry.fullLevels': { group: 'Chemistry', label: 'Levels full chemistry adds', type: 'number', min: 0, max: 8, value: 1, note: 'A level 9 can’t go higher, so each level it misses becomes a step of handicap.' },
+  'chemistry.penaltyLevels': { group: 'Chemistry', label: 'Levels a new pair loses', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.penaltyLevels },
+  'chemistry.halfHandicap': { group: 'Chemistry', label: 'Handicap for half chemistry', type: 'number', min: 0, max: 8, step: 0.0625, value: CHEMISTRY_EFFECTS.halfHandicap },
+  'chemistry.fullHandicap': { group: 'Chemistry', label: 'Handicap for full chemistry', type: 'number', min: 0, max: 8, step: 0.0625, value: CHEMISTRY_EFFECTS.fullHandicap },
+  'chemistry.fullLevels': { group: 'Chemistry', label: 'Levels full chemistry adds', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.fullLevels, note: 'A level 9 can’t go higher, so each level it misses becomes a step of handicap.' },
 
   'votes.liveGameDayTallies': { group: 'Voting', label: 'Show live game-day totals to eligible voters', type: 'switch', value: false },
   'votes.stageBan': { group: 'Voting', label: 'Visitors ban a stage', type: 'switch', value: true },

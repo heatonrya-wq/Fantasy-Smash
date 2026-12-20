@@ -108,7 +108,8 @@ export function playoffHomeIsHigherSeed(gameNumber: number) {
 
 // Chemistry -----------------------------------------------------------------
 
-/** The effects have defaults, because seasons saved before they could be changed don't list them. */
+/** The effects have defaults, because most seasons don't list their own. Full chemistry is meant to be worth about half a CPU level. */
+export const CHEMISTRY_EFFECTS = { penaltyLevels: 1, halfHandicap: 0.125, fullHandicap: 0.25, fullLevels: 0 };
 export interface ChemistryParams { halfAtSets: number; fullAtSets: number; penaltySets: number; penaltyLevels?: number; halfHandicap?: number; fullHandicap?: number; fullLevels?: number }
 export const DEFAULT_CHEMISTRY: ChemistryParams = { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 };
 
@@ -127,13 +128,13 @@ export function chemistry(setsTogether: number, newPair: boolean, level: number,
     state = building >= p.fullAtSets ? 'full' : building >= p.halfAtSets ? 'half' : 'neutral';
   }
   let levelMod = 0, handicapMod = 0;
-  if (state === 'penalty') levelMod = -(p.penaltyLevels ?? 1);
-  if (state === 'half') handicapMod = p.halfHandicap ?? 1;
+  if (state === 'penalty') levelMod = -(p.penaltyLevels ?? CHEMISTRY_EFFECTS.penaltyLevels);
+  if (state === 'half') handicapMod = p.halfHandicap ?? CHEMISTRY_EFFECTS.halfHandicap;
   if (state === 'full') {
     // Levels stop at 9, so each level that doesn't fit becomes a step of handicap.
-    const levels = p.fullLevels ?? 1, over = Math.min(levels, Math.max(0, level + levels - 9));
+    const levels = p.fullLevels ?? CHEMISTRY_EFFECTS.fullLevels, over = Math.min(levels, Math.max(0, level + levels - 9));
     levelMod = levels - over;
-    handicapMod = (p.fullHandicap ?? 1) + over;
+    handicapMod = (p.fullHandicap ?? CHEMISTRY_EFFECTS.fullHandicap) + over;
   }
   return { state, levelMod, handicapMod, effectiveLevel: Math.max(1, Math.min(9, level + levelMod)) };
 }

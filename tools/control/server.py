@@ -23,7 +23,7 @@ from screen import screens
 VERSION = code_version()
 PAGE = (HERE / 'index.html').read_bytes()  # read once, so refreshing never shows a newer page than this program can fill
 HOSTS = {f'127.0.0.1:{PORT}', f'localhost:{PORT}'}
-HOME_BOOST = 0.25  # keep in step with homeHandicap in apps/api/src/services/season.ts
+HOME_BOOST = 0.1875  # keep in step with homeHandicap in apps/api/src/services/season.ts
 MIN_PAIR_GAMES = 10
 changing = threading.Lock()  # one start or stop at a time
 found_stats = {}

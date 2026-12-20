@@ -26,7 +26,7 @@ def form(**changes):
 class Settings(unittest.TestCase):
     def test_form_becomes_a_match(self):
         settings = server.match_settings(form())
-        self.assertEqual([f['handicap'] for f in settings['fighters']], [5.25, 5.25, 5, 5])
+        self.assertEqual([f['handicap'] for f in settings['fighters']], [5.1875, 5.1875, 5, 5])
         self.assertEqual([f['team'] for f in settings['fighters']], [0, 0, 1, 1])
         self.assertEqual(settings['item_owners'], {'12': 0, '11': 1})
 

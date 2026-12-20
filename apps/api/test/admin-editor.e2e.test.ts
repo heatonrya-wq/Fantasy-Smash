@@ -57,7 +57,7 @@ test('fighters, teams and rules reach the next match and nothing already locked'
       await refuse('PATCH', `/seasons/${season.id}/rules`, b, 'bad_rule');
     }
     await refuse('PATCH', `/seasons/${season.id}/rules`, { chemistry: { halfAtSets: 9, fullAtSets: 8 } }, 'bad_chemistry');
-    await edit('PATCH', `/seasons/${season.id}/rules`, { stocks: 3, timerMinutes: 6, teamAttack: false, itemFrequencyDefault: 'high', baseHandicap: 4, homeHandicap: 0.75, bestOfRegular: 5 });
+    await edit('PATCH', `/seasons/${season.id}/rules`, { stocks: 3, timerMinutes: 6, teamAttack: false, itemFrequencyDefault: 'high', baseHandicap: 4, homeHandicap: 0.6875, bestOfRegular: 5 });
 
     const spare = v.teams.find((t: any) => t.divisionId !== v.teams.find((x: any) => x.id === home).divisionId);
     for (const [b, code] of [[{ name: ' ' }, 'bad_team_name'], [{ shortName: 'TOOLONG' }, 'bad_short_name'], [{ color: 'red' }, 'bad_color'], [{ logoUrl: 'http://x.y/z.png' }, 'bad_logo'],
@@ -78,7 +78,7 @@ test('fighters, teams and rules reach the next match and nothing already locked'
     const ports = Object.values<any>(job.ports), homePorts = ports.filter(p => p.team === 'home');
     assert.deepEqual(homePorts.map(p => p.fighterId).sort(), [h1.id, a1.id].sort());
     const p1 = ports.find(p => p.fighterId === h1.id);
-    assert.deepEqual([p1.effectiveLevel, p1.character, p1.handicap], [2, other.slug, 4.75]);
+    assert.deepEqual([p1.effectiveLevel, p1.character, p1.handicap], [2, other.slug, 4.6875]);
     assert.equal(ports.find(p => p.fighterId === h2.id).handicap, 4);
     assert.deepEqual([...job.stagePoolByGame['1']].sort(), [...newStages].sort());
     assert.deepEqual(job.items.filter((i: any) => i.owner === 'home').map((i: any) => i.id).sort(), [mine[0], theirs[1]].sort());

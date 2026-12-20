@@ -602,3 +602,15 @@ No real match, recording or YouTube broadcast was started during these checks. F
 Ryan approved deploying Android 1–4. Render release `d3120af` from `bb5f0e6` served the standalone manifest, all three PNG icons, phone navigation and mobile alert worker at https://fantasy-smash-web-staging.onrender.com/. The mobile subscription endpoint required sign-in. The production build, 17 web tests and 5 API tests passed before deployment.
 
 On the hosted site Chromium reported no manifest or installability errors. The dock fit at 320, 390 and 430 px and disappeared at 1280 px. More opened and My Team reached the sign-in form. The Android device checks in apps/web/README.md remain open, including actual installation, completing sign-in, saving lineups, stream playback and notification delivery. Hosted push key configuration was not verified.
+
+## Home boost and chemistry strengths, December 20, 2026
+
+Ryan approved these starting strengths. The evidence is in docs/balance-testing.md.
+
+- **Home boost:** 0.1875 of a handicap step, was 0.25.
+- **Chemistry:** half 0.125 and full 0.25 of a step, with no extra level. They were 1, and 1 plus a level. A new pair still plays a level lower for 4 matches.
+- **Finer steps:** handicaps now go in sixteenths on the admin pages. They went in quarters.
+- **Seasons:** migration `017_balance_strengths.sql` updates seasons that haven't started, Season 2 included, unless an admin chose other values. Presets saved earlier keep their own values.
+- **Real hits checked:** the same match with the same seed at six boost sizes. Launch speeds change by the intended amount even at a sixteenth.
+- **Tests:** API 67 (one fixed, below), website 17, runner 37, control 29, and type checks. `pages.test.ts` needs a running site and was not run. The test of calling the playoff race replayed a finished season with nothing left to play, so it could call the race too early and fail by chance. It now puts later matches back to unplayed, and passed three times in a row. The live show was not affected.
+- **Not done:** deployed, or played as a league match with the new strengths.

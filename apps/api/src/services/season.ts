@@ -31,7 +31,7 @@ export const DEFAULT_CONFIG: SeasonConfig = {
   levelRange: [5, 9], format: 'doubles', stocks: 4, timerMinutes: 8, teamAttack: true,
   bestOfRegular: 3, bestOfPlayoff: 5, itemFrequencyDefault: 'medium',
   baseHandicap: 5, // Melee's neutral step. Each step up deals about 15% more knockback and takes about 13% less
-  homeHandicap: 0.25, // extra steps for the team hosting the game. A whole step won about 79% of games; the target is 58%
+  homeHandicap: 0.1875, // extra steps for the team hosting the game. Estimated at 57% of games, and the target is 58%. See docs/balance-testing.md
   chemistry: { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 },
   gameDayVote: { opensMinutesBefore: 15, closesMinutesBefore: 2 },
   wildcardsPerConference: 1, slotTimesEt: ['19:00', '19:30', '20:00'], matchDays: [2, 3, 4, 5, 6], matchesPerWeek: 2,

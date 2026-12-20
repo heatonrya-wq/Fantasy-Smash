@@ -82,7 +82,7 @@ Viewers could otherwise simulate matches in their own Dolphin and know results i
 | Playoff stages | Home field alternates; higher seed hosts games 1, 3, 5 |
 | Team items | Exactly two items per CPU team. Remaining items start on waivers. |
 | Items in a match | Both teams’ items appear, and each item can be used only by the team that owns it |
-| Home handicap | The home team gets a quarter of a handicap step in the games it hosts (about 3.5% more knockback dealt, 3.4% less taken). A full step was far too strong. The size is still to be tested against the +8% target |
+| Home handicap | The home team gets three sixteenths of a handicap step in the games it hosts (about 2.6% more knockback dealt, 2.5% less taken). Estimated at 57% of games, against a target of 58% |
 | Random handicaps | Not used; every modifier must have an in-world reason (chemistry, training) |
 
 ### Item moves and exclusive use
@@ -103,11 +103,11 @@ The mod is built (`ITEM_CHECKS` in `tools/runner/match_codes.py`). Goals 1 and 2
 
 Chemistry is the trade-off on every CPU trade: a better fighter now versus weeks of lost cohesion. It also gives level changes an in-world reason.
 
-### Chemistry (numbers proposed, confirm in testing)
+### Chemistry (strengths set December 20, 2026; see balance-testing.md)
 
 - Every pair starts the season neutral and builds chemistry by playing together.
-- After 2 weeks (4 sets): +1 handicap step.
-- After 4 weeks (8 sets), full chemistry: +1 CPU level, or a second handicap step for a Lvl 9 (CPU levels top out at 9).
+- After 2 weeks (4 sets), half chemistry: an eighth of a handicap step.
+- After 4 weeks (8 sets), full chemistry: a quarter of a handicap step in all, worth about half a CPU level.
 - A newly traded pair plays at −1 level for 2 weeks (4 sets), then starts building from zero.
 - Net effect: a trade costs about 6 weeks. A week-1 trade pays off by week 7; a week-7 trade never reaches full chemistry before the playoffs, which acts as a soft trade deadline.
 

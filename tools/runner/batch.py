@@ -60,11 +60,7 @@ def sides(experiment):
     if kind == 'handicap':  # handicap:0.25 is a quarter step above the base
         return lambda rand: (lambda level: ((level, BASE_HANDICAP + float(value)), (level, BASE_HANDICAP)))(rand.randint(5, 9))
     if kind == 'chemistry' and value == 'full':  # the same rules as apps/api/src/domain/cpuLeague.ts
-        def full(rand):
-            level = rand.randint(5, 9)
-            boosted = (level, BASE_HANDICAP + 2) if level == 9 else (level + 1, BASE_HANDICAP + 1)
-            return boosted, (level, BASE_HANDICAP)
-        return full
+        return sides('handicap:0.25')
     raise ValueError(f'Unknown experiment {experiment}')
 
 

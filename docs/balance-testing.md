@@ -8,9 +8,31 @@ How we measure what each league setting is worth. Tool: `tools/runner/batch.py` 
 | --- | --- |
 | Handicap | **Was broken until commit e42ae84.** Melee turns the handicap into knockback ratios on a menu we skip, so every match before that ran at 1.0. This covers all 15 sets of the first season test. The ratios are now set from the game's own table, and the replay checker tests them. |
 | Team-only items | Built. Every pickup, catch and CPU item search goes through five calls to one game function, plus one for items used by touch. Our code answers "no" when the item belongs to the other team. A fighter can still knock an enemy shell or Bob-omb away by attacking it, and any item can still hit anyone. |
-| Home handicap | A quarter step for whoever hosts the game, approved by Ryan on December 19, 2026. A full step won 79% +/- 11 points of 38 paired games. A quarter step should land near the 58% target, but that is an estimate until the `handicap:0.25` batch is in. |
+| Home handicap | Three sixteenths of a step (0.1875) for whoever hosts the game, approved by Ryan on December 20, 2026. Fitting every boost size together puts it at about 57% of games (54 to 60), against a target of 58%. See Home boost below. |
+| Chemistry | Half is an eighth of a step and full a quarter step, with no extra level, approved by Ryan on December 20, 2026. It was a full step, then a full step and a level, estimated at 85% and 93% of games. The target for full is half a level, about 59%. A new pair still plays a level lower. |
 | Part steps | Handicaps can be fractions. Knockback dealt and taken change by an even percentage between two whole steps. The game's own handicap number, which only affects escape times, stays at the lower whole step. |
 | Themed home stages | Built, effect unknown. |
+
+## Home boost
+
+All paired games up to December 20, 2026:
+
+| Boost (steps) | Games | Won | Fitted |
+| --- | --- | --- | --- |
+| 0.0625 | 90 | 50% | 52% |
+| 0.125 | 90 | 49% | 54% |
+| 0.1875 | 90 | 49% | 57% |
+| 0.25 | 102 | 70% | 59% |
+| 1 | 48 | 81% | 81% |
+
+**Do boosts under a quarter step work?** Yes. Ryan asked, because the three smallest won only 133 of 270 games. The same match was replayed with the same random seed at each size, so the first hits were identical apart from the boost. Launch speeds of the same two hits, at no boost, 0.0625, 0.125, 0.1875, 0.25 and 1:
+
+- dealt by the boosted team: 2.3312, 2.3518, 2.3725, 2.3935, 2.4146, 2.6827
+- taken by the boosted team: 1.2429, 1.2323, 1.2218, 1.2114, 1.2011, 1.0837
+
+These match the intended ratios (2.6% more dealt and 2.5% less taken at 0.1875). In four matches, five of the six hits that came before the games diverged changed by the intended ratio to four decimals. The sixth, the one listed first above, was the second in a row on the same victim and changed slightly more (2.67% at 0.1875). Winning 133 or fewer of 270 would happen about 4% of the time if the fitted line is right, so it looks like bad luck, but it is not proven. Knockouts in those games rose with the boost (+0.2, +0.3, +0.4 a game), at 2.4 +/- 1.9 per step against 2.7 +/- 0.7 for the larger boosts. Stocks lost were too noisy to tell.
+
+Check the home boost again on January 5, 2027, before Season 2 starts. Full chemistry is the same quarter step that the nightly games test, and half chemistry the same eighth, so neither needs its own experiment.
 
 ## Speed
 
