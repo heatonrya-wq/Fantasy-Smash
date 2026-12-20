@@ -155,7 +155,24 @@ export interface Tools {
   chemistry: Record<string, { matches: number; state: keyof typeof import('./format').CHEMISTRY }>; partners: Record<string, Record<string, string | null>>;
   scoring: { weights: Record<string, number>; setWinBonus: number };
 }
-export interface TestView { now: string; phase: Phase; played: number; left: number; openVotes: number; upcoming: Array<{ at: string; kind: string; text: string }> }
+export interface TestView { now: string; phase: Phase; played: number; left: number; openVotes: number; guided: boolean; upcoming: Array<{ at: string; kind: string; text: string }> }
+/** A guided test season (apps/api/src/services/guide.ts). */
+export interface GuideEntry { id: number; at: string; kind: string; text: string; why: string | null; href: string | null; forced: boolean }
+export interface GuideLeague {
+  id: string; name: string; status: LeagueStatus; starters: number; rosterSize: number; draftAt: string | null; pick: number | null; picks: number; onTheClock: string | null;
+  teams: Array<{ id: string; name: string; owner: string; you: boolean; fighters: string[]; wins: number; losses: number; ties: number; points: number }>;
+  games: Array<{ home: string; away: string; homePoints: number; awayPoints: number }>;
+}
+export interface GuideQuestion { id: string; type: string; prompt: string; steered: boolean; options: Array<{ id: string; label: string; votes: number; by: string[] | null }> }
+export interface GuideVote { id: string; cadence: 'game_day' | 'weekly'; setId: string | null; closesAt: string; team: string; home: string | null; away: string | null; steered: boolean; owners: Array<{ id: string; name: string; shares: number; test: boolean }>; questions: GuideQuestion[] }
+export interface GuideMatch { id: string; scheduledAt: string; bestOf: number; homeGames: number; awayGames: number; home: string; away: string; homeLevel: number; awayLevel: number; steer: { winner: 'home' | 'away' | 'underdog'; sweep?: boolean } | null }
+export interface GuideView {
+  now: string; phase: Phase; paused: boolean; week: number; regularWeeks: number; played: number; left: number; next: { at: string; kind: string; text: string; what: string } | null;
+  you: { pick: { id: string; name: string } | null; votes: number; offers: number; vetoes: number };
+  log: GuideEntry[]; leagues: GuideLeague[]; votes: GuideVote[]; matches: GuideMatch[];
+  trades: Array<{ id: string; status: 'proposed' | 'accepted'; leagueId: string; league: string; from: string; to: string; toYou: boolean; canVeto: boolean; vetoes: number; vetoDeadline: string | null }>;
+  owners: Array<{ id: string; name: string; style: string; teams: Array<{ id: string; league: string; leagueId: string }> }>; styles: Array<{ id: string; label: string }>;
+}
 export interface UserRow { id: string; handle: string; displayName: string; status: 'active' | 'suspended'; isAdmin: boolean; createdAt: string }
 export interface SiteChange { id: number; action: string; target: string | null; before: any; after: any; at: string; by: string | null }
 

@@ -1,12 +1,13 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { send, VIEW_COOKIE } from '../../lib/api';
-import type { EditorRules } from '../../lib/types';
+import { getGuide, send, VIEW_COOKIE } from '../../lib/api';
+import type { EditorRules, GuideView } from '../../lib/types';
 
 // The API checks that the caller is an admin and that Melee can run the result. These pass the change on and say what happened.
 export interface Result { ok?: boolean; error?: string; id?: string }
-export type JumpTo = 'next' | 'show' | 'week' | 'playoffs' | 'end';
+export interface GuideResult extends Result { done?: boolean; view?: GuideView }
+export type JumpTo = 'next' | 'wait' | 'season' | 'show' | 'week' | 'playoffs' | 'end';
 const id = encodeURIComponent;
 
 const REFUSED: Record<string, string> = {
@@ -40,6 +41,8 @@ const REFUSED: Record<string, string> = {
   event_is_stuck: 'The next event didn’t finish, so the season stopped there.', unknown_user: 'Nobody has that handle. They need to have signed in once.', owner_has_team: 'That person already has a team in this league.', last_team: 'A league needs at least one team.', bad_waiver_place: 'Choose a place in the waiver order.',
   not_drafted_yet: 'This league hasn’t drafted yet.', bad_roster: 'Those rosters don’t fit this league.', fighter_on_two_rosters: 'Another team in this league has that fighter.', fighter_has_played: 'One of those fighters has played this week, so they can’t move until it ends.', bad_lineup: 'Those starters don’t fit this team.',
   pick_not_made: 'That pick hasn’t been made.', roster_has_changed: 'One of those teams has changed its roster since the draft. Edit the rosters instead.',
+  bad_split: 'Use whole numbers of shares from 0 to 99.', window_closed: 'That vote has closed.', real_votes_stay: 'That’s fewer shares than real people have already voted there. Their votes stay.', not_enough_voters: 'There aren’t enough test owners to split the vote that many ways.',
+  unknown_owner: 'That owner isn’t in this season.', match_over: 'That match is over.', not_possible_now: 'The rules don’t allow that right now. The team may have no one to trade or claim, the trade deadline may have passed, or the vote may be closed.', not_guided: 'That only works in a guided test season.', bad_league_size: 'Leagues have 2 to 12 owners, and you can have up to 6 leagues.',
   cannot_undo: 'That can’t be undone.', already_undone: 'That was already undone.', changed_since: 'This was changed again later. Undo the later change first.',
 };
 
@@ -89,6 +92,18 @@ export async function jump(s: string, to: JumpTo): Promise<Result & { done?: boo
   if (error || data?.done) revalidatePath('/', 'layout');
   return error ? { error: REFUSED[code ?? ''] ?? error } : data!;
 }
+const said = (error: string, code?: string): GuideResult => ({ error: REFUSED[code ?? ''] ?? error });
+export async function guideLook(s: string): Promise<GuideResult> { return { view: await getGuide(s) }; }
+/** One step of a guided season, and what it looks like afterwards. */
+export async function guideStep(s: string, to: JumpTo, seconds?: number): Promise<GuideResult> {
+  const { error, code, data } = await send<{ done: boolean }>('POST', `${season(s)}/test/jump`, { to, seconds });
+  return { ...(error ? said(error, code) : { done: data!.done }), view: await getGuide(s) };
+}
+export async function steer(s: string, change: object): Promise<GuideResult> {
+  const { error, code } = await send('POST', `${season(s)}/test/steer`, change);
+  return { ...(error ? said(error, code) : {}), view: await getGuide(s) };
+}
+export const createGuided = async (input: object) => change('POST', '/admin/seasons/guided', input);
 export const fillLeagues = async (s: string) => change('POST', `${season(s)}/test/owners`);
 /** Shows one season across the whole site, to this admin only. Null goes back to the current one. */
 export async function viewSeason(s: string | null): Promise<Result> {

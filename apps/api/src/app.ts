@@ -539,7 +539,10 @@ export function buildApp(opts: AppOptions) {
 
   // Test seasons
   app.get('/admin/seasons/:id/test', async req => { await admin(req); return testing.testView(pool, p(req).id); });
-  app.post('/admin/seasons/:id/test/jump', async req => { await admin(req); return testing.jump(pool, p(req).id, body(req).to ?? 'next'); });
+  app.post('/admin/seasons/:id/test/jump', async req => { await admin(req); return testing.jump(pool, p(req).id, body(req).to ?? 'next', undefined, body(req).seconds); });
+  app.post('/admin/seasons/guided', async req => { const by = await admin(req); return tx(pool, c => testing.startGuided(c, by, body(req))); });
+  app.get('/admin/seasons/:id/test/guide', async req => { const by = await admin(req); return testing.guideView(pool, p(req).id, by.id); });
+  app.post('/admin/seasons/:id/test/steer', async req => { await admin(req); return testing.steer(pool, p(req).id, body(req)); });
   app.post('/admin/seasons/:id/test/owners', async req => { await admin(req); return tx(pool, c => testing.fillLeagues(c, p(req).id)); });
 
   // Fantasy leagues
