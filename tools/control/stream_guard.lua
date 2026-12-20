@@ -41,11 +41,18 @@ local function look()
   return found
 end
 
+-- Off means OBS lets go of the game completely. Attaching to it while it is in its menus makes it freeze.
 local function show_game(on)
-  local source = obs.obs_get_source_by_name('Game')
-  if source then
-    obs.obs_source_set_enabled(source, on)
-    obs.obs_source_release(source)
+  local match = obs.obs_get_source_by_name('Match')
+  if match then
+    local item = obs.obs_scene_find_source(obs.obs_scene_from_source(match), 'Game')
+    if item and obs.obs_sceneitem_visible(item) ~= on then obs.obs_sceneitem_set_visible(item, on) end
+    obs.obs_source_release(match)
+  end
+  local sound = obs.obs_get_source_by_name('Game sound')
+  if sound then
+    if obs.obs_source_muted(sound) == on then obs.obs_source_set_muted(sound, not on) end
+    obs.obs_source_release(sound)
   end
 end
 

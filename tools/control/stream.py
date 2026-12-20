@@ -27,6 +27,7 @@ NAME = 'FantasySmash'
 GAME_PROGRAM = 'Slippi_Dolphin_worker2.exe'  # league.py plays with worker 2. Nothing else on this PC has this name.
 GAME = f'Fantasy Smash:none:{GAME_PROGRAM}'  # OBS matches on the program alone, because of EXACT_PROGRAM
 EXACT_PROGRAM = 2
+LOUDER = 3.0  # the game's loudest moments measured 18 dB below full, which is too quiet next to other videos
 DELAY = 15  # seconds the video is behind the game, until someone measures it
 MAX_DELAY = 120
 START_SECONDS, CHECK_SECONDS, RETRY_SECONDS = 60, 2, 30
@@ -78,11 +79,11 @@ def graphics_card_encodes():
 
 
 def source(name, kind, settings, sound=False):
-    return {'name': name, 'id': kind, 'versioned_id': kind, 'settings': settings, 'enabled': kind != 'game_capture', 'muted': False, 'volume': 1.0, 'mixers': 255 if sound else 0, 'filters': []}
+    return {'name': name, 'id': kind, 'versioned_id': kind, 'settings': settings, 'enabled': True, 'muted': sound, 'volume': LOUDER if sound else 1.0, 'mixers': 255 if sound else 0, 'filters': []}
 
 
 def scene(web):
-    """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen."""
+    """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone."""
     pages = {'scoreboard': f'{web}/live', 'popups': f'{web}/live/overlay'}
 
     def page(url):
@@ -93,7 +94,7 @@ def scene(web):
         source('Game', 'game_capture', {'capture_mode': 'window', 'window': GAME, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False}),
         source('Pop-ups', 'browser_source', page(pages['popups'])),
         source('Game sound', 'wasapi_process_output_capture', {'window': GAME, 'priority': EXACT_PROGRAM}, sound=True)]
-    items = [{'name': s['name'], 'id': n, 'visible': True, 'locked': True, 'pos': {'x': 0.0, 'y': 0.0}, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
+    items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': 0.0, 'y': 0.0}, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
               'bounds_type': 2, 'bounds_align': 0, 'bounds': {'x': 1440.0 if s['name'] == 'Game' else 1920.0, 'y': 1080.0}} for n, s in enumerate(sources, 1)]
     sources.append({'name': 'Match', 'id': 'scene', 'versioned_id': 'scene', 'settings': {'id_counter': len(items), 'custom_size': False, 'items': items}, 'enabled': True, 'mixers': 0, 'filters': []})
     script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': GAME, **pages}}
