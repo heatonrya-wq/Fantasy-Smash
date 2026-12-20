@@ -33,7 +33,9 @@ def node(script, *arguments):
 class MeleeAdapter(GameAdapter):
     game_id = 'melee'
 
-    def __init__(self, dolphin, disc, port=51443, speed=1, graphics=True, worker=0, window=False, fullscreen=False, frame=None):
+    def __init__(self, dolphin, disc, port=51443, speed=1, graphics=True, worker=0, window=False, fullscreen=False, frame=None, live=False):
+        """With live, the program that reads the scores starts with the emulator. It takes seconds to load, and the first knockout won't wait."""
+        self.live = live
         self.dolphin, self.disc = Path(dolphin).resolve(), Path(disc).resolve()
         self.options = {'port': port + worker, 'worker': worker, 'speed': speed, 'graphics': graphics, 'window': window, 'fullscreen': fullscreen, 'frame': frame}
         self.session = self.follower = None
@@ -50,6 +52,8 @@ class MeleeAdapter(GameAdapter):
     def setup_match(self, settings, folder):
         match = Match.from_dict(settings)
         self.close()
+        if self.live:
+            self._start_follower(folder)
         self.session = Session(match, self.dolphin, self.disc, Path(folder), log=lambda message: None, **self.options)
         try:
             self.session.load()
@@ -60,11 +64,15 @@ class MeleeAdapter(GameAdapter):
             self.close()
             raise
 
-    def follow(self, folder):
+    def _start_follower(self, folder):
         # The program ends when its input closes, so it never outlives this one.
         self.follower = subprocess.Popen(['node', '--import', 'tsx', str(HERE / 'live-stats.ts'), str(folder)], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.DEVNULL, text=True, encoding='utf8',
                                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
+
+    def follow(self, folder):
+        if self.follower is None:
+            self._start_follower(folder)
         with self.follower as process:
             for line in process.stdout:
                 yield json.loads(line)

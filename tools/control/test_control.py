@@ -91,7 +91,7 @@ class Hidden(unittest.TestCase):
     def test_nothing_is_drawn_unless_there_is_a_screen(self):
         with mock.patch.object(league, 'MeleeAdapter') as adapter, mock.patch.object(league.Path, 'glob', return_value=iter(['disc', 'disc'])):
             league.emulator(None, None)
-            self.assertEqual(adapter.call_args.kwargs, {'worker': 2, 'graphics': False})
+            self.assertEqual(adapter.call_args.kwargs, {'worker': 2, 'live': True, 'graphics': False})
 
 
 class Timing(unittest.TestCase):
