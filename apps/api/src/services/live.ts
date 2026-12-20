@@ -16,7 +16,7 @@ const STATE: Record<Screen, 'next' | 'between' | 'playing' | 'final'> = { openin
  */
 export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => LiveStats | null = () => null, testSeason: string | null = null) {
   const playing = testSeason ? null : await maybe(db, `select s.id, s.kind from runner_jobs j join sets s on s.id = j.set_id
-    where j.status in ('claimed','running') and s.status in ('locked','live') order by (s.status = 'live') desc, j.claimed_at desc limit 1`);
+    join seasons se on se.id=s.season_id where se.test_now is null and j.status in ('claimed','running') and s.status in ('locked','live') order by (s.status = 'live') desc, j.claimed_at desc limit 1`);
   const show = playing?.kind === 'exhibition' ? null : await showAt(db, now, testSeason);
   const final = playing || show || testSeason ? null : await maybe(db, `select s.id from runner_jobs j join sets s on s.id = j.set_id
     where j.status = 'complete' and s.status = 'complete' and s.kind = 'exhibition' and s.completed_at > $1 order by s.completed_at desc limit 1`, [new Date(now.getTime() - FINAL_SECONDS * 1000)]);
@@ -53,7 +53,7 @@ export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => Liv
     home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
     game: { number: s.status === 'complete' ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
     games: games.map(g => ({ number: g.number, stage: g.stage, winner: g.home_won ? 'home' : 'away' })),
-    stats: testSeason || next ? null : statsOf(s.id),
+    stats: next ? null : statsOf(s.id),
   };
 }
 

@@ -281,5 +281,69 @@ class Streaming(unittest.TestCase):
         self.assertEqual(sorted(s['id'] for s in stream.scene(None)['sources']), ['game_capture', 'scene', 'wasapi_process_output_capture'])
 
 
+class Rehearsals(unittest.TestCase):
+    def test_youtube_requires_an_explicit_rehearsal_choice(self):
+        form = {'testSeason': 'test', 'screen': 'tv', 'stream': True}
+        with mock.patch.object(server, 'refuse_if_busy'), mock.patch.object(server.connection, 'load', return_value={'web': 'x'}), \
+                mock.patch.object(server, 'test_seasons', return_value=[{'id': 'test'}]), mock.patch.object(server.jobs, 'start_league') as start, \
+                mock.patch.object(server.stream, 'view', return_value={'installed': True, 'key': True, 'video': 'v'}):
+            with self.assertRaises(server.Refused):
+                server.start_league(form)
+            with self.assertRaises(server.Refused):
+                server.start_league({**form, 'stream': False, 'testSeason': 'real'})
+            start.assert_not_called()
+            server.start_league({**form, 'stream': False})
+            start.assert_called_once_with('tv', None, False, False, test_season='test')
+            server.start_league({**form, 'testYouTube': True})
+            start.assert_called_with('tv', None, True, False, test_season='test')
+
+    def test_tv_and_obs_use_only_the_private_read_ticket(self):
+        web = {'site': 'https://web.example', 'ticket': 'read-only'}
+        sources = {s['name']: s for s in stream.scene(web)['sources']}
+        self.assertEqual(sources['Scoreboard']['settings']['url'], 'https://web.example/live?tv&rehearsal#show=read-only')
+        self.assertEqual(sources['Pop-ups']['settings']['url'], 'https://web.example/live/overlay?rehearsal#show=read-only')
+        self.assertEqual(stream.page_url(web, '/live/overlay?key'), 'https://web.example/live/overlay?key&rehearsal#show=read-only')
+
+    def test_clock_and_skip_are_private_and_do_not_wait_for_the_calendar(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(server.rehearsal, 'NEXT', server.Path(folder) / 'next'), \
+                mock.patch.object(server.service.Api, 'post') as post:
+            post.return_value = {'ticket': 'private'}
+            api = league.Rehearsal({'api': 'https://api.example', 'token': 'pc'}, 'test')
+            broadcast = mock.Mock()
+            runner = league.LeagueRunner(api, mock.Mock(), folder, mock.Mock(), broadcast)
+            post.return_value = {'kind': 'idle', 'onAir': True, 'label': 'opening'}
+            with mock.patch.object(runner, 'stopping', return_value=False):
+                self.assertFalse(runner.play_next())
+            broadcast.start.assert_called_once()
+            with mock.patch.object(server.jobs, 'league', return_value={'state':'playing', 'testSeason':'test'}):
+                with self.assertRaises(server.Refused):
+                    server.next_segment({})
+            with mock.patch.object(server.jobs, 'league', return_value={'state':'waiting','testSeason':'test','cue':api.cue}):
+                server.next_segment({})
+            api.post('/runner/jobs/claim')
+            self.assertEqual(post.call_args.args[0], '/runner/rehearsal/step')
+            self.assertTrue(post.call_args.args[1]['skip'])
+            api.post('/runner/jobs/claim')
+            self.assertFalse(post.call_args.args[1]['skip'])
+            api.post('/runner/video', {'videoId':'test'})
+            self.assertEqual(post.call_args.args[0], '/runner/rehearsal/video')
+            with mock.patch.object(league.time, 'sleep', side_effect=AssertionError('calendar wait')):
+                self.assertTrue(runner.before_game(Timing().job('2099-01-01T00:00:00Z'), 1))
+                self.assertTrue(runner.before_game(Timing().job('2099-01-01T00:00:00Z'), 2))
+
+    def test_recording_includes_the_entire_show(self):
+        with mock.patch.object(league, 'Stream') as builder:
+            obs = builder.return_value
+            obs.name = None
+            show = league.ShowRecording({'web': 'local'}, mock.Mock(), None, True)
+            show.start()
+            obs.record.assert_called_once_with('Test season rehearsal')
+            show.film({})
+            show.wrap()
+            obs.keep.assert_not_called()
+            show.stop()
+            obs.stop.assert_called_once()
+
+
 if __name__ == '__main__':
     unittest.main()

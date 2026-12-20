@@ -103,7 +103,7 @@ export interface LiveStats {
   fighters: Array<{ id: string; points: number; matchPoints: number; stocks: number; percent: number; breakdown: Record<string, number> }>;
 }
 /** There is a video of the matches, this many seconds behind the game. `since` changes with the video. */
-export interface LiveVideo { delay: number; since: string }
+export interface LiveVideo { delay: number; since: string; id?: string }
 export interface ShowTeam { id: string; name: string; shortName: string; color: string | null }
 export interface ShowMatch { id: string; scheduledAt: string; status: SetStatus; kind: ScheduledSet['kind']; homeGames: number; awayGames: number; home: ShowTeam; away: ShowTeam; winner: 'home' | 'away' | null }
 export interface ShowFighter { id: string; name: string; slug: string; side: 'home' | 'away'; points: number; kos: number; falls: number; team?: string; color?: string | null }
@@ -117,7 +117,7 @@ export interface LiveShow {
   moves?: Array<{ side: 'home' | 'away'; record: string; place: string; change: number; news: string | null }>;
 }
 /** Only for an admin looking at a test season. */
-interface LiveTest { test?: { seasonId: string; now: string } }
+interface LiveTest { test?: { seasonId: string; now: string; rehearsal?: boolean } }
 export type Live = { state: 'none'; video: LiveVideo | null } & LiveTest | LiveTest & {
   show: LiveShow | null;
   video: LiveVideo | null;

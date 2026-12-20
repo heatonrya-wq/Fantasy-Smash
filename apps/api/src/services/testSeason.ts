@@ -1,5 +1,5 @@
-// Test seasons: an admin jumps the season's own clock from one event to the next. Matches get made-up results, so a whole
-// season can be tried in minutes. Nothing here can touch a real season, its clock or the Melee runner.
+// Test seasons: an admin jumps the season's own clock from one event to the next. Ordinary jumps get made-up results, so a whole
+// season can be tried in minutes. A command-center rehearsal uses the same events but stops before each real game.
 
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
@@ -71,12 +71,13 @@ async function playMatch(db: Db, setId: string, now: Date) {
   }
 }
 
-type Part = { at: Date; text: string; act?: (db: Db) => Promise<unknown> };
+type Part = { setId?: string; at: Date; text: string; act?: (db: Db) => Promise<unknown> };
 
 /** The next thing that happens on the stream (show.ts decides what is on): the next screen, the votes closing, or a game starting or ending. */
-async function nextPart(db: Db, seasonId: string, now: Date): Promise<Part | null> {
+async function nextPart(db: Db, seasonId: string, now: Date, rehearsal = false): Promise<Part | null> {
   const playing = await gameOn(db, seasonId), show = await showAt(db, now, seasonId);
   if (playing) {
+    if (rehearsal) return { at: now, setId: playing.setId, text: 'Resume game' };
     const g = await nextGame(db, playing.setId);
     return { at: plus(playing.at, g.seconds), text: `Game ${playing.game} ends`, act: async c => {
       await c.query('update seasons set test_game = null where id = $1', [seasonId]);
@@ -91,11 +92,13 @@ async function nextPart(db: Db, seasonId: string, now: Date): Promise<Part | nul
   const { screen, set, until } = show;
   if (screen === 'opening') return { at: plus(set.scheduled_at, -SHOW.pregame), text: 'Pregame' };
   if (screen === 'postgame') return { at: until!, text: show.night.some(s => !['complete', 'void'].includes(s.status)) ? 'The next pregame' : 'Wrap-up' };
-  if (screen === 'pregame' && set.status !== 'locked') {
+  if (screen === 'pregame' && !['locked','live'].includes(set.status)) {
     const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]), closes = plus(set.scheduled_at, -60 * setting(config, 'gameDayVote.closesMinutesBefore'));
     return { at: closes, text: 'Votes close' };
   }
-  const at = screen === 'break' ? until! : await startsAt(db, set), g = await nextGame(db, set.id);
+  const at = screen === 'break' ? until! : await startsAt(db, set);
+  if (rehearsal) return { at, setId: set.id, text: 'Play game' };
+  const g = await nextGame(db, set.id);
   return { at, text: `Game ${g.number} starts`, act: c => c.query('update seasons set test_game = $2 where id = $1', [seasonId, { setId: set.id, game: g.number, stageId: g.stageId, startedAt: at > now ? at : now }]) };
 }
 
@@ -149,6 +152,45 @@ async function step(pool: pg.Pool, seasonId: string, event: SeasonEvent, play = 
 }
 
 const running = new Set<string>();
+
+/** Skip off-air gaps. On air, progress by elapsed seconds or to just the next cue.
+ * The PC waits for a real replay at a game boundary; no mock game is generated. */
+export async function advanceShow(pool: pg.Pool, seasonId: string, elapsed: number, skip: boolean) {
+  if (running.has(seasonId)) throw new HttpError(409, 'already_jumping');
+  running.add(seasonId);
+  try {
+    const started = Date.now();
+    for (;;) {
+      const s = await testSeason(pool, seasonId), now: Date = s.test_now;
+      if (s.paused_at) throw new HttpError(409, 'season_paused');
+      const show = await showAt(pool, now, seasonId);
+      const part = show?.screen === 'wrapup'
+        ? { at: show.until!, text: 'End of show', setId: undefined }
+        : await nextPart(pool, seasonId, now, true);
+      const event = (await upcoming(pool, seasonId)).find(e => e.kind !== 'match');
+      if (!part && !event) return { finished: true };
+      // An early finish can leave a long gap before the next five-minute pregame.
+      const from = show?.screen === 'pregame' ? Math.max(+now, +plus(show.set.scheduled_at, -SHOW.pregame)) : +now;
+      const limit = !show || skip ? Infinity : from + elapsed * 1000;
+      if (event && (!part || event.at < part.at) && +event.at <= limit) {
+        await step(pool, seasonId, event, false);
+        if (Date.now() - started > 2500) return { label: event.text, seeking: true };
+        elapsed = Math.max(0, (limit - +event.at) / 1000);
+        continue;
+      }
+      if (!part) return { finished: true };
+      const at = new Date(Math.max(+now, Math.min(+part.at, limit)));
+      if (+at !== +now || (part.setId && +at >= +part.at)) {
+        await pool.query('update seasons set test_now=$2 where id=$1 and test_now is not null', [seasonId, at]);
+        await tick(pool, at, () => {}, seasonId);
+      }
+      if (+at >= +part.at && part.setId) return { setId: part.setId, label: part.text, now: at };
+      const next = await showAt(pool, at, seasonId);
+      const label = next?.screen === 'pregame' && next.set.status === 'locked' ? 'Pregame · votes closed' : next?.screen;
+      return { now: at, label: label ?? 'Between shows', onAir: !!next };
+    }
+  } finally { running.delete(seasonId); }
+}
 export type JumpTo = 'next' | 'show' | 'week' | 'playoffs' | 'end';
 
 /**
@@ -163,6 +205,8 @@ export async function jump(pool: pg.Pool, seasonId: string, to: JumpTo, budget =
   const started = Date.now(), happened: Array<{ at: Date; text: string }> = [];
   let last = '', repeats = 0;
   try {
+    if (await maybe(pool, 'select 1 from test_broadcasts where season_id=$1 and expires_at>now()', [seasonId]))
+      throw new HttpError(409, 'rehearsal_active', 'Use the command center while a rehearsal is running');
     if (to === 'show') return await jumpShow(pool, seasonId, budget);
     for (;;) {
       // Nobody can vote in the middle of a long jump, so it doesn't stop for votes that open.

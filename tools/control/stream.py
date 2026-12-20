@@ -111,12 +111,19 @@ def tracks():
     return [f.resolve().as_posix() for f in found]
 
 
+def page_url(web, path):
+    """A rehearsal uses a read-only ticket in the fragment. The guard checks the full URL."""
+    if isinstance(web, dict):
+        return web['site'] + path + ('&' if '?' in path else '?') + 'rehearsal#show=' + web['ticket']
+    return web + path
+
+
 def scene(web):
     """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone.
 
     Without a site there is only the game.
     """
-    pages = {'scoreboard': f'{web}/live?tv', 'popups': f'{web}/live/overlay'} if web else {}
+    pages = {'scoreboard': page_url(web, '/live?tv'), 'popups': page_url(web, '/live/overlay')} if web else {}
 
     def page(url):
         return {'url': url, 'width': 1920, 'height': 1080, 'fps': 60, 'shutdown': False, 'restart_when_active': False, 'reroute_audio': True, 'is_local_file': False, 'webpage_control_level': 0}
