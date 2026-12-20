@@ -42,7 +42,7 @@ test('fighter list and fighter pages match stored points', async () => {
   const p = await page('/fighters');
   const fighters = await q(`select f.id, f.level, c.name, coalesce((select sum(total) from fighter_set_points where fighter_id = f.id), 0) pts,
       (select count(*)::int from fighter_set_points where fighter_id = f.id) sets,
-      (select coalesce(sum(l.kos), 0)::int from game_stat_lines l join match_games g on g.id = l.game_id join sets s on s.id = g.set_id where l.fighter_id = f.id and s.status = 'complete') kos
+      (select coalesce(sum(l.kos), 0)::int from game_stat_lines l join match_games g on g.id = l.game_id join sets s on s.id = g.set_id where l.fighter_id = f.id and s.status = 'complete' and s.kind <> 'exhibition') kos
     from fighters f join characters c on c.id = f.character_id where f.season_id = $1`, [season.id]);
   assert.equal(fighters.length, 26);
   await Promise.all(fighters.map(async f => {
@@ -55,14 +55,14 @@ test('fighter list and fighter pages match stored points', async () => {
   }));
 });
 
-test('set pages show the stored score, stat lines and points, labelled as simulated', async () => {
+test('set pages show the stored score, stat lines and points, labelled when simulated', async () => {
   const sets = await q(`select * from sets where season_id = $1 and status = 'complete' order by (kind = 'playoff') desc, scheduled_at desc limit 12`, [season.id]);
   await Promise.all(sets.map(async s => {
     const p = await page(`/sets/${s.id}`);
     assert.ok(p.text.includes(`${s.away_games_won}–${s.home_games_won}`));
-    assert.ok(p.text.includes('Simulated result'));
     const points = await q('select * from fighter_set_points where set_id = $1', [s.id]);
     const lines = await q('select l.* from game_stat_lines l join match_games g on g.id = l.game_id where g.set_id = $1 order by g.game_number', [s.id]);
+    assert.equal(p.text.includes('Simulated result'), lines.some(l => l.source === 'mock'));
     for (const pt of points) {
       const rows = p.rows.filter(r => r.html.includes(`/fighters/${pt.fighter_id}"`)).map(r => r.cells);
       assert.equal(rows[0]!.at(-1), one(pt.total));
@@ -100,7 +100,7 @@ test('team pages load with their fighters and full schedule', async () => {
   for (const t of await q('select id, name from cpu_teams where season_id = $1', [season.id])) {
     const p = await page(`/teams/${t.id}`);
     assert.equal(p.status, 200);
-    const [{ n }] = await q(`select count(*)::int n from sets where $1 in (home_team_id, away_team_id) and status <> 'void'`, [t.id]);
+    const [{ n }] = await q(`select count(*)::int n from sets where $1 in (home_team_id, away_team_id) and status <> 'void' and kind <> 'exhibition'`, [t.id]);
     assert.equal([...p.html.matchAll(/href="\/sets\//g)].length, n, t.name);
     for (const m of await q(`select c.name from cpu_team_memberships m join fighters f on f.id = m.fighter_id join characters c on c.id = f.character_id where m.cpu_team_id = $1 and m.to_week is null`, [t.id]))
       assert.ok(p.text.includes(m.name));
