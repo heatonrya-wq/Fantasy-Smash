@@ -251,13 +251,13 @@ test('a whole season: the race is called right, and the playoffs can be stepped 
   } finally { await L.close(); }
 });
 
-test('the move to 30 minutes apart keeps every match, its order and anything an admin moved', { timeout: 60_000 }, async () => {
+for (const practised of [false, true]) test(`the move to 30 minutes apart keeps every match, its order and anything an admin moved${practised ? ', after practice matches' : ''}`, { timeout: 60_000 }, async () => {
   const L = await league(), pool = L.db.pool;
   try {
-    const all = () => many(pool, 'select id, week_id, home_team_id h, away_team_id a, scheduled_at t from sets where season_id = $1 order by scheduled_at, id', [L.season.id]);
+    const all = () => many(pool, 'select id, week_id, home_team_id h, away_team_id a, scheduled_at t from sets where season_id = $1 and kind = \'regular\' order by scheduled_at, id', [L.season.id]);
     const wanted = await all();
     // Back to how the database was before this change.
-    await pool.query(`delete from schema_migrations where name = '013_match_night.sql'`);
+    await pool.query(`delete from schema_migrations where name in ('013_match_night.sql', '015_practice_is_not_a_start.sql')`);
     await pool.query('drop table show_stories');
     await pool.query('alter table seasons drop column test_game');
     await pool.query(`update seasons set config = jsonb_set(config, '{slotTimesEt}', '["19:00","19:45","20:30"]')`);
@@ -266,6 +266,7 @@ test('the move to 30 minutes apart keeps every match, its order and anything an 
     assert.deepEqual(slots(old), ['19:00', '19:45', '20:30']);
     const moved = old.find(r => etClock(r.t) === '19:00')!, to = new Date(+moved.t + 90 * MINUTE);
     await L.edit('PATCH', `/sets/${moved.id}`, { scheduledAt: to.toISOString() });
+    if (practised) await pool.query(`insert into sets (season_id, kind, home_team_id, away_team_id, best_of, scheduled_at, status) select season_id, 'exhibition', home_team_id, away_team_id, 3, scheduled_at, 'complete' from sets where id = $1`, [old[0].id]);
     await migrate(pool, () => {});
     const now = await all(), by = new Map(now.map(r => [r.id, r]));
     assert.equal(now.length, wanted.length);
