@@ -75,8 +75,8 @@ def write_safely(path, text):
 class LiveFeed:
     """Sends where the game stands to the site while it is played. It only ever skips ahead or goes quiet: it never holds up a game or fails one."""
 
-    def __init__(self, api, adapter, path, number, folder):
-        self.api, self.path, self.number = api, path, number
+    def __init__(self, api, adapter, path, number, folder, also=lambda number, state: None):
+        self.api, self.path, self.number, self.also = api, path, number, also
         self.changed, self.latest, self.over = threading.Condition(), None, False
         threading.Thread(target=self.read, args=(adapter, folder), daemon=True).start()
         self.sender = threading.Thread(target=self.send, daemon=True)
@@ -86,6 +86,7 @@ class LiveFeed:
         try:
             for state in adapter.follow(folder):
                 self.tell(state)
+                self.also(self.number, state)
         except Exception as error:  # noqa: BLE001 - whatever went wrong, the match goes on
             print(f'Live stats stopped: {type(error).__name__}: {error}', flush=True)
         finally:
@@ -171,6 +172,9 @@ class Runner:
         """Called before each game. Return False to leave it for later."""
         return True
 
+    def watching(self, number, state):
+        """Called with everything known about the game being played, each time something changes."""
+
     def saved_game(self, job_id, number):
         """A game that finished on this PC but may not have been sent, because the runner or the PC died first."""
         try:
@@ -185,7 +189,7 @@ class Runner:
     def play(self, settings, folder, path, number):
         """Play one game and return its recording, safely on disk."""
         self.adapter.setup_match(settings, folder)
-        LiveFeed(self.api, self.adapter, path, number, folder)
+        LiveFeed(self.api, self.adapter, path, number, folder, self.watching)
         recording = self.adapter.wait_for_end()
         with recording.open('rb+') as file:
             os.fsync(file.fileno())

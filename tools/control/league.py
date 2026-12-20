@@ -22,6 +22,7 @@ from adapter import GameFailed
 from background import take_turn
 from melee_adapter import MeleeAdapter
 from screen import OFF_SCREEN, Frame, PopUps, Scoreboard, screens
+from highlights import Highlights
 from stream import Stream
 import stream
 
@@ -39,9 +40,9 @@ def stay_awake(screen_too):
     ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | (ES_DISPLAY_REQUIRED if screen_too else 0))
 
 
-def emulator(screen, scoreboard, stream=None):
+def emulator(screen, scoreboard, broadcast=None):
     """On a screen the game has a window and sound. Hidden, it can't draw at all: it freezes on a desktop nobody can see."""
-    shown = {'window': True, 'frame': Frame(screen, scoreboard, *((stream.show_game, stream.attach) if stream else ()))} if screen else {'graphics': False}
+    shown = {'window': True, 'frame': Frame(screen, scoreboard, *((broadcast.show_game, broadcast.stream.attach) if broadcast else ()))} if screen else {'graphics': False}
     return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2, live=True, **shown)
 
 
@@ -59,15 +60,23 @@ class Broadcast:
     def __init__(self, link, api, kept=None, record=False):
         """kept is what the stream needs. Without it nothing goes to YouTube."""
         self.api, self.kept, self.record, self.told = api, kept, record, False
-        self.stream = Stream(link['web'], kept and kept['key'])
+        self.stream = Stream(link['web'], kept and kept['key'], clips=bool(kept))  # a video already has every knockout in it
+        self.highlights = Highlights(self.stream) if kept else None
 
     def film(self, match):
         """Save a video of this match, if videos are on."""
         if self.record and self.stream.ready():
             self.stream.record(' vs '.join(' + '.join(name.replace('-', ' ').title() for name in match[side]) for side in ('home', 'away')))
 
+    def show_game(self, on):
+        if self.highlights and not on:
+            self.highlights.flush()  # while the last knockout is still in the picture
+        self.stream.show_game(on)
+
     def wrap(self):
         """The match is over. Its result is in the video too."""
+        if self.highlights:
+            self.highlights.show()
         if self.record:
             threading.Timer(TAIL_SECONDS, self.stream.keep).start()
 
@@ -153,9 +162,18 @@ class LeagueRunner(service.Runner):
             time.sleep(max(0, self.recorded + GAME_BREAK_SECONDS - time.time()))
         if self.broadcast:
             self.broadcast.film(match)
+        if self.broadcast and self.broadcast.highlights:
+            self.broadcast.highlights.begin(number)
         self.between = False
         self.save(state='playing', match=match, since=time.time())
         return True
+
+    def watching(self, number, state):
+        if self.broadcast and self.broadcast.highlights:
+            try:
+                self.broadcast.highlights.watch(number, state)
+            except Exception as error:  # noqa: BLE001 - the live scores come from the same place and must go on
+                print(f'No clip: {type(error).__name__}: {error}')
 
     def after_game(self, job, score):
         self.recorded = time.time()
@@ -215,7 +233,7 @@ def main():
         if status.get('stream') or status.get('record'):
             broadcast = Broadcast(link, api, stream.load() if status.get('stream') else None, bool(status.get('record')))
             threading.Thread(target=watch_stream, args=(broadcast.stream, save), daemon=True).start()
-        adapter = emulator(screen, scoreboard, broadcast.stream if broadcast else None)
+        adapter = emulator(screen, scoreboard, broadcast)
         adapter.launch()
         runner = LeagueRunner(api, adapter, jobs.FOLDER / 'league', save, broadcast, lambda: connection.show_on(link))
         runner.post('/runner/practice/drop')  # left over from a practice match that was stopped

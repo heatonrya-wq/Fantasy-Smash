@@ -577,3 +577,11 @@ Ryan approved the plan, the storyline list and a mostly straight tone with some 
 - **Looked at:** every screen at 1920 x 1080, and the pregame and wrap-up at phone size.
 - **Real OBS recording:** the music faded out within a second of a game coming up, was fully silent through it, and came back after. OBS refused to go on with a sound file from outside the folder. There was no real game in this recording.
 - **Not checked:** a real match night with real Melee games (1.19), and the website's page tests, which need a seeded database.
+
+## Knockout clips (1.18), December 20, 2026, waiting for a check with a real match
+
+- **Built:** `tools/control/highlights.py` picks the moments from the live stats, and the private OBS saves and plays them.
+- **Checked in real OBS without a game:** a page with a running clock stood in for the match. Each clip held its knockout, was cut to the game's part of the picture, and left the scoreboard running beside it. Eight clips in a row played in order with the music silent. Clips were deleted afterwards, and the saved video was left alone.
+- **Two faults found that way and fixed:** OBS can't jump to the middle of a clip, and a clip sometimes never appeared when the file was changed while the player was being hidden.
+- **Tests:** control 25, runner 35.
+- **Not checked:** a real match, so whether the right knockouts are in the clips, and the game's speed while they are saved.

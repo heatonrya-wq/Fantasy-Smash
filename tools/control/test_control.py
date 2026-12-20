@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 import connection
+import highlights
 import league
 import screen
 import server
@@ -137,6 +138,92 @@ class Timing(unittest.TestCase):
             self.assertIn('/fail', runner.post.call_args.args[0])
             self.assertTrue(runner.stop.is_set())
 
+
+
+class Clips(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.clock = [1000.0]
+        for patch in (mock.patch.object(stream, 'FOLDER', league.Path(folder.name) / 'stream'), mock.patch.object(stream, 'RECORDINGS', league.Path(folder.name) / 'videos'),
+                      mock.patch.object(highlights.threading, 'Timer'), mock.patch.object(highlights.time, 'monotonic', side_effect=lambda: self.clock[0])):
+            patch.start()
+            self.addCleanup(patch.stop)
+        stream.RECORDINGS.mkdir(parents=True)
+
+    @staticmethod
+    def ko(**changes):
+        return {'killer': 1, 'teamKill': False, 'percent': 120, 'spike': False, 'itemKo': False, 'blastZone': 'side', **changes}
+
+    def test_the_best_three_are_shown_in_order(self):
+        sending, number = mock.Mock(), iter(range(1, 20))
+        sending.save_clip.side_effect = lambda: next(number)
+        found, events = highlights.Highlights(sending), []
+
+        def happen(wait=10, **changes):
+            if wait > highlights.AFTER_SECONDS:  # the timer runs out
+                self.clock[0] += highlights.AFTER_SECONDS
+                found.flush()
+            self.clock[0] += wait
+            events.append(self.ko(**changes))
+            found.watch(1, {'done': False, 'events': events})
+        found.begin(1)
+        happen()                                  # 1: plain
+        happen(spike=True)                        # 2
+        happen(killer=None)                       # a self-destruct
+        happen(teamKill=True)                     # a partner
+        happen(itemKo=True)                       # 3
+        happen()                                  # 4, two at once
+        happen(wait=1)
+        happen()                                  # 5, which wins the game
+        found.watch(1, {'done': True, 'events': events})
+        self.assertEqual(sending.save_clip.call_count, 5)
+        self.assertEqual([clip['number'] for clip in found.best()], [2, 4, 5])
+        found.watch(1, {'done': True, 'events': events})  # the same news again
+        self.assertEqual(sending.save_clip.call_count, 5)
+        found.begin(2)
+        found.watch(2, {'done': False, 'events': [self.ko(spike=True)]})
+        found.flush()
+        found.begin(2)  # game 2 failed and is played again
+        self.assertEqual([clip['game'] for clip in found.clips], [1] * 5)
+        self.assertEqual(sending.clear_clips.call_count, 1)
+        found.begin(1)
+        self.assertEqual([found.best(), sending.clear_clips.call_count], [[], 2])
+
+    def test_clips_fit_in_memory(self):
+        self.assertLess(highlights.MOST_SECONDS + 1, stream.CLIP_MEMORY_SECONDS - 4.2)  # the shortest OBS makes, with the knockout in it
+
+    def test_clips_stay_apart_from_videos_and_are_deleted(self):
+        videos, sending = stream.RECORDINGS, stream.Stream('https://web.example', 'key', clips=True)
+        mine, clip = videos / '2026-12-19 19-00-00.mp4', videos / f'{stream.CLIP} 2026-12-19 19-00-00.mp4'
+        mine.touch()
+        clip.touch()
+        self.assertEqual(sending._videos(), {mine})
+        self.assertEqual([sending.save_clip(), sending.save_clip()], [1, 2])
+        stream.jobs.write_json(stream.FOLDER / 'status.json', {'clips': f'2 {clip.as_posix()}\n3 {mine.as_posix()}\n4 {(videos / "gone.mp4").as_posix()}'})
+        sending.play_clips([1, 2])
+        want = stream.jobs.read_json(stream.FOLDER / 'want.json')
+        self.assertEqual([want['play'], want['list']], [1, [{'path': (stream.clip_folder() / '2.mp4').as_posix()}]])  # the first was never saved
+        sending.clear_clips()
+        self.assertEqual([list(videos.iterdir()), list(stream.clip_folder().iterdir())], [[mine], []])
+        sending.play_clips([2])
+        self.assertEqual(stream.jobs.read_json(stream.FOLDER / 'want.json')['play'], 1)  # nothing to show, so nothing is asked
+
+    def test_only_a_stream_has_clips(self):
+        self.assertIsNone(league.Broadcast({'web': 'https://web.example'}, mock.Mock(), None, True).highlights)
+        self.assertNotIn('Clip', [s['name'] for s in stream.scene('https://web.example')['sources']])
+        made = {s['name']: s for s in stream.scene('https://web.example', True, 1280)['sources']}
+        item = next(i for i in made['Match']['settings']['items'] if i['name'] == 'Clip')
+        self.assertEqual([item['pos']['x'], item['crop_right'], made['Clip']['muted'], made['Clip']['settings']['local_file']], [stream.AWAY, 320, True, ''])
+
+    def test_the_last_knockout_is_saved_before_the_game_leaves(self):
+        order, sending = [], league.Broadcast({'web': 'https://web.example'}, mock.Mock(), {'key': 'k', 'video': 'v'})
+        sending.highlights, sending.stream = mock.Mock(), mock.Mock()
+        sending.highlights.flush.side_effect = lambda: order.append('clip')
+        sending.stream.show_game.side_effect = lambda on: order.append(on)
+        sending.show_game(True)
+        sending.show_game(False)
+        self.assertEqual(order, [True, 'clip', False])
 
 
 class Streaming(unittest.TestCase):

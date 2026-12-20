@@ -1,4 +1,4 @@
-"""Send matches to YouTube, save them as videos, or both, with a private copy of OBS that can see only the game window, its sound, two of the site's pages and one folder of music.
+"""Send matches to YouTube, save them as videos, or both, with a private copy of OBS that can see only the game window, its sound, two of the site's pages, one folder of music and its own clips of the match.
 
 OBS gets its whole setup from here each time it starts, so nothing added by hand lasts. stream_guard.lua runs inside OBS, carries out
 requests and stops the stream if anything else could be shown. The stream key is kept encrypted for this Windows account.
@@ -28,6 +28,8 @@ SECRETS = jobs.FOLDER / 'stream.bin'
 MUSIC = jobs.FOLDER / 'music'  # plays between games. Any files put here are used
 MUSIC_KINDS = {'.mp3', '.m4a', '.ogg', '.opus', '.flac', '.wav'}
 MUSIC_VOLUME = 0.6
+CLIP = 'FantasySmashClip'  # how OBS names a clip, which tells it from a video
+CLIP_MEMORY_SECONDS = 11  # the longest clip. OBS can only cut where the video has a whole picture, every 4 seconds, so the shortest is about 7
 GUARD = jobs.ROOT / 'tools' / 'control' / 'stream_guard.lua'
 NAME = 'FantasySmash'
 RECORDINGS = Path(shell.SHGetKnownFolderPath(shellcon.FOLDERID_Videos)) / 'Fantasy Smash'
@@ -111,10 +113,14 @@ def tracks():
     return [f.resolve().as_posix() for f in found]
 
 
-def scene(web):
+def clip_folder():
+    return FOLDER / 'clips'
+
+
+def scene(web, clips=False, width=1920):
     """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone.
 
-    Without a site there is only the game.
+    Without a site there is only the game. Clips of the match play over the game's empty space, cut down to the game itself. width is that of the finished video.
     """
     pages = {'scoreboard': f'{web}/live?tv', 'popups': f'{web}/live/overlay'} if web else {}
 
@@ -126,18 +132,20 @@ def scene(web):
         source('Game', 'game_capture', {'capture_mode': 'window', 'window': GAME, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False, 'hook_rate': FASTEST}),
         *([source('Pop-ups', 'browser_source', page(pages['popups']))] if web else []),
         source('Game sound', 'wasapi_process_output_capture', {'window': GAME, 'priority': EXACT_PROGRAM}, sound=True)]
+    if clips:  # the guard chooses the file, and brings it into the picture only while it plays
+        sources.insert(2, {**source('Clip', 'ffmpeg_source', {'is_local_file': True, 'local_file': '', 'looping': False, 'restart_on_activate': False, 'close_when_inactive': False, 'clear_on_media_end': True}, sound=True), 'volume': 1.0})
     music = tracks() if web else []
     if music:  # the guard fades it in and out, and goes on to the next track
         sources.append({**source('Music', 'ffmpeg_source', {'is_local_file': True, 'local_file': music[0], 'looping': len(music) == 1, 'restart_on_activate': False, 'close_when_inactive': False}), 'volume': 0.0, 'mixers': 255})
-    items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': AWAY if s['name'] == 'Game' else 0.0, 'y': 0.0}, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
-              'bounds_type': 2, 'bounds_align': 0, 'bounds': {'x': 1440.0 if s['name'] == 'Game' else 1920.0, 'y': 1080.0}} for n, s in enumerate(sources, 1)]
+    items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': AWAY if s['name'] in ('Game', 'Clip') else 0.0, 'y': 0.0}, 'crop_right': width // 4 if s['name'] == 'Clip' else 0, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
+              'bounds_type': 2, 'bounds_align': 0, 'bounds': {'x': 1440.0 if s['name'] in ('Game', 'Clip') else 1920.0, 'y': 1080.0}} for n, s in enumerate(sources, 1)]
     sources.append({'name': 'Match', 'id': 'scene', 'versioned_id': 'scene', 'settings': {'id_counter': len(items), 'custom_size': False, 'items': items}, 'enabled': True, 'mixers': 0, 'filters': []})
-    script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': GAME, 'music': [{'path': path} for path in music], 'music_volume': MUSIC_VOLUME, **pages}}
+    script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': GAME, 'music': [{'path': path} for path in music], 'music_volume': MUSIC_VOLUME, 'clips': clip_folder().as_posix() if clips else '', **pages}}
     return {'name': NAME, 'current_scene': 'Match', 'current_program_scene': 'Match', 'scene_order': [{'name': 'Match'}], 'sources': sources, 'groups': [], 'transitions': [],
             'modules': {'scripts-tool': [script]}}
 
 
-def prepare(web, key):
+def prepare(web, key, clips=False):
     """Write OBS's whole setup, replacing whatever was there."""
     config = OBS / 'config' / 'obs-studio'
     for attempt in range(25):
@@ -166,9 +174,10 @@ def prepare(web, key):
     (profile / 'basic.ini').write_text(
         f'[General]\nName={NAME}\n[Output]\nMode=Simple\nDynamicBitrate=true\nReconnect=true\nRetryDelay=2\nMaxRetries=60\n'
         f'[SimpleOutput]\nStreamEncoder={encoder}\nUseAdvanced=true\nPreset=superfast\nVBitrate={rate}\nABitrate=160\nFilePath={RECORDINGS.as_posix()}\nRecQuality=Stream\nRecFormat2=hybrid_mp4\n'
+        f'RecRB={str(clips).lower()}\nRecRBTime={CLIP_MEMORY_SECONDS}\nRecRBSize=64\nRecRBPrefix={CLIP}\n'
         f'[Video]\nBaseCX={full}\nBaseCY=1080\nOutputCX={width}\nOutputCY={height}\nFPSType=0\nFPSCommon=60\n[Audio]\nSampleRate=48000\nChannelSetup=Stereo\n')
     (profile / 'service.json').write_text(json.dumps({'type': 'rtmp_custom', 'settings': {'server': 'rtmps://a.rtmps.youtube.com:443/live2', 'key': key or '', 'use_auth': False}}))
-    (scenes / f'{NAME}.json').write_text(json.dumps(scene(web)))
+    (scenes / f'{NAME}.json').write_text(json.dumps(scene(web, clips, width)))
     RECORDINGS.mkdir(parents=True, exist_ok=True)
     return profile / 'service.json'
 
@@ -176,12 +185,12 @@ def prepare(web, key):
 class Stream:
     """OBS while it is needed. A match never depends on it: every problem ends up in `state`, not in an exception."""
 
-    def __init__(self, web, key=None):
-        """Without a key nothing goes to YouTube. Without a site the picture is only the game."""
-        self.web, self.key = web, key
+    def __init__(self, web, key=None, clips=False):
+        """Without a key nothing goes to YouTube. Without a site the picture is only the game. With clips, OBS can save and show the last few seconds."""
+        self.web, self.key, self.clips = web, key, clips
         self.name, self.before, self.filing = None, set(), threading.Lock()
         self.process = self.secret = None
-        self.want = {'stream': False, 'record': False, 'near': False, 'game': False}
+        self.want = {'stream': False, 'record': False, 'near': False, 'game': False, 'clip': 0, 'play': 0, 'list': []}
         self.state, self.error = 'off', None
         self.lock, self.closed = threading.RLock(), threading.Event()
         self.started = self.worked = 0  # when OBS was started, and when it last did what was asked
@@ -216,8 +225,48 @@ class Stream:
             self.keep()  # the last match never finished
         with self.filing:
             if self.name is None:
-                self.name, self.before = name, set(RECORDINGS.glob('*.mp4'))
+                self.name, self.before = name, self._videos()
                 self._ask(record=True)
+
+    @staticmethod
+    def _videos():
+        return {video for video in RECORDINGS.glob('*.mp4') if not video.name.startswith(CLIP)}
+
+    def save_clip(self):
+        """Keep the last few seconds. Returns the clip's number."""
+        with self.lock:
+            self._ask(clip=self.want['clip'] + 1)
+            return self.want['clip']
+
+    def collect_clips(self):
+        """OBS saves clips next to the videos. Move them to where only this program looks. Returns their files by number."""
+        with self.filing:
+            clip_folder().mkdir(parents=True, exist_ok=True)
+            for line in ((jobs.read_json(FOLDER / 'status.json') or {}).get('clips') or '').splitlines():
+                number, _, path = line.partition(' ')
+                saved = Path(path)
+                if saved.parent == RECORDINGS and saved.name.startswith(CLIP) and saved.exists():
+                    try:
+                        shutil.move(saved, clip_folder() / f'{int(number)}.mp4')
+                    except OSError:
+                        pass  # OBS is still closing it
+            return {int(file.stem): file for file in clip_folder().glob('*.mp4')}
+
+    def clear_clips(self):
+        """Delete every clip."""
+        self.collect_clips()
+        for file in [*clip_folder().glob('*.mp4'), *RECORDINGS.glob(f'{CLIP}*.mp4')]:
+            try:
+                file.unlink()
+            except OSError:  # still in use. The next match or the end of the night deletes it
+                pass
+
+    def play_clips(self, wanted):
+        """Play the clips with these numbers over the result."""
+        files = self.collect_clips()
+        found = [{'path': files[number].as_posix()} for number in wanted if number in files]
+        if found:
+            self._ask(play=self.want['play'] + 1, list=found)
 
     def cut(self):
         """The video ends here."""
@@ -234,7 +283,7 @@ class Stream:
             while self._running() and time.monotonic() < deadline and (jobs.read_json(FOLDER / 'status.json') or {}).get('recording', True):
                 time.sleep(0.2)
             name, self.name = re.sub(r'[<>:"/\\|?*]', '', self.name), None
-            for video in set(RECORDINGS.glob('*.mp4')) - self.before:
+            for video in self._videos() - self.before:
                 for _ in range(20):
                     try:
                         video.rename(video.with_stem(f'{video.stem} {name}'))
@@ -258,6 +307,8 @@ class Stream:
         with self.lock:
             self._close()
             self.state = 'off'
+        if self.clips:
+            self.clear_clips()
 
     def _running(self):
         return self.process is not None and self.process.poll() is None
@@ -271,7 +322,8 @@ class Stream:
         with self.lock:
             self._close()
             (FOLDER / 'status.json').unlink(missing_ok=True)
-            self.secret = prepare(self.web, self.key)
+            self.secret = prepare(self.web, self.key, self.clips)
+            self.want['clips'] = self.clips
             self._ask()
             self.process = BackgroundProcess([PROGRAM, '--portable', '--multi', '--minimize-to-tray', '--disable-updater', '--disable-missing-files-check',
                                               '--profile', NAME, '--collection', NAME, '--scene', 'Match'], window=True, folder=PROGRAM.parent)
