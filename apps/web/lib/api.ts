@@ -56,7 +56,11 @@ export const getFighters = (season: string) => need<FighterRow[]>(`/v1/seasons/$
 export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`);
 export const getFighter = (fighter: string) => need<Fighter>(`/v1/fighters/${id(fighter)}`);
 export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
-export const getLive = () => need<Live>('/v1/live');
+export const getLive = async () => {
+  // An admin looking at a test season sees its stream, which they can step through.
+  const test = (await cookies()).get(VIEW_COOKIE)?.value ? await currentSeason() : null;
+  return need<Live>(test?.test_now ? `/v1/live?season=${id(test.id)}` : '/v1/live');
+};
 /** The match a runner is playing or about to start, for links to the live page. Null when there is none or the API can't say, so it never breaks a page. */
 export const getOnNow = cache(async () => {
   const live = await getLive().catch(() => null);

@@ -8,6 +8,7 @@ import { mockGame } from '../sim/mockGame.js';
 import { joinLeague, makePick } from './fantasy.js';
 import { ingestGame } from './matches.js';
 import { jobSettings } from './runner.js';
+import { gameOn, nightOf, plus, SHOW, showAt, startsAt } from './show.js';
 import { setting } from './settings.js';
 import { tick } from './tick.js';
 
@@ -54,12 +55,73 @@ export async function upcoming(db: Db, seasonId: string): Promise<SeasonEvent[]>
   return out.sort((a, b) => +a.at - +b.at || Number(a.kind === 'week_end') - Number(b.kind === 'week_end'));
 }
 
-/** Plays one locked match with made-up games, from the same settings the Melee runner would get. */
-async function playMatch(db: Db, setId: string, now: Date) {
+/** A locked match's next game, from the same settings the Melee runner would get: a stage, and a made-up result to record. */
+async function nextGame(db: Db, setId: string) {
   const job = await jobSettings(db, setId), side = (team: string) => Object.values<any>(job.ports).filter(p => p.team === team).map(p => ({ id: p.fighterId, level: p.effectiveLevel }));
-  for (let n = job.set.gamesPlayed.length + 1, done = false; !done; n++) {
-    const stages = job.stagePoolByGame[n], stageId = stages[Math.floor(Math.random() * stages.length)], g = mockGame(side('home'), side('away'), Math.random, { stocks: job.rules.stocks });
-    done = (await ingestGame(db, setId, { gameNumber: n, stageId, durationFrames: g.durationFrames, endReason: 'stocks', lines: g.lines, events: g.events, source: 'mock' }, now)).setComplete;
+  const gameNumber = job.set.gamesPlayed.length + 1, stages = job.stagePoolByGame[gameNumber]!, g = mockGame(side('home'), side('away'), Math.random, { stocks: job.rules.stocks });
+  const result = (stageId: string) => ({ gameNumber, stageId, durationFrames: g.durationFrames, endReason: 'stocks' as const, lines: g.lines, events: g.events, source: 'mock' as const });
+  return { number: gameNumber, stageId: stages[Math.floor(Math.random() * stages.length)] as string, seconds: Math.round(g.durationFrames / 60), result };
+}
+
+/** Plays the rest of a locked match at once. */
+async function playMatch(db: Db, setId: string, now: Date) {
+  for (;;) {
+    const g = await nextGame(db, setId);
+    if ((await ingestGame(db, setId, g.result(g.stageId), now)).setComplete) return;
+  }
+}
+
+type Part = { at: Date; text: string; act?: (db: Db) => Promise<unknown> };
+
+/** The next thing that happens on the stream (show.ts decides what is on): the next screen, the votes closing, or a game starting or ending. */
+async function nextPart(db: Db, seasonId: string, now: Date): Promise<Part | null> {
+  const playing = await gameOn(db, seasonId), show = await showAt(db, now, seasonId);
+  if (playing) {
+    const g = await nextGame(db, playing.setId);
+    return { at: plus(playing.at, g.seconds), text: `Game ${playing.game} ends`, act: async c => {
+      await c.query('update seasons set test_game = null where id = $1', [seasonId]);
+      await ingestGame(c, playing.setId, g.result(playing.stageId as string), plus(playing.at, g.seconds));
+    } };
+  }
+  if (!show || show.screen === 'wrapup') {
+    const from = show?.until ?? now, first = (await nightOf(db, from, seasonId))[0];
+    if (!first || show && first.id === show.night[0].id) return null;
+    return { at: new Date(Math.max(+from, +plus(first.scheduled_at, -SHOW.opening))), text: 'The stream opens' };
+  }
+  const { screen, set, until } = show;
+  if (screen === 'opening') return { at: plus(set.scheduled_at, -SHOW.pregame), text: 'Pregame' };
+  if (screen === 'postgame') return { at: until!, text: show.night.some(s => !['complete', 'void'].includes(s.status)) ? 'The next pregame' : 'Wrap-up' };
+  if (screen === 'pregame' && set.status !== 'locked') {
+    const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]), closes = plus(set.scheduled_at, -60 * setting(config, 'gameDayVote.closesMinutesBefore'));
+    return { at: closes, text: 'Votes close' };
+  }
+  const at = screen === 'break' ? until! : await startsAt(db, set), g = await nextGame(db, set.id);
+  return { at, text: `Game ${g.number} starts`, act: c => c.query('update seasons set test_game = $2 where id = $1', [seasonId, { setId: set.id, game: g.number, stageId: g.stageId, startedAt: at > now ? at : now }]) };
+}
+
+/** Moves to the next part of the stream. Anything else the season has to do first happens on the way, such as votes opening. */
+async function jumpShow(pool: pg.Pool, seasonId: string, budget: number) {
+  const started = Date.now(), happened: Array<{ at: Date; text: string }> = [];
+  for (let last = '', repeats = 0; ;) {
+    const { test_now: now } = await testSeason(pool, seasonId), part = await nextPart(pool, seasonId, now);
+    const event = (await upcoming(pool, seasonId)).find(e => e.kind !== 'match');
+    if (!part && !event) return { done: true, happened };
+    if (event && (!part || event.at < part.at)) {
+      const key = `${+event.at} ${event.text}`;
+      repeats = key === last ? repeats + 1 : 0;
+      if (repeats > 2) throw new HttpError(500, 'event_is_stuck', event.text);
+      last = key;
+      await step(pool, seasonId, event, false);
+      happened.push({ at: event.at, text: event.text });
+      if (Date.now() - started > budget) return { done: false, happened };
+      continue;
+    }
+    const at = part!.at > now ? part!.at : now;
+    await pool.query('update seasons set test_now = $2 where id = $1', [seasonId, at]);
+    await tick(pool, at, () => {}, seasonId);
+    if (part!.act) await tx(pool, c => part!.act!(c));
+    happened.push({ at, text: part!.text });
+    return { done: true, happened };
   }
 }
 
@@ -73,32 +135,35 @@ export async function testOwnersPick(pool: pg.Pool, seasonId: string, now: Date)
   }
 }
 
-async function step(pool: pg.Pool, seasonId: string, event: SeasonEvent) {
+/** `play` is off while stepping through a show, which plays matches game by game. */
+async function step(pool: pg.Pool, seasonId: string, event: SeasonEvent, play = true) {
   const now = event.at;
   await pool.query('update seasons set test_now = $2 where id = $1', [seasonId, now]);
   const run = () => tick(pool, now, () => {}, seasonId);
   await run();
-  const due = await many(pool, `select id from sets where season_id = $1 and status in ('locked','live') and scheduled_at <= $2 order by scheduled_at`, [seasonId, now]);
+  if (play) await pool.query('update seasons set test_game = null where id = $1', [seasonId]);
+  const due = play ? await many(pool, `select id from sets where season_id = $1 and status in ('locked','live') and scheduled_at <= $2 order by scheduled_at`, [seasonId, now]) : [];
   for (const m of due) await tx(pool, c => playMatch(c, m.id, now));
   if (due.length) await run(); // settle predictions and, if that was the last match of a week that is over, finish the week
   await testOwnersPick(pool, seasonId, now);
 }
 
 const running = new Set<string>();
-export type JumpTo = 'next' | 'week' | 'playoffs' | 'end';
+export type JumpTo = 'next' | 'show' | 'week' | 'playoffs' | 'end';
 
 /**
- * Jumps to the next event, or on through the events to the end of the week, the playoffs or the end of the season. Long jumps
+ * Jumps to the next event, to the next part of the stream ('show'), or on through the events to the end of the week, the playoffs or the end of the season. Long jumps
  * stop after `budget` milliseconds with `done: false`, and the caller asks again.
  */
 export async function jump(pool: pg.Pool, seasonId: string, to: JumpTo, budget = 4000) {
-  if (!['next', 'week', 'playoffs', 'end'].includes(to)) throw new HttpError(400, 'bad_jump');
+  if (!['next', 'show', 'week', 'playoffs', 'end'].includes(to)) throw new HttpError(400, 'bad_jump');
   if ((await testSeason(pool, seasonId)).paused_at) throw new HttpError(409, 'season_paused');
   if (running.has(seasonId)) throw new HttpError(409, 'already_jumping');
   running.add(seasonId);
   const started = Date.now(), happened: Array<{ at: Date; text: string }> = [];
   let last = '', repeats = 0;
   try {
+    if (to === 'show') return await jumpShow(pool, seasonId, budget);
     for (;;) {
       // Nobody can vote in the middle of a long jump, so it doesn't stop for votes that open.
       const event = (await upcoming(pool, seasonId)).find(e => to === 'next' || !['votes_open', 'weekly_votes_open'].includes(e.kind));

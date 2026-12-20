@@ -1,10 +1,11 @@
-"""Send matches to YouTube with a private copy of OBS that can see only the game window, its sound and two of the site's pages.
+"""Send matches to YouTube with a private copy of OBS that can see only the game window, its sound, two of the site's pages and one folder of music.
 
 OBS gets its whole setup from here each time it starts, so nothing added by hand lasts. stream_guard.lua runs inside OBS, carries out
 requests and stops the stream if anything else could be shown. The stream key is kept encrypted for this Windows account.
 """
 
 import json
+import random
 import re
 import shutil
 import subprocess
@@ -22,6 +23,9 @@ OBS = jobs.ROOT / '.runner-local' / 'obs' / 'app'
 PROGRAM = OBS / 'bin' / '64bit' / 'obs64.exe'
 FOLDER = jobs.FOLDER / 'stream'
 SECRETS = jobs.FOLDER / 'stream.bin'
+MUSIC = jobs.FOLDER / 'music'  # plays between games. Any files put here are used
+MUSIC_KINDS = {'.mp3', '.m4a', '.ogg', '.opus', '.flac', '.wav'}
+MUSIC_VOLUME = 0.35
 GUARD = jobs.ROOT / 'tools' / 'control' / 'stream_guard.lua'
 NAME = 'FantasySmash'
 GAME_PROGRAM = 'Slippi_Dolphin_worker2.exe'  # league.py plays with worker 2. Nothing else on this PC has this name.
@@ -84,6 +88,13 @@ def source(name, kind, settings, sound=False):
     return {'name': name, 'id': kind, 'versioned_id': kind, 'settings': settings, 'enabled': True, 'muted': sound, 'volume': LOUDER if sound else 1.0, 'mixers': 255 if sound else 0, 'filters': []}
 
 
+def tracks():
+    """The music, in a new order each night. None is fine: the show is just quiet."""
+    found = sorted(f for f in MUSIC.glob('*') if f.suffix.lower() in MUSIC_KINDS and f.is_file()) if MUSIC.is_dir() else []
+    random.shuffle(found)
+    return [f.resolve().as_posix() for f in found]
+
+
 def scene(web):
     """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone."""
     pages = {'scoreboard': f'{web}/live?tv', 'popups': f'{web}/live/overlay'}
@@ -96,10 +107,13 @@ def scene(web):
         source('Game', 'game_capture', {'capture_mode': 'window', 'window': GAME, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False, 'hook_rate': FASTEST}),
         source('Pop-ups', 'browser_source', page(pages['popups'])),
         source('Game sound', 'wasapi_process_output_capture', {'window': GAME, 'priority': EXACT_PROGRAM}, sound=True)]
+    music = tracks()
+    if music:  # the guard fades it in and out, and goes on to the next track
+        sources.append({**source('Music', 'ffmpeg_source', {'is_local_file': True, 'local_file': music[0], 'looping': len(music) == 1, 'restart_on_activate': False, 'close_when_inactive': False}), 'volume': 0.0, 'mixers': 255})
     items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': AWAY if s['name'] == 'Game' else 0.0, 'y': 0.0}, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
               'bounds_type': 2, 'bounds_align': 0, 'bounds': {'x': 1440.0 if s['name'] == 'Game' else 1920.0, 'y': 1080.0}} for n, s in enumerate(sources, 1)]
     sources.append({'name': 'Match', 'id': 'scene', 'versioned_id': 'scene', 'settings': {'id_counter': len(items), 'custom_size': False, 'items': items}, 'enabled': True, 'mixers': 0, 'filters': []})
-    script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': GAME, **pages}}
+    script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': GAME, 'music': [{'path': path} for path in music], 'music_volume': MUSIC_VOLUME, **pages}}
     return {'name': NAME, 'current_scene': 'Match', 'current_program_scene': 'Match', 'scene_order': [{'name': 'Match'}], 'sources': sources, 'groups': [], 'transitions': [],
             'modules': {'scripts-tool': [script]}}
 

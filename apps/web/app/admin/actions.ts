@@ -6,7 +6,7 @@ import type { EditorRules } from '../../lib/types';
 
 // The API checks that the caller is an admin and that Melee can run the result. These pass the change on and say what happened.
 export interface Result { ok?: boolean; error?: string; id?: string }
-export type JumpTo = 'next' | 'week' | 'playoffs' | 'end';
+export type JumpTo = 'next' | 'show' | 'week' | 'playoffs' | 'end';
 const id = encodeURIComponent;
 
 const REFUSED: Record<string, string> = {

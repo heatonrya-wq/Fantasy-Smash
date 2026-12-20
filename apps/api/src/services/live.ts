@@ -5,30 +5,32 @@ import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import type { LiveStats } from './liveStats.js';
 import { lockSettings, rulesetFor } from './matches.js';
 import { jobSettings } from './runner.js';
+import { details, gameOn, showAt, SHOWN, type Screen } from './show.js';
 
-const FINAL_SECONDS = 180; // how long a finished match stays up
+const FINAL_SECONDS = 180; // how long a finished practice match stays up
+const STATE: Record<Screen, 'next' | 'between' | 'playing' | 'final'> = { opening: 'next', pregame: 'next', break: 'between', game: 'playing', postgame: 'final', wrapup: 'final' };
 
-// Test and paused seasons are never on screen. Reading the row as JSON also works before those columns exist.
-const SHOWN = `to_jsonb(se)->>'test_now' is null and to_jsonb(se)->>'paused_at' is null`;
-
-/** The match being played, else the one that just ended, else the next one. */
-export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => LiveStats | null = () => null) {
-  const playing = await maybe(db, `select s.id, j.id job_id from runner_jobs j join sets s on s.id = j.set_id
+/**
+ * What is on screen. On a match night the show decides (show.ts); otherwise it is a practice match, or the next match to come.
+ * `testSeason` shows a test season instead, at that season's own time.
+ */
+export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => LiveStats | null = () => null, testSeason: string | null = null) {
+  const playing = testSeason ? null : await maybe(db, `select s.id, s.kind from runner_jobs j join sets s on s.id = j.set_id
     where j.status in ('claimed','running') and s.status in ('locked','live') order by (s.status = 'live') desc, j.claimed_at desc limit 1`);
-  const final = playing ? null : await maybe(db, `select s.id from runner_jobs j join sets s on s.id = j.set_id
-    where j.status = 'complete' and s.status = 'complete' and s.completed_at > $1 order by s.completed_at desc limit 1`, [new Date(now.getTime() - FINAL_SECONDS * 1000)]);
-  const next = playing || final ? null : await maybe(db, `select s.id from sets s join seasons se on se.id = s.season_id
-    where s.status in ('scheduled','voting','locked') and s.kind <> 'exhibition' and s.scheduled_at > $1 and se.phase <> 'setup' and ${SHOWN} order by s.scheduled_at limit 1`, [now]);
-  const found = playing ?? final ?? next;
+  const show = playing?.kind === 'exhibition' ? null : await showAt(db, now, testSeason);
+  const final = playing || show || testSeason ? null : await maybe(db, `select s.id from runner_jobs j join sets s on s.id = j.set_id
+    where j.status = 'complete' and s.status = 'complete' and s.kind = 'exhibition' and s.completed_at > $1 order by s.completed_at desc limit 1`, [new Date(now.getTime() - FINAL_SECONDS * 1000)]);
+  const next = playing || show || final ? null : await maybe(db, `select s.id from sets s join seasons se on se.id = s.season_id
+    where s.status in ('scheduled','voting','locked') and s.kind <> 'exhibition' and s.scheduled_at > $1 and se.phase <> 'setup' and ${testSeason ? 's.season_id = $2' : `$2::uuid is null and ${SHOWN}`} order by s.scheduled_at limit 1`, [now, testSeason]);
+  const found = show ? show.set : playing ?? final ?? next;
   if (!found) return { state: 'none' as const };
 
   const s = await one(db, `select s.*, w.week_number from sets s left join season_weeks w on w.id = s.week_id where s.id = $1`, [found.id]);
   const games = await many(db, `select g.game_number number, st.name stage, (g.winner_team_id = $2) home_won from match_games g join stages st on st.id = g.stage_id
     where g.set_id = $1 order by g.game_number`, [s.id, s.home_team_id]);
-  // The runner says which game and stage it is on. An announcement for a game that is already recorded is out of date.
-  const started = playing && await maybe(db, `select at, data from runner_events where job_id = $1 and type = 'game_started' order by id desc limit 1`, [playing.job_id]);
-  const current = started && started.data.game === games.length + 1 ? started : null;
-  const stage = current?.data.stageId ? await maybe(db, 'select name from stages where id::text = $1', [current.data.stageId]) : null;
+  // The stage stays secret until the game is on.
+  const started = await gameOn(db, testSeason), current = started?.setId === s.id && started?.game === games.length + 1 ? started : null;
+  const stage = current?.stageId ? await maybe(db, 'select name from stages where id::text = $1', [current.stageId]) : null;
   const locked = await maybe(db, 'select home_fighters, away_fighters, fighter_mods, characters, item_ids, item_owners from set_locked_settings where set_id = $1', [s.id]);
 
   const points = await matchPoints(db, s);
@@ -44,13 +46,14 @@ export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => Liv
   };
   const homeWon = s.winner_team_id === s.home_team_id;
   return {
-    onNow: !!playing, // a runner has it, so it is being played or about to start
-    state: final ? 'final' as const : current ? 'playing' as const : next || !games.length ? 'next' as const : 'between' as const,
+    onNow: playing?.id === s.id || !!testSeason && !!current, // a runner has it, so it is being played or about to start
+    state: show ? STATE[show.screen] : final ? 'final' as const : current ? 'playing' as const : next || !games.length ? 'next' as const : 'between' as const,
+    show: show && await details(db, show),
     set: { id: s.id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, scheduledAt: s.scheduled_at },
     home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
-    game: { number: final ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
+    game: { number: s.status === 'complete' ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
     games: games.map(g => ({ number: g.number, stage: g.stage, winner: g.home_won ? 'home' : 'away' })),
-    stats: playing || final ? statsOf(s.id) : null,
+    stats: testSeason || next ? null : statsOf(s.id),
   };
 }
 

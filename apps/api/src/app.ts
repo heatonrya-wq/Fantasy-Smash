@@ -214,7 +214,15 @@ export function buildApp(opts: AppOptions) {
     where f.season_id = $1 order by season_points desc`, [p(req).id]));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));
   app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
-  app.get('/v1/live', async () => ({ ...await live.liveNow(pool, clock(), stats.of), video: await video.about(pool, clock()) }));
+  app.get('/v1/live', async req => {
+    const season = qs(req).season as string | undefined;
+    if (!season) return { ...await live.liveNow(pool, clock(), stats.of), video: await video.about(pool, clock()) };
+    // An admin stepping through a test season's show.
+    await admin(req);
+    const { test_now } = await one(pool, 'select test_now from seasons where id = $1', [season]);
+    if (!test_now) throw new HttpError(409, 'not_a_test_season');
+    return { ...await live.liveNow(pool, test_now, () => null, season), video: null, test: { seasonId: season, now: test_now } };
+  });
   app.get('/v1/live/video', async req => video.watch(pool, await user(req), clock()));
   // Points and knockouts the moment they happen, as server-sent events. Each message is the whole game so far.
   const streams = new Map<() => void, string | null>(); // how to end each one, and who is watching

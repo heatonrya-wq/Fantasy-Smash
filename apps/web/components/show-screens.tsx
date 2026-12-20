@@ -1,0 +1,142 @@
+'use client';
+// What is on between the games of a match night. Each screen fills the part of the picture where the game goes, so the
+// scoreboard next to it stays. The server decides which screen is on (apps/api/src/services/show.ts).
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { CHEMISTRY, etTime } from '../lib/format';
+import type { Live, LiveShow, ShowFighter, ShowMatch, ShowTeam } from '../lib/types';
+import { points as shown } from './live-feed';
+
+type On = Extract<Live, { show: unknown }>;
+type Side = 'home' | 'away';
+const colour = (side: Side) => side === 'home' ? 'red' : 'blue';
+
+/** The time now, every second. In a test season it is that season's own time, which only moves when an admin moves it. */
+export function useClock(test: string | null) {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    if (test) return;
+    const tick = () => setNow(Date.now()), timer = setInterval(tick, 1000);
+    tick();
+    return () => clearInterval(timer);
+  }, [test]);
+  return test ? Date.parse(test) : now;
+}
+
+/** "4:05", or null once it has passed. */
+export function left(until: string | null, now: number | null) {
+  const s = until && now ? Math.ceil((Date.parse(until) - now) / 1000) : 0;
+  return s > 0 ? `${s >= 3600 ? `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}` : Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : null;
+}
+
+const Title = ({ over, children }: { over: ReactNode; children: ReactNode }) => <div className="show-title"><p>{over}</p><h1>{children}</h1></div>;
+const Team = ({ team, won }: { team: ShowTeam; won?: boolean }) => <span className={`show-team${won === false ? ' lost' : ''}`} style={{ '--team': team.color ?? '#fff' } as CSSProperties}>{team.name}</span>;
+
+const Stories = ({ show }: { show: LiveShow }) => show.stories.length ? (
+  <ul className="show-stories">{show.stories.map(s => <li key={s.text}><b>{s.kind}</b><span>{s.text}</span></li>)}</ul>
+) : null;
+
+function Matches({ list }: { list: ShowMatch[] }) {
+  return (
+    <ol className="show-matches">
+      {list.map(m => (
+        <li key={m.id} className={m.status === 'void' ? 'off' : ''}>
+          <time dateTime={m.scheduledAt}>{etTime(m.scheduledAt)}</time>
+          <p><Team team={m.away} won={m.winner ? m.winner === 'away' : undefined} /><i>at</i><Team team={m.home} won={m.winner ? m.winner === 'home' : undefined} /></p>
+          <strong>{m.status === 'complete' ? `${m.awayGames}–${m.homeGames}` : m.status === 'void' ? 'Off' : ''}</strong>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Fighters({ list, team }: { list: ShowFighter[]; team?: (f: ShowFighter) => string }) {
+  return (
+    <ol className="show-fighters">
+      {list.map(f => (
+        <li key={f.id}>
+          <img className={`face ${team ? '' : colour(f.side)}`} style={team ? { '--side': f.color ?? undefined } as CSSProperties : undefined} src={`/faces/${f.slug}.png`} alt="" />
+          <p><b>{f.name}</b>{team && <small>{team(f)}</small>}</p>
+          <span>{f.kos} {f.kos === 1 ? 'KO' : 'KOs'}</span><span>{f.falls} {f.falls === 1 ? 'fall' : 'falls'}</span>
+          <strong>{shown(f.points)}<small> pts</small></strong>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Votes({ live, now }: { live: On; now: number | null }) {
+  const votes = live.show!.votes;
+  if (!votes) return null;
+  if (votes.open.length) {
+    const time = left(votes.closesAt, now);
+    return (
+      <section className="show-votes">
+        <h2>Votes are open{time && <em>{time} left</em>}</h2>
+        {(['home', 'away'] as const).map(side => { const asks = votes.open.filter(v => v.side === side).map(v => v.question); return asks.length > 0 && <p key={side}><b className={colour(side)}>{live[side].name}</b> {asks.join(' · ')}</p>; })}
+      </section>
+    );
+  }
+  const won = votes.results.filter(r => r.won.length), list = (w: string[]) => w.length < 2 ? w[0] : `${w.slice(0, -1).join(', ')} and ${w.at(-1)}`;
+  return (
+    <section className="show-votes">
+      <h2>The votes are in</h2>
+      {won.length ? won.map(r => <p key={r.side + r.question}><b className={colour(r.side)}>{live[r.side].name}</b> {r.question === 'stage_ban' ? `banned ${list(r.won)}` : r.question === 'stage_protect' ? `protected ${list(r.won)}` : `chose ${list(r.won)!.toLowerCase()} items`}</p>) : <p>Nobody voted on this one, so nothing changes.</p>}
+    </section>
+  );
+}
+
+function Card({ live, side }: { live: On; side: Side }) {
+  const c = live.show!.cards![side], team = live[side];
+  return (
+    <section className={`show-card ${colour(side)}`}>
+      <h2>{team.name}</h2>
+      <p><strong>{c.record}</strong><span>{c.place}</span></p>
+      <div className="show-form">{c.form.length ? c.form.map((f, i) => <i key={i} className={f === 'W' ? 'won' : ''}>{f}</i>) : <small>No matches yet</small>}</div>
+      <small>{CHEMISTRY[c.chemistry]}</small>
+    </section>
+  );
+}
+
+/** The screen that is on, for the part of the picture where the game goes. Null during a game. */
+export function ShowScreen({ live, now, label }: { live: On; now: number | null; label: string }) {
+  const show = live.show!, time = left(show.until, now), winner = live.winner && live[live.winner];
+  switch (show.screen) {
+    case 'opening': return <div className="show"><Title over="Match night">{time ? <span className="show-clock">{time}</span> : 'Starting soon'}</Title><Matches list={show.tonight!} /></div>;
+    case 'pregame': return (
+      <div className="show">
+        <Title over={<>{label}{time ? ` · Starts in ${time}` : ' · Starting soon'}</>}>{live.away.name} <i>at</i> {live.home.name}</Title>
+        <div className="show-cards"><Card live={live} side="away" /><Card live={live} side="home" /></div>
+        <Stories show={show} /><Votes live={live} now={now} />
+      </div>
+    );
+    case 'break': {
+      const last = live.games.at(-1)!;
+      return <div className="show"><Title over={`Game ${last.number} · ${last.stage}`}>{live[last.winner].name} take it</Title><Fighters list={show.fighters!} /><Stories show={show} /><p className="show-next">Game {live.game.number} {time ? `in ${time}` : 'is next'}</p></div>;
+    }
+    case 'postgame': return (
+      <div className="show">
+        <Title over="Final">{winner?.name} win {Math.max(live.home.games, live.away.games)}–{Math.min(live.home.games, live.away.games)}</Title>
+        <Fighters list={show.fighters!} />
+        {show.moves!.length > 0 && <ul className="show-moves">{show.moves!.map(m => <li key={m.side}><b className={colour(m.side)}>{live[m.side].name}</b><strong>{m.record}</strong><span>{m.place}{m.change > 0 ? `, up ${m.change}` : m.change < 0 ? `, down ${-m.change}` : ''}</span>{m.news && <em>{m.news}</em>}</li>)}</ul>}
+      </div>
+    );
+    case 'wrapup': return (
+      <div className="show">
+        <Title over="That’s the night">Tonight’s results</Title>
+        <Matches list={show.tonight!} /><Stories show={show} />
+        <h2>Best fighters tonight</h2><Fighters list={show.fighters!} team={f => f.team!} />
+      </div>
+    );
+    default: return null;
+  }
+}
+
+/** What goes next to the opening and the wrap-up, where there is no single match to show. */
+export function ShowSide({ show }: { show: LiveShow }) {
+  return (
+    <>
+      {show.next && show.next.length > 0 && <section className="show-table"><h2>Next matches</h2>{show.next.map(m => <p key={m.id}><span>{m.away.name} at {m.home.name}</span><b>{new Date(m.scheduledAt).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' })} {etTime(m.scheduledAt).replace(' ET', '')}</b></p>)}</section>}
+      {show.standings!.map(c => <section className="show-table" key={c.conference}><h2>{c.conference}</h2>{c.teams.map(t => <p key={t.id}><Team team={t} /><b>{t.wins}–{t.losses}</b></p>)}</section>)}
+    </>
+  );
+}

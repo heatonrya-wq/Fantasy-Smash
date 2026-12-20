@@ -82,6 +82,7 @@ export function useLive(first: Live, follow = false) {
   const [stats, setStats] = useState<LiveStats | null>(first.state === 'none' ? null : first.stats);
   const [lost, setLost] = useState(false);
   const [now, setNow] = useState<number | null>(null); // unknown until the page is in the browser, so both renders match
+  const again = useRef(() => {});
   const streaming = useRef(false); // while it is open, the stream is ahead of anything asked for
   useEffect(() => {
     let stopped = false, timer: ReturnType<typeof setTimeout>;
@@ -98,6 +99,7 @@ export function useLive(first: Live, follow = false) {
       } catch { if (!stopped) setLost(true); }
       if (!stopped) { setNow(Date.now()); timer = setTimeout(load, POLL_MS); }
     };
+    again.current = () => { clearTimeout(timer); void load(); };
     load();
     const queue = later.current;
     return () => { stopped = true; clearTimeout(timer); queue.stop(); };
@@ -105,7 +107,7 @@ export function useLive(first: Live, follow = false) {
   useEffect(() => openStream({
     stats: s => later.current.run(hold.current, () => setStats(s)), open: () => { streaming.current = true; }, lost: () => { streaming.current = false; },
   }, 'at once'), []);
-  return { live, lost, now, video, synced: !undecided && (!target || syncedTo === target), stats: live.state !== 'none' && stats?.setId === live.set.id ? stats : null };
+  return { live, lost, now, refresh: () => again.current(), video, synced: !undecided && (!target || syncedTo === target), stats: live.state !== 'none' && stats?.setId === live.set.id ? stats : null };
 }
 
 /** Calls back for each knockout that happens while watching, and once when a game ends. What happened before is not repeated. */

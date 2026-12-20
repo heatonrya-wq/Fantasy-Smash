@@ -22,7 +22,7 @@ This changes the order of work. Nothing below is cancelled.
 | --- | --- |
 | **Put off** | Sending to Twitch (part of B.6), the 24/7 broadcast (1.2), Twitch chat polls (1.6), Twitch extension (4.7), public stats API (4.8), cross-league leaderboard (3.7), the rented GPU server for the runner (part of B.16), and open public sign-up. Phone verification in 2.1 waits too |
 | **Keep, shown on the TV for now** | The live game and scoreboard overlay (the rest of B.6), vote tallies (2.4), computer odds (1.3), postgame highlights of finished matches (1.4), blind swap reveals (2.7), rivals and identity (2.9) |
-| **Needed sooner** | A database that doesn't expire on January 18, 2027 (B.27). Connect the runner to the live site (B.20), because friends use the deployed app while the runner stays on Ryan's PC. The friends-only YouTube stream (B.26). The match-night show (1.12 to 1.19) |
+| **Needed sooner** | A database that doesn't expire on January 18, 2027 (B.27). Connect the runner to the live site (B.20), because friends use the deployed app while the runner stays on Ryan's PC. The friends-only YouTube stream (B.26). The match-night show (1.12 to 1.19, with storylines) |
 | **Unchanged** | Balance, runner, results, crash recovery, fantasy leagues, voting (2.1 shares, 2.2), chemistry, item votes and the admin editor |
 
 Balance simulations are not league matches. They keep running hidden and fast.
@@ -154,13 +154,13 @@ Ryan approved this format and asked for all of it. A night runs about 90 minutes
 | Time | On screen |
 | --- | --- |
 | 6:50 PM ET | Opening: countdown, tonight's matches, standings, music |
-| 6:55 | Pregame: teams, levels, chemistry, recent form, and which fantasy owners have someone playing. Last call for votes |
+| 6:55 | Pregame: teams, levels, chemistry, recent form and up to three storylines. Last call for votes |
 | 6:58 | Votes close, and what won is shown. The stage itself stays secret |
 | 7:00 | Game 1. The stage is revealed when it loads |
-| Between games | About 1 minute: score, best fighter so far, fantasy points |
+| Between games | About 1 minute: score, the best fighter of the game, fantasy points, one storyline |
 | After a match | 2 to 3 minutes: winner, best knockouts, top fantasy scorers, changes in the standings. Then the next match's pregame |
 | 7:30 and 8:00 | Matches 2 and 3, the same way |
-| About 8:20 | Wrap-up: results, every fantasy matchup, the next matches. Then the stream ends |
+| About 8:20 | Wrap-up: results, top fighters, standings, the story of the night, the next matches. Then the stream ends |
 
 | # | Feature | Includes | Depends on | Done when |
 | --- | --- | --- | --- | --- |
@@ -168,7 +168,9 @@ Ryan approved this format and asked for all of it. A night runs about 90 minutes
 | 1.13 | Matches 30 minutes apart | 7:00, 7:30 and 8:00 PM ET in place of 7:00, 7:45 and 8:30, for new seasons and for Season 2, which hasn't started. Matches an admin moved by hand keep their time | 0.6 | All 156 Season 2 matches keep their date, order and teams. No team plays twice at once. Vote closing and lineup locks follow the new times |
 | 1.14 | Opening and pregame screens | Opening countdown with tonight's matches and the standings; pregame card; which votes are open and the time left, then what won. No vote counts before closing | 1.12, 2.2, 2.5 | Both screens match the site's own pages for the same teams. The secret stage and unfinished vote counts never reach the page or the public API |
 | 1.15 | Break and postgame screens | After each game: score, best fighter, fantasy points. After each match: winner, top scorers, changes in the standings | 1.12, 1.10 | Every number equals the official result, checked on real recordings for a 2-0 and a 2-1. Standings show only once the match is recorded |
-| 1.16 | Wrap-up screen | Tonight's results, every league's fantasy matchups so far, the next matches | 1.15 | Correct after a 2-match night, a 3-match night and the last night of a week. Private leagues show only to their members, so the stream shows only leagues whose owners allow it |
+| 1.16 | Wrap-up screen | Tonight's results, the night's top fighters, standings, the next matches. No fantasy leagues or owners, because everyone shares the stream | 1.15 | Correct after a 2-match night, a 3-match night and the last night of a week |
+| 1.16a | Storylines | Short lines written from the season's own records, with fixed sentences and no AI. The list and its limits are below | 1.14 to 1.16 | Every line is checked against separate counts from the records. No screen goes over its limit and nothing is said twice in a night. A test season shows each kind |
+| 1.16b | Step through a show | In a test season, an admin's "Next part of the stream" moves from screen to screen: opening, pregame, votes closed, each game, each break, postgame, wrap-up, next night. Only that admin sees it | 1.12 | A whole 2-match and 3-match night can be stepped through on the live page. Real seasons can't be moved |
 | 1.17 | Music | Plays on every screen except the games, and fades out before "Ready". Played by OBS from one folder on the match PC. Music files stay out of Git | 1.12 | Never heard over a game. The privacy guard allows sound files from that folder only. The stream still works with the folder empty |
 | 1.18 | Knockout highlights | OBS keeps the last few seconds of the game in memory and saves a clip at each knockout. The postgame screen plays the best three. Clips are deleted after the night | 1.15 | Clips show the right knockouts from a real match. The game keeps full speed while they are saved. The guard allows only clips from that folder. A missing clip never holds up the show |
 | 1.19 | Full rehearsal | A whole 3-match night against a test copy of the site, with real Melee games, recorded to a file | 1.12 to 1.18 | The recording is checked screen by screen: right order, right numbers, no menus, no desktop, sound right throughout. Then one night on the real YouTube stream |
@@ -177,7 +179,21 @@ Ryan approved this format and asked for all of it. A night runs about 90 minutes
 - **Replaces** the scene changes of 1.2 and all of 1.4 for now. The 24/7 channel, exhibitions and computer odds stay put off.
 - **Spoilers:** the site's pages stay in step with the video, as in B.26. The TV and OBS are never delayed.
 - **A failed screen never stops a match:** the scoreboard shown today is the fallback.
-- **Ryan chooses:** the music, and whether the friends' league's matchups may show on the stream. Suggested: tracks marked "no attribution required" in YouTube's Audio Library, which are safe on YouTube.
+- **Music for now:** Ryan left the first tracks to Claude. They are made by a script on the match PC, so nothing is downloaded and nobody else owns them. Any file put in the folder replaces them.
+
+#### Storylines
+
+Ryan approved this list on December 19, 2026. Only the current season counts, so Season 2 starts with no history. Mostly straight, with the odd joke. Never a prediction or a win chance.
+
+| Kind | Examples | Needs |
+| --- | --- | --- |
+| Changes, always first | A fighter trade and the record since; facing an old team or partner; an item swap and the item's first match; a blind swap; a new home stage; a level change. With the vote that approved it, once it has closed | The team's first three matches after the change. A vote share needs 3 votes |
+| The two teams | Winning or losing runs; meetings this season; rivals; home record; record on this stage, once it is showing | A run of 3; 1 earlier meeting; 3 home matches; 3 games on the stage |
+| What's at stake | First against second; a win that clinches or a loss that ends the season; chemistry about to change | 3 matches each for the table |
+| Fighters | One fighter's knockouts of another; a milestone within reach; hot or cold form; most self-destructs in the league; knocking out your own partner | 5 knockouts; 4 matches for form; 3 self-destructs |
+
+- **Limits:** three lines before a match, one between games, one at the wrap-up. At most two about the same team unless both changed, and nothing twice in a night. A line shown at a team's last match drops down the list.
+- **All the possible lines are worked out first,** then the best are kept. What was said is saved, so it stays the same all night.
 
 ## Tier 2: fan ownership
 

@@ -26,9 +26,9 @@ from stream import Stream
 import stream
 
 TURN_SECONDS = 60
-RESULT_SECONDS = 45  # how long a result stays up before the next match
+RESULT_SECONDS = 45  # how long a practice result stays up. On a match night the site decides
+GAME_BREAK_SECONDS = 35  # between games. Choosing characters takes about 25 more, so people get a minute
 NOTICE_SECONDS = 2
-BREAK_SECONDS = 2 * 60 * 60  # the stream stays on between matches unless the next one is further away than this
 HIDDEN = 'hidden'  # play without showing anything
 ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 1, 2
 
@@ -82,12 +82,13 @@ class Broadcast:
 
 
 class LeagueRunner(service.Runner):
-    def __init__(self, api, adapter, folder, save, broadcast=None, next_match=lambda: None):
+    def __init__(self, api, adapter, folder, save, broadcast=None, show_on=lambda: False):
         super().__init__(api, adapter, folder)
         self.save, self.practice = save, None
-        self.broadcast, self.next_match = broadcast, next_match
+        self.broadcast, self.show_on = broadcast, show_on
         self.between = True  # no match is part-way through
         self.finished = 0  # when the last match ended
+        self.recorded = 0  # when the last game ended
         self.stop = threading.Event()
 
     def stopping(self):
@@ -100,29 +101,31 @@ class LeagueRunner(service.Runner):
         found = super().play_next()
         if not found and not self.stop.is_set():
             self.save(state='waiting', match=None)
-            self.rest()
+            self.follow_show()
         return found
 
-    def rest(self):
-        """End the stream once the last result has been up for a while, unless another match is coming up soon."""
-        if not self.broadcast or self.broadcast.stream.state == 'off' or time.time() < self.finished + RESULT_SECONDS:
+    def follow_show(self):
+        """With no match to play: start the stream when the show opens and end it when the show is over."""
+        if not self.broadcast:
             return
         try:
-            start = self.next_match()
+            on = self.show_on()
         except (OSError, ValueError):
             return  # ask again next time
-        if start is None or start > time.time() + BREAK_SECONDS:
+        if on:
+            self.broadcast.start()
+        elif self.broadcast.stream.state != 'off' and time.time() >= self.finished + RESULT_SECONDS:
             self.broadcast.stop()
 
     def before_game(self, job, number):
-        """Nothing starts early: a match waits for its scheduled time, and for people to see the last result."""
+        """Nothing starts early: a match waits for its time, which is later if the one before it ran long, and games have a break between them."""
         names = {side: [p['character'] for _, p in sorted(job['ports'].items()) if p['team'] == side] for side in ('home', 'away')}
         match = {'game': number, 'bestOf': job['set']['bestOf'], 'score': job['set']['score'], 'practice': job['kind'] == 'exhibition', **names}
         if self.broadcast:
             self.broadcast.start()
         if number == 1:
-            scheduled = datetime.datetime.fromisoformat(job['set']['scheduledAt'].replace('Z', '+00:00')).timestamp()
-            start = max(scheduled, self.finished + RESULT_SECONDS)
+            at = job['set'].get('startsAt') or job['set']['scheduledAt']
+            start = max(datetime.datetime.fromisoformat(at.replace('Z', '+00:00')).timestamp(), self.finished + RESULT_SECONDS)
             if start > time.time():
                 self.save(state='soon', match=match, startsAt=start)
             while start > time.time():
@@ -132,11 +135,14 @@ class LeagueRunner(service.Runner):
                     self.stop.set()
                     return False
                 time.sleep(min(NOTICE_SECONDS, max(0.05, start - time.time())))
+        else:
+            time.sleep(max(0, self.recorded + GAME_BREAK_SECONDS - time.time()))
         self.between = False
         self.save(state='playing', match=match, since=time.time())
         return True
 
     def after_game(self, job, score):
+        self.recorded = time.time()
         if score is None or max(score) >= job['set']['bestOf'] // 2 + 1:
             # A lost reply leaves the score unknown. The next claim shows whether the match goes on.
             self.between, self.finished = True, time.time()
@@ -193,7 +199,7 @@ def main():
             threading.Thread(target=watch_stream, args=(broadcast.stream, save), daemon=True).start()
         adapter = emulator(screen, scoreboard, broadcast.stream if broadcast else None)
         adapter.launch()
-        runner = LeagueRunner(api, adapter, jobs.FOLDER / 'league', save, broadcast, lambda: connection.next_match(link))
+        runner = LeagueRunner(api, adapter, jobs.FOLDER / 'league', save, broadcast, lambda: connection.show_on(link))
         runner.post('/runner/practice/drop')  # left over from a practice match that was stopped
         if status['practice']:
             runner.play_practice(*status['practice'])

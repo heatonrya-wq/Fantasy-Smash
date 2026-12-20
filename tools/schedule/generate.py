@@ -14,7 +14,7 @@ DIVISIONS = {"A1": [0, 1, 2, 3], "A2": [4, 5, 6], "B1": [7, 8, 9], "B2": [10, 11
 WEEKS = 12
 DAYS = ["Wed", "Thu", "Fri", "Sat", "Sun"]
 SETS_PER_DAY = [2, 2, 3, 3, 3]
-SLOTS = ["19:00", "19:45", "20:30"]
+SLOTS = ["19:00", "19:30", "20:00"]
 
 div = {t: d for d, ts in DIVISIONS.items() for t in ts}
 conf = {t: d[0] for t, d in div.items()}

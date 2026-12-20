@@ -104,7 +104,22 @@ export interface LiveStats {
 }
 /** There is a video of the matches, this many seconds behind the game. `since` changes with the video. */
 export interface LiveVideo { delay: number; since: string }
-export type Live = { state: 'none'; video: LiveVideo | null } | {
+export interface ShowTeam { id: string; name: string; shortName: string; color: string | null }
+export interface ShowMatch { id: string; scheduledAt: string; status: SetStatus; kind: ScheduledSet['kind']; homeGames: number; awayGames: number; home: ShowTeam; away: ShowTeam; winner: 'home' | 'away' | null }
+export interface ShowFighter { id: string; name: string; slug: string; side: 'home' | 'away'; points: number; kos: number; falls: number; team?: string; color?: string | null }
+interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chemistry: 'penalty' | 'neutral' | 'half' | 'full' }
+/** Which screen of the match-night show is on, and what it needs (apps/api/src/services/show.ts). */
+export interface LiveShow {
+  screen: 'opening' | 'pregame' | 'game' | 'break' | 'postgame' | 'wrapup'; until: string | null; stories: Array<{ kind: string; text: string }>;
+  tonight?: ShowMatch[]; next?: ShowMatch[]; standings?: Array<{ conference: string; teams: Array<ShowTeam & { wins: number; losses: number }> }>;
+  cards?: Record<'home' | 'away', ShowCard>; fighters?: ShowFighter[];
+  votes?: { closesAt: string | null; open: Array<{ side: 'home' | 'away'; question: string }>; results: Array<{ side: 'home' | 'away'; question: string; won: string[] }> } | null;
+  moves?: Array<{ side: 'home' | 'away'; record: string; place: string; change: number; news: string | null }>;
+}
+/** Only for an admin looking at a test season. */
+interface LiveTest { test?: { seasonId: string; now: string } }
+export type Live = { state: 'none'; video: LiveVideo | null } & LiveTest | LiveTest & {
+  show: LiveShow | null;
   video: LiveVideo | null;
   /** A runner is playing it or about to start it. */
   onNow: boolean; state: 'next' | 'between' | 'playing' | 'final'; winner: 'home' | 'away' | null; home: LiveTeam; away: LiveTeam; stats: LiveStats | null;

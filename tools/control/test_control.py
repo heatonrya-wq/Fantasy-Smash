@@ -119,6 +119,17 @@ class Timing(unittest.TestCase):
             ended = clock[0]
             self.assertTrue(runner.before_game(self.job(at.isoformat()), 1))
             self.assertGreaterEqual(clock[0], ended + league.RESULT_SECONDS)
+            # After a match that ran long, the site gives the next one a later start.
+            late = self.job(at.isoformat())
+            late['set']['startsAt'] = datetime.datetime.fromtimestamp(clock[0] + 210, datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
+            begun = clock[0]
+            self.assertTrue(runner.before_game(late, 1))
+            self.assertGreaterEqual(clock[0], begun + 210)
+            # A break between games, counted from the end of the last one.
+            runner.after_game(late, [1, 0])
+            clock[0] += 10
+            self.assertTrue(runner.before_game(late, 2))
+            self.assertAlmostEqual(clock[0], runner.recorded + league.GAME_BREAK_SECONDS, delta=1)
             # Turned off while waiting: the match goes back in the queue.
             stopping.return_value = True
             runner.after_game(self.job(''), [2, 1])
@@ -146,7 +157,8 @@ class Streaming(unittest.TestCase):
                 stream.video_id(bad)
 
     def test_only_the_game_and_the_site_can_be_shown(self):
-        sources = {s['name']: s for s in stream.scene('https://web.example')['sources']}
+        with mock.patch.object(stream, 'MUSIC', stream.FOLDER / 'none'):
+            sources = {s['name']: s for s in stream.scene('https://web.example')['sources']}
         self.assertEqual(sorted(s['id'] for s in sources.values()), ['browser_source', 'browser_source', 'game_capture', 'scene', 'wasapi_process_output_capture'])
         for name in ('Game', 'Game sound'):
             self.assertEqual((sources[name]['settings']['window'].split(':')[-1], sources[name]['settings']['priority']), ('Slippi_Dolphin_worker2.exe', 2))
@@ -175,21 +187,38 @@ class Streaming(unittest.TestCase):
         self.assertNotIn(b'very-secret', stream.SECRETS.read_bytes())
         self.assertNotIn('very-secret', json.dumps(stream.view()))
 
-    def test_the_stream_stays_on_between_matches_of_a_night(self):
+    def test_the_stream_follows_the_show(self):
         with tempfile.TemporaryDirectory() as folder:
-            broadcast, upcoming = mock.Mock(), [None]
-            broadcast.stream.state = 'live'
-            runner = league.LeagueRunner(mock.Mock(), mock.Mock(), folder, lambda **changes: None, broadcast, lambda: upcoming[0])
-            runner.finished = league.time.time()
-            runner.rest()
-            broadcast.stop.assert_not_called()  # people are still looking at the result
-            runner.finished -= league.RESULT_SECONDS + 1
-            upcoming[0] = league.time.time() + 1800
-            runner.rest()
+            broadcast, show = mock.Mock(), mock.Mock(return_value=False)
+            broadcast.stream.state = 'off'
+            runner = league.LeagueRunner(mock.Mock(), mock.Mock(), folder, lambda **changes: None, broadcast, show)
+            runner.follow_show()
+            broadcast.start.assert_not_called()
             broadcast.stop.assert_not_called()
-            upcoming[0] = league.time.time() + 24 * 3600
-            runner.rest()
+            show.return_value = True  # the opening, before there is a match to play
+            runner.follow_show()
+            broadcast.start.assert_called_once()
+            broadcast.stream.state = 'live'
+            show.side_effect = OSError  # the site can't be reached: leave it as it is
+            runner.follow_show()
+            show.side_effect, show.return_value = None, False
+            runner.finished = league.time.time()
+            runner.follow_show()
+            broadcast.stop.assert_not_called()  # people are still looking at a practice result
+            runner.finished -= league.RESULT_SECONDS + 1
+            runner.follow_show()
             broadcast.stop.assert_called_once()
+
+    def test_music_comes_from_one_folder(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(stream, 'MUSIC', league.Path(folder)):
+            self.assertNotIn('Music', [s['name'] for s in stream.scene('https://web.example')['sources']])
+            for name in ('a.mp3', 'b.WAV', 'notes.txt'):
+                (league.Path(folder) / name).write_bytes(b'')
+            made = stream.scene('https://web.example')
+            music, script = next(s for s in made['sources'] if s['name'] == 'Music'), made['modules']['scripts-tool'][0]['settings']
+            self.assertEqual(sorted(league.Path(t['path']).name for t in script['music']), ['a.mp3', 'b.WAV'])
+            self.assertIn(music['settings']['local_file'], [t['path'] for t in script['music']])
+            self.assertEqual([music['volume'], music['settings']['looping']], [0.0, False])  # silent until the guard fades it in
 
     def test_a_stream_needs_a_picture_and_a_key(self):
         ready = {'installed': True, 'key': True, 'video': 'abc-DEF_123', 'delay': 15}
