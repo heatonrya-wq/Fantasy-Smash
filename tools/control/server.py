@@ -18,6 +18,7 @@ from match_codes import ITEM_FREQUENCY, Match
 from screen import screens
 
 VERSION = code_version()
+PAGE = (HERE / 'index.html').read_bytes()  # read once, so refreshing never shows a newer page than this program can fill
 HOSTS = {f'127.0.0.1:{PORT}', f'localhost:{PORT}'}
 HOME_BOOST = 0.25  # keep in step with homeHandicap in apps/api/src/services/season.ts
 MIN_PAIR_GAMES = 10
@@ -187,8 +188,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/api/version':
             return self.reply(200, VERSION.encode(), 'text/plain')
         if self.path in ('/', '/icon.ico'):
-            name, kind = ('index.html', 'text/html; charset=utf-8') if self.path == '/' else ('icon.ico', 'image/x-icon')
-            return self.reply(200, (HERE / name).read_bytes(), kind)
+            if self.path == '/':
+                return self.reply(200, PAGE, 'text/html; charset=utf-8')
+            return self.reply(200, (HERE / 'icon.ico').read_bytes(), 'image/x-icon')
         if self.path not in GETS:
             return self.reply(404, {'error': 'Not found'})
         try:
