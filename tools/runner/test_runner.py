@@ -3,6 +3,8 @@
 import contextlib
 import io
 import json
+import random
+import re
 import struct
 import tempfile
 import time
@@ -421,6 +423,32 @@ class BatchTests(unittest.TestCase):
         self.assertGreater(effects['level (per step, both fighters)'][0], 3 * effects['level (per step, both fighters)'][1])
         self.assertLess(abs(effects['item 6'][0]), 4 * effects['item 6'][1])
 
+    NO_STATS = dict.fromkeys(('kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaining', 'damage_dealt', 'damage_to_partner', 'spike_kos',
+                              'item_kos', 'last_standing', 'game_win', 'shutout', 'comeback'), 0)
+
+    def test_fantasy_rules_match_the_league(self):
+        source = (Path(__file__).resolve().parents[2] / 'apps/api/src/domain/scoring.ts').read_text(encoding='utf8')
+        rules = source.split('V1_WEIGHTS: Weights = {')[1].split('}')[0]
+        self.assertEqual({key: float(value) for key, value in re.findall(r'(\w+): (-?[\d.]+)', rules)}, batch.FANTASY)
+        line = {'kos': 3, 'ko_assists': 1, 'stocks_lost': 2, 'sds': 1, 'team_kills': 1, 'stocks_remaining': 2, 'damage_dealt': 250, 'damage_to_partner': 50,
+                'spike_kos': 1, 'item_kos': 1, 'last_standing': True, 'game_win': True, 'shutout': False, 'comeback': True}
+        self.assertAlmostEqual(batch.fantasy_points(line), 12)
+
+    def test_fantasy_effects_find_who_scores(self):
+        rand, games = random.Random(4), []
+        for _ in range(500):  # fighter 2 scores 4 more than others, and item 6 gives each fighter on its team 1.5 more
+            match, swing, lines = batch.random_game(rand), rand.gauss(0, 2), []
+            for fighter in match['fighters']:
+                side = 1 if fighter['team'] == 0 else -1
+                item = {0: 1, 1: -1}.get(match['item_owners'].get('6'), 0) * side
+                score = 10 + 4 * (fighter['character'] == 2) + 1.5 * item + side * swing + rand.gauss(0, 2)
+                lines.append({**self.NO_STATS, 'damage_dealt': 100 * score})
+            games.append((match, {'winner': 0, 'lines': lines}))
+        effects = batch.fantasy_effects(games)
+        for name, expected in (('fighter 2', 4 * 25 / 26), ('item 6', 1.5), ('handicap (per step)', 0)):
+            self.assertLess(abs(effects[name][0] - expected), 3 * effects[name][1], name)
+        self.assertGreater(effects['fighter 2'][0], 5 * effects['fighter 2'][1])
+
     def test_stage_stats_find_a_fighter_who_likes_a_stage(self):
         games = []
         for number in range(400):  # fighter 2 always wins on stage 31 and is average on stage 32
@@ -429,7 +457,7 @@ class BatchTests(unittest.TestCase):
             characters = [2, *others] if home == 0 else [others[0], others[1], 2, others[2]]
             winner = home if stage == 31 else number // 4 % 2
             games.append(({'stage': stage, 'fighters': [{'character': c, 'team': i // 2, 'level': 7, 'handicap': 5} for i, c in enumerate(characters)]},
-                          {'winner': winner, 'frames': 3600, 'lines': [{'sds': 1, 'stocks_lost': 4, 'damage_dealt': 400}] * 4}))
+                          {'winner': winner, 'frames': 3600, 'lines': [{**self.NO_STATS, 'sds': 1, 'stocks_lost': 4, 'damage_dealt': 400}] * 4}))
         cells, _ = batch.fighter_stage_effects(games, batch.fit_settings(games)[1], 20)
         found = {(character, stage): (value, margin) for character, stage, _, value, margin in cells}
         self.assertGreater(found[2, 31][0], found[2, 31][1])

@@ -38,6 +38,9 @@ STAGE_NAMES = {2: 'Fountain of Dreams', 3: 'Pokemon Stadium', 4: "Princess Peach
                24: 'Big Blue', 25: 'Icicle Mountain', 27: 'Flat Zone', 28: 'Dream Land N64', 29: "Yoshi's Island N64", 30: 'Kongo Jungle N64',
                31: 'Battlefield', 32: 'Final Destination'}
 STAGES = [stage for stage in range(2, 33) if stage not in (21, 26)]
+# What each stat is worth in fantasy. Keep in step with V1_WEIGHTS in apps/api/src/domain/scoring.ts.
+FANTASY = {'game_win': 3, 'ko': 2, 'ko_assist': 1, 'stock_lost': -1, 'sd': -2, 'team_kill': -3, 'stock_remaining': 1, 'damage_per_100': 1,
+           'partner_damage_per_100': -1, 'spike_ko': 1, 'item_ko': 1, 'shutout': 2, 'comeback': 2, 'last_standing': 1}
 ITEMS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
 
 
@@ -236,6 +239,68 @@ def fit_settings(games):
     return [(name, float(value), float(spread)) for name, value, spread in zip(names, beta, error)], chances
 
 
+def fantasy_points(line):
+    """One fighter's fantasy points in one game, by the same rules as gamePoints in scoring.ts."""
+    w = FANTASY
+    return (w['ko'] * line['kos'] + w['ko_assist'] * line['ko_assists'] + w['stock_lost'] * line['stocks_lost'] + w['sd'] * line['sds']
+            + w['team_kill'] * line['team_kills'] + w['stock_remaining'] * line['stocks_remaining'] + w['damage_per_100'] * line['damage_dealt'] / 100
+            + w['partner_damage_per_100'] * line['damage_to_partner'] / 100 + w['spike_ko'] * line['spike_kos'] + w['item_ko'] * line['item_kos']
+            + w['last_standing'] * line['last_standing']
+            + line['game_win'] * (w['game_win'] + w['shutout'] * line['shutout'] + w['comeback'] * line['comeback']))
+
+
+def fantasy_effects(games):
+    """Fantasy points per game each setting adds, as {name: (points, error)}. The names match fit_settings.
+
+    A fighter's number is what that fighter scores, against an average fighter. Any other number is what each fighter on the team with it gains.
+    Teammates win together, so their four scores are not four separate facts. Each game is therefore split into the gap between the teams and
+    the gap inside each team, which are, and each kind of gap is trusted according to how much it varies.
+    """
+    import numpy as np
+    names = ['ports 1-2', 'level (per step, both fighters)', 'handicap (per step)']
+    names += [f'fighter {character}' for character in CHARACTERS] + [f'item {item}' for item in ITEMS] + ['own level']
+    index = {name: position for position, name in enumerate(names)}
+    rows, gaps, inside = [], [], []
+    for match, result in games:
+        fighters, lines = match['fighters'], result['lines']
+        if len(lines) != 4:
+            continue
+        scores, settings = [fantasy_points(line) for line in lines], np.zeros((4, len(names)))
+        for number, fighter in enumerate(fighters):
+            side = 1 if fighter['team'] == 0 else -1
+            settings[number, index[f'fighter {fighter["character"]}']] = 1
+            settings[number, index['own level']] = fighter['level']
+            settings[number, 0] = side
+            for kind, position in (('level', 1), ('handicap', 2)):
+                settings[number, position] = side * sum(f[kind] * (1 if f['team'] == 0 else -1) for f in fighters) / 2
+            for item, team in match.get('item_owners', {}).items():
+                settings[number, index[f'item {item}']] = side * (1 if team == 0 else -1)
+        for one, two in ((0, 1), (2, 3)):
+            level = (fighters[one]['level'] + fighters[two]['level']) / 2
+            settings[[one, two], index['own level']] -= level  # the team's level is counted above
+        for weights, within in (((.5, .5, -.5, -.5), False), ((.5 ** .5, -.5 ** .5, 0, 0), True), ((0, 0, .5 ** .5, -.5 ** .5), True)):
+            rows.append(np.array(weights) @ settings)
+            gaps.append(float(np.dot(weights, scores)))
+            inside.append(within)
+    if not rows:
+        return {}
+    x, y, inside = np.array(rows), np.array(gaps), np.array(inside)
+    # Before any games, an effect of a few points either way is likely. Levels and boosts may be worth more.
+    prior = np.diag([1 / 10 ** 2 if name in (*names[:3], 'own level') else 1 / 3 ** 2 for name in names])
+    spread = np.full(len(y), max(float(np.mean(y ** 2)), 1e-6))
+    for _ in range(20):
+        covariance = np.linalg.inv((x / spread[:, None]).T @ x + prior)
+        effects = covariance @ (x.T @ (y / spread))
+        misses, pull = (y - x @ effects) ** 2, np.einsum('ij,jk,ik->i', x, covariance, x) / spread
+        for kind in (inside, ~inside):
+            spread[kind] = max(misses[kind].sum() / max(1.0, (1 - pull[kind]).sum()), 1e-6)
+    average = np.zeros((len(names), len(names))) + np.eye(len(names))
+    cast = slice(3, 3 + len(CHARACTERS))
+    average[cast, cast] -= 1 / len(CHARACTERS)  # against the average fighter
+    effects, covariance = average @ effects, average @ covariance @ average.T
+    return {name: (float(value), float(math.sqrt(max(error, 0)))) for name, value, error in zip(names, effects, np.diag(covariance))}
+
+
 def setting_effects(folders):
     """What each setting is worth to the team that has it, in log-odds."""
     games = played_games(folders)
@@ -246,11 +311,12 @@ def stage_stats(games):
     """Pace and self-destructs on each stage, and how often the team with the higher total level wins there."""
     stages = {}
     for match, result in games:
-        row = stages.setdefault(match['stage'], {'games': 0, 'sds': 0, 'stocks': 0, 'damage': 0, 'minutes': [], 'higher_level_wins': []})
+        row = stages.setdefault(match['stage'], {'games': 0, 'sds': 0, 'stocks': 0, 'damage': 0, 'fantasy': 0, 'minutes': [], 'higher_level_wins': []})
         row['games'] += 1
         row['sds'] += sum(line['sds'] for line in result['lines'])
         row['stocks'] += sum(line['stocks_lost'] for line in result['lines'])
         row['damage'] += sum(line['damage_dealt'] for line in result['lines'])
+        row['fantasy'] += sum(fantasy_points(line) for line in result['lines']) / len(result['lines'])
         if result.get('frames'):
             row['minutes'].append(result['frames'] / 3600)
         gap = sum(fighter['level'] * (1 if fighter['team'] == 0 else -1) for fighter in match['fighters'])
@@ -316,16 +382,18 @@ def points(log_odds):
 def effect_rows(games, effects):
     """Effects as win-rate points with a 95% range, strongest first, grouped into settings, fighters and items."""
     rows = {'settings': [], 'fighters': [], 'items': []}
+    fantasy = fantasy_effects(games)
     for name, value, error in sorted(effects, key=lambda effect: -effect[1]):
         kind, _, number = name.partition(' ')
-        count = len(games)
+        count, (scored, margin) = len(games), fantasy[name]
         if kind == 'fighter':
             name, count = CHARACTER_NAMES[int(number)], sum(any(f['character'] == int(number) for f in match['fighters']) for match, _ in games)
         elif kind == 'item':
             name, count = ITEM_NAMES[int(number)], sum(number in match.get('item_owners', {}) for match, _ in games)
         low, high = points(value - 1.96 * error), points(value + 1.96 * error)
         rows[{'fighter': 'fighters', 'item': 'items'}.get(kind, 'settings')].append(
-            {'name': name, 'points': points(value), 'low': low, 'high': high, 'games': count, 'clear': low * high > 0})
+            {'name': name, 'points': points(value), 'low': low, 'high': high, 'games': count, 'clear': low * high > 0,
+             'fantasy': scored, 'fantasyMargin': 1.96 * margin, 'fantasyClear': abs(scored) > 1.96 * margin})
     return rows
 
 
@@ -333,10 +401,12 @@ def print_stats(folders, min_games):
     games = played_games(folders)
     effects, chances = fit_settings(games)
     print(f'{len(games)} games. Points of win rate for the team with the setting, in an otherwise even match. * = clear of zero')
+    print('Fantasy is points per game for each fighter on that team, or for that fighter against an average one, without the set win bonus.')
     for title, rows in effect_rows(games, effects).items():
         print(f'\n{title.upper()}')
         for row in rows:
-            print(f'{row["name"]:34} {row["points"]:+6.1f}  ({row["low"]:+.0f} to {row["high"]:+.0f})  {row["games"]} games{"  *" if row["clear"] else ""}')
+            print(f'{row["name"]:34} {row["points"]:+6.1f}  ({row["low"]:+.0f} to {row["high"]:+.0f})  {row["games"]:4} games{" *" if row["clear"] else "  "}'
+                  f'  fantasy {row["fantasy"]:+5.1f} +/- {row["fantasyMargin"]:.1f}{" *" if row["fantasyClear"] else ""}')
     print('\nSTAGES (games, minutes, self-destruct share, damage per stock, higher-level team wins)')
     for stage, row in sorted(stage_stats(games).items(), key=lambda entry: -entry[1]['games']):
         minutes = f'{sum(row["minutes"]) / len(row["minutes"]):.1f}' if row['minutes'] else '-'
