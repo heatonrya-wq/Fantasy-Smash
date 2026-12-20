@@ -63,3 +63,14 @@ test('locked starter cannot be edited and an unchanged lineup cannot be saved', 
   assert.match(html, /<input[^>]*disabled=""[^>]*checked=""/);
   assert.match(html, /disabled="">Save lineup/);
 });
+
+import { LiveChat } from '../components/live-chat';
+
+test('live viewer offers league chat to members and league discovery to visitors', () => {
+  const view = (leagues: { id:string; name:string }[]) => renderToStaticMarkup(
+    <LiveChat leagues={leagues} readAction={async () => []} postAction={async () => null} />);
+  assert.match(view([]),/href="\/leagues"/);
+  assert.doesNotMatch(view([]),/League chat/);
+  assert.match(view([{ id:'l', name:'Friends' }]),/League chat/);
+  assert.match(view([]),/href="\/"/);
+});

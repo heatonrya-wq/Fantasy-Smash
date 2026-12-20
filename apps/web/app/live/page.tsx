@@ -1,10 +1,32 @@
 import type { Metadata } from 'next';
 import { Scoreboard } from '../../components/scoreboard';
-import { getLive } from '../../lib/api';
+import { LiveChat, type ChatLine } from '../../components/live-chat';
+import { getLive, viewer, need, send } from '../../lib/api';
+import '../messages.css';
+import './watch.css';
 
 export const metadata: Metadata = { title: 'Live' };
 
-/** With ?tv it is the scoreboard next to the game itself, on the TV and in the stream: never the video, and nothing held back. */
+async function readChat(id: string) {
+  'use server';
+  const me = await viewer();
+  if (!me?.teams.some(t => t.league_id === id)) return null;
+  return (await need<ChatLine[]>('/v1/leagues/' + encodeURIComponent(id) + '/messages')).slice(0, 30);
+}
+
+async function postChat(id: string, body: string) {
+  'use server';
+  const result = await send('POST', '/v1/leagues/' + encodeURIComponent(id) + '/messages', { body });
+  return result.error ?? null;
+}
+
 export default async function LivePage({ searchParams }: { searchParams: Promise<{ tv?: string }> }) {
-  return <Scoreboard first={await getLive()} tv={(await searchParams).tv !== undefined} />;
+  const first = await getLive();
+  if ((await searchParams).tv !== undefined) return <Scoreboard first={first} tv />;
+  const me = await viewer().catch(() => null);
+  const leagues = me?.teams.map(t => ({ id: t.league_id, name: t.league_name })) ?? [];
+  return <div className="watch">
+    <Scoreboard first={first} />
+    <LiveChat leagues={leagues} readAction={readChat} postAction={postChat} />
+  </div>;
 }
