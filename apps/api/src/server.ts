@@ -2,6 +2,7 @@ import { flushVotePush } from './services/votePush.js';
 import { buildApp } from './app.js';
 import { clerkAuth } from './auth.js';
 import { createPool } from './db.js';
+import { webKey } from './limits.js';
 import { migrate } from './migrate.js';
 import { tickDrafts } from './services/fantasy.js';
 import { tick } from './services/tick.js';
@@ -13,7 +14,7 @@ if (CLERK_SECRET_KEY && DEV_AUTH === '1') throw new Error('DEV_AUTH lets anyone 
 const auth = CLERK_SECRET_KEY
   ? clerkAuth({ secretKey: CLERK_SECRET_KEY, jwtKey: CLERK_JWT_KEY?.replace(/\\n/g, '\n'), authorizedParties: WEB_ORIGINS.split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean) })
   : undefined;
-const app = buildApp({ pool, auth, devAuth: DEV_AUTH === '1', adminToken: process.env.ADMIN_TOKEN });
+const app = buildApp({ pool, auth, devAuth: DEV_AUTH === '1', adminToken: process.env.ADMIN_TOKEN, webKey: CLERK_SECRET_KEY && webKey(CLERK_SECRET_KEY) });
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: '0.0.0.0' });
 console.log(`api listening on ${process.env.PORT ?? 3000}`);
 

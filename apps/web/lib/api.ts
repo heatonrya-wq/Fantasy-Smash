@@ -1,6 +1,7 @@
 // Server-side client for the API. Signed-in visitors send their session token, so they also see their private leagues. Pages call this; the browser never talks to the API directly.
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { createHmac } from 'node:crypto';
+import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AUTH_ON, sessionToken } from './auth';
 import type { AdminLeagueRow, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
@@ -11,9 +12,18 @@ const BASE = (process.env.API_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '')
 
 export const API_ADDRESS = BASE;
 
+// Must match webKey in apps/api/src/limits.ts. Both services already have Clerk's secret, so neither needs a new setting.
+const WEB_KEY = process.env.CLERK_SECRET_KEY && createHmac('sha256', process.env.CLERK_SECRET_KEY).update('fantasy-smash web to api').digest('hex');
+/** Tells the API which visitor a request is for, so one person's limit isn't shared by everyone on the site. */
+async function visitor(): Promise<Record<string, string>> {
+  if (!WEB_KEY) return {};
+  const h = await headers(), address = h.get('cf-connecting-ip') ?? h.get('x-forwarded-for')?.split(',')[0]?.trim();
+  return address ? { 'x-web-key': WEB_KEY, 'x-visitor': address } : {};
+}
+
 async function call(path: string, init: RequestInit = {}) {
   const token = await sessionToken();
-  return fetch(`${BASE}${path}`, { ...init, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: { ...init.headers, ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  return fetch(`${BASE}${path}`, { ...init, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: { ...init.headers, ...await visitor(), ...(token ? { authorization: `Bearer ${token}` } : {}) } });
 }
 
 const get = cache(async (path: string): Promise<unknown> => {
@@ -53,7 +63,7 @@ export const getOnNow = cache(async () => {
   return live && live.state !== 'none' && live.onNow ? live : null;
 });
 /** Stays open for as long as someone is watching, so it has no time limit. */
-export const openLiveStream = (signal: AbortSignal) => fetch(`${BASE}/v1/live/stream`, { cache: 'no-store', signal });
+export const openLiveStream = async (signal: AbortSignal) => fetch(`${BASE}/v1/live/stream`, { cache: 'no-store', signal, headers: await visitor() });
 /** The video's ID for people in a league, or why there is none to show. */
 export async function getVideo(): Promise<{ id: string | null } | { why: 'sign-in' | 'join' }> {
   const r = await call('/v1/live/video');
@@ -114,6 +124,7 @@ export interface ItemBoard {
 export const getItemBoard = (team: string) => need<ItemBoard>(`/v1/cpu-teams/${id(team)}/item-votes`);
 
 const REFUSED: Record<string, string> = {
+  too_many_requests: 'That was a lot of requests. Wait a minute and try again.', too_large: 'That is too much to send at once.',
   trades_off: 'Fighter trades are disabled for this season.', no_open_weekly_window: 'Both teams need an open weekly ballot.',
   fighter_not_on_team: 'The roster changed. Choose fighters from the updated list.', bad_trade: 'Choose one fighter from each team.',
   window_closed: 'Voting has closed for this week.', already_proposed: 'This exchange is already on the ballot.',

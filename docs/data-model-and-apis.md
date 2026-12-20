@@ -557,7 +557,7 @@ join fantasy_teams ft on ft.id = re.fantasy_team_id
 join cpu_team_memberships m on m.fighter_id = re.fighter_id and m.to_week is null
 join users u on u.id = ft.user_id
 where re.released_at is null
-  and u.status = 'active' and (u.email_verified and u.phone_verified);
+  and u.status = 'active' and u.email_verified; -- phone comes back with step 2.1
 
 create table vote_windows (
   id          uuid primary key,
