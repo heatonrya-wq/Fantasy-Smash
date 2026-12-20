@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LineupForm } from '../../../components/lineup-form';
+import { LiveNote, LivePoints, LiveScores } from '../../../components/live-scores';
 import { FighterLink, PageHead } from '../../../components/ui';
 import { getFantasyTeam, getFighters, getLeague, viewer } from '../../../lib/api';
 import { pts } from '../../../lib/format';
@@ -19,10 +20,12 @@ export default async function FantasyTeamPage({ params }: Props) {
   const byId = new Map((await getFighters(team.season_id)).map(f => [f.id, f]));
   const roster = [...team.roster].sort((a, b) => Number(b.starter) - Number(a.starter));
   const mine = roster.length > 0 && (league.status === 'active' || league.status === 'playoffs') && (await viewer())?.id === team.user_id;
+  const starters = roster.filter(r => r.starter).map(r => r.fighter_id);
   return (
-    <div className="page">
+    <div className="page"><LiveScores>
       <Link className="back" href={`/leagues/${league.id}`}>‹ {league.name}</Link>
-      <PageHead title={team.name}>{mine && <Link className="pill" href={`/leagues/${league.id}/roster`}>Manage roster</Link>}<span className="small muted">{team.handle} · week {team.week}: {pts(team.weekPoints)} points</span></PageHead>
+      <PageHead title={team.name}>{mine && <Link className="pill" href={`/leagues/${league.id}/roster`}>Manage roster</Link>}<span className="small muted">{team.handle} · week {team.week}: {pts(team.weekPoints)} points <LivePoints week={team.week} fighters={starters} /></span></PageHead>
+      <LiveNote week={team.week} fighters={starters} />
       {mine ? (<>
         <p className="small muted">Choose {league.starters} starters. A fighter locks when their first set of the week starts.</p>
         <LineupForm key={team.week} teamId={team.id} week={team.week} starters={league.starters} rows={roster.map(r => {
@@ -35,10 +38,10 @@ export default async function FantasyTeamPage({ params }: Props) {
           <tbody>{roster.map(r => {
             const f = byId.get(r.fighter_id);
             return <tr key={r.fighter_id}><td>{f ? <FighterLink f={f} /> : r.name}</td><td>{r.starter ? 'Starter' : 'Bench'}</td><td>{r.locked ? 'Locked' : 'Open'}</td>
-              <td className="n">{r.weekPoints === null ? '–' : pts(r.weekPoints)}</td><td className="n">{f ? pts(f.season_points) : '–'}</td></tr>;
+              <td className="n">{r.starter && <LivePoints week={team.week} fighters={[r.fighter_id]} />} {r.weekPoints === null ? '–' : pts(r.weekPoints)}</td><td className="n">{f ? pts(f.season_points) : '–'}</td></tr>;
           })}</tbody>
         </table></div>
       ) : <p className="notice">This team hasn’t drafted yet.</p>}
-    </div>
+    </LiveScores></div>
   );
 }

@@ -97,7 +97,7 @@ tr:hover{background:#263765}
 .cut td{border-bottom:2px dashed #f4cc57}
 .n,.r{text-align:right}
 .pill,.lvl{display:inline-block;padding:3px 6px;background:#20345c;color:#e2ecff;font:bold 12px Arial}
-.good{color:#7efac7}.red{background:#942238}.gold{color:var(--gold)}
+.live-points{color:#7efac7;font-weight:bold;white-space:nowrap}.good{color:#7efac7}.red{background:#942238}.gold{color:var(--gold)}
 .vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
 .big{font:italic 900 32px Arial}
 .bar{display:block;width:27%;height:8px;background:#010413}

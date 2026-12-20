@@ -2,6 +2,7 @@
 import { useState, useTransition } from 'react';
 import { saveLineup, type Result } from '../app/leagues/actions';
 import { pts } from '../lib/format';
+import { LivePoints } from './live-scores';
 import { FighterLink } from './ui';
 
 export interface LineupRow { id: string; name: string; slug: string; level: number; starter: boolean; locked: boolean; week: number | null; season: number }
@@ -25,7 +26,7 @@ export function LineupForm({ teamId, week, starters, rows }: { teamId: string; w
       <tbody>{rows.map(r => (
         <tr key={r.id}>
           <td><input type="checkbox" checked={starts(r)} disabled={r.locked || busy} aria-label={`Start ${r.name}`} onChange={e => { setMoved({ ...moved, [r.id]: e.target.checked }); setState({}); }} />{r.locked && <> <span className="pill">Locked</span></>}</td>
-          <td><FighterLink f={r} /></td><td className="n">{r.week === null ? '–' : pts(r.week)}</td><td className="n">{pts(r.season)}</td>
+          <td><FighterLink f={r} /></td><td className="n">{r.starter && <LivePoints week={week} fighters={[r.id]} />} {r.week === null ? '–' : pts(r.week)}</td><td className="n">{pts(r.season)}</td>
         </tr>
       ))}</tbody>
     </table></div>

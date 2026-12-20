@@ -63,6 +63,8 @@ export interface League {
 export interface Matchup {
   id: string; week_number: number; kind: 'regular' | 'playoff'; home_team_id: string; away_team_id: string; home_name: string; away_name: string;
   home_points: number; away_points: number; winner_id: string | null; live?: boolean;
+  /** Only while the week isn't final. */
+  home_starters?: Array<{ id: string; name: string }>; away_starters?: Array<{ id: string; name: string }>;
 }
 export interface Draft {
   status: string; current_pick: number; secondsLeft: number | null;
@@ -97,8 +99,8 @@ export interface LiveKnockout {
 }
 /** The game being played, as it stands. Provisional: the official result comes from the finished recording. */
 export interface LiveStats {
-  setId: string; game: number; done: boolean; knockouts: LiveKnockout[];
-  fighters: Array<{ id: string; points: number; stocks: number; percent: number; breakdown: Record<string, number> }>;
+  setId: string; game: number; done: boolean; week: number | null; over: boolean; knockouts: LiveKnockout[];
+  fighters: Array<{ id: string; points: number; matchPoints: number; stocks: number; percent: number; breakdown: Record<string, number> }>;
 }
 export type Live = { state: 'none' } | {
   state: 'next' | 'between' | 'playing' | 'final'; winner: 'home' | 'away' | null; home: LiveTeam; away: LiveTeam; stats: LiveStats | null;
