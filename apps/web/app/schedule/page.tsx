@@ -1,3 +1,4 @@
+import { Headliner } from '../../components/headliner';
 import Link from 'next/link';
 import { PageHead, Section, SetCard, teamMap } from '../../components/ui';
 import { getPractice, getSchedule, getStandings, requireSeason } from '../../lib/api';
@@ -21,6 +22,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         {weeks.map(w => <Link key={w} href={`/schedule?week=${w}`} aria-label={w > season.regular_weeks ? undefined : `Week ${w}`} aria-current={w === week ? 'page' : undefined}>{w > season.regular_weeks ? roundLabel(w - season.regular_weeks, season.playoff_rounds) : w}</Link>)}
         <Link href="/schedule?week=practice" aria-current={practice ? 'page' : undefined}>Practice</Link>
       </nav>
+      {!practice && <Headliner sets={shown} week={week} />}
       {practice && <p className="muted">Practice matches don’t count toward standings or fantasy points.</p>}
       {groupBy(shown, s => etDay(s.scheduled_at)).map(([day, list]) => (
         <section key={day}><Section title={day} /><div className="grid">{list.map(s => <SetCard key={s.id} s={s} teams={teams} />)}</div></section>

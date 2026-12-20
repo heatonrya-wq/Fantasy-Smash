@@ -651,3 +651,9 @@ Checked:
 Home uses the same navigation as other pages. The season overview links to the relevant schedule week and standings. The guide opens on the selected topic. Quick Match groups team and match settings separately and shows the recording folder when recording is selected. The standalone Windows package is separate.
 
 The guide, mobile and messages suites passed (12 tests). Isolated Chromium fixtures for Home and offline Quick Match fit 320, 375, 768 and 1280 CSS pixels with no page overflow. The tablet and desktop tabs stayed on one row with Live and both counters. Checked the recording disclosure without launching a game. Web TypeScript passed excluding vite.config.ts, which could not resolve @cloudflare/vite-plugin in this checkout. No signed-in or live-site checks, installer changes or deployment.
+
+## Weekly headliner, December 20, 2026
+
+Admin → Schedule lets an admin select a match by week, set a title and mark a holiday special. Home shows the current week and Schedule shows the chosen week. The last scheduled eligible match is the default. Practice matches, postponed and void matches, and unfilled slots are excluded. The title and holiday flag stay with the week if its match becomes ineligible. This is display only. No timing or scoring changes.
+
+Migration 020 required. Isolated Postgres API test passed on Node 22 (selection, fallback, permissions, persistence, week boundaries and audit record). Web rendering test and API and web TypeScript checks passed. No signed-in browser or production validation. No deployment.

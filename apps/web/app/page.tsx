@@ -1,3 +1,4 @@
+import { Headliner } from '../components/headliner';
 import { MyWeek } from '../components/my-week';
 import { AUTH_ON } from '../lib/auth';
 import Link from 'next/link';
@@ -27,6 +28,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     {AUTH_ON && <MyWeek selected={(await searchParams).team} />}
     <section className="season-board">
       <h1>Season overview</h1>
+      <Headliner sets={all} week={season.currentWeek} />
       <div className="fixtures">
         <h2><Link href={next[0]?.week ? `/schedule?week=${next[0].week}` : '/schedule'}>Up next <span>Schedule →</span></Link></h2>
         {next.length ? next.map(fixture) : <p>No upcoming matches.</p>}

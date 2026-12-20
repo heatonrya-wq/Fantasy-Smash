@@ -16,6 +16,7 @@ export interface Standing {
 }
 
 export interface ScheduledSet {
+  headliner?: { title: string; holiday: boolean; automatic: boolean } | null;
   id: string; week: number; kind: 'regular' | 'playoff' | 'exhibition'; playoff_round: number | null; scheduled_at: string; status: SetStatus; best_of: number;
   home_team_id: string; away_team_id: string; home_name: string; away_name: string;
   home_games_won: number; away_games_won: number; winner_team_id: string | null; playoff_rounds: number; overrides: MatchRules;

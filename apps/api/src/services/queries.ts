@@ -21,9 +21,17 @@ export async function cpuStandings(db: Db, seasonId: string, now: Date) {
 }
 
 export async function schedule(db: Db, seasonId: string, week?: number, teamId?: string) {
-  return many(db, `select s.id, w.week_number week, s.kind, s.playoff_round, s.scheduled_at, s.status, s.best_of, s.home_team_id, s.away_team_id,
+  return many(db, `with featured as (
+    select distinct on (x.week_id) x.week_id, x.id, x.id is distinct from w.headline_set automatic
+    from sets x join season_weeks w on w.id=x.week_id
+    where x.season_id=$1 and x.kind <> 'exhibition' and x.status not in ('void','postponed')
+      and x.home_team_id is not null and x.away_team_id is not null
+    order by x.week_id, (x.id=w.headline_set) desc, x.scheduled_at desc, x.id
+  )
+  select s.id, w.week_number week,
+      case when f.id is not null then json_build_object('title',w.headline_title,'holiday',w.holiday_special,'automatic',f.automatic) end headliner, s.kind, s.playoff_round, s.scheduled_at, s.status, s.best_of, s.home_team_id, s.away_team_id,
       s.home_games_won, s.away_games_won, s.winner_team_id, s.overrides, n.playoff_rounds, h.name home_name, a.name away_name
-    from sets s join seasons n on n.id = s.season_id join season_weeks w on w.id = s.week_id join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id
+    from sets s left join featured f on f.id=s.id join seasons n on n.id = s.season_id join season_weeks w on w.id = s.week_id join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id
     where s.season_id = $1 and ($2::int is null or w.week_number = $2) and ($3::uuid is null or $3 in (s.home_team_id, s.away_team_id))
     order by s.scheduled_at`, [seasonId, week ?? null, teamId ?? null]);
 }

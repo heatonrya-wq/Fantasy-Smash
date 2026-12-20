@@ -43,6 +43,7 @@ const REFUSED: Record<string, string> = {
   pick_not_made: 'That pick hasn’t been made.', roster_has_changed: 'One of those teams has changed its roster since the draft. Edit the rosters instead.',
   bad_split: 'Use whole numbers of shares from 0 to 99.', window_closed: 'That vote has closed.', real_votes_stay: 'That’s fewer shares than real people have already voted there. Their votes stay.', not_enough_voters: 'There aren’t enough test owners to split the vote that many ways.',
   unknown_owner: 'That owner isn’t in this season.', match_over: 'That match is over.', not_possible_now: 'The rules don’t allow that right now. The team may have no one to trade or claim, the trade deadline may have passed, or the vote may be closed.', not_guided: 'That only works in a guided test season.', bad_league_size: 'Leagues have 2 to 12 owners, and you can have up to 6 leagues.',
+  bad_headliner: 'Choose a match in this week and a title up to 80 characters.',
   cannot_undo: 'That can’t be undone.', already_undone: 'That was already undone.', changed_since: 'This was changed again later. Undo the later change first.',
 };
 
@@ -60,6 +61,8 @@ export async function saveFighter(fighter: string, edit: { level?: number; chara
   }
   return change('POST', `/admin/fighters/${id(fighter)}/swap`, { with: swapWith });
 }
+export const saveHeadliner = async (season: string, week: number, value: { setId: string | null; title: string; holiday: boolean }) =>
+  change('PATCH', `/admin/seasons/${id(season)}/weeks/${id(String(week))}/headliner`, value);
 export const saveTeam = async (team: string, edit: object) => change('PATCH', `/admin/cpu-teams/${id(team)}`, edit);
 export const saveRules = async (season: string, edit: Partial<EditorRules>) => change('PATCH', `/admin/seasons/${id(season)}/rules`, edit);
 export const saveMatch = async (match: string, edit: object) => change('PATCH', `/admin/sets/${id(match)}`, edit);

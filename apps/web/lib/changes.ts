@@ -20,6 +20,10 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
   const list = (a: string[], b: string[]) => `${a.filter(x => !b.includes(x)).map(name).join(', ') || 'nothing'} out, ${b.filter(x => !a.includes(x)).map(name).join(', ') || 'nothing'} in`;
   const s = schedule.find(x => x.id === c.entityId), match = s ? `${s.away_name} at ${s.home_name}` : 'A match';
   switch (c.action) {
+    case 'week.headliner': {
+      const pick = schedule.find(m => m.id === c.after.setId);
+      return [`Week ${c.after.week} headliner`, pick ? `${pick.away_name} at ${pick.home_name}` : 'Automatic', c.after.title, c.after.holiday && 'Holiday special'].filter(Boolean).join(' · ');
+    }
     case 'fighter.level': return `${name(c.entityId)}: level from ${c.before.level} to ${c.after.level}`;
     case 'fighter.character': return `${name(c.before.characterId)} and ${name(c.after.characterId)} swapped characters`;
     case 'fighter.swap': return `${name(c.entityId)} and ${name(c.after.with)} swapped teams, ${name(c.before.teamId)} and ${name(c.before.withTeamId)}`;

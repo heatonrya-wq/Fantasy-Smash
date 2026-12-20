@@ -1,6 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { addMatch, cancelMatch, relockMatch, replayMatch, saveFighter, saveMatch, saveRules, saveTeam, undoChange, type Result } from '../app/admin/actions';
+import { etDay, etTime } from '../lib/format';
+import { saveHeadliner, addMatch, cancelMatch, relockMatch, replayMatch, saveFighter, saveMatch, saveRules, saveTeam, undoChange, type Result } from '../app/admin/actions';
 import type { Editor, EditorFighter, EditorRules, EditorTeam, ScheduledSet } from '../lib/types';
 import { LocalTime } from './local-time';
 import { Mark } from './ui';
@@ -116,6 +117,27 @@ export function RulesForm({ seasonId, rules, limits }: { seasonId: string; rules
 const TeamSelect = ({ label, value, teams, set }: { label: string; value: string; teams: Option[]; set: (id: string) => void }) => (
   <label>{label}<select required value={value} onChange={x => set(x.target.value)}>{!value && <option value="">Choose a team</option>}<Options list={teams} /></select></label>
 );
+
+export function HeadlinerEditor({ season, week, sets }: { season: string; week: number; sets: ScheduledSet[] }) {
+  const chosen = sets.find(s => s.headliner);
+  const saved = chosen?.headliner;
+  const e = useEdit({ setId: saved?.automatic ? null : chosen?.id ?? null, title: saved?.title ?? '', holiday: saved?.holiday ?? false });
+  const eligible = sets.filter(s => s.kind !== 'exhibition' && !['void','postponed'].includes(s.status));
+  if (!eligible.length) return <p className="muted">The headliner appears once this week has a match.</p>;
+  return <section className="card">
+    <h2>Weekly headliner</h2>
+    {chosen && <p>Featured on Home and Schedule · {chosen.away_name} at {chosen.home_name}</p>}
+    <form className="profile" onSubmit={x => { x.preventDefault(); e.run(() => saveHeadliner(season,week,e.value)); }}>
+      <label>Match<select value={e.value.setId ?? ''} onChange={x => e.set({ setId: x.target.value || null })}>
+        <option value="">Automatic · last match of the week</option>
+        {eligible.map(s => <option key={s.id} value={s.id}>{etDay(s.scheduled_at)} {etTime(s.scheduled_at)} · {s.away_name} at {s.home_name}</option>)}
+      </select></label>
+      <label>Event title (optional)<input value={e.value.title} maxLength={80} placeholder="Winter Classic" onChange={x => e.set({title:x.target.value})} /></label>
+      <label className="row"><input type="checkbox" checked={e.value.holiday} onChange={x => e.set({holiday:x.target.checked})} /> Holiday special</label>
+      <div className="row actions"><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save headliner'}</button><Status state={e.state} /></div>
+    </form>
+  </section>;
+}
 
 export function MatchEditor({ s, teams, final }: { s: ScheduledSet; teams: Option[]; final: boolean }) {
   const e = useEdit({ scheduledAt: s.scheduled_at, homeTeamId: s.home_team_id, awayTeamId: s.away_team_id });

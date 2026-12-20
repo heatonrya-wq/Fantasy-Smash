@@ -14,6 +14,23 @@ import { matchLength } from './settings.js';
 export interface Editor { id: string | null; now: Date }
 export type Change = { id: number | null };
 
+export async function setHeadliner(db: Db, by: Editor, season: string, week: number,
+  input: { setId: string | null; title: string; holiday: boolean }) {
+  if (!Number.isSafeInteger(week) || week < 1 || week > 32767 || typeof input.title !== 'string' ||
+      input.title.trim().length > 80 || typeof input.holiday !== 'boolean' ||
+      (input.setId !== null && typeof input.setId !== 'string')) throw new HttpError(400, 'bad_headliner');
+  await openSeason(db, season);
+  const w = await one(db, 'select * from season_weeks where season_id=$1 and week_number=$2', [season,week]);
+  if (input.setId !== null && !await maybe(db, `select id from sets where week_id=$1 and id::text=$2
+      and kind <> 'exhibition' and status not in ('void','postponed') and home_team_id is not null and away_team_id is not null`, [w.id,input.setId]))
+    throw new HttpError(400, 'bad_headliner');
+  const before = { week, setId: w.headline_set, title: w.headline_title, holiday: w.holiday_special };
+  const after = { week, setId: input.setId, title: input.title.trim(), holiday: input.holiday };
+  await db.query('update season_weeks set headline_set=$2, headline_title=$3, holiday_special=$4 where id=$1',
+    [w.id,after.setId,after.title,after.holiday]);
+  return record(db, by, season, 'week.headliner', 'week', w.id, before, after);
+}
+
 /** What a match can run, from tools/runner/match_codes.py. */
 export const RULE_LIMITS = {
   stocks: [1, 99], timerMinutes: [1, 99], baseHandicap: [1, 9], homeHandicap: [0, 8], chemistrySets: [0, 50],

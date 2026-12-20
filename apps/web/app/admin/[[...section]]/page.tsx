@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
-import { AddMatch, FighterRow, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
+import { HeadlinerEditor, AddMatch, FighterRow, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
 import { PageHead, Section } from '../../../components/ui';
 import { findUsers, getAdminLeagues, getAnnouncement, getChanges, getEditor, getGuide, getLeagueEditor, getSchedule, getSeasons, getSet, getTest, getTools, requireSeason } from '../../../lib/api';
 import { describeChange } from '../../../lib/changes';
@@ -131,6 +131,7 @@ export default async function Admin({ params, searchParams }: Props) {
       const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number);
       return (<>
         <nav className="seg weeks" aria-label="Week">{data.weeks.map(w => <Link key={w.number} aria-current={w.number === week.number ? 'page' : undefined} href={to('schedule', `&week=${w.number}`)}>{label(w)}</Link>)}</nav>
+        <HeadlinerEditor key={seasonId + ':' + week.number} season={seasonId} week={week.number} sets={sets} />
         <AddMatch seasonId={seasonId} teams={data.teams} />
         {sets.length ? sets.map(s => (
           <details key={s.id} className="card match">
