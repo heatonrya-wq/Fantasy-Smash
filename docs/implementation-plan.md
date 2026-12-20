@@ -237,7 +237,7 @@ After launch, roughly in order of value. Several items still need design decisio
 | 4.2 | Training budget (needs design) | Candidates: boost and fatigue, points from losses, stage specialist, banking | 2.2, 2.5 |
 | 4.3 | Bounty votes (needs design) | Bounty on an opposing fighter; the team that KOs it collects training points | 4.2 |
 | 4.4 | Exclusive-items mod | Test a Gecko mod that lets both playing teams bring their two items, restricts use to the owning team, and makes CPUs ignore unusable items | 0.1 |
-| 4.5 | Second game | Adapter, parser, catalog and config for the next Smash game (Smash 64, Brawl, Smash 4 or Ultimate) | 0.2 |
+| 4.5 | Second game | Adapter, parser, catalog and config for the next Smash game (Smash 64, Brawl, Smash 4 or Ultimate). Local steps G.0 to G.6 are in docs/multi-game-plan.md | 0.2 |
 | 4.6 | Remaining games | The other adapters; a runner per game for overlapping seasons | 4.5 |
 | 4.7 | Twitch extension | Viewers link accounts and vote with their shares on stream | 2.2 |
 | 4.8 | Public stats API | Read-only API for community tools | B.15 |
