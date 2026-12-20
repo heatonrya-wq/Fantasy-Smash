@@ -52,4 +52,5 @@ def build_adapter(args, worker=0):
     if args.game == 'melee':
         from melee_adapter import MeleeAdapter
         return MeleeAdapter(args.emulator, args.image, speed=args.speed, graphics=not args.no_graphics, worker=worker)
-    raise ValueError(f'No adapter for {args.game}')
+    import games
+    return games.get(args.game).adapter(args.image, worker=worker)

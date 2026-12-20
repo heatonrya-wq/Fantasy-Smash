@@ -1,0 +1,95 @@
+"""The shared parts every game uses: traces, stats from them, setting checks and the game list. No emulator."""
+import tempfile
+import unittest
+from pathlib import Path
+
+import games
+import match_trace as trace
+from adapter import GameFailed
+
+
+def settings(stocks=3):
+    return {'fighters': [{'character': c, 'level': 9, 'team': c // 2, 'handicap': 5} for c in range(4)],
+            'stage': 1, 'stocks': stocks, 'items': [], 'item_frequency': 'off', 'seed': 7}
+
+
+class Traces(unittest.TestCase):
+    def play(self, **options):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        folder = Path(temp.name)
+        image = folder / 'test.fake'
+        image.write_bytes(b'test')
+        adapter = games.get('fake').adapter(image, **options)
+        adapter.launch()
+        adapter.setup_match(settings(), folder)
+        return adapter, folder, list(adapter.follow(folder))
+
+    def test_a_match_becomes_stat_lines(self):
+        adapter, folder, states = self.play()
+        recording = adapter.wait_for_end()
+        stats = adapter.extract_stats(recording)
+        self.assertEqual(stats['winnerTeam'], 1)
+        red, blue = stats['lines'][:2], stats['lines'][2:]
+        self.assertEqual([l['stocks_lost'] for l in red], [3, 3])
+        self.assertEqual(sum(l['sds'] for l in red), 1)  # the fourth knockout came too long after the last hit
+        self.assertEqual(sum(l['kos'] for l in blue), 5)
+        self.assertEqual(sum(l['damage_dealt'] for l in blue), sum(l['damage_taken'] for l in red))
+        self.assertTrue(all(l['shutout'] and l['game_win'] for l in blue))
+        self.assertEqual(len(stats['events']), 6)
+        self.assertEqual(stats['unmeasured'], ['spike_kos', 'blast_zone'])
+        self.assertEqual(adapter.verify(recording, settings()), [])
+        self.assertEqual(trace.finished(folder), recording)
+
+    def test_live_states_match_the_recording(self):
+        adapter, _, states = self.play()
+        self.assertFalse(states[0]['done'])
+        self.assertTrue(states[-1]['done'])
+        self.assertEqual(states[-1]['lines'], adapter.extract_stats(adapter.wait_for_end())['lines'])
+        self.assertTrue(all({'stocks', 'percent'} <= set(line) for line in states[0]['lines']))
+
+    def test_an_unfinished_trace_is_not_a_result(self):
+        adapter, folder, _ = self.play(fail=True)
+        with self.assertRaises(GameFailed):
+            adapter.wait_for_end()
+        self.assertIsNone(trace.finished(folder))
+
+    def test_settings_the_game_did_not_use(self):
+        start = {'read': {'stage': 2, 'fighters': [{'character': 0, 'level': 3}]}}
+        self.assertEqual(trace.mismatches(start, settings()), ['stage: asked 1, got 2', 'fighter 1 level: asked 9, got 3'])
+
+    def test_comeback_and_time_out(self):
+        tracker = trace.Tracker(settings(2))
+        tracker.add(0, [{'stocks': 2, 'percent': 0}] * 4)
+        tracker.add(60, [{'stocks': 1, 'percent': 0}, {'stocks': 0, 'percent': 0}, {'stocks': 2, 'percent': 0}, {'stocks': 2, 'percent': 10}])
+        tracker.add(120, [{'stocks': 1, 'percent': 0}, {'stocks': 0, 'percent': 0}, {'stocks': 0, 'percent': 0}, {'stocks': 0, 'percent': 0}])
+        done = tracker.finish('stocks')
+        self.assertEqual(done['winnerTeam'], 0)
+        self.assertTrue(done['lines'][0]['comeback'] and done['lines'][0]['last_standing'])
+        self.assertIsNone(trace.Tracker(settings()).finish('no_contest')['winnerTeam'])
+
+
+class GameList(unittest.TestCase):
+    def test_images_are_checked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            wrong = Path(folder) / 'disc.iso'
+            wrong.write_bytes(b'not melee')
+            with self.assertRaises(ValueError):
+                games.get('melee').check_image(wrong)
+            with self.assertRaises(ValueError):
+                games.get('fake').check_image(wrong)  # wrong kind of file
+            right = Path(folder) / 'x.fake'
+            right.write_bytes(b'x')
+            self.assertEqual(games.get('fake').check_image(right), games.sha256(right))
+
+    def test_melee_is_listed_and_unknown_games_are_not(self):
+        melee = games.get('melee')
+        self.assertEqual(len(melee.characters), 26)
+        self.assertIn(32, melee.stages)
+        self.assertEqual([g.id for g in games.playable()][0], 'melee')
+        with self.assertRaises(ValueError):
+            games.get('nope')
+
+
+if __name__ == '__main__':
+    unittest.main()

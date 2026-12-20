@@ -462,7 +462,7 @@ Deferred past launch: exclusive-items mod, adapters for the other four games (th
 | Risk | Notes |
 | --- | --- |
 | Nintendo | Twitch Plays Pokémon ran with normal Twitch monetization without action from Nintendo. Nintendo has, however, acted specifically on Smash: a 2020 cease-and-desist to The Big House over online Melee via Slippi, and the 2022 Smash World Tour shutdown. Plan: same monetization level as TPP, kept low-key at first; read Nintendo’s community guidelines before launch |
-| Emulation | Emulators are legal; Switch keys and firmware for Ultimate are a legal gray area. The game ISO must be dumped from Ryan’s own disc (NTSC 1.02 confirmed) |
+| Emulation | Emulators are legal; Switch keys and firmware for Ultimate are a legal gray area. Ryan owns every game, bought at launch. The images are downloaded copies of games he owns, not dumps of his own discs (corrected December 20, 2026). Melee's matches the standard NTSC 1.02 fingerprint. Images are never committed, packaged or uploaded |
 | Team-kill attribution | With team attack always on, crediting friendly damage and team-kills from last-hit data is the hardest part of the parser |
 | CPU transform | CPU Zelda/Sheik transform in vanilla Melee; the Gecko code fix must be verified before season 1 |
 | Version drift | Game version, emulator build, Gecko codes and plugin hooks must be pinned per season |

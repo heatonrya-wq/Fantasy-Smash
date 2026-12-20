@@ -170,8 +170,8 @@ class Panel:
 
     def start(self, mode):
         self.available()
-        if not self.center.ready:
-            raise ValueError('Choose a verified ISO first.')
+        if not os.environ.get('FS_LOCAL_DISC'):
+            raise ValueError('Choose a verified Melee ISO first.')
         link = connection.load()
         if not link:
             raise ValueError('Pair this PC using a code from Admin → Match PC.')

@@ -23,8 +23,23 @@ class LocalTests(unittest.TestCase):
             disc.write_bytes(b'invalid')
             with self.assertRaises(ValueError):
                 desktop.verify(disc)
-            with patch.object(desktop, 'DISC_SHA256', desktop.sha256(disc)):
-                desktop.verify(disc)
+            other = Path(folder) / 'test.fake'
+            other.write_bytes(b'test')
+            self.assertEqual(desktop.verify(other, 'fake'), desktop.games.sha256(other))
+
+    def test_each_game_keeps_its_file(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(desktop, 'DISC', Path(folder) / 'disc.json'):
+            desktop.jobs.write_json(desktop.DISC, {'path': 'C:/old/melee.iso'})  # from 0.3 and earlier
+            self.assertEqual(desktop.read_disc(), {'melee': {'path': 'C:/old/melee.iso'}})
+            self.assertFalse(desktop.save_disc('fake', 'C:/a.fake', 'one'))
+            self.assertTrue(desktop.save_disc('fake', 'C:/a.fake', 'two'))  # the file changed
+            kept = desktop.jobs.read_json(desktop.DISC)
+            self.assertEqual(kept['path'], 'C:/old/melee.iso')  # overnight.py still finds Melee
+            self.assertEqual(kept['games']['fake']['sha256'], 'two')
+
+    def test_other_games_have_no_home_boost_yet(self):
+        match = desktop.settings([(1,9),(2,8),(3,7),(4,6)], 1, 3, 0, [None]*4, 'off', 'fake')
+        self.assertEqual({f['handicap'] for f in match['fighters']}, {5})
 
     def test_startup(self):
         with patch.object(desktop, 'winreg') as registry:

@@ -5,7 +5,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
-import batch
+import games
 import jobs
 import nightly
 import reports
@@ -14,19 +14,19 @@ VIEWS = {'Recent matches':'history', 'Fighters':'fighters', 'Items':'items', 'Le
          'Level pairs':'levelPairs', 'Level lead':'levelLeads', 'Home boost':'boosts',
          'Levels and boosts':'settings', 'Stages':'stages', 'Partners':'partners',
          'Fighters by stage':'fighterStages'}
-LABELS = {'date':'Played', 'red':'Red team', 'blue':'Blue team', 'stage':'Stage', 'winner':'Winner',
+LABELS = {'date':'Played', 'game':'Game', 'red':'Red team', 'blue':'Blue team', 'stage':'Stage', 'winner':'Winner',
           'name':'Name', 'games':'Games', 'won':'Won', 'points':'Win effect (pp)', 'low':'Low', 'high':'High',
           'fantasy':'Fantasy pts', 'fantasyMargin':'Margin', 'minutes':'Minutes', 'damage':'Damage / stock', 'sds':'SD %'}
 
 
 def history():
     for row in jobs.history(100):
-        settings = row['settings']
+        settings, game = row['settings'], games.get(row.get('game', 'melee'))
         def team(side):
-            return ' + '.join(f"{batch.CHARACTER_NAMES[f['character']]} ({f['level']})"
+            return ' + '.join(f"{game.characters[f['character']]} ({f['level']})"
                               for f in settings['fighters'] if f['team'] == side)
         yield dict(date=datetime.datetime.fromtimestamp(row['since']).strftime('%Y-%m-%d %H:%M'),
-                   red=team(0), blue=team(1), stage=batch.STAGE_NAMES[settings['stage']],
+                   game=game.name, red=team(0), blue=team(1), stage=game.stages.get(settings['stage'], '?'),
                    winner={0:'Red',1:'Blue'}.get(row['winner'], 'Draw'))
 
 
