@@ -14,6 +14,15 @@ import service
 import stream
 
 BG, FG, GOLD = '#101a32', '#eef3ff', '#ffda69'
+DISPLAY = jobs.FOLDER / 'display.json'  # the last "Show on" choice
+
+
+def default_display(ids, saved):
+    """The last choice if it still exists, else the second screen (the TV), else the main one. Like the old command center page."""
+    if saved in ids:
+        return ids.index(saved)
+    screens = [i for i in ids if i not in ('offscreen', 'hidden')]
+    return ids.index(screens[1] if len(screens) > 1 else screens[0]) if screens else len(ids) - 1
 
 
 class Session:
@@ -252,8 +261,9 @@ class Panel:
         screens=server.screens()
         self.displays=[s['id'] for s in screens]+['offscreen','hidden']
         self.display=box(r,25)
-        self.display['values']=[f"Screen {i+1} · {s['width']} × {s['height']}" for i,s in enumerate(screens)]+['Off screen','Hidden · no video']
-        self.display.current(len(self.displays)-1)
+        self.display['values']=[f"Screen {i+1}{' (main)' if s['primary'] else ''} · {s['width']} × {s['height']}" for i,s in enumerate(screens)]+['Off screen','Hidden · no video']
+        self.display.current(default_display(self.displays,(jobs.read_json(DISPLAY) or {}).get('screen')))
+        self.display.bind('<<ComboboxSelected>>',lambda _:jobs.write_json(DISPLAY,{'screen':self.displays[self.display.current()]}))
         self.record=toggle(r,'Save video')
         self.sending=toggle(r,'Stream to YouTube')
         r=row()
