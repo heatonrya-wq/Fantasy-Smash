@@ -9,13 +9,16 @@
 
 Games come in blocks of two: the same teams, ports, stage and items, with the advantage given to
 one team and then to the other. Fighter strength and start positions therefore cancel out.
-The experiment "random" draws every setting at random instead, one game at a time. The effects command then
+The experiment "random" mixes every setting instead, one game at a time. The effects command then
 estimates what each setting is worth from every game.
+Plans pick whatever has been played least, so fighters, stages, items and levels all get about the same number of games.
 Run the same command again to resume. Finished games are kept.
 """
 
 import argparse
+import collections
 import concurrent.futures
+import itertools
 import json
 import math
 import os
@@ -31,6 +34,7 @@ MAX_ATTEMPTS = 3
 BASE_HANDICAP = 5
 HOME_STEPS = [0.0625, 0.125, 0.1875, 0.25]  # the home boosts being compared, in handicap steps
 LEVELS = range(5, 10)
+CASTS = 200  # groups of fighters compared for each game
 OFF_THE_LINE = 0.3  # how far, in log-odds, one level or pair is likely to be from a straight line before any games. About 7 points
 CHARACTERS = range(26)
 CHARACTER_NAMES = ['Captain Falcon', 'Donkey Kong', 'Fox', 'Mr. Game & Watch', 'Kirby', 'Bowser', 'Link', 'Luigi', 'Mario', 'Marth', 'Mewtwo', 'Ness', 'Peach',
@@ -64,39 +68,111 @@ def sides(experiment):
     raise ValueError(f'Unknown experiment {experiment}')
 
 
-def random_game(rand):
-    """Any fighters, levels, handicaps, stage and item frequency, with two items for each team."""
-    items = rand.sample(ITEMS, 4)
-    handicaps = [BASE_HANDICAP + rand.choice([0, *HOME_STEPS]) for _ in range(2)]
-    return {'fighters': [{'character': character, 'team': index // 2, 'level': rand.randint(5, 9), 'handicap': handicaps[index // 2]}
-                         for index, character in enumerate(rand.sample(CHARACTERS, 4))],
-            'stage': rand.choice(STAGES), 'items': items, 'item_owners': {str(item): index // 2 for index, item in enumerate(items)},
-            'item_frequency': rand.choice(['low', 'medium', 'high']), 'stocks': 4, 'minutes': 8, 'team_attack': True}
+class Even:
+    """Chooses what has been played least so far, with ties settled at random, so everything gets about the same number of games.
+
+    Nothing here looks at who won. That would skew the results.
+    """
+
+    def __init__(self, rand, history=()):
+        self.rand, self.count = rand, collections.Counter()
+        for game in history:
+            self.note(game['experiment'], game['match'])
+
+    def note(self, experiment, match):
+        """Count a game, whether it was planned here or played on an earlier night."""
+        fighters, count = match['fighters'], self.count
+        count['stage', match['stage']] += 1
+        count.update(('item', item) for item in match['items'])
+        for one, fighter in enumerate(fighters):
+            character = fighter['character']
+            count.update([('fighter', character), ('fighter level', character, fighter['level']), ('fighter stage', character, match['stage'])])
+            count.update(self.meeting(fighter, other) for other in fighters[one + 1:])
+        if experiment == 'random':
+            count['frequency', match['item_frequency']] += 1
+            count['boosts', fighters[0]['handicap'], fighters[2]['handicap']] += 1
+            teams = [team_levels(match, team) for team in (0, 1)]
+            if teams[0] != teams[1]:  # equal teams say nothing about levels
+                count.update(('levels', levels) for levels in teams)
+                count[('level matchup', *sorted(teams))] += 1
+        else:
+            count['level', experiment, fighters[0]['level']] += 1
+
+    @staticmethod
+    def meeting(one, other):
+        return ('partners' if one['team'] == other['team'] else 'opponents', *sorted((one['character'], other['character'])))
+
+    def least(self, kind, options, number=1):
+        """The options played least. An option that is a tuple is counted under all its parts."""
+        key = lambda option: (kind, *option) if isinstance(option, tuple) else (kind, option)
+        return sorted(options, key=lambda option: (self.count[key(option)], self.rand.random()))[:number]
+
+    def cast(self, levels, stage):
+        """Four of the least-played fighters, arranged so that partners, opponents, levels and stages even out too."""
+        pool = self.least('fighter', CHARACTERS, 14)
+        size = {'fighter level': 26 * len(LEVELS), 'fighter stage': 26 * len(STAGES), 'partners': 325 / 2, 'opponents': 325 / 4}  # so each kind matters alike
+
+        def played(characters):
+            fighters = [{'character': character, 'team': index // 2, 'level': levels[index]} for index, character in enumerate(characters)]
+            cells = [('fighter level', f['character'], f['level']) for f in fighters] + [('fighter stage', f['character'], stage) for f in fighters]
+            cells += [self.meeting(one, other) for one, other in itertools.combinations(fighters, 2)]
+            return sum(self.count[cell] * size[cell[0]] for cell in cells)
+        return min((self.rand.sample(pool, 4) for _ in range(CASTS)), key=played)
+
+    def mixed(self):
+        """Teams with different pairs of levels, any boosts and any item frequency, with two items for each team."""
+        pairs = [(high, low) for high in LEVELS for low in LEVELS if low <= high]
+        one, two = min(itertools.combinations(pairs, 2), key=lambda teams: (sum(self.count['levels', team] for team in teams), self.count[('level matchup', *sorted(teams))], self.rand.random()))
+        teams = self.rand.sample([one, two], 2)
+        levels = [level for team in teams for level in self.rand.sample(team, 2)]
+        boosts = [0, *HOME_STEPS]
+        handicaps = self.least('boosts', [(BASE_HANDICAP + a, BASE_HANDICAP + b) for a in boosts for b in boosts])[0]
+        match = self.settings(levels, handicaps, self.least('frequency', ['low', 'medium', 'high'])[0])
+        self.note('random', match)
+        return match
+
+    def settings(self, levels, handicaps, frequency):
+        stage, items = self.least('stage', STAGES)[0], self.least('item', ITEMS, 4)
+        self.rand.shuffle(items)  # so the least played is not always on the same team
+        return {'fighters': [{'character': character, 'team': index // 2, 'level': levels[index], 'handicap': handicaps[index // 2]}
+                             for index, character in enumerate(self.cast(levels, stage))],
+                'stage': stage, 'items': items, 'item_owners': {str(item): index // 2 for index, item in enumerate(items)},
+                'item_frequency': frequency, 'stocks': 4, 'minutes': 8, 'team_attack': True}
+
+    def swapped(self, name, draw):
+        """The same match twice, with each team favored once."""
+        strong, weak = min((draw(self.rand) for _ in range(20)), key=lambda sides: (self.count['level', name, sides[0][0]], self.rand.random()))
+        matches = []
+        base = self.settings([weak[0]] * 4, [weak[1]] * 2, 'medium')
+        for favored in (0, 1):
+            level, handicap = zip(*((strong if team == favored else weak) for team in (0, 1)))
+            matches.append({**base, 'fighters': [{**fighter, 'level': level[fighter['team']], 'handicap': handicap[fighter['team']]} for fighter in base['fighters']]})
+        for match in matches:
+            self.note(name, match)
+        return matches
 
 
-def make_plan(experiments, blocks, seed):
-    """Interleave the experiments, so a batch stopped early still covers all of them evenly."""
-    rand = random.Random(seed)
+def make_plan(experiments, blocks, seed, history=()):
+    """Interleave the experiments, so a batch stopped early still covers all of them evenly. history is the games already played."""
+    even = Even(random.Random(seed), history)
     draw = {name: sides(name) for name in experiments if name != 'random'}
     games = []
     for block in range(blocks):
         for position, name in enumerate(experiments):
             if name == 'random':  # may be listed more than once, for a bigger share
                 first = 2 * experiments[:position].count(name)
-                games += [{'id': f'{name}/{block}/{number}', 'experiment': name, 'block': block, 'favored': None, 'match': random_game(rand)}
+                games += [{'id': f'{name}/{block}/{number}', 'experiment': name, 'block': block, 'favored': None, 'match': even.mixed()}
                           for number in (first, first + 1)]
-                continue
-            characters = rand.sample(CHARACTERS, 4)
-            stage, items = rand.choice(STAGES), rand.sample(ITEMS, 4)
-            owners = {str(item): index // 2 for index, item in enumerate(items)}
-            strong, weak = draw[name](rand)
-            for favored in (0, 1):
-                fighters = [{'character': character, 'team': index // 2, 'level': (strong if index // 2 == favored else weak)[0],
-                             'handicap': (strong if index // 2 == favored else weak)[1]} for index, character in enumerate(characters)]
-                games.append({'id': f'{name}/{block}/{favored}', 'experiment': name, 'block': block, 'favored': favored,
-                              'match': {'fighters': fighters, 'stage': stage, 'items': items, 'item_owners': owners, 'item_frequency': 'medium', 'stocks': 4,
-                                        'minutes': 8, 'team_attack': True}})
+            else:
+                games += [{'id': f'{name}/{block}/{favored}', 'experiment': name, 'block': block, 'favored': favored, 'match': match}
+                          for favored, match in enumerate(even.swapped(name, draw[name]))]
     return {'seed': seed, 'blocks': blocks, 'games': games}
+
+
+def finished_games(folder):
+    """The planned games of one folder that were played."""
+    plan = {game['id']: game for game in json.loads((Path(folder) / 'plan.json').read_text())['games']}
+    return [plan[result['id']] for result in folder_results(folder)]
 
 
 def read_results(path):

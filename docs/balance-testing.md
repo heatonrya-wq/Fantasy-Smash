@@ -21,7 +21,7 @@ How we measure what each league setting is worth. Tool: `tools/runner/batch.py` 
 
 ## Measuring every setting
 
-There are about a trillion combinations, so we cannot play them all. The `random` experiment draws every setting at random, and `batch.py effects` estimates what each one adds. Swapped pairs (`levels:9v5`, `handicap:1`, `chemistry:full`) measure one thing precisely. Pairs that matter together, such as a fighter on a certain stage, are not modeled yet.
+There are about a trillion combinations, so we cannot play them all. The `random` experiment mixes every setting, and `batch.py effects` estimates what each one adds. Swapped pairs (`levels:9v5`, `handicap:1`, `chemistry:full`) measure one thing precisely. Pairs that matter together, such as a fighter on a certain stage, are not modeled yet.
 
 ## Nightly runs
 
@@ -29,7 +29,8 @@ Ryan asked for nightly runs on December 19, 2026. The Windows scheduled task **F
 
 - **Load:** one hidden emulator on two cores at below normal priority. A new game waits while less than 700 MB of memory is free.
 - **Pace:** about 60 games an hour on two cores, so about 480 a night. The most in one night is 600.
-- **Games:** from the night of December 21, 2026, half have every setting at random, including levels (Ryan's request, for the level results). The rest are swapped pairs testing four home boosts evenly: a sixteenth, an eighth, three sixteenths and a quarter of a step (Ryan's request, because a quarter may be too strong). That is about 60 games for each boost a night, good to about 13 points either way. If the mix changes, the same day gets a second folder.
+- **Games:** from the night of December 21, 2026, half mix every setting, including levels (Ryan's request, for the level results). The rest are swapped pairs testing four home boosts evenly: a sixteenth, an eighth, three sixteenths and a quarter of a step (Ryan's request, because a quarter may be too strong). That is about 60 games for each boost a night, good to about 13 points either way. If the mix changes, the same day gets a second folder.
+- **Even, not random:** each game takes whatever has been played least, counting every earlier night (Ryan's request, December 20, 2026). That covers fighters, stages, items, pairs of levels, boosts and item frequency. Among the least-played fighters it picks the four whose partners, opponents, levels and stages have come up least. Ties are settled at random, and results are never looked at, because that would skew them.
 - **When it runs:** Ryan must be signed in (locked is fine) and the PC on or asleep. The task wakes it. If the PC is off at midnight, that night is skipped. It also skips if another emulator is running.
 - **Results:** `.runner-local/nightly/report.txt` is rewritten each morning from every batch so far. `nightly.log` records each night. Replays are not kept, only each game's settings and stats.
 - **Pause or resume:** `Disable-ScheduledTask 'Fantasy Smash nightly games'`, or `Enable-ScheduledTask`.

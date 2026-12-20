@@ -430,6 +430,7 @@ class BatchTests(unittest.TestCase):
                 batch.run_batch(plan, self.folder, self.Simulated(seed=worker), worker=worker, workers=3)
         self.assertEqual(sorted(r['id'] for r in batch.folder_results(self.folder)), sorted(game['id'] for game in plan['games']))
 
+    @mock.patch.object(batch, 'CASTS', 1)  # faster, and who plays doesn't matter here
     def test_effects_find_what_wins(self):
         with contextlib.redirect_stdout(io.StringIO()):
             batch.run_batch(batch.make_plan(['random'], 400, seed=1), self.folder, self.Simulated())
@@ -439,16 +440,18 @@ class BatchTests(unittest.TestCase):
         self.assertGreater(effects['level (per step, both fighters)'][0], 3 * effects['level (per step, both fighters)'][1])
         self.assertLess(abs(effects['item 6'][0]), 4 * effects['item 6'][1])
 
+    @mock.patch.object(batch, 'CASTS', 1)  # faster, and who plays doesn't matter here
     def test_levels_and_pairs_of_levels(self):
         import math
         rand, games = random.Random(3), []
+        even = batch.Even(rand)
         worth = {5: -0.8, 6: -0.4, 7: 0, 8: 0.2, 9: 1.2}  # the last level is worth the most, and 9 + 5 is worse than its parts
 
         def strength(match, team):
             levels = batch.team_levels(match, team)
             return sum(worth[level] for level in levels) - (0.9 if levels == (9, 5) else 0)
         for _ in range(4000):
-            match = batch.random_game(rand)
+            match = even.mixed()
             games.append((match, {'winner': int(rand.random() > 1 / (1 + math.exp(strength(match, 1) - strength(match, 0))))}))
         found = batch.level_stats(games)
         levels, pairs = {row['level']: row for row in found['levels']}, {row['name']: row for row in found['pairs']}
@@ -475,10 +478,12 @@ class BatchTests(unittest.TestCase):
                 'spike_kos': 1, 'item_kos': 1, 'last_standing': True, 'game_win': True, 'shutout': False, 'comeback': True}
         self.assertAlmostEqual(batch.fantasy_points(line), 12)
 
+    @mock.patch.object(batch, 'CASTS', 1)  # faster, and who plays doesn't matter here
     def test_fantasy_effects_find_who_scores(self):
         rand, games = random.Random(4), []
+        even = batch.Even(rand)
         for _ in range(500):  # fighter 2 scores 4 more than others, and item 6 gives each fighter on its team 1.5 more
-            match, swing, lines = batch.random_game(rand), rand.gauss(0, 2), []
+            match, swing, lines = even.mixed(), rand.gauss(0, 2), []
             for fighter in match['fighters']:
                 side = 1 if fighter['team'] == 0 else -1
                 item = {0: 1, 1: -1}.get(match['item_owners'].get('6'), 0) * side
@@ -555,6 +560,26 @@ class BatchTests(unittest.TestCase):
         self.assertEqual([row['step'] for row in rows], batch.HOME_STEPS)
         json.dumps(rows, allow_nan=False)
         self.assertTrue(all(row['low'] <= row['points'] <= row['high'] for row in rows if row['games']))
+
+    def test_games_are_spread_evenly_over_the_nights(self):
+        def spread(games):
+            counts, found = batch.Even(random.Random(1), games).count, {}
+            for kind in ('fighter', 'stage', 'item', 'levels', 'boosts', 'frequency'):
+                played = [number for key, number in counts.items() if key[0] == kind]
+                found[kind] = (len(played), max(played) - min(played))
+            return found
+        first = batch.make_plan(nightly.EXPERIMENTS, 15, seed=1)['games'][:200]  # stopped early
+        self.assertEqual(first, batch.make_plan(nightly.EXPERIMENTS, 15, seed=1)['games'][:200])
+        found = spread(first)
+        self.assertEqual({kind: number for kind, (number, _) in found.items()}, {'fighter': 26, 'stage': 29, 'item': 30, 'levels': 15, 'boosts': 25, 'frequency': 3})
+        self.assertLessEqual(max(gap for _, gap in found.values()), 4)
+        uneven = [game for game in first if 2 not in [fighter['character'] for fighter in game['match']['fighters']]]  # nobody has played fighter 2 yet
+        second = batch.make_plan(nightly.EXPERIMENTS, 15, seed=2, history=uneven)['games']
+        self.assertLessEqual(spread([*uneven, *second])['fighter'][1], 4)  # so the next night catches up
+        for game in second:
+            self.assertEqual([len({f['character'] for f in game['match']['fighters']}), len(set(game['match']['items']))], [4, 4])
+            if game['experiment'] == 'random':
+                self.assertNotEqual(batch.team_levels(game['match'], 0), batch.team_levels(game['match'], 1))
 
     def test_nightly_waits_for_memory(self):
         free, naps = iter([100, 100, 100, 2000]), []

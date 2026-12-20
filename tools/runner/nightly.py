@@ -129,7 +129,8 @@ def main():
     plan = folder / 'plan.json'
     if not plan.exists():
         folder.mkdir(exist_ok=True)
-        games = batch.make_plan(EXPERIMENTS, args.games // (2 * len(EXPERIMENTS)), seed=int(f'{end:%Y%m%d}'))
+        played = [game for night in report_folders() for game in batch.finished_games(night)]
+        games = batch.make_plan(EXPERIMENTS, args.games // (2 * len(EXPERIMENTS)), int(f'{end:%Y%m%d}'), played)
         plan.write_text(json.dumps(games))
     settings = argparse.Namespace(game='melee', emulator=ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', image=next(ROOT.glob('*v1.02).iso')),
                                   speed=0, no_graphics=True, plan=plan, folder=folder, keep_replays=False, limit=None, workers=1)
