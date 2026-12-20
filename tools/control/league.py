@@ -38,9 +38,9 @@ def stay_awake(screen_too):
     ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | (ES_DISPLAY_REQUIRED if screen_too else 0))
 
 
-def emulator(screen, scoreboard, on_show=lambda shown: None):
+def emulator(screen, scoreboard, stream=None):
     """On a screen the game has a window and sound. Hidden, it can't draw at all: it freezes on a desktop nobody can see."""
-    shown = {'window': True, 'frame': Frame(screen, scoreboard, on_show)} if screen else {'graphics': False}
+    shown = {'window': True, 'frame': Frame(screen, scoreboard, *((stream.show_game, stream.attach) if stream else ()))} if screen else {'graphics': False}
     return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2, **shown)
 
 
@@ -191,7 +191,7 @@ def main():
         if status.get('stream'):
             broadcast = Broadcast(link, api, stream.load())
             threading.Thread(target=watch_stream, args=(broadcast.stream, save), daemon=True).start()
-        adapter = emulator(screen, scoreboard, broadcast.stream.show_game if broadcast else lambda shown: None)
+        adapter = emulator(screen, scoreboard, broadcast.stream if broadcast else None)
         adapter.launch()
         runner = LeagueRunner(api, adapter, jobs.FOLDER / 'league', save, broadcast, lambda: connection.next_match(link))
         runner.post('/runner/practice/drop')  # left over from a practice match that was stopped

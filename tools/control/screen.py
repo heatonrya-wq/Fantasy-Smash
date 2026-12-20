@@ -120,8 +120,8 @@ def is_clear(window):
 class Frame:
     """Keeps the game window out of sight while it goes through the menus, then puts it in its place on the screen."""
 
-    def __init__(self, screen, scoreboard=None, on_show=lambda shown: None):
-        self.area, self.scoreboard, self.on_show = game_area(screen), scoreboard, on_show
+    def __init__(self, screen, scoreboard=None, on_show=lambda shown: None, near=lambda: None):
+        self.area, self.scoreboard, self.on_show, self.near = game_area(screen), scoreboard, on_show, near
         self.stopped, self.shown, self.thread = threading.Event(), False, None
 
     def hold(self, pid):

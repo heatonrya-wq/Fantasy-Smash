@@ -124,7 +124,7 @@ class Session:
     def __init__(self, match, dolphin, disc, replay_dir, port=51443, speed=1, graphics=True, log=print, worker=0, window=False, fullscreen=False, frame=None):
         """With window, the match opens on screen with sound. Otherwise nobody sees or hears it.
 
-        A frame decides where the window goes: frame.hold(pid) keeps it out of sight until frame.show(). frame.over() says the match has ended and Melee is going back to its menus.
+        A frame decides where the window goes: frame.hold(pid) keeps it out of sight until frame.show(). frame.near() says the match is about to load, and frame.over() that it has ended and Melee is going back to its menus.
         """
         if not dolphin_is_mainline(dolphin) and (speed != 1 or not graphics):
             raise ValueError('Faster or graphics-free matches need the mainline Slippi build')
@@ -211,6 +211,8 @@ class Session:
                 if self.menu == melee.Menu.STAGE_SELECT:
                     # The helper presses A only once, and the game can miss it. Choose again if the screen stays.
                     choosing += 1
+                    if choosing == 1 and self.frame:
+                        self.frame.near()
                     if choosing % STAGE_RETRY_STEPS == 0:
                         menus[0].stage_selected = False
                 menus[0].menu_helper_simple(state, self.controllers[0], melee.Character.FOX, melee.Stage.BATTLEFIELD, autostart=True)

@@ -41,12 +41,19 @@ local function look()
   return found
 end
 
--- Off means OBS lets go of the game completely. Attaching while it is in its menus made it freeze there far more often.
-local function show_game(on)
+-- Off means OBS lets go of the game completely. Attaching while it is in its main menu made it freeze there far more often.
+-- Near means OBS attaches, which takes a second or two, with the game outside the picture and silent.
+local AWAY = -5000
+local function show_game(on, near)
   local match = obs.obs_get_source_by_name('Match')
   if match then
     local item = obs.obs_scene_find_source(obs.obs_scene_from_source(match), 'Game')
-    if item and obs.obs_sceneitem_visible(item) ~= on then obs.obs_sceneitem_set_visible(item, on) end
+    if item then
+      local spot = obs.vec2()
+      spot.x, spot.y = on and 0 or AWAY, 0
+      obs.obs_sceneitem_set_pos(item, spot)
+      if obs.obs_sceneitem_visible(item) ~= (on or near) then obs.obs_sceneitem_set_visible(item, on or near) end
+    end
     obs.obs_source_release(match)
   end
   local sound = obs.obs_get_source_by_name('Game sound')
@@ -60,13 +67,14 @@ local function tick()
   ticks = ticks + 1
   problem = problem or look() -- a problem stays until OBS is started again
   local want = obs.obs_data_create_from_json_file(folder .. '/want.json')
-  local stream, record, game_on = false, false, false
+  local stream, record, game_on, near = false, false, false, false
   if want then
-    stream, record, game_on = obs.obs_data_get_bool(want, 'stream'), obs.obs_data_get_bool(want, 'record'), obs.obs_data_get_bool(want, 'game')
+    stream, record = obs.obs_data_get_bool(want, 'stream'), obs.obs_data_get_bool(want, 'record')
+    game_on, near = obs.obs_data_get_bool(want, 'game'), obs.obs_data_get_bool(want, 'near')
     obs.obs_data_release(want)
   end
-  if problem then stream, record, game_on = false, false, false end
-  show_game(game_on)
+  if problem then stream, record, game_on, near = false, false, false, false end
+  show_game(game_on, near)
   local active = obs.obs_frontend_streaming_active()
   if stream and not active and ticks % 25 == 0 then obs.obs_frontend_streaming_start() end
   if not stream and active then obs.obs_frontend_streaming_stop() end

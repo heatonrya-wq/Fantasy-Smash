@@ -27,6 +27,8 @@ NAME = 'FantasySmash'
 GAME_PROGRAM = 'Slippi_Dolphin_worker2.exe'  # league.py plays with worker 2. Nothing else on this PC has this name.
 GAME = f'Fantasy Smash:none:{GAME_PROGRAM}'  # OBS matches on the program alone, because of EXACT_PROGRAM
 EXACT_PROGRAM = 2
+FASTEST = 3  # how often OBS tries to attach to the game
+AWAY = -5000.0  # outside the picture, where the game waits until its match is on
 LOUDER = 3.0  # the game's loudest moments measured 18 dB below full, which is too quiet next to other videos
 DELAY = 15  # seconds the video is behind the game, until someone measures it
 MAX_DELAY = 120
@@ -91,10 +93,10 @@ def scene(web):
 
     sources = [
         source('Scoreboard', 'browser_source', page(pages['scoreboard'])),
-        source('Game', 'game_capture', {'capture_mode': 'window', 'window': GAME, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False}),
+        source('Game', 'game_capture', {'capture_mode': 'window', 'window': GAME, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False, 'hook_rate': FASTEST}),
         source('Pop-ups', 'browser_source', page(pages['popups'])),
         source('Game sound', 'wasapi_process_output_capture', {'window': GAME, 'priority': EXACT_PROGRAM}, sound=True)]
-    items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': 0.0, 'y': 0.0}, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
+    items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': AWAY if s['name'] == 'Game' else 0.0, 'y': 0.0}, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
               'bounds_type': 2, 'bounds_align': 0, 'bounds': {'x': 1440.0 if s['name'] == 'Game' else 1920.0, 'y': 1080.0}} for n, s in enumerate(sources, 1)]
     sources.append({'name': 'Match', 'id': 'scene', 'versioned_id': 'scene', 'settings': {'id_counter': len(items), 'custom_size': False, 'items': items}, 'enabled': True, 'mixers': 0, 'filters': []})
     script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': GAME, **pages}}
@@ -143,7 +145,7 @@ class Stream:
     def __init__(self, web, key, record=False):
         self.web, self.key, self.record = web, key, record  # record: to a file here instead of YouTube, for testing
         self.process = self.secret = None
-        self.want = {'stream': False, 'record': False, 'game': False}
+        self.want = {'stream': False, 'record': False, 'near': False, 'game': False}
         self.state, self.error = 'off', None
         self.lock, self.closed = threading.RLock(), threading.Event()
         self.started = 0
@@ -156,14 +158,18 @@ class Stream:
         self.closed.clear()
         threading.Thread(target=self._watch, daemon=True).start()
 
+    def attach(self):
+        """Get hold of the game just before its match starts, so the stream has the countdown. People don't see it yet."""
+        self._ask(near=True)
+
     def show_game(self, on):
-        self._ask(game=on)
+        self._ask(game=on, near=False)
 
     def stop(self):
         """End the stream, then OBS."""
         if self.state == 'off':
             return
-        self._ask(stream=False, record=False, game=False)
+        self._ask(stream=False, record=False, near=False, game=False)
         deadline = time.monotonic() + 15
         while self._running() and time.monotonic() < deadline:
             status = jobs.read_json(FOLDER / 'status.json') or {}

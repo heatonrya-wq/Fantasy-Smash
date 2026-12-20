@@ -152,7 +152,17 @@ class Streaming(unittest.TestCase):
             self.assertEqual((sources[name]['settings']['window'].split(':')[-1], sources[name]['settings']['priority']), ('Slippi_Dolphin_worker2.exe', 2))
         items = {i['name']: i for i in sources['Match']['settings']['items']}
         self.assertEqual([items['Game']['visible'], sources['Game sound']['muted']], [False, True])  # menus stay out until the game starts
+        self.assertLess(items['Game']['pos']['x'], -1920)
         self.assertEqual([sources[n]['settings']['url'] for n in ('Scoreboard', 'Pop-ups')], ['https://web.example/live?tv', 'https://web.example/live/overlay'])
+
+    def test_attaching_early_does_not_show_the_game(self):
+        asked = []
+        with mock.patch.object(stream.jobs, 'write_json', side_effect=lambda path, want: asked.append((want['near'], want['game']))):
+            sending = stream.Stream('https://web.example', 'key')
+            sending.attach()
+            sending.show_game(True)
+            sending.show_game(False)
+        self.assertEqual(asked, [(True, False), (False, True), (False, False)])
 
     def test_the_key_is_kept_secret(self):
         with mock.patch.object(server.jobs, 'league_on', return_value=False):
