@@ -82,3 +82,25 @@ These don't block G.0. Each will be asked at the start of its step.
 - **Emulator automation.** Cemu and the Switch emulators have no built-in scripting, so the tracker reads their memory from another process. Emulator updates can move things, which is why builds are pinned.
 - **Performance.** Ultimate and Smash 4 are much heavier than Melee. Shader caches will be kept per emulator copy, as they are for Melee.
 - **One emulator at a time** stays the rule. A second game doesn't add a second emulator to this PC.
+
+## Game library on this PC
+
+Set up December 20, 2026, at Ryan's request, for playing the games by hand. Everything is in `D:\Fantasy Smash Games`, outside the project and Git. Its `README.txt` has the how-to for each game. Ryan owns every game physically. The runner steps (G.1 to G.5) still pin their own builds; these copies are for playing.
+
+| Game | File | Emulator (portable) | Ready? |
+| --- | --- | --- | --- |
+| Smash 64 | `games\smash64\Super Smash Bros. (USA).z64`, SHA-1 `e2929e10fccc0aa84e5776227e798abc07cedabf` | BizHawk 2.11.1 | Yes |
+| Brawl | `games\brawl\Super Smash Bros. Brawl (USA) (Rev 2).rvz`, RSBE01 revision 2 | Dolphin 2609b, game list set | Yes |
+| Smash 4 3DS | `games\smash4-3ds\...(CTR-P-AXCE) (v2.2.0) (U).cia`, encrypted | Azahar 2127.1.1 | Needs `aes_keys.txt` from Ryan's 3DS, or a decrypted dump |
+| Smash 4 Wii U | None provided yet | Cemu 2.6 | Waiting for the dump |
+| Ultimate | `games\ultimate\base` (v0), `update` (13.0.5), `dlc` (99 files, all 12 DLC fighters) | Eden 0.2.1 (clang-pgo) | Needs `prod.keys` and firmware from Ryan's Switch |
+
+Emulator downloads, all from the official sites or releases, with SHA-256:
+
+- BizHawk 2.11.1 `BizHawk-2.11.1-win-x64.zip` `dd7cbd5e205b09c5bce6afabc4f8aa525acc0bbeb9753b198a8db3fe6a5e5717`
+- Dolphin 2609b `dolphin-2609b-x64.7z` `926eb7594d885b4fba8fd9807058d90618efab4b3d75d1ef297022ba14925133`
+- Cemu 2.6 `cemu-2.6-windows-x64.zip` `a6bcc2bc42a362d10213819948f3152fae7d47f70067f25939b51d3ddcfb0896`
+- Azahar 2127.1.1 `azahar-windows-msvc-2127.1.1.zip` `8112649fa70d582d3df3659991b369b50278c37782cd2881d52cc462fbad22d1`
+- Eden 0.2.1 `Eden-Windows-v0.2.1-amd64-clang-pgo.zip` `6c1b53ce325170a026cc0f87098380027dc6170d94ba95f913aab7596fd097cb`, from `stable.eden-emu.dev` (Eden's GitHub is blocked by a DMCA notice)
+
+**Tinfoil.** `D:\Fantasy Smash Games\tinfoil\start-tinfoil-server.bat` runs `serve.py`, a read-only HTTP server on port 8465 that gives Tinfoil on Ryan's Switch a JSON index of the Ultimate files (base, update, DLC in that order) and serves them with byte ranges, so installs resume. Tested on localhost: 101 files listed, NSP headers read, a full DLC download matched its size, paths outside the folder refused. Not yet tested from the Switch.
