@@ -69,10 +69,10 @@ Each step ends with a validation record in `docs/project-status.md` and crossed 
 
 ## Decisions for later steps
 
-These don't block G.0. Each will be asked at the start of its step.
+See [design spec section 10](design-spec.md#10-multi-game-support) for the December 20 season decisions. The following implementation details remain open.
 
-- **Home advantage.** Melee uses a fraction of a handicap step. Smash 64 has no handicap, Brawl's handicap is starting damage, and Smash 4 and Ultimate have neither. Each game needs its own home boost, measured by balance games, or none.
-- **Smash 4 as one game or two.** The Wii U and 3DS versions share fighters and balance but not stages. They could be separate games or one game with two runtimes.
+- **Home advantage and chemistry.** Test how to implement and tune both effects in each game. Melee uses fractional handicap steps.
+- **Smash 4 platforms.** G.3 and G.4 cover two platforms for one game. Test balance and stats on both before enabling a season that uses both. Decide how to assign platforms and handle platform-specific stages.
 - **Items.** Each game's item list and which items count as owned or banned, decided by balance games as for Melee.
 - **Balance speed.** Melee balance games run faster than real time and hidden. The newer emulators may only manage real time, which limits how many games a night can test.
 

@@ -302,19 +302,29 @@ All graphics are web pages from the site, loaded by OBS as browser sources and f
 
 All five games will eventually be supported. Melee ships first, but nothing in the system may assume Melee.
 
+### Season decisions (December 20, 2026)
+
+- Each game has its own fighter league, fantasy leagues and visual identity within the shared interface. Integrated fighter leagues and fantasy rosters spanning multiple games are ideas for future review.
+- Smash 4 is one game (`smash4`). A season can use Wii U, 3DS or potentially both. Keep one roster and standings, record the platform for each match and check stage availability on that platform. How to assign platforms in a mixed season remains open.
+- Every fighter participates every season. Choose the team format separately for each game. For odd rosters, options include rotating a bench or using larger teams so everyone plays.
+- Balance fantasy scoring separately for each game using statistics it can reliably measure. Every game includes chemistry and home advantage. Determine their effects through game-specific testing.
+- Support overlapping seasons even though we expect them to be uncommon. Decide hardware needs after measuring performance and scheduling demand.
+
+### Technical requirements
+
 - Every season, character, stage, item, fighter and stat line carries a `game_id`. Catalogs are data per game, not code.
 - Per-game config holds what differs: level range, roster sizes and starters, match format, playoff size, scoring weights.
 - The runner talks to games only through an adapter interface: `launch`, `setupMatch`, `waitForEnd`, `extractStats`. Each game has its own adapter and parser that output the same normalized stat line, with game-specific stats in a JSON extras field.
 - Scoring rules refer only to stat keys; a game that lacks a stat never scores it.
-- One runner machine handles one game at a time; running two games’ seasons at once means adding a runner.
-- Game version, emulator build and any mods are pinned per season.
+- Each Match PC runs one match at a time. Overlapping seasons can share a PC at different times. Simultaneous matches require separate PCs.
+- Game version, emulator build and any mods are pinned per platform for each season.
 
 | Game | Runs on | Stats from |
 | --- | --- | --- |
 | Melee | Slippi Dolphin + libmelee | `.slp` replays |
 | Smash 64 | Mupen64Plus | Memory reading (tracker to be built) |
 | Brawl | Dolphin | Memory reading |
-| Smash 4 | Cemu | Memory reading |
+| Smash 4 | Cemu (Wii U), Azahar (3DS) | Platform-specific memory readers |
 | Ultimate | Switch emulator | A Skyline plugin inside the game; memory reading or computer vision as fallback |
 
 Ultimate will run on an emulator. The emulators are legal; the Switch keys and firmware they need are a legal gray area (section 15).
