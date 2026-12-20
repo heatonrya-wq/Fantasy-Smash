@@ -235,3 +235,11 @@ After launch, roughly in order of value. Several items still need design decisio
 - **Everything automated is audited:** admin actions and stat corrections write to the audit log.
 - **Mock data is labelled:** until the runner exists, generated results use `source = 'mock'`.
 - **Keep it simple:** one TypeScript codebase for API, worker and web; one Python runner; Postgres and Redis. No extra services until traffic demands them.
+
+## Android web app
+
+| Step | Includes | Done when |
+| --- | --- | --- |
+| Android 1. Install and phone navigation | Standalone manifest, launcher icons, Android launch colors, bottom navigation and installation help | Android installs over HTTPS and opens standalone, sign-in and team access work, phone navigation fits and desktop tabs still work. Browser checks recorded in apps/web/README.md. Device and sign-in checks remain open. |
+
+Later proposals, each subject to approval, are the dashboard and team management (2), live viewing and chat (3), notifications (4), and optional Play Store distribution (5).
