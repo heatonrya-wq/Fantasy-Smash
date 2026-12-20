@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][string]$Assets,[Parameter(Mandatory)][string]$Compiler,[switch]$StageOnly,[string]$Stage)
 $ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem  # Windows PowerShell 5.1 doesn't load it by itself
 $repo=(Resolve-Path "$PSScriptRoot\..\..").Path
 if (!$Stage) { $Stage=Join-Path $env:TEMP ("FantasyBuild-"+[guid]::NewGuid()) }
 $payload="$Stage\app"
