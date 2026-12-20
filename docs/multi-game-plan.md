@@ -93,7 +93,7 @@ Set up December 20, 2026, at Ryan's request, for playing the games by hand. Ever
 | Brawl | `games\brawl\Super Smash Bros. Brawl (USA) (Rev 2).rvz`, RSBE01 revision 2 | Dolphin 2609b, game list set | Yes |
 | Smash 4 3DS | `games\smash4-3ds\...(CTR-P-AXCE) (v2.2.0) (U).cia`, encrypted | Azahar 2127.1.1 | Needs `aes_keys.txt` from Ryan's 3DS, or a decrypted dump |
 | Smash 4 Wii U | None provided yet | Cemu 2.6 | Waiting for the dump |
-| Ultimate | `games\ultimate\base` (v0), `update` (13.0.5), `dlc` (99 files, all 12 DLC fighters) | Eden 0.2.1 (clang-pgo) | Needs `prod.keys` and firmware from Ryan's Switch |
+| Ultimate | `games\ultimate\base` (v0), `update` (13.0.5), `dlc` (99 files, all 12 DLC fighters) | Eden nightly `8aeb5cdd3d` (clang-pgo), keys and firmware 22.1.0 installed | Yes. Boots with the update, hidden, for 90 seconds without a crash |
 
 Emulator downloads, all from the official sites or releases, with SHA-256:
 
@@ -101,6 +101,7 @@ Emulator downloads, all from the official sites or releases, with SHA-256:
 - Dolphin 2609b `dolphin-2609b-x64.7z` `926eb7594d885b4fba8fd9807058d90618efab4b3d75d1ef297022ba14925133`
 - Cemu 2.6 `cemu-2.6-windows-x64.zip` `a6bcc2bc42a362d10213819948f3152fae7d47f70067f25939b51d3ddcfb0896`
 - Azahar 2127.1.1 `azahar-windows-msvc-2127.1.1.zip` `8112649fa70d582d3df3659991b369b50278c37782cd2881d52cc462fbad22d1`
+- Eden nightly `8aeb5cdd3d` (December 20, 2026) `Eden-Windows-8aeb5cdd3d-amd64-clang-pgo.zip` `326e02c6d44e4558e5b3d7a310c27fe4ebe1b01dbfec14e1a0adbc7363723198`, from `nightly.eden-emu.dev`. Used for Ultimate: stable 0.2.1 panics about 4 seconds after boot with update 13.0.5 (FS error 2-3005 in `nn::fs::ReadFile`). The base game alone runs on 0.2.1. Both NSPs match the SHA-256 hashes in their metadata, so the files are intact
 - Eden 0.2.1 `Eden-Windows-v0.2.1-amd64-clang-pgo.zip` `6c1b53ce325170a026cc0f87098380027dc6170d94ba95f913aab7596fd097cb`, from `stable.eden-emu.dev` (Eden's GitHub is blocked by a DMCA notice)
 
 **Tinfoil.** `D:\Fantasy Smash Games\tinfoil\start-tinfoil-server.bat` runs `serve.py`, a read-only HTTP server on port 8465 that gives Tinfoil on Ryan's Switch a JSON index of the Ultimate files (base, update, DLC in that order) and serves them with byte ranges, so installs resume. Tested on localhost: 101 files listed, NSP headers read, a full DLC download matched its size, paths outside the folder refused. Not yet tested from the Switch.
@@ -114,3 +115,5 @@ Emulator downloads, all from the official sites or releases, with SHA-256:
 - Tests: 7 new game tests, 37 runner, 30 command center, 6 desktop and 4 session tests passed. The window was built hidden and switched between Melee and the test game.
 - A hidden one-stock Melee match built through `games.get('melee')` loaded, finished, and verified with no mismatches. The first two attempts failed because the test script lacked a main guard: Melee's helper process re-ran it, as recorded for the 0.1.0 smoke test.
 - The Smash 64 ROM's SHA-1 is e2929e10fccc0aa84e5776227e798abc07cedabf, the version the ssb-decomp-re memory map describes. BizHawk 2.11.1 (SHA-256 dd7cbd5e205b09c5bce6afabc4f8aa525acc0bbeb9753b198a8db3fe6a5e5717) is unpacked in `.runner-local/bizhawk/app` for G.1.
+
+**Switch keys and firmware.** Ryan decided on December 20, 2026 that the `prod.keys`, `title.keys` (22.1.0) and firmware 22.1.0 he downloaded are acceptable for his own copy of Ultimate, in place of dumping them from his Switch. They are installed only in the Eden copies on `D:`, never in the project, Git or the installer.
