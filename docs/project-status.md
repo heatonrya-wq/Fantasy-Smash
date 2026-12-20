@@ -614,4 +614,15 @@ Ryan approved these starting strengths. The evidence is in docs/balance-testing.
 - **Season 2 was on a full home step:** it was made before the quarter-step default, and 017 looked only for a quarter. `018_first_home_default.sql` covers the first default of 1, unless an admin set it by hand.
 - **Real hits checked:** the same match with the same seed at six boost sizes. Launch speeds change by the intended amount even at a sixteenth.
 - **Tests:** API 67 (one fixed, below), website 17, runner 37, control 29, and type checks. `pages.test.ts` needs a running site and was not run. The test of calling the playoff race replayed a finished season with nothing left to play, so it could call the race too early and fail by chance. It now puts later matches back to unplayed, and passed three times in a row. The live show was not affected.
-- **Not done:** deployed, or played as a league match with the new strengths.
+- **Deployed** December 20, 2026 with migration 018, because the live Season 2 still had a full home step. It now reads 0.1875 and its schedule is unchanged.
+- **Not done:** played as a league match with the new strengths.
+
+## How to Play guide, December 20, 2026
+
+Ryan asked for the old About page back on the deployed site, updated for the current game and covering everything a player needs to know.
+
+- **Where:** `/about` and `/about/<section>`, 13 sections. It is in the main menu, the top navigation and the phone's More sheet as How to Play. Anyone can read it.
+- **Source:** `apps/web/components/guide.tsx`. Match rules come from the season's settings, and scoring and league sizes from `apps/api/src/domain`. Everything else is hand-written, so **update the guide in the same change as any rule it describes**. The copy in `prototype/guide.js` stays with the demo.
+- **Left out:** win chances, projections, prediction points, exhibitions, the practice draft, Twitch and planned rewards, because they aren't part of the game now.
+- **Checked against the code and the live schedule:** scoring and knockout credit, the draft, lineups and locks, waivers, both kinds of trades, votes and ties, chemistry, home boost, items, both playoffs, and the show's timing. In the live Season 2 schedule every team plays twice a week on different days with 12 home matches.
+- **Tests:** 20 web tests, the type check and the production build pass. At 320 px no section scrolls sideways.

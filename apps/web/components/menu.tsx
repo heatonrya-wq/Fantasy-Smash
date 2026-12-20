@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
+const guide = ['/about', 'How to Play', 'Learn the draft, scoring, votes and everything else.'] as const;
 const base = [
   ['/standings', 'Standings', 'See every CPU team and who makes the playoffs.'],
   ['/schedule', 'Schedule', 'Browse results and upcoming sets by week.'],
@@ -11,9 +12,9 @@ const base = [
 ] as const;
 
 /** The prototype's main menu: hover, focus or the arrow keys move the selection. */
-const withVotes = [...base, ['/votes', 'My Votes', 'Cast shareholder votes and review recent decisions.'], ['/notifications', 'Inbox', 'Read league messages, announcements and voting alerts.']] as const;
+const withVotes = [...base, ['/votes', 'My Votes', 'Cast shareholder votes and review recent decisions.'], ['/notifications', 'Inbox', 'Read league messages, announcements and voting alerts.'], guide] as const;
 export function Menu({ showVotes = false, pending = 0, unread = 0 }: { unread?: number; showVotes?: boolean; pending?: number }) {
-  const MENU = showVotes ? withVotes : base;
+  const MENU = showVotes ? withVotes : [...base, guide];
   const [selected, setSelected] = useState(0);
   const links = useRef<Array<HTMLAnchorElement | null>>([]);
   useEffect(() => {

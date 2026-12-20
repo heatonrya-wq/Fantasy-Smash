@@ -78,6 +78,7 @@ They expect simulated data, because they check the "Simulated result" label. Run
 | `app/` | One folder per page, plus the layout, error and not-found pages |
 | `app/globals.css` | Base look copied from `prototype/arcade.css`, with page additions at the end |
 | `components/` | Shared pieces. `menu`, `nav` and `fighter-table` run in the browser |
+| `components/guide.tsx` | The How to Play guide at `/about`. Update it with any rule it describes |
 | `lib/api.ts` | API client |
 | `lib/types.ts` | API response shapes, written by hand. Update them when `apps/api/src/services/queries.ts` changes |
 | `lib/seeds.ts` | Playoff seeds, using the rules in `apps/api/src/domain/cpuLeague.ts` |

@@ -18,6 +18,7 @@ export function ClientTabs({ showVotes, pending, unread = 0, live = false }: { l
         <span aria-live="polite">{pending > 0 ? ` (${pending})` : ''}</span></Link>}
       {showVotes && <Link href="/notifications" aria-current={active === '/notifications' ? 'page' : undefined}>Inbox
         <span aria-live="polite">{unread > 0 ? ` (${unread})` : ''}</span></Link>}
+      <Link href="/about" aria-current={active === '/about' ? 'page' : undefined}>How to Play</Link>
     </nav>
   );
 }

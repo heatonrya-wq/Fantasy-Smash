@@ -52,6 +52,7 @@ export function MobileNav({ teamHref, live, showVotes, pending, unread }: Props)
   if (live) extras.push(['Schedule', '/schedule']);
   extras.push(['Playoffs', '/playoffs'], ['Fighters', '/fighters']);
   if (showVotes) extras.push(['My Votes', '/votes', pending], ['Inbox', '/notifications', unread]);
+  extras.push(['How to Play', '/about']);
   const section = '/' + path.split('/')[1];
   const active = section === '/teams' ? '/standings' : section === '/sets' ? '/schedule'
     : section === '/fantasy-teams' ? teamHref ?? '/leagues' : section;
