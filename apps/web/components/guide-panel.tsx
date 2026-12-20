@@ -28,27 +28,29 @@ function stopsAt(stops: Record<Stop, boolean>, was: GuideView, now: GuideView) {
 
 export function GuidePanel({ seasonId, initial, viewing }: { seasonId: string; initial: GuideView; viewing: boolean }) {
   const router = useRouter();
-  const [view, setView] = useState(initial), [playing, setPlaying] = useState(false), [busy, setBusy] = useState(false), [note, setNote] = useState(''), [bad, setBad] = useState('');
+  const [view, setView] = useState(initial), [playing, setPlaying] = useState(false), [one, setOne] = useState(false), [long, setLong] = useState(false), [note, setNote] = useState(''), [bad, setBad] = useState('');
   const [pace, setPace] = useState('4'), [stops, setStops] = useState<Record<Stop, boolean>>({ pick: true, vote: true, trade: true, match: false, week: false });
   const [fresh, setFresh] = useState(initial.log.at(-1)?.id ?? 0); // the last entry before the latest step
+  const busy = one || long; // a long skip is many requests, and counts as one
   const now = useRef(view), working = useRef(false);
   now.current = view;
 
   /** Runs one change or step at a time, and shows what the season looks like afterwards. */
   async function run(what: () => Promise<act.GuideResult>) {
     if (working.current) return null;
-    working.current = true; setBusy(true); setBad('');
+    working.current = true; setOne(true); setBad('');
     const was = now.current, r = await what().catch((): act.GuideResult => ({ error: 'The league server didn’t answer. Try again.' }));
-    working.current = false; setBusy(false);
+    working.current = false; setOne(false);
     if (r.view) { setView(r.view); now.current = r.view; if (r.view.log.at(-1)?.id !== was.log.at(-1)?.id) setFresh(was.log.at(-1)?.id ?? 0); }
     if (r.error) { setBad(r.error); setPlaying(false); return null; }
     return { was, r };
   }
   const go = async (to: act.JumpTo, seconds?: number) => {
     setNote('');
+    setLong(true);
     for (;;) {
       const x = await run(() => act.guideStep(seasonId, to, seconds));
-      if (!x || x.r.done !== false) return x;
+      if (!x || x.r.done !== false) { setLong(false); return x; }
     }
   };
   const steer = (change: object) => void run(() => act.steer(seasonId, change));

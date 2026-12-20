@@ -918,6 +918,8 @@ Restricted to admins; every write lands in the audit log.
 | `POST /admin/seasons/new` | A season copied from another, a preset or the defaults. `test: true` makes a test season |
 | `POST /admin/seasons/{id}/presets`, `.../presets/{id}/load`, `DELETE /admin/presets/{id}` | Save, load and delete presets |
 | `GET /admin/seasons/{id}/test`, `POST .../test/jump`, `.../test/owners` | Test seasons: what is next, jump to it, fill leagues with test owners |
+| `POST /admin/seasons/guided` | A guided test season: `fromSeason`, `weeks`, and `leagues` with `name`, `teams` and `you` |
+| `GET /admin/seasons/{id}/test/guide`, `POST .../test/steer` | What is happening and why, leagues, open votes with totals, next matches; set a vote's shares, an owner's shares, a match's winner or an owner's style, or have an owner act now. Migration 019 adds `seasons.test_run` and `test_log` |
 | `GET /v1/live` → `show` | The match-night show: `screen` (opening, pregame, game, break, postgame or wrapup), `until`, and what that screen needs. Null when no show is on. `?season={id}` gives an admin the same for a test season |
 | `POST .../test/jump` with `to: show` | Step a test season to the next part of the stream |
 | `GET /admin/seasons/{id}/leagues`, `GET`/`PATCH /admin/leagues/{id}` | Fantasy leagues and their settings |

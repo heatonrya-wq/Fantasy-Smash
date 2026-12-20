@@ -626,3 +626,20 @@ Ryan asked for the old About page back on the deployed site, updated for the cur
 - **Left out:** win chances, projections, prediction points, exhibitions, the practice draft, Twitch and planned rewards, because they aren't part of the game now.
 - **Checked against the code and the live schedule:** scoring and knockout credit, the draft, lineups and locks, waivers, both kinds of trades, votes and ties, chemistry, home boost, items, both playoffs, and the show's timing. In the live Season 2 schedule every team plays twice a week on different days with 12 home matches.
 - **Tests:** 20 web tests, the type check and the production build pass. At 320 px no section scrolls sideways.
+
+## Guided season run-through (B.30), December 20, 2026
+
+Ryan asked for a full test of a season with several leagues and voting, shown in real time with an explanation of what is happening and controls over what happens next. He approved the plan on December 20, 2026.
+
+- **Where:** Admin, Test mode, Guided run-through. It copies a season into a test season only admins see, with up to 6 leagues of 2 to 12 owners.
+- **Test owners** (`apps/api/src/services/testOwners.ts`) use the same functions as real owners, so every rule applies to them. Each acts in one of five styles: steady, trader, loyal, casual, or never shows up.
+- **The guide** (`services/guide.ts`) compares the season before and after each step and writes down what changed and why, in `test_log`. What an admin steers is in `seasons.test_run` and is marked "You set this".
+- **Steering a vote** sets the shares for each option. Real people's ballots always stay, and test owners' ballots make up the rest. Steering applies to the vote that is open, never to rosters.
+- Alerts from a guided season stay in the inbox but don't count as new. Test seasons never send alerts to phones.
+
+Checked:
+
+- `test/guided.e2e.test.ts` plays a season one step at a time and works out everything again from the raw ballots, rosters and stat lines. A six-week run with leagues of 8, 4 and 2 owners passed at every step: 83 matches, 35 fantasy matchups, all 7 kinds of vote, 84 ties, 2 blind swaps, 1 trade between CPU teams, 5 item exchanges, 3 owner trades, 1 veto, 15 claims won, three league champions and a CPU champion. The real season was the same before and after. The suite plays four weeks, or `WEEKS=6`; `STORY=1` prints the guide's story.
+- In a browser, on a throwaway copy: set-up, play, pause, all speeds, stopping at my pick and my votes, drafting, a 7-share vote that changed the blind swap, a forced tie, a match's winner, an offer to me, skipping to the week's end, and a 375-pixel-wide phone screen.
+- **Seen in the run:** votes often tie, because only a few owners hold shares in a team. A tie goes to the option listed first, which favors the first choice: 65 of 249 match votes tied in one six-week run, and "Low" items won 44 of 82 votes, 19 of them on ties.
+

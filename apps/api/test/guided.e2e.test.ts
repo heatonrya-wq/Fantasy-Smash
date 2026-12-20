@@ -20,9 +20,11 @@ async function start(weeks = 6, leagues: object[] = [{ name: 'Big', teams: 8, yo
   return { L, id, T, jump, steer, guide, all, until };
 }
 
+const MATCH_VOTES = ['stage_protect', 'stage_ban', 'item_frequency']; // every choice does something, so these can't fail
+
 /** The numbers of a guided season, worked out again without the app's own functions. */
 function auditor(pool: any, season: string) {
-  const open = new Map<string, Map<string, number>>(), counted = new Set<string>(), seen = { tie: 0, none: 0, yes: 0, no: 0, types: new Set<string>(), vetoed: 0, traded: 0, swaps: 0, cpuTrades: 0, items: 0, claims: 0, matches: 0, weeks: 0, changed: 0 };
+  const open = new Map<string, Map<string, number>>(), counted = new Set<string>(), seen = { tie: 0, none: 0, yes: 0, no: 0, types: new Set<string>(), by: {} as Record<string, { pass: number; fail: number; tie: number }>, vetoed: 0, traded: 0, swaps: 0, cpuTrades: 0, items: 0, claims: 0, matches: 0, weeks: 0, changed: 0 };
   const steered = async () => (await one(pool, 'select test_run from seasons where id = $1', [season])).test_run;
   return { seen, check: async () => {
     const run = await steered();
@@ -45,7 +47,10 @@ function auditor(pool: any, season: string) {
         if (!ballots.length) { assert.ok(!q.result.value, 'no votes, no result'); seen.none++; continue; }
         assert.equal(q.result.optionId, options[sums.indexOf(top)]!.id, 'the most shares win, and the first option wins a tie');
         seen.types.add(q.type);
-        if (sums.filter(s => s === top).length > 1) seen.tie++;
+        const tied = sums.filter(s => s === top).length > 1;
+        if (tied) seen.tie++;
+        // Yes-or-no votes and "stay put" or "no rival" list the choice that changes nothing first.
+        (seen.by[q.type] ??= { pass: 0, fail: 0, tie: 0 })[tied ? 'tie' : sums[0] === top && !MATCH_VOTES.includes(q.type) ? 'fail' : 'pass']++;
         if (['cpu_trade_approve', 'item_roster'].includes(q.type)) q.result.value.approve ? seen.yes++ : seen.no++;
       }
     }
@@ -197,15 +202,28 @@ test('a whole guided season with three leagues adds up at every step', { timeout
     const real = async () => JSON.stringify([await many(pool, 'select * from seasons where id = $1', [L.season.id]), await many(pool, 'select * from sets where season_id = $1 order by id', [L.season.id]), await many(pool, 'select * from item_ownerships where season_id = $1 order by id', [L.season.id])]), was = await real();
     const said: Row[] = [];
     let last = 0;
-    const each = async () => { await A.check(); for (const e of await many(pool, 'select * from test_log where season_id = $1 and id > $2 order by id', [id, last])) { said.push(e); last = e.id; } };
+    // Every kind of weekly vote passes, fails and ties at least once. Ties on match votes happen by themselves.
+    const due = ['blind_swap_entry', 'rival', 'item_roster'].flatMap(type => ['tie', 'pass', 'fail'].map(how => ({ type, how })));
+    const force = async () => {
+      if (!due.length) return;
+      const asked = (await guide()).votes.flatMap((v: Row) => v.questions).filter((q: Row) => !q.steered);
+      for (const d of [...due]) {
+        const k = asked.findIndex((q: Row) => q.type === d.type);
+        if (k < 0) continue;
+        const [q] = asked.splice(k, 1);
+        await steer(d.how === 'tie' ? { questionId: q.id, result: 'tie' } : { questionId: q.id, totals: { [q.options[d.how === 'pass' ? 1 : 0].id]: 4 } });
+        due.splice(due.indexOf(d), 1);
+      }
+    };
+    const each = async () => { await A.check(); await force(); for (const e of await many(pool, 'select * from test_log where season_id = $1 and id > $2 order by id', [id, last])) { said.push(e); last = e.id; } };
     await until(x => x.phase === 'regular', each);
     // One approval, one refusal and one tie are certain. Everything else is up to the owners.
-    for (const how of ['yes', 'tie']) {
+    for (const how of ['yes', 'no', 'tie']) {
       const g = await until(x => x.votes.some((v: Row) => v.questions.some((q: Row) => q.type === 'cpu_trade_approve' && !q.steered)), each), prompts = g.votes.flatMap((v: Row) => v.questions).filter((q: Row) => q.type === 'cpu_trade_approve' && !q.steered);
       const trade = await one(pool, 'select * from cpu_trades where approval_a_question_id = $1 or approval_b_question_id = $1', [prompts[0].id]);
-      for (const qid of [trade.approval_a_question_id, trade.approval_b_question_id]) { const q = prompts.find((p: Row) => p.id === qid); await steer(how === 'yes' ? { questionId: qid, totals: { [q.options[1].id]: 9 } } : { questionId: qid, result: 'tie' }); }
+      for (const qid of [trade.approval_a_question_id, trade.approval_b_question_id]) { const q = prompts.find((p: Row) => p.id === qid); await steer(how !== 'tie' ? { questionId: qid, totals: { [q.options[how === 'yes' ? 1 : 0].id]: 9 } } : { questionId: qid, result: 'tie' }); }
       await until(async () => (await one(pool, 'select status from cpu_trades where id = $1', [trade.id])).status !== 'proposed', each);
-      if (how === 'tie') assert.equal((await one(pool, 'select status from cpu_trades where id = $1', [trade.id])).status, 'rejected', 'a tie means no');
+      if (how !== 'yes') assert.equal((await one(pool, 'select status from cpu_trades where id = $1', [trade.id])).status, 'rejected', 'no, or a tie, means no');
     }
     // Nobody votes on a match, and a league stops a trade.
     let g = await until(x => x.votes.some((v: Row) => v.setId), each);
@@ -227,6 +245,7 @@ test('a whole guided season with three leagues adds up at every step', { timeout
     assert.equal(said.filter(e => e.kind === 'champion').length, 4, 'three leagues and the CPU teams');
     for (const e of said) assert.ok(!/undefined|null|NaN|\[object/.test(`${e.text} ${e.why ?? ''}`), e.text);
     assert.ok(A.seen.tie && A.seen.none && A.seen.yes && A.seen.no && A.seen.vetoed && A.seen.cpuTrades && A.seen.swaps && A.seen.types.size === 7, JSON.stringify({ ...A.seen, types: [...A.seen.types] }));
+    for (const [type, n] of Object.entries(A.seen.by)) assert.ok(n.pass && n.tie && (n.fail || MATCH_VOTES.includes(type)), `${type}: ${JSON.stringify(n)}`);
     assert.equal(await real(), was, 'the real season is untouched');
     console.log('kinds seen', JSON.stringify({ ...A.seen, types: [...A.seen.types], lines: said.length }));
     if (process.env.STORY) for (const e of said) console.log(`${new Date(e.at).toISOString().slice(0, 16)} [${e.kind}] ${e.text} — ${e.why ?? ''}`);
