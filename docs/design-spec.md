@@ -16,7 +16,7 @@ Fantasy Smash has two layers, like the NFL and fantasy football.
 | Season 1 game | Super Smash Bros. Melee (later: Smash 64, Brawl, Smash 4, Ultimate) |
 | Who plays | In-game CPUs only |
 | Stream | Hostless and fully automated, in the style of Twitch Plays Pokémon or a MUGEN showdown stream |
-| Platform | Twitch |
+| Platform | Twitch for the public stream. An unlisted YouTube stream on the site comes first, for friends only (step B.26) |
 | Money | Every league is free. No paid or prize leagues. Monetization is decided later and will not involve prizes |
 | Growth | Must handle very fast growth, from a handful of leagues to a very large number |
 | Target launch | February 2027 (placeholder) |

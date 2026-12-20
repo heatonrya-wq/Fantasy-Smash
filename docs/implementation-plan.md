@@ -12,7 +12,7 @@ The application organized into a base set of features and the tiers built on top
 
 Ryan's decisions, **for now**:
 
-- Put off the live stream and open public participation. Everyone watches together on a TV, and friends use the app on its deployed server.
+- Put off the public stream and open public participation. Friends watch together on a TV or, once B.26 is built, on the site through an unlisted YouTube stream. They use the app on its deployed server.
 - **League matches always play live, at normal speed.** Never play a league match ahead of time and show it as a replay. Fans must not be able to suspect that a result was known early.
 - **Build nothing that only works locally.** Everything must carry over to a stream later. The TV shows the same live game and the same web page overlay that OBS would send to Twitch.
 
@@ -22,7 +22,7 @@ This changes the order of work. Nothing below is cancelled.
 | --- | --- |
 | **Put off** | Sending to Twitch (part of B.6), the 24/7 broadcast (1.2), Twitch chat polls (1.6), Twitch extension (4.7), public stats API (4.8), cross-league leaderboard (3.7), the rented GPU server for the runner (part of B.16), and open public sign-up. Phone verification in 2.1 waits too |
 | **Keep, shown on the TV for now** | The live game and scoreboard overlay (the rest of B.6), vote tallies (2.4), computer odds (1.3), postgame highlights of finished matches (1.4), blind swap reveals (2.7), rivals and identity (2.9) |
-| **Needed sooner** | Connect the runner to the live site (B.20), because friends use the deployed app while the runner stays on Ryan's PC |
+| **Needed sooner** | Connect the runner to the live site (B.20), because friends use the deployed app while the runner stays on Ryan's PC. The friends-only YouTube stream (B.26) |
 | **Unchanged** | Balance, runner, results, crash recovery, fantasy leagues, voting (2.1 shares, 2.2), chemistry, item votes and the admin editor |
 
 Balance simulations are not league matches. They keep running hidden and fast.
@@ -71,6 +71,16 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 | ~~B.4~~ | ~~Fighter playoffs~~ | 6-team bracket (division winners + wildcards), top-2 byes, best of five, alternating home field with the higher seed hosting games 1, 3, 5 | B.3 | A simulated season runs from week 1 through the final. **Done Dec 18, 2026** |
 | ~~B.5~~ | ~~Crash recovery~~ | Runner event log; resume a set from the last completed game; watchdog for stale heartbeats | B.1 | Killing Dolphin mid-set loses no completed games. **Done Dec 19, 2026** |
 | B.6 | Basic stream | OBS controlled by the runner: live game, a simple scoreboard overlay (teams, levels, score, stage) as a browser source | B.1 | Every league set appears on Twitch with a correct scoreboard |
+| B.26 | Friends-only YouTube stream | OBS, using B.6's setup, sends the game, its sound and the knockout pop-ups to YouTube as an unlisted live stream, which starts and ends with each league match. The video plays on the live page for signed-in league members only. Live points are held back to match the video. Details below | B.6, B.7, B.20 | A practice match plays on the site on a friend's phone and computer with sound and pop-ups; a signed-out visitor gets neither the video nor its link; points never show before the moment on video; the game keeps full speed on Ryan's PC; a league match starts and ends its stream with no clicks |
+
+**B.26, friends-only YouTube stream.** Ryan chose this on December 19, 2026, so friends can watch from anywhere without a public broadcast. Twitch stays the plan for going public.
+
+- **Ryan does first:** turn on live streaming for the YouTube channel, which needs phone verification and can take up to 24 hours. Ryan also enters the stream key in OBS. The key never goes in chat, Git or logs.
+- **Test first:** embed a short unlisted practice stream on the site before building the rest. YouTube may refuse to embed live streams from new or small channels. If it does, signed-in members get a Watch button that opens YouTube instead.
+- **Privacy:** anyone with an unlisted link can watch, so the server must send the link only to signed-in league members.
+- **Spoilers:** delay live points, knockout pop-ups, stocks, damage and results for everyone watching the video. The TV and the copy of the pop-ups that OBS captures stay immediate.
+- **Going public later:** keep the stream's destination a setting, so moving to Twitch doesn't change the scene or the overlays.
+- **Still open:** whether recordings stay on YouTube after a match. YouTube keeps them as unlisted videos by default.
 
 ### Fantasy
 
