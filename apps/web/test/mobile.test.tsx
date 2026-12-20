@@ -39,3 +39,27 @@ test('standalone launch uses local icons with matching PNG dimensions', () => {
     assert.equal(icon.sizes, `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
   }
 });
+
+import { TeamSummary } from '../components/team-summary';
+import { LineupForm } from '../components/lineup-form';
+import type { FantasyTeam, Matchup } from '../lib/types';
+
+test('away team shows the home opponent and links to its own lineup and chat', () => {
+  const team: FantasyTeam = { id:'a', user_id:'me', league_id:'l', season_id:'s', name:'Owls', handle:'owl', week:3, weekPoints:14,
+    roster:[{ fighter_id:'1', name:'A', level:1, starter:true, locked:true, weekPoints:14 }] };
+  const game: Matchup = { id:'g', week_number:3, kind:'regular', home_team_id:'b', away_team_id:'a', home_name:'Foxes', away_name:'Owls', home_points:20, away_points:14, winner_id:null };
+  const html = renderToStaticMarkup(<TeamSummary teams={[{...team,league_name:'Friends'}]} team={team} games={[game]} pending={1} unread={2}/>);
+  assert.match(html,/vs Foxes/);
+  assert.match(html,/20\.0 pts/);
+  assert.match(html,/14\.0 pts/);
+  assert.match(html,/fantasy-teams\/a/);
+  assert.match(html,/leagues\/l\/chat/);
+});
+
+test('locked starter cannot be edited and an unchanged lineup cannot be saved', () => {
+  const html = renderToStaticMarkup(<LineupForm saveAction={async () => ({ ok: true })} teamId="a" week={2} starters={1} rows={[
+    { id:'1', name:'A', slug:'a', level:1, starter:true, locked:true, week:0, season:0 },
+  ]}/>);
+  assert.match(html, /<input[^>]*disabled=""[^>]*checked=""/);
+  assert.match(html, /disabled="">Save lineup/);
+});
