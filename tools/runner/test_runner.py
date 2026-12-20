@@ -439,6 +439,31 @@ class BatchTests(unittest.TestCase):
         self.assertGreater(effects['level (per step, both fighters)'][0], 3 * effects['level (per step, both fighters)'][1])
         self.assertLess(abs(effects['item 6'][0]), 4 * effects['item 6'][1])
 
+    def test_levels_and_pairs_of_levels(self):
+        import math
+        rand, games = random.Random(3), []
+        worth = {5: -0.8, 6: -0.4, 7: 0, 8: 0.2, 9: 1.2}  # the last level is worth the most, and 9 + 5 is worse than its parts
+
+        def strength(match, team):
+            levels = batch.team_levels(match, team)
+            return sum(worth[level] for level in levels) - (0.9 if levels == (9, 5) else 0)
+        for _ in range(4000):
+            match = batch.random_game(rand)
+            games.append((match, {'winner': int(rand.random() > 1 / (1 + math.exp(strength(match, 1) - strength(match, 0))))}))
+        found = batch.level_stats(games)
+        levels, pairs = {row['level']: row for row in found['levels']}, {row['name']: row for row in found['pairs']}
+        self.assertEqual([len(levels), len(pairs)], [5, 15])
+        self.assertGreater(levels[9]['points'] - levels[8]['points'], 2 * (levels[8]['points'] - levels[7]['points']))
+        self.assertEqual([levels[9]['clear'], levels[5]['clear']], [True, True])
+        self.assertGreater(pairs['9 + 6']['points'], pairs['9 + 5']['points'] + 10)
+        average = sum(strength({'fighters': [{'level': a, 'team': 0}, {'level': b, 'team': 0}]}, 0) for a in worth for b in worth) / 25
+        for name, true in (('9 + 5', -0.5), ('9 + 9', 2.4), ('7 + 7', 0), ('6 + 5', -1.2)):
+            expected = 100 / (1 + math.exp(average - true))
+            self.assertLess(abs(pairs[name]['points'] - expected), 8, name)
+        different = sum(batch.team_levels(match, 0) != batch.team_levels(match, 1) for match, _ in games)
+        self.assertEqual([found['games'], sum(row['games'] for row in found['pairs'])], [different, 2 * different])
+        self.assertEqual(batch.level_stats([])['pairs'], [])
+
     NO_STATS = dict.fromkeys(('kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaining', 'damage_dealt', 'damage_to_partner', 'spike_kos',
                               'item_kos', 'last_standing', 'game_win', 'shutout', 'comeback'), 0)
 

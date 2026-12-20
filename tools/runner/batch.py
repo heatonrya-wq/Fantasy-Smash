@@ -30,6 +30,8 @@ from service import build_adapter
 MAX_ATTEMPTS = 3
 BASE_HANDICAP = 5
 HOME_STEPS = [0.0625, 0.125, 0.1875, 0.25]  # the home boosts being compared, in handicap steps
+LEVELS = range(5, 10)
+OFF_THE_LINE = 0.3  # how far, in log-odds, one level or pair is likely to be from a straight line before any games. About 7 points
 CHARACTERS = range(26)
 CHARACTER_NAMES = ['Captain Falcon', 'Donkey Kong', 'Fox', 'Mr. Game & Watch', 'Kirby', 'Bowser', 'Link', 'Luigi', 'Mario', 'Marth', 'Mewtwo', 'Ness', 'Peach',
                    'Pikachu', 'Ice Climbers', 'Jigglypuff', 'Samus', 'Yoshi', 'Zelda', 'Sheik', 'Falco', 'Young Link', 'Dr. Mario', 'Roy', 'Pichu', 'Ganondorf']
@@ -192,6 +194,13 @@ def summarize(folders):
     return rows, interval(ports) if ports else None
 
 
+def wilson(won, count):
+    """A win rate and its 95% range, which holds up from the first few games."""
+    rate, z = won / count, 1.96
+    middle, reach = rate + z * z / (2 * count), z * math.sqrt(rate * (1 - rate) / count + z * z / (4 * count * count))
+    return {'games': count, 'won': won, 'points': 100 * rate, 'low': 100 * (middle - reach) / (1 + z * z / count), 'high': 100 * (middle + reach) / (1 + z * z / count)}
+
+
 def boost_rows(folders):
     """How often the boosted team wins at each size of boost, from swapped pairs. The range (Wilson's) holds up from the first few games."""
     won = {step: [] for step in HOME_STEPS}
@@ -208,15 +217,19 @@ def boost_rows(folders):
     for step, wins in sorted(won.items()):
         row = {'name': {0.0625: 'Sixteenth', 0.125: 'Eighth', 0.1875: 'Three sixteenths', 0.25: 'Quarter', 1: 'Full step', 2: 'Two steps'}.get(step, f'{step:g} steps'), 'step': step, 'games': len(wins), 'points': None, 'low': None, 'high': None}
         if wins:
-            count, rate, z = len(wins), sum(wins) / len(wins), 1.96
-            middle, reach = rate + z * z / (2 * count), z * math.sqrt(rate * (1 - rate) / count + z * z / (4 * count * count))
-            row.update(points=100 * rate, low=100 * (middle - reach) / (1 + z * z / count), high=100 * (middle + reach) / (1 + z * z / count))
+            row.update(wilson(sum(wins), len(wins)))
         rows.append(row)
     return rows
 
 
 def fit(rows, outcomes, ridge=0.01):
     """Logistic regression. Returns coefficients and standard errors."""
+    import numpy as np
+    beta, covariance = fit_covariance(rows, outcomes, ridge)
+    return beta, np.sqrt(np.diag(covariance))
+
+
+def fit_covariance(rows, outcomes, ridge):
     import numpy as np
     x, y = np.array(rows, float), np.array(outcomes, float)
     beta = np.zeros(x.shape[1])
@@ -227,7 +240,7 @@ def fit(rows, outcomes, ridge=0.01):
         beta += step
         if abs(step).max() < 1e-9:
             break
-    return beta, np.sqrt(np.diag(np.linalg.inv(information)))
+    return beta, np.linalg.inv(information)
 
 
 def played_games(folders):
@@ -261,6 +274,78 @@ def fit_settings(games):
     beta, error = fit(rows, [result['winner'] == 0 for _, result in games], ridge=1)
     chances = [1 / (1 + math.exp(-sum(x * weight for x, weight in zip(row, beta)))) for row in rows]
     return [(name, float(value), float(spread)) for name, value, spread in zip(names, beta, error)], chances
+
+
+def team_levels(match, team):
+    return tuple(sorted((fighter['level'] for fighter in match['fighters'] if fighter['team'] == team), reverse=True))
+
+
+def level_stats(games):
+    """What each level, each pair of levels on a team, and each lead in total level is worth.
+
+    Chances are for an otherwise even match against an average team: any pair of levels from 5 to 9, equally often. Fighters, items, boosts and
+    ports are taken into account. A level or a pair starts out on a straight line and leaves it only as far as its games show.
+    Season matches don't belong here: their fighters always have the same level, so a good fighter would look like a good level.
+    """
+    import numpy as np
+    pairs = [(high, low) for high in reversed(LEVELS) for low in reversed(LEVELS) if low <= high]
+    names = ['ports', 'line', 'handicap', *LEVELS, *pairs] + [f'fighter {c}' for c in CHARACTERS] + [f'item {i}' for i in ITEMS]
+    index, width = {name: position for position, name in enumerate(names)}, 3 + len(LEVELS) + len(pairs)
+
+    def strength(levels):
+        row = np.zeros(len(names))
+        row[index['line']] = sum(levels) / 2
+        for level in levels:
+            row[index[level]] += OFF_THE_LINE
+        row[index[levels]] += OFF_THE_LINE
+        return row
+
+    rows, outcomes, record = [], [], {name: [0, 0] for name in (*LEVELS, *pairs)}
+    leads = {}
+    for match, result in games:
+        teams = [team_levels(match, team) for team in (0, 1)]
+        if result['winner'] not in (0, 1) or any(len(levels) != 2 or not set(levels) <= set(LEVELS) for levels in teams):
+            continue
+        row = strength(teams[0]) - strength(teams[1])
+        row[index['ports']] = 1
+        for fighter in match['fighters']:
+            side = 1 if fighter['team'] == 0 else -1
+            row[index['handicap']] += side * fighter['handicap'] / 2
+            row[index[f'fighter {fighter["character"]}']] += side
+        for item, team in match.get('item_owners', {}).items():
+            row[index[f'item {item}']] += 1 if team == 0 else -1
+        rows.append(row)
+        outcomes.append(result['winner'] == 0)
+        if teams[0] == teams[1]:
+            continue
+        for team, levels in enumerate(teams):
+            for name in (*set(levels), levels):  # a pair of one level is still one team
+                record[name][0] += result['winner'] == team
+                record[name][1] += 1
+        lead = sum(teams[0]) - sum(teams[1])
+        if lead:
+            won = leads.setdefault(abs(lead), [0, 0])
+            won[0] += (lead > 0) == (result['winner'] == 0)
+            won[1] += 1
+    if not rows:
+        return {'games': 0, 'levels': [], 'pairs': [], 'leads': []}
+    beta, covariance = fit_covariance(rows, outcomes, ridge=1)
+    teams = {(one, two): strength((max(one, two), min(one, two))) for one in LEVELS for two in LEVELS}
+    average = sum(teams.values()) / len(teams)
+
+    def chance(row):
+        value, error = float(row @ beta), float(np.sqrt(row @ covariance @ row))
+        low, middle, high = (100 / (1 + math.exp(-v)) for v in (value - 1.96 * error, value, value + 1.96 * error))
+        return {'points': middle, 'low': low, 'high': high, 'clear': low > 50 or high < 50}
+
+    def cell(name, row):
+        won, count = record[name]
+        return {**chance(row), 'won': won, 'games': count, 'raw': 100 * won / count if count else None}
+
+    return {'games': sum(count for _, count in (record[pair] for pair in pairs)) // 2,
+            'levels': [{'name': f'Level {level}', 'level': level, **cell(level, sum(teams[level, other] for other in LEVELS) / len(LEVELS) - average)} for level in reversed(LEVELS)],
+            'pairs': [{'name': f'{high} + {low}', 'level': high + low, **cell((high, low), teams[high, low] - average)} for high, low in pairs],
+            'leads': [{'name': str(lead), 'lead': lead, **wilson(*leads[lead])} for lead in sorted(leads)]}
 
 
 def fantasy_points(line):
@@ -431,6 +516,12 @@ def print_stats(folders, min_games):
         for row in rows:
             print(f'{row["name"]:34} {row["points"]:+6.1f}  ({row["low"]:+.0f} to {row["high"]:+.0f})  {row["games"]:4} games{" *" if row["clear"] else "  "}'
                   f'  fantasy {row["fantasy"]:+5.1f} +/- {row["fantasyMargin"]:.1f}{" *" if row["fantasyClear"] else ""}')
+    levels = level_stats(games)
+    print(f'\nLEVELS: chance to win an otherwise even match against an average team, from {levels["games"]} games between teams with different levels')
+    for title, rows in (('Any partner', levels['levels']), ('Both fighters', levels['pairs']), ('Lead in total level (wins as played)', levels['leads'])):
+        print(title)
+        for row in rows:
+            print(f'{row["name"]:10} {row["points"]:4.0f}%  ({row["low"]:.0f} to {row["high"]:.0f})  won {row["won"]} of {row["games"]}')
     print('\nSTAGES (games, minutes, self-destruct share, damage per stock, higher-level team wins)')
     for stage, row in sorted(stage_stats(games).items(), key=lambda entry: -entry[1]['games']):
         minutes = f'{sum(row["minutes"]) / len(row["minutes"]):.1f}' if row['minutes'] else '-'

@@ -38,6 +38,15 @@ Ryan asked for nightly runs on December 19, 2026. The Windows scheduled task **F
 
 At about 480 games a night, the 325 partner pairs get about 3 games each and the 754 fighter and stage pairs get about 2.5 each. At 100 games a pair the margin is still about 10 points, so expect broad fighter, item and level results within days, and reliable pairs after about a month (partners) to six weeks (stages).
 
+## Levels and pairs of levels
+
+Ryan asked for this on December 20, 2026. The Results page has **Levels**, **Level pairs** and **Level lead**, and `batch.py stats` prints the same.
+
+- **Levels and Level pairs:** the chance to win an otherwise even match against an average team, meaning any two levels from 5 to 9. Fighters, items, boosts and ports are taken into account. Each level and pair starts on a straight line and leaves it only as far as its games show.
+- **Level lead:** plain results by how many more levels one team had in total.
+- **What counts:** only games between teams with different levels say anything about levels. The boost tests give all four fighters the same level, so only the `random` fifth of a night adds much, about 90 games.
+- **Season matches are left out.** Their fighters always have the same level, so a good fighter looks like a good level. In the 223 Season 2 test games, Level 6 seemed better than Level 8 for that reason.
+
 ## Head-to-head records
 
 Run `python tools/runner/batch.py matchups .runner-local/nightly/2026-12-19` from the project root with the runner environment. Supply additional batch folders to combine nights. Add `--min-games 5` to hide matchups played fewer than five times. Each row groups the same two doubles rosters even when players switch ports or teams switch sides. The record and win percentage read from the first roster's perspective. These are raw game outcomes across all settings. Use the paired experiments to estimate the effect of a single setting.
