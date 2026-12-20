@@ -98,4 +98,4 @@ def get(game_id):
 
 def playable():
     """The games shown in the local tools, in order. The test game is only for tests."""
-    return [get('melee')]
+    return [get('melee'), get('ssb64')]

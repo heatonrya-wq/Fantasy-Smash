@@ -66,7 +66,7 @@ class Ssb64Adapter(GameAdapter):
     game_id = 'ssb64'
 
     def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
-        self.image, self.worker, self.fast, self.window = Path(image), worker, speed == 0, window
+        self.image, self.worker, self.fast, self.window, self.frame = Path(image), worker, speed == 0, window, frame
         self.process = self.thread = self.trace = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
 
@@ -94,11 +94,16 @@ class Ssb64Adapter(GameAdapter):
         app = self._copy()
         os.environ['FS64_REQUEST'] = str(request)
         self.process = BackgroundProcess([app / 'EmuHawk.exe', f'--lua={SCRIPT}', self.image], window=self.window, folder=app)
+        if self.frame:  # out of sight while it boots; placed when the battle starts (see match.py for the cues)
+            self.frame.hold(self.process.pid)
         self.settings, self.folder, self.raw = settings, folder, raw
         self.states, self.done, self.error = [], False, None
         deadline = time.monotonic() + START_SECONDS
         while time.monotonic() < deadline:
             if raw.exists() and raw.stat().st_size:
+                if self.frame:
+                    self.frame.near()
+                    self.frame.show()
                 first = json.loads(raw.read_text(encoding='utf8').splitlines()[0])
                 self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', 'ssb64', settings, self._read(first), FPS, measures=())
                 self.thread = threading.Thread(target=self._follow, daemon=True)
@@ -135,6 +140,8 @@ class Ssb64Adapter(GameAdapter):
                         self._tell(self.trace.sample(last, to_sample(row, before)))
                         before = row
                     elif row['kind'] == 'end':
+                        if self.frame:
+                            self.frame.over()
                         self._tell(self.trace.end(max(last, row['frame']), 'stocks'))
                         return
         except Exception as error:  # noqa: BLE001 - reported by wait_for_end
@@ -180,6 +187,8 @@ class Ssb64Adapter(GameAdapter):
 
     def close(self):
         if self.process is not None:
+            if self.frame:
+                self.frame.release()
             process, self.process = self.process, None
             process.kill_all()
             process.wait()
