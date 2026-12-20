@@ -29,7 +29,7 @@ export async function snapshot(db: Db, seasonId: string): Promise<Seen> {
 const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 const n = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 const pts = (x: number) => x.toFixed(1);
-const ORDER = ['phase', 'draft', 'pick', 'votes_open', 'vote', 'lock', 'game', 'match', 'trade', 'claim', 'cpu_trade', 'item', 'swap', 'week', 'matchup', 'champion'];
+const ORDER = ['phase', 'draft', 'pick', 'drafted', 'votes_open', 'vote', 'lock', 'game', 'match', 'trade', 'claim', 'cpu_trade', 'item', 'swap', 'week', 'matchup', 'champion'];
 
 /** How one vote came out. The options are in the order that settles ties. */
 export function outcome(type: string, result: any, options: Array<{ id: string; label: string }>) {
@@ -59,7 +59,7 @@ export async function describe(db: Db, seasonId: string, run: Run, before: Seen,
   for (const l of changed('league')) {
     const row = await one(db, 'select * from leagues where id = $1', [l.id]);
     if (l.is === 'drafting') add('draft', `The draft started in ${row.name}`, `Each team picks ${n(row.roster_size, 'fighter')} and starts ${row.starters} a week. The order turns around every round.`, `/leagues/${l.id}`);
-    if (l.is === 'active' && l.was !== 'active') add('draft', `The draft finished in ${row.name}`, `Fighters nobody picked are free agents, who can be claimed every week. ${row.trade_veto ? 'Trades can be vetoed by the rest of the league.' : 'A league this small has no trade vetoes.'}`, `/leagues/${l.id}`);
+    if (l.is === 'active' && l.was !== 'active') add('drafted', `The draft finished in ${row.name}`, `Fighters nobody picked are free agents, who can be claimed every week. ${row.trade_veto ? 'Trades can be vetoed by the rest of the league.' : 'A league this small has no trade vetoes.'}`, `/leagues/${l.id}`);
     if (l.is === 'playoffs') add('matchup', `${row.name}: the fantasy playoffs are set`, `The best ${row.playoff_teams} teams after week ${row.regular_weeks} got in.`, `/leagues/${l.id}`);
     if (l.is === 'complete') {
       const final = await maybe(db, `select t.name from fantasy_matchups m join fantasy_teams t on t.id = coalesce(m.winner_id, m.home_team_id) where m.league_id = $1 and m.kind = 'playoff' order by m.week_number desc limit 1`, [l.id]);
@@ -191,7 +191,7 @@ const NEXT: Record<string, string> = {
 
 export async function guide(db: Db, seasonId: string, userId: string | null, next: { at: Date; kind: string; text: string } | null) {
   const s = await one(db, 'select * from seasons where id = $1', [seasonId]), now: Date = s.test_now, run: Run = s.test_run, week = await currentWeek(db, seasonId, now), playing = ['regular', 'playoffs'].includes(s.phase);
-  const log = (await many(db, 'select id, at, kind, text, why, href, forced from test_log where season_id = $1 order by id desc limit 60', [seasonId])).reverse();
+  const log = (await many(db, 'select id, at, kind, text, why, href, forced from test_log where season_id = $1 order by id desc limit 200', [seasonId])).reverse();
   const leagues = await many(db, `select l.id, l.name, l.status, l.max_teams "maxTeams", l.starters, l.roster_size "rosterSize", l.playoff_teams "playoffTeams", l.regular_weeks "regularWeeks", l.draft_at "draftAt", d.current_pick "pick", (select count(*)::int from draft_picks p where p.league_id = l.id) picks,
     (select t.name from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id where p.league_id = l.id and p.pick_number = d.current_pick and d.status = 'live') "onTheClock" from leagues l left join drafts d on d.league_id = l.id where l.season_id = $1 order by l.draft_at, l.name`, [seasonId]);
   const owners = await many(db, `select t.id "teamId", t.name team, t.league_id "leagueId", u.id, u.display_name name, u.auth_subject like 'test:%' test, (select json_agg(coalesce(f.nickname, c.name) || ' ' || f.level order by f.level desc) from roster_entries r join fighters f on f.id = r.fighter_id join characters c on c.id = f.character_id where r.fantasy_team_id = t.id and r.released_at is null) fighters
@@ -204,12 +204,12 @@ export async function guide(db: Db, seasonId: string, userId: string | null, nex
     table.push({ ...l, teams: rows.map(r => { const o = owners.find(x => x.teamId === r.id)!; return { id: r.id, name: o.team, owner: o.name, you: o.id === userId, fighters: o.fighters ?? [], wins: r.wins, losses: r.losses, ties: r.ties, points: Math.round(r.pointsFor * 100) / 100 }; }), games: scores });
   }
   const votes = await many(db, `select w.id, w.cadence, w.set_id "setId", w.closes_at "closesAt", t.name team, h.name home, a.name away,
-      (select json_agg(json_build_object('id', u.id, 'name', u.display_name, 'shares', e.shares, 'test', u.auth_subject like 'test:%') order by e.shares desc, u.display_name) from vote_eligibility e join users u on u.id = e.user_id where e.window_id = w.id and e.shares > 0) owners,
+      (select json_agg(json_build_object('id', u.id, 'name', u.display_name, 'shares', e.shares, 'test', u.auth_subject like 'test:%', 'you', coalesce(u.id = $2, false)) order by e.shares desc, u.display_name) from vote_eligibility e join users u on u.id = e.user_id where e.window_id = w.id and e.shares > 0) owners,
       (select json_agg(json_build_object('id', q.id, 'type', q.type, 'prompt', q.prompt, 'options', (select json_agg(json_build_object('id', o.id, 'label', o.label,
           'votes', (select coalesce(sum(b.weight), 0)::int from ballots b where b.option_id = o.id and b.question_id = q.id), 'by', (select json_agg(u.display_name order by u.display_name) from ballots b join users u on u.id = b.user_id where b.option_id = o.id and b.question_id = q.id)) order by o.position) from vote_options o where o.question_id = q.id)) order by q.type, q.prompt)
         from vote_questions q where q.window_id = w.id) questions
     from vote_windows w join cpu_teams t on t.id = w.cpu_team_id left join sets s on s.id = w.set_id left join cpu_teams h on h.id = s.home_team_id left join cpu_teams a on a.id = s.away_team_id
-    where w.season_id = $1 and w.status = 'open' order by w.cadence, w.closes_at, t.name`, [seasonId]);
+    where w.season_id = $1 and w.status = 'open' order by w.cadence, w.closes_at, t.name`, [seasonId, userId]);
   const matches = await many(db, `select s.id, s.scheduled_at "scheduledAt", s.status, s.kind, s.best_of "bestOf", s.home_games_won "homeGames", s.away_games_won "awayGames", h.name home, a.name away,
       (select round(avg(f.level), 1) from cpu_team_memberships m join fighters f on f.id = m.fighter_id where m.cpu_team_id = h.id and m.to_week is null) "homeLevel", (select round(avg(f.level), 1) from cpu_team_memberships m join fighters f on f.id = m.fighter_id where m.cpu_team_id = a.id and m.to_week is null) "awayLevel"
     from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id where s.season_id = $1 and s.kind <> 'exhibition' and s.status not in ('complete','void') order by s.scheduled_at limit 6`, [seasonId]);

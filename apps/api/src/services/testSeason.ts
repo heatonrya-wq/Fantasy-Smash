@@ -8,7 +8,7 @@ import { mockGame } from '../sim/mockGame.js';
 import { newSeason } from './tools.js';
 import type { Editor } from './admin.js';
 import { createLeague, joinLeague, makePick } from './fantasy.js';
-import { describe, guide, snapshot, tell } from './guide.js';
+import { describe, guide, snapshot, tell, type Entry } from './guide.js';
 import { ingestGame } from './matches.js';
 import { jobSettings } from './runner.js';
 import { gameOn, nightOf, plus, SHOW, showAt, startsAt } from './show.js';
@@ -199,12 +199,18 @@ async function step(pool: pg.Pool, seasonId: string, event: SeasonEvent, play = 
 /** What the test owners of a guided season do at one moment. */
 async function act(pool: pg.Pool, seasonId: string, run: Run, e: SeasonEvent) {
   const { week_number: week } = await currentWeek(pool, seasonId, e.at);
-  if (e.kind === 'votes_in' || e.kind === 'votes_last') await vote(pool, seasonId, run, e.at, e.id ?? null, e.kind === 'votes_last');
-  if (e.kind === 'lineups') { await lineups(pool, seasonId, run, week, e.at); for (const kind of ['fighter', 'item', 'item'] as const) await proposeMove(pool, seasonId, run, e.at, kind); }
+  if (e.kind === 'votes_in' || e.kind === 'votes_last') {
+    const n = await vote(pool, seasonId, run, e.at, e.id ?? null, e.kind === 'votes_last');
+    note(seasonId, e.text, n ? `${n} test owner${n === 1 ? '' : 's'} voted. The votes so far are under Open votes.` : 'None of the test owners voted this time.');
+  }
+  if (e.kind === 'lineups') { note(seasonId, e.text, 'Their best fighters start, by points so far and then by level. Owners who don’t show up keep last week’s lineup.'); await lineups(pool, seasonId, run, week, e.at); for (const kind of ['fighter', 'item', 'item'] as const) await proposeMove(pool, seasonId, run, e.at, kind); }
   if (e.kind === 'deals') await deals(pool, seasonId, run, e.at);
   if (e.kind === 'answer') await answer(pool, run, e.id!, e.at);
-  if (e.kind === 'vetoes') await vetoes(pool, run, e.id!, e.at);
+  if (e.kind === 'vetoes') { const n = await vetoes(pool, run, e.id!, e.at); note(seasonId, e.text, n ? `${n} voted to veto it.` : 'Nobody voted to veto it.'); }
 }
+
+const notes = new Map<string, Entry[]>(); // what test owners did that doesn't show in the standings, rosters or results
+const note = (seasonId: string, text: string, why: string) => notes.set(seasonId, [...(notes.get(seasonId) ?? []), { kind: 'owners', text, why }]);
 
 const running = new Set<string>();
 const seen = new Map<string, Map<string, string>>(); // what each guided season looked like when its story was last told
@@ -216,8 +222,11 @@ async function story(pool: pg.Pool, seasonId: string) {
   const before = seen.get(seasonId), after = await snapshot(pool, seasonId);
   seen.set(seasonId, after);
   if (!before) return [];
-  const entries = await describe(pool, seasonId, s.test_run, before, after);
+  const entries = [...(notes.get(seasonId) ?? []), ...await describe(pool, seasonId, s.test_run, before, after)];
+  notes.delete(seasonId);
   await tell(pool, seasonId, s.test_now, entries);
+  // A season in minutes means hundreds of alerts. They stay in the inbox, but don't count as new next to real ones.
+  await pool.query(`update notifications set read_at = now() where read_at is null and (data->>'leagueId' in (select id::text from leagues where season_id = $1) or data->>'windowId' in (select id::text from vote_windows where season_id = $1))`, [seasonId]);
   return entries.map(e => ({ at: s.test_now as Date, text: e.text }));
 }
 
@@ -339,7 +348,7 @@ async function guided(db: Db, seasonId: string) {
 
 export async function guideView(pool: pg.Pool, seasonId: string, userId: string | null) {
   await guided(pool, seasonId);
-  if (!seen.has(seasonId)) await story(pool, seasonId);
+  if (!running.has(seasonId)) await story(pool, seasonId); // tells what people did on the site since the last step
   return guide(pool, seasonId, userId, (await upcoming(pool, seasonId))[0] ?? null);
 }
 

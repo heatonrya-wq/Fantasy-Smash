@@ -11,10 +11,12 @@
 .guide-run button:disabled,.guide-new button:disabled{opacity:.55;cursor:default}
 .guide-run button.link{background:none;border:0;padding:0;color:var(--gold);font:inherit;text-decoration:underline}
 .guide-run select,.guide-run input[type=number],.guide-new select,.guide-new input:not([type=checkbox]){background:#0a1128;color:#fff;border:1px solid #485785;padding:8px;font:15px Arial;min-width:0;max-width:100%}
-.guide-play{position:sticky;top:0;z-index:5;display:grid;gap:8px}
+.guide-bar{position:sticky;top:0;z-index:5;padding:10px 15px;background:#0d1830;border:1px solid var(--gold)}
+.guide-play{display:grid;gap:8px}
 .guide-play .check,.guide-new .check{display:flex;align-items:center;gap:8px;margin:6px 0}
 .guide-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
-.guide-run table{width:100%}
+.guide-run table{width:100%;min-width:0}
+.guide-grid td{white-space:normal}
 .guide-run td .small,.guide-log .why,.guide-option .name .small{display:block}
 .guide-run tr.you td{background:#23336b}
 .guide-games{list-style:none;margin:0 0 8px;padding:0}
@@ -24,7 +26,7 @@
 .guide-vote summary{cursor:pointer}
 .guide-vote fieldset,.guide-new fieldset{border:1px solid #485785;margin:12px 0 0;padding:8px 12px 12px;min-width:0}
 .guide-vote legend,.guide-new legend{font-weight:bold;padding:0 6px}
-.guide-option{display:grid;grid-template-columns:minmax(0,1fr) minmax(40px,30%) 64px;gap:10px;align-items:center;padding:4px 0}
+.guide-option{display:grid;grid-template-columns:minmax(0,1fr) 30% 64px;gap:10px;align-items:center;padding:4px 0}
 .guide-option .bar{height:12px;background:#0a1128;border:1px solid #485785}
 .guide-option .bar i{display:block;height:100%;background:#5f78d1;transition:width .4s}
 .guide-option.ahead .bar i{background:var(--gold)}
@@ -36,5 +38,5 @@
 .guide-new{display:grid;gap:12px;max-width:560px}
 .guide-new label{display:grid;gap:5px;font-weight:bold}
 .guide-new fieldset{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:10px;align-items:end}
-@media(max-width:700px){.guide-play{position:static}.guide-option{grid-template-columns:minmax(0,1fr) 64px}.guide-option .bar{grid-column:1/-1;grid-row:2}}
+@media(max-width:700px){.guide-option{grid-template-columns:minmax(0,1fr) 64px}.guide-option .bar{grid-column:1/-1;grid-row:2}}
 @media(prefers-reduced-motion:reduce){.guide-option .bar i{transition:none}}

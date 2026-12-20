@@ -223,6 +223,7 @@ test('a whole guided season with three leagues adds up at every step', { timeout
     g = await guide();
     assert.equal(g.left, 0);
     assert.ok(g.leagues.every((l: Row) => l.status === 'complete'));
+    assert.equal((await one(pool, 'select count(*)::int n from notifications where read_at is null')).n, 0, 'the inbox badge stays for real seasons');
     assert.equal(said.filter(e => e.kind === 'champion').length, 4, 'three leagues and the CPU teams');
     for (const e of said) assert.ok(!/undefined|null|NaN|\[object/.test(`${e.text} ${e.why ?? ''}`), e.text);
     assert.ok(A.seen.tie && A.seen.none && A.seen.yes && A.seen.no && A.seen.vetoed && A.seen.cpuTrades && A.seen.swaps && A.seen.types.size === 7, JSON.stringify({ ...A.seen, types: [...A.seen.types] }));

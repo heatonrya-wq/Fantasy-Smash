@@ -164,7 +164,7 @@ export interface GuideLeague {
   games: Array<{ home: string; away: string; homePoints: number; awayPoints: number }>;
 }
 export interface GuideQuestion { id: string; type: string; prompt: string; steered: boolean; options: Array<{ id: string; label: string; votes: number; by: string[] | null }> }
-export interface GuideVote { id: string; cadence: 'game_day' | 'weekly'; setId: string | null; closesAt: string; team: string; home: string | null; away: string | null; steered: boolean; owners: Array<{ id: string; name: string; shares: number; test: boolean }>; questions: GuideQuestion[] }
+export interface GuideVote { id: string; cadence: 'game_day' | 'weekly'; setId: string | null; closesAt: string; team: string; home: string | null; away: string | null; steered: boolean; owners: Array<{ id: string; name: string; shares: number; test: boolean; you: boolean }>; questions: GuideQuestion[] }
 export interface GuideMatch { id: string; scheduledAt: string; bestOf: number; homeGames: number; awayGames: number; home: string; away: string; homeLevel: number; awayLevel: number; steer: { winner: 'home' | 'away' | 'underdog'; sweep?: boolean } | null }
 export interface GuideView {
   now: string; phase: Phase; paused: boolean; week: number; regularWeeks: number; played: number; left: number; next: { at: string; kind: string; text: string; what: string } | null;

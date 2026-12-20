@@ -53,6 +53,14 @@ export function GuidePanel({ seasonId, initial, viewing }: { seasonId: string; i
   };
   const steer = (change: object) => void run(() => act.steer(seasonId, change));
 
+  // What you do elsewhere on the site shows up when you come back here.
+  useEffect(() => {
+    const look = () => { if (document.visibilityState === 'visible' && !working.current) void run(() => act.guideLook(seasonId)); };
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seasonId]);
+
   // Playing: one step after another, with a pause to read between them, or with the clock running.
   useEffect(() => {
     if (!playing || view.phase === 'complete' || !view.next) { if (playing) setPlaying(false); return; }
@@ -67,7 +75,7 @@ export function GuidePanel({ seasonId, initial, viewing }: { seasonId: string; i
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, view, pace, stops]);
 
-  const over = view.phase === 'complete', latest = view.log.filter(e => e.id > fresh), shown = latest.length ? latest : view.log.slice(-1);
+  const over = view.phase === 'complete', latest = view.log.filter(e => e.id > fresh), shown = latest.length ? latest.slice(-6) : view.log.slice(-1);
   const round = view.week > view.regularWeeks ? `playoff round ${view.week - view.regularWeeks}` : `week ${view.week} of ${view.regularWeeks}`;
   const todo = [
     view.you.pick && { href: `/leagues/${view.you.pick.id}`, text: `Pick a fighter in ${view.you.pick.name}` },
@@ -80,10 +88,11 @@ export function GuidePanel({ seasonId, initial, viewing }: { seasonId: string; i
   return (
     <div className="guide-run">
       <section className="guide-now card" aria-labelledby="guide-now">
-        <p className="small">{PHASES[view.phase]}{['regular', 'playoffs'].includes(view.phase) && `, ${round}`}. <When at={view.now} />. {view.played} matches played, {view.left} to go.</p>
+        <p className="small">{PHASES[view.phase]}{['regular', 'playoffs'].includes(view.phase) && `, ${round}`}. <When at={view.now} />. {view.played} match{view.played === 1 ? '' : 'es'} played, {view.left} to go.</p>
         <h2 id="guide-now">What’s happening now</h2>
         <div aria-live="polite">
           {!shown.length && <p>Nothing has happened yet. Press Play, or take one step at a time.</p>}
+          {latest.length > shown.length && <p className="muted">{latest.length - shown.length} other things happened first. They’re in the list at the bottom.</p>}
           {shown.map(e => <div key={e.id} className="guide-entry"><p><b>{e.href ? <a href={e.href} target="_blank" rel="noreferrer">{e.text}</a> : e.text}</b>{e.forced && <Forced />}</p>{e.why && <p className="muted">{e.why}</p>}</div>)}
         </div>
         {view.next && <p className="guide-next"><b>Next:</b> {view.next.text}, <When at={view.next.at} />. <span className="muted">{view.next.what}</span></p>}
@@ -92,19 +101,20 @@ export function GuidePanel({ seasonId, initial, viewing }: { seasonId: string; i
         {viewing && <p className="small muted">The rest of the site shows you this season. <button type="button" className="link" onClick={async () => { await act.viewSeason(null); router.refresh(); }}>Go back to the real one</button></p>}
       </section>
 
-      {!over && <section className="guide-play card" aria-label="Play">
-        <div className="row">
+      {!over && <div className="guide-bar row" role="group" aria-label="Play">
           <button type="button" className="on" disabled={view.paused} onClick={() => { setNote(''); setPlaying(!playing); }}>{playing ? 'Pause' : 'Play'}</button>
           <button type="button" disabled={busy || playing} onClick={() => go('next')}>Next step</button>
           <label>Speed <select value={pace} onChange={e => setPace(e.target.value)}>{PACES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        </div>
+          <span role="status" className="small">{bad ? <span className="bad">{bad}</span> : note || (busy ? 'Working…' : view.paused ? 'The season is paused.' : '')}</span>
+      </div>}
+
+      {!over && <section className="guide-play card" aria-label="Skip and stop">
         <div className="row"><span className="small">Skip to</span>
           {['setup', 'drafting'].includes(view.phase) ? <button type="button" disabled={busy || playing} onClick={() => go('season')}>The season’s start</button> : <button type="button" disabled={busy || playing} onClick={() => go('week')}>The week’s end</button>}
           <button type="button" disabled={busy || playing || view.phase === 'playoffs'} onClick={() => go('playoffs')}>The playoffs</button>
           <button type="button" disabled={busy || playing} onClick={() => go('end')}>The season’s end</button>
         </div>
         <details><summary>Stop by itself when…</summary>{(Object.keys(STOPS) as Stop[]).map(k => <label key={k} className="check"><input type="checkbox" checked={stops[k]} onChange={e => setStops({ ...stops, [k]: e.target.checked })} /> {STOPS[k]}</label>)}</details>
-        <p role="status" className="small">{bad ? <span className="bad">{bad}</span> : note || (busy ? 'Working…' : view.paused ? 'The season is paused.' : '')}</p>
         <p className="small muted">Matches get made-up results here. To play them in Melee, use the command center. <a href={`/admin/schedule?season=${seasonId}`}>Move or cancel a match</a>, or <button type="button" className="link" disabled={busy} onClick={() => run(async () => { const r = await act.pauseSeason(seasonId, !view.paused); return r.error ? r : act.guideLook(seasonId); })}>{view.paused ? 'continue the season' : 'pause the season'}</button>.</p>
       </section>}
 
@@ -157,7 +167,7 @@ function VoteCard({ v, busy, steer, open = false }: { v: GuideVote; busy: boolea
       {v.questions.map(q => <Question key={q.id} q={q} busy={busy} steer={steer} />)}
       <fieldset><legend>Who can vote</legend>
         {!v.owners.length && <p className="small muted">No owner has a fighter on this team. You can still set the result above.</p>}
-        <div className="guide-owners">{v.owners.map(o => <label key={o.id}>{o.name}{!o.test && ' (you)'}<Num label={`${o.name}’s shares`} value={o.shares} busy={busy} save={n => steer({ windowId: v.id, userId: o.id, shares: n })} /></label>)}</div>
+        <div className="guide-owners">{v.owners.map(o => <label key={o.id}>{o.you ? 'You' : o.name}<Num label={`${o.name}’s shares`} value={o.shares} busy={busy} save={n => steer({ windowId: v.id, userId: o.id, shares: n })} /></label>)}</div>
         <p className="small muted">An owner’s shares are the fighters they own on this team. Changing a number counts for this vote only.</p>
       </fieldset>
     </details>
