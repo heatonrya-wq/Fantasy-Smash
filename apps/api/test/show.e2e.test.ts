@@ -347,7 +347,7 @@ test('the new strengths reach seasons that haven’t started and keep what an ad
     const old = { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 };
     const after = async (phase: string, homeHandicap: number, chemistry: object) => {
       await pool.query('update seasons set phase = $2, config = config || $3::jsonb where id = $1', [L.season.id, phase, { homeHandicap, chemistry }]);
-      await pool.query(`delete from schema_migrations where name = '017_balance_strengths.sql'`);
+      await pool.query(`delete from schema_migrations where name in ('017_balance_strengths.sql', '018_first_home_default.sql')`);
       await migrate(pool, () => {});
       const { config } = await one(pool, 'select config from seasons where id = $1', [L.season.id]);
       return [config.homeHandicap, config.chemistry];
@@ -355,6 +355,9 @@ test('the new strengths reach seasons that haven’t started and keep what an ad
     assert.deepEqual(await after('drafting', 0.25, old), [0.1875, old]);
     assert.deepEqual(await after('setup', 0.25, { ...old, penaltyLevels: 1, halfHandicap: 1, fullHandicap: 0.5, fullLevels: 1 }), [0.1875, { ...old, penaltyLevels: 1, fullHandicap: 0.5 }]);
     assert.deepEqual(await after('drafting', 0.5, old), [0.5, old]);
+    assert.deepEqual(await after('drafting', 1, old), [0.1875, old], 'the first default, which Season 2 had');
+    await L.edit('PATCH', `/seasons/${L.season.id}/rules`, { homeHandicap: 1 });
+    assert.deepEqual(await after('drafting', 1, old), [1, old], 'set by an admin');
     assert.deepEqual(await after('regular', 0.25, { ...old, halfHandicap: 1 }), [0.25, { ...old, halfHandicap: 1 }]);
   } finally { await L.close(); }
 });

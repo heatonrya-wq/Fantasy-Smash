@@ -611,6 +611,7 @@ Ryan approved these starting strengths. The evidence is in docs/balance-testing.
 - **Chemistry:** half 0.125 and full 0.25 of a step, with no extra level. They were 1, and 1 plus a level. A new pair still plays a level lower for 4 matches.
 - **Finer steps:** handicaps now go in sixteenths on the admin pages. They went in quarters.
 - **Seasons:** migration `017_balance_strengths.sql` updates seasons that haven't started, Season 2 included, unless an admin chose other values. Presets saved earlier keep their own values.
+- **Season 2 was on a full home step:** it was made before the quarter-step default, and 017 looked only for a quarter. `018_first_home_default.sql` covers the first default of 1, unless an admin set it by hand.
 - **Real hits checked:** the same match with the same seed at six boost sizes. Launch speeds change by the intended amount even at a sixteenth.
 - **Tests:** API 67 (one fixed, below), website 17, runner 37, control 29, and type checks. `pages.test.ts` needs a running site and was not run. The test of calling the playoff race replayed a finished season with nothing left to play, so it could call the race too early and fail by chance. It now puts later matches back to unplayed, and passed three times in a row. The live show was not affected.
 - **Not done:** deployed, or played as a league match with the new strengths.
