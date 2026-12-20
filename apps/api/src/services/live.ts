@@ -44,6 +44,7 @@ export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => Liv
   };
   const homeWon = s.winner_team_id === s.home_team_id;
   return {
+    onNow: !!playing, // a runner has it, so it is being played or about to start
     state: final ? 'final' as const : current ? 'playing' as const : next || !games.length ? 'next' as const : 'between' as const,
     set: { id: s.id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, scheduledAt: s.scheduled_at },
     home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
