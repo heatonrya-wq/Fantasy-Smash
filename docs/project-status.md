@@ -585,3 +585,9 @@ Ryan approved a Command Center rehearsal that skips downtime, lets him advance s
 The rehearsal integration test used disposable PostgreSQL and a real doubles Slippi recording. It checked opening, elapsed clock time, pregame, vote close, game claims and restart, private scores, replay duration, the break and postgame, and isolation from the public feed. The first run passed 14 API tests. After integrating the Android changes, the production build, 17 web tests, 24 command center tests and 8 targeted API tests passed. A Chromium test with simulated command center responses confirmed that enabling the regular stream does not opt a rehearsal into YouTube and that Next segment sends the correct command.
 
 No real match, recording or YouTube broadcast was started during these checks. Full broadcast validation remains open under 1.19.
+
+### Android web app deployment, December 20, 2026
+
+Ryan approved deploying Android 1–4. Render release `d3120af` from `bb5f0e6` served the standalone manifest, all three PNG icons, phone navigation and mobile alert worker at https://fantasy-smash-web-staging.onrender.com/. The mobile subscription endpoint required sign-in. The production build, 17 web tests and 5 API tests passed before deployment.
+
+On the hosted site Chromium reported no manifest or installability errors. The dock fit at 320, 390 and 430 px and disappeared at 1280 px. More opened and My Team reached the sign-in form. The Android device checks in apps/web/README.md remain open, including actual installation, completing sign-in, saving lineups, stream playback and notification delivery. Hosted push key configuration was not verified.
