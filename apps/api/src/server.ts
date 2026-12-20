@@ -1,3 +1,4 @@
+import { flushMobilePush } from './services/mobilePush.js';
 import { flushVotePush } from './services/votePush.js';
 import { buildApp } from './app.js';
 import { clerkAuth } from './auth.js';
@@ -30,5 +31,6 @@ if (process.env.WORKER !== '0') {
   };
   if (process.env.WORKER !== 'drafts') every(30_000, tick);
   if (process.env.WORKER !== 'drafts') every(15_000, (db, now) => flushVotePush(db, now));
+  if (process.env.WORKER !== 'drafts') every(30_000, (db, now) => flushMobilePush(db, now));
   every(2_000, tickDrafts); // pick timers are too short for the main loop
 }

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools' / 'runner'))
 
 import connection
+from rehearsal import Rehearsal
 import jobs
 import service
 from adapter import GameFailed
@@ -49,7 +50,7 @@ def emulator(screen, scoreboard, broadcast=None):
 def show_popups(link, screen):
     """Knockouts over the game. The scoreboard shows the points as well, so a match never depends on this."""
     try:
-        return PopUps(link['web'] + '/live/overlay?key', screen, jobs.FOLDER / 'edge-popups')
+        return PopUps(stream.page_url(link['web'], '/live/overlay?key'), screen, jobs.FOLDER / 'edge-popups')
     except Exception as error:  # noqa: BLE001
         print(f'No pop-ups: {type(error).__name__}: {error}')
 
@@ -57,11 +58,12 @@ def show_popups(link, screen):
 class Broadcast:
     """The stream and what the site knows about it, and the videos kept on this PC. A match goes on whatever happens here."""
 
-    def __init__(self, link, api, kept=None, record=False):
-        """kept is what the stream needs. Without it nothing goes to YouTube."""
+    def __init__(self, link, api, kept=None, record=False, clips=None):
+        """kept is what the stream needs. Without it nothing goes to YouTube. A video of one match has every knockout in it, so it gets no clips."""
+        clips = bool(kept) if clips is None else clips
         self.api, self.kept, self.record, self.told = api, kept, record, False
-        self.stream = Stream(link['web'], kept and kept['key'], clips=bool(kept))  # a video already has every knockout in it
-        self.highlights = Highlights(self.stream) if kept else None
+        self.stream = Stream(link['web'], kept and kept['key'], clips=clips)
+        self.highlights = Highlights(self.stream) if clips else None
 
     def film(self, match):
         """Save a video of this match, if videos are on."""
@@ -104,10 +106,33 @@ class Broadcast:
             return False
 
 
+class ShowRecording(Broadcast):
+    """One recording per show, including the opening, breaks, clips and wrap-up."""
+    def __init__(self, link, api, kept=None, record=False):
+        super().__init__(link, api, kept, record, clips=True)
+
+    def start(self):
+        super().start()
+        if self.record and self.stream.name is None and self.stream.ready():
+            self.stream.record('Test season rehearsal')
+
+    def film(self, match):
+        pass
+
+    def wrap(self):
+        self.highlights.show()
+
+    def follow(self, cue):
+        """Clips belong to the result. Next segment ends them."""
+        if cue.get('label') != 'postgame':
+            self.highlights.hide()
+
+
 class LeagueRunner(service.Runner):
     def __init__(self, api, adapter, folder, save, broadcast=None, show_on=lambda: False):
         super().__init__(api, adapter, folder)
         self.save, self.practice = save, None
+        self.rehearsal = isinstance(api, Rehearsal)
         self.broadcast, self.show_on = broadcast, show_on
         self.between = True  # no match is part-way through
         self.finished = 0  # when the last match ended
@@ -123,8 +148,21 @@ class LeagueRunner(service.Runner):
             return False
         found = super().play_next()
         if not found and not self.stop.is_set():
-            self.save(state='waiting', match=None)
-            self.follow_show()
+            if self.rehearsal:
+                cue = self.api.cue
+                if cue.get('finished'):
+                    self.stop.set()
+                    return False
+                self.save(state='waiting', match=None, cue=cue)
+                if self.broadcast:
+                    self.broadcast.follow(cue)
+                    if cue.get('onAir'):
+                        self.broadcast.start()
+                    elif not cue.get('seeking'):
+                        self.broadcast.stop()
+            else:
+                self.save(state='waiting', match=None)
+                self.follow_show()
         return found
 
     def follow_show(self):
@@ -146,7 +184,8 @@ class LeagueRunner(service.Runner):
         match = {'game': number, 'bestOf': job['set']['bestOf'], 'score': job['set']['score'], 'practice': job['kind'] == 'exhibition', **names}
         if self.broadcast:
             self.broadcast.start()
-        if number == 1:
+        # A rehearsal reaches the cue before the PC claims the game.
+        if not self.rehearsal and number == 1:
             at = job['set'].get('startsAt') or job['set']['scheduledAt']
             start = max(datetime.datetime.fromisoformat(at.replace('Z', '+00:00')).timestamp(), self.finished + RESULT_SECONDS)
             if start > time.time():
@@ -158,7 +197,7 @@ class LeagueRunner(service.Runner):
                     self.stop.set()
                     return False
                 time.sleep(min(NOTICE_SECONDS, max(0.05, start - time.time())))
-        else:
+        elif not self.rehearsal:
             time.sleep(max(0, self.recorded + GAME_BREAK_SECONDS - time.time()))
         if self.broadcast:
             self.broadcast.film(match)
@@ -214,36 +253,54 @@ def main():
             status.update(changes)
             jobs.write_json(jobs.LEAGUE, status)
     save(pid=os.getpid(), created=jobs.created(os.getpid()))
-    turn = scoreboard = popups = adapter = broadcast = None
+    turn = scoreboard = popups = adapter = broadcast = rehearsal = None
     try:
         link = connection.load()
         turn = take_turn(TURN_SECONDS)
         if turn is None:
             raise GameFailed('Another run is still using the emulator')
+        if status.get('testSeason'):
+            rehearsal = Rehearsal(link, status['testSeason'])
+            link = {**link, 'web': {'site': link['web'], 'ticket': rehearsal.ticket}}
         screen = None
         if status['screen'] == OFF_SCREEN['id']:
             screen = OFF_SCREEN
         elif status['screen'] != HIDDEN:
             found = screens()
             screen = next((s for s in found if s['id'] == status['screen']), found[0])
-            scoreboard = Scoreboard(link['web'] + '/live?tv', screen, jobs.FOLDER / 'edge')
+            scoreboard = Scoreboard(stream.page_url(link['web'], '/live?tv'), screen, jobs.FOLDER / 'edge')
             popups = show_popups(link, screen)
         stay_awake(screen and screen is not OFF_SCREEN)
-        api = service.Api(link['api'], link['token'])
+        api = rehearsal or service.Api(link['api'], link['token'])
         if status.get('stream') or status.get('record'):
-            broadcast = Broadcast(link, api, stream.load() if status.get('stream') else None, bool(status.get('record')))
+            broadcaster = ShowRecording if rehearsal else Broadcast
+            broadcast = broadcaster(link, api, stream.load() if status.get('stream') else None, bool(status.get('record')))
             threading.Thread(target=watch_stream, args=(broadcast.stream, save), daemon=True).start()
         adapter = emulator(screen, scoreboard, broadcast)
         adapter.launch()
-        runner = LeagueRunner(api, adapter, jobs.FOLDER / 'league', save, broadcast, lambda: connection.show_on(link))
-        runner.post('/runner/practice/drop')  # left over from a practice match that was stopped
+        recordings = jobs.FOLDER / 'league'
+        if rehearsal:
+            recordings = recordings / 'tests' / rehearsal.season
+        runner = LeagueRunner(api, adapter, recordings, save, broadcast, lambda: connection.show_on(link))
+        if not rehearsal:
+            runner.post('/runner/practice/drop')  # left over from a practice match that was stopped
         if status['practice']:
             runner.play_practice(*status['practice'])
-        runner.run(poll_seconds=5, stop=runner.stop)
+        runner.run(poll_seconds=1 if rehearsal else 5, stop=runner.stop)
         if status['practice']:
             time.sleep(RESULT_SECONDS)  # let people see the result
         save(state='off' if status['state'] != 'finished' else 'finished', match=status.get('match'))
     except service.ApiError as error:
+        if status.get('testSeason'):
+            message = 'The rehearsal was interrupted. Check the connection and start it again.'
+            if 'real_match_pending' in str(error):
+                message = 'A real match is waiting. Turn on league matches to play it first.'
+            elif 'rehearsal_active' in str(error):
+                message = 'Another rehearsal is active. After an interruption, allow two minutes for it to expire.'
+            elif error.status == 401:
+                message = 'Connect this PC again.'
+            save(state='failed', error=message)
+            return
         save(state='failed', error={400: 'The site doesn’t have those teams. Reload this page and choose again',
                                          401: 'The site no longer accepts this PC. Connect it again', 409: 'A league match is already under way. Turn on league matches to finish it'}.get(error.status, str(error)))
     except GameFailed as error:
@@ -260,6 +317,11 @@ def main():
             popups.close()
         if broadcast:
             broadcast.stop()
+        if rehearsal:
+            try:
+                rehearsal.close()
+            except (service.ApiError, *service.CONNECTION_ERRORS):
+                print('Rehearsal will expire automatically')
         if turn is not None:
             turn.Close()
         jobs.STOP_AFTER.unlink(missing_ok=True)

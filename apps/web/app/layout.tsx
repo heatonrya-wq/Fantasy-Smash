@@ -1,4 +1,5 @@
 import './globals.css';
+import './mobile.css';
 import { ClerkProvider } from '@clerk/nextjs';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -13,7 +14,10 @@ import { AUTH_ON } from '../lib/auth';
 const startDay = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
 
 export const dynamic = 'force-dynamic';
+export const viewport = { themeColor: '#080e2b' };
 export const metadata: Metadata = {
+  manifest: '/manifest.webmanifest',
+  icons: { icon: '/fs-192.png', apple: '/fs-192.png' },
   title: { default: 'Fantasy Smash', template: '%s · Fantasy Smash' },
   description: 'Standings, schedules, fighters and results for the CPU doubles league.',
 };

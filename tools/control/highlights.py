@@ -25,7 +25,7 @@ class Highlights:
     def __init__(self, stream):
         self.stream, self.lock = stream, threading.RLock()
         self.clips, self.game, self.seen, self.pending, self.timer = [], None, 0, None, None
-        self.showing = None
+        self.showing, self.shown = None, False
 
     def begin(self, game):
         """A game is about to start. One that failed is played again, so what was kept of it goes."""
@@ -86,8 +86,16 @@ class Highlights:
         chosen = sorted(saved, key=lambda clip: -clip['worth'])[:SHOWN]
         return [clip for clip in saved if clip in chosen]
 
+    def hide(self):
+        """The result is gone, so its clips go too."""
+        if self.shown:
+            self.shown = False
+            self.showing.cancel()
+            self.stream.stop_clips()
+
     def show(self):
         """The match is over: play the best ones once people have seen the result."""
+        self.shown = True
         self.showing = threading.Timer(RESULT_FIRST_SECONDS, lambda: self.stream.play_clips([clip['number'] for clip in self.best()]))
         self.showing.daemon = True
         self.showing.start()

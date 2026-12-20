@@ -1,3 +1,4 @@
+import { Alerts } from '../votes/alerts';
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { need, send } from '../../lib/api';
@@ -14,7 +15,13 @@ type Alert = {
 export const metadata = { title: 'Inbox' };
 
 export default async function Inbox() {
-  await signedIn('/notifications');
+  const me = await signedIn('/notifications');
+  const push = await need<{ publicKey: string | null }>('/v1/me/votes/push').catch(() => null);
+  async function saveAlerts(enabled: boolean, subscription: PushSubscriptionJSON) {
+    'use server';
+    const result = await send(enabled ? 'PUT' : 'DELETE', '/v1/me/mobile-push', subscription);
+    return result.error ?? null;
+  }
   const alerts = await need<Alert[]>('/v1/me/notifications');
   const unread = alerts.filter(a => !a.read_at).map(a => a.id);
   async function mark(ids: string[]) {
@@ -25,6 +32,12 @@ export default async function Inbox() {
   }
   return <div className="page messages">
     <PageHead title="Inbox">{!!unread.length && <MarkRead mark={mark} ids={unread} batch />}</PageHead>
+    <details className="device-alerts">
+      <summary>League alerts on this device</summary>
+      <p>Get draft and match reminders, voting deadlines and results. Anyone who uses this device can see alerts, even after sign-out.</p>
+      <Alerts mobile publicKey={push?.publicKey ?? null} user={me.id} save={saveAlerts} />
+      <p>For new ballots, manage <Link href="/votes">vote alerts</Link> separately.</p>
+    </details>
     {!alerts.length ? <p className="notice">You have no notifications yet.</p> :
       <p className="small muted">Unread first · Up to 100 notifications</p>}
     {alerts.map(({ id, kind, data, created_at, read_at }) => {

@@ -162,6 +162,7 @@ local function on_event(event)
   end
 end
 
+-- Returns true when the list is empty, which means: stop the clips.
 local function read_clips(want, active)
   local number, list_number = obs.obs_data_get_int(want, 'clip'), obs.obs_data_get_int(want, 'play')
   if saves and number > saves and active then
@@ -169,8 +170,10 @@ local function read_clips(want, active)
     obs.obs_frontend_replay_buffer_save()
   end
   saves = number
+  local halt = false
   if played and list_number > played then
     local list = obs.obs_data_get_array(want, 'list')
+    halt = obs.obs_data_array_count(list) == 0
     for i = 0, obs.obs_data_array_count(list) - 1 do
       local item = obs.obs_data_array_item(list, i)
       local file = obs.obs_data_get_string(item, 'path')
@@ -180,21 +183,23 @@ local function read_clips(want, active)
     obs.obs_data_array_release(list)
   end
   played = list_number
+  return halt
 end
 
 local function tick()
   ticks = ticks + 1
   problem = problem or look() -- a problem stays until OBS is started again
+  local halt = false
   local want = obs.obs_data_create_from_json_file(folder .. '/want.json')
   if want then
     stream, record = obs.obs_data_get_bool(want, 'stream'), obs.obs_data_get_bool(want, 'record')
     game_on, near = obs.obs_data_get_bool(want, 'game'), obs.obs_data_get_bool(want, 'near')
-    if clips ~= '' then read_clips(want, obs.obs_frontend_replay_buffer_active()) end
+    if clips ~= '' then halt = read_clips(want, obs.obs_frontend_replay_buffer_active()) end
     obs.obs_data_release(want)
   end
   if problem then stream, record, game_on, near = false, false, false, false end
   show_game(game_on, near)
-  if clips ~= '' then play_clips(game_on or near or problem ~= nil or not (stream or record)) end
+  if clips ~= '' then play_clips(halt or game_on or near or problem ~= nil or not (stream or record)) end
   play_music((stream or record) and not game_on and not near and not playing)
   local active = obs.obs_frontend_streaming_active()
   if clips ~= '' then keep_clips((stream or record) and (active or recording)) end

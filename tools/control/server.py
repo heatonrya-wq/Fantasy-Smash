@@ -15,6 +15,7 @@ import batch
 import connection
 import nightly
 import service
+import rehearsal
 import stream
 from match_codes import ITEM_FREQUENCY, Match
 from screen import screens
@@ -157,6 +158,23 @@ def connect(form):
     connection.save(link)
 
 
+def test_seasons():
+    link = connection.load()
+    if not link:
+        raise Refused('Connect this PC first')
+    try:
+        return service.Api(link['api'], link['token']).post('/runner/rehearsal/list')
+    except (service.ApiError, *service.CONNECTION_ERRORS) as error:
+        raise Refused('The site could not list test seasons. Check the connection and site version.') from error
+
+
+def next_segment(form):
+    job = jobs.league() or {}
+    if not job.get('testSeason') or job.get('state') != 'waiting' or not job.get('cue', {}).get('onAir'):
+        raise Refused('Wait for a show segment. Games always play to the end.')
+    rehearsal.NEXT.touch()
+
+
 def start_league(form):
     refuse_if_busy()
     if not connection.load():
@@ -165,6 +183,14 @@ def start_league(form):
     if practice is not None and (len(practice) != 2 or practice[0] == practice[1] or not all(practice)):
         raise Refused('Choose two different teams')
     screen, sending, record = str(form.get('screen', '')), form.get('stream') is True, form.get('record') is True
+    season = form.get('testSeason')
+    if season is not None:
+        if practice is not None or screen == 'hidden' or not season:
+            raise Refused('Select a test season and a screen, recording or stream')
+        if sending and form.get('testYouTube') is not True:
+            raise Refused('Select YouTube explicitly for this rehearsal')
+        if not any(s['id'] == season for s in test_seasons()):
+            raise Refused('Choose an active, unpaused test season')
     if screen == 'hidden' and (sending or record):
         raise Refused('A hidden match has no picture. Choose a screen, or “Off screen”')
     if record:
@@ -175,14 +201,27 @@ def start_league(form):
             raise Refused('Save the YouTube link and stream key first')
     elif screen == 'offscreen' and not record:
         raise Refused('Turn on the YouTube stream or the video, or choose a screen')
-    jobs.start_league(screen, practice, sending, record)
+    if season is not None:
+        jobs.start_league(screen, None, sending, record, test_season=season)
+    else:
+        jobs.start_league(screen, practice, sending, record)
 
 
 def stop_league(form):
     if not jobs.league_on():
         raise Refused('League matches are not on')
     now, sending = form.get('now') is True, jobs.league().get('stream')
+    season = jobs.league().get('testSeason')
     jobs.stop_league(now)
+    if now and season:
+        link = connection.load()
+        if sending:
+            stream.forget_key()
+        try:
+            service.Api(link['api'], link['token']).post('/runner/rehearsal/stop', {'season': season}, timeout=5)
+        except (service.ApiError, *service.CONNECTION_ERRORS):
+            pass  # expires if disconnected
+        return
     if now and sending:
         stream.forget_key()
         threading.Thread(target=take_video_down, daemon=True).start()
@@ -218,8 +257,8 @@ def set_nightly(form):
     jobs.set_nightly(form.get('on') is True)
 
 
-GETS = {'/api/options': options, '/api/state': state, '/api/stats': stats, '/api/nightly': lambda: {'on': jobs.nightly_on()}, '/api/league': league, '/api/teams': teams}
-POSTS = {'/api/play': play, '/api/stop': stop_match, '/api/balance/start': start_balance, '/api/balance/stop': stop_balance, '/api/nightly': set_nightly,
+GETS = {'/api/test-seasons': test_seasons, '/api/options': options, '/api/state': state, '/api/stats': stats, '/api/nightly': lambda: {'on': jobs.nightly_on()}, '/api/league': league, '/api/teams': teams}
+POSTS = {'/api/league/next': next_segment, '/api/play': play, '/api/stop': stop_match, '/api/balance/start': start_balance, '/api/balance/stop': stop_balance, '/api/nightly': set_nightly,
          '/api/connect': connect, '/api/stream': set_stream, '/api/videos': open_videos, '/api/league/start': start_league, '/api/league/stop': stop_league}
 
 

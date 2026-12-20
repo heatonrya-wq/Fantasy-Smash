@@ -578,10 +578,27 @@ Ryan approved the plan, the storyline list and a mostly straight tone with some 
 - **Real OBS recording:** the music faded out within a second of a game coming up, was fully silent through it, and came back after. OBS refused to go on with a sound file from outside the folder. There was no real game in this recording.
 - **Not checked:** a real match night with real Melee games (1.19), and the website's page tests, which need a seeded database.
 
-## Knockout clips (1.18), December 20, 2026, waiting for a check with a real match
+## Knockout clips (1.18), done December 20, 2026
 
-- **Built:** `tools/control/highlights.py` picks the moments from the live stats, and the private OBS saves and plays them.
-- **Checked in real OBS without a game:** a page with a running clock stood in for the match. Each clip held its knockout, was cut to the game's part of the picture, and left the scoreboard running beside it. Eight clips in a row played in order with the music silent. Clips were deleted afterwards, and the saved video was left alone.
-- **Two faults found that way and fixed:** OBS can't jump to the middle of a clip, and a clip sometimes never appeared when the file was changed while the player was being hidden.
-- **Tests:** control 25, runner 35.
-- **Not checked:** a real match, so whether the right knockouts are in the clips, and the game's speed while they are saved.
+- **Built:** `tools/control/highlights.py` picks the moments from the live stats, and the private OBS saves and plays them. They play on the stream and in test-season shows, recorded or streamed. Next segment ends them.
+- **Real match:** one off-screen practice match (Marth and Luigi against Roy and Jigglypuff, 2-0) against a throwaway local site, recorded to a file. All 17 clips held the knockout they were saved for, and every knockout by an opponent got one. The best three played from 15 seconds after the match, two of them ending on "Game!", with the live scoreboard beside them and no menus.
+- **Speed:** the game ran at 59.96 frames a second in both games while clips were saved. OBS missed 28 of 29,519 frames (0.1%).
+- **Guard:** it ignored a file from outside the clip folder. With that filter taken out, it ended the recording and blocked the stream.
+- **Missing clip:** skipped after 5 seconds, with the result on screen meanwhile. Nothing was left in the clip folder afterwards.
+- **Faults found in real OBS and fixed:** OBS can't jump to the middle of a clip, and a clip sometimes never appeared when the file was changed while the player was being hidden.
+- **Tests:** control 29, runner 35.
+- **Not checked:** clips during a whole test-season show and on YouTube (1.19).
+
+## December 20, 2026 — Selectable test-season rehearsals
+
+Ryan approved a Command Center rehearsal that skips downtime, lets him advance show segments, plays games at normal speed and requires a separate YouTube opt-in each time. See tools/control/README.md for use and docs/data-model-and-apis.md for the session contract. Migration 016 adds a private broadcast lease without changing the schedule.
+
+The rehearsal integration test used disposable PostgreSQL and a real doubles Slippi recording. It checked opening, elapsed clock time, pregame, vote close, game claims and restart, private scores, replay duration, the break and postgame, and isolation from the public feed. The first run passed 14 API tests. After integrating the Android changes, the production build, 17 web tests, 24 command center tests and 8 targeted API tests passed. A Chromium test with simulated command center responses confirmed that enabling the regular stream does not opt a rehearsal into YouTube and that Next segment sends the correct command.
+
+No real match, recording or YouTube broadcast was started during these checks. Full broadcast validation remains open under 1.19.
+
+### Android web app deployment, December 20, 2026
+
+Ryan approved deploying Android 1–4. Render release `d3120af` from `bb5f0e6` served the standalone manifest, all three PNG icons, phone navigation and mobile alert worker at https://fantasy-smash-web-staging.onrender.com/. The mobile subscription endpoint required sign-in. The production build, 17 web tests and 5 API tests passed before deployment.
+
+On the hosted site Chromium reported no manifest or installability errors. The dock fit at 320, 390 and 430 px and disappeared at 1280 px. More opened and My Team reached the sign-in form. The Android device checks in apps/web/README.md remain open, including actual installation, completing sign-in, saving lineups, stream playback and notification delivery. Hosted push key configuration was not verified.

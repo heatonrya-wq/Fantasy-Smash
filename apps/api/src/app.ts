@@ -10,6 +10,7 @@ import { limits } from './limits.js';
 import * as edit from './services/admin.js';
 import * as leagues from './services/leagues.js';
 import * as results from './services/results.js';
+import * as rehearsal from './services/rehearsal.js';
 import * as testing from './services/testSeason.js';
 import * as tools from './services/tools.js';
 import * as fantasy from './services/fantasy.js';
@@ -42,7 +43,8 @@ export interface AppOptions {
 export function buildApp(opts: AppOptions) {
   const { pool } = opts;
   let clock = opts.now ?? (() => new Date());
-  const stats = liveStats();
+  const stats = liveStats(), privateStats = liveStats();
+  const feedFor = async (job: string) => await runner.testJob(pool,job) ? privateStats : stats;
   const video = videos();
   const app = Fastify({ logger: false, bodyLimit: STAFF_BODY });
   const limit = limits(opts.webKey);
@@ -172,6 +174,15 @@ export function buildApp(opts: AppOptions) {
     await pool.query('delete from vote_push_subscriptions where user_id=$1 and endpoint=$2',[u.id,body(req).endpoint]);
     return { enabled: false };
   });
+  app.put('/v1/me/mobile-push', async req => {
+    const u = await user(req);
+    return tx(pool, c => subscribe(c, u.id, body(req), true));
+  });
+  app.delete('/v1/me/mobile-push', async req => {
+    const u = await user(req);
+    await pool.query('delete from mobile_push_subscriptions where user_id=$1 and endpoint=$2',[u.id,body(req).endpoint]);
+    return { enabled: false };
+  });
   app.get('/v1/me/notifications', async req => {
     const u = await user(req);
     return many(pool, `select * from member_inbox where user_id=$1
@@ -214,6 +225,16 @@ export function buildApp(opts: AppOptions) {
     where f.season_id = $1 order by season_points desc`, [p(req).id]));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));
   app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
+  // Read-only, short-lived browser source. No runner credentials or video links in OBS.
+  app.get('/v1/rehearsal', async (req, reply) => {
+    const key = req.headers['x-show-ticket'];
+    if (typeof key !== 'string' || !/^[0-9a-f-]{36}$/.test(key)) throw new HttpError(403,'invalid_show_ticket');
+    const b = await maybe(pool, `select s.id,s.test_now from test_broadcasts b join seasons s on s.id=b.season_id
+      where b.ticket::text=$1 and b.expires_at>now() and s.test_now is not null`, [key]);
+    if (!b) throw new HttpError(403,'invalid_show_ticket');
+    reply.header('cache-control','private, no-store');
+    return { ...await live.liveNow(pool,b.test_now,privateStats.of,b.id), video:null, test:{seasonId:b.id,now:b.test_now,rehearsal:true} };
+  });
   app.get('/v1/live', async req => {
     const season = qs(req).season as string | undefined;
     if (!season) return { ...await live.liveNow(pool, clock(), stats.of), video: await video.about(pool, clock()) };
@@ -221,7 +242,8 @@ export function buildApp(opts: AppOptions) {
     await admin(req);
     const { test_now } = await one(pool, 'select test_now from seasons where id = $1', [season]);
     if (!test_now) throw new HttpError(409, 'not_a_test_season');
-    return { ...await live.liveNow(pool, test_now, () => null, season), video: null, test: { seasonId: season, now: test_now } };
+    const b = await maybe(pool,'select video from test_broadcasts where season_id=$1 and expires_at>now()',[season]);
+    return { ...await live.liveNow(pool, test_now, privateStats.of, season), video: b?.video ?? null, test: { seasonId: season, now: test_now, rehearsal: !!b } };
   });
   app.get('/v1/live/video', async req => video.watch(pool, await user(req), clock()));
   // Points and knockouts the moment they happen, as server-sent events. Each message is the whole game so far.
@@ -398,7 +420,25 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/leaderboards/predictions', async req => predictions.leaderboard(pool, qs(req).season));
 
   // Runner -------------------------------------------------------------------------
-  app.post('/runner/heartbeat', async req => { const r = await runnerOf(req); await runner.heartbeat(pool, r.id, body(req).status ?? 'online', clock()); return { ok: true }; });
+  app.post('/runner/rehearsal/list', async req => { await runnerOf(req); return rehearsal.choices(pool); });
+  app.post('/runner/rehearsal/start', async req => {
+    const r = await runnerOf(req);
+    return tx(pool,c => rehearsal.begin(c,r.id,body(req).season));
+  });
+  app.post('/runner/rehearsal/step', async req => rehearsal.drive(pool,await runnerOf(req),body(req),clock()));
+  app.post('/runner/rehearsal/stop', async req => {
+    const r = await runnerOf(req);
+    return tx(pool,c => rehearsal.end(c,r.id,body(req).season));
+  });
+  app.post('/runner/rehearsal/video', async req => {
+    const b = await rehearsal.session(pool,(await runnerOf(req)).id,body(req).ticket);
+    const { videoId, delay } = body(req);
+    if (videoId !== null && (typeof videoId !== 'string' || !/^[\w-]{11}$/.test(videoId) || !Number.isInteger(delay) || delay<0 || delay>120))
+      throw new HttpError(400,'bad_video');
+    await pool.query('update test_broadcasts set video=$2 where ticket=$1',[b.ticket,videoId && { id:videoId, delay, since:clock() }]);
+    return { ok:true };
+  });
+  app.post('/runner/heartbeat', async req => { const r = await runnerOf(req); if (body(req).ticket) await rehearsal.session(pool,r.id,body(req).ticket); await runner.heartbeat(pool, r.id, body(req).status ?? 'online', clock()); return { ok: true }; });
   app.post('/runner/jobs/claim', async req => { const r = await runnerOf(req); return tx(pool, c => runner.claim(c, r, clock())); });
   app.get('/runner/jobs/:id/settings', async req => {
     const r = await runnerOf(req);
@@ -406,23 +446,23 @@ export function buildApp(opts: AppOptions) {
     if (j.runner_id !== r.id) throw new HttpError(403, 'not_your_job');
     return runner.jobSettings(pool, j.set_id);
   });
-  app.post('/runner/jobs/:id/events', async req => { const r = await runnerOf(req); await runner.logEvent(pool, r, p(req).id, body(req).type, body(req).data ?? {}, clock()); return { ok: true }; });
+  app.post('/runner/jobs/:id/events', async req => { const r = await runnerOf(req); await tx(pool,c => runner.logEvent(c, r, p(req).id, body(req).type, body(req).data ?? {}, clock())); return { ok: true }; });
   // The only route that takes large uploads, so the token is checked before the recording is read.
   app.post('/runner/jobs/:id/games/:n/replay', { bodyLimit: REPLAY_BODY, onRequest: async req => { await runnerOf(req); } }, async req => {
     const r = await runnerOf(req);
     const stageId = (req.headers['x-stage-id'] as string) ?? '';
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'send the .slp as application/octet-stream');
     const result = await tx(pool, c => runner.completeGameFromReplay(c, r, p(req).id, +p(req).n, stageId, req.body as Buffer, clock()));
-    stats.recorded(p(req).id, result.setComplete);
+    (await feedFor(p(req).id)).recorded(p(req).id, result.setComplete);
     return result;
   });
   app.post('/runner/jobs/:id/games/:n', async req => {
     const r = await runnerOf(req);
     const result = await tx(pool, c => runner.completeGameFromLines(c, r, p(req).id, { ...body(req), gameNumber: +p(req).n }, clock()));
-    stats.recorded(p(req).id, result.setComplete);
+    (await feedFor(p(req).id)).recorded(p(req).id, result.setComplete);
     return result;
   });
-  app.post('/runner/jobs/:id/live', async req => { const r = await runnerOf(req); return stats.put(pool, r, p(req).id, body(req)); });
+  app.post('/runner/jobs/:id/live', async req => { const r = await runnerOf(req); return (await feedFor(p(req).id)).put(pool, r, p(req).id, body(req)); });
   app.post('/runner/video', async req => { await runnerOf(req); return video.set(pool, body(req), clock()); });
   app.post('/runner/practice', async req => { const r = await runnerOf(req); return tx(pool, c => live.startPractice(c, r, body(req).homeTeamId, body(req).awayTeamId, clock())); });
   app.post('/runner/practice/drop', async req => { const r = await runnerOf(req); return tx(pool, c => live.dropPractice(c, r)); });

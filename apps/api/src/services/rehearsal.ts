@@ -1,0 +1,67 @@
+import type pg from 'pg';
+import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
+import { claim, queueSetJob } from './runner.js';
+import { advanceShow } from './testSeason.js';
+
+const lease = "now() + interval '2 minutes'";
+
+export function choices(db: Db) {
+  return many(db, `select id,name,test_now as "now" from seasons where test_now is not null
+    and paused_at is null and phase not in ('setup','complete') order by number desc`);
+}
+
+export async function begin(db: Db, runner: string, season: string) {
+  const s = await maybe(db, `select id from seasons where id=$1 and test_now is not null and paused_at is null
+    and phase not in ('setup','complete') for update`, [season]);
+  if (!s) throw new HttpError(409, 'choose_an_active_test_season');
+  if (await maybe(db, `select 1 from runner_jobs j join sets s on s.id=j.set_id join seasons se on se.id=s.season_id
+    where se.test_now is null and se.paused_at is null and j.status in ('claimed','running','queued') limit 1`))
+    throw new HttpError(409, 'real_match_pending');
+  await db.query('delete from test_broadcasts where expires_at<=now()');
+  const b = await maybe(db, `insert into test_broadcasts(season_id,runner_id,expires_at) values ($1,$2,${lease})
+    on conflict do nothing returning ticket`, [season, runner]);
+  if (!b) throw new HttpError(409, 'rehearsal_active');
+  return b;
+}
+
+export async function session(db: Db, runner: string, ticket: string) {
+  const b = await maybe(db, `update test_broadcasts b set expires_at=${lease} from seasons s
+    where b.season_id=s.id and s.test_now is not null and b.runner_id=$1 and b.ticket=$2 and b.expires_at>now()
+    returning b.*,s.paused_at`, [runner,ticket]);
+  if (!b) throw new HttpError(409, 'rehearsal_expired');
+  return b;
+}
+
+export async function end(db: Db, runner: string, season: string) {
+  const old = await maybe(db,'delete from test_broadcasts where runner_id=$1 and season_id=$2 returning ready_set', [runner,season]);
+  if (!old) return { ok:true };
+  if (old.ready_set) await db.query('update seasons set test_game=null where id=$1 and test_now is not null',[season]);
+  await db.query(`update runner_jobs j set status='queued',runner_id=null from sets s join seasons se on se.id=s.season_id
+    where j.set_id=s.id and s.season_id=$2 and se.test_now is not null and j.runner_id=$1 and j.status in ('running','claimed')`, [runner,season]);
+  return { ok: true };
+}
+
+export async function drive(pool: pg.Pool, runner: any, input: any, now: Date) {
+  const b = await session(pool, runner.id, input.ticket);
+  if (b.paused_at) return { kind:'idle', label:'Season paused' };
+  // Hand the PC back between matches when a real league night needs it.
+  if (!b.ready_set && await maybe(pool, `select 1 from runner_jobs j join sets s on s.id=j.set_id join seasons se on se.id=s.season_id
+    where se.test_now is null and se.paused_at is null and j.status='queued'
+    and not exists (select 1 from sets where season_id=$1 and status='live') limit 1`,[b.season_id]))
+    throw new HttpError(409,'real_match_pending');
+  let id = b.ready_set;
+  if (!id) {
+    const step = await advanceShow(pool,b.season_id, Math.min(10, Math.max(0, Number(input.elapsed) || 0)), input.skip === true);
+    if (!step.setId) return { kind:'idle', ...step };
+    id = step.setId;
+  }
+  return tx(pool, async c => {
+    const active = await session(c,runner.id,input.ticket);
+    if (active.paused_at) throw new HttpError(409,'season_paused');
+    const set = await maybe(c, "select id from sets where id=$1 and season_id=$2 and status in ('locked','live') for update", [id,b.season_id]);
+    if (!set) throw new HttpError(409,'match_not_ready');
+    await c.query('update test_broadcasts set ready_set=$1 where ticket=$2',[id,input.ticket]);
+    await queueSetJob(c,id);
+    return claim(c,runner,now,id);
+  });
+}

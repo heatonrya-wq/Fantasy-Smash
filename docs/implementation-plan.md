@@ -172,7 +172,7 @@ Ryan approved this format and asked for all of it. A night runs about 90 minutes
 | ~~1.16a~~ | ~~Storylines~~ | Short lines written from the season's own records, with fixed sentences and no AI. The list and its limits are below | 1.14 to 1.16 | Every line is checked against separate counts from the records. No screen goes over its limit and nothing is said twice in a night. A test season shows each kind. **Done Dec 19, 2026** |
 | ~~1.16b~~ | ~~Step through a show~~ | In a test season, an admin's "Next part of the stream" moves from screen to screen: opening, pregame, votes closed, each game, each break, postgame, wrap-up, next night. Only that admin sees it | 1.12 | A whole 2-match and 3-match night can be stepped through on the live page. Real seasons can't be moved. **Done Dec 19, 2026** |
 | 1.17 | Music | Plays on every screen except the games, and fades out before "Ready". Played by OBS from one folder on the match PC. Music files stay out of Git | 1.12 | Never heard over a game. The privacy guard allows sound files from that folder only. The stream still works with the folder empty |
-| 1.18 | Knockout highlights | OBS keeps the last few seconds of the game in memory and saves a clip at each knockout. The postgame screen plays the best three. Clips are deleted after the night | 1.15 | Clips show the right knockouts from a real match. The game keeps full speed while they are saved. The guard allows only clips from that folder. A missing clip never holds up the show |
+| ~~1.18~~ | ~~Knockout highlights~~ | OBS keeps the last few seconds of the game in memory and saves a clip at each knockout. The postgame screen plays the best three. Clips are deleted after the night | 1.15 | Clips show the right knockouts from a real match. The game keeps full speed while they are saved. The guard allows only clips from that folder. A missing clip never holds up the show. **Done Dec 20, 2026** |
 | 1.19 | Full rehearsal | A whole 3-match night against a test copy of the site, with real Melee games, recorded to a file | 1.12 to 1.18 | The recording is checked screen by screen: right order, right numbers, no menus, no desktop, sound right throughout. Then one night on the real YouTube stream |
 
 - **Build order:** top to bottom. Each step can go live without the ones after it.
@@ -251,3 +251,15 @@ After launch, roughly in order of value. Several items still need design decisio
 - **Everything automated is audited:** admin actions and stat corrections write to the audit log.
 - **Mock data is labelled:** until the runner exists, generated results use `source = 'mock'`.
 - **Keep it simple:** one TypeScript codebase for API, worker and web; one Python runner; Postgres and Redis. No extra services until traffic demands them.
+
+## Android web app
+
+| Step | Includes | Done when |
+| --- | --- | --- |
+| Android 1. Install and phone navigation | Standalone manifest, launcher icons, Android launch colors, bottom navigation and installation help | Android installs over HTTPS and opens standalone, sign-in and team access work, phone navigation fits and desktop tabs still work. Browser checks recorded in apps/web/README.md. Device and sign-in checks remain open. |
+| Android 2. Dashboard and team management | Team selection, matchup and points, voting and inbox counts, lineup changes and reset | Owner can switch teams and save a valid lineup on a phone. Check persistence after a reload and keep locked fighters unchanged. |
+| Android 3. Live viewing and chat | Phone scoreboard, league chat alongside the player, TV layout preserved | A signed-in viewer can read and post in the right league without interrupting playback. Check with a real broadcast. |
+| Android 4. Push notifications | Separate device opt-in in Inbox, draft and match reminders, results and open voting deadlines | Delivery, retries and unsubscribe pass in isolation. Verify Android receives a real alert, opens the right page and stops after unsubscribe. |
+| Android 5. Optional Play Store distribution | Not approved | Decide whether to distribute through the store after device validation. |
+
+Android 2–4 were approved together. Implementation and provisional validation are recorded in apps/web/README.md. Keep each step open until its device checks pass.

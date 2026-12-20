@@ -1,3 +1,4 @@
+import { MyWeek } from '../components/my-week';
 import { unreadCount } from '../lib/unread';
 import { AUTH_ON } from '../lib/auth';
 import Link from 'next/link';
@@ -8,7 +9,7 @@ import { currentSeason, getOnNow, getSchedule, getStandings, pendingVotes } from
 import { etDay, etTime, played } from '../lib/format';
 import type { ScheduledSet } from '../lib/types';
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ team?: string }> }) {
   const season = await currentSeason();
   if (!season) return <div className="page"><h1>No season yet</h1><p className="notice">Season pages appear here once a season has been set up.</p></div>;
   const [rows, all, live] = await Promise.all([getStandings(season.id), getSchedule(season.id), getOnNow()]);
@@ -25,6 +26,7 @@ export default async function Home() {
   );
   return (<>
     {live && <LiveBanner live={live} />}
+    {AUTH_ON && <MyWeek selected={(await searchParams).team} />}
     <section className="console">
       <h1>Main Menu</h1>
       <Menu showVotes={AUTH_ON} pending={await pendingVotes()} unread={await unreadCount()} />

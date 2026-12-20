@@ -58,12 +58,15 @@ export async function queueSetJob(db: Db, setId: string) {
 }
 
 /** Claim the next job. A job this runner already holds (after a crash) comes back first, with games already played. */
-export async function claim(db: Db, runner: any, now: Date) {
-  let job = await maybe(db, `select * from runner_jobs where runner_id = $1 and status in ('claimed','running') order by claimed_at limit 1`, [runner.id]);
+export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string | null = null) {
+  let job = await maybe(db, `select j.* from runner_jobs j left join sets s on s.id=j.set_id left join seasons se on se.id=s.season_id
+    where j.runner_id = $1 and j.status in ('claimed','running') and
+    (case when $2::uuid is null then se.test_now is null else s.id=$2 and se.test_now is not null end)
+    order by j.claimed_at limit 1`, [runner.id,rehearsalSet]);
   if (!job) {
     job = await maybe(db, `update runner_jobs set runner_id = $1, status = 'claimed', claimed_at = $2, heartbeat_at = $2, attempts = attempts + 1
-      where id = (select j.id from runner_jobs j left join sets s on s.id = j.set_id left join seasons se on se.id = s.season_id where j.status = 'queued' and se.paused_at is null and se.test_now is null
-        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now]);
+      where id = (select j.id from runner_jobs j left join sets s on s.id = j.set_id left join seasons se on se.id = s.season_id where j.status = 'queued' and se.paused_at is null and (case when $3::uuid is null then se.test_now is null else s.id=$3 and se.test_now is not null end)
+        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet]);
   }
   if (!job) return { kind: 'idle' as const };
   await db.query(`update runners set status = 'busy', last_heartbeat_at = $2 where id = $1`, [runner.id, now]);
@@ -98,6 +101,12 @@ export async function jobSettings(db: Db, setId: string) {
 export async function logEvent(db: Db, runner: any, jobId: string, type: string, data: object, now: Date) {
   const job = await one(db, 'select * from runner_jobs where id = $1', [jobId]);
   if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
+  if (type === 'game_started' && await testJob(db,jobId)) {
+    const at = await gameClock(db,jobId,now);
+    const { game, stageId } = data as { game:number; stageId:string };
+    await db.query('update seasons set test_game=$2 where id=(select season_id from sets where id=$1) and test_now is not null',
+      [job.set_id,{ setId:job.set_id, game, stageId, startedAt:at }]);
+  }
   if (type === 'game_started' && job.status === 'claimed') await db.query(`update runner_jobs set status = 'running' where id = $1`, [jobId]);
   if (type === 'game_started' && job.set_id) await db.query(`update sets set status = 'live' where id = $1 and status = 'locked'`, [job.set_id]);
   await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, type, data]);
@@ -110,11 +119,12 @@ export async function completeGameFromReplay(db: Db, runner: any, jobId: string,
   // A recording without the game's own ending was cut off, for example by closing its window. Whoever was ahead has not won.
   if (['no_contest', 'unknown'].includes(parsed.endReason) || parsed.winnerTeam === null) throw new HttpError(422, 'no_result', 'the game was not played to its end; replay the game');
   const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id));
+  const gameEnd = await gameClock(db,jobId,now,parsed.durationFrames);
   const sha = createHash('sha256').update(replay).digest('hex');
   const r = await ingestGame(db, job.set_id, {
     gameNumber, stageId, durationFrames: parsed.durationFrames, endReason: parsed.endReason === 'time' ? 'time' : 'stocks',
     lines, events, source: 'slp', replayKey: `replays/${job.set_id}/${gameNumber}.slp`, replaySha256: sha, parserVersion: 'fs-1',
-  }, now);
+  }, gameEnd);
   await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, 'replay_uploaded', { gameNumber, sha }]);
   if (r.setComplete) await finishJob(db, jobId, now);
   return r;
@@ -125,7 +135,7 @@ export async function completeGameFromLines(db: Db, runner: any, jobId: string, 
 }, now: Date) {
   const job = await one(db, 'select * from runner_jobs where id = $1', [jobId]);
   if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
-  const r = await ingestGame(db, job.set_id, { ...input, source: input.source ?? 'mock' }, now);
+  const r = await ingestGame(db, job.set_id, { ...input, source: input.source ?? 'mock' }, await gameClock(db,jobId,now,input.durationFrames));
   if (r.setComplete) await finishJob(db, jobId, now);
   return r;
 }
@@ -148,4 +158,24 @@ export async function requeueStale(db: Db, now: Date, staleSeconds = STALE_SECON
     where status in ('claimed','running') and heartbeat_at < $1 returning id`, [new Date(now.getTime() - staleSeconds * 1000)]);
   await db.query(`update runners set status = 'offline' where last_heartbeat_at < $1`, [new Date(now.getTime() - staleSeconds * 1000)]);
   return r.rowCount;
+}
+
+/** Real-world leases and heartbeat times must never follow the season clock. */
+export async function gameClock(db: Db, job: string, now: Date, frames?: number) {
+  const s = await maybe(db, `select se.id,se.test_now,b.ready_set from runner_jobs j join sets s on s.id=j.set_id
+    join seasons se on se.id=s.season_id left join test_broadcasts b on b.season_id=se.id and b.runner_id=j.runner_id
+      and b.ready_set=s.id and b.expires_at>now()
+    where j.id=$1 and se.test_now is not null for update of se`,[job]);
+  if (!s) return now;
+  if (!s.ready_set) throw new HttpError(409,'rehearsal_inactive');
+  if (frames === undefined) return s.test_now;
+  const at = new Date(+s.test_now + Math.round(frames * 1000 / 60));
+  await db.query('update seasons set test_now=$2,test_game=null where id=$1',[s.id,at]);
+  await db.query('update test_broadcasts set ready_set=null where season_id=$1',[s.id]);
+  return at;
+}
+
+export async function testJob(db: Db, job: string) {
+  return !!await maybe(db, `select 1 from runner_jobs j join sets s on s.id=j.set_id join seasons se on se.id=s.season_id
+    where j.id=$1 and se.test_now is not null`, [job]);
 }

@@ -33,8 +33,8 @@ export async function gameOn(db: Db, seasonId: string | null) {
     const { test_game: g } = await one(db, 'select test_game from seasons where id = $1', [seasonId]);
     return g ? { setId: g.setId as string, game: g.game as number, stageId: g.stageId as string, at: new Date(g.startedAt) } : null;
   }
-  const e = await maybe(db, `select j.set_id, e.at, e.data, (select count(*) from match_games g where g.set_id = j.set_id) played from runner_jobs j join runner_events e on e.job_id = j.id
-    where j.status in ('claimed','running') and e.type = 'game_started' order by j.claimed_at desc, e.id desc limit 1`);
+  const e = await maybe(db, `select j.set_id, e.at, e.data, (select count(*) from match_games g where g.set_id = j.set_id) played from runner_jobs j join runner_events e on e.job_id = j.id join sets s on s.id=j.set_id join seasons se on se.id=s.season_id
+    where se.test_now is null and j.status in ('claimed','running') and e.type = 'game_started' order by j.claimed_at desc, e.id desc limit 1`);
   return e && e.data.game === e.played + 1 ? { setId: e.set_id as string, game: e.data.game as number, stageId: e.data.stageId as string | undefined, at: e.at as Date } : null;
 }
 
@@ -44,7 +44,7 @@ const isDone = (s: any) => s.status === 'complete', isLeft = (s: any) => !['comp
 
 /** The matches of the show that is on, or else of the next one. */
 export async function nightOf(db: Db, now: Date, seasonId: string | null): Promise<any[]> {
-  const playing = seasonId ? null : await maybe(db, `select s.id from runner_jobs j join sets s on s.id = j.set_id where j.status in ('claimed','running') and s.status in ('locked','live') and s.kind <> 'exhibition' order by j.claimed_at desc limit 1`);
+  const playing = seasonId ? null : await maybe(db, `select s.id from runner_jobs j join sets s on s.id = j.set_id join seasons se on se.id=s.season_id where se.test_now is null and j.status in ('claimed','running') and s.status in ('locked','live') and s.kind <> 'exhibition' order by j.claimed_at desc limit 1`);
   const near = await many(db, `${SETS} where s.kind <> 'exhibition' and se.phase <> 'setup' and ${seasonId ? 's.season_id = $1' : `$1::uuid is null and (s.id = $4::uuid or ${SHOWN})`}
     and (s.id = $4::uuid or s.scheduled_at > $2 and s.scheduled_at < coalesce((select min(n.scheduled_at) from sets n join seasons se on se.id = n.season_id where n.scheduled_at > $3 and n.kind <> 'exhibition' and n.status not in ('complete','void')
       and se.phase <> 'setup' and ${seasonId ? 'n.season_id = $1' : SHOWN}), $3) + interval '12 hours') order by s.scheduled_at, s.id`, [seasonId, plus(now, -12 * 3600), now, playing?.id ?? null]);

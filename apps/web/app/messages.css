@@ -11,3 +11,15 @@
 .composer textarea{width:100%;resize:vertical;background:var(--ink);border:1px solid var(--line);padding:12px;font:inherit;color:white}
 .composer span{margin-right:auto}
 .messages [role=alert]{width:100%;color:#ffb9b9}
+
+@media(max-width:760px) {
+  .page.messages .composer { padding:10px; gap:8px }
+  .messages .composer button,.messages article button { min-height:44px }
+  .messages article { padding:12px }
+  .messages .message-meta { gap:6px }
+  .messages .message-meta time { font-size:12px }
+}
+.device-alerts { padding:4px 14px; background:#101e40; border:1px solid var(--line); margin-bottom:16px }
+.device-alerts button { min-height:44px }
+.device-alerts a { color:var(--gold); text-decoration:underline }
+.device-alerts small { display:block; margin-top:8px }

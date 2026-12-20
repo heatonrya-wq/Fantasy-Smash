@@ -847,6 +847,7 @@ All routes are under `/v1`, return JSON and use the auth provider’s session to
 | Voting | `POST /cpu-teams/{id}/item-votes` | Propose one exchange using `{give, get}` item IDs. The current owner determines the second ballot or waiver status. Returns `questionId`. Cast a separate ballot to approve. |
 | Voting | `GET /vote-windows` | Open eligible windows across seasons with shares, deadlines, options and the user's saved choices, season clock and weekly fighter choices. Live option totals are restricted to eligible game-day voters when enabled. |
 | Voting | `GET /me/votes/count`, `GET /me/votes/history` | Unanswered question count and the latest 100 closed questions for eligible teams, with option totals and all winning choices |
+| Mobile | `PUT /me/mobile-push`, `DELETE /me/mobile-push` | Signed-in browser subscription JSON or endpoint. Separate opt-in for drafts, voting deadlines, matches and results. Uses the public key from `GET /me/votes/push`. |
 | Voting | `GET /me/votes/push`, `PUT /me/votes/push`, `DELETE /me/votes/push` | Read the public application key, subscribe this device or remove its endpoint |
 | Voting | `GET /vote-windows/{id}` | Questions, options, the user’s weight, live tallies (tallies only if shown on stream) |
 | Voting | `PUT /vote-questions/{id}/ballot` | Cast or change a ballot until close |
@@ -947,3 +948,7 @@ Run by the worker from a queue, triggered by events or a schedule.
 | `refresh_projections` | Sim batch complete | Fighter projections and draft rankings |
 | `runner_watchdog` | Every minute | Flags stale heartbeats, re-queues stuck jobs |
 | execute\_blind\_swaps | Weekly trade window closes | Cancels the round if fewer than 2 teams entered; otherwise shuffles entered fighters so no team gets its own back, moves memberships, starts chemistry penalties, queues the stream reveal |
+
+### Command center rehearsals
+
+Migration 016 adds `test_broadcasts`, one active test season per runner and one runner per test season. A two-minute lease uses wall time. Runner-authenticated POSTs under `/runner/rehearsal/` list eligible seasons (`list`), acquire a session (`start`), advance the clock or receive the next real job (`step`), set the private YouTube destination (`video`) and release the session (`stop`). The ordinary heartbeat renews the session with its ticket. Replay uploads and job events use the existing runner contracts. `GET /v1/rehearsal` accepts only an active read ticket in `x-show-ticket` and returns the selected test scoreboard without a video link. Public streams never receive its game statistics. The commands and screen options are documented in tools/control/README.md.

@@ -44,7 +44,7 @@ export function useVideo(about: LiveVideo | null): Video {
   const [found, setFound] = useState<{ since: string; video: Video } | null>(null);
   const since = about?.since;
   useEffect(() => {
-    if (!since) return;
+    if (!since || about?.id) return;
     let stopped = false, timer: ReturnType<typeof setTimeout>;
     const ask = async () => {
       try {
@@ -56,8 +56,8 @@ export function useVideo(about: LiveVideo | null): Video {
     };
     ask();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [since]);
-  return !since ? null : found?.since === since ? found.video : undefined;
+  }, [since, about?.id]);
+  return about?.id ? { id: about.id } : !since ? null : found?.since === since ? found.video : undefined;
 }
 
 /**
@@ -86,25 +86,28 @@ export function useLive(first: Live, follow = false) {
   const streaming = useRef(false); // while it is open, the stream is ahead of anything asked for
   useEffect(() => {
     let stopped = false, timer: ReturnType<typeof setTimeout>;
+    // OBS gets a short-lived read ticket in the URL fragment, never the PC token.
+    const privateView = new URLSearchParams(location.search).has('rehearsal');
+    const ticket = new URLSearchParams(location.hash.slice(1)).get('show') ?? '';
     const load = async () => {
       try {
-        const r = await fetch('/live/data', { cache: 'no-store' });
+        const r = await fetch('/live/data', { cache: 'no-store', headers: privateView ? { 'x-show-ticket': ticket } : {} });
         if (!r.ok) throw new Error();
         const next: Live = await r.json();
         if (!stopped) {
           setAbout(next.video); setLost(false);
-          const direct = !streaming.current;
+          const direct = privateView || !!next.test || !streaming.current;
           later.current.run(hold.current, () => { setLive(next); if (direct && next.state !== 'none' && next.stats) setStats(next.stats); });
         }
       } catch { if (!stopped) setLost(true); }
-      if (!stopped) { setNow(Date.now()); timer = setTimeout(load, POLL_MS); }
+      if (!stopped) { setNow(Date.now()); timer = setTimeout(load, privateView ? 600 : POLL_MS); }
     };
     again.current = () => { clearTimeout(timer); void load(); };
     load();
     const queue = later.current;
     return () => { stopped = true; clearTimeout(timer); queue.stop(); };
   }, []);
-  useEffect(() => openStream({
+  useEffect(() => first.test || new URLSearchParams(location.search).has('rehearsal') ? undefined : openStream({
     stats: s => later.current.run(hold.current, () => setStats(s)), open: () => { streaming.current = true; }, lost: () => { streaming.current = false; },
   }, 'at once'), []);
   return { live, lost, now, refresh: () => again.current(), video, synced: !undecided && (!target || syncedTo === target), stats: live.state !== 'none' && stats?.setId === live.set.id ? stats : null };

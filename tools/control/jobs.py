@@ -156,10 +156,10 @@ def league_on():
     return bool(job and job['state'] not in ENDED)
 
 
-def start_league(screen, practice=None, stream=False, record=False):
+def start_league(screen, practice=None, stream=False, record=False, test_season=None):
     """Play league matches as they come up or, with a pair of team IDs, one practice match."""
     STOP_AFTER.unlink(missing_ok=True)
-    write_json(LEAGUE, {'state': 'starting', 'screen': screen, 'practice': practice, 'stream': stream, 'record': record, **pause_balance(), 'since': time.time()})
+    write_json(LEAGUE, {'state': 'starting', 'screen': screen, 'practice': practice, 'testSeason': test_season, 'stream': stream, 'record': record, **pause_balance(), 'since': time.time()})
     start(Path(__file__).with_name('league.py'))
 
 
