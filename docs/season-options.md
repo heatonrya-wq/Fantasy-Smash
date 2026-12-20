@@ -1,6 +1,6 @@
 # Season options for the other Smash games
 
-December 20, 2026 · Proposal for Ryan to review. Melee stays as designed. No rules have changed.
+December 20, 2026 · Ryan approved the Brawl, Smash 4 and Ultimate season formats below. Smash 64 remains open. Melee stays as designed. These are planning decisions only.
 
 Use the [season decisions](design-spec.md#10-multi-game-support) and the [runner plan's provisional counts](multi-game-plan.md#steps). A club is a CPU team in the standings. Owners still draft individual fighters for free fantasy leagues. Original Smash 64 uses singles in this proposal. Remix is an alternative for that slot.
 
@@ -12,7 +12,7 @@ Use the [season decisions](design-spec.md#10-multi-game-support) and the [runner
 | Smash 4 | 29 pairs across one league | 12 weeks, 348 sets | 29 | 58–87 | Top 8 |
 | Ultimate | 32 trios | 12 weeks, 384 sets | 32 | 96 | Top 8 |
 
-Except in original Smash 64 singles, every club plays once at home and once away each week on different days. Use one table per game, rank by set wins and break ties by head-to-head where comparable, then game differential and a published preseason draw. Seed single elimination high against low, reseeding after each round. Fantasy finishes in the last regular week. Keep fighter playoffs on separate dates.
+Except in original Smash 64 singles, every club plays once at home and once away each week on different days. Use one table per game except Ultimate, rank by set wins and break ties by head-to-head where comparable, then game differential and a published preseason draw. Seed single elimination high against low, reseeding after each round. Fantasy finishes in the last regular week. Keep fighter playoffs on separate dates.
 
 ## Smash 64 or Smash Remix
 
@@ -32,11 +32,11 @@ Treat Remix as a separate build. Verify its roster IDs, CPU behavior, stage and 
 
 **Let shareholders choose the starting two from each trio.** Each club plays everyone twice, once at each venue. Number clubs 0 through 12 after a seeded shuffle. For each offset k in the order 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 7, club i hosts i+k, wrapping at 13. Each club also visits i−k. Split each week's cycles across up to three dates so nobody plays twice a day.
 
-Ryan prefers voting over scheduled rotations. Proposed ballot rules follow.
+Ryan approved two lineup votes per week and at least one appearance per fighter per season. The ballot mechanics below are proposed.
 
 - Hold two votes per club each week, one per opponent. Each shareholder picks AB, AC or BC with one vote per share. Highest total wins the whole best-of-three set. The same pair can win both votes. Repeat per playoff series, best of five. Only the selected pair earns chemistry.
 - Close both ballots after roster moves and publish results before fantasy locks. Break ties by seeded draw among leaders. Retain the last eligible pair on an empty ballot, drawing by seed if none exists.
-- To meet the existing all-fighters-play rule, reserve a start in the final regular week for anyone still unused. Limit that ballot to eligible pairs and let voters choose the partner. Flag unused fighters before late trades and reject a swap if it makes coverage impossible. This safeguard needs approval.
+- To meet the existing all-fighters-play rule, reserve a start in the final regular week for anyone still unused. Limit that ballot to eligible pairs and let voters choose the partner. Flag unused fighters before late trades and reject a swap if it makes coverage impossible.
 - Show projected starts (0, 1 or 2). A bench appearance earns no points or set bonus. Sum actual starts. With only 26 guaranteed weekly starters across 13 clubs, trial three fantasy starters per owner and check how often owners lack three active picks. The bench risk is real even with advance notice.
 
 Confirm the planned 39 identities can start and stay separately attributable, especially transformations and Pokémon Trainer. Resolve any mismatch before drawing clubs. Give each trio three signature stages and track chemistry for each of its three pairs.
@@ -61,7 +61,7 @@ Ryan wants console debuts on Wii U and handheld debuts on 3DS. The [58-fighter r
 
 Count arcade as console, [Miis](https://www.ssbwiki.com/Mii) by Wii origin, [Roy](https://www.ssbwiki.com/Roy) by Melee, [Toon Link](https://www.ssbwiki.com/Toon_Link) by the Hero of Winds and [Dr. Mario](https://www.mariowiki.com/Dr._Mario_%28game%29) on the console side of a dual release. Count [Zero Suit Samus](https://www.ssbwiki.com/Zero_Suit_Samus) by Zero Mission, [Mr. Game & Watch](https://www.ssbwiki.com/Mr_Game_%26_Watch) by Ball and [Lucario](https://www.ssbwiki.com/Lucario) by game origin. These are proposed rulings.
 
-**Recommended mixed-pair rule.** Form two handheld pairs, 12 mixed pairs and 15 console pairs. A handheld founder hosts for each mixed pair. This gives 14 3DS clubs and 15 Wii U clubs, or 168 and 180 home sets. Balance CPU levels within these constraints. Freeze each club's platform through trades. If one fighter moves to the console column, use one handheld pair and 13 mixed pairs instead.
+**Approved mixed-pair rule.** Form two handheld pairs, 12 mixed pairs and 15 console pairs. A handheld founder hosts for each mixed pair. This gives 14 3DS clubs and 15 Wii U clubs, or 168 and 180 home sets. Balance CPU levels within these constraints. Freeze each club's platform through trades. If one fighter moves to the console column, use one handheld pair and 13 mixed pairs instead.
 
 **Alternatives.** Strict same-origin pairs yield eight 3DS and 21 Wii U clubs. Splitting a mixed club's home dates equally between partners gives the same 96 versus 252 sets regardless of pairings. With unrestricted random pairing and handheld priority, expected 3DS clubs are 16 minus 120/57, about 13.9. Constrained pairing guarantees the split.
 
@@ -71,7 +71,7 @@ Before mixing, compare mirrored fixtures on common stages with the same levels, 
 
 ## Ultimate
 
-**Proposed expansion to 96 fighters and 32 equal trios.** The [89 count](https://www.ssbwiki.com/Ultimate) already includes Brawler, Swordfighter and Gunner, counts the Trainer's three Pokémon individually and separates Pyra and Mythra. Keep the original three Miis and add seven named costume entries. Each gets an independent draft slot, stats and a locked build. Check [costume availability](https://www.ssbwiki.com/Alternate_costume_%28SSBU%29/Mii_Fighter) on the league save first.
+**Approved format with 96 fighters and 32 equal trios.** Split the clubs into two conferences of 16, each with four divisions of four. **Roster.** The [89 count](https://www.ssbwiki.com/Ultimate) already includes Brawler, Swordfighter and Gunner, counts the Trainer's three Pokémon individually and separates Pyra and Mythra. Keep the original three Miis and add seven named costume entries. Each gets an independent draft slot, stats and a locked build. Check [costume availability](https://www.ssbwiki.com/Alternate_costume_%28SSBU%29/Mii_Fighter) on the league save first.
 
 | Class | Proposed special selections |
 | --- | --- |
@@ -111,6 +111,6 @@ Use weekly head-to-head and a snake draft. For other league sizes, cap rosters a
 
 ## Review before implementation
 
-Review original singles versus Remix doubles, Brawl's minimum participation safeguard, the mixed-pair host rule and Ultimate's guest list. No numbered implementation step starts here.
+Choose between original singles and Remix doubles. Confirm individual debut rulings, test guest loadouts and decide how Ultimate divisions affect scheduling and playoff qualification. No numbered implementation step starts here.
 
 **Planning check, December 20, 2026.** Earlier fixture checks covered singles and Remix. Rechecked recommended Brawl, Smash 4 and Ultimate opponent coverage, set totals and the proposed Smash 4 platform allocation. Gameplay balance, actual DLC access, calendar dates and runner compatibility remain unverified.
