@@ -948,3 +948,7 @@ Run by the worker from a queue, triggered by events or a schedule.
 | `refresh_projections` | Sim batch complete | Fighter projections and draft rankings |
 | `runner_watchdog` | Every minute | Flags stale heartbeats, re-queues stuck jobs |
 | execute\_blind\_swaps | Weekly trade window closes | Cancels the round if fewer than 2 teams entered; otherwise shuffles entered fighters so no team gets its own back, moves memberships, starts chemistry penalties, queues the stream reveal |
+
+### Command center rehearsals
+
+Migration 016 adds `test_broadcasts`, one active test season per runner and one runner per test season. A two-minute lease uses wall time. Runner-authenticated POSTs under `/runner/rehearsal/` list eligible seasons (`list`), acquire a session (`start`), advance the clock or receive the next real job (`step`), set the private YouTube destination (`video`) and release the session (`stop`). The ordinary heartbeat renews the session with its ticket. Replay uploads and job events use the existing runner contracts. `GET /v1/rehearsal` accepts only an active read ticket in `x-show-ticket` and returns the selected test scoreboard without a video link. Public streams never receive its game statistics. The commands and screen options are documented in tools/control/README.md.

@@ -577,3 +577,11 @@ Ryan approved the plan, the storyline list and a mostly straight tone with some 
 - **Looked at:** every screen at 1920 x 1080, and the pregame and wrap-up at phone size.
 - **Real OBS recording:** the music faded out within a second of a game coming up, was fully silent through it, and came back after. OBS refused to go on with a sound file from outside the folder. There was no real game in this recording.
 - **Not checked:** a real match night with real Melee games (1.19), and the website's page tests, which need a seeded database.
+
+## December 20, 2026 — Selectable test-season rehearsals
+
+Ryan approved a Command Center rehearsal that skips downtime, lets him advance show segments, plays games at normal speed and requires a separate YouTube opt-in each time. See tools/control/README.md for use and docs/data-model-and-apis.md for the session contract. Migration 016 adds a private broadcast lease without changing the schedule.
+
+The rehearsal integration test used disposable PostgreSQL and a real doubles Slippi recording. It checked opening, elapsed clock time, pregame, vote close, game claims and restart, private scores, replay duration, the break and postgame, and isolation from the public feed. The first run passed 14 API tests. After integrating the Android changes, the production build, 17 web tests, 24 command center tests and 8 targeted API tests passed. A Chromium test with simulated command center responses confirmed that enabling the regular stream does not opt a rehearsal into YouTube and that Next segment sends the correct command.
+
+No real match, recording or YouTube broadcast was started during these checks. Full broadcast validation remains open under 1.19.

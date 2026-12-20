@@ -30,3 +30,14 @@ A web page on Ryan's PC for running the emulator by hand. It is local on purpose
 - Local files are in `.runner-local/control`: `watch.json` (the current match), `history.jsonl`, `matches/` (replays), `play.log` and `server.log`.
 
 Tests: `.runner-venv\Scripts\python.exe tools/control/test_control.py`
+
+## Test season rehearsal
+
+In **League matches**, choose **Show on** and optionally **Save a video**. Under **Test season rehearsal**, click **Find test seasons**, choose an active test season, and click **Start rehearsal**. Choose **Off screen** with recording or streaming for a run that stays out of the way. **Nowhere** has no picture and cannot be used here.
+
+- The PC advances the selected season through downtime automatically. On air, **Next segment** advances the opening, pregame, vote close, breaks, postgame or wrap-up. It cannot skip a game. The admin website’s simulated jump controls are blocked for this season while the PC owns the clock.
+- The normal emulator runs at match speed. A finished replay updates the test season’s score and moves its clock by the length of the game. The results persist in that season. **Stop after this match** lets the current set finish. **Stop now** interrupts it. Select the season again to continue. A dropped PC session expires after two minutes.
+- **Save a video** keeps a full show, from its opening through the wrap-up. For a local rehearsal, leave **Send this rehearsal to YouTube** unchecked. This separate box resets each start. If selected, it uses the configured YouTube destination, which should be set up for testing. Anyone with an unlisted link may watch. The site sends that video link only to the admin viewing the selected test season.
+- A pending real match takes priority before the rehearsal or between matches. If the PC reports a real match waiting, turn on normal league matches to play it.
+
+The site and PC need matching versions. The API applies migration 016. The normal runner queue, public scoreboard, public video and public score events exclude rehearsals. The TV and OBS use a temporary read-only ticket for the selected show. Keep browser-source URLs private.
