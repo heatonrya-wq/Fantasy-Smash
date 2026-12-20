@@ -11,5 +11,5 @@ HEADERS = {'X-Fantasy-Smash': '1', 'Content-Type': 'application/json'}
 
 def code_version():
     """Changes when the code does, so the icon never opens an old copy."""
-    files = [*HERE.glob('*.py'), *(HERE.parent / 'runner').glob('*.py')]
+    files = [*HERE.glob('*.py'), *HERE.glob('*.html'), *(HERE.parent / 'runner').glob('*.py')]
     return str(max(file.stat().st_mtime_ns for file in files))
