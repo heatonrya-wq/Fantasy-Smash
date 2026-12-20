@@ -143,7 +143,7 @@ class Streaming(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        for name, value in (('SECRETS', league.Path(folder.name) / 'stream.bin'), ('FOLDER', league.Path(folder.name) / 'stream')):
+        for name, value in (('SECRETS', league.Path(folder.name) / 'stream.bin'), ('FOLDER', league.Path(folder.name) / 'stream'), ('RECORDINGS', league.Path(folder.name) / 'videos')):
             patch = mock.patch.object(stream, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -208,6 +208,10 @@ class Streaming(unittest.TestCase):
             runner.finished -= league.RESULT_SECONDS + 1
             runner.follow_show()
             broadcast.stop.assert_called_once()
+            broadcast.start.reset_mock()
+            broadcast.kept, show.return_value = None, True  # only saving videos: nobody is watching between matches
+            runner.follow_show()
+            broadcast.start.assert_not_called()
 
     def test_music_comes_from_one_folder(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(stream, 'MUSIC', league.Path(folder)):
@@ -228,10 +232,53 @@ class Streaming(unittest.TestCase):
                 with self.subTest(form), self.assertRaises(server.Refused):
                     server.start_league(form)
             server.start_league({'screen': 'offscreen', 'stream': True})
-            start.assert_called_once_with('offscreen', None, True)
+            start.assert_called_once_with('offscreen', None, True, False)
             ready = {**ready, 'key': False}
             with self.assertRaises(server.Refused):
                 server.start_league({'screen': 'offscreen', 'stream': True})
+
+    def test_a_video_needs_a_picture_and_room(self):
+        ready, room = {'installed': True, 'key': False, 'video': None, 'delay': 15}, [True]
+        with mock.patch.object(server, 'refuse_if_busy'), mock.patch.object(server.connection, 'load', return_value={'web': 'x'}), mock.patch.object(server.jobs, 'start_league') as start, \
+                mock.patch.object(server.stream, 'view', side_effect=lambda: ready), mock.patch.object(server.stream, 'room', side_effect=lambda: room[0]):
+            server.start_league({'screen': 'offscreen', 'record': True})  # without any YouTube account
+            start.assert_called_once_with('offscreen', None, False, True)
+            with self.assertRaises(server.Refused):
+                server.start_league({'screen': 'hidden', 'record': True})
+            room[0] = False
+            with self.assertRaises(server.Refused):
+                server.start_league({'screen': 'offscreen', 'record': True})
+
+    def test_a_video_is_named_after_its_match(self):
+        videos = stream.RECORDINGS
+        videos.mkdir(parents=True)
+        (videos / 'old.mp4').touch()
+        saving = stream.Stream(None)
+        with mock.patch.object(stream.time, 'sleep'):
+            saving.record('A match that failed')
+            (videos / '2026-12-19 19-00-00.mp4').touch()
+            saving.record('Fox + Falco vs Mr. Game & Watch + "Dr/Mario"')
+            (videos / '2026-12-19 20-00-00.mp4').touch()
+            saving.record('Fox + Falco vs Mr. Game & Watch + "Dr/Mario"')  # game 2
+            self.assertTrue(saving.want['record'])
+            self.assertFalse(saving.want['stream'])
+            saving.keep()
+            saving.keep()
+        self.assertFalse(saving.want['record'])
+        self.assertEqual(sorted(v.name for v in videos.iterdir()), ['2026-12-19 19-00-00 A match that failed.mp4', '2026-12-19 20-00-00 Fox + Falco vs Mr. Game & Watch + DrMario.mp4', 'old.mp4'])
+
+    def test_one_unreadable_answer_is_not_a_failure(self):
+        saving, clock, answer = stream.Stream(None), [1000.0], [{'recording': True}]
+        saving.want['record'], saving.started = True, 900.0
+        with mock.patch.object(saving, '_running', return_value=True), mock.patch.object(stream.time, 'monotonic', side_effect=lambda: clock[0]), \
+                mock.patch.object(stream.jobs, 'read_json', side_effect=lambda path: answer[0]):
+            for answer[0], later, state in (({'recording': True}, 0, 'live'), (None, 2, 'live'), ({'recording': False}, 10, 'failed'), ({'recording': True}, 2, 'live')):
+                clock[0] += later
+                saving._read()
+                self.assertEqual(saving.state, state)
+
+    def test_without_a_site_only_the_game_is_shown(self):
+        self.assertEqual(sorted(s['id'] for s in stream.scene(None)['sources']), ['game_capture', 'scene', 'wasapi_process_output_capture'])
 
 
 if __name__ == '__main__':

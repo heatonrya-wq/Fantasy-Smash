@@ -552,3 +552,14 @@ After a security review, Ryan asked for every fix that needs no infrastructure c
 - **Voting:** a verified email is enough (migration `012_vote_without_phone.sql`). Ryan dropped the phone requirement for now. Before this, nobody who signed up could vote, because Clerk had phone numbers turned off.
 - **Removed** `@fastify/static` and `@fastify/cors`, which nothing used. The first had a high-severity warning.
 - **Checked:** type checks, the website build, all 57 API tests (the recording tests ran separately with the recordings in place) and the website's unit tests. The new headers were seen on the built site. On the live site since December 19, 2026, about 11:00 PM ET (cbcb310). There, the join, request and upload limits worked, made-up addresses didn't get around them, and the website shared the limit of the visitor using it. Not yet tried from a second network while another is blocked.
+
+## Saved match videos, December 19, 2026
+
+Ryan asked for a way to save any match played from the command center. "Save a video" is on both the League matches and Quick match tabs, and the choice is remembered.
+
+- **What is saved:** one video per match in the Videos folder under "Fantasy Smash", named after its date and fighters. A best of 3 is one file, ending 10 seconds after the match. League and practice videos look like the stream, with the scoreboard and pop-ups. Quick match videos show only the game, because the website doesn't know about those matches.
+- **How:** the same private OBS as the YouTube stream, with the same limits on what it can show. It needs no YouTube account, and it can save while it streams.
+- **Quick matches** now use the emulator copy that OBS looks for, and their window grows to nearly the height of the screen when a video is being saved.
+- **Refused:** a hidden match, which has no picture, and less than 5 GB of free space.
+- **Not checked:** saving while sending to YouTube, which waits for the account.
+- **Checked with real matches:** two quick matches, one stopped part-way (its video still plays), and a best-of-3 practice match on a throwaway site. That one became a single 8:46 video of 403 MB with both games, live scores, pop-ups and the result, though one game failed to start and was replayed. Closing OBS took about a minute after that match, after the result was sent. Repeated twice, it took one second.

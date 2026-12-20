@@ -1,4 +1,4 @@
-"""Send matches to YouTube with a private copy of OBS that can see only the game window, its sound, two of the site's pages and one folder of music.
+"""Send matches to YouTube, save them as videos, or both, with a private copy of OBS that can see only the game window, its sound, two of the site's pages and one folder of music.
 
 OBS gets its whole setup from here each time it starts, so nothing added by hand lasts. stream_guard.lua runs inside OBS, carries out
 requests and stops the stream if anything else could be shown. The stream key is kept encrypted for this Windows account.
@@ -12,9 +12,11 @@ import subprocess
 import threading
 import time
 import urllib.parse
+from pathlib import Path
 
 import pywintypes
 import win32crypt
+from win32com.shell import shell, shellcon
 
 import jobs
 from background import BackgroundProcess
@@ -28,7 +30,8 @@ MUSIC_KINDS = {'.mp3', '.m4a', '.ogg', '.opus', '.flac', '.wav'}
 MUSIC_VOLUME = 0.35
 GUARD = jobs.ROOT / 'tools' / 'control' / 'stream_guard.lua'
 NAME = 'FantasySmash'
-GAME_PROGRAM = 'Slippi_Dolphin_worker2.exe'  # league.py plays with worker 2. Nothing else on this PC has this name.
+RECORDINGS = Path(shell.SHGetKnownFolderPath(shellcon.FOLDERID_Videos)) / 'Fantasy Smash'
+GAME_PROGRAM = 'Slippi_Dolphin_worker2.exe'  # league.py and play.py play with worker 2. Nothing else on this PC has this name.
 GAME = f'Fantasy Smash:none:{GAME_PROGRAM}'  # OBS matches on the program alone, because of EXACT_PROGRAM
 EXACT_PROGRAM = 2
 FASTEST = 3  # how often OBS tries to attach to the game
@@ -36,7 +39,9 @@ AWAY = -5000.0  # outside the picture, where the game waits until its match is o
 LOUDER = 3.0  # the game's loudest moments measured 18 dB below full, which is too quiet next to other videos
 DELAY = 15  # seconds the video is behind the game, until someone measures it
 MAX_DELAY = 120
-START_SECONDS, CHECK_SECONDS, RETRY_SECONDS = 60, 2, 30
+START_SECONDS, READY_SECONDS, CHECK_SECONDS, RETRY_SECONDS = 60, 40, 2, 30
+QUIET_SECONDS = 10  # one unreadable answer from OBS is not a failure
+ROOM_GB = 5  # a best of 3 takes about half of one
 
 
 def video_id(link):
@@ -72,7 +77,18 @@ def save(**changes):
 def view():
     """What the page may know. Never the key itself."""
     kept = load()
-    return {'installed': PROGRAM.exists(), 'key': bool(kept.get('key')), 'video': kept.get('video'), 'delay': kept.get('delay', DELAY)}
+    return {'installed': PROGRAM.exists(), 'folder': str(RECORDINGS), 'key': bool(kept.get('key')), 'video': kept.get('video'), 'delay': kept.get('delay', DELAY)}
+
+
+def room():
+    """Whether there is space on the disk to save a night of matches."""
+    RECORDINGS.mkdir(parents=True, exist_ok=True)
+    return shutil.disk_usage(RECORDINGS).free > ROOM_GB * 1024 ** 3
+
+
+def forget_key():
+    """Delete the key's open copy. OBS's own program does this, unless it was ended."""
+    (OBS / 'config' / 'obs-studio' / 'basic' / 'profiles' / NAME / 'service.json').unlink(missing_ok=True)
 
 
 def graphics_card_encodes():
@@ -96,18 +112,21 @@ def tracks():
 
 
 def scene(web):
-    """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone."""
-    pages = {'scoreboard': f'{web}/live?tv', 'popups': f'{web}/live/overlay'}
+    """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone.
+
+    Without a site there is only the game.
+    """
+    pages = {'scoreboard': f'{web}/live?tv', 'popups': f'{web}/live/overlay'} if web else {}
 
     def page(url):
         return {'url': url, 'width': 1920, 'height': 1080, 'fps': 60, 'shutdown': False, 'restart_when_active': False, 'reroute_audio': True, 'is_local_file': False, 'webpage_control_level': 0}
 
     sources = [
-        source('Scoreboard', 'browser_source', page(pages['scoreboard'])),
+        *([source('Scoreboard', 'browser_source', page(pages['scoreboard']))] if web else []),
         source('Game', 'game_capture', {'capture_mode': 'window', 'window': GAME, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False, 'hook_rate': FASTEST}),
-        source('Pop-ups', 'browser_source', page(pages['popups'])),
+        *([source('Pop-ups', 'browser_source', page(pages['popups']))] if web else []),
         source('Game sound', 'wasapi_process_output_capture', {'window': GAME, 'priority': EXACT_PROGRAM}, sound=True)]
-    music = tracks()
+    music = tracks() if web else []
     if music:  # the guard fades it in and out, and goes on to the next track
         sources.append({**source('Music', 'ffmpeg_source', {'is_local_file': True, 'local_file': music[0], 'looping': len(music) == 1, 'restart_on_activate': False, 'close_when_inactive': False}), 'volume': 0.0, 'mixers': 255})
     items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': AWAY if s['name'] == 'Game' else 0.0, 'y': 0.0}, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
@@ -142,32 +161,35 @@ def prepare(web, key):
     (config / 'user.ini').write_text(f'{shared}ConfirmOnExit=false\n[Basic]\nProfile={NAME}\nProfileDir={NAME}\nSceneCollection={NAME}\nSceneCollectionFile={NAME}\nConfigOnNewProfile=false\n'
                                      '[BasicWindow]\nSysTrayEnabled=true\nSysTrayWhenStarted=true\nPreviewEnabled=false\nWarnBeforeStartingStream=false\nWarnBeforeStoppingStream=false\n')
     card = graphics_card_encodes()
-    width, height, rate, encoder = (1920, 1080, 6000, 'nvenc') if card else (1280, 720, 4000, 'x264')
+    full = 1920 if web else 1440  # the game alone is 4:3
+    width, height, rate, encoder = (full, 1080, 6000, 'nvenc') if card else (full * 2 // 3, 720, 4000, 'x264')
     (profile / 'basic.ini').write_text(
         f'[General]\nName={NAME}\n[Output]\nMode=Simple\nDynamicBitrate=true\nReconnect=true\nRetryDelay=2\nMaxRetries=60\n'
-        f'[SimpleOutput]\nStreamEncoder={encoder}\nUseAdvanced=true\nPreset=superfast\nVBitrate={rate}\nABitrate=160\nFilePath={(FOLDER / "recordings").as_posix()}\nRecQuality=Stream\nRecFormat2=hybrid_mp4\n'
-        f'[Video]\nBaseCX=1920\nBaseCY=1080\nOutputCX={width}\nOutputCY={height}\nFPSType=0\nFPSCommon=60\n[Audio]\nSampleRate=48000\nChannelSetup=Stereo\n')
-    (profile / 'service.json').write_text(json.dumps({'type': 'rtmp_custom', 'settings': {'server': 'rtmps://a.rtmps.youtube.com:443/live2', 'key': key, 'use_auth': False}}))
+        f'[SimpleOutput]\nStreamEncoder={encoder}\nUseAdvanced=true\nPreset=superfast\nVBitrate={rate}\nABitrate=160\nFilePath={RECORDINGS.as_posix()}\nRecQuality=Stream\nRecFormat2=hybrid_mp4\n'
+        f'[Video]\nBaseCX={full}\nBaseCY=1080\nOutputCX={width}\nOutputCY={height}\nFPSType=0\nFPSCommon=60\n[Audio]\nSampleRate=48000\nChannelSetup=Stereo\n')
+    (profile / 'service.json').write_text(json.dumps({'type': 'rtmp_custom', 'settings': {'server': 'rtmps://a.rtmps.youtube.com:443/live2', 'key': key or '', 'use_auth': False}}))
     (scenes / f'{NAME}.json').write_text(json.dumps(scene(web)))
-    (FOLDER / 'recordings').mkdir(parents=True, exist_ok=True)
+    RECORDINGS.mkdir(parents=True, exist_ok=True)
     return profile / 'service.json'
 
 
 class Stream:
     """OBS while it is needed. A match never depends on it: every problem ends up in `state`, not in an exception."""
 
-    def __init__(self, web, key, record=False):
-        self.web, self.key, self.record = web, key, record  # record: to a file here instead of YouTube, for testing
+    def __init__(self, web, key=None):
+        """Without a key nothing goes to YouTube. Without a site the picture is only the game."""
+        self.web, self.key = web, key
+        self.name, self.before, self.filing = None, set(), threading.Lock()
         self.process = self.secret = None
         self.want = {'stream': False, 'record': False, 'near': False, 'game': False}
         self.state, self.error = 'off', None
         self.lock, self.closed = threading.RLock(), threading.Event()
-        self.started = 0
+        self.started = self.worked = 0  # when OBS was started, and when it last did what was asked
 
     def start(self):
         if self.state != 'off':
             return
-        self.want['record' if self.record else 'stream'] = True
+        self.want['stream'] = bool(self.key)
         self.state = 'starting'
         self.closed.clear()
         threading.Thread(target=self._watch, daemon=True).start()
@@ -179,15 +201,57 @@ class Stream:
     def show_game(self, on):
         self._ask(game=on, near=False)
 
+    def ready(self):
+        """Wait until OBS runs, so a video has the start of its match. False if it doesn't."""
+        deadline = time.monotonic() + READY_SECONDS
+        while time.monotonic() < deadline and self.state not in ('blocked', 'off'):  # YouTube failing doesn't matter here
+            if self._running() and jobs.read_json(FOLDER / 'status.json'):
+                return True
+            time.sleep(0.2)
+        return False
+
+    def record(self, name):
+        """Start saving a video of this match, unless it is already being saved."""
+        if self.name not in (None, name):
+            self.keep()  # the last match never finished
+        with self.filing:
+            if self.name is None:
+                self.name, self.before = name, set(RECORDINGS.glob('*.mp4'))
+                self._ask(record=True)
+
+    def cut(self):
+        """The video ends here."""
+        self._ask(record=False)
+
+    def keep(self):
+        """End the video and add the match to its file name."""
+        with self.filing:
+            if self.name is None:
+                return
+            self.cut()
+            time.sleep(1)  # OBS looks at requests five times a second, and answers once
+            deadline = time.monotonic() + 15
+            while self._running() and time.monotonic() < deadline and (jobs.read_json(FOLDER / 'status.json') or {}).get('recording', True):
+                time.sleep(0.2)
+            name, self.name = re.sub(r'[<>:"/\\|?*]', '', self.name), None
+            for video in set(RECORDINGS.glob('*.mp4')) - self.before:
+                for _ in range(20):
+                    try:
+                        video.rename(video.with_stem(f'{video.stem} {name}'))
+                        break
+                    except OSError:  # OBS is still closing it
+                        time.sleep(0.2)
+
     def stop(self):
-        """End the stream, then OBS."""
+        """End the stream and the video, then OBS."""
         if self.state == 'off':
             return
+        self.keep()
         self._ask(stream=False, record=False, near=False, game=False)
         deadline = time.monotonic() + 15
         while self._running() and time.monotonic() < deadline:
             status = jobs.read_json(FOLDER / 'status.json') or {}
-            if not status.get('streaming') and not status.get('recording'):
+            if status and not status.get('streaming') and not status.get('recording'):
                 break
             time.sleep(0.2)
         self.closed.set()
@@ -236,7 +300,7 @@ class Stream:
         status = jobs.read_json(FOLDER / 'status.json') or {}
         if status.get('problem'):
             self.state, self.error = 'blocked', status['problem']
-        elif self._running() and (status.get('streaming') or status.get('recording')):
-            self.state, self.error = 'live', None
-        elif time.monotonic() - self.started > START_SECONDS:
-            self.state, self.error = 'failed', 'YouTube isn’t getting the video. Check the stream key and the internet connection'
+        elif self._running() and (status.get('streaming') if self.key else status and (status.get('recording') or not self.want['record'])):
+            self.state, self.error, self.worked = 'live', None, time.monotonic()
+        elif time.monotonic() - self.started > START_SECONDS and time.monotonic() - self.worked > QUIET_SECONDS:
+            self.state, self.error = 'failed', 'YouTube isn’t getting the video. Check the stream key and the internet connection' if self.key else 'OBS isn’t saving it'
