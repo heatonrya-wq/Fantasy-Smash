@@ -15,19 +15,20 @@ function provider(endpoint: string) {
   } catch { return false; }
 }
 
-export async function subscribe(db: Db, user: string, sub: PushSubscription) {
+export async function subscribe(db: Db, user: string, sub: PushSubscription, mobile = false) {
+  const table = mobile ? 'mobile_push_subscriptions' : 'vote_push_subscriptions';
   if (!pushConfig()) throw new HttpError(409, 'push_unavailable');
   const { endpoint, keys } = sub;
   const valid = (v: unknown, size: number) => typeof v === 'string' && /^[\w-]+={0,2}$/.test(v) && Buffer.from(v,'base64url').length === size;
   if (typeof endpoint !== 'string' || endpoint.length > 2048 || !provider(endpoint) ||
       !valid(keys?.p256dh,65) || !valid(keys?.auth,16)) throw new HttpError(400,'invalid_subscription');
   await db.query('select id from users where id=$1 for update',[user]);
-  const { count } = await one(db,'select count(*) from vote_push_subscriptions where user_id=$1 and endpoint<>$2',[user,endpoint]);
+  const { count } = await one(db,`select count(*) from ${table} where user_id=$1 and endpoint<>$2`,[user,endpoint]);
   if (count >= 8) throw new HttpError(409,'too_many_devices');
   // Rebinding this device must discard the previous user's pending notifications.
-  await db.query('delete from vote_push_subscriptions where endpoint=$1 and user_id<>$2',[endpoint,user]);
-  await db.query(`insert into vote_push_subscriptions(user_id,endpoint,keys) values ($1,$2,$3)
-    on conflict(endpoint) do update set keys=excluded.keys where vote_push_subscriptions.user_id=excluded.user_id`,
+  await db.query(`delete from ${table} where endpoint=$1 and user_id<>$2`,[endpoint,user]);
+  await db.query(`insert into ${table}(user_id,endpoint,keys) values ($1,$2,$3)
+    on conflict(endpoint) do update set keys=excluded.keys where ${table}.user_id=excluded.user_id`,
     [user,endpoint,{ auth: keys.auth, p256dh: keys.p256dh }]);
   return { enabled: true };
 }

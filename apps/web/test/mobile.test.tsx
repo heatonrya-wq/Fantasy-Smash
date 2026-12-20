@@ -74,3 +74,26 @@ test('live viewer offers league chat to members and league discovery to visitors
   assert.match(view([{ id:'l', name:'Friends' }]),/League chat/);
   assert.match(view([]),/href="\/"/);
 });
+
+import { runInNewContext } from 'node:vm';
+
+test('push notifications only navigate to known pages and contain no payload text', async () => {
+  const handlers: Record<string, (event: any) => void> = {};
+  let shown: any, opened = '', work: Promise<void> | undefined;
+  const waitUntil = (promise: Promise<void>) => { work = promise; };
+  runInNewContext(readFileSync(new URL('../public/mobile-alerts.js', import.meta.url), 'utf8'), {
+    self: {
+      addEventListener: (key: string, handler: (event: any) => void) => { handlers[key] = handler; },
+      registration: { showNotification: async (_: string, options: unknown) => { shown = options; } },
+      clients: { openWindow: async (url: string) => { opened = url; } },
+    },
+  });
+  for (const [kind, href] of Object.entries({ draft:'/leagues', deadline:'/votes', match:'/schedule', result:'/schedule', 'unexpected payload':'/notifications' })) {
+    handlers.push({ data:{ text:() => kind }, waitUntil });
+    await work;
+    assert.doesNotMatch(shown.body, /unexpected payload/);
+    handlers.notificationclick({ notification:{ data:shown.data, close() {} }, waitUntil });
+    await work;
+    assert.equal(opened, href);
+  }
+});

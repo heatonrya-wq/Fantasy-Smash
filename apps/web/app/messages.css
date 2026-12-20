@@ -19,3 +19,7 @@
   .messages .message-meta { gap:6px }
   .messages .message-meta time { font-size:12px }
 }
+.device-alerts { padding:4px 14px; background:#101e40; border:1px solid var(--line); margin-bottom:16px }
+.device-alerts button { min-height:44px }
+.device-alerts a { color:var(--gold); text-decoration:underline }
+.device-alerts small { display:block; margin-top:8px }

@@ -172,6 +172,15 @@ export function buildApp(opts: AppOptions) {
     await pool.query('delete from vote_push_subscriptions where user_id=$1 and endpoint=$2',[u.id,body(req).endpoint]);
     return { enabled: false };
   });
+  app.put('/v1/me/mobile-push', async req => {
+    const u = await user(req);
+    return tx(pool, c => subscribe(c, u.id, body(req), true));
+  });
+  app.delete('/v1/me/mobile-push', async req => {
+    const u = await user(req);
+    await pool.query('delete from mobile_push_subscriptions where user_id=$1 and endpoint=$2',[u.id,body(req).endpoint]);
+    return { enabled: false };
+  });
   app.get('/v1/me/notifications', async req => {
     const u = await user(req);
     return many(pool, `select * from member_inbox where user_id=$1
