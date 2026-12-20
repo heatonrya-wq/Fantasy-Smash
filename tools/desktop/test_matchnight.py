@@ -8,6 +8,14 @@ import jobs
 
 
 class MatchNight(unittest.TestCase):
+    def test_default_display(self):
+        two, one = ['A','B','offscreen','hidden'], ['A','offscreen','hidden']
+        self.assertEqual(matchnight.default_display(two, None), 1)  # the TV, as the old page chose
+        self.assertEqual(matchnight.default_display(one, None), 0)  # never hidden by default
+        self.assertEqual(matchnight.default_display(two, 'hidden'), 3)  # a saved choice wins
+        self.assertEqual(matchnight.default_display(one, 'B'), 0)  # a screen that is gone
+        self.assertEqual(matchnight.default_display(['offscreen','hidden'], None), 1)
+
     def session(self):
         return matchnight.Session({'api':'http://localhost','token':'test'},
                                   {'screen':'hidden','stream':False,'record':False})
