@@ -108,5 +108,5 @@ body:has(.pops.keyed){background:#010203}
   .live[data-video] .live-side{display:flex}
   .live[data-video] .live-game{min-height:0}
   .live-video{height:auto}.live-video iframe{flex:none;height:auto;aspect-ratio:16/9}
-  .live-video .live-brand{display:none}
+  .live-video p{display:none}
 }

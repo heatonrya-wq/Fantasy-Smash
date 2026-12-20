@@ -50,11 +50,11 @@ export function Scoreboard({ first, tv = false }: { first: Live; tv?: boolean })
   );
 }
 
-/** YouTube's player, with a way out for when it refuses to play on other sites. */
+/** YouTube's player. */
 const Player = ({ id }: { id: string }) => (
   <div className="live-video">
     <iframe src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`} title="Live video of the match" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-    <p><Brand /><a href={`https://www.youtube.com/watch?v=${id}`} target="_blank" rel="noopener noreferrer">Video not playing? Open it on YouTube</a></p>
+    <p><Brand /></p>
   </div>
 );
 
