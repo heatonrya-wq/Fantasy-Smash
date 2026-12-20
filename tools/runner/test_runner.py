@@ -531,7 +531,7 @@ class BatchTests(unittest.TestCase):
         end = datetime.datetime(2026, 12, 20, 8)
         with mock.patch.object(nightly, 'NIGHTS', self.folder):
             self.assertEqual(nightly.folder_name(end), '2026-12-20')
-            for name, experiments in (('2026-12-20', ['random', 'handicap:0.25']), ('2026-12-20-2', nightly.EXPERIMENTS)):
+            for name, experiments in (('2026-12-20', sorted(set(nightly.EXPERIMENTS))), ('2026-12-20-2', nightly.EXPERIMENTS)):
                 (self.folder / name).mkdir()
                 (self.folder / name / 'plan.json').write_text(json.dumps(batch.make_plan(experiments, 2, seed=1)))
                 self.assertEqual(nightly.folder_name(end), '2026-12-20-2')
@@ -546,6 +546,9 @@ class BatchTests(unittest.TestCase):
                 self.assertGreater(boosts[game['favored']], boosts[1 - game['favored']])
                 gaps[abs(boosts[0] - boosts[1])] = gaps.get(abs(boosts[0] - boosts[1]), 0) + 1
         self.assertEqual(gaps, {0.0625: 120, 0.125: 120, 0.1875: 120, 0.25: 120})
+        mixed = [game for game in plan['games'] if game['experiment'] == 'random']
+        self.assertEqual([len(mixed), len({game['id'] for game in plan['games']})], [480, 960])  # half the games, each played once
+        self.assertGreater(sum(batch.team_levels(game['match'], 0) != batch.team_levels(game['match'], 1) for game in mixed), 400)
         with contextlib.redirect_stdout(io.StringIO()):
             batch.run_batch(plan, self.folder, self.Simulated(), limit=12)
         rows = batch.boost_rows([self.folder])

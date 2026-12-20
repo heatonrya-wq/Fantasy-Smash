@@ -25,7 +25,7 @@ from background import take_turn
 ROOT = Path(__file__).resolve().parents[2]
 NIGHTS = ROOT / '.runner-local' / 'nightly'
 EARLIER = [ROOT / '.runner-local' / 'batches' / name for name in ('first', 'home-step', 'home-quarter')]
-EXPERIMENTS = ['random', *(f'handicap:{step}' for step in batch.HOME_STEPS)]
+EXPERIMENTS = [name for step in batch.HOME_STEPS for name in ('random', f'handicap:{step}')]  # half mixed levels, half home boosts
 RUNNING = NIGHTS / 'running.json'  # the program playing balance games now, for the command center
 LAST_START_MINUTES = 5  # the longest games take about this long
 LOW_MEMORY_MB = 700
@@ -33,12 +33,12 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 
 
 def folder_name(end):
-    """The day's folder. If the experiments changed since its games were planned, the day gets another one."""
+    """The day's folder. If the mix of experiments changed since its games were planned, the day gets another one."""
     day = f'{end:%Y-%m-%d}'
     for number in range(1, 100):
         name = day if number == 1 else f'{day}-{number}'
         plan = NIGHTS / name / 'plan.json'
-        if not plan.exists() or {game['experiment'] for game in json.loads(plan.read_text())['games']} == set(EXPERIMENTS):
+        if not plan.exists() or [game['experiment'] for game in json.loads(plan.read_text())['games'] if game['block'] == 0][::2] == EXPERIMENTS:
             return name
     raise RuntimeError(f'Too many folders for {day}')
 

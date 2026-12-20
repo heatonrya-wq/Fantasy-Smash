@@ -80,10 +80,11 @@ def make_plan(experiments, blocks, seed):
     draw = {name: sides(name) for name in experiments if name != 'random'}
     games = []
     for block in range(blocks):
-        for name in experiments:
-            if name == 'random':
+        for position, name in enumerate(experiments):
+            if name == 'random':  # may be listed more than once, for a bigger share
+                first = 2 * experiments[:position].count(name)
                 games += [{'id': f'{name}/{block}/{number}', 'experiment': name, 'block': block, 'favored': None, 'match': random_game(rand)}
-                          for number in (0, 1)]
+                          for number in (first, first + 1)]
                 continue
             characters = rand.sample(CHARACTERS, 4)
             stage, items = rand.choice(STAGES), rand.sample(ITEMS, 4)

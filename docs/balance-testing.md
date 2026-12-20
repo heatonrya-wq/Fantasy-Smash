@@ -29,7 +29,7 @@ Ryan asked for nightly runs on December 19, 2026. The Windows scheduled task **F
 
 - **Load:** one hidden emulator on two cores at below normal priority. A new game waits while less than 700 MB of memory is free.
 - **Pace:** about 60 games an hour on two cores, so about 480 a night. The most in one night is 600.
-- **Games:** from December 20, 2026, a fifth have every setting at random. The rest are swapped pairs testing four home boosts evenly: a sixteenth, an eighth, three sixteenths and a quarter of a step (Ryan's request, because a quarter may be too strong). That is about 95 games for each boost a night, good to about 10 points either way. If the experiments change, the same day gets a second folder.
+- **Games:** from the night of December 21, 2026, half have every setting at random, including levels (Ryan's request, for the level results). The rest are swapped pairs testing four home boosts evenly: a sixteenth, an eighth, three sixteenths and a quarter of a step (Ryan's request, because a quarter may be too strong). That is about 60 games for each boost a night, good to about 13 points either way. If the mix changes, the same day gets a second folder.
 - **When it runs:** Ryan must be signed in (locked is fine) and the PC on or asleep. The task wakes it. If the PC is off at midnight, that night is skipped. It also skips if another emulator is running.
 - **Results:** `.runner-local/nightly/report.txt` is rewritten each morning from every batch so far. `nightly.log` records each night. Replays are not kept, only each game's settings and stats.
 - **Pause or resume:** `Disable-ScheduledTask 'Fantasy Smash nightly games'`, or `Enable-ScheduledTask`.
@@ -44,7 +44,7 @@ Ryan asked for this on December 20, 2026. The Results page has **Levels**, **Lev
 
 - **Levels and Level pairs:** the chance to win an otherwise even match against an average team, meaning any two levels from 5 to 9. Fighters, items, boosts and ports are taken into account. Each level and pair starts on a straight line and leaves it only as far as its games show.
 - **Level lead:** plain results by how many more levels one team had in total.
-- **What counts:** only games between teams with different levels say anything about levels. The boost tests give all four fighters the same level, so only the `random` fifth of a night adds much, about 90 games.
+- **What counts:** only games between teams with different levels say anything about levels. The boost tests give all four fighters the same level, so only the `random` half of a night adds much, about 215 games.
 - **Season matches are left out.** Their fighters always have the same level, so a good fighter looks like a good level. In the 223 Season 2 test games, Level 6 seemed better than Level 8 for that reason.
 
 ## Head-to-head records
