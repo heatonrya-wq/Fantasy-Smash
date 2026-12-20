@@ -117,6 +117,43 @@ def is_clear(window):
         win32gui.ReleaseDC(window, device)
 
 
+def enlarge(window):
+    """Make a game window nearly as tall as its screen. A video of it is only as sharp as the window is big."""
+    left, top, right, bottom = win32api.GetMonitorInfo(win32api.MonitorFromWindow(window, win32con.MONITOR_DEFAULTTONEAREST))['Work']
+    outer, inner = win32gui.GetWindowRect(window), win32gui.GetClientRect(window)
+    edge_x, edge_y = outer[2] - outer[0] - inner[2], outer[3] - outer[1] - inner[3]
+    height = min(1080, bottom - top - edge_y, (right - left - edge_x) * 3 // 4)
+    width = height * 4 // 3 + edge_x
+    win32gui.SetWindowPos(window, 0, (left + right - width) // 2, top, width, height + edge_y, FLAGS | win32con.SWP_NOZORDER)
+
+
+class Cues:
+    """Tells OBS about a game in an ordinary window."""
+
+    def __init__(self, on_show, on_near, fullscreen=False):
+        self.on_show, self.on_near, self.fullscreen, self.pid = on_show, on_near, fullscreen, None
+
+    def hold(self, pid):
+        self.pid = pid
+        self.on_show(False)
+
+    def near(self):
+        if not self.fullscreen:
+            try:
+                enlarge(max(windows_of([self.pid]), key=lambda window: win32gui.GetClientRect(window)[3]))
+            except (ValueError, win32gui.error, pywintypes.error):
+                pass  # no window: the match fails by itself
+        self.on_near()
+
+    def show(self):
+        self.on_show(True)
+
+    def over(self):
+        self.on_show(False)
+
+    release = over
+
+
 class Frame:
     """Keeps the game window out of sight while it goes through the menus, then puts it in its place on the screen."""
 

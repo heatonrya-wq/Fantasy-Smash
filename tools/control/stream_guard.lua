@@ -2,7 +2,7 @@
 -- There is no network control of OBS: requests come from want.json and the answer goes to status.json, both in this PC's private folder.
 local obs = obslua
 local folder, game, pages = '', '', {}
-local problem, ticks, recording = nil, 0, false
+local problem, ticks, recording, tried = nil, 0, false, -25
 
 local KINDS = { scene = true, game_capture = true, wasapi_process_output_capture = true, browser_source = true }
 
@@ -79,7 +79,11 @@ local function tick()
   if stream and not active and ticks % 25 == 0 then obs.obs_frontend_streaming_start() end
   if not stream and active then obs.obs_frontend_streaming_stop() end
   recording = obs.obs_frontend_recording_active()
-  if record and not recording and ticks % 25 == 0 then obs.obs_frontend_recording_start() end
+  if record and not recording and ticks - tried >= 25 then
+    tried = ticks
+    obs.obs_frontend_recording_start()
+  end
+  if not record then tried = -25 end
   if not record and recording then obs.obs_frontend_recording_stop() end
   if ticks % 5 == 0 then
     local status = obs.obs_data_create()
@@ -102,7 +106,9 @@ function script_description() return 'Fantasy Smash: shows only the game and the
 
 function script_load(settings)
   folder, game = obs.obs_data_get_string(settings, 'folder'), obs.obs_data_get_string(settings, 'game')
-  pages[obs.obs_data_get_string(settings, 'scoreboard')] = true
-  pages[obs.obs_data_get_string(settings, 'popups')] = true
+  for _, name in ipairs({ 'scoreboard', 'popups' }) do
+    local page = obs.obs_data_get_string(settings, name)
+    if page ~= '' then pages[page] = true end
+  end
   obs.timer_add(tick, 200)
 end

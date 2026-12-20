@@ -1,6 +1,7 @@
 """The command center: a web page on this PC only, for running matches and balance games. See README.md."""
 
 import json
+import os
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -82,10 +83,25 @@ def refuse_if_busy():
         raise Refused('League matches are on. Turn them off first')
 
 
+def refuse_video():
+    if not stream.view()['installed']:
+        raise Refused('OBS is missing from this PC, so no video can be saved')
+    if not stream.room():
+        raise Refused(f'Less than {stream.ROOM_GB} GB is free on this PC. Delete some videos first')
+
+
+def open_videos(_):
+    stream.RECORDINGS.mkdir(parents=True, exist_ok=True)
+    os.startfile(stream.RECORDINGS)
+
+
 def play(form):
     settings = match_settings(form)
     refuse_if_busy()
-    jobs.start_watch(settings, bool(form.get('fullscreen')))
+    record = form.get('record') is True
+    if record:
+        refuse_video()
+    jobs.start_watch(settings, bool(form.get('fullscreen')), record)
 
 
 def stop_match(_):
@@ -148,16 +164,18 @@ def start_league(form):
     practice = form.get('practice')
     if practice is not None and (len(practice) != 2 or practice[0] == practice[1] or not all(practice)):
         raise Refused('Choose two different teams')
-    screen, sending = str(form.get('screen', '')), form.get('stream') is True
+    screen, sending, record = str(form.get('screen', '')), form.get('stream') is True, form.get('record') is True
+    if screen == 'hidden' and (sending or record):
+        raise Refused('A hidden match has no picture. Choose a screen, or “Off screen”')
+    if record:
+        refuse_video()
     if sending:
         kept = stream.view()
-        if screen == 'hidden':
-            raise Refused('A hidden match has no picture to stream. Choose a screen, or “Only on the stream”')
         if not (kept['installed'] and kept['key'] and kept['video']):
             raise Refused('Save the YouTube link and stream key first')
-    elif screen == 'offscreen':
-        raise Refused('Turn on the YouTube stream, or choose a screen')
-    jobs.start_league(screen, practice, sending)
+    elif screen == 'offscreen' and not record:
+        raise Refused('Turn on the YouTube stream or the video, or choose a screen')
+    jobs.start_league(screen, practice, sending, record)
 
 
 def stop_league(form):
@@ -166,6 +184,7 @@ def stop_league(form):
     now, sending = form.get('now') is True, jobs.league().get('stream')
     jobs.stop_league(now)
     if now and sending:
+        stream.forget_key()
         threading.Thread(target=take_video_down, daemon=True).start()
 
 
@@ -201,7 +220,7 @@ def set_nightly(form):
 
 GETS = {'/api/options': options, '/api/state': state, '/api/stats': stats, '/api/nightly': lambda: {'on': jobs.nightly_on()}, '/api/league': league, '/api/teams': teams}
 POSTS = {'/api/play': play, '/api/stop': stop_match, '/api/balance/start': start_balance, '/api/balance/stop': stop_balance, '/api/nightly': set_nightly,
-         '/api/connect': connect, '/api/stream': set_stream, '/api/league/start': start_league, '/api/league/stop': stop_league}
+         '/api/connect': connect, '/api/stream': set_stream, '/api/videos': open_videos, '/api/league/start': start_league, '/api/league/stop': stop_league}
 
 
 class Handler(BaseHTTPRequestHandler):

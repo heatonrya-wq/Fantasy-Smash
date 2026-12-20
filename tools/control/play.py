@@ -16,7 +16,10 @@ sys.path.insert(0, str(ROOT / 'tools' / 'runner'))
 import jobs
 from adapter import GameFailed
 from background import take_turn
+from batch import CHARACTER_NAMES
 from melee_adapter import MeleeAdapter
+from screen import Cues
+from stream import Stream
 
 TURN_SECONDS = 60
 
@@ -29,13 +32,33 @@ def main():
         watch.update(changes)
         jobs.write_json(jobs.WATCH, watch)
     save(pid=os.getpid(), created=jobs.created(os.getpid()))
-    adapter = MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=1,
-                           window=True, fullscreen=watch['fullscreen'])
+    video = cues = None
+    if watch.get('record'):
+        fighters = [CHARACTER_NAMES[f['character']] for f in watch['settings']['fighters']]
+        video, shown = Stream(None), []
+
+        def on_show(on):
+            video.show_game(on)
+            if on:
+                shown.append(on)
+            elif shown:
+                video.cut()  # the match is over
+
+        def near():
+            video.attach()
+            video.record(f'{" + ".join(fighters[:2])} vs {" + ".join(fighters[2:])}')
+        cues = Cues(on_show, near, watch['fullscreen'])
+    adapter = MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2,
+                           window=True, fullscreen=watch['fullscreen'], frame=cues)
     turn = None
     try:
         turn = take_turn(TURN_SECONDS)
         if turn is None:
             raise GameFailed('Another run is still using the emulator')
+        if video:
+            video.start()
+            if not video.ready():
+                save(video=f'No video was saved: {video.error}')
         folder = jobs.FOLDER / 'matches' / datetime.datetime.now().strftime('%Y-%m-%d-%H%M%S')
         folder.mkdir(parents=True)
         adapter.setup_match(watch['settings'], folder)
@@ -54,6 +77,8 @@ def main():
         raise
     finally:
         adapter.close()
+        if video:
+            video.stop()
         if turn is not None:
             turn.Close()
         jobs.resume_balance(watch)

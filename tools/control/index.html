@@ -79,8 +79,10 @@ a{color:var(--gold)}ol{margin:0 0 16px;padding-left:22px}li{margin:4px 0}.action
         <div class="actions">
           <label><span>Show on</span><select id="screen"></select></label>
           <label class="check"><input type="checkbox" id="stream-on">Stream to YouTube</label>
+          <label class="check"><input type="checkbox" data-record>Save a video</label>
           <button class="go" id="league-on">Turn on</button>
         </div>
+        <p class="dim">These choices are for practice matches too. <span data-videos></span></p>
       </section>
       <section>
         <h2>YouTube stream</h2>
@@ -120,7 +122,9 @@ a{color:var(--gold)}ol{margin:0 0 16px;padding-left:22px}li{margin:4px 0}.action
         <div class="actions">
           <button class="go">Play live</button><button type="button" id="random">Randomize</button>
           <label class="check"><input type="checkbox" name="fullscreen">Full screen</label>
+          <label class="check"><input type="checkbox" data-record>Save a video</label>
         </div>
+        <p class="dim" data-videos></p>
       </form>
     </section>
     <section><h2>Recent matches</h2><div id="history"></div></section>
@@ -207,11 +211,16 @@ $('#match').onsubmit = event => {
   post('/api/play', {
     fighters: sides.flatMap(side => { const levels = values(side, 'level'); return values(side, 'character').map((character, i) => ({ character, level: levels[i] })); }),
     items: sides.map(side => values(side, 'item').filter(Boolean)), stage: form.stage.value, frequency: form.frequency.value, stocks: form.stocks.value,
-    home: form.home.value === '' ? null : Number(form.home.value), fullscreen: form.fullscreen.checked,
+    home: form.home.value === '' ? null : Number(form.home.value), fullscreen: form.fullscreen.checked, record: recording(),
   });
 };
 
 if (location.port !== '3190') { document.title = 'TEST COPY'; const b = document.createElement('p'); b.textContent = 'TEST COPY: try new things here. Nothing reaches the live site.'; b.style.cssText = 'margin:0;padding:10px;background:#ffcf48;color:#000;font-weight:bold;text-align:center'; document.body.prepend(b); }
+
+// Videos: one choice for every kind of match
+const recording = () => $('[data-record]').checked;
+$$('[data-record]').forEach(box => { box.checked = localStorage.record === 'on'; box.onchange = () => { localStorage.record = box.checked ? 'on' : 'off'; $$('[data-record]').forEach(b => { b.checked = box.checked; }); }; });
+$$('[data-videos]').forEach(line => { const open = make('button', 'Open the folder', 'link'); open.type = 'button'; open.onclick = () => post('/api/videos'); line.append('Each match is one video, kept on this PC in Videos, Fantasy Smash. ', open); });
 
 // League matches
 let league, teamsFrom; // the site the team list came from
@@ -221,7 +230,7 @@ async function showLeague(reconnect = false) {
   $('#connect').hidden = on; $('#connected').hidden = !on;
   $('#get-code').href = `${league.site}/admin/runner`; $('#site').href = league.site; $('#site').textContent = new URL(league.site).host;
   const screen = $('#screen'), chosen = screen.value || localStorage.screen;
-  fill(screen, league.screens.map((s, i) => ({ id: s.id, name: `Screen ${i + 1}${s.primary ? ' (main)' : ''}, ${s.width} × ${s.height}` })).concat({ id: 'offscreen', name: 'Only on the stream' }, { id: 'hidden', name: 'Nowhere (play hidden)' }));
+  fill(screen, league.screens.map((s, i) => ({ id: s.id, name: `Screen ${i + 1}${s.primary ? ' (main)' : ''}, ${s.width} × ${s.height}` })).concat({ id: 'offscreen', name: 'Off screen (stream or video only)' }, { id: 'hidden', name: 'Nowhere (play hidden)' }));
   if (['hidden', 'offscreen'].includes(chosen) || league.screens.some(s => s.id === chosen)) screen.value = chosen; else if (league.screens[1]) screen.value = league.screens[1].id;
   if (on && teamsFrom !== league.site) loadTeams();
   showStream();
@@ -258,8 +267,8 @@ $('#connect-form').onsubmit = async event => {
 };
 $('#reconnect').onclick = () => showLeague(true);
 $('#screen').onchange = event => { localStorage.screen = event.target.value; };
-$('#league-on').onclick = () => post('/api/league/start', { screen: $('#screen').value, stream: $('#stream-on').checked });
-$('#practice').onsubmit = event => { event.preventDefault(); const f = event.target; post('/api/league/start', { screen: $('#screen').value, stream: $('#stream-on').checked, practice: [f.home.value, f.away.value] }); };
+$('#league-on').onclick = () => post('/api/league/start', { screen: $('#screen').value, stream: $('#stream-on').checked, record: recording() });
+$('#practice').onsubmit = event => { event.preventDefault(); const f = event.target; post('/api/league/start', { screen: $('#screen').value, stream: $('#stream-on').checked, record: recording(), practice: [f.home.value, f.away.value] }); };
 
 // What is happening now
 const ENDED = ['finished', 'failed', 'off'], running = job => !!job && !ENDED.includes(job.state);
@@ -282,6 +291,10 @@ function showLeagueNow(box) {
   if (!on) return;
   const sending = job.stream && job.streaming;
   if (sending) box.append(make('p', { off: 'The stream starts with the next match.', starting: 'YouTube stream: starting…', live: 'YouTube stream: live.', failed: `YouTube stream: not working. ${sending.error}. The match goes on.`, blocked: `YouTube stream: stopped to protect your privacy, because ${sending.error}. The match goes on.` }[sending.state], 'dim'));
+  if (job.record) {
+    const broken = job.streaming?.state === 'blocked' || (!job.stream && job.streaming?.state === 'failed');
+    box.append(make('p', broken ? `No video is being saved: ${job.streaming.error}. The match goes on.` : 'Saving a video of each match.', 'dim'));
+  }
   const row = make('div', undefined, 'actions');
   if (!job.practice) { const after = make('button', job.stopping ? 'Stopping after this match' : 'Stop after this match'); after.disabled = job.stopping; after.onclick = () => post('/api/league/stop', { now: false }); row.append(after); }
   const now = make('button', 'Stop now'); now.onclick = () => { now.disabled = true; post('/api/league/stop', { now: true }); }; row.append(now);
@@ -299,12 +312,13 @@ function showNow() {
   if (!on && state.league && (running(state.league) || state.league.since > (watch?.since ?? 0))) return showLeagueNow(box);
   box.hidden = !on && !recent;
   if (box.hidden) { shown = ''; return; }
-  const key = watch.state + watch.since;
+  const key = watch.state + watch.since + watch.video;
   if (shown !== key) {
     shown = key;
     const title = { starting: 'Opening the match…', playing: 'Live now', finished: watch.winner === null ? 'Nobody won' : `${['Red', 'Blue'][watch.winner]} team wins!`, failed: watch.error }[watch.state];
     box.replaceChildren(make('h2', title), versus(watch.settings), make('p', '', 'dim'));
     if (watch.wrong?.length) box.append(make('p', `Melee did not use every setting: ${watch.wrong.join('; ')}`));
+    if (watch.video || (watch.record && on)) box.append(make('p', watch.video ?? 'Saving a video.', 'dim'));
     if (on) { const stop = make('button', 'Stop match'); stop.onclick = () => { stop.disabled = true; post('/api/stop'); }; box.append(stop); }
   }
   const stage = nameOf(options.stages, watch.settings.stage), since = Date.now() / 1000 - watch.since;

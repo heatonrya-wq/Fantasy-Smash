@@ -125,8 +125,8 @@ def is_watching():
     return bool(watch and watch['state'] not in ENDED)
 
 
-def start_watch(settings, fullscreen):
-    write_json(WATCH, {'state': 'starting', 'settings': settings, 'fullscreen': fullscreen, **pause_balance(), 'since': time.time()})
+def start_watch(settings, fullscreen, record=False):
+    write_json(WATCH, {'state': 'starting', 'settings': settings, 'fullscreen': fullscreen, 'record': record, **pause_balance(), 'since': time.time()})
     start(Path(__file__).with_name('play.py'))
 
 
@@ -156,10 +156,10 @@ def league_on():
     return bool(job and job['state'] not in ENDED)
 
 
-def start_league(screen, practice=None, stream=False):
+def start_league(screen, practice=None, stream=False, record=False):
     """Play league matches as they come up or, with a pair of team IDs, one practice match."""
     STOP_AFTER.unlink(missing_ok=True)
-    write_json(LEAGUE, {'state': 'starting', 'screen': screen, 'practice': practice, 'stream': stream, **pause_balance(), 'since': time.time()})
+    write_json(LEAGUE, {'state': 'starting', 'screen': screen, 'practice': practice, 'stream': stream, 'record': record, **pause_balance(), 'since': time.time()})
     start(Path(__file__).with_name('league.py'))
 
 

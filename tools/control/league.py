@@ -29,6 +29,7 @@ TURN_SECONDS = 60
 RESULT_SECONDS = 45  # how long a result stays up before the next match
 NOTICE_SECONDS = 2
 BREAK_SECONDS = 2 * 60 * 60  # the stream stays on between matches unless the next one is further away than this
+TAIL_SECONDS = 10  # how long a video goes on after its match
 HIDDEN = 'hidden'  # play without showing anything
 ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 1, 2
 
@@ -53,14 +54,25 @@ def show_popups(link, screen):
 
 
 class Broadcast:
-    """The stream and what the site knows about it. A match goes on whatever happens here."""
+    """The stream and what the site knows about it, and the videos kept on this PC. A match goes on whatever happens here."""
 
-    def __init__(self, link, api, kept):
-        self.api, self.kept, self.told = api, kept, False
-        self.stream = Stream(link['web'], kept['key'])
+    def __init__(self, link, api, kept=None, record=False):
+        """kept is what the stream needs. Without it nothing goes to YouTube."""
+        self.api, self.kept, self.record, self.told = api, kept, record, False
+        self.stream = Stream(link['web'], kept and kept['key'])
+
+    def film(self, match):
+        """Save a video of this match, if videos are on."""
+        if self.record and self.stream.ready():
+            self.stream.record(' vs '.join(' + '.join(name.replace('-', ' ').title() for name in match[side]) for side in ('home', 'away')))
+
+    def wrap(self):
+        """The match is over. Its result is in the video too."""
+        if self.record:
+            threading.Timer(TAIL_SECONDS, self.stream.keep).start()
 
     def start(self):
-        if not self.told:
+        if self.kept and not self.told:
             self.told = self._tell({'videoId': self.kept['video'], 'delay': self.kept.get('delay', stream.DELAY)})
         self.stream.start()
 
@@ -68,6 +80,8 @@ class Broadcast:
         if self.stream.state == 'off':
             return
         self.stream.stop()
+        if not self.kept:
+            return
         time.sleep(self.kept.get('delay', stream.DELAY))  # people watching see the end this much later
         self._tell({'videoId': None})
         self.told = False
@@ -111,7 +125,7 @@ class LeagueRunner(service.Runner):
             start = self.next_match()
         except (OSError, ValueError):
             return  # ask again next time
-        if start is None or start > time.time() + BREAK_SECONDS:
+        if start is None or start > time.time() + (BREAK_SECONDS if self.broadcast.kept else RESULT_SECONDS):
             self.broadcast.stop()
 
     def before_game(self, job, number):
@@ -132,6 +146,8 @@ class LeagueRunner(service.Runner):
                     self.stop.set()
                     return False
                 time.sleep(min(NOTICE_SECONDS, max(0.05, start - time.time())))
+        if self.broadcast:
+            self.broadcast.film(match)
         self.between = False
         self.save(state='playing', match=match, since=time.time())
         return True
@@ -140,6 +156,8 @@ class LeagueRunner(service.Runner):
         if score is None or max(score) >= job['set']['bestOf'] // 2 + 1:
             # A lost reply leaves the score unknown. The next claim shows whether the match goes on.
             self.between, self.finished = True, time.time()
+            if self.broadcast:
+                self.broadcast.wrap()
             if self.practice and score is not None:
                 self.save(state='finished', score=score)
                 self.stop.set()
@@ -188,8 +206,8 @@ def main():
             popups = show_popups(link, screen)
         stay_awake(screen and screen is not OFF_SCREEN)
         api = service.Api(link['api'], link['token'])
-        if status.get('stream'):
-            broadcast = Broadcast(link, api, stream.load())
+        if status.get('stream') or status.get('record'):
+            broadcast = Broadcast(link, api, stream.load() if status.get('stream') else None, bool(status.get('record')))
             threading.Thread(target=watch_stream, args=(broadcast.stream, save), daemon=True).start()
         adapter = emulator(screen, scoreboard, broadcast.stream if broadcast else None)
         adapter.launch()
