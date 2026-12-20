@@ -562,3 +562,4 @@ Ryan asked for a way to save any match played from the command center. "Save a v
 - **Quick matches** now use the emulator copy that OBS looks for, and their window grows to nearly the height of the screen when a video is being saved.
 - **Refused:** a hidden match, which has no picture, and less than 5 GB of free space.
 - **Not checked:** saving while sending to YouTube, which waits for the account.
+- **Checked with real matches:** two quick matches, one stopped part-way (its video still plays), and a best-of-3 practice match on a throwaway site. That one became a single 8:46 video of 403 MB with both games, live scores, pop-ups and the result, though one game failed to start and was replayed. Closing OBS took about a minute after that match, after the result was sent. Repeated twice, it took one second.
