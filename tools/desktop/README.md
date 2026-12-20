@@ -53,3 +53,9 @@ The 29 command center, four desktop and three session tests passed. The packaged
 
 The unsigned Windows installer is .runner-local/releases/local-0.3.0/FantasySmashSetup.exe (429,471,665 bytes). SHA-256 3C36BC92D528B62B9804551B778CDC6F1984333A39B252EF7138C25BD0997614. No game image, pairing, saved stream credentials, history or replay was present in the payload.
 The 0.3.0 upgrade was installed locally. The installed window check exited 0, the ISO verified, league mode was off and the live site accepted the existing Windows-protected pairing for a read-only check. A separate disposable copy completed a hidden local match and verified its replay.
+
+## Version 0.3.1 on December 20, 2026
+
+The League matches window used to open Show on at Hidden every time, so practice matches played with no scoreboard or pop-ups. It now opens on the last choice, else the second screen, else the main screen, and labels the main screen. build.ps1 now loads the zip library so it runs in Windows PowerShell 5.1.
+
+Four session tests (one new) and four local tests passed. The build's packaged window check passed. The unsigned installer is .runner-local/releases/local-0.3.1/FantasySmashSetup.exe (429,471,881 bytes), SHA-256 0EDCAC8961060E91A3373672EE92BFF2AE10A01670D6202609F3F38D8598B5BB. The build refused state files as before. The installed app was patched in place rather than upgraded. A visible practice match on a TV was not run.
