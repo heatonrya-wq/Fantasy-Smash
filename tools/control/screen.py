@@ -53,6 +53,24 @@ class Scoreboard:
         self.process = BackgroundProcess([
             EDGE, f'--app={url}', f'--user-data-dir={folder}', f'--window-position={screen["left"]},{screen["top"]}', '--start-fullscreen',
             '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', '--disable-background-mode', '--disable-sync'], window=True)
+        threading.Thread(target=self._first_front, daemon=True).start()
+
+    def _first_front(self):
+        """Windows opens it behind whatever is already there, which on a single screen hides it completely. Bring it up once it has a window."""
+        for _ in range(150):
+            time.sleep(0.2)
+            if self.front():
+                return
+
+    def front(self):
+        """Put the scoreboard over other windows, without taking the keyboard. Returns whether it had a window."""
+        try:
+            windows = windows_of(self.process.pids())
+            for window in windows:
+                raise_window(window)
+            return bool(windows)
+        except (win32gui.error, pywintypes.error):
+            return False
 
     def in_front(self):
         return win32process.GetWindowThreadProcessId(win32gui.GetForegroundWindow())[1] in self.process.pids()
@@ -202,10 +220,16 @@ class Frame:
         style = win32gui.GetWindowLong(window, win32con.GWL_STYLE)
         win32gui.SetWindowLong(window, win32con.GWL_STYLE, style & ~(win32con.WS_CAPTION | win32con.WS_THICKFRAME | win32con.WS_SYSMENU | win32con.WS_MAXIMIZEBOX | win32con.WS_MINIMIZEBOX))
         win32gui.SetWindowPos(window, 0, *self.area, FLAGS | win32con.SWP_FRAMECHANGED | win32con.SWP_NOZORDER)
+        if self.scoreboard:
+            self.scoreboard.front()  # it may have been covered since it opened
         self.raise_(window)
 
     @staticmethod
     def raise_(window):
-        """Windows only lets a background program raise a window by making it always-on-top for a moment."""
-        for layer in (win32con.HWND_TOPMOST, win32con.HWND_NOTOPMOST):
-            win32gui.SetWindowPos(window, layer, 0, 0, 0, 0, FLAGS | win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)
+        raise_window(window)
+
+
+def raise_window(window):
+    """Windows only lets a background program raise a window by making it always-on-top for a moment."""
+    for layer in (win32con.HWND_TOPMOST, win32con.HWND_NOTOPMOST):
+        win32gui.SetWindowPos(window, layer, 0, 0, 0, 0, FLAGS | win32con.SWP_NOMOVE | win32con.SWP_NOSIZE)
