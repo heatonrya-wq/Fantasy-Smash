@@ -1,8 +1,9 @@
 # Command center
 
-A web page on Ryan's PC for running the emulator by hand. It is local on purpose, because it controls this PC. Friends use the deployed app.
+The Windows desktop app is the default for existing desktop and taskbar shortcuts when installed. See [the desktop guide](../desktop/README.md) for its controls, validation and limits. The legacy browser files remain here for rollback. Retiring the launcher does not stop any active workers.
 
-- **Open it:** double-click "Fantasy Smash Command Center" on the desktop, or its taskbar icon. `launch.pyw` starts the server if it is down or its code has changed, then opens <http://127.0.0.1:3190>. `install.ps1` makes the desktop icon again.
+## Legacy browser version
+
 - **League matches:** connect this PC to the live site once, with a code from Admin → Match PC. Then turn league matches on for match nights. Each match plays live at its scheduled time, at normal speed, and its result goes straight to the site. Choose a screen for the game and scoreboard, or "Nowhere" to play hidden. A practice match between two league teams uses their real settings and never counts. The PC can't go to sleep while this is on.
 - **YouTube stream:** tick "Stream to YouTube" before turning on league matches or playing a practice match. Friends in a league watch on the site's live page. For each match night, make a new unlisted stream in YouTube Studio with auto-start, auto-stop and embedding on, then paste its link. With league matches on, the stream starts by itself 10 minutes before the first match and ends after the wrap-up. Choose "Off screen" to keep the game off every screen; its sound still plays here.
 - **Quick match:** choose fighters, levels, items, stage, stocks and home team, then select **Start match**. The match opens in a window with sound, at normal speed. These are exhibition matches: they are not sent to the league.

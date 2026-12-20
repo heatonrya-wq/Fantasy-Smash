@@ -18,10 +18,11 @@ if sys.stderr is None:
 
 import win32api
 import win32event
-import win32gui
 import jobs
 import batch
 import nightly
+import library
+import overnight
 import play
 import stream
 from match_codes import ITEM_FREQUENCY, Match
@@ -72,25 +73,19 @@ def settings(fighters, stage, stocks, home, items, frequency):
 
 
 def accept_files(window, receive):
-    # Windows sends WM_DROPFILES to the outer Tk window.
-    window.update_idletasks()
-    hwnd = win32gui.GetParent(window.winfo_id())
-    shell = ctypes.windll.shell32
-    shell.DragAcceptFiles(ctypes.c_void_p(hwnd), True)
+    # Use Tk's event dispatch. Calling Tk from a Win32 window procedure can
+    # re-enter Tcl while it has released the Python interpreter lock.
+    from tkinterdnd2 import DND_FILES, COPY, REFUSE_DROP
 
-    def handle(target, message, wparam, lparam):
-        if message != 0x233:
-            return win32gui.CallWindowProc(previous, target, message, wparam, lparam)
-        drop = ctypes.c_void_p(wparam)
-        try:
-            path = ctypes.create_unicode_buffer(32768)
-            if shell.DragQueryFileW(drop, 0, path, len(path)):
-                window.after_idle(receive, path.value)
-        finally:
-            shell.DragFinish(drop)
-        return 0
-    previous = win32gui.SetWindowLong(hwnd, -4, handle)
-    window.drop_handler = handle
+    def dropped(event):
+        paths = window.tk.splitlist(event.data)
+        if len(paths) != 1:
+            return REFUSE_DROP
+        window.after_idle(receive, paths[0])
+        return COPY
+
+    window.drop_target_register(DND_FILES)
+    window.dnd_bind('<<Drop>>', dropped)
 
 
 class Center:
@@ -182,6 +177,11 @@ class Center:
         self.run = button(balance, 'Start', self.simulate)
         button(balance, 'Stop', self.stop_balance)
         self.count = label(balance, '', '#b6caf0')
+        views = row()
+        button(views, 'Recent matches', lambda: library.show(window, 'Recent matches'))
+        button(views, 'Results', lambda: library.show(window, 'Fighters'))
+        button(views, 'Nightly schedule', self.schedule)
+        self.memory = label(views, '', '#b6caf0')
         files = row()
         for name, path in [('Replays', jobs.FOLDER / 'matches'), ('Videos', stream.RECORDINGS),
                            ('Balance results', nightly.NIGHTS), ('Logs', jobs.FOLDER)]:
@@ -241,6 +241,16 @@ class Center:
             jobs.start_balance(self.until.get())
             self.run.config(state='disabled')
 
+    def schedule(self):
+        enabled = overnight.schedule()
+        if not enabled and not self.ready:
+            raise ValueError('Verify an ISO before scheduling games.')
+        question = ('Turn off nightly balance games?' if enabled else
+                    'Play hidden balance games every night from midnight to 8 AM? Windows can wake this PC while you are signed in.')
+        if messagebox.askyesno('Nightly balance games', question):
+            overnight.schedule(not enabled)
+            messagebox.showinfo('Nightly balance games', 'Schedule off.' if enabled else 'Schedule on.')
+
     def stop_balance(self):
         current = jobs.balance()
         if current:
@@ -260,7 +270,9 @@ class Center:
             info = jobs.balance_status()
             self.play.config(state='normal' if self.ready and not playing else 'disabled')
             self.run.config(state='normal' if self.ready and not playing and not info['running'] else 'disabled')
-            self.count.config(text=('Running   /   ' if info['running'] else '') + f"{info['total']} games")
+            self.memory.config(text=f'{nightly.free_memory_mb():,} MB free')
+            progress = f"{info['thisRun']} this run to {info['until']} / " if info['running'] else ''
+            self.count.config(text=progress + f"{info['total']} games")
             title = game.get('error') or game.get('state', 'No match yet').capitalize()
             if game.get('state') == 'finished':
                 title = {0:'Red won', 1:'Blue won'}.get(game.get('winner'), 'No winner')
@@ -276,7 +288,8 @@ def main():
     if win32api.GetLastError() == 183 and not check:
         return
     ctypes.windll.user32.SetProcessDPIAware()
-    window = tk.Tk()
+    from tkinterdnd2 import Tk
+    window = Tk()
     window.withdraw()
     center = Center(window, check)
     if check:

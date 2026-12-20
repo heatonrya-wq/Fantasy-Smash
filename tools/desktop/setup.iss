@@ -1,7 +1,7 @@
 [Setup]
 AppId=FantasySmashLocal
 AppName=Fantasy Smash Local
-AppVersion=0.1.0
+AppVersion=0.2.0
 DefaultDirName={localappdata}\Programs\Fantasy Smash Local
 DisableDirPage=yes
 PrivilegesRequired=lowest
@@ -32,3 +32,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\FantasySmash.exe"; Description: "Open Fantasy Smash Local"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Fantasy Smash Local nightly games"" /F"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveLocalNightly"
