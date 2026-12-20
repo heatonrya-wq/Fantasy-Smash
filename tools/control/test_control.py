@@ -7,6 +7,7 @@ import json
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from unittest import mock
 
 import connection
@@ -84,6 +85,15 @@ class Connection(unittest.TestCase):
 
 
 class Layout(unittest.TestCase):
+    def test_the_scoreboard_comes_up_over_other_windows(self):
+        board = screen.Scoreboard.__new__(screen.Scoreboard)
+        board.process = unittest.mock.Mock(pids=lambda: [7])
+        with unittest.mock.patch.object(screen, 'windows_of', return_value=[11, 12]), unittest.mock.patch.object(screen, 'raise_window') as raised:
+            self.assertTrue(board.front())
+        self.assertEqual([c.args[0] for c in raised.call_args_list], [11, 12])
+        with unittest.mock.patch.object(screen, 'windows_of', return_value=[]):
+            self.assertFalse(board.front())  # not open yet: try again
+
     def test_the_game_fills_the_left_of_the_screen(self):
         self.assertEqual(screen.game_area({'left': 2560, 'top': -10, 'width': 1920, 'height': 1080}), (2560, -10, 1440, 1080))
 
