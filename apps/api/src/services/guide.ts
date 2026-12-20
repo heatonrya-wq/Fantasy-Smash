@@ -31,12 +31,12 @@ const n = (count: number, word: string) => `${count} ${word}${count === 1 ? '' :
 const pts = (x: number) => x.toFixed(1);
 const ORDER = ['phase', 'draft', 'pick', 'drafted', 'votes_open', 'vote', 'lock', 'game', 'match', 'trade', 'claim', 'cpu_trade', 'item', 'swap', 'week', 'matchup', 'champion'];
 
-/** How one vote came out. The options are in the order that settles ties. */
+/** How one vote came out. */
 export function outcome(type: string, result: any, options: Array<{ id: string; label: string }>) {
   if (!result?.optionId) return { won: null, text: 'nobody voted', why: ({ stage_ban: 'With no votes, no stage is banned.', stage_protect: 'With no votes, no stage is protected.', item_frequency: 'With no votes, items appear as often as the season’s rules say.', blind_swap_entry: 'With no votes, both fighters stay put.', rival: 'With no votes, the team names no rival.' } as Record<string, string>)[type] ?? 'With no votes, the proposal fails.' };
   const score = options.map(o => ({ ...o, votes: Number(result.totals[o.id] ?? 0) })).sort((a, b) => b.votes - a.votes), top = result.totals[result.optionId], level = score.filter(o => o.votes === top).length;
   const text = `${result.label} won with ${n(top, 'share')} of ${result.votes}`;
-  return { won: result.label as string, text, why: level > 1 ? `${level} choices tied on ${n(top, 'share')}, so the one listed first wins.` : `The most shares win. ${score.filter(o => o.votes).map(o => `${o.label}: ${o.votes}`).join(', ')}.` };
+  return { won: result.label as string, text, why: level > 1 ? `${level} choices tied on ${n(top, 'share')}, so one was picked at random.` : `The most shares win. ${score.filter(o => o.votes).map(o => `${o.label}: ${o.votes}`).join(', ')}.` };
 }
 
 /** Turns what changed since `before` into entries. */

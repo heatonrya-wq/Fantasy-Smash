@@ -34,7 +34,7 @@ export default async function ItemVotes({ params }: { params: Promise<{ id: stri
         <p>{free.map(i => i.name).join(' · ') || 'No unclaimed items'}</p></div>
     </div>
     <p>Each exchange takes effect next week. Both teams must approve a trade. For waiver swaps, the lowest-ranked team picks first and the outgoing item returns to waivers.</p>
-    <p className="muted">Ties keep the current item. Approved trades settle before waivers. Each item can move once per week.</p>
+    <p className="muted">A tied vote is settled at random. Approved trades settle before waivers. Each item can move once per week.</p>
     {board.closes ? <div className="notice">
       <b>Voting closes {etDay(board.closes)} at {etTime(board.closes)}</b>
       <p>{board.shares ? `Your voting weight is ${board.shares}. You can change your vote until close.` : 'You held no shares in this team when voting opened.'}</p>

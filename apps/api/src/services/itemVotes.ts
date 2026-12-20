@@ -59,7 +59,6 @@ export async function proposeItems(db: Db, team: string, user: string, give: str
       source: outgoing.ownership, target: incoming.ownership };
     const q = await one(db, `insert into vote_questions (window_id,type,prompt,params)
       values ($1,'item_roster',$2,$3) returning id`, [window, prompt, params]);
-    // The existing tally breaks ties in favor of the first option.
     await db.query(`insert into vote_options (question_id,label,value,position) values
       ($1,'Reject','{"approve":false}',0),($1,'Approve','{"approve":true}',1)`, [q.id]);
     return q.id;

@@ -2,17 +2,27 @@
 
 export interface Ballot { optionId: string; weight: number }
 
-/** Weighted tally. Ties break by the option order given (first listed wins), so results are deterministic. */
+/** Weighted tally. `winner` is null while there are no votes or the lead is tied: `pickWinners` settles ties once, when voting closes. */
 export function tally(options: string[], ballots: Ballot[]) {
   const totals = new Map(options.map(o => [o, 0]));
   for (const b of ballots) {
     if (!totals.has(b.optionId)) throw new Error(`ballot for unknown option ${b.optionId}`);
     totals.set(b.optionId, totals.get(b.optionId)! + b.weight);
   }
-  let winner = options[0];
-  for (const o of options) if (totals.get(o)! > totals.get(winner)!) winner = o;
-  const votes = [...totals.values()].reduce((a, b) => a + b, 0);
-  return { winner: votes > 0 ? winner : null, totals: Object.fromEntries(totals), votes };
+  const votes = [...totals.values()].reduce((a, b) => a + b, 0), top = Math.max(...totals.values());
+  const ahead = votes > 0 ? options.filter(o => totals.get(o) === top) : [];
+  return { winner: ahead.length === 1 ? ahead[0]! : null, totals: Object.fromEntries(totals), votes };
+}
+
+/** The `count` options with the most votes. Tied options are picked at random, and `tied` says whether that decided anything. */
+export function pickWinners(totals: Record<string, number>, count = 1, rand: () => number = Math.random) {
+  const order = Object.keys(totals).filter(o => totals[o]! > 0);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  order.sort((a, b) => totals[b]! - totals[a]!); // a stable sort keeps the shuffled order between equals
+  return { winners: order.slice(0, count), tied: order.length > count && totals[order[count]!] === totals[order[count - 1]!] };
 }
 
 export interface SwapEntry { teamId: string; fighterId: string }

@@ -17,7 +17,7 @@ export type VotingWindow = {
 export type Decision = {
   id: string; team_name: string; season_name: string; prompt: string; closes_at: string;
   tally: { label: string; votes: number; won: boolean }[];
-  choice: string | null; winner: string | null; outcome: string | null; votes: number;
+  choice: string | null; winner: string | null; outcome: string | null; votes: number; tied: boolean;
 };
 type Cast = (question: string, option: string) => Promise<string | null>;
 const names: Record<string, string> = {
@@ -120,7 +120,7 @@ export function Inbox({ windows, history, cast, propose }: { windows: VotingWind
       <article className="card" key={h.id}>
         <small className="label">{h.season_name} · {h.team_name}</small>
         <p><b>{h.prompt}</b></p>
-        <p>Selected <strong>{h.tally.filter(o => o.won).map(o => o.label).join(', ') || h.winner || 'No votes'}</strong>{h.outcome && ` · ${h.outcome}`}</p>
+        <p>Selected <strong>{h.tally.filter(o => o.won).map(o => o.label).join(', ') || h.winner || 'No votes'}</strong>{h.tied && ' · tied, so picked at random'}{h.outcome && ` · ${h.outcome}`}</p>
         <p className="muted">Your vote · {h.choice ?? 'Abstained'}</p>
         <Tally rows={h.tally} />
         <small>{deadline(h.closes_at)}</small>

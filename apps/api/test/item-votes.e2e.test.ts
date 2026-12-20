@@ -70,7 +70,7 @@ test('shareholders exchange items in weekly windows and preserve history', async
     await vote(a,'alice',conflict.questionId);
     now = week.ends_at;
     await request(path(a),'alice',{give:x,get:free},409);
-    for (const win of ws) await closeWindow(pool,win.id);
+    for (const win of ws) await closeWindow(pool,win.id,()=>0.999); // the tie goes to Reject
     await tx(pool,client=>applyWeekly(client,s.id,1));
     const roster = async (week: number) => many(pool,`select item_id, cpu_team_id from item_ownerships
       where season_id=$1 and from_week <= $2 and (to_week is null or to_week >= $2)`,[s.id,week]);

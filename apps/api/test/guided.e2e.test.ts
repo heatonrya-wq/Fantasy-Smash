@@ -24,7 +24,7 @@ const MATCH_VOTES = ['stage_protect', 'stage_ban', 'item_frequency']; // every c
 
 /** The numbers of a guided season, worked out again without the app's own functions. */
 function auditor(pool: any, season: string) {
-  const open = new Map<string, Map<string, number>>(), counted = new Set<string>(), seen = { tie: 0, none: 0, yes: 0, no: 0, types: new Set<string>(), by: {} as Record<string, { pass: number; fail: number; tie: number }>, vetoed: 0, traded: 0, swaps: 0, cpuTrades: 0, items: 0, claims: 0, matches: 0, weeks: 0, changed: 0 };
+  const open = new Map<string, Map<string, number>>(), counted = new Set<string>(), seen = { tie: 0, none: 0, yes: 0, no: 0, types: new Set<string>(), by: {} as Record<string, { pass: number; fail: number; tie: number }>, vetoed: 0, traded: 0, swaps: 0, drawn: { first: 0, other: 0 }, cpuTrades: 0, items: 0, claims: 0, matches: 0, weeks: 0, changed: 0 };
   const steered = async () => (await one(pool, 'select test_run from seasons where id = $1', [season])).test_run;
   return { seen, check: async () => {
     const run = await steered();
@@ -45,10 +45,12 @@ function auditor(pool: any, season: string) {
         if (!run.votes[q.id] && !run.shares[w.id]) for (const b of ballots) assert.equal(b.weight, open.get(w.id)!.get(b.user_id), 'a ballot weighs what the owner holds');
         const sums = options.map(o => ballots.filter(b => b.option_id === o.id).reduce((a, b) => a + b.weight, 0)), top = Math.max(...sums);
         if (!ballots.length) { assert.ok(!q.result.value, 'no votes, no result'); seen.none++; continue; }
-        assert.equal(q.result.optionId, options[sums.indexOf(top)]!.id, 'the most shares win, and the first option wins a tie');
+        const at = options.findIndex(o => o.id === q.result.optionId);
+        assert.equal(sums[at], top, 'the most shares win');
         seen.types.add(q.type);
         const tied = sums.filter(s => s === top).length > 1;
-        if (tied) seen.tie++;
+        assert.equal(!!q.result.tied, tied);
+        if (tied) { seen.tie++; seen.drawn[at === sums.indexOf(top) ? 'first' : 'other']++; }
         // Yes-or-no votes and "stay put" or "no rival" list the choice that changes nothing first.
         (seen.by[q.type] ??= { pass: 0, fail: 0, tie: 0 })[tied ? 'tie' : sums[0] === top && !MATCH_VOTES.includes(q.type) ? 'fail' : 'pass']++;
         if (['cpu_trade_approve', 'item_roster'].includes(q.type)) q.result.value.approve ? seen.yes++ : seen.no++;
@@ -223,7 +225,11 @@ test('a whole guided season with three leagues adds up at every step', { timeout
       const trade = await one(pool, 'select * from cpu_trades where approval_a_question_id = $1 or approval_b_question_id = $1', [prompts[0].id]);
       for (const qid of [trade.approval_a_question_id, trade.approval_b_question_id]) { const q = prompts.find((p: Row) => p.id === qid); await steer(how !== 'tie' ? { questionId: qid, totals: { [q.options[how === 'yes' ? 1 : 0].id]: 9 } } : { questionId: qid, result: 'tie' }); }
       await until(async () => (await one(pool, 'select status from cpu_trades where id = $1', [trade.id])).status !== 'proposed', each);
-      if (how !== 'yes') assert.equal((await one(pool, 'select status from cpu_trades where id = $1', [trade.id])).status, 'rejected', 'no, or a tie, means no');
+      if (how === 'tie') {
+        const [a, b] = await Promise.all([trade.approval_a_question_id, trade.approval_b_question_id].map(x => one(pool, 'select result from vote_questions where id = $1', [x])));
+        if (!a.result.value.approve || !b.result.value.approve) assert.equal((await one(pool, 'select status from cpu_trades where id = $1', [trade.id])).status, 'rejected', 'both teams must approve');
+      }
+      if (how === 'no') assert.equal((await one(pool, 'select status from cpu_trades where id = $1', [trade.id])).status, 'rejected', 'no means no');
     }
     // Nobody votes on a match, and a league stops a trade.
     let g = await until(x => x.votes.some((v: Row) => v.setId), each);
@@ -246,6 +252,7 @@ test('a whole guided season with three leagues adds up at every step', { timeout
     for (const e of said) assert.ok(!/undefined|null|NaN|\[object/.test(`${e.text} ${e.why ?? ''}`), e.text);
     assert.ok(A.seen.tie && A.seen.none && A.seen.yes && A.seen.no && A.seen.vetoed && A.seen.cpuTrades && A.seen.swaps && A.seen.types.size === 7, JSON.stringify({ ...A.seen, types: [...A.seen.types] }));
     for (const [type, n] of Object.entries(A.seen.by)) assert.ok(n.pass && n.tie && (n.fail || MATCH_VOTES.includes(type)), `${type}: ${JSON.stringify(n)}`);
+    assert.ok(A.seen.drawn.first && A.seen.drawn.other, 'ties go either way');
     assert.equal(await real(), was, 'the real season is untouched');
     console.log('kinds seen', JSON.stringify({ ...A.seen, types: [...A.seen.types], lines: said.length }));
     if (process.env.STORY) for (const e of said) console.log(`${new Date(e.at).toISOString().slice(0, 16)} [${e.kind}] ${e.text} — ${e.why ?? ''}`);

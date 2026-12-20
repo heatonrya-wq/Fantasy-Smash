@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { gamePoints, setPoints, type StatLine } from '../src/domain/scoring.js';
 import { leagueDefaults, snakeOrder, roundRobin, fantasyPlayoffPlan, rankFantasy } from '../src/domain/leagueRules.js';
 import { standings, playoffSeeds, overallSeedOrder, earlyClinches, chemistry, playoffHomeIsHigherSeed } from '../src/domain/cpuLeague.js';
-import { tally, blindSwap, processWaivers, tradeVetoed, predictionPayout } from '../src/domain/voting.js';
+import { pickWinners, tally, blindSwap, processWaivers, tradeVetoed, predictionPayout } from '../src/domain/voting.js';
 
 const base: StatLine = {
   kos: 0, ko_assists: 0, stocks_lost: 0, sds: 0, team_kills: 0, stocks_remaining: 0, damage_dealt: 0,
@@ -122,9 +122,19 @@ test('chemistry follows the spec', () => {
   assert.equal(chemistry(12, true, 6).state, 'full');
 });
 
-test('weighted tally with deterministic ties', () => {
+test('weighted tally, with ties settled at random', () => {
   const t = tally(['a', 'b', 'c'], [{ optionId: 'b', weight: 2 }, { optionId: 'c', weight: 2 }, { optionId: 'a', weight: 1 }]);
-  assert.equal(t.winner, 'b');
+  assert.equal(t.winner, null, 'a tie has no winner until voting closes');
+  assert.equal(tally(['a', 'b'], [{ optionId: 'b', weight: 1 }]).winner, 'b');
+  const won = { a: 0, b: 0, c: 0 } as Record<string, number>;
+  for (let i = 0; i < 4000; i++) { const p = pickWinners(t.totals); assert.ok(p.tied && p.winners.length === 1); won[p.winners[0]!]!++; }
+  assert.equal(won.a, 0, 'only tied options can win');
+  assert.ok(Math.abs(won.b! - 2000) < 200, `about even: ${won.b}`); // over 6 standard deviations
+  assert.deepEqual(pickWinners({ a: 3, b: 2, c: 2, d: 0 }, 1), { winners: ['a'], tied: false });
+  const two = pickWinners({ a: 3, b: 2, c: 2 }, 2);
+  assert.ok(two.tied && two.winners[0] === 'a' && two.winners.length === 2);
+  assert.equal(pickWinners({ a: 2, b: 2, c: 1 }, 2).tied, false, 'both tied options got in');
+  assert.deepEqual(pickWinners({ a: 0 }, 1), { winners: [], tied: false });
   assert.equal(t.votes, 5);
   assert.equal(tally(['a', 'b'], []).winner, null);
   assert.throws(() => tally(['a'], [{ optionId: 'z', weight: 1 }]));

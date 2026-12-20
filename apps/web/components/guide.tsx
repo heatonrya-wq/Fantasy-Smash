@@ -277,9 +277,9 @@ export const GUIDE: GuideSection[] = [
         ['Home team', 'Which home stage to protect', 'Nothing is protected'],
         ['Home team', 'How often items appear', r.itemFrequencyDefault[0]!.toUpperCase() + r.itemFrequencyDefault.slice(1).replace('_', ' ')],
       ]} />
-      <p>In a tie, the option listed first wins.</p>
+      <p>The option with the most shares wins. If options tie for the most, one of them is picked at random. That goes for every vote, including the weekly ones below.</p>
       <h3>Every week</h3>
-      <p>Open all week, Monday to Sunday, during the 12 regular-season weeks. Changes start the next week. If an approval is tied or nobody votes, nothing changes.</p>
+      <p>Open all week, Monday to Sunday, during the 12 regular-season weeks. Changes start the next week. If nobody votes, nothing changes.</p>
       <Table head={['Vote', 'How it works']} rows={[
         [<b>Team trade</b>, 'Any shareholder can suggest swapping one of their team’s fighters for one of another team’s. Both teams must approve it.'],
         [<b>Blind swap</b>, 'Each team may throw in one fighter. If at least two teams do, the fighters are shuffled between those teams. Nobody gets their own back, and nobody knows who they will get.'],

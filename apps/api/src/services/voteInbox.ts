@@ -41,7 +41,7 @@ export async function voteCount(db: Db, user: string, now: Date) {
 export async function pastVotes(db: Db, user: string, now: Date) {
   // Return this team's winning choice only. A blind swap's incoming fighter stays private.
   return many(db,`select q.id, q.prompt, w.team_name, w.season_name, w.closes_at, o.label choice,
-      q.result->>'label' winner, coalesce(q.result->>'outcome',trade.status) outcome, q.result->'votes' votes,
+      q.result->>'label' winner, coalesce(q.result->>'outcome',trade.status) outcome, q.result->'votes' votes, q.result ? 'tied' tied,
       (select json_agg(json_build_object('label',op.label,'votes',coalesce((q.result->'totals'->>op.id::text)::int,0),
         'won',op.id::text=q.result->>'optionId' or coalesce(q.result->'values','[]') @> jsonb_build_array(op.value))
         order by op.position) from vote_options op where op.question_id=q.id) as tally

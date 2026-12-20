@@ -3,7 +3,7 @@ import { resolveItems } from './itemVotes.js';
 // (stage bans/protects, item frequency, blind swaps, CPU trades, rivals).
 
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { blindSwap, tally } from '../domain/voting.js';
+import { blindSwap, pickWinners, tally } from '../domain/voting.js';
 
 import { setting } from './settings.js';
 
@@ -92,18 +92,17 @@ export async function liveTally(db: Db, questionId: string) {
   return { ...t, options: opts.map(o => ({ ...o, votes: t.totals[o.id] })) };
 }
 
-export async function closeWindow(db: Db, windowId: string) {
+export async function closeWindow(db: Db, windowId: string, rand = Math.random) {
   const w = await one(db, 'select * from vote_windows where id = $1 for update', [windowId]);
   if (w.status !== 'open') return w;
   const qs = await many(db, 'select * from vote_questions where window_id = $1', [windowId]);
   for (const q of qs) {
     const t = await liveTally(db, q.id);
     // No votes: questions with a "do nothing" first option fall back to it; others record no result.
-    const opt = t.winner ? await one(db, 'select * from vote_options where id = $1', [t.winner]) : null;
-    // Stage votes can pick several. The most votes win, and ties go to the one listed first.
-    const top = (await many(db, 'select id, value from vote_options where question_id = $1 order by position', [q.id])).filter(o => t.totals[o.id]! > 0)
-      .sort((x, y) => t.totals[y.id]! - t.totals[x.id]!).slice(0, q.params.count ?? 1).map(o => o.value);
-    await db.query('update vote_questions set result = $2 where id = $1', [q.id, opt ? { optionId: opt.id, label: opt.label, value: opt.value, ...(q.params.count > 1 ? { values: top } : {}), totals: t.totals, votes: t.votes } : { value: null, votes: 0 }]);
+    // Stage votes can pick several. The most votes win, and a tie is settled at random. The saved result is final.
+    const { winners, tied } = pickWinners(t.totals, q.params.count ?? 1, rand);
+    const options = await many(db, 'select * from vote_options where question_id = $1', [q.id]), top = winners.map(id => options.find(o => o.id === id)!), opt = top[0];
+    await db.query('update vote_questions set result = $2 where id = $1', [q.id, opt ? { optionId: opt.id, label: opt.label, value: opt.value, ...(q.params.count > 1 ? { values: top.map(o => o.value) } : {}), ...(tied ? { tied } : {}), totals: t.totals, votes: t.votes } : { value: null, votes: 0 }]);
   }
   await db.query(`update vote_windows set status = 'closed' where id = $1`, [windowId]);
   return one(db, 'select * from vote_windows where id = $1', [windowId]);

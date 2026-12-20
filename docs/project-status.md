@@ -643,4 +643,5 @@ Checked:
 - In a browser, on a throwaway copy: set-up, play, pause, all speeds, stopping at my pick and my votes, drafting, a 7-share vote that changed the blind swap, a forced tie, a match's winner, an offer to me, skipping to the week's end, skipping to the season's end and its champion, and a 375-pixel-wide phone screen.
 - The whole API suite (60 tests), 20 web tests, type checks and the production build pass. `apps/web/test/pages.test.ts` was not rerun, because only admin pages changed.
 - **Seen in the run:** votes often tie, because only a few owners hold shares in a team. A tie goes to the option listed first, which favors the first choice: 65 of 249 match votes tied in one six-week run, and "Low" items won 44 of 82 votes, 19 of them on ties.
+- **Ties are now random:** Ryan asked for that after the run, for every kind of vote. One tied choice is drawn when voting closes and saved with the result. My Votes and the guide say when it happened.
 
