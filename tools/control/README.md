@@ -2,7 +2,9 @@
 
 The Windows desktop app is the default for existing desktop and taskbar shortcuts when installed. See [the desktop guide](../desktop/README.md) for its controls, validation and limits. The legacy browser files remain here for rollback. Retiring the launcher does not stop any active workers.
 
-## Legacy browser version
+## League and broadcast controls
+
+The native panel reuses the local runner, replay recovery, OBS and display code below. The [desktop guide](../desktop/README.md) describes manual activation and priority. The browser server is retired as a launcher. The historical implementation notes below describe its files.
 
 - **League matches:** connect this PC to the live site once, with a code from Admin → Match PC. Then turn league matches on for match nights. Each match plays live at its scheduled time, at normal speed, and its result goes straight to the site. Choose a screen for the game and scoreboard, or "Nowhere" to play hidden. A practice match between two league teams uses their real settings and never counts. The PC can't go to sleep while this is on.
 - **YouTube stream:** tick "Stream to YouTube" before turning on league matches or playing a practice match. Friends in a league watch on the site's live page. For each match night, make a new unlisted stream in YouTube Studio with auto-start, auto-stop and embedding on, then paste its link. With league matches on, the stream starts by itself 10 minutes before the first match and ends after the wrap-up. Choose "Off screen" to keep the game off every screen; its sound still plays here.

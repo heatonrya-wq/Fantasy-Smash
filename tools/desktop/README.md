@@ -6,7 +6,15 @@ Choose or drop your own unmodified Melee NTSC 1.02 ISO. Keep the file in place. 
 
 Choose two fighters per side, levels, items, home advantage, stocks and stage. Play match opens a game window. Save video needs 5 GB free and records through a private OBS copy. Replays and recordings have separate folder buttons. Balance runs hidden games until the local time shown. Enter a 24-hour time such as 08:00. A manual game pauses balance games, which resume afterwards. Stop games explicitly before quitting or uninstalling, as the workers can outlive the window.
 
-This edition operates locally only. No browser, website credentials, hosted matches, remote PC management, wagering, shared broadcast or online failover. The emulator lock applies within the Windows session. No automatic updater.
+## League matches in 0.3.0
+
+On the website go to Admin → Match PC. Name each computer separately, generate its code and paste into League matches → Pair PC in the desktop app. A code is a private credential. The PC saves it encrypted for the current Windows account. Set priorities in Admin. Lower numbers win, with ties resolved by PC name.
+
+Opening the app never enables league matches. On each participating PC choose a display or hidden mode and click Enable league matches. The panel shows Active or Standby. Only the active session runs scheduled sets and their broadcast. An active set finishes before handing over for a priority change. When a PC stops renewing its session the server can transfer the queue after 60 seconds. Previously accepted games stay recorded. Standby does not start an emulator. The standalone quick match and local balance tools work independently. Stop after match ends a set cleanly. Stop now can interrupt a game. Fully closing the app stops the league session. Closing the league panel alone leaves it running.
+
+The same panel has team practice and test season rehearsals with Next segment. Rehearsals require a second explicit checkbox to stream. Practice needs a free public scoreboard. For TV and overlays the app uses Windows Edge in app mode. Hidden matches have no picture. Off screen requires streaming or recording. For broadcasts save the same event link and channel key on each participating PC. Private OBS captures the game, scoreboard, overlays, music folder and highlights. Keys are never included in the installer. Music folder opens the three generated tracks. Replace them with your own files if desired. See the [command center reference](../control/README.md) for media and recording details.
+
+The emulator lock applies within the Windows session. No automatic updater.
 
 Recent matches lists up to 100 local games. Results has sortable fighter, item, level, level pair, level lead, home boost, settings, stage, partner and fighter-by-stage tables. The Nightly schedule button controls a separate Windows task for midnight to 8 AM. It requires a verified image, runs while signed in, and can wake a sleeping computer. Opening at sign-in is a separate setting and remains off by default.
 
@@ -34,3 +42,14 @@ Two native crashes were recorded after ISO drops in 0.1.0. Replaced raw Win32 wi
 The installer is in .runner-local/releases/local-0.2.0/FantasySmashSetup.exe. Its SHA-256 is B27A0C1B33AC42D17CD50FC7520AD8D00EDA2285425E342BD4E1D228289632DD.
 
 The local upgrade was verified at version 0.2.0. Four desktop unit tests passed. The hidden installed TkDND test accepted the full verified ISO path and rejected an invalid path. Recent matches and all ten balance categories loaded from migrated local data. Both shortcut paths resolve to the installed EXE. The prior midnight task is disabled and the desktop task was verified enabled for midnight. No overnight run was started. Explorer drag gestures, visible match layout, video capture and a second machine remain unverified. The old browser launcher has been retired. Its previously running server was idle and remained running after an execution policy blocked the shutdown request.
+
+## Version 0.3.0 on December 20, 2026
+
+The native League matches panel calls the control functions directly without a browser or listening server. Session owns the running league worker through a Windows job. Its heartbeat runs separately from game setup, recording and replay upload. The desktop stops an isolated worker if lease renewals fail, before the 60-second site timeout. It releases when yielding, and requires a new manual activation after app exit.
+
+Run test_matchnight.py with the runner environment for election and stop behavior. check_worker.py takes a disposable copy of the app and an ISO path. It refuses an existing pairing or league state, pairs with an isolated loopback mock, starts a hidden idle worker, checks the session header, then verifies shutdown and release. It plays no match. Never run it against a user installation.
+
+The 29 command center, four desktop and three session tests passed. The packaged window check included the league panel. The disposable worker passed with the verified ISO and a local mock site. No external YouTube broadcast, real scheduled match or physical second-PC handoff was attempted. Full screen placement, stream capture and a real two-PC drill remain unverified.
+
+The unsigned Windows installer is .runner-local/releases/local-0.3.0/FantasySmashSetup.exe (429,471,665 bytes). SHA-256 3C36BC92D528B62B9804551B778CDC6F1984333A39B252EF7138C25BD0997614. No game image, pairing, saved stream credentials, history or replay was present in the payload.
+The 0.3.0 upgrade was installed locally. The installed window check exited 0, the ISO verified, league mode was off and the live site accepted the existing Windows-protected pairing for a read-only check. A separate disposable copy completed a hidden local match and verified its replay.

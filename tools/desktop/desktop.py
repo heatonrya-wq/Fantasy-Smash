@@ -1,4 +1,4 @@
-"""Local-only Windows command center. No listener, browser, site login or league worker."""
+"""Native Windows command center with explicit, session-only league enablement."""
 import ctypes
 import datetime
 import os
@@ -23,6 +23,7 @@ import batch
 import nightly
 import library
 import overnight
+import matchnight
 import play
 import stream
 from match_codes import ITEM_FREQUENCY, Match
@@ -140,6 +141,8 @@ class Center:
         header = row()
         label(header, 'FANTASY SMASH', GOLD, 18)
         label(header, 'LOCAL COMMAND CENTER', '#a4bae4')
+        self.league = matchnight.Panel(self)
+        button(header, 'League matches', self.league.show, True)
         self.auto = toggle(header, 'Open at sign-in', startup(), lambda: self.guard(lambda: set_startup(self.auto.get())))
         disc = row()
         button(disc, 'Choose ISO', lambda: self.choose(filedialog.askopenfilename(filetypes=[('Melee disc', '*.iso')])))
@@ -222,7 +225,7 @@ class Center:
         self.stage.current(random.randrange(len(self.stages)))
 
     def start(self):
-        if not self.ready or jobs.is_watching():
+        if not self.ready or jobs.is_watching() or jobs.league_on():
             return
         match = settings([(f.current(), l.current()+1) for f,l in self.fighters],
                          self.stages[self.stage.current()], self.stocks.current()+1, self.home.current(),
@@ -236,7 +239,7 @@ class Center:
             jobs.stop_watch()
 
     def simulate(self):
-        if self.ready and not jobs.is_watching() and not jobs.balance():
+        if self.ready and not jobs.is_watching() and not jobs.league_on() and not jobs.balance():
             datetime.time.fromisoformat(self.until.get())
             jobs.start_balance(self.until.get())
             self.run.config(state='disabled')
@@ -266,7 +269,7 @@ class Center:
             self.disc.config(text=f'Verified   /   {path.name[:56]}' if path else error[:75])
         try:
             game = jobs.watching() or {}
-            playing = jobs.is_watching()
+            playing = jobs.is_watching() or jobs.league_on()
             info = jobs.balance_status()
             self.play.config(state='normal' if self.ready and not playing else 'disabled')
             self.run.config(state='normal' if self.ready and not playing and not info['running'] else 'disabled')
@@ -277,12 +280,15 @@ class Center:
             if game.get('state') == 'finished':
                 title = {0:'Red won', 1:'Blue won'}.get(game.get('winner'), 'No winner')
                 title += '   /   Check replay settings' if game.get('wrong') else '   /   Replay verified'
+            if self.league.enabled() or jobs.league_on():
+                title = 'League matches  /  ' + self.league.status.get()
             self.status.config(text=(title + '  ' + game.get('video',''))[:92])
         finally:
             self.window.after(1200, self.refresh)
 
 
 def main():
+    os.environ['FS_DESKTOP'] = '1'
     check = '--check' in sys.argv
     lock = win32event.CreateMutex(None, False, APP)
     if win32api.GetLastError() == 183 and not check:
@@ -293,6 +299,9 @@ def main():
     window.withdraw()
     center = Center(window, check)
     if check:
+        import league
+        center.league.show()
+        center.league.win.withdraw()
         for file in (stream.PROGRAM, stream.GUARD, ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe'):
             if not file.is_file():
                 raise FileNotFoundError(file)

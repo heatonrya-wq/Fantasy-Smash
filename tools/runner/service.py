@@ -36,7 +36,8 @@ class Api:
 
     def post(self, path, body=None, raw=None, headers=None, timeout=120):
         request = urllib.request.Request(self.url + path, method='POST', data=raw if raw is not None else json.dumps(body or {}).encode(), headers={
-            'authorization': f'Bearer {self.token}', 'content-type': 'application/json' if raw is None else 'application/octet-stream', **(headers or {})})
+            'authorization': f'Bearer {self.token}',
+            **({'x-match-session': os.environ['FS_MATCH_SESSION']} if os.environ.get('FS_MATCH_SESSION') else {}), 'content-type': 'application/json' if raw is None else 'application/octet-stream', **(headers or {})})
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.loads(response.read())

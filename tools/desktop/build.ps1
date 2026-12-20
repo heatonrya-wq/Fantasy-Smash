@@ -34,13 +34,17 @@ if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
     & "$Assets\.runner-venv\Scripts\python.exe" -m pip install --no-compile --only-binary=:all: --no-deps --target "$runtime\Lib\site-packages" tkinterdnd2==0.4.3
     if($LASTEXITCODE){throw 'Tk file drop dependency failed'}
 }
-foreach($file in 'jobs.py','reports.py','play.py','screen.py','stream.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
-foreach($file in 'adapter','background','batch','match','match_codes','melee_adapter','nightly','smoke'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
+foreach($file in 'jobs.py','common.py','make_music.py','connection.py','server.py','highlights.py','league.py','rehearsal.py','reports.py','play.py','screen.py','stream.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
+foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','smoke'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
 foreach($file in 'live-stats','extract-stats','verify-replay'){
     & "$repo\node_modules\.bin\esbuild.cmd" "$repo\tools\runner\$file.ts" --bundle --platform=node --target=node20 "--outfile=$payload\tools\runner\$file.cjs" --legal-comments=external
     if($LASTEXITCODE){throw "Bundling failed for $file"}
 }
-Copy-Item "$PSScriptRoot\desktop.py","$PSScriptRoot\library.py","$PSScriptRoot\overnight.py" "$payload\tools\desktop"
+Copy-Item "$PSScriptRoot\desktop.py","$PSScriptRoot\matchnight.py","$PSScriptRoot\library.py","$PSScriptRoot\overnight.py" "$payload\tools\desktop"
+if (!(Test-Path "$payload\.runner-local\control\music")) {
+    & "$runtime\python.exe" -E -s -B "$payload\tools\control\make_music.py"
+    if ($LASTEXITCODE) {throw 'Music generation failed'}
+}
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 "/win32icon:$repo\tools\control\icon.ico" "/out:$payload\FantasySmash.exe" "$PSScriptRoot\Launcher.cs"
 if($LASTEXITCODE){throw 'Launcher compilation failed'}
 & "$runtime\python.exe" -E -s -B "$payload\tools\desktop\desktop.py" --check

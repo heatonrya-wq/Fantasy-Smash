@@ -44,7 +44,7 @@ def stay_awake(screen_too):
 def emulator(screen, scoreboard, broadcast=None):
     """On a screen the game has a window and sound. Hidden, it can't draw at all: it freezes on a desktop nobody can see."""
     shown = {'window': True, 'frame': Frame(screen, scoreboard, *((broadcast.show_game, broadcast.stream.attach) if broadcast else ()))} if screen else {'graphics': False}
-    return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', next(ROOT.glob('*v1.02).iso')), worker=2, live=True, **shown)
+    return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', Path(os.environ['FS_LOCAL_DISC']) if 'FS_LOCAL_DISC' in os.environ else next(ROOT.glob('*v1.02).iso')), worker=2, live=True, **shown)
 
 
 def show_popups(link, screen):

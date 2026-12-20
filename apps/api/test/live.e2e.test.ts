@@ -117,10 +117,15 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     // A league match does count. Dropping practice doesn't touch it.
     now = new Date(first.scheduled_at.getTime() - 60_000);
     await call('/admin/tick', admin);
-    const job = await call('/runner/jobs/claim', a!);
+    // Once an admin pairs a PC, the scheduled queue requires its explicit session.
+    assert.equal((await call('/runner/jobs/claim', a!)).kind, 'idle');
+    const session = 'afa943aa-3531-47fd-b25a-35cedecf1042';
+    const active = {...fresh!, 'x-match-session':session};
+    assert.equal((await call('/runner/lease',active,{session})).role,'active');
+    const job = await call('/runner/jobs/claim', active);
     assert.deepEqual([job.set.id, job.set.scheduledAt], [first.id, first.scheduled_at.toISOString()]);
-    assert.equal((await call('/runner/practice/drop', a!)).dropped, 0);
-    await finish(a, job);
+    assert.equal((await call('/runner/practice/drop', active)).dropped, 0);
+    await finish(active, job);
     assert.equal((await one(db.pool, 'select count(*)::int n from fighter_set_points')).n, 4);
     const standings = JSON.parse((await app.inject({ method: 'GET', url: `/v1/seasons/${season.id}/standings` })).body);
     assert.equal(standings.reduce((n: number, t: any) => n + t.wins, 0), 1);

@@ -64,7 +64,18 @@ def stop(job):
         time.sleep(0.1)
 
 
+# The native app owns its league worker and all its descendants. Closing the
+# app closes this job even after a crash, so a session never resumes at login.
+league_process = None
+
+
 def start(script, *arguments):
+    global league_process
+    if script.name == 'league.py' and os.environ.get('FS_DESKTOP'):
+        from background import BackgroundProcess
+        league_process = BackgroundProcess([Path(sys.executable).with_name('pythonw.exe'), '-B', '-s', '-E', script],
+                                           window=True, folder=ROOT)
+        return
     subprocess.Popen([Path(sys.executable).with_name('pythonw.exe'), script, *arguments], cwd=ROOT, close_fds=True,
                      creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
 
@@ -167,7 +178,10 @@ def stop_league(now):
     if not now:
         return STOP_AFTER.touch()
     job = read_json(LEAGUE)
-    if alive(job):
+    if league_process and league_process.poll() is None:
+        league_process.kill_all()
+        league_process.wait()
+    elif alive(job):
         stop(job)
     job.update(state='off', since=time.time())
     write_json(LEAGUE, job)

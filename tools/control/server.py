@@ -22,7 +22,7 @@ from match_codes import ITEM_FREQUENCY, Match
 from screen import screens
 
 VERSION = code_version()
-PAGE = (HERE / 'index.html').read_bytes()  # read once, so refreshing never shows a newer page than this program can fill
+PAGE = (HERE / 'index.html').read_bytes() if (HERE / 'index.html').is_file() else b''  # read once, so refreshing never shows a newer page than this program can fill
 HOSTS = {f'127.0.0.1:{PORT}', f'localhost:{PORT}'}
 HOME_BOOST = 0.1875  # keep in step with homeHandicap in apps/api/src/services/season.ts
 changing = threading.Lock()  # one start or stop at a time
