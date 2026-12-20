@@ -45,6 +45,7 @@ th{color:var(--dim);font-size:13px}th button{padding:4px 0;background:none;borde
 .bar{position:relative;width:260px;height:14px;background:linear-gradient(90deg,transparent calc(50% - 1px),#6479a3 0 calc(50% + 1px),transparent 0)}
 .bar i{position:absolute;top:5px;height:4px;background:#5d74a8}.bar b{position:absolute;top:1px;width:4px;height:12px;margin-left:-2px;background:#fff}
 .clear .bar i{background:var(--gold)}
+.sure{color:var(--gold)}
 .kinds{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.kinds [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}.kinds button:hover{color:#0c0c13}
 [hidden]{display:none!important}
 a{color:var(--gold)}ol{margin:0 0 16px;padding-left:22px}li{margin:4px 0}.actions select{width:auto;max-width:280px}.actions label span{margin-bottom:3px}.actions .go{align-self:end}
@@ -316,10 +317,10 @@ function showStats() {
   if (!stats) return;
   $$('#kinds button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === kind));
   const b = stats.boost, rows = stats[kind];
-  $('#results-text').textContent = `From ${stats.games.toLocaleString()} games. ` + (kind === 'stages' ? 'How matches play out on each stage.' : 'Points added to the chance of winning an even match. The line is the likely range, and gold means the difference is probably real, not luck.')
+  $('#results-text').textContent = `From ${stats.games.toLocaleString()} games. ` + (kind === 'stages' ? 'How matches play out on each stage.' : 'Win chance is the points added to a 50% chance of winning. The line is its likely range. ' + (kind in FANTASY_TEXT ? `Fantasy is ${FANTASY_TEXT[kind]}. ` : '') + 'Gold means the difference is probably real, not luck.')
     + (b ? ` Home team with its boost wins ${(100 * b.favored_win_rate).toFixed(0)}%, give or take ${(100 * b.margin).toFixed(0)} (target 58%).` : '');
   if (!rows.length) return $('#table').replaceChildren(make('p', `No pair has ${stats.minPairGames} games yet. This fills in over the coming nights.`, 'dim'));
-  const columns = COLUMNS[kind === 'stages' ? 'stages' : 'effects'], sort = sorts[kind] ??= { by: kind === 'stages' ? 'games' : 'points', down: true };
+  const columns = COLUMNS[kind === 'stages' ? 'stages' : 'effects'].filter(([key]) => key !== 'fantasy' || 'fantasy' in rows[0]), sort = sorts[kind] ??= { by: kind === 'stages' ? 'games' : 'points', down: true };
   const table = make('table'), head = make('tr');
   for (const [key, label, , n] of columns) {
     const th = make('th', undefined, n ? 'n' : ''), on = sort.by === key;
@@ -335,18 +336,22 @@ function showStats() {
   };
   table.append(head, ...[...rows].sort(order).map(r => {
     const tr = make('tr', undefined, r.clear ? 'clear' : '');
-    for (const [, , show, n] of columns) { const td = make('td', undefined, n ? 'n' : ''); td.append(show(r)); tr.append(td); }
+    for (const [key, , show, n] of columns) { const td = make('td', undefined, n ? 'n' : ''); if (key === 'fantasy') td.classList.add(r.fantasyClear ? 'sure' : 'unsure'); td.append(show(r)); tr.append(td); }
     return tr;
   }));
   $('#table').replaceChildren(table);
 }
 // Each column: what it sorts by, its heading, what it shows, and whether it lines up on the right.
 const NAMES = { fighters: 'Fighter', items: 'Item', settings: 'Setting', stages: 'Stage', partners: 'Partners', fighterStages: 'Fighter and stage' }, sorts = {};
+const FANTASY_TEXT = { fighters: 'the points that fighter scores per game, compared with an average fighter', items: 'the points per game each fighter gains when their team has the item', settings: 'the points per game each fighter on that team gains' };
+const tenth = n => { const r = Math.round(n * 10) / 10 || 0; return `${r > 0 ? '+' : ''}${r.toFixed(1)}`; };
 const COLUMNS = {
-  effects: [['name', '', r => words(r.name)], ['points', 'Points', r => signed(r.points), true], ['low', 'Low end', r => signed(r.low), true],
-    ['high', 'High end', r => signed(r.high), true], ['games', 'Games', r => String(r.games), true], ['width', 'Likely range', rangeBar]],
+  effects: [['name', '', r => words(r.name)], ['points', 'Win chance', r => signed(r.points), true], ['low', 'Low end', r => signed(r.low), true],
+    ['high', 'High end', r => signed(r.high), true], ['width', 'Likely range', rangeBar],
+    ['fantasy', 'Fantasy points', r => `${tenth(r.fantasy)} ± ${r.fantasyMargin.toFixed(1)}`, true], ['games', 'Games', r => String(r.games), true]],
   stages: [['name', '', r => r.name], ['games', 'Games', r => String(r.games), true], ['minutes', 'Minutes', r => r.minutes?.toFixed(1) ?? '–', true],
-    ['sds', 'Self-destructs', r => `${r.sds.toFixed(0)}%`, true], ['damage', 'Damage per stock', r => r.damage.toFixed(0), true]],
+    ['sds', 'Self-destructs', r => `${r.sds.toFixed(0)}%`, true], ['damage', 'Damage per stock', r => r.damage.toFixed(0), true],
+    ['fantasy', 'Fantasy points per fighter', r => r.fantasy.toFixed(1), true]],
 };
 function rangeBar(r) {
   const bar = make('div', undefined, 'bar'), range = make('i'), dot = make('b'), at = p => Math.max(0, Math.min(100, 50 + p));

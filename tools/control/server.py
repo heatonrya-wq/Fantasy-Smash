@@ -51,7 +51,7 @@ def stats():
             pairs[name] = [{'name': f'{batch.CHARACTER_NAMES[one]} + {second[two]}', 'points': value, 'low': value - margin, 'high': value + margin,
                             'games': count, 'clear': abs(value) > margin} for one, two, count, value, margin in effect(games, chances, MIN_PAIR_GAMES)[0]]
         stages = [{'name': batch.STAGE_NAMES[stage], 'games': row['games'], 'minutes': sum(row['minutes']) / len(row['minutes']) if row['minutes'] else None,
-                   'sds': 100 * row['sds'] / max(1, row['stocks']), 'damage': row['damage'] / max(1, row['stocks'])}
+                   'sds': 100 * row['sds'] / max(1, row['stocks']), 'damage': row['damage'] / max(1, row['stocks']), 'fantasy': row['fantasy'] / row['games']}
                   for stage, row in sorted(batch.stage_stats(games).items(), key=lambda entry: -entry[1]['games'])]
         found_stats.clear()
         found_stats.update(games=len(games), boost=boost, minPairGames=MIN_PAIR_GAMES, stages=stages, **batch.effect_rows(games, effects), **pairs)

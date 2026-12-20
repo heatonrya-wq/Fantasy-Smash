@@ -41,3 +41,9 @@ At about 480 games a night, the 325 partner pairs get about 3 games each and the
 ## Head-to-head records
 
 Run `python tools/runner/batch.py matchups .runner-local/nightly/2026-12-19` from the project root with the runner environment. Supply additional batch folders to combine nights. Add `--min-games 5` to hide matchups played fewer than five times. Each row groups the same two doubles rosters even when players switch ports or teams switch sides. The record and win percentage read from the first roster's perspective. These are raw game outcomes across all settings. Use the paired experiments to estimate the effect of a single setting.
+
+## Fantasy points
+
+The Results page and `batch.py stats` also show what each setting does to fantasy scoring, in points per game, without the +5 for winning a set. A fighter's number is what that fighter scores against an average one. Any other number is what each fighter on the team with it gains. Scores come from the stats each game already records, using the rules in `apps/api/src/domain/scoring.ts`. A test fails if the two sets of rules stop matching. It uses the default rules, so a season with edited scoring will differ.
+
+After 107 games: a full handicap step adds 2.9 +/- 0.7 points per fighter and a level on both fighters adds 1.4 +/- 0.5. With about 55 fighters and items listed, two or three will look clear of zero by luck, so treat single results as hints until there are more games.
