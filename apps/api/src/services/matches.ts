@@ -73,6 +73,11 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const owned = await many(db, `select item_id, cpu_team_id from item_ownerships where cpu_team_id = any($1) and from_week <= $2 and (to_week is null or to_week >= $2)`,
     [[s.home_team_id, s.away_team_id], week]);
   const items: string[] = own.itemIds ?? owned.map(r => r.item_id);
+  // Items every match of the season has, such as Brawl's Smash Ball. Nobody owns them.
+  if (cfg.alwaysItems?.length) {
+    const always = await many(db, 'select id from items where game_id = $1 and slug = any($2)', [s.game_id, cfg.alwaysItems]);
+    for (const a of always) if (!items.includes(a.id)) items.push(a.id);
+  }
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
   const mods = Object.fromEntries([...home, ...away].map(f => [f.fighterId, {
     level: f.level, effectiveLevel: f.effectiveLevel, handicap: rules.baseHandicap + f.handicapMod, chemistry: f.state,

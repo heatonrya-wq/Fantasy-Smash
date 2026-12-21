@@ -5,11 +5,13 @@ import { MoveId, moves } from '@slippi/slippi-js/node';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import { REMIX_CHARACTERS, REMIX_ITEMS, REMIX_STAGES } from './remixCatalog.js';
 import { SSB64_CHARACTERS, SSB64_ITEMS, SSB64_STAGES } from './ssb64Catalog.js';
+import { BRAWL_CHARACTERS, BRAWL_ITEMS, BRAWL_STAGES } from './brawlCatalog.js';
 
 export const GAMES = [
   { id: 'melee', name: 'Super Smash Bros. Melee', runtime: 'slippi-dolphin', level_min: 1, level_max: 9 },
   { id: 'ssb64', name: 'Super Smash Bros.', runtime: 'mupen64plus', level_min: 1, level_max: 9 },
   { id: 'smash-remix', name: 'Smash Remix', runtime: 'bizhawk', level_min: 1, level_max: 9 },
+  { id: 'brawl', name: 'Super Smash Bros. Brawl', runtime: 'dolphin', level_min: 1, level_max: 9 },
   { id: 'brawl', name: 'Super Smash Bros. Brawl', runtime: 'dolphin', level_min: 1, level_max: 9 },
   { id: 'smash4', name: 'Super Smash Bros. for Wii U', runtime: 'cemu', level_min: 1, level_max: 9 },
   { id: 'ultimate', name: 'Super Smash Bros. Ultimate', runtime: 'switch-emu', level_min: 1, level_max: 9 },
@@ -121,7 +123,8 @@ export async function seedCatalog(db: Db) {
       on conflict (game_id, slug) do update set internal_id = excluded.internal_id`, [s, name, id]);
   }
   // Plain Smash 64 (12 fighters): known to the site, though Melee's 13-team season needs more fighters than it has.
-  for (const [game, chars, stages, items] of [['ssb64', SSB64_CHARACTERS, SSB64_STAGES, SSB64_ITEMS]] as const) {
+  // Brawl: the 39-fighter league pool, all 41 stages and every item a match can list (the Smash Ball is in every match).
+  for (const [game, chars, stages, items] of [['ssb64', SSB64_CHARACTERS, SSB64_STAGES, SSB64_ITEMS], ['brawl', BRAWL_CHARACTERS, BRAWL_STAGES, BRAWL_ITEMS]] as const) {
     for (const [id, s, name] of chars) await db.query(`insert into characters (game_id, slug, name, internal_id) values ($1,$2,$3,$4) on conflict (game_id, slug) do nothing`, [game, s, name, id]);
     for (const [id, s, name] of stages) await db.query(`insert into stages (game_id, slug, name, internal_id) values ($1,$2,$3,$4) on conflict (game_id, slug) do nothing`, [game, s, name, id]);
     for (const [id, s, name] of items) await db.query(`insert into items (game_id, slug, name, internal_id) values ($1,$2,$3,$4)

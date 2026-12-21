@@ -2,6 +2,7 @@
 // Usage: npm run seed -- [--schedule path] [--start 2026-11-18] [--until 2026-12-18T23:30:00Z] [--reset]
 // With --number 2 --start <Wednesday> it adds only an empty season, open for new leagues.
 // --game smash-remix builds the Smash Remix season instead: 13 trio clubs from the 39-fighter pool, on the same schedule.
+// --game brawl does the same for Brawl (39 fighters, all 41 stages, the Smash Ball in every match).
 
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -33,9 +34,11 @@ if (startsOn !== schedule.start) {
     return { ...set, date: date.toISOString().slice(0, 10) };
   });
 }
-// Melee and Smash Remix run at the same time on one match PC, so Remix's matches come after Melee's on the same nights:
-// Melee at 7:00, 7:30 and 8:00 pm ET, Remix at 8:30, 9:00 and 9:30 pm ET.
-const LATER_MINUTES: Record<string, number> = { 'smash-remix': 90, ssb64: 90 };
+// Melee, Smash Remix and Brawl run at the same time on one match PC, so each plays after the one before on the same nights:
+// Melee at 7:00, 7:30 and 8:00 pm ET, Remix at 8:30, 9:00 and 9:30 pm ET, Brawl at 10:00, 10:30 and 11:00 pm ET.
+const LATER_MINUTES: Record<string, number> = { 'smash-remix': 90, ssb64: 90, brawl: 180 };
+const NAMES: Record<string, string> = { melee: 'Season', 'smash-remix': 'Smash Remix Season', ssb64: 'Smash Remix Season', brawl: 'Brawl Season' };
+const CONFIG: Record<string, object> = { brawl: { alwaysItems: ['smash-ball'] } };
 if (LATER_MINUTES[gameId]) {
   schedule.sets = schedule.sets.map(set => {
     const [h, m] = set.time_et.split(':').map(Number), at = h! * 60 + m! + LATER_MINUTES[gameId]!;
@@ -58,7 +61,7 @@ if (existing.length) {
   process.exit(0);
 }
 
-const season = await tx(pool, c => createSeason(c, { gameId, number, name: gameId === 'melee' ? `Season ${number}` : `Smash Remix Season ${number}`, startsOn }));
+const season = await tx(pool, c => createSeason(c, { gameId, number, name: `${NAMES[gameId] ?? 'Season'} ${number}`, startsOn, config: CONFIG[gameId] }));
 await tx(pool, c => setupSeason(c, season.id, schedule, TEAMS, {
   seed: 7, conferenceNames: { A: 'Sky Conference', B: 'Ground Conference' },
   divisionNames: { A1: 'Gale Division', A2: 'Ember Division', B1: 'Tide Division', B2: 'Stone Division' },

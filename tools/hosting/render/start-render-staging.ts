@@ -12,6 +12,8 @@ seed('--until', '2026-11-19T03:00:00Z');
 seed('--number', '2', '--start', '2027-01-06');
 // Smash Remix Season 1 runs at the same time, in trios, with its matches after Melee's each night.
 seed('--game', 'smash-remix', '--number', '1', '--start', '2027-01-06');
+// Brawl Season 1 as well, in trios, after Remix's matches each night.
+seed('--game', 'brawl', '--number', '1', '--start', '2027-01-06');
 
 // Season 1 is only a demo. Paused, its old matches never reach the PC that plays Melee.
 const { createPool } = await import('./db.js');
