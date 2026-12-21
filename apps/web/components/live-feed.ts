@@ -5,7 +5,7 @@ import type { Live, LiveKnockout, LiveStats, LiveVideo } from '../lib/types';
 const POLL_MS = 3000, RETRY_MS = 5000;
 
 /** Games with a 16:9 picture. The game takes the top of the space and the two teams go under it (tools/runner/games.py, wide). */
-export const WIDE = new Set(['ultimate']);
+export const WIDE = new Set(['smash4', 'ultimate']);
 
 /** Runs things later, in order, or at once for a delay of 0. `stop` forgets what is still waiting. */
 export function waiting() {

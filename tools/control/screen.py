@@ -223,6 +223,8 @@ class Frame:
     def place(self, window):
         style = win32gui.GetWindowLong(window, win32con.GWL_STYLE)
         win32gui.SetWindowLong(window, win32con.GWL_STYLE, style & ~(win32con.WS_CAPTION | win32con.WS_THICKFRAME | win32con.WS_SYSMENU | win32con.WS_MAXIMIZEBOX | win32con.WS_MINIMIZEBOX))
+        if win32gui.GetMenu(window):  # Cemu's menu bar
+            win32gui.SetMenu(window, None)
         win32gui.SetWindowPos(window, 0, *self.area, FLAGS | win32con.SWP_FRAMECHANGED | win32con.SWP_NOZORDER)
         if self.scoreboard:
             self.scoreboard.front()  # it may have been covered since it opened

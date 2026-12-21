@@ -3,6 +3,8 @@
 // With --number 2 --start <Wednesday> it adds only an empty season, open for new leagues.
 // --game smash-remix builds the Smash Remix season instead: 13 trio clubs from the 39-fighter pool, on the same schedule.
 // --game brawl does the same for Brawl (39 fighters, all 41 stages, the Smash Ball in every match).
+// --game smash4 builds a temporary Smash 4 for Wii U season (39 fighters in trios, all 40 stages, the Smash Ball in every match).
+// It stands in until the approved format, 29 pairs across Wii U and 3DS (docs/season-options.md), can run (Ryan, December 21, 2026).
 // --game ultimate builds Ultimate: 96 fighters in 32 trio teams, 384 matches on its own late-night slots (seed/teams.ts).
 
 import { readFileSync } from 'node:fs';
@@ -38,9 +40,10 @@ if (startsOn !== schedule.start) {
 }
 // Melee, Smash Remix and Brawl run at the same time on one match PC, so each plays after the one before on the same nights:
 // Melee at 7:00, 7:30 and 8:00 pm ET, Remix at 8:30, 9:00 and 9:30 pm ET, Brawl at 10:00, 10:30 and 11:00 pm ET.
-const LATER_MINUTES: Record<string, number> = { 'smash-remix': 90, ssb64: 90, brawl: 180 };
-const NAMES: Record<string, string> = { melee: 'Season', 'smash-remix': 'Smash Remix Season', ssb64: 'Smash Remix Season', brawl: 'Brawl Season', ultimate: 'Ultimate Season' };
-const CONFIG: Record<string, object> = { brawl: { alwaysItems: ['smash-ball'] }, ultimate: ultimateConfig() };
+// Ultimate has 11:30 pm on, so Smash 4 plays before Melee, at 5:30, 6:00 and 6:30 pm ET (provisional, December 21, 2026).
+const LATER_MINUTES: Record<string, number> = { 'smash-remix': 90, ssb64: 90, brawl: 180, smash4: -90 };
+const NAMES: Record<string, string> = { melee: 'Season', 'smash-remix': 'Smash Remix Season', ssb64: 'Smash Remix Season', brawl: 'Brawl Season', smash4: 'Smash 4 Season', ultimate: 'Ultimate Season' };
+const CONFIG: Record<string, object> = { brawl: { alwaysItems: ['smash-ball'] }, smash4: { alwaysItems: ['smash-ball'] }, ultimate: ultimateConfig() };
 // Ultimate has 32 teams, so it gets its own schedule: ring offsets 1 to 12, once at home and once away each week, after Brawl each night.
 if (gameId === 'ultimate') {
   const games = makeSchedule(32, 12, 2, ULTIMATE_MATCH_DAYS, ULTIMATE_SLOT_TIMES, rng(7), Array.from({ length: 12 }, (_, i) => i + 1))!;

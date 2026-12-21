@@ -64,3 +64,16 @@ test('night slots after midnight land on the next morning, and a Sunday night’
   assert.deepEqual(datedGame('2027-01-06', { week: 1, day: 2, slot: 1 }, ['23:30', '24:00']), { week: 1, day: 2, slot: 1, date: '2027-01-07', time_et: '00:00' });
   assert.equal(datedGame('2027-01-06', { week: 2, day: 6, slot: 1 }, ['23:30', '24:00']).date, '2027-01-11');
 });
+
+test('the Smash 4 catalog matches the runner: 39 fighters, 40 stages and the game\'s item IDs', async () => {
+  const { SMASH4_CHARACTERS, SMASH4_STAGES, SMASH4_ITEMS, SMASH4_ALWAYS_ON_ITEMS } = await import('../src/seed/sm4shCatalog.js');
+  assert.equal(SMASH4_CHARACTERS.length, 39);
+  assert.equal(SMASH4_CHARACTERS.find(c => c[1] === 'mario')?.[0], 3);
+  assert.ok(!SMASH4_CHARACTERS.some(c => c[0] <= 2)); // no Miis
+  assert.equal(SMASH4_STAGES.length, 40);
+  assert.ok(SMASH4_STAGES.some(s => s[0] === 1 && s[2] === 'Battlefield'));
+  assert.equal(SMASH4_ITEMS.length, 70);
+  assert.ok(!SMASH4_ITEMS.some(i => [2, 3, 4, 6].includes(i[0]))); // no containers
+  assert.deepEqual(SMASH4_ALWAYS_ON_ITEMS, ['smash-ball']);
+  assert.equal(SMASH4_ITEMS.find(i => i[1] === 'smash-ball')?.[0], 102);
+});
