@@ -83,6 +83,10 @@ class ReadBack(unittest.TestCase):
         read = {'fighters': [{'character': f['character'], 'cpu': True, 'team': f['team']} for f in self.SETTINGS['fighters']]}
         self.assertEqual(setup.mismatches({'read': read}, self.SETTINGS), [])
 
+    def test_wrong_stocks(self):
+        read = {'stocks': 3, 'fighters': [{'character': f['character'], 'cpu': True, 'team': f['team']} for f in self.SETTINGS['fighters']]}
+        self.assertEqual(len(setup.mismatches({'read': read}, {**self.SETTINGS, 'stocks': 4})), 1)
+
     def test_wrong_fighter_and_team(self):
         read = {'fighters': [{'character': 9, 'cpu': True, 'team': 1}] + [
             {'character': f['character'], 'cpu': True, 'team': f['team']} for f in self.SETTINGS['fighters'][1:]]}

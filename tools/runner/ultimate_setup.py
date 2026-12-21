@@ -58,9 +58,10 @@ def chara_hash(kind):
     return hash40('ui_chara_' + UI_CHARA[kind])
 
 
-def wait_scene(link, names, alive, seconds, press=None):
-    """Waits for one of the scenes, pressing `press` every 0.7 s meanwhile. Returns the scene."""
+def wait_scene(link, names, alive, seconds, press=None, every=0.7):
+    """Waits for one of the scenes, pressing `press` every `every` seconds meanwhile. Returns the scene."""
     end = time.monotonic() + seconds
+    pressed = 0.0
     while time.monotonic() < end:
         if not alive():
             raise GameFailed('Eden closed during match setup')
@@ -69,9 +70,10 @@ def wait_scene(link, names, alive, seconds, press=None):
                 return event['to']
             if event.get('t') == 'css':
                 link.css = int(event['addr'], 16)
-        if press is not None:
+        if press is not None and time.monotonic() - pressed >= every:
             link.press(press, 3)
-        time.sleep(0.7 if press is not None else 0.1)
+            pressed = time.monotonic()
+        time.sleep(0.1)
     raise GameFailed(f'Ultimate never reached {" or ".join(names)}')
 
 
@@ -119,21 +121,21 @@ def home(link):
 
 
 def team_battle(link):
-    """Turns on team battle with the banner at the top, if it is off."""
-    flag = link.peek(link.css + CSS_TEAMS, 1)
-    if flag is None:
-        raise GameFailed('Could not read the character select')
-    if flag[0]:
-        return
-    home(link)
-    link.stick(1, 0, 38)
-    time.sleep(38 / 60 + 0.6)
+    """Turns on team battle with the banner at the top, if it is off. The screen ignores presses during its opening."""
     for _ in range(3):
-        link.press(ul.A, 3)
-        time.sleep(1.5)
-        if link.peek(link.css + CSS_TEAMS, 1)[0]:
+        flag = link.peek(link.css + CSS_TEAMS, 1)
+        if flag is None:
+            raise GameFailed('Could not read the character select')
+        if flag[0]:
             return
-    raise GameFailed('Team battle did not turn on')
+        time.sleep(1.5)
+        home(link)
+        link.stick(1, 0, 38)
+        time.sleep(38 / 60 + 0.6)
+        link.press(ul.A, 3)
+        time.sleep(2.5)
+    if not link.peek(link.css + CSS_TEAMS, 1)[0]:
+        raise GameFailed('Team battle did not turn on')
 
 
 def back_and_return(link, alive):
@@ -143,8 +145,7 @@ def back_and_return(link, alive):
     wait_scene(link, ('StageSelectScene',), alive, 30)
     time.sleep(1.5)
     link.css = None
-    link.press(ul.A, 3)
-    wait_scene(link, ('CharaSelectScene',), alive, 30)
+    wait_scene(link, ('CharaSelectScene',), alive, 30, press=ul.A, every=1.5)  # Random stage
     find_css(link)
 
 
@@ -170,8 +171,7 @@ def start(link, settings, alive, seconds):
     link.css = None
     if wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A) == 'StageSelectScene':
         time.sleep(1.5)
-        link.press(ul.A, 3)  # Random stage
-        wait_scene(link, ('CharaSelectScene',), alive, left())
+        wait_scene(link, ('CharaSelectScene',), alive, left(), press=ul.A, every=1.5)  # Random stage
     find_css(link)
     link.send('unforce')
     write_cards(link, [fighter['level'] for fighter in settings['fighters']])
@@ -185,22 +185,25 @@ def start(link, settings, alive, seconds):
     write_cards(link, levels)
     back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
     team_battle(link)
-    if order != ports_for(settings, card_teams(link)):
+    teams = card_teams(link)
+    if order != ports_for(settings, teams):
         raise GameFailed('Ultimate changed the teams on the cards')
     time.sleep(2)
     wait_scene(link, ('IngameCallSequenceScene', 'MeleeScene'), alive, 60, press=ul.PLUS)
-    return read_start(link, alive, order)
+    return read_start(link, alive, order, teams)
 
 
-def read_start(link, alive, order, seconds=30):
-    """The first battle frame with every fighter loaded, in the settings' fighter order. order[i] is fighter i's entry."""
+def read_start(link, alive, order, teams, seconds=30):
+    """The first battle frame with every fighter loaded, in the settings' fighter order. order[i] is fighter i's entry.
+    Teams are the card colors at the last look before the start: in battle, TeamModule gives each fighter its own
+    number when Team Attack is on."""
     end = time.monotonic() + seconds
     while time.monotonic() < end and alive():
         for event in link.poll():
             if event.get('t') == 'f' and all(row[1] >= 0 for row in event['p']):
                 rows = {row[0]: row for row in event['p']}
-                return {'stage': event['stage'], 'order': order,
-                        'fighters': [{'character': rows[entry][1], 'cpu': bool(rows[entry][8]), 'team': rows[entry][9]}
+                return {'stage': event['stage'], 'order': order, 'stocks': max(row[3] for row in event['p']),
+                        'fighters': [{'character': rows[entry][1], 'cpu': bool(rows[entry][8]), 'team': teams[entry]}
                                      for entry in order if entry in rows]}
         time.sleep(0.05)
     raise GameFailed('The battle never showed its fighters')
@@ -215,6 +218,8 @@ def mismatches(start_record, settings):
             wrong.append(f"fighter {i + 1} team: asked {asked['team']}, got {got['team']}")
         if not got.get('cpu', True):
             wrong.append(f'fighter {i + 1} is not a CPU')
+    if 'stocks' in read and settings.get('stocks') and read['stocks'] != settings['stocks']:
+        wrong.append(f"stocks: asked {settings['stocks']}, the game's ruleset has {read['stocks']}")
     if len(read.get('fighters') or []) != len(settings['fighters']):
         wrong.append(f"{len(read.get('fighters') or [])} fighters in the battle, asked {len(settings['fighters'])}")
     return wrong

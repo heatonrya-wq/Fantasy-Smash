@@ -29,6 +29,7 @@ class Link:
         self.out, self.cmd = self.folder / 'out.jsonl', self.folder / 'cmd.txt'
         self.position, self.partial, self.events = 0, b'', []
         self.next_id = 1
+        self.css = None  # the character select's address, while it is open
         try:  # lines from an earlier session would read as this one's (the plugin only clears the file when the game boots)
             self.out.write_bytes(b'')
         except OSError:

@@ -36,6 +36,9 @@ const CSS_READY_CHECK: usize = 0x1a2fecc; // inline in the CSS's ready check: x2
 const LOAD_MELEE_SCENE: usize = 0x1850810; // (setup): called when a battle loads // inline, once a frame on the main thread, after the frame's objects ran
 const KEY_MASK: u64 = 0xFFFFFF_0000000000;
 const NANA: i32 = 76;
+/// Fighters whose down special turns them into another draftable fighter: the Trainer's three Pokémon, Pyra and Mythra.
+/// The runner stops that move on its first frame, so each fighter stays itself for the whole match.
+const SWAPPERS: [i32; 5] = [0x24, 0x25, 0x26, 0x5A, 0x5B];
 
 static LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static FRAME: AtomicU64 = AtomicU64::new(0);
@@ -510,6 +513,14 @@ unsafe fn sample() {
             if !boma.is_null() {
                 kind = app::utility::get_kind(&mut *boma);
                 team = TeamModule::team_no(boma) as i64;
+                if SWAPPERS.contains(&kind) && StatusModule::status_kind(boma) == *smash::lib::lua_const::FIGHTER_STATUS_KIND_SPECIAL_LW {
+                    use smash::lib::lua_const::*;
+                    let air = StatusModule::situation_kind(boma) == *SITUATION_KIND_AIR;
+                    StatusModule::change_status_request(boma, if air { *FIGHTER_STATUS_KIND_FALL } else { *FIGHTER_STATUS_KIND_WAIT }, false);
+                    if !SWAP_LOGGED.swap(true, Relaxed) {
+                        log(format!("stopped a swap by kind {kind}"));
+                    }
+                }
                 if kind != NANA {
                     damage = DamageModule::damage(boma, 0);
                 }
@@ -531,6 +542,7 @@ unsafe fn sample() {
 
 static CSS: AtomicU64 = AtomicU64::new(0);
 static LAST_SENT: AtomicU64 = AtomicU64::new(0);
+static SWAP_LOGGED: AtomicBool = AtomicBool::new(false);
 static MIN_ONE: AtomicU64 = AtomicU64::new(0);
 
 #[skyline::hook(offset = CSS_READY_CHECK, inline)]
