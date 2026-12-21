@@ -90,6 +90,17 @@ class GameList(unittest.TestCase):
         with self.assertRaises(ValueError):
             games.get('nope')
 
+    def test_remix_is_its_own_game_and_not_playable_yet(self):
+        remix = games.get('smash-remix')
+        self.assertNotEqual(remix.pinned, games.SSB64.pinned)
+        self.assertEqual(remix.characters[:12], games.SSB64.characters)
+        # Spot checks against Remix 2.0.1's source comments
+        for name, internal_id in {'Giant Donkey Kong': 0x1A, 'Random': 0x1B, 'Falco': 0x1D, 'Lucas': 0x26, 'Bowser': 0x34,
+                                  'Marth': 0x3A, 'Banjo & Kazooie': 0x44, 'Peach': 0x49, 'Lanky Kong': 0x4C}.items():
+            self.assertEqual(remix.characters.index(name), internal_id, name)
+        self.assertFalse(remix.ready)
+        self.assertNotIn(remix, games.playable())
+
 
 if __name__ == '__main__':
     unittest.main()

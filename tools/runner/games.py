@@ -77,6 +77,21 @@ SSB64 = Game('ssb64', 'Super Smash Bros.', 'the Super Smash Bros. (USA) N64 ROM'
              ('off', 'very_low', 'low', 'medium', 'high', 'very_high'), range(1, 10), range(1, 100),
              pinned='15592e79d3c5295cef4371d4992f0bd25bec2102fc29644c93e682f7ea99ef3d')
 
+# Smash Remix 2.0.1, a separate build patched onto the US ROM above (patch MD5 check f7c52568..., result MD5 2b2d6b29...).
+# IDs from Remix's own source (src/Character.asm and Stages.asm at tag 2.0.1) and not yet confirmed in memory, so not ready.
+# Index = internal ID. Non-fighter slots keep their source names so the IDs line up.
+REMIX = Game('smash-remix', 'Smash Remix', 'the Smash Remix 2.0.1 ROM patched from the US ROM', ('.z64',),
+             SSB64.characters + ['Master Hand', 'Metal Mario']
+             + ['Polygon ' + name for name in SSB64.characters] + ['Giant Donkey Kong', 'Random', 'None',
+                'Falco', 'Ganondorf', 'Young Link', 'Dr. Mario', 'Wario', 'Dark Samus', 'E Link', 'J Samus', 'J Ness', 'Lucas',
+                'J Link', 'J Captain Falcon', 'J Fox', 'J Mario', 'J Luigi', 'J Donkey Kong', 'E Pikachu', 'J Jigglypuff',
+                'E Jigglypuff', 'J Kirby', 'J Yoshi', 'J Pikachu', 'E Samus', 'Bowser', 'Giga Bowser', 'Mad Piano', 'Wolf',
+                'Conker', 'Mewtwo', 'Marth', 'Sonic', 'Sandbag', 'Super Sonic', 'Sheik', 'Marina', 'Dedede', 'Goemon', 'Peppy',
+                'Slippy', 'Banjo & Kazooie', 'Metal Luigi', 'Ebisumaru', 'Dragon King', 'Crash', 'Peach', 'Roy', 'Dr. Luigi',
+                'Lanky Kong'],
+             dict(SSB64.stages), dict(SSB64.items), SSB64.item_frequencies, range(1, 10), range(1, 100),
+             pinned='7efec9e0983656bb0219a23c511cd1505a5f84d524e50ad4284dc1c7eb4d1403', ready=False)
+
 FAKE = Game('fake', 'Test game', 'a test image', ('.fake',), ['Red One', 'Red Two', 'Blue One', 'Blue Two', 'Spare'], {1: 'Test Stage'},
             {1: 'Test Item'}, ('off', 'low'), range(1, 10), range(1, 10))
 
@@ -89,6 +104,8 @@ def get(game_id):
             _cache[game_id] = _melee()
         elif game_id == 'ssb64':
             _cache[game_id] = SSB64
+        elif game_id == 'smash-remix':
+            _cache[game_id] = REMIX
         elif game_id == 'fake':
             _cache[game_id] = FAKE
         else:
