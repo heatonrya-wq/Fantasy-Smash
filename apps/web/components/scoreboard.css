@@ -100,9 +100,10 @@ body:has(.pops.keyed){background:#010203}
 .live[data-video]{grid-template-columns:1fr}
 .live[data-video] .live-side{display:none}
 .live[data-video] .live-game{display:block;padding:0}
-.live-video{height:100vh;display:flex;flex-direction:column;align-items:center;background:#000;text-align:left}
+.live-video{height:100vh;display:flex;flex-direction:column;align-items:center;background:#000;text-align:left;position:relative}
 .live-video iframe{flex:1;min-height:0;width:100%;border:0}
 .live-video p{width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 16px;font-size:14px;background:#050821}
+.live-sound{position:absolute;top:12px;left:12px;z-index:2;min-height:40px;padding:8px 14px;border:0;border-radius:6px;background:#ffd54a;color:#050821;font-weight:700;font-size:15px;cursor:pointer}
 .live-wait a{color:var(--gold)}
 @media(max-aspect-ratio:3/2){
   .live[data-video] .live-side{display:flex}

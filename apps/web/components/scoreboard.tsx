@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { lazy, Suspense, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react';
 import type { Live, LiveStats, LiveTeam } from '../lib/types';
 import { points as shown, signed, useLive, useNews, type Video } from './live-feed';
 import { ShowScreen, ShowSide, useClock } from './show-screens';
@@ -58,13 +58,21 @@ export function Scoreboard({ first, tv = false }: { first: Live; tv?: boolean })
   );
 }
 
-/** YouTube's player. */
-const Player = ({ id }: { id: string }) => (
-  <div className="live-video">
-    <iframe src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0`} title="Live video of the match" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-    <p><Brand /></p>
-  </div>
-);
+/** YouTube's player. Phones only play a video by themselves when it starts muted, so it does, with a button for the sound. */
+function Player({ id }: { id: string }) {
+  const frame = useRef<HTMLIFrameElement>(null), [muted, setMuted] = useState(true);
+  const sound = () => {
+    for (const func of ['unMute', 'playVideo']) frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), 'https://www.youtube-nocookie.com');
+    setMuted(false);
+  };
+  return (
+    <div className="live-video">
+      <iframe ref={frame} src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1`} title="Live video of the match" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+      {muted && <button type="button" className="live-sound" onClick={sound}>Tap for sound</button>}
+      <p><Brand /></p>
+    </div>
+  );
+}
 
 function NoVideo({ video }: { video: Video }) {
   if (!video || 'id' in video) return null;
