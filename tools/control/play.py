@@ -61,7 +61,8 @@ def main():
             adapter.launch()
         if video:
             # OBS matches by executable. Avoid recording someone else's emulator that has the same program name.
-            shared = {'ssb64': ('EmuHawk.exe', 'BizHawk'), 'smash-remix': ('EmuHawk.exe', 'BizHawk'), 'brawl': ('Dolphin.exe', 'Dolphin')}
+            shared = {'ssb64': ('EmuHawk.exe', 'BizHawk'), 'smash-remix': ('EmuHawk.exe', 'BizHawk'), 'brawl': ('Dolphin.exe', 'Dolphin'),
+                      'ultimate': ('eden.exe', 'Eden')}
             if game.id in shared:
                 exe, emulator = shared[game.id]
                 other = subprocess.run(['tasklist.exe', '/FI', f'IMAGENAME eq {exe}', '/NH'],

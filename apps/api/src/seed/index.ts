@@ -3,13 +3,15 @@
 // With --number 2 --start <Wednesday> it adds only an empty season, open for new leagues.
 // --game smash-remix builds the Smash Remix season instead: 13 trio clubs from the 39-fighter pool, on the same schedule.
 // --game brawl does the same for Brawl (39 fighters, all 41 stages, the Smash Ball in every match).
+// --game ultimate builds Ultimate: 96 fighters in 32 trio teams, 384 matches on its own late-night slots (seed/teams.ts).
 
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createPool, many, one, tx } from '../db.js';
 import { migrate } from '../migrate.js';
 import { seedCatalog } from './catalog.js';
-import { TEAMS } from './teams.js';
+import { TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISION_TEAMS, ULTIMATE_DIVISIONS, ULTIMATE_MATCH_DAYS, ULTIMATE_SLOT_TIMES, ULTIMATE_TEAMS, ultimateConfig } from './teams.js';
+import { datedGame, makeSchedule } from '../domain/schedule.js';
 import { createSeason, setupSeason, type ScheduleFile } from '../services/season.js';
 import { createLeague, joinLeague, makePick, startDraft } from '../services/fantasy.js';
 import { claim, completeGameFromLines, logEvent, registerRunner } from '../services/runner.js';
@@ -37,8 +39,14 @@ if (startsOn !== schedule.start) {
 // Melee, Smash Remix and Brawl run at the same time on one match PC, so each plays after the one before on the same nights:
 // Melee at 7:00, 7:30 and 8:00 pm ET, Remix at 8:30, 9:00 and 9:30 pm ET, Brawl at 10:00, 10:30 and 11:00 pm ET.
 const LATER_MINUTES: Record<string, number> = { 'smash-remix': 90, ssb64: 90, brawl: 180 };
-const NAMES: Record<string, string> = { melee: 'Season', 'smash-remix': 'Smash Remix Season', ssb64: 'Smash Remix Season', brawl: 'Brawl Season' };
-const CONFIG: Record<string, object> = { brawl: { alwaysItems: ['smash-ball'] } };
+const NAMES: Record<string, string> = { melee: 'Season', 'smash-remix': 'Smash Remix Season', ssb64: 'Smash Remix Season', brawl: 'Brawl Season', ultimate: 'Ultimate Season' };
+const CONFIG: Record<string, object> = { brawl: { alwaysItems: ['smash-ball'] }, ultimate: ultimateConfig() };
+// Ultimate has 32 teams, so it gets its own schedule: ring offsets 1 to 12, once at home and once away each week, after Brawl each night.
+if (gameId === 'ultimate') {
+  const games = makeSchedule(32, 12, 2, ULTIMATE_MATCH_DAYS, ULTIMATE_SLOT_TIMES, rng(7), Array.from({ length: 12 }, (_, i) => i + 1))!;
+  schedule.divisions = ULTIMATE_DIVISION_TEAMS;
+  schedule.sets = games.map(g => datedGame(startsOn, g, ULTIMATE_SLOT_TIMES));
+}
 if (LATER_MINUTES[gameId]) {
   schedule.sets = schedule.sets.map(set => {
     const [h, m] = set.time_et.split(':').map(Number), at = h! * 60 + m! + LATER_MINUTES[gameId]!;
@@ -62,10 +70,9 @@ if (existing.length) {
 }
 
 const season = await tx(pool, c => createSeason(c, { gameId, number, name: `${NAMES[gameId] ?? 'Season'} ${number}`, startsOn, config: CONFIG[gameId] }));
-await tx(pool, c => setupSeason(c, season.id, schedule, TEAMS, {
-  seed: 7, conferenceNames: { A: 'Sky Conference', B: 'Ground Conference' },
-  divisionNames: { A1: 'Gale Division', A2: 'Ember Division', B1: 'Tide Division', B2: 'Stone Division' },
-}));
+await tx(pool, c => setupSeason(c, season.id, schedule, gameId === 'ultimate' ? ULTIMATE_TEAMS : TEAMS, gameId === 'ultimate'
+  ? { seed: 7, conferenceNames: ULTIMATE_CONFERENCES, divisionNames: ULTIMATE_DIVISIONS }
+  : { seed: 7, conferenceNames: { A: 'Sky Conference', B: 'Ground Conference' }, divisionNames: { A1: 'Gale Division', A2: 'Ember Division', B1: 'Tide Division', B2: 'Stone Division' } }));
 console.log(`season ${season.id} created`);
 if (number !== 1 || gameId !== 'melee') { // the demo league and mock runner belong to Melee's demo season only
   await pool.end();

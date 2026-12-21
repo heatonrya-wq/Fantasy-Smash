@@ -1,0 +1,22 @@
+[package]
+name = "fantasy_smash"
+version = "0.1.0"
+edition = "2021"
+description = "Fantasy Smash runner plugin for Super Smash Bros. Ultimate 13.0.5: live stats out, menu presses and forced fighters in, through files on the SD card"
+
+[package.metadata.skyline]
+titleid = "01006A800016E000"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+skyline = { git = "https://github.com/ultimate-research/skyline-rs.git" }
+skyline_smash = { git = "https://github.com/ultimate-research/skyline-smash.git" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+lto = true

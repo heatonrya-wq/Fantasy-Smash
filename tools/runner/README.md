@@ -30,6 +30,12 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `brawl_faces.py` | Makes the website's faces for Brawl fighters who have none, from the disc's damage-display portraits |
 | `export_brawl_catalog.py` | Writes the website's Brawl catalog (`apps/api/src/seed/brawlCatalog.ts`) from `games.py` |
 | `dolphin_memory.py` | Reads and writes a running Dolphin's emulated memory from outside |
+| `ultimate_adapter.py` | Ultimate 13.0.5 in Eden nightly 8aeb5cdd3d with our Skyline plugin (`ultimate/plugin`). See docs/multi-game-plan.md, G.5 |
+| `ultimate_setup.py` | Ultimate's match setup: four CPU cards at character select, team battle, forced fighters, read-back check |
+| `ultimate_link.py`, `ultimate_trace.py`, `ultimate_eden.py` | The plugin's file link (`sdmc/fantasy/cmd.txt` in, `out.jsonl` out), its frame lines as trace samples, and the Eden copy's install and settings |
+| `ultimate/plugin/build.sh` | Builds the plugin in Docker (cargo-skyline); first-time setup is in its header |
+| `ultimate_catalog.py`, `export_ultimate_catalog.py` | Ultimate's league catalog and the website copy of it |
+| `test_ultimate.py`, `test_ultimate_catalog.py` | Ultimate tests that need no emulator |
 | `test_runner.py` | Tests that need no emulator |
 | `smoke.py`, `inspect-replay.ts` | The original free-for-all diagnostic |
 | `matches/` | Example descriptions |
