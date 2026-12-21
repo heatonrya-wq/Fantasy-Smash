@@ -233,6 +233,9 @@ class Center:
         if self.busy:
             raise ValueError('Wait until the game file has been checked.')
         self.game, self.ready, self.image = game, False, None
+        self.home.configure(state='readonly' if game.id == 'melee' else 'disabled')
+        if game.id != 'melee':
+            self.home.current(2)
         self.picker.current(self.games.index(game))
         self.stages = sorted(game.stages, key=game.stages.get)
         self.item_ids = [None] + sorted(game.items, key=game.items.get)

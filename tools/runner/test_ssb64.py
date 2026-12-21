@@ -1,0 +1,92 @@
+"""Smash 64's side of the runner without the emulator: the battle request and turning the game's counters into samples."""
+from pathlib import Path
+import tempfile
+import unittest
+
+import games
+import match_trace as trace
+from ssb64_adapter import request_lines, to_sample, Ssb64Adapter
+
+
+def row(players):
+    """players: (lives left after this one, percent, kos given to each player, damage taken from each player, self-destructs)."""
+    return {'kind': 'sample', 'p': [[s, p, *kos, *taken, sd] for s, p, kos, taken, sd in players]}
+
+
+QUIET = (3, 0, (0, 0, 0, 0), (0, 0, 0, 0), 0)
+
+
+class Requests(unittest.TestCase):
+    def test_the_request_lists_every_setting(self):
+        settings = {'fighters': [{'character': 1, 'level': 9, 'team': 0}, {'character': 7, 'level': 3, 'team': 1}],
+                    'stage': 6, 'stocks': 3, 'items': [4, 7], 'item_frequency': 'high'}
+        lines = request_lines(settings, 'C:/x/out.jsonl', fast=True).splitlines()
+        self.assertIn('stage 6', lines)
+        self.assertIn('items 144', lines)  # bits 4 and 7
+        self.assertIn('rate 4', lines)
+        self.assertIn('fighter 7 3 1', lines)
+        self.assertEqual(lines[-1], 'out C:/x/out.jsonl')
+
+    def test_item_readback_and_verification(self):
+        settings = dict(fighters=[], stage=1, stocks=3, items=[7, 4], item_frequency='high')
+        actual = Ssb64Adapter._read(dict(fighters=[], stage=1, stocks=3, items=144, rate=4, team_attack=1))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'match.trace.jsonl'
+            writer = trace.TraceWriter(path, 'ssb64', settings, actual)
+            writer.end(0, 'no_contest')
+            adapter = Ssb64Adapter('unused')
+            self.assertEqual(adapter.verify(path, settings), [])
+            self.assertEqual(len(adapter.verify(path, dict(settings, items=[], team_attack=False))), 3)
+
+    def test_no_items_means_no_item_rate(self):
+        settings = {'fighters': [], 'stage': 0, 'stocks': 1, 'items': [], 'item_frequency': 'high'}
+        self.assertIn('rate 0', request_lines(settings, 'o', fast=False).splitlines())
+
+
+class Samples(unittest.TestCase):
+    def test_damage_is_credited_to_who_dealt_it(self):
+        before = row([QUIET] * 4)
+        after = row([QUIET, (3, 12, (0,) * 4, (0, 0, 12, 0), 0), QUIET, QUIET])
+        self.assertEqual(to_sample(after, before)[1], {'stocks': 4, 'percent': 12, 'hitBy': 2})
+
+    def test_the_game_says_who_scored_each_knockout(self):
+        before = row([QUIET, (3, 90, (0,) * 4, (0, 0, 90, 0), 0), QUIET, QUIET])
+        after = row([(3, 0, (0, 1, 0, 0), (0,) * 4, 0), (2, 0, (0,) * 4, (0, 0, 90, 0), 0), QUIET, QUIET])
+        self.assertEqual(to_sample(after, before)[1]['koBy'], 0)  # player 1 hit them, but player 0 got the knockout
+        sd = row([QUIET, (2, 0, (0,) * 4, (0, 0, 90, 0), 1), QUIET, QUIET])
+        self.assertEqual(to_sample(sd, before)[1]['koBy'], -1)
+
+    def test_the_tracker_follows_the_games_credit(self):
+        settings = {'fighters': [{'character': c, 'level': 9, 'team': c // 2} for c in range(4)], 'stage': 0, 'stocks': 3}
+        tracker = trace.Tracker(settings)
+        rows = [row([QUIET] * 4),
+                row([QUIET, QUIET, (3, 40, (0,) * 4, (0, 40, 0, 0), 0), QUIET]),
+                row([(3, 0, (0, 0, 1, 0), (0,) * 4, 0), QUIET, (2, 0, (0,) * 4, (0, 40, 0, 0), 0), QUIET])]
+        before = None
+        for frame, now in enumerate(rows):
+            tracker.add(frame * 10, to_sample(now, before))
+            before = now
+        lines = tracker.now()
+        self.assertEqual(lines[0]['kos'], 1)
+        self.assertEqual(lines[1]['kos'], 0)
+        self.assertEqual(lines[1]['ko_assists'], 1)
+        self.assertEqual(lines[1]['damage_dealt'], 40)
+
+
+class Catalog(unittest.TestCase):
+    def test_reject_other_revisions_before_launch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder) / 'other.z64'
+            image.write_bytes(b'other revision')
+            with self.assertRaises(ValueError):
+                games.SSB64.check_image(image)
+
+    def test_smash_64_lists_its_roster(self):
+        game = games.get('ssb64')
+        self.assertEqual(len(game.characters), 12)
+        self.assertEqual(len(game.stages), 9)
+        self.assertEqual(game.characters[11], 'Ness')
+
+
+if __name__ == '__main__':
+    unittest.main()

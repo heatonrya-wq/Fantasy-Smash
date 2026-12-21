@@ -117,3 +117,19 @@ Emulator downloads, all from the official sites or releases, with SHA-256:
 - The Smash 64 ROM's SHA-1 is e2929e10fccc0aa84e5776227e798abc07cedabf, the version the ssb-decomp-re memory map describes. BizHawk 2.11.1 (SHA-256 dd7cbd5e205b09c5bce6afabc4f8aa525acc0bbeb9753b198a8db3fe6a5e5717) is unpacked in `.runner-local/bizhawk/app` for G.1.
 
 **Switch keys and firmware.** Ryan decided on December 20, 2026 that the `prod.keys`, `title.keys` (22.1.0) and firmware 22.1.0 he downloaded are acceptable for his own copy of Ultimate, in place of dumping them from his Switch. They are installed only in the Eden copies on `D:`, never in the project, Git or the installer.
+
+## G.1 progress, December 20, 2026 (step still open)
+
+How Smash 64 runs, and what was learned. Addresses are for the US ROM (SHA-1 above), from the ssb-decomp-re source.
+
+- Emulator: BizHawk 2.11.1 with its Mupen64Plus core, chosen after the trial. Its Lua scripting reads and writes memory through the "System Bus" domain using the game's own 0x80xxxxxx addresses. `client.invisibleemulation` no longer exists in 2.11, and BizHawk can't open the ROM from inside the zip, so the unzipped `.z64` is used. Each worker gets its own copy in `.runner-local/bizhawk/worker<n>`, so settings never mix.
+- No menus: `tools/runner/ssb64/match.lua` waits for the first screen change after boot (the N64 logo, scene 27). It then writes the battle settings into the transfer battle state (0x800A4D08) and the stage into the scene data (0x800A4ADF), and sets the scene to VS battle (22). The battle loads in 8 to 14 seconds with no inputs.
+- Two traps, both found by testing and explained from the source:
+  - In team battles the game takes a fighter's team from the player field (+0x05), not the team field. Both must hold the team number, or the battle ends at the first knockout.
+  - Stocks are stored as lives left after the current one, with -1 meaning out. Three stocks are written as 2.
+- Tracking: each player's record already keeps the knockouts they scored on every other player, the damage they took from every other player, and their self-destructs. `Ssb64Adapter` turns changes in those into trace samples. The game's own credit decides who scored each knockout (`koBy` in the trace), instead of the last-hit guess. The live percent comes from the fighter struct (+0x2C).
+- Items: bit N of the item switches is item kind N (4 Maxim Tomato to 19 Poké Ball; 0 to 3 are containers). The rate runs from 1 (very low) to 5 (very high); 0 turns items off. The timer only runs under timed rules, so stock battles have no time limit.
+- Speed: a hidden battle runs at about 1.7 times real time on this PC. A 3-stock 2v2 took 142 seconds.
+- Results so far: hidden 3-stock and 2-stock 2v2 CPU battles finished through the adapter. The fighters, levels, teams, stage and stocks read back from memory matched the request. Damage dealt matches damage taken, apart from stage damage with no attacker. Smash 64 is listed in the desktop app's game choice.
+- 20 unattended hidden 2v2 CPU games, run one after another with random fighters, levels 1 to 9, stages and 1 to 3 stocks, half of them with items on: all 20 finished. Every stage was played. Each took 25 to 146 seconds. In each, the losing team lost every life, the winning team had lives left, and the settings read back from memory matched. No match got stuck. These ran through the adapter directly, not the balance tools, which are still Melee only.
+- Still to do for G.1: a visible match Ryan watches from the command center, checking the live lines against a recording, items confirmed spawning in a battle, and game choice for balance games and results.
