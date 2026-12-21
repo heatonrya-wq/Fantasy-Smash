@@ -45,12 +45,12 @@ CPU = 1  # gmPlayerInitData state
 CHANGE = 0x80816AF0  # ftManager's "change this fighter's form" call, which ftEntry carries out a few frames later
 # Every call to it in the fighter modules whose two forms are separate fighters here: Zelda and Sheik (ft_zelda) and Samus
 # and Zero Suit Samus (ft_samus), from down-B and Final Smashes. Module IDs from RSBE01.lst; offsets in each .text, found
-# live. Each call asks for the other form (rlwinm r5,r0,27,24,31 turns the current form 0 or 1 into the other); the lock
-# makes it ask for the current one (mr r5,r0). The change still runs, so moves that wait for it finish, but the fighter
+# live. Each call asks for the other form (cntlzw r0,r0 then rlwinm r5,r0,27,24,31 turn the current form 0 or 1 into the
+# other); the lock makes it ask for the current one (nop, then mr r5,r0). The change still runs, so moves that wait for it finish, but the fighter
 # comes back as itself. Skipping the call instead froze Zero Suit Samus at the end of her Final Smash. Bowser and Wario
 # keep theirs: Giga Bowser and Wario-Man are part of their Final Smashes.
 LOCKED_FORMS = {94: (0x9200, 0x9EEC, 0x179AC), 104: (0x9AE8, 0x1AF44)}
-OTHER_FORM, SAME_FORM = 0x5405DE3E, 0x7C050378
+COUNT_ZEROS, OTHER_FORM, SAME_FORM = 0x7C000034, 0x5405DE3E, 0x7C050378
 NOP = 0x60000000
 LOCKED_KINDS = {0x03, 0x0D, 0x0E, 0x18}  # ftKind: Samus, Zelda, Sheik, Zero Suit Samus
 FREQUENCIES = {'off': 0, 'low': 1, 'medium': 2, 'high': 3}  # gmMeleeInitData's item frequency
@@ -242,16 +242,16 @@ class Game:
             text = self._module_section(module, 1)
             for offset in offsets if text else ():
                 at = text + offset
-                call, choice = self.m.u32(at), self.m.u32(at - 0xC)
+                call, flip, choice = self.m.u32(at), self.m.u32(at - 0x10), self.m.u32(at - 0xC)
                 if call == NOP:  # skipped by an older lock in this session: put the call back
                     call = 18 << 26 | ((CHANGE - at) & 0x3FFFFFC) | 1
                     self.m.write(at, struct.pack('>I', call))
                 if not (call >> 26 == 18 and call & 3 == 1 and (at + ((call & 0x3FFFFFC) ^ 0x2000000) - 0x2000000) & 0xFFFFFFFF == CHANGE):
                     continue
-                if choice == OTHER_FORM:
-                    self.m.write(at - 0xC, struct.pack('>I', SAME_FORM))
-                    choice = SAME_FORM
-                locked += choice == SAME_FORM
+                if flip == COUNT_ZEROS and choice in (OTHER_FORM, SAME_FORM):
+                    self.m.write(at - 0x10, struct.pack('>II', NOP, SAME_FORM))
+                    flip, choice = NOP, SAME_FORM
+                locked += flip == NOP and choice == SAME_FORM
         return locked
 
     def forms(self, entries):

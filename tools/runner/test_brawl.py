@@ -7,7 +7,7 @@ from pathlib import Path
 
 import games
 import match_trace as trace
-from brawl_adapter import CHANGE, NOP, OTHER_FORM, SAME_FORM, BrawlAdapter, Game, configure, item_switch, to_sample
+from brawl_adapter import CHANGE, COUNT_ZEROS, NOP, OTHER_FORM, SAME_FORM, BrawlAdapter, Game, configure, item_switch, to_sample
 
 
 def row(stocks, percent=0.0, kos=(0, 0, 0, 0), sds=0, taken=(0, 0, 0, 0)):
@@ -122,10 +122,11 @@ class Forms(unittest.TestCase):
         m = FakeMemory()
         self.module(m, 104, 0x81000000, 0x80F00000)
         for offset in (0x9AE8, 0x1AF44):
-            m.write(0x81000000 + offset - 0xC, struct.pack('>I', OTHER_FORM))
+            m.write(0x81000000 + offset - 0x10, struct.pack('>II', COUNT_ZEROS, OTHER_FORM))
         self.call(m, 0x81000000 + 0x9AE8, CHANGE)
         self.call(m, 0x81000000 + 0x1AF44, CHANGE + 4)  # some other call: a different game version
         self.assertEqual(Game(m).lock_forms(), 1)
+        self.assertEqual(m.u32(0x81000000 + 0x9AE8 - 0x10), NOP)  # the current form is not flipped
         self.assertEqual(m.u32(0x81000000 + 0x9AE8 - 0xC), SAME_FORM)  # the call stays; it asks for the current form
         self.assertEqual(m.u32(0x81000000 + 0x1AF44 - 0xC), OTHER_FORM)
         self.assertEqual(Game(m).lock_forms(), 1)  # already locked
@@ -133,7 +134,7 @@ class Forms(unittest.TestCase):
     def test_a_skipped_call_is_put_back(self):
         m = FakeMemory()
         self.module(m, 94, 0x81000000, 0x80F00000)
-        m.write(0x81000000 + 0x9200 - 0xC, struct.pack('>I', SAME_FORM))
+        m.write(0x81000000 + 0x9200 - 0x10, struct.pack('>II', NOP, SAME_FORM))
         m.write(0x81000000 + 0x9200, struct.pack('>I', NOP))
         self.assertEqual(Game(m).lock_forms(), 1)
         self.assertEqual(m.u32(0x81000000 + 0x9200) >> 26, 18)
