@@ -193,3 +193,19 @@ class FreshBizHawk(unittest.TestCase):
             self.assertEqual((data['DispChromeMenuWindowed'], data['DispChromeStatusBarWindowed'], data['DispChromeCaptionWindowed'], data['DispChromeFrameWindowed']), (False, False, False, 0))
             ssb64_adapter.configure(config, fast=False, watched=True, fullscreen=False)
             self.assertTrue(json.loads(config.read_text(encoding='utf8'))['DispChromeMenuWindowed'])  # a Quick match window keeps its menus
+
+
+class RemixFaces(unittest.TestCase):
+    def test_odd_rows_are_unswapped_and_the_icon_is_cropped(self):
+        import struct
+        import remix_faces
+        sprite = bytearray(0x44); sprite[0x30], sprite[0x31] = 2, 0  # CI4
+        bitmap = struct.pack('>hhhhIhh', 8, 16, 0, 0, 0, 2, 0)
+        even = bytes([0x12, 0x34, 0x56, 0x78, 0xFF, 0xFF, 0xFF, 0xFF])
+        odd_as_stored = bytes([0xFF, 0xFF, 0xFF, 0xFF, 0x12, 0x34, 0x56, 0x78])
+        lut = b''.join(struct.pack('>H', (i << 11) | 1) for i in range(16))
+        rows = remix_faces.decode({'sprite': sprite.hex(), 'bitmaps': bitmap.hex(), 'bufs': [(even + odd_as_stored).hex()], 'lut': lut.hex()})
+        self.assertEqual(rows[0], rows[1])
+        self.assertEqual(len(rows[0]), 8)
+        self.assertEqual([p[0] for p in rows[0]], [round(i * 255 // 31) for i in range(1, 9)])
+        self.assertEqual(len(remix_faces.square(rows)), 72)

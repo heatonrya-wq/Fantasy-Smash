@@ -121,6 +121,34 @@ local function sample(frame)
   return string.format('{"kind":"sample","frame":%d,"status":%d,"p":[%s]}', frame, r8(BATTLE + 0x11), table.concat(parts, ','))
 end
 
+
+local function hex(a, n)
+  local t = {}
+  for i = 0, n - 1 do t[#t + 1] = string.format('%02x', memory.read_u8(a + i, BUS)) end
+  return table.concat(t)
+end
+-- Only for tools/runner/remix_faces.py (request line "stock_dump 1"): each fighter's stock icon, by the decomp's
+-- FTStruct.attr (+0x9C8) -> FTAttributes.sprites (+0x340) -> FTSprites {stock_sprite, stock_luts}. Sprite and Bitmap are libultra's.
+local function dump_stocks()
+  for i = 0, #request.fighters - 1 do
+    local p = BATTLE + PLAYER + PLAYER_SIZE * i
+    local gobj = r32(p + 0x58); local f = in_ram(gobj) and r32(gobj + 0x84) or 0
+    local attr = in_ram(f) and r32(f + 0x9C8) or 0
+    local spr = in_ram(attr) and r32(attr + 0x340) or 0
+    if in_ram(spr) then
+      local sprite, luts = r32(spr), r32(spr + 4)
+      local nb, bitmap = memory.read_s16_be(sprite + 0x28, BUS), r32(sprite + 0x34)
+      local bufs = {}
+      for b = 0, nb - 1 do bufs[#bufs + 1] = '"' .. hex(r32(bitmap + b * 0x10 + 8), 0x800) .. '"' end
+      local lut = in_ram(luts) and r32(luts) or 0
+      write(string.format('{"kind":"stock","fighter":%d,"sprite":"%s","bitmaps":"%s","bufs":[%s],"lut":"%s"}', request.fighters[i + 1].kind,
+        hex(sprite, 0x44), hex(bitmap, nb * 0x10), table.concat(bufs, ','), in_ram(lut) and hex(lut, 0x200) or ''))
+    else
+      write(string.format('{"kind":"stock","fighter":%d,"missing":true}', request.fighters[i + 1].kind))
+    end
+  end
+end
+
 emu.limitframerate(request.fast ~= 1)  -- always say which: BizHawk remembers the last run's choice
 
 local frame, last_scene, forced, read, battle_frame, sent = 0, r8(SCENE), false, false, 0, ''
@@ -139,6 +167,7 @@ while frame < limit do
     if not read and r8(BATTLE + 0x11) >= 1 then read_back(); read = true end
     if read then
       battle_frame = battle_frame + 1
+      if battle_frame == 30 and request.stock_dump == 1 then dump_stocks() end
       observe_items(battle_frame)
       local now = sample(battle_frame)
       local body = now:gsub('"frame":%d+,', '')
