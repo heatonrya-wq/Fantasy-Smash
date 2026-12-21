@@ -7,7 +7,7 @@ from pathlib import Path
 
 import games
 import match_trace as trace
-from brawl_adapter import BrawlAdapter, Game, configure, to_sample
+from brawl_adapter import CHANGE, NOP, BrawlAdapter, Game, configure, item_switch, to_sample
 
 
 def row(stocks, percent=0.0, kos=(0, 0, 0, 0), sds=0, taken=(0, 0, 0, 0)):
@@ -107,6 +107,45 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.m.u8(0x9017F364), 2)
 
 
+class Forms(unittest.TestCase):
+    def module(self, m, module_id, text, at):
+        """One loaded module in the OS list whose .text starts at text."""
+        m.write(0x800030C8, struct.pack('>I', at))
+        m.write(at, struct.pack('>I', module_id))
+        m.write(at + 0x10, struct.pack('>I', at + 0x40))
+        m.write(at + 0x40 + 8, struct.pack('>I', text | 1))
+
+    def call(self, m, at, target):
+        m.write(at, struct.pack('>I', 18 << 26 | ((target - at) & 0x3FFFFFC) | 1))
+
+    def test_only_the_expected_calls_are_switched_off(self):
+        m = FakeMemory()
+        self.module(m, 104, 0x81000000, 0x80F00000)
+        self.call(m, 0x81000000 + 0x9AE8, CHANGE)
+        self.call(m, 0x81000000 + 0x1AF44, CHANGE + 4)  # some other call: a different game version
+        self.assertEqual(Game(m).lock_forms(), 1)
+        self.assertEqual(m.u32(0x81000000 + 0x9AE8), NOP)
+        self.assertNotEqual(m.u32(0x81000000 + 0x1AF44), NOP)
+        self.assertEqual(Game(m).lock_forms(), 1)  # already locked
+
+    def test_the_active_form_is_read_from_the_entry(self):
+        m = FakeMemory()
+        m.write(0x80600000 + 0x0A, b'\x01')
+        m.write(0x80600000 + 0x30, struct.pack('>IIII', 0x18, 0, 0x03, 0))
+        self.assertEqual(Game(m).forms([0x80600000]), [0x03])
+
+    def test_a_form_change_fails_the_check(self):
+        settings = {'stage': 1, 'stocks': 3, 'fighters': []}
+        read = {'stage': 1, 'stocks': 3, 'rule': 1, 'team_attack': True, 'item_switch': '00' * 16, 'fighters': []}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'Game.trace.jsonl'
+            trace.TraceWriter(path, 'brawl', settings, read).end(0, 'stocks', formChanges=[{'frame': 900, 'slot': 2, 'from': 24, 'to': 3}])
+            self.assertEqual(BrawlAdapter('unused').verify(path, settings), ['fighter 3 changed form at frame 900'])
+
+    def test_item_bits_count_from_the_top_of_the_first_byte(self):
+        self.assertEqual(item_switch([0, 63]).hex(), '8000000000000001' + '00' * 8)
+
+
 class Checks(unittest.TestCase):
     def test_verify_reports_what_the_game_did_not_take(self):
         settings = {'stage': 1, 'stocks': 3, 'fighters': [{'character': 0, 'level': 9, 'team': 0}]}
@@ -118,7 +157,7 @@ class Checks(unittest.TestCase):
             wrong = BrawlAdapter('unused').verify(path, settings)
         self.assertEqual(wrong, ['stage: asked 1, got 2', 'rule: asked stock, got 0'])
 
-    def test_items_are_refused_until_supported(self):
+    def test_items_off_the_catalog_are_refused(self):
         with self.assertRaises(Exception):
             BrawlAdapter('unused').setup_match({'items': [1], 'fighters': [{}] * 4}, tempfile.gettempdir())
 

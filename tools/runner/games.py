@@ -149,7 +149,7 @@ BRAWL = Game('brawl', 'Super Smash Bros. Brawl', 'the Super Smash Bros. Brawl (U
               0x25: 'Hanenbow', 0x29: 'Temple', 0x2A: "Yoshi's Island (Melee)", 0x2B: 'Jungle Japes', 0x2C: 'Onett',
               0x2D: 'Green Greens', 0x2E: 'Pokémon Stadium', 0x2F: 'Rainbow Cruise', 0x30: 'Corneria', 0x31: 'Big Blue',
               0x32: 'Brinstar', 0x33: 'Bridge of Eldin'},
-             {}, ('off',), range(1, 10), range(1, 100),
+             {63: 'Smash Ball'}, ('off', 'low', 'medium', 'high'), range(1, 10), range(1, 100),
              pinned='f25c2ae49c1a35de91e0f4a44715d2c1a92ecbb5acd3240d5d036b749d202028',
              pool=tuple(range(0x11)) + tuple(range(0x13, 0x1D)) + (0x1E, 0x20, 0x22) + tuple(range(0x23, 0x2C)))
 

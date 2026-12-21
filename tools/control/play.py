@@ -60,12 +60,14 @@ def main():
         if watch.get('image') or 'FS_LOCAL_DISC' in os.environ:
             adapter.launch()
         if video:
-            # OBS matches by executable. Avoid recording someone else's standalone BizHawk.
-            if game.id in ('ssb64', 'smash-remix'):
-                other = subprocess.run(['tasklist.exe', '/FI', 'IMAGENAME eq EmuHawk.exe', '/NH'],
+            # OBS matches by executable. Avoid recording someone else's emulator that has the same program name.
+            shared = {'ssb64': ('EmuHawk.exe', 'BizHawk'), 'smash-remix': ('EmuHawk.exe', 'BizHawk'), 'brawl': ('Dolphin.exe', 'Dolphin')}
+            if game.id in shared:
+                exe, emulator = shared[game.id]
+                other = subprocess.run(['tasklist.exe', '/FI', f'IMAGENAME eq {exe}', '/NH'],
                                        capture_output=True, timeout=10, creationflags=jobs.NO_WINDOW)
-                if other.returncode or b'emuhawk.exe' in other.stdout.lower():
-                    raise GameFailed(f'Close other BizHawk windows before recording {game.name}.')
+                if other.returncode or exe.lower().encode() in other.stdout.lower():
+                    raise GameFailed(f'Close other {emulator} windows before recording {game.name}.')
             video.start()
             if not video.ready():
                 save(video=f'No video was saved: {video.error or "OBS didn’t start"}')
