@@ -454,6 +454,13 @@ export function buildApp(opts: AppOptions) {
     (await feedFor(p(req).id)).recorded(p(req).id, result.setComplete);
     return result;
   });
+  // Emulator-memory games (Smash 64, Smash Remix) send their trace's stats instead of a replay file.
+  app.post('/runner/jobs/:id/games/:n/trace', async req => {
+    const r = await runnerOf(req);
+    const result = await tx(pool, c => runner.completeGameFromTrace(c, r, p(req).id, +p(req).n, body(req).stageId ?? '', body(req).stats, clock()));
+    (await feedFor(p(req).id)).recorded(p(req).id, result.setComplete);
+    return result;
+  });
   app.post('/runner/jobs/:id/games/:n', async req => {
     const r = await runnerOf(req);
     const result = await tx(pool, c => runner.completeGameFromLines(c, r, p(req).id, { ...body(req), gameNumber: +p(req).n }, clock()));
