@@ -213,7 +213,7 @@ export function buildApp(opts: AppOptions) {
     app.get(`/v1/games/:game/${kind}`, async req => many(pool, `select * from ${kind} where game_id = $1 order by name`, [p(req).game]));
   }
   // Test seasons and ones still being set up are for admins.
-  app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','ultimate'], game_id), number desc`,
+  app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','smash4','ultimate'], game_id), number desc`,
     [hasAdminToken(req) || !!(await user(req, false).catch(() => null))?.is_admin]));
   app.get('/v1/announcement', async () => ({ announcement: await tools.announcement(pool, clock()) }));
   app.get('/v1/seasons/:id', async req => q.seasonSummary(pool, p(req).id, await timeOf('season', p(req).id)));

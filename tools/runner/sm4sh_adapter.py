@@ -1,0 +1,292 @@
+"""Super Smash Bros. for Wii U (USA, base game v16) in Cemu 2.6. Python reads and writes the console's memory from outside
+(cemu_memory.py) and presses buttons through a virtual controller (cemu_pad.py); nothing is patched into the game.
+
+No decompilation or symbol map exists for Smash 4, so the layouts here were found live (docs/multi-game-plan.md, G.3).
+Match setup is in sm4sh_setup.py. During the battle, each fighter has an entry on the heap, found by the code pointer
+at +0x14 that every entry carries: +0x04 its player, +0xB0 its damage, +0xBC its falls, +0xC0 its stocks left, +0xC4 the
+stocks it took from each player and +0x834 the damage it took from each player (its own column stays 0). Both were
+matched against every KO and hit of a live 2v2 with Team Attack on (December 21, 2026). The game's own counters decide who gets
+the credit, as in Brawl.
+"""
+
+import struct
+import threading
+import time
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+import numpy as np
+
+import cemu_pad
+import match_trace as trace
+import sm4sh_catalog as catalog
+import sm4sh_setup
+from adapter import GameAdapter, GameFailed
+from background import BackgroundProcess
+from cemu_memory import CemuMemory
+from games import ROOT, sha256
+
+CEMU = ROOT / '.runner-local' / 'cemu-2.6' / 'app'
+CEMU_SHA256 = 'd35da74021799ebffa762b6c29ba0de5d9c1914c9539610b994bfd6499cf3c0d'
+FPS = 60
+PLAYERS = 4
+BOOT_SECONDS = 180
+START_SECONDS = 120
+STALL_SECONDS = 60
+SAMPLE_SECONDS = 1 / 30
+ENTRY_MARK, ENTRY_MARK_AT = 0x02D3D0F0, 0x14
+ENTRY_SIZE = 0x860
+DAMAGE, FALLS, STOCKS, TAKEN, RECEIVED = 0xB0, 0xBC, 0xC0, 0xC4, 0x834
+
+
+def configure(watched, fullscreen):
+    """Cemu's own settings for one match, and the controller the runner presses."""
+    portable = CEMU / 'portable'
+    settings = portable / 'settings.xml'
+    if settings.is_file():
+        tree = ElementTree.parse(settings)
+        root = tree.getroot()
+    else:
+        root = ElementTree.Element('content')
+        tree = ElementTree.ElementTree(root)
+
+    def put(path, value):
+        node = root
+        for name in path.split('/'):
+            child = node.find(name)
+            if child is None:
+                child = ElementTree.SubElement(node, name)
+            node = child
+        node.text = value
+    put('check_update', 'false')
+    put('fullscreen', 'true' if watched and fullscreen else 'false')
+    put('open_pad', 'false')
+    put('Audio/TVVolume', '50' if watched else '0')
+    tree.write(settings, encoding='utf-8', xml_declaration=True)
+    profiles = portable / 'controllerProfiles'
+    profiles.mkdir(parents=True, exist_ok=True)
+    (profiles / 'controller0.xml').write_text(cemu_pad.profile(0, 'Wii U GamePad'), encoding='utf8')
+
+
+def to_sample(rows, before):
+    """One trace sample from the game's counters. A row is stocks, damage, falls, stocks taken from each player and the
+    damage taken from each player. before is the previous rows, or None."""
+    fighters = []
+    for victim, now in enumerate(rows):
+        stocks, percent = now[0], now[1]
+        hit_by = ko_by = None
+        if before:
+            gains = [now[7 + a] - before[victim][7 + a] for a in range(PLAYERS)]
+            if max(gains) > 0.001:
+                hit_by = gains.index(max(gains))
+            if now[2] > before[victim][2]:  # fell: whoever's count of stocks taken from this player rose gets the KO
+                ko_by = -1
+                for attacker in range(PLAYERS):
+                    if attacker != victim and rows[attacker][3 + victim] > before[attacker][3 + victim]:
+                        ko_by = attacker
+        fighters.append({'stocks': max(stocks, 0), 'percent': max(0.0, percent), 'hitBy': hit_by,
+                         **({'koBy': ko_by} if ko_by is not None else {})})
+    return fighters
+
+
+class Sm4shAdapter(GameAdapter):
+    game_id = 'smash4'
+
+    def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
+        import games
+        self.game = games.get(self.game_id)
+        self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
+        self.process = self.thread = self.trace = self.memory = self.pads = None
+        self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
+
+    def launch(self):
+        exe = CEMU / 'Cemu.exe'
+        for path in (exe, self.image):
+            if not path.is_file():
+                raise FileNotFoundError(path)
+        if sha256(exe) != CEMU_SHA256:
+            raise GameFailed('Smash 4 needs the verified Cemu 2.6 build')
+        return {'runtimeBuild': f'Cemu 2.6 {CEMU_SHA256[:16]}', 'gameImageSha256': self.game.check_image(self.image)}
+
+    def setup_match(self, settings, folder):
+        self.close()
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        if len(settings['fighters']) != PLAYERS:
+            raise GameFailed('Smash 4 matches need four fighters')
+        unknown = set(settings.get('items') or []) - set(catalog.ITEMS)
+        if unknown:
+            raise GameFailed(f'Not Smash 4 items: {sorted(unknown)}')
+        missing = [f['character'] for f in settings['fighters'] if f['character'] not in catalog.TILES]
+        if missing:
+            raise GameFailed(f'Not on this Smash 4 character select: {missing}')
+        if settings['stage'] not in catalog.STAGES:
+            raise GameFailed(f"Not a Smash 4 stage: {settings['stage']}")
+        configure(self.window, self.fullscreen)
+        self.pads = cemu_pad.PadServer()
+        self.process = BackgroundProcess([CEMU / 'Cemu.exe', '-g', self.image], window=self.window, folder=CEMU)
+        if self.frame:  # out of sight while it boots; placed when the battle starts
+            self.frame.hold(self.process.pid)
+        self.settings, self.folder = settings, folder
+        self.states, self.done, self.error = [], False, None
+        try:
+            read = self._start(settings)
+        except Exception:
+            self.close()
+            raise
+        if self.frame:
+            self.frame.near()
+            self.frame.show()
+        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=())
+        self.thread = threading.Thread(target=self._follow, daemon=True)
+        self.thread.start()
+
+    def _alive(self):
+        return self.process is not None and self.process.poll() is None
+
+    def _start(self, settings):
+        deadline = time.monotonic() + START_SECONDS
+        while True:
+            if not self._alive():
+                raise GameFailed('Cemu closed before the game started')
+            try:
+                memory = CemuMemory(self.process.pid)
+                if memory.find():
+                    self.memory = memory
+                    break
+                memory.close()
+            except OSError:
+                pass
+            if time.monotonic() > deadline:
+                raise GameFailed('Cemu did not start the game')
+            time.sleep(0.5)
+        setup = sm4sh_setup.Setup(self.memory, self.pads, self._alive)
+        setup.boot(BOOT_SECONDS)
+        setup.find_hand()
+        setup.choose(settings)
+        setup.set_rules(settings)
+        setup.find_hand()  # the hand comes back somewhere else after the Rules screen
+        setup.choose(settings)  # written again: the Rules screen redraws the character select
+        setup.start_stage_select(settings)
+        slots = setup.battle_slots()
+        setup.choose_stage(settings['stage'])
+        self.entries = setup.wait(START_SECONDS, 'the battle', lambda: self._entries(settings['stocks']), every=0.5)
+        read = setup.read_battle()
+        read.update({'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
+                     'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team']} for s in slots]})
+        return read
+
+    def _entries(self, stocks):
+        """The four fighters' entries in player order, once the battle has them all with full stocks."""
+        found = {}
+        with sm4sh_setup.Pause(self.memory):
+            regions = sm4sh_setup.scan(self.memory, 0x10000000, 0x50000000)
+        for start, data in regions.items():
+            words = data[: len(data) // 4 * 4].view('>u4')
+            for i in np.nonzero(words == ENTRY_MARK)[0]:
+                entry = start + 4 * int(i) - ENTRY_MARK_AT
+                player = self.memory.s32(entry + 4)
+                if 0 <= player < PLAYERS:
+                    found[player] = entry
+        if len(found) != PLAYERS:
+            return None
+        entries = [found[p] for p in range(PLAYERS)]
+        return entries if all(self.memory.s32(e + STOCKS) == stocks for e in entries) else None
+
+    def counters(self):
+        rows = []
+        for entry in self.entries:
+            raw = self.memory.read(entry, ENTRY_SIZE)
+            stocks, = struct.unpack_from('>i', raw, STOCKS)
+            damage, = struct.unpack_from('>f', raw, DAMAGE)
+            falls, = struct.unpack_from('>i', raw, FALLS)
+            taken = struct.unpack_from('>4i', raw, TAKEN)
+            received = struct.unpack_from('>4f', raw, RECEIVED)
+            rows.append([stocks, round(damage, 2), falls, *taken, *(round(x, 2) for x in received)])
+        return rows
+
+    def _follow(self):
+        before, last, quiet, start = None, 0, time.monotonic(), time.monotonic()
+        teams = [f['team'] for f in self.settings['fighters']]
+        try:
+            while True:
+                if not self._alive():
+                    raise GameFailed('Smash 4 closed before the battle ended')
+                rows = self.counters()
+                frame = int((time.monotonic() - start) * FPS)
+                if rows != before:
+                    last, quiet = frame, time.monotonic()
+                    self._tell(self.trace.sample(frame, to_sample(rows, before)))
+                    before = rows
+                elif time.monotonic() - quiet > STALL_SECONDS * 10:
+                    raise GameFailed('Smash 4 stopped changing')
+                if len({team for team, row in zip(teams, rows) if row[0] > 0}) <= 1:
+                    if self.frame:
+                        self.frame.over()
+                    self._tell(self.trace.end(last, 'stocks'))
+                    return
+                time.sleep(SAMPLE_SECONDS)
+        except Exception as error:  # noqa: BLE001 - reported by wait_for_end
+            self.error = error if isinstance(error, GameFailed) else GameFailed(f'{type(error).__name__}: {error}')
+        finally:
+            with self.changed:
+                self.done = True
+                self.changed.notify_all()
+
+    def _tell(self, state):
+        with self.changed:
+            self.states.append(state)
+            self.changed.notify_all()
+
+    def follow(self, folder):
+        sent = 0
+        while True:
+            with self.changed:
+                self.changed.wait_for(lambda: self.done or len(self.states) > sent)
+                fresh, finished = self.states[sent:], self.done
+            sent += len(fresh)
+            yield from fresh
+            if finished and sent == len(self.states):
+                return
+
+    def wait_for_end(self):
+        try:
+            self.thread.join()
+            if self.error:
+                raise self.error
+            return self.folder / 'Game.trace.jsonl'
+        finally:
+            self.close()
+
+    def finished_recording(self, folder):
+        return trace.finished(folder)
+
+    def extract_stats(self, recording):
+        return trace.read(recording)[1]
+
+    def verify(self, recording, settings):
+        start, _ = trace.read(recording)
+        read = start['read']
+        wrong = trace.mismatches(start, settings, ('stage', 'stocks'))
+        if read.get('rule') != sm4sh_setup.RULE_STOCK:
+            wrong.append(f"rule: asked stock, got {read.get('rule')}")
+        if read.get('teams') != 1:
+            wrong.append('not a team battle')
+        wanted = sm4sh_setup.item_switch(settings.get('items') or []).hex()
+        if read.get('item_switch') != wanted:
+            wrong.append(f"item switch: asked {wanted}, got {read.get('item_switch')}")
+        return wrong
+
+    def close(self):
+        if self.memory is not None:
+            self.memory.close()
+            self.memory = None
+        if self.process is not None:
+            if self.frame:
+                self.frame.release()
+            process, self.process = self.process, None
+            process.kill_all()
+            process.wait()
+        if self.pads is not None:
+            self.pads.close()
+            self.pads = None

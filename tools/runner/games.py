@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import remix_catalog
+import sm4sh_catalog
 import ultimate_catalog
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -92,6 +93,9 @@ class Game:
         if self.id == 'brawl':
             from brawl_adapter import BrawlAdapter
             return BrawlAdapter(image, **options)
+        if self.id == 'smash4':
+            from sm4sh_adapter import Sm4shAdapter
+            return Sm4shAdapter(image, **options)
         if self.id == 'ultimate':
             from ultimate_adapter import UltimateAdapter
             return UltimateAdapter(image, **options)
@@ -164,6 +168,15 @@ BRAWL = Game('brawl', 'Super Smash Bros. Brawl', 'the Super Smash Bros. Brawl (U
              pinned='f25c2ae49c1a35de91e0f4a44715d2c1a92ecbb5acd3240d5d036b749d202028',
              pool=tuple(range(0x11)) + tuple(range(0x13, 0x1D)) + (0x1E, 0x20, 0x22) + tuple(range(0x23, 0x2C)))
 
+# Smash 4 for Wii U's own IDs (sm4sh_catalog.py): fighter kinds, stage IDs and item IDs as the game numbers them. The image
+# is the USA Rev 10 .wua (base game v16, no update or DLC). Only fighters on this save's character select can play.
+SMASH4 = Game('smash4', 'Super Smash Bros. for Wii U', 'the Super Smash Bros. for Wii U (USA) .wua', ('.wua',),
+              {kind: name for kind, (name, _) in sm4sh_catalog.FIGHTERS.items()},
+              {stage: name for stage, (name, _, _) in sm4sh_catalog.STAGES.items()},
+              {item: name for item, (name, _, _) in sm4sh_catalog.ITEMS.items()}, ('off', 'low', 'medium', 'high'),
+              range(1, 10), range(1, 100), pinned='89698503fd84177e7f2ca08c0f229ccf7591794ed571f13623b90a7c50d87b08',
+              pool=sm4sh_catalog.POOL)
+
 # Ultimate 13.0.5's own IDs (ultimate_catalog.py): FIGHTER_KIND for fighters, made-up IDs from 1001 for named Mii builds.
 # The image is the base game NSP; Eden finds the 13.0.5 update and the DLC beside it. Its fingerprint isn't pinned: the plugin
 # refuses any game version but 13.0.5 and the adapter checks what it reads.
@@ -188,6 +201,8 @@ def get(game_id):
             _cache[game_id] = REMIX
         elif game_id == 'brawl':
             _cache[game_id] = BRAWL
+        elif game_id == 'smash4':
+            _cache[game_id] = SMASH4
         elif game_id == 'ultimate':
             _cache[game_id] = ULTIMATE
         elif game_id == 'fake':
@@ -204,6 +219,8 @@ def playable():
         installed += [get('ssb64'), get('smash-remix')]  # both run in the same BizHawk
     if (ROOT / '.runner-local/dolphin-2609b/app/Dolphin.exe').is_file():
         installed.append(get('brawl'))
+    if (ROOT / '.runner-local/cemu-2.6/app/Cemu.exe').is_file():
+        installed.append(get('smash4'))
     if (ROOT / '.runner-local/eden-8aeb5cdd3d/app/eden.exe').is_file():
         installed.append(get('ultimate'))
     return installed

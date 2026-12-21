@@ -1,0 +1,371 @@
+"""Smash 4 (Wii U) match setup: from boot to a running battle, through the game's own menus, without patching anything.
+
+No decompilation exists for this game; the addresses below were found live in Cemu 2.6 on the USA image (v16) on
+December 21, 2026 (docs/multi-game-plan.md, G.3). They are all in the game's static data, the same on every boot.
+
+How a match is set up:
+- Boot: A is pressed every few seconds until the character select's player blocks hold their ports.
+- Fighters, CPU levels and teams: the character select keeps one block per player (CSS_SLOTS). The runner makes all
+  four players CPUs with the virtual pad (clicking each name plate), then writes each block's fighter, level and team.
+  The game copies the blocks into the battle when the stage select starts, so the plates may still show their old picks.
+- Rules: the Rules screen is driven with the pad from a known state (Default), as a player would: Stock, the stock
+  count, the Item Switch (All Off, then each listed item, then the frequency) and Team Attack under More Rules.
+- Stage: the stage select's cursor is steered until the stage under it (STAGE_HOVER) is the one asked for, then A.
+- Everything is read back where the battle itself takes it from: the battle's player slots (SLOTS) and its rules
+  (BATTLE). A difference fails the match before anyone plays it.
+"""
+
+import ctypes
+import struct
+import time
+
+import numpy as np
+
+import sm4sh_catalog as catalog
+from adapter import GameFailed
+
+CSS_SLOTS, CSS_STRIDE = 0x104323F0, 0x80  # per player: +1 CPU level, +2 fighter (UI ID), +5 team, +6 type, +7 the fighter it plays, +9 port
+CSS_CPU, CSS_PLAYER = 0, 2  # +6: 0 a CPU, 1 nobody, 2 a player
+TEAM_MODE = 0x10432830  # 1 while the character select is on Team Battle
+SLOTS, SLOT_STRIDE = 0x10419C04, 0x3A0  # the battle's players: UI ID, kind, type (1 CPU, 2 none), port; +0x0F team; +0x10 "Lv. N"
+CPU, NO_PLAYER = 1, 2
+STAGE_HOVER = 0x10E140DC  # the stage under the stage select's cursor
+BATTLE = 0x10E91024  # the battle's rules: +0x08 rule (1 stock), +0x30 teams, +0x40 stocks, +0x4C item switch (192 bits)
+RULE_STOCK = 1
+ITEM_BITS = 0x4C
+HAND_RANGE = (0x11000000, 0x14000000)
+HAND_CORNER = (15.0, 5.0)  # where the character select's hand stops when pushed up and left (1920x1080 screen units)
+SCALE = 1.5  # screen units per 1280x720 screenshot pixel, the units of the catalog's tile tables
+PLATES = [(170, 652), (472, 652), (775, 652), (1078, 652)]
+TEAM_BUTTON = (290, 52)
+RULES_BUTTON = (630, 52)
+FREQUENCY_TABS = {'off': 0, 'very_low': 1, 'low': 1, 'medium': 2, 'high': 3, 'very_high': 3}  # None, Low, Med, High
+DEFAULT_STOCKS = 3  # what the Rules screen's Default gives a stock battle
+PRESS, GAP = 0.07, 0.45
+
+ntdll = ctypes.WinDLL('ntdll')
+
+
+class Pause:
+    """Stops Cemu for a moment so a scan of several regions sees one instant of the game."""
+
+    def __init__(self, memory):
+        self.handle = memory.handle
+
+    def __enter__(self):
+        ntdll.NtSuspendProcess(ctypes.c_void_p(self.handle))
+
+    def __exit__(self, *_):
+        ntdll.NtResumeProcess(ctypes.c_void_p(self.handle))
+
+
+def scan(memory, low, high):
+    """{start: bytes} of every committed range between low and high."""
+    found = {}
+    for start, end in memory.committed(low, high):
+        parts = [memory.read(at, min(1 << 24, end - at)) for at in range(start, end, 1 << 24)]
+        found[start] = np.frombuffer(b''.join(parts), dtype=np.uint8)
+    return found
+
+
+def item_cell(item):
+    """(row, column) of an item on the Item Switch grid. Row 0 starts with All Off."""
+    index = catalog.ITEM_CELLS[item]
+    return index // 10, index % 10
+
+
+def item_switch(items):
+    """The battle's 24-byte item switch with only these items on (item n is bit n, counted from the first byte's top bit)."""
+    switch = bytearray(24)
+    for item in items:
+        switch[item // 8] |= 0x80 >> item % 8
+    return bytes(switch)
+
+
+class Setup:
+    def __init__(self, memory, pads, alive):
+        self.m, self.pads, self.alive = memory, pads, alive
+        self.hand = None
+
+    # small steps
+
+    def check(self):
+        if not self.alive():
+            raise GameFailed('Cemu closed before the battle started')
+
+    def key(self, button, times=1):
+        for _ in range(times):
+            self.check()
+            self.pads.press(0, button, seconds=PRESS, gap=GAP)
+
+    def wait(self, seconds, what, test, every=0.1):
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            self.check()
+            found = test()
+            if found:
+                return found
+            time.sleep(every)
+        raise GameFailed(f'Smash 4 did not reach {what}')
+
+    # boot
+
+    def at_character_select(self):
+        """Player 1 has joined the character select. The blocks exist from boot, with nobody in them; the first A press
+        on the character select puts Player 1 in."""
+        return self.css_block(0)[6] == CSS_PLAYER
+
+    def boot(self, seconds):
+        """Through the title and menus to Smash's character select."""
+        until = time.monotonic() + seconds
+        while not self.at_character_select():
+            if time.monotonic() > until:
+                raise GameFailed('Smash 4 did not reach the character select')
+            self.key('A')
+            for _ in range(25):
+                if self.at_character_select():
+                    break
+                self.check()
+                time.sleep(0.1)
+        time.sleep(2)  # let it finish drawing before the hand moves
+
+    # the character select's hand
+
+    def _pairs(self):
+        x0, y0 = HAND_CORNER
+        with Pause(self.m):
+            regions = scan(self.m, *HAND_RANGE)
+        found = {}
+        for start, data in regions.items():
+            floats = data[: len(data) // 4 * 4].view('>f4')
+            at = np.nonzero(floats == y0)[0]
+            at = at[at > 0]
+            for i in at[floats[at - 1] == x0]:
+                found[start + 4 * int(i) - 4] = x0
+        return found
+
+    def find_hand(self):
+        for _ in range(3):
+            self.pads.hold(0, stick=(-1.0, 1.0))
+            time.sleep(1.6)
+            self.pads.release(0)
+            time.sleep(0.3)
+            corner = self._pairs()
+            self.pads.hold(0, stick=(1.0, 0.0))
+            time.sleep(0.2)
+            self.pads.release(0)
+            time.sleep(0.3)
+            moved = [a for a in corner if struct.unpack('>2f', self.m.read(a, 8)) [0] > HAND_CORNER[0] + 40]
+            if len(moved) == 1:
+                self.hand = moved[0]
+                return
+        raise GameFailed('Could not find the character select hand')
+
+    def goto(self, x, y, tolerance=12, seconds=6):
+        x, y = x * SCALE, y * SCALE
+        until = time.monotonic() + seconds
+
+        def push(v, far):
+            if not far:
+                return 0
+            return v if abs(v) > 0.3 else 0.3 * (1 if v > 0 else -1)  # Cemu's dead zone is 0.15
+        while time.monotonic() < until:
+            self.check()
+            cx, cy = struct.unpack('>2f', self.m.read(self.hand, 8))
+            dx, dy = x - cx, y - cy
+            if abs(dx) < tolerance and abs(dy) < tolerance:
+                self.pads.release(0)
+                time.sleep(0.15)
+                return
+            self.pads.hold(0, stick=(push(max(-1, min(1, dx / 250)), abs(dx) >= tolerance),
+                                     push(max(-1, min(1, -dy / 250)), abs(dy) >= tolerance)))
+            time.sleep(0.016)
+        self.pads.release(0)
+        raise GameFailed('The cursor did not get there')
+
+    def click(self, point, wait=0.8):
+        self.goto(*point)
+        self.key('A')
+        time.sleep(wait)
+
+    # the character select
+
+    def css_block(self, slot):
+        return self.m.read(CSS_SLOTS + CSS_STRIDE * slot, 10)
+
+    def make_cpus(self):
+        """Every player a CPU: a click on a name plate turns Player 1 into a CPU and an empty plate into one."""
+        for slot, plate in enumerate(PLATES):
+            for _ in range(3):
+                if self.css_block(slot)[6] == CSS_CPU:
+                    break
+                self.click(plate, 1.0)
+            if self.css_block(slot)[6] != CSS_CPU:
+                raise GameFailed(f'Player {slot + 1} did not become a CPU')
+
+    def choose(self, settings):
+        if self.m.u8(TEAM_MODE) != 1:
+            self.click(TEAM_BUTTON, 1.2)
+            self.wait(3, 'Team Battle', lambda: self.m.u8(TEAM_MODE) == 1)
+        self.make_cpus()
+        for slot, fighter in enumerate(settings['fighters']):
+            base = CSS_SLOTS + CSS_STRIDE * slot
+            ui = catalog.KIND_UI[fighter['character']]
+            self.m.write(base + 1, bytes([fighter['level']]))
+            self.m.write(base + 2, bytes([ui]))
+            self.m.write(base + 5, bytes([fighter['team']]))
+            self.m.write(base + 7, bytes([ui]))
+
+    # rules
+
+    def set_rules(self, settings):
+        """Drive the Rules screen from Default. A fresh boot opens it on its Rules row."""
+        self.click(RULES_BUTTON, 1.5)
+        self.key('UP')  # Default
+        self.key('A')
+        time.sleep(0.5)
+        self.key('DOWN')  # Rules: Time
+        self.key('RIGHT')  # Stock
+        self.key('DOWN')
+        stocks = settings['stocks']
+        self.key('RIGHT' if stocks > DEFAULT_STOCKS else 'LEFT', abs(stocks - DEFAULT_STOCKS))
+        self.key('DOWN', 5)  # Custom Fighters, Handicap, Damage Ratio, Stage Choice, Item Switch
+        self.key('A')
+        time.sleep(1)
+        self.set_items(settings)
+        self.key('B')
+        time.sleep(1)
+        self.key('RIGHT')  # More Rules
+        self.key('A')
+        time.sleep(1)
+        self.key('DOWN')  # Team Attack: On, Off
+        self.key('LEFT' if settings.get('team_attack', True) else 'RIGHT')
+        self.key('B')
+        time.sleep(1)
+        self.key('B')
+        time.sleep(2)
+
+    def set_items(self, settings):
+        """All Off, then each listed item on, then the frequency. The grid's rows wrap: ten items, then the scroll bar."""
+        items = sorted(set(settings.get('items') or []), key=item_cell)
+        self.key('UP', 2)
+        self.key('LEFT', 4)  # the None tab
+        self.key('DOWN')  # lands under the None tab: row 0, column 2
+        self.key('LEFT', 2)
+        self.key('A')  # All Off
+        row, col = 0, 0
+        for item in items:
+            want_row, want_col = item_cell(item)
+            while row < want_row:  # down from the first column, which every row has
+                self.key('LEFT', col)
+                col = 0
+                self.key('DOWN')
+                row += 1
+            if want_col >= col:
+                self.key('RIGHT', want_col - col)
+            else:
+                self.key('LEFT', col - want_col)
+            col = want_col
+            self.key('A')
+        self.key('UP', row + 2)  # back to the tabs
+        self.key('LEFT', 4)
+        self.key('RIGHT', FREQUENCY_TABS[settings.get('item_frequency') or 'off'] if items else 0)
+
+    # stage select
+
+    def battle_slots(self):
+        found = []
+        for slot in range(4):
+            raw = self.m.read(SLOTS + SLOT_STRIDE * slot, 0x20)
+            level = raw[0x10:0x1A].decode('utf-16-be', 'replace').replace('\0', '')
+            found.append({'ui': raw[0], 'character': raw[1], 'type': raw[2], 'team': raw[0x0F],
+                          'level': int(level[3:]) if level.startswith('Lv.') and level[3:].strip().isdigit() else None})
+        return found
+
+    def start_stage_select(self, settings):
+        self.key('PLUS')
+        want = [f['character'] for f in settings['fighters']]
+        self.wait(10, 'the stage select', lambda: [s['character'] for s in self.battle_slots()] == want
+                  and all(s['type'] == CPU for s in self.battle_slots()), every=0.25)
+        time.sleep(2.5)
+
+    def _floats(self):
+        with Pause(self.m):
+            return {start: data[: len(data) // 4 * 4].view('>f4') for start, data in scan(self.m, *HAND_RANGE).items()}
+
+    def _nudge(self, stick):
+        self.pads.hold(0, stick=stick)
+        time.sleep(0.25)
+        self.pads.release(0)
+        time.sleep(0.3)
+
+    def find_crosshair(self):
+        """The stage select's cursor: the screen point (a pair of floats) that moves right, then up, then left with
+        the stick."""
+        for _ in range(3):
+            a = self._floats()
+            self._nudge((1.0, 0.0))
+            b = self._floats()
+            self._nudge((0.0, 1.0))
+            c = self._floats()
+            candidates = []
+            for start, fa in a.items():
+                fb, fc = b.get(start), c.get(start)
+                if fb is None or fc is None or len(fb) != len(fa) or len(fc) != len(fa):
+                    continue
+                with np.errstate(invalid='ignore'):
+                    x0, y0, x1, y1, x2, y2 = fa[:-1], fa[1:], fb[:-1], fb[1:], fc[:-1], fc[1:]
+                    ok = ((x0 > 0) & (x0 < 1920) & (y0 > 0) & (y0 < 1080) & (x1 - x0 > 40) & (abs(y1 - y0) < 3)
+                          & (y1 - y2 > 40) & (abs(x2 - x1) < 3))
+                candidates += [start + 4 * int(i) for i in np.nonzero(ok)[0][:50]]
+            before = {at: struct.unpack('>2f', self.m.read(at, 8)) for at in candidates}
+            self._nudge((-1.0, 0.0))
+            for at, (x, y) in before.items():
+                nx, ny = struct.unpack('>2f', self.m.read(at, 8))
+                if x - nx > 40 and abs(ny - y) < 3:
+                    self.hand = at
+                    return
+        raise GameFailed('Could not find the stage select cursor')
+
+    def choose_stage(self, stage):
+        """Steer the stage select's cursor by the stage under it (STAGE_HOVER), a short stick pulse at a time. Off the
+        grid (255: the buttons below it, the header above) it heads back to where it last was on a tile, using the
+        cursor's own position, found by moving it."""
+        self.find_crosshair()
+        target = catalog.STAGE_TILES[catalog.STAGES[stage][2]]
+        where = lambda: struct.unpack('>2f', self.m.read(self.hand, 8))
+        last_on_grid = None
+        until, settled = time.monotonic() + 45, 0
+        while time.monotonic() < until:
+            self.check()
+            hovered = self.m.u32(STAGE_HOVER)
+            if hovered == stage:
+                settled += 1
+                if settled >= 3:
+                    self.key('A')
+                    return
+                time.sleep(0.1)
+                continue
+            settled = 0
+            if hovered in catalog.STAGES:
+                last_on_grid = where()
+                here = catalog.STAGE_TILES[catalog.STAGES[hovered][2]]
+                dx, dy = target[0] - here[0], here[1] - target[1]
+            elif last_on_grid is None:
+                dx, dy = 0.0, 1.0  # it starts on Random, below the grid
+            else:
+                x, y = where()
+                dx, dy = last_on_grid[0] - x, y - last_on_grid[1]
+            size = max(abs(dx), abs(dy), 1e-6)
+            self.pads.hold(0, stick=(0.7 * dx / size, 0.7 * dy / size))
+            time.sleep(0.08)
+            self.pads.release(0)
+            time.sleep(0.12)
+        raise GameFailed(f'Could not point at stage {stage}: the cursor is on {self.m.u32(STAGE_HOVER)}')
+
+    # the battle
+
+    def read_battle(self):
+        rules = self.m.read(BATTLE, 0x80)
+        return {'rule': struct.unpack_from('>I', rules, 0x08)[0], 'teams': struct.unpack_from('>I', rules, 0x30)[0],
+                'stocks': struct.unpack_from('>I', rules, 0x40)[0], 'item_switch': rules[ITEM_BITS:ITEM_BITS + 24].hex()}
