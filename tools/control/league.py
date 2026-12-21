@@ -22,6 +22,7 @@ import service
 from adapter import GameFailed
 from background import take_turn
 from melee_adapter import MeleeAdapter
+import games as game_list
 from screen import OFF_SCREEN, Frame, PopUps, Scoreboard, screens
 from highlights import Highlights
 from stream import Stream
@@ -41,10 +42,31 @@ def stay_awake(screen_too):
     ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | (ES_DISPLAY_REQUIRED if screen_too else 0))
 
 
-def emulator(screen, scoreboard, broadcast=None):
+def game_files():
+    """The games this PC can play in league matches, with the game file the app was given for each: Melee, Smash 64 and Smash Remix."""
+    saved = jobs.read_json(jobs.FOLDER / 'disc.json') or {}
+    found = {}
+    for game in game_list.playable():
+        path = saved.get('games', {}).get(game.id, {}).get('path')
+        if game.id == 'melee':
+            path = os.environ.get('FS_LOCAL_DISC') or path or saved.get('path') or next((str(p) for p in ROOT.glob('*v1.02).iso')), None)
+        if path and Path(path).is_file():
+            found[game.id] = Path(path)
+    return found
+
+
+def emulator(screen, scoreboard, broadcast=None, game='melee', image=None):
     """On a screen the game has a window and sound. Hidden, it can't draw at all: it freezes on a desktop nobody can see."""
-    shown = {'window': True, 'frame': Frame(screen, scoreboard, *((broadcast.show_game, broadcast.stream.attach) if broadcast else ()))} if screen else {'graphics': False}
-    return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', Path(os.environ['FS_LOCAL_DISC']) if 'FS_LOCAL_DISC' in os.environ else next(ROOT.glob('*v1.02).iso')), worker=2, live=True, **shown)
+    frame = Frame(screen, scoreboard, *((broadcast.show_game, broadcast.stream.attach) if broadcast else ())) if screen else None
+    if image is None:
+        image = game_files().get(game)
+    if image is None:
+        raise GameFailed(f'Choose the {game_list.get(game).name} game file in the app first')
+    if game == 'melee':
+        shown = {'window': True, 'frame': frame} if screen else {'graphics': False}
+        return MeleeAdapter(ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', image, worker=2, live=True, **shown)
+    # Smash 64 and Smash Remix run in BizHawk, read from memory.
+    return game_list.get(game).adapter(image, worker=2, window=bool(screen), frame=frame)
 
 
 def show_popups(link, screen):
@@ -129,8 +151,9 @@ class ShowRecording(Broadcast):
 
 
 class LeagueRunner(service.Runner):
-    def __init__(self, api, adapter, folder, save, broadcast=None, show_on=lambda: False):
-        super().__init__(api, adapter, folder)
+    def __init__(self, api, adapter, folder, save, broadcast=None, show_on=lambda: False, games=None, make_adapter=None):
+        super().__init__(api, adapter, folder, games)
+        self.make_adapter = make_adapter  # game id -> a new adapter, for a match in another game
         self.save, self.practice = save, None
         self.rehearsal = isinstance(api, Rehearsal)
         self.broadcast, self.show_on = broadcast, show_on
@@ -141,6 +164,21 @@ class LeagueRunner(service.Runner):
 
     def stopping(self):
         return jobs.STOP_AFTER.exists()
+
+    def use_game(self, game):
+        """A match in another game: close this emulator and open that one. The stream captures the new window."""
+        if self.adapter is not None and self.adapter.game_id == game:
+            return
+        if self.make_adapter is None:
+            return super().use_game(game)
+        if self.adapter is not None:
+            self.adapter.close()
+            self.adapter = None
+        if self.broadcast and self.broadcast.stream.game != game:
+            self.broadcast.stream.stop()
+            self.broadcast.stream.game = game
+        self.adapter = self.make_adapter(game)
+        self.adapter.launch()
 
     def play_next(self):
         if self.between and self.stopping():
@@ -279,12 +317,23 @@ def main():
             broadcaster = ShowRecording if rehearsal else Broadcast
             broadcast = broadcaster(link, api, stream.load() if status.get('stream') else None, bool(status.get('record')))
             threading.Thread(target=watch_stream, args=(broadcast.stream, save), daemon=True).start()
-        adapter = emulator(screen, scoreboard, broadcast)
+        files = game_files()
+        if not files:
+            raise GameFailed('Choose a game file in the app first')
+        made = []
+
+        def make_adapter(game):
+            made.append(emulator(screen, scoreboard, broadcast, game, files.get(game)))
+            return made[-1]
+        first = 'melee' if 'melee' in files else next(iter(files))
+        if broadcast:
+            broadcast.stream.game = first
+        adapter = make_adapter(first)
         adapter.launch()
         recordings = jobs.FOLDER / 'league'
         if rehearsal:
             recordings = recordings / 'tests' / rehearsal.season
-        runner = LeagueRunner(api, adapter, recordings, save, broadcast, lambda: connection.show_on(link))
+        runner = LeagueRunner(api, adapter, recordings, save, broadcast, lambda: connection.show_on(link), games=list(files), make_adapter=make_adapter)
         if not rehearsal:
             runner.post('/runner/practice/drop')  # left over from a practice match that was stopped
         if status['practice']:
@@ -312,8 +361,8 @@ def main():
         save(state='failed', error=f'{type(error).__name__}: {error}')
         raise
     finally:
-        if adapter:
-            adapter.close()
+        for each in made if 'made' in locals() else ([adapter] if adapter else []):
+            each.close()
         if scoreboard:
             scoreboard.close()
         if popups:

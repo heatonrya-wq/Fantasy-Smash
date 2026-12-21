@@ -100,9 +100,35 @@ class Layout(unittest.TestCase):
 
 class Hidden(unittest.TestCase):
     def test_nothing_is_drawn_unless_there_is_a_screen(self):
-        with mock.patch.object(league, 'MeleeAdapter') as adapter, mock.patch.object(league.Path, 'glob', return_value=iter(['disc', 'disc'])):
-            league.emulator(None, None)
+        with mock.patch.object(league, 'MeleeAdapter') as adapter:
+            league.emulator(None, None, image=league.Path('disc'))
             self.assertEqual(adapter.call_args.kwargs, {'worker': 2, 'live': True, 'graphics': False})
+
+    def test_remix_matches_open_bizhawk(self):
+        with mock.patch.object(league.game_list, 'get') as get:
+            league.emulator(None, None, game='smash-remix', image=league.Path('remix.z64'))
+            get.assert_called_with('smash-remix')
+            self.assertEqual(get.return_value.adapter.call_args.kwargs, {'worker': 2, 'window': False, 'frame': None})
+
+
+class Games(unittest.TestCase):
+    def test_a_match_in_another_game_switches_the_emulator(self):
+        melee, remix = mock.Mock(game_id='melee'), mock.Mock(game_id='smash-remix')
+        runner = league.LeagueRunner(mock.Mock(), melee, tempfile.mkdtemp(), lambda **changes: None, games=['melee', 'smash-remix'],
+                                     make_adapter=lambda game: remix)
+        self.assertEqual(runner.games, ['melee', 'smash-remix'])
+        runner.use_game('melee')
+        melee.close.assert_not_called()
+        runner.use_game('smash-remix')
+        melee.close.assert_called_once()
+        remix.launch.assert_called_once()
+        self.assertIs(runner.adapter, remix)
+
+    def test_claims_say_which_games_this_pc_plays(self):
+        runner = league.LeagueRunner(mock.Mock(), mock.Mock(game_id='melee'), tempfile.mkdtemp(), lambda **changes: None, games=['smash-remix'])
+        runner.post = mock.Mock(return_value=({'kind': 'idle'}, False))
+        runner.claim()
+        runner.post.assert_called_with('/runner/jobs/claim', body={'games': ['smash-remix']})
 
 
 class Timing(unittest.TestCase):

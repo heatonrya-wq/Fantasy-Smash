@@ -437,7 +437,12 @@ export function buildApp(opts: AppOptions) {
     return tx(pool,c => pcs.lease(c,r,body(req).session,body(req).stop === true,clock()));
   });
   app.post('/runner/heartbeat', async req => { const r = await runnerOf(req); if (body(req).ticket) await rehearsal.session(pool,r.id,body(req).ticket); await runner.heartbeat(pool, r.id, body(req).status ?? 'online', clock()); return { ok: true }; });
-  app.post('/runner/jobs/claim', async req => { const r = await runnerOf(req); return tx(pool, c => runner.claim(c, r, clock())); });
+  // A PC lists the games it can play. PCs from before Smash 64 and Remix send nothing and only play Melee.
+  app.post('/runner/jobs/claim', async req => {
+    const r = await runnerOf(req), games = (body(req) as any)?.games;
+    const list = Array.isArray(games) && games.every((g: unknown) => typeof g === 'string') && games.length ? games as string[] : ['melee'];
+    return tx(pool, c => runner.claim(c, r, clock(), null, list));
+  });
   app.get('/runner/jobs/:id/settings', async req => {
     const r = await runnerOf(req);
     const j = await one(pool, 'select * from runner_jobs where id = $1', [p(req).id]);
