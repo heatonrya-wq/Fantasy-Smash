@@ -47,11 +47,15 @@ CHANGE = 0x80816AF0  # ftManager's "change this fighter's form" call, which ftEn
 # and Zero Suit Samus (ft_samus), from down-B and Final Smashes. Module IDs from RSBE01.lst; offsets in each .text, found
 # live. Each call asks for the other form (cntlzw r0,r0 then rlwinm r5,r0,27,24,31 turn the current form 0 or 1 into the
 # other); the lock makes it ask for the current one (nop, then mr r5,r0). The change still runs, so moves that wait for it finish, but the fighter
-# comes back as itself. Skipping the call instead froze Zero Suit Samus at the end of her Final Smash. Bowser and Wario
-# keep theirs: Giga Bowser and Wario-Man are part of their Final Smashes.
-LOCKED_FORMS = {94: (0x9200, 0x9EEC, 0x179AC), 104: (0x9AE8, 0x1AF44)}
+# comes back as itself. Bowser and Wario keep theirs: Giga Bowser and Wario-Man are part of their Final Smashes.
+# Zero Suit Samus's Final Smash (ft_samus +0x179AC, in ftSZerosuit's code) is the change itself: the suit flying back
+# on is the attack. Asking for the same form skipped it and skipping the call froze her, so that call is left alone and
+# the adapter puts her back once she is Samus and has control again (restore()).
+LOCKED_FORMS = {94: (0x9200, 0x9EEC), 104: (0x9AE8, 0x1AF44)}
+ZSS_FINAL = (94, 0x179AC)
 COUNT_ZEROS, OTHER_FORM, SAME_FORM = 0x7C000034, 0x5405DE3E, 0x7C050378
 NOP = 0x60000000
+DONE = 4  # ftEntry state (+0x0D) once a change has finished and the fighter has control
 LOCKED_KINDS = {0x03, 0x0D, 0x0E, 0x18}  # ftKind: Samus, Zelda, Sheik, Zero Suit Samus
 FREQUENCIES = {'off': 0, 'low': 1, 'medium': 2, 'high': 3}  # gmMeleeInitData's item frequency
 
@@ -252,7 +256,23 @@ class Game:
                     self.m.write(at - 0x10, struct.pack('>II', NOP, SAME_FORM))
                     flip, choice = NOP, SAME_FORM
                 locked += flip == NOP and choice == SAME_FORM
+        text = self._module_section(ZSS_FINAL[0], 1)
+        if text:
+            at = text + ZSS_FINAL[1]
+            if self.m.u32(at - 0x10) == NOP and self.m.u32(at - 0xC) == SAME_FORM:
+                self.m.write(at - 0x10, struct.pack('>II', COUNT_ZEROS, OTHER_FORM))
+            if self.m.u32(at) == NOP:
+                self.m.write(at, struct.pack('>I', 18 << 26 | ((CHANGE - at) & 0x3FFFFFC) | 1))
         return locked
+
+    def restore(self, entry, form):
+        """Change an entry back to one of its forms, as the game's own request does once ftEntry next updates it:
+        requested form (+0x0B), then state 0 (+0x0D), which the update reads as "change now"."""
+        if self.m.u8(entry + 0x0D) == DONE and self.m.u8(entry + 0x0A) != form:
+            self.m.write(entry + 0x0B, bytes([form]))
+            self.m.write(entry + 0x0D, b'\x00')
+            return True
+        return False
 
     def forms(self, entries):
         """Each slot's current fighter kind (ftKind): the active one of its entry's forms."""
@@ -420,6 +440,8 @@ class BrawlAdapter(GameAdapter):
         melee = self.game.scenes['scMelee']
         entries = self.game.entries()
         forms = self.game.forms(entries)
+        start_forms = [self.memory.u8(entry + 0x0A) for entry in entries]
+        forms_at_start = list(forms)
         changes = []
         try:
             while True:
@@ -438,8 +460,16 @@ class BrawlAdapter(GameAdapter):
                 now = self.game.forms(entries)
                 for slot, (was, kind) in enumerate(zip(forms, now)):
                     if kind != was and {was, kind} & LOCKED_KINDS:
-                        changes.append({'frame': frame, 'slot': slot, 'from': was, 'to': kind})
+                        if kind == forms_at_start[slot]:
+                            for change in changes:
+                                if change['slot'] == slot and 'back' not in change:
+                                    change['back'] = frame
+                        else:
+                            changes.append({'frame': frame, 'slot': slot, 'from': was, 'to': kind})
                 forms = now
+                for slot, entry in enumerate(entries):  # Zero Suit Samus after her Final Smash
+                    if now[slot] != forms_at_start[slot] and now[slot] in LOCKED_KINDS:
+                        self.game.restore(entry, start_forms[slot])
                 rows = self.game.counters(self.owners)
                 if rows != before:
                     last = frame
@@ -491,7 +521,8 @@ class BrawlAdapter(GameAdapter):
         if read.get('rule') != RULE_STOCK:
             wrong.append(f"rule: asked stock, got {read.get('rule')}")
         for change in (trace.end_record(recording) or {}).get('formChanges', []):
-            wrong.append(f"fighter {change['slot'] + 1} changed form at frame {change['frame']}")
+            if 'back' not in change:  # Zero Suit Samus is Samus for a moment after her Final Smash, then changed back
+                wrong.append(f"fighter {change['slot'] + 1} changed form at frame {change['frame']}")
         wanted = item_switch(settings.get('items') or []).hex()
         if read.get('item_switch') != wanted:
             wrong.append(f"item switch: asked {wanted}, got {read.get('item_switch')}")
