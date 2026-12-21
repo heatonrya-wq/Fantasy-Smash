@@ -46,9 +46,12 @@ UI_CHARA = {
     0x5D: 'trail',
 }
 POKEMON = {0x24, 0x25, 0x26}  # forced as the Pokémon itself (works: Squirtle came out as Squirtle)
-# Fighters setup can't place yet, so a match with one fails instead of playing someone else: the Miis (not wired
-# up), and Pyra and Mythra (forcing eflame_first, elight_first or element gives a Mario without a portrait).
-NOT_YET = set(catalog.MII_BUILDS) | {0x5A, 0x5B}
+# Pyra and Mythra share one character select entry, and Y on the card picks who starts. Their keys are the ones the game
+# itself writes on the card (read on December 21, 2026; the names behind them are not eflame_first or elight_first, which
+# give a Mario). Both the card's fighter and the chosen fighter are set to the key.
+SHARED_ENTRY = {0x5A: 0xC10073143829F67E, 0x5B: 0xC1007414C6FC852A}
+# Fighters setup can't place yet, so a match with one fails instead of playing someone else.
+NOT_YET = set(catalog.MII_BUILDS)
 
 
 def hash40(text):
@@ -56,6 +59,8 @@ def hash40(text):
 
 
 def chara_hash(kind):
+    if kind in SHARED_ENTRY:
+        return SHARED_ENTRY[kind]
     if kind not in UI_CHARA:
         raise GameFailed(f'Ultimate fighter {kind} has no character select entry')
     return hash40('ui_chara_' + UI_CHARA[kind])
@@ -184,7 +189,9 @@ def start(link, settings, alive, seconds):
     levels = [0] * 4
     for fighter, port in zip(settings['fighters'], order):
         levels[port] = fighter['level']
-        link.send('force', port + 1, format(chara_hash(fighter['character']), 'x'), fighter.get('costume', 0))
+        key = format(chara_hash(fighter['character']), 'x')
+        card = [key] if fighter['character'] in SHARED_ENTRY else []
+        link.send('force', port + 1, key, fighter.get('costume', 0), *card)
     write_cards(link, levels)
     back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
     team_battle(link)

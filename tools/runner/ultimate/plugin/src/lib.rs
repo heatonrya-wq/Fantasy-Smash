@@ -7,8 +7,8 @@
 //!   (only when something changed), `{"t":"ack","id":n}`, `{"t":"peek","id":n,"addr":a,"hex":...}`, `{"t":"pad",...}`, `{"t":"force",...}`, `{"t":"log","msg":...}`.
 //! - `sd:/fantasy/cmd.txt`, written by the runner, one command a line: `<id> <verb> <args..>`. Lines are run once, in id order:
 //!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
-//!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume>` makes that
-//!   port's Random pick this fighter; `unforce`; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
+//!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume> [card ui_chara]`
+//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `unforce`; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
 //!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
 //!
 //! Stats use only functions the game exports by name (lua_bind), so they don't depend on this build. The fixed code offsets
@@ -102,7 +102,8 @@ struct Pad {
 }
 
 static PAD: Mutex<Pad> = Mutex::new(Pad { queue: VecDeque::new(), active: None, left: 0, gap: 0, start: 0, last_frame: u64::MAX });
-static FORCED: Mutex<[Option<(u64, u8)>; 8]> = Mutex::new([None; 8]);
+/// Per port: the chosen fighter (record word 3), its costume and, when not 0, the fighter on the card (word 2).
+static FORCED: Mutex<[Option<(u64, u8, u64)>; 8]> = Mutex::new([None; 8]);
 static REDIRECTS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 static DUMP_LEN: AtomicUsize = AtomicUsize::new(0x200);
 
@@ -167,8 +168,9 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
             let port: usize = args.first().and_then(|x| x.parse().ok()).unwrap_or(0);
             let hash = args.get(1).and_then(|x| u64::from_str_radix(x.trim_start_matches("0x"), 16).ok());
             let costume: u8 = args.get(2).and_then(|x| x.parse().ok()).unwrap_or(0);
+            let main = args.get(3).and_then(|x| u64::from_str_radix(x.trim_start_matches("0x"), 16).ok()).unwrap_or(0);
             if let (true, Some(hash), Ok(mut forced)) = ((1..=8).contains(&port), hash, FORCED.lock()) {
-                forced[port - 1] = Some((hash, costume));
+                forced[port - 1] = Some((hash, costume, main));
             }
         }
         "unforce" => {
@@ -426,9 +428,13 @@ unsafe fn force_record(record: *mut u64, phase: &str) {
     let words: Vec<String> = (0..5).map(|i| format!("{:#x}", *record.add(i))).collect();
     let raw = hex_at(record as usize, 0x80);
     let costume_at = (record as *mut u8).add(0x20);
-    if let Some((hash, costume)) = forced[port - 1] {
+    if let Some((hash, costume, main)) = forced[port - 1] {
         // A full key (with the game's upper bits) is written as is; a bare hash40 keeps the record's upper bits.
-        *record.add(3) = if hash & KEY_MASK != 0 { hash } else { hash | (*record.add(3) & KEY_MASK) };
+        let key = |hash: u64, old: u64| if hash & KEY_MASK != 0 { hash } else { hash | (old & KEY_MASK) };
+        *record.add(3) = key(hash, *record.add(3));
+        if main != 0 {
+            *record.add(2) = key(main, *record.add(2));
+        }
         *costume_at = costume;
     }
     emit(format!("{{\"t\":\"force\",\"phase\":\"{phase}\",\"addr\":\"{:#x}\",\"port\":{port},\"before\":[{}],\"costume\":{},\"raw\":\"{raw}\"}}",

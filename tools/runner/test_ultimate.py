@@ -81,11 +81,18 @@ class Hashes(unittest.TestCase):
 
 
 class Refusals(unittest.TestCase):
-    def test_pyra_and_miis_are_refused_before_the_game_starts(self):
-        for kind in (0x5A, 0x5B, 0x48, 1001):
+    def test_miis_are_refused_before_the_game_starts(self):
+        for kind in (0x48, 1001):
             settings = {'fighters': [{'character': kind, 'team': 0, 'level': 9}] + Seating.SETTINGS['fighters'][1:]}
             with self.assertRaises(GameFailed):
                 setup.start(None, settings, alive=lambda: True, seconds=1)
+
+
+class SharedEntry(unittest.TestCase):
+    def test_pyra_and_mythra_use_the_keys_the_game_writes(self):
+        self.assertEqual(setup.chara_hash(0x5A), 0xC10073143829F67E)
+        self.assertEqual(setup.chara_hash(0x5B), 0xC1007414C6FC852A)
+        self.assertEqual(setup.chara_hash(0x24) & ~setup.KEY_MASK, setup.hash40('ui_chara_pzenigame'))
 
 
 class ReadBack(unittest.TestCase):
