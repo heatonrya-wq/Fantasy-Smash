@@ -19,6 +19,7 @@ from games import REMIX, ROOT, SSB64, sha256
 
 BIZHAWK = ROOT / '.runner-local' / 'bizhawk' / 'app'
 SCRIPT = Path(__file__).with_name('ssb64') / 'match.lua'
+BIZHAWK_VERSION = '2.11.1'
 BIZHAWK_SHA256 = 'f8cdb93551a544f680bf3876d9d8d72643859e7a44a23b04e1a25b92e48f80cd'
 RULE_STOCK = 2
 FREQUENCY = {'off': 0, 'very_low': 1, 'low': 2, 'medium': 3, 'high': 4, 'very_high': 5}
@@ -33,6 +34,8 @@ def configure(config, fast, watched, fullscreen, bare=False):
     speed and size: a hidden balance run must never leave the next watched match running fast or small."""
     # A fresh BizHawk (an installed app's first match) has no settings file yet; BizHawk fills in its defaults.
     data = json.loads(config.read_text(encoding='utf-8-sig')) if config.is_file() else {}
+    # Without the version it was written from, BizHawk stops at a "Mismatched version in config file" dialog and never boots.
+    data['LastWrittenFrom'], data['LastWrittenFromDetailed'] = BIZHAWK_VERSION, f'Version {BIZHAWK_VERSION}'
     data['ClockThrottle'] = not fast
     data['Unthrottled'] = False
     data['StartFullscreen'] = bool(watched and fullscreen)
@@ -124,8 +127,8 @@ class Ssb64Adapter(GameAdapter):
             if not path.is_file():
                 raise FileNotFoundError(path)
         if sha256(exe) != BIZHAWK_SHA256:
-            raise GameFailed('Smash 64 needs the verified BizHawk 2.11.1 build')
-        return {'runtimeBuild': f'BizHawk 2.11.1 {BIZHAWK_SHA256[:16]}', 'gameImageSha256': self.game.check_image(self.image)}
+            raise GameFailed(f'Smash 64 needs the verified BizHawk {BIZHAWK_VERSION} build')
+        return {'runtimeBuild': f'BizHawk {BIZHAWK_VERSION} {BIZHAWK_SHA256[:16]}', 'gameImageSha256': self.game.check_image(self.image)}
 
     def _copy(self):
         """A private BizHawk per worker, so settings and saves never mix."""
