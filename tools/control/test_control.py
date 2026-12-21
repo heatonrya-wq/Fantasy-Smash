@@ -116,6 +116,16 @@ class Timing(unittest.TestCase):
         return {'kind': 'league_set', 'job': {'id': 'j'}, 'ports': {'1': {'team': 'home', 'character': 'fox'}, '2': {'team': 'away', 'character': 'roy'}},
                 'set': {'bestOf': 3, 'score': [0, 0], 'scheduledAt': scheduled}}
 
+    def test_trio_sets_play_every_game(self):
+        with tempfile.TemporaryDirectory() as folder:
+            runner, trio = self.runner(folder), self.job('')
+            trio['set']['playAll'] = True
+            runner.between = False  # a game is on
+            runner.after_game(trio, [2, 0])  # won already, but the third pair still plays
+            self.assertFalse(runner.between)
+            runner.after_game(trio, [2, 1])
+            self.assertTrue(runner.between)
+
     def test_nothing_starts_early(self):
         clock = [1_797_700_000.0]
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(league.time, 'time', lambda: clock[0]), \

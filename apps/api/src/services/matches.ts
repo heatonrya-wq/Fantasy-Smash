@@ -103,22 +103,37 @@ export function mapParsed(parsed: ParsedGame, ports: Record<number, string>) {
   return { lines, events };
 }
 
-export async function portAssignment(db: Db, setId: string) {
+/** A trio club plays its pairs in turn: AB, BC, CA, then again (design spec section 2, Smash Remix in season-options). */
+const TRIO_PAIRS = [[0, 1], [1, 2], [2, 0]];
+
+/** Who plays a game for one side. A pair plays every game; a trio sends the pair whose turn it is. */
+export function gameLineup(fighters: string[], gameNumber: number): string[] {
+  if (fighters.length !== 3) return fighters;
+  return TRIO_PAIRS[(gameNumber - 1) % 3].map(i => fighters[i]);
+}
+
+/** Trio clubs play every regular-season game, so each fighter plays twice per set; playoffs stop when a side has won. */
+export function playsAllGames(kind: string, homeFighters: string[], awayFighters: string[]) {
+  return kind === 'regular' && (homeFighters.length === 3 || awayFighters.length === 3);
+}
+
+/** Ports for one game: the home lineup on 1 and 2, the away lineup after it. */
+export async function portAssignment(db: Db, setId: string, gameNumber: number) {
   const ls = await one(db, 'select home_fighters, away_fighters from set_locked_settings where set_id = $1', [setId]);
   const ports: Record<number, string> = {};
-  [...ls.home_fighters, ...ls.away_fighters].forEach((f: string, i: number) => { ports[i + 1] = f; });
+  [...gameLineup(ls.home_fighters, gameNumber), ...gameLineup(ls.away_fighters, gameNumber)].forEach((f: string, i: number) => { ports[i + 1] = f; });
   return ports;
 }
 
 /** Record one finished game. Completes the set (and scores it) once a side reaches the needed wins. */
 export async function ingestGame(db: Db, setId: string, input: {
   gameNumber: number; stageId: string; durationFrames: number; endReason: 'stocks' | 'time' | 'crash';
-  lines: IngestLine[]; events: IngestEvent[]; source: 'slp' | 'mock' | 'manual'; replayKey?: string; replaySha256?: string; parserVersion?: string;
+  lines: IngestLine[]; events: IngestEvent[]; source: 'slp' | 'memory' | 'mock' | 'manual'; replayKey?: string; replaySha256?: string; parserVersion?: string;
 }, now: Date) {
   const s = await setWithWeek(db, setId);
   if (!['locked', 'live'].includes(s.status)) throw new HttpError(409, 'set_not_running', `set is ${s.status}`);
   const ls = await one(db, 'select * from set_locked_settings where set_id = $1', [setId]);
-  const homeF: string[] = ls.home_fighters, awayF: string[] = ls.away_fighters;
+  const homeF: string[] = gameLineup(ls.home_fighters, input.gameNumber), awayF: string[] = gameLineup(ls.away_fighters, input.gameNumber);
   const expected = new Set([...homeF, ...awayF]);
   if (input.lines.length !== expected.size || !input.lines.every(l => expected.has(l.fighterId))) throw new HttpError(400, 'wrong_fighters');
   const homeWon = input.lines.filter(l => homeF.includes(l.fighterId)).some(l => l.game_win);
@@ -152,7 +167,7 @@ export async function ingestGame(db: Db, setId: string, input: {
   }
   const homeGames = s.home_games_won + (homeWon ? 1 : 0), awayGames = s.away_games_won + (homeWon ? 0 : 1);
   const need = Math.ceil(s.best_of / 2);
-  const done = homeGames >= need || awayGames >= need;
+  const done = playsAllGames(s.kind, ls.home_fighters, ls.away_fighters) ? homeGames + awayGames >= s.best_of : homeGames >= need || awayGames >= need;
   await db.query(`update sets set home_games_won = $2, away_games_won = $3, status = $4, winner_team_id = $5, completed_at = $6 where id = $1`,
     [setId, homeGames, awayGames, done ? 'complete' : 'live', done ? (homeGames > awayGames ? s.home_team_id : s.away_team_id) : null, done ? now : null]);
   if (done && s.kind !== 'exhibition') await scoreSet(db, setId); // practice matches never count

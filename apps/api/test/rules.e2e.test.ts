@@ -70,12 +70,9 @@ test('guard rails', { timeout: 120_000 }, async () => {
     }
     assert.equal((await call('PUT', `/v1/fantasy-teams/${teamA.id}/lineups/1`, 'a', { starters: [roster[0].fighter_id] })).status, 400, 'wrong starter count');
 
-    // Predictions close when the set starts
-    assert.equal((await call('POST', `/v1/sets/${firstSet.id}/predictions`, 'a', { teamId: firstSet.home_team_id, stake: 10 })).status, 409);
+    // Predictions were removed (Ryan): the site takes none.
+    assert.equal((await call('POST', `/v1/sets/${firstSet.id}/predictions`, 'a', { teamId: firstSet.home_team_id, stake: 10 })).status, 404);
     const later = await one(db.pool, `select * from sets where season_id = $1 order by scheduled_at offset 5 limit 1`, [season.id]);
-    assert.equal((await call('POST', `/v1/sets/${later.id}/predictions`, 'a', { teamId: later.home_team_id, stake: 5000 })).status, 409, 'cannot stake more than the balance');
-    assert.equal((await call('POST', `/v1/sets/${later.id}/predictions`, 'a', { teamId: later.home_team_id, stake: 100 })).status, 200);
-    assert.equal((await call('POST', `/v1/sets/${later.id}/predictions`, 'a', { teamId: later.away_team_id, stake: 100 })).status, 409, 'one pick per set');
 
     // Voting: only shareholders, only while open
     now = new Date(later.scheduled_at.getTime() - 10 * 60_000);

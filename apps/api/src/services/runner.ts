@@ -2,7 +2,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { gameHandicap, hostOf, ingestGame, mapParsed, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
+import { gameHandicap, hostOf, ingestGame, mapParsed, playsAllGames, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
 import { parseReplay } from '../parser/slp.js';
 import * as pcs from './matchPcs.js';
 import { record, type Editor } from './admin.js';
@@ -95,12 +95,13 @@ export async function jobSettings(db: Db, setId: string) {
     [[...ls.home_fighters, ...ls.away_fighters]]);
   const stages = await many(db, `select id, slug, internal_id from stages where id = any($1)`, [Object.values(ls.stage_pool.games).flat()]);
   const items = await many(db, `select id, slug, internal_id from items where id = any($1)`, [ls.item_ids]);
-  const ports = await portAssignment(db, setId);
   const played = await many(db, 'select game_number from match_games where set_id = $1 order by game_number', [setId]);
+  const ports = await portAssignment(db, setId, played.length + 1); // the next game's lineup
   const host = hostOf(s.kind, played.length + 1); // of the next game
   const rules = ls.rules ?? s.config; // sets locked before rules were copied use the season's
   return {
-    set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, startsAt: await startsAt(db, s as any), bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number) },
+    set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, startsAt: await startsAt(db, s as any), bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number),
+      playAll: playsAllGames(s.kind, ls.home_fighters, ls.away_fighters) },
     rules: { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack, itemFrequency: ls.item_frequency },
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;
@@ -137,7 +138,7 @@ export async function completeGameFromReplay(db: Db, runner: any, jobId: string,
   const parsed = parseReplay(replay);
   // A recording without the game's own ending was cut off, for example by closing its window. Whoever was ahead has not won.
   if (['no_contest', 'unknown'].includes(parsed.endReason) || parsed.winnerTeam === null) throw new HttpError(422, 'no_result', 'the game was not played to its end; replay the game');
-  const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id));
+  const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id, gameNumber));
   const gameEnd = await gameClock(db,jobId,now,parsed.durationFrames);
   const sha = createHash('sha256').update(replay).digest('hex');
   const r = await ingestGame(db, job.set_id, {
@@ -145,6 +146,30 @@ export async function completeGameFromReplay(db: Db, runner: any, jobId: string,
     lines, events, source: 'slp', replayKey: `replays/${job.set_id}/${gameNumber}.slp`, replaySha256: sha, parserVersion: 'fs-1',
   }, gameEnd);
   await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, 'replay_uploaded', { gameNumber, sha }]);
+  if (r.setComplete) await finishJob(db, jobId, now);
+  return r;
+}
+
+/** A game read from emulator memory (Smash 64, Smash Remix): the runner's match trace, already turned into stat lines and knockouts
+ * in the replay parser's shape (tools/runner/match_trace.py). Player i played on port i + 1 of this game's lineup. */
+export async function completeGameFromTrace(db: Db, runner: any, jobId: string, gameNumber: number, stageId: string, stats: any, now: Date) {
+  const job = await one(db, 'select * from runner_jobs where id = $1 for update', [jobId]);
+  if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
+  if (runner.pc_priority != null && job.kind === 'league_set' && !await testJob(db,jobId) && !await pcs.owns(db,runner,now))
+    throw new HttpError(403,'not_active_pc');
+  if (!Array.isArray(stats?.lines) || !Array.isArray(stats?.events) || !Number.isInteger(stats?.durationFrames)) throw new HttpError(400, 'bad_trace');
+  if (['no_contest', 'unknown'].includes(stats.endReason) || stats.winnerTeam === null) throw new HttpError(422, 'no_result', 'the game was not played to its end; replay the game');
+  const ZONES = ['top', 'side', 'bottom', 'star', 'other'];
+  const parsed = {
+    ...stats, lines: stats.lines.map((l: any) => ({ ...l, port: l.playerIndex + 1 })),
+    events: stats.events.map((e: any) => ({ ...e, blastZone: ZONES.includes(e.blastZone) ? e.blastZone : null, spike: !!e.spike, killMove: e.killMove ?? null })),
+  };
+  const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id, gameNumber));
+  const r = await ingestGame(db, job.set_id, {
+    gameNumber, stageId, durationFrames: stats.durationFrames, endReason: stats.endReason === 'time' ? 'time' : 'stocks',
+    lines, events, source: 'memory', parserVersion: 'trace-1',
+  }, await gameClock(db,jobId,now,stats.durationFrames));
+  await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, 'trace_uploaded', { gameNumber }]);
   if (r.setComplete) await finishJob(db, jobId, now);
   return r;
 }
