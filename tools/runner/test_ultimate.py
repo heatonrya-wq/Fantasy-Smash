@@ -30,6 +30,10 @@ class Samples(unittest.TestCase):
         self.assertEqual(fighters[0]['koBy'], 2)
         self.assertEqual(fighters[0]['stocks'], 2)
 
+    def test_trainer_death_without_a_death_count(self):
+        after = rows(row(0), row(1, 2), row(2, team=1), row(3, beat=1, team=1))
+        self.assertEqual(trace.to_sample(after, QUIET, 4)[1]['koBy'], 3)
+
     def test_self_destruct_is_nobodys(self):
         after = rows(row(0), row(1, 2, dead=1, sds=1), row(2, team=1), row(3, team=1))
         self.assertEqual(trace.to_sample(after, QUIET, 4)[1]['koBy'], -1)
