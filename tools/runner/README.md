@@ -33,6 +33,7 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `sm4sh_adapter.py` | Smash 4 for Wii U (USA, base game v16) in Cemu 2.6: setup through the game's menus and memory, traces stocks, damage and KO credit from memory. See docs/multi-game-plan.md, G.3 |
 | `sm4sh_setup.py` | Smash 4's match setup: boot to the character select, four CPU blocks written, rules and items by pad, stage by the stage select's cursor, read-back of the battle's players and rules |
 | `sm4sh_catalog.py`, `export_sm4sh_catalog.py` | Smash 4's fighter kinds, stage and item IDs, menu layouts, the 39-fighter league pool, and the website copy |
+| `sm4sh_faces.py` | Makes the website's faces for Smash 4 fighters who have none, from the game image's damage-display portraits |
 | `cemu_memory.py`, `cemu_pad.py` | Reads and writes a running Cemu's Wii U memory from outside; a DSU virtual controller Cemu reads without window focus |
 | `test_sm4sh.py` | Smash 4 tests that need no emulator |
 | `ultimate_adapter.py` | Ultimate 13.0.5 in Eden nightly 8aeb5cdd3d with our Skyline plugin (`ultimate/plugin`). See docs/multi-game-plan.md, G.5 |

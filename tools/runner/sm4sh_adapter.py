@@ -2,11 +2,10 @@
 (cemu_memory.py) and presses buttons through a virtual controller (cemu_pad.py); nothing is patched into the game.
 
 No decompilation or symbol map exists for Smash 4, so the layouts here were found live (docs/multi-game-plan.md, G.3).
-Match setup is in sm4sh_setup.py. During the battle, each fighter has an entry on the heap, found by the code pointer
-at +0x14 that every entry carries: +0x04 its player, +0xB0 its damage, +0xBC its falls, +0xC0 its stocks left, +0xC4 the
-stocks it took from each player and +0x834 the damage it took from each player (its own column stays 0). Both fit
-the five knockouts and the damage totals logged in one live 2v2 (December 21, 2026). The game's own counters decide who gets
-the credit, as in Brawl.
+Match setup is in sm4sh_setup.py. During the battle, each fighter has an entry on the heap. The four are a fixed distance
+apart, found by the code pointer at +0x14 that most carry (Little Mac's has another value): +0x04 its player, +0xB0 its
+damage, +0xBC its falls, +0xC0 its stocks left, +0xC4 the stocks it took from each player and +0x834 the damage it took
+from each player (its own column stays 0). The game's own counters decide who gets the credit, as in Brawl.
 """
 
 import struct
@@ -35,7 +34,7 @@ START_SECONDS = 120
 STALL_SECONDS = 60
 SAMPLE_SECONDS = 1 / 30
 ENTRY_MARK, ENTRY_MARK_AT = 0x02D3D0F0, 0x14
-ENTRY_SIZE = 0x860
+ENTRY_SIZE, ENTRY_STRIDE = 0x860, 0x15C0
 DAMAGE, FALLS, STOCKS, TAKEN, RECEIVED = 0xB0, 0xBC, 0xC0, 0xC4, 0x834
 
 
@@ -188,21 +187,25 @@ class Sm4shAdapter(GameAdapter):
         return read
 
     def _entries(self, stocks):
-        """The four fighters' entries in player order, once the battle has them all with full stocks."""
-        found = {}
+        """The four fighters' entries in player order, once the battle has them all with full stocks. Most fighters'
+        entries carry ENTRY_MARK, but Little Mac's has another marker, so any marked one gives the place of all four."""
         with sm4sh_setup.Pause(self.memory):
             regions = sm4sh_setup.scan(self.memory, 0x10000000, 0x50000000)
+        marked = []
         for start, data in regions.items():
             words = data[: len(data) // 4 * 4].view('>u4')
-            for i in np.nonzero(words == ENTRY_MARK)[0]:
-                entry = start + 4 * int(i) - ENTRY_MARK_AT
-                player = self.memory.s32(entry + 4)
-                if 0 <= player < PLAYERS:
-                    found[player] = entry
-        if len(found) != PLAYERS:
-            return None
-        entries = [found[p] for p in range(PLAYERS)]
-        return entries if all(self.memory.s32(e + STOCKS) == stocks for e in entries) else None
+            marked += [start + 4 * int(i) - ENTRY_MARK_AT for i in np.nonzero(words == ENTRY_MARK)[0]]
+        for entry in marked:
+            player = self.memory.s32(entry + 4)
+            if not 0 <= player < PLAYERS:
+                continue
+            entries = [entry + ENTRY_STRIDE * (k - player) for k in range(PLAYERS)]
+            try:
+                if all(self.memory.s32(e + 4) == k and self.memory.s32(e + STOCKS) == stocks for k, e in enumerate(entries)):
+                    return entries
+            except OSError:
+                continue
+        return None
 
     def counters(self):
         rows = []
