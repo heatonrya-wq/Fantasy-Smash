@@ -31,7 +31,8 @@ N64_SETTINGS = 'BizHawk.Emulation.Cores.Nintendo.N64.N64'
 def configure(config, fast, watched, fullscreen):
     """Sets BizHawk's own settings file for one match. BizHawk keeps what the last run used, so every run states its
     speed and size: a hidden balance run must never leave the next watched match running fast or small."""
-    data = json.loads(config.read_text(encoding='utf-8-sig'))
+    # A fresh BizHawk (an installed app's first match) has no settings file yet; BizHawk fills in its defaults.
+    data = json.loads(config.read_text(encoding='utf-8-sig')) if config.is_file() else {}
     data['ClockThrottle'] = not fast
     data['Unthrottled'] = False
     data['StartFullscreen'] = bool(watched and fullscreen)

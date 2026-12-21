@@ -1,7 +1,10 @@
 """Smash 64's side of the runner without the emulator: the battle request and turning the game's counters into samples."""
 from pathlib import Path
 import tempfile
+import json
 import unittest
+
+import ssb64_adapter
 
 import games
 import match_trace as trace
@@ -167,3 +170,15 @@ class Display(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FreshBizHawk(unittest.TestCase):
+    def test_a_fresh_bizhawk_gets_a_settings_file(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / 'config.ini'
+            ssb64_adapter.configure(config, fast=False, watched=True, fullscreen=False)
+            data = json.loads(config.read_text(encoding='utf8'))
+            self.assertTrue(data['ClockThrottle'])
+            self.assertEqual(data['CoreSettings'][ssb64_adapter.N64_SETTINGS]['VideoSizeX'], ssb64_adapter.WATCHED_SIZE[0])
