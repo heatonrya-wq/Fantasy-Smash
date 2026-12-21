@@ -83,7 +83,7 @@ SSB64 = Game('ssb64', 'Super Smash Bros.', 'the Super Smash Bros. (USA) N64 ROM'
              pinned='15592e79d3c5295cef4371d4992f0bd25bec2102fc29644c93e682f7ea99ef3d')
 
 # Smash Remix 2.0.1, a separate build patched onto the US ROM above (patch MD5 check f7c52568..., result MD5 2b2d6b29...).
-# IDs from Remix's own source (src/Character.asm and Stages.asm at tag 2.0.1) and not yet confirmed in memory, so not ready.
+# IDs from Remix's own source (src/Character.asm and Stages.asm at tag 2.0.1); stage IDs confirmed from the ROM's name table.
 # Index = internal ID. Non-fighter slots keep their source names so the IDs line up.
 REMIX = Game('smash-remix', 'Smash Remix', 'the Smash Remix 2.0.1 ROM patched from the US ROM', ('.z64',),
              SSB64.characters + ['Master Hand', 'Metal Mario']
@@ -95,7 +95,7 @@ REMIX = Game('smash-remix', 'Smash Remix', 'the Smash Remix 2.0.1 ROM patched fr
                 'Slippy', 'Banjo & Kazooie', 'Metal Luigi', 'Ebisumaru', 'Dragon King', 'Crash', 'Peach', 'Roy', 'Dr. Luigi',
                 'Lanky Kong'],
              dict(remix_catalog.STAGES), {**SSB64.items, **remix_catalog.CUSTOM_ITEMS}, SSB64.item_frequencies, range(1, 10), range(1, 100),
-             pinned='7efec9e0983656bb0219a23c511cd1505a5f84d524e50ad4284dc1c7eb4d1403', ready=False)
+             pinned='7efec9e0983656bb0219a23c511cd1505a5f84d524e50ad4284dc1c7eb4d1403')
 
 FAKE = Game('fake', 'Test game', 'a test image', ('.fake',), ['Red One', 'Red Two', 'Blue One', 'Blue Two', 'Spare'], {1: 'Test Stage'},
             {1: 'Test Item'}, ('off', 'low'), range(1, 10), range(1, 10))
@@ -122,5 +122,5 @@ def playable():
     """The games shown in the local tools, in order. The test game is only for tests."""
     installed = [get('melee')]
     if (ROOT / '.runner-local/bizhawk/app/EmuHawk.exe').is_file():
-        installed.append(get('ssb64'))
+        installed += [get('ssb64'), get('smash-remix')]  # both run in the same BizHawk
     return installed

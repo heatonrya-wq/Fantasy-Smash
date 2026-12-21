@@ -61,11 +61,11 @@ def main():
             adapter.launch()
         if video:
             # OBS matches by executable. Avoid recording someone else's standalone BizHawk.
-            if game.id == 'ssb64':
+            if game.id in ('ssb64', 'smash-remix'):
                 other = subprocess.run(['tasklist.exe', '/FI', 'IMAGENAME eq EmuHawk.exe', '/NH'],
                                        capture_output=True, timeout=10, creationflags=jobs.NO_WINDOW)
                 if other.returncode or b'emuhawk.exe' in other.stdout.lower():
-                    raise GameFailed('Close other BizHawk windows before recording Smash 64.')
+                    raise GameFailed(f'Close other BizHawk windows before recording {game.name}.')
             video.start()
             if not video.ready():
                 save(video=f'No video was saved: {video.error or "OBS didn’t start"}')
@@ -76,12 +76,12 @@ def main():
         replay = adapter.wait_for_end()
         stats = adapter.extract_stats(replay)
         wrong = adapter.verify(replay, watch['settings'])
-        if game.id == 'ssb64':
+        if game.id in ('ssb64', 'smash-remix'):
             from audit_ssb64 import audit
             try:
                 events = audit(folder)
             except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
-                wrong.append(f'Smash 64 trace: {error}')
+                wrong.append(f'{game.name} trace: {error}')
             else:
                 with (folder / 'stock-timeline.csv').open('w', encoding='utf8') as file:
                     file.write('frame,victim,credited,P1,P2,P3,P4\n')
