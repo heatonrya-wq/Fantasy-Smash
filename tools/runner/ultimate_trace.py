@@ -1,0 +1,37 @@
+"""Ultimate's frame lines from the plugin, turned into match trace samples (match_trace.py).
+
+A frame line lists each fighter entry (entry 0 is P1) as [entry, fighter kind, costume, stocks, damage, deaths, self-destructs,
+KOs scored, cpu]. The game keeps its own counts of who scored, so a knockout is credited to the fighter whose KO count rose
+on the frame the victim's death count did; a self-destruct is credited to nobody.
+"""
+
+ENTRY, KIND, COLOR, STOCKS, DAMAGE, DEAD, SDS, BEAT, CPU = range(9)
+
+
+def rows(frame_line):
+    """The frame line's players by entry, leaving out entries the plugin couldn't read."""
+    return {p[ENTRY]: p for p in frame_line.get('p', [])}
+
+
+def to_sample(now, before, players):
+    """One trace sample. now and before are rows() dictionaries (before is None at first); players is how many fighters
+    the match has, in entry order."""
+    fighters = []
+    for victim in range(players):
+        row = now.get(victim)
+        old = (before or {}).get(victim)
+        if row is None:
+            fighters.append({'stocks': old[STOCKS] if old else 0, 'percent': max(0.0, old[DAMAGE]) if old else 0.0, 'hitBy': None})
+            continue
+        sample = {'stocks': max(int(row[STOCKS]), 0), 'percent': max(0.0, float(row[DAMAGE])), 'hitBy': None}
+        if old and row[DEAD] > old[DEAD]:
+            if row[SDS] > old[SDS]:
+                sample['koBy'] = -1
+            else:
+                for attacker in range(players):
+                    other, was = now.get(attacker), (before or {}).get(attacker)
+                    if attacker != victim and other and was and other[BEAT] > was[BEAT]:
+                        sample['koBy'] = attacker
+                        break
+        fighters.append(sample)
+    return fighters

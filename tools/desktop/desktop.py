@@ -240,7 +240,7 @@ class Center:
         self.stages = sorted(game.stages, key=game.stages.get)
         self.item_ids = [None] + sorted(game.items, key=game.items.get)
         for fighter, level in self.fighters:
-            fighter['values'] = game.characters
+            fighter['values'] = [game.characters[i] for i in game.fighter_ids]  # fighters only, by position
             level['values'] = [f'Lv. {n}' for n in game.levels]
             level.current(len(game.levels) - 1)
         for item in self.items:
@@ -271,7 +271,7 @@ class Center:
         threading.Thread(target=check_disc, daemon=True).start()
 
     def shuffle(self):
-        for (fighter, _), index in zip(self.fighters, random.sample(self.game.fighter_ids, 4)):
+        for (fighter, _), index in zip(self.fighters, random.sample(range(len(self.game.fighter_ids)), 4)):
             fighter.current(index)
         self.stage.current(random.randrange(len(self.stages)))
 
@@ -281,7 +281,7 @@ class Center:
         game = self.game
         if not game.ready:
             raise ValueError(f'{game.name} can’t be played yet.')
-        match = settings([(f.current(), game.levels[l.current()]) for f,l in self.fighters],
+        match = settings([(game.fighter_ids[f.current()], game.levels[l.current()]) for f,l in self.fighters],
                          self.stages[self.stage.current()], game.stocks[self.stocks.current()], self.home.current(),
                          [self.item_ids[i.current()] for i in self.items], game.item_frequencies[self.frequency.current()], game.id)
         if self.record.get() and (not stream.PROGRAM.exists() or not stream.room()):

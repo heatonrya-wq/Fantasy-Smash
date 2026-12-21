@@ -1,0 +1,101 @@
+"""The runner's side of the Ultimate plugin's two files on Eden's emulated SD card (tools/runner/ultimate/plugin/src/lib.rs).
+
+The plugin appends JSON lines to sdmc/fantasy/out.jsonl and runs the numbered commands it finds in sdmc/fantasy/cmd.txt.
+"""
+
+import json
+import time
+import uuid
+import zlib
+from pathlib import Path
+
+# Controller button bits the menus read (the game's ButtonBitfield, as in the Training Modpack).
+UP, RIGHT, DOWN, LEFT = 0x1, 0x2, 0x4, 0x8
+X, A, B, Y = 0x10, 0x20, 0x40, 0x80
+L, R, ZL, ZR = 0x100, 0x200, 0x400, 0x800
+PLUS, MINUS = 0x40000, 0x80000
+
+
+def hash40(text):
+    """Ultimate's hash40: the CRC-32 of the text, with its length above it."""
+    data = text.encode()
+    return len(data) << 32 | zlib.crc32(data)
+
+
+class Link:
+    def __init__(self, sdmc):
+        self.folder = Path(sdmc) / 'fantasy'
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.out, self.cmd = self.folder / 'out.jsonl', self.folder / 'cmd.txt'
+        self.position, self.partial, self.events = 0, b'', []
+        self.next_id = 1
+        self.cmd.write_text(f'session {uuid.uuid4().hex[:12]}\n', encoding='utf8')
+
+    def reset_output(self):
+        """Forget the plugin's earlier lines; it truncates its file itself when the game boots."""
+        self.position, self.partial, self.events = 0, b'', []
+
+    def send(self, verb, *args):
+        """Queue one command and return its id."""
+        command_id = self.next_id
+        self.next_id += 1
+        with self.cmd.open('a', encoding='utf8') as file:
+            file.write(' '.join([str(command_id), verb, *map(str, args)]) + '\n')
+        return command_id
+
+    def poll(self):
+        """New events since the last call."""
+        try:
+            size = self.out.stat().st_size
+        except OSError:
+            return []
+        if size < self.position:  # the game booted again
+            self.reset_output()
+        if size == self.position:
+            return []
+        with self.out.open('rb') as file:
+            file.seek(self.position)
+            data = self.partial + file.read()
+            self.position = file.tell()
+        lines = data.split(b'\n')
+        self.partial = lines.pop()
+        fresh = []
+        for line in lines:
+            try:
+                fresh.append(json.loads(line))
+            except ValueError:
+                continue
+        self.events.extend(fresh)
+        return fresh
+
+    def wait(self, check, seconds, alive=None):
+        """Poll until check(event) is true for a new event; returns it, or None when time runs out or alive() is false."""
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            for event in self.poll():
+                if check(event):
+                    return event
+            if alive and not alive():
+                return None
+            time.sleep(0.02)
+        return None
+
+    def acked(self, command_id, seconds=5):
+        return self.wait(lambda e: e.get('t') == 'ack' and e.get('id') == command_id, seconds) is not None
+
+    def press(self, mask, frames=3):
+        return self.send('press', f'{mask:x}', frames)
+
+    def stick(self, x, y, frames):
+        return self.send('stick', f'{x:.3f}', f'{y:.3f}', frames)
+
+    def peek(self, address, length=0x40, seconds=5):
+        """Bytes at address ("t+hex" for the game's code, or a number). None if it wasn't readable."""
+        where = address if isinstance(address, str) else f'{address:x}'
+        command_id = self.send('peek', where, f'{length:x}')
+        event = self.wait(lambda e: e.get('t') == 'peek' and e.get('id') == command_id, seconds)
+        return bytes.fromhex(event['hex']) if event and event['hex'] else None
+
+    def poke(self, address, data):
+        where = address if isinstance(address, str) else f'{address:x}'
+        return self.send('poke', where, data.hex())

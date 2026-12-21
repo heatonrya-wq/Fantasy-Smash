@@ -1,0 +1,153 @@
+"""Super Smash Bros. Ultimate 13.0.5 in Eden nightly 8aeb5cdd3d, run through our Skyline plugin (ultimate/plugin).
+
+The plugin runs inside the game. It reports scene changes and, once a frame during a battle, every fighter's stocks,
+damage and the game's own death, self-destruct and KO counts (ultimate_trace.py turns those into the shared match trace).
+It also takes commands from the runner: menu presses on the first controller, and forced fighters for CPU cards on Random.
+Match setup is in ultimate_setup.py.
+"""
+
+import threading
+import time
+from pathlib import Path
+
+import match_trace as trace
+import ultimate_catalog as catalog
+import ultimate_eden as eden
+import ultimate_trace
+from adapter import GameAdapter, GameFailed
+from background import BackgroundProcess
+from games import ROOT, sha256
+
+FPS = 60
+BOOT_SECONDS = 120
+START_SECONDS = 240
+STALL_SECONDS = 60
+
+
+class UltimateAdapter(GameAdapter):
+    game_id = 'ultimate'
+
+    def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
+        import games
+        self.game = games.get('ultimate')
+        self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
+        self.process = self.thread = self.trace = self.link = None
+        self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
+
+    def launch(self):
+        exe = eden.EDEN / 'eden.exe'
+        for path in (exe, self.image, eden.BUILT):
+            if not path.is_file():
+                raise FileNotFoundError(path)
+        if sha256(exe) != eden.EDEN_SHA256:
+            raise GameFailed('Ultimate needs the verified Eden nightly 8aeb5cdd3d build')
+        return {'runtimeBuild': f'Eden 8aeb5cdd3d {eden.EDEN_SHA256[:16]} plugin {eden.file_sha256(eden.BUILT)[:16]}',
+                'gameImageSha256': self.game.check_image(self.image)}
+
+    def setup_match(self, settings, folder):
+        import ultimate_link
+        import ultimate_setup
+        self.close()
+        folder = Path(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        if len(settings['fighters']) != 4:
+            raise GameFailed('Ultimate matches need four fighters')
+        unknown = set(settings.get('items') or []) - set(catalog.ITEMS)
+        if unknown:
+            raise GameFailed(f'Not Ultimate items: {sorted(unknown)}')
+        eden.install()
+        eden.configure(fullscreen=self.window and self.fullscreen)
+        self.link = ultimate_link.Link(eden.sdmc())
+        self.process = BackgroundProcess([eden.EDEN / 'eden.exe', '-g', self.image], window=self.window, folder=eden.EDEN)
+        if self.frame:
+            self.frame.hold(self.process.pid)
+        self.settings, self.folder = settings, folder
+        self.states, self.done, self.error = [], False, None
+        try:
+            read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None, seconds=START_SECONDS)
+        except Exception:
+            self.close()
+            raise
+        if self.frame:
+            self.frame.near()
+            self.frame.show()
+        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=())
+        self.thread = threading.Thread(target=self._follow, daemon=True)
+        self.thread.start()
+
+    def _follow(self):
+        players = len(self.settings['fighters'])
+        before, first, last, quiet = None, None, 0, time.monotonic()
+        try:
+            while True:
+                if self.process.poll() is not None:
+                    raise GameFailed('Eden closed before the battle ended')
+                fresh = self.link.poll()
+                for event in fresh:
+                    kind = event.get('t')
+                    if kind == 'f':
+                        now = ultimate_trace.rows(event)
+                        if first is None:
+                            first = event['n']
+                        frame = event['n'] - first
+                        last, quiet = frame, time.monotonic()
+                        self._tell(self.trace.sample(frame, ultimate_trace.to_sample(now, before, players)))
+                        before = now
+                    elif kind == 'result' or (kind == 'scene' and before is not None and 'Melee' not in event.get('to', '')):
+                        if self.frame:
+                            self.frame.over()
+                        self._tell(self.trace.end(last, 'stocks'))
+                        return
+                if not fresh and time.monotonic() - quiet > STALL_SECONDS:
+                    raise GameFailed('Ultimate stopped responding')
+                time.sleep(1 / 30)
+        except Exception as error:  # noqa: BLE001 - reported by wait_for_end
+            self.error = error if isinstance(error, GameFailed) else GameFailed(f'{type(error).__name__}: {error}')
+        finally:
+            with self.changed:
+                self.done = True
+                self.changed.notify_all()
+
+    def _tell(self, state):
+        with self.changed:
+            self.states.append(state)
+            self.changed.notify_all()
+
+    def follow(self, folder):
+        sent = 0
+        while True:
+            with self.changed:
+                self.changed.wait_for(lambda: self.done or len(self.states) > sent)
+                fresh, finished = self.states[sent:], self.done
+            sent += len(fresh)
+            yield from fresh
+            if finished and sent == len(self.states):
+                return
+
+    def wait_for_end(self):
+        try:
+            self.thread.join()
+            if self.error:
+                raise self.error
+            return self.folder / 'Game.trace.jsonl'
+        finally:
+            self.close()
+
+    def finished_recording(self, folder):
+        return trace.finished(folder)
+
+    def extract_stats(self, recording):
+        return trace.read(recording)[1]
+
+    def verify(self, recording, settings):
+        start, _ = trace.read(recording)
+        import ultimate_setup
+        return ultimate_setup.mismatches(start, settings)
+
+    def close(self):
+        if self.process is not None:
+            if self.frame:
+                self.frame.release()
+            process, self.process = self.process, None
+            process.kill_all()
+            process.wait()
