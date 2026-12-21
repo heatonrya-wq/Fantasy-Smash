@@ -51,11 +51,21 @@ NOP = 0x60000000
 FREQUENCIES = {'off': 0, 'low': 1, 'medium': 2, 'high': 3}  # gmMeleeInitData's item frequency
 
 
+POKE_BALL, ASSIST_TROPHY = 61, 62
+POKEMON_BITS, ASSIST_BITS = range(64 + 2, 96), range(96 + 5, 128)  # every Pokémon and every Assist Trophy character
+
+
 def item_switch(items):
-    """gmMeleeInitData's 16-byte item switch with only these bits on. Bit n is the n-th switch in BrawlHeaders' itSwitch,
-    counted from the first byte's top bit, as the compiler lays out bit fields."""
+    """gmItSwitch (16 bytes) with only these items on. Bit n is the n-th field of BrawlHeaders' gmItSwitch, counted from
+    the first byte's top bit (bit 63, the Smash Ball, was confirmed in a live match). Containers (bit 60) are never on.
+    A Poké Ball or Assist Trophy brings out every Pokémon or Assist Trophy character, so it never opens empty."""
+    bits = set(items)
+    if POKE_BALL in bits:
+        bits |= set(POKEMON_BITS)
+    if ASSIST_TROPHY in bits:
+        bits |= set(ASSIST_BITS)
     switch = bytearray(16)
-    for bit in items:
+    for bit in bits:
         switch[bit // 8] |= 0x80 >> bit % 8
     return bytes(switch)
 
@@ -197,7 +207,7 @@ class Game:
             fighters.append({'character': self.m.u8(player), 'level': self.m.u8(player + 0x1F), 'team': self.m.u8(player + 0x0B)})
         return {'stage': self.m.u16(init + 0x12), 'stocks': self.m.u8(mode + 0x98 + 0x04), 'rule': self.m.u8(init + 0x01) >> 5,
                 'team_attack': bool(self.m.u8(init + 0x02) & 1),
-                'items': [bit for bit in range(128) if self.m.u8(init + 0x28 + bit // 8) & 0x80 >> bit % 8],
+                'items': [bit for bit in range(64) if self.m.u8(init + 0x28 + bit // 8) & 0x80 >> bit % 8],
                 'item_frequency': {v: k for k, v in FREQUENCIES.items()}.get(self.m.u8(init + 0x0E), 'off'),
                 'item_switch': self.m.read(init + 0x28, 16).hex(), 'fighters': fighters}
 

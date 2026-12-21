@@ -149,7 +149,14 @@ BRAWL = Game('brawl', 'Super Smash Bros. Brawl', 'the Super Smash Bros. Brawl (U
               0x25: 'Hanenbow', 0x29: 'Temple', 0x2A: "Yoshi's Island (Melee)", 0x2B: 'Jungle Japes', 0x2C: 'Onett',
               0x2D: 'Green Greens', 0x2E: 'Pokémon Stadium', 0x2F: 'Rainbow Cruise', 0x30: 'Corneria', 0x31: 'Big Blue',
               0x32: 'Brinstar', 0x33: 'Bridge of Eldin'},
-             {63: 'Smash Ball'}, ('off', 'low', 'medium', 'high'), range(1, 10), range(1, 100),
+             {15: 'Screw Attack', 16: 'Franklin Badge', 17: 'Team Healer', 18: 'Soccer Ball', 19: 'Unira', 20: 'Spring',
+              21: 'Bumper', 22: 'Banana Peel', 23: 'Green Shell', 24: 'Mr. Saturn', 25: 'Hothead', 26: 'Pitfall', 27: 'Smoke Ball',
+              28: 'Freezie', 29: 'Deku Nut', 30: 'Smart Bomb', 31: 'Gooey Bomb', 32: 'Motion-Sensor Bomb', 33: 'Bob-omb',
+              34: 'Cracker Launcher', 35: 'Fire Flower', 36: 'Ray Gun', 37: 'Super Scope', 38: 'Golden Hammer', 39: 'Hammer',
+              40: 'Star Rod', 41: 'Lip\'s Stick', 42: 'Fan', 43: 'Home-Run Bat', 44: 'Beam Sword', 45: 'Lightning', 46: 'Timer',
+              47: 'Superspicy Curry', 48: 'Bunny Hood', 49: 'Metal Box', 50: 'Super Star', 51: 'Warp Star', 52: 'Poison Mushroom',
+              53: 'Super Mushroom', 54: 'Dragoon Parts', 55: 'Heart Container', 56: 'Maxim Tomato', 57: 'Food', 58: 'Sandbag',
+              59: 'Blast Box', 61: 'Poké Ball', 62: 'Assist Trophy', 63: 'Smash Ball'}, ('off', 'low', 'medium', 'high'), range(1, 10), range(1, 100),
              pinned='f25c2ae49c1a35de91e0f4a44715d2c1a92ecbb5acd3240d5d036b749d202028',
              pool=tuple(range(0x11)) + tuple(range(0x13, 0x1D)) + (0x1E, 0x20, 0x22) + tuple(range(0x23, 0x2C)))
 

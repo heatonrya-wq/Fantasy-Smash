@@ -145,6 +145,18 @@ class Forms(unittest.TestCase):
     def test_item_bits_count_from_the_top_of_the_first_byte(self):
         self.assertEqual(item_switch([0, 63]).hex(), '8000000000000001' + '00' * 8)
 
+    def test_poke_balls_and_assist_trophies_bring_their_characters(self):
+        switch = item_switch([61, 62])
+        self.assertEqual(switch[:8].hex(), '0000000000000006')
+        self.assertEqual(switch[8:12].hex(), '3fffffff')  # every Pokémon
+        self.assertEqual(switch[12:].hex(), '07ffffff')  # every Assist Trophy character
+
+    def test_the_catalog_has_no_containers_or_collectibles(self):
+        items = games.get('brawl').items
+        self.assertEqual(len(items), 48)
+        for bit in (12, 13, 14, 60):  # CD, trophy, sticker, containers
+            self.assertNotIn(bit, items)
+
 
 class Checks(unittest.TestCase):
     def test_verify_reports_what_the_game_did_not_take(self):
