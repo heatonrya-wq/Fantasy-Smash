@@ -182,6 +182,8 @@ class FreshBizHawk(unittest.TestCase):
             data = json.loads(config.read_text(encoding='utf8'))
             self.assertTrue(data['ClockThrottle'])
             self.assertEqual(data['CoreSettings'][ssb64_adapter.N64_SETTINGS]['VideoSizeX'], ssb64_adapter.WATCHED_SIZE[0])
+            # no version: BizHawk waits on a "Mismatched version in config file" dialog instead of booting
+            self.assertEqual(data['LastWrittenFrom'], ssb64_adapter.BIZHAWK_VERSION)
 
     def test_a_game_in_the_scoreboard_has_no_menus_or_borders(self):
         import tempfile
