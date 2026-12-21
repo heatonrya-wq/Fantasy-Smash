@@ -2,7 +2,7 @@
 import { useTransition } from 'react';
 import { pickSeason } from '../app/season-actions';
 
-/** When more than one season is on (Melee, Smash Remix and Brawl), lets anyone switch the whole site between them. */
+/** When more than one season is on (Melee, Smash Remix, Brawl and Ultimate), lets anyone switch the whole site between them. */
 export function SeasonSwitch({ seasons, current }: { seasons: Array<{ id: string; name: string }>; current: string }) {
   const [pending, start] = useTransition();
   return (

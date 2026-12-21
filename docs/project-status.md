@@ -2,6 +2,9 @@
 
 The canonical root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Start at AGENTS.md. Keep the local ISO outside version control.
 
+## Ultimate in the league, December 21, 2026
+- Branch `ultimate-league`: Ultimate catalog (96 fighters with ten Miis, 115 stages, 75 items), `npm run seed -- --game ultimate`, Ultimate Season 1 on staging, the How to Play guide, the season switcher and a fresh Ultimate season in the admin New season form. Matches run 11:30 pm to 1:30 am ET every night after Brawl's (docs/season-options.md). Details in docs/multi-game-plan.md. The emulator adapter is branch `ultimate`.
+
 ## UI before Step 0
 - The active demo is prototype/index.html. Open directly or serve its directory locally. The old chat preview uses an extracted copy and should be replaced with a server rooted here after handoff.
 - Edit app.js, season.js, guide.js, shell.html and arcade.css. From prototype run node build.cjs and node test.cjs. Do not edit the generated HTML by hand.

@@ -5,6 +5,7 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { bracketShape, chemistry, earlyClinches, roundPairs, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../domain/scoring.js';
 import { setOdds } from '../domain/odds.js';
+import { slotPlace } from '../domain/schedule.js';
 import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
 import { matchLength, matchRules } from './settings.js';
@@ -279,9 +280,10 @@ export async function createPlayoffRound(db: Db, seasonId: string, round: number
   const cfg: SeasonConfig = season.config, pairs = await roundTeams(db, seasonId, round), times = cfg.slotTimesEt;
   const firstDay = Math.max(0, Math.min(4, 7 - Math.ceil(pairs.length / times.length))); // Friday, or earlier if they wouldn't fit
   for (const [slot, [hi, lo]] of pairs.entries()) {
+    const at = slotPlace(firstDay + Math.floor(slot / times.length), times[slot % times.length]!, false); // a time from 24:00 is after midnight
     const set = await one(db, `insert into sets (season_id, week_id, kind, playoff_round, home_team_id, away_team_id, best_of, scheduled_at, status)
       values ($1,$2,'playoff',$3,$4,$5,$6, ((($7::date + $8::int)::date) + $9::time) at time zone 'America/New_York', 'scheduled') returning id`,
-      [seasonId, week.id, round, hi, lo, matchLength(cfg, { kind: 'playoff' }), week.starts_at.toISOString().slice(0, 10), firstDay + Math.floor(slot / times.length), times[slot % times.length]]);
+      [seasonId, week.id, round, hi, lo, matchLength(cfg, { kind: 'playoff' }), week.starts_at.toISOString().slice(0, 10), at.day, at.time]);
     await db.query('insert into playoff_bracket_slots (season_id, round, slot, cpu_team_id, set_id) values ($1,$2,$3,$4,$5)', [seasonId, round, slot + 1, hi, set.id]);
   }
   await db.query(`update seasons set phase = 'playoffs' where id = $1`, [seasonId]);

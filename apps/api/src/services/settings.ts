@@ -87,12 +87,12 @@ export function checkSettings(config: any, change: Record<string, unknown>) {
   const next = allSettings(withSettings(config, change));
   if (next['gameDayVote.opensMinutesBefore'] <= next['gameDayVote.closesMinutesBefore']) throw new HttpError(400, 'bad_vote_times');
   if (next['weeklyVote.opensHoursAfter'] + next['weeklyVote.closesHoursBefore'] >= 166) throw new HttpError(400, 'bad_vote_times');
-  for (const n of Object.keys(ROSTER).map(Number)) checkLeagueSizes(n, next[`fantasy.sizes.${n}.rosterSize`], next[`fantasy.sizes.${n}.starters`], next[`fantasy.sizes.${n}.playoffTeams`]);
+  for (const n of Object.keys(ROSTER).map(Number)) checkLeagueSizes(n, next[`fantasy.sizes.${n}.rosterSize`], next[`fantasy.sizes.${n}.starters`], next[`fantasy.sizes.${n}.playoffTeams`], config.fighterCount);
 }
 
-/** Every fighter belongs to at most one team in a league, so the rosters have to fit the 26 fighters. */
-export function checkLeagueSizes(teams: number, rosterSize: number, starters: number, playoffTeams: number) {
-  if (rosterSize * teams > FIGHTERS) throw new HttpError(400, 'too_many_fighters', `${teams} teams`);
+/** Every fighter belongs to at most one team in a league, so the rosters have to fit the season's fighters (Melee's 26, Ultimate's 96). */
+export function checkLeagueSizes(teams: number, rosterSize: number, starters: number, playoffTeams: number, fighters: number = FIGHTERS) {
+  if (rosterSize * teams > fighters) throw new HttpError(400, 'too_many_fighters', `${teams} teams`);
   if (starters > rosterSize) throw new HttpError(400, 'too_many_starters', `${teams} teams`);
   if (playoffTeams > teams) throw new HttpError(400, 'too_many_playoff_teams', `${teams} teams`);
 }

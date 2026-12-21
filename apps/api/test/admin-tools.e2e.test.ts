@@ -188,7 +188,7 @@ test('all teams at once, divisions, the calendar, presets and new seasons', { ti
     // The calendar. A new start alone keeps the matches. Both sides of a clock change, 7 PM stays 7 PM.
     const times = () => many(db.pool, `select home_team_id, away_team_id, to_char(scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') at from sets where season_id = $1 order by id`, [season.id]);
     const was = await times();
-    for (const [x, code] of [[{ startsOn: '2026-11-03' }, 'start_in_past'], [{ startsOn: 'soon' }, 'bad_date'], [{ regularWeeks: 0 }, 'bad_weeks'], [{ matchDays: [7] }, 'bad_days'], [{ slotTimesEt: ['25:00'] }, 'bad_times'], [{ matchesPerWeek: 3 }, 'bad_matches_per_week'], [{ matchesPerWeek: 4 }, 'schedule_does_not_fit']] as const) await refuse('PATCH', `${S}/calendar`, x, code);
+    for (const [x, code] of [[{ startsOn: '2026-11-03' }, 'start_in_past'], [{ startsOn: 'soon' }, 'bad_date'], [{ regularWeeks: 0 }, 'bad_weeks'], [{ matchDays: [7] }, 'bad_days'], [{ slotTimesEt: ['28:00'] }, 'bad_times'], [{ matchesPerWeek: 3 }, 'bad_matches_per_week'], [{ matchesPerWeek: 4 }, 'schedule_does_not_fit']] as const) await refuse('PATCH', `${S}/calendar`, x, code);
     await edit('PATCH', `${S}/calendar`, { startsOn: '2027-03-01' });
     const moved = await times(), days = (+new Date('2027-03-03') - +new Date('2026-11-18')) / 86_400_000;
     for (const [i, m] of moved.entries()) {
