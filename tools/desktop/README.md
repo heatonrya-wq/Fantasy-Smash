@@ -66,6 +66,10 @@ The League matches window used to open Show on at Hidden every time, so practice
 
 Four session tests (one new) and four local tests passed. The build's packaged window check passed. The unsigned installer is .runner-local/releases/local-0.3.1/FantasySmashSetup.exe (429,471,881 bytes), SHA-256 0EDCAC8961060E91A3373672EE92BFF2AE10A01670D6202609F3F38D8598B5BB. The build refused state files as before. The installed app was patched in place rather than upgraded. A visible practice match on a TV was not run.
 
+## Version 0.4.0 (December 21, 2026): every game
+
+The installer now includes BizHawk 2.11.1, unpacked from `.runner-local/bizhawk/download/BizHawk-2.11.1-win-x64.zip` and checked against SHA-256 DD7CBD5E205B09C5BCE6AFABC4F8AA525ACC0BBEB9753B198A8DB3FE6A5E5717, and the Smash 64 and Smash Remix runner files (`ssb64_adapter.py`, `remix_catalog.py`, `ssb64/match.lua`). The installed app lists Melee, Smash 64 and Smash Remix, and each player points it at their own game files. The build refuses N64 and disc images (.z64, .n64, .v64, .iso, .rvz, .gcm). Inno Setup 6.4.3 is the one at `%TEMP%\fsdesk\inno`. Once 0.4.0 is installed and checked, the desktop icon moves back to the installed app.
+
 ## Which app to open (December 20, 2026)
 
 Ryan's desktop has one icon, **Fantasy Smash**. It runs this source app (`tools/desktop/desktop.py` with `.runner-venv`), which has Melee, Smash 64 and Smash Remix. The installed Fantasy Smash Local 0.3.1 is Melee only. Its two desktop icons were moved to the Recycle Bin, and its Start menu entry is kept until G.6 rebuilds the installer with every game.
