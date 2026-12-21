@@ -101,9 +101,9 @@ class GameList(unittest.TestCase):
             self.assertEqual(remix.characters.index(name), internal_id, name)
         self.assertEqual({remix.characters[i] for i in remix_catalog.MAIN_ROSTER} & {'Lucas', 'Dark Samus', 'Roy'}, set())
         self.assertEqual(len(set(remix_catalog.MAIN_ROSTER)), 30)
-        self.assertEqual(len(set(remix_catalog.LEAGUE_POOL)), 36)
+        self.assertEqual(len(set(remix_catalog.LEAGUE_POOL)), 39)
         self.assertEqual([remix.characters[i] for i in remix_catalog.LEAGUE_POOL[30:]],
-                         ['Lucas', 'Dark Samus', 'Roy', 'Lanky Kong', 'Peppy', 'Slippy'])
+                         ['Lucas', 'Dark Samus', 'Roy', 'Lanky Kong', 'Peppy', 'Slippy', 'Dr. Luigi', 'Dragon King', 'Ebisumaru'])
         self.assertEqual(remix.stages[6], 'Dream Land')
         self.assertEqual(remix.stages[0x31], 'Battlefield')
         self.assertLessEqual(remix_catalog.TOURNAMENT_LEGAL, set(remix.stages))
