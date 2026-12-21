@@ -97,6 +97,14 @@ class Layout(unittest.TestCase):
     def test_the_game_fills_the_left_of_the_screen(self):
         self.assertEqual(screen.game_area({'left': 2560, 'top': -10, 'width': 1920, 'height': 1080}), (2560, -10, 1440, 1080))
 
+    def test_a_wide_game_has_no_bars_on_the_tv_or_the_stream(self):
+        import games
+        self.assertEqual(screen.game_area({'left': 2560, 'top': -10, 'width': 1920, 'height': 1080}, wide=True), (2560, -10, 1440, 810))
+        for web, size in (('https://web.example', {'x': 1440.0, 'y': 810.0}), (None, {'x': 1920.0, 'y': 1080.0})):
+            match = next(s for s in stream.scene(web, game='ultimate')['sources'] if s['name'] == 'Match')
+            self.assertEqual(next(i['bounds'] for i in match['settings']['items'] if i['name'] == 'Game'), size)
+        self.assertEqual(stream.WIDE, {game for game in stream.CAPTURE if games.get(game).wide})
+
 
 class Hidden(unittest.TestCase):
     def test_nothing_is_drawn_unless_there_is_a_screen(self):

@@ -56,6 +56,19 @@ def install(eden=EDEN, plugin=BUILT, skyline_zip=SKYLINE_ZIP):
     return file_sha256(plugin)
 
 
+def crashed(since, eden=EDEN):
+    """Whether the game has crashed in the run started at `since` (time.time()). Eden stays open on its loading picture then."""
+    log = user(eden) / 'log' / 'eden_log.txt'
+    try:
+        if log.stat().st_mtime < since:
+            return False
+        with log.open('rb') as file:  # it is the last thing in the log
+            file.seek(max(0, log.stat().st_size - 65536))
+            return b'Userspace PANIC' in file.read()
+    except OSError:
+        return False  # not written yet, or being swapped for a new one
+
+
 def library(image):
     """The folder Eden searches for the update and DLC: the one above base, update and dlc folders, else the game's own."""
     folder = Path(image).parent

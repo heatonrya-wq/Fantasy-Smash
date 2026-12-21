@@ -20,9 +20,9 @@ from background import BackgroundProcess
 from games import ROOT, sha256
 
 FPS = 60
-BOOT_SECONDS = 120
 START_SECONDS = 240
 STALL_SECONDS = 60
+BOOT_TRIES = 3
 
 
 class UltimateAdapter(GameAdapter):
@@ -64,19 +64,27 @@ class UltimateAdapter(GameAdapter):
         eden.install()
         eden.configure(fullscreen=self.window and self.fullscreen, image=self.image)
         rules.write(settings)
-        self.link = ultimate_link.Link(eden.sdmc())
-        self.process = BackgroundProcess([eden.EDEN / 'eden.exe', '-g', self.image], window=self.window, folder=eden.EDEN)
-        if self.frame:
-            self.frame.hold(self.process.pid)
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared = [], False, None, set()
-        try:
-            read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None, seconds=START_SECONDS)
-            self.order = read.pop('order')
-            read['rules'] = rules.problems(settings)
-        except Exception:
-            self.close()
-            raise
+        # The game sometimes crashes in its first seconds (a file read out of range, seen twice on December 21, 2026) and
+        # starts fine the next time.
+        for attempt in range(BOOT_TRIES):
+            self.link = ultimate_link.Link(eden.sdmc())
+            started = time.time()
+            self.process = BackgroundProcess([eden.EDEN / 'eden.exe', '-g', self.image], window=self.window, folder=eden.EDEN)
+            if self.frame:
+                self.frame.hold(self.process.pid)
+            try:
+                read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None and not eden.crashed(started),
+                                            seconds=START_SECONDS)
+                self.order = read.pop('order')
+                read['rules'] = rules.problems(settings)
+                break
+            except Exception:
+                again = eden.crashed(started) and attempt + 1 < BOOT_TRIES
+                self.close()
+                if not again:
+                    raise
         if self.frame:
             self.frame.near()
             self.frame.show()

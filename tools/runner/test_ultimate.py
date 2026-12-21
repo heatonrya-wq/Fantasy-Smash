@@ -187,6 +187,17 @@ class NewPc(unittest.TestCase):
             self.assertIn('airplane_mode=true', text)
 
 
+class Crash(unittest.TestCase):
+    def test_only_this_runs_crash_counts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertFalse(ultimate_eden.crashed(0, Path(folder)))
+            log = Path(folder, 'user', 'log', 'eden_log.txt')
+            log.parent.mkdir(parents=True)
+            log.write_text('x' * 100000 + 'Break: Userspace PANIC! info1=0x0', encoding='utf8')
+            self.assertTrue(ultimate_eden.crashed(0, Path(folder)))
+            self.assertFalse(ultimate_eden.crashed(log.stat().st_mtime + 10, Path(folder)))
+
+
 class Seating(unittest.TestCase):
     SETTINGS = {'fighters': [{'character': 1, 'team': 0}, {'character': 2, 'team': 0},
                              {'character': 3, 'team': 1}, {'character': 4, 'team': 1}]}
