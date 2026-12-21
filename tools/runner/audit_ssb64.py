@@ -1,4 +1,4 @@
-"""Independently audit a Smash 64 match folder against the BizHawk log."""
+"""Independently audit a Smash 64 or Smash Remix match folder against the BizHawk log."""
 
 import argparse
 from collections import Counter
@@ -21,7 +21,9 @@ def load(path, first):
 def audit(folder):
     raw, samples, end = load(folder / 'ssb64.raw.jsonl', 'read')
     start, live, finish = load(folder / 'Game.trace.jsonl', 'start')
-    require(start['game'] == 'ssb64' and start['version'] == 1, 'wrong game or trace version')
+    require(start['game'] in ('ssb64', 'smash-remix') and start['version'] == 1, 'wrong game or trace version')
+    from ssb64_adapter import RemixAdapter, Ssb64Adapter
+    adapter = (RemixAdapter if start['game'] == 'smash-remix' else Ssb64Adapter)('unused')
     settings = start['settings']
     players = settings['fighters']
     teams = [f['team'] for f in players]
@@ -29,11 +31,13 @@ def audit(folder):
     for port, (asked, seen) in enumerate(zip(players, raw['fighters']), 1):
         require(seen['cpu'] and (seen['kind'], seen['level'], seen['team']) ==
                 (asked['character'], asked['level'], asked['team']), f'P{port}: CPU, fighter, level or team mismatch')
-    mask = sum(1 << item for item in set(settings.get('items') or []))
+    listed = sorted(set(settings.get('items') or []))
+    kinds = adapter.expected_mask_items({'items': listed, 'stage': settings['stage']})
+    mask = sum(1 << bit for bit in {adapter.item_bit(kind) for kind in kinds} if bit is not None)
     rates = ('off', 'very_low', 'low', 'medium', 'high', 'very_high')
     expected = dict(stage=settings['stage'], stocks=settings['stocks'], teams=1, rules=2,
                     team_attack=int(settings.get('team_attack', True)), items=mask,
-                    rate=rates.index(settings.get('item_frequency', 'off')) if mask else 0)
+                    rate=rates.index(settings.get('item_frequency', 'off')) if listed else 0)
     for key, value in expected.items():
         require(raw[key] == value, f'{key}: requested {value}, read {raw[key]}')
     require(len(samples) == len(live), 'sample count mismatch')
@@ -50,15 +54,17 @@ def audit(folder):
         ports = source['p']
         require(len(ports) == len(emitted['fighters']) == 4 and all(len(p) == 11 for p in ports),
                 f'frame {frame}: invalid port data')
-        stocks = [p[0] + 1 for p in ports]  # Raw lives exclude the current stock.
+        stocks = [max(p[0], -1) + 1 for p in ports]  # Raw lives exclude the current stock; -2 marks taking a teammate's life.
         for victim, line in enumerate(emitted['fighters']):
             where = f'frame {frame} P{victim + 1}'
             require(line['stocks'] == stocks[victim] >= 0 and line['percent'] == max(0, ports[victim][1]),
                     f'{where}: stocks or damage mismatch')
             loss = previous[victim] - stocks[victim]
             require(last != -1 or not loss, f'{where}: missing starting stock')
-            require(loss in (0, 1) and bool(loss) == ('koBy' in line), f'{where}: unexplained stock change or KO')
-            if loss:
+            gave = line.get('gaveStock', False)
+            require(loss in (0, 1) or (loss < 0 and previous[victim] == 0), f'{where}: unexplained stock change')
+            require((loss == 1 and not gave) == ('koBy' in line) and (not gave or loss == 1), f'{where}: unexplained KO')
+            if loss == 1 and not gave:
                 killer = line['koBy']
                 require(killer in range(-1, 4) and killer != victim, f'{where}: invalid KO credit')
                 credits[killer, victim] += 1

@@ -91,7 +91,7 @@ class GameList(unittest.TestCase):
         with self.assertRaises(ValueError):
             games.get('nope')
 
-    def test_remix_is_its_own_game_and_not_playable_yet(self):
+    def test_remix_is_its_own_game(self):
         remix = games.get('smash-remix')
         self.assertNotEqual(remix.pinned, games.SSB64.pinned)
         self.assertEqual(remix.characters[:12], games.SSB64.characters)
@@ -107,8 +107,7 @@ class GameList(unittest.TestCase):
         self.assertEqual(remix.stages[6], 'Dream Land')
         self.assertEqual(remix.stages[0x31], 'Battlefield')
         self.assertLessEqual(remix_catalog.TOURNAMENT_LEGAL, set(remix.stages))
-        self.assertFalse(remix.ready)
-        self.assertNotIn(remix, games.playable())
+        self.assertTrue(remix.ready)
 
 
 if __name__ == '__main__':
