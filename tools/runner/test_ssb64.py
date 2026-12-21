@@ -5,7 +5,7 @@ import unittest
 
 import games
 import match_trace as trace
-from ssb64_adapter import REMIX_ITEM_CONTAINERS, RemixAdapter, request_lines, to_sample, Ssb64Adapter
+from ssb64_adapter import REMIX_EXTENDED_ITEMS, REMIX_ITEM_CONTAINERS, RemixAdapter, request_lines, to_sample, Ssb64Adapter
 
 
 def row(players):
@@ -61,6 +61,19 @@ class Requests(unittest.TestCase):
             writer.end(0, 'stocks', observedItems=[])
             self.assertEqual(adapter.verify(path, settings), [f'setting 0x{REMIX_ITEM_CONTAINERS:08X}: asked 1, got 0'])
 
+    def test_remix_items_use_their_own_switches(self):
+        settings = dict(fighters=[], stage=6, stocks=1, items=[7, 0x2D, 0x38, 0x39], item_frequency='high')
+        adapter = RemixAdapter('unused')
+        lines = request_lines(settings, 'o', fast=False, pokes=adapter.pokes(settings), item_bit=adapter.item_bit).splitlines()
+        self.assertIn(f'items {(1 << 7) | (1 << 20) | (1 << 31)}', lines)  # Cloaking Device bit 20, Mr. Saturn bit 31
+        self.assertIn(f'poke {REMIX_EXTENDED_ITEMS} 1', lines)  # the Stopwatch
+        self.assertIn('rate 4', lines)
+        read = RemixAdapter._read(dict(fighters=[], stage=6, stocks=1, items=(1 << 3) | (1 << 7) | (1 << 20) | (1 << 31), rate=4,
+                                       team_attack=1, pokes=[[REMIX_EXTENDED_ITEMS, 1]]))
+        self.assertEqual(read['items'], [3, 7, 0x2D, 0x38, 0x39])
+        only_stopwatch = dict(settings, items=[0x39])
+        self.assertIn('rate 4', request_lines(only_stopwatch, 'o', fast=False, item_bit=adapter.item_bit).splitlines())
+
     def test_no_items_means_no_item_rate(self):
         settings = {'fighters': [], 'stage': 0, 'stocks': 1, 'items': [], 'item_frequency': 'high'}
         self.assertIn('rate 0', request_lines(settings, 'o', fast=False).splitlines())
@@ -94,6 +107,26 @@ class Samples(unittest.TestCase):
         self.assertEqual(lines[1]['kos'], 0)
         self.assertEqual(lines[1]['ko_assists'], 1)
         self.assertEqual(lines[1]['damage_dealt'], 40)
+
+
+    def test_taking_a_teammates_life_is_not_a_fall(self):
+        settings = {'fighters': [{'character': c, 'level': 9, 'team': c // 2} for c in range(4)], 'stage': 6, 'stocks': 2}
+        tracker = trace.Tracker(settings)
+        out = (-1, 40, (0,) * 4, (0,) * 4, 2)  # player 0 lost both lives to self-destructs
+        rows = [row([(1, 0, (0,) * 4, (0,) * 4, 0), QUIET, QUIET, QUIET]),
+                row([(0, 40, (0,) * 4, (0,) * 4, 1), QUIET, QUIET, QUIET]),
+                row([out, QUIET, QUIET, QUIET]),
+                row([(-2, 40, (0,) * 4, (0,) * 4, 2), (2, 0, (0,) * 4, (0,) * 4, 0), QUIET, QUIET]),  # takes a life from player 1
+                row([(0, 0, (0,) * 4, (0,) * 4, 2), (2, 0, (0,) * 4, (0,) * 4, 0), QUIET, QUIET]),
+                row([(-1, 0, (0,) * 4, (0,) * 4, 2), (2, 0, (0,) * 4, (0,) * 4, 0), (3, 0, (1, 0, 0, 0), (0,) * 4, 0), QUIET])]
+        before = None
+        for frame, now in enumerate(rows):
+            tracker.add(frame * 10, to_sample(now, before))
+            before = now
+        lines = tracker.now()
+        self.assertEqual((lines[0]['stocks_lost'], lines[0]['sds']), (3, 2))  # two self-destructs, then player 2's knockout
+        self.assertEqual(lines[2]['kos'], 1)
+        self.assertEqual((lines[1]['stocks_lost'], lines[1]['stocks']), (0, 3))
 
 
 class Catalog(unittest.TestCase):

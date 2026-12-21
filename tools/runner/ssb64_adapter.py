@@ -43,14 +43,17 @@ START_SECONDS = 120
 STALL_SECONDS = 60  # no word from the game while a battle is on
 
 
-def request_lines(settings, out, fast, limit_frames=None, pokes=()):
-    """The request match.lua reads. pokes are (address, value) game settings written at setup."""
+def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int):
+    """The request match.lua reads. pokes are (address, value) game settings written at setup. item_bit gives an item
+    kind's bit in the item switch word, or None for an item switched on elsewhere (a poke)."""
     items = 0
     for item in settings.get('items') or []:
-        items |= 1 << int(item)
+        bit = item_bit(int(item))
+        if bit is not None:
+            items |= 1 << bit
     lines = [f"stage {settings['stage']}", f"stocks {settings['stocks']}", f'rules {RULE_STOCK}', f"minutes {settings.get('minutes', 100)}",
              f"team_attack {int(settings.get('team_attack', True))}", f'items {items}',
-             f"rate {FREQUENCY[settings.get('item_frequency', 'off')] if items else 0}", f'fast {int(fast)}']
+             f"rate {FREQUENCY[settings.get('item_frequency', 'off')] if settings.get('items') else 0}", f'fast {int(fast)}']
     if limit_frames:
         lines.append(f'limit_frames {limit_frames}')
     lines += [f'poke {address} {value}' for address, value in pokes]
@@ -62,10 +65,13 @@ def to_sample(row, before):
     """One trace sample from the game's counters. before is the previous row, or None."""
     fighters = []
     for victim, now in enumerate(row['p']):
-        stock, percent, kos, taken, sds = now[0], now[1], now[2:6], now[6:10], now[10]
+        stock, percent, kos, taken, sds = max(now[0], -1), now[1], now[2:6], now[6:10], now[10]  # -2 marks a fighter taking a teammate's stock
         hit_by = ko_by = None
+        gave = False
         if before:
             old = before['p'][victim]
+            credited = sds > old[10] or any(other[2 + victim] > before['p'][a][2 + victim] for a, other in enumerate(row['p']))
+            gave = stock < max(old[0], -1) and not credited  # in team battles a fighter who is out takes a life from a teammate
             gains = [taken[a] - old[6 + a] for a in range(4)]
             if max(gains) > 0:
                 hit_by = gains.index(max(gains))
@@ -75,7 +81,8 @@ def to_sample(row, before):
                 for attacker, other in enumerate(row['p']):
                     if other[2 + victim] > before['p'][attacker][2 + victim]:
                         ko_by = attacker
-        fighters.append({'stocks': stock + 1, 'percent': max(0, percent), 'hitBy': hit_by, **({'koBy': ko_by} if ko_by is not None else {})})
+        fighters.append({'stocks': stock + 1, 'percent': max(0, percent), 'hitBy': hit_by, **({'koBy': ko_by} if ko_by is not None else {}),
+                         **({'gaveStock': True} if gave else {})})
     return fighters
 
 
@@ -87,6 +94,15 @@ class Ssb64Adapter(GameAdapter):
     def pokes(self, settings):
         """Game settings outside the battle state, as (address, value). The original game needs none."""
         return ()
+
+    @staticmethod
+    def item_bit(kind):
+        """An item kind's bit in the item switch word: the same number in the original game."""
+        return kind
+
+    @staticmethod
+    def bit_kind(bit):
+        return bit
 
     def expected_mask_items(self, requested):
         """The item switch bits the game should report for a request. What actually spawns is checked separately."""
@@ -122,7 +138,7 @@ class Ssb64Adapter(GameAdapter):
         folder.mkdir(parents=True, exist_ok=True)
         raw, request = folder / 'ssb64.raw.jsonl', folder / 'ssb64.request.txt'
         raw.unlink(missing_ok=True)
-        request.write_text(request_lines(settings, raw, self.fast, pokes=self.pokes(settings)), encoding='utf8')
+        request.write_text(request_lines(settings, raw, self.fast, pokes=self.pokes(settings), item_bit=self.item_bit), encoding='utf8')
         app = self._copy()
         configure(app / 'config.ini', self.fast, self.window, self.fullscreen)
         os.environ['FS64_REQUEST'] = str(request)
@@ -148,10 +164,10 @@ class Ssb64Adapter(GameAdapter):
         self.close()
         raise GameFailed('Smash 64 did not start the battle')
 
-    @staticmethod
-    def _read(first):
+    @classmethod
+    def _read(cls, first):
         return {'stage': first['stage'], 'stocks': first['stocks'],
-                'items': [kind for kind in range(32) if first['items'] & (1 << kind)],
+                'items': sorted(cls.bit_kind(bit) for bit in range(32) if first['items'] & (1 << bit)),
                 'item_frequency': next(name for name, rate in FREQUENCY.items() if rate == first['rate']),
                 'team_attack': bool(first['team_attack']),
                 'fighters': [{'character': f['kind'], 'level': f['level'], 'team': f['team']} for f in first['fighters']],
@@ -289,8 +305,8 @@ REMIX_SETTINGS = (
     (0x80462A44, 0),  # Move Staling
     (0x80462A7C, 0),  # Stopwatch Item
     (0x8046702C, 0),  # Camera Mode: normal
-    (REMIX_EXTENDED_ITEMS, 0),  # no Remix items past the first 12
 )
+REMIX_FIRST_ITEM, REMIX_STOPWATCH = 0x2D, 0x39  # Cloaking Device to Mr. Saturn use switch bits 20 to 31; the Stopwatch the second word
 
 
 class RemixAdapter(Ssb64Adapter):
@@ -301,7 +317,25 @@ class RemixAdapter(Ssb64Adapter):
     checked_items = tuple(range(0, 20)) + tuple(range(0x2D, 0x3A))  # plus Remix's own items, Cloaking Device to Stopwatch
 
     def pokes(self, settings):
-        return REMIX_SETTINGS
+        stopwatch = int(REMIX_STOPWATCH in (settings.get('items') or []))
+        return REMIX_SETTINGS + ((REMIX_EXTENDED_ITEMS, stopwatch),)
+
+    @staticmethod
+    def item_bit(kind):
+        if REMIX_FIRST_ITEM <= kind < REMIX_STOPWATCH:
+            return 20 + kind - REMIX_FIRST_ITEM
+        return None if kind == REMIX_STOPWATCH else kind
+
+    @staticmethod
+    def bit_kind(bit):
+        return REMIX_FIRST_ITEM + bit - 20 if bit >= 20 else bit
+
+    @classmethod
+    def _read(cls, first):
+        read = super()._read(first)
+        if [REMIX_EXTENDED_ITEMS, 1] in read['pokes']:
+            read['items'] = sorted(read['items'] + [REMIX_STOPWATCH])
+        return read
 
     def expected_mask_items(self, requested):
         # Remix's own containers-off state keeps the egg bit on outside its Yoshi stages. No egg has been seen spawning

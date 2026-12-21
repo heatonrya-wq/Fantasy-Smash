@@ -94,7 +94,7 @@ REMIX = Game('smash-remix', 'Smash Remix', 'the Smash Remix 2.0.1 ROM patched fr
                 'Conker', 'Mewtwo', 'Marth', 'Sonic', 'Sandbag', 'Super Sonic', 'Sheik', 'Marina', 'Dedede', 'Goemon', 'Peppy',
                 'Slippy', 'Banjo & Kazooie', 'Metal Luigi', 'Ebisumaru', 'Dragon King', 'Crash', 'Peach', 'Roy', 'Dr. Luigi',
                 'Lanky Kong'],
-             dict(remix_catalog.STAGES), dict(SSB64.items), SSB64.item_frequencies, range(1, 10), range(1, 100),
+             dict(remix_catalog.STAGES), {**SSB64.items, **remix_catalog.CUSTOM_ITEMS}, SSB64.item_frequencies, range(1, 10), range(1, 100),
              pinned='7efec9e0983656bb0219a23c511cd1505a5f84d524e50ad4284dc1c7eb4d1403', ready=False)
 
 FAKE = Game('fake', 'Test game', 'a test image', ('.fake',), ['Red One', 'Red Two', 'Blue One', 'Blue Two', 'Spare'], {1: 'Test Stage'},

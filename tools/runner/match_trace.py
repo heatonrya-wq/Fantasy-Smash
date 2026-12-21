@@ -42,6 +42,12 @@ class Tracker:
             stocks, percent, by = now['stocks'], float(now['percent']), now.get('hitBy')
             if state['stocks'] is None:
                 state['stocks'] = stocks
+            if stocks < state['stocks'] and now.get('gaveStock'):  # handed a life to a teammate who was out: not a fall
+                state['stocks'] = stocks
+                continue
+            if stocks > state['stocks']:  # took a life from a teammate
+                state['stocks'], state['percent'] = stocks, percent
+                continue
             if stocks < state['stocks']:  # lost a stock; the damage before it counts as taken
                 for _ in range(state['stocks'] - stocks):
                     self._knockout(victim, frame, state['percent'], now)
