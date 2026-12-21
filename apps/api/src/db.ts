@@ -25,6 +25,26 @@ export async function tx<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>)
   }
 }
 
+/**
+ * Runs several reads against one moment of the database, so a write that lands between them can't mix old and new rows.
+ * Given a client that is already in a transaction, it reads through that.
+ */
+export async function snapshot<T>(db: Db, fn: (c: Db) => Promise<T>): Promise<T> {
+  if (!(db instanceof pg.Pool)) return fn(db);
+  const c = await db.connect();
+  try {
+    await c.query('begin isolation level repeatable read read only');
+    const r = await fn(c);
+    await c.query('commit');
+    return r;
+  } catch (e) {
+    await c.query('rollback');
+    throw e;
+  } finally {
+    c.release();
+  }
+}
+
 export async function one<T = any>(db: Db, sql: string, params: unknown[] = []): Promise<T> {
   const r = await db.query(sql, params);
   if (r.rowCount !== 1) throw new HttpError(404, 'not_found', `expected one row, got ${r.rowCount}`);

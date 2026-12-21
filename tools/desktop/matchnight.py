@@ -145,14 +145,19 @@ class Panel:
         parts = [self.session.role if self.session else 'Off']
         if jobs.league_on() or job.get('state') == 'failed':
             match, cue = job.get('match') or {}, job.get('cue') or {}
-            parts.append(job.get('error') or cue.get('label') or job.get('state',''))
+            parts.append(job.get('error') or cue.get('label') or ('Waiting for YouTube to show the video' if job.get('state') == 'soon' and job.get('waitingFor') else job.get('state','')))
             if match:
                 parts.append(f"Game {match.get('game')}   {' + '.join(match.get('away',[]))} at {' + '.join(match.get('home',[]))}   {match.get('score')}")
             if job.get('streaming'):
-                parts.append(job['streaming'].get('error') or job['streaming'].get('state',''))
+                parts.append(job['streaming'].get('error') or job['streaming'].get('warning') or job['streaming'].get('state',''))
             if job.get('stopping'):
                 parts.append('Stopping after this match')
         self.status.set('  ·  '.join(str(x) for x in parts if x))
+        if self.win and self.win.winfo_exists() and getattr(self,'refresh_stream',None):
+            try:
+                self.refresh_stream()
+            except Exception:  # noqa: BLE001 - only a convenience
+                pass
         self.parent.after(750,self.poll)
 
     def async_call(self, fn, callback):
@@ -303,19 +308,32 @@ class Panel:
         kept=stream.view()
         label(r,'YouTube link')
         video=entry(r,37)
-        if kept['video']:
-            video.insert(0,'https://youtu.be/'+kept['video'])
+        link=lambda saved:'https://youtu.be/'+saved['video'] if saved['video'] else ''
+        shown={'video':link(kept)}
+        video.insert(0,shown['video'])
         label(r,'Delay (s)')
         delay=entry(r,5)
         delay.insert(0,str(kept['delay']))
+        def refresh():
+            # The saved link can change while this window is open. Show it, unless someone is typing a new one.
+            now=link(stream.view())
+            if now!=shown['video'] and video.get().strip()==shown['video'] and win.focus_get() is not video:
+                video.delete(0,'end')
+                video.insert(0,now)
+                shown['video']=now
+        self.refresh_stream=refresh
         r=row()
         label(r,'Stream key')
         key=entry(r,31,True)
         def save():
             self.available()
-            server.set_stream({'video':video.get(),'key':key.get(),'delay':delay.get()})
+            form={'video':video.get(),'key':key.get(),'delay':delay.get()}
             key.delete(0,'end')
-            self.notice.set('Saved for this Windows account.')
+            def check():
+                server.set_stream(form)
+                shown['video']=link(stream.view())
+                return stream.embeddable(stream.view()['video'])
+            self.async_call(check,lambda playable:self.notice.set('Saved, but '+stream.NOT_EMBEDDABLE[0].lower()+stream.NOT_EMBEDDABLE[1:]+'.' if playable is False else 'Saved for this Windows account.'))
         button(r,'Save stream',save)
         button(r,'Music folder',lambda:self.center.open_folder(stream.MUSIC))
         tk.Label(win,text='A blank key keeps the saved key. Knockout highlights run during broadcasts.',

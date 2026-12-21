@@ -534,6 +534,16 @@ Checks so far: on five real recordings the live tracker gave the same stats and 
 - **On the live site since December 19, 2026, about 9:07 PM ET (fb16d90),** merged and pushed by Codex at Ryan's request. The live page loads, and the video address asks signed-out visitors to sign in.
 - **Left to do:** stream to Ryan's real channel, check that YouTube lets that channel's unlisted streams be embedded, measure the real delay and set it, watch on a friend's phone and computer, and run a whole match night.
 
+- **First real stream, December 21, 2026:** Ryan's channel was approved. A rehearsal and then a practice match (Glacier Kings 2–0 Ghost Lights) went to unlisted YouTube streams, OBS connected at once, YouTube showed stream health Excellent, and the practice video played inside the staging live page next to the scoreboard. Found and fixed on branch `stream-fixes`:
+  - Embedding set in the live dashboard's Edit window didn't stick, so the site showed "Video unavailable". Set it on the stream's Video details page. The PC now checks with YouTube's oEmbed answer and warns when embedding is off.
+  - The practice game started 9 seconds before OBS reached YouTube. The first game now waits until YouTube has had the video for the delay plus 20 seconds.
+  - The stream stopped 0.2 seconds after the last clip, and viewers lost the third clip. The PC now lets clips finish and keeps the result up 12 seconds before stopping.
+  - The recording showed "Coming up Game 3" for about 6 seconds at 2–0. A result was saved part-way through the live page's 15 reads. `/v1/live` now reads one database snapshot (`snapshot` in `apps/api/src/db.ts`).
+  - On a phone, the test-season bar on /live was hidden behind the match controls, and the live page covered the site's own "Back to the real season" button. Which season is shown is kept per device. The live page's test bar now has "Back to the real season", says "Test season · only you see it", and sits above the phone controls.
+  - The desktop app's YouTube link box showed the link from when the window opened; saving then would have put an old link back. It now follows the saved link.
+  - The rejected 12:43 AM game was a practice match stopped part-way. The site refused the cut-off recording as designed.
+- **Still left:** measure the real delay and set it, watch on a friend's phone with a non-admin account, check the fixes with another practice match, and run a whole match night.
+
 ## Live now banner and Live tab, December 19, 2026
 
 - While a runner is playing a match or about to start one, including practice matches, the home page shows a banner linking to `/live`, and every other page has a Live tab. Otherwise neither is shown. Pages check every 30 seconds during a season.

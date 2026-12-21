@@ -32,6 +32,10 @@ TURN_SECONDS = 60
 RESULT_SECONDS = 45  # how long a practice result stays up. On a match night the site decides
 GAME_BREAK_SECONDS = 35  # between games. Choosing characters takes about 25 more, so people get a minute
 NOTICE_SECONDS = 2
+ON_AIR_SECONDS = 20  # YouTube has the video this long, past the site's delay, before the first game, so people watching see it from "Ready"
+ON_AIR_LIMIT = 150  # but a stream that never gets going doesn't hold up a match for longer than this
+CLIPS_LIMIT = 90  # the longest the end of a stream waits for its clips
+END_SECONDS = 12  # the result stays up after the last clip, so YouTube has the whole of it before the stream stops
 TAIL_SECONDS = 10  # how long a video goes on after its match
 HIDDEN = 'hidden'  # play without showing anything
 ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 1, 2
@@ -86,6 +90,7 @@ class Broadcast:
         self.api, self.kept, self.record, self.told = api, kept, record, False
         self.stream = Stream(link['web'], kept and kept['key'], clips=clips)
         self.highlights = Highlights(self.stream) if clips else None
+        self.warning = None  # a problem with the YouTube video that doesn't stop the stream
 
     def film(self, match):
         """Save a video of this match, if videos are on."""
@@ -107,11 +112,50 @@ class Broadcast:
     def start(self):
         if self.kept and not self.told:
             self.told = self._tell({'videoId': self.kept['video'], 'delay': self.kept.get('delay', stream.DELAY)})
+            threading.Thread(target=self._check_video, daemon=True).start()
         self.stream.start()
+
+    def _check_video(self):
+        self.warning = stream.NOT_EMBEDDABLE if stream.embeddable(self.kept.get('video')) is False else None
+        if self.warning:
+            print(self.warning)
+
+    def on_air_long_enough(self):
+        """Without a stream there is nothing to wait for."""
+        if not (self.kept and self.kept.get('key')):
+            return True
+        return self.stream.on_air_for() >= self.kept.get('delay', stream.DELAY) + ON_AIR_SECONDS
+
+    def wait_on_air(self, stopping=lambda: False):
+        """Hold a game until YouTube has had the video long enough that people watching on the site see it from the start.
+        False if the stream didn't get going in time; the match goes on anyway."""
+        deadline = time.monotonic() + ON_AIR_LIMIT
+        while not self.on_air_long_enough():
+            if time.monotonic() > deadline or self.stream.state == 'blocked' or stopping():
+                print(f'Starting without the video: YouTube had it for {self.stream.on_air_for():.0f} s ({self.stream.state})')
+                return False
+            time.sleep(0.5)
+        return True
+
+    def let_clips_finish(self):
+        """At the end of a stream: let the clips of the last match play out, then keep the result up a little, so nothing is cut off."""
+        if not (self.highlights and self.highlights.shown):
+            return
+        deadline, quiet = time.monotonic() + CLIPS_LIMIT, None
+        while time.monotonic() < deadline:
+            if self.highlights.waiting() or self.stream.clip_on():
+                quiet = None
+            elif quiet is None:
+                quiet = time.monotonic()
+            elif time.monotonic() - quiet >= 2:  # OBS rests a moment between clips
+                break
+            time.sleep(0.2)
+        time.sleep(END_SECONDS)
 
     def stop(self):
         if self.stream.state == 'off':
             return
+        self.let_clips_finish()
         self.stream.stop()
         if not self.kept:
             return
@@ -237,6 +281,9 @@ class LeagueRunner(service.Runner):
                 time.sleep(min(NOTICE_SECONDS, max(0.05, start - time.time())))
         elif not self.rehearsal:
             time.sleep(max(0, self.recorded + GAME_BREAK_SECONDS - time.time()))
+        if self.broadcast and not self.broadcast.on_air_long_enough():
+            self.save(state='soon', match=match, startsAt=time.time(), waitingFor='YouTube')
+            self.broadcast.wait_on_air(self.stop.is_set)
         if self.broadcast:
             self.broadcast.film(match)
         if self.broadcast and self.broadcast.highlights:
@@ -271,11 +318,11 @@ class LeagueRunner(service.Runner):
         self.practice = job['set']['id']
 
 
-def watch_stream(sending, save):
+def watch_stream(broadcast, save):
     """Keep the command center up to date about the stream."""
-    told = None
+    told, sending = None, broadcast.stream
     while True:
-        now = {'state': sending.state, 'error': sending.error}
+        now = {'state': sending.state, 'error': sending.error, 'warning': broadcast.warning}
         if now != told:
             save(streaming=now)
             told = now
@@ -316,7 +363,7 @@ def main():
         if status.get('stream') or status.get('record'):
             broadcaster = ShowRecording if rehearsal else Broadcast
             broadcast = broadcaster(link, api, stream.load() if status.get('stream') else None, bool(status.get('record')))
-            threading.Thread(target=watch_stream, args=(broadcast.stream, save), daemon=True).start()
+            threading.Thread(target=watch_stream, args=(broadcast, save), daemon=True).start()
         files = game_files()
         if not files:
             raise GameFailed('Choose a game file in the app first')

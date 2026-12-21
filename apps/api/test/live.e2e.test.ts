@@ -4,7 +4,7 @@ import http from 'node:http';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildApp } from '../src/app.js';
-import { many, one } from '../src/db.js';
+import { many, one, snapshot } from '../src/db.js';
 import { mockGame } from '../src/sim/mockGame.js';
 import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
 
@@ -131,6 +131,22 @@ test('the scoreboard follows a match, and practice matches never count', { timeo
     assert.equal(standings.reduce((n: number, t: any) => n + t.wins, 0), 1);
   } finally {
     await app.close();
+    await db.drop();
+  }
+});
+
+test('the scoreboard reads one moment of the database, so a result saved meanwhile is all or nothing', { timeout: 60_000 }, async () => {
+  const db = await freshDb();
+  try {
+    await db.pool.query('create table moment (n int)');
+    const seen = await snapshot(db.pool, async c => {
+      const before = (await one(c, 'select count(*)::int n from moment')).n;
+      await db.pool.query('insert into moment values (1)'); // saved by someone else part-way through
+      return [before, (await one(c, 'select count(*)::int n from moment')).n];
+    });
+    assert.deepEqual(seen, [0, 0]);
+    assert.equal((await one(db.pool, 'select count(*)::int n from moment')).n, 1);
+  } finally {
     await db.drop();
   }
 });
