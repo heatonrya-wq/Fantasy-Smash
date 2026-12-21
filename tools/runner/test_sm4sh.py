@@ -40,7 +40,7 @@ class Pads:
 
 
 class Items(unittest.TestCase):
-    def script(self, items, frequency='low', missed=()):
+    def script(self, items, frequency='low', missed=(), before=range(1, 72)):
         pads, model = Pads(), self
         press, presses = pads.press, []
 
@@ -52,21 +52,26 @@ class Items(unittest.TestCase):
 
         class Menu:
             def u32(self, address):
-                assert address == sm4sh_setup.ITEMS_OFF
-                return 71 - len(model.walk(pads.pressed)[0])
+                assert address == sm4sh_setup.ITEMS_ON
+                return len(model.walk(pads.pressed, before)[0])
         setup = sm4sh_setup.Setup(Menu(), pads, lambda: True)
         sm4sh_setup.GAP = 0
         setup.set_items({'items': items, 'item_frequency': frequency})
         return pads.pressed
+
+    def test_items_left_from_the_match_before_are_cleared(self):
+        for before in (set(), {5}, set(range(1, 72)) - {5}):
+            on, *_ = self.walk(self.script([102, 48], before=before), before)
+            self.assertEqual(on, {catalog.ITEM_CELLS[i] for i in (102, 48)})
 
     def test_missed_presses_are_repeated(self):
         on, tab, _ = self.walk(self.script([102, 48, 112], missed={0, 2, 3}))
         self.assertEqual(on, {catalog.ITEM_CELLS[i] for i in (102, 48, 112)})
         self.assertEqual(tab, 1)
 
-    def walk(self, pressed):
+    def walk(self, pressed, before=range(1, 72)):
         """Plays the presses on a model of the grid: rows of ten cells plus the scroll bar, which LEFT and RIGHT wrap."""
-        row, col, tab, on, at_tabs = 0, 2, 3, set(range(1, 72)), True
+        row, col, tab, on, at_tabs, every = 0, 2, 3, set(before), True, set(range(1, 72))
         for button in pressed:
             if at_tabs:
                 if button == 'LEFT':
@@ -86,7 +91,7 @@ class Items(unittest.TestCase):
                 col = (col + (1 if button == 'RIGHT' else -1)) % 11
             elif button == 'A':
                 cell = row * 10 + col
-                on = set() if cell == 0 else on ^ {cell}
+                on = (set() if on == every else every) if cell == 0 else on ^ {cell}
         return on, tab, at_tabs
 
     def test_items_and_frequency(self):
@@ -99,7 +104,7 @@ class Items(unittest.TestCase):
         self.assertEqual((on, tab), (set(), 0))
 
     def test_item_switch_read_back(self):
-        # Two live battles: one as asked, and one where the menu missed All Off, so the asked items went off instead.
+        # Two live battles: one as asked, and one with everything but the asked items on.
         good = '3fc0000000000090dff08000fffbbfdfff7fffffffffffdb'
         def check(switch, items, tab=1):
             return sm4sh_setup.wrong_items({'item_switch': switch, 'item_frequency': tab}, {'items': items, 'item_frequency': 'low'})

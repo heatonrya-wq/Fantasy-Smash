@@ -182,7 +182,7 @@ class Sm4shAdapter(GameAdapter):
         setup.wait(LOAD_SECONDS, 'the fight: it stayed on the loading screen', lambda: self.memory.u32(sm4sh_setup.BATTLE_CLOCK))
         read = setup.read_battle()
         wrong = sm4sh_setup.wrong_items(read, settings)
-        if wrong:  # a button press the menu missed: All Off missed once left every other item on
+        if wrong:
             raise GameFailed('Smash 4 started with the wrong items: ' + '; '.join(wrong))
         read.update({'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
                      'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team']} for s in slots]})
