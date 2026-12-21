@@ -1,0 +1,220 @@
+"""Sets up an Ultimate battle through the plugin (ultimate/plugin): four CPUs, their fighters, levels and teams.
+
+The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5):
+- From the title, A goes Smash, the rules (the save's last ruleset), stage select and character select.
+- The character select's player cards are long-lived objects (CharaSelect+0x250: eight {vtable, card} pairs). Each card
+  keeps its player from +0x1f0: port, 3, kind (0 human, 1 CPU, 3 none), 0 or 1, the chosen and the decided ui_chara
+  hashes (+0x200, +0x208), costume (+0x210) and CPU level (+0x211). The character select builds its cards from them each
+  time it opens, so the runner writes four Random CPUs there, goes back to stage select (the Back button in the corner
+  the cursor is pushed into) and comes back.
+- Random picks each fighter when the battle starts (0x1a0d540); the plugin swaps in the fighter asked for (`force`).
+- Team battle: the banner at the top toggles it; the default teams are red for P1 and P2, blue for P3 and P4, which is
+  the runner's order (fighter i is on team i // 2).
+"""
+
+import struct
+import time
+import zlib
+
+import ultimate_catalog as catalog
+import ultimate_link as ul
+from adapter import GameFailed
+
+RANDOM = 'ui_chara_random'
+NO_FIGHTER = 0xC1FFFF0000000000
+KEY_MASK = 0xFFFFFF0000000000
+CARD = 0x1F0  # the player data in a card
+CSS_CARDS = 0x250
+CSS_PLAYERS = 0x160
+CSS_TEAMS = 0x169
+
+# Fighter kind -> the ui_chara name the character select uses.
+UI_CHARA = {
+    0x00: 'mario', 0x01: 'donkey', 0x02: 'link', 0x03: 'samus', 0x04: 'samusd', 0x05: 'yoshi', 0x06: 'kirby', 0x07: 'fox',
+    0x08: 'pikachu', 0x09: 'luigi', 0x0A: 'ness', 0x0B: 'captain', 0x0C: 'purin', 0x0D: 'peach', 0x0E: 'daisy',
+    0x0F: 'koopa', 0x10: 'sheik', 0x11: 'zelda', 0x12: 'mariod', 0x13: 'pichu', 0x14: 'falco', 0x15: 'marth',
+    0x16: 'lucina', 0x17: 'younglink', 0x18: 'ganon', 0x19: 'mewtwo', 0x1A: 'roy', 0x1B: 'chrom', 0x1C: 'gamewatch',
+    0x1D: 'metaknight', 0x1E: 'pit', 0x1F: 'pitb', 0x20: 'szerosuit', 0x21: 'wario', 0x22: 'snake', 0x23: 'ike',
+    0x24: 'pzenigame', 0x25: 'pfushigisou', 0x26: 'plizardon', 0x27: 'diddy', 0x28: 'lucas', 0x29: 'sonic',
+    0x2A: 'dedede', 0x2B: 'pikmin', 0x2C: 'lucario', 0x2D: 'robot', 0x2E: 'toonlink', 0x2F: 'wolf', 0x30: 'murabito',
+    0x31: 'rockman', 0x32: 'wiifit', 0x33: 'rosetta', 0x34: 'littlemac', 0x35: 'gekkouga', 0x36: 'palutena',
+    0x37: 'pacman', 0x38: 'reflet', 0x39: 'shulk', 0x3A: 'koopajr', 0x3B: 'duckhunt', 0x3C: 'ryu', 0x3D: 'ken',
+    0x3E: 'cloud', 0x3F: 'kamui', 0x40: 'bayonetta', 0x41: 'inkling', 0x42: 'ridley', 0x43: 'simon', 0x44: 'richter',
+    0x45: 'krool', 0x46: 'shizue', 0x47: 'gaogaen', 0x48: 'miifighter', 0x49: 'miiswordsman', 0x4A: 'miigunner',
+    0x4B: 'ice_climber', 0x51: 'packun', 0x52: 'jack', 0x53: 'brave', 0x54: 'buddy', 0x55: 'dolly', 0x56: 'master',
+    0x57: 'tantan', 0x58: 'pickel', 0x59: 'edge', 0x5A: 'eflame_first', 0x5B: 'elight_first', 0x5C: 'demon',
+    0x5D: 'trail',
+}
+POKEMON = {0x24, 0x25, 0x26}  # chosen as Pokémon Trainer (main), the Pokémon as the decided fighter
+
+
+def hash40(text):
+    return (len(text) << 32) | zlib.crc32(text.encode())
+
+
+def chara_hash(kind):
+    if kind not in UI_CHARA:
+        raise GameFailed(f'Ultimate fighter {kind} has no character select entry')
+    return hash40('ui_chara_' + UI_CHARA[kind])
+
+
+def wait_scene(link, names, alive, seconds, press=None):
+    """Waits for one of the scenes, pressing `press` every 0.7 s meanwhile. Returns the scene."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if not alive():
+            raise GameFailed('Eden closed during match setup')
+        for event in link.poll():
+            if event.get('t') == 'scene' and event.get('to') in names:
+                return event['to']
+            if event.get('t') == 'css':
+                link.css = int(event['addr'], 16)
+        if press is not None:
+            link.press(press, 3)
+        time.sleep(0.7 if press is not None else 0.1)
+    raise GameFailed(f'Ultimate never reached {" or ".join(names)}')
+
+
+def u64(data, offset):
+    return struct.unpack_from('<Q', data, offset)[0]
+
+
+def cards(link):
+    """The eight player cards' addresses."""
+    table = u64(link.peek(link.css + CSS_CARDS, 8), 0)
+    pairs = link.peek(table, 0x80)
+    return [u64(pairs, i * 16 + 8) for i in range(8)]
+
+
+def write_cards(link, levels):
+    """Four Random CPUs at these levels, port by port."""
+    random = struct.pack('<Q', 0xC100000000000000 | hash40(RANDOM))
+    for port, (card, level) in enumerate(zip(cards(link), levels), 1):
+        link.poke(card + CARD, struct.pack('<III', port, 3, 1))  # port, 3, CPU; the team word after is the game's
+        link.poke(card + CARD + 0x10, random * 2)
+        link.poke(card + 0x210, bytes([0, level]))
+    link.poke(link.css + CSS_PLAYERS, struct.pack('<I', 4))  # kept when the character select closes
+
+
+def card_teams(link):
+    """Each port's team in team battle (0 red, 1 blue), as the character select shows them."""
+    return [struct.unpack('<I', link.peek(card + CARD + 0x0C, 4))[0] for card in cards(link)[:4]]
+
+
+def ports_for(settings, teams):
+    """order[i]: the port index (0-3) fighter i plays from, so each fighter's team matches its card's color."""
+    free = {team: [port for port, t in enumerate(teams) if t == team] for team in (0, 1)}
+    order = []
+    for fighter in settings['fighters']:
+        if not free.get(fighter['team']):
+            raise GameFailed(f'Ultimate teams on the cards are {teams}; the match needs two fighters a team')
+        order.append(free[fighter['team']].pop(0))
+    return order
+
+
+def home(link):
+    """Pushes the cursor into the top left corner (the Back button)."""
+    link.stick(-1, 1, 150)
+    time.sleep(150 / 60 + 0.4)
+
+
+def team_battle(link):
+    """Turns on team battle with the banner at the top, if it is off."""
+    flag = link.peek(link.css + CSS_TEAMS, 1)
+    if flag is None:
+        raise GameFailed('Could not read the character select')
+    if flag[0]:
+        return
+    home(link)
+    link.stick(1, 0, 38)
+    time.sleep(38 / 60 + 0.6)
+    for _ in range(3):
+        link.press(ul.A, 3)
+        time.sleep(1.5)
+        if link.peek(link.css + CSS_TEAMS, 1)[0]:
+            return
+    raise GameFailed('Team battle did not turn on')
+
+
+def back_and_return(link, alive):
+    """Back to stage select through the Back button, then Random stage back to the character select."""
+    home(link)
+    link.press(ul.A, 3)
+    wait_scene(link, ('StageSelectScene',), alive, 30)
+    time.sleep(1.5)
+    link.css = None
+    link.press(ul.A, 3)
+    wait_scene(link, ('CharaSelectScene',), alive, 30)
+    find_css(link)
+
+
+def find_css(link, seconds=20):
+    """The plugin reports the character select's address once per visit, when it first checks who is ready."""
+    deadline = time.monotonic() + seconds
+    while link.css is None and time.monotonic() < deadline:
+        for event in link.poll():
+            if event.get('t') == 'css':
+                link.css = int(event['addr'], 16)
+        time.sleep(0.1)
+    if link.css is None:
+        raise GameFailed('The plugin never saw the character select')
+
+
+def start(link, settings, alive, seconds):
+    """Boot to a running battle. Returns what the game reports using (for the trace's start record)."""
+    for fighter in settings['fighters']:
+        if fighter['character'] in catalog.MII_BUILDS:
+            raise GameFailed('Mii fighters are not wired up for Ultimate yet')
+    end = time.monotonic() + seconds
+    left = lambda: max(5, end - time.monotonic())  # noqa: E731
+    link.css = None
+    if wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A) == 'StageSelectScene':
+        time.sleep(1.5)
+        link.press(ul.A, 3)  # Random stage
+        wait_scene(link, ('CharaSelectScene',), alive, left())
+    find_css(link)
+    link.send('unforce')
+    write_cards(link, [fighter['level'] for fighter in settings['fighters']])
+    back_and_return(link, alive)  # four CPU cards
+    team_battle(link)
+    order = ports_for(settings, card_teams(link))
+    levels = [0] * 4
+    for fighter, port in zip(settings['fighters'], order):
+        levels[port] = fighter['level']
+        link.send('force', port + 1, format(chara_hash(fighter['character']), 'x'), fighter.get('costume', 0))
+    write_cards(link, levels)
+    back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
+    team_battle(link)
+    if order != ports_for(settings, card_teams(link)):
+        raise GameFailed('Ultimate changed the teams on the cards')
+    time.sleep(2)
+    wait_scene(link, ('IngameCallSequenceScene', 'MeleeScene'), alive, 60, press=ul.PLUS)
+    return read_start(link, alive, order)
+
+
+def read_start(link, alive, order, seconds=30):
+    """The first battle frame with every fighter loaded, in the settings' fighter order. order[i] is fighter i's entry."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and alive():
+        for event in link.poll():
+            if event.get('t') == 'f' and all(row[1] >= 0 for row in event['p']):
+                rows = {row[0]: row for row in event['p']}
+                return {'stage': event['stage'], 'order': order,
+                        'fighters': [{'character': rows[entry][1], 'cpu': bool(rows[entry][8]), 'team': rows[entry][9]}
+                                     for entry in order if entry in rows]}
+        time.sleep(0.05)
+    raise GameFailed('The battle never showed its fighters')
+
+
+def mismatches(start_record, settings):
+    read, wrong = start_record.get('read') or {}, []
+    for i, (asked, got) in enumerate(zip(settings['fighters'], read.get('fighters') or [])):
+        if got.get('character') != asked['character']:
+            wrong.append(f"fighter {i + 1}: asked {asked['character']}, got {got.get('character')}")
+        if 'team' in got and 'team' in asked and got['team'] != asked['team']:
+            wrong.append(f"fighter {i + 1} team: asked {asked['team']}, got {got['team']}")
+        if not got.get('cpu', True):
+            wrong.append(f'fighter {i + 1} is not a CPU')
+    if len(read.get('fighters') or []) != len(settings['fighters']):
+        wrong.append(f"{len(read.get('fighters') or [])} fighters in the battle, asked {len(settings['fighters'])}")
+    return wrong

@@ -31,7 +31,7 @@ class UltimateAdapter(GameAdapter):
         import games
         self.game = games.get('ultimate')
         self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
-        self.process = self.thread = self.trace = self.link = None
+        self.process = self.thread = self.trace = self.link = self.order = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
 
     def launch(self):
@@ -65,6 +65,7 @@ class UltimateAdapter(GameAdapter):
         self.states, self.done, self.error = [], False, None
         try:
             read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None, seconds=START_SECONDS)
+            self.order = read.pop('order')
         except Exception:
             self.close()
             raise
@@ -91,7 +92,7 @@ class UltimateAdapter(GameAdapter):
                             first = event['n']
                         frame = event['n'] - first
                         last, quiet = frame, time.monotonic()
-                        self._tell(self.trace.sample(frame, ultimate_trace.to_sample(now, before, players)))
+                        self._tell(self.trace.sample(frame, ultimate_trace.to_sample(now, before, players, self.order)))
                         before = now
                     elif kind == 'result' or (kind == 'scene' and before is not None and 'Melee' not in event.get('to', '')):
                         if self.frame:

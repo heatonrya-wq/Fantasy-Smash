@@ -1,11 +1,11 @@
 """Ultimate's frame lines from the plugin, turned into match trace samples (match_trace.py).
 
 A frame line lists each fighter entry (entry 0 is P1) as [entry, fighter kind, costume, stocks, damage, deaths, self-destructs,
-KOs scored, cpu]. The game keeps its own counts of who scored, so a knockout is credited to the fighter whose KO count rose
+KOs scored, cpu, team]. The game keeps its own counts of who scored, so a knockout is credited to the fighter whose KO count rose
 on the frame the victim's death count did; a self-destruct is credited to nobody.
 """
 
-ENTRY, KIND, COLOR, STOCKS, DAMAGE, DEAD, SDS, BEAT, CPU = range(9)
+ENTRY, KIND, COLOR, STOCKS, DAMAGE, DEAD, SDS, BEAT, CPU, TEAM = range(10)
 
 
 def rows(frame_line):
@@ -13,11 +13,14 @@ def rows(frame_line):
     return {p[ENTRY]: p for p in frame_line.get('p', [])}
 
 
-def to_sample(now, before, players):
-    """One trace sample. now and before are rows() dictionaries (before is None at first); players is how many fighters
-    the match has, in entry order."""
+def to_sample(now, before, players, order=None):
+    """One trace sample, in the settings' fighter order. now and before are rows() dictionaries (before is None at
+    first); players is how many fighters the match has; order[i] is fighter i's entry (default: entry i)."""
+    order = list(order) if order is not None else list(range(players))
+    fighter_of = {entry: i for i, entry in enumerate(order)}
     fighters = []
-    for victim in range(players):
+    for entry in order:
+        victim = entry
         row = now.get(victim)
         old = (before or {}).get(victim)
         if row is None:
@@ -28,10 +31,10 @@ def to_sample(now, before, players):
             if row[SDS] > old[SDS]:
                 sample['koBy'] = -1
             else:
-                for attacker in range(players):
+                for attacker in order:
                     other, was = now.get(attacker), (before or {}).get(attacker)
                     if attacker != victim and other and was and other[BEAT] > was[BEAT]:
-                        sample['koBy'] = attacker
+                        sample['koBy'] = fighter_of[attacker]
                         break
         fighters.append(sample)
     return fighters

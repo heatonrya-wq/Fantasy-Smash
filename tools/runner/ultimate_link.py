@@ -29,7 +29,7 @@ class Link:
         self.out, self.cmd = self.folder / 'out.jsonl', self.folder / 'cmd.txt'
         self.position, self.partial, self.events = 0, b'', []
         self.next_id = 1
-        self.cmd.write_text(f'session {uuid.uuid4().hex[:12]}\n', encoding='utf8')
+        self._write(f'session {uuid.uuid4().hex[:12]}\n', 'w')
 
     def reset_output(self):
         """Forget the plugin's earlier lines; it truncates its file itself when the game boots."""
@@ -39,9 +39,19 @@ class Link:
         """Queue one command and return its id."""
         command_id = self.next_id
         self.next_id += 1
-        with self.cmd.open('a', encoding='utf8') as file:
-            file.write(' '.join([str(command_id), verb, *map(str, args)]) + '\n')
+        self._write(' '.join([str(command_id), verb, *map(str, args)]) + '\n', 'a')
         return command_id
+
+    def _write(self, text, mode):
+        for attempt in range(100):  # the game may be reading the file this moment (Windows sharing)
+            try:
+                with self.cmd.open(mode, encoding='utf8') as file:
+                    file.write(text)
+                return
+            except PermissionError:
+                if attempt == 99:
+                    raise
+                time.sleep(0.02)
 
     def poll(self):
         """New events since the last call."""
