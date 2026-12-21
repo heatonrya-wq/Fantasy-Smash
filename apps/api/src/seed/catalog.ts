@@ -3,10 +3,12 @@
 import type { Db } from '../db.js';
 import { MoveId, moves } from '@slippi/slippi-js/node';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
+import { REMIX_CHARACTERS, REMIX_ITEMS, REMIX_STAGES } from './remixCatalog.js';
 
 export const GAMES = [
   { id: 'melee', name: 'Super Smash Bros. Melee', runtime: 'slippi-dolphin', level_min: 1, level_max: 9 },
   { id: 'ssb64', name: 'Super Smash Bros.', runtime: 'mupen64plus', level_min: 1, level_max: 9 },
+  { id: 'smash-remix', name: 'Smash Remix', runtime: 'bizhawk', level_min: 1, level_max: 9 },
   { id: 'brawl', name: 'Super Smash Bros. Brawl', runtime: 'dolphin', level_min: 1, level_max: 9 },
   { id: 'smash4', name: 'Super Smash Bros. for Wii U', runtime: 'cemu', level_min: 1, level_max: 9 },
   { id: 'ultimate', name: 'Super Smash Bros. Ultimate', runtime: 'switch-emu', level_min: 1, level_max: 9 },
@@ -105,6 +107,17 @@ export async function seedCatalog(db: Db) {
   for (const [id, name] of MELEE_ITEMS) {
     await db.query(`insert into items (game_id, slug, name, internal_id) values ('melee',$1,$2,$3)
       on conflict (game_id, slug) do update set internal_id = excluded.internal_id`, [slug(name), name, id]);
+  }
+  // Smash Remix: the league pool of 39 fighters, Remix's tournament-legal stages and every item a match can list.
+  for (const [id, s, name] of REMIX_CHARACTERS) {
+    await db.query(`insert into characters (game_id, slug, name, internal_id) values ('smash-remix',$1,$2,$3) on conflict (game_id, slug) do nothing`, [s, name, id]);
+  }
+  for (const [id, s, name] of REMIX_STAGES) {
+    await db.query(`insert into stages (game_id, slug, name, internal_id) values ('smash-remix',$1,$2,$3) on conflict (game_id, slug) do nothing`, [s, name, id]);
+  }
+  for (const [id, s, name] of REMIX_ITEMS) {
+    await db.query(`insert into items (game_id, slug, name, internal_id) values ('smash-remix',$1,$2,$3)
+      on conflict (game_id, slug) do update set internal_id = excluded.internal_id`, [s, name, id]);
   }
   const knownMoves = Object.values(MoveId)
     .filter((id): id is MoveId => typeof id === 'number')

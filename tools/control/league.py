@@ -216,7 +216,10 @@ class LeagueRunner(service.Runner):
 
     def after_game(self, job, score):
         self.recorded = time.time()
-        if score is None or max(score) >= job['set']['bestOf'] // 2 + 1:
+        best_of = job['set']['bestOf']
+        # Trio clubs play every regular-season game; other sets end once a side has won enough.
+        over = score is not None and (sum(score) >= best_of if job['set'].get('playAll') else max(score) >= best_of // 2 + 1)
+        if score is None or over:
             # A lost reply leaves the score unknown. The next claim shows whether the match goes on.
             self.between, self.finished = True, time.time()
             if self.broadcast:
