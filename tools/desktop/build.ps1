@@ -46,7 +46,7 @@ if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
     if($LASTEXITCODE){throw 'Tk file drop dependency failed'}
 }
 foreach($file in 'jobs.py','common.py','make_music.py','connection.py','server.py','highlights.py','league.py','rehearsal.py','reports.py','play.py','screen.py','stream.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
-foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog','brawl_adapter','dolphin_memory'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
+foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog','ultimate_catalog','brawl_adapter','dolphin_memory'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
 New-Item -ItemType Directory -Force "$payload\tools\runner\ssb64" | Out-Null
 Copy-Item "$repo\tools\runner\ssb64\match.lua" "$payload\tools\runner\ssb64"
 foreach($file in 'live-stats','extract-stats','verify-replay'){
