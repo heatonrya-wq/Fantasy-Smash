@@ -54,12 +54,13 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const results = await many(db, `select q.type, q.result, w.cpu_team_id from vote_questions q join vote_windows w on w.id = q.window_id
     where w.set_id = $1 and w.status in ('closed','applied') and q.result is not null`, [setId]);
   const banned = new Set<string>(), protectedIds = new Set<string>();
-  let frequency = rules.itemFrequency;
+  let frequency = rules.itemFrequency, smashBall = true; // Smash Balls stay on unless the home fans vote them off
   for (const r of results) {
     for (const v of r.result?.values ?? (r.result?.value ? [r.result.value] : [])) {
       if (r.type === 'stage_protect') protectedIds.add(v.stageId);
       if (r.type === 'stage_ban') banned.add(v.stageId);
       if (r.type === 'item_frequency' && r.cpu_team_id === s.home_team_id && own.itemFrequencyDefault == null) frequency = v.frequency;
+      if (r.type === 'smash_ball' && r.cpu_team_id === s.home_team_id) smashBall = v.on !== false;
     }
   }
   const usable = (p: any[]) => {
@@ -73,10 +74,11 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const owned = await many(db, `select item_id, cpu_team_id from item_ownerships where cpu_team_id = any($1) and from_week <= $2 and (to_week is null or to_week >= $2)`,
     [[s.home_team_id, s.away_team_id], week]);
   const items: string[] = own.itemIds ?? owned.map(r => r.item_id);
-  // Items every match of the season has, such as Brawl's Smash Ball. Nobody owns them.
-  if (cfg.alwaysItems?.length) {
-    const always = await many(db, 'select id from items where game_id = $1 and slug = any($2)', [s.game_id, cfg.alwaysItems]);
-    for (const a of always) if (!items.includes(a.id)) items.push(a.id);
+  // Items every match of the season has, such as Brawl's Smash Ball. Nobody owns them. The home fans can vote the Smash Ball off.
+  const always = (cfg.alwaysItems ?? []).filter(slug => slug !== 'smash-ball' || smashBall);
+  if (always.length) {
+    const rows = await many(db, 'select id from items where game_id = $1 and slug = any($2)', [s.game_id, always]);
+    for (const a of rows) if (!items.includes(a.id)) items.push(a.id);
   }
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
   const mods = Object.fromEntries([...home, ...away].map(f => [f.fighterId, {

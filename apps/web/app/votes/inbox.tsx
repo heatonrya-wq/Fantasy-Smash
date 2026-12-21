@@ -21,7 +21,7 @@ export type Decision = {
 };
 type Cast = (question: string, option: string) => Promise<string | null>;
 const names: Record<string, string> = {
-  stage_ban: 'Stage ban', stage_protect: 'Stage protection', item_frequency: 'Item frequency',
+  stage_ban: 'Stage ban', stage_protect: 'Stage protection', item_frequency: 'Item frequency', smash_ball: 'Smash Balls',
   blind_swap_entry: 'Blind swap', rival: 'Rival', cpu_trade_approve: 'Fighter trade', item_roster: 'Item exchange',
 };
 const deadline = (date: string) => <time dateTime={date}>{etDay(date)} · {etTime(date)}</time>;
