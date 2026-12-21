@@ -26,6 +26,8 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `raw_stats.py`, `compare_stats.py` | Independent stats from raw replay bytes, and a comparison with the API's parser |
 | `batch.py` | Simulation batches for balance testing: plan, run (resumable), report, and home/level effects in season games |
 | `transform_soak.py` | Plays many Zelda and Sheik matches and checks for transformations |
+| `brawl_adapter.py` | Brawl (RSBE01 rev 2) in Dolphin 2609b: boots straight to a configured VS battle, locks Zelda/Sheik and Samus/Zero Suit Samus forms, traces stocks, damage and KO credit from memory. See docs/multi-game-plan.md, G.2 |
+| `dolphin_memory.py` | Reads and writes a running Dolphin's emulated memory from outside |
 | `test_runner.py` | Tests that need no emulator |
 | `smoke.py`, `inspect-replay.ts` | The original free-for-all diagnostic |
 | `matches/` | Example descriptions |
