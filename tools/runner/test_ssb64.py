@@ -182,3 +182,14 @@ class FreshBizHawk(unittest.TestCase):
             data = json.loads(config.read_text(encoding='utf8'))
             self.assertTrue(data['ClockThrottle'])
             self.assertEqual(data['CoreSettings'][ssb64_adapter.N64_SETTINGS]['VideoSizeX'], ssb64_adapter.WATCHED_SIZE[0])
+
+    def test_a_game_in_the_scoreboard_has_no_menus_or_borders(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / 'config.ini'
+            ssb64_adapter.configure(config, fast=False, watched=True, fullscreen=False, bare=True)
+            data = json.loads(config.read_text(encoding='utf8'))
+            self.assertEqual((data['DispChromeMenuWindowed'], data['DispChromeStatusBarWindowed'], data['DispChromeCaptionWindowed'], data['DispChromeFrameWindowed']), (False, False, False, 0))
+            ssb64_adapter.configure(config, fast=False, watched=True, fullscreen=False)
+            self.assertTrue(json.loads(config.read_text(encoding='utf8'))['DispChromeMenuWindowed'])  # a Quick match window keeps its menus
