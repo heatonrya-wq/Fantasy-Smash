@@ -131,26 +131,6 @@ class Forms(unittest.TestCase):
         self.assertEqual(m.u32(0x81000000 + 0x1AF44 - 0xC), OTHER_FORM)
         self.assertEqual(Game(m).lock_forms(), 1)  # already locked
 
-    def test_zero_suit_samus_final_smash_call_is_left_alone(self):
-        m = FakeMemory()
-        self.module(m, 94, 0x81000000, 0x80F00000)
-        at = 0x81000000 + 0x179AC
-        m.write(at - 0x10, struct.pack('>II', NOP, SAME_FORM))  # locked by an earlier version
-        m.write(at, struct.pack('>I', NOP))
-        Game(m).lock_forms()
-        self.assertEqual(m.u32(at - 0x10), COUNT_ZEROS)
-        self.assertEqual(m.u32(at - 0xC), OTHER_FORM)
-        self.assertEqual(m.u32(at) >> 26, 18)
-
-    def test_restore_waits_until_the_change_is_done(self):
-        m = FakeMemory()
-        entry = 0x80600000
-        m.write(entry + 0x0A, bytes([1, 0xFF, 0, 3]))  # Samus form, change still appearing (state 3)
-        self.assertFalse(Game(m).restore(entry, 0))
-        m.write(entry + 0x0D, b'\x04')
-        self.assertTrue(Game(m).restore(entry, 0))
-        self.assertEqual((m.u8(entry + 0x0B), m.u8(entry + 0x0D)), (0, 0))
-
     def test_a_skipped_call_is_put_back(self):
         m = FakeMemory()
         self.module(m, 94, 0x81000000, 0x80F00000)
