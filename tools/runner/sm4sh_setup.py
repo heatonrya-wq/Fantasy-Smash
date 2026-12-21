@@ -74,12 +74,25 @@ def item_cell(item):
     return index // 10, index % 10
 
 
-def item_switch(items):
-    """The battle's 24-byte item switch with only these items on (item n is bit n, counted from the first byte's top bit)."""
-    switch = bytearray(24)
-    for item in items:
-        switch[item // 8] |= 0x80 >> item % 8
-    return bytes(switch)
+def frequency_tab(settings):
+    return FREQUENCY_TABS[settings.get('item_frequency') or 'off'] if settings.get('items') else 0
+
+
+def wrong_items(read, settings):
+    """What a battle's items have that wasn't asked for, or lacks, in words. Empty when it matches."""
+    items = settings.get('items') or []
+    on, containers = catalog.items_on(read['item_switch'])
+    names = lambda ids: ', '.join(sorted(catalog.ITEMS[i][0] for i in ids))
+    extra, lacking, wrong = on - set(items), set(items) - on, []
+    if extra:
+        wrong.append(f'items on but not asked for: {names(extra)}')
+    if lacking:
+        wrong.append(f'items asked for but off: {names(lacking)}')
+    if containers:
+        wrong.append('containers are on')
+    if read['item_frequency'] != frequency_tab(settings):
+        wrong.append(f"item frequency: asked {frequency_tab(settings)}, got {read['item_frequency']}")
+    return wrong
 
 
 class Setup:
@@ -269,7 +282,7 @@ class Setup:
             self.key('A')
         self.key('UP', row + 2)  # back to the tabs
         self.key('LEFT', 4)
-        self.key('RIGHT', FREQUENCY_TABS[settings.get('item_frequency') or 'off'] if items else 0)
+        self.key('RIGHT', frequency_tab(settings))
 
     # stage select
 
@@ -377,4 +390,5 @@ class Setup:
     def read_battle(self):
         rules = self.m.read(BATTLE, 0x80)
         return {'rule': struct.unpack_from('>I', rules, 0x08)[0], 'teams': struct.unpack_from('>I', rules, 0x30)[0],
-                'stocks': struct.unpack_from('>I', rules, 0x40)[0], 'item_switch': rules[ITEM_BITS:ITEM_BITS + 24].hex()}
+                'stocks': struct.unpack_from('>I', rules, 0x40)[0], 'item_switch': rules[ITEM_BITS:ITEM_BITS + 24].hex(),
+                'item_frequency': rules[0x48]}  # 0 None, 1 Low, 2 Med, 3 High

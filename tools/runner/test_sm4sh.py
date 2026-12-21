@@ -80,8 +80,20 @@ class Items(unittest.TestCase):
         on, tab, _ = self.walk(self.script([], 'medium'))
         self.assertEqual((on, tab), (set(), 0))
 
-    def test_item_switch_bits(self):
-        self.assertEqual(sm4sh_setup.item_switch([0, 102]).hex(), '80' + '00' * 11 + '02' + '00' * 11)
+    def test_item_switch_read_back(self):
+        # Two live battles: one as asked, and one where the menu missed All Off, so the asked items went off instead.
+        good = '3fc0000000000090dff08000fffbbfdfff7fffffffffffdb'
+        def check(switch, items, tab=1):
+            return sm4sh_setup.wrong_items({'item_switch': switch, 'item_frequency': tab}, {'items': items, 'item_frequency': 'low'})
+        self.assertEqual(check(good, [102, 48, 112]), [])
+        self.assertEqual(check(good, [102, 48, 112], 0), ['item frequency: asked 1, got 0'])
+        self.assertEqual(check(good, [102, 48]), ['items on but not asked for: Special Flag'])
+        inverted = '7ff2dabf644d6d95dfec6363fffbbfdfff7fffffffffffdb'
+        wrong = check(inverted, [102])
+        self.assertIn('items asked for but off: Smash Ball', wrong)
+        self.assertIn('containers are on', wrong)
+        self.assertEqual(set(catalog.SWITCH_BITS), set(catalog.ITEMS))
+        self.assertEqual(len(set(catalog.SWITCH_BITS.values())), len(catalog.ITEMS))
 
 
 class Sample(unittest.TestCase):

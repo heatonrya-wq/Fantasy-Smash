@@ -501,7 +501,7 @@ class Rehearsals(unittest.TestCase):
             start.assert_called_with('tv', None, True, False, test_season='test')
 
     def test_quick_match_capture_follows_game(self):
-        for game, exe in [('ssb64', 'EmuHawk.exe'), ('melee', 'Slippi_Dolphin_worker2.exe'), ('brawl', 'Dolphin.exe')]:
+        for game, exe in [('ssb64', 'EmuHawk.exe'), ('melee', 'Slippi_Dolphin_worker2.exe'), ('brawl', 'Dolphin.exe'), ('smash4', 'Cemu.exe')]:
             scene = stream.scene(None, game=game)
             expected = 'Fantasy Smash:none:' + exe
             sources = {s['name']: s['settings'] for s in scene['sources']}

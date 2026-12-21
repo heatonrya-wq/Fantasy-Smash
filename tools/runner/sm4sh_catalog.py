@@ -101,3 +101,21 @@ ITEMS = {
     100: ('Rocket Belt', 'rocket-belt', 70), 112: ('Special Flag', 'special-flag', 71),
 }
 ITEM_CELLS = {item: cell for item, (_, _, cell) in ITEMS.items()}
+
+# Each item's bit in the battle's item switch (sm4sh_setup.BATTLE + 0x4C, counted from the first byte's top bit). Measured
+# on December 21, 2026: seven battles, battle k with the items whose menu cell has bit k set, checked against an eighth.
+SWITCH_BITS = {
+    1: 31, 7: 25, 8: 24, 9: 23, 11: 81, 13: 21, 14: 20, 15: 19, 16: 18, 18: 17, 20: 16, 21: 15,
+    22: 14, 23: 13, 24: 12, 25: 11, 26: 10, 37: 1, 38: 0, 40: 63, 42: 62, 44: 61, 46: 60, 48: 59,
+    49: 58, 50: 57, 52: 55, 54: 54, 57: 53, 59: 52, 61: 51, 62: 50, 63: 49, 66: 48, 67: 47, 68: 46,
+    69: 45, 70: 44, 71: 43, 72: 42, 73: 41, 74: 40, 75: 39, 77: 38, 78: 37, 79: 36, 80: 35, 81: 34,
+    82: 33, 83: 32, 85: 95, 87: 94, 88: 93, 89: 92, 90: 91, 91: 90, 92: 89, 93: 88, 94: 87, 95: 86,
+    96: 85, 97: 84, 99: 83, 100: 82, 102: 80, 103: 79, 106: 78, 108: 77, 110: 76, 112: 75,
+}
+CONTAINER_BITS = (22, 26, 27, 28, 29, 30)  # on together, with the Container cell
+
+
+def items_on(switch):
+    """The items a battle's item switch (hex) has on, and whether containers are on. Other bits are not items."""
+    on = lambda bit: bool(bytes.fromhex(switch)[bit // 8] & 0x80 >> bit % 8)
+    return {item for item, bit in SWITCH_BITS.items() if on(bit)}, any(on(bit) for bit in CONTAINER_BITS)

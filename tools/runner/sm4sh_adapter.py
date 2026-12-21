@@ -90,6 +90,10 @@ def to_sample(rows, before):
     return fighters
 
 
+class WrongItems(GameFailed):
+    pass
+
+
 class Sm4shAdapter(GameAdapter):
     game_id = 'smash4'
 
@@ -124,17 +128,20 @@ class Sm4shAdapter(GameAdapter):
         if settings['stage'] not in catalog.STAGES:
             raise GameFailed(f"Not a Smash 4 stage: {settings['stage']}")
         configure(self.window, self.fullscreen)
-        self.pads = cemu_pad.PadServer()
-        self.process = BackgroundProcess([CEMU / 'Cemu.exe', '-g', self.image], window=self.window, folder=CEMU)
-        if self.frame:  # out of sight while it boots; placed when the battle starts
-            self.frame.hold(self.process.pid)
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error = [], False, None
-        try:
-            read = self._start(settings)
-        except Exception:
-            self.close()
-            raise
+        for attempt in range(2):
+            self.pads = cemu_pad.PadServer()
+            self.process = BackgroundProcess([CEMU / 'Cemu.exe', '-g', self.image], window=self.window, folder=CEMU)
+            if self.frame:  # out of sight while it boots; placed when the battle starts
+                self.frame.hold(self.process.pid)
+            try:
+                read = self._start(settings)
+                break
+            except Exception as error:
+                self.close()
+                if attempt or not isinstance(error, WrongItems):
+                    raise
         if self.frame:
             self.frame.near()
             self.frame.show()
@@ -173,6 +180,9 @@ class Sm4shAdapter(GameAdapter):
         setup.choose_stage(settings['stage'])
         self.entries = setup.wait(START_SECONDS, 'the battle', lambda: self._entries(settings['stocks']), every=0.5)
         read = setup.read_battle()
+        wrong = sm4sh_setup.wrong_items(read, settings)
+        if wrong:  # a button press the menu missed: All Off missed once left every other item on
+            raise WrongItems('Smash 4 started with the wrong items: ' + '; '.join(wrong))
         read.update({'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
                      'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team']} for s in slots]})
         return read
@@ -273,9 +283,7 @@ class Sm4shAdapter(GameAdapter):
             wrong.append(f"rule: asked stock, got {read.get('rule')}")
         if read.get('teams') != 1:
             wrong.append('not a team battle')
-        wanted = sm4sh_setup.item_switch(settings.get('items') or []).hex()
-        if read.get('item_switch') != wanted:
-            wrong.append(f"item switch: asked {wanted}, got {read.get('item_switch')}")
+        wrong += sm4sh_setup.wrong_items(read, settings)
         return wrong
 
     def close(self):
