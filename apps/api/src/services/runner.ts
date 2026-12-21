@@ -68,7 +68,8 @@ export async function queueSetJob(db: Db, setId: string) {
 }
 
 /** Claim the next job. A job this runner already holds (after a crash) comes back first, with games already played. */
-export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string | null = null) {
+/** Claim the next job. `games` lists the games this PC can play (Melee, Smash 64, Smash Remix); it is only offered those. */
+export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string | null = null, games: string[] | null = null) {
   if (!rehearsalSet && !await pcs.canClaim(db,runner,now)) {
     const practice = await maybe(db,`select * from runner_jobs where runner_id=$1 and kind='exhibition' and status in ('claimed','running') limit 1`,[runner.id]);
     if (!practice) return {kind:'idle' as const};
@@ -81,7 +82,8 @@ export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string
   if (!job) {
     job = await maybe(db, `update runner_jobs set runner_id = $1, status = 'claimed', claimed_at = $2, heartbeat_at = $2, attempts = attempts + 1
       where id = (select j.id from runner_jobs j left join sets s on s.id = j.set_id left join seasons se on se.id = s.season_id where j.status = 'queued' and j.kind <> 'exhibition' and se.paused_at is null and (case when $3::uuid is null then se.test_now is null else s.id=$3 and se.test_now is not null end)
-        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet]);
+        and ($4::text[] is null or se.game_id = any($4))
+        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet,games]);
   }
   if (!job) return { kind: 'idle' as const };
   await db.query(`update runners set status = 'busy', last_heartbeat_at = $2 where id = $1`, [runner.id, now]);
@@ -89,7 +91,7 @@ export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string
 }
 
 export async function jobSettings(db: Db, setId: string) {
-  const s = await one(db, `select s.id, s.season_id, s.best_of, s.home_games_won, s.away_games_won, s.kind, s.scheduled_at, se.config from sets s join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
+  const s = await one(db, `select s.id, s.season_id, s.best_of, s.home_games_won, s.away_games_won, s.kind, s.scheduled_at, se.config, se.game_id from sets s join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
   const ls = await one(db, 'select * from set_locked_settings where set_id = $1', [setId]);
   const fighters: any[] = ls.characters ? Object.entries<any>(ls.characters).map(([id, c]) => ({ id, slug: c.slug, internal_id: c.internalId })) : await many(db, `select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)`,
     [[...ls.home_fighters, ...ls.away_fighters]]);
@@ -100,6 +102,7 @@ export async function jobSettings(db: Db, setId: string) {
   const host = hostOf(s.kind, played.length + 1); // of the next game
   const rules = ls.rules ?? s.config; // sets locked before rules were copied use the season's
   return {
+    game: s.game_id as string, // which emulator plays it
     set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, startsAt: await startsAt(db, s as any), bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number),
       playAll: playsAllGames(s.kind, ls.home_fighters, ls.away_fighters) },
     rules: { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack, itemFrequency: ls.item_frequency },

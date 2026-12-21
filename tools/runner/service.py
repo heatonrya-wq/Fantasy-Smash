@@ -118,8 +118,10 @@ class LiveFeed:
 
 
 class Runner:
-    def __init__(self, api, adapter, folder):
+    def __init__(self, api, adapter, folder, games=None):
         self.api, self.adapter, self.folder = api, adapter, Path(folder)
+        # The games this runner can play. The site offers it nothing else.
+        self.games = list(games or [adapter.game_id])
         self.folder.mkdir(parents=True, exist_ok=True)
         self.failures = 0
         self.unsent = self.folder / 'unsent.json'
@@ -169,9 +171,17 @@ class Runner:
                 if error.status != 403 or last_try:
                     raise
             # After a long silence the API puts the job back in the queue. Take it back, unless another runner has it.
-            again, _ = self.post('/runner/jobs/claim')
+            again, _ = self.claim()
             if again.get('job', {}).get('id') != job['job']['id'] or number in again['set']['gamesPlayed']:
                 raise GameFailed('Another runner took over this set')
+
+    def claim(self):
+        return self.post('/runner/jobs/claim', body={'games': self.games})
+
+    def use_game(self, game):
+        """Called with each claimed job's game, before anything is played. A runner for one game only checks it."""
+        if game != self.adapter.game_id:
+            raise GameFailed(f'This runner plays {self.adapter.game_id}, not {game}')
 
     def before_game(self, job, number):
         """Called before each game. Return False to leave it for later."""
@@ -202,9 +212,11 @@ class Runner:
 
     def play_next(self):
         """Play one game of the current job. Returns False when there is nothing to play."""
-        job, _ = self.post('/runner/jobs/claim')
+        job, _ = self.claim()
         if job['kind'] == 'idle':
             return False
+        if job.get('game'):  # sites from before Smash 64 and Remix don't say: those jobs are Melee
+            self.use_game(job['game'])
         path, number = f'/runner/jobs/{job["job"]["id"]}', len(job['set']['gamesPlayed']) + 1
         saved = self.saved_game(job['job']['id'], number)
         if saved:

@@ -170,8 +170,9 @@ class Panel:
 
     def start(self, mode):
         self.available()
-        if not os.environ.get('FS_LOCAL_DISC'):
-            raise ValueError('Choose a verified Melee ISO first.')
+        chosen = (jobs.read_json(jobs.FOLDER / 'disc.json') or {}).get('games') or {}
+        if not os.environ.get('FS_LOCAL_DISC') and not any(os.path.isfile(g.get('path') or '') for g in chosen.values()):
+            raise ValueError('Verify a game file first: Melee, Smash 64 or Smash Remix.')
         link = connection.load()
         if not link:
             raise ValueError('Pair this PC using a code from Admin → Match PC.')

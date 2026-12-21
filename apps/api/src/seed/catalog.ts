@@ -4,6 +4,7 @@ import type { Db } from '../db.js';
 import { MoveId, moves } from '@slippi/slippi-js/node';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import { REMIX_CHARACTERS, REMIX_ITEMS, REMIX_STAGES } from './remixCatalog.js';
+import { SSB64_CHARACTERS, SSB64_ITEMS, SSB64_STAGES } from './ssb64Catalog.js';
 
 export const GAMES = [
   { id: 'melee', name: 'Super Smash Bros. Melee', runtime: 'slippi-dolphin', level_min: 1, level_max: 9 },
@@ -118,6 +119,13 @@ export async function seedCatalog(db: Db) {
   for (const [id, s, name] of REMIX_ITEMS) {
     await db.query(`insert into items (game_id, slug, name, internal_id) values ('smash-remix',$1,$2,$3)
       on conflict (game_id, slug) do update set internal_id = excluded.internal_id`, [s, name, id]);
+  }
+  // Plain Smash 64 (12 fighters): known to the site, though Melee's 13-team season needs more fighters than it has.
+  for (const [game, chars, stages, items] of [['ssb64', SSB64_CHARACTERS, SSB64_STAGES, SSB64_ITEMS]] as const) {
+    for (const [id, s, name] of chars) await db.query(`insert into characters (game_id, slug, name, internal_id) values ($1,$2,$3,$4) on conflict (game_id, slug) do nothing`, [game, s, name, id]);
+    for (const [id, s, name] of stages) await db.query(`insert into stages (game_id, slug, name, internal_id) values ($1,$2,$3,$4) on conflict (game_id, slug) do nothing`, [game, s, name, id]);
+    for (const [id, s, name] of items) await db.query(`insert into items (game_id, slug, name, internal_id) values ($1,$2,$3,$4)
+      on conflict (game_id, slug) do update set internal_id = excluded.internal_id`, [game, s, name, id]);
   }
   const knownMoves = Object.values(MoveId)
     .filter((id): id is MoveId => typeof id === 'number')
