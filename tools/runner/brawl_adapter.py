@@ -85,6 +85,7 @@ def configure(ini, fast, watched, fullscreen):
     """Dolphin's own settings for one match: a hidden balance run must never leave the next watched match fast or blank."""
     config = configparser.ConfigParser()
     config.optionxform = str
+    Path(ini).parent.mkdir(parents=True, exist_ok=True)  # a fresh install has no settings yet
     config.read(ini)
     width, height = WATCHED_SIZE
     for section, values in {'Analytics': {'PermissionAsked': 'True', 'Enabled': 'False'},

@@ -362,7 +362,7 @@ def main():
         import league
         center.league.show()
         center.league.win.withdraw()
-        for file in (stream.PROGRAM, stream.GUARD, ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe'):
+        for file in (stream.PROGRAM, stream.GUARD, ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', ROOT / '.runner-local/dolphin-2609b/app/Dolphin.exe'):
             if not file.is_file():
                 raise FileNotFoundError(file)
         for script in ('extract-stats.ts','verify-replay.ts','live-stats.ts'):
