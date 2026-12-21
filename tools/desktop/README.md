@@ -65,3 +65,7 @@ The 0.3.0 upgrade was installed locally. The installed window check exited 0, th
 The League matches window used to open Show on at Hidden every time, so practice matches played with no scoreboard or pop-ups. It now opens on the last choice, else the second screen, else the main screen, and labels the main screen. build.ps1 now loads the zip library so it runs in Windows PowerShell 5.1.
 
 Four session tests (one new) and four local tests passed. The build's packaged window check passed. The unsigned installer is .runner-local/releases/local-0.3.1/FantasySmashSetup.exe (429,471,881 bytes), SHA-256 0EDCAC8961060E91A3373672EE92BFF2AE10A01670D6202609F3F38D8598B5BB. The build refused state files as before. The installed app was patched in place rather than upgraded. A visible practice match on a TV was not run.
+
+## Which app to open (December 20, 2026)
+
+Ryan's desktop has one icon, **Fantasy Smash**. It runs this source app (`tools/desktop/desktop.py` with `.runner-venv`), which has Melee, Smash 64 and Smash Remix. The installed Fantasy Smash Local 0.3.1 is Melee only. Its two desktop icons were moved to the Recycle Bin, and its Start menu entry is kept until G.6 rebuilds the installer with every game.
