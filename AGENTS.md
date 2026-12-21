@@ -27,7 +27,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/season-options.md for proposed non-Melee club formats, schedules, platform choices and fantasy drafts.
 - Read docs/multi-game-plan.md for adding Smash 64, Brawl, Smash 4 (Wii U and 3DS) and Ultimate locally: shared framework, steps G.0 to G.6 and the files Ryan provides.
 - Read docs/balance-testing.md for simulation speed, which match settings work in game, and how each setting's effect is measured.
-- The project is a local Git repository on main. Launch emulators through tools/runner/background.py so they never take focus from Ryan, one at a time. Balance games run hidden. Every match Ryan or an agent starts otherwise (Quick match, practice, test rounds, checks) opens in a normal window at normal speed and full resolution (Ryan, December 20, 2026).
+- The project is a local Git repository on main. Launch emulators through tools/runner/background.py so they never take focus from Ryan. League matches, Quick matches and balance games take the one-emulator lock (`take_turn`) and run one at a time. Development runs (probes, explorations and checks while building a game's support) skip the lock, so agents working on different games can run them at the same time (Ryan, December 20, 2026). Balance games run hidden. Every match Ryan or an agent starts otherwise (Quick match, practice, test rounds, checks) opens in a normal window at normal speed and full resolution (Ryan, December 20, 2026).
 
 ## Working agreements
 
