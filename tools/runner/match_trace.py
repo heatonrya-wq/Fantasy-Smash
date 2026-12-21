@@ -29,7 +29,8 @@ class Tracker:
     def __init__(self, settings, fps=60, measures=()):
         self.fps, self.measures = fps, set(measures)
         self.teams = [f['team'] for f in settings['fighters']]
-        self.lines = [{'playerIndex': i, 'port': i, 'characterId': f['character'], 'teamId': f['team'], 'cpuLevel': f.get('level'),
+        # Ports count from 1, as in Slippi replays and the site's port assignment.
+        self.lines = [{'playerIndex': i, 'port': i + 1, 'characterId': f['character'], 'teamId': f['team'], 'cpuLevel': f.get('level'),
                        **{key: 0 for key in LINE_KEYS}, 'last_standing': False, 'game_win': False, 'shutout': False, 'comeback': False}
                       for i, f in enumerate(settings['fighters'])]
         self.state = [{'stocks': None, 'percent': 0.0, 'hits': []} for _ in self.lines]  # hits: (frame, attacker) in order
