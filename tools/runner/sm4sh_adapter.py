@@ -4,8 +4,8 @@
 No decompilation or symbol map exists for Smash 4, so the layouts here were found live (docs/multi-game-plan.md, G.3).
 Match setup is in sm4sh_setup.py. During the battle, each fighter has an entry on the heap, found by the code pointer
 at +0x14 that every entry carries: +0x04 its player, +0xB0 its damage, +0xBC its falls, +0xC0 its stocks left, +0xC4 the
-stocks it took from each player and +0x834 the damage it took from each player (its own column stays 0). Both were
-matched against every KO and hit of a live 2v2 with Team Attack on (December 21, 2026). The game's own counters decide who gets
+stocks it took from each player and +0x834 the damage it took from each player (its own column stays 0). Both fit
+the five knockouts and the damage totals logged in one live 2v2 (December 21, 2026). The game's own counters decide who gets
 the credit, as in Brawl.
 """
 
