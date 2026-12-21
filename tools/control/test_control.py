@@ -394,6 +394,19 @@ class Rehearsals(unittest.TestCase):
             server.start_league({**form, 'testYouTube': True})
             start.assert_called_with('tv', None, True, False, test_season='test')
 
+    def test_quick_match_capture_follows_game(self):
+        for game, exe in [('ssb64', 'EmuHawk.exe'), ('melee', 'Slippi_Dolphin_worker2.exe')]:
+            scene = stream.scene(None, game=game)
+            expected = 'Fantasy Smash:none:' + exe
+            sources = {s['name']: s['settings'] for s in scene['sources']}
+            self.assertEqual(sources['Game']['capture_mode'], 'window')
+            for name in ('Game', 'Game sound'):
+                self.assertEqual(sources[name]['window'], expected)
+                self.assertEqual(sources[name]['priority'], stream.EXACT_PROGRAM)
+            self.assertEqual(scene['modules']['scripts-tool'][0]['settings']['game'], expected)
+        with self.assertRaises(KeyError):
+            stream.scene(None, game='unknown')
+
     def test_tv_and_obs_use_only_the_private_read_ticket(self):
         web = {'site': 'https://web.example', 'ticket': 'read-only'}
         sources = {s['name']: s for s in stream.scene(web)['sources']}

@@ -35,6 +35,7 @@ NAME = 'FantasySmash'
 RECORDINGS = Path(shell.SHGetKnownFolderPath(shellcon.FOLDERID_Videos)) / 'Fantasy Smash'
 GAME_PROGRAM = 'Slippi_Dolphin_worker2.exe'  # league.py and play.py play with worker 2. Nothing else on this PC has this name.
 GAME = f'Fantasy Smash:none:{GAME_PROGRAM}'  # OBS matches on the program alone, because of EXACT_PROGRAM
+CAPTURE = {'melee': GAME, 'ssb64': 'Fantasy Smash:none:EmuHawk.exe'}
 EXACT_PROGRAM = 2
 FASTEST = 3  # how often OBS tries to attach to the game
 AWAY = -5000.0  # outside the picture, where the game waits until its match is on
@@ -124,11 +125,12 @@ def page_url(web, path):
     return web + path
 
 
-def scene(web, clips=False, width=1920):
+def scene(web, clips=False, width=1920, game='melee'):
     """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone.
 
     Without a site there is only the game. Clips of the match play over the game's empty space, cut down to the game itself. width is that of the finished video.
     """
+    target = CAPTURE[game]
     pages = {'scoreboard': page_url(web, '/live?tv'), 'popups': page_url(web, '/live/overlay')} if web else {}
 
     def page(url):
@@ -136,9 +138,9 @@ def scene(web, clips=False, width=1920):
 
     sources = [
         *([source('Scoreboard', 'browser_source', page(pages['scoreboard']))] if web else []),
-        source('Game', 'game_capture', {'capture_mode': 'window', 'window': GAME, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False, 'hook_rate': FASTEST}),
+        source('Game', 'game_capture', {'capture_mode': 'window', 'window': target, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False, 'hook_rate': FASTEST}),
         *([source('Pop-ups', 'browser_source', page(pages['popups']))] if web else []),
-        source('Game sound', 'wasapi_process_output_capture', {'window': GAME, 'priority': EXACT_PROGRAM}, sound=True)]
+        source('Game sound', 'wasapi_process_output_capture', {'window': target, 'priority': EXACT_PROGRAM}, sound=True)]
     if clips:  # the guard chooses the file, and brings it into the picture only while it plays
         sources.insert(2, {**source('Clip', 'ffmpeg_source', {'is_local_file': True, 'local_file': '', 'looping': False, 'restart_on_activate': False, 'close_when_inactive': False, 'clear_on_media_end': True}, sound=True), 'volume': 1.0})
     music = tracks() if web else []
@@ -147,12 +149,12 @@ def scene(web, clips=False, width=1920):
     items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': AWAY if s['name'] in ('Game', 'Clip') else 0.0, 'y': 0.0}, 'crop_right': width // 4 if s['name'] == 'Clip' else 0, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
               'bounds_type': 2, 'bounds_align': 0, 'bounds': {'x': 1440.0 if s['name'] in ('Game', 'Clip') else 1920.0, 'y': 1080.0}} for n, s in enumerate(sources, 1)]
     sources.append({'name': 'Match', 'id': 'scene', 'versioned_id': 'scene', 'settings': {'id_counter': len(items), 'custom_size': False, 'items': items}, 'enabled': True, 'mixers': 0, 'filters': []})
-    script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': GAME, 'music': [{'path': path} for path in music], 'music_volume': MUSIC_VOLUME, 'clips': clip_folder().as_posix() if clips else '', **pages}}
+    script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': target, 'music': [{'path': path} for path in music], 'music_volume': MUSIC_VOLUME, 'clips': clip_folder().as_posix() if clips else '', **pages}}
     return {'name': NAME, 'current_scene': 'Match', 'current_program_scene': 'Match', 'scene_order': [{'name': 'Match'}], 'sources': sources, 'groups': [], 'transitions': [],
             'modules': {'scripts-tool': [script]}}
 
 
-def prepare(web, key, clips=False):
+def prepare(web, key, clips=False, game='melee'):
     """Write OBS's whole setup, replacing whatever was there."""
     config = OBS / 'config' / 'obs-studio'
     for attempt in range(25):
@@ -184,7 +186,7 @@ def prepare(web, key, clips=False):
         f'RecRB={str(clips).lower()}\nRecRBTime={CLIP_MEMORY_SECONDS}\nRecRBSize=64\nRecRBPrefix={CLIP}\n'
         f'[Video]\nBaseCX={full}\nBaseCY=1080\nOutputCX={width}\nOutputCY={height}\nFPSType=0\nFPSCommon=60\n[Audio]\nSampleRate=48000\nChannelSetup=Stereo\n')
     (profile / 'service.json').write_text(json.dumps({'type': 'rtmp_custom', 'settings': {'server': 'rtmps://a.rtmps.youtube.com:443/live2', 'key': key or '', 'use_auth': False}}))
-    (scenes / f'{NAME}.json').write_text(json.dumps(scene(web, clips, width)))
+    (scenes / f'{NAME}.json').write_text(json.dumps(scene(web, clips, width, game)))
     RECORDINGS.mkdir(parents=True, exist_ok=True)
     return profile / 'service.json'
 
@@ -192,9 +194,10 @@ def prepare(web, key, clips=False):
 class Stream:
     """OBS while it is needed. A match never depends on it: every problem ends up in `state`, not in an exception."""
 
-    def __init__(self, web, key=None, clips=False):
+    def __init__(self, web, key=None, clips=False, game='melee'):
         """Without a key nothing goes to YouTube. Without a site the picture is only the game. With clips, OBS can save and show the last few seconds."""
         self.web, self.key, self.clips = web, key, clips
+        self.game = game
         self.name, self.before, self.filing = None, set(), threading.Lock()
         self.process = self.secret = None
         self.want = {'stream': False, 'record': False, 'near': False, 'game': False, 'clip': 0, 'play': 0, 'list': []}
@@ -332,7 +335,7 @@ class Stream:
         with self.lock:
             self._close()
             (FOLDER / 'status.json').unlink(missing_ok=True)
-            self.secret = prepare(self.web, self.key, self.clips)
+            self.secret = prepare(self.web, self.key, self.clips, self.game)
             self.want['clips'] = self.clips
             self._ask()
             self.process = BackgroundProcess([PROGRAM, '--portable', '--multi', '--minimize-to-tray', '--disable-updater', '--disable-missing-files-check',
