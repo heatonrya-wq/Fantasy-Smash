@@ -116,7 +116,7 @@ local function sample(frame)
   return string.format('{"kind":"sample","frame":%d,"status":%d,"p":[%s]}', frame, r8(BATTLE + 0x11), table.concat(parts, ','))
 end
 
-if request.fast == 1 then emu.limitframerate(false) end
+emu.limitframerate(request.fast ~= 1)  -- always say which: BizHawk remembers the last run's choice
 
 local frame, last_scene, forced, read, battle_frame, sent = 0, r8(SCENE), false, false, 0, ''
 local limit = request.limit_frames or (60 * 60 * 20)
