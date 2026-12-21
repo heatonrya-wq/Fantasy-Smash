@@ -234,6 +234,16 @@ class Display(unittest.TestCase):
             self.assertIn('RenderWindowWidth = 1600', text)
             self.assertIn('InternalResolution = 3', (Path(folder) / 'GFX.ini').read_text())
 
+class Faces(unittest.TestCase):
+    def test_every_league_fighter_has_a_portrait(self):
+        import re
+        import brawl_faces
+        catalog = (Path(__file__).resolve().parents[2] / 'apps/api/src/seed/brawlCatalog.ts').read_text(encoding='utf8')
+        fighters = re.findall(r'\[\d+, "([a-z0-9-]+)", "', catalog.split('BRAWL_STAGES')[0])
+        self.assertEqual(len(fighters), 39)
+        self.assertEqual(set(fighters), set(brawl_faces.PORTRAITS))
+        self.assertTrue(all((brawl_faces.FACES / f'{slug}.png').exists() for slug in fighters))
+
 
 if __name__ == '__main__':
     unittest.main()
