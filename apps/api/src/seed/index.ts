@@ -33,6 +33,15 @@ if (startsOn !== schedule.start) {
     return { ...set, date: date.toISOString().slice(0, 10) };
   });
 }
+// Melee and Smash Remix run at the same time on one match PC, so Remix's matches come after Melee's on the same nights:
+// Melee at 7:00, 7:30 and 8:00 pm ET, Remix at 8:30, 9:00 and 9:30 pm ET.
+const LATER_MINUTES: Record<string, number> = { 'smash-remix': 90, ssb64: 90 };
+if (LATER_MINUTES[gameId]) {
+  schedule.sets = schedule.sets.map(set => {
+    const [h, m] = set.time_et.split(':').map(Number), at = h! * 60 + m! + LATER_MINUTES[gameId]!;
+    return { ...set, time_et: `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}` };
+  });
+}
 const pool = createPool();
 
 if (values.reset) {
