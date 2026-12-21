@@ -151,8 +151,9 @@ export function sureOf({ teams, results }: Table, left: Map<string, number>, wil
 /** The table before and after a match, whether or not it has been played. */
 export async function aroundMatch(db: Db, seasonId: string, week: number, set: any, wildcards: number) {
   const table = await seasonResults(db, seasonId, week, set.id), both = [set.home_team_id, set.away_team_id] as string[];
-  const left = new Map((await many(db, `select t.id, count(*) n from sets s join cpu_teams t on t.id in (s.home_team_id, s.away_team_id)
-    where s.season_id = $1 and s.kind = 'regular' and s.status not in ('complete','void') and s.id <> $2 group by t.id`, [seasonId, set.id])).map(r => [r.id as string, r.n as number]));
+  // Matches still to play are the ones the table leaves out: unfinished, or finished in a later week (a night looked at afterwards).
+  const left = new Map((await many(db, `select t.id, count(*) n from sets s join season_weeks w on w.id = s.week_id join cpu_teams t on t.id in (s.home_team_id, s.away_team_id)
+    where s.season_id = $1 and s.kind = 'regular' and s.status <> 'void' and (s.status <> 'complete' or w.week_number > $3) and s.id <> $2 group by t.id`, [seasonId, set.id, week])).map(r => [r.id as string, r.n as number]));
   const before = sureOf(table, new Map([...new Set([...left.keys(), ...both])].map(id => [id, (left.get(id) ?? 0) + Number(both.includes(id))])), wildcards);
   const after = (homeGames: number, awayGames: number) => sureOf({ teams: table.teams, results: [...table.results, { home: both[0]!, away: both[1]!, week, homeGames, awayGames }] }, left, wildcards);
   return { before, after };
