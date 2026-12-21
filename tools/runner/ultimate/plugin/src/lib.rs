@@ -168,7 +168,7 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
             let hash = args.get(1).and_then(|x| u64::from_str_radix(x.trim_start_matches("0x"), 16).ok());
             let costume: u8 = args.get(2).and_then(|x| x.parse().ok()).unwrap_or(0);
             if let (true, Some(hash), Ok(mut forced)) = ((1..=8).contains(&port), hash, FORCED.lock()) {
-                forced[port - 1] = Some((hash & !KEY_MASK, costume));
+                forced[port - 1] = Some((hash, costume));
             }
         }
         "unforce" => {
@@ -427,7 +427,8 @@ unsafe fn force_record(record: *mut u64, phase: &str) {
     let raw = hex_at(record as usize, 0x80);
     let costume_at = (record as *mut u8).add(0x20);
     if let Some((hash, costume)) = forced[port - 1] {
-        *record.add(3) = hash | (*record.add(3) & KEY_MASK);
+        // A full key (with the game's upper bits) is written as is; a bare hash40 keeps the record's upper bits.
+        *record.add(3) = if hash & KEY_MASK != 0 { hash } else { hash | (*record.add(3) & KEY_MASK) };
         *costume_at = costume;
     }
     emit(format!("{{\"t\":\"force\",\"phase\":\"{phase}\",\"addr\":\"{:#x}\",\"port\":{port},\"before\":[{}],\"costume\":{},\"raw\":\"{raw}\"}}",

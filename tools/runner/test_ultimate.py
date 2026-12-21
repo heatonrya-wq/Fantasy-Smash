@@ -80,6 +80,14 @@ class Hashes(unittest.TestCase):
             self.assertIn(kind, setup.UI_CHARA, catalog.FIGHTERS[kind])
 
 
+class Refusals(unittest.TestCase):
+    def test_pyra_and_miis_are_refused_before_the_game_starts(self):
+        for kind in (0x5A, 0x5B, 0x48, 1001):
+            settings = {'fighters': [{'character': kind, 'team': 0, 'level': 9}] + Seating.SETTINGS['fighters'][1:]}
+            with self.assertRaises(GameFailed):
+                setup.start(None, settings, alive=lambda: True, seconds=1)
+
+
 class ReadBack(unittest.TestCase):
     SETTINGS = Seating.SETTINGS
 

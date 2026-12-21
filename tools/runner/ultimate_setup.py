@@ -45,7 +45,10 @@ UI_CHARA = {
     0x57: 'tantan', 0x58: 'pickel', 0x59: 'edge', 0x5A: 'eflame_first', 0x5B: 'elight_first', 0x5C: 'demon',
     0x5D: 'trail',
 }
-POKEMON = {0x24, 0x25, 0x26}  # chosen as Pokémon Trainer (main), the Pokémon as the decided fighter
+POKEMON = {0x24, 0x25, 0x26}  # forced as the Pokémon itself (works: Squirtle came out as Squirtle)
+# Fighters setup can't place yet, so a match with one fails instead of playing someone else: the Miis (not wired
+# up), and Pyra and Mythra (forcing eflame_first, elight_first or element gives a Mario without a portrait).
+NOT_YET = set(catalog.MII_BUILDS) | {0x5A, 0x5B}
 
 
 def hash40(text):
@@ -164,8 +167,8 @@ def find_css(link, seconds=20):
 def start(link, settings, alive, seconds):
     """Boot to a running battle. Returns what the game reports using (for the trace's start record)."""
     for fighter in settings['fighters']:
-        if fighter['character'] in catalog.MII_BUILDS:
-            raise GameFailed('Mii fighters are not wired up for Ultimate yet')
+        if fighter['character'] in NOT_YET:
+            raise GameFailed(f"{catalog.FIGHTERS[fighter['character']]} can't be set up in Ultimate yet")
     end = time.monotonic() + seconds
     left = lambda: max(5, end - time.monotonic())  # noqa: E731
     link.css = None
