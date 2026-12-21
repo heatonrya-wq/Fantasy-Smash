@@ -88,5 +88,26 @@ class Catalog(unittest.TestCase):
         self.assertEqual(game.characters[11], 'Ness')
 
 
+class Display(unittest.TestCase):
+    def test_each_run_sets_its_own_speed_and_size(self):
+        import json, tempfile
+        from pathlib import Path
+        from ssb64_adapter import configure, N64_SETTINGS
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / 'config.ini'
+            config.write_text(json.dumps({'ClockThrottle': False, 'Unthrottled': True, 'CoreSettings': {}}), encoding='utf8')
+            configure(config, fast=False, watched=True, fullscreen=True)
+            data = json.loads(config.read_text(encoding='utf8'))
+            self.assertTrue(data['ClockThrottle'])
+            self.assertFalse(data['Unthrottled'])
+            self.assertTrue(data['StartFullscreen'])
+            self.assertEqual(data['CoreSettings'][N64_SETTINGS]['VideoSizeY'], 1080)
+            configure(config, fast=True, watched=False, fullscreen=True)
+            data = json.loads(config.read_text(encoding='utf8'))
+            self.assertFalse(data['ClockThrottle'])
+            self.assertFalse(data['StartFullscreen'])
+            self.assertEqual(data['CoreSettings'][N64_SETTINGS]['VideoSizeX'], 320)
+
+
 if __name__ == '__main__':
     unittest.main()

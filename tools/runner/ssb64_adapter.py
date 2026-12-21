@@ -23,6 +23,22 @@ BIZHAWK_SHA256 = 'f8cdb93551a544f680bf3876d9d8d72643859e7a44a23b04e1a25b92e48f80
 RULE_STOCK = 2
 FREQUENCY = {'off': 0, 'very_low': 1, 'low': 2, 'medium': 3, 'high': 4, 'very_high': 5}
 FPS = 60
+WATCHED_SIZE = (1440, 1080)  # what the N64 core draws at when Ryan watches; 4:3 like the game
+HIDDEN_SIZE = (320, 240)  # the game's own size, cheapest for hidden runs
+N64_SETTINGS = 'BizHawk.Emulation.Cores.Nintendo.N64.N64'
+
+
+def configure(config, fast, watched, fullscreen):
+    """Sets BizHawk's own settings file for one match. BizHawk keeps what the last run used, so every run states its
+    speed and size: a hidden balance run must never leave the next watched match running fast or small."""
+    data = json.loads(config.read_text(encoding='utf-8-sig'))
+    data['ClockThrottle'] = not fast
+    data['Unthrottled'] = False
+    data['StartFullscreen'] = bool(watched and fullscreen)
+    width, height = WATCHED_SIZE if watched else HIDDEN_SIZE
+    core = data.setdefault('CoreSettings', {}).setdefault(N64_SETTINGS, {'$type': 'BizHawk.Emulation.Cores.Nintendo.N64.N64Settings, BizHawk.Emulation.Cores'})
+    core['VideoSizeX'], core['VideoSizeY'] = width, height
+    config.write_text(json.dumps(data, indent=2), encoding='utf8')
 START_SECONDS = 120
 STALL_SECONDS = 60  # no word from the game while a battle is on
 
@@ -67,6 +83,7 @@ class Ssb64Adapter(GameAdapter):
 
     def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
         self.image, self.worker, self.fast, self.window, self.frame = Path(image), worker, speed == 0, window, frame
+        self.fullscreen = fullscreen
         self.process = self.thread = self.trace = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
 
@@ -96,6 +113,7 @@ class Ssb64Adapter(GameAdapter):
         raw.unlink(missing_ok=True)
         request.write_text(request_lines(settings, raw, self.fast), encoding='utf8')
         app = self._copy()
+        configure(app / 'config.ini', self.fast, self.window, self.fullscreen)
         os.environ['FS64_REQUEST'] = str(request)
         self.process = BackgroundProcess([app / 'EmuHawk.exe', f'--lua={SCRIPT}', self.image], window=self.window, folder=app)
         if self.frame:  # out of sight while it boots; placed when the battle starts (see match.py for the cues)
