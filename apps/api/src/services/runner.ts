@@ -2,7 +2,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { gameHandicap, hostOf, ingestGame, mapParsed, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
+import { gameHandicap, hostOf, ingestGame, mapParsed, playsAllGames, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
 import { parseReplay } from '../parser/slp.js';
 import * as pcs from './matchPcs.js';
 import { record, type Editor } from './admin.js';
@@ -95,12 +95,13 @@ export async function jobSettings(db: Db, setId: string) {
     [[...ls.home_fighters, ...ls.away_fighters]]);
   const stages = await many(db, `select id, slug, internal_id from stages where id = any($1)`, [Object.values(ls.stage_pool.games).flat()]);
   const items = await many(db, `select id, slug, internal_id from items where id = any($1)`, [ls.item_ids]);
-  const ports = await portAssignment(db, setId);
   const played = await many(db, 'select game_number from match_games where set_id = $1 order by game_number', [setId]);
+  const ports = await portAssignment(db, setId, played.length + 1); // the next game's lineup
   const host = hostOf(s.kind, played.length + 1); // of the next game
   const rules = ls.rules ?? s.config; // sets locked before rules were copied use the season's
   return {
-    set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, startsAt: await startsAt(db, s as any), bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number) },
+    set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, startsAt: await startsAt(db, s as any), bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number),
+      playAll: playsAllGames(s.kind, ls.home_fighters, ls.away_fighters) },
     rules: { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack, itemFrequency: ls.item_frequency },
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;
@@ -137,7 +138,7 @@ export async function completeGameFromReplay(db: Db, runner: any, jobId: string,
   const parsed = parseReplay(replay);
   // A recording without the game's own ending was cut off, for example by closing its window. Whoever was ahead has not won.
   if (['no_contest', 'unknown'].includes(parsed.endReason) || parsed.winnerTeam === null) throw new HttpError(422, 'no_result', 'the game was not played to its end; replay the game');
-  const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id));
+  const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id, gameNumber));
   const gameEnd = await gameClock(db,jobId,now,parsed.durationFrames);
   const sha = createHash('sha256').update(replay).digest('hex');
   const r = await ingestGame(db, job.set_id, {

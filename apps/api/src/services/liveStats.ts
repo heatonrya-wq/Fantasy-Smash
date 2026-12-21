@@ -68,7 +68,7 @@ async function otherGames(db: Db, setId: string, game: number, weights: Weights)
 export function liveStats() {
   let latest: LiveStats | null = null;
   let heard = 0, overJob: string | null = null;
-  let known: { jobId: string; ports: Record<number, string>; weights: Weights; week: number | null } | null = null;
+  let known: { jobId: string; game: number; ports: Record<number, string>; weights: Weights; week: number | null } | null = null;
   let finished: { key: string; totals: Map<string, number[]> } | null = null; // the match's other games
   const watchers = new Set<Watcher>();
   const tellAll: Watcher = (event, data) => { for (const tell of watchers) tell(event, data); };
@@ -91,10 +91,10 @@ export function liveStats() {
       if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
       const lines: Line[] = input?.lines, events: ParsedEvent[] = input?.events;
       if (!Number.isInteger(input?.game) || !Array.isArray(lines) || lines.length > MAX_FIGHTERS || !Array.isArray(events) || events.length > MAX_KNOCKOUTS) throw new HttpError(400, 'bad_stats');
-      if (known?.jobId !== jobId) {
+      if (known?.jobId !== jobId || known.game !== input.game) {
         const { config, game_id, week_number } = await one(db, 'select se.config, se.game_id, w.week_number from sets s join seasons se on se.id = s.season_id left join season_weeks w on w.id = s.week_id where s.id = $1', [job.set_id]);
         const rules = await rulesetFor(db, config as SeasonConfig, game_id);
-        known = { jobId, ports: await portAssignment(db, job.set_id), weights: { ...V1_WEIGHTS, ...rules.weights }, week: week_number ?? null };
+        known = { jobId, game: input.game, ports: await portAssignment(db, job.set_id, input.game), weights: { ...V1_WEIGHTS, ...rules.weights }, week: week_number ?? null };
       }
       const { ports, weights, week } = known!;
       const key = `${jobId} ${input.game}`;
