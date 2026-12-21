@@ -41,6 +41,10 @@ MELEE_MODULE = 27  # sora_melee; g_ftManager is at its .bss + 0x2E68 (RSBE01.lst
 RULE_STOCK, PLAYERS = 1, 4
 STEP_STAGE_CHOSEN, RESULT_CHOSEN = 7, 1  # sqVsMelee's step after the stage select, and that scene's "a stage was chosen" result
 EXIT = 2  # the scene manager's state for "the current scene has ended"
+STRAP_PHASE, STRAP_WAITING, STRAP_DONE_WAITING = 0x28, 5, 6  # scStrap's phase: 5 shows the Wii Remote safety screen
+# until the boot's background loading has run and a timer runs out (about 21 seconds); 6 starts its fade-out. Moving it
+# on at once still waits for the loading, so the boot is about 8 seconds shorter. Ending the scene from outside instead
+# cut the loading short and the boot stuck later (December 21, 2026).
 CPU = 1  # gmPlayerInitData state
 CHANGE = 0x80816AF0  # ftManager's "change this fighter's form" call, which ftEntry carries out a few frames later
 # Every call to it in the fighter modules whose two forms are separate fighters here: Zelda and Sheik (ft_zelda) and Samus
@@ -171,6 +175,14 @@ class Game:
 
     def frame(self):
         return self.m.u32(FRAME_COUNTER)
+
+    def skip_safety_screen(self):
+        """Move the Wii Remote safety screen on if it is waiting. True when it was moved on."""
+        strap = self.scenes.get('scStrap')
+        if strap and self.scene() == strap and self.m.u32(strap + STRAP_PHASE) == STRAP_WAITING:
+            self.m.write(strap + STRAP_PHASE, struct.pack('>I', STRAP_DONE_WAITING))
+            return True
+        return False
 
     def write_settings(self, settings):
         gg = self.m.u32(GAME_GLOBAL)
@@ -385,7 +397,10 @@ class BrawlAdapter(GameAdapter):
         self._wait(deadline, 'its scene list', game.ready)
         game.swap_names('sqTitle', 'sqVsMelee')  # boot asks for the title; it gets VS mode
         try:
-            self._wait(deadline, 'VS mode', lambda: game.sequence() == game.sequences['sqVsMelee'])
+            def vs_mode():
+                game.skip_safety_screen()
+                return game.sequence() == game.sequences['sqVsMelee']
+            self._wait(deadline, 'VS mode', vs_mode)
         finally:
             game.swap_names('sqTitle', 'sqVsMelee')
         css = game.scenes['scSelctCharacter']
