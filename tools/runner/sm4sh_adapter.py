@@ -43,6 +43,7 @@ def configure(watched, fullscreen):
     """Cemu's own settings for one match, and the controller the runner presses."""
     portable = CEMU / 'portable'
     settings = portable / 'settings.xml'
+    portable.mkdir(exist_ok=True)  # a fresh copy: Cemu keeps everything here when the folder exists
     if settings.is_file():
         tree = ElementTree.parse(settings)
         root = tree.getroot()

@@ -39,6 +39,11 @@ if (!(Test-Path $payload)) {
     New-Item -ItemType Directory -Force "$payload\.runner-local\dolphin-2609b" | Out-Null
     Move-Item "$Stage\dolphin-2609b\Dolphin-x64" "$payload\.runner-local\dolphin-2609b\app"
     New-Item -ItemType File "$payload\.runner-local\dolphin-2609b\app\portable.txt" -Force | Out-Null
+    # Smash 4 for Wii U runs in Cemu 2.6 (docs/multi-game-plan.md, G.3). Its portable folder keeps its settings in the app folder.
+    Expand-Checked "$Assets\.runner-local\cemu-2.6\download\cemu-2.6-windows-x64.zip" 'A6BCC2BC42A362D10213819948F3152FAE7D47F70067F25939B51D3DDCFB0896' "$Stage\cemu-2.6"
+    New-Item -ItemType Directory -Force "$payload\.runner-local\cemu-2.6" | Out-Null
+    Move-Item "$Stage\cemu-2.6\Cemu_2.6" "$payload\.runner-local\cemu-2.6\app"
+    New-Item -ItemType Directory -Force "$payload\.runner-local\cemu-2.6\app\portable" | Out-Null
     Expand-Checked "$Assets\.runner-local\bizhawk\download\BizHawk-2.11.1-win-x64.zip" 'DD7CBD5E205B09C5BCE6AFABC4F8AA525ACC0BBEB9753B198A8DB3FE6A5E5717' "$payload\.runner-local\bizhawk\app"
 }
 if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
@@ -46,7 +51,7 @@ if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
     if($LASTEXITCODE){throw 'Tk file drop dependency failed'}
 }
 foreach($file in 'jobs.py','common.py','make_music.py','connection.py','server.py','highlights.py','league.py','rehearsal.py','reports.py','play.py','screen.py','stream.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
-foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog','ultimate_catalog','brawl_adapter','dolphin_memory'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
+foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog','ultimate_catalog','brawl_adapter','dolphin_memory','sm4sh_adapter','sm4sh_setup','sm4sh_catalog','cemu_memory','cemu_pad'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
 New-Item -ItemType Directory -Force "$payload\tools\runner\ssb64" | Out-Null
 Copy-Item "$repo\tools\runner\ssb64\match.lua" "$payload\tools\runner\ssb64"
 foreach($file in 'live-stats','extract-stats','verify-replay'){

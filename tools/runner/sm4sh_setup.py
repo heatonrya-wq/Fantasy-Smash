@@ -335,6 +335,15 @@ class Setup:
         target = catalog.STAGE_TILES[catalog.STAGES[stage][2]]
         where = lambda: struct.unpack('>2f', self.m.read(self.hand, 8))
         last_on_grid = None
+        # The highlighted stage stays lit when the cursor leaves the grid, and is left over from the last visit until the
+        # cursor first crosses a tile. Random sits below and left of the grid, so the cursor first goes up and right
+        # until the number changes.
+        stale, until = self.m.u32(STAGE_HOVER), time.monotonic() + 3
+        while self.m.u32(STAGE_HOVER) in (stale, 255) and time.monotonic() < until:
+            self.pads.hold(0, stick=(0.6, 0.5))
+            time.sleep(0.06)
+            self.pads.release(0)
+            time.sleep(0.1)
         until, settled = time.monotonic() + 45, 0
         while time.monotonic() < until:
             self.check()
@@ -352,13 +361,13 @@ class Setup:
                 here = catalog.STAGE_TILES[catalog.STAGES[hovered][2]]
                 dx, dy = target[0] - here[0], here[1] - target[1]
             elif last_on_grid is None:
-                dx, dy = 0.0, 1.0  # it starts on Random, below the grid
+                dx, dy = 1.0, 0.8  # still below and left of the grid
             else:
                 x, y = where()
                 dx, dy = last_on_grid[0] - x, y - last_on_grid[1]
             size = max(abs(dx), abs(dy), 1e-6)
             self.pads.hold(0, stick=(0.7 * dx / size, 0.7 * dy / size))
-            time.sleep(0.08)
+            time.sleep(0.06)
             self.pads.release(0)
             time.sleep(0.12)
         raise GameFailed(f'Could not point at stage {stage}: the cursor is on {self.m.u32(STAGE_HOVER)}')
