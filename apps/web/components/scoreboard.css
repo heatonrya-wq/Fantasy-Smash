@@ -111,3 +111,20 @@ body:has(.pops.keyed){background:#010203}
   .live-video{height:auto}.live-video iframe{flex:none;height:auto;aspect-ratio:16/9}
   .live-video p{display:none}
 }
+
+/* A 16:9 game (data-wide): the game fills the top of its space without bars, and the two teams go under it, their fighters side by side.
+   The numbers match game_area in tools/control/screen.py and scene in tools/control/stream.py. */
+.pops.wide{bottom:auto;height:75vh}
+@media(min-aspect-ratio:3/2){
+  .live[data-wide]{align-items:start}
+  .live[data-wide] .live-game{height:75vh}
+  .live[data-wide] .live-side{height:100vh;box-sizing:border-box}
+  .live[data-wide] .live-team{position:absolute;top:75vh;left:0;width:66.667vh;height:25vh;box-sizing:border-box;overflow:hidden;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-rows:auto auto auto 1fr;gap:0 1em;padding:1.2vh 1.6vh;font-size:1.75vh}
+  .live[data-wide] .live-team.blue{left:66.667vh}
+  .live[data-wide] .live-team>small,.live[data-wide] .live-team h2,.live[data-wide] .live-wins{grid-column:1/-1}
+  .live[data-wide] .live-team h2{margin:0 0 .15em}
+  .live[data-wide] .live-fighter p{display:block;line-height:1.2}
+  .live[data-wide] .live-fighter p b{display:block}
+  .live[data-wide] .live-fighter small{display:block;margin:.1em 0 0}.live[data-wide] .live-fighter small span{margin-left:.7em}
+}

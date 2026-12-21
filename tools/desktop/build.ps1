@@ -44,6 +44,13 @@ if (!(Test-Path $payload)) {
     New-Item -ItemType Directory -Force "$payload\.runner-local\cemu-2.6" | Out-Null
     Move-Item "$Stage\cemu-2.6\Cemu_2.6" "$payload\.runner-local\cemu-2.6\app"
     New-Item -ItemType Directory -Force "$payload\.runner-local\cemu-2.6\app\portable" | Out-Null
+    # Ultimate runs in Eden nightly 8aeb5cdd3d with Skyline and our plugin (tools/runner/ultimate_eden.py). Its user folder starts
+    # empty: the player's own keys, firmware and save are copied in by ultimate_pc.py on their PC.
+    Expand-Checked "$Assets\.runner-local\eden-8aeb5cdd3d\download\Eden-Windows-8aeb5cdd3d-amd64-clang-pgo.zip" '326E02C6D44E4558E5B3D7A310C27FE4EBE1B01DBFEC14E1A0ADBC7363723198' "$payload\.runner-local\eden-8aeb5cdd3d\app"
+    New-Item -ItemType Directory -Force "$payload\.runner-local\eden-8aeb5cdd3d\app\user","$payload\.runner-local\skyline" | Out-Null
+    $skyline="$Assets\.runner-local\skyline\skyline.zip"
+    if ((Get-FileHash $skyline).Hash -ne 'D677C5BBBFBF55674B047C8D5D11F8A4D71B6A42FBC7EE4BF70F462B077C4AB0'){throw "Unexpected build of $skyline"}
+    Copy-Item $skyline "$payload\.runner-local\skyline"
     Expand-Checked "$Assets\.runner-local\bizhawk\download\BizHawk-2.11.1-win-x64.zip" 'DD7CBD5E205B09C5BCE6AFABC4F8AA525ACC0BBEB9753B198A8DB3FE6A5E5717' "$payload\.runner-local\bizhawk\app"
 }
 if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
@@ -51,9 +58,13 @@ if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
     if($LASTEXITCODE){throw 'Tk file drop dependency failed'}
 }
 foreach($file in 'jobs.py','common.py','make_music.py','connection.py','server.py','highlights.py','league.py','rehearsal.py','reports.py','play.py','screen.py','stream.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
-foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog','ultimate_catalog','brawl_adapter','dolphin_memory','sm4sh_adapter','sm4sh_setup','sm4sh_catalog','cemu_memory','cemu_pad'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
+foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog','ultimate_catalog','brawl_adapter','dolphin_memory','ultimate_adapter','ultimate_setup','ultimate_rules','ultimate_trace','ultimate_link','ultimate_eden','ultimate_pc','sm4sh_adapter','sm4sh_setup','sm4sh_catalog','cemu_memory','cemu_pad'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
 New-Item -ItemType Directory -Force "$payload\tools\runner\ssb64" | Out-Null
 Copy-Item "$repo\tools\runner\ssb64\match.lua" "$payload\tools\runner\ssb64"
+$plugin='tools\runner\ultimate\plugin\target\aarch64-skyline-switch\release'  # built first with tools/runner/ultimate/plugin/build.sh
+New-Item -ItemType Directory -Force "$payload\$plugin" | Out-Null
+Copy-Item "$repo\$plugin\libfantasy_smash.nro" "$payload\$plugin"
+Copy-Item "$repo\tools\runner\ultimate\qt-config.ini" "$payload\tools\runner\ultimate"
 foreach($file in 'live-stats','extract-stats','verify-replay'){
     & "$repo\node_modules\.bin\esbuild.cmd" "$repo\tools\runner\$file.ts" --bundle --platform=node --target=node20 "--outfile=$payload\tools\runner\$file.cjs" --legal-comments=external
     if($LASTEXITCODE){throw "Bundling failed for $file"}
@@ -68,7 +79,8 @@ if($LASTEXITCODE){throw 'Launcher compilation failed'}
 & "$runtime\python.exe" -E -s -B "$payload\tools\desktop\desktop.py" --check
 if($LASTEXITCODE){throw 'Runtime validation failed'}
 if($StageOnly){return}
-if(Get-ChildItem $payload -Recurse -File -Include *.iso,*.rvz,*.gcm,*.z64,*.n64,*.v64,*.slp,*.bin.secret,connection.bin,stream.bin,*.log,*.env,*.pyc,watch.json,history.jsonl){throw 'Unexpected state in installer'}
+if(Get-ChildItem $payload -Recurse -File -Include *.iso,*.wua,*.wud,*.wux,*.rvz,*.gcm,*.z64,*.n64,*.v64,*.slp,*.nsp,*.xci,*.nca,*.nsz,*.xcz,*.keys,*.mii,*.miis.zip,system_data*.bin,mii_*.bin,*.bin.secret,connection.bin,stream.bin,*.log,*.env,*.pyc,watch.json,history.jsonl){throw 'Unexpected state in installer'}
+if(Get-ChildItem "$payload\.runner-local\eden-8aeb5cdd3d\app\user" -Recurse -File){throw 'Eden user files in installer'}
 & $Compiler "/DStage=$Stage" "$PSScriptRoot\setup.iss"
 if($LASTEXITCODE){throw 'Installer failed'}
 Write-Output "$Stage\FantasySmashSetup.exe"

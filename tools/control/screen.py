@@ -31,8 +31,11 @@ def screens():
     return sorted(found, key=lambda screen: not screen['primary'])
 
 
-def game_area(screen):
-    """The left 4:3 part of the screen. Matches .live in apps/web/components/scoreboard.css."""
+def game_area(screen, wide=False):
+    """The left 4:3 part of the screen, or its top 16:9 part for a wide game. Matches .live in apps/web/components/scoreboard.css."""
+    if wide:
+        width = min(screen['width'], round(screen['height'] * 4 / 3))
+        return screen['left'], screen['top'], width, round(width * 9 / 16)
     return screen['left'], screen['top'], min(screen['width'], round(screen['height'] * 4 / 3)), screen['height']
 
 
@@ -135,21 +138,22 @@ def is_clear(window):
         win32gui.ReleaseDC(window, device)
 
 
-def enlarge(window):
+def enlarge(window, wide=False):
     """Make a game window nearly as tall as its screen. A video of it is only as sharp as the window is big."""
     left, top, right, bottom = win32api.GetMonitorInfo(win32api.MonitorFromWindow(window, win32con.MONITOR_DEFAULTTONEAREST))['Work']
     outer, inner = win32gui.GetWindowRect(window), win32gui.GetClientRect(window)
     edge_x, edge_y = outer[2] - outer[0] - inner[2], outer[3] - outer[1] - inner[3]
-    height = min(1080, bottom - top - edge_y, (right - left - edge_x) * 3 // 4)
-    width = height * 4 // 3 + edge_x
+    across, down = (16, 9) if wide else (4, 3)
+    height = min(1080, bottom - top - edge_y, (right - left - edge_x) * down // across)
+    width = height * across // down + edge_x
     win32gui.SetWindowPos(window, 0, (left + right - width) // 2, top, width, height + edge_y, FLAGS | win32con.SWP_NOZORDER)
 
 
 class Cues:
     """Tells OBS about a game in an ordinary window."""
 
-    def __init__(self, on_show, on_near, fullscreen=False):
-        self.on_show, self.on_near, self.fullscreen, self.pid = on_show, on_near, fullscreen, None
+    def __init__(self, on_show, on_near, fullscreen=False, wide=False):
+        self.on_show, self.on_near, self.fullscreen, self.wide, self.pid = on_show, on_near, fullscreen, wide, None
 
     def hold(self, pid):
         self.pid = pid
@@ -158,7 +162,7 @@ class Cues:
     def near(self):
         if not self.fullscreen:
             try:
-                enlarge(max(windows_of([self.pid]), key=lambda window: win32gui.GetClientRect(window)[3]))
+                enlarge(max(windows_of([self.pid]), key=lambda window: win32gui.GetClientRect(window)[3]), self.wide)
             except (ValueError, win32gui.error, pywintypes.error):
                 pass  # no window: the match fails by itself
         self.on_near()
@@ -175,8 +179,8 @@ class Cues:
 class Frame:
     """Keeps the game window out of sight while it goes through the menus, then puts it in its place on the screen."""
 
-    def __init__(self, screen, scoreboard=None, on_show=lambda shown: None, near=lambda: None):
-        self.area, self.scoreboard, self.on_show, self.near = game_area(screen), scoreboard, on_show, near
+    def __init__(self, screen, scoreboard=None, on_show=lambda shown: None, near=lambda: None, wide=False):
+        self.area, self.scoreboard, self.on_show, self.near = game_area(screen, wide), scoreboard, on_show, near
         self.stopped, self.shown, self.thread = threading.Event(), False, None
 
     def hold(self, pid):
@@ -219,6 +223,8 @@ class Frame:
     def place(self, window):
         style = win32gui.GetWindowLong(window, win32con.GWL_STYLE)
         win32gui.SetWindowLong(window, win32con.GWL_STYLE, style & ~(win32con.WS_CAPTION | win32con.WS_THICKFRAME | win32con.WS_SYSMENU | win32con.WS_MAXIMIZEBOX | win32con.WS_MINIMIZEBOX))
+        if win32gui.GetMenu(window):  # Cemu's menu bar
+            win32gui.SetMenu(window, None)
         win32gui.SetWindowPos(window, 0, *self.area, FLAGS | win32con.SWP_FRAMECHANGED | win32con.SWP_NOZORDER)
         if self.scoreboard:
             self.scoreboard.front()  # it may have been covered since it opened

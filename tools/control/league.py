@@ -62,7 +62,7 @@ def game_files():
 
 def emulator(screen, scoreboard, broadcast=None, game='melee', image=None):
     """On a screen the game has a window and sound. Hidden, it can't draw at all: it freezes on a desktop nobody can see."""
-    frame = Frame(screen, scoreboard, *((broadcast.show_game, broadcast.stream.attach) if broadcast else ())) if screen else None
+    frame = Frame(screen, scoreboard, *((broadcast.show_game, broadcast.stream.attach) if broadcast else ()), wide=game_list.get(game).wide) if screen else None
     if image is None:
         image = game_files().get(game)
     if image is None:

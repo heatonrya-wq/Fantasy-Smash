@@ -27,6 +27,8 @@ import matchnight
 import play
 import stream
 import games
+import ultimate_eden
+import ultimate_pc
 from match_codes import Match
 from melee_adapter import node_command
 
@@ -213,7 +215,7 @@ class Center:
         for name, path in [('Replays', jobs.FOLDER / 'matches'), ('Videos', stream.RECORDINGS),
                            ('Balance results', None), ('Logs', jobs.FOLDER)]:
             button(files, name, lambda folder=path: self.open_folder(folder or nightly.balance_root(self.game.id)))
-        accept_files(window, self.choose)
+        accept_files(window, lambda raw: self.guard(lambda: self.choose(raw)))
         if not check:
             self.choose(read_disc().get(self.game.id, {}).get('path'))
             self.refresh()
@@ -260,6 +262,10 @@ class Center:
         if not raw or self.busy:
             return
         path, game = Path(raw), self.game
+        if path.name.lower().endswith('.miis.zip'):
+            ultimate_pc.load_miis(path)
+            messagebox.showinfo('Fantasy Smash', 'The league Miis are in place.')
+            return
         self.ready, self.busy = False, True
         self.disc.config(text='Checking game file…')
         def check_disc():
@@ -269,6 +275,23 @@ class Center:
             except (OSError, ValueError) as error:
                 self.result = (game, None, '', str(error))
         threading.Thread(target=check_disc, daemon=True).start()
+
+    def bring_ultimate(self):
+        """A new PC: copy the player's own keys, firmware and save from the Eden that already plays their Ultimate."""
+        needs = ', '.join(ultimate_pc.missing())
+        self.disc.config(text=f'Ultimate still needs {needs}.')
+        if not messagebox.askokcancel('Fantasy Smash', f'Ultimate still needs {needs} on this PC.\n\nChoose the folder of an Eden that '
+                                      'already plays your Ultimate. They are copied from it, and it is left as it is.'):
+            return
+        folder = filedialog.askdirectory(title='Eden folder')
+        if not folder:
+            return
+        ultimate_pc.bring(folder)
+        miis = ultimate_pc.missing_miis()
+        if miis:
+            messagebox.showinfo('Fantasy Smash', f'This save has no Mii fighter for {", ".join(miis)}.\n\nOn the PC that has them, run '
+                                'ultimate_pc.py save-miis, then drop that file in this window.')
+        self.choose(read_disc().get('ultimate', {}).get('path'))
 
     def shuffle(self):
         for (fighter, _), index in zip(self.fighters, random.sample(range(len(self.game.fighter_ids)), 4)):
@@ -323,6 +346,9 @@ class Center:
             if game is self.game:
                 self.ready, self.image = bool(path), path
                 self.disc.config(text=f'{note}Verified   /   {path.name[:56]}' if path else error[:75])
+            if path and game.id == 'ultimate' and game is self.game and ultimate_pc.missing():
+                self.ready = False
+                self.window.after_idle(lambda: self.guard(self.bring_ultimate))
             if path and game.id == 'melee':
                 os.environ['FS_LOCAL_DISC'] = str(path)  # league matches and balance games play Melee
         try:
@@ -362,7 +388,8 @@ def main():
         import league
         center.league.show()
         center.league.win.withdraw()
-        for file in (stream.PROGRAM, stream.GUARD, ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', ROOT / '.runner-local/dolphin-2609b/app/Dolphin.exe'):
+        for file in (stream.PROGRAM, stream.GUARD, ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', ROOT / '.runner-local/dolphin-2609b/app/Dolphin.exe',
+                     ROOT / '.runner-local/cemu-2.6/app/Cemu.exe', ultimate_eden.EDEN / 'eden.exe', ultimate_eden.BUILT, ultimate_eden.SKYLINE_ZIP, ultimate_eden.SETTINGS):
             if not file.is_file():
                 raise FileNotFoundError(file)
         for script in ('extract-stats.ts','verify-replay.ts','live-stats.ts'):

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react';
 import type { Live, LiveStats, LiveTeam } from '../lib/types';
-import { points as shown, signed, useLive, useNews, type Video } from './live-feed';
+import { points as shown, signed, useLive, useNews, WIDE, type Video } from './live-feed';
 import { ShowScreen, ShowSide, useClock } from './show-screens';
 import './scoreboard.css';
 import './show-screens.css';
@@ -12,7 +12,7 @@ const TestShow = lazy(() => import('./test-show'));
 const ROUNDS = ['Playoffs', 'Wild Card', 'Quarterfinals', 'Semifinals', 'Grand Finals'];
 
 /**
- * The live scoreboard. On a 16:9 screen the left 4:3 area is left clear for the game: the command center puts the game window there on the TV,
+ * The live scoreboard. On a 16:9 screen the left 4:3 area is left clear for the game (for a 16:9 game its top, with the teams under it): the command center puts the game window there on the TV,
  * and the stream's game picture goes in the same place. Someone in a league who opens it while there is a video sees the video instead, which has this scoreboard in it.
  * On a phone the scoreboard stays, under the video and in step with it.
  */
@@ -33,7 +33,7 @@ export function Scoreboard({ first, tv = false }: { first: Live; tv?: boolean })
   const current = live.state === 'playing' && stats?.game === game.number ? stats : null;
   const whole = live.show && (live.show.screen === 'opening' || live.show.screen === 'wrapup'), screen = !id && live.show && live.show.screen !== 'game';
   return (
-    <div className="live" data-state={live.state} data-video={id ? '' : undefined}>
+    <div className="live" data-state={live.state} data-video={id ? '' : undefined} data-wide={!id && !screen && WIDE.has(set.gameId) ? '' : undefined}>
       <div className="live-game">{id ? <Player id={id} /> : screen ? <ShowScreen live={live} now={clock} label={label} /> : <>
         {live.state === 'next' && <><p className="live-small">Up next</p><p className="live-big">{away.name}<br /><i>at</i> {home.name}</p><p className="live-small">{clock && startsIn(set.scheduledAt, clock)}</p></>}
         {live.state === 'between' && <><p className="live-small">Coming up</p><p className="live-big">Game {game.number}</p></>}

@@ -13,15 +13,16 @@ from pathlib import Path
 import match_trace as trace
 import ultimate_catalog as catalog
 import ultimate_eden as eden
+import ultimate_rules as rules
 import ultimate_trace
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
 from games import ROOT, sha256
 
 FPS = 60
-BOOT_SECONDS = 120
 START_SECONDS = 240
 STALL_SECONDS = 60
+BOOT_TRIES = 3
 
 
 class UltimateAdapter(GameAdapter):
@@ -33,6 +34,7 @@ class UltimateAdapter(GameAdapter):
         self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
         self.process = self.thread = self.trace = self.link = self.order = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
+        self.appeared = set()  # every item kind seen in the battle, fighters' own items included
 
     def launch(self):
         exe = eden.EDEN / 'eden.exe'
@@ -46,6 +48,7 @@ class UltimateAdapter(GameAdapter):
 
     def setup_match(self, settings, folder):
         import ultimate_link
+        import ultimate_pc
         import ultimate_setup
         self.close()
         folder = Path(folder)
@@ -55,24 +58,37 @@ class UltimateAdapter(GameAdapter):
         unknown = set(settings.get('items') or []) - set(catalog.ITEMS)
         if unknown:
             raise GameFailed(f'Not Ultimate items: {sorted(unknown)}')
+        needs = ultimate_pc.missing()
+        if needs:
+            raise GameFailed(f"Ultimate still needs {', '.join(needs)} on this PC (tools/runner/ultimate_pc.py)")
         eden.install()
-        eden.configure(fullscreen=self.window and self.fullscreen)
-        self.link = ultimate_link.Link(eden.sdmc())
-        self.process = BackgroundProcess([eden.EDEN / 'eden.exe', '-g', self.image], window=self.window, folder=eden.EDEN)
-        if self.frame:
-            self.frame.hold(self.process.pid)
+        eden.configure(fullscreen=self.window and self.fullscreen, image=self.image)
+        rules.write(settings)
         self.settings, self.folder = settings, folder
-        self.states, self.done, self.error = [], False, None
-        try:
-            read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None, seconds=START_SECONDS)
-            self.order = read.pop('order')
-        except Exception:
-            self.close()
-            raise
+        self.states, self.done, self.error, self.appeared = [], False, None, set()
+        # The game sometimes crashes in its first seconds (a file read out of range, seen twice on December 21, 2026) and
+        # starts fine the next time.
+        for attempt in range(BOOT_TRIES):
+            self.link = ultimate_link.Link(eden.sdmc())
+            started = time.time()
+            self.process = BackgroundProcess([eden.EDEN / 'eden.exe', '-g', self.image], window=self.window, folder=eden.EDEN)
+            if self.frame:
+                self.frame.hold(self.process.pid)
+            try:
+                read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None and not eden.crashed(started),
+                                            seconds=START_SECONDS)
+                self.order = read.pop('order')
+                read['rules'] = rules.problems(settings)
+                break
+            except Exception:
+                again = eden.crashed(started) and attempt + 1 < BOOT_TRIES
+                self.close()
+                if not again:
+                    raise
         if self.frame:
             self.frame.near()
             self.frame.show()
-        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=())
+        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item',))
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
 
@@ -94,6 +110,8 @@ class UltimateAdapter(GameAdapter):
                         last, quiet = frame, time.monotonic()
                         self._tell(self.trace.sample(frame, ultimate_trace.to_sample(now, before, players, self.order)))
                         before = now
+                    elif kind == 'item':
+                        self.appeared.add(event['kind'])
                     elif kind == 'result' or (kind == 'scene' and before is not None and 'Melee' not in event.get('to', '')):
                         if self.frame:
                             self.frame.over()

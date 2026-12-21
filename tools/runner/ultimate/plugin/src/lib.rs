@@ -8,7 +8,7 @@
 //! - `sd:/fantasy/cmd.txt`, written by the runner, one command a line: `<id> <verb> <args..>`. Lines are run once, in id order:
 //!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
 //!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume> [card ui_chara]`
-//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `unforce`; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
+//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `knockback <port> <ratio>` scales the knockback that fighter takes; `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
 //!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
 //!
 //! Stats use only functions the game exports by name (lua_bind), so they don't depend on this build. The fixed code offsets
@@ -34,8 +34,18 @@ const SET_RANDOM_FIGHTER: usize = 0x1a0d540; // (record, ..): port at byte 0 (fr
 const COPY_FIGHTER_RECORD: usize = 0x17989e8; // inline, x0 = the record about to be copied into the match
 const CSS_READY_CHECK: usize = 0x1a2fecc; // inline in the CSS's ready check: x24 = the CharaSelect, w11 = players needed to start
 const LOAD_MELEE_SCENE: usize = 0x1850810; // (setup): called when a battle loads // inline, once a frame on the main thread, after the frame's objects ran
+/// Where the game takes the battle's stage ID (smash's StageID). HewDraw Remix 13.0.5, stage_hazards.rs and lib.rs.
+const STAGE_PRELOAD: usize = 0x25f7c80; // (manager, info): the stage's ID is the u16 at info
+const STAGE_INFO: usize = 0x25fca94; // inline, x1 = the same info
+const STAGE_INIT: usize = 0x178a9c0; // inline, w1 = the stage ID
+/// Inline in the Trainer's change: x8 = which Pokémon comes next (0 Squirtle, 1 Ivysaur, 2 Charizard).
+const NEXT_POKEMON: usize = 0x34cec44;
+/// (FighterManager, attacker object, receiver object, ..): called for every hit that lands.
+const HIT_LANDED: usize = 0x67a7b0;
 const KEY_MASK: u64 = 0xFFFFFF_0000000000;
 const NANA: i32 = 76;
+/// How long after a hit a fighter's new damage still counts as that hit's.
+const HIT_FRAMES: u64 = 60;
 /// Fighters whose down special turns them into another draftable fighter: the Trainer's three Pokémon, Pyra and Mythra.
 /// The runner stops that move on its first frame, so each fighter stays itself for the whole match.
 const SWAPPERS: [i32; 5] = [0x24, 0x25, 0x26, 0x5A, 0x5B];
@@ -43,6 +53,7 @@ const SWAPPERS: [i32; 5] = [0x24, 0x25, 0x26, 0x5A, 0x5B];
 static LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static FRAME: AtomicU64 = AtomicU64::new(0);
 static MANAGER: AtomicUsize = AtomicUsize::new(0);
+static ITEM_MANAGER: AtomicUsize = AtomicUsize::new(0);
 static MENU_NPAD: AtomicU32 = AtomicU32::new(u32::MAX);
 static OFFSETS_OK: AtomicBool = AtomicBool::new(false);
 
@@ -111,6 +122,17 @@ static MII: Mutex<[[u8; MII_LEN]; 8]> = Mutex::new([[0; MII_LEN]; 8]);
 /// Per port: the CPU level the record takes at +0x21 (0 leaves it). The character select builds its cards from these
 /// records, and a CPU the saved ruleset brings (P2) keeps level 3 whatever its card says.
 static LEVEL: Mutex<[u8; 8]> = Mutex::new([0; 8]);
+/// The stage every battle loads, or NO_STAGE for the one picked in the menus.
+const NO_STAGE: u32 = u32::MAX;
+static STAGE: AtomicU32 = AtomicU32::new(NO_STAGE);
+/// Per entry: what the knockback the fighter takes is multiplied by, as f32 bits (0 leaves the game's).
+static KNOCKBACK: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
+/// Per entry: who landed the last hit on it (entry, or -1 for nobody's), whether it was an item, and the frame.
+static HITS: Mutex<[(i32, bool, u64); 8]> = Mutex::new([(-1, false, 0); 8]);
+/// Whether the entry plays one of the Trainer's Pokémon (kept while it is out of the battle between stocks).
+static TRAINER: [AtomicBool; 8] = [const { AtomicBool::new(false) }; 8];
+/// Item kinds already reported, one bit each.
+static ITEMS_SEEN: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
 static REDIRECTS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 static DUMP_LEN: AtomicUsize = AtomicUsize::new(0x200);
 
@@ -198,6 +220,14 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
                 levels[port - 1] = level;
             }
         }
+        "stage" => STAGE.store(args.first().and_then(|x| x.parse().ok()).unwrap_or(NO_STAGE), Relaxed),
+        "knockback" => {
+            let port: usize = args.first().and_then(|x| x.parse().ok()).unwrap_or(0);
+            let ratio: f32 = args.get(1).and_then(|x| x.parse().ok()).unwrap_or(0.0);
+            if (1..=8).contains(&port) {
+                KNOCKBACK[port - 1].store(ratio.to_bits(), Relaxed);
+            }
+        }
         "unforce" => {
             if let Ok(mut forced) = FORCED.lock() {
                 *forced = [None; 8];
@@ -207,6 +237,13 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
             }
             if let Ok(mut levels) = LEVEL.lock() {
                 *levels = [0; 8];
+            }
+            STAGE.store(NO_STAGE, Relaxed);
+            for seen in &ITEMS_SEEN {
+                seen.store(0, Relaxed);
+            }
+            for slot in &KNOCKBACK {
+                slot.store(0, Relaxed);
             }
         }
         "peek" => {
@@ -496,6 +533,93 @@ unsafe fn on_copy_record(ctx: &mut InlineCtx) {
     force_record(ctx.registers[0].x() as *mut u64, "copy");
 }
 
+// ---------- the stage ----------
+
+#[skyline::hook(offset = STAGE_PRELOAD)]
+unsafe fn on_stage_preload(manager: u64, info: *mut u16) {
+    set_stage(info, "preload");
+    call_original!(manager, info)
+}
+
+#[skyline::hook(offset = STAGE_INFO, inline)]
+unsafe fn on_stage_info(ctx: &mut InlineCtx) {
+    set_stage(ctx.registers[1].x() as *mut u16, "info");
+}
+
+#[skyline::hook(offset = STAGE_INIT, inline)]
+unsafe fn on_stage_init(ctx: &mut InlineCtx) {
+    let (had, asked) = (ctx.registers[1].w(), STAGE.load(Relaxed));
+    if asked != NO_STAGE {
+        ctx.registers[1].set_w(asked);
+    }
+    emit(format!("{{\"t\":\"stage\",\"at\":\"init\",\"had\":{had},\"set\":{}}}", ctx.registers[1].w()));
+}
+
+unsafe fn set_stage(info: *mut u16, at: &str) {
+    if !readable(info as usize, 0x40) {
+        return;
+    }
+    let (had, asked) = (*info, STAGE.load(Relaxed));
+    let raw = hex_at(info as usize, 0x40);
+    if asked != NO_STAGE {
+        *info = asked as u16;
+    }
+    emit(format!("{{\"t\":\"stage\",\"at\":\"{at}\",\"had\":{had},\"set\":{},\"raw\":\"{raw}\"}}", *info));
+}
+
+// ---------- Pokémon Trainer ----------
+
+/// The Trainer only changes when a Pokémon is knocked out (its down special is stopped below), and the next one in
+/// turn would come out. The one before the next is the one that was out, so each Pokémon stays itself.
+#[skyline::hook(offset = NEXT_POKEMON, inline)]
+unsafe fn on_next_pokemon(ctx: &mut InlineCtx) {
+    let next = ctx.registers[8].x();
+    if next < 3 {
+        ctx.registers[8].set_x((next + 2) % 3);
+    }
+    log(format!("next pokemon {next} -> {}", ctx.registers[8].x()));
+}
+
+// ---------- who hit whom ----------
+
+/// The entry of the fighter behind a battle object: itself, or whoever owns the projectile or used the item. -1 for nobody.
+unsafe fn entry_behind(object: u32) -> i32 {
+    let mut id = object;
+    for _ in 0..4 {
+        if id == 0x50000000 { // no object. 0 is a real one: the first fighter
+            return -1;
+        }
+        let boma = app::sv_battle_object::module_accessor(id);
+        if boma.is_null() {
+            return -1;
+        }
+        if app::sv_battle_object::category(id) == *smash::lib::lua_const::BATTLE_OBJECT_CATEGORY_FIGHTER {
+            return WorkModule::get_int(boma, *smash::lib::lua_const::FIGHTER_INSTANCE_WORK_ID_INT_ENTRY_ID);
+        }
+        let owner = TeamModule::team_owner_id(boma) as u32;
+        if owner == id {
+            return -1;
+        }
+        id = owner;
+    }
+    -1
+}
+
+#[skyline::hook(offset = HIT_LANDED)]
+unsafe fn on_hit(manager: u64, attacker: u32, receiver: u32, kind: u64, a4: u64, a5: u64) -> u64 {
+    if app::sv_battle_object::category(receiver) == *smash::lib::lua_const::BATTLE_OBJECT_CATEGORY_FIGHTER {
+        let victim = entry_behind(receiver);
+        let by = entry_behind(attacker);
+        let item = app::sv_battle_object::category(attacker) == *smash::lib::lua_const::BATTLE_OBJECT_CATEGORY_ITEM;
+        if (0..8).contains(&victim) {
+            if let Ok(mut hits) = HITS.try_lock() {
+                hits[victim as usize] = (by, item, FRAME.load(Relaxed));
+            }
+        }
+    }
+    call_original!(manager, attacker, receiver, kind, a4, a5)
+}
+
 // ---------- battle setup, dumped for discovery ----------
 
 fn hex_at(addr: usize, len: usize) -> String {
@@ -524,6 +648,37 @@ unsafe fn manager() -> *mut app::FighterManager {
     *(slot as *mut *mut app::FighterManager)
 }
 
+unsafe fn item_manager() -> *mut app::ItemManager {
+    let slot = ITEM_MANAGER.load(Relaxed);
+    if slot == 0 {
+        return std::ptr::null_mut();
+    }
+    *(slot as *mut *mut app::ItemManager)
+}
+
+/// Reports each item kind the first time one is out, so the runner can tell that only listed items appeared. Fighters' own
+/// items (bombs, turnips, ...) count too.
+unsafe fn note_items() {
+    let mgr = item_manager();
+    if mgr.is_null() {
+        return;
+    }
+    for i in 0..ItemManager::get_num_of_active_item_all(mgr) {
+        let item = ItemManager::get_active_item(mgr, i) as *mut app::Item;
+        if item.is_null() {
+            continue;
+        }
+        let boma = app::sv_battle_object::module_accessor(Item::get_battle_object_id(item) as u32);
+        if boma.is_null() {
+            continue;
+        }
+        let kind = app::utility::get_kind(&mut *boma);
+        if (0..512).contains(&kind) && ITEMS_SEEN[kind as usize / 64].fetch_or(1 << (kind % 64), Relaxed) >> (kind % 64) & 1 == 0 {
+            emit(format!("{{\"t\":\"item\",\"kind\":{kind},\"n\":{}}}", FRAME.load(Relaxed)));
+        }
+    }
+}
+
 unsafe fn sample() {
     let mgr = manager();
     if mgr.is_null() {
@@ -550,9 +705,6 @@ unsafe fn sample() {
             continue;
         }
         let stocks = FighterInformation::stock_count(info) as i64;
-        let dead = FighterInformation::dead_count(info, 0) as i64;
-        let sds = FighterInformation::suicide_count(info, 0) as i64;
-        let beat = FighterInformation::total_beat_count(info, 0) as i64;
         let color = FighterInformation::fighter_color(info) as i64;
         let cpu = FighterInformation::is_operation_cpu(info);
         let id = app::Fighter::get_id_from_entry_id(entry);
@@ -562,6 +714,7 @@ unsafe fn sample() {
             if !boma.is_null() {
                 kind = app::utility::get_kind(&mut *boma);
                 team = TeamModule::team_no(boma) as i64;
+                TRAINER[entry as usize].store((0x24..=0x26).contains(&kind), Relaxed);
                 if SWAPPERS.contains(&kind) && StatusModule::status_kind(boma) == *smash::lib::lua_const::FIGHTER_STATUS_KIND_SPECIAL_LW {
                     use smash::lib::lua_const::*;
                     let air = StatusModule::situation_kind(boma) == *SITUATION_KIND_AIR;
@@ -570,13 +723,27 @@ unsafe fn sample() {
                         log(format!("stopped a swap by kind {kind}"));
                     }
                 }
+                let ratio = f32::from_bits(KNOCKBACK[entry as usize].load(Relaxed));
+                if ratio > 0.0 {
+                    DamageModule::set_reaction_mul_4th(boma, ratio);
+                }
                 if kind != NANA {
                     damage = DamageModule::damage(boma, 0);
                 }
             }
         }
-        players.push(format!("[{entry},{kind},{color},{stocks},{damage:.1},{dead},{sds},{beat},{},{team}]", cpu as u8));
+        // The Trainer has a count for each Pokémon; everyone else has one.
+        let slots = if TRAINER[entry as usize].load(Relaxed) { 3 } else { 1 };
+        let dead: i64 = (0..slots).map(|i| FighterInformation::dead_count(info, i) as i64).sum();
+        let sds: i64 = (0..slots).map(|i| FighterInformation::suicide_count(info, i) as i64).sum();
+        let beat: i64 = (0..slots).map(|i| FighterInformation::total_beat_count(info, i) as i64).sum();
+        // Who hit it last, while that hit is fresh enough to be what the damage came from: entry, item (0 or 1), or -1.
+        let (by, item, at) = HITS.try_lock().map(|h| h[entry as usize]).unwrap_or((-1, false, 0));
+        let fresh = at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES;
+        let (by, item) = if fresh { (by, item as u8) } else { (-1, 0) };
+        players.push(format!("[{entry},{kind},{color},{stocks},{damage:.1},{dead},{sds},{beat},{},{team},{by},{item}]", cpu as u8));
     }
+    note_items();
     let stage = app::stage::get_stage_id();
     let body = format!("\"p\":[{}],\"stage\":{},\"go\":{}", players.join(","), stage, go);
     let mut last = LAST.lock().unwrap();
@@ -615,11 +782,17 @@ pub fn main() {
         skyline::nn::ro::LookupSymbol(&mut slot, "_ZN3lib9SingletonIN3app14FighterManagerEE9instance_E\0".as_ptr());
     }
     MANAGER.store(slot, Relaxed);
+    let mut items = 0usize;
+    unsafe {
+        skyline::nn::ro::LookupSymbol(&mut items, "_ZN3lib9SingletonIN3app11ItemManagerEE9instance_E\0".as_ptr());
+    }
+    ITEM_MANAGER.store(items, Relaxed);
     let ok = version == GAME_VERSION;
     OFFSETS_OK.store(ok, Relaxed);
     emit(format!("{{\"t\":\"boot\",\"version\":{},\"text\":\"{:#x}\",\"manager\":\"{slot:#x}\",\"hooks\":{ok}}}", quote(&version), text_base()));
     if ok {
-        skyline::install_hooks!(on_scene_change, on_controller_update, on_set_random, on_copy_record, on_css_ready_check, on_load_melee_scene);
+        skyline::install_hooks!(on_scene_change, on_controller_update, on_set_random, on_copy_record, on_css_ready_check, on_load_melee_scene,
+                                on_stage_preload, on_stage_info, on_stage_init, on_next_pokemon, on_hit);
     } else {
         log(format!("game {version} is not {GAME_VERSION}: no hooks"));
     }

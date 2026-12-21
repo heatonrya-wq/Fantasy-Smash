@@ -39,6 +39,8 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `ultimate_adapter.py` | Ultimate 13.0.5 in Eden nightly 8aeb5cdd3d with our Skyline plugin (`ultimate/plugin`). See docs/multi-game-plan.md, G.5 |
 | `ultimate_setup.py` | Ultimate's match setup: four CPU cards at character select, team battle, forced fighters, read-back check |
 | `ultimate_link.py`, `ultimate_trace.py`, `ultimate_eden.py` | The plugin's file link (`sdmc/fantasy/cmd.txt` in, `out.jsonl` out), its frame lines as trace samples, and the Eden copy's install and settings |
+| `ultimate_rules.py` | Writes each match's stocks, time, item list and item frequency into the runner's Ultimate save before Eden starts |
+| `ultimate_pc.py` | Gets another PC ready: copies the player's own keys, firmware and save from an Eden there, and moves the ten league Miis in one file |
 | `ultimate/plugin/build.sh` | Builds the plugin in Docker (cargo-skyline); first-time setup is in its header |
 | `ultimate_catalog.py`, `export_ultimate_catalog.py` | Ultimate's league catalog and the website copy of it |
 | `test_ultimate.py`, `test_ultimate_catalog.py` | Ultimate tests that need no emulator |
@@ -103,6 +105,12 @@ The runner's save has all ten (made December 21, 2026, Guest Miis, voice off). T
 | DoomSlayer | Gunner | Doom Slayer Helmet | Doom Slayer Armor | 1 2 3 2 |
 
 The save is personal game data: it stays in the runner's Eden copy and is not part of the project or the installer. Another runner PC needs these ten made in its own save (or a copy of this save).
+
+Another PC whose save doesn't have them can take the ten from this one. `save-miis` writes only those ten records, nothing else of the save, and `load-miis` keeps them beside that PC's Eden. The save itself is not changed. Keep the file out of Git, like every save file.
+
+    python tools/runner/ultimate_pc.py status
+    python tools/runner/ultimate_pc.py save-miis league.miis.zip
+    python tools/runner/ultimate_pc.py load-miis league.miis.zip
 
 ## Watching replays
 

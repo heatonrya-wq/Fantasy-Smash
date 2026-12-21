@@ -13,8 +13,8 @@ IDs:
   each one; Pyra is EFLAME and Mythra ELIGHT.
 - A named Mii build has no kind of its own, so it has a stable made-up ID from 1000 up. MII_BUILDS gives every Mii
   (the originals too) its class kind, its specials and its costume, which is what the runner sets up.
-- Stages have no published numeric ID list, so a stage's ID is its place in STAGES, in the order of SmashWiki's list of
-  Ultimate stages (version 13.0). The runner picks stages by name. Never renumber: add new entries at the end.
+- A stage's ID is its place in STAGES, in the order of SmashWiki's list of Ultimate stages (version 13.0). STAGE_IDS has
+  the game's own number for each. Never renumber: add new entries at the end.
 - An item's ID is Ultimate's ITEM_KIND number (same lua_const.rs). ITEMS are the items in the VS item switch, without
   containers (capsules, crates, barrels, rolling crates and party balls), so nothing off the list can come out of one.
 """
@@ -94,6 +94,18 @@ STAGES = tuple(enumerate((
     'Spring Stadium', 'Minecraft World', 'Northern Cave', 'Cloud Sea of Alrest', 'Mishima Dojo', 'Hollow Bastion',
 )))
 
+# The game's own number for each stage, in STAGES order: smash's StageID (skyline-smash, src/lua_const.rs), the normal form.
+# (Battlefield and Omega forms have their own numbers.) The plugin's `stage` takes these, and battles report them.
+STAGE_IDS = (
+    0x0, 0x15B, 0x2, 0x3, 0x5, 0x8, 0xB, 0xE, 0x11, 0x14, 0x17, 0x1A, 0x1D, 0x20, 0x23, 0x26, 0x29, 0x3E, 0x2F, 0x2C,
+    0x32, 0x35, 0x38, 0x3B, 0x44, 0x41, 0x50, 0x47, 0x4D, 0x4A, 0x53, 0x86, 0x7D, 0x68, 0x5C, 0x7A, 0x80, 0x56, 0x6E,
+    0x59, 0x6B, 0x89, 0x65, 0x83, 0x5F, 0x74, 0x77, 0x62, 0x71, 0x8C, 0x8F, 0x92, 0x95, 0x98, 0x9B, 0x9E, 0xA1, 0xA4,
+    0xA7, 0xAA, 0xAD, 0xDA, 0xB0, 0xB3, 0xE0, 0xD7, 0xB6, 0xB9, 0xBC, 0xDD, 0xC8, 0xCB, 0xCE, 0xD1, 0xE3, 0xE6, 0xE9,
+    0xEC, 0xEF, 0xF2, 0xF5, 0x116, 0xF8, 0xFB, 0xFE, 0x101, 0x104, 0xBF, 0xC5, 0x119, 0x107, 0x10A, 0x10D, 0x110,
+    0xD4, 0x113, 0x11F, 0x11C, 0x122, 0x125, 0x131, 0x12E, 0x128, 0x12B, 0x148, 0x14C, 0x14F, 0x152, 0x155, 0x158,
+    0x15C, 0x15F, 0x163, 0x166, 0x169,
+)
+
 # Item kind -> name, for the items in the VS item switch (no containers).
 ITEMS = {
     0: 'Assist Trophy', 6: 'Poké Ball', 7: 'Master Ball', 8: 'Sandbag', 10: 'Maxim Tomato', 11: 'Heart Container',
@@ -111,8 +123,20 @@ ITEMS = {
     112: 'Cucco', 114: 'Special Flag', 116: 'Bomber',
 }
 
+# The item switch's own order: SWITCH[bit] is the item kind that bit turns on, None for containers (crates, barrels, capsules
+# and party balls). Read on December 21, 2026 by writing seven bit patterns into saved rulesets and reading the game's Items
+# screen. Five kinds have a switch but aren't league items, so they stay off: Healing Sprout (16), Hocotate Bomb (79),
+# Beastball (92), Blast Box (103) and Fake Smash Ball (115). Kind 17, Team Healer here, is called Healing Field in the game.
+SWITCH = (
+    104, 0, 6, 7, 105, 110, None, 103, 116, 115, 8, 12, 10, 11, 13, 16, 17, 22, 21, 26, 24, 20, 97, 23, 25, 108, 50,
+    55, 58, 60, 52, 54, 51, 39, 63, 64, 31, 29, 27, 33, 37, 35, 47, 41, 43, 66, 75, 68, 76, 85, 78, 79, 69, 71, 74,
+    73, 70, 72, 67, 93, 89, 86, 80, 88, 87, 91, 95, 100, 96, 98, 101, 114, 90, 18, 62, 65, 77, 94, 112, 81, 83, 92,
+)
+
 # In every league match unless the home fans vote it off, and never owned by a team.
 ALWAYS_ON = ('smash-ball',)
 
+assert len(STAGE_IDS) == len(set(STAGE_IDS)) == len(STAGES)
 assert len(POOL) == 96, len(POOL)
+assert len(SWITCH) == len(set(SWITCH)) == 82 and set(ITEMS) <= set(SWITCH)
 assert set(MII_BUILDS) <= set(FIGHTERS)

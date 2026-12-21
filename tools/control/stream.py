@@ -39,6 +39,7 @@ GAME_PROGRAM = 'Slippi_Dolphin_worker2.exe'  # league.py and play.py play with w
 GAME = f'Fantasy Smash:none:{GAME_PROGRAM}'  # OBS matches on the program alone, because of EXACT_PROGRAM
 CAPTURE = {'melee': GAME, 'ssb64': 'Fantasy Smash:none:EmuHawk.exe', 'smash-remix': 'Fantasy Smash:none:EmuHawk.exe',
            'brawl': 'Fantasy Smash:none:Dolphin.exe', 'smash4': 'Fantasy Smash:none:Cemu.exe', 'ultimate': 'Fantasy Smash:none:eden.exe'}
+WIDE = {'smash4', 'ultimate'}  # games with a 16:9 picture (games.py, wide); the others are 4:3
 EXACT_PROGRAM = 2
 FASTEST = 3  # how often OBS tries to attach to the game
 AWAY = -5000.0  # outside the picture, where the game waits until its match is on
@@ -149,9 +150,11 @@ def page_url(web, path):
 def scene(web, clips=False, width=1920, game='melee'):
     """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone.
 
-    Without a site there is only the game. Clips of the match play over the game's empty space, cut down to the game itself. width is that of the finished video.
+    A wide game takes the top 16:9 part of that space, and the page puts the teams under it. Without a site there is only the game. Clips of the match play over the game's empty space, cut down to the game itself. width is that of the finished video.
     """
     target = CAPTURE[game]
+    wide = game in WIDE
+    spots = {'Game': (1440.0, 810.0) if web and wide else (1920.0, 1080.0) if wide else (1440.0, 1080.0), 'Clip': (1440.0, 1080.0)}
     pages = {'scoreboard': page_url(web, '/live?tv'), 'popups': page_url(web, '/live/overlay')} if web else {}
 
     def page(url):
@@ -168,7 +171,7 @@ def scene(web, clips=False, width=1920, game='melee'):
     if music:  # the guard fades it in and out, and goes on to the next track
         sources.append({**source('Music', 'ffmpeg_source', {'is_local_file': True, 'local_file': music[0], 'looping': len(music) == 1, 'restart_on_activate': False, 'close_when_inactive': False}), 'volume': 0.0, 'mixers': 255})
     items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': AWAY if s['name'] in ('Game', 'Clip') else 0.0, 'y': 0.0}, 'crop_right': width // 4 if s['name'] == 'Clip' else 0, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
-              'bounds_type': 2, 'bounds_align': 0, 'bounds': {'x': 1440.0 if s['name'] in ('Game', 'Clip') else 1920.0, 'y': 1080.0}} for n, s in enumerate(sources, 1)]
+              'bounds_type': 2, 'bounds_align': 0, 'bounds': dict(zip('xy', spots.get(s['name'], (1920.0, 1080.0))))} for n, s in enumerate(sources, 1)]
     sources.append({'name': 'Match', 'id': 'scene', 'versioned_id': 'scene', 'settings': {'id_counter': len(items), 'custom_size': False, 'items': items}, 'enabled': True, 'mixers': 0, 'filters': []})
     script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': target, 'music': [{'path': path} for path in music], 'music_volume': MUSIC_VOLUME, 'clips': clip_folder().as_posix() if clips else '', **pages}}
     return {'name': NAME, 'current_scene': 'Match', 'current_program_scene': 'Match', 'scene_order': [{'name': 'Match'}], 'sources': sources, 'groups': [], 'transitions': [],
@@ -199,7 +202,7 @@ def prepare(web, key, clips=False, game='melee'):
     (config / 'user.ini').write_text(f'{shared}ConfirmOnExit=false\n[Basic]\nProfile={NAME}\nProfileDir={NAME}\nSceneCollection={NAME}\nSceneCollectionFile={NAME}\nConfigOnNewProfile=false\n'
                                      '[BasicWindow]\nSysTrayEnabled=true\nSysTrayWhenStarted=true\nPreviewEnabled=false\nWarnBeforeStartingStream=false\nWarnBeforeStoppingStream=false\n')
     card = graphics_card_encodes()
-    full = 1920 if web else 1440  # the game alone is 4:3
+    full = 1920 if web or game in WIDE else 1440  # most games alone are 4:3
     width, height, rate, encoder = (full, 1080, 6000, 'nvenc') if card else (full * 2 // 3, 720, 4000, 'x264')
     (profile / 'basic.ini').write_text(
         f'[General]\nName={NAME}\n[Output]\nMode=Simple\nDynamicBitrate=true\nReconnect=true\nRetryDelay=2\nMaxRetries=60\n'

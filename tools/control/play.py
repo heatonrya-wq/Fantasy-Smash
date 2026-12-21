@@ -48,7 +48,7 @@ def main():
         def near():
             video.attach()
             video.record(f'{" + ".join(fighters[:2])} vs {" + ".join(fighters[2:])}')
-        cues = Cues(on_show, near, watch['fullscreen'])
+        cues = Cues(on_show, near, watch['fullscreen'], game.wide)
     image = watch.get('image') or os.environ.get('FS_LOCAL_DISC')
     image = Path(image) if image else next(ROOT.glob('*v1.02).iso'))
     adapter = game.adapter(image, worker=2, window=True, fullscreen=watch['fullscreen'], frame=cues)

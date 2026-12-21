@@ -1,7 +1,7 @@
 """Sets up an Ultimate battle through the plugin (ultimate/plugin): four CPUs, their fighters, levels and teams.
 
 The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5):
-- From the title, A goes Smash, the rules (the save's last ruleset), stage select and character select.
+- From the title, A goes Smash, the rules (the save's last ruleset, which ultimate_rules.py writes), stage select and character select.
 - The character select's player cards are long-lived objects (CharaSelect+0x250: eight {vtable, card} pairs). Each card
   keeps its player from +0x1f0: port, 3, kind (0 human, 1 CPU, 3 none), 0 or 1, the chosen and the decided ui_chara
   hashes (+0x200, +0x208), costume (+0x210) and CPU level (+0x211). The character select builds its cards from them each
@@ -12,6 +12,8 @@ The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5)
 - A Mii fighter is one saved in the save (save_data/mii/mii_<n>.bin). A card keeps a copy of its record at +0x228
   (ID, name, Mii, ...); without one the battle never finishes loading. The runner reads the record from the save
   file and the plugin copies it into the forced record (+0x38, the card's +0x228).
+- Stage: the menus pick Random, and the plugin (`stage`) swaps in the stage asked for as the game loads it.
+- Handicap: Ultimate's own only gives starting damage, so the league's steps scale knockback as Melee's do (`knockback`).
 - Team battle: the banner at the top toggles it; the default teams are red for P1 and P2, blue for P3 and P4, which is
   the runner's order (fighter i is on team i // 2).
 """
@@ -25,6 +27,7 @@ import ultimate_catalog as catalog
 import ultimate_eden
 import ultimate_link as ul
 from adapter import GameFailed
+from match_codes import knockback_ratios
 
 RANDOM = 'ui_chara_random'
 NO_FIGHTER = 0xC1FFFF0000000000
@@ -72,17 +75,30 @@ def chara_hash(kind):
     return hash40('ui_chara_' + UI_CHARA[kind])
 
 
+def mii_folder(eden=ultimate_eden.EDEN):
+    """League Miis brought from another PC (ultimate_pc.load_miis), one record a file."""
+    return Path(eden).parent / 'miis'
+
+
+def mii_name(record):
+    return record[8:0x1E].decode('utf-16-le', 'replace').split('\0')[0]
+
+
 def mii_records(eden=ultimate_eden.EDEN):
-    """(name, class kind) -> record bytes, for every Mii fighter in the runner's saves."""
+    """(name, class kind) -> record bytes, for every Mii fighter in the runner's saves, else brought from another PC."""
     classes = {hash40('ui_chara_' + UI_CHARA[kind]): kind for kind in (catalog.MII_BRAWLER, catalog.MII_SWORDFIGHTER, catalog.MII_GUNNER)}
     records = {}
+    for fighter_id, build in catalog.MII_BUILDS.items():
+        path = mii_folder(eden) / f'{fighter_id}.mii'
+        if path.is_file():
+            records[(build['name'], build['kind'])] = path.read_bytes()
     for path in Path(ultimate_eden.user(eden), 'nand', 'user', 'save').glob(f'*/*/{ultimate_eden.TITLE}/save_data/mii/mii_*.bin'):
         data = path.read_bytes()
         if len(data) < MII_RECORD + MII_LEN + 8:
             continue
         record = data[MII_RECORD:MII_RECORD + MII_LEN]
         kind = classes.get(u64(data, MII_RECORD + MII_LEN) & ~KEY_MASK)
-        name = record[8:0x1E].decode('utf-16-le', 'replace').split('\0')[0]
+        name = mii_name(record)
         if kind is not None and name:
             records[(name, kind)] = record
     return records
@@ -94,7 +110,7 @@ def mii_record(fighter_id, records):
     record = records.get((build['name'], build['kind']))
     if record is None:
         raise GameFailed(f"The Ultimate save has no {UI_CHARA[build['kind']]} Mii fighter named {build['name']} "
-                         f"for {catalog.FIGHTERS[fighter_id]} (tools/runner/README.md, Ultimate Mii fighters)")
+                         f"for {catalog.FIGHTERS[fighter_id]} (tools/runner/README.md, Ultimate Mii fighters; ultimate_pc.py brings them from another PC)")
     return record
 
 
@@ -157,6 +173,20 @@ def check_levels(link, levels):
         got = (link.peek(card + 0x211, 1) or b'\0')[0]
         if got != level:
             raise GameFailed(f'P{port + 1} CPU level is {got}, asked {level}')
+
+
+def knockback_taken(fighters):
+    """What each fighter's knockback taken is multiplied by for its handicap and its opponents', on Melee's handicap table
+    with 5 as neutral. It is all put on the fighter being hit, so projectiles and items count too. Opponents with different
+    handicaps count as their average."""
+    neutral = knockback_ratios(5)
+    dealt = [knockback_ratios(f.get('handicap', 5))[0] / neutral[0] for f in fighters]
+    taken = [knockback_ratios(f.get('handicap', 5))[1] / neutral[1] for f in fighters]
+    ratios = []
+    for i, fighter in enumerate(fighters):
+        against = [dealt[j] for j, other in enumerate(fighters) if other['team'] != fighter['team']]
+        ratios.append(taken[i] * (sum(against) / len(against) if against else 1))
+    return ratios
 
 
 def card_teams(link):
@@ -253,6 +283,10 @@ def start(link, settings, alive, seconds):
             card = [key, miis[fighter['character']].hex()]
         link.send('force', port + 1, key, fighter.get('costume', 0), *card)
         link.send('level', port + 1, fighter['level'])
+    for ratio, port in zip(knockback_taken(settings['fighters']), order):
+        link.send('knockback', port + 1, f'{ratio:.4f}')
+    if settings.get('stage') is not None:
+        link.send('stage', catalog.STAGE_IDS[settings['stage']])
     for attempt in range(3):
         write_cards(link, levels)
         back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
@@ -280,7 +314,8 @@ def read_start(link, alive, order, teams, seconds=30):
         for event in link.poll():
             if event.get('t') == 'f' and all(row[1] >= 0 for row in event['p']):
                 rows = {row[0]: row for row in event['p']}
-                return {'stage': event['stage'], 'order': order, 'stocks': max(row[3] for row in event['p']),
+                stage = catalog.STAGE_IDS.index(event['stage']) if event['stage'] in catalog.STAGE_IDS else -1
+                return {'stage': stage, 'order': order, 'stocks': max(row[3] for row in event['p']),
                         'fighters': [{'character': rows[entry][1], 'cpu': bool(rows[entry][8]), 'team': teams[entry]}
                                      for entry in order if entry in rows]}
         time.sleep(0.05)
@@ -296,8 +331,12 @@ def mismatches(start_record, settings):
             wrong.append(f"fighter {i + 1} team: asked {asked['team']}, got {got['team']}")
         if not got.get('cpu', True):
             wrong.append(f'fighter {i + 1} is not a CPU')
+    if 'stage' in read and settings.get('stage') is not None and read['stage'] != settings['stage']:
+        names = dict(catalog.STAGES)
+        wrong.append(f"stage: asked {names[settings['stage']]}, got {names.get(read['stage'], 'an unknown stage')}")
     if 'stocks' in read and settings.get('stocks') and read['stocks'] != settings['stocks']:
         wrong.append(f"stocks: asked {settings['stocks']}, the game's ruleset has {read['stocks']}")
+    wrong += read.get('rules') or []
     if len(read.get('fighters') or []) != len(settings['fighters']):
         wrong.append(f"{len(read.get('fighters') or [])} fighters in the battle, asked {len(settings['fighters'])}")
     return wrong

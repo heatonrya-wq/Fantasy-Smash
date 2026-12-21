@@ -30,7 +30,7 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
   const found = show ? show.set : playing ?? final ?? next;
   if (!found) return { state: 'none' as const };
 
-  const s = await one(db, `select s.*, w.week_number from sets s left join season_weeks w on w.id = s.week_id where s.id = $1`, [found.id]);
+  const s = await one(db, `select s.*, w.week_number, se.game_id from sets s join seasons se on se.id = s.season_id left join season_weeks w on w.id = s.week_id where s.id = $1`, [found.id]);
   const games = await many(db, `select g.game_number number, st.name stage, (g.winner_team_id = $2) home_won from match_games g join stages st on st.id = g.stage_id
     where g.set_id = $1 order by g.game_number`, [s.id, s.home_team_id]);
   // The stage stays secret until the game is on.
@@ -54,7 +54,7 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
     onNow: playing?.id === s.id || !!testSeason && !!current, // a runner has it, so it is being played or about to start
     state: show ? STATE[show.screen] : final ? 'final' as const : current ? 'playing' as const : next || !games.length ? 'next' as const : 'between' as const,
     show: show && await details(db, show),
-    set: { id: s.id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, scheduledAt: s.scheduled_at },
+    set: { id: s.id, gameId: s.game_id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, scheduledAt: s.scheduled_at },
     home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
     game: { number: s.status === 'complete' ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
     games: games.map(g => ({ number: g.number, stage: g.stage, winner: g.home_won ? 'home' : 'away' })),

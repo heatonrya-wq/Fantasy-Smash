@@ -64,6 +64,7 @@ class Game:
     stocks: range = range(1, 100)
     pinned: str = None  # the one accepted image fingerprint, if any
     ready: bool = True  # False until its adapter is built: shown, but can't be played
+    wide: bool = False  # a 16:9 picture; the others are 4:3
     pool: tuple = None  # the IDs that are fighters, when some IDs in characters are not
 
     @property
@@ -175,15 +176,15 @@ SMASH4 = Game('smash4', 'Super Smash Bros. for Wii U', 'the Super Smash Bros. fo
               {stage: name for stage, (name, _, _) in sm4sh_catalog.STAGES.items()},
               {item: name for item, (name, _, _) in sm4sh_catalog.ITEMS.items()}, ('off', 'low', 'medium', 'high'),
               range(1, 10), range(1, 100), pinned='89698503fd84177e7f2ca08c0f229ccf7591794ed571f13623b90a7c50d87b08',
-              pool=sm4sh_catalog.POOL)
+              wide=True, pool=sm4sh_catalog.POOL)
 
 # Ultimate 13.0.5's own IDs (ultimate_catalog.py): FIGHTER_KIND for fighters, made-up IDs from 1001 for named Mii builds.
 # The image is the base game NSP; Eden finds the 13.0.5 update and the DLC beside it. Its fingerprint isn't pinned: the plugin
 # refuses any game version but 13.0.5 and the adapter checks what it reads.
 ULTIMATE = Game('ultimate', 'Super Smash Bros. Ultimate', 'the Super Smash Bros. Ultimate base game NSP', ('.nsp', '.xci'),
                 dict(ultimate_catalog.FIGHTERS), dict(ultimate_catalog.STAGES),
-                {kind: name for kind, name in ultimate_catalog.ITEMS.items()}, ('off', 'very_low', 'low', 'medium', 'high', 'very_high'),
-                range(1, 10), range(1, 100), pool=ultimate_catalog.POOL)
+                {kind: name for kind, name in ultimate_catalog.ITEMS.items()}, ('off', 'low', 'medium', 'high'),
+                range(1, 10), range(1, 100), wide=True, pool=ultimate_catalog.POOL)
 
 FAKE = Game('fake', 'Test game', 'a test image', ('.fake',), ['Red One', 'Red Two', 'Blue One', 'Blue Two', 'Spare'], {1: 'Test Stage'},
             {1: 'Test Item'}, ('off', 'low'), range(1, 10), range(1, 10))
