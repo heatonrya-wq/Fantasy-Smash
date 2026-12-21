@@ -86,7 +86,7 @@ The installer includes Eden nightly 8aeb5cdd3d for Ultimate, unpacked from `.run
 
 On a new PC, choose Ultimate and its game file. The update and DLC are found when the game is in a `base` folder beside `update` and `dlc`. The app then says what is missing and asks for the folder of an Eden there that already plays your Ultimate. It copies the keys, the firmware and the Ultimate save, and leaves that folder as it is. If the save doesn't have the league Miis, run `ultimate_pc.py save-miis <file>.miis.zip` on the first PC and drop the file in the app's window.
 
-BUILD_RESULT
+The staged app built and passed its window and file check. A copy of it, with a fresh Eden filled by `ultimate_pc.py bring` and the Miis from a `save-miis` file, played a whole Ultimate match with no mismatches. The setup file itself is not built yet: Inno Setup 6.4.3 is no longer on this PC (it was in `%TEMP%`). Once it is back, run build.ps1 again with `-Stage D:\FantasyBuild-044`, which reuses the checked stage. Install and uninstall are unverified, as are the app's new folder and Mii prompts.
 
 ## Which app to open (December 20, 2026)
 
