@@ -143,8 +143,8 @@ class TraceWriter:
         self.tracker.add(frame, fighters)
         return {'done': False, 'lines': self.tracker.now(), 'events': self.tracker.events}
 
-    def end(self, frame, reason):
-        self._write({'kind': 'end', 'frame': frame, 'reason': reason})
+    def end(self, frame, reason, **extra):
+        self._write({'kind': 'end', 'frame': frame, 'reason': reason, **extra})
         self.file.close()
         return {'done': True, **self.tracker.finish(reason)}
 
@@ -165,6 +165,12 @@ def read(path):
     if end is None:
         raise ValueError('The trace ended before the match did')
     return start, tracker.finish(end['reason'])
+
+
+def end_record(path):
+    """The end record of a trace, with anything the adapter added to it, or None."""
+    ends = [r for r in map(json.loads, filter(str.strip, Path(path).read_text(encoding='utf8').splitlines())) if r.get('kind') == 'end']
+    return ends[-1] if ends else None
 
 
 def finished(folder):

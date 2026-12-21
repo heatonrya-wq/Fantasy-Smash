@@ -23,6 +23,8 @@ Ryan chose Remix doubles over original singles. Use each eligible fighter once, 
 
 Treat Remix as a separate build. Verify its roster IDs, CPU behavior, stage and item settings, results and trace accuracy independently before relying on the original game's runner. Keep records separate across builds. The existing G.1 doubles tests remain unchanged.
 
+**Ryan's decision, December 20, 2026: the 36-fighter pool.** The 30 main fighters plus Lucas, Dark Samus, Roy, Lanky Kong, Peppy and Slippy, as 18 pairs on the 12-week, 216-set schedule below. The other bonus entries stay out. The six added fighters' CPU balance against the main roster is still to be tested. The IDs are in `tools/runner/remix_catalog.py` (`LEAGUE_POOL`).
+
 ### Bonus eligibility for review
 
 [SmashWiki lists 16 bonus entries](https://www.ssbwiki.com/Smash_Remix), grouping Polygon Fighters together. Lucas and Dark Samus were main fighters until 2.0.0 moved them for debut-era reasons. That makes them the first candidates to test. Their current CPU balance is unverified.
