@@ -203,6 +203,7 @@ export const GUIDE: GuideSection[] = [
         ['Playoff matches', `Best of ${r.bestOfPlayoff} games`],
         ['If time runs out', 'The team with more stocks wins. If those are equal, the team with less damage wins'],
       ]} />
+      <Note title="Smash Remix seasons: teams of three"><p>A Smash Remix season has 39 fighters in 13 teams of three. Each game is still two against two: a team sends a different pair each game, first fighters A and B, then B and C, then C and A. A regular match always plays all three games, so every fighter plays two of them, and the team that wins more games wins the match. Playoff matches are best of {r.bestOfPlayoff} and carry on the same order (A and B, then B and C), stopping once a team has won. A fighter’s match points are the average of the games they played, plus the bonus if their team won.</p></Note>
       <h3>The schedule</h3>
       <p>The regular season is 12 weeks. Each team plays twice a week, on different days: 24 matches, 12 at home and 12 away. No team has a week off. That makes 156 matches. See the <Link href="/schedule">full schedule</Link>.</p>
       <h3>Conferences and divisions</h3>
