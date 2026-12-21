@@ -559,3 +559,17 @@ class Rehearsals(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PracticeTeams(unittest.TestCase):
+    def test_each_games_current_season_is_offered(self):
+        import connection
+        answers = {
+            '/v1/seasons': [{'id': 'm2', 'game_id': 'melee', 'name': 'Season 2', 'phase': 'drafting'},
+                            {'id': 'r1', 'game_id': 'smash-remix', 'name': 'Smash Remix Season 1', 'phase': 'drafting'},
+                            {'id': 'm1', 'game_id': 'melee', 'name': 'Season 1', 'phase': 'regular'}],
+            '/v1/seasons/m2/standings': [{'id': 'b', 'name': 'Bravo'}, {'id': 'a', 'name': 'Alpha'}],
+            '/v1/seasons/r1/standings': [{'id': 'w', 'name': 'Wolves'}],
+        }
+        with mock.patch.object(connection, 'get', lambda link, path: answers[path]):
+            self.assertEqual([t['name'] for t in connection.teams({})], ['Alpha (Season 2)', 'Bravo (Season 2)', 'Wolves (Smash Remix Season 1)'])

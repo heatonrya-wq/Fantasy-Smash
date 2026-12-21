@@ -53,8 +53,15 @@ def show_on(link):
 
 
 def teams(link):
-    """The teams in the season the site is showing, for choosing a practice match."""
-    season = next((s for s in get(link, '/v1/seasons') if s['phase'] not in ('setup', 'complete')), None)
-    if not season:
-        return []
-    return sorted(({'id': team['id'], 'name': team['name']} for team in get(link, f'/v1/seasons/{season["id"]}/standings')), key=lambda team: team['name'])
+    """The teams of each game's current season, for choosing a practice match. With more than one game on (Melee and
+    Smash Remix), each name says its season, and a practice match pairs two teams of the same season."""
+    seasons, games = [], set()
+    for season in get(link, '/v1/seasons'):  # newest first
+        if season['phase'] not in ('setup', 'complete') and season.get('game_id', 'melee') not in games:
+            games.add(season.get('game_id', 'melee'))
+            seasons.append(season)
+    chosen = []
+    for season in seasons:
+        named = sorted(get(link, f'/v1/seasons/{season["id"]}/standings'), key=lambda team: team['name'])
+        chosen += [{'id': team['id'], 'name': f"{team['name']} ({season['name']})" if len(seasons) > 1 else team['name']} for team in named]
+    return chosen
