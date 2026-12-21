@@ -40,11 +40,29 @@ class Pads:
 
 
 class Items(unittest.TestCase):
-    def script(self, items, frequency='low'):
-        setup = sm4sh_setup.Setup(None, Pads(), lambda: True)
+    def script(self, items, frequency='low', missed=()):
+        pads, model = Pads(), self
+        press, presses = pads.press, []
+
+        def flaky(slot, *buttons, **options):  # the menu misses these A presses, counted from 0
+            presses.extend(b for b in buttons if b == 'A')
+            if 'A' not in buttons or len(presses) - 1 not in missed:
+                press(slot, *buttons, **options)
+        pads.press = flaky
+
+        class Menu:
+            def u32(self, address):
+                assert address == sm4sh_setup.ITEMS_OFF
+                return 71 - len(model.walk(pads.pressed)[0])
+        setup = sm4sh_setup.Setup(Menu(), pads, lambda: True)
         sm4sh_setup.GAP = 0
         setup.set_items({'items': items, 'item_frequency': frequency})
-        return setup.pads.pressed
+        return pads.pressed
+
+    def test_missed_presses_are_repeated(self):
+        on, tab, _ = self.walk(self.script([102, 48, 112], missed={0, 2, 3}))
+        self.assertEqual(on, {catalog.ITEM_CELLS[i] for i in (102, 48, 112)})
+        self.assertEqual(tab, 1)
 
     def walk(self, pressed):
         """Plays the presses on a model of the grid: rows of ten cells plus the scroll bar, which LEFT and RIGHT wrap."""

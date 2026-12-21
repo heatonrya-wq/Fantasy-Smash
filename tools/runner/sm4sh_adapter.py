@@ -31,6 +31,8 @@ FPS = 60
 PLAYERS = 4
 BOOT_SECONDS = 180
 START_SECONDS = 120
+LOAD_SECONDS = 45
+STARTS = 3  # setup goes through the game's menus, so a failed start closes the game and tries again
 STALL_SECONDS = 60
 SAMPLE_SECONDS = 1 / 30
 ENTRY_MARK, ENTRY_MARK_AT = 0x02D3D0F0, 0x14
@@ -89,10 +91,6 @@ def to_sample(rows, before):
     return fighters
 
 
-class WrongItems(GameFailed):
-    pass
-
-
 class Sm4shAdapter(GameAdapter):
     game_id = 'smash4'
 
@@ -129,7 +127,7 @@ class Sm4shAdapter(GameAdapter):
         configure(self.window, self.fullscreen)
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error = [], False, None
-        for attempt in range(2):
+        for attempt in range(STARTS):
             self.pads = cemu_pad.PadServer()
             self.process = BackgroundProcess([CEMU / 'Cemu.exe', '-g', self.image], window=self.window, folder=CEMU)
             if self.frame:  # out of sight while it boots; placed when the battle starts
@@ -138,9 +136,11 @@ class Sm4shAdapter(GameAdapter):
                 read = self._start(settings)
                 break
             except Exception as error:
+                closed = not self._alive()  # someone closed the window: leave it closed
                 self.close()
-                if attempt or not isinstance(error, WrongItems):
+                if closed or attempt == STARTS - 1 or not isinstance(error, GameFailed):
                     raise
+                print(f'Starting Smash 4 again: {error}', flush=True)
         if self.frame:
             self.frame.near()
             self.frame.show()
@@ -178,10 +178,12 @@ class Sm4shAdapter(GameAdapter):
         slots = setup.battle_slots()
         setup.choose_stage(settings['stage'])
         self.entries = setup.wait(START_SECONDS, 'the battle', lambda: self._entries(settings['stocks']), every=0.5)
+        # Now and then the loading screen never ends (seen once on Onett; the same match loaded twice after that).
+        setup.wait(LOAD_SECONDS, 'the fight: it stayed on the loading screen', lambda: self.memory.u32(sm4sh_setup.BATTLE_CLOCK))
         read = setup.read_battle()
         wrong = sm4sh_setup.wrong_items(read, settings)
         if wrong:  # a button press the menu missed: All Off missed once left every other item on
-            raise WrongItems('Smash 4 started with the wrong items: ' + '; '.join(wrong))
+            raise GameFailed('Smash 4 started with the wrong items: ' + '; '.join(wrong))
         read.update({'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
                      'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team']} for s in slots]})
         return read

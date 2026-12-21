@@ -41,7 +41,10 @@ TEAM_BUTTON = (290, 52)
 RULES_BUTTON = (630, 52)
 FREQUENCY_TABS = {'off': 0, 'very_low': 1, 'low': 1, 'medium': 2, 'high': 3, 'very_high': 3}  # None, Low, Med, High
 DEFAULT_STOCKS = 3  # what the Rules screen's Default gives a stock battle
-PRESS, GAP = 0.07, 0.45
+PRESS, GAP = 0.1, 0.45
+ITEMS_OFF = 0x10E158C8  # how many of the Item Switch's cells are off, while that menu is open
+ITEM_CELLS_ALL = 71  # 70 items and containers
+BATTLE_CLOCK = 0x1042164C  # frames since the battle began, 60 a second; 0 until then
 
 ntdll = ctypes.WinDLL('ntdll')
 
@@ -258,6 +261,19 @@ class Setup:
         self.key('B')
         time.sleep(2)
 
+    def switch(self, off):
+        """Press A until this many cells are off. The menu sometimes misses a press."""
+        for _ in range(4):
+            if self.m.u32(ITEMS_OFF) == off:
+                return
+            before = self.m.u32(ITEMS_OFF)
+            self.key('A')
+            until = time.monotonic() + 0.6
+            while self.m.u32(ITEMS_OFF) == before and time.monotonic() < until:
+                time.sleep(0.05)
+        if self.m.u32(ITEMS_OFF) != off:
+            raise GameFailed(f'The item menu has {self.m.u32(ITEMS_OFF)} items off, not {off}')
+
     def set_items(self, settings):
         """All Off, then each listed item on, then the frequency. The grid's rows wrap: ten items, then the scroll bar."""
         items = sorted(set(settings.get('items') or []), key=item_cell)
@@ -265,9 +281,9 @@ class Setup:
         self.key('LEFT', 4)  # the None tab
         self.key('DOWN')  # lands under the None tab: row 0, column 2
         self.key('LEFT', 2)
-        self.key('A')  # All Off
+        self.switch(ITEM_CELLS_ALL)  # All Off
         row, col = 0, 0
-        for item in items:
+        for count, item in enumerate(items, 1):
             want_row, want_col = item_cell(item)
             while row < want_row:  # down from the first column, which every row has
                 self.key('LEFT', col)
@@ -279,7 +295,7 @@ class Setup:
             else:
                 self.key('LEFT', col - want_col)
             col = want_col
-            self.key('A')
+            self.switch(ITEM_CELLS_ALL - count)
         self.key('UP', row + 2)  # back to the tabs
         self.key('LEFT', 4)
         self.key('RIGHT', frequency_tab(settings))
