@@ -14,7 +14,7 @@ seed('--number', '2', '--start', '2027-01-06');
 // Season 1 is only a demo. Paused, its old matches never reach the PC that plays Melee.
 const { createPool } = await import('./db.js');
 const pool = createPool();
-await pool.query('update seasons set paused_at = now() where number = 1 and paused_at is null');
+await pool.query(`update seasons set paused_at = now() where game_id = 'melee' and number = 1 and paused_at is null`);
 await pool.end();
 
 await import('./server.js');

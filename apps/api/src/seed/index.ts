@@ -55,7 +55,7 @@ await tx(pool, c => setupSeason(c, season.id, schedule, TEAMS, {
   divisionNames: { A1: 'Gale Division', A2: 'Ember Division', B1: 'Tide Division', B2: 'Stone Division' },
 }));
 console.log(`season ${season.id} created`);
-if (number !== 1) {
+if (number !== 1 || gameId !== 'melee') { // the demo league and mock runner belong to Melee's demo season only
   await pool.end();
   process.exit(0);
 }
