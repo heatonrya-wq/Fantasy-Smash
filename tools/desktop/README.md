@@ -6,6 +6,12 @@ Choose or drop your own unmodified Melee NTSC 1.02 ISO. Keep the file in place. 
 
 Choose two fighters per side, levels, items, home advantage, stocks and stage. Play match opens a game window. Save video needs 5 GB free and records through a private OBS copy. Replays and recordings have separate folder buttons. Balance runs hidden games until the local time shown. Enter a 24-hour time such as 08:00. A manual game pauses balance games, which resume afterwards. Stop games explicitly before quitting or uninstalling, as the workers can outlive the window.
 
+### Game selection and balance runs
+
+In the source build, select a game and verify its file before starting balance games. Results, recent matches and the balance folder follow the selection. The nightly schedule remembers the game selected when enabled. To switch the scheduled game, disable the existing schedule and enable it again with the new game selected. Existing schedules default to Melee.
+
+Melee keeps its existing experiments and reports. For trace-based games the worker pairs three-stock matches on the same stage, swapping team sides in the second match. It saves the plan, build and verified results under `.runner-local/nightly/<game>/<date>`. Interrupted matches are replayed on resume. Each fighter or CPU level counts once per appearance, and stage results show the red team's win rate. These are descriptive counts. A checked item mask confirms settings only, not that an item appeared.
+
 ## League matches in 0.3.0
 
 On the website go to Admin → Match PC. Name each computer separately, generate its code and paste into League matches → Pair PC in the desktop app. A code is a private credential. The PC saves it encrypted for the current Windows account. Set priorities in Admin. Lower numbers win, with ties resolved by PC name.

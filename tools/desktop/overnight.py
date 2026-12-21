@@ -12,7 +12,14 @@ import nightly
 TASK = 'Fantasy Smash Local nightly games'
 
 
-def schedule(on=None):
+CHOICE = jobs.FOLDER / 'nightly-game.json'
+
+
+def selected():
+    return (jobs.read_json(CHOICE) or {}).get('game', 'melee')
+
+
+def schedule(on=None, game='melee'):
     import win32com.client
     service = win32com.client.Dispatch('Schedule.Service')
     service.Connect()
@@ -20,6 +27,8 @@ def schedule(on=None):
     existing = next((t for t in folder.GetTasks(0) if t.Name == TASK), None)
     if on is None:
         return bool(existing and existing.Enabled)
+    if on:
+        jobs.write_json(CHOICE, {'game': game})
     if existing:
         existing.Enabled = on
     elif on:
@@ -39,7 +48,12 @@ def schedule(on=None):
 
 
 if __name__ == '__main__':
-    disc = (jobs.read_json(jobs.FOLDER / 'disc.json') or {}).get('path')
+    game = selected()
+    saved = jobs.read_json(jobs.FOLDER / 'disc.json') or {}
+    disc = saved.get('games', {}).get(game, {}).get('path') or (saved.get('path') if game == 'melee' else None)
     if disc and Path(disc).is_file() and not jobs.balance():
-        os.environ['FS_LOCAL_DISC'] = disc
+        if game == 'melee':
+            os.environ['FS_LOCAL_DISC'] = disc
+        else:
+            sys.argv.extend(['--game', game, '--image', disc])
         nightly.main()

@@ -205,14 +205,14 @@ class Center:
         button(balance, 'Stop', self.stop_balance)
         self.count = label(balance, '', '#b6caf0')
         views = row()
-        button(views, 'Recent matches', lambda: library.show(window, 'Recent matches'))
-        button(views, 'Results', lambda: library.show(window, 'Fighters'))
+        button(views, 'Recent matches', lambda: library.show(window, 'Recent matches', self.game.id))
+        button(views, 'Results', lambda: library.show(window, 'Fighters', self.game.id))
         button(views, 'Nightly schedule', self.schedule)
         self.memory = label(views, '', '#b6caf0')
         files = row()
         for name, path in [('Replays', jobs.FOLDER / 'matches'), ('Videos', stream.RECORDINGS),
-                           ('Balance results', nightly.NIGHTS), ('Logs', jobs.FOLDER)]:
-            button(files, name, lambda folder=path: self.open_folder(folder))
+                           ('Balance results', None), ('Logs', jobs.FOLDER)]:
+            button(files, name, lambda folder=path: self.open_folder(folder or nightly.balance_root(self.game.id)))
         accept_files(window, self.choose)
         if not check:
             self.choose(read_disc().get(self.game.id, {}).get('path'))
@@ -290,28 +290,28 @@ class Center:
             jobs.stop_watch()
 
     def simulate(self):
-        if self.game.id != 'melee':
-            raise ValueError('Balance games are Melee only for now.')
         if self.ready and not jobs.is_watching() and not jobs.league_on() and not jobs.balance():
             datetime.time.fromisoformat(self.until.get())
-            jobs.start_balance(self.until.get())
+            jobs.start_balance(self.until.get(), self.game.id, self.image)
             self.run.config(state='disabled')
 
     def schedule(self):
         enabled = overnight.schedule()
         if not enabled and not self.ready:
-            raise ValueError('Verify an ISO before scheduling games.')
-        question = ('Turn off nightly balance games?' if enabled else
-                    'Play hidden balance games every night from midnight to 8 AM? Windows can wake this PC while you are signed in.')
+            raise ValueError('Verify a game file before scheduling games.')
+        current = overnight.selected()
+        question = (f'Turn off nightly balance games for {games.get(current).name}?' if enabled else
+                    f'Play hidden {self.game.name} games every night from midnight to 8 AM? Windows can wake this PC while you are signed in.')
         if messagebox.askyesno('Nightly balance games', question):
-            overnight.schedule(not enabled)
+            overnight.schedule(not enabled, self.game.id)
             messagebox.showinfo('Nightly balance games', 'Schedule off.' if enabled else 'Schedule on.')
 
     def stop_balance(self):
         current = jobs.balance()
         if current:
             jobs.stop(current)
-            threading.Thread(target=nightly.write_report, daemon=True).start()
+            if current.get('game', 'melee') == 'melee':
+                threading.Thread(target=nightly.write_report, daemon=True).start()
 
     def refresh(self):
         if self.result:
@@ -325,11 +325,13 @@ class Center:
         try:
             game = jobs.watching() or {}
             playing = jobs.is_watching() or jobs.league_on()
-            info = jobs.balance_status()
+            info = jobs.balance_status(self.game.id)
             self.play.config(state='normal' if self.ready and not playing else 'disabled')
             self.run.config(state='normal' if self.ready and not playing and not info['running'] else 'disabled')
             self.memory.config(text=f'{nightly.free_memory_mb():,} MB free')
             progress = f"{info['thisRun']} this run to {info['until']} / " if info['running'] else ''
+            if info['running'] and info['game'] != self.game.id:
+                progress = f"{info['game']} running / "
             self.count.config(text=progress + f"{info['total']} games")
             title = game.get('error') or game.get('state', 'No match yet').capitalize()
             if game.get('state') == 'finished':

@@ -5,6 +5,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
+import game_balance
 import games
 import jobs
 import nightly
@@ -15,12 +16,12 @@ VIEWS = {'Recent matches':'history', 'Fighters':'fighters', 'Items':'items', 'Le
          'Levels and boosts':'settings', 'Stages':'stages', 'Partners':'partners',
          'Fighters by stage':'fighterStages'}
 LABELS = {'date':'Played', 'game':'Game', 'red':'Red team', 'blue':'Blue team', 'stage':'Stage', 'winner':'Winner',
-          'name':'Name', 'games':'Games', 'won':'Won', 'points':'Win effect (pp)', 'low':'Low', 'high':'High',
+          'name':'Name', 'games':'Games', 'won':'Won', 'winRate':'Win %', 'points':'Win effect (pp)', 'low':'Low', 'high':'High',
           'fantasy':'Fantasy pts', 'fantasyMargin':'Margin', 'minutes':'Minutes', 'damage':'Damage / stock', 'sds':'SD %'}
 
 
-def history():
-    for row in jobs.history(100):
+def history(game_id=None):
+    for row in jobs.history(100, game_id):
         settings, game = row['settings'], games.get(row.get('game', 'melee'))
         def team(side):
             return ' + '.join(f"{game.characters[f['character']]} ({f['level']})"
@@ -30,13 +31,16 @@ def history():
                    winner={0:'Red',1:'Blue'}.get(row['winner'], 'Draw'))
 
 
-def show(parent, initial):
+def show(parent, initial, game_id='melee'):
+    game = games.get(game_id)
+    views = VIEWS if game_id == 'melee' else {
+        'Recent matches':'history', 'Fighters':'fighters', 'Levels':'levels', 'Stages (red wins)':'stages'}
     win = tk.Toplevel(parent, bg='#101a32')
-    win.title('Fantasy Smash   /   Local results')
+    win.title(f'Fantasy Smash   /   {game.name} results')
     win.geometry('960x550')
     bar = tk.Frame(win, bg='#101a32')
     bar.pack(fill='x', padx=15, pady=14)
-    select = ttk.Combobox(bar, state='readonly', values=list(VIEWS), width=22)
+    select = ttk.Combobox(bar, state='readonly', values=list(views), width=22)
     select.set(initial)
     select.pack(side='left')
     note = tk.Label(bar, bg='#101a32', fg='#ffda69')
@@ -76,8 +80,11 @@ def show(parent, initial):
     def load(key):
         try:
             if key == 'history':
-                rows = list(history())
+                rows = list(history(game_id))
                 results.put((rows, f'{len(rows)} recent matches' if rows else 'No local matches yet.'))
+            elif game_id != 'melee':
+                total, rows = game_balance.report(game, nightly.balance_root(game_id), key)
+                results.put((rows, f'{total} matches · Observed wins per appearance' if total else 'No results yet.'))
             else:
                 stats = reports.stats() if nightly.report_folders() else {'games':0}
                 rows = stats[key] if stats['games'] else []
@@ -97,7 +104,7 @@ def show(parent, initial):
         refresh.configure(state='normal')
 
     def update(*_):
-        key = VIEWS[select.get()]
+        key = views[select.get()]
         note.configure(text='Reading local results…')
         select.configure(state='disabled')
         refresh.configure(state='disabled')

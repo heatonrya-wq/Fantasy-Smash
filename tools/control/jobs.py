@@ -16,6 +16,7 @@ import win32api
 import win32con
 
 import batch
+import game_balance
 import nightly
 from nightly import created
 
@@ -87,23 +88,30 @@ def balance():
     return job if alive(job) else None
 
 
-def start_balance(until):
+def start_balance(until, game='melee', image=None):
     datetime.time.fromisoformat(until)
-    start(ROOT / 'tools/runner/nightly.py', '--until', until, '--max-hours', '24')
+    options = ['--game', game, '--image', str(image)] if game != 'melee' else []
+    start(ROOT / 'tools/runner/nightly.py', '--until', until, '--max-hours', '24', *options)
 
 
-def balance_status():
+def balance_status(game='melee'):
     job = balance()
-    tonight = len(batch.folder_results(nightly.NIGHTS / job['folder'])) if job else 0
-    games = [len(batch.folder_results(folder)) for folder in nightly.report_folders()]
-    return {'running': bool(job), 'until': job and job['until'], 'thisRun': tonight, 'total': sum(games)}
+    active = job.get('game', 'melee') if job else None
+    if game == 'melee':
+        total = sum(len(batch.folder_results(folder)) for folder in nightly.report_folders())
+        tonight = len(batch.folder_results(nightly.NIGHTS / job['folder'])) if active == game else 0
+    else:
+        files = game_balance.results(nightly.balance_root(game))
+        total = len(files)
+        tonight = sum(path.parent.parent.name == job['folder'] for path in files) if active == game else 0
+    return {'running': bool(job), 'game': active, 'until': job and job['until'], 'thisRun': tonight, 'total': total}
 
 
 def resume_balance(watch):
     """Carry on with balance games that were paused for a match, unless their time is up."""
     until = watch.get('resume')
     if until and not balance() and nightly.deadline(datetime.datetime.now(), datetime.time.fromisoformat(until), 24) < datetime.datetime.fromisoformat(watch['resumeBefore']):
-        start_balance(until)
+        start_balance(until, watch.get('resumeGame', 'melee'), watch.get('resumeImage'))
 
 
 # Matches to watch
@@ -124,7 +132,8 @@ def pause_balance():
         return {}
     end = nightly.deadline(datetime.datetime.now(), datetime.time.fromisoformat(paused['until']), 24)
     stop(paused)
-    return {'resume': paused['until'], 'resumeBefore': (end + datetime.timedelta(minutes=1)).isoformat()}
+    return {'resume': paused['until'], 'resumeGame': paused.get('game', 'melee'), 'resumeImage': paused.get('image'),
+            'resumeBefore': (end + datetime.timedelta(minutes=1)).isoformat()}
 
 
 def watching():
@@ -151,9 +160,17 @@ def stop_watch():
     resume_balance(watch)
 
 
-def history(count=10):
+def history(count=10, game=None):
     path = FOLDER / 'history.jsonl'
-    return [json.loads(line) for line in path.read_text().splitlines()[-count:]][::-1] if path.exists() else []
+    rows = []
+    if path.exists():
+        for line in reversed(path.read_text().splitlines()):
+            row = json.loads(line)
+            if game is None or row.get('game', 'melee') == game:
+                rows.append(row)
+                if len(rows) >= count:
+                    break
+    return rows
 
 
 # League matches from the live site
