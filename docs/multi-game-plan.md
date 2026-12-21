@@ -106,6 +106,8 @@ Emulator downloads, all from the official sites or releases, with SHA-256:
 
 **Tinfoil.** `D:\Fantasy Smash Games\tinfoil\start-tinfoil-server.bat` runs `serve.py`, a read-only HTTP server on port 8465 that gives Tinfoil on Ryan's Switch a JSON index of the Ultimate files (base, update, DLC in that order) and serves them with byte ranges, so installs resume. Tested on localhost: 101 files listed, NSP headers read, a full DLC download matched its size, paths outside the folder refused. Not yet tested from the Switch.
 
+- Smash 4 for Wii U, added December 20, 2026: Ryan's `Super Smash Bros. for Wii U (USA, Asia) (En,Fr,Es) (Rev 10).7z` (10,723,037,462 bytes, SHA-256 993d6831f6e5345e615815704e64e6c5519127127dcb101c9775c3c62af4b446). It held one `.wua` (Cemu's single-file format, 12,010,265,710 bytes, SHA-256 89698503fd84177e7f2ca08c0f229ccf7591794ed571f13623b90a7c50d87b08), unpacked with 7-Zip 24.09 (installed in C:\Program Files\7-Zip) to `D:\Fantasy Smash Games\games\smash4-wiiu`. Defender found no threats in the archive or the unpacked file.
+
 ## G.0 validation, December 20, 2026
 
 - `tools/runner/games.py` lists each game with its catalog and image check. Melee keeps its pinned NTSC 1.02 fingerprint. Other games record the fingerprint of the chosen file and report when it changes.
