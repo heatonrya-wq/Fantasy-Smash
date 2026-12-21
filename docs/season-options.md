@@ -23,7 +23,7 @@ Ryan chose Remix doubles over original singles. Use each eligible fighter once, 
 
 Treat Remix as a separate build. Verify its roster IDs, CPU behavior, stage and item settings, results and trace accuracy independently before relying on the original game's runner. Keep records separate across builds. The existing G.1 doubles tests remain unchanged.
 
-**Ryan's decision, December 20, 2026: the 36-fighter pool.** The 30 main fighters plus Lucas, Dark Samus, Roy, Lanky Kong, Peppy and Slippy, as 18 pairs on the 12-week, 216-set schedule below. The other bonus entries stay out. The six added fighters' CPU balance against the main roster is still to be tested. The IDs are in `tools/runner/remix_catalog.py` (`LEAGUE_POOL`).
+**Ryan's decision, December 20, 2026: 39 fighters in 13 trios.** The 30 main fighters plus Lucas, Dark Samus, Roy, Lanky Kong, Peppy, Slippy, Dr. Luigi, Dragon King and Ebisumaru. This replaces the 36-fighter pairs choice made earlier the same day. Clubs are trios, as in the Brawl format: each set is three doubles games, AB, BC and CA, so every fighter plays two games per set. A single round-robin of 13 clubs takes 13 weeks with one bye week per club: 78 sets, 234 games. Other bonus entries (J and E variants, Metal, Giant and Giga characters, Super Sonic, Mad Piano, Polygons, Sandbag, Master Hand) stay out. Ryan expects to revisit the pool as Remix adds fighters. IDs: `LEAGUE_POOL` in `tools/runner/remix_catalog.py`.
 
 ### Bonus eligibility for review
 
