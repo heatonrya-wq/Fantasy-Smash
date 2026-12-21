@@ -154,13 +154,8 @@ test('the schedule: move, change, add, cancel, replay and re-lock', { timeout: 1
     await edit('POST', `/changes/${(await L.lastChange()).id}/undo`);
     assert.equal((await L.set(a.id)).scheduled_at.getTime(), a.scheduled_at.getTime());
 
-    // Changing teams returns open predictions and lets people pick again.
-    const predict = (teamId: string, stake: number) => L.ok('POST', `/v1/sets/${a.id}/predictions`, 'fan', { teamId, stake });
-    await predict(a.home_team_id, 100);
+    // Changing teams (predictions were removed, Ryan, so there is nothing to refund).
     await edit('PATCH', `/sets/${a.id}`, { homeTeamId: idle[0] });
-    const bal = async () => (await one(db.pool, `select balance from prediction_balances b join users u on u.id = b.user_id where u.handle = 'fan'`)).balance;
-    assert.equal(await bal(), 1000);
-    await predict(idle[0], 50);
 
     // Votes opened before a change don't carry over.
     await L.tickAt(a.scheduled_at.getTime() - 10 * MINUTE);

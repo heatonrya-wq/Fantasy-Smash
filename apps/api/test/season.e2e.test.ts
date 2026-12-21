@@ -1,5 +1,5 @@
 // End-to-end: a full season through the HTTP API with a fake clock and a mock runner.
-// Covers setup, league creation, draft, lineups, votes (including a forced blind swap), predictions,
+// Covers setup, league creation, draft, lineups, votes (including a forced blind swap),
 // waivers, trades, every regular week, fighter playoffs and fantasy playoffs.
 
 import { test } from 'node:test';
@@ -115,7 +115,7 @@ test('a full season runs end to end through the API', { timeout: 600_000 }, asyn
     // Clock loop ------------------------------------------------------------------
     const end = new Date('2027-03-01T12:00:00Z');
     const step = 15 * 60 * 1000;
-    let voted = false, predicted = 0, traded = false, swapForced = false, claimed = false;
+    let voted = false, traded = false, swapForced = false, claimed = false;
     while (now < end) {
       now = new Date(now.getTime() + step);
       await ok('POST', '/admin/tick', { admin: true });
@@ -138,7 +138,7 @@ test('a full season runs end to end through the API', { timeout: 600_000 }, asyn
           }
         }
       }
-      // Game-day votes and predictions whenever windows are open.
+      // Game-day votes whenever windows are open.
       const gameDayOpen = (await one(db.pool, `select count(*)::int n from vote_windows where status = 'open' and cadence = 'game_day'`)).n;
       for (const o of gameDayOpen ? owners : []) {
         const wins = await ok('GET', '/v1/vote-windows', { as: o });
@@ -146,11 +146,6 @@ test('a full season runs end to end through the API', { timeout: 600_000 }, asyn
           for (const qn of w.questions) if (!qn.myOptionId) {
             await ok('PUT', `/v1/vote-questions/${qn.id}/ballot`, { as: o, body: { optionId: qn.options[Math.floor(rand() * qn.options.length)].id } });
             voted = true;
-          }
-          if (predicted < 20) {
-            const set = await one(db.pool, 'select * from sets where id = $1', [w.set_id]);
-            const r = await call('POST', `/v1/sets/${w.set_id}/predictions`, { as: o, body: { teamId: set.home_team_id, stake: 50 } });
-            if (r.status === 200) predicted++;
           }
         }
       }
@@ -202,8 +197,6 @@ test('a full season runs end to end through the API', { timeout: 600_000 }, asyn
     assert.ok(penalty.length >= 2, 'swapped pairs played with the chemistry penalty');
 
     assert.ok(voted);
-    const settled = await many(db.pool, `select status from predictions`);
-    assert.ok(settled.length > 0 && settled.every(p => p.status === 'won' || p.status === 'lost'));
     const claim = await one(db.pool, 'select status from waiver_claims');
     assert.equal(claim.status, 'won');
     const trade = await one(db.pool, 'select status from owner_trades');
