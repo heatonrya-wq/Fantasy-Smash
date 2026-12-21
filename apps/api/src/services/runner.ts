@@ -150,6 +150,30 @@ export async function completeGameFromReplay(db: Db, runner: any, jobId: string,
   return r;
 }
 
+/** A game read from emulator memory (Smash 64, Smash Remix): the runner's match trace, already turned into stat lines and knockouts
+ * in the replay parser's shape (tools/runner/match_trace.py). Player i played on port i + 1 of this game's lineup. */
+export async function completeGameFromTrace(db: Db, runner: any, jobId: string, gameNumber: number, stageId: string, stats: any, now: Date) {
+  const job = await one(db, 'select * from runner_jobs where id = $1 for update', [jobId]);
+  if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
+  if (runner.pc_priority != null && job.kind === 'league_set' && !await testJob(db,jobId) && !await pcs.owns(db,runner,now))
+    throw new HttpError(403,'not_active_pc');
+  if (!Array.isArray(stats?.lines) || !Array.isArray(stats?.events) || !Number.isInteger(stats?.durationFrames)) throw new HttpError(400, 'bad_trace');
+  if (['no_contest', 'unknown'].includes(stats.endReason) || stats.winnerTeam === null) throw new HttpError(422, 'no_result', 'the game was not played to its end; replay the game');
+  const ZONES = ['top', 'side', 'bottom', 'star', 'other'];
+  const parsed = {
+    ...stats, lines: stats.lines.map((l: any) => ({ ...l, port: l.playerIndex + 1 })),
+    events: stats.events.map((e: any) => ({ ...e, blastZone: ZONES.includes(e.blastZone) ? e.blastZone : null, spike: !!e.spike, killMove: e.killMove ?? null })),
+  };
+  const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id, gameNumber));
+  const r = await ingestGame(db, job.set_id, {
+    gameNumber, stageId, durationFrames: stats.durationFrames, endReason: stats.endReason === 'time' ? 'time' : 'stocks',
+    lines, events, source: 'memory', parserVersion: 'trace-1',
+  }, await gameClock(db,jobId,now,stats.durationFrames));
+  await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, 'trace_uploaded', { gameNumber }]);
+  if (r.setComplete) await finishJob(db, jobId, now);
+  return r;
+}
+
 export async function completeGameFromLines(db: Db, runner: any, jobId: string, input: {
   gameNumber: number; stageId: string; durationFrames: number; endReason: 'stocks' | 'time'; lines: IngestLine[]; events: IngestEvent[]; source?: 'mock' | 'manual';
 }, now: Date) {

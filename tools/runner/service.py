@@ -154,8 +154,12 @@ class Runner:
 
     def upload(self, job, number, stage_id, recording):
         """Upload a finished game. It is never played again just because the connection failed."""
-        path = f'/runner/jobs/{job["job"]["id"]}/games/{number}/replay'
-        options = {'raw': recording.read_bytes(), 'headers': {'x-stage-id': stage_id}}
+        if recording.name.endswith('.trace.jsonl'):  # read from emulator memory: send the trace's stats
+            path = f'/runner/jobs/{job["job"]["id"]}/games/{number}/trace'
+            options = {'body': {'stageId': stage_id, 'stats': self.adapter.extract_stats(recording)}}
+        else:
+            path = f'/runner/jobs/{job["job"]["id"]}/games/{number}/replay'
+            options = {'raw': recording.read_bytes(), 'headers': {'x-stage-id': stage_id}}
         for last_try in (False, True):
             try:
                 return self.post(path, **options)[0]['score']

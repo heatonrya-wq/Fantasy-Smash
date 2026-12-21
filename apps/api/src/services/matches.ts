@@ -128,7 +128,7 @@ export async function portAssignment(db: Db, setId: string, gameNumber: number) 
 /** Record one finished game. Completes the set (and scores it) once a side reaches the needed wins. */
 export async function ingestGame(db: Db, setId: string, input: {
   gameNumber: number; stageId: string; durationFrames: number; endReason: 'stocks' | 'time' | 'crash';
-  lines: IngestLine[]; events: IngestEvent[]; source: 'slp' | 'mock' | 'manual'; replayKey?: string; replaySha256?: string; parserVersion?: string;
+  lines: IngestLine[]; events: IngestEvent[]; source: 'slp' | 'memory' | 'mock' | 'manual'; replayKey?: string; replaySha256?: string; parserVersion?: string;
 }, now: Date) {
   const s = await setWithWeek(db, setId);
   if (!['locked', 'live'].includes(s.status)) throw new HttpError(409, 'set_not_running', `set is ${s.status}`);
