@@ -28,7 +28,7 @@ HIDDEN_SIZE = (320, 240)  # the game's own size, cheapest for hidden runs
 N64_SETTINGS = 'BizHawk.Emulation.Cores.Nintendo.N64.N64'
 
 
-def configure(config, fast, watched, fullscreen):
+def configure(config, fast, watched, fullscreen, bare=False):
     """Sets BizHawk's own settings file for one match. BizHawk keeps what the last run used, so every run states its
     speed and size: a hidden balance run must never leave the next watched match running fast or small."""
     # A fresh BizHawk (an installed app's first match) has no settings file yet; BizHawk fills in its defaults.
@@ -36,6 +36,9 @@ def configure(config, fast, watched, fullscreen):
     data['ClockThrottle'] = not fast
     data['Unthrottled'] = False
     data['StartFullscreen'] = bool(watched and fullscreen)
+    # bare: the game sits inside the scoreboard and on the stream, so no menu, status bar, title bar or border is seen.
+    data['DispChromeMenuWindowed'] = data['DispChromeStatusBarWindowed'] = data['DispChromeCaptionWindowed'] = not bare
+    data['DispChromeFrameWindowed'] = 0 if bare else 2
     width, height = WATCHED_SIZE if watched else HIDDEN_SIZE
     core = data.setdefault('CoreSettings', {}).setdefault(N64_SETTINGS, {'$type': 'BizHawk.Emulation.Cores.Nintendo.N64.N64Settings, BizHawk.Emulation.Cores'})
     core['VideoSizeX'], core['VideoSizeY'] = width, height
@@ -141,7 +144,7 @@ class Ssb64Adapter(GameAdapter):
         raw.unlink(missing_ok=True)
         request.write_text(request_lines(settings, raw, self.fast, pokes=self.pokes(settings), item_bit=self.item_bit), encoding='utf8')
         app = self._copy()
-        configure(app / 'config.ini', self.fast, self.window, self.fullscreen)
+        configure(app / 'config.ini', self.fast, self.window, self.fullscreen, bare=self.frame is not None)
         os.environ['FS64_REQUEST'] = str(request)
         self.process = BackgroundProcess([app / 'EmuHawk.exe', f'--lua={SCRIPT}', self.image], window=self.window, folder=app)
         if self.frame:  # out of sight while it boots; placed when the battle starts (see match.py for the cues)
