@@ -520,13 +520,17 @@ unsafe fn sample() {
     let stage = app::stage::get_stage_id();
     let body = format!("\"p\":[{}],\"stage\":{},\"go\":{}", players.join(","), stage, go);
     let mut last = LAST.lock().unwrap();
-    if *last != body {
-        emit(format!("{{\"t\":\"f\",\"n\":{},{body}}}", FRAME.load(Relaxed)));
+    let frame = FRAME.load(Relaxed);
+    if *last != body || frame >= LAST_SENT.load(Relaxed) + 60 {
+        // On every change, and once a second regardless so the runner can tell a quiet battle from a stalled game.
+        emit(format!("{{\"t\":\"f\",\"n\":{frame},{body}}}"));
         *last = body;
+        LAST_SENT.store(frame, Relaxed);
     }
 }
 
 static CSS: AtomicU64 = AtomicU64::new(0);
+static LAST_SENT: AtomicU64 = AtomicU64::new(0);
 static MIN_ONE: AtomicU64 = AtomicU64::new(0);
 
 #[skyline::hook(offset = CSS_READY_CHECK, inline)]
