@@ -42,6 +42,10 @@ RULE_STOCK, PLAYERS = 1, 4
 STEP_STAGE_CHOSEN, RESULT_CHOSEN = 7, 1  # sqVsMelee's step after the stage select, and that scene's "a stage was chosen" result
 EXIT = 2  # the scene manager's state for "the current scene has ended"
 STRAP_PHASE, STRAP_WAITING, STRAP_DONE_WAITING = 0x28, 5, 6  # scStrap's phase: 5 shows the Wii Remote safety screen
+PAD_SYSTEM = 0x805A0040  # g_gfPadSystem (BrawlHeaders gf_pad_system.h): pads at +0x40 (raw), +0x244 (debug, game, menu), +0x844 (merged)
+PAD_STATUSES = [0x40 + 0x40 * k for k in range(8)] + [0x244 + 0x40 * k for k in range(24)] + [0x844, 0x884, 0x8C4, 0x904]
+PRESS_A = struct.pack('>I', 0x100) * 6  # gfPadStatus: buttons now, now again, held, pressed, released, pressed again
+BOOT_PROMPT_SECONDS = 3  # a boot with a save passes scBoot well within this; a fresh install's save prompt waits there
 # until the boot's background loading has run and a timer runs out (about 21 seconds); 6 starts its fade-out. Moving it
 # on at once still waits for the loading, so the boot is about 8 seconds shorter. Ending the scene from outside instead
 # cut the loading short and the boot stuck later (December 21, 2026).
@@ -85,6 +89,7 @@ def configure(ini, fast, watched, fullscreen):
     """Dolphin's own settings for one match: a hidden balance run must never leave the next watched match fast or blank."""
     config = configparser.ConfigParser()
     config.optionxform = str
+    Path(ini).parent.mkdir(parents=True, exist_ok=True)  # a fresh install has no settings yet
     config.read(ini)
     width, height = WATCHED_SIZE
     for section, values in {'Analytics': {'PermissionAsked': 'True', 'Enabled': 'False'},
@@ -183,6 +188,13 @@ class Game:
             self.m.write(strap + STRAP_PHASE, struct.pack('>I', STRAP_DONE_WAITING))
             return True
         return False
+
+    def press_a(self):
+        """Press A on every pad Brawl reads. The game rewrites its pads each frame, so callers repeat this until the
+        screen moves on. Used only for a fresh install's 'Create a new save file?' prompt, whose cursor starts on Yes."""
+        pads = self.m.u32(PAD_SYSTEM)
+        for offset in PAD_STATUSES:
+            self.m.write(pads + offset, PRESS_A)
 
     def write_settings(self, settings):
         gg = self.m.u32(GAME_GLOBAL)
@@ -397,8 +409,16 @@ class BrawlAdapter(GameAdapter):
         self._wait(deadline, 'its scene list', game.ready)
         game.swap_names('sqTitle', 'sqVsMelee')  # boot asks for the title; it gets VS mode
         try:
+            boot, since = game.scenes.get('scBoot'), [None]
+
             def vs_mode():
                 game.skip_safety_screen()
+                if boot and game.scene() == boot:  # a fresh install stops here to ask about creating a save
+                    since[0] = since[0] or time.monotonic()
+                    if time.monotonic() - since[0] > BOOT_PROMPT_SECONDS:
+                        game.press_a()
+                else:
+                    since[0] = None
                 return game.sequence() == game.sequences['sqVsMelee']
             self._wait(deadline, 'VS mode', vs_mode)
         finally:

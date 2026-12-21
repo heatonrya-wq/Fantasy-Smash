@@ -31,6 +31,14 @@ if (!(Test-Path $payload)) {
     Expand-Checked "$Assets\.runner-local\obs\download\obs.zip" '18A68C325ADBDA6F6082D5281021A8D1E35A6432842800618E8690B71925C107' "$payload\.runner-local\obs\app"
     New-Item -ItemType File "$payload\.runner-local\obs\app\portable_mode.txt" -Force | Out-Null
     # Smash 64 and Smash Remix run in BizHawk 2.11.1. The game files are never included.
+    # Brawl runs in Dolphin 2609b, a 7-Zip archive (docs/multi-game-plan.md). Portable, so its settings stay in the app folder.
+    $brawl="$Assets\.runner-local\dolphin-2609b\download\dolphin-2609b-x64.7z"
+    if ((Get-FileHash $brawl).Hash -ne '926EB7594D885B4FBA8FD9807058D90618EFAB4B3D75D1EF297022BA14925133'){throw "Unexpected build of $brawl"}
+    & "$env:ProgramFiles\7-Zip\7z.exe" x -y -bso0 -bsp0 "-o$Stage\dolphin-2609b" $brawl
+    if($LASTEXITCODE){throw 'Dolphin 2609b did not unpack'}
+    New-Item -ItemType Directory -Force "$payload\.runner-local\dolphin-2609b" | Out-Null
+    Move-Item "$Stage\dolphin-2609b\Dolphin-x64" "$payload\.runner-local\dolphin-2609b\app"
+    New-Item -ItemType File "$payload\.runner-local\dolphin-2609b\app\portable.txt" -Force | Out-Null
     Expand-Checked "$Assets\.runner-local\bizhawk\download\BizHawk-2.11.1-win-x64.zip" 'DD7CBD5E205B09C5BCE6AFABC4F8AA525ACC0BBEB9753B198A8DB3FE6A5E5717' "$payload\.runner-local\bizhawk\app"
 }
 if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
@@ -38,7 +46,7 @@ if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
     if($LASTEXITCODE){throw 'Tk file drop dependency failed'}
 }
 foreach($file in 'jobs.py','common.py','make_music.py','connection.py','server.py','highlights.py','league.py','rehearsal.py','reports.py','play.py','screen.py','stream.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
-foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
+foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog','brawl_adapter','dolphin_memory'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
 New-Item -ItemType Directory -Force "$payload\tools\runner\ssb64" | Out-Null
 Copy-Item "$repo\tools\runner\ssb64\match.lua" "$payload\tools\runner\ssb64"
 foreach($file in 'live-stats','extract-stats','verify-replay'){
