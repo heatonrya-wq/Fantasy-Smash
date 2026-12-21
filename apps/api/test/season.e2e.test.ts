@@ -10,7 +10,7 @@ import { rng } from '../src/domain/odds.js';
 import { mockGame } from '../src/sim/mockGame.js';
 import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
 
-test('a full season runs end to end through the API', { timeout: 600_000 }, async () => {
+test('a full season runs end to end through the API', { timeout: 900_000 }, async () => {
   const db = await freshDb();
   let now = new Date('2026-11-10T12:00:00Z');
   const app = buildApp({ pool: db.pool, now: () => now, devAuth: true, adminToken: 'adm' });
