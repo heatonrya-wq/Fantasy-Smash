@@ -41,6 +41,16 @@ Every game also gets the same rules as Melee:
 - A hidden mode for balance games where the emulator allows it.
 - No game files, keys or firmware in Git or the installer.
 
+## Public decomp and reverse-engineering projects come first
+
+Before probing a game's memory by hand, use the public decompilation or reverse-engineering work for it, then check its offsets live against our copy (Ryan, December 20, 2026). Known sources:
+
+- Smash 64: the N64 decomp (battle state, player structs, scenes).
+- Brawl: BrawlHeaders by Sammi-Husky (gm_global_mode_melee.h for gmMeleeInitData and gmPlayerInitData, gm_set_rule.h for gmSetRule, gm_lib.h for the GameRule, gmCharacterKind and srStageKind enums).
+- Melee: the Melee decomp and community RAM maps already used by the runner.
+
+For Smash 4 and Ultimate, search for equivalent projects at the start of G.3 to G.5.
+
 ## What Ryan provides
 
 Put the files in a folder outside the project, such as `D:\Smash dumps`, and give me the paths. Don't paste them into chat. Each file stays where it is. The app records only its path and hash, as it does for the Melee ISO.
