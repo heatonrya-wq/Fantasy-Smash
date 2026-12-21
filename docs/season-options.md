@@ -1,32 +1,43 @@
 # Season options for the other Smash games
 
-December 20, 2026 · Ryan approved the Brawl, Smash 4 and Ultimate season formats below. Smash 64 remains open. Melee stays as designed. These are planning decisions only.
+December 20, 2026 · Ryan approved the Brawl, Smash 4 and Ultimate season formats below. Ryan chose Smash Remix doubles for Smash 64. Bonus eligibility remains open. Melee stays as designed. These are planning decisions only.
 
-Use the [season decisions](design-spec.md#10-multi-game-support) and the [runner plan's provisional counts](multi-game-plan.md#steps). A club is a CPU team in the standings. Owners still draft individual fighters for free fantasy leagues. Original Smash 64 uses singles in this proposal. Remix is an alternative for that slot.
+Use the [season decisions](design-spec.md#10-multi-game-support) and the [runner plan's provisional counts](multi-game-plan.md#steps). A club is a CPU team in the standings. Owners still draft individual fighters for free fantasy leagues. Remix uses a separate roster from the original Smash 64 runner.
 
 | Game | Recommended clubs | Regular season | Sets per week | Games per week | Fighter playoffs |
 | --- | --- | --- | ---: | ---: | --- |
-| Smash 64 | 12 singles | 11 weeks, 132 sets | 12 | 24–36 | Top 6, first two get byes |
-| Smash Remix alternative | 15 pairs | 14 weeks, 210 sets | 15 | 30–45 | Top 6, first two get byes |
+| Smash Remix (base plan) | 15 pairs | 14 weeks, 210 sets | 15 | 30–45 | Top 6, first two get byes |
 | Brawl | 13 voter-managed trios | 12 weeks, 156 sets | 13 | 26–39 | Top 6, first two get byes |
 | Smash 4 | 29 pairs across one league | 12 weeks, 348 sets | 29 | 58–87 | Top 8 |
 | Ultimate | 32 trios | 12 weeks, 384 sets | 32 | 96 | Top 8 |
 
-Except in original Smash 64 singles, every club plays once at home and once away each week on different days. Use one table per game except Ultimate, rank by set wins and break ties by head-to-head where comparable, then game differential and a published preseason draw. Seed single elimination high against low, reseeding after each round. Fantasy finishes in the last regular week. Keep fighter playoffs on separate dates.
+Every club plays once at home and once away each week on different days. Use one table per game except Ultimate, rank by set wins and break ties by head-to-head where comparable, then game differential and a published preseason draw. Seed single elimination high against low, reseeding after each round. Fantasy finishes in the last regular week. Keep fighter playoffs on separate dates.
 
-## Smash 64 or Smash Remix
+## Smash 64 — Smash Remix doubles
 
-Ryan ruled out six pairs. Choose between a singles championship for the original cast and a larger doubles league with a deeper draft. Both proposals use each eligible fighter once, best of three in the regular season and best of five in the playoffs.
+Ryan chose Remix doubles over original singles. Use each eligible fighter once, best of three in the regular season and best of five in the playoffs.
 
-**Original Smash 64 singles.** Each fighter is a franchise. Play all 11 opponents once, then reverse the venues in the same order. Pair consecutive rounds into weeks on two separate days. Everyone gets 11 home and 11 away sets, with occasional two-home or two-away weeks. Give each fighter one signature stage, using all nine before repeating three. The top two earn byes. Third plays sixth and fourth plays fifth.
-
-Keep home advantage, stage and item votes, fantasy trades and waivers. Remove team-only scoring and CPU partner swaps. Singles needs an explicit exception to the chemistry rule. Test without a partner bonus before considering any solo progression. Verify two active ports, individual victory detection and scoring before scheduling. The larger standings table still leaves only 12 draft picks available across a fantasy league.
-
-**Smash Remix doubles.** [SmashWiki's roster breakdown](https://www.ssbwiki.com/Smash_Remix) lists 12 originals plus 18 regular additions for version 2.0.1. Propose the 30 main fighters as the eligible roster, with bonus characters reserved for exhibitions pending approval. This gives 15 permanent pairs, two more than Melee, and keeps partner chemistry, CPU trades and team voting. Give each pair two stages per partner. Number clubs 0–14 and host the club k places ahead modulo 15, visiting the club k places behind. Use offsets 1–7, then 9–14, then 8. Each opponent visits once. Split weekly cycles across up to three dates.
+**Smash Remix doubles.** [SmashWiki's roster breakdown](https://www.ssbwiki.com/Smash_Remix) lists 12 originals plus 18 regular additions for version 2.0.1. The baseline below uses the 30 main fighters. This gives 15 permanent pairs, two more than Melee, and keeps partner chemistry, CPU trades and team voting. Give each pair two stages per partner. Number clubs 0–14 and host the club k places ahead modulo 15, visiting the club k places behind. Use offsets 1–7, then 9–14, then 8. Each opponent visits once. Split weekly cycles across up to three dates.
 
 **Shorter Remix option.** For 12 weeks use offsets 1–7 then 10–14. All clubs face ten rivals twice and four once for 180 sets. Rotate the single meetings next season. Use the same six-team playoff.
 
-Treat Remix as a separate build. Verify its roster IDs, CPU behavior, stage and item settings, results and trace accuracy independently before relying on the original game's runner. Keep records separate across builds. Neither proposal changes the existing G.1 doubles tests.
+Treat Remix as a separate build. Verify its roster IDs, CPU behavior, stage and item settings, results and trace accuracy independently before relying on the original game's runner. Keep records separate across builds. The existing G.1 doubles tests remain unchanged.
+
+### Bonus eligibility for review
+
+[SmashWiki lists 16 bonus entries](https://www.ssbwiki.com/Smash_Remix), grouping Polygon Fighters together. Lucas and Dark Samus were main fighters until 2.0.0 moved them for debut-era reasons. That makes them the first candidates to test. Their current CPU balance is unverified.
+
+| Option | Draft pool | Pairs | Schedule |
+| --- | ---: | ---: | --- |
+| Main roster only | 30 | 15 | 14 weeks, 210 sets |
+| Add Lucas and Dark Samus (recommended for testing) | 32 | 16 | 12 weeks, 192 sets |
+| Also add Roy, Lanky Kong, Peppy and Slippy | 36 | 18 | 12 weeks, 216 sets |
+
+For 16 pairs, shuffle clubs onto a ring. Use offsets 1–7, 10–13, then 9. Each club faces 14 rivals, ten twice and four once, missing the opposite club. Keep six playoff places. Six fantasy owners could draft five each, start three and leave two on waivers. For 18 pairs use offsets 1–8 then 11–14.
+
+Also trial Dr. Luigi, Dragon King and Ebisumaru as alternatives. Choose the eligible pool before drafting. Compare each candidate with regular fighters at matched CPU levels, swapping partners, ports and venues. Check recovery, damage, self-destructs, win rates and stat attribution. Give every admitted fighter a season slot.
+
+Reserve Metal Mario, Metal Luigi, Giant Donkey Kong, Giga Bowser, Super Sonic, Mad Piano and Polygon variants for unscored exhibitions. Exclude hidden Master Hand from standard stock sets because the wiki reports crashes on knockout with multiple stocks.
 
 ## Brawl
 
@@ -101,7 +112,6 @@ Verify DLC, alternate forms and separate draft identities before locking the cou
 
 | Game | Suggested owners | Roster / start | Free agents | Fantasy finish |
 | --- | ---: | ---: | ---: | --- |
-| Smash 64 singles | 4 | 2 / 1 | 4 | Top two in week 11 |
 | Remix doubles | 6 | 4 / 3 | 6 | Top two in week 14 (week 12 for shorter option) |
 | Brawl | 6 | 6 / 3 | 3 | Top two in week 12 |
 | Smash 4 | 8 | 6 / 4 | 10 | Top three in weeks 11–12, first gets a bye |
@@ -111,6 +121,6 @@ Use weekly head-to-head and a snake draft. For other league sizes, cap rosters a
 
 ## Review before implementation
 
-Choose between original singles and Remix doubles. Confirm individual debut rulings, test guest loadouts and decide how Ultimate divisions affect scheduling and playoff qualification. No numbered implementation step starts here.
+Set the Remix bonus pool. Confirm individual debut rulings, test guest loadouts and decide how Ultimate divisions affect scheduling and playoff qualification. No numbered implementation step starts here.
 
 **Planning check, December 20, 2026.** Earlier fixture checks covered singles and Remix. Rechecked recommended Brawl, Smash 4 and Ultimate opponent coverage, set totals and the proposed Smash 4 platform allocation. Gameplay balance, actual DLC access, calendar dates and runner compatibility remain unverified.
