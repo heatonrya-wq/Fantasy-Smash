@@ -34,6 +34,7 @@ GAME_BREAK_SECONDS = 35  # between games. Choosing characters takes about 25 mor
 NOTICE_SECONDS = 2
 ON_AIR_SECONDS = 20  # YouTube has the video this long, past the site's delay, before the first game, so people watching see it from "Ready"
 ON_AIR_LIMIT = 150  # but a stream that never gets going doesn't hold up a match for longer than this
+CHECK_SECONDS = 15  # YouTube turns "Allow embedding" off again when a stream goes live, so it is checked all along
 CLIPS_LIMIT = 90  # the longest the end of a stream waits for its clips
 END_SECONDS = 12  # the result stays up after the last clip, so YouTube has the whole of it before the stream stops
 TAIL_SECONDS = 10  # how long a video goes on after its match
@@ -116,15 +117,24 @@ class Broadcast:
         self.stream.start()
 
     def _check_video(self):
-        self.warning = stream.NOT_EMBEDDABLE if stream.embeddable(self.kept.get('video')) is False else None
-        if self.warning:
-            print(self.warning)
+        while True:
+            self.check_video()
+            if self.stream.state == 'off':
+                return
+            time.sleep(CHECK_SECONDS)
+
+    def check_video(self):
+        found = stream.embeddable(self.kept.get('video'))
+        warning = stream.NOT_EMBEDDABLE if found is False else None if found else self.warning  # offline: no change
+        if warning != self.warning:
+            print(warning or 'YouTube plays the video on the site again')
+        self.warning = warning
 
     def on_air_long_enough(self):
         """Without a stream there is nothing to wait for."""
         if not (self.kept and self.kept.get('key')):
             return True
-        return self.stream.on_air_for() >= self.kept.get('delay', stream.DELAY) + ON_AIR_SECONDS
+        return self.stream.on_air_for() >= self.kept.get('delay', stream.DELAY) + ON_AIR_SECONDS and not self.warning
 
     def wait_on_air(self, stopping=lambda: False):
         """Hold a game until YouTube has had the video long enough that people watching on the site see it from the start.

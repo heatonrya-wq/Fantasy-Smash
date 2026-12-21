@@ -319,6 +319,16 @@ class OnAir(unittest.TestCase):
             self.assertFalse(sending.wait_on_air(lambda: True))  # Stop now
         self.assertLess(clock[0], 1)
 
+    def test_embedding_turned_off_when_live_holds_the_first_game_and_clears(self):
+        sending = league.Broadcast({'web': 'https://web.example'}, mock.Mock(), {'key': 'k', 'video': 'v', 'delay': 15})
+        sending.stream = mock.Mock(state='live')
+        sending.stream.on_air_for.return_value = 15 + league.ON_AIR_SECONDS
+        for found, warned in ((False, True), (None, True), (True, False)):  # off when it went live, offline, ticked again
+            with mock.patch.object(league.stream, 'embeddable', return_value=found):
+                sending.check_video()
+            self.assertEqual(bool(sending.warning), warned)
+            self.assertEqual(sending.on_air_long_enough(), not warned)
+
     def test_a_video_youtube_wont_embed_is_reported(self):
         refused = league.stream.urllib.error.HTTPError('u', 401, 'Unauthorized', {}, None)
         with mock.patch.object(stream.urllib.request, 'urlopen', side_effect=refused):
