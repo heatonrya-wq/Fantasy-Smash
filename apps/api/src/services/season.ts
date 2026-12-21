@@ -81,7 +81,9 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
 
   const chars = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [season.game_id]);
   const teamCount = Object.values(schedule.divisions).flat().length;
-  if (chars.length !== teamCount * 2) throw new HttpError(400, 'roster_mismatch', `${chars.length} characters for ${teamCount} doubles teams`);
+  // Clubs are pairs (Melee: 26 fighters) or trios that rotate their pairs (Smash Remix: 39 fighters).
+  const size = chars.length / teamCount;
+  if (size !== 2 && size !== 3) throw new HttpError(400, 'roster_mismatch', `${chars.length} characters for ${teamCount} clubs of two or three`);
   if (teams.length !== teamCount) throw new HttpError(400, 'team_specs', `need ${teamCount} team specs`);
 
   const itemsPerTeam = 2;
@@ -124,7 +126,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
     const t = await one(db, `insert into cpu_teams (season_id, division_id, name, short_name, colors) values ($1,$2,$3,$4,$5) returning id`,
       [seasonId, divIds.get(divOfIdx.get(i)!), spec.name, spec.shortName, { primary: spec.color }]);
     teamIds.push(t.id);
-    const pair = [fighters[2 * i], fighters[2 * i + 1]];
+    const pair = fighters.slice(size * i, size * (i + 1));
     for (const f of pair) {
       await db.query(`insert into cpu_team_memberships (cpu_team_id, fighter_id, from_week, joined_via) values ($1,$2,1,'initial')`, [t.id, f.id]);
     }
@@ -132,7 +134,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
     const themed = season.game_id === 'melee' ? homeStages(pair[0].slug, pair[1].slug).flat().map(slug => stageBySlug.get(slug)) : null;
     for (let k = 0; k < 4; k++) {
       await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`,
-        [t.id, themed ? themed[k] : stageSlots[4 * i + k].id, pair[Math.floor(k / 2)].id]);
+        [t.id, themed ? themed[k] : stageSlots[4 * i + k].id, pair[Math.floor(k * size / 4)].id]);
     }
   }
   for (let k = 0; k < teamCount * itemsPerTeam; k++) {

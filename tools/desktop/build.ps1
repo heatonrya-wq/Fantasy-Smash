@@ -30,13 +30,17 @@ if (!(Test-Path $payload)) {
     Expand-Checked "$Assets\.runner-local\mainline-beta21\win.zip" '973C4A9A71C5946A1872253FCFED6A21B8123BB73CFD03862E53C5577B3C5D43' "$payload\.runner-local\mainline-beta21\app"
     Expand-Checked "$Assets\.runner-local\obs\download\obs.zip" '18A68C325ADBDA6F6082D5281021A8D1E35A6432842800618E8690B71925C107' "$payload\.runner-local\obs\app"
     New-Item -ItemType File "$payload\.runner-local\obs\app\portable_mode.txt" -Force | Out-Null
+    # Smash 64 and Smash Remix run in BizHawk 2.11.1. The game files are never included.
+    Expand-Checked "$Assets\.runner-local\bizhawk\download\BizHawk-2.11.1-win-x64.zip" 'DD7CBD5E205B09C5BCE6AFABC4F8AA525ACC0BBEB9753B198A8DB3FE6A5E5717' "$payload\.runner-local\bizhawk\app"
 }
 if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
     & "$Assets\.runner-venv\Scripts\python.exe" -m pip install --no-compile --only-binary=:all: --no-deps --target "$runtime\Lib\site-packages" tkinterdnd2==0.4.3
     if($LASTEXITCODE){throw 'Tk file drop dependency failed'}
 }
 foreach($file in 'jobs.py','common.py','make_music.py','connection.py','server.py','highlights.py','league.py','rehearsal.py','reports.py','play.py','screen.py','stream.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
-foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
+foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
+New-Item -ItemType Directory -Force "$payload\tools\runner\ssb64" | Out-Null
+Copy-Item "$repo\tools\runner\ssb64\match.lua" "$payload\tools\runner\ssb64"
 foreach($file in 'live-stats','extract-stats','verify-replay'){
     & "$repo\node_modules\.bin\esbuild.cmd" "$repo\tools\runner\$file.ts" --bundle --platform=node --target=node20 "--outfile=$payload\tools\runner\$file.cjs" --legal-comments=external
     if($LASTEXITCODE){throw "Bundling failed for $file"}
@@ -51,7 +55,7 @@ if($LASTEXITCODE){throw 'Launcher compilation failed'}
 & "$runtime\python.exe" -E -s -B "$payload\tools\desktop\desktop.py" --check
 if($LASTEXITCODE){throw 'Runtime validation failed'}
 if($StageOnly){return}
-if(Get-ChildItem $payload -Recurse -File -Include *.iso,*.slp,*.bin.secret,connection.bin,stream.bin,*.log,*.env,*.pyc,watch.json,history.jsonl){throw 'Unexpected state in installer'}
+if(Get-ChildItem $payload -Recurse -File -Include *.iso,*.rvz,*.gcm,*.z64,*.n64,*.v64,*.slp,*.bin.secret,connection.bin,stream.bin,*.log,*.env,*.pyc,watch.json,history.jsonl){throw 'Unexpected state in installer'}
 & $Compiler "/DStage=$Stage" "$PSScriptRoot\setup.iss"
 if($LASTEXITCODE){throw 'Installer failed'}
 Write-Output "$Stage\FantasySmashSetup.exe"

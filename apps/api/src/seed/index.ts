@@ -1,6 +1,7 @@
 // Dev seed: catalog, a demo season from the solver schedule, a 6-team league, and (optionally) simulated play up to a date.
 // Usage: npm run seed -- [--schedule path] [--start 2026-11-18] [--until 2026-12-18T23:30:00Z] [--reset]
 // With --number 2 --start <Wednesday> it adds only an empty season, open for new leagues.
+// --game smash-remix builds the Smash Remix season instead: 13 trio clubs from the 39-fighter pool, on the same schedule.
 
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -15,8 +16,8 @@ import { tick } from '../services/tick.js';
 import { mockGame } from '../sim/mockGame.js';
 import { rng } from '../domain/odds.js';
 
-const { values } = parseArgs({ options: { start: { type: 'string' }, schedule: { type: 'string' }, until: { type: 'string' }, number: { type: 'string', default: '1' }, reset: { type: 'boolean', default: false } } });
-const number = Number(values.number);
+const { values } = parseArgs({ options: { start: { type: 'string' }, schedule: { type: 'string' }, until: { type: 'string' }, number: { type: 'string', default: '1' }, game: { type: 'string', default: 'melee' }, reset: { type: 'boolean', default: false } } });
+const number = Number(values.number), gameId = values.game!;
 const schedule: ScheduleFile & { start: string } = JSON.parse(readFileSync(
   values.schedule ?? new URL('../../../../db/seed/demo-season.json', import.meta.url), 'utf8',
 ));
@@ -41,14 +42,14 @@ if (values.reset) {
 await migrate(pool);
 await seedCatalog(pool);
 
-const existing = await many(pool, `select id from seasons where game_id = 'melee' and number = $1`, [number]);
+const existing = await many(pool, `select id from seasons where game_id = $2 and number = $1`, [number, gameId]);
 if (existing.length) {
   console.log(`season ${number} already exists; use --reset to rebuild`);
   await pool.end();
   process.exit(0);
 }
 
-const season = await tx(pool, c => createSeason(c, { gameId: 'melee', number, name: `Season ${number}`, startsOn }));
+const season = await tx(pool, c => createSeason(c, { gameId, number, name: gameId === 'melee' ? `Season ${number}` : `Smash Remix Season ${number}`, startsOn }));
 await tx(pool, c => setupSeason(c, season.id, schedule, TEAMS, {
   seed: 7, conferenceNames: { A: 'Sky Conference', B: 'Ground Conference' },
   divisionNames: { A1: 'Gale Division', A2: 'Ember Division', B1: 'Tide Division', B2: 'Stone Division' },
@@ -73,7 +74,7 @@ for (;;) {
 }
 console.log(`league ${league.id} drafted (invite code ${league.invite_code})`);
 
-const runner = await registerRunner(pool, { name: 'mock-runner', gameId: 'melee', host: 'local', runtimeBuild: 'mock', gameImageSha256: 'mock' });
+const runner = await registerRunner(pool, { name: 'mock-runner', gameId, host: 'local', runtimeBuild: 'mock', gameImageSha256: 'mock' });
 console.log(`mock runner token: ${runner.token}`);
 
 if (values.until) {
@@ -93,17 +94,13 @@ if (values.until) {
       const ports = Object.values(job.ports) as any[];
       const home = ports.filter(p => p.team === 'home').map(p => ({ id: p.fighterId, level: p.effectiveLevel }));
       const away = ports.filter(p => p.team === 'away').map(p => ({ id: p.fighterId, level: p.effectiveLevel }));
-      const need = Math.ceil(job.set.bestOf / 2);
-      let score = [...job.set.score], n = job.set.gamesPlayed.length + 1;
-      while (score[0] < need && score[1] < need) {
-        await tx(pool, c => logEvent(c, r, job.job.id, 'game_started', { game: n }, now));
-        const pool_ = job.stagePoolByGame[n];
-        const stageId = pool_[Math.floor(rand() * pool_.length)];
-        const g = mockGame(home, away, rand, { hazards: hazards.get(stageId) });
-        const res: any = await tx(pool, c => completeGameFromLines(c, r, job.job.id, { gameNumber: n, stageId, durationFrames: g.durationFrames, endReason: 'stocks', lines: g.lines, events: g.events }, now));
-        score = res.score;
-        n++;
-      }
+      // One game per claim: a trio club's pair changes from game to game, and the next claim gives the next game's ports.
+      const n = job.set.gamesPlayed.length + 1;
+      await tx(pool, c => logEvent(c, r, job.job.id, 'game_started', { game: n }, now));
+      const pool_ = job.stagePoolByGame[n];
+      const stageId = pool_[Math.floor(rand() * pool_.length)];
+      const g = mockGame(home, away, rand, { hazards: hazards.get(stageId) });
+      await tx(pool, c => completeGameFromLines(c, r, job.job.id, { gameNumber: n, stageId, durationFrames: g.durationFrames, endReason: 'stocks', lines: g.lines, events: g.events }, now));
     }
   }
   const done = await one(pool, `select count(*)::int n from sets where season_id = $1 and status = 'complete'`, [season.id]);

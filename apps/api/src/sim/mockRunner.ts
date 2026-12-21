@@ -24,19 +24,14 @@ async function loop() {
   const ports = Object.values(job.ports) as any[];
   const home = ports.filter(p => p.team === 'home').map(p => ({ id: p.fighterId, level: p.effectiveLevel }));
   const away = ports.filter(p => p.team === 'away').map(p => ({ id: p.fighterId, level: p.effectiveLevel }));
-  const need = Math.ceil(job.set.bestOf / 2);
-  let score = job.set.score as number[];
-  let n = job.set.gamesPlayed.length + 1;
-  while (score[0] < need && score[1] < need) {
-    await call(`/runner/jobs/${job.job.id}/events`, { type: 'game_started', data: { game: n } });
-    const pool = job.stagePoolByGame[n];
-    const stageId = pool[Math.floor(Math.random() * pool.length)];
-    const g = mockGame(home, away, Math.random);
-    const r = await call(`/runner/jobs/${job.job.id}/games/${n}`, { stageId, durationFrames: g.durationFrames, endReason: 'stocks', lines: g.lines, events: g.events });
-    console.log(`set ${job.set.id} game ${n}: ${r.score.join('-')}`);
-    score = r.score;
-    n++;
-  }
+  // One game per claim: a trio club's pair changes each game, and the next claim gives the next game's ports.
+  const n = job.set.gamesPlayed.length + 1;
+  await call(`/runner/jobs/${job.job.id}/events`, { type: 'game_started', data: { game: n } });
+  const pool = job.stagePoolByGame[n];
+  const stageId = pool[Math.floor(Math.random() * pool.length)];
+  const g = mockGame(home, away, Math.random);
+  const r = await call(`/runner/jobs/${job.job.id}/games/${n}`, { stageId, durationFrames: g.durationFrames, endReason: 'stocks', lines: g.lines, events: g.events });
+  console.log(`set ${job.set.id} game ${n}: ${r.score.join('-')}`);
   return true;
 }
 
