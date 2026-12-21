@@ -35,7 +35,8 @@ NAME = 'FantasySmash'
 RECORDINGS = Path(shell.SHGetKnownFolderPath(shellcon.FOLDERID_Videos)) / 'Fantasy Smash'
 GAME_PROGRAM = 'Slippi_Dolphin_worker2.exe'  # league.py and play.py play with worker 2. Nothing else on this PC has this name.
 GAME = f'Fantasy Smash:none:{GAME_PROGRAM}'  # OBS matches on the program alone, because of EXACT_PROGRAM
-CAPTURE = {'melee': GAME, 'ssb64': 'Fantasy Smash:none:EmuHawk.exe', 'smash-remix': 'Fantasy Smash:none:EmuHawk.exe'}
+CAPTURE = {'melee': GAME, 'ssb64': 'Fantasy Smash:none:EmuHawk.exe', 'smash-remix': 'Fantasy Smash:none:EmuHawk.exe',
+           'brawl': 'Fantasy Smash:none:Dolphin.exe'}
 EXACT_PROGRAM = 2
 FASTEST = 3  # how often OBS tries to attach to the game
 AWAY = -5000.0  # outside the picture, where the game waits until its match is on

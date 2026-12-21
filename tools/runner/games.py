@@ -5,6 +5,8 @@ Adapters using fixed addresses pin the game image to the tested revision.
 """
 
 import hashlib
+import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -13,12 +15,37 @@ import remix_catalog
 ROOT = Path(__file__).resolve().parents[2]
 
 
+FINGERPRINTS = ROOT / '.runner-local' / 'fingerprints.json'  # disc images are gigabytes: hashed again only when they change
+
+
 def sha256(path):
+    path = Path(path)
+    stat = path.stat()
+    big = stat.st_size > 1 << 30
+    key = f'{path.resolve()}|{stat.st_size}|{stat.st_mtime_ns}'
+    if big:
+        try:
+            known = json.loads(FINGERPRINTS.read_text(encoding='utf8'))
+        except (OSError, ValueError):
+            known = {}
+        if key in known:
+            return known[key]
     digest = hashlib.sha256()
     with open(path, 'rb') as file:
         for block in iter(lambda: file.read(1 << 20), b''):
             digest.update(block)
-    return digest.hexdigest()
+    found = digest.hexdigest()
+    if big:
+        try:
+            known = json.loads(FINGERPRINTS.read_text(encoding='utf8'))
+        except (OSError, ValueError):
+            known = {}
+        known[key] = found
+        FINGERPRINTS.parent.mkdir(parents=True, exist_ok=True)
+        partial = FINGERPRINTS.with_name(f'fingerprints.{os.getpid()}.json')
+        partial.write_text(json.dumps(known, indent=1), encoding='utf8')
+        os.replace(partial, FINGERPRINTS)
+    return found
 
 
 @dataclass(frozen=True)
@@ -35,6 +62,11 @@ class Game:
     stocks: range = range(1, 100)
     pinned: str = None  # the one accepted image fingerprint, if any
     ready: bool = True  # False until its adapter is built: shown, but can't be played
+    pool: tuple = None  # the IDs that are fighters, when some IDs in characters are not
+
+    @property
+    def fighter_ids(self):
+        return list(self.pool) if self.pool else list(range(len(self.characters)))
 
     def check_image(self, path):
         """Raises ValueError unless this file can be this game's image. Returns its fingerprint."""
@@ -56,6 +88,9 @@ class Game:
         if self.id == 'smash-remix':
             from ssb64_adapter import RemixAdapter
             return RemixAdapter(image, **options)
+        if self.id == 'brawl':
+            from brawl_adapter import BrawlAdapter
+            return BrawlAdapter(image, **options)
         if self.id == 'fake':
             from fake_adapter import FakeAdapter
             return FakeAdapter(image, **options)
@@ -97,6 +132,34 @@ REMIX = Game('smash-remix', 'Smash Remix', 'the Smash Remix 2.0.1 ROM patched fr
              dict(remix_catalog.STAGES), {**SSB64.items, **remix_catalog.CUSTOM_ITEMS}, SSB64.item_frequencies, range(1, 10), range(1, 100),
              pinned='7efec9e0983656bb0219a23c511cd1505a5f84d524e50ad4284dc1c7eb4d1403')
 
+# Brawl's own IDs, from BrawlHeaders (gm_lib.h: gmCharacterKind, srStageKind). Index = gmCharacterKind. Popo and Nana, and
+# Pokémon Trainer's tag-team versions of each Pokémon, are not fighters of their own; the pool leaves them out.
+BRAWL = Game('brawl', 'Super Smash Bros. Brawl', 'the Super Smash Bros. Brawl (USA) disc image', ('.rvz', '.iso', '.wbfs'),
+             ['Mario', 'Donkey Kong', 'Link', 'Samus', 'Zero Suit Samus', 'Yoshi', 'Kirby', 'Fox', 'Pikachu', 'Luigi',
+              'Captain Falcon', 'Ness', 'Bowser', 'Peach', 'Zelda', 'Sheik', 'Ice Climbers', 'Popo', 'Nana', 'Marth',
+              'Mr. Game & Watch', 'Falco', 'Ganondorf', 'Wario', 'Meta Knight', 'Pit', 'Olimar', 'Lucas', 'Diddy Kong',
+              'Charizard (Trainer)', 'Charizard', 'Squirtle (Trainer)', 'Squirtle', 'Ivysaur (Trainer)', 'Ivysaur',
+              'King Dedede', 'Lucario', 'Ike', 'R.O.B.', 'Jigglypuff', 'Toon Link', 'Wolf', 'Snake', 'Sonic'],
+             {0x01: 'Battlefield', 0x02: 'Final Destination', 0x03: 'Delfino Plaza', 0x04: "Luigi's Mansion",
+              0x05: 'Mushroomy Kingdom', 0x06: 'Mario Circuit', 0x07: '75m', 0x08: 'Rumble Falls', 0x09: 'Pirate Ship',
+              0x0B: 'Norfair', 0x0C: 'Frigate Orpheon', 0x0D: "Yoshi's Island", 0x0E: 'Halberd', 0x13: 'Lylat Cruise',
+              0x14: 'Pokémon Stadium 2', 0x15: 'Spear Pillar', 0x16: 'Port Town Aero Dive', 0x17: 'Summit', 0x18: 'Flat Zone 2',
+              0x19: 'Castle Siege', 0x1C: 'WarioWare, Inc.', 0x1D: 'Distant Planet', 0x1E: 'Skyworld', 0x1F: 'Mario Bros.',
+              0x20: 'New Pork City', 0x21: 'Smashville', 0x22: 'Shadow Moses Island', 0x23: 'Green Hill Zone', 0x24: 'PictoChat',
+              0x25: 'Hanenbow', 0x29: 'Temple', 0x2A: "Yoshi's Island (Melee)", 0x2B: 'Jungle Japes', 0x2C: 'Onett',
+              0x2D: 'Green Greens', 0x2E: 'Pokémon Stadium', 0x2F: 'Rainbow Cruise', 0x30: 'Corneria', 0x31: 'Big Blue',
+              0x32: 'Brinstar', 0x33: 'Bridge of Eldin'},
+             {15: 'Screw Attack', 16: 'Franklin Badge', 17: 'Team Healer', 18: 'Soccer Ball', 19: 'Unira', 20: 'Spring',
+              21: 'Bumper', 22: 'Banana Peel', 23: 'Green Shell', 24: 'Mr. Saturn', 25: 'Hothead', 26: 'Pitfall', 27: 'Smoke Ball',
+              28: 'Freezie', 29: 'Deku Nut', 30: 'Smart Bomb', 31: 'Gooey Bomb', 32: 'Motion-Sensor Bomb', 33: 'Bob-omb',
+              34: 'Cracker Launcher', 35: 'Fire Flower', 36: 'Ray Gun', 37: 'Super Scope', 38: 'Golden Hammer', 39: 'Hammer',
+              40: 'Star Rod', 41: 'Lip\'s Stick', 42: 'Fan', 43: 'Home-Run Bat', 44: 'Beam Sword', 45: 'Lightning', 46: 'Timer',
+              47: 'Superspicy Curry', 48: 'Bunny Hood', 49: 'Metal Box', 50: 'Super Star', 51: 'Warp Star', 52: 'Poison Mushroom',
+              53: 'Super Mushroom', 54: 'Dragoon Parts', 55: 'Heart Container', 56: 'Maxim Tomato', 57: 'Food', 58: 'Sandbag',
+              59: 'Blast Box', 61: 'Poké Ball', 62: 'Assist Trophy', 63: 'Smash Ball'}, ('off', 'low', 'medium', 'high'), range(1, 10), range(1, 100),
+             pinned='f25c2ae49c1a35de91e0f4a44715d2c1a92ecbb5acd3240d5d036b749d202028',
+             pool=tuple(range(0x11)) + tuple(range(0x13, 0x1D)) + (0x1E, 0x20, 0x22) + tuple(range(0x23, 0x2C)))
+
 FAKE = Game('fake', 'Test game', 'a test image', ('.fake',), ['Red One', 'Red Two', 'Blue One', 'Blue Two', 'Spare'], {1: 'Test Stage'},
             {1: 'Test Item'}, ('off', 'low'), range(1, 10), range(1, 10))
 
@@ -111,6 +174,8 @@ def get(game_id):
             _cache[game_id] = SSB64
         elif game_id == 'smash-remix':
             _cache[game_id] = REMIX
+        elif game_id == 'brawl':
+            _cache[game_id] = BRAWL
         elif game_id == 'fake':
             _cache[game_id] = FAKE
         else:
@@ -123,4 +188,6 @@ def playable():
     installed = [get('melee')]
     if (ROOT / '.runner-local/bizhawk/app/EmuHawk.exe').is_file():
         installed += [get('ssb64'), get('smash-remix')]  # both run in the same BizHawk
+    if (ROOT / '.runner-local/dolphin-2609b/app/Dolphin.exe').is_file():
+        installed.append(get('brawl'))
     return installed
