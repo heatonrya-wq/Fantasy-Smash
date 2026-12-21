@@ -205,8 +205,10 @@ class Display(unittest.TestCase):
     def test_watched_and_hidden_runs_set_their_own_speed_and_graphics(self):
         with tempfile.TemporaryDirectory() as folder:
             ini = Path(folder) / 'Dolphin.ini'
+            ini.write_text('[General]\nGDBPort = 2345\n')
             configure(ini, fast=True, watched=False, fullscreen=False)
             text = ini.read_text()
+            self.assertNotIn('GDBPort', text)
             self.assertIn('EmulationSpeed = 0.0', text)
             self.assertIn('GFXBackend = Null', text)
             configure(ini, fast=False, watched=True, fullscreen=False)

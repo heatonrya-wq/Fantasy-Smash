@@ -49,8 +49,8 @@ CHANGE = 0x80816AF0  # ftManager's "change this fighter's form" call, which ftEn
 # other); the lock makes it ask for the current one (nop, then mr r5,r0). The change still runs, so moves that wait for it finish, but the fighter
 # comes back as itself. Bowser and Wario keep theirs: Giga Bowser and Wario-Man are part of their Final Smashes.
 # Zero Suit Samus's Final Smash (ft_samus +0x179AC, in ftSZerosuit's code) is the change itself: the suit flying back on
-# is the attack. With the lock her Smash Ball does nothing; skipping the call froze her, and changing her back from
-# outside after the change left her without animations (December 21, 2026).
+# is the attack. With the lock it plays its animation and she comes back as herself, which Ryan chose (December 21,
+# 2026). Skipping the call froze her, and changing her back from outside after a real change left her without animations.
 LOCKED_FORMS = {94: (0x9200, 0x9EEC, 0x179AC), 104: (0x9AE8, 0x1AF44)}
 COUNT_ZEROS, OTHER_FORM, SAME_FORM = 0x7C000034, 0x5405DE3E, 0x7C050378
 NOP = 0x60000000
@@ -93,6 +93,8 @@ def configure(ini, fast, watched, fullscreen):
         if not config.has_section(section):
             config.add_section(section)
         config[section].update(values)
+    if config.has_section('General'):
+        config['General'].pop('GDBPort', None)  # a debugger left on by a development run would hold the boot
     with open(ini, 'w') as file:
         config.write(file)
     graphics = configparser.ConfigParser()
