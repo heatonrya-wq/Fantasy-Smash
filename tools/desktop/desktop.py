@@ -366,8 +366,14 @@ def main():
             if not file.is_file():
                 raise FileNotFoundError(file)
         for script in ('extract-stats.ts','verify-replay.ts','live-stats.ts'):
-            subprocess.run([node_command(script)[0], '--check', node_command(script)[1]],
-                           creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+            command = node_command(script)
+            if command[-1].endswith('.ts'):
+                # Source builds use node --import tsx. Compile without executing the live reader.
+                check_command = [command[0], '-e', "require('esbuild').buildSync({entryPoints:[process.argv[1]],"
+                                 "bundle:true,platform:'node',write:false})", command[-1]]
+            else:
+                check_command = [command[0], '--check', command[-1]]
+            subprocess.run(check_command, cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
         window.destroy()
         return
     window.deiconify()
