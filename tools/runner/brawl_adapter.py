@@ -375,7 +375,7 @@ class BrawlAdapter(GameAdapter):
             self.frame.show()
         elif self.window and not self.fullscreen:
             enlarge(self.process.pid)
-        self.game, self.owners, self.first_frame = game, owners, game.frame()
+        self.live, self.owners, self.first_frame = game, owners, game.frame()
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, game.read_settings(), FPS, measures=())
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
@@ -436,26 +436,26 @@ class BrawlAdapter(GameAdapter):
 
     def _follow(self):
         before, last, quiet = None, 0, time.monotonic()
-        melee = self.game.scenes['scMelee']
-        entries = self.game.entries()
-        forms = self.game.forms(entries)
+        melee = self.live.scenes['scMelee']
+        entries = self.live.entries()
+        forms = self.live.forms(entries)
         forms_at_start = list(forms)
         changes = []
         try:
             while True:
                 if self.process.poll() is not None:
                     raise GameFailed('Brawl closed before the battle ended')
-                if self.game.scene() != melee:
+                if self.live.scene() != melee:
                     if self.frame:
                         self.frame.over()
                     self._tell(self.trace.end(last, 'stocks', formChanges=changes, formLocks=self.locked))
                     return
-                frame = self.game.frame() - self.first_frame
+                frame = self.live.frame() - self.first_frame
                 if frame != last or before is None:
                     quiet = time.monotonic()
                 elif time.monotonic() - quiet > STALL_SECONDS:
                     raise GameFailed('Brawl stopped responding')
-                now = self.game.forms(entries)
+                now = self.live.forms(entries)
                 for slot, (was, kind) in enumerate(zip(forms, now)):
                     if kind != was and {was, kind} & LOCKED_KINDS:
                         if kind == forms_at_start[slot]:
@@ -465,7 +465,7 @@ class BrawlAdapter(GameAdapter):
                         else:
                             changes.append({'frame': frame, 'slot': slot, 'from': was, 'to': kind})
                 forms = now
-                rows = self.game.counters(self.owners)
+                rows = self.live.counters(self.owners)
                 if rows != before:
                     last = frame
                     self._tell(self.trace.sample(frame, to_sample(rows, before)))
