@@ -83,7 +83,7 @@ async function listed(db: Db, ids: string[]) {
     from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id where s.id = any($1) order by s.scheduled_at, s.id`, [ids]);
 }
 
-const NAMES: Record<string, string> = { stage_protect: 'Protect a stage', stage_ban: 'Ban a stage', item_frequency: 'How many items' };
+const NAMES: Record<string, string> = { stage_protect: 'Protect a stage', stage_ban: 'Ban a stage', item_frequency: 'How many items', smash_ball: 'Smash Balls' };
 
 /** The votes about this match. While they are open: only what is being asked and until when. Once they have closed: what won. */
 async function votesOn(db: Db, set: any) {

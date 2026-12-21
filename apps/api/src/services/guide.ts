@@ -33,7 +33,7 @@ const ORDER = ['phase', 'draft', 'pick', 'drafted', 'votes_open', 'vote', 'lock'
 
 /** How one vote came out. */
 export function outcome(type: string, result: any, options: Array<{ id: string; label: string }>) {
-  if (!result?.optionId) return { won: null, text: 'nobody voted', why: ({ stage_ban: 'With no votes, no stage is banned.', stage_protect: 'With no votes, no stage is protected.', item_frequency: 'With no votes, items appear as often as the season’s rules say.', blind_swap_entry: 'With no votes, both fighters stay put.', rival: 'With no votes, the team names no rival.' } as Record<string, string>)[type] ?? 'With no votes, the proposal fails.' };
+  if (!result?.optionId) return { won: null, text: 'nobody voted', why: ({ stage_ban: 'With no votes, no stage is banned.', stage_protect: 'With no votes, no stage is protected.', item_frequency: 'With no votes, items appear as often as the season’s rules say.', smash_ball: 'With no votes, Smash Balls stay on.', blind_swap_entry: 'With no votes, both fighters stay put.', rival: 'With no votes, the team names no rival.' } as Record<string, string>)[type] ?? 'With no votes, the proposal fails.' };
   const score = options.map(o => ({ ...o, votes: Number(result.totals[o.id] ?? 0) })).sort((a, b) => b.votes - a.votes), top = result.totals[result.optionId], level = score.filter(o => o.votes === top).length;
   const text = `${result.label} won with ${n(top, 'share')} of ${result.votes}`;
   return { won: result.label as string, text, why: level > 1 ? `${level} choices tied on ${n(top, 'share')}, so one was picked at random.` : `The most shares win. ${score.filter(o => o.votes).map(o => `${o.label}: ${o.votes}`).join(', ')}.` };
@@ -89,7 +89,7 @@ export async function describe(db: Db, seasonId: string, run: Run, before: Seen,
     for (const q of qs) {
       const w = windows.find(x => x.id === q.window_id)!, r = outcome(q.type, q.result, q.options ?? []), forced = !!run.votes[q.id] || !!run.shares[w.id];
       if (w.cadence === 'weekly' && !forced && (!r.won || ['blind_swap_entry', 'rival'].includes(q.type) && r.won === q.options[0].label)) { quiet.push(w.team); continue; }
-      add('vote', `${w.team}, ${({ stage_ban: 'stage to ban', stage_protect: 'stage to protect', item_frequency: 'how often items appear', blind_swap_entry: 'blind swap', rival: 'rival' } as Record<string, string>)[q.type] ?? q.prompt}: ${r.text}`, r.why, w.set_id ? `/sets/${w.set_id}` : '/votes', forced);
+      add('vote', `${w.team}, ${({ stage_ban: 'stage to ban', stage_protect: 'stage to protect', item_frequency: 'how often items appear', smash_ball: 'Smash Balls on or off', blind_swap_entry: 'blind swap', rival: 'rival' } as Record<string, string>)[q.type] ?? q.prompt}: ${r.text}`, r.why, w.set_id ? `/sets/${w.set_id}` : '/votes', forced);
     }
     if (quiet.length) add('vote', `${n(quiet.length, 'other weekly vote')} changed nothing`, 'Nobody voted, or the choice that changes nothing won.', '/votes');
   }

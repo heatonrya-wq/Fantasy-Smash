@@ -24,6 +24,7 @@ export interface SeasonConfig {
   slotTimesEt: string[];
   matchDays?: number[]; // 0 is Monday
   matchesPerWeek?: number; // for each team
+  alwaysItems?: string[]; // item slugs in every match, never owned by a team (Brawl's Smash Ball)
   [key: string]: unknown; // everything in settings.ts
 }
 
@@ -87,7 +88,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   if (teams.length !== teamCount) throw new HttpError(400, 'team_specs', `need ${teamCount} team specs`);
 
   const itemsPerTeam = 2;
-  const catalogItems = await many(db, 'select id from items where game_id = $1 order by slug', [season.game_id]);
+  const catalogItems = await many(db, 'select id from items where game_id = $1 and slug <> all($2) order by slug', [season.game_id, cfg.alwaysItems ?? []]);
   if (catalogItems.length < teamCount * itemsPerTeam) {
     throw new HttpError(400, 'too_few_items', `need ${teamCount * itemsPerTeam} distinct items`);
   }

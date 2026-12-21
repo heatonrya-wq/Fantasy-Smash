@@ -23,7 +23,7 @@ async function poolOptions(db: Db, teamId: string, week: number) {
     where p.cpu_team_id = $1 and p.from_week <= $2 and (p.to_week is null or p.to_week >= $2) order by s.name`, [teamId, week]);
 }
 
-/** Game-day windows for both teams of a set. Home: protect a stage + item frequency. Away: ban a home stage. */
+/** Game-day windows for both teams of a set. Home: protect a stage + item frequency, and in Brawl whether Smash Balls are on. Away: ban a home stage. */
 export async function openGameDayWindows(db: Db, setId: string, now: Date) {
   const s = await one(db, `select s.*, w.week_number, se.config from sets s join season_weeks w on w.id = s.week_id join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
   if (s.status !== 'scheduled') throw new HttpError(409, 'set_not_scheduled');
@@ -32,13 +32,15 @@ export async function openGameDayWindows(db: Db, setId: string, now: Date) {
   const on = (key: string) => setting(s.config, `votes.${key}`);
   const out = [];
   for (const [teamId, side] of [[s.home_team_id, 'home'], [s.away_team_id, 'away']] as const) {
-    if (side === 'home' ? !on('stageProtect') && !on('itemFrequency') : !on('stageBan')) continue;
+    const smashBall = side === 'home' && (s.config.alwaysItems ?? []).includes('smash-ball');
+    if (side === 'home' ? !on('stageProtect') && !on('itemFrequency') && !smashBall : !on('stageBan')) continue;
     const w = await one(db, `insert into vote_windows (season_id, cpu_team_id, set_id, cadence, opens_at, closes_at, status) values ($1,$2,$3,'game_day',$4,$5,'open') returning *`,
       [s.season_id, teamId, setId, now, closes]);
     await snapshotEligibility(db, w.id, teamId);
     if (side === 'home') {
       if (on('stageProtect')) await addQuestion(db, w.id, 'stage_protect', 'Protect a stage in your home pool', homePool.map(p => ({ label: p.name, value: { stageId: p.stage_id } })), { count: on('protects') });
       if (on('itemFrequency')) await addQuestion(db, w.id, 'item_frequency', 'Item frequency for this home set', ['low', 'medium', 'high'].map(f => ({ label: f[0].toUpperCase() + f.slice(1), value: { frequency: f } })));
+      if (smashBall) await addQuestion(db, w.id, 'smash_ball', 'Smash Balls in this home set?', [{ label: 'On', value: { on: true } }, { label: 'Off', value: { on: false } }]);
     } else {
       await addQuestion(db, w.id, 'stage_ban', 'Ban a stage from the home pool', homePool.map(p => ({ label: p.name, value: { stageId: p.stage_id } })), { count: on('bans') });
     }
