@@ -10,7 +10,7 @@ def plan(game, seed, count):
     for index in range(count):
         if index % 2 == 0:
             fighters = [{'character': character, 'level': rng.choice(game.levels)}
-                        for character in rng.sample(range(len(game.characters)), 4)]
+                        for character in rng.sample(game.fighter_ids, 4)]
             items = rng.sample(list(game.items), min(4, len(game.items))) if rng.randrange(2) else []
             stage = rng.choice(list(game.stages))
         else:

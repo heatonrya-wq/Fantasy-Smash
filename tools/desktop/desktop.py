@@ -271,7 +271,7 @@ class Center:
         threading.Thread(target=check_disc, daemon=True).start()
 
     def shuffle(self):
-        for (fighter, _), index in zip(self.fighters, random.sample(range(len(self.game.characters)), 4)):
+        for (fighter, _), index in zip(self.fighters, random.sample(self.game.fighter_ids, 4)):
             fighter.current(index)
         self.stage.current(random.randrange(len(self.stages)))
 
