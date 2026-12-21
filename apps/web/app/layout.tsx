@@ -8,7 +8,8 @@ import type { ReactNode } from 'react';
 import { AccountLink } from '../components/account-link';
 import { TestBar } from '../components/admin-tools';
 import { AutoRefresh, Tabs } from '../components/nav';
-import { currentSeason, getAnnouncement, seasonIsMock, viewer } from '../lib/api';
+import { currentSeason, getAnnouncement, seasonChoices, seasonIsMock, viewer } from '../lib/api';
+import { SeasonSwitch } from '../components/season-switch';
 import { AUTH_ON } from '../lib/auth';
 
 /** The season's first day, such as Jan 6. */
@@ -46,7 +47,7 @@ function Space() {
 async function headerData() {
   try {
     const season = await currentSeason();
-    return season && { season, mock: await seasonIsMock(season.id) };
+    return season && { season, mock: await seasonIsMock(season.id), choices: await seasonChoices() };
   } catch {
     return null;
   }
@@ -61,7 +62,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <Space />
         <header>
           <Link className="brand" href="/"><i />FANTASY <strong>SMASH</strong></Link>
-          {h && <div className="status">{h.season.name} <b>{h.season.paused ? 'Paused' : phase}</b>{h.mock && <span className="mock">Simulated data</span>}</div>}
+          {h && <div className="status">{h.choices.length > 1 ? <SeasonSwitch seasons={h.choices} current={h.season.id} /> : h.season.name} <b>{h.season.paused ? 'Paused' : phase}</b>{h.mock && <span className="mock">Simulated data</span>}</div>}
           {AUTH_ON && <AccountLink admin={admin} />}
         </header>
         <Tabs />
