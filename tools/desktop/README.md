@@ -70,6 +70,10 @@ Four session tests (one new) and four local tests passed. The build's packaged w
 
 The installer now includes BizHawk 2.11.1, unpacked from `.runner-local/bizhawk/download/BizHawk-2.11.1-win-x64.zip` and checked against SHA-256 DD7CBD5E205B09C5BCE6AFABC4F8AA525ACC0BBEB9753B198A8DB3FE6A5E5717, and the Smash 64 and Smash Remix runner files (`ssb64_adapter.py`, `remix_catalog.py`, `ssb64/match.lua`). The installed app lists Melee, Smash 64 and Smash Remix, and each player points it at their own game files. The build refuses N64 and disc images (.z64, .n64, .v64, .iso, .rvz, .gcm). Inno Setup 6.4.3 is the one at `%TEMP%\fsdesk\inno`. Once 0.4.0 is installed and checked, the desktop icon moves back to the installed app.
 
+## Version 0.4.1 (December 21, 2026)
+
+Installed over 0.4.0 on Ryan's PC (the 0.4.0 install had waited for the overnight balance run, stopped at Ryan's request). 0.4.0's first Remix match failed because a fresh BizHawk has no `config.ini`; the adapter now creates it. League matches play Melee, Smash 64 and Smash Remix, switching emulators per match. Checks on the installed copy: `desktop.py --check` passed, the game list is Melee, Smash 64 and Smash Remix, and a visible Remix Quick match (Marth and Mewtwo against Peach and Lucas on Battlefield, Beam Sword and Poison Mushroom) finished with no setting or item problems. The desktop icon opens the installed app again. Installer: `.runner-local/releases/local-0.4.1/FantasySmashSetup.exe`.
+
 ## Which app to open (December 20, 2026)
 
 Ryan's desktop has one icon, **Fantasy Smash**. It runs this source app (`tools/desktop/desktop.py` with `.runner-venv`), which has Melee, Smash 64 and Smash Remix. The installed Fantasy Smash Local 0.3.1 is Melee only. Its two desktop icons were moved to the Recycle Bin, and its Start menu entry is kept until G.6 rebuilds the installer with every game.
