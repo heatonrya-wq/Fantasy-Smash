@@ -1,7 +1,10 @@
 """Ultimate's side of the runner without the emulator: the plugin's frame lines turned into samples, the fighter
 hashes the plugin forces, how fighters are seated by team color, and the check of what the game read back."""
+import tempfile
 import unittest
+from pathlib import Path
 
+import ultimate_catalog as catalog
 import ultimate_setup as setup
 import ultimate_trace as trace
 from adapter import GameFailed
@@ -80,12 +83,37 @@ class Hashes(unittest.TestCase):
             self.assertIn(kind, setup.UI_CHARA, catalog.FIGHTERS[kind])
 
 
-class Refusals(unittest.TestCase):
-    def test_miis_are_refused_before_the_game_starts(self):
-        for kind in (0x48, 1001):
-            settings = {'fighters': [{'character': kind, 'team': 0, 'level': 9}] + Seating.SETTINGS['fighters'][1:]}
+class MiiFighters(unittest.TestCase):
+    def save_file(self, root, name, kind, number):
+        folder = root / 'user' / 'nand' / 'user' / 'save' / ('0' * 16) / 'PROFILE' / '01006A800016E000' / 'save_data' / 'mii'
+        folder.mkdir(parents=True, exist_ok=True)
+        record = bytearray(setup.MII_LEN)
+        record[0:4] = number.to_bytes(4, 'little')
+        record[8:8 + 2 * len(name)] = name.encode('utf-16-le')
+        key = (0xC1 << 56) | (0x4C << 40) | setup.hash40('ui_chara_' + setup.UI_CHARA[kind])
+        (folder / f'mii_{number}.bin').write_bytes(bytes(setup.MII_RECORD) + bytes(record) + key.to_bytes(8, 'little') + bytes(0x100))
+        return bytes(record)
+
+    def test_each_build_is_found_by_name_and_class(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shantae = self.save_file(root, 'Shantae', catalog.MII_BRAWLER, 16456)
+            self.save_file(root, 'Shantae', catalog.MII_GUNNER, 16457)  # same name, other class: not her
+            records = setup.mii_records(root)
+            self.assertEqual(setup.mii_record(1002, records), shantae)
             with self.assertRaises(GameFailed):
-                setup.start(None, settings, alive=lambda: True, seconds=1)
+                setup.mii_record(1001, records)  # no Bomberman in this save
+
+    def test_builds_have_their_own_names_that_fit_the_game(self):
+        names = [build['name'] for build in catalog.MII_BUILDS.values()]
+        self.assertEqual(len(set(names)), len(names))
+        self.assertTrue(all(0 < len(name) <= 10 for name in names))
+        self.assertTrue(all(build['costume'] for build in catalog.MII_BUILDS.values()))
+
+    def test_a_build_reads_back_as_its_class(self):
+        settings = {'fighters': [{'character': 1002, 'team': 0, 'level': 9}]}
+        read = {'read': {'fighters': [{'character': catalog.MII_BRAWLER, 'cpu': True, 'team': 0}]}}
+        self.assertEqual(setup.mismatches(read, settings), [])
 
 
 class SharedEntry(unittest.TestCase):

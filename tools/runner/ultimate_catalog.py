@@ -32,7 +32,7 @@ FIGHTERS = {
     0x35: 'Greninja', 0x36: 'Palutena', 0x37: 'Pac-Man', 0x38: 'Robin', 0x39: 'Shulk', 0x3A: 'Bowser Jr.',
     0x3B: 'Duck Hunt', 0x3C: 'Ryu', 0x3D: 'Ken', 0x3E: 'Cloud', 0x3F: 'Corrin', 0x40: 'Bayonetta', 0x41: 'Inkling',
     0x42: 'Ridley', 0x43: 'Simon', 0x44: 'Richter', 0x45: 'King K. Rool', 0x46: 'Isabelle', 0x47: 'Incineroar',
-    0x48: 'Mii Brawler', 0x49: 'Mii Swordfighter', 0x4A: 'Mii Gunner', 0x4B: 'Ice Climbers',
+    0x48: 'Knuckles (Mii Brawler)', 0x49: 'Arthur (Mii Swordfighter)', 0x4A: 'X (Mii Gunner)', 0x4B: 'Ice Climbers',
     0x51: 'Piranha Plant', 0x52: 'Joker', 0x53: 'Hero', 0x54: 'Banjo & Kazooie', 0x55: 'Terry', 0x56: 'Byleth',
     0x57: 'Min Min', 0x58: 'Steve', 0x59: 'Sephiroth', 0x5A: 'Pyra', 0x5B: 'Mythra', 0x5C: 'Kazuya', 0x5D: 'Sora',
     # Named Mii builds (made-up IDs; see MII_BUILDS).
@@ -44,19 +44,24 @@ FIGHTERS = {
 MII_BRAWLER, MII_SWORDFIGHTER, MII_GUNNER = 0x48, 0x49, 0x4A
 
 # Every Mii fighter: its class's fighter kind, its specials (neutral, side, up, down; each 1 to 3) and its costume.
-# The originals wear the plain Mii outfit. Each build is its own fighter, with its own stats and draft slot.
+# Every Mii wears a costume (Ryan, December 21, 2026): the three original builds wear Knuckles, Arthur and X.
+# Each build is its own fighter, with its own stats and draft slot. 'name' is the Mii fighter in the runner's save that
+# plays it (Games & More, Mii Fighter; at most 10 characters), made with exactly these specials and costume.
 MII_BUILDS = {
-    0x48: {'kind': MII_BRAWLER, 'specials': '1111', 'costume': None},
-    1001: {'kind': MII_BRAWLER, 'specials': '1322', 'costume': 'Bomberman'},
-    1002: {'kind': MII_BRAWLER, 'specials': '2233', 'costume': 'Shantae'},
-    0x49: {'kind': MII_SWORDFIGHTER, 'specials': '1122', 'costume': None},
-    1011: {'kind': MII_SWORDFIGHTER, 'specials': '2313', 'costume': 'Dante'},
-    1012: {'kind': MII_SWORDFIGHTER, 'specials': '3231', 'costume': 'Dragonborn'},
-    0x4A: {'kind': MII_GUNNER, 'specials': '1133', 'costume': None},
-    1021: {'kind': MII_GUNNER, 'specials': '2222', 'costume': 'Sans'},
-    1022: {'kind': MII_GUNNER, 'specials': '3311', 'costume': 'Cuphead'},
-    1023: {'kind': MII_GUNNER, 'specials': '1232', 'costume': 'Doom Slayer'},
+    0x48: {'kind': MII_BRAWLER, 'specials': '1111', 'costume': 'Knuckles', 'name': 'Knuckles'},
+    1001: {'kind': MII_BRAWLER, 'specials': '1322', 'costume': 'Bomberman', 'name': 'Bomberman'},
+    1002: {'kind': MII_BRAWLER, 'specials': '2233', 'costume': 'Shantae', 'name': 'Shantae'},
+    0x49: {'kind': MII_SWORDFIGHTER, 'specials': '1122', 'costume': 'Arthur', 'name': 'Arthur'},
+    1011: {'kind': MII_SWORDFIGHTER, 'specials': '2313', 'costume': 'Dante', 'name': 'Dante'},
+    1012: {'kind': MII_SWORDFIGHTER, 'specials': '3231', 'costume': 'Dragonborn', 'name': 'Dragonborn'},
+    0x4A: {'kind': MII_GUNNER, 'specials': '1133', 'costume': 'X', 'name': 'X'},
+    1021: {'kind': MII_GUNNER, 'specials': '2222', 'costume': 'Sans', 'name': 'Sans'},
+    1022: {'kind': MII_GUNNER, 'specials': '3311', 'costume': 'Cuphead', 'name': 'Cuphead'},
+    1023: {'kind': MII_GUNNER, 'specials': '1232', 'costume': 'Doom Slayer', 'name': 'DoomSlayer'},
 }
+
+# Slugs kept from before a rename, so a season already using the fighter keeps it (the website matches on slug).
+SLUGS = {0x48: 'mii-brawler', 0x49: 'mii-swordfighter', 0x4A: 'mii-gunner'}
 
 # The league pool, in ID order.
 POOL = tuple(sorted(FIGHTERS))

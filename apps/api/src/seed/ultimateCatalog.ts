@@ -75,9 +75,9 @@ export const ULTIMATE_CHARACTERS: Array<[number, string, string]> = [
   [69, "king-k-rool", "King K. Rool"],
   [70, "isabelle", "Isabelle"],
   [71, "incineroar", "Incineroar"],
-  [72, "mii-brawler", "Mii Brawler"],
-  [73, "mii-swordfighter", "Mii Swordfighter"],
-  [74, "mii-gunner", "Mii Gunner"],
+  [72, "mii-brawler", "Knuckles (Mii Brawler)"],
+  [73, "mii-swordfighter", "Arthur (Mii Swordfighter)"],
+  [74, "mii-gunner", "X (Mii Gunner)"],
   [75, "ice-climbers", "Ice Climbers"],
   [81, "piranha-plant", "Piranha Plant"],
   [82, "joker", "Joker"],
@@ -298,11 +298,11 @@ export const ULTIMATE_ITEMS: Array<[number, string, string]> = [
   [116, "bomber", "Bomber"],
 ];
 
-/** Every Mii: [fighter ID, class FIGHTER_KIND, specials (neutral, side, up, down), costume or null for the plain outfit]. */
+/** Every Mii: [fighter ID, class FIGHTER_KIND, specials (neutral, side, up, down), costume]. */
 export const ULTIMATE_MII_BUILDS: Array<[number, number, string, string | null]> = [
-  [72, 72, "1111", null],
-  [73, 73, "1122", null],
-  [74, 74, "1133", null],
+  [72, 72, "1111", "Knuckles"],
+  [73, 73, "1122", "Arthur"],
+  [74, 74, "1133", "X"],
   [1001, 72, "1322", "Bomberman"],
   [1002, 72, "2233", "Shantae"],
   [1011, 73, "2313", "Dante"],

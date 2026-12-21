@@ -77,6 +77,27 @@ Item bit numbers in `match_codes.py` are the game's internal item IDs. Chansey, 
 
 Replays contain the seed, so do not publish one before its game has been shown. Keep game files, emulators and replays in the ignored local folders.
 
+## Ultimate Mii fighters
+
+Each of the ten league Mii builds (`MII_BUILDS` in `ultimate_catalog.py`) is played by a Mii fighter saved in the runner's Ultimate save, found by its name and class. Setup reads the fighter's record from the save file (`save_data/mii/mii_<n>.bin`, 0x90 bytes at 0x110), and the plugin copies it into the forced fighter. A match with a build the save doesn't have stops before the game starts and names the missing fighter.
+
+The runner's save has all ten (made December 21, 2026, Guest Miis, voice off). To make one again: Games & More, Mii Fighter, Create, then:
+
+| Name | Class | Headgear | Outfit | Specials (N, S, U, D) |
+|---|---|---|---|---|
+| Knuckles | Brawler | Knuckles Hat | Knuckles Outfit | 1 1 1 1 |
+| Bomberman | Brawler | Bomberman Mask | Bomberman Outfit | 1 3 2 2 |
+| Shantae | Brawler | Shantae Wig | Shantae Outfit | 2 2 3 3 |
+| Arthur | Swordfighter | Arthur's Helm | Arthur's Armor | 1 1 2 2 |
+| Dante | Swordfighter | Dante Wig | Dante Outfit | 2 3 1 3 |
+| Dragonborn | Swordfighter | Dragonborn Helm | Dragonborn Outfit | 3 2 3 1 |
+| X | Gunner | X's Helmet | X's Armor | 1 1 3 3 |
+| Sans | Gunner | Sans Mask | Sans Outfit | 2 2 2 2 |
+| Cuphead | Gunner | Cuphead Hat | Cuphead Outfit | 3 3 1 1 |
+| DoomSlayer | Gunner | Doom Slayer Helmet | Doom Slayer Armor | 1 2 3 2 |
+
+The save is personal game data: it stays in the runner's Eden copy and is not part of the project or the installer. Another runner PC needs these ten made in its own save (or a copy of this save).
+
 ## Watching replays
 
 The Slippi Launcher (2.15.2) is installed on the runner PC and points at the Melee 1.02 disc image and the local replay folders. Pass a replay's path to it to play that game:

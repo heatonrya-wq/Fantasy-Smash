@@ -104,6 +104,13 @@ struct Pad {
 static PAD: Mutex<Pad> = Mutex::new(Pad { queue: VecDeque::new(), active: None, left: 0, gap: 0, start: 0, last_frame: u64::MAX });
 /// Per port: the chosen fighter (record word 3), its costume and, when not 0, the fighter on the card (word 2).
 static FORCED: Mutex<[Option<(u64, u8, u64)>; 8]> = Mutex::new([None; 8]);
+/// Bytes of a Mii fighter record (from the save's mii_<n>.bin) the record takes at +0x38, as a card has at +0x228.
+const MII_LEN: usize = 0x90;
+/// Per port: the Mii fighter record to use; all zero leaves the record's own.
+static MII: Mutex<[[u8; MII_LEN]; 8]> = Mutex::new([[0; MII_LEN]; 8]);
+/// Per port: the CPU level the record takes at +0x21 (0 leaves it). The character select builds its cards from these
+/// records, and a CPU the saved ruleset brings (P2) keeps level 3 whatever its card says.
+static LEVEL: Mutex<[u8; 8]> = Mutex::new([0; 8]);
 static REDIRECTS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 static DUMP_LEN: AtomicUsize = AtomicUsize::new(0x200);
 
@@ -172,10 +179,34 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
             if let (true, Some(hash), Ok(mut forced)) = ((1..=8).contains(&port), hash, FORCED.lock()) {
                 forced[port - 1] = Some((hash, costume, main));
             }
+            // optional 5th argument: a Mii fighter record, in hex (MII_LEN bytes)
+            if let (true, Ok(mut miis)) = ((1..=8).contains(&port), MII.lock()) {
+                let hex = args.get(4).unwrap_or(&"");
+                let mut record = [0u8; MII_LEN];
+                if hex.len() == 2 * MII_LEN {
+                    for (i, byte) in record.iter_mut().enumerate() {
+                        *byte = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap_or(0);
+                    }
+                }
+                miis[port - 1] = record;
+            }
+        }
+        "level" => {
+            let port: usize = args.first().and_then(|x| x.parse().ok()).unwrap_or(0);
+            let level: u8 = args.get(1).and_then(|x| x.parse().ok()).unwrap_or(0);
+            if let (true, Ok(mut levels)) = ((1..=8).contains(&port), LEVEL.lock()) {
+                levels[port - 1] = level;
+            }
         }
         "unforce" => {
             if let Ok(mut forced) = FORCED.lock() {
                 *forced = [None; 8];
+            }
+            if let Ok(mut miis) = MII.lock() {
+                *miis = [[0; MII_LEN]; 8];
+            }
+            if let Ok(mut levels) = LEVEL.lock() {
+                *levels = [0; 8];
             }
         }
         "peek" => {
@@ -436,6 +467,17 @@ unsafe fn force_record(record: *mut u64, phase: &str) {
             *record.add(2) = key(main, *record.add(2));
         }
         *costume_at = costume;
+        if let Ok(levels) = LEVEL.try_lock() {
+            if levels[port - 1] != 0 {
+                *costume_at.add(1) = levels[port - 1];
+            }
+        }
+        // A Mii fighter also needs which saved Mii fighter it is, or the battle never finishes loading.
+        if let Ok(miis) = MII.try_lock() {
+            if miis[port - 1].iter().any(|b| *b != 0) && readable(record as usize, 0x38 + MII_LEN) {
+                std::ptr::copy_nonoverlapping(miis[port - 1].as_ptr(), (record as *mut u8).add(0x38), MII_LEN);
+            }
+        }
     }
     emit(format!("{{\"t\":\"force\",\"phase\":\"{phase}\",\"addr\":\"{:#x}\",\"port\":{port},\"before\":[{}],\"costume\":{},\"raw\":\"{raw}\"}}",
                  record as usize, words.iter().map(|w| quote(w)).collect::<Vec<_>>().join(","), *costume_at));

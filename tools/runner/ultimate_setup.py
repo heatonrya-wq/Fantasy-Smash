@@ -7,7 +7,11 @@ The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5)
   hashes (+0x200, +0x208), costume (+0x210) and CPU level (+0x211). The character select builds its cards from them each
   time it opens, so the runner writes four Random CPUs there, goes back to stage select (the Back button in the corner
   the cursor is pushed into) and comes back.
-- Random picks each fighter when the battle starts (0x1a0d540); the plugin swaps in the fighter asked for (`force`).
+- Random picks each fighter when the battle starts (0x1a0d540); the plugin swaps in the fighter asked for (`force`)
+  and its CPU level (`level`) in the game's player record, which the cards are built from.
+- A Mii fighter is one saved in the save (save_data/mii/mii_<n>.bin). A card keeps a copy of its record at +0x228
+  (ID, name, Mii, ...); without one the battle never finishes loading. The runner reads the record from the save
+  file and the plugin copies it into the forced record (+0x38, the card's +0x228).
 - Team battle: the banner at the top toggles it; the default teams are red for P1 and P2, blue for P3 and P4, which is
   the runner's order (fighter i is on team i // 2).
 """
@@ -15,8 +19,10 @@ The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5)
 import struct
 import time
 import zlib
+from pathlib import Path
 
 import ultimate_catalog as catalog
+import ultimate_eden
 import ultimate_link as ul
 from adapter import GameFailed
 
@@ -50,8 +56,8 @@ POKEMON = {0x24, 0x25, 0x26}  # forced as the Pokémon itself (works: Squirtle c
 # itself writes on the card (read on December 21, 2026; the names behind them are not eflame_first or elight_first, which
 # give a Mario). Both the card's fighter and the chosen fighter are set to the key.
 SHARED_ENTRY = {0x5A: 0xC10073143829F67E, 0x5B: 0xC1007414C6FC852A}
-# Fighters setup can't place yet, so a match with one fails instead of playing someone else.
-NOT_YET = set(catalog.MII_BUILDS)
+# A mii_<n>.bin file keeps its Mii fighter at MII_RECORD: the MII_LEN bytes a card copies, then the class's ui_chara key.
+MII_RECORD, MII_LEN = 0x110, 0x90
 
 
 def hash40(text):
@@ -64,6 +70,32 @@ def chara_hash(kind):
     if kind not in UI_CHARA:
         raise GameFailed(f'Ultimate fighter {kind} has no character select entry')
     return hash40('ui_chara_' + UI_CHARA[kind])
+
+
+def mii_records(eden=ultimate_eden.EDEN):
+    """(name, class kind) -> record bytes, for every Mii fighter in the runner's saves."""
+    classes = {hash40('ui_chara_' + UI_CHARA[kind]): kind for kind in (catalog.MII_BRAWLER, catalog.MII_SWORDFIGHTER, catalog.MII_GUNNER)}
+    records = {}
+    for path in Path(ultimate_eden.user(eden), 'nand', 'user', 'save').glob(f'*/*/{ultimate_eden.TITLE}/save_data/mii/mii_*.bin'):
+        data = path.read_bytes()
+        if len(data) < MII_RECORD + MII_LEN + 8:
+            continue
+        record = data[MII_RECORD:MII_RECORD + MII_LEN]
+        kind = classes.get(u64(data, MII_RECORD + MII_LEN) & ~KEY_MASK)
+        name = record[8:0x1E].decode('utf-16-le', 'replace').split('\0')[0]
+        if kind is not None and name:
+            records[(name, kind)] = record
+    return records
+
+
+def mii_record(fighter_id, records):
+    """The saved Mii fighter that plays a league Mii build."""
+    build = catalog.MII_BUILDS[fighter_id]
+    record = records.get((build['name'], build['kind']))
+    if record is None:
+        raise GameFailed(f"The Ultimate save has no {UI_CHARA[build['kind']]} Mii fighter named {build['name']} "
+                         f"for {catalog.FIGHTERS[fighter_id]} (tools/runner/README.md, Ultimate Mii fighters)")
+    return record
 
 
 def wait_scene(link, names, alive, seconds, press=None, every=0.7):
@@ -104,6 +136,27 @@ def write_cards(link, levels):
         link.poke(card + CARD + 0x10, random * 2)
         link.poke(card + 0x210, bytes([0, level]))
     link.poke(link.css + CSS_PLAYERS, struct.pack('<I', 4))  # kept when the character select closes
+
+
+def card_problems(link, settings, order, miis):
+    """What the cards hold that the match didn't ask for: each port's fighter, and a Mii build's saved Mii fighter."""
+    found, every = [], cards(link)
+    for fighter, port in zip(settings['fighters'], order):
+        data = link.peek(every[port] + CARD, 0x3C) or bytes(0x3C)
+        if u64(data, 0x18) & ~KEY_MASK != chara_hash(catalog.fighter_kind(fighter['character'])) & ~KEY_MASK:
+            found.append(f"P{port + 1} is not {catalog.FIGHTERS[fighter['character']]}")
+        elif fighter['character'] in miis and data[0x38:0x3C] != miis[fighter['character']][:4]:
+            found.append(f"P{port + 1} is not the saved {catalog.MII_BUILDS[fighter['character']]['name']}")
+    return found
+
+
+def check_levels(link, levels):
+    """Each card's CPU level, which the character select builds from the game's player records. A CPU the saved ruleset
+    brings (P2) keeps level 3 whatever its card says, so the plugin sets the level in the record (`level`)."""
+    for port, (card, level) in enumerate(zip(cards(link), levels)):
+        got = (link.peek(card + 0x211, 1) or b'\0')[0]
+        if got != level:
+            raise GameFailed(f'P{port + 1} CPU level is {got}, asked {level}')
 
 
 def card_teams(link):
@@ -171,17 +224,22 @@ def find_css(link, seconds=20):
 
 def start(link, settings, alive, seconds):
     """Boot to a running battle. Returns what the game reports using (for the trace's start record)."""
-    for fighter in settings['fighters']:
-        if fighter['character'] in NOT_YET:
-            raise GameFailed(f"{catalog.FIGHTERS[fighter['character']]} can't be set up in Ultimate yet")
+    miis = {}
+    if any(fighter['character'] in catalog.MII_BUILDS for fighter in settings['fighters']):
+        records = mii_records()
+        miis = {f['character']: mii_record(f['character'], records) for f in settings['fighters'] if f['character'] in catalog.MII_BUILDS}
     end = time.monotonic() + seconds
     left = lambda: max(5, end - time.monotonic())  # noqa: E731
     link.css = None
+    link.send('unforce')
+    # Until the seats are known every card is a Mario: a Random card that lands on a Mii takes the Mii as the card's own
+    # fighter too and stays it, so later passes would never pick again for that card (seen December 21, 2026).
+    for port in range(1, 5):
+        link.send('force', port, format(hash40('ui_chara_mario'), 'x'), 0)
     if wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A) == 'StageSelectScene':
         time.sleep(1.5)
         wait_scene(link, ('CharaSelectScene',), alive, left(), press=ul.A, every=1.5)  # Random stage
     find_css(link)
-    link.send('unforce')
     write_cards(link, [fighter['level'] for fighter in settings['fighters']])
     back_and_return(link, alive)  # four CPU cards
     team_battle(link)
@@ -189,12 +247,22 @@ def start(link, settings, alive, seconds):
     levels = [0] * 4
     for fighter, port in zip(settings['fighters'], order):
         levels[port] = fighter['level']
-        key = format(chara_hash(fighter['character']), 'x')
+        key = format(chara_hash(catalog.fighter_kind(fighter['character'])), 'x')
         card = [key] if fighter['character'] in SHARED_ENTRY else []
+        if fighter['character'] in miis:
+            card = [key, miis[fighter['character']].hex()]
         link.send('force', port + 1, key, fighter.get('costume', 0), *card)
-    write_cards(link, levels)
-    back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
-    team_battle(link)
+        link.send('level', port + 1, fighter['level'])
+    for attempt in range(3):
+        write_cards(link, levels)
+        back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
+        team_battle(link)
+        wrong = card_problems(link, settings, order, miis)
+        if not wrong:
+            break
+    else:
+        raise GameFailed('Ultimate cards are wrong: ' + '; '.join(wrong))
+    check_levels(link, levels)
     teams = card_teams(link)
     if order != ports_for(settings, teams):
         raise GameFailed('Ultimate changed the teams on the cards')
@@ -222,7 +290,7 @@ def read_start(link, alive, order, teams, seconds=30):
 def mismatches(start_record, settings):
     read, wrong = start_record.get('read') or {}, []
     for i, (asked, got) in enumerate(zip(settings['fighters'], read.get('fighters') or [])):
-        if got.get('character') != asked['character']:
+        if got.get('character') != catalog.fighter_kind(asked['character']):
             wrong.append(f"fighter {i + 1}: asked {asked['character']}, got {got.get('character')}")
         if 'team' in got and 'team' in asked and got['team'] != asked['team']:
             wrong.append(f"fighter {i + 1} team: asked {asked['team']}, got {got['team']}")

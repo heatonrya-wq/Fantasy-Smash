@@ -127,7 +127,9 @@ export async function seedCatalog(db: Db) {
   // Ultimate: 96 fighters (the 89 plus seven named Mii builds), all 115 VS stages and the item switch without containers.
   for (const [game, chars, stages, items] of [['ssb64', SSB64_CHARACTERS, SSB64_STAGES, SSB64_ITEMS], ['brawl', BRAWL_CHARACTERS, BRAWL_STAGES, BRAWL_ITEMS],
     ['ultimate', ULTIMATE_CHARACTERS, ULTIMATE_STAGES, ULTIMATE_ITEMS]] as const) {
-    for (const [id, s, name] of chars) await db.query(`insert into characters (game_id, slug, name, internal_id) values ($1,$2,$3,$4) on conflict (game_id, slug) do nothing`, [game, s, name, id]);
+    // A fighter keeps its slug when renamed (the Ultimate catalog's SLUGS), so the new name replaces the old one.
+    for (const [id, s, name] of chars) await db.query(`insert into characters (game_id, slug, name, internal_id) values ($1,$2,$3,$4)
+      on conflict (game_id, slug) do update set name = excluded.name`, [game, s, name, id]);
     for (const [id, s, name] of stages) await db.query(`insert into stages (game_id, slug, name, internal_id) values ($1,$2,$3,$4) on conflict (game_id, slug) do nothing`, [game, s, name, id]);
     for (const [id, s, name] of items) await db.query(`insert into items (game_id, slug, name, internal_id) values ($1,$2,$3,$4)
       on conflict (game_id, slug) do update set internal_id = excluded.internal_id`, [game, s, name, id]);

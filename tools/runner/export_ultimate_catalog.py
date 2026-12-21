@@ -13,8 +13,8 @@ from export_brawl_catalog import slug
 OUT = Path(__file__).resolve().parents[2] / 'apps/api/src/seed/ultimateCatalog.ts'
 
 
-def rows(pairs):
-    return ',\n'.join(f'  [{i}, {json.dumps(slug(n))}, {json.dumps(n, ensure_ascii=False)}]' for i, n in pairs)
+def rows(pairs, slugs={}):
+    return ',\n'.join(f'  [{i}, {json.dumps(slugs.get(i) or slug(n))}, {json.dumps(n, ensure_ascii=False)}]' for i, n in pairs)
 
 
 def render():
@@ -31,7 +31,7 @@ def render():
 // A stage's ID is its place in the catalog's stage list (the runner picks stages by name). An item's ID is its ITEM_KIND.
 
 export const ULTIMATE_CHARACTERS: Array<[number, string, string]> = [
-{rows(fighters)},
+{rows(fighters, cat.SLUGS)},
 ];
 
 export const ULTIMATE_STAGES: Array<[number, string, string]> = [
@@ -42,7 +42,7 @@ export const ULTIMATE_ITEMS: Array<[number, string, string]> = [
 {rows(items)},
 ];
 
-/** Every Mii: [fighter ID, class FIGHTER_KIND, specials (neutral, side, up, down), costume or null for the plain outfit]. */
+/** Every Mii: [fighter ID, class FIGHTER_KIND, specials (neutral, side, up, down), costume]. */
 export const ULTIMATE_MII_BUILDS: Array<[number, number, string, string | null]> = [
 {miis},
 ];
