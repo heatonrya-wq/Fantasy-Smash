@@ -93,6 +93,10 @@ class Highlights:
             self.showing.cancel()
             self.stream.stop_clips()
 
+    def waiting(self):
+        """Whether the clips are still to come: the result is up and they haven't been asked for yet."""
+        return bool(self.shown and self.showing and self.showing.is_alive())
+
     def show(self):
         """The match is over: play the best ones once people have seen the result."""
         self.shown = True

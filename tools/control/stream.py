@@ -11,7 +11,9 @@ import shutil
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import pywintypes
@@ -63,6 +65,24 @@ def video_id(link):
     if not found or not re.fullmatch(r'[\w-]{11}', found, re.ASCII):
         raise ValueError('That isn’t a link to a YouTube video')
     return found
+
+
+def embeddable(video):
+    """Whether YouTube lets other sites play this video: True, False, or None when it can't tell.
+    With "Allow embedding" off, the site's live page shows "Video unavailable" instead of the match. YouTube's oEmbed answer says so without a sign-in."""
+    if not video:
+        return None
+    url = 'https://www.youtube.com/oembed?format=json&url=' + urllib.parse.quote(f'https://www.youtube.com/watch?v={video}', safe='')
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'FantasySmash'}), timeout=10) as answer:
+            return answer.status == 200
+    except urllib.error.HTTPError as error:
+        return False if error.code in (401, 403) else None
+    except (OSError, ValueError):
+        return None
+
+
+NOT_EMBEDDABLE = 'YouTube won’t play this video on the site. In YouTube Studio open the stream’s Video details, tick “Allow embedding” and save'
 
 
 def load():
@@ -205,6 +225,7 @@ class Stream:
         self.state, self.error = 'off', None
         self.lock, self.closed = threading.RLock(), threading.Event()
         self.started = self.worked = 0  # when OBS was started, and when it last did what was asked
+        self.on_air = 0  # since when YouTube has been getting the video without a break, 0 while it isn't
 
     def start(self):
         if self.state != 'off':
@@ -279,6 +300,10 @@ class Stream:
         if found:
             self._ask(play=self.want['play'] + 1, list=found)
 
+    def clip_on(self):
+        """Whether OBS is playing a clip now."""
+        return bool((jobs.read_json(FOLDER / 'status.json') or {}).get('clip'))
+
     def stop_clips(self):
         self._ask(play=self.want['play'] + 1, list=[])
 
@@ -305,8 +330,13 @@ class Stream:
                     except OSError:  # OBS is still closing it
                         time.sleep(0.2)
 
+    def on_air_for(self):
+        """How long YouTube has been getting the video without a break, in seconds."""
+        return time.monotonic() - self.on_air if self.on_air else 0
+
     def stop(self):
         """End the stream and the video, then OBS."""
+        self.on_air = 0
         if self.state == 'off':
             return
         self.keep()
@@ -364,9 +394,12 @@ class Stream:
 
     def _read(self):
         status = jobs.read_json(FOLDER / 'status.json') or {}
+        self.on_air = self.on_air if status.get('streaming') and self.key else 0
         if status.get('problem'):
             self.state, self.error = 'blocked', status['problem']
         elif self._running() and (status.get('streaming') if self.key else status and (status.get('recording') or not self.want['record'])):
             self.state, self.error, self.worked = 'live', None, time.monotonic()
+            if self.key:
+                self.on_air = self.on_air or self.worked
         elif time.monotonic() - self.started > START_SECONDS and time.monotonic() - self.worked > QUIET_SECONDS:
             self.state, self.error = 'failed', 'YouTube isn’t getting the video. Check the stream key and the internet connection' if self.key else 'OBS isn’t saving it'

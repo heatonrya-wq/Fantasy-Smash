@@ -271,6 +271,66 @@ class Clips(unittest.TestCase):
         sending.show_game(False)
         self.assertEqual(order, [True, 'clip', False])
 
+    def test_clips_play_out_before_the_stream_ends(self):
+        sending = league.Broadcast({'web': 'https://web.example'}, mock.Mock(), {'key': 'k', 'video': 'v'})
+        sending.highlights, sending.stream = mock.Mock(shown=True), mock.Mock(state='live')
+        playing = iter([True, True, False, True, False, False])  # still to come, between two clips, then over
+        sending.highlights.waiting.return_value = False
+        sending.stream.clip_on.side_effect = lambda: next(playing, False)
+        clock, slept = [0.0], []
+        def sleep(seconds):
+            slept.append(seconds)
+            clock[0] += seconds
+        with mock.patch.object(league.time, 'monotonic', lambda: clock[0]), mock.patch.object(league.time, 'sleep', sleep), mock.patch.object(league.Broadcast, '_tell'):
+            sending.stop()
+        self.assertEqual(slept[-2:], [league.END_SECONDS, stream.DELAY])  # the result stays up after the last clip, then the site waits for the video
+        self.assertGreaterEqual(sum(slept[:-2]), 2)
+        sending.stream.stop.assert_called_once()
+        sending.highlights.shown = False  # stopped during a match: no clips to wait for
+        slept.clear()
+        sending.stream.stop.reset_mock()
+        with mock.patch.object(league.time, 'sleep', sleep), mock.patch.object(league.Broadcast, '_tell'):
+            sending.stop()
+        self.assertNotIn(league.END_SECONDS, slept)
+
+
+class OnAir(unittest.TestCase):
+    def test_the_first_game_waits_for_youtube(self):
+        sending = league.Broadcast({'web': 'https://web.example'}, mock.Mock(), {'key': 'k', 'video': 'v', 'delay': 15})
+        sending.stream = mock.Mock(state='live')
+        sending.stream.on_air_for.return_value = 10
+        self.assertFalse(sending.on_air_long_enough())
+        sending.stream.on_air_for.return_value = 15 + league.ON_AIR_SECONDS
+        self.assertTrue(sending.on_air_long_enough())
+        self.assertTrue(league.Broadcast({'web': 'https://web.example'}, mock.Mock(), None, True).on_air_long_enough())  # only a video: nothing to wait for
+
+    def test_a_stream_that_never_starts_does_not_hold_up_the_match(self):
+        sending = league.Broadcast({'web': 'https://web.example'}, mock.Mock(), {'key': 'k', 'video': 'v'})
+        sending.stream = mock.Mock(state='failed')
+        sending.stream.on_air_for.return_value = 0
+        clock = [0.0]
+        def sleep(seconds):
+            clock[0] += seconds
+        with mock.patch.object(league.time, 'monotonic', lambda: clock[0]), mock.patch.object(league.time, 'sleep', sleep):
+            self.assertFalse(sending.wait_on_air())
+        self.assertLessEqual(clock[0], league.ON_AIR_LIMIT + 1)
+        clock[0] = 0
+        with mock.patch.object(league.time, 'monotonic', lambda: clock[0]), mock.patch.object(league.time, 'sleep', sleep):
+            self.assertFalse(sending.wait_on_air(lambda: True))  # Stop now
+        self.assertLess(clock[0], 1)
+
+    def test_a_video_youtube_wont_embed_is_reported(self):
+        refused = league.stream.urllib.error.HTTPError('u', 401, 'Unauthorized', {}, None)
+        with mock.patch.object(stream.urllib.request, 'urlopen', side_effect=refused):
+            self.assertIs(stream.embeddable('abc'), False)
+        with mock.patch.object(stream.urllib.request, 'urlopen', side_effect=OSError):
+            self.assertIsNone(stream.embeddable('abc'))  # offline: don't know
+        answer = mock.MagicMock(status=200)
+        answer.__enter__.return_value = answer
+        with mock.patch.object(stream.urllib.request, 'urlopen', return_value=answer):
+            self.assertIs(stream.embeddable('abc'), True)
+        self.assertIsNone(stream.embeddable(None))
+
 
 class Streaming(unittest.TestCase):
     def setUp(self):

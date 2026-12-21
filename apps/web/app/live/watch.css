@@ -18,4 +18,7 @@
   .watch:has([data-chat=true]) .live[data-video] .live-game { position:fixed; inset:0 0 auto }
   .watch-controls .composer { padding:10px }
   .watch-controls .composer button { min-height:44px }
+  /* The test season's bar sits above the match controls instead of under them, all of it on screen. */
+  .watch .show-test { left:0; right:0; bottom:var(--bar); max-width:none; gap:6px 10px; padding:6px 10px; font-size:13px }
+  .watch .show-test button { min-height:40px }
 }

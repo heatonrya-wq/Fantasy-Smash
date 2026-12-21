@@ -1,6 +1,6 @@
 // What is on screen now, for the scoreboard, and practice matches that a runner can start at any time.
 
-import { HttpError, many, maybe, one, type Db } from '../db.js';
+import { HttpError, many, maybe, one, snapshot, type Db } from '../db.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import type { LiveStats } from './liveStats.js';
 import { lockSettings, rulesetFor } from './matches.js';
@@ -15,6 +15,11 @@ const STATE: Record<Screen, 'next' | 'between' | 'playing' | 'final'> = { openin
  * `testSeason` shows a test season instead, at that season's own time.
  */
 export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => LiveStats | null = () => null, testSeason: string | null = null) {
+  // All from one moment: a result saved part-way through once showed game 2 as played while the match was not yet won ("Coming up Game 3" at 2-0).
+  return snapshot(db, c => onScreen(c, now, statsOf, testSeason));
+}
+
+async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats | null, testSeason: string | null) {
   const playing = testSeason ? null : await maybe(db, `select s.id, s.kind from runner_jobs j join sets s on s.id = j.set_id
     join seasons se on se.id=s.season_id where se.test_now is null and j.status in ('claimed','running') and s.status in ('locked','live') order by (s.status = 'live') desc, j.claimed_at desc limit 1`);
   const show = playing?.kind === 'exhibition' ? null : await showAt(db, now, testSeason);
