@@ -164,8 +164,8 @@ MAIN_ROSTER = (0x3F, 0x20, 0x04, 0x00, 0x02, 0x05, 0x03, 0x07, 0x1E, 0x3B,
 # Ryan's league pool, December 20, 2026: the main roster plus Lucas, Dark Samus, Roy, Lanky Kong, Peppy and Slippy (18 pairs).
 LEAGUE_POOL = MAIN_ROSTER + (0x26, 0x22, 0x4A, 0x4C, 0x42, 0x43)
 
-# Remix's own items (Item.asm add_item order). The first 12 use bits 20 to 31 of the item switch word; the rest use
-# Remix's second switch word. Not playable from the runner yet: the item list only sets bits by kind.
+# Remix's own items (Item.asm add_item order). The first 12 use bits 20 to 31 of the item switch word; the Stopwatch uses
+# Remix's second switch word (see RemixAdapter in ssb64_adapter.py).
 CUSTOM_ITEMS = {
     0x2D: 'Cloaking Device',
     0x2E: 'Super Mushroom',
