@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import remix_catalog
+import ultimate_catalog
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -91,6 +92,9 @@ class Game:
         if self.id == 'brawl':
             from brawl_adapter import BrawlAdapter
             return BrawlAdapter(image, **options)
+        if self.id == 'ultimate':
+            from ultimate_adapter import UltimateAdapter
+            return UltimateAdapter(image, **options)
         if self.id == 'fake':
             from fake_adapter import FakeAdapter
             return FakeAdapter(image, **options)
@@ -160,6 +164,14 @@ BRAWL = Game('brawl', 'Super Smash Bros. Brawl', 'the Super Smash Bros. Brawl (U
              pinned='f25c2ae49c1a35de91e0f4a44715d2c1a92ecbb5acd3240d5d036b749d202028',
              pool=tuple(range(0x11)) + tuple(range(0x13, 0x1D)) + (0x1E, 0x20, 0x22) + tuple(range(0x23, 0x2C)))
 
+# Ultimate 13.0.5's own IDs (ultimate_catalog.py): FIGHTER_KIND for fighters, made-up IDs from 1001 for named Mii builds.
+# The image is the base game NSP; Eden finds the 13.0.5 update and the DLC beside it. Its fingerprint isn't pinned: the plugin
+# refuses any game version but 13.0.5 and the adapter checks what it reads.
+ULTIMATE = Game('ultimate', 'Super Smash Bros. Ultimate', 'the Super Smash Bros. Ultimate base game NSP', ('.nsp', '.xci'),
+                dict(ultimate_catalog.FIGHTERS), dict(ultimate_catalog.STAGES),
+                {kind: name for kind, name in ultimate_catalog.ITEMS.items()}, ('off', 'very_low', 'low', 'medium', 'high', 'very_high'),
+                range(1, 10), range(1, 100), pool=ultimate_catalog.POOL)
+
 FAKE = Game('fake', 'Test game', 'a test image', ('.fake',), ['Red One', 'Red Two', 'Blue One', 'Blue Two', 'Spare'], {1: 'Test Stage'},
             {1: 'Test Item'}, ('off', 'low'), range(1, 10), range(1, 10))
 
@@ -176,6 +188,8 @@ def get(game_id):
             _cache[game_id] = REMIX
         elif game_id == 'brawl':
             _cache[game_id] = BRAWL
+        elif game_id == 'ultimate':
+            _cache[game_id] = ULTIMATE
         elif game_id == 'fake':
             _cache[game_id] = FAKE
         else:
@@ -190,4 +204,6 @@ def playable():
         installed += [get('ssb64'), get('smash-remix')]  # both run in the same BizHawk
     if (ROOT / '.runner-local/dolphin-2609b/app/Dolphin.exe').is_file():
         installed.append(get('brawl'))
+    if (ROOT / '.runner-local/eden-8aeb5cdd3d/app/eden.exe').is_file():
+        installed.append(get('ultimate'))
     return installed

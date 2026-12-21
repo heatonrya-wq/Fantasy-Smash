@@ -14,6 +14,8 @@ seed('--number', '2', '--start', '2027-01-06');
 seed('--game', 'smash-remix', '--number', '1', '--start', '2027-01-06');
 // Brawl Season 1 as well, in trios, after Remix's matches each night.
 seed('--game', 'brawl', '--number', '1', '--start', '2027-01-06');
+// Ultimate Season 1 too: 32 trio teams, its matches after Brawl's from 11:30 pm ET every night.
+seed('--game', 'ultimate', '--number', '1', '--start', '2027-01-06');
 
 // Season 1 is only a demo. Paused, its old matches never reach the PC that plays Melee.
 const { createPool } = await import('./db.js');

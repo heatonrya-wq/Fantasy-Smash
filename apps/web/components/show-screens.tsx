@@ -54,7 +54,7 @@ function Fighters({ list, team }: { list: ShowFighter[]; team?: (f: ShowFighter)
     <ol className="show-fighters">
       {list.map(f => (
         <li key={f.id}>
-          <img className={`face ${team ? '' : colour(f.side)}`} style={team ? { '--side': f.color ?? undefined } as CSSProperties : undefined} src={`/faces/${f.slug}.png`} alt="" />
+          <img className={`face ${team ? '' : colour(f.side)}`} style={team ? { '--side': f.color ?? undefined } as CSSProperties : undefined} src={`/faces/${f.slug}.png`} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
           <p><b>{f.name}</b>{team && <small>{team(f)}</small>}</p>
           <span>{f.kos} {f.kos === 1 ? 'KO' : 'KOs'}</span><span>{f.falls} {f.falls === 1 ? 'fall' : 'falls'}</span>
           <strong>{shown(f.points)}<small> pts</small></strong>

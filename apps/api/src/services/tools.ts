@@ -7,9 +7,9 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { bracketShape } from '../domain/cpuLeague.js';
 import { leagueDefaults } from '../domain/leagueRules.js';
 import { rng } from '../domain/odds.js';
-import { makeSchedule } from '../domain/schedule.js';
+import { datedGame, makeSchedule, SLOT_TIME } from '../domain/schedule.js';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
-import { TEAMS } from '../seed/teams.js';
+import { TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISION_TEAMS, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS, ultimateConfig } from '../seed/teams.js';
 import * as edit from './admin.js';
 import { editWeek, ids, openSeason, record, undoers, whole, type Change, type Editor } from './admin.js';
 import { rulesetFor, teamChemistry } from './matches.js';
@@ -233,15 +233,17 @@ undoers['season.items'] = async (db, by, c, still) => {
   return setOwners(db, by, c.entity_id, c.before);
 };
 
-/** The two fighters of each team. Every fighter moves by swapping, so nobody is left without a team. */
+/** The fighters of each team: two, or three in a trio season. Every fighter moves by swapping, so nobody is left without a team. */
 async function setPairs(db: Db, by: Editor, seasonId: string, input: unknown) {
   const pairs = map(input, 'bad_fighter'), wanted = pairs.flatMap(([, p]) => p);
-  if (pairs.some(([, p]) => !ids(p) || p.length !== 2) || new Set(wanted).size !== wanted.length) throw new HttpError(400, 'fighter_used_twice');
+  const { size } = await one(db, `select coalesce(max(n), 2)::int size from (select count(*) n from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id
+    where t.season_id = $1 and m.to_week is null group by t.id) x`, [seasonId]);
+  if (pairs.some(([, p]) => !ids(p) || p.length !== size) || new Set(wanted).size !== wanted.length) throw new HttpError(400, 'fighter_used_twice');
   const on = async (team: string): Promise<string[]> => (await many(db, 'select m.fighter_id from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id where m.cpu_team_id = $1 and t.season_id = $2 and m.to_week is null', [team, seasonId])).map(m => m.fighter_id);
   for (const [team, pair] of pairs) {
     for (const f of pair) {
       const now = await on(team);
-      if (now.length !== 2) throw new HttpError(400, 'bad_teams');
+      if (now.length !== size) throw new HttpError(400, 'bad_teams');
       if (!now.includes(f)) await edit.swapTeams(db, by, f, now.find(x => !pair.includes(x)));
     }
   }
@@ -287,16 +289,19 @@ export const calendarOf = (s: any): Calendar => ({
 function checkCalendar(c: Calendar): Calendar {
   if (!whole(c.regularWeeks, [1, 30])) throw new HttpError(400, 'bad_weeks');
   if (!Array.isArray(c.matchDays) || !c.matchDays.length || new Set(c.matchDays).size !== c.matchDays.length || c.matchDays.some(d => !whole(d, [0, 6]))) throw new HttpError(400, 'bad_days');
-  if (!Array.isArray(c.slotTimesEt) || !c.slotTimesEt.length || c.slotTimesEt.length > 20 || new Set(c.slotTimesEt).size !== c.slotTimesEt.length || c.slotTimesEt.some(t => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) throw new HttpError(400, 'bad_times');
+  if (!Array.isArray(c.slotTimesEt) || !c.slotTimesEt.length || c.slotTimesEt.length > 20 || new Set(c.slotTimesEt).size !== c.slotTimesEt.length || c.slotTimesEt.some(t => !SLOT_TIME.test(t))) throw new HttpError(400, 'bad_times');
   if (!whole(c.matchesPerWeek, [2, 12]) || c.matchesPerWeek % 2) throw new HttpError(400, 'bad_matches_per_week');
   return { ...c, matchDays: [...c.matchDays].sort((a, b) => a - b), slotTimesEt: [...c.slotTimesEt].sort() };
 }
 
 function scheduleFor(teams: number, c: Calendar) {
-  const games = makeSchedule(teams, c.regularWeeks, c.matchesPerWeek, c.matchDays, c.slotTimesEt.length, rng(randomInt(2 ** 31)));
+  const games = makeSchedule(teams, c.regularWeeks, c.matchesPerWeek, c.matchDays, c.slotTimesEt, rng(randomInt(2 ** 31)), gapsFor(teams));
   if (!games) throw new HttpError(400, 'schedule_does_not_fit', `${teams * c.matchesPerWeek / 2} matches a week`);
-  return games.map(g => ({ ...g, date: shift(c.startsOn, (g.week - 1) * 7 + g.day - 2), time_et: c.slotTimesEt[g.slot]! }));
+  return games.map(g => datedGame(c.startsOn, g, c.slotTimesEt));
 }
+
+/** Ultimate's 32 teams use ring offsets 1 to 12, as approved (docs/season-options.md). Other sizes take any offset. */
+const gapsFor = (teams: number) => (teams === 32 ? Array.from({ length: 12 }, (_, i) => i + 1) : undefined);
 
 /**
  * Changes when a season is played, until its first match locks. Moving only the start date keeps the schedule and moves it along.
@@ -428,17 +433,28 @@ export async function loadPreset(db: Db, by: Editor, seasonId: string, presetId:
  * A test season is ready at once and has its own clock.
  */
 export async function newSeason(db: Db, by: Editor, input: any) {
-  const name = text(input.name, 40, 'bad_season_name'), gameId = 'melee', test = input.test === true;
+  const name = text(input.name, 40, 'bad_season_name'), test = input.test === true;
   const source: Saved | null = input.fromSeason ? await snapshot(db, input.fromSeason) : input.fromPreset ? await one(db, 'select settings, teams from presets where id = $1', [input.fromPreset]) as unknown as Saved : null;
-  const { regularWeeks: weeks, ...config } = (source?.settings ?? { ...DEFAULT_CONFIG, regularWeeks: 12 }) as SeasonConfig;
+  // A copy is of the same game as what it copies. From scratch it is Melee unless another game is chosen.
+  const gameId: string = input.fromSeason ? (await one(db, 'select game_id from seasons where id = $1', [input.fromSeason])).game_id
+    : input.fromPreset ? (await one(db, 'select game_id from presets where id = $1', [input.fromPreset])).game_id : input.gameId ?? 'melee';
+  if (!source && !['melee', 'ultimate'].includes(gameId)) throw new HttpError(400, 'bad_game', 'start from a season or preset of this game');
+  const fresh = gameId === 'ultimate' ? { ...DEFAULT_CONFIG, ...ultimateConfig() } : DEFAULT_CONFIG;
+  const { regularWeeks: weeks, ...config } = (source?.settings ?? { ...fresh, regularWeeks: 12 }) as SeasonConfig;
   // A test starts next week, so there is still time to draft.
   const startsOn = weekStart(input.startsOn ?? (test ? shift(by.now.toISOString().slice(0, 10), 7) : undefined));
   if (+await opens(db, startsOn) <= +by.now) throw new HttpError(400, 'start_in_past');
   const calendar = checkCalendar({ ...calendarOf({ starts_on: startsOn, regular_weeks: weeks ?? 12, config }), ...(input.regularWeeks !== undefined ? { regularWeeks: input.regularWeeks } : {}) });
   // Test seasons count from 1001, so real ones stay in order.
   const { number } = await one(db, 'select coalesce(max(number), $2)::int + 1 number from seasons where game_id = $1 and (number > 1000) = $3', [gameId, test ? 1000 : 0, test]);
-  const { teams } = await one(db, 'select (count(*) / 2)::int teams from characters where game_id = $1 and cpu_allowed', [gameId]);
-  const layout: Array<Pick<SavedTeam, 'name' | 'shortName' | 'color' | 'conference' | 'division'>> = source?.teams
+  // Melee's teams are pairs. Every other game's are trios.
+  const size = source?.teams[0]?.fighters.length ?? (gameId === 'melee' ? 2 : 3);
+  const { teams } = await one(db, 'select (count(*) / $2)::int teams from characters where game_id = $1 and cpu_allowed', [gameId, size]);
+  const ultimate = () => ULTIMATE_TEAMS.map((t, i) => {
+    const key = Object.keys(ULTIMATE_DIVISION_TEAMS).find(k => ULTIMATE_DIVISION_TEAMS[k]!.includes(i))!;
+    return { ...t, conference: ULTIMATE_CONFERENCES[key[0] as 'A' | 'B'], division: ULTIMATE_DIVISIONS[key as keyof typeof ULTIMATE_DIVISIONS] };
+  });
+  const layout: Array<Pick<SavedTeam, 'name' | 'shortName' | 'color' | 'conference' | 'division'>> = source?.teams ?? (gameId === 'ultimate' ? ultimate() : null)
     ?? TEAMS.map((t, i) => ({ ...t, conference: i < 7 ? 'Sky Conference' : 'Ground Conference', division: i < 4 ? 'Gale Division' : i < 7 ? 'Ember Division' : i < 10 ? 'Tide Division' : 'Stone Division' }));
   if (layout.length !== teams) throw new HttpError(409, 'preset_does_not_fit');
   // Divisions are keyed by a letter for the conference and a number for the division, as in the schedule files.

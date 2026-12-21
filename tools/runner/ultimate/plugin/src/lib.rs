@@ -1,0 +1,579 @@
+//! Fantasy Smash runner plugin for Super Smash Bros. Ultimate 13.0.5, loaded by Skyline inside Eden.
+//!
+//! It talks to the runner (tools/runner/ultimate_adapter.py) through two files on the emulated SD card:
+//!
+//! - `sd:/fantasy/out.jsonl`, written here, one JSON object a line:
+//!   `{"t":"boot",...}`, `{"t":"scene","to":name,"from":name}`, `{"t":"f","n":frame,"p":[[entry,kind,color,stocks,damage,dead,sd,beat,cpu],..],"stage":id,"go":bool,"result":bool}`
+//!   (only when something changed), `{"t":"ack","id":n}`, `{"t":"peek","id":n,"addr":a,"hex":...}`, `{"t":"pad",...}`, `{"t":"force",...}`, `{"t":"log","msg":...}`.
+//! - `sd:/fantasy/cmd.txt`, written by the runner, one command a line: `<id> <verb> <args..>`. Lines are run once, in id order:
+//!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
+//!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume>` makes that
+//!   port's Random pick this fighter; `unforce`; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
+//!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
+//!
+//! Stats use only functions the game exports by name (lua_bind), so they don't depend on this build. The fixed code offsets
+//! (scene change, controller update, decided fighter, frame tick) are 13.0.5's, from HewDraw Remix's 13.0.5 port and
+//! smush_info, and are only hooked when the game says it is 13.0.5.
+
+use std::collections::VecDeque;
+use std::io::Write;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::sync::Mutex;
+
+use skyline::hooks::{getRegionAddress, InlineCtx, Region};
+use smash::app::{self, lua_bind::*};
+
+const DIR: &str = "sd:/fantasy";
+const OUT: &str = "sd:/fantasy/out.jsonl";
+const CMD: &str = "sd:/fantasy/cmd.txt";
+const GAME_VERSION: &str = "13.0.5";
+
+const SCENE_CHANGE: usize = 0x37266d0; // (queue, target, leaving, params); the name is a C string at +8
+const CONTROLLER_UPDATE: usize = 0x3665670; // (controller, ..), the raw pad the menus read
+const SET_RANDOM_FIGHTER: usize = 0x1a0d540; // (record, ..): port at byte 0 (from 1), ui_chara at word 3 (low 40 bits), costume at +0x20
+const COPY_FIGHTER_RECORD: usize = 0x17989e8; // inline, x0 = the record about to be copied into the match
+const CSS_READY_CHECK: usize = 0x1a2fecc; // inline in the CSS's ready check: x24 = the CharaSelect, w11 = players needed to start
+const LOAD_MELEE_SCENE: usize = 0x1850810; // (setup): called when a battle loads // inline, once a frame on the main thread, after the frame's objects ran
+const KEY_MASK: u64 = 0xFFFFFF_0000000000;
+const NANA: i32 = 76;
+/// Fighters whose down special turns them into another draftable fighter: the Trainer's three Pokémon, Pyra and Mythra.
+/// The runner stops that move on its first frame, so each fighter stays itself for the whole match.
+const SWAPPERS: [i32; 5] = [0x24, 0x25, 0x26, 0x5A, 0x5B];
+
+static LINES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static FRAME: AtomicU64 = AtomicU64::new(0);
+static MANAGER: AtomicUsize = AtomicUsize::new(0);
+static MENU_NPAD: AtomicU32 = AtomicU32::new(u32::MAX);
+static OFFSETS_OK: AtomicBool = AtomicBool::new(false);
+
+fn emit(line: String) {
+    if let Ok(mut lines) = LINES.lock() {
+        if lines.len() < 20000 {
+            lines.push(line);
+        }
+    }
+}
+
+fn log(msg: impl AsRef<str>) {
+    emit(format!("{{\"t\":\"log\",\"n\":{},\"msg\":{}}}", FRAME.load(Relaxed), quote(msg.as_ref())));
+}
+
+fn quote(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn text_base() -> usize {
+    unsafe { getRegionAddress(Region::Text) as usize }
+}
+
+fn game_version() -> String {
+    let mut v = skyline::nn::oe::DisplayVersion { name: [0; 16] };
+    unsafe { skyline::nn::oe::GetDisplayVersion(&mut v) };
+    let end = v.name.iter().position(|&b| b == 0).unwrap_or(16);
+    String::from_utf8_lossy(&v.name[..end]).trim().to_string()
+}
+
+// ---------- commands from the runner ----------
+
+#[derive(Clone, Copy)]
+struct Press {
+    mask: u32,
+    stick: Option<(f32, f32)>,
+    frames: u32,
+}
+
+struct Pad {
+    queue: VecDeque<Press>,
+    active: Option<Press>,
+    left: u32,
+    gap: u32,
+    start: u64,
+    last_frame: u64,
+}
+
+static PAD: Mutex<Pad> = Mutex::new(Pad { queue: VecDeque::new(), active: None, left: 0, gap: 0, start: 0, last_frame: u64::MAX });
+static FORCED: Mutex<[Option<(u64, u8)>; 8]> = Mutex::new([None; 8]);
+static REDIRECTS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+static DUMP_LEN: AtomicUsize = AtomicUsize::new(0x200);
+
+fn parse_addr(text: &str) -> Option<usize> {
+    let (base, rest) = match text.strip_prefix("t+") {
+        Some(rest) => (text_base(), rest),
+        None => (0, text),
+    };
+    usize::from_str_radix(rest.trim_start_matches("0x"), 16).ok().map(|x| base + x)
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct MemoryInfo {
+    addr: u64,
+    size: u64,
+    kind: u32,
+    attr: u32,
+    perm: u32,
+    ipc_refs: u32,
+    device_refs: u32,
+    pad: u32,
+}
+
+/// svcQueryMemory: the mapping that holds addr, as (start, end, readable).
+fn query_memory(addr: usize) -> Option<(usize, usize, bool)> {
+    let mut info = MemoryInfo::default();
+    let result: u64;
+    unsafe {
+        core::arch::asm!("svc #0x6", inout("x0") &mut info as *mut MemoryInfo as u64 => result,
+                         inout("x1") 0u64 => _, in("x2") addr as u64, options(nostack));
+    }
+    if result as u32 != 0 || info.size == 0 {
+        return None;
+    }
+    Some((info.addr as usize, (info.addr + info.size) as usize, info.kind != 0 && info.perm & 1 != 0))
+}
+
+/// Whether [addr, addr + len) is mapped and readable (one mapping).
+fn readable(addr: usize, len: usize) -> bool {
+    if addr < 0x10000 || addr >> 48 != 0 || len > 0x100000 {
+        return false;
+    }
+    matches!(query_memory(addr), Some((_, end, true)) if addr + len <= end)
+}
+
+fn run_command(id: u64, verb: &str, args: &[&str]) {
+    match verb {
+        "press" | "stick" => {
+            let press = if verb == "press" {
+                Press { mask: u32::from_str_radix(args.first().unwrap_or(&"0").trim_start_matches("0x"), 16).unwrap_or(0), stick: None,
+                        frames: args.get(1).and_then(|x| x.parse().ok()).unwrap_or(2) }
+            } else {
+                Press { mask: 0, stick: Some((args.first().and_then(|x| x.parse().ok()).unwrap_or(0.0), args.get(1).and_then(|x| x.parse().ok()).unwrap_or(0.0))),
+                        frames: args.get(2).and_then(|x| x.parse().ok()).unwrap_or(2) }
+            };
+            if let Ok(mut pad) = PAD.lock() {
+                pad.queue.push_back(press);
+            }
+        }
+        "force" => {
+            let port: usize = args.first().and_then(|x| x.parse().ok()).unwrap_or(0);
+            let hash = args.get(1).and_then(|x| u64::from_str_radix(x.trim_start_matches("0x"), 16).ok());
+            let costume: u8 = args.get(2).and_then(|x| x.parse().ok()).unwrap_or(0);
+            if let (true, Some(hash), Ok(mut forced)) = ((1..=8).contains(&port), hash, FORCED.lock()) {
+                forced[port - 1] = Some((hash, costume));
+            }
+        }
+        "unforce" => {
+            if let Ok(mut forced) = FORCED.lock() {
+                *forced = [None; 8];
+            }
+        }
+        "peek" => {
+            let addr = args.first().and_then(|a| parse_addr(a)).unwrap_or(0);
+            let len: usize = args.get(1).and_then(|x| usize::from_str_radix(x.trim_start_matches("0x"), 16).ok()).unwrap_or(0x40);
+            let hex = if readable(addr, len) {
+                let bytes = unsafe { std::slice::from_raw_parts(addr as *const u8, len) };
+                bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+            } else {
+                String::new()
+            };
+            emit(format!("{{\"t\":\"peek\",\"id\":{id},\"addr\":\"{addr:#x}\",\"hex\":\"{hex}\"}}"));
+        }
+        "poke" => {
+            let addr = args.first().and_then(|a| parse_addr(a)).unwrap_or(0);
+            let hex = args.get(1).unwrap_or(&"");
+            let bytes: Vec<u8> = (0..hex.len() / 2).filter_map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).ok()).collect();
+            if readable(addr, bytes.len()) {
+                unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), addr as *mut u8, bytes.len()) };
+            }
+        }
+        "redirect" => {
+            // the next push of scene <from> goes to scene <to> instead
+            if let (Some(from), Some(to), Ok(mut list)) = (args.first(), args.get(1), REDIRECTS.lock()) {
+                list.push((from.to_string(), to.to_string()));
+            }
+        }
+        "dumplen" => DUMP_LEN.store(args.first().and_then(|x| usize::from_str_radix(x.trim_start_matches("0x"), 16).ok()).unwrap_or(0x200), Relaxed),
+        "scan" => {
+            // scan <start|data|bss|heap> <len> <u32 value>: addresses (up to 400) whose u32 equals value
+            let region = |r: &str| match r {
+                "data" => Some(unsafe { skyline::hooks::getRegionAddress(skyline::hooks::Region::Data) } as usize),
+                "bss" => Some(unsafe { skyline::hooks::getRegionAddress(skyline::hooks::Region::Bss) } as usize),
+                _ => usize::from_str_radix(r.trim_start_matches("0x"), 16).ok(),
+            };
+            let start = args.first().and_then(|r| region(r)).unwrap_or(0) & !3;
+            let len = args.get(1).and_then(|x| usize::from_str_radix(x.trim_start_matches("0x"), 16).ok()).unwrap_or(0);
+            let value = args.get(2).and_then(|x| u32::from_str_radix(x.trim_start_matches("0x"), 16).ok()).unwrap_or(0);
+            let mut hits = Vec::new();
+            let mut at = start;
+            while at < start + len && hits.len() < 400 {
+                let Some((_, end, ok)) = query_memory(at) else { break };
+                let stop = end.min(start + len);
+                if ok {
+                    let mut a = at;
+                    while a < stop && hits.len() < 400 {
+                        if unsafe { *(a as *const u32) } == value {
+                            hits.push(format!("\"{a:#x}\""));
+                        }
+                        a += 4;
+                    }
+                }
+                at = stop;
+            }
+            emit(format!("{{\"t\":\"scan\",\"id\":{id},\"start\":\"{start:#x}\",\"hits\":[{}]}}", hits.join(",")));
+        }
+        "minone" => MIN_ONE.store(args.first().map_or(1, |x| (*x != "0") as u64), Relaxed),
+        "css" => {
+            let css = CSS.load(Relaxed);
+            emit(format!("{{\"t\":\"peek\",\"id\":{id},\"addr\":\"{css:#x}\",\"hex\":\"{}\"}}", hex_at(css as usize, 0x300)));
+        }
+        "npad" => MENU_NPAD.store(args.first().and_then(|x| x.parse().ok()).unwrap_or(u32::MAX), Relaxed),
+        _ => log(format!("unknown command {verb}")),
+    }
+    emit(format!("{{\"t\":\"ack\",\"id\":{id}}}"));
+}
+
+static COMMANDS: Mutex<(String, u64)> = Mutex::new((String::new(), 0)); // session, last command run
+
+/// Runs new commands from cmd.txt. Called on the game's main thread every few frames: threads made by a plugin crash on
+/// Eden (December 21, 2026: std::thread::spawn calls an import Eden leaves empty).
+fn poll_commands() {
+    let Ok(text) = std::fs::read_to_string(CMD) else { return };
+    let Ok(mut state) = COMMANDS.try_lock() else { return };
+    for line in text.lines() {
+        let parts: Vec<&str> = line.split_whitespace().collect();
+        if parts.len() < 2 {
+            continue;
+        }
+        if parts[0] == "session" {
+            if parts[1] != state.0 {
+                state.0 = parts[1].to_string();
+                state.1 = 0;
+                if let Ok(mut pad) = PAD.lock() {
+                    pad.queue.clear();
+                    pad.active = None;
+                }
+                log(format!("session {}", state.0));
+            }
+            continue;
+        }
+        let Ok(id) = parts[0].parse::<u64>() else { continue };
+        if id <= state.1 {
+            continue;
+        }
+        state.1 = id;
+        run_command(id, parts[1], &parts[2..]);
+    }
+}
+
+/// Appends waiting lines to out.jsonl.
+fn flush() {
+    let lines = match LINES.try_lock() {
+        Ok(mut lines) if !lines.is_empty() => std::mem::take(&mut *lines),
+        _ => return,
+    };
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(OUT) {
+        let mut text = lines.join("\n");
+        text.push('\n');
+        let _ = file.write_all(text.as_bytes());
+    }
+}
+
+// ---------- scene changes ----------
+
+unsafe fn c_name(base: *const u8) -> String {
+    if base.is_null() || !readable(base as usize, 72) {
+        return String::new();
+    }
+    let mut out = Vec::new();
+    for i in 0..64 {
+        let b = *base.add(8 + i);
+        if b == 0 {
+            break;
+        }
+        out.push(b);
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[skyline::hook(offset = SCENE_CHANGE)]
+unsafe fn on_scene_change(queue: u64, target: *const u8, leaving: *const u8, params: u64) -> u64 {
+    CSS.store(0, Relaxed); // the next character select reports itself again
+
+    let name = c_name(target);
+    if let Ok(mut list) = REDIRECTS.try_lock() {
+        if let Some(i) = list.iter().position(|(from, _)| *from == name) {
+            let (_, to) = list.remove(i);
+            if to.len() < 63 && !target.is_null() {
+                let text = target as *mut u8;
+                *(text as *mut u32) = to.len() as u32;
+                std::ptr::copy_nonoverlapping(to.as_ptr(), text.add(8), to.len());
+                *text.add(8 + to.len()) = 0;
+                log(format!("redirected {name} to {to}"));
+            }
+        }
+    }
+    emit(format!("{{\"t\":\"scene\",\"n\":{},\"to\":{},\"from\":{}}}", FRAME.load(Relaxed), quote(&c_name(target)), quote(&c_name(leaving))));
+    flush();
+    call_original!(queue, target, leaving, params)
+}
+
+// ---------- menu presses ----------
+
+#[repr(C)]
+struct Controller {
+    vtable: u64,
+    current_buttons: u32,
+    previous_buttons: u32,
+    left_stick_x: f32,
+    left_stick_y: f32,
+    _rest_of_sticks_gyro_timespans: [u8; 112],
+    just_down: u32,
+    just_release: u32,
+    _autorepeat: [u32; 3],
+    style: u32,
+    controller_id: u32,
+    _colors: [u32; 4],
+    _flags: [u8; 16],
+    npad_number: u32,
+    _tail: [u8; 8],
+}
+const _: () = assert!(std::mem::size_of::<Controller>() == 0xd0);
+
+static PAD_TICKS: AtomicU64 = AtomicU64::new(0);
+static PAD_CALLS: AtomicU64 = AtomicU64::new(0);
+static SEEN_PADS: Mutex<Vec<(u32, u32, u32)>> = Mutex::new(Vec::new());
+
+#[skyline::hook(offset = CONTROLLER_UPDATE)]
+unsafe fn on_controller_update(ctrl: *mut Controller, a1: u64, a2: u64, a3: u64) -> u64 {
+    let ret = call_original!(ctrl, a1, a2, a3);
+    let calls = PAD_CALLS.fetch_add(1, Relaxed);
+    if calls % 4 == 0 {
+        poll_commands();
+        flush();
+    }
+    if ctrl.is_null() {
+        return ret;
+    }
+    let c = &mut *ctrl;
+    let key = (c.style, c.npad_number, c.controller_id);
+    if let Ok(mut seen) = SEEN_PADS.try_lock() {
+        if seen.len() < 12 && !seen.contains(&key) {
+            seen.push(key);
+            emit(format!("{{\"t\":\"pad\",\"style\":{},\"npad\":{},\"id\":{}}}", key.0, key.1, key.2));
+        }
+    }
+    let wanted = MENU_NPAD.load(Relaxed);
+    if c.style == 0 || (wanted != u32::MAX && c.npad_number != wanted) {
+        return ret;
+    }
+    if wanted == u32::MAX {
+        MENU_NPAD.store(c.npad_number, Relaxed); // the first connected controller gets the presses
+    }
+    FRAME.fetch_add(1, Relaxed); // the chosen controller updates once a frame, menus and battles alike
+    sample();
+    let Ok(mut pad) = PAD.try_lock() else { return ret };
+    // Counted in this controller's own updates: the frame hook doesn't run in menus.
+    let frame = PAD_TICKS.fetch_add(1, Relaxed);
+    {
+        if pad.active.is_some() {
+            if pad.left > 0 {
+                pad.left -= 1;
+            } else {
+                pad.active = None;
+                pad.gap = 4; // let go, so the next press is a new press
+            }
+        } else if pad.gap > 0 {
+            pad.gap -= 1;
+        } else if let Some(next) = pad.queue.pop_front() {
+            pad.active = Some(next);
+            pad.left = next.frames.max(1);
+            pad.start = frame;
+        }
+    }
+    if let Some(press) = pad.active {
+        c.current_buttons |= press.mask;
+        if frame == pad.start {
+            c.just_down |= press.mask & !c.previous_buttons;
+        }
+        if let Some((x, y)) = press.stick {
+            c.left_stick_x = x;
+            c.left_stick_y = y;
+        }
+    }
+    ret
+}
+
+// ---------- forced fighters ----------
+
+unsafe fn force_record(record: *mut u64, phase: &str) {
+    if record.is_null() || !readable(record as usize, 0x28) {
+        return;
+    }
+    let port = (*record as u8) as usize;
+    if !(1..=8).contains(&port) {
+        return;
+    }
+    let Ok(forced) = FORCED.try_lock() else { return };
+    let words: Vec<String> = (0..5).map(|i| format!("{:#x}", *record.add(i))).collect();
+    let raw = hex_at(record as usize, 0x80);
+    let costume_at = (record as *mut u8).add(0x20);
+    if let Some((hash, costume)) = forced[port - 1] {
+        // A full key (with the game's upper bits) is written as is; a bare hash40 keeps the record's upper bits.
+        *record.add(3) = if hash & KEY_MASK != 0 { hash } else { hash | (*record.add(3) & KEY_MASK) };
+        *costume_at = costume;
+    }
+    emit(format!("{{\"t\":\"force\",\"phase\":\"{phase}\",\"addr\":\"{:#x}\",\"port\":{port},\"before\":[{}],\"costume\":{},\"raw\":\"{raw}\"}}",
+                 record as usize, words.iter().map(|w| quote(w)).collect::<Vec<_>>().join(","), *costume_at));
+}
+
+#[skyline::hook(offset = SET_RANDOM_FIGHTER)]
+unsafe fn on_set_random(record: *mut u64, a1: u64, a2: u64, a3: u64) -> u64 {
+    force_record(record, "pre");
+    let ret = call_original!(record, a1, a2, a3);
+    force_record(record, "post");
+    ret
+}
+
+#[skyline::hook(offset = COPY_FIGHTER_RECORD, inline)]
+unsafe fn on_copy_record(ctx: &mut InlineCtx) {
+    force_record(ctx.registers[0].x() as *mut u64, "copy");
+}
+
+// ---------- battle setup, dumped for discovery ----------
+
+fn hex_at(addr: usize, len: usize) -> String {
+    if !readable(addr, len) {
+        return String::new();
+    }
+    unsafe { std::slice::from_raw_parts(addr as *const u8, len) }.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[skyline::hook(offset = LOAD_MELEE_SCENE)]
+unsafe fn on_load_melee_scene(setup: u64) {
+    let len = DUMP_LEN.load(Relaxed);
+    emit(format!("{{\"t\":\"melee\",\"n\":{},\"setup\":\"{setup:#x}\",\"hex\":\"{}\"}}", FRAME.load(Relaxed), hex_at(setup as usize, len)));
+    call_original!(setup)
+}
+
+// ---------- live stats, once a frame ----------
+
+static LAST: Mutex<String> = Mutex::new(String::new());
+
+unsafe fn manager() -> *mut app::FighterManager {
+    let slot = MANAGER.load(Relaxed);
+    if slot == 0 {
+        return std::ptr::null_mut();
+    }
+    *(slot as *mut *mut app::FighterManager)
+}
+
+unsafe fn sample() {
+    let mgr = manager();
+    if mgr.is_null() {
+        return;
+    }
+    let count = FighterManager::entry_count(mgr);
+    if count <= 0 || count > 8 {
+        return;
+    }
+    let result = FighterManager::is_result_mode(mgr);
+    if result {
+        let mut last = LAST.lock().unwrap();
+        if !last.starts_with("result") {
+            *last = String::from("result");
+            emit(format!("{{\"t\":\"result\",\"n\":{}}}", FRAME.load(Relaxed)));
+        }
+        return;
+    }
+    let go = FighterManager::is_ready_go(mgr);
+    let mut players = Vec::new();
+    for entry in 0..count {
+        let info = FighterManager::get_fighter_information(mgr, app::FighterEntryID(entry)) as *mut app::FighterInformation;
+        if info.is_null() || !readable(info as usize, 8) {
+            continue;
+        }
+        let stocks = FighterInformation::stock_count(info) as i64;
+        let dead = FighterInformation::dead_count(info, 0) as i64;
+        let sds = FighterInformation::suicide_count(info, 0) as i64;
+        let beat = FighterInformation::total_beat_count(info, 0) as i64;
+        let color = FighterInformation::fighter_color(info) as i64;
+        let cpu = FighterInformation::is_operation_cpu(info);
+        let id = app::Fighter::get_id_from_entry_id(entry);
+        let (mut kind, mut damage, mut team) = (-1, -1.0f32, -1i64);
+        if id != 0x50000000 {
+            let boma = app::sv_battle_object::module_accessor(id);
+            if !boma.is_null() {
+                kind = app::utility::get_kind(&mut *boma);
+                team = TeamModule::team_no(boma) as i64;
+                if SWAPPERS.contains(&kind) && StatusModule::status_kind(boma) == *smash::lib::lua_const::FIGHTER_STATUS_KIND_SPECIAL_LW {
+                    use smash::lib::lua_const::*;
+                    let air = StatusModule::situation_kind(boma) == *SITUATION_KIND_AIR;
+                    StatusModule::change_status_request(boma, if air { *FIGHTER_STATUS_KIND_FALL } else { *FIGHTER_STATUS_KIND_WAIT }, false);
+                    if !SWAP_LOGGED.swap(true, Relaxed) {
+                        log(format!("stopped a swap by kind {kind}"));
+                    }
+                }
+                if kind != NANA {
+                    damage = DamageModule::damage(boma, 0);
+                }
+            }
+        }
+        players.push(format!("[{entry},{kind},{color},{stocks},{damage:.1},{dead},{sds},{beat},{},{team}]", cpu as u8));
+    }
+    let stage = app::stage::get_stage_id();
+    let body = format!("\"p\":[{}],\"stage\":{},\"go\":{}", players.join(","), stage, go);
+    let mut last = LAST.lock().unwrap();
+    let frame = FRAME.load(Relaxed);
+    if *last != body || frame >= LAST_SENT.load(Relaxed) + 60 {
+        // On every change, and once a second regardless so the runner can tell a quiet battle from a stalled game.
+        emit(format!("{{\"t\":\"f\",\"n\":{frame},{body}}}"));
+        *last = body;
+        LAST_SENT.store(frame, Relaxed);
+    }
+}
+
+static CSS: AtomicU64 = AtomicU64::new(0);
+static LAST_SENT: AtomicU64 = AtomicU64::new(0);
+static SWAP_LOGGED: AtomicBool = AtomicBool::new(false);
+static MIN_ONE: AtomicU64 = AtomicU64::new(0);
+
+#[skyline::hook(offset = CSS_READY_CHECK, inline)]
+unsafe fn on_css_ready_check(ctx: &mut InlineCtx) {
+    let css = ctx.registers[24].x();
+    if CSS.swap(css, Relaxed) != css {
+        emit(format!("{{\"t\":\"css\",\"addr\":\"{css:#x}\",\"need\":{}}}", ctx.registers[11].w()));
+    }
+    if MIN_ONE.load(Relaxed) != 0 && readable(css as usize + 0x16c, 4) && *((css + 0x16c) as *const u32) == 0 {
+        ctx.registers[11].set_w(1);
+    }
+}
+
+#[skyline::main(name = "fantasy_smash")]
+pub fn main() {
+    let _ = std::fs::create_dir_all(DIR);
+    let _ = std::fs::write(OUT, "");
+    let version = game_version();
+    let mut slot = 0usize;
+    unsafe {
+        skyline::nn::ro::LookupSymbol(&mut slot, "_ZN3lib9SingletonIN3app14FighterManagerEE9instance_E\0".as_ptr());
+    }
+    MANAGER.store(slot, Relaxed);
+    let ok = version == GAME_VERSION;
+    OFFSETS_OK.store(ok, Relaxed);
+    emit(format!("{{\"t\":\"boot\",\"version\":{},\"text\":\"{:#x}\",\"manager\":\"{slot:#x}\",\"hooks\":{ok}}}", quote(&version), text_base()));
+    if ok {
+        skyline::install_hooks!(on_scene_change, on_controller_update, on_set_random, on_copy_record, on_css_ready_check, on_load_melee_scene);
+    } else {
+        log(format!("game {version} is not {GAME_VERSION}: no hooks"));
+    }
+    flush();
+}

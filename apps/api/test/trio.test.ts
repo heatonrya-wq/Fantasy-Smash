@@ -35,3 +35,32 @@ test('the Brawl catalog matches the runner: 39 fighters, all 41 stages and the i
   assert.deepEqual(BRAWL_ALWAYS_ON_ITEMS, ['smash-ball']);
   assert.equal(BRAWL_ITEMS.find(i => i[1] === 'smash-ball')?.[0], 63);
 });
+
+test('the Ultimate catalog matches the runner: 96 fighters with ten Miis, 115 stages and the item kinds', async () => {
+  const { ULTIMATE_CHARACTERS, ULTIMATE_STAGES, ULTIMATE_ITEMS, ULTIMATE_MII_BUILDS, ULTIMATE_ALWAYS_ON_ITEMS } = await import('../src/seed/ultimateCatalog.js');
+  assert.equal(ULTIMATE_CHARACTERS.length, 96);
+  assert.equal(ULTIMATE_CHARACTERS.length / 3, 32);
+  assert.equal(ULTIMATE_CHARACTERS.find(c => c[1] === 'squirtle')?.[0], 0x24); // the Trainer's Squirtle, PZENIGAME
+  assert.deepEqual(['pyra', 'mythra'].map(s => ULTIMATE_CHARACTERS.find(c => c[1] === s)?.[0]), [0x5A, 0x5B]);
+  assert.equal(ULTIMATE_MII_BUILDS.length, 10);
+  for (const [id, kind, specials] of ULTIMATE_MII_BUILDS) {
+    assert.ok(ULTIMATE_CHARACTERS.some(c => c[0] === id));
+    assert.ok([0x48, 0x49, 0x4A].includes(kind));
+    assert.match(specials, /^[123]{4}$/);
+  }
+  assert.equal(ULTIMATE_STAGES.length, 115);
+  assert.equal(ULTIMATE_ITEMS.find(i => i[1] === 'smash-ball')?.[0], 104);
+  assert.ok(!ULTIMATE_ITEMS.some(i => i[0] >= 1 && i[0] <= 5)); // never containers
+  assert.deepEqual(ULTIMATE_ALWAYS_ON_ITEMS, ['smash-ball']);
+});
+
+test('night slots after midnight land on the next morning, and a Sunday night’s stay in its week', async () => {
+  const { slotPlace, datedGame } = await import('../src/domain/schedule.js');
+  assert.deepEqual(slotPlace(2, '23:30'), { day: 2, time: '23:30' });
+  assert.deepEqual(slotPlace(2, '24:30'), { day: 3, time: '00:30' });
+  assert.deepEqual(slotPlace(6, '25:00'), { day: 0, time: '01:00' }); // Monday morning, the end of the Sunday night before
+  assert.deepEqual(slotPlace(6, '25:00', false), { day: 7, time: '01:00' });
+  // Week 1 of a season starting Wednesday, January 6, 2027: Monday January 4 is day 0.
+  assert.deepEqual(datedGame('2027-01-06', { week: 1, day: 2, slot: 1 }, ['23:30', '24:00']), { week: 1, day: 2, slot: 1, date: '2027-01-07', time_et: '00:00' });
+  assert.equal(datedGame('2027-01-06', { week: 2, day: 6, slot: 1 }, ['23:30', '24:00']).date, '2027-01-11');
+});
