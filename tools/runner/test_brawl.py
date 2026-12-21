@@ -171,6 +171,22 @@ class Forms(unittest.TestCase):
             self.assertNotIn(bit, items)
 
 
+class Boot(unittest.TestCase):
+    def test_the_safety_screen_is_moved_on_only_while_it_waits(self):
+        m = FakeMemory()
+        game = Game(m)
+        game.scenes = {'scStrap': 0x90FF5820}
+        m.write(0x805B8BA0 + 4, struct.pack('>I', 0x90FF5820))
+        m.write(0x90FF5820 + 0x28, struct.pack('>I', 4))  # still setting up
+        self.assertFalse(game.skip_safety_screen())
+        m.write(0x90FF5820 + 0x28, struct.pack('>I', 5))
+        self.assertTrue(game.skip_safety_screen())
+        self.assertEqual(m.u32(0x90FF5820 + 0x28), 6)
+        m.write(0x805B8BA0 + 4, struct.pack('>I', 0x90000000))  # another scene
+        m.write(0x90FF5820 + 0x28, struct.pack('>I', 5))
+        self.assertFalse(game.skip_safety_screen())
+
+
 class Checks(unittest.TestCase):
     def test_verify_reports_what_the_game_did_not_take(self):
         settings = {'stage': 1, 'stocks': 3, 'fighters': [{'character': 0, 'level': 9, 'team': 0}]}
