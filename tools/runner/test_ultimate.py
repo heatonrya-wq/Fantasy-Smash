@@ -1,10 +1,14 @@
 """Ultimate's side of the runner without the emulator: the plugin's frame lines turned into samples, the fighter
 hashes the plugin forces, how fighters are seated by team color, and the check of what the game read back."""
+import struct
 import tempfile
 import unittest
 from pathlib import Path
 
 import ultimate_catalog as catalog
+import ultimate_eden
+import ultimate_pc as pc
+import ultimate_rules as rules
 import ultimate_setup as setup
 import ultimate_trace as trace
 from adapter import GameFailed
@@ -52,6 +56,135 @@ class Samples(unittest.TestCase):
         after = rows(row(0, damage=40.0), row(1), row(2, team=1))
         before = rows(row(0), row(1), row(2, team=1), row(3, 1, 55.0, team=1))
         self.assertEqual(trace.to_sample(after, before, 4)[3], {'stocks': 1, 'percent': 55.0, 'hitBy': None})
+
+
+class Credit(unittest.TestCase):
+    def test_last_hit_and_item_are_passed_on(self):
+        now = {entry: r + [-1, 0] for entry, r in QUIET.items()}
+        now[2] = row(2, damage=20, team=1) + [0, 1]  # entry 0 is a real fighter, not nobody
+        fighters = trace.to_sample(now, QUIET, 4)
+        self.assertEqual((fighters[2]['hitBy'], fighters[2]['item']), (0, True))
+        self.assertIsNone(fighters[0]['hitBy'])
+
+    def test_a_stock_given_to_a_teammate_is_no_death(self):
+        before = rows(row(0), row(1), row(2, 2, team=1), row(3, 0, dead=3, team=1))
+        after = rows(row(0), row(1), row(2, 1, team=1), row(3, 1, dead=3, team=1))
+        fighters = trace.to_sample(after, before, 4)
+        self.assertTrue(fighters[2]['gaveStock'])
+        self.assertNotIn('koBy', fighters[2])
+
+
+class Handicap(unittest.TestCase):
+    @staticmethod
+    def fighters(*handicaps):
+        return [{'team': i // 2, 'handicap': h} for i, h in enumerate(handicaps)]
+
+    def test_even_match_changes_nothing(self):
+        self.assertEqual(setup.knockback_taken(self.fighters(5, 5, 5, 5)), [1, 1, 1, 1])
+
+    def test_the_stronger_team_flies_less_and_hits_harder(self):
+        home, _, away, _ = setup.knockback_taken(self.fighters(6, 6, 5, 5))
+        self.assertLess(home, 1)
+        self.assertGreater(away, 1)
+
+
+class Rules(unittest.TestCase):
+    SETTINGS = {'fighters': [], 'stocks': 3, 'minutes': 6, 'items': [104, 66], 'item_frequency': 'high', 'team_attack': True}
+
+    def save(self, folder):
+        data = bytearray(0x2000)
+        struct.pack_into('<I', data, 0, len(data))
+        for i, used in enumerate((5, 90, 12)):
+            struct.pack_into('<I', data, rules.RECORDS + i * rules.STRIDE + rules.USED, used)
+        path = Path(rules.ultimate_eden.user(folder), 'nand', 'user', 'save', '0', 'A', rules.ultimate_eden.TITLE, 'save_data')
+        path.mkdir(parents=True)
+        (path / 'system_data.bin').write_bytes(data)
+        return path / 'system_data.bin', bytes(data)
+
+    def test_only_the_last_used_ruleset_changes_and_the_first_save_is_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path, old = self.save(Path(folder))
+            rules.write(self.SETTINGS, Path(folder))
+            new, at = path.read_bytes(), rules.RECORDS + rules.STRIDE
+            self.assertEqual(struct.unpack_from('<HB', new, at + rules.SECONDS), (360, 3))
+            self.assertEqual(new[at + rules.FREQUENCY], 3)
+            end = at + rules.SWITCH + rules.SWITCH_BYTES
+            self.assertEqual((new[:at + rules.RULES_AT], new[end:]), (old[:at + rules.RULES_AT], old[end:]))
+            self.assertEqual(path.with_name('system_data.before-league.bin').read_bytes(), old)
+            self.assertEqual(rules.problems(self.SETTINGS, Path(folder)), [])
+            self.assertTrue(rules.problems({**self.SETTINGS, 'items': []}, Path(folder)))
+
+    def test_switch_holds_only_listed_items(self):
+        bits = int.from_bytes(rules.switch({104, 66}), 'little')
+        self.assertEqual([catalog.SWITCH[i] for i in range(len(catalog.SWITCH)) if bits >> i & 1], [104, 66])
+        # as the game wrote it for a ruleset with only the Smash Ball on
+        self.assertEqual(rules.switch({104}).hex(), '01000000000000000000fcffffffffffffffffffffffffffffff7fff')
+
+    def test_containers_can_never_be_on(self):
+        bits = int.from_bytes(rules.switch(set(catalog.ITEMS)), 'little')
+        self.assertFalse(bits >> catalog.SWITCH.index(None) & 1)
+
+    def test_no_items_means_frequency_none(self):
+        data = rules.record({**self.SETTINGS, 'items': []})
+        self.assertEqual(data[rules.FREQUENCY - rules.RULES_AT], 0)
+
+    def test_an_unknown_save_is_refused(self):
+        with self.assertRaises(GameFailed):
+            rules.last_used(bytes(100))
+
+
+class NewPc(unittest.TestCase):
+    def other_eden(self, folder):
+        user = Path(folder, 'mine', 'user')
+        save = user / 'nand/user/save/0/A' / ultimate_eden.TITLE / 'save_data'
+        for path in (user / 'keys/prod.keys', user / pc.FIRMWARE / 'a.nca', save / 'system_data.bin',
+                     user / 'nand/user/save/0/A/0100000000000001/other.bin'):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'x')
+        return user.parent
+
+    def test_bring_copies_only_what_ultimate_needs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, eden = self.other_eden(folder), Path(folder, 'runner', 'app')
+            self.assertEqual(pc.missing(eden), ['Switch keys', 'Switch firmware', 'an Ultimate save'])
+            pc.bring(source, eden)
+            self.assertEqual(pc.missing(eden), [])
+            self.assertFalse(list(eden.rglob('other.bin')))  # another game's save
+
+    def test_bring_never_replaces_a_save(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, eden = self.other_eden(folder), Path(folder, 'runner', 'app')
+            pc.bring(source, eden)
+            rules.paths(eden)[0].write_bytes(b'ours')
+            pc.bring(source / 'user', eden)
+            self.assertEqual(rules.paths(eden)[0].read_bytes(), b'ours')
+
+    def test_a_folder_without_keys_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(ValueError):
+            pc.bring(folder, Path(folder, 'app'))
+
+    def test_miis_travel_in_one_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first, second = Path(folder, 'first', 'app'), Path(folder, 'second', 'app')
+            setup.mii_folder(first).mkdir(parents=True)
+            for fighter_id, build in catalog.MII_BUILDS.items():
+                name = build['name'].encode('utf-16-le').ljust(0x16, b'\0')
+                (setup.mii_folder(first) / f'{fighter_id}.mii').write_bytes((b'\1' * 8 + name).ljust(setup.MII_LEN, b'\0'))
+            file = Path(folder, 'league.miis.zip')
+            pc.save_miis(file, first)
+            self.assertEqual(len(pc.missing_miis(second)), 10)
+            pc.load_miis(file, second)
+            self.assertEqual(pc.missing_miis(second), [])
+
+    def test_fresh_eden_gets_settings_and_the_game_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder, 'ultimate', 'base', 'game.nsp')
+            for name in ('base', 'update'):
+                (game.parents[1] / name).mkdir(parents=True)
+            ultimate_eden.configure(Path(folder, 'app'), image=game)
+            text = (Path(folder, 'app/user/config/qt-config.ini')).read_text(encoding='utf8')
+            self.assertIn(f'Paths\\gamedirs\\4\\path={game.parents[1].as_posix()}\n', text)
+            self.assertIn('airplane_mode=true', text)
 
 
 class Seating(unittest.TestCase):
@@ -129,6 +262,11 @@ class ReadBack(unittest.TestCase):
     def test_match(self):
         read = {'fighters': [{'character': f['character'], 'cpu': True, 'team': f['team']} for f in self.SETTINGS['fighters']]}
         self.assertEqual(setup.mismatches({'read': read}, self.SETTINGS), [])
+
+    def test_stage_ids_are_the_games(self):
+        ids = dict(zip((name for _, name in catalog.STAGES.items()), catalog.STAGE_IDS)) if isinstance(catalog.STAGES, dict) else {
+            name: catalog.STAGE_IDS[i] for i, name in catalog.STAGES}
+        self.assertEqual(ids['Smashville'], 95)
 
     def test_wrong_stocks(self):
         read = {'stocks': 3, 'fighters': [{'character': f['character'], 'cpu': True, 'team': f['team']} for f in self.SETTINGS['fighters']]}

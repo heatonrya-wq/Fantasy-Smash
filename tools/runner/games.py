@@ -63,6 +63,7 @@ class Game:
     stocks: range = range(1, 100)
     pinned: str = None  # the one accepted image fingerprint, if any
     ready: bool = True  # False until its adapter is built: shown, but can't be played
+    wide: bool = False  # a 16:9 picture; the others are 4:3
     pool: tuple = None  # the IDs that are fighters, when some IDs in characters are not
 
     @property
@@ -169,8 +170,8 @@ BRAWL = Game('brawl', 'Super Smash Bros. Brawl', 'the Super Smash Bros. Brawl (U
 # refuses any game version but 13.0.5 and the adapter checks what it reads.
 ULTIMATE = Game('ultimate', 'Super Smash Bros. Ultimate', 'the Super Smash Bros. Ultimate base game NSP', ('.nsp', '.xci'),
                 dict(ultimate_catalog.FIGHTERS), dict(ultimate_catalog.STAGES),
-                {kind: name for kind, name in ultimate_catalog.ITEMS.items()}, ('off', 'very_low', 'low', 'medium', 'high', 'very_high'),
-                range(1, 10), range(1, 100), pool=ultimate_catalog.POOL)
+                {kind: name for kind, name in ultimate_catalog.ITEMS.items()}, ('off', 'low', 'medium', 'high'),
+                range(1, 10), range(1, 100), wide=True, pool=ultimate_catalog.POOL)
 
 FAKE = Game('fake', 'Test game', 'a test image', ('.fake',), ['Red One', 'Red Two', 'Blue One', 'Blue Two', 'Spare'], {1: 'Test Stage'},
             {1: 'Test Item'}, ('off', 'low'), range(1, 10), range(1, 10))

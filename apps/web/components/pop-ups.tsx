@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import type { Live, LiveKnockout, LiveStats } from '../lib/types';
-import { points, signed, useLive, useNews } from './live-feed';
+import { points, signed, useLive, useNews, WIDE } from './live-feed';
 import './scoreboard.css';
 
 /** A fighter's head icon, ringed in the team's colour. Without a picture it is the name. */
@@ -52,7 +52,7 @@ export function PopUps({ first, keyed }: { first: Live; keyed: boolean }) {
   const placeOf = (n: News) => { const place = 'end' in n ? 'left' : look(n.knockout).place; return place === 'corner' ? 'left' : place; };
   const shown = news.list.filter((n, i) => news.list.findIndex(x => placeOf(x) === placeOf(n)) === i);
   return (
-    <div className={`pops${keyed ? ' keyed' : ''}`} aria-live="polite">
+    <div className={`pops${keyed ? ' keyed' : ''}${live.state !== 'none' && WIDE.has(live.set.gameId) ? ' wide' : ''}`} aria-live="polite">
       {shown.map(n => {
         // The way in and out is one animation, so the end of it is when the next one may come.
         const gone = (event: React.AnimationEvent) => { if (event.target === event.currentTarget) remove(n.id); };
