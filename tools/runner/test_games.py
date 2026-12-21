@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 import games
+import remix_catalog
 import match_trace as trace
 from adapter import GameFailed
 
@@ -98,6 +99,14 @@ class GameList(unittest.TestCase):
         for name, internal_id in {'Giant Donkey Kong': 0x1A, 'Random': 0x1B, 'Falco': 0x1D, 'Lucas': 0x26, 'Bowser': 0x34,
                                   'Marth': 0x3A, 'Banjo & Kazooie': 0x44, 'Peach': 0x49, 'Lanky Kong': 0x4C}.items():
             self.assertEqual(remix.characters.index(name), internal_id, name)
+        self.assertEqual({remix.characters[i] for i in remix_catalog.MAIN_ROSTER} & {'Lucas', 'Dark Samus', 'Roy'}, set())
+        self.assertEqual(len(set(remix_catalog.MAIN_ROSTER)), 30)
+        self.assertEqual(len(set(remix_catalog.LEAGUE_POOL)), 36)
+        self.assertEqual([remix.characters[i] for i in remix_catalog.LEAGUE_POOL[30:]],
+                         ['Lucas', 'Dark Samus', 'Roy', 'Lanky Kong', 'Peppy', 'Slippy'])
+        self.assertEqual(remix.stages[6], 'Dream Land')
+        self.assertEqual(remix.stages[0x31], 'Battlefield')
+        self.assertLessEqual(remix_catalog.TOURNAMENT_LEGAL, set(remix.stages))
         self.assertFalse(remix.ready)
         self.assertNotIn(remix, games.playable())
 

@@ -15,7 +15,7 @@ from pathlib import Path
 import match_trace as trace
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
-from games import ROOT, SSB64, sha256
+from games import REMIX, ROOT, SSB64, sha256
 
 BIZHAWK = ROOT / '.runner-local' / 'bizhawk' / 'app'
 SCRIPT = Path(__file__).with_name('ssb64') / 'match.lua'
@@ -43,8 +43,8 @@ START_SECONDS = 120
 STALL_SECONDS = 60  # no word from the game while a battle is on
 
 
-def request_lines(settings, out, fast, limit_frames=None):
-    """The request match.lua reads."""
+def request_lines(settings, out, fast, limit_frames=None, pokes=()):
+    """The request match.lua reads. pokes are (address, value) game settings written at setup."""
     items = 0
     for item in settings.get('items') or []:
         items |= 1 << int(item)
@@ -53,6 +53,7 @@ def request_lines(settings, out, fast, limit_frames=None):
              f"rate {FREQUENCY[settings.get('item_frequency', 'off')] if items else 0}", f'fast {int(fast)}']
     if limit_frames:
         lines.append(f'limit_frames {limit_frames}')
+    lines += [f'poke {address} {value}' for address, value in pokes]
     lines += [f"fighter {f['character']} {f['level']} {f['team']}" for f in settings['fighters']]
     return '\n'.join(lines + [f'out {out}']) + '\n'
 
@@ -80,6 +81,16 @@ def to_sample(row, before):
 
 class Ssb64Adapter(GameAdapter):
     game_id = 'ssb64'
+    game = SSB64
+    checked_items = range(0, 20)  # item kinds that may only appear when listed: containers 0 to 3, then the switchable items
+
+    def pokes(self, settings):
+        """Game settings outside the battle state, as (address, value). The original game needs none."""
+        return ()
+
+    def expected_mask_items(self, requested):
+        """The item switch bits the game should report for a request. What actually spawns is checked separately."""
+        return requested['items']
 
     def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
         self.image, self.worker, self.fast, self.window, self.frame = Path(image), worker, speed == 0, window, frame
@@ -94,7 +105,7 @@ class Ssb64Adapter(GameAdapter):
                 raise FileNotFoundError(path)
         if sha256(exe) != BIZHAWK_SHA256:
             raise GameFailed('Smash 64 needs the verified BizHawk 2.11.1 build')
-        return {'runtimeBuild': f'BizHawk 2.11.1 {BIZHAWK_SHA256[:16]}', 'gameImageSha256': SSB64.check_image(self.image)}
+        return {'runtimeBuild': f'BizHawk 2.11.1 {BIZHAWK_SHA256[:16]}', 'gameImageSha256': self.game.check_image(self.image)}
 
     def _copy(self):
         """A private BizHawk per worker, so settings and saves never mix."""
@@ -111,7 +122,7 @@ class Ssb64Adapter(GameAdapter):
         folder.mkdir(parents=True, exist_ok=True)
         raw, request = folder / 'ssb64.raw.jsonl', folder / 'ssb64.request.txt'
         raw.unlink(missing_ok=True)
-        request.write_text(request_lines(settings, raw, self.fast), encoding='utf8')
+        request.write_text(request_lines(settings, raw, self.fast, pokes=self.pokes(settings)), encoding='utf8')
         app = self._copy()
         configure(app / 'config.ini', self.fast, self.window, self.fullscreen)
         os.environ['FS64_REQUEST'] = str(request)
@@ -127,7 +138,7 @@ class Ssb64Adapter(GameAdapter):
                     self.frame.near()
                     self.frame.show()
                 first = json.loads(raw.read_text(encoding='utf8').splitlines()[0])
-                self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', 'ssb64', settings, self._read(first), FPS, measures=())
+                self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, self._read(first), FPS, measures=())
                 self.thread = threading.Thread(target=self._follow, daemon=True)
                 self.thread.start()
                 return
@@ -143,7 +154,8 @@ class Ssb64Adapter(GameAdapter):
                 'items': [kind for kind in range(32) if first['items'] & (1 << kind)],
                 'item_frequency': next(name for name, rate in FREQUENCY.items() if rate == first['rate']),
                 'team_attack': bool(first['team_attack']),
-                'fighters': [{'character': f['kind'], 'level': f['level'], 'team': f['team']} for f in first['fighters']]}
+                'fighters': [{'character': f['kind'], 'level': f['level'], 'team': f['team']} for f in first['fighters']],
+                'pokes': [list(p) for p in first.get('pokes', [])]}
 
     def _follow(self):
         before, last, quiet = None, 0, time.monotonic()
@@ -167,7 +179,7 @@ class Ssb64Adapter(GameAdapter):
                     elif row['kind'] == 'end':
                         if self.frame:
                             self.frame.over()
-                        self._tell(self.trace.end(max(last, row['frame']), 'stocks'))
+                        self._tell(self.trace.end(max(last, row['frame']), 'stocks', observedItems=row.get('observedItems', [])))
                         return
         except Exception as error:  # noqa: BLE001 - reported by wait_for_end
             self.error = error if isinstance(error, GameFailed) else GameFailed(f'{type(error).__name__}: {error}')
@@ -212,7 +224,17 @@ class Ssb64Adapter(GameAdapter):
         requested = dict(settings, items=sorted(settings.get('items') or []),
                          item_frequency=settings.get('item_frequency', 'off') if settings.get('items') else 'off',
                          team_attack=settings.get('team_attack', True))
-        return trace.mismatches(start, requested, ('stage', 'stocks', 'items', 'item_frequency', 'team_attack'))
+        wrong = trace.mismatches(start, dict(requested, items=self.expected_mask_items(requested)),
+                                 ('stage', 'stocks', 'items', 'item_frequency', 'team_attack'))
+        for (address, value), got in zip(self.pokes(settings), start['read'].get('pokes', [])):
+            if got != [address, value]:
+                wrong.append(f'setting 0x{address:08X}: asked {value}, got {got[1] if got[0] == address else got}')
+        end = trace.end_record(recording) or {}
+        listed = set(requested['items'])
+        for seen in end.get('observedItems', []):
+            if seen['item'] in self.checked_items and seen['item'] not in listed:
+                wrong.append(f"item {seen['item']} appeared at frame {seen['frame']} but was not on the list")
+        return wrong
 
     def close(self):
         if self.process is not None:
@@ -221,3 +243,69 @@ class Ssb64Adapter(GameAdapter):
             process, self.process = self.process, None
             process.kill_all()
             process.wait()
+
+
+# Smash Remix 2.0.1 settings (Toggles.asm), found in RAM on the pinned ROM by their titles; each value is the record's
+# word at +4. Every match writes all of them, so a change in Remix's menus or the save never reaches a league match.
+# Values are Remix's default (Community) profile, except Item Containers: nothing off the item list may appear (Ryan).
+REMIX_ITEM_CONTAINERS = 0x804628DC  # 0 on with any item, 1 off, 2 no explode, 3 all explode
+REMIX_EXTENDED_ITEMS = 0x8044571C  # Item.EXTENDED_ENABLED_BITMASK, in-match word for Remix items past the first 12. Taken
+# from the lui/lw pair in extend_vs_item_spawning_.nonzero_check_ (jal at ROM 0xE969C). The ROM default 1 turns the Stopwatch on.
+
+# Remix's Yoshi stages (Item.asm, item_containers_spawn_toggle): with containers off, other stages keep the egg bit (3) on
+REMIX_YOSHI_STAGES = frozenset({0x05, 0x0C, 0x60, 0x73, 0x77, 0x8E, 0xC1})
+REMIX_SETTINGS = (
+    (0x804625D8, 1),  # Improved AI: on
+    (0x80461FF4, 1),  # Neutral Spawns: on
+    (0x80466F10, 0),  # Hazard Mode: normal
+    (0x80466F44, 0),  # Whispy Mode: normal
+    (0x80466F78, 0),  # Saffron Pokemon Rate: normal
+    (0x804623F8, 0),  # Hitstun
+    (0x80462428, 0),  # Hitlag
+    (0x80462458, 0),  # DI
+    (0x804624BC, 0),  # Japanese Stun/Sleep
+    (0x804624F8, 0),  # Momentum Slide
+    (0x80462530, 0),  # Shield Stun
+    (0x80462564, 0),  # Z-Cancel
+    (0x80462598, 0),  # Punish Failed Z-Cancel
+    (0x8046260C, 0),  # Tripping
+    (0x80462640, 0),  # Rage
+    (0x80462670, 0),  # Footstool Jumping
+    (0x804626AC, 0),  # Air Dodging
+    (0x804626E0, 0),  # Jab Locking
+    (0x80462714, 0),  # Edge C-Jumping
+    (0x8046274C, 0),  # Perfect Shielding
+    (0x80462788, 0),  # Parrying
+    (0x804627C0, 0),  # Spot Dodging
+    (0x804627F8, 0),  # Fast Fall Aerials
+    (0x80462834, 0),  # Ledge Trumping
+    (0x8046286C, 0),  # Wall Teching
+    (0x804628A4, 0),  # Charge Smashes
+    (REMIX_ITEM_CONTAINERS, 1),  # Item Containers: off
+    (0x80462914, 0),  # Game Speed: normal
+    (0x80462984, 0),  # BlastZone Warp
+    (0x804629C4, 0),  # Single Button Mode
+    (0x80462A00, 0),  # All Items R Drop (Aerial)
+    (0x80462A44, 0),  # Move Staling
+    (0x80462A7C, 0),  # Stopwatch Item
+    (0x8046702C, 0),  # Camera Mode: normal
+    (REMIX_EXTENDED_ITEMS, 0),  # no Remix items past the first 12
+)
+
+
+class RemixAdapter(Ssb64Adapter):
+    """Smash Remix runs on the same engine, so the same script sets it up, with Remix's own settings written every match:
+    BizHawk's save keeps whatever the last run or a person chose in Remix's menus."""
+    game_id = 'smash-remix'
+    game = REMIX
+    checked_items = tuple(range(0, 20)) + tuple(range(0x2D, 0x3A))  # plus Remix's own items, Cloaking Device to Stopwatch
+
+    def pokes(self, settings):
+        return REMIX_SETTINGS
+
+    def expected_mask_items(self, requested):
+        # Remix's own containers-off state keeps the egg bit on outside its Yoshi stages. No egg has been seen spawning
+        # there; if one ever does, the observed-items check below fails the match.
+        if requested['items'] and requested['stage'] not in REMIX_YOSHI_STAGES:
+            return sorted(set(requested['items']) | {3})
+        return requested['items']

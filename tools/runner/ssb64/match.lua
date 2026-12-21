@@ -24,12 +24,14 @@ local function rs32(a) return memory.read_s32_be(a, BUS) end
 local function w8(a, v) memory.write_u8(a, v, BUS) end
 local function w32(a, v) memory.write_u32_be(a, v, BUS) end
 
-local request = {fighters = {}}
+local request = {fighters = {}, pokes = {}}
 for line in io.lines(os.getenv('FS64_REQUEST')) do
   local words = {}
   for word in line:gmatch('%S+') do words[#words + 1] = word end
   if words[1] == 'fighter' then
     request.fighters[#request.fighters + 1] = {kind = tonumber(words[2]), level = tonumber(words[3]), team = tonumber(words[4])}
+  elseif words[1] == 'poke' then         -- a game setting outside the battle state: address and 32-bit value
+    request.pokes[#request.pokes + 1] = {address = tonumber(words[2]), value = tonumber(words[3])}
   elseif words[1] == 'out' then
     request.out = line:sub(5)
   else
@@ -42,8 +44,8 @@ local function write(text) out:write(text .. '\n'); out:flush() end
 
 local function in_ram(address) return address >= 0x80000000 and address < 0x80800000 end
 
--- gGCCommonLinks[4] is the US game's active item list. Record each switchable
--- kind once, independently of the switch mask we wrote at setup.
+-- gGCCommonLinks[4] is the US game's active item list. Record each kind once, containers included,
+-- independently of the switch mask we wrote at setup; the adapter decides which kinds count.
 local seen_items, observed = {}, {}
 local function observe_items(frame)
   local obj = r32(0x80046700)
@@ -52,7 +54,7 @@ local function observe_items(frame)
     local item = r32(obj + 0x84)
     if in_ram(item) and r32(item + 4) == obj then
       local kind = rs32(item + 0x0C)
-      if kind >= 4 and kind <= 19 and not seen_items[kind] then
+      if kind >= 0 and kind < 256 and not seen_items[kind] then
         seen_items[kind] = true
         observed[#observed + 1] = string.format('{"frame":%d,"item":%d}', frame, kind)
       end
@@ -82,6 +84,7 @@ local function set_up()
   w8(BATTLE + 0x09, request.team_attack)
   w32(BATTLE + 0x0C, request.items)
   w8(BATTLE + 0x1C, request.rate)
+  for _, poke in ipairs(request.pokes) do w32(poke.address, poke.value) end
   for i = 0, 3 do
     local player, fighter = BATTLE + PLAYER + PLAYER_SIZE * i, request.fighters[i + 1]
     if fighter then
@@ -101,9 +104,11 @@ local function read_back()
     parts[#parts + 1] = string.format('{"kind":%d,"level":%d,"team":%d,"cpu":%s}', r8(player + 0x03), r8(player), r8(player + 0x04),
       r8(player + 0x02) == 1 and 'true' or 'false')
   end
-  write(string.format('{"kind":"read","stage":%d,"stocks":%d,"rules":%d,"minutes":%d,"items":%d,"rate":%d,"teams":%d,"team_attack":%d,"fighters":[%s]}',
+  local pokes = {}
+  for _, poke in ipairs(request.pokes) do pokes[#pokes + 1] = string.format('[%d,%d]', poke.address, r32(poke.address)) end
+  write(string.format('{"kind":"read","stage":%d,"stocks":%d,"rules":%d,"minutes":%d,"items":%d,"rate":%d,"teams":%d,"team_attack":%d,"fighters":[%s],"pokes":[%s]}',
     r8(BATTLE + 0x01), r8(BATTLE + 0x07) + 1, r8(BATTLE + 0x03), r8(BATTLE + 0x06), r32(BATTLE + 0x0C), r8(BATTLE + 0x1C), r8(BATTLE + 0x02),
-    r8(BATTLE + 0x09), table.concat(parts, ',')))
+    r8(BATTLE + 0x09), table.concat(parts, ','), table.concat(pokes, ',')))
 end
 
 local function sample(frame)

@@ -5,7 +5,7 @@ import unittest
 
 import games
 import match_trace as trace
-from ssb64_adapter import request_lines, to_sample, Ssb64Adapter
+from ssb64_adapter import REMIX_ITEM_CONTAINERS, RemixAdapter, request_lines, to_sample, Ssb64Adapter
 
 
 def row(players):
@@ -37,6 +37,29 @@ class Requests(unittest.TestCase):
             adapter = Ssb64Adapter('unused')
             self.assertEqual(adapter.verify(path, settings), [])
             self.assertEqual(len(adapter.verify(path, dict(settings, items=[], team_attack=False))), 3)
+
+    def test_items_off_the_list_fail_the_check(self):
+        settings = dict(fighters=[], stage=1, stocks=3, items=[7], item_frequency='high')
+        actual = Ssb64Adapter._read(dict(fighters=[], stage=1, stocks=3, items=128, rate=4, team_attack=1))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'match.trace.jsonl'
+            writer = trace.TraceWriter(path, 'ssb64', settings, actual)
+            writer.end(0, 'stocks', observedItems=[{'frame': 5, 'item': 7}, {'frame': 9, 'item': 1}, {'frame': 12, 'item': 40}])
+            wrong = Ssb64Adapter('unused').verify(path, settings)
+        self.assertEqual(wrong, ['item 1 appeared at frame 9 but was not on the list'])  # a barrel; kind 40 is not an item switch
+
+    def test_remix_writes_its_settings_and_checks_them(self):
+        settings = dict(fighters=[], stage=6, stocks=1, items=[7], item_frequency='medium')
+        adapter = RemixAdapter('unused')
+        lines = request_lines(settings, 'o', fast=False, pokes=adapter.pokes(settings)).splitlines()
+        self.assertIn(f'poke {REMIX_ITEM_CONTAINERS} 1', lines)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'match.trace.jsonl'
+            got = [[a, 0 if a == REMIX_ITEM_CONTAINERS else v] for a, v in adapter.pokes(settings)]  # the game kept containers on
+            read = dict(fighters=[], stage=6, stocks=1, items=136, rate=3, team_attack=1, pokes=got)  # Remix keeps the egg bit
+            writer = trace.TraceWriter(path, 'smash-remix', settings, Ssb64Adapter._read(read))
+            writer.end(0, 'stocks', observedItems=[])
+            self.assertEqual(adapter.verify(path, settings), [f'setting 0x{REMIX_ITEM_CONTAINERS:08X}: asked 1, got 0'])
 
     def test_no_items_means_no_item_rate(self):
         settings = {'fighters': [], 'stage': 0, 'stocks': 1, 'items': [], 'item_frequency': 'high'}
