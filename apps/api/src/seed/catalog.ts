@@ -6,6 +6,7 @@ import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import { REMIX_CHARACTERS, REMIX_ITEMS, REMIX_STAGES } from './remixCatalog.js';
 import { SSB64_CHARACTERS, SSB64_ITEMS, SSB64_STAGES } from './ssb64Catalog.js';
 import { BRAWL_CHARACTERS, BRAWL_ITEMS, BRAWL_STAGES } from './brawlCatalog.js';
+import { PROJECT_M_CHARACTERS, PROJECT_M_ITEMS, PROJECT_M_STAGES } from './projectMCatalog.js';
 import { SMASH4_CHARACTERS, SMASH4_ITEMS, SMASH4_STAGES } from './sm4shCatalog.js';
 import { SMASH4_3DS_CHARACTERS, SMASH4_3DS_ITEMS, SMASH4_3DS_STAGES } from './sm4sh3dsCatalog.js';
 import { ULTIMATE_CHARACTERS, ULTIMATE_ITEMS, ULTIMATE_STAGES } from './ultimateCatalog.js';
@@ -15,6 +16,7 @@ export const GAMES = [
   { id: 'ssb64', name: 'Super Smash Bros.', runtime: 'mupen64plus', level_min: 1, level_max: 9 },
   { id: 'smash-remix', name: 'Smash Remix', runtime: 'bizhawk', level_min: 1, level_max: 9 },
   { id: 'brawl', name: 'Super Smash Bros. Brawl', runtime: 'dolphin', level_min: 1, level_max: 9 },
+  { id: 'project-m', name: 'Project M', runtime: 'dolphin', level_min: 1, level_max: 9 },
   { id: 'smash4', name: 'Super Smash Bros. for Wii U', runtime: 'cemu', level_min: 1, level_max: 9 },
   { id: 'smash4-3ds', name: 'Super Smash Bros. for Nintendo 3DS', runtime: 'azahar', level_min: 1, level_max: 9 },
   { id: 'ultimate', name: 'Super Smash Bros. Ultimate', runtime: 'switch-emu', level_min: 1, level_max: 9 },
@@ -127,11 +129,12 @@ export async function seedCatalog(db: Db) {
   }
   // Plain Smash 64 (12 fighters): known to the site, though Melee's 13-team season needs more fighters than it has.
   // Brawl: the 39-fighter league pool, all 41 stages and every item a match can list (the Smash Ball is in every match).
+  // Project M: 39 of its 41 fighters, the 41 arenas on its stage select and Brawl's items.
   // Smash 4 for Wii U: the 39-fighter league pool, all 40 stages and the item switch without the Container cell.
   // Smash 4 for 3DS: the Wii U league's 39 fighters, all 28 stages and its item switch without the Containers cell.
   // Ultimate: 96 fighters (the 89 plus seven named Mii builds), all 115 VS stages and the item switch without containers.
   for (const [game, chars, stages, items] of [['ssb64', SSB64_CHARACTERS, SSB64_STAGES, SSB64_ITEMS], ['brawl', BRAWL_CHARACTERS, BRAWL_STAGES, BRAWL_ITEMS],
-    ['smash4', SMASH4_CHARACTERS, SMASH4_STAGES, SMASH4_ITEMS],
+    ['project-m', PROJECT_M_CHARACTERS, PROJECT_M_STAGES, PROJECT_M_ITEMS], ['smash4', SMASH4_CHARACTERS, SMASH4_STAGES, SMASH4_ITEMS],
     ['smash4-3ds', SMASH4_3DS_CHARACTERS, SMASH4_3DS_STAGES, SMASH4_3DS_ITEMS], ['ultimate', ULTIMATE_CHARACTERS, ULTIMATE_STAGES, ULTIMATE_ITEMS]] as const) {
     // A fighter keeps its slug when renamed (the Ultimate catalog's SLUGS), so the new name replaces the old one.
     for (const [id, s, name] of chars) await db.query(`insert into characters (game_id, slug, name, internal_id) values ($1,$2,$3,$4)

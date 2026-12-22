@@ -29,6 +29,8 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `brawl_adapter.py` | Brawl (RSBE01 rev 2) in Dolphin 2609b: boots straight to a configured VS battle, locks Zelda/Sheik and Samus/Zero Suit Samus forms, traces stocks, damage and KO credit from memory. See docs/multi-game-plan.md, G.2 |
 | `brawl_faces.py` | Makes the website's faces for Brawl fighters who have none, from the disc's damage-display portraits |
 | `export_brawl_catalog.py` | Writes the website's Brawl catalog (`apps/api/src/seed/brawlCatalog.ts`) from `games.py` |
+| `projectm_adapter.py`, `projectm_files.py` | Project M 3.6+mf on the Brawl disc in Dolphin 2609b, started without its launcher and otherwise played by the Brawl adapter. Unpack the release once with `projectm_files.py PATH_TO_ZIP`. See docs/multi-game-plan.md, G.7 |
+| `export_projectm_catalog.py`, `test_projectm.py` | Project M's website catalog, and its tests that need no emulator |
 | `dolphin_memory.py` | Reads and writes a running Dolphin's emulated memory from outside |
 | `sm4sh_adapter.py` | Smash 4 for Wii U (USA, base game v16) in Cemu 2.6: setup through the game's menus and memory, traces stocks, damage and KO credit from memory. See docs/multi-game-plan.md, G.3 |
 | `sm4sh_setup.py` | Smash 4's match setup: boot to the character select, four CPU blocks written, rules and items by pad, stage by the stage select's cursor, read-back of the battle's players and rules |

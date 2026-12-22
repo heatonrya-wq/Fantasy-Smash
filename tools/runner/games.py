@@ -95,6 +95,9 @@ class Game:
         if self.id == 'brawl':
             from brawl_adapter import BrawlAdapter
             return BrawlAdapter(image, **options)
+        if self.id == 'project-m':
+            from projectm_adapter import ProjectMAdapter
+            return ProjectMAdapter(image, **options)
         if self.id == 'smash4':
             from sm4sh_adapter import Sm4shAdapter
             return Sm4shAdapter(image, **options)
@@ -173,6 +176,24 @@ BRAWL = Game('brawl', 'Super Smash Bros. Brawl', 'the Super Smash Bros. Brawl (U
              pinned='f25c2ae49c1a35de91e0f4a44715d2c1a92ecbb5acd3240d5d036b749d202028',
              pool=tuple(range(0x11)) + tuple(range(0x13, 0x1D)) + (0x1E, 0x20, 0x22) + tuple(range(0x23, 0x2C)))
 
+# Project M 3.6+mf runs on the same Brawl disc (projectm_files.py) and keeps Brawl's fighter, stage and item IDs. Roy and
+# Mewtwo take two of the character kinds after Brawl's own (read from the game's own table, 0x80AD8258, December 22, 2026).
+# Its stage select shows 41 arenas under these names, each in the slot of a Brawl stage, plus the Training Room, which is
+# left out. The picture is 16:9.
+PROJECT_M = Game('project-m', 'Project M', BRAWL.image_label, BRAWL.image_kinds,
+                 {**dict(enumerate(BRAWL.characters)), 0x32: 'Roy', 0x33: 'Mewtwo'},
+                 {0x01: 'Battlefield', 0x02: 'Final Destination', 0x03: "Delfino's Secret", 0x04: "Luigi's Mansion",
+                  0x05: 'Metal Cavern', 0x06: "Bowser's Castle", 0x07: 'Kongo Jungle', 0x08: 'Rumble Falls', 0x09: 'Pirate Ship',
+                  0x0B: 'Norfair', 0x0C: 'Frigate Orpheon', 0x0D: "Yoshi's Island", 0x0E: 'Halberd', 0x13: 'Lylat Cruise',
+                  0x14: 'Saffron City', 0x15: 'Spear Pillar', 0x16: 'Port Town Aero Dive', 0x17: 'Infinite Glacier',
+                  0x18: 'Flat Zone 2', 0x19: 'Castle Siege', 0x1C: 'Wario Land', 0x1D: 'Distant Planet', 0x1E: 'Skyworld',
+                  0x1F: 'Fountain of Dreams', 0x20: 'Fourside', 0x21: 'Smashville', 0x22: 'Shadow Moses Island',
+                  0x23: 'Green Hill Zone', 0x24: 'PictoChat', 0x25: 'Hanenbow', 0x29: 'Temple', 0x2A: "Yoshi's Story",
+                  0x2B: 'Jungle Japes', 0x2C: 'Onett', 0x2D: 'Dreamland', 0x2E: 'Pokémon Stadium 2', 0x2F: "Peach's Castle",
+                  0x30: 'Corneria', 0x31: 'Big Blue', 0x32: 'Brinstar', 0x33: 'Hyrule Castle'},
+                 BRAWL.items, BRAWL.item_frequencies, BRAWL.levels, BRAWL.stocks, wide=True, pinned=BRAWL.pinned,
+                 pool=(*BRAWL.pool, 0x32, 0x33))
+
 # Smash 4 for Wii U's own IDs (sm4sh_catalog.py): fighter kinds, stage IDs and item IDs as the game numbers them. The image
 # is the USA Rev 10 .wua (base game v16, no update or DLC). Only fighters on this save's character select can play.
 SMASH4 = Game('smash4', 'Super Smash Bros. for Wii U', 'the Super Smash Bros. for Wii U (USA) .wua', ('.wua',),
@@ -216,6 +237,8 @@ def get(game_id):
             _cache[game_id] = REMIX
         elif game_id == 'brawl':
             _cache[game_id] = BRAWL
+        elif game_id == 'project-m':
+            _cache[game_id] = PROJECT_M
         elif game_id == 'smash4':
             _cache[game_id] = SMASH4
         elif game_id == 'smash4-3ds':
@@ -236,6 +259,8 @@ def playable():
         installed += [get('ssb64'), get('smash-remix')]  # both run in the same BizHawk
     if (ROOT / '.runner-local/dolphin-2609b/app/Dolphin.exe').is_file():
         installed.append(get('brawl'))
+        if (ROOT / '.runner-local/project-m/files/homebrew3.6-mf/codes/RSBE01.gct').is_file():
+            installed.append(get('project-m'))  # in the same Dolphin, from its own files
     if (ROOT / '.runner-local/cemu-2.6/app/Cemu.exe').is_file():
         installed.append(get('smash4'))
     if (ROOT / '.runner-local/azahar-2127.1.1/app/azahar.exe').is_file():
