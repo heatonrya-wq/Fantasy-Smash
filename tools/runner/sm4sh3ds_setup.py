@@ -37,6 +37,7 @@ HEAP = (0x08000000, 0x08600000)  # the game's heap, where the fighters' stats ob
 LINEAR = (0x30000000, 0x32800000)  # the linear heap, where the menus keep their cursors
 CHUNK, OBJECT_SIZE = 0x5544, 0x1518  # a heap block's marker and the size of a fighter's stats object
 PRESS, GAP = 0.1, 0.35
+FRAMES = 0xC6C084  # counts the game's frames, so setup keeps its timing when the game runs faster than normal
 
 
 def scan(rpc, low, high, step=0x8000):
@@ -87,10 +88,22 @@ class Setup:
         if not self.alive():
             raise GameFailed('Azahar closed before the battle started')
 
+    def pause(self, seconds):
+        """Waits that long by the game's own frames, at whatever speed it runs."""
+        start, frames, until = self.r.u32(FRAMES), seconds * 60, time.monotonic() + seconds * 4 + 1
+        while (self.r.u32(FRAMES) - start) % 2 ** 32 < frames and time.monotonic() < until:
+            time.sleep(0.002)
+
+    def press(self, *buttons, seconds=PRESS, gap=GAP, **more):
+        self.r.hold(*buttons, **more)
+        self.pause(seconds)
+        self.r.release()
+        self.pause(gap)
+
     def key(self, button, times=1, gap=GAP):
         for _ in range(times):
             self.check()
-            self.r.press(button, seconds=PRESS, gap=gap)
+            self.press(button, gap=gap)
 
     def wait(self, seconds, what, test, every=0.2):
         until = time.monotonic() + seconds
@@ -126,8 +139,8 @@ class Setup:
                 if self.at_character_select():
                     break
                 self.check()
-                time.sleep(0.1)
-        time.sleep(2)  # let it finish drawing before anything is tapped
+                self.pause(0.1)
+        self.pause(2)  # let it finish drawing before anything is tapped
 
     # the character select
 
@@ -141,11 +154,11 @@ class Setup:
                 if self.block(slot)[10] == CSS_CPU:
                     break
                 self.check()
-                self.r.tap(*PLATES[slot], gap=0.8)
+                self.press(touch=PLATES[slot], seconds=0.12, gap=0.8)
             if self.block(slot)[10] != CSS_CPU:
                 raise GameFailed(f'Player {slot + 1} did not become a CPU')
         # Player 4's token is in the hand, which sits on its plate below the Random tile.
-        self.r.press(stick=(0.0, 1.0), seconds=0.25, gap=0.4)
+        self.press(stick=(0.0, 1.0), seconds=0.25, gap=0.4)
         self.key('A', gap=0.8)
 
     def choose(self, settings):
@@ -180,7 +193,7 @@ class Setup:
         return data[: len(data) // 4 * 4].view('<f4')
 
     def _nudge(self, stick, seconds=0.25):
-        self.r.press(stick=stick, seconds=seconds, gap=0.35)
+        self.press(stick=stick, seconds=seconds)
 
     def find_cursor(self):
         """The stage select's cursor: the point (a pair of floats, the top screen's pixels, y down) that moves right with
@@ -205,7 +218,7 @@ class Setup:
                     return
         raise GameFailed('Could not find the stage select cursor')
 
-    def goto(self, x, y, tolerance=3, seconds=8):
+    def goto(self, x, y, tolerance=4, seconds=12):
         until = time.monotonic() + seconds
         push = lambda v, far: 0 if not far else (v if abs(v) > 0.35 else 0.35 * (1 if v > 0 else -1))
         while time.monotonic() < until:
@@ -214,10 +227,13 @@ class Setup:
             dx, dy = x - cx, y - cy
             if abs(dx) < tolerance and abs(dy) < tolerance:
                 self.r.release()
-                time.sleep(0.15)
+                self.pause(0.15)
                 return
             self.r.hold(stick=(push(max(-1, min(1, dx / 60)), abs(dx) >= tolerance), push(max(-1, min(1, -dy / 60)), abs(dy) >= tolerance)))
-            time.sleep(0.02)
+            self.pause(1 / 60)
+            if max(abs(dx), abs(dy)) < 25:  # close: one frame's push at a time, or a fast game runs past it
+                self.r.release()
+                self.pause(4 / 60)
         self.r.release()
         raise GameFailed('The stage select cursor did not get there')
 
@@ -227,7 +243,7 @@ class Setup:
         candidates = None
         for stage in (1, 3, 8):
             self.goto(*catalog.STAGE_TILES[catalog.STAGES[stage][2]])
-            time.sleep(0.4)
+            self.pause(0.4)
             data = scan(self.r, *LINEAR)
             halves = data[: len(data) // 2 * 2].view('<u2')
             here = set((LINEAR[0] + 2 * np.nonzero(halves == stage)[0]).tolist())
@@ -242,7 +258,7 @@ class Setup:
         self.find_hover()
         self.goto(*catalog.STAGE_TILES[catalog.STAGES[stage][2]])
         self.wait(3, f'stage {stage} under the cursor', lambda: self.r.u16(self.hover) == stage, every=0.1)
-        time.sleep(0.3)
+        self.pause(0.3)
         self.key('A')
 
     # the battle
