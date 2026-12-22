@@ -209,6 +209,8 @@ class Sm4shAdapter(GameAdapter):
             raise GameFailed(f'Not on this Smash 4 character select: {missing}')
         if settings['stage'] not in catalog.STAGES:
             raise GameFailed(f"Not a Smash 4 stage: {settings['stage']}")
+        if (settings.get('summons') or {}).get('pokemon') and sm4sh_codes.MASTER_BALL + 1 in (settings.get('items') or []):
+            raise GameFailed("The Master Ball must be off when teams have their own Pokémon")
         configure(self.window, self.fullscreen)
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error = [], False, None
@@ -287,6 +289,9 @@ class Sm4shAdapter(GameAdapter):
             packs = sorted(p.name for p in (CEMU / 'portable' / 'graphicPacks').iterdir() if p.name != sm4sh_codes.PACK)
             raise GameFailed('Smash 4 started with the wrong item owners: ' + '; '.join(wrong)
                              + (f". Other packs in Cemu's graphicPacks folder: {', '.join(packs)}" if packs else ''))
+        wrong = self.codes.wrong_summons(settings)
+        if wrong:
+            raise GameFailed('Smash 4 started with the wrong Pokémon or Assist Trophies: ' + '; '.join(wrong))
         self.knockback = knockback_taken(settings['fighters'])
         self.keep_handicaps()
         time.sleep(0.2)
@@ -447,6 +452,7 @@ class Sm4shAdapter(GameAdapter):
         before, last, quiet = None, 0, time.monotonic()
         teams, limit = [f['team'] for f in self.settings['fighters']], (self.settings.get('minutes') or 0) * 60 * FPS
         paths, pickups, resets = [deque(maxlen=PATH_SAMPLES) for _ in range(PLAYERS)], [], 0
+        summons = []
         try:
             while True:
                 if not self._alive():
@@ -464,6 +470,7 @@ class Sm4shAdapter(GameAdapter):
                         paths[slot].append(seen['place'])
                         seen['zone'] = zone_of(paths[slot], self.lines)
                 pickups += [[frame, slot, item] for slot, item in self.pickups(frame)]
+                summons += [list(opened[:4]) for opened in self.codes.opened() if opened[4]]
                 if rows != before:
                     last, quiet = frame, time.monotonic()
                     between, gave = shared_stocks(rows, before, teams)
@@ -476,7 +483,8 @@ class Sm4shAdapter(GameAdapter):
                     raise GameFailed('Smash 4 stopped changing')
                 reason = 'stocks' if len(alive) <= 1 else 'time' if limit and frame >= limit else None
                 if reason:
-                    end = self.trace.end(last, reason, pickups=pickups, knockbackResets=resets)  # written first: the result is safe
+                    end = self.trace.end(last, reason, pickups=pickups, knockbackResets=resets,
+                                         **({'summons': summons} if self.settings.get('summons') else {}))  # written first: the result is safe
                     see_out(self.frame, self._alive)
                     self._tell(end)
                     return
@@ -541,7 +549,8 @@ class Sm4shAdapter(GameAdapter):
                 wrong.append(f"fighter {i + 1} costume: asked {sm4sh_setup.costume_of(asked)}, got {fighter['costume']}")
         if 'item_owners' in read:
             wrong += sm4sh_codes.wrong_owners(read['item_owners'], settings)
-        wrong += trace.wrong_pickups(trace.end_record(recording), settings)
+        end = trace.end_record(recording)
+        wrong += trace.wrong_pickups(end, settings) + trace.wrong_summons(end, settings)
         wrong += sm4sh_setup.wrong_items(read, settings)
         return wrong
 
