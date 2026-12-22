@@ -252,7 +252,7 @@ def find_css(link, seconds=20):
         raise GameFailed('The plugin never saw the character select')
 
 
-def start(link, settings, alive, seconds):
+def start(link, settings, alive, seconds, frame=None):
     """Boot to a running battle. Returns what the game reports using (for the trace's start record)."""
     miis = {}
     if any(fighter['character'] in catalog.MII_BUILDS for fighter in settings['fighters']):
@@ -300,8 +300,12 @@ def start(link, settings, alive, seconds):
     teams = card_teams(link)
     if order != ports_for(settings, teams):
         raise GameFailed('Ultimate changed the teams on the cards')
+    if frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
+        frame.near()
     time.sleep(2)
     wait_scene(link, ('IngameCallSequenceScene', 'MeleeScene'), alive, 60, press=ul.PLUS)
+    if frame:  # in the picture from the versus screen on, so the countdown is seen
+        frame.show()
     return read_start(link, alive, order, teams)
 
 

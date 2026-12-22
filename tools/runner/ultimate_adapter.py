@@ -76,7 +76,7 @@ class UltimateAdapter(GameAdapter):
                 self.frame.hold(self.process.pid)
             try:
                 read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None and not eden.crashed(started),
-                                            seconds=START_SECONDS)
+                                            seconds=START_SECONDS, frame=self.frame)
                 self.order = read.pop('order')
                 read['rules'] = rules.problems(settings)
                 break
@@ -85,9 +85,6 @@ class UltimateAdapter(GameAdapter):
                 self.close()
                 if not again:
                     raise
-        if self.frame:
-            self.frame.near()
-            self.frame.show()
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item',))
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()

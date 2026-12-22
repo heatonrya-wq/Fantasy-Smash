@@ -23,7 +23,7 @@ export async function themeTeams(db: Db, by: Editor, seasonId: string): Promise<
   if (!teams.length || !teams.every(t => PLACEHOLDERS.has(t.name))) return null;
   const rosters = new Map(teams.map(t => [key(t.fighters.map(f => f.slug)), t.id]));
   const lists = THEMES[game] ?? [], fits = (l: Theme[]) => l.length === teams.length;
-  const played = !!await maybe(db, `select 1 from sets where season_id = $1 and status in ('locked','live','complete') limit 1`, [seasonId]);
+  const played = !!await maybe(db, `select 1 from sets where season_id = $1 and kind <> 'exhibition' and status in ('locked','live','complete') limit 1`, [seasonId]);
   const same = (played ? lists : lists.slice(0, 1)).find(l => fits(l) && l.every(t => rosters.has(key(t.fighters))));
   const look = ({ name, shortName, color }: Theme) => ({ name, shortName, color });
   if (same) {

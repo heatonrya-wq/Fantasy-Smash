@@ -36,6 +36,7 @@ SAMPLE_SECONDS = 1 / 30
 
 SCENE_MANAGER = 0x805B8BA0  # gfSceneManager: current scene +0x04, next +0x08, current sequence +0x10, scene tables +0x18 and +0x1A8
 GAME_GLOBAL = 0x805A00E0  # g_GameGlobal
+STAGE_FRAMES = 30  # from the first fighter's arrival until the stage has replaced the menu on screen; the countdown's 3 comes later
 FRAME_COUNTER = 0x805A084C  # counts every frame since boot (0x805A07BC next to it restarts now and then)
 MELEE_MODULE = 27  # sora_melee; g_ftManager is at its .bss + 0x2E68 (RSBE01.lst)
 RULE_STOCK, PLAYERS = 1, 4
@@ -244,14 +245,14 @@ class Game:
                 'item_frequency': {v: k for k, v in FREQUENCIES.items()}.get(self.m.u8(init + 0x0E), 'off'),
                 'item_switch': self.m.read(init + 0x28, 16).hex(), 'fighters': fighters}
 
-    def owners(self):
-        """Each slot's ftOwnerData, or None while the battle's fighters are not all there."""
+    def arrived(self):
+        """The ftOwnerData of each slot whose fighter is in the battle. The first one comes as the stage appears, about a second before the countdown's 3."""
         bss = self._module_section(MELEE_MODULE, 6)
         manager = self.m.pointer(bss + 0x2E68) if bss else None
         entries = manager and self.m.pointer(manager + 0x154)
         first = entries and self.m.pointer(entries)
         if not first:
-            return None
+            return {}
         found = {}
         for index in range(self.m.u32(entries + 4)):
             entry = first + index * 0x244
@@ -260,6 +261,11 @@ class Game:
             slot = self.m.s32(entry + 0x54)
             if data and 0 <= slot < PLAYERS:
                 found[slot] = data
+        return found
+
+    def owners(self):
+        """Each slot's ftOwnerData, or None while the battle's fighters are not all there."""
+        found = self.arrived()
         return [found[slot] for slot in range(PLAYERS)] if len(found) == PLAYERS else None
 
     def lock_forms(self):
@@ -382,10 +388,7 @@ class BrawlAdapter(GameAdapter):
         except Exception:
             self.close()
             raise
-        if self.frame:
-            self.frame.near()
-            self.frame.show()
-        elif self.window and not self.fullscreen:
+        if not self.frame and self.window and not self.fullscreen:
             enlarge(self.process.pid)
         self.live, self.owners, self.first_frame = game, owners, game.frame()
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, game.read_settings(), FPS, measures=())
@@ -425,7 +428,9 @@ class BrawlAdapter(GameAdapter):
             game.swap_names('sqTitle', 'sqVsMelee')
         css = game.scenes['scSelctCharacter']
         self._wait(deadline, 'character select', lambda: game.scene() == css and self.memory.u32(SCENE_MANAGER + 0x288) == 1)
-        time.sleep(1)  # let the character select finish loading before it is ended
+        if self.frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
+            self.frame.near()
+        time.sleep(3 if self.frame else 1)  # let the character select finish loading before it is ended
         game.write_selection(settings)
         game.write_settings(settings)
         self.memory.write(game.sequences['sqVsMelee'] + 0x08, struct.pack('>I', STEP_STAGE_CHOSEN))
@@ -436,13 +441,31 @@ class BrawlAdapter(GameAdapter):
             game.write_settings(settings)
             return game.scene() == game.scenes['scMelee']
         self._wait(deadline, 'the battle', battle)
+        shown, arrived = False, None
+
+        def show():  # once the stage is there, before the countdown: until then the screen still holds the menu
+            nonlocal shown
+            if self.frame and not shown:
+                shown = True
+                self.frame.show()
+
+        def fighters():
+            nonlocal arrived
+            if arrived is None and game.arrived():
+                arrived = game.frame()
+            if arrived is not None and game.frame() - arrived >= STAGE_FRAMES:
+                show()
+            owners = game.owners()
+            return owners if owners and all(row[0] == settings['stocks'] for row in game.counters(owners)) else None
         until = time.monotonic() + 3
         while time.monotonic() < until:  # the countdown: nobody can move yet
             game.write_settings(settings)
             self.locked = game.lock_forms()
+            fighters()
             time.sleep(0.005)
-        return game, self._wait(deadline, 'its fighters', lambda: (lambda o: o if o and all(
-            row[0] == settings['stocks'] for row in game.counters(o)) else None)(game.owners()))
+        owners = self._wait(deadline, 'its fighters', fighters)
+        show()
+        return game, owners
 
     def _open(self):
         try:
