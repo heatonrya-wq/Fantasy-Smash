@@ -387,6 +387,8 @@ class Stream:
             jobs.write_json(FOLDER / 'want.json', self.want)
 
     def _open(self):
+        if self.clips:
+            self.collect_clips()  # OBS may have crashed during a match, and only its old status says which clip is which
         with self.lock:
             self._close()
             (FOLDER / 'status.json').unlink(missing_ok=True)

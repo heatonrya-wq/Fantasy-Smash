@@ -110,9 +110,9 @@ class Highlights:
             self.clips.remove(self.pending)
             self.pending = None
 
-    def best(self):
-        """The clips worth showing, in the order they happened."""
-        saved = [clip for clip in self.clips if 'number' in clip]
+    def best(self, kept=None):
+        """The clips worth showing, in the order they happened. kept: the numbers that really have a file, so a lost clip makes room for the next best."""
+        saved = [clip for clip in self.clips if 'number' in clip and (kept is None or clip['number'] in kept)]
         chosen = sorted(saved, key=lambda clip: -clip['worth'])[:SHOWN]
         return [clip for clip in saved if clip in chosen]
 
@@ -130,6 +130,6 @@ class Highlights:
     def show(self):
         """The match is over: play the best ones once people have seen the result."""
         self.shown = True
-        self.showing = threading.Timer(RESULT_FIRST_SECONDS, lambda: self.stream.play_clips({clip['number']: {key: clip[key] for key in ('game', 'won', 'kos')} for clip in self.best()}))
+        self.showing = threading.Timer(RESULT_FIRST_SECONDS, lambda: self.stream.play_clips({clip['number']: {key: clip[key] for key in ('game', 'won', 'kos')} for clip in self.best(self.stream.collect_clips())}))
         self.showing.daemon = True
         self.showing.start()
