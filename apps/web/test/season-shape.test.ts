@@ -19,7 +19,7 @@ test('the new season form says what is missing and what teams get', () => {
 
 test('a season without teams', () => {
   assert.deepEqual(notes(26, 1).stops, []);
-  assert.match(notes(26, 1).notes.join(' '), /20 items for 26 fighters, so nobody starts with one.*one against one/);
+  assert.match(notes(26, 1).notes.join(' '), /20 items for 26 fighters, so nobody starts with one/);
   assert.match(notes(40, 1, 40).notes[0]!, /29 stages for 40 fighters, so some share/);
   assert.match(notes(11, 1, 11).stops[0]!, /12 to 96 fighters. You have 11/);
 });

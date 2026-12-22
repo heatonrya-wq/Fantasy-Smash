@@ -9,8 +9,8 @@ export function shapeNotes(shapes: SeasonShapes, gameId: string, teams: number, 
     const [least, most] = limits.singles ?? [limits.fighters, 96];
     if (!inside(chosen, [least, most])) stops.push(`A season without teams has ${least} to ${most} fighters. You have ${chosen}.`);
     if (stages < chosen) notes.push(`There are ${stages} stages for ${chosen} fighters, so some share a home stage.`);
-    notes.push(items < chosen ? `There are ${items} items for ${chosen} fighters, so nobody starts with one. They wait on waivers.` : `Each fighter gets ${items < 2 * chosen ? 'one item' : 'two items'}.`);
-    notes.push('Every game is one against one. There is no chemistry, and there are no trades or swaps between teams.', 'If a week has more matches than times, the site adds later times.');
+    if (items < chosen) notes.push(`There are ${items} items for ${chosen} fighters, so nobody starts with one.`);
+    else if (items < 2 * chosen) notes.push('There aren’t enough items for two each, so each fighter gets one.');
     return { stops, notes };
   }
   if (!inside(teams, limits.teams)) stops.push(`A season has ${limits.teams[0]} to ${limits.teams[1]} teams.`);
@@ -23,7 +23,6 @@ export function shapeNotes(shapes: SeasonShapes, gameId: string, teams: number, 
   else if (Math.floor(stages / teams) < Math.min(size, 3)) notes.push(`There are ${stages} stages, so each team gets ${Math.floor(stages / teams)}.`);
   if (items < teams) stops.push(`This game has ${items} items, and every team needs one.`);
   else if (items < 2 * teams) notes.push('There aren’t enough items for two each, so each team gets one.');
-  notes.push('If a week has more matches than times, the site adds later times.');
   const many = fightersAtOnce(gameId), word = ['', '', 'two', 'three', 'four'];
   if (size > many) notes.push(`Each game is ${word[many]} against ${word[many]}, so teammates take turns. Everyone plays equally often.`);
   else if (size > 2) notes.push(`Each game is ${word[size]} against ${word[size]}: the whole team plays.`);
