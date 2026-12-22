@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import * as act from '../app/admin/actions';
@@ -200,7 +201,7 @@ export function DivisionsForm({ data, tools }: { data: Editor; tools: Tools }) {
 }
 
 export function SeasonSwitches({ season }: { season: Editor['season'] }) {
-  const e = useEdit({}), id = season.id, [name, setName] = useState('');
+  const e = useEdit({}), id = season.id;
   const ask = (question: string, what: () => Promise<act.Result>) => { if (confirm(question)) e.run(what); };
   return (
     <div className="card profile">
@@ -214,9 +215,8 @@ export function SeasonSwitches({ season }: { season: Editor['season'] }) {
         <button type="button" disabled={e.busy} onClick={() => ask(`End ${season.name} now? No more matches are played, and its fantasy leagues finish as they stand.`, () => act.seasonStep(id, 'end'))}>End the season early</button>
       </>)}
       {season.phase === 'complete' && <><p>{season.name} is over. If an admin ended it early, you can take that back. It stays paused until you continue it.</p><button type="button" disabled={e.busy} onClick={() => e.run(() => act.seasonStep(id, 'reopen'))}>Reopen the season</button></>}
-      <label>To delete this season, type its name<input value={name} onChange={x => setName(x.target.value)} /><span className="small muted">Its teams, matches, votes and fantasy leagues go with it. This can’t be undone.</span></label>
-      <Why reason={!e.busy && name !== season.name && `Type ${season.name} above to delete it.`}><button type="button" disabled={e.busy || name !== season.name} onClick={() => ask(`Delete ${season.name} for good?`, () => act.deleteSeason(id, name))}>Delete season</button></Why>
       <Status state={e.state} done="Done." />
+      <Link href={`/admin/seasons?season=${id}&delete=${id}`}>Delete this season ›</Link>
     </div>
   );
 }
