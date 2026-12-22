@@ -245,6 +245,7 @@ class Verify(unittest.TestCase):
         self.assertIn('item frequency', self.check(read={'items_on': 2})[0])
         self.assertIn('items in the battle', self.check(read={'items': [33]})[0])
         self.assertIn('knockback', self.check(end={'knockbackTaken': [1, 1, 1.2, 1]})[0])
+        self.assertEqual(self.check(end={'knockbackTaken': [1, 1, None, None]}), [])  # those two are out
         uneven = [{**f, 'handicap': 9 if f['team'] == 0 else 1} for f in SETTINGS['fighters']]
         self.assertEqual(len(self.check({'fighters': uneven})), 4)
         self.assertIn("other team's item 71", self.check({'item_owners': {'33': 0, '71': 1}}, {'item_owners': 2}, {'pickups': [[6, 0, 71]]})[0])
