@@ -41,9 +41,9 @@ function TeamLine({ t, count, forming }: { t: LeagueTeam; count: number; forming
   return (
     <tr>
       <td><div className="small"><LinkTip kind="fantasy" id={t.id}>{t.name}</LinkTip></div><input aria-label={`Name of ${t.name}`} maxLength={40} value={v.name} onChange={x => e.set({ name: x.target.value })} /></td>
-      <td><input aria-label={`Owner of ${t.name}`} maxLength={20} value={v.owner} onChange={x => e.set({ owner: x.target.value })} /></td>
-      <td><select aria-label={`Waiver place of ${t.name}`} value={v.waiverPriority} onChange={x => e.set({ waiverPriority: Number(x.target.value) })}>{Array.from({ length: count }, (_, i) => <option key={i}>{i + 1}</option>)}</select></td>
-      <td><span className="acts"><Why reason={unsaved(e)}><button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveLeagueTeam(t.id, e.changes))}>Save</button></Why>
+      <td className="span" data-label="Owner’s handle"><input aria-label={`Owner of ${t.name}`} maxLength={20} value={v.owner} onChange={x => e.set({ owner: x.target.value })} /></td>
+      <td data-label="Waivers"><select aria-label={`Waiver place of ${t.name}`} value={v.waiverPriority} onChange={x => e.set({ waiverPriority: Number(x.target.value) })}>{Array.from({ length: count }, (_, i) => <option key={i}>{i + 1}</option>)}</select></td>
+      <td className="full"><span className="acts"><Why reason={unsaved(e)}><button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveLeagueTeam(t.id, e.changes))}>Save</button></Why>
         {forming && <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Remove ${t.name} from the league?`)) e.run(() => act.removeLeagueTeam(t.id)); }}>Remove</button>}</span><Status state={e.state} /></td>
     </tr>
   );
@@ -52,7 +52,7 @@ function TeamLine({ t, count, forming }: { t: LeagueTeam; count: number; forming
 export function LeagueTeams({ league }: { league: LeagueEditor }) {
   const e = useEdit({ name: '', owner: '' }), v = e.value, forming = league.status === 'forming';
   return (<>
-    <div className="table-wrap"><table className="bulk"><thead><tr><th>Team</th><th>Owner’s handle</th><th><Word k="waiverOrder">Waivers</Word></th><th aria-label="Actions" /></tr></thead>
+    <div className="table-wrap fit"><table className="bulk stack"><thead><tr><th>Team</th><th>Owner’s handle</th><th><Word k="waiverOrder">Waivers</Word></th><th aria-label="Actions" /></tr></thead>
       <tbody>{league.teams.map(t => <TeamLine key={t.id} t={t} count={league.teams.length} forming={forming} />)}</tbody></table></div>
     {forming && league.teams.length < league.settings.maxTeams && (
       <form className="row actions" onSubmit={x => { x.preventDefault(); e.run(() => act.addLeagueTeam(league.id, v)); }}>
@@ -92,7 +92,7 @@ export function LineupCard({ t, week, starters, names }: { t: LeagueTeam; week: 
 
 export function MatchupLine({ m, teams }: { m: LeagueEditor['matchups'][number]; teams: Option[] }) {
   const e = useEdit({ awayTeamId: m.awayTeamId, homeTeamId: m.homeTeamId }), v = e.value;
-  const side = (key: 'awayTeamId' | 'homeTeamId', label: string) => <td><select aria-label={label} value={v[key]} onChange={x => e.set({ [key]: x.target.value })}><Options list={teams} /></select></td>;
+  const side = (key: 'awayTeamId' | 'homeTeamId', label: string) => <td className="full"><select aria-label={label} value={v[key]} onChange={x => e.set({ [key]: x.target.value })}><Options list={teams} /></select></td>;
   return <tr>{side('awayTeamId', 'First team')}{side('homeTeamId', 'Second team')}<td className="n">{m.homePoints === null ? '–' : `${m.awayPoints!.toFixed(1)}–${m.homePoints.toFixed(1)}`}</td>
     <td className="n"><Status state={e.state} /> <Why reason={!e.busy && v.awayTeamId === v.homeTeamId ? 'A team can’t play itself.' : unsaved(e)}><button type="button" className="on" disabled={e.busy || !e.changed || v.awayTeamId === v.homeTeamId} onClick={() => e.run(() => act.saveMatchup(m.id, e.changes))}>Save</button></Why></td></tr>;
 }

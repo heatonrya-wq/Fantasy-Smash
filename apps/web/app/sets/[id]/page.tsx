@@ -88,12 +88,12 @@ export default async function SetPage({ params }: Props) {
       {s.games.map(g => (
         <section key={g.id}>
           <Section title={`Game ${g.game_number}: ${g.stage}`}><span className="small muted">{teams.get(g.winner_team_id)?.name} won{g.duration_frames ? ` in ${clock(g.duration_frames)}` : ''}{g.song && ` · Song: ${g.song}`}</span></Section>
-          <div className="table-wrap"><table>
+          <div className="table-wrap fit"><table className="stack">
             <thead><tr><th>Fighter</th><th className="n">KOs</th>{!alone && <th className="n">Assists</th>}<th className="n"><Word k="sd">SDs</Word></th>{!alone && <th className="n"><Word k="tk">TKs</Word></th>}<th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
             <tbody>{order.map(id => {
               const l = g.lines.find(x => x.fighter_id === id);
-              return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={byId.get(id)!} /></td><td className="n">{l.kos}</td>{!alone && <td className="n">{l.ko_assists}</td>}<td className="n">{l.sds}</td>
-                {!alone && <td className="n">{l.team_kills}</td>}<td className="n">{l.stocks_remaining}</td><td className="n">{Math.round(l.damage_dealt)}%</td></tr>;
+              return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={byId.get(id)!} /></td><td className="n" data-label="KOs">{l.kos}</td>{!alone && <td className="n" data-label="Assists">{l.ko_assists}</td>}<td className="n" data-label="SDs">{l.sds}</td>
+                {!alone && <td className="n" data-label="TKs">{l.team_kills}</td>}<td className="n" data-label="Stocks left">{l.stocks_remaining}</td><td className="n" data-label="Damage">{Math.round(l.damage_dealt)}%</td></tr>;
             })}</tbody>
           </table></div>
           {g.events.length > 0 && <details><summary>Every stock ({g.events.length})</summary><ol className="feed">{g.events.map(e => <li key={e.id}><time>{clock(e.death_frame)}</time> {event(e)}</li>)}</ol></details>}

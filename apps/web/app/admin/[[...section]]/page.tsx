@@ -126,7 +126,7 @@ export default async function Admin({ params, searchParams }: Props) {
           <Section title="Lineups and matchups" />
           <nav className="seg weeks" aria-label="Week">{data.weeks.map(w => <Link key={w.number} aria-current={w.number === league.week ? 'page' : undefined} href={to('leagues', `&league=${league.id}&week=${w.number}`)}>{w.number}</Link>)}</nav>
           <div className="grid">{league.teams.map(t => <LineupCard key={`${key} ${t.id}`} t={t} week={league.week} starters={league.settings.starters} names={names} />)}</div>
-          {league.matchups.length > 0 && <div className="table-wrap"><table className="bulk"><thead><tr><th>Team</th><th>Team</th><th className="n">Points</th><th aria-label="Save" /></tr></thead><tbody>{league.matchups.map(m => <MatchupLine key={m.id} m={m} teams={league.teams} />)}</tbody></table></div>}
+          {league.matchups.length > 0 && <div className="table-wrap fit"><table className="bulk stack"><thead><tr><th>Team</th><th>Team</th><th className="n">Points</th><th aria-label="Save" /></tr></thead><tbody>{league.matchups.map(m => <MatchupLine key={m.id} m={m} teams={league.teams} />)}</tbody></table></div>}
           <Section title={`Extra points: ${label(data.weeks.find(w => w.number === league.week)!)}`} />
           {league.teams.map(t => <PointsLine key={`${key} p ${t.id}`} t={t} week={league.week} />)}
           <Section title="Trades and waivers" /><Moves key={`m${league.id}`} league={league} fighters={fighters} />

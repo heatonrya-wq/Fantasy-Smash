@@ -82,23 +82,23 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
   );
   return (<>
     {save}
-    <div className="table-wrap"><table className="bulk">
+    <div className="table-wrap fit"><table className="bulk stack early">
       <thead><tr><th>{alone ? 'Fighter' : 'Team'}</th><th>Short</th><th>Color</th><th>Division</th><th>{alone ? 'Character' : 'Fighters'} and <Word k="level">level{!alone && 's'}</Word></th>{!alone && <th><Word k="chemistry">Matches together</Word></th>}</tr></thead>
       <tbody>{ids.map(id => {
         const t = v.teams[id]!, edit = (c: Partial<typeof t>) => put('teams', id, { ...t, ...c }), who = team(id).name;
         return (
           <tr key={id}>
             <td><div className="small"><LinkTip kind="team" id={id}>{who}</LinkTip></div><input aria-label={`Name of ${who}`} disabled={alone} maxLength={40} value={t.name} onChange={x => edit({ name: x.target.value })} /></td>
-            <td><input aria-label={`Short name of ${who}`} disabled={alone} size={4} maxLength={4} value={t.shortName} onChange={x => edit({ shortName: x.target.value })} /></td>
-            <td><input type="color" aria-label={`Color of ${who}`} value={t.color} onChange={x => edit({ color: x.target.value })} /></td>
-            <td><select aria-label={`Division of ${who}`} value={t.divisionId} onChange={x => edit({ divisionId: x.target.value })}>{data.divisions.map(d => <option key={d.id} value={d.id}>{d.conference} · {d.name}</option>)}</select></td>
-            <td>{v.pairs[id]!.map((f, i) => (
+            <td data-label="Short"><input aria-label={`Short name of ${who}`} disabled={alone} size={4} maxLength={4} value={t.shortName} onChange={x => edit({ shortName: x.target.value })} /></td>
+            <td data-label="Color"><input type="color" aria-label={`Color of ${who}`} value={t.color} onChange={x => edit({ color: x.target.value })} /></td>
+            <td className="span" data-label="Division"><select aria-label={`Division of ${who}`} value={t.divisionId} onChange={x => edit({ divisionId: x.target.value })}>{data.divisions.map(d => <option key={d.id} value={d.id}>{d.conference} · {d.name}</option>)}</select></td>
+            <td className="span" data-label={alone ? 'Character and level' : 'Fighters and levels'}>{v.pairs[id]!.map((f, i) => (
               <div key={i} className="pairline">
                 <select aria-label={`Fighter ${i + 1} of ${who}`} value={f} onChange={x => place(id, i, x.target.value)}><Options list={fighters} /></select>
                 <select aria-label={`Level of ${name(f)}`} value={v.levels[f]} onChange={x => put('levels', f, Number(x.target.value))}>{Array.from({ length: hi - lo + 1 }, (_, n) => lo + n).map(n => <option key={n}>{n}</option>)}</select>
               </div>
             ))}</td>
-            {!alone && <td><input type="number" aria-label={`Matches together for ${who}`} min={0} max={100} value={blank(v.chemistry[id]!)} onChange={x => put('chemistry', id, x.target.valueAsNumber)} /></td>}
+            {!alone && <td data-label="Matches together"><input type="number" aria-label={`Matches together for ${who}`} min={0} max={100} value={blank(v.chemistry[id]!)} onChange={x => put('chemistry', id, x.target.valueAsNumber)} /></td>}
           </tr>
         );
       })}</tbody>
@@ -106,15 +106,16 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
     {[{ title: 'item', list: data.items as Option[] }, ...summons].map(({ title, list }) => <div key={title}><div className="sec"><h2>Who has each {title === 'item' ? <Word k="teamItems">item</Word> : title}</h2></div>
     <div className="pick-grid">{list.map(i => <label key={i.id}>{i.name}<select value={v.owners[i.id] ?? ''} onChange={x => put('owners', i.id, x.target.value || null)}><option value="">Nobody</option>{ids.map(t => <option key={t} value={t}>{v.teams[t]!.name}</option>)}</select></label>)}</div></div>)}
     <div className="sec"><h2><Word k="homeStages" /></h2></div>
-    <div className="table-wrap"><table className="ticks">
-      <thead><tr><th>Stage</th>{ids.map(t => <th key={t}><LinkTip kind="team" id={t}>{v.teams[t]!.shortName}</LinkTip></th>)}</tr></thead>
-      <tbody>{data.stages.map(s => (
-        <tr key={s.id}><td>{s.name}</td>{ids.map(t => {
-          const has = v.stages[t]!.includes(s.id);
-          return <td key={t}><Why reason={has && v.stages[t]!.length === 1 && 'Every team needs a home stage.'}><input type="checkbox" aria-label={`${s.name} is a home stage of ${v.teams[t]!.name}`} checked={has} disabled={has && v.stages[t]!.length === 1} onChange={() => put('stages', t, has ? v.stages[t]!.filter(x => x !== s.id) : [...v.stages[t]!, s.id].sort())} /></Why></td>;
-        })}</tr>
-      ))}</tbody>
-    </table></div>
+    <ul className="home-stages">{ids.map(t => {
+      const own = v.stages[t]!, who = v.teams[t]!.name;
+      return (
+        <li key={t}><LinkTip kind="team" id={t}><b>{who}</b></LinkTip>
+          <span className="chips">{data.stages.filter(s => own.includes(s.id)).map(s => (
+            <span key={s.id} className="chip">{s.name} <Why reason={own.length === 1 && 'Every team needs a home stage.'}><button type="button" aria-label={`Remove ${s.name} from ${who}`} disabled={own.length === 1} onClick={() => put('stages', t, own.filter(x => x !== s.id))}>×</button></Why></span>
+          ))}</span>
+          <select aria-label={`Add a home stage to ${who}`} value="" onChange={x => put('stages', t, [...own, x.target.value].sort())}><option value="">Add a stage</option><Options list={data.stages.filter(s => !own.includes(s.id))} /></select></li>
+      );
+    })}</ul>
     {save}
   </>);
 }
@@ -388,14 +389,14 @@ export function ResultForm({ s, names }: { s: SetDetail; names: Record<string, s
       {s.games.map(g => (
         <section key={g.id}>
           <div className="sec"><h2>Game {g.game_number}: {g.stage}</h2><label>Won by <select value={v.winners[g.id]} onChange={x => e.set({ winners: { ...v.winners, [g.id]: x.target.value } })}><Options list={teams} /></select></label></div>
-          <div className="table-wrap"><table className="bulk">
+          <div className="table-wrap fit"><table className="bulk stack always">
             <thead><tr><th>Fighter</th>{STATS.map(([k, l]) => <th key={k}>{l}</th>)}{FLAGS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
             <tbody>{g.lines.map(l => {
               const id = `${g.id} ${l.fighter_id}`, line = v.lines[id]!, who = names[l.fighter_id] ?? 'Unknown';
               return (
-                <tr key={id}><td>{who}</td>
-                  {STATS.map(([k, label]) => <td key={k}><input type="number" required min={0} step={k.startsWith('damage') ? 0.1 : 1} aria-label={`${label}, ${who}, game ${g.game_number}`} value={blank(line[k] as number)} onChange={x => setLine(id, { [k]: x.target.valueAsNumber })} /></td>)}
-                  {FLAGS.map(([k, label]) => <td key={k}><input type="checkbox" aria-label={`${label}, ${who}, game ${g.game_number}`} checked={line[k] as boolean} onChange={x => setLine(id, { [k]: x.target.checked })} /></td>)}
+                <tr key={id}><td><b>{who}</b></td>
+                  {STATS.map(([k, label]) => <td key={k} data-label={label}><input type="number" required min={0} step={k.startsWith('damage') ? 0.1 : 1} aria-label={`${label}, ${who}, game ${g.game_number}`} value={blank(line[k] as number)} onChange={x => setLine(id, { [k]: x.target.valueAsNumber })} /></td>)}
+                  {FLAGS.map(([k, label]) => <td key={k} data-label={label}><input type="checkbox" aria-label={`${label}, ${who}, game ${g.game_number}`} checked={line[k] as boolean} onChange={x => setLine(id, { [k]: x.target.checked })} /></td>)}
                 </tr>
               );
             })}</tbody>
@@ -414,9 +415,9 @@ function UserLine({ u, me }: { u: UserRow; me: boolean }) {
   return (
     <tr>
       <td><input aria-label={`Display name of ${u.handle}`} maxLength={40} value={v.displayName} onChange={x => e.set({ displayName: x.target.value })} /></td>
-      <td><input aria-label={`Handle of ${u.handle}`} maxLength={20} value={v.handle} onChange={x => e.set({ handle: x.target.value })} /></td>
-      <td>{u.isAdmin && <span className="pill gold">Admin</span>} {u.status === 'suspended' && <span className="pill red">Suspended</span>} {u.muted && <span className="pill">Muted</span>}</td>
-      <td><span className="acts">
+      <td className="span" data-label="Handle"><input aria-label={`Handle of ${u.handle}`} maxLength={20} value={v.handle} onChange={x => e.set({ handle: x.target.value })} /></td>
+      <td className="full">{u.isAdmin && <span className="pill gold">Admin</span>} {u.status === 'suspended' && <span className="pill red">Suspended</span>} {u.muted && <span className="pill">Muted</span>}</td>
+      <td className="full"><span className="acts">
         <Why reason={unsaved(e)}><button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveUser(u.id, e.changes))}>Save</button></Why>
         {!me && <button type="button" disabled={e.busy} onClick={() => { if (confirm(u.isAdmin ? `Remove ${u.handle} as an admin?` : `Make ${u.handle} an admin?`)) e.run(() => act.saveUser(u.id, { isAdmin: !u.isAdmin })); }}>{u.isAdmin ? 'Remove admin' : 'Make admin'}</button>}
         {!me && <button type="button" disabled={e.busy} onClick={() => { if (u.status === 'suspended' || confirm(`Suspend ${u.handle}?`)) e.run(() => act.saveUser(u.id, { status: u.status === 'suspended' ? 'active' : 'suspended' })); }}>{u.status === 'suspended' ? 'Lift suspension' : 'Suspend'}</button>}
@@ -435,7 +436,7 @@ export function People({ users, changes, me, query, seasonId }: { users: UserRow
   };
   return (<>
     <form className="row actions" action="/admin/people"><input type="hidden" name="season" value={seasonId} /><input name="q" type="search" aria-label="Find a person" placeholder="Name or handle" defaultValue={query} /><button>Find</button></form>
-    {users.length ? <div className="table-wrap"><table className="bulk"><thead><tr><th>Name</th><th>Handle</th><th>Role</th><th aria-label="Actions" /></tr></thead><tbody>{users.map(u => <UserLine key={u.id} u={u} me={u.id === me} />)}</tbody></table></div> : <p className="notice">Nobody matches that.</p>}
+    {users.length ? <div className="table-wrap fit"><table className="bulk stack early"><thead><tr><th>Name</th><th>Handle</th><th>Role</th><th aria-label="Actions" /></tr></thead><tbody>{users.map(u => <UserLine key={u.id} u={u} me={u.id === me} />)}</tbody></table></div> : <p className="notice">Nobody matches that.</p>}
     {changes.length > 0 && <><div className="sec"><h2>Recent changes</h2></div><ul className="feed">{changes.map(c => <li key={c.id}><When at={c.at} /> {say(c)} <span className="muted">by {c.by ?? 'Script'}</span></li>)}</ul></>}
   </>);
 }
