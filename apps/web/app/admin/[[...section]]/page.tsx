@@ -1,25 +1,26 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
+import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
 import { NewRun, RunPanel } from '../../../components/run-panel';
-import { HeadlinerEditor, AddMatch, FighterRow, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
-import { PageHead, Section } from '../../../components/ui';
-import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasons, getSet, getTest, getTools, requireSeason } from '../../../lib/api';
+import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
+import { AdminFrame, isAdminPage, Picker } from '../../../components/admin-frame';
+import { Section } from '../../../components/ui';
+import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasons, getSet, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
 import { signedIn } from '../../../lib/signed-in';
 
 export const metadata = { title: 'Admin' };
 
-const SECTIONS = [['', 'Fighters'], ['teams', 'Teams'], ['all-teams', 'All teams'], ['rules', 'Rules'], ['schedule', 'Schedule'], ['season', 'Season'], ['leagues', 'Leagues'], ['test', 'Test mode'], ['people', 'People'], ['history', 'History']] as const;
 type Props = { params: Promise<{ section?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function Admin({ params, searchParams }: Props) {
   const section = (await params).section?.join('/') ?? '';
   const me = await signedIn(`/admin${section && `/${section}`}`);
-  if (!me.isAdmin || !SECTIONS.some(([s]) => s === section)) notFound();
+  if (!me.isAdmin || section === 'runner' || !isAdminPage(section)) notFound();
   const query = await searchParams, one = (k: string) => (typeof query[k] === 'string' ? query[k] : undefined);
   const current = await requireSeason();
   const seasons = await getSeasons();
@@ -29,13 +30,10 @@ export default async function Admin({ params, searchParams }: Props) {
   const label = (w: (typeof data.weeks)[number]) => { const regular = data.weeks.filter(x => x.phase === 'regular').length; return w.phase === 'playoffs' ? roundLabel(w.number - regular, data.weeks.length - regular) : `Week ${w.number}`; };
 
   return (
-    <div className="page admin">
-      <PageHead title="Admin"><span className="small muted">{data.season.name}</span></PageHead>
-      {seasons.length > 1 && <nav className="seg weeks" aria-label="Season">{seasons.map(s => <Link key={s.id} aria-current={s.id === seasonId ? 'page' : undefined} href={`/admin${section && `/${section}`}?season=${s.id}`}>{s.name}{s.test ? ` (test ${s.number - 1000})` : s.phase === 'setup' ? ' (hidden)' : ''}</Link>)}</nav>}
-      <nav className="seg weeks" aria-label="Admin sections">{SECTIONS.map(([s, label]) => <Link key={s} aria-current={s === section ? 'page' : undefined} href={to(s)}>{label}</Link>)}<Link href="/admin/runner">Match PC</Link></nav>
+    <AdminFrame page={section} seasonId={seasonId} seasons={seasons.map(({ id, name, phase, test }) => ({ id, name, phase, test: Boolean(test) }))}>
       {['', 'teams', 'all-teams', 'rules', 'schedule'].includes(section) && <p className="small muted">Changes reach every match that hasn’t locked. Settings lock {data.lockMinutes} minutes before a match.</p>}
       {await body()}
-    </div>
+    </AdminFrame>
   );
 
   async function body() {
@@ -43,18 +41,12 @@ export default async function Admin({ params, searchParams }: Props) {
       const teams = new Map(data.teams.map(t => [t.id, t.name]));
       const rows = [...data.fighters].sort((a, b) => teams.get(a.teamId)!.localeCompare(teams.get(b.teamId)!) || a.name.localeCompare(b.name));
       const shared = { characters: data.characters, teams: data.teams, fighters: data.fighters, limits: data.limits };
-      return (<>
-        <p className="small muted">Two fighters always swap, so every team keeps two. The same goes for characters, until either fighter has played.</p>
-        <div className="table-wrap"><table>
-          <thead><tr><th>Fighter</th><th>Level</th><th>Swap teams with</th><th>Character</th><th>Nickname</th><th>Picture address</th><th aria-label="Save" /></tr></thead>
-          <tbody>{rows.map(f => <FighterRow key={f.id} f={f} data={shared} />)}</tbody>
-        </table></div>
-      </>);
+      return <FighterList key={seasonId} fighters={rows} data={shared} />;
     }
     if (section === 'teams') {
       const team = data.teams.find(t => t.id === one('team')) ?? data.teams[0]!;
       return (<>
-        <nav className="seg weeks" aria-label="Team">{data.teams.map(t => <Link key={t.id} aria-current={t.id === team.id ? 'page' : undefined} href={to('teams', `&team=${t.id}`)}>{t.name}</Link>)}</nav>
+        <Picker label="Team" value={to('teams', `&team=${team.id}`)} groups={[{ options: [...data.teams].sort((x, y) => x.name.localeCompare(y.name)).map(t => ({ href: to('teams', `&team=${t.id}`), name: t.name })) }]} />
         <TeamForm key={team.id} team={team} data={{ divisions: data.divisions, stages: data.stages, items: data.items, teams: data.teams }} pair={data.fighters.filter(f => f.teamId === team.id)} partners={tools.partners[team.id]!} chemistry={{ matches: tools.chemistry[team.id]!.matches, state: CHEMISTRY[tools.chemistry[team.id]!.state].toLowerCase() }} />
       </>);
     }
@@ -62,8 +54,15 @@ export default async function Admin({ params, searchParams }: Props) {
     if (section === 'rules') {
       return (<>
         <RulesForm key={seasonId} seasonId={seasonId} rules={data.rules} limits={data.limits} />
-        <Section title="Playoffs, chemistry and voting" /><SettingsForm key={`s${seasonId}`} seasonId={seasonId} settings={tools.settings} groups={['Playoffs', 'Chemistry', 'Voting']} />
+        <Section title="Playoffs, chemistry, voting and the show" /><SettingsForm key={`s${seasonId}`} seasonId={seasonId} settings={tools.settings} groups={['Matches', 'Playoffs', 'Chemistry', 'Voting', 'Show']} />
         <Section title="Fantasy points" /><ScoringForm key={`p${seasonId}`} seasonId={seasonId} scoring={tools.scoring} />
+      </>);
+    }
+    if (section === 'votes') {
+      const { windows } = await getVotes(seasonId);
+      return (<>
+        <p className="small muted">Votes whose result can still change something. You see how many shares each choice has, but not who voted for it. Setting a result on a locked match locks it again with that result.</p>
+        {windows.length ? windows.map(v => <VoteCard key={v.id} v={v} />) : <p className="notice">No votes are open or waiting to be used.</p>}
       </>);
     }
     if (section === 'season') {
@@ -101,14 +100,15 @@ export default async function Admin({ params, searchParams }: Props) {
         <div className="table-wrap"><table><thead><tr><th>League</th><th>Commissioner</th><th className="n">Teams</th><th>Status</th></tr></thead>
           <tbody>{list.map(l => <tr key={l.id}><td><Link href={to('leagues', `&league=${l.id}`)}>{l.name}</Link></td><td>{l.commissioner}</td><td className="n">{l.teams} of {l.maxTeams}</td><td>{LEAGUE_STATUS[l.status]}</td></tr>)}</tbody></table></div>
       ) : <p className="notice">No leagues this season yet.</p>;
-      if (!chosen) return <>{rows}{settings}</>;
+      if (!chosen) return <>{rows}{['setup', 'drafting'].includes(data.season.phase) && <><Section title="New league" /><NewLeague key={`n${seasonId}`} seasonId={seasonId} /></>}{settings}</>;
       const wanted = data.weeks.find(w => String(w.number) === one('week'))?.number, league = await getLeagueEditor(chosen.id, wanted), drafted = !['forming', 'drafting'].includes(league.status);
       const fighters = data.fighters.map(f => ({ id: f.id, name: f.name })), names = Object.fromEntries(fighters.map(f => [f.id, f.name])), key = `${league.id} ${league.week}`;
       return (<>
         <Link className="back" href={to('leagues')}>‹ All leagues</Link>
         <Section title={league.settings.name} /><LeagueSettingsForm key={league.id} league={league} />
         <Section title="Teams" /><LeagueTeams key={`t${league.id}`} league={league} />
-        {league.draft && <><Section title="Draft" /><DraftEditor key={`d${league.id}`} league={league} fighters={fighters} /></>}
+        {(league.draft || league.status === 'forming') && <Section title="Draft" />}{league.draft && <DraftEditor key={`d${league.id}`} league={league} fighters={fighters} />}
+        {['setup', 'drafting'].includes(data.season.phase) && <DraftControls key={`c${league.id} ${league.teams.map(t => t.id)} ${league.draft?.currentPick}`} league={league} fighters={fighters} />}
         {drafted && (<>
           <Section title="Rosters" /><Rosters key={`r${league.id}`} league={league} fighters={fighters} />
           <Section title="Lineups and matchups" />
@@ -116,7 +116,12 @@ export default async function Admin({ params, searchParams }: Props) {
           <p className="small muted">Changes to a finished week score it again.</p>
           <div className="grid">{league.teams.map(t => <LineupCard key={`${key} ${t.id}`} t={t} week={league.week} starters={league.settings.starters} names={names} />)}</div>
           {league.matchups.length > 0 && <div className="table-wrap"><table className="bulk"><thead><tr><th>Team</th><th>Team</th><th className="n">Points</th><th aria-label="Save" /></tr></thead><tbody>{league.matchups.map(m => <MatchupLine key={m.id} m={m} teams={league.teams} />)}</tbody></table></div>}
+          <Section title="Extra points" /><p className="small muted">Added to what a team’s starters score in {label(data.weeks.find(w => w.number === league.week)!)}. Below zero takes points away.</p>
+          {league.teams.map(t => <PointsLine key={`${key} p ${t.id}`} t={t} week={league.week} />)}
+          <Section title="Trades and waivers" /><Moves key={`m${league.id}`} league={league} fighters={fighters} />
         </>)}
+        <Section title="Chat" /><LeagueChat key={`h${league.id}`} league={league} />
+        <Section title="Invites and deleting" /><LeagueDoor key={`i${league.id}`} league={league} />
       </>);
     }
     if (section === 'schedule' && one('result')) {

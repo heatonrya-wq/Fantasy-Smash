@@ -69,7 +69,7 @@ tr:hover{background:#263765}
 .big{font:italic 900 32px Arial}
 .bar{display:block;width:27%;height:8px;background:#010413}
 .bar i{display:block;background:#7bcaff;height:100%}
-.mark{display:block;width:70%;margin:7% auto;fill:currentColor;filter:drop-shadow(2px 4px 0 #070815a8)}
+.mark{display:block;object-fit:contain}
 
 @media(max-width:950px){
 aside{padding:12px}
@@ -109,7 +109,7 @@ main{display:block}
 .name{display:inline-flex;vertical-align:middle;align-items:center;gap:8px}
 .narrow{display:none}
 .name .dot{flex:none;margin-right:0}
-.mark.s{width:24px;height:24px;margin:0;flex:none;filter:none}
+.mark.s{width:24px;height:24px;margin:0;flex:none}
 .mark.l{width:92px;height:92px;margin:0 0 0 auto;flex:none}
 .teamhead{display:flex;align-items:center;gap:16px;background:var(--team,#27406f)}
 .teamhead h1{margin:6px 0 10px}
@@ -245,3 +245,39 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#
 .headline:hover{border-color:var(--gold);text-decoration:none;color:#fff}
 .season-switch{font:inherit;color:inherit;background:transparent;border:1px solid #3a4c78;border-radius:4px;padding:2px 6px}
 .season-switch option{color:#111}
+
+/* Admin: a side menu, or a dropdown on a phone */
+.admin-top{display:flex;align-items:end;gap:14px;flex-wrap:wrap;margin:14px 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.admin-top h1{margin:0 auto 0 0}
+.picker{display:grid;gap:4px;font:bold 13px Arial;color:var(--light)}
+.picker select,.find{background:#0a1128;color:#fff;border:1px solid #485785;padding:10px;font:16px Arial;max-width:100%}
+.picker select{min-width:210px}
+.find{width:100%;margin:6px 0 10px}
+.admin-body{display:grid;grid-template-columns:180px minmax(0,1fr);gap:26px;align-items:start}
+.admin-main>:first-child{margin-top:0}
+.admin-menu{position:sticky;top:12px;display:grid;gap:16px}
+.admin-menu div{display:grid;gap:2px}
+.admin-menu b{font:bold 12px Arial;color:var(--light);padding:0 10px 4px}
+.admin-menu a{padding:8px 10px;border-left:3px solid transparent;color:#fff;font:15px Arial}
+.admin-menu a:hover{background:#13234a}
+.admin-menu a[aria-current]{border-color:var(--gold);background:#13234a;color:var(--gold);font-weight:bold}
+.admin-jump{display:none}
+.fighter-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.fighter{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 14px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.fighter[hidden]{display:none}
+.fighter .name{display:flex;align-items:center;gap:10px;min-width:0}
+.fighter .name .small{display:block}
+.fighter select,.fighter input{background:#0a1128;color:#fff;border:1px solid #485785;padding:8px;font:16px Arial;max-width:100%}
+.lvl-pick{display:flex;align-items:center;gap:8px;font:14px Arial}
+.fighter-more{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding:6px 0 8px}
+.fighter-more label{display:grid;gap:5px;align-content:start;font:bold 14px Arial;min-width:0}
+.fighter-more .small{font-weight:normal}
+.fighter-save{grid-column:1/-1;display:flex;gap:10px;align-items:center}
+@media(max-width:760px){
+.admin-body{grid-template-columns:minmax(0,1fr)}
+.admin-menu{display:none}
+.admin-top h1{width:100%}
+.admin-jump{display:grid}
+.admin-top .picker{flex:1 1 150px;min-width:0}
+.picker select{width:100%;min-width:0}
+}

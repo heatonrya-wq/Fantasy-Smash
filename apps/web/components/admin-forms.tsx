@@ -27,22 +27,40 @@ export const Options = ({ list }: { list: Option[] }) => list.map(o => <option k
 
 // Fighters ------------------------------------------------------------------------
 
-export function FighterRow({ f, data }: { f: EditorFighter; data: Pick<Editor, 'characters' | 'teams' | 'fighters' | 'limits'> }) {
+function FighterRow({ f, data, hidden }: { f: EditorFighter; hidden: boolean; data: Pick<Editor, 'characters' | 'teams' | 'fighters' | 'limits'> }) {
   const e = useEdit({ level: f.level, characterId: f.characterId, swapWith: '', nickname: f.nickname ?? '', pictureUrl: f.pictureUrl ?? '' });
   const teams = new Map(data.teams.map(t => [t.id, t.name]));
   const [lo, hi] = data.limits.level;
   const others = data.fighters.filter(x => x.teamId !== f.teamId).map(x => ({ id: x.id, name: `${x.name}, ${teams.get(x.teamId)}` })).sort((a, b) => a.name.localeCompare(b.name));
+  const [open, setOpen] = useState(false);
   return (
-    <tr>
-      <td><span className="name"><Mark slug={f.slug} /><b>{f.name}</b></span><span className="small muted">{teams.get(f.teamId)}</span></td>
-      <td><select aria-label={`Level of ${f.name}`} value={e.value.level} onChange={x => e.set({ level: Number(x.target.value) })}>{Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => <option key={n}>{n}</option>)}</select></td>
-      <td><select aria-label={`Swap teams: ${f.name}`} value={e.value.swapWith} onChange={x => e.set({ swapWith: x.target.value })}><option value="">Stay on this team</option><Options list={others} /></select></td>
-      <td><select aria-label={`Character of ${f.name}`} disabled={f.played} title={f.played ? 'Has already played this season' : undefined} value={e.value.characterId} onChange={x => e.set({ characterId: x.target.value })}><Options list={data.characters} /></select></td>
-      <td><input aria-label={`Nickname of ${f.name}`} maxLength={40} placeholder={f.character} value={e.value.nickname} onChange={x => e.set({ nickname: x.target.value })} /></td>
-      <td><input type="url" aria-label={`Picture of ${f.name}`} placeholder="https://" value={e.value.pictureUrl} onChange={x => e.set({ pictureUrl: x.target.value })} /></td>
-      <td className="n"><Status state={e.state} /> <button type="button" className="on" disabled={e.busy || !e.changed} aria-label={`Save ${f.name}`} onClick={() => e.run(() => saveFighter(f.id, e.changes))}>{e.busy ? 'Saving…' : 'Save'}</button></td>
-    </tr>
+    <li className="fighter" hidden={hidden}>
+      <span className="name"><Mark slug={f.slug} game={f.game} /><span><b>{f.name}</b><span className="small muted">{teams.get(f.teamId)}</span></span></span>
+      <label className="lvl-pick">Level<select value={e.value.level} onChange={x => e.set({ level: Number(x.target.value) })}>{Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => <option key={n}>{n}</option>)}</select></label>
+      <button type="button" aria-expanded={open} aria-label={`${open ? 'Close' : 'Edit'} ${f.name}`} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Edit'}</button>
+      {open && (
+        <div className="fighter-more">
+          <label>Swap teams with<select value={e.value.swapWith} onChange={x => e.set({ swapWith: x.target.value })}><option value="">Nobody</option><Options list={others} /></select></label>
+          <label>Character<select disabled={f.played} value={e.value.characterId} onChange={x => e.set({ characterId: x.target.value })}><Options list={data.characters} /></select><span className="small muted">{f.played ? 'Has already played this season, so this is fixed.' : 'Trades characters with whoever has it.'}</span></label>
+          <label>Nickname<input maxLength={40} placeholder={f.character} value={e.value.nickname} onChange={x => e.set({ nickname: x.target.value })} /></label>
+          <label>Picture address<input type="url" placeholder="https://" value={e.value.pictureUrl} onChange={x => e.set({ pictureUrl: x.target.value })} /></label>
+        </div>
+      )}
+      {(e.changed || e.state.ok || e.state.error) && <span className="fighter-save">{e.changed && <button type="button" className="on" disabled={e.busy} aria-label={`Save ${f.name}`} onClick={() => e.run(() => saveFighter(f.id, e.changes))}>{e.busy ? 'Saving…' : 'Save'}</button>} <Status state={e.state} /></span>}
+    </li>
   );
+}
+
+/** Every fighter, found by name, character or team. A fighter with unsaved changes stays in place while the list is searched. */
+export function FighterList({ fighters, data }: { fighters: EditorFighter[]; data: Parameters<typeof FighterRow>[0]['data'] }) {
+  const [q, setQ] = useState(''), teams = new Map(data.teams.map(t => [t.id, t.name])), want = q.trim().toLowerCase();
+  const shown = (f: EditorFighter) => !want || [f.name, f.character, teams.get(f.teamId)].some(x => x?.toLowerCase().includes(want));
+  const none = !fighters.some(shown);
+  return (<>
+    <input className="find" type="search" aria-label="Find a fighter" placeholder="Find a fighter or team" value={q} onChange={x => setQ(x.target.value)} />
+    <ul className="fighter-list">{fighters.map(f => <FighterRow key={f.id} f={f} data={data} hidden={!shown(f)} />)}</ul>
+    {none && <p className="notice">Nobody matches that.</p>}
+  </>);
 }
 
 // Teams ---------------------------------------------------------------------------

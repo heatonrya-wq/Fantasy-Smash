@@ -12,7 +12,7 @@ test('ten leagues play a whole season over HTTP, and the report finds a score th
   try {
     const base = await L.listen(), { id } = await edit('POST', '/seasons/new', { name: 'Big', fromSeason: L.season.id, test: true, regularWeeks: 4 });
     await pool.query('insert into test_runs (season_id, plan) values ($1, $2)', [id, { leagues: 10, seed: 7 }]);
-    const r: any = await runSeason(pool, overHttp(base), id, () => {}, 50);
+    const r: any = await runSeason(pool, overHttp(base), id, m => console.log(new Date().toISOString().slice(14, 19), m), 50);
     console.log(JSON.stringify({ requests: r.requests, seconds: r.seconds, owners: r.owners, matches: r.matches, ballots: r.ballots, trades: r.trades, slowest: r.routes.slice(0, 5), work: r.work.slice(0, 5) }));
     assert.deepEqual([r.errors, r.problems, r.error], [[], [], undefined]);
     assert.ok(r.passed && r.leagues === 10 && r.ballots > 0 && r.trades > 0);

@@ -4,7 +4,8 @@
 local obs = obslua
 local folder, game, pages = '', '', {}
 local stream, record, game_on, near = false, false, false, false -- the last request, kept if the file can't be read for a moment
-local problem, ticks, recording, tried = nil, 0, false, -25
+local problem, ticks, recording, tried = nil, 0, false, 0
+local streamed = 0 -- when the stream was last asked to start
 local music, allowed, track, loudest, loud = {}, {}, 1, 0, 0
 local clips, saves, waiting, saved = '', nil, {}, {} -- the clips folder, the last number asked for, and the numbers OBS is still saving
 local played, reel, about = nil, nil, '[]' -- the last list asked for, the clips being shown, and what the page says about them (JSON)
@@ -249,14 +250,18 @@ local function tick()
   play_music((stream or record) and not game_on and not near)
   local active = obs.obs_frontend_streaming_active()
   if clips ~= '' then keep_clips((stream or record) and (active or recording)) end
-  if stream and not active and ticks % 25 == 0 then obs.obs_frontend_streaming_start() end
+  -- By the clock, not by ticks: after the PC stalls OBS runs the missed ticks at once, and two connections opened together crash it.
+  if stream and not active and os.time() - streamed >= 10 then
+    streamed = os.time()
+    obs.obs_frontend_streaming_start()
+  end
   if not stream and active then obs.obs_frontend_streaming_stop() end
   recording = obs.obs_frontend_recording_active()
-  if record and not recording and ticks - tried >= 25 then
-    tried = ticks
+  if record and not recording and os.time() - tried >= 5 then
+    tried = os.time()
     obs.obs_frontend_recording_start()
   end
-  if not record then tried = -25 end
+  if not record then tried = 0 end
   if not record and recording then obs.obs_frontend_recording_stop() end
   if ticks % 5 == 0 then
     local status = obs.obs_data_create()

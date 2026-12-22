@@ -75,7 +75,7 @@ foreach($file in 'live-stats','extract-stats','verify-replay'){
     & "$repo\node_modules\.bin\esbuild.cmd" "$repo\tools\runner\$file.ts" --bundle --platform=node --target=node20 "--outfile=$payload\tools\runner\$file.cjs" --legal-comments=external
     if($LASTEXITCODE){throw "Bundling failed for $file"}
 }
-Copy-Item "$PSScriptRoot\desktop.py","$PSScriptRoot\matchnight.py","$PSScriptRoot\library.py","$PSScriptRoot\overnight.py" "$payload\tools\desktop"
+Copy-Item "$PSScriptRoot\desktop.py","$PSScriptRoot\matchnight.py","$PSScriptRoot\remote.py","$PSScriptRoot\library.py","$PSScriptRoot\overnight.py" "$payload\tools\desktop"
 if (!(Test-Path "$payload\.runner-local\control\music")) {
     & "$runtime\python.exe" -E -s -B "$payload\tools\control\make_music.py"
     if ($LASTEXITCODE) {throw 'Music generation failed'}

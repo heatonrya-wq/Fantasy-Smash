@@ -9,6 +9,7 @@ import uuid
 
 import jobs
 import connection
+import remote
 import server
 import service
 import stream
@@ -118,6 +119,8 @@ class Panel:
         self.notice = tk.StringVar(value='')
         self.status = tk.StringVar(value='League matches off')
         self.parent.protocol('WM_DELETE_WINDOW', self.close)
+        self.remote = remote.Remote(self)
+        self.remote.start()
         self.poll()
 
     def enabled(self):
@@ -135,6 +138,7 @@ class Panel:
         self.parent.destroy()
 
     def poll(self):
+        self.remote.poll()
         while not self.pending.empty():
             callback, value, problem = self.pending.get()
             if self.win and self.win.winfo_exists():
@@ -174,15 +178,13 @@ class Panel:
         if self.enabled() or jobs.league_on():
             raise ValueError('Turn off league matches first.')
 
-    def start(self, mode):
-        self.available()
+    def checked(self, form, test=False):
+        """Refuses a start that can't work, from the window or from the website."""
         chosen = (jobs.read_json(jobs.FOLDER / 'disc.json') or {}).get('games') or {}
         if not os.environ.get('FS_LOCAL_DISC') and not any(os.path.isfile(g.get('path') or '') for g in chosen.values()):
             raise ValueError('Verify a game file first.')
-        link = connection.load()
-        if not link and not (mode == 'test' and testsite.on()):
+        if not connection.load() and not (test and testsite.on()):
             raise ValueError('Pair this PC using a code from Admin → Match PC.')
-        form = dict(screen=self.displays[self.display.current()],stream=self.sending.get(),record=self.record.get())
         if form['screen']=='hidden' and (form['stream'] or form['record']):
             raise ValueError('Choose a display or Off screen for video.')
         if form['stream'] and not (stream.view()['key'] and stream.view()['video']):
@@ -191,14 +193,28 @@ class Panel:
             server.refuse_video()
         if form['screen']=='offscreen' and not (form['stream'] or form['record']):
             raise ValueError('Off screen requires recording or streaming.')
+        return form
+
+    def begin(self, mode, form):
+        """Turns on league matches, or plays the practice match in the form."""
+        self.available()
+        self.checked(form)
         if mode == 'league':
-            self.session = Session(link,form)
+            self.session = Session(connection.load(),form)
             threading.Thread(target=self.session.run,daemon=True).start()
+        else:
+            server.start_league(form)
+
+    def start(self, mode):
+        self.available()
+        form = self.checked(dict(screen=self.displays[self.display.current()],stream=self.sending.get(),record=self.record.get()),mode == 'test')
+        if mode == 'league':
+            self.begin(mode,form)
         elif mode == 'practice':
             if min(self.home.current(), self.away.current()) < 0:
                 raise ValueError('Load the teams and choose both sides.')
             form['practice'] = [self.teams[i]['id'] for i in (self.home.current(), self.away.current())]
-            server.start_league(form)
+            self.begin(mode,form)
         else:
             if self.season.current() < 0:
                 raise ValueError('Find and select a test season first.')
@@ -262,6 +278,10 @@ class Panel:
             self.async_call(lambda:server.connect({'code':value}),paired)
         button(r,'Pair PC',connect)
         self.notice.set('Connected' if connection.load() else 'Paste a code from the website.')
+        r=row()
+        control=toggle(r,'Admins can control this PC from the website')
+        control.set(remote.allowed())
+        control.trace_add('write',lambda *_:remote.allow(control.get()))
         tk.Label(win,textvariable=self.notice,bg=BG,fg=FG,wraplength=680).pack()
         r=row()
         label(r,'Show on')

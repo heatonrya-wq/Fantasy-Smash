@@ -33,7 +33,7 @@ export async function openGameDayWindows(db: Db, setId: string, now: Date) {
   const on = (key: string) => (homePool.length < 2 && ['stageProtect', 'stageBan'].includes(key) ? false : setting(s.config, `votes.${key}`));
   const out = [];
   for (const [teamId, side] of [[s.home_team_id, 'home'], [s.away_team_id, 'away']] as const) {
-    const smashBall = side === 'home' && (s.config.alwaysItems ?? []).includes('smash-ball');
+    const smashBall = side === 'home' && (s.config.alwaysItems ?? []).includes('smash-ball') && setting(s.config, 'smashBalls') && on('smashBall');
     if (side === 'home' ? !on('stageProtect') && !on('itemFrequency') && !smashBall : !on('stageBan')) continue;
     const w = await one(db, `insert into vote_windows (season_id, cpu_team_id, set_id, cadence, opens_at, closes_at, status) values ($1,$2,$3,'game_day',$4,$5,'open') returning *`,
       [s.season_id, teamId, setId, now, closes]);
@@ -95,18 +95,21 @@ export async function liveTally(db: Db, questionId: string) {
   return { ...t, options: opts.map(o => ({ ...o, votes: t.totals[o.id] })) };
 }
 
+/** What a vote decided. An admin's own choice (params.decided) comes before the ballots. */
+export async function resultOf(db: Db, questionId: string, rand = Math.random) {
+  const q = await one(db, 'select * from vote_questions where id = $1', [questionId]), t = await liveTally(db, q.id);
+  // No votes: questions with a "do nothing" first option fall back to it; others record no result.
+  // Stage votes can pick several. The most votes win, and a tie is settled at random. The saved result is final.
+  const { winners, tied } = q.params.decided ? { winners: q.params.decided as string[], tied: false } : pickWinners(t.totals, q.params.count ?? 1, rand);
+  const options = await many(db, 'select * from vote_options where question_id = $1', [q.id]), top = winners.map(id => options.find(o => o.id === id)!), opt = top[0];
+  return opt ? { optionId: opt.id, label: opt.label, value: opt.value, ...(q.params.count > 1 ? { values: top.map(o => o.value) } : {}), ...(tied ? { tied } : {}), totals: t.totals, votes: t.votes } : { value: null, votes: 0 };
+}
+
 export async function closeWindow(db: Db, windowId: string, rand = Math.random) {
   const w = await one(db, 'select * from vote_windows where id = $1 for update', [windowId]);
   if (w.status !== 'open') return w;
   const qs = await many(db, 'select * from vote_questions where window_id = $1', [windowId]);
-  for (const q of qs) {
-    const t = await liveTally(db, q.id);
-    // No votes: questions with a "do nothing" first option fall back to it; others record no result.
-    // Stage votes can pick several. The most votes win, and a tie is settled at random. The saved result is final.
-    const { winners, tied } = pickWinners(t.totals, q.params.count ?? 1, rand);
-    const options = await many(db, 'select * from vote_options where question_id = $1', [q.id]), top = winners.map(id => options.find(o => o.id === id)!), opt = top[0];
-    await db.query('update vote_questions set result = $2 where id = $1', [q.id, opt ? { optionId: opt.id, label: opt.label, value: opt.value, ...(q.params.count > 1 ? { values: top.map(o => o.value) } : {}), ...(tied ? { tied } : {}), totals: t.totals, votes: t.votes } : { value: null, votes: 0 }]);
-  }
+  for (const q of qs) await db.query('update vote_questions set result = $2 where id = $1', [q.id, await resultOf(db, q.id, rand)]);
   await db.query(`update vote_windows set status = 'closed' where id = $1`, [windowId]);
   return one(db, 'select * from vote_windows where id = $1', [windowId]);
 }
