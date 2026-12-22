@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react';
 import type { Live, LiveStats, LiveTeam } from '../lib/types';
+import { hasFeature } from '../lib/game-features';
 import { points as shown, signed, useLive, useNews, WIDE, type Video } from './live-feed';
 import { ShowScreen, ShowSide, useClock } from './show-screens';
 import './scoreboard.css';
@@ -26,7 +27,7 @@ export function Scoreboard({ first, tv = false, rehearsal = false }: { first: Li
   const skip = live.test && !live.test.rehearsal && !tv && <Suspense><TestShow {...live.test} onMoved={refresh} /></Suspense>;
   if (live.state === 'none' && !id) return <div className="live"><div className="live-game">{!rehearsal && <p className="live-big">No matches scheduled</p>}</div><div className="live-side"><Brand /></div>{skip}</div>;
   if (live.state === 'none') return <div className="live" data-video=""><div className="live-game"><Player id={id!} /></div><div className="live-side"><Brand /></div></div>;
-  const { set, home, away, game, games } = live, need = Math.ceil(set.bestOf / 2);
+  const { set, home, away, game, games } = live, need = set.playsAll ? set.bestOf : Math.ceil(set.bestOf / 2);
   const label = set.kind === 'exhibition' ? 'Practice match' : set.kind === 'playoff' ? ROUNDS[set.round ?? 0] ?? 'Playoffs' : `Week ${set.week}`;
   const winner = live.winner && live[live.winner];
   // During a game: this game's points. Afterwards: the match score, which is the average of its games.
@@ -43,9 +44,9 @@ export function Scoreboard({ first, tv = false, rehearsal = false }: { first: Li
       <div className="live-side">
         <Brand />
         {whole ? <ShowSide show={live.show!} /> : <>
-        <p className="live-label"><Link href={`/sets/${set.id}`}>{label}</Link><span>Best of {set.bestOf}</span></p>
-        <Side team={home} side="red" need={need} where="Home" won={live.winner === 'home'} stats={current} gains={gains} />
-        <Side team={away} side="blue" need={need} where="Away" won={live.winner === 'away'} stats={current} gains={gains} />
+        <p className="live-label"><Link href={`/sets/${set.id}`}>{label}</Link><span>{set.playsAll ? `${set.bestOf} games` : `Best of ${set.bestOf}`}</span></p>
+        <Side team={home} side="red" need={need} where="Home" costumes={hasFeature(set.gameId, 'costumes')} won={live.winner === 'home'} stats={current} gains={gains} />
+        <Side team={away} side="blue" need={need} where="Away" costumes={hasFeature(set.gameId, 'costumes')} won={live.winner === 'away'} stats={current} gains={gains} />
         <ol className="live-games">
           {games.map(g => <li key={g.number}><b>Game {g.number}</b><span>{g.stage}</span><em className={g.winner === 'home' ? 'red' : 'blue'}>{live[g.winner].shortName}</em></li>)}
           {live.state === 'playing' && <li className="now"><b>Game {game.number}</b><span>{game.stage}</span><em>Live</em></li>}
@@ -81,12 +82,12 @@ function NoVideo({ video }: { video: Video }) {
 
 const Brand = () => <Link className="live-brand" href="/">FANTASY <strong>SMASH</strong></Link>;
 
-function Side({ team, side, need, where, won, stats, gains }: {
-  team: LiveTeam; side: 'red' | 'blue'; need: number; where: string; won: boolean; stats: LiveStats | null; gains: Record<string, { n: number; points: number }>;
+function Side({ team, side, need, where, won, stats, gains, costumes }: {
+  costumes: boolean; team: LiveTeam; side: 'red' | 'blue'; need: number; where: string; won: boolean; stats: LiveStats | null; gains: Record<string, { n: number; points: number }>;
 }) {
   return (
     <section className={`live-team ${side}${won ? ' won' : ''}`} style={{ '--team': team.color ?? '#fff' } as CSSProperties}>
-      <small>{where} · {side === 'red' ? 'Red' : 'Blue'} costumes</small>
+      <small>{where}{costumes && ` · ${side === 'red' ? 'Red' : 'Blue'} costumes`}</small>
       <h2>{team.name}</h2>
       <div className="live-wins" aria-label={`${team.games} games won`}>{Array.from({ length: need }, (_, i) => <i key={i} className={i < team.games ? 'on' : ''} />)}</div>
       {team.fighters.map(f => {

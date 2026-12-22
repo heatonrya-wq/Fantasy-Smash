@@ -58,6 +58,7 @@ want.fighters.forEach((fighter: any, i: number) => {
   check(`P${i + 1} CPU`, p?.type, 1);
   check(`P${i + 1} level`, p?.cpuLevel, fighter.level);
   check(`P${i + 1} team`, p?.teamId, fighter.team);
+  if (fighter.costume !== undefined) check(`P${i + 1} costume`, block[at + 3], fighter.costume);
   check(`P${i + 1} stocks`, p?.startStocks, want.stocks ?? 4);
   const handicap = fighter.handicap ?? 9, round = (value: number) => Math.round(value * 1000) / 1000;
   check(`P${i + 1} handicap`, block[at + 8], Math.floor(handicap));

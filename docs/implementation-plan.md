@@ -27,6 +27,24 @@ This changes the order of work. Nothing below is cancelled.
 
 Balance simulations are not league matches. They keep running hidden and fast.
 
+## Current focus: every feature in every game (December 22, 2026)
+
+Ryan: "Every feature in one game must be in all." Test shows and all other matches are paused until this is done. What each game lacks, with the evidence, is in [game-parity.md](game-parity.md). Games: Melee, Smash 64, Smash Remix, Brawl, Smash 4 (Wii U), Smash 4 (3DS), Ultimate. A step is crossed out only when every game has it, or Ryan has accepted that a game can't.
+
+| # | Step | Includes | Done when |
+| --- | --- | --- | --- |
+| P.0 | The site tells the truth meanwhile | The guide and scoreboard stop promising what a game doesn't do yet; "Best of 3" and "The pair" for teams of three | No page or graphic claims a feature its game lacks |
+| P.1 | Team-only items (was 4.4) | Only the owning team can pick an item up, and CPUs don't chase items they can't use, in the six games that lack it. Unowned items such as Smash Balls stay open to all | In a real match in each game with all four items at a high rate, every pickup is by the owning team, and both teams pick up their own |
+| P.2 | Home boost and chemistry boost | The league's handicap steps in Smash 64, Remix, Brawl and both Smash 4 games, on Melee's knockback table as Ultimate does | A 9 against 1 test shows the difference in each game, and the league's steps read back from memory |
+| P.3 | Match time limit | The season's minutes in Smash 64, Remix, Brawl and both Smash 4 games; the site's rule decides the winner when time runs out | A short match in each game ends on time with the right winner and end reason |
+| P.4 | Spike and item knockouts | +1 each, measured wherever they are missing | Each is seen and credited in a recorded match in each game |
+| P.5 | How a knockout happened | Star, screen, side, top and bottom in the six games that lack it, for the pop-ups and highlights | Labels match the video in each game |
+| P.6 | Team costumes and markers | Red and blue costumes in all seven games, or the nearest color a fighter has; Remix's markers in team colors | Frames from each game show both teams' colors |
+| P.7 | Item frequency and Team Attack on 3DS | The voted frequency, and Team Attack set and read back; Brawl accepts every frequency an admin can choose | A 3DS match at each frequency shows a different rate |
+| P.8 | Music, pictures and stray text | Brawl's stage music; pictures for 40 Ultimate fighters; no emulator text on Smash 64, Remix or Melee | Seen and heard in a recording |
+| P.9 | Every stage starts, and a 3DS league match | The untested Smash 4 and 3DS stages; a full 3DS match through the league runner | Each stage starts a tracked battle, and the 3DS match is recorded on the site |
+| P.10 | Balance runs in the other six games | Strengths and home advantage measured over many games. Not started until Ryan asks, as nightly runs are off | Reports like Melee's for each game |
+
 ## Tier map
 
 **UI and hosting update (Dec 19, 2026):** the public Week 5 prototype includes an 11-section How to Play guide with the revised item rules. The site is a browser-local demo. Ryan authorized Tier 0, and docs/project-status.md records the runner proof and foundation validation to date.
@@ -237,7 +255,7 @@ After launch, roughly in order of value. Several items still need design decisio
 | 4.1 | Standby runner | A second runner that takes over if the primary fails | B.16 |
 | 4.2 | Training budget (needs design) | Candidates: boost and fatigue, points from losses, stage specialist, banking | 2.2, 2.5 |
 | 4.3 | Bounty votes (needs design) | Bounty on an opposing fighter; the team that KOs it collects training points | 4.2 |
-| 4.4 | Exclusive-items mod | Test a Gecko mod that lets both playing teams bring their two items, restricts use to the owning team, and makes CPUs ignore unusable items | 0.1 |
+| 4.4 | Exclusive-items mod (now P.1) | Test a Gecko mod that lets both playing teams bring their two items, restricts use to the owning team, and makes CPUs ignore unusable items | 0.1 |
 | 4.5 | Second game | Adapter, parser, catalog and config for the next Smash game (Smash 64, Brawl, Smash 4 or Ultimate). Local steps G.0 to G.6 are in docs/multi-game-plan.md | 0.2 |
 | 4.6 | Remaining games | The other adapters; a runner per game for overlapping seasons | 4.5 |
 | 4.7 | Twitch extension | Viewers link accounts and vote with their shares on stream | 2.2 |

@@ -3,7 +3,7 @@
 import { HttpError, many, maybe, one, snapshot, type Db } from '../db.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import type { LiveStats } from './liveStats.js';
-import { lockSettings, rulesetFor } from './matches.js';
+import { lockSettings, playsAllGames, rulesetFor } from './matches.js';
 import { jobSettings } from './runner.js';
 import { details, gameOn, showAt, SHOWN, type Screen } from './show.js';
 import { keepStories, type NewStories } from './storylines.js';
@@ -58,7 +58,7 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
     onNow: playing?.id === s.id || !!testSeason && !!current, // a runner has it, so it is being played or about to start
     state: show ? STATE[show.screen] : final ? 'final' as const : current ? 'playing' as const : next || !games.length ? 'next' as const : 'between' as const,
     show: show && await details(db, show, isNew),
-    set: { id: s.id, gameId: s.game_id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, scheduledAt: s.scheduled_at },
+    set: { id: s.id, gameId: s.game_id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, playsAll: !!locked && playsAllGames(s.kind, locked.home_fighters, locked.away_fighters), scheduledAt: s.scheduled_at },
     home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
     game: { number: s.status === 'complete' ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
     games: games.map(g => ({ number: g.number, stage: g.stage, winner: g.home_won ? 'home' : 'away' })),

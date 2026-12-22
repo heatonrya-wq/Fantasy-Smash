@@ -7,10 +7,15 @@ left at its neutral value and listed in "unmeasured", never guessed.
 
 The trace file is JSON lines: one "start" record, then "sample" records, then one "end" record.
   start   {"kind": "start", "version": 1, "game": id, "settings": requested, "read": settings read from memory, "fps": 60}
-  sample  {"kind": "sample", "frame": n, "fighters": [{"stocks": s, "percent": p, "hitBy": index or null, "item": bool, "zone": str or null}, ...]}
-  end     {"kind": "end", "frame": n, "reason": "stocks" | "time" | "no_contest" | "unknown"}
+  sample  {"kind": "sample", "frame": n, "fighters": [{"stocks": s, "percent": p, "hitBy": index or null, "item": bool, "down": bool, "zone": str or null}, ...]}
+  end     {"kind": "end", "frame": n, "reason": "stocks" | "time" | "no_contest" | "unknown", "pickups": [[frame, index, item], ...]}
 Fighters are listed in the order of settings["fighters"]. hitBy is the index of whoever last damaged them. A game that
 credits knockouts itself adds "koBy" (the scorer, or -1 for a self-destruct) on the sample where a stock is lost.
+
+On a sample where a fighter is hit, "item" says whether an item did it and "down" whether it launched them downward.
+On the sample where a stock is lost, "zone" is how they went: "side", "bottom", "top", "star" (off into the background)
+or "screen" (into the camera), with "edge" "left" or "right" for a side. A reader lists what it can see in measures:
+"item", "zone", and "spike" when it sees both "down" and "zone". pickups are the items fighters took in hand, by item ID.
 """
 
 import json
@@ -19,6 +24,7 @@ from pathlib import Path
 VERSION = 1
 SD_WINDOW_SECONDS = 10  # slp.ts SD_WINDOW_FRAMES at 60 frames a second
 ASSIST_WINDOW_SECONDS = 10
+SPIKE_WINDOW_SECONDS = 1  # slp.ts SPIKE_WINDOW_FRAMES: out the bottom within this long of a downward hit
 LINE_KEYS = ('kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaining', 'damage_dealt', 'damage_to_partner', 'damage_taken',
              'spike_kos', 'item_kos')
 
@@ -33,7 +39,7 @@ class Tracker:
         self.lines = [{'playerIndex': i, 'port': i + 1, 'characterId': f['character'], 'teamId': f['team'], 'cpuLevel': f.get('level'),
                        **{key: 0 for key in LINE_KEYS}, 'last_standing': False, 'game_win': False, 'shutout': False, 'comeback': False}
                       for i, f in enumerate(settings['fighters'])]
-        self.state = [{'stocks': None, 'percent': 0.0, 'hits': []} for _ in self.lines]  # hits: (frame, attacker) in order
+        self.state = [{'stocks': None, 'percent': 0.0, 'hits': []} for _ in self.lines]  # hits: (frame, attacker, item, downward) in order
         self.events, self.frame, self.brink = [], 0, set()
 
     def add(self, frame, fighters):
@@ -60,19 +66,20 @@ class Tracker:
                 if by is not None and by != victim:
                     attacker = self.lines[by]
                     attacker['damage_to_partner' if self.teams[by] == self.teams[victim] else 'damage_dealt'] += gained
-                    state['hits'].append((frame, by, bool(now.get('item'))))
+                    state['hits'].append((frame, by, bool(now.get('item')), bool(now.get('down'))))
             state['percent'] = percent
         self._check_brink()
 
     def _knockout(self, victim, frame, percent, now):
         state, line = self.state[victim], self.lines[victim]
         recent = [hit for hit in state['hits'] if frame - hit[0] <= SD_WINDOW_SECONDS * self.fps]
-        killer, item = (recent[-1][1], recent[-1][2]) if recent else (None, False)
+        killer = recent[-1][1] if recent else None
         helpers = recent[:-1]
         if 'koBy' in now:  # the game credited this knockout itself; -1 is a self-destruct
             killer = now['koBy'] if now['koBy'] >= 0 else None
-            item = bool(item and recent[-1][1] == killer)
             helpers = recent
+        last = recent[-1] if recent and recent[-1][1] == killer else None  # never borrow another attacker's hit
+        item = bool(last and last[2])
         assists = sorted({hit[1] for hit in helpers if frame - hit[0] <= ASSIST_WINDOW_SECONDS * self.fps and hit[1] != killer
                           and self.teams[hit[1]] != self.teams[victim]})
         team_kill = killer is not None and self.teams[killer] == self.teams[victim]
@@ -87,10 +94,14 @@ class Tracker:
                 self.lines[killer]['item_kos'] += 1
         for helper in assists:
             self.lines[helper]['ko_assists'] += 1
-        zone = now.get('zone')
+        zone = now.get('zone') if 'zone' in self.measures else None
+        spike = bool('spike' in self.measures and last and last[3] and not team_kill and zone == 'bottom'
+                     and frame - last[0] <= SPIKE_WINDOW_SECONDS * self.fps)
+        if spike:
+            self.lines[killer]['spike_kos'] += 1
         self.events.append({'victim': victim, 'stockNumber': line['stocks_lost'], 'frame': frame, 'percent': round(percent, 1),
-                            'blastZone': zone if 'zone' in self.measures else None, 'screenKo': zone == 'screen', 'edge': now.get('edge'),
-                            'assists': assists, 'killer': killer, 'sd': killer is None, 'teamKill': team_kill, 'spike': False,
+                            'blastZone': 'star' if zone == 'screen' else zone, 'screenKo': zone == 'screen', 'edge': now.get('edge'),
+                            'assists': assists, 'killer': killer, 'sd': killer is None, 'teamKill': team_kill, 'spike': spike,
                             'killMove': None, 'itemKo': bool(item and not team_kill and 'item' in self.measures)})
         state['hits'] = []
 
@@ -154,6 +165,13 @@ class TraceWriter:
         self._write({'kind': 'end', 'frame': frame, 'reason': reason, **extra})
         self.file.close()
         return {'done': True, **self.tracker.finish(reason)}
+
+
+def wrong_pickups(end, settings):
+    """Items that were taken in hand by the team that doesn't own them. Items with no owner are anyone's."""
+    owners = {int(item): team for item, team in (settings.get('item_owners') or {}).items()}
+    return [f"fighter {fighter + 1} picked up the other team's item {item} at frame {frame}" for frame, fighter, item in (end or {}).get('pickups', [])
+            if owners.get(item, settings['fighters'][fighter]['team']) != settings['fighters'][fighter]['team']]
 
 
 def read(path):

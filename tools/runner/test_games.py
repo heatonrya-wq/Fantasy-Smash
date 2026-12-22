@@ -55,6 +55,31 @@ class Traces(unittest.TestCase):
             adapter.wait_for_end()
         self.assertIsNone(trace.finished(folder))
 
+    def test_spikes_items_and_how_a_fighter_went(self):
+        def play(hit, lost, measures=('item', 'zone', 'spike'), wait=30):
+            tracker = trace.Tracker(settings(2), 60, measures)
+            still = {'stocks': 2, 'percent': 0}
+            tracker.add(0, [still] * 4)
+            tracker.add(60, [{'stocks': 2, 'percent': 20, **hit}, still, still, still])
+            tracker.add(60 + wait, [{'stocks': 1, 'percent': 0, **lost}, still, still, still])
+            event = tracker.events[0]
+            by = tracker.lines[event['killer']] if event['killer'] is not None else {'spike_kos': 0, 'item_kos': 0}
+            return event['spike'], event['itemKo'], event['blastZone'], event['screenKo'], by['spike_kos'], by['item_kos']
+        down = {'hitBy': 2, 'down': True}
+        self.assertEqual(play(down, {'zone': 'bottom', 'koBy': 2}), (True, False, 'bottom', False, 1, 0))
+        self.assertEqual(play(down, {'zone': 'bottom'}, wait=61)[0], False)  # too long after the hit
+        self.assertEqual(play(down, {'zone': 'side'})[0], False)
+        self.assertEqual(play(down, {'zone': 'bottom', 'koBy': 3})[0], False)  # another fighter's hit
+        self.assertEqual(play({'hitBy': 1, 'down': True}, {'zone': 'bottom'})[0], False)  # a partner's
+        self.assertEqual(play({'hitBy': 2, 'item': True}, {'zone': 'screen', 'koBy': 2}), (False, True, 'star', True, 0, 1))
+        self.assertEqual(play({**down, 'item': True}, {'zone': 'bottom'}, measures=()), (False, False, None, False, 0, 0))  # never guessed
+
+    def test_items_belong_to_their_team(self):
+        match = {**settings(), 'item_owners': {'7': 0, '9': 1}}
+        end = {'pickups': [[10, 0, 7], [20, 2, 9], [30, 3, 7], [40, 1, 50]]}
+        self.assertEqual(trace.wrong_pickups(end, match), ["fighter 4 picked up the other team's item 7 at frame 30"])
+        self.assertEqual(trace.wrong_pickups(None, match), [])
+
     def test_settings_the_game_did_not_use(self):
         start = {'read': {'stage': 2, 'fighters': [{'character': 0, 'level': 3}]}}
         self.assertEqual(trace.mismatches(start, settings()), ['stage: asked 1, got 2', 'fighter 1 level: asked 9, got 3'])
