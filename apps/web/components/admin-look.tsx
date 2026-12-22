@@ -18,12 +18,12 @@ export function LookForm({ look }: { look: Look }) {
   const problem = colorProblem(v), off = Object.keys(HOME_PARTS).filter(k => !v.home.includes(k));
   const move = (i: number, by: number) => { const home = [...v.home]; [home[i], home[i + by]] = [home[i + by]!, home[i]!]; e.set({ home }); };
   return (
-    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveLook(v)); }}>
+    <form className="card profile look" onSubmit={x => { x.preventDefault(); e.run(() => act.saveLook(v)); }}>
       <label>Site name<input maxLength={30} required value={v.name} onChange={x => e.set({ name: x.target.value })} /></label>
       <label>Description for search results and shared links<input maxLength={200} value={v.description} onChange={x => e.set({ description: x.target.value })} /></label>
       <PictureField label="Logo" value={v.logoUrl} onChange={logoUrl => e.set({ logoUrl })} />
       <fieldset><legend>Colors</legend>
-        <div className="row actions">
+        <div className="look-colors">
           {COLORS.map(([k, label]) => <label key={k} className="check"><input type="color" value={v[k]} onChange={x => e.set({ [k]: x.target.value })} /> {label}</label>)}
           <button type="button" onClick={() => e.set({ ...STANDARD_COLORS })}>Standard colors</button>
         </div>
