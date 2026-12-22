@@ -638,7 +638,7 @@ export async function newSeason(db: Db, by: Editor, input: any) {
     if (!whole(teams, entryLimits(size))) throw new HttpError(400, size === 1 ? 'bad_fighter_count' : 'bad_team_count');
     if (teams * size > pool.length) throw new HttpError(400, 'too_few_characters', `${teams * size} needed, ${pool.length} chosen`);
     if (teams * size < FEWEST_FIGHTERS) throw new HttpError(400, 'season_too_small');
-    if (size > edit.fightersInMatch(config)) throw new HttpError(409, 'match_too_short', `${size} fighters`);
+    if (size > edit.fightersInMatch(config, gameId)) throw new HttpError(409, 'match_too_short', `${size} fighters`);
   } else if (teams * size !== pool.length) throw new HttpError(409, 'preset_does_not_fit');
   const mix = rng(randomInt(2 ** 31)), fighters = pool.map(c => ({ id: c.id as string, slug: c.slug as string, at: mix() })).sort((a, b) => a.at - b.at).slice(0, teams * size);
   // A copy keeps its teams only if they are the same size and their fighters are all in.
