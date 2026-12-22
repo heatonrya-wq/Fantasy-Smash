@@ -101,3 +101,15 @@ Inno Setup 6.4.3 is now at `D:\Fantasy Smash Tools\inno\ISCC.exe`, a portable co
 ## Which app to open (December 20, 2026)
 
 Ryan's desktop has one icon, **Fantasy Smash**. It runs this source app (`tools/desktop/desktop.py` with `.runner-venv`), which has Melee, Smash 64 and Smash Remix. The installed Fantasy Smash Local 0.3.1 is Melee only. Its two desktop icons were moved to the Recycle Bin, and its Start menu entry is kept until G.6 rebuilds the installer with every game.
+
+## Building the installer
+
+Everything comes from main, in the project root (`$R`): only the root has `node_modules` and the emulator downloads. The stage goes on D:, because C: is nearly full. Close no running app, and install nothing without Ryan.
+
+1. Check that the root is on main with nothing uncommitted, and note the commit.
+2. Raise `AppVersion` in `setup.iss` on a branch and merge it.
+3. `python tools/desktop/test_build_list.py`: every file the app's code imports is on the lists in `build.ps1`. Add a new runner, control or desktop file to its list there.
+4. Heavy turn, about 5 minutes: `sh tools/runner/ultimate/plugin/build.sh`, in the root. It needs Docker. Check that `target/aarch64-skyline-switch/release/libfantasy_smash.nro` is new.
+5. Heavy turn, about 10 minutes: `powershell -ExecutionPolicy Bypass -File tools/desktop/build.ps1 -Assets "$R" -Compiler "D:/Fantasy Smash Tools/inno/ISCC.exe" -Stage "D:/FantasyBuild-<version>"`. Use a new, empty stage folder: files already in one are kept. It runs `desktop.py --check` and refuses game files, keys and saved state.
+6. Copy `FantasySmashSetup.exe` to `.runner-local/releases/local-<version>/`, and record its size and SHA-256 here.
+7. Tell Ryan it is ready. After it is installed, play one practice match of each game from it.
