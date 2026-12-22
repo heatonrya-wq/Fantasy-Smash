@@ -69,7 +69,7 @@ tr:hover{background:#263765}
 .big{font:italic 900 32px Arial}
 .bar{display:block;width:27%;height:8px;background:#010413}
 .bar i{display:block;background:#7bcaff;height:100%}
-.mark{display:block;width:70%;margin:7% auto;fill:currentColor;filter:drop-shadow(2px 4px 0 #070815a8)}
+.mark{display:block;object-fit:contain}
 
 @media(max-width:950px){
 aside{padding:12px}
@@ -109,7 +109,7 @@ main{display:block}
 .name{display:inline-flex;vertical-align:middle;align-items:center;gap:8px}
 .narrow{display:none}
 .name .dot{flex:none;margin-right:0}
-.mark.s{width:24px;height:24px;margin:0;flex:none;filter:none}
+.mark.s{width:24px;height:24px;margin:0;flex:none}
 .mark.l{width:92px;height:92px;margin:0 0 0 auto;flex:none}
 .teamhead{display:flex;align-items:center;gap:16px;background:var(--team,#27406f)}
 .teamhead h1{margin:6px 0 10px}
