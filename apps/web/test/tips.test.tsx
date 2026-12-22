@@ -63,13 +63,13 @@ const match: MatchPoints = { fighter_id: 'fox', avg_game_points: scored.avg_game
 
 test('a points card says what every point was for, and the parts make the total', () => {
   const html = renderToStaticMarkup(<MatchPointsCard p={match} title="Fox" />);
-  for (const words of ['3 KOs', '+6', '1 SD', '−2', 'win', 'All 2 games', 'Average per game', 'Won the match', `Match points</span><b>${match.total}</b>`]) assert.ok(html.includes(words), words);
+  for (const words of ['3 KOs', '+6', '1 SD', '−2', 'win', 'All 2 games', 'Average per game', 'Won the match', `Match points</span><b>${match.total.toFixed(1)}</b>`]) assert.ok(html.includes(words), words);
   assert.doesNotMatch(html, /[a-z]+_[a-z_]+/, 'no raw scoring keys');
   const week = renderToStaticMarkup(<WeekPointsCard name="Fox" week={3} total={match.total + 4} sets={[
     { ...match, set_id: 'a', scheduled_at: '2026-11-18T00:30:00Z', home_name: 'Corneria Kings', away_name: 'Hyrule Guard', home: true },
     { ...match, total: 4, set_win_bonus: 0, set_id: 'b', scheduled_at: '2026-11-19T00:30:00Z', home_name: 'Sky Comets', away_name: 'Corneria Kings', home: false },
   ]} />);
-  for (const words of ['Fox · week 3', 'vs Hyrule Guard', 'at Sky Comets', 'averaged over 2 games', '+5 for the win', `Week total</span><b>${match.total + 4}</b>`]) assert.ok(week.includes(words), words);
+  for (const words of ['Fox · week 3', 'vs Hyrule Guard', 'at Sky Comets', 'averaged over 2 games', '+5 for the win', `Week total</span><b>${(match.total + 4).toFixed(1)}</b>`]) assert.ok(week.includes(words), words);
 });
 
 test('a closed card shows only what it wraps, and a locked control can still be reached for its reason', () => {

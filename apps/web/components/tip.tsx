@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { facePath } from '../lib/faces';
+import { pts } from '../lib/format';
 import { explain, num, sentence, signed, type Explained } from '../lib/points';
 import { sentence as meaning, term, type GlossaryKey, type TermKey } from '../lib/terms';
 import type { MatchPoints, WeekSet } from '../lib/types';
@@ -159,7 +160,7 @@ export function MatchPointsCard({ p, title }: { p: MatchPoints; title?: string }
       <li><span>All {e.games === 1 ? 'of 1 game' : `${e.games} games`}</span><span>{num(e.sum)}</span></li>
       <li><span>Average per game</span><span>{num(p.avg_game_points)}</span></li>
       {p.set_win_bonus > 0 && <li><span>Won the match</span><span>{signed(p.set_win_bonus)}</span></li>}
-      <li className="total"><span>Match points</span><b>{num(p.total)}</b></li>
+      <li className="total"><span>Match points</span><b>{pts(p.total)}</b></li>
     </ul>
   </>;
 }
@@ -169,9 +170,9 @@ export function WeekPointsCard({ name, week, sets, total }: { name: string; week
   return <>
     <b className="tip-title">{name} · week {week}</b>
     {sets.map(s => <div key={s.set_id} className="tip-match">
-      <div className="tip-row"><span>{s.home ? `vs ${s.away_name}` : `at ${s.home_name}`}</span><b>{num(s.total)}</b></div>
+      <div className="tip-row"><span>{s.home ? `vs ${s.away_name}` : `at ${s.home_name}`}</span><b>{pts(s.total)}</b></div>
       <small className="muted">{sentence(explain(s.games))}{s.set_win_bonus > 0 ? `, ${signed(s.set_win_bonus)} for the win` : ''}</small>
     </div>)}
-    <ul className="tip-list sum"><li className="total"><span>Week total</span><b>{num(total)}</b></li></ul>
+    <ul className="tip-list sum"><li className="total"><span>Week total</span><b>{pts(total)}</b></li></ul>
   </>;
 }
