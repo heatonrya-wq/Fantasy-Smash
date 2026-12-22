@@ -88,6 +88,12 @@ On a new PC, choose Ultimate and its game file. The update and DLC are found whe
 
 The staged app built and passed its window and file check. A copy of it, with a fresh Eden filled by `ultimate_pc.py bring` and the Miis from a `save-miis` file, played a whole Ultimate match with no mismatches. The setup file itself is not built yet: Inno Setup 6.4.3 is no longer on this PC (it was in `%TEMP%`). Once it is back, run build.ps1 again with `-Stage D:\FantasyBuild-044`, which reuses the checked stage. Install and uninstall are unverified, as are the app's new folder and Mii prompts.
 
+## Version 0.4.5 (December 21, 2026): Smash 4 for Wii U
+
+Adds Cemu 2.6, unpacked from `.runner-local/cemu-2.6/download/cemu-2.6-windows-x64.zip` (SHA-256 A6BCC2BC42A362D10213819948F3152FAE7D47F70067F25939B51D3DDCFB0896), and the Smash 4 runner files, along with everything in 0.4.4. The build also refuses Wii U images (.wua, .wud, .wux).
+
+Inno Setup 6.4.3 is now at `D:\Fantasy Smash Tools\inno\ISCC.exe`, a portable copy from the maintainers' GitHub release (`innosetup-6.4.3.exe`, signed by Pyrsys B.V., SHA-256 F3C42116542C4CC57263C5BA6C4FEABFC49FE771F2F98A79D2F7628B8762723B). On Ryan's PC, `.runner-local/releases`, `season-2`, `season-soak`, `batches`, `outage` and the recordings in Videos\Fantasy Smash are links to `D:\Fantasy Smash Data`, because C: was nearly full (Ryan, December 21, 2026). Stage builds on D: too, and not during a match.
+
 ## Which app to open (December 20, 2026)
 
 Ryan's desktop has one icon, **Fantasy Smash**. It runs this source app (`tools/desktop/desktop.py` with `.runner-venv`), which has Melee, Smash 64 and Smash Remix. The installed Fantasy Smash Local 0.3.1 is Melee only. Its two desktop icons were moved to the Recycle Bin, and its Start menu entry is kept until G.6 rebuilds the installer with every game.

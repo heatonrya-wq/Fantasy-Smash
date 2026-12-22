@@ -31,7 +31,7 @@ FPS = 60
 PLAYERS = 4
 BOOT_SECONDS = 180
 START_SECONDS = 120
-LOAD_SECONDS = 45
+LOAD_SECONDS = 75
 STARTS = 3  # setup goes through the game's menus, so a failed start closes the game and tries again
 STALL_SECONDS = 60
 SAMPLE_SECONDS = 1 / 30
@@ -178,7 +178,7 @@ class Sm4shAdapter(GameAdapter):
         slots = setup.battle_slots()
         setup.choose_stage(settings['stage'])
         self.entries = setup.wait(START_SECONDS, 'the battle', lambda: self._entries(settings['stocks']), every=0.5)
-        # Now and then the loading screen never ends (seen once on Onett; the same match loaded twice after that).
+        # The loading screen sometimes never ends, mostly while something else is using the disk the game is on.
         setup.wait(LOAD_SECONDS, 'the fight: it stayed on the loading screen', lambda: self.memory.u32(sm4sh_setup.BATTLE_CLOCK))
         read = setup.read_battle()
         wrong = sm4sh_setup.wrong_items(read, settings)
