@@ -127,14 +127,14 @@ async function cards(db: Db, set: any) {
   return { home: await card(set.home_team_id), away: await card(set.away_team_id) };
 }
 
-const FIGHTER = `f.id, coalesce(f.nickname, c.name) name, c.slug`;
+const FIGHTER = `f.id, coalesce(f.nickname, c.name) name, c.slug, c.game_id game`;
 
 /** The last game's fighters, best first, with the points the official score gives them. */
 async function lastGame(db: Db, set: any) {
   const season = await one(db, 'select config, game_id from seasons where id = $1', [set.season_id]), weights = { ...V1_WEIGHTS, ...(await rulesetFor(db, season.config, season.game_id)).weights };
   const lines = await many(db, `select l.*, ${FIGHTER}, m.cpu_team_id = $2 home from game_stat_lines l join game_participants m on m.game_id = l.game_id and m.fighter_id = l.fighter_id join fighters f on f.id = l.fighter_id
     join characters c on c.id = f.character_id where l.game_id = (select id from match_games where set_id = $1 order by game_number desc limit 1)`, [set.id, set.home_team_id]);
-  return lines.map(l => ({ id: l.fighter_id, name: l.name, slug: l.slug, side: l.home ? 'home' : 'away', points: gamePoints({ ...l, ...l.extras }, weights).total, kos: l.kos, falls: l.stocks_lost })).sort((a, b) => b.points - a.points);
+  return lines.map(l => ({ id: l.fighter_id, name: l.name, slug: l.slug, game: l.game, side: l.home ? 'home' : 'away', points: gamePoints({ ...l, ...l.extras }, weights).total, kos: l.kos, falls: l.stocks_lost })).sort((a, b) => b.points - a.points);
 }
 
 /** Who scored most across some finished matches: official points. */
@@ -142,7 +142,7 @@ async function topScorers(db: Db, ids: string[], homeTeam: string | null, limit:
   return many(db, `select ${FIGHTER}, p.total points, t.name team, t.colors->>'primary' color, case when m.cpu_team_id = $2::uuid then 'home' else 'away' end side, sum(l.kos)::int kos, sum(l.stocks_lost)::int falls
     from fighter_set_points p join match_games g on g.set_id = p.set_id join game_stat_lines l on l.game_id = g.id and l.fighter_id = p.fighter_id join game_participants m on m.game_id = g.id and m.fighter_id = p.fighter_id
     join cpu_teams t on t.id = m.cpu_team_id join fighters f on f.id = p.fighter_id join characters c on c.id = f.character_id
-    where p.set_id = any($1) group by f.id, f.nickname, c.name, c.slug, p.total, t.name, t.colors, m.cpu_team_id order by p.total desc, f.id limit $3`, [ids, homeTeam, limit]);
+    where p.set_id = any($1) group by f.id, f.nickname, c.name, c.slug, c.game_id, p.total, t.name, t.colors, m.cpu_team_id order by p.total desc, f.id limit $3`, [ids, homeTeam, limit]);
 }
 
 /** What a finished match did to each team's record and place. Nothing for playoffs, which don't change the table. */

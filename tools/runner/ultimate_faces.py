@@ -1,4 +1,4 @@
-"""Make the website's fighter faces (apps/web/public/faces/<slug>.png) from Ultimate's own 128x128 portraits.
+"""Make the website's fighter faces (apps/web/public/faces/ultimate/<slug>.png) from Ultimate's own 128x128 portraits.
 
 The portraits are ui/replace/chara/chara_0/chara_0_<name>_<costume>.bntx in the game's data.arc (ui/replace_patch for the
 fighters that came as DLC). This reads them straight out of the player's own game and update files, with the console keys
@@ -28,7 +28,7 @@ import ultimate_catalog as catalog
 import ultimate_eden as eden
 import ultimate_setup as setup
 
-FACES = Path(__file__).resolve().parents[2] / 'apps/web/public/faces'
+FACES = Path(__file__).resolve().parents[2] / 'apps/web/public/faces/ultimate'
 PORTRAITS = ('ui/replace/chara/chara_0/chara_0_{}_00.bntx', 'ui/replace_patch/chara/chara_0/chara_0_{}_00.bntx')
 SIZE = 128
 

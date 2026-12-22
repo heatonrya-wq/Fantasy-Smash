@@ -31,14 +31,14 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `brawl_adapter.py` | Brawl (RSBE01 rev 2) in Dolphin 2609b: boots straight to a configured VS battle, locks Zelda/Sheik and Samus/Zero Suit Samus forms, traces stocks, damage and KO credit from memory. See docs/multi-game-plan.md, G.2 |
 | `brawl_codes.py`, `brawl_items.py` | Brawl's team-only items: the small patch written into the running game, and the item kind behind each item switch |
 | `n64_codes.py`, `ssb64/match.lua` | Smash 64 and Remix: team-only items and handicaps as changes to the running game, and the BizHawk script that sets up and follows a battle |
-| `brawl_faces.py` | Makes the website's faces for Brawl fighters who have none, from the disc's damage-display portraits |
+| `brawl_faces.py` | Makes the website's Brawl fighter pictures, from the disc's damage-display portraits |
 | `export_brawl_catalog.py` | Writes the website's Brawl catalog (`apps/api/src/seed/brawlCatalog.ts`) from `games.py` |
 | `dolphin_memory.py` | Reads and writes a running Dolphin's emulated memory from outside |
 | `sm4sh_adapter.py` | Smash 4 for Wii U (USA, base game v16) in Cemu 2.6: setup through the game's menus and memory, traces stocks, damage and KO credit from memory. See docs/multi-game-plan.md, G.3 |
 | `sm4sh_setup.py` | Smash 4's match setup: boot to the character select, four CPU blocks written, rules and items by pad, stage by the stage select's cursor, read-back of the battle's players and rules |
 | `sm4sh_codes.py` | Smash 4 (Wii U)'s own code changes, as a Cemu graphic pack written before each match: team-only items, and a note of every item taken |
 | `sm4sh_catalog.py`, `export_sm4sh_catalog.py` | Smash 4's fighter kinds, stage and item IDs, menu layouts, the 39-fighter league pool, and the website copy |
-| `sm4sh_faces.py` | Makes the website's faces for Smash 4 fighters who have none, from the game image's damage-display portraits |
+| `sm4sh_faces.py` | Makes the website's Smash 4 fighter pictures, from the game image's damage-display portraits |
 | `cemu_memory.py`, `cemu_pad.py` | Reads and writes a running Cemu's Wii U memory from outside; a DSU virtual controller Cemu reads without window focus |
 | `test_sm4sh.py` | Smash 4 tests that need no emulator |
 | `sm4sh3ds_adapter.py` | Smash 4 for 3DS (USA Rev 11, decrypted .3ds) in Azahar 2127.1.1: setup through the menus, touch screen and memory, traces stocks, damage and KO credit from each fighter's stats object. See docs/multi-game-plan.md, G.4 |
@@ -51,7 +51,7 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `ultimate_link.py`, `ultimate_trace.py`, `ultimate_eden.py` | The plugin's file link (`sdmc/fantasy/cmd.txt` in, `out.jsonl` out), its frame lines as trace samples, and the Eden copy's install and settings |
 | `ultimate_rules.py` | Writes each match's stocks, time, item list and item frequency into the runner's Ultimate save before Eden starts |
 | `ultimate_costumes.py` | The red and the blue costume of every Ultimate fighter. Mii builds keep their own |
-| `ultimate_faces.py` | Makes the website's missing fighter faces from the player's own Ultimate files, no emulator needed |
+| `ultimate_faces.py` | Makes the website's Ultimate fighter pictures from the player's own Ultimate files, no emulator needed |
 | `ultimate/plugin/src/parity.rs` | The plugin's team-only items, pickup reports, how each knockout happened and downward hits |
 | `ultimate_pc.py` | Gets another PC ready: copies the player's own keys, firmware and save from an Eden there, and moves the ten league Miis in one file |
 | `ultimate/plugin/build.sh` | Builds the plugin in Docker (cargo-skyline); first-time setup is in its header |
