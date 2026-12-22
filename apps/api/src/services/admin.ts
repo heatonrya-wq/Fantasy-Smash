@@ -2,6 +2,8 @@
 // An edit reaches every match whose settings haven't locked. Locked matches keep the copy made at the lock.
 // Each change is recorded with who made it and the old and new values, and undo applies the old value through the same checks.
 
+import { isSingles } from '../domain/singles.js';
+import { nameEntries } from './singles.js';
 import { isPictureUrl } from './pictures.js';
 import { isDeepStrictEqual } from 'node:util';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
@@ -115,6 +117,7 @@ export async function setCharacter(db: Db, by: Editor, id: string, characterId: 
   if (await maybe(db, `select 1 from set_locked_settings l join sets s on s.id = l.set_id where s.season_id = $1 and s.status in ('live','complete','void')
     and (l.home_fighters ?| $2 or l.away_fighters ?| $2) limit 1`, [season.id, both])) throw new HttpError(409, 'character_has_played');
   await db.query(`update fighters set character_id = case when id = $1 then $2::uuid else $3::uuid end where id = any($4)`, [id, characterId, fighter.character_id, both]);
+  await nameEntries(db, season.id);
   return record(db, by, season.id, 'fighter.character', 'fighters', id, { characterId: fighter.character_id }, { characterId });
 }
 
@@ -139,11 +142,14 @@ export async function swapTeams(db: Db, by: Editor, id: string, withId: unknown,
   // Before either team has played there is no chemistry to lose, so the new pairs start fresh.
   const started = await maybe(db, `select 1 from match_games g join sets s on s.id = g.set_id where s.season_id = $1 and s.kind <> 'exhibition'
     and (s.home_team_id = any($2) or s.away_team_id = any($2)) limit 1`, [season.id, [a.cpu_team_id, b.cpu_team_id]]);
+  // Without teams, two fighters trade places in the schedule. Once either has played, their results stay with them.
+  if (started && isSingles(season.config)) throw new HttpError(409, 'no_teams');
   const via = started ? 'admin' : 'initial';
   await putOnTeam(db, id, b.cpu_team_id, week, restore?.[0] ?? via);
   await putOnTeam(db, other.id, a.cpu_team_id, week, restore?.[1] ?? via);
   // Each takes the other's place in the team's order.
   await db.query('update cpu_team_memberships set position = case fighter_id when $1 then $3::smallint else $4::smallint end where fighter_id in ($1, $2) and to_week is null', [id, other.id, b.position, a.position]);
+  await nameEntries(db, season.id);
   return record(db, by, season.id, 'fighter.swap', 'fighters', id,
     { with: other.id, teamId: a.cpu_team_id, withTeamId: b.cpu_team_id, via: [a.joined_via, b.joined_via] }, { with: other.id, teamId: b.cpu_team_id, withTeamId: a.cpu_team_id });
 }
@@ -169,6 +175,7 @@ export async function editTeam(db: Db, by: Editor, id: string, change: any, toge
   if (typeof next.name !== 'string' || !next.name || next.name.length > 40) throw new HttpError(400, 'bad_team_name');
   if (typeof next.shortName !== 'string' || !/^[A-Za-z0-9]{2,4}$/.test(next.shortName)) throw new HttpError(400, 'bad_short_name');
   next.shortName = next.shortName.toUpperCase();
+  if (isSingles(season.config) && !together && (next.name !== old.name || next.shortName !== old.shortName)) throw new HttpError(409, 'named_after_fighter');
   if (next.color !== null && !/^#[0-9a-f]{6}$/i.test(next.color)) throw new HttpError(400, 'bad_color');
   if (next.logoUrl !== null && !isPictureUrl(next.logoUrl)) throw new HttpError(400, 'bad_logo');
   if (!together && await maybe(db, 'select 1 from cpu_teams where season_id = $1 and id <> $2 and (lower(name) = lower($3) or lower(short_name) = lower($4))', [season.id, id, next.name, next.shortName])) {
