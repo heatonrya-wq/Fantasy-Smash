@@ -1,3 +1,4 @@
+import { ColHead } from './tip';
 import type { RunReport } from '../lib/types';
 
 // The report of an automatic test season.
@@ -23,7 +24,7 @@ export function Report({ r }: { r: RunReport }) {
 }
 const Slow = ({ title, rows }: { title: string; rows: Array<{ name: string; count: number; median: number; p95: number; slowest: number }> }) => (
   <details><summary>{title}</summary><div className="table-wrap"><table>
-    <thead><tr><th>What</th><th className="n">Times</th><th className="n">Usual</th><th className="n">Slowest 5%</th><th className="n">Slowest</th></tr></thead>
+    <thead><tr><th>What</th><th className="n">Times</th><th className="n"><ColHead tip="The middle time: half were quicker.">Usual</ColHead></th><th className="n"><ColHead tip="Only 1 in 20 took longer than this.">Slowest 5%</ColHead></th><th className="n">Slowest</th></tr></thead>
     <tbody>{rows.map(x => <tr key={x.name}><td>{x.name}</td><td className="n">{number(x.count)}</td><td className="n">{time(x.median)}</td><td className="n">{time(x.p95)}</td><td className="n">{time(x.slowest)}</td></tr>)}</tbody>
   </table></div></details>
 );

@@ -9,7 +9,7 @@ import { etDay, etTime } from '../lib/format';
 import { Options, Status, useEdit, type Option } from './admin-forms';
 import { SUMMONS } from '../lib/summons';
 import { LocalTime } from './local-time';
-import { LinkTip, Said, unsaved, Why, Word } from './tip';
+import { ColHead, LinkTip, Said, unsaved, Why, Word } from './tip';
 import { settingTerm } from '../lib/terms';
 
 const blank = (n: number) => (Number.isNaN(n) ? '' : n);
@@ -83,7 +83,7 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
   return (<>
     {save}
     <div className="table-wrap"><table className="bulk">
-      <thead><tr><th>{alone ? 'Fighter' : 'Team'}</th><th>Short</th><th>Color</th><th>Division</th><th>{alone ? 'Character' : 'Fighters'} and <Word k="level">level{!alone && 's'}</Word></th>{!alone && <th><Word k="chemistry">Matches together</Word></th>}</tr></thead>
+      <thead><tr><th>{alone ? 'Fighter' : 'Team'}</th><th><ColHead tip="Short name, shown where space is tight.">Short</ColHead></th><th>Color</th><th>Division</th><th>{alone ? 'Character' : 'Fighters'} and <Word k="level">level{!alone && 's'}</Word></th>{!alone && <th><Word k="chemistry">Matches together</Word></th>}</tr></thead>
       <tbody>{ids.map(id => {
         const t = v.teams[id]!, edit = (c: Partial<typeof t>) => put('teams', id, { ...t, ...c }), who = team(id).name;
         return (
