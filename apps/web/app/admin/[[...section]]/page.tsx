@@ -37,6 +37,11 @@ export default async function Admin({ params, searchParams }: Props) {
     </AdminFrame>
   );
 
+  async function newSeason() {
+    const shapes = await getShapes();
+    return shapes?.sources[`season:${seasonId}`] ? <NewSeason seasons={seasons} presets={tools.presets} from={seasonId} shapes={shapes} /> : <p className="notice">The site is being updated. Reload this page in a few minutes to make a season.</p>;
+  }
+
   async function body() {
     if (section === '') {
       const teams = new Map(data.teams.map(t => [t.id, t.name]));
@@ -72,7 +77,7 @@ export default async function Admin({ params, searchParams }: Props) {
         <Section title="Name and calendar" /><SeasonForm key={seasonId} data={data} tools={tools} />
         <Section title="Divisions" /><DivisionsForm key={`d${seasonId}`} data={data} tools={tools} />
         <Section title="Presets" /><Presets seasonId={seasonId} presets={tools.presets} />
-        <Section title="New season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} shapes={await getShapes()} />
+        <Section title="New season" />{await newSeason()}
       </>);
     }
     if (section === 'test') {
@@ -87,7 +92,7 @@ export default async function Admin({ params, searchParams }: Props) {
         {tests.length > 0 && <p>{tests.map(s => <Link key={s.id} className="btn" href={`/admin/test?season=${s.id}`}>Open {s.name}</Link>)}</p>}
         <Section title="Automatic season" /><p>Up to 500 leagues play a whole season by themselves. Every owner drafts, votes, trades and sets lineups through the real site, and you get a report at the end.</p><NewRun seasons={seasons.filter(s => !s.test)} from={seasonId} canRun={await getCanRun()} />
         <Section title="Guided run-through" /><p>Several leagues play a whole season while a guide says what is happening and why. You can let it play by itself, stop it anywhere, and change votes, matches and what owners do.</p><NewGuided fromSeason={seasonId} />
-        <Section title="Empty test season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} shapes={await getShapes()} />
+        <Section title="Empty test season" />{await newSeason()}
       </>);
     }
     if (section === 'people') {

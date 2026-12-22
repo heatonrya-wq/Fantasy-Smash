@@ -98,7 +98,8 @@ export const getEditor = (season: string) => need<Editor>(`/admin/seasons/${id(s
 export const getChanges = (season: string) => need<LeagueChange[]>(`/admin/seasons/${id(season)}/changes`);
 
 export const getTools = (season: string) => need<Tools>(`/admin/seasons/${id(season)}/tools`);
-export const getShapes = () => need<SeasonShapes>('/admin/seasons/shapes');
+/** Null while the API is still on an older version, which happens for a few minutes after an update. The rest of the page must still show. */
+export const getShapes = async () => (await get('/admin/seasons/shapes').catch(() => null)) as SeasonShapes | null;
 export const getTest = (season: string) => need<TestView>(`/admin/seasons/${id(season)}/test`);
 export const getRun = async (season: string) => (await need<{ run: RunView | null }>(`/admin/seasons/${id(season)}/run`)).run;
 export const getCanRun = async () => (await need<{ canRun: boolean }>('/admin/test-runs')).canRun;
