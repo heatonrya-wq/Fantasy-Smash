@@ -28,7 +28,13 @@ test('five take equal turns two at a time, and four play together', { timeout: 3
     assert.equal(new Set(turns).size, 1, `every fighter plays as many games: ${turns}`);
     for (const set of new Set(regular.map(r => r.set))) assert.equal(new Set(regular.filter(r => r.set === set).map(r => r.fighter)).size, 10, 'all ten play in every match');
 
+    // A season made before the game could have four a side goes on as it was, until an admin changes it.
+    const before = await season('Before', 3), at = async (id: string) => (await edit('GET', `/seasons/${id}/tools`)).settings.find((s: any) => s.key === 'lineup.together')?.value;
+    assert.equal(await at(before), undefined, 'not offered yet');
     TOGETHER.set('melee', 4);
+    assert.equal(await at(before), false);
+    await edit('PATCH', `/seasons/${before}/settings`, { 'lineup.together': true });
+    assert.equal(await at(before), true);
     const together = await playOut(await season('Fours', 4));
     assert.ok(count(together, r => `${r.set} ${r.n} ${r.team}`).every(n => n === 4), 'the whole team plays every game');
     // Nobody has to wait for a turn, so a match ends when it is won.
@@ -36,6 +42,7 @@ test('five take equal turns two at a time, and four play together', { timeout: 3
     assert.ok(scores.some(s => s.total === 2) && scores.every(s => s.most === 2));
 
     const six = await season('Sixes', 6);
+    assert.equal(await at(six), true, 'new seasons start with it');
     await refuse('PATCH', `/seasons/${six}/rules`, { bestOfRegular: 1 }, 'match_too_short');
     const sixes = (await playOut(six)).filter(r => r.kind === 'regular');
     assert.ok(count(sixes, r => `${r.set} ${r.n} ${r.team}`).every(n => n === 4));
