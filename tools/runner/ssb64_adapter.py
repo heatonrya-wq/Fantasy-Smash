@@ -70,7 +70,7 @@ def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int
     if limit_frames:
         lines.append(f'limit_frames {limit_frames}')
     lines += [f'poke {address} {value}' for address, value in pokes]
-    memory, changes = n64_codes.item_codes(settings.get('item_owners'))
+    memory, changes = n64_codes.match_codes(settings)
     handicaps, rows = n64_codes.handicap_changes(settings['fighters'])
     lines += [f'memory {address} {word}' for address, word in memory.items()]
     lines += [f'change {address} {old[0]} {old[1]} {new[0]} {new[1]}' for address, old, new in changes + rows]
@@ -236,7 +236,7 @@ class Ssb64Adapter(GameAdapter):
                         if self.frame:
                             self.frame.over()
                         self._tell(self.trace.end(max(last, row['frame']), row.get('reason', 'stocks'), observedItems=row.get('observedItems', []),
-                                                  pickups=row.get('pickups', [])))
+                                                  pickups=row.get('pickups', []), summons=row.get('summons', [])))
                         return
         except Exception as error:  # noqa: BLE001 - reported by wait_for_end
             self.error = error if isinstance(error, GameFailed) else GameFailed(f'{type(error).__name__}: {error}')
@@ -293,11 +293,11 @@ class Ssb64Adapter(GameAdapter):
         for i, (asked, got) in enumerate(zip(handicaps, read.get('fighters', []))):
             if got.get('handicap', asked) != asked:
                 wrong.append(f"fighter {i + 1} handicap: asked {asked}, got {got['handicap']}")
-        changes = len(rows) + len(n64_codes.item_codes(settings.get('item_owners'))[1])
+        changes = len(rows) + len(n64_codes.match_codes(settings)[1])
         if read.get('changes', changes) != changes:
             wrong.append(f"changes to the game: asked {changes}, got {read['changes']}")
         end = trace.end_record(recording) or {}
-        wrong += trace.wrong_pickups(end, settings)
+        wrong += trace.wrong_pickups(end, settings) + trace.wrong_summons(end, settings)
         listed = set(requested['items'])
         for seen in end.get('observedItems', []):
             if seen['item'] in self.checked_items and seen['item'] not in listed:

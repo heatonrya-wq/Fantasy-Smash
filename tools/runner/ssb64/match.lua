@@ -56,8 +56,11 @@ local function in_ram(address) return address >= 0x80000000 and address < 0x8080
 -- gGCCommonLinks[4] is the US game's active item list. Record each kind once, containers included,
 -- independently of the switch mask we wrote at setup; the adapter decides which kinds count.
 local seen_items, observed = {}, {}
+-- Every Pokemon out of a Poke Ball (kinds 32 to 44), with the fighter whose ball it was: ITStruct.owner_gobj and .player.
+local out_now, summons = {}, {}
 local function observe_items(frame)
-  local obj = r32(0x80046700)
+  local obj, before = r32(0x80046700), out_now
+  out_now = {}
   for _ = 1, 32 do
     if not in_ram(obj) then return end
     local item = r32(obj + 0x84)
@@ -66,6 +69,13 @@ local function observe_items(frame)
       if kind >= 0 and kind < 256 and not seen_items[kind] then
         seen_items[kind] = true
         observed[#observed + 1] = string.format('{"frame":%d,"item":%d}', frame, kind)
+      end
+      if kind >= 32 and kind <= 44 then
+        out_now[item] = kind
+        if before[item] ~= kind then
+          local player = r8(item + 0x15)
+          summons[#summons + 1] = string.format('[%d,%s,"pokemon",%d]', frame, r32(item + 0x08) ~= 0 and player < 4 and tostring(player) or 'null', kind)
+        end
       end
     end
     obj = r32(obj + 4)
@@ -262,6 +272,6 @@ while frame < limit do
   end
   if forced and scene ~= VS_BATTLE and scene ~= VS_RESULTS and read then break end
 end
-write(string.format('{"kind":"end","frame":%d,"reason":"%s","status":%d,"scene":%d,"observedItems":[%s],"pickups":[%s]}', battle_frame, timed_out and 'time' or 'stocks', r8(BATTLE + 0x11), r8(SCENE), table.concat(observed, ','), table.concat(pickups, ',')))
+write(string.format('{"kind":"end","frame":%d,"reason":"%s","status":%d,"scene":%d,"observedItems":[%s],"pickups":[%s],"summons":[%s]}', battle_frame, timed_out and 'time' or 'stocks', r8(BATTLE + 0x11), r8(SCENE), table.concat(observed, ','), table.concat(pickups, ','), table.concat(summons, ',')))
 out:close()
 client.exit()
