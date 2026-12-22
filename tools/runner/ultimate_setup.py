@@ -321,7 +321,7 @@ def start(link, settings, alive, seconds, frame=None):
     return read_start(link, alive, order, teams)
 
 
-def read_start(link, alive, order, teams, seconds=30):
+def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30 to get past the versus screen
     """The first battle frame with every fighter loaded, in the settings' fighter order. order[i] is fighter i's entry.
     Teams are the card colors at the last look before the start: in battle, TeamModule gives each fighter its own
     number when Team Attack is on."""

@@ -20,10 +20,10 @@ from sm4sh_adapter import Sm4shAdapter, shared_stocks, to_sample, zone_of
 class Settings(unittest.TestCase):
     def test_a_watched_match_has_sound_and_a_hidden_one_does_not(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(sm4sh_adapter, 'CEMU', Path(folder)):
-            for watched, volume in ((True, '50'), (False, '0')):
+            for watched, device, volume in ((True, 'default', '50'), (False, None, '0')):
                 sm4sh_adapter.configure(watched, False)
                 audio = ElementTree.parse(Path(folder) / 'portable' / 'settings.xml').getroot().find('Audio')
-                self.assertEqual((audio.find('TVDevice').text, audio.find('TVVolume').text), ('default', volume))
+                self.assertEqual((audio.find('TVDevice').text, audio.find('TVVolume').text), (device, volume))
 
 
 class Catalog(unittest.TestCase):
