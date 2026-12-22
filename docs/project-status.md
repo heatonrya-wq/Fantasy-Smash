@@ -797,6 +797,15 @@ Smash Remix Season 1 kept its placeholder teams because a finished exhibition co
 - **Also uses the name:** page titles, the live scoreboard, the highlight reel, the installed app (`app/manifest.ts`) and phone alerts. Not covered: "Fantasy Smash" in How to Play, and the match PC's app, which keeps its own name.
 - Tests: `apps/api/test/look.e2e.test.ts`, `apps/web/test/look.test.tsx`, `mobile.test.tsx`.
 
+## Bigger teams: up to four at once, and equal turns, December 22, 2026
+
+- **Decision (Ryan, through the coordinator):** in Smash 4 Wii U and Ultimate, teams of up to four play all at once, and bigger teams take turns. In every other game, teams of three or more take turns. Playing time is even, and every size works in every game. Branch `big-teams`, no migration.
+- **How many at once:** `TOGETHER` in `apps/api/src/domain/teamSize.ts`, two for any game not listed. **It is still empty: add Smash 4 Wii U and Ultimate with 4 only after a battle of four against four has been played and checked there.** Until then they take turns two at a time. A match keeps the number it was locked with.
+- **A team of five or six, four at once:** one or two sit out each game, in order.
+- **Equal turns:** a team's order moves on by one fighter each match. Before this, a team of four or five always gave the same fighters the extra game in a best of three.
+- **When nobody has to take turns,** a match ends once it is won, as with teams of two.
+- Tests: `apps/api/test/big-teams.e2e.test.ts` plays seasons of fives (two at once), fours and sixes (four at once); `trio.test.ts`.
+
 ## Primetime and holiday specials, December 22, 2026
 
 - **Request (Ryan):** special primetime games, for example on holidays, built if they didn't exist. Before this, an admin could pick a week's headliner, title it and tick "Holiday special", which only changed the label and color of the card on Home and Schedule. No time slot, no holiday calendar, nothing on the match page, the live page or the stream.

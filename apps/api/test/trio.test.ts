@@ -86,6 +86,13 @@ test('teams of any size send everyone within a best of three, and take equal tur
     const turns = team.map(f => pairs(size * 30).flat().filter(x => x === f).length);
     assert.equal(new Set(turns).size, 1, `${size}: ${turns}`);
   }
+  // With up to four at once, a team of four or fewer all play, and a bigger one rests different fighters each game.
+  const four = { who: 'turns', playAll: true, atOnce: 4 };
+  for (let size = 1; size <= 4; size++) assert.equal(gameLineup([...'abcd'].slice(0, size), 2, four).length, size);
+  assert.deepEqual([1, 2, 3].map(g => gameLineup([...'abcdef'], g, four).join('')), ['cdef', 'abef', 'abcd']);
+  assert.deepEqual([1, 2, 5, 6].map(g => gameLineup([...'abcde'], g, four).join('')), ['bcde', 'acde', 'abcd', 'bcde']);
+  assert.deepEqual(gameLineup([...'abcde'], 2, { ...four, who: 'first' }), [...'abcd']);
+  assert.deepEqual([playsAllGames('regular', [...'abc'], [...'def'], four), playsAllGames('regular', [...'abcde'], [...'fghij'], four)], [false, true]);
   assert.deepEqual(gameLineup(['a', 'b', 'c', 'd'], 2, { who: 'first', playAll: true }), ['a', 'b']);
   assert.equal(playsAllGames('regular', ['a', 'b', 'c'], ['d', 'e', 'f'], { who: 'first', playAll: true }), false);
   assert.equal(playsAllGames('regular', ['a', 'b', 'c'], ['d', 'e', 'f'], { who: 'turns', playAll: false }), false);
