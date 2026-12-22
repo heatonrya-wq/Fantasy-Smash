@@ -158,7 +158,6 @@ export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
         <label>Matches a week for each team<select value={v.matchesPerWeek} onChange={x => e.set({ matchesPerWeek: Number(x.target.value) })}>{[2, 4, 6, 8, 10, 12].map(n => <option key={n}>{n}</option>)}</select></label>
         <div>{DAYS.map((d, i) => <label key={d} className="check"><input type="checkbox" checked={v.matchDays.includes(i)} onChange={x => e.set({ matchDays: x.target.checked ? [...v.matchDays, i].sort() : v.matchDays.filter(y => y !== i) })} /> {d}</label>)}</div>
         <b>Match times (ET)</b>
-        <b>Match times (ET)</b>
         {v.slotTimesEt.map((t, i) => <div key={i} className="slot"><SlotTime n={i + 1} value={t} onChange={time => e.set({ slotTimesEt: v.slotTimesEt.map((y, j) => (j === i ? time : y)) })} />
           {v.slotTimesEt.length > 1 && <button type="button" aria-label={`Remove ${t}`} onClick={() => e.set({ slotTimesEt: v.slotTimesEt.filter((_, j) => j !== i) })}>Remove</button>}</div>)}
         <button type="button" onClick={() => e.set({ slotTimesEt: [...v.slotTimesEt, ''] })}>Add a time</button>
