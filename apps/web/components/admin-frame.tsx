@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTransition, type ReactNode } from 'react';
+import { ADMIN_PAGES } from '../lib/admin-pages';
 
 export interface PickerGroup { label?: string; options: Array<{ href: string; name: string }> }
 
@@ -17,15 +18,6 @@ export function Picker({ label, value, groups, className = '' }: { label: string
     </label>
   );
 }
-
-/** Every admin page, by what it is about. The empty name is /admin itself. */
-export const ADMIN_PAGES = [
-  ['Teams', [['', 'Fighters'], ['teams', 'One team'], ['all-teams', 'All teams']]],
-  ['Matches', [['schedule', 'Schedule'], ['votes', 'Votes'], ['runner', 'Match PC']]],
-  ['Season', [['season', 'Setup and calendar'], ['rules', 'Rules'], ['leagues', 'Fantasy leagues'], ['test', 'Test mode']]],
-  ['Site', [['people', 'People and notices'], ['history', 'History']]],
-] as const;
-export const isAdminPage = (page: string) => ADMIN_PAGES.some(([, pages]) => pages.some(([p]) => p === page));
 
 interface FrameSeason { id: string; name: string; phase: string; test: boolean }
 

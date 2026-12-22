@@ -5,9 +5,10 @@ import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, Vo
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
 import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
-import { AdminFrame, isAdminPage, Picker } from '../../../components/admin-frame';
+import { AdminFrame, Picker } from '../../../components/admin-frame';
 import { Section } from '../../../components/ui';
 import { findUsers, getAdminLeagues, getAnnouncement, getChanges, getEditor, getGuide, getLeagueEditor, getSchedule, getSeasons, getSet, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
+import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
 import { signedIn } from '../../../lib/signed-in';
