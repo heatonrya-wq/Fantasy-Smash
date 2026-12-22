@@ -5,6 +5,7 @@
 import { BRAWL_SONGS } from './brawlCatalog.js';
 import { REMIX_SONGS } from './remixCatalog.js';
 import { SMASH4_3DS_SONGS } from './sm4sh3dsCatalog.js';
+import { SMASH4_SONGS } from './sm4shCatalog.js';
 import { ULTIMATE_SONGS } from './ultimateCatalog.js';
 
 export type Songs = Record<number, Array<[string, string]>>;
@@ -25,5 +26,5 @@ export const MELEE_SONGS: Songs = {
 };
 
 export const STAGE_SONGS: Record<string, Songs> = {
-  melee: MELEE_SONGS, 'smash-remix': REMIX_SONGS, brawl: BRAWL_SONGS, 'smash4-3ds': SMASH4_3DS_SONGS, ultimate: ULTIMATE_SONGS,
+  melee: MELEE_SONGS, 'smash-remix': REMIX_SONGS, brawl: BRAWL_SONGS, smash4: SMASH4_SONGS, 'smash4-3ds': SMASH4_3DS_SONGS, ultimate: ULTIMATE_SONGS,
 };
