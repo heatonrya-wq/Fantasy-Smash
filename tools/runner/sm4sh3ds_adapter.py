@@ -31,6 +31,7 @@ BOOT_SECONDS = 150
 START_SECONDS = 60
 LOAD_SECONDS = 60
 STARTS = 3  # setup goes through the game's menus, so a failed start closes the game and tries again
+PLAYING = 0x083B4934  # the music ID the game plays, 0x100 after the path of the sound bank it has open
 STALL_SECONDS = 60
 SAMPLE_SECONDS = 1 / 30
 KIND, DAMAGE, FALLS, STOCKS, TAKEN, RECEIVED = 0x14, 0xD0, 0xDC, 0xE0, 0xE4, 0x848
@@ -138,10 +139,9 @@ class Sm4sh3dsAdapter(GameAdapter):
                              sm4sh3ds_songs, settings['stage'], settings['song'], sm4sh_music.N3DS)
 
     def _song(self, stage):
-        """The stage's song whose sound bank the game has open. None unless it is exactly one of them."""
-        heap = setup_.scan(self.rpc, *setup_.HEAP).tobytes()
-        songs = {song for song, _, _ in sm4sh3ds_songs.SONGS[stage][1] if b'/snd_bgm_' + sm4sh3ds_songs.BANKS[song].encode() + b'.nus3bank' in heap}
-        return songs.pop() if len(songs) == 1 else None
+        """The stage's song the game is playing. None when it is not one of them."""
+        song = struct.unpack('<i', self.rpc.read(PLAYING, 4))[0]
+        return song if song in {s[0] for s in sm4sh3ds_songs.SONGS[stage][1]} else None
 
     def played_song(self, recording, settings):
         song = trace.read(recording)[0]['read'].get('song')

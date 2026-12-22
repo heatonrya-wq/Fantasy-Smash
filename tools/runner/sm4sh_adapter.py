@@ -49,7 +49,7 @@ STALL_SECONDS = 60
 FIGHT_FRAMES = 0x1042F53C  # frames since GO; it stops at the time limit
 VSYNC, FAST_HZ = 0x1583600, 240  # in Cemu.exe: the screen's rate when a pack sets one. The menus need 60
 SAMPLE_SECONDS = 1 / 30
-PLAYING = 0x10E1115C  # the name of the sound bank with the music the game plays, like snd_bgm_D01_MR_MainTheme
+PLAYING = 0x10E1115C  # the name of the sound bank with the music the game plays, like snd_bgm_D01_MR_MainTheme.nus3bank
 ENTRY_MARK, ENTRY_MARK_AT = 0x02D3D0F0, 0x14
 ENTRY_SIZE, ENTRY_STRIDE = 0x860, 0x15C0
 DAMAGE, FALLS, STOCKS, TAKEN, RECEIVED = 0xB0, 0xBC, 0xC0, 0xC4, 0x834
@@ -264,7 +264,7 @@ class Sm4shAdapter(GameAdapter):
 
     def _song(self, stage):
         """The stage's song the game is playing, from the name of the sound bank it loaded. None when it is not one of them."""
-        bank = self.memory.read(PLAYING, 0x40).split(b'\0')[0].decode('ascii', 'replace').removeprefix('snd_bgm_')
+        bank = self.memory.read(PLAYING, 0x40).split(b'\0')[0].decode('ascii', 'replace').removeprefix('snd_bgm_').removesuffix('.nus3bank')
         return next((song for song, _, _ in sm4sh_songs.SONGS[stage][1] if sm4sh_songs.BANKS[song] == bank), None)
 
     def _entries(self, stocks):

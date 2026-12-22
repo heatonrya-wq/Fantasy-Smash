@@ -4,7 +4,9 @@ import types
 import unittest
 
 import games
+import sm4sh3ds_adapter
 import sm4sh3ds_songs
+import sm4sh_adapter
 import sm4sh_music as music
 import sm4sh_songs
 from adapter import GameFailed
@@ -56,9 +58,24 @@ class Lists(unittest.TestCase):
             for places, own in module.SONGS.values():
                 self.assertEqual(len({s[0] for s in own}), len(own))
                 self.assertEqual(len({s[1] for s in own}), len(own))
-                self.assertEqual(len({module.BANKS[s[0]] for s in own}), len(own))
+                if module is sm4sh_songs:
+                    self.assertEqual(len({module.BANKS[s[0]] for s in own}), len(own))
                 for place in places:
                     self.assertLessEqual({s[0] for s in own}, {song for song, _ in module.ROWS[place]})
+
+
+class ReadBack(unittest.TestCase):
+    def test_wii_u_song_from_the_bank_it_loaded(self):
+        adapter = sm4sh_adapter.Sm4shAdapter('none')
+        for name, song in ((b'snd_bgm_W04_MR_BrinstarShinbu.nus3bank', 1808), (b'snd_bgm_CRS01_Menu.nus3bank', None)):
+            adapter.memory = types.SimpleNamespace(read=lambda address, size: name.ljust(size, b'\0'))
+            self.assertEqual(adapter._song(14), song)
+
+    def test_3ds_song_from_its_id(self):
+        adapter = sm4sh3ds_adapter.Sm4sh3dsAdapter('none')
+        for playing, song in ((1270, 1270), (1276, None)):  # the menu's music is not the stage's
+            adapter.rpc = types.SimpleNamespace(read=lambda address, size: struct.pack('<i', playing))
+            self.assertEqual(adapter._song(9), song)
 
 
 if __name__ == '__main__':
