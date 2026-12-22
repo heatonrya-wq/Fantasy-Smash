@@ -539,9 +539,17 @@ class Rehearsals(unittest.TestCase):
                 server.start_league({**form, 'stream': False, 'testSeason': 'real'})
             start.assert_not_called()
             server.start_league({**form, 'stream': False})
-            start.assert_called_once_with('tv', None, False, False, test_season='test')
-            server.start_league({**form, 'testYouTube': True})
-            start.assert_called_with('tv', None, True, False, test_season='test')
+            start.assert_called_once_with('tv', None, False, False, test_season='test', games_only=False)
+            server.start_league({**form, 'testYouTube': True, 'gamesOnly': True})
+            start.assert_called_with('tv', None, True, False, test_season='test', games_only=True)
+
+    def test_games_only_passes_every_countdown_by_itself(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(server.rehearsal, 'NEXT', server.Path(folder) / 'next'), \
+                mock.patch.object(server.service.Api, 'post', return_value={'ticket': 'private', 'kind': 'idle'}) as post:
+            api = league.Rehearsal({'api': 'https://api.example', 'token': 'pc'}, 'test', True)
+            for _ in range(2):
+                api.post('/runner/jobs/claim')
+                self.assertTrue(post.call_args.args[1]['skip'])
 
     def test_quick_match_capture_follows_game(self):
         for game, exe in [('ssb64', 'EmuHawk.exe'), ('melee', 'Slippi_Dolphin_worker2.exe'), ('brawl', 'Dolphin.exe'), ('smash4', 'Cemu.exe')]:

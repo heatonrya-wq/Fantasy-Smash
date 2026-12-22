@@ -157,6 +157,18 @@ export interface Tools {
   scoring: { weights: Record<string, number>; setWinBonus: number };
 }
 export interface TestView { now: string; phase: Phase; played: number; left: number; openVotes: number; guided: boolean; upcoming: Array<{ at: string; kind: string; text: string }> }
+/** A large automatic test season (apps/api/src/services/testRuns.ts). */
+export interface RunTiming { count: number; median: number; p95: number; slowest: number }
+export interface RunReport {
+  passed?: boolean; error?: string; seconds?: number; requests?: number; failed?: number; late?: { picks: number; votes: number }; leagues?: number; owners?: number; matches?: number; ballots?: number; trades?: number;
+  problems?: string[]; problemCount?: number; errors?: Array<{ what: string; times: number }>; routes?: Array<RunTiming & { route: string; refused: number; errors: number }>; work?: Array<RunTiming & { what: string }>;
+}
+export interface RunView {
+  name: string; now: string; phase: Phase; status: 'ready' | 'running' | 'waiting' | 'paused' | 'stopped' | 'failed' | 'complete' | 'cut_off'; stopping: 'pause' | 'stop' | null; canRun: boolean; pcReady: boolean; waitingFor: string | null;
+  plan: { leagues: number; moments: string[]; rush: boolean }; progress: { doing?: string; requests?: number; failed?: number; seconds?: number }; report: RunReport | null;
+  counts: { leagues: number; drafted: number; finished: number; played: number; left: number };
+  matches: Array<{ id: string; week: number; scheduled_at: string; status: string; home: string; away: string; real: boolean }>;
+}
 /** A guided test season (apps/api/src/services/guide.ts). */
 export interface GuideEntry { id: number; at: string; kind: string; text: string; why: string | null; href: string | null; forced: boolean }
 export interface GuideLeague {

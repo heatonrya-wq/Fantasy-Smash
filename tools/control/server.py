@@ -183,7 +183,7 @@ def start_league(form):
     elif screen == 'offscreen' and not record:
         raise Refused('Turn on the YouTube stream or the video, or choose a screen')
     if season is not None:
-        jobs.start_league(screen, None, sending, record, test_season=season)
+        jobs.start_league(screen, None, sending, record, test_season=season, games_only=form.get('gamesOnly') is True)
     else:
         jobs.start_league(screen, practice, sending, record)
 

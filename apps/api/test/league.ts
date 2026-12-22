@@ -9,10 +9,10 @@ import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
 
 export const MINUTE = 60_000;
 
-export async function league() {
+export async function league(launchRun?: (seasonId: string) => void) {
   const db = await freshDb();
   let now = new Date('2026-11-10T12:00:00Z');
-  const open = () => buildApp({ pool: db.pool, now: () => now, devAuth: true, adminToken: 'adm' });
+  const open = () => buildApp({ pool: db.pool, now: () => now, devAuth: true, adminToken: 'adm', launchRun });
   let app = open();
   const call = async (method: string, url: string, as: string | null, payload?: any, headers: Record<string, string> = {}): Promise<{ s: number; b: any }> => {
     const r = await app.inject({ method: method as any, url, headers: { ...(as ? { 'x-user-handle': as } : {}), ...headers }, payload });

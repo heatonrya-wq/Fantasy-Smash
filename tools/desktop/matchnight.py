@@ -201,7 +201,7 @@ class Panel:
         else:
             if self.season.current() < 0:
                 raise ValueError('Find and select a test season first.')
-            form.update(testSeason=self.seasons[self.season.current()]['id'],testYouTube=self.test_send.get())
+            form.update(testSeason=self.seasons[self.season.current()]['id'],testYouTube=self.test_send.get(),gamesOnly=self.games_only.get())
             if form['stream'] and not form['testYouTube']:
                 raise ValueError('Turn off streaming or explicitly allow the rehearsal on YouTube.')
             self.async_call(lambda:server.start_league(form),lambda _:self.notice.set('Rehearsal started'))
@@ -303,7 +303,9 @@ class Panel:
         button(r,'Find seasons',lambda:self.async_call(server.test_seasons,seasons))
         button(r,'Start',lambda:self.start('test'))
         button(r,'Next segment',lambda:server.next_segment({}))
-        self.test_send=toggle(row(),'Allow this rehearsal on YouTube')
+        r=row()
+        self.games_only=toggle(r,'Games only (skip countdowns and breaks)')
+        self.test_send=toggle(r,'Allow this rehearsal on YouTube')
         r=row()
         kept=stream.view()
         label(r,'YouTube link')

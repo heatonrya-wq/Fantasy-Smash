@@ -360,7 +360,7 @@ def main():
         if turn is None:
             raise GameFailed('Another run is still using the emulator')
         if status.get('testSeason'):
-            rehearsal = Rehearsal(link, status['testSeason'])
+            rehearsal = Rehearsal(link, status['testSeason'], status.get('gamesOnly') is True)
             link = {**link, 'web': {'site': link['web'], 'ticket': rehearsal.ticket}}
         screen = None
         if status['screen'] == OFF_SCREEN['id']:

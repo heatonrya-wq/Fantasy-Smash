@@ -104,7 +104,7 @@ async function nextGame(db: Db, setId: string) {
 }
 
 /** Plays the rest of a locked match at once, or one game of it. */
-async function playMatch(db: Db, setId: string, now: Date, oneGame = false) {
+export async function playMatch(db: Db, setId: string, now: Date, oneGame = false) {
   for (;;) {
     const g = await nextGame(db, setId);
     if ((await ingestGame(db, setId, g.result(g.stageId), now)).setComplete || oneGame) return;
@@ -285,6 +285,8 @@ export async function jump(pool: pg.Pool, seasonId: string, to: JumpTo, budget =
   try {
     if (await maybe(pool, 'select 1 from test_broadcasts where season_id=$1 and expires_at>now()', [seasonId]))
       throw new HttpError(409, 'rehearsal_active', 'Use the command center while a rehearsal is running');
+    if (await maybe(pool, "select 1 from test_runs where season_id=$1 and status in ('running','waiting','paused') and updated_at > now() - interval '30 seconds'", [seasonId]))
+      throw new HttpError(409, 'run_is_on');
     if (guided) await story(pool, seasonId);
     if (to === 'show') { const r = await jumpShow(pool, seasonId, budget); await story(pool, seasonId); return r; }
     if (to === 'wait') return await wait(pool, seasonId, seconds);
