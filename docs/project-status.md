@@ -791,7 +791,7 @@ Smash Remix Season 1 kept its placeholder teams because a finished exhibition co
 ## Bigger teams: up to four at once, and equal turns, December 22, 2026
 
 - **Decision (Ryan, through the coordinator):** in Smash 4 Wii U and Ultimate, teams of up to four play all at once, and bigger teams take turns. In every other game, teams of three or more take turns. Playing time is even, and every size works in every game. Branch `big-teams`, no migration.
-- **How many at once:** `TOGETHER` in `apps/api/src/domain/teamSize.ts`, two for any game not listed. **It is still empty: add Smash 4 Wii U and Ultimate with 4 only after a battle of four against four has been played and checked there.** Until then they take turns two at a time. A match keeps the number it was locked with.
+- **How many at once:** `TOGETHER` in `apps/api/src/domain/teamSize.ts`, two for any game not listed. **It is still empty: add Smash 4 Wii U and Ultimate with 4 only after a battle of four against four has been played and checked there.** Until then they take turns two at a time. A match keeps the number it was locked with. **Turning it on in a game doesn't change seasons that exist:** new seasons get the setting `lineup.together`, and an admin can switch it on in an older one under Game rules.
 - **A team of five or six, four at once:** one or two sit out each game, in order.
 - **Equal turns:** a team's order moves on by one fighter each match. Before this, a team of four or five always gave the same fighters the extra game in a best of three.
 - **When nobody has to take turns,** a match ends once it is won, as with teams of two.
