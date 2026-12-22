@@ -22,6 +22,7 @@ import { claim, completeGameFromLines, logEvent, registerRunner } from '../servi
 import { tick } from '../services/tick.js';
 import { mockGame } from '../sim/mockGame.js';
 import { rng } from '../domain/odds.js';
+import { themeTeams } from '../services/teamThemes.js';
 
 const { values } = parseArgs({ options: { start: { type: 'string' }, schedule: { type: 'string' }, until: { type: 'string' }, number: { type: 'string', default: '1' }, game: { type: 'string', default: 'melee' }, reset: { type: 'boolean', default: false } } });
 const number = Number(values.number), gameId = values.game!;
@@ -79,6 +80,8 @@ const season = await tx(pool, c => createSeason(c, { gameId, number, name: `${NA
 await tx(pool, c => setupSeason(c, season.id, schedule, gameId === 'ultimate' ? ULTIMATE_TEAMS : TEAMS, gameId === 'ultimate'
   ? { seed: 7, conferenceNames: ULTIMATE_CONFERENCES, divisionNames: ULTIMATE_DIVISIONS }
   : { seed: 7, conferenceNames: { A: 'Sky Conference', B: 'Ground Conference' }, divisionNames: { A1: 'Gale Division', A2: 'Ember Division', B1: 'Tide Division', B2: 'Stone Division' } }));
+await tx(pool, c => themeTeams(c, { id: null, now: new Date() }, season.id));
+await pool.query('delete from audit_log where season_id = $1', [season.id]); // setting it up isn't a change anyone made
 console.log(`season ${season.id} created`);
 if (number !== 1 || gameId !== 'melee') { // the demo league and mock runner belong to Melee's demo season only
   await pool.end();

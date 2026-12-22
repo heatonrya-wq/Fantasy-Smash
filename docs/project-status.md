@@ -693,3 +693,10 @@ The source command center now supports Smash 64 quick matches, balance runs and 
 - **Checked:** a full Melee test-season show was recorded on December 21 with the real game (best of 3, ended 2-0). Three clips played in one 32-second reel. Frames taken every tenth of a second across the change from clip 2 to clip 3 never showed the final score. The labels matched the clips checked at full size. A broken clip file was skipped in an earlier OBS test. That show had already passed its opening and pregame, so those two screens are not in its recording.
 - **Not checked yet:** stopping the reel early, and game speed measured while the clips are being saved.
 - **Smash 64 test season:** Admin, New season, can now make a private test season for the original Smash 64: 12 fighters in 6 pairs. A real season for it is still refused.
+
+## Teams that belong together, December 22, 2026
+
+- **Decision (Ryan):** every team in every league gets a name that fits its fighters, and the teams should make sense. Until now only Melee Season 2's pairs had been chosen. All other seasons were random, and every league shared the same placeholder names.
+- **Built:** the teams, names, short names and colors for all seven games are in `apps/api/src/seed/themes.ts`. New seasons start with them. `apps/api/src/services/teamThemes.ts` also gives them once to seasons that still have only placeholder names, when the staging API starts.
+- Fighters keep their levels, so team strength changes with the grouping. A season with a locked or played match keeps its fighters and only gets names (Melee Season 1). Names an admin chose are left alone. Each fighter move and name change is in Admin, History, where it can be undone.
+- Test: `apps/api/test/team-themes.e2e.test.ts` (every game's list uses every fighter once, names are unique, levels and home stages are kept).

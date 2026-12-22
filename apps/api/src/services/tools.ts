@@ -16,6 +16,7 @@ import { rulesetFor, teamChemistry } from './matches.js';
 import { setScoring } from './results.js';
 import { createSeason, currentWeek, DEFAULT_CONFIG, insertWeeks, setupSeason, type SeasonConfig } from './season.js';
 import { allSettings, checkSettings, SETTINGS, sizesFor, withSettings } from './settings.js';
+import { themeTeams } from './teamThemes.js';
 
 const text = (v: unknown, max: number, code: string) => {
   const s = typeof v === 'string' ? v.trim() : '';
@@ -475,8 +476,9 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   await setupSeason(db, season.id, { divisions, sets: scheduleFor(teams, calendar) }, layout.map(t => ({ name: t.name, shortName: t.shortName, color: t.color ?? '#6479a3' })), { seed: randomInt(2 ** 31), conferenceNames, divisionNames });
   if (source && input.keepTeams !== false) {
     await applyTeams(db, by, season.id, source.teams);
-    await db.query('delete from audit_log where season_id = $1', [season.id]); // setting it up isn't a change anyone made
   }
+  await themeTeams(db, by, season.id);
+  await db.query('delete from audit_log where season_id = $1', [season.id]); // setting it up isn't a change anyone made
   if (test) await db.query('update seasons set test_now = $2 where id = $1', [season.id, by.now]);
   else await db.query(`update seasons set phase = 'setup' where id = $1`, [season.id]);
   await record(db, by, season.id, 'season.create', 'seasons', season.id, {}, { name });
