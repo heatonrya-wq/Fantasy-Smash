@@ -1,0 +1,170 @@
+# Pokémon and Assist Trophies for teams: plan for every game
+
+December 22, 2026. Asked for by Ryan. **Nothing here is built or approved yet.** Each step waits for Ryan's go-ahead.
+
+Each team is dealt its own Pokémon and Assist Trophies. When a fighter opens a Poké Ball or Assist Trophy, one of its own team's comes out.
+
+## The rules
+
+Ryan decided:
+
+- They are assigned at random, not drafted. An admin can change them.
+
+Proposed, and used below unless Ryan says otherwise:
+
+1. **Balls and trophies belong to nobody.** Every match has them, like Smash Balls, at the match's item frequency. Anyone can pick one up. They leave the pool of items that teams own.
+2. **What comes out belongs to the team of the fighter who opened it.** If a ball is reflected or caught, the game's own idea of its owner decides.
+3. **No two teams in a season have the same one.** The leftovers wait on waivers.
+4. **Each of a team's picks is equally likely,** rare ones included. With two, the same one can come out twice in a row.
+5. **They change hands like items:** weekly swap votes, waivers and admin moves, always Pokémon for Pokémon or Assist Trophy for Assist Trophy.
+6. **A Pokémon can hurt whoever the game lets it hurt.** We change who comes out, not how it behaves. Whether partners are hit with Team Attack on is measured in each game and written in the guide.
+7. **Master Balls (both Smash 4s and Ultimate) are switched off** in seasons with this feature. They hold only certain Pokémon, so most teams would have nothing to put in one.
+
+## How many each team gets
+
+Every game keeps enough items for two per team after Poké Balls, Assist Trophies and Master Balls leave the item pool.
+
+| Game | Teams | Pokémon in the game | Each team | Left over | Assist Trophies in the game | Each team | Left over |
+|---|---|---|---|---|---|---|---|
+| Melee | 13 | 29 | 2 | 3 | none | – | – |
+| Smash 64 (tests only) | 6 | 13 | 2 | 1 | none | – | – |
+| Smash Remix | 13 | 13 | 1 | 0 | none | – | – |
+| Brawl | 13 | 30 | 2 | 4 | 27 | 2 | 1 |
+| Smash 4 (Wii U) | 13 | 40 | 2 | 14 | 39 | 2 | 13 |
+| Smash 4 (3DS) | 13 | 40 | 2 | 14 | 39 | 2 | 13 |
+| Ultimate | 32 | 55 | 1 | 23 | 59 | 1 | 27 |
+
+- **Remix has no spares.** Leaving out even one Pokémon would leave a team without. One team also gets Goldeen, which does nothing.
+- **Ultimate can't give two each:** that needs 64.
+- Counts for Melee, Smash 64, Remix and Brawl come from the decompilations, headers or Remix's source. Brawl's Pokémon and Assist Trophy counts also match the switches our runner sets. Smash 4's and Ultimate's come from SmashWiki, read through a summary, and are **checked against the game** when its catalog is made. SmashWiki also lists version differences for some Smash 4 unlocks.
+- Project M is on its own branch with 13 teams. It is built on Brawl, so it should follow Brawl's row and method, but nothing was checked for it.
+
+## What the code shows for each game
+
+"Known" was read in source or in our own runner. "To find out" is a guess until the game's trial.
+
+### Melee: the simplest
+
+- **Known:** `it_8027AB64` (doldecomp/melee, `it_279C.c`) picks the Pokémon at the moment the ball opens, and the ball's owner is at hand there. The game already has a rule setting that forces one Pokémon or a list of them. Mew and Celebi are a separate 1 in 251 roll, once a match, if unlocked.
+- **Known trap:** with four fighters in the battle the game turns Ditto into Goldeen. Ditto isn't one of the 29.
+- **Method:** a Gecko code at the choice, beside the team-items code in `match_codes.py`. It reads the owner's team and returns one of that team's.
+- **To find out:** whether every Pokémon's model is in memory in a normal battle, and whether replays still play back in step.
+
+### Smash 64 and Remix: also simple
+
+- **Known:** both places where a ball opens (`itmball.c`) check `dITManagerForceMonsterKind` first. 0 means random; any other number forces that Pokémon. The new Pokémon then takes the ball's team and player. Mew normally needs an unlock and a 1 in 151 roll; forcing skips both.
+- **Known:** Remix replaces only the random choice (`Item.asm`), so forcing should work there too. Its source has slots for more Pokémon, but none are switched on.
+- **Method:** a hook at each of the two places in `n64_codes.py` that sets the number from the ball's team just before it is read.
+- **To find out:** that our Remix version matches the source read, and that there is room left in the code area we use.
+
+### Brawl: both kinds, with a loading problem
+
+- **Known:** `gmItSwitch` has a switch for every Pokémon and Assist Trophy. Our runner turns them all on (`item_switch` in `brawl_adapter.py`). Switching on only the two teams' picks is a small change, and is the fallback below.
+- **Known:** the item manager (`itManager` in BrawlHeaders) loads them **ahead of time**: a list of up to 12 Pokémon with a "next" position, and just **one** next Assist Trophy. So the next Assist Trophy is chosen before anyone picks the trophy up.
+- **Method, Pokémon:** switch on the four picks so the list holds only those, then choose the "next" one by the opener's team.
+- **Method, Assist Trophies:** when a fighter picks up the trophy, load one of its team's with the game's own `preloadAssist` (`sora_melee` 0x2A4FF8). If loading is slower than raising the trophy, hold the summon until it is ready.
+- **To find out:** whether all four Pokémon stay loaded at once, how long an Assist Trophy takes to load, and whether the league save has the six that need unlocking.
+
+### Smash 4 (3DS): should be workable
+
+- **Known:** no decompilation, but the game's own `static.crs` names its functions, and `sm4sh3ds_codes.py` already adds routines to it.
+- **Method:** find the Poké Ball's and Assist Trophy's opening functions by name and hook the choice.
+- **To find out:** everything about loading. The 3DS has little memory, so expect it to choose ahead as Brawl does. Also whether the code area has room.
+
+### Smash 4 (Wii U): the hardest
+
+- **Known:** no decompilation and no names. Places are found by reading the executable, with the 3DS and Ultimate versions as guides. In battle, item kinds 155–225 are Assist Trophies and their parts, and 226–276 are Pokémon and theirs (`sm4sh_codes.py`).
+- **Method:** a graphic pack patch where the ball or trophy creates its character, replacing the kind by the opener's team.
+- **To find out:** the places themselves, and loading. Do it after 3DS, which gives the names to look for.
+
+### Ultimate: most tools, most characters
+
+- **Known:** public names exist for every Pokémon and Assist Trophy (`ITEM_KIND_…` in skyline-smash), and our plugin already hooks picking up, using and touching items.
+- **Known limits (SmashWiki):** two Assist Trophies at once, some can't appear together, and some Pokémon and Assist Trophies can't appear on some stages. The page doesn't list them all.
+- **Method:** hook the choice in `parity.rs`, sending the picks with a new line like `owner`.
+- **To find out:** where the choice is made, whether it is loaded ahead, and which stages block which characters. **With one pick each, a blocked character leaves a team with nothing,** so this needs the rule in decision 3 below.
+
+## If a game won't do it
+
+In order:
+
+1. **Full rule:** what comes out belongs to the opener's team.
+2. **Shared:** only the two teams' picks can come out, but either team may get any of them. In Brawl this needs only the switches we already set.
+3. **Off:** the game keeps Poké Balls and Assist Trophies as ordinary team items, as now.
+
+A game stays on 3 until its trial passes. Going live with 2 is Ryan's choice, and the guide must say so.
+
+## Site, admin and API
+
+**Database.** Add `kind` to `items`: `item`, `pokemon` or `assist`. Ownership, swap votes, waivers, history and admin moves then work through `item_ownerships` as they are. Every place that lists or deals items has to ask for the right kind; that is the main risk here.
+
+**Season setup.** Deal each kind separately, and add Poké Balls and Assist Trophies to the season's `alwaysItems`. The runner job gets a `summons` list: kind, the game's number, and home or away. Settings lock with the match as items do.
+
+**Admin:**
+
+- switches for Pokémon and for Assist Trophies, for the season
+- how many each team gets, up to what the game has
+- leave some out before the deal
+- deal again, before the season's first match locks
+- move one to another team or to waivers, or swap two; matches already locked keep what they had
+- set one match's by hand, as with items
+
+Seasons already running keep today's rules. The switches apply to new seasons, or to one that hasn't locked a match.
+
+**What fans see:** the team's page, the match page, swap votes, the show's pregame and a pop-up such as "Snorlax for" and the team's name. The How to Play guide (`apps/web/components/guide.tsx`) changes in the same step.
+
+**Results.** The trace records every opening: frame, fighter, team and what came out. A mismatch with the locked picks fails the settings check, as a wrong item owner does. A knockout by a Pokémon or Assist Trophy counts as an item knockout for the fighter who opened it; each game's trial checks that.
+
+## Steps
+
+The simplest game goes first to prove the rule from the database to the screen. Brawl is second because it is the first with Assist Trophies and with loading ahead.
+
+| # | Step | Includes | Done when |
+|---|---|---|---|
+| S.1 | Melee trial | The code, the opening in the trace, a test script | The test below passes, and a replay plays back in step |
+| S.2 | Brawl trial | Pokémon by team, then Assist Trophies by team | The test passes for both kinds, or we know which fallback applies |
+| S.3 | Site, admin and API | Everything in the section above, for Melee and Brawl | A test season deals, swaps, claims, re-deals and locks correctly; both games play one full match from the site; the old item tests still pass |
+| S.4 | Smash 64 and Remix | One hook for both games | The test passes in each |
+| S.5 | Smash 4 (3DS) | Catalog, both kinds | The test passes |
+| S.6 | Smash 4 (Wii U) | Catalog, both kinds | The test passes |
+| S.7 | Ultimate | Catalog, both kinds, stage and pairing limits | The test passes, and each blocked character is listed with its stages |
+| S.8 | Final look | One windowed battle at normal speed in each game, the guide, `game-parity.md` | Ryan has seen each game, and every cell has evidence |
+
+S.4, S.5 and S.7 don't depend on each other. They can go in parallel, one branch each, with test battles in turn.
+
+### The test for each game
+
+Hidden, at full speed, with only Poké Balls (and Assist Trophies) on at the highest frequency, and different picks for each team:
+
+1. At least 20 openings of each kind, with at least 5 by each team. **Every one is from the opener's team.**
+2. The same battle without our code shows others coming out, which proves the code makes the difference.
+3. Every Pokémon and Assist Trophy in the game's catalog comes out at least once across the test battles, without a freeze. The script forces them, so this isn't left to luck.
+4. A knockout by one is credited to its opener.
+5. Whether it hits its opener's partner with Team Attack on is written down.
+6. The battle ends normally and the settings check finds nothing wrong.
+
+## Risks
+
+- **Freezes from a character that isn't loaded.** Most likely in Brawl, both Smash 4s and Ultimate. Test 3 is there for this.
+- **Uneven luck.** A legendary against Goldeen is a real gap, and equal odds make rare ones common. Admins can leave some out, and fans can swap.
+- **Whole-screen characters.** Nintendog covers the screen, Nightmare darkens it, Devil moves the stage's edges and Palkia flips the view. They could spoil the stream or our camera-based graphics.
+- **More items at once.** Two more kinds in every match may leave fewer of the teams' own items.
+- **CPUs may not use trophies well.** Each trial counts how often they do.
+
+## Decisions for Ryan
+
+The plan uses the first answer in each unless told otherwise.
+
+1. **Odds:** equal for each pick, or the game's own weights, so legendaries stay rare?
+2. **Whole-screen characters:** leave them in, or out from the start?
+3. **A pick that can't appear on a stage (Ultimate):** a random unowned one comes out instead, or nothing does?
+4. **Smash 64,** which is for tests only: include it, since Remix's hook covers it, or skip it?
+
+## Sources
+
+- [doldecomp/melee](https://github.com/doldecomp/melee): `src/melee/it/it_279C.c`, `forward.h`
+- [ssb-decomp-re](https://github.com/VetriTheRetri/ssb-decomp-re): `src/it/itcommon/itmball.c`, `itmain.c`, `itmanager.c`
+- [smashremix](https://github.com/JSsixtyfour/smashremix): `src/Item.asm`
+- [BrawlHeaders](https://github.com/Sammi-Husky/BrawlHeaders): `it_manager.h`, `it_create.h`, `gm_global_mode_melee.h`; [doldecomp/brawl](https://github.com/doldecomp/brawl): `sora_melee` symbols
+- [skyline-smash](https://github.com/ultimate-research/skyline-smash): `src/lua_const.rs`
+- SmashWiki: [Poké Ball](https://www.ssbwiki.com/Poke_Ball), [Assist Trophy](https://www.ssbwiki.com/Assist_Trophy), [Master Ball](https://www.ssbwiki.com/Master_Ball)

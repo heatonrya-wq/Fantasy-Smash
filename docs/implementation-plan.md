@@ -45,6 +45,8 @@ Ryan: "Every feature in one game must be in all." Test shows and all other match
 | P.9 | Every stage starts, and a 3DS league match | The untested Smash 4 and 3DS stages; a full 3DS match through the league runner | Each stage starts a tracked battle, and the 3DS match is recorded on the site |
 | P.10 | Balance runs in the other six games | Strengths and home advantage measured over many games. Not started until Ryan asks, as nightly runs are off | Reports like Melee's for each game |
 
+**Proposed, not approved (December 22, 2026):** Pokémon and Assist Trophies dealt to teams in every game, steps S.1 to S.8 in [pokemon-assists-plan.md](pokemon-assists-plan.md).
+
 ## Tier map
 
 **UI and hosting update (Dec 19, 2026):** the public Week 5 prototype includes an 11-section How to Play guide with the revised item rules. The site is a browser-local demo. Ryan authorized Tier 0, and docs/project-status.md records the runner proof and foundation validation to date.
