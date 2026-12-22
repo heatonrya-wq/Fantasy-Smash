@@ -91,7 +91,7 @@ def wait_for_match():
 def run(command, who, minutes, lock, job):
     handle, started = win32event.CreateMutex(None, False, lock), time.monotonic()
     if win32event.WaitForSingleObject(handle, 0) not in TOOK:
-        print(f'turn: waiting for {holder()}', flush=True)
+        print(f'turn: waiting for {holder()}\nturn: meanwhile, work on something that needs no run', flush=True)
         while win32event.WaitForSingleObject(handle, win32event.INFINITE) not in TOOK:  # one long wait keeps its place in line
             pass
     try:
