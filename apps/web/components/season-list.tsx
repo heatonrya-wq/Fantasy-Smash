@@ -47,6 +47,8 @@ function DeleteStep({ s, twin, busy, error, onDelete }: { s: SeasonRow; twin: bo
 export function SeasonList({ seasons, shown, open: first }: { seasons: SeasonRow[]; shown: string | null; open: string | null }) {
   const [open, setOpen] = useState(first), [said, setSaid] = useState<{ id: string; error?: string; gone?: string }>(), [busy, start] = useTransition();
   useEffect(() => { if (first) document.getElementById(`delete-${first}`)?.scrollIntoView({ block: 'center' }); }, [first]);
+  const news = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (said?.gone) news.current?.scrollIntoView({ block: 'center' }); }, [said]); // it is above the list, which can be long
   const remove = (s: SeasonRow, name: string) => start(async () => {
     setSaid(undefined);
     const r = await deleteSeason(s.id, name).catch(() => ({ ok: false, error: 'The site didn’t answer. Reload the page to see whether it was deleted.' }));
@@ -56,7 +58,7 @@ export function SeasonList({ seasons, shown, open: first }: { seasons: SeasonRow
   const lost = said?.error && !seasons.some(s => s.id === said.id); // someone else deleted it meanwhile
   return (<>
     <p>Click a season to delete it. This doesn’t change which season you’re working on.</p>
-    <div role="status">{(said?.gone || lost) && <p className="notice">{said!.gone ?? 'That season is already gone.'}</p>}</div>
+    <div role="status" ref={news}>{(said?.gone || lost) && <p className="notice">{said!.gone ?? 'That season is already gone.'}</p>}</div>
     {seasons.length ? <ul className="season-list">{seasons.map(s => (
       <li key={s.id}>
         <button type="button" className="season-row" aria-expanded={open === s.id} aria-controls={open === s.id ? `delete-${s.id}` : undefined} disabled={busy} onClick={() => { setOpen(open === s.id ? null : s.id); setSaid(undefined); }}>
