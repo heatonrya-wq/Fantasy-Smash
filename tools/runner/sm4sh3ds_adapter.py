@@ -23,7 +23,7 @@ import sm4sh3ds_setup as setup_
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
 from games import sha256
-from sm4sh_adapter import to_sample
+from sm4sh_adapter import shared_stocks, to_sample
 from ultimate_setup import knockback_taken
 
 FPS = 60
@@ -91,10 +91,12 @@ class Sm4sh3dsAdapter(GameAdapter):
                 read = self._start(settings)
                 break
             except Exception as error:
-                closed = not self._alive()  # someone closed the window: leave it closed
+                closed = self.process.poll() == 0  # someone closed the window: leave it closed. A crash ends with another code
                 self.close()
+                if isinstance(error, TimeoutError):
+                    error = GameFailed(str(error))
                 if closed or attempt == STARTS - 1 or not isinstance(error, GameFailed):
-                    raise
+                    raise error
                 print(f'Starting Smash 4 for 3DS again: {error}', flush=True)
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'zone', 'spike'))
         self.thread = threading.Thread(target=self._follow, daemon=True)
@@ -218,7 +220,7 @@ class Sm4sh3dsAdapter(GameAdapter):
         lists = {name: (at, slots) for name, at, slots in (('took', codes.TOOK, codes.TOOK_SLOTS), ('launch', codes.LAUNCH, codes.LAUNCH_SLOTS),
                                                            ('gone', codes.GONE, codes.GONE_SLOTS))}
         seen, pickups, launched, gone = dict.fromkeys(lists, 0), [], [None] * PLAYERS, [None] * PLAYERS
-        depth = [0] * PLAYERS
+        depth, heard = [0] * PLAYERS, time.monotonic()
         try:
             while True:
                 if not self._alive():
@@ -231,8 +233,11 @@ class Sm4sh3dsAdapter(GameAdapter):
                         fresh[name], seen[name] = codes.entries(self.rpc, at, slots, seen[name])
                     left = self.setup.time_left() if minutes else None
                 except (TimeoutError, OSError):
+                    if time.monotonic() - heard > STALL_SECONDS:
+                        raise GameFailed('Smash 4 for 3DS stopped responding')
                     time.sleep(0.2)
                     continue
+                heard = time.monotonic()
                 frame = (now - self.first_frame) % 2 ** 32
                 for at, who, kind, _ in fresh['took']:
                     if who in ids and kind in catalog.OBJECT_KINDS:
@@ -248,7 +253,11 @@ class Sm4sh3dsAdapter(GameAdapter):
                         depth[player] = min(depth[player], self.depth(player))
                 if rows != before:
                     last, quiet = frame, time.monotonic()
-                    self._tell(self.trace.sample(frame, self._details(to_sample(rows, before), now, launched, gone, depth)))
+                    between, gave = shared_stocks(rows, before, teams)
+                    if gave:
+                        self._tell(self.trace.sample(frame, self._details(to_sample(between, before), now, launched, gone, depth)))
+                        before = between
+                    self._tell(self.trace.sample(frame, self._details(to_sample(rows, before, None, gave), now, launched, gone, depth)))
                     before = rows
                 elif time.monotonic() - quiet > STALL_SECONDS * 10:
                     raise GameFailed('Smash 4 for 3DS stopped changing')

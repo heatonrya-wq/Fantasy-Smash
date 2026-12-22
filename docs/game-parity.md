@@ -46,6 +46,12 @@ Battles with every item switched on and owned, at very high frequency:
 - **Smash 64:** 8 minutes, 60 pickups, all by the owners, 12 of 16 kinds (Bob-omb was seen in an earlier battle). Heart Container, Ray Gun and Green Shell did not come up; on that stage (6) the game gives them 4, 7 and 5 of 172, so they are rare, not missing.
 - **Remix:** 6 minutes, 45 pickups, all by the owners, 16 of 29 kinds. Super and Poison Mushrooms appeared but are not noted as pickups: they work on touch, through the same check as the Starman (`ftMainSearchHitItem`), which the team rule covers.
 
+- **Brawl:** 8 minutes, 71 pickups, all by the owners, 22 of 48 kinds. Items that are eaten or work on touch are mostly missing from the pickup list, so the check can't fully cover them. Food's healing only went to its owners in an earlier battle; the other touch items are unproven.
+
+3DS freezes (December 22, 2026): Azahar "did not answer" while the stage test loaded save states. Azahar's log shows one load taking 7 seconds, longer than the 3.5 our calls wait, after which it carried on; another time the program closed at a load, cause unknown. Matches never use save states. Four full battles in a row, launched as league matches are, on Boxing Ring, Prism Tower, Gaur Plain and Arena Ferox all finished with nothing wrong. A slow or crashed start is now tried again, and a silent Azahar ends the battle after a minute instead of never. Stocks taken from a teammate no longer count as falls on 3DS.
+
+Skipped at Ryan's word, so still unproven: a Brawl spike KO, the shared-stock fix on Smash 4 and 3DS in a live battle, Melee's and Smash 4's new sound levels, and Ultimate's rule that CPUs leave the other team's items alone.
+
 How each game does it:
 
 - **Smash 64 and Remix:** `tools/runner/n64_codes.py` and `ssb64/match.lua`.
