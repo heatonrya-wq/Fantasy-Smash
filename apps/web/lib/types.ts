@@ -124,7 +124,7 @@ export type Live = { state: 'none'; video: LiveVideo | null } & LiveTest | LiveT
   video: LiveVideo | null;
   /** A runner is playing it or about to start it. */
   onNow: boolean; state: 'next' | 'between' | 'playing' | 'final'; winner: 'home' | 'away' | null; home: LiveTeam; away: LiveTeam; stats: LiveStats | null;
-  set: { id: string; gameId: string; kind: ScheduledSet['kind']; week: number | null; round: number | null; bestOf: number; scheduledAt: string };
+  set: { id: string; gameId: string; kind: ScheduledSet['kind']; week: number | null; round: number | null; bestOf: number; playsAll?: boolean; scheduledAt: string };
   game: { number: number; stage: string | null; startedAt: string | null }; games: Array<{ number: number; stage: string; winner: 'home' | 'away' }>;
 };
 

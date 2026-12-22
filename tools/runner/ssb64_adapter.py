@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 import match_trace as trace
+import n64_codes
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
 from games import REMIX, ROOT, SSB64, sha256
@@ -22,7 +23,9 @@ BIZHAWK = ROOT / '.runner-local' / 'bizhawk' / 'app'
 SCRIPT = Path(__file__).with_name('ssb64') / 'match.lua'
 BIZHAWK_VERSION = '2.11.1'
 BIZHAWK_SHA256 = 'f8cdb93551a544f680bf3876d9d8d72643859e7a44a23b04e1a25b92e48f80cd'
-RULE_STOCK = 2
+RULE_STOCK, RULE_TIME = 2, 1  # both together is a stock match with a clock
+NO_CLOCK = 100  # minutes
+ZONES = {0: 'bottom', 1: 'side', 2: 'star', 3: 'screen'}  # the game's knocked-out states
 FREQUENCY = {'off': 0, 'very_low': 1, 'low': 2, 'medium': 3, 'high': 4, 'very_high': 5}
 FPS = 60
 WATCHED_SIZE = (1440, 1080)  # what the N64 core draws at when Ryan watches; 4:3 like the game
@@ -51,21 +54,30 @@ START_SECONDS = 120
 STALL_SECONDS = 60  # no word from the game while a battle is on
 
 
-def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int):
+def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int, costumes=()):
     """The request match.lua reads. pokes are (address, value) game settings written at setup. item_bit gives an item
-    kind's bit in the item switch word, or None for an item switched on elsewhere (a poke)."""
+    kind's bit in the item switch word, or None for an item switched on elsewhere (a poke). costumes: each fighter's."""
     items = 0
     for item in settings.get('items') or []:
         bit = item_bit(int(item))
         if bit is not None:
             items |= 1 << bit
-    lines = [f"stage {settings['stage']}", f"stocks {settings['stocks']}", f'rules {RULE_STOCK}', f"minutes {settings.get('minutes', 100)}",
+    minutes = settings.get('minutes', NO_CLOCK)
+    lines = [f"stage {settings['stage']}", f"stocks {settings['stocks']}", f'rules {RULE_STOCK + (RULE_TIME if minutes < NO_CLOCK else 0)}', f'minutes {minutes}',
              f"team_attack {int(settings.get('team_attack', True))}", f'items {items}', f"seed {settings.get('seed') or secrets.randbits(32) or 1}",  # without its own seed, the same settings replay the same match
              f"rate {FREQUENCY[settings.get('item_frequency', 'off')] if settings.get('items') else 0}", f'fast {int(fast)}']
     if limit_frames:
         lines.append(f'limit_frames {limit_frames}')
     lines += [f'poke {address} {value}' for address, value in pokes]
-    lines += [f"fighter {f['character']} {f['level']} {f['team']}" for f in settings['fighters']]
+    memory, changes = n64_codes.item_codes(settings.get('item_owners'))
+    handicaps, rows = n64_codes.handicap_changes(settings['fighters'])
+    lines += [f'memory {address} {word}' for address, word in memory.items()]
+    lines += [f'change {address} {old[0]} {old[1]} {new[0]} {new[1]}' for address, old, new in changes + rows]
+    seen = []
+    for i, f in enumerate(settings['fighters']):
+        twins = seen.count((f['character'], f['team']))  # the same fighter twice on a team: the game darkens the second
+        seen.append((f['character'], f['team']))
+        lines.append(f"fighter {f['character']} {f['level']} {f['team']} {handicaps[i]} {costumes[i] if i < len(costumes) else 0} {twins}")
     return '\n'.join(lines + [f'out {out}']) + '\n'
 
 
@@ -89,7 +101,11 @@ def to_sample(row, before):
                 for attacker, other in enumerate(row['p']):
                     if other[2 + victim] > before['p'][attacker][2 + victim]:
                         ko_by = attacker
-        fighters.append({'stocks': stock + 1, 'percent': max(0, percent), 'hitBy': hit_by, **({'koBy': ko_by} if ko_by is not None else {}),
+        item, down, state, side = now[11:15] if len(now) > 11 else (0, 0, -1, 0)
+        fighters.append({'stocks': stock + 1, 'percent': max(0, percent), 'hitBy': hit_by,
+                         **({'item': bool(item), 'down': bool(down)} if hit_by is not None and len(now) > 11 else {}),
+                         **({'zone': ZONES[state]} if state in ZONES and stock < max(before['p'][victim][0] if before else stock, -1) else {}),
+                         **({'edge': 'left' if side < 0 else 'right'} if side and state == 1 else {}), **({'koBy': ko_by} if ko_by is not None else {}),
                          **({'gaveStock': True} if gave else {})})
     return fighters
 
@@ -97,6 +113,7 @@ def to_sample(row, before):
 class Ssb64Adapter(GameAdapter):
     game_id = 'ssb64'
     game = SSB64
+    costume_table = 0xA7030  # dFTParamCostumeIDs in the ROM, 8 bytes a fighter: four free-for-all colors, then red, blue and green
     checked_items = range(0, 20)  # item kinds that may only appear when listed: containers 0 to 3, then the switchable items
 
     def pokes(self, settings):
@@ -111,6 +128,13 @@ class Ssb64Adapter(GameAdapter):
     @staticmethod
     def bit_kind(bit):
         return bit
+
+    def costumes(self, fighters):
+        """Each fighter's costume in their team's color, from the game's own table."""
+        with self.image.open('rb') as rom:
+            rom.seek(self.costume_table)
+            table = rom.read(8 * (max((f['character'] for f in fighters), default=0) + 1))
+        return [table[8 * f['character'] + 4 + f['team']] for f in fighters]
 
     def expected_mask_items(self, requested):
         """The item switch bits the game should report for a request. What actually spawns is checked separately."""
@@ -146,7 +170,8 @@ class Ssb64Adapter(GameAdapter):
         folder.mkdir(parents=True, exist_ok=True)
         raw, request = folder / 'ssb64.raw.jsonl', folder / 'ssb64.request.txt'
         raw.unlink(missing_ok=True)
-        request.write_text(request_lines(settings, raw, self.fast, pokes=self.pokes(settings), item_bit=self.item_bit), encoding='utf8')
+        request.write_text(request_lines(settings, raw, self.fast, pokes=self.pokes(settings), item_bit=self.item_bit,
+                                          costumes=self.costumes(settings['fighters'])), encoding='utf8')
         app = self._copy()
         configure(app / 'config.ini', self.fast, self.window, self.fullscreen, bare=self.frame is not None)
         os.environ['FS64_REQUEST'] = str(request)
@@ -166,7 +191,7 @@ class Ssb64Adapter(GameAdapter):
                 self.frame.show()
             first = next((row for row in rows if row['kind'] == 'read'), None)
             if first:
-                self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, self._read(first), FPS, measures=())
+                self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, self._read(first), FPS, measures=('item', 'zone', 'spike'))
                 self.thread = threading.Thread(target=self._follow, daemon=True)
                 self.thread.start()
                 return
@@ -182,7 +207,9 @@ class Ssb64Adapter(GameAdapter):
                 'items': sorted(cls.bit_kind(bit) for bit in range(32) if first['items'] & (1 << bit)),
                 'item_frequency': next(name for name, rate in FREQUENCY.items() if rate == first['rate']),
                 'team_attack': bool(first['team_attack']),
-                'fighters': [{'character': f['kind'], 'level': f['level'], 'team': f['team']} for f in first['fighters']],
+                'fighters': [{'character': f['kind'], 'level': f['level'], 'team': f['team'],
+                              **{k: f[k] for k in ('handicap', 'costume') if k in f}} for f in first['fighters']],
+                **{k: first[k] for k in ('minutes', 'changes') if k in first},
                 'pokes': [list(p) for p in first.get('pokes', [])]}
 
     def _follow(self):
@@ -207,7 +234,8 @@ class Ssb64Adapter(GameAdapter):
                     elif row['kind'] == 'end':
                         if self.frame:
                             self.frame.over()
-                        self._tell(self.trace.end(max(last, row['frame']), 'stocks', observedItems=row.get('observedItems', [])))
+                        self._tell(self.trace.end(max(last, row['frame']), row.get('reason', 'stocks'), observedItems=row.get('observedItems', []),
+                                                  pickups=row.get('pickups', [])))
                         return
         except Exception as error:  # noqa: BLE001 - reported by wait_for_end
             self.error = error if isinstance(error, GameFailed) else GameFailed(f'{type(error).__name__}: {error}')
@@ -257,7 +285,18 @@ class Ssb64Adapter(GameAdapter):
         for (address, value), got in zip(self.pokes(settings), start['read'].get('pokes', [])):
             if got != [address, value]:
                 wrong.append(f'setting 0x{address:08X}: asked {value}, got {got[1] if got[0] == address else got}')
+        read = start['read']
+        if read.get('minutes', settings.get('minutes', NO_CLOCK)) != settings.get('minutes', NO_CLOCK):
+            wrong.append(f"minutes: asked {settings.get('minutes', NO_CLOCK)}, got {read['minutes']}")
+        handicaps, rows = n64_codes.handicap_changes(settings['fighters'])
+        for i, (asked, got) in enumerate(zip(handicaps, read.get('fighters', []))):
+            if got.get('handicap', asked) != asked:
+                wrong.append(f"fighter {i + 1} handicap: asked {asked}, got {got['handicap']}")
+        changes = len(rows) + len(n64_codes.item_codes(settings.get('item_owners'))[1])
+        if read.get('changes', changes) != changes:
+            wrong.append(f"changes to the game: asked {changes}, got {read['changes']}")
         end = trace.end_record(recording) or {}
+        wrong += trace.wrong_pickups(end, settings)
         listed = set(requested['items'])
         for seen in end.get('observedItems', []):
             if seen['item'] in self.checked_items and seen['item'] not in listed:
@@ -326,6 +365,7 @@ class RemixAdapter(Ssb64Adapter):
     BizHawk's save keeps whatever the last run or a person chose in Remix's menus."""
     game_id = 'smash-remix'
     game = REMIX
+    costume_table = 0x2C9AAF0
     checked_items = tuple(range(0, 20)) + tuple(range(0x2D, 0x3A))  # plus Remix's own items, Cloaking Device to Stopwatch
 
     def pokes(self, settings):

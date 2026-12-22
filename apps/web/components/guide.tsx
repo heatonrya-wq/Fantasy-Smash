@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { leagueDefaults } from '../../api/src/domain/leagueRules';
 import { gamePoints, setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../../api/src/domain/scoring';
+import { missingFeatures } from '../lib/game-features';
 import type { Season } from '../lib/types';
 
 const RULES = {
@@ -199,10 +200,12 @@ export const GUIDE: GuideSection[] = [
         ['CPU levels', `Drawn at random from ${r.levelRange[0]} to ${r.levelRange[1]} before the season, then fixed`],
         ['Format', `Two against two. Partners ${r.teamAttack ? 'can' : 'can’t'} hit each other`],
         ['Each game', `${r.stocks} stocks, ${r.timerMinutes} minutes`],
-        ['Regular matches', `Best of ${r.bestOfRegular} games`],
+        ['Regular matches', `Best of ${r.bestOfRegular} games. Teams of three always play all ${r.bestOfRegular}`],
         ['Playoff matches', `Best of ${r.bestOfPlayoff} games`],
         ['If time runs out', 'The team with more stocks wins. If those are equal, the team with less damage wins'],
       ]} />
+      {missingFeatures().length > 0 && <Note title="Not in every game yet"><p>We are adding these to every game. Until then, the games on the right play without them.</p>
+        <Table head={['Match feature', 'Games still without it']} rows={missingFeatures()} /></Note>}
       <Note title="Smash Remix, Brawl and Smash 4 seasons: teams of three"><p>A Smash Remix, Brawl or Smash 4 season (Wii U or 3DS) has 39 fighters in 13 teams of three. Each game is still two against two: a team sends a different pair each game, first fighters A and B, then B and C, then C and A. A regular match always plays all three games, so every fighter plays two of them, and the team that wins more games wins the match. Playoff matches are best of {r.bestOfPlayoff} and carry on the same order (A and B, then B and C), stopping once a team has won. A fighter’s match points are the average of the games they played, plus the bonus if their team won.</p></Note>
       <Note title="Brawl: Smash Balls, unless the home fans say no"><p>Brawl matches have Smash Balls on top of the two teams’ items. Nobody owns them, and they come as often as the match’s item frequency says. Before each match the home team’s fans vote to keep them on or turn them off for that match. With no votes they stay on. Every stage in Brawl can be a home stage. Fighters keep their own form all match: Zelda never becomes Sheik, Samus’s and Zero Suit Samus’s Final Smashes play out and each comes back as herself, and each of Pokémon Trainer’s three Pokémon is a fighter of its own.</p></Note>
       <Note title="Smash 4: Smash Balls, unless the home fans say no"><p>Smash 4 seasons are played on Super Smash Bros. for Wii U. As in Brawl, its matches have Smash Balls on top of the two teams’ items, nobody owns them, and the home team’s fans can vote them off before each match. Every stage on the game’s stage select can be a home stage, always in its normal form.</p></Note>
@@ -233,7 +236,7 @@ export const GUIDE: GuideSection[] = [
         <li>Stages belong to the team. They stay when a fighter moves.</li>
       </ul>
       <h3>The home boost</h3>
-      <p>Home fighters send opponents a little farther and fly a little less far themselves, about 2.5% each way. From our test games, we estimate that this wins the home side 57 games in 100 between equal teams. In the playoffs it goes to whichever team is hosting that game.</p>
+      <p>{missingFeatures().length > 0 && <>Some games don’t have the home boost or team-only items yet. See <To s="fighter-league">The fighter league</To>. </>}Home fighters send opponents a little farther and fly a little less far themselves, about 2.5% each way. From our test games, we estimate that this wins the home side 57 games in 100 between equal teams. In the playoffs it goes to whichever team is hosting that game.</p>
       <h3>Items</h3>
       <ul>
         <li>Each team owns two items. Items nobody owns wait on waivers.</li>
