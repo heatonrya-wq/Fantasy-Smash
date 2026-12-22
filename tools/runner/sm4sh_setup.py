@@ -30,7 +30,7 @@ TEAM_MODE = 0x10432830  # 1 while the character select is on Team Battle
 SLOTS, SLOT_STRIDE = 0x10419C04, 0x3A0  # the battle's players: UI ID, kind, type (1 CPU, 2 none), port; +0x06 costume; +0x0F team; +0x10 "Lv. N"
 CPU, NO_PLAYER = 1, 2
 STAGE_HOVER = 0x10E140DC  # the stage under the stage select's cursor
-BATTLE = 0x10E91024  # the battle's rules: +0x08 rule (1 stock), +0x30 teams, +0x40 stocks, +0x4C item switch (192 bits)
+BATTLE = 0x10E91024  # the battle's rules: +0x08 rule (1 stock), +0x30 teams, +0x3C time limit in frames, +0x40 stocks, +0x4C item switch (192 bits)
 RULE_STOCK = 1
 ITEM_BITS = 0x4C
 HAND_RANGE = (0x11000000, 0x14000000)
@@ -423,5 +423,5 @@ class Setup:
     def read_battle(self):
         rules = self.m.read(BATTLE, 0x80)
         return {'rule': struct.unpack_from('>I', rules, 0x08)[0], 'teams': struct.unpack_from('>I', rules, 0x30)[0],
-                'stocks': struct.unpack_from('>I', rules, 0x40)[0], 'item_switch': rules[ITEM_BITS:ITEM_BITS + 24].hex(),
+                'minutes': struct.unpack_from('>I', rules, 0x3C)[0] / 3600, 'stocks': struct.unpack_from('>I', rules, 0x40)[0], 'item_switch': rules[ITEM_BITS:ITEM_BITS + 24].hex(),
                 'item_frequency': rules[0x48]}  # 0 None, 1 Low, 2 Med, 3 High

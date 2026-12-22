@@ -44,6 +44,8 @@ START_SECONDS = 120
 LOAD_SECONDS = 75
 STARTS = 3  # setup goes through the game's menus, so a failed start closes the game and tries again
 STALL_SECONDS = 60
+FIGHT_FRAMES = 0x1042F53C  # frames since GO; it stops at the time limit
+VSYNC, FAST_HZ = 0x1583600, 240  # in Cemu.exe: the screen's rate when a pack sets one. The menus need 60
 SAMPLE_SECONDS = 1 / 30
 ENTRY_MARK, ENTRY_MARK_AT = 0x02D3D0F0, 0x14
 ENTRY_SIZE, ENTRY_STRIDE = 0x860, 0x15C0
@@ -143,6 +145,7 @@ class Sm4shAdapter(GameAdapter):
     def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
         import games
         self.game = games.get(self.game_id)
+        self.speed = speed
         self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
         self.process = self.thread = self.trace = self.memory = self.pads = self.codes = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
@@ -171,7 +174,7 @@ class Sm4shAdapter(GameAdapter):
         if settings['stage'] not in catalog.STAGES:
             raise GameFailed(f"Not a Smash 4 stage: {settings['stage']}")
         configure(self.window, self.fullscreen)
-        sm4sh_codes.install(CEMU, settings)
+        sm4sh_codes.install(CEMU, settings, 0 if self.speed else FPS)
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error = [], False, None
         for attempt in range(STARTS):
@@ -190,6 +193,8 @@ class Sm4shAdapter(GameAdapter):
                 print(f'Starting Smash 4 again: {error}', flush=True)
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'spike', 'zone'))
         self.lines, self.things = self.bounds(), {}
+        if not self.speed:
+            self.memory.write_program(VSYNC, struct.pack('<i', FAST_HZ))
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
 
@@ -322,23 +327,19 @@ class Sm4shAdapter(GameAdapter):
             seen.append({'place': place, 'item': sm4sh_codes.is_item(self.things.get(by)), 'down': angle in DOWN_ANGLES})
         return seen
 
-    def time_left(self):
-        return None  # not found yet
-
     def bounds(self):
         return struct.unpack('>4f', self.memory.read(self.memory.u32(self.memory.u32(STAGES) + 4) + KNOCKOUT_ZONE, 16))
 
     def _follow(self):
-        before, last, quiet, start = None, 0, time.monotonic(), time.monotonic()
-        teams, minutes = [f['team'] for f in self.settings['fighters']], self.settings.get('minutes')
+        before, last, quiet = None, 0, time.monotonic()
+        teams, limit = [f['team'] for f in self.settings['fighters']], (self.settings.get('minutes') or 0) * 60 * FPS
         paths, pickups, resets = [deque(maxlen=PATH_SAMPLES) for _ in range(PLAYERS)], [], 0
         try:
             while True:
                 if not self._alive():
                     raise GameFailed('Smash 4 closed before the battle ended')
-                left = self.time_left() if minutes else None
                 rows = self.counters()
-                frame = int((time.monotonic() - start) * FPS)
+                frame = self.memory.u32(FIGHT_FRAMES)
                 alive = {team for team, row in zip(teams, rows) if row[0] > 0}
                 try:
                     resets += sum(abs(was - ratio) > 0.001 for was, ratio in zip(self.keep_handicaps(), self.knockback))
@@ -357,7 +358,7 @@ class Sm4shAdapter(GameAdapter):
                     before = rows
                 elif time.monotonic() - quiet > STALL_SECONDS * 10:
                     raise GameFailed('Smash 4 stopped changing')
-                reason = 'stocks' if len(alive) <= 1 else 'time' if left == 0 else None
+                reason = 'stocks' if len(alive) <= 1 else 'time' if limit and frame >= limit else None
                 if reason:
                     if self.frame:
                         self.frame.over()
@@ -415,6 +416,9 @@ class Sm4shAdapter(GameAdapter):
                 wrong.append(f"fighter {i + 1} knockback taken: asked {ratio:.3f}, got {fighter['knockback_taken']}")
         if (read.get('minutes') or 0) != (settings.get('minutes') or 0):
             wrong.append(f"minutes: asked {settings.get('minutes') or 0}, got {read.get('minutes') or 0}")
+        for i, (asked, fighter) in enumerate(zip(settings['fighters'], read.get('fighters', []))):
+            if 'costume' in fighter and fighter['costume'] != sm4sh_setup.costume_of(asked):
+                wrong.append(f"fighter {i + 1} costume: asked {sm4sh_setup.costume_of(asked)}, got {fighter['costume']}")
         owners = sm4sh_codes.owners_read(sm4sh_codes.teams_table(settings), sm4sh_codes.owners_table(settings))
         if read.get('item_owners', owners) != owners:
             wrong.append('team-only items: the game does not have the owners asked for')

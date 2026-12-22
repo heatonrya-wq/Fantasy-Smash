@@ -164,7 +164,8 @@ class Codes(unittest.TestCase):
 
     def test_owners(self):
         table = sm4sh_codes.owners_table(self.SETTINGS)
-        self.assertEqual((table[47], table[94]), (0, 1))  # Beam Sword is team 0's, Screw Attack team 1's
+        self.assertEqual((table[47], table[94]), (0, 1 | sm4sh_codes.ON_TOUCH))  # Beam Sword is team 0's, Screw Attack team 1's
+        self.assertEqual(sm4sh_codes.owners_read(b'\0\1\1\0', table), {'teams': [0, 1, 1, 0], 'items': {'48': 0, '95': 1}})
         self.assertEqual(sum(1 for kind in range(sm4sh_codes.KINDS) if table[kind] != sm4sh_codes.ANYONE and sm4sh_codes.item_of(kind) not in (48, 95)), 0)
         self.assertEqual(set(sm4sh_codes.owners_table({'fighters': self.SETTINGS['fighters']})), {sm4sh_codes.ANYONE})
 

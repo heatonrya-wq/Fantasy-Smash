@@ -5,8 +5,10 @@ Cemu compiles the game's code, so writing over it from outside is not reliable. 
 the game starts. No decompilation of Smash 4 exists; the places below were found by reading the USA executable (v16,
 module checksum 0x776abb2b, which Cemu checks before it patches) with Ultimate's module names as a guide:
 
-- contact: AreaModule's note that one area touches another. A fighter's grab reach and its body are areas, and so are an
-  item's. When the item belongs to the other team, the two never touch, so the fighter can neither grab it nor set it off.
+- contact: AreaModule's note that one area touches another, which it makes on both sides. A fighter's reach for items is
+  area kind 4 (what lies near, met by an item's 0x12 or 0x13) and 5 (what it runs into, met by an item's 0x11); 0 is its
+  body. With the other team's item the reach never touches, and neither does the body when the item is one that works on
+  touch (USED_ON_TOUCH). A mine's trigger (0x19), a bumper or a peel still works on everyone, and hits are not areas.
 - take: ItemModule's "have this item", which every way of getting an item in hand ends in. It refuses the other team's.
 - taken: the same function's successful end, noted in a ring the runner reads.
 
@@ -41,6 +43,12 @@ STAGES_OWN = range(143, 155)
 ASSISTS, POKEMON = range(155, 226), range(226, 277)
 
 
+# Mushrooms, stars, food, Timer, Lightning, Warp Star, Dragoon and Daybreak parts, Bullet Bill and what fighters wear
+USED_ON_TOUCH = {12, 13, 14, 17, 18, *range(19, 26), *range(93, 100), *range(101, 109), 111}
+ON_TOUCH = 0x80  # in the owners table, beside the team
+GRAB_REACH, RUN_INTO = 4, 5
+
+
 def item_of(kind):
     """The item ID an in-battle kind belongs to, or None for a fighter's own thing or a stage's."""
     item = PARTS.get(kind, kind) + 1
@@ -49,7 +57,7 @@ def item_of(kind):
 
 def is_item(kind):
     """Whether a hit by this in-battle kind is an item's doing: the items, and the helpers that come out of them."""
-    return item_of(kind) is not None or kind in ASSISTS or kind in POKEMON
+    return kind is not None and (item_of(kind) is not None or kind in ASSISTS or kind in POKEMON)
 
 
 def owners_table(settings):
@@ -58,6 +66,9 @@ def owners_table(settings):
         table[int(item) - 1] = team
     for part, whole in PARTS.items():
         table[part] = table[whole]
+    for kind in USED_ON_TOUCH:
+        if table[kind] != ANYONE:
+            table[kind] |= ON_TOUCH
     return bytes(table)
 
 
@@ -67,12 +78,12 @@ def teams_table(settings):
 
 def owners_read(teams, owners):
     """The two tables as plain values, for the trace: each fighter's team, and each owned item with its team."""
-    return {'teams': list(teams[:4]), 'items': {str(kind + 1): team for kind, team in enumerate(owners) if team != ANYONE and kind + 1 in catalog.ITEMS}}
+    return {'teams': list(teams[:4]), 'items': {str(kind + 1): team & 1 for kind, team in enumerate(owners) if team != ANYONE and kind + 1 in catalog.ITEMS}}
 
 
 def _check(label, item, fighter, passed):
     """Go to `passed` unless the item (its object ID in r11 or r12) belongs to the team the fighter is not on. Leaves the
-    item's kind in r7. Uses r6 to r10."""
+    item's kind in r7 and its owners entry in r9. Uses r6 to r10."""
     return f"""
 rlwinm r6, {item}, 16, 20, 31
 mulli r6, r6, {ITEM_SIZE:#x}
@@ -95,7 +106,8 @@ beq {passed}
 rlwinm r10, {fighter}, 16, 29, 31
 add r10, r8, r10
 lbz r10, {TEAMS:#x}(r10)
-cmplw r9, r10
+rlwinm r6, r9, 0, 31, 31
+cmplw r6, r10
 beq {passed}"""
 
 
@@ -122,21 +134,18 @@ def patch(settings):
     words = struct.unpack(f'>{len(block) // 4}I', block)
     rows = '\n'.join('.int ' + ', '.join(f'{w:#010x}' for w in words[i:i + 8]) for i in range(0, len(words), 8))
     code = f"""
-# AreaModule: r3 the module, r4 its area, r5 the other area; +8 of an area is its owner's object ID, +0x18 its kind
+# AreaModule: r3 the module, r4 its area, r5 the other area; +8 of an area is its owner's object ID, +0x18 its kind. r0 is the fighter's
 contact:
 lwz r11, 8(r4)
 lwz r12, 8(r5)
-lbz r0, 0x18(r5)
-lbz r6, 0x18(r4)
-rlwimi r0, r6, 8, 16, 23
-lbz r6, 0x14(r5)
-rlwimi r0, r6, 16, 8, 15
+lbz r0, 0x18(r4)
 rlwinm r6, r11, 4, 28, 31
 rlwinm r7, r12, 4, 28, 31
 cmplwi r6, 4
 bne contact_other
 cmplwi r7, 0
 bne contact_go
+lbz r0, 0x18(r5)
 b contact_check
 contact_other:
 cmplwi r6, 0
@@ -147,10 +156,18 @@ or r6, r11, r11
 or r11, r12, r12
 or r12, r6, r6
 contact_check:{_check('contact', 'r11', 'r12', 'contact_allowed')}
+cmplwi r0, {GRAB_REACH}
+beq contact_refused
+cmplwi r0, {RUN_INTO}
+beq contact_refused
+cmplwi r0, 0
+bne contact_go
+cmplwi r9, {ON_TOUCH:#x}
+blt contact_go
+contact_refused:
 lwz r9, {REFUSED_CONTACTS:#x}(r8)
 addi r9, r9, 1
 stw r9, {REFUSED_CONTACTS:#x}(r8)
-oris r0, r0, 0x8000{_note(TOUCH_COUNT, TOUCH_RING, 'r12', 'r7', 'r11', 'r0')}
 blr
 contact_allowed:
 lis r8, block@ha
