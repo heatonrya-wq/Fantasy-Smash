@@ -407,6 +407,13 @@ class Game:
         return rows
 
 
+def torn_down(rows, before, stocks):
+    """True once the game is clearing the battle away: a count is out of range, went backwards, or fell by several at once."""
+    if any(not 0 <= row[0] <= stocks for row in rows):
+        return True
+    return bool(before) and any(was[0] - row[0] > 1 or row[0] > was[0] or any(n < old for n, old in zip(row[2:], was[2:])) for row, was in zip(rows, before))
+
+
 def to_sample(rows, before, details=None):
     """One trace sample from the game's counters and its fighters' details. before is the previous rows, or None."""
     fighters = []
@@ -604,7 +611,7 @@ class BrawlAdapter(GameAdapter):
                     details = self.live.details(entries)
                 except (ValueError, OSError):  # caught a fighter in the middle of a change of form
                     details = [None] * PLAYERS
-                if any(not 0 <= row[0] <= self.settings['stocks'] for row in rows) or self.live.scene() != melee:
+                if torn_down(rows, before, self.settings['stocks']) or self.live.scene() != melee:
                     continue  # the battle is being taken down: its memory is no longer the fighters'
                 tied = [row for row in rows if row[0] > 0 and row[1] == SUDDEN_DEATH_PERCENT]
                 if minutes and frame > minutes * 60 * FPS and len(tied) > 1 and len(tied) == sum(row[0] > 0 for row in rows):

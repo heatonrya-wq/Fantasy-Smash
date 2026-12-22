@@ -23,7 +23,7 @@ TOUCHED, TOUCH_SLOTS = OWNERS + 0x100, 16  # how many items were taken on contac
 KIND_COUNT = 0x100
 
 GET_ITEM_MANAGER, ITEM_FROM_CONTACT = 0x2A1718, 0x2A88C4  # itManager::getInstance, and the item behind a contact's ID
-ENTRY_FROM_TASK, TEAM = 0x10B29C, 0x10A02C  # ftManager::getEntryIdFromTaskId(task, out) and getTeam(entry, 0, 0)
+ENTRY_FROM_TASK, ENTITY = 0x10B29C, 0x119110  # ftManager::getEntryIdFromTaskId(task, out) and ftEntryManager::getEntity(entry)
 FIGHTER_MANAGER = 0x2E68  # g_ftManager in the module's bss
 ITEM_KIND = 0x8C0  # BaseItem's itKind
 TASK_ID = 0x28  # gfTask
@@ -154,7 +154,10 @@ def program(text, bss):
         cmpwi(3, 0), ('blt', 'team_done'), ('bl', 'team_of_entry'),
         'team_done:', lwz(0, 0x24, SP), MTLR, addi(SP, SP, 0x20), BLR,
         # r3 = the fighter's entry ID -> its team
-        'team_of_entry:', mr(4, 3), address(3, manager), lwz(3, 0, 3), li(5, 0), li(6, 0), ('b', text + TEAM),
+        'team_of_entry:', stwu(SP, -0x10, SP), MFLR, stw(0, 0x14, SP),
+        mr(4, 3), address(3, manager), lwz(3, 0, 3), lwz(3, 0x154, 3), ('bl', text + ENTITY),
+        lwz(3, 0x28, 3), lwz(3, 0, 3), lwz(3, 4, 3),  # its ftOwner's data: the player's number, then the team
+        lwz(0, 0x14, SP), MTLR, addi(SP, SP, 0x10), BLR,
         # r3 = team, r4 = item kind -> 1 when the item belongs to another team
         'refused:', cmpwi(3, 0), ('blt', 'free'), cmplwi(4, KIND_COUNT - 1), ('bgt', 'free'),
         address(5, OWNERS), lbzx(5, 5, 4), cmplwi(5, ANYONE), ('beq', 'free'), cmpw(5, 3), ('beq', 'free'), li(3, 1), BLR,

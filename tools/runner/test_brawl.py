@@ -5,9 +5,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import brawl_codes
+import brawl_items
 import games
 import match_trace as trace
-from brawl_adapter import CHANGE, COUNT_ZEROS, NOP, OTHER_FORM, SAME_FORM, BrawlAdapter, Game, configure, item_switch, to_sample
+from brawl_adapter import CHANGE, COUNT_ZEROS, NOP, OTHER_FORM, SAME_FORM, BrawlAdapter, Game, configure, item_switch, to_sample, torn_down
 
 
 def row(stocks, percent=0.0, kos=(0, 0, 0, 0), sds=0, taken=(0, 0, 0, 0)):
@@ -39,6 +41,21 @@ class Samples(unittest.TestCase):
         after = [row(2, sds=1), row(3), row(3), row(3)]
         self.assertEqual(to_sample(after, QUIET)[0]['koBy'], -1)
 
+    def test_a_battle_being_cleared_away_is_not_a_knockout(self):
+        before = [row(3, 40, taken=(0, 0, 40, 0)), row(1), row(2), row(1)]
+        self.assertTrue(torn_down([row(0), row(0), row(0), row(0)], before, 3))
+        self.assertTrue(torn_down([row(3, 40), row(0), row(2), row(0)], before, 3))  # damage already counted is gone
+        self.assertFalse(torn_down([row(2, 0, taken=(0, 0, 40, 0)), row(1), row(2, kos=(1, 0, 0, 0)), row(0, sds=1)], before, 3))
+        self.assertFalse(torn_down(before, None, 3))
+
+    def test_the_fighters_modules_say_how_a_knockout_happened(self):
+        before = [row(3), row(3), row(3, 90, taken=(0, 0, 0, 90)), row(3)]
+        after = [row(3), row(3), row(2, 0, taken=(0, 0, 0, 95)), row(3, kos=(0, 0, 1, 0))]
+        seen = {'held': None, 'item': True, 'down': True, 'zone': ('side', 'left'), 'task': 1}
+        fighter = to_sample(after, before, [None, None, seen, None])[2]
+        self.assertEqual({k: fighter[k] for k in ('hitBy', 'item', 'down', 'koBy', 'zone', 'edge')},
+                         {'hitBy': 3, 'item': True, 'down': True, 'koBy': 3, 'zone': 'side', 'edge': 'left'})
+
     def test_the_tracker_scores_a_traced_match(self):
         settings = {'fighters': [{'character': c, 'level': 9, 'team': i // 2} for i, c in enumerate((0, 19, 4, 15))], 'stage': 1, 'stocks': 1}
         rows = [[row(1) for _ in range(4)],
@@ -56,6 +73,21 @@ class Samples(unittest.TestCase):
         self.assertEqual([line['kos'] for line in stats['lines']], [2, 0, 0, 0])
         self.assertEqual([line['ko_assists'] for line in stats['lines']], [0, 1, 0, 0])  # Marth's 30 on Sheik before Mario's KO
         self.assertEqual(stats['lines'][0]['damage_dealt'], 40)
+
+
+class TeamItems(unittest.TestCase):
+    def test_the_patch_fits_and_jumps_back_into_the_game(self):
+        text, bss = 0x8070AA14, 0x80B84DC0
+        memory, hooks = brawl_codes.item_codes({44: 0, 50: 1}, text, bss)
+        table = dict(memory)[brawl_codes.OWNERS]
+        self.assertEqual([table[kind] for kind in brawl_items.KINDS[44] + brawl_items.KINDS[50]], [0, 1])
+        self.assertEqual(sum(owner != brawl_codes.ANYONE for owner in table), 2)
+        code = dict(memory)[brawl_codes.CAVE]
+        for address, was, new in hooks:
+            to = address + ((new & 0x3FFFFFC) ^ 0x2000000) - 0x2000000
+            self.assertEqual(new >> 26, 18)
+            self.assertTrue(brawl_codes.CAVE <= to < brawl_codes.CAVE + len(code))
+            self.assertIn(was, struct.unpack(f'>{len(code) // 4}I', code))  # the instruction it replaced still runs
 
 
 class FakeMemory:

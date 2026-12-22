@@ -42,6 +42,13 @@ TRANSFORM_BLOCK = (
     (0x803C174C, 0x8013A928, 'Zelda ground down-B'), (0x803C153C, 0x8013A9A4, 'Zelda air down-B'),
 )
 
+# Each character's red, blue and green costume, from the table Team Battle's character select uses (lbl_803D51A0 in doldecomp/melee)
+TEAM_COSTUMES = (
+    (2, 5, 4), (2, 3, 4), (1, 2, 3), (1, 2, 3), (3, 2, 4), (1, 2, 0), (1, 2, 0), (3, 2, 0), (0, 3, 4), (1, 0, 2),
+    (1, 2, 3), (0, 2, 3), (0, 3, 4), (1, 2, 3), (3, 0, 1), (1, 2, 3), (0, 4, 3), (1, 2, 0), (1, 2, 3), (1, 2, 3),
+    (1, 2, 3), (1, 2, 0), (1, 2, 3), (1, 2, 3), (1, 2, 3), (1, 2, 3),
+)
+
 
 @dataclass
 class Fighter:
@@ -49,7 +56,11 @@ class Fighter:
     level: int
     team: int  # 0 red, 1 blue, 2 green
     handicap: float = 9  # 5 is neutral. Parts of a step are allowed, such as 5.25
-    costume: int = 0
+    costume: int | None = None  # its team's color unless one is asked for
+
+    def __post_init__(self):
+        if self.costume is None and 0 <= self.character < len(TEAM_COSTUMES) and 0 <= self.team <= 2:
+            self.costume = TEAM_COSTUMES[self.character][self.team]
 
 
 @dataclass
@@ -89,7 +100,7 @@ class Match:
             require(1 <= fighter.level <= 9, 'CPU levels run from 1 to 9')
             require(1 <= fighter.handicap <= 9, 'Handicaps run from 1 to 9')
             require(0 <= fighter.team <= 2, f'Unknown team {fighter.team}')
-            require(0 <= fighter.costume <= 5, f'Unknown costume {fighter.costume}')
+            require(fighter.costume is not None and 0 <= fighter.costume <= 5, f'Unknown costume {fighter.costume}')
         require(2 <= self.stage <= 32 and self.stage not in (21, 26), f'Unknown stage {self.stage}')
         require(1 <= self.stocks <= 99, 'Stocks run from 1 to 99')
         require(1 <= self.minutes <= 99, 'Minutes run from 1 to 99')
