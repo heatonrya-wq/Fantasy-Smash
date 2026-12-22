@@ -54,7 +54,7 @@ export const SETTINGS: Record<string, Setting> = {
   'weeklyVote.opensHoursAfter': { group: 'Voting', label: 'Weekly votes open (hours after Monday starts)', type: 'number', min: 0, max: 160, value: 0 },
   'weeklyVote.closesHoursBefore': { group: 'Voting', label: 'Weekly votes close (hours before Sunday ends)', type: 'number', min: 0, max: 160, value: 0 },
 
-  'lineup.who': { group: 'Matches', label: 'Who plays in teams of more than two', type: 'choice', options: [['turns', 'They take turns, so everyone plays'], ['first', 'The first two play every game']], value: 'turns', note: 'A team’s order is in All teams. Fighters who never play score no fantasy points.' },
+  'lineup.who': { group: 'Matches', label: 'Who plays when a team is too big for one game', type: 'choice', options: [['turns', 'They take turns, so everyone plays'], ['first', 'The first in the order play every game']], value: 'turns', note: 'A team’s order is in All teams. Fighters who never play score no fantasy points.' },
   'lineup.playAll': { group: 'Matches', label: 'Teams that take turns play every game of a regular match', type: 'switch', value: true, note: 'Off means a match ends once a team has won enough games.' },
   'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true, note: 'Only in games that have Smash Balls.' },
 

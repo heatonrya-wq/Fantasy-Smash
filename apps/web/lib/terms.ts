@@ -23,7 +23,7 @@ export const TERMS = {
   weeklyVote: { word: 'Weekly votes', meaning: 'Votes on trades, swaps, items and rivals, open during the week and settled when it ends.', page: 'voting' },
   blindSwap: { word: 'Blind swap', meaning: 'A team’s shareholders can put one fighter into a pool. If two or more teams do, the fighters are shuffled so no team gets its own back.', page: 'voting' },
   teamTrade: { word: 'Team trades', meaning: 'A trade of fighters between two CPU teams. Both teams’ shareholders must approve, and it changes the team for every league.', page: 'voting' },
-  whoPlays: { word: 'Who plays', meaning: 'In teams bigger than two, each game is still two against two, so the team decides which pair plays each game.', page: 'fighter-league' },
+  whoPlays: { word: 'Who plays', meaning: 'Some teams have more fighters than one game takes. They take turns, or the first in the team’s order play every game.', page: 'fighter-league' },
   smashBalls: { word: 'Smash Balls', meaning: 'Nobody owns them, and they come as often as the match’s item setting says. The home team can vote to turn them off for its match.', page: 'stages-items' },
   playoffCut: { word: 'Who gets in', meaning: 'Which CPU teams make the fighter playoffs: division winners and wildcards, the best of each conference, or the best of the season.', page: 'playoffs' },
   wildcard: { word: 'Wildcard', meaning: 'A playoff place for a team that didn’t win its division, given to the best record left in its conference.', page: 'playoffs' },
