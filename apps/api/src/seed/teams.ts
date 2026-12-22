@@ -1,4 +1,4 @@
-// Placeholder names for the 13 CPU teams.
+// Placeholder names for the 13 CPU teams. services/teamThemes.ts replaces them with the names in themes.ts.
 export const TEAMS = [
   ['Sky Comets', 'SKY', '#e8202a'], ['Thunder Gulls', 'THG', '#f5a300'], ['Riptide', 'RIP', '#0091d5'], ['Lava Lords', 'LAV', '#d4451c'],
   ['Ghost Lights', 'GST', '#7b5cd6'], ['Rocket Boys', 'RKT', '#1f6bff'], ['Glacier Kings', 'GLK', '#26a6b8'], ['Hornet Swarm', 'HRN', '#c99a00'],
