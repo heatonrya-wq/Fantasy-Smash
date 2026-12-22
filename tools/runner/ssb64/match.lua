@@ -229,6 +229,7 @@ end
 emu.limitframerate(request.fast ~= 1)  -- always say which: BizHawk remembers the last run's choice
 
 local frame, last_scene, forced, read, battle_frame, sent = 0, r8(SCENE), false, false, 0, ''
+local song = ''
 local timed_out = false
 local limit = request.limit_frames or (60 * 60 * 20)
 while frame < limit do
@@ -244,7 +245,10 @@ while frame < limit do
   last_scene = scene
   if forced and scene == VS_BATTLE then
     make_changes()
-    if not read and r8(BATTLE + 0x11) >= 1 then read_back(); read = true end
+    if not read and r8(BATTLE + 0x11) >= 1 then
+      read_back(); read = true
+      if request.song_address then song = string.format(',"song":%d', rs32(request.song_address)) end  -- the song Remix picked for this battle
+    end
     if read then
       battle_frame = battle_frame + 1
       if battle_frame == 30 and request.stock_dump == 1 then dump_stocks() end
@@ -262,6 +266,6 @@ while frame < limit do
   end
   if forced and scene ~= VS_BATTLE and scene ~= VS_RESULTS and read then break end
 end
-write(string.format('{"kind":"end","frame":%d,"reason":"%s","status":%d,"scene":%d,"observedItems":[%s],"pickups":[%s]}', battle_frame, timed_out and 'time' or 'stocks', r8(BATTLE + 0x11), r8(SCENE), table.concat(observed, ','), table.concat(pickups, ',')))
+write(string.format('{"kind":"end","frame":%d,"reason":"%s","status":%d,"scene":%d,"observedItems":[%s],"pickups":[%s]%s}', battle_frame, timed_out and 'time' or 'stocks', r8(BATTLE + 0x11), r8(SCENE), table.concat(observed, ','), table.concat(pickups, ','), song))
 out:close()
 client.exit()

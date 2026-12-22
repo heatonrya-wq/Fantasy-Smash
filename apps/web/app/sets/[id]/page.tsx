@@ -78,7 +78,7 @@ export default async function SetPage({ params }: Props) {
 
       {s.games.map(g => (
         <section key={g.id}>
-          <Section title={`Game ${g.game_number}: ${g.stage}`}><span className="small muted">{teams.get(g.winner_team_id)?.name} won{g.duration_frames ? ` in ${clock(g.duration_frames)}` : ''}</span></Section>
+          <Section title={`Game ${g.game_number}: ${g.stage}`}><span className="small muted">{teams.get(g.winner_team_id)?.name} won{g.duration_frames ? ` in ${clock(g.duration_frames)}` : ''}{g.song && ` · Song: ${g.song}`}</span></Section>
           <div className="table-wrap"><table>
             <thead><tr><th>Fighter</th><th className="n">KOs</th><th className="n">Assists</th><th className="n"><Word k="sd">SDs</Word></th><th className="n"><Word k="tk">TKs</Word></th><th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
             <tbody>{order.map(id => {

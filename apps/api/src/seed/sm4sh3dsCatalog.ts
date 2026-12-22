@@ -150,3 +150,35 @@ export const SMASH4_3DS_ITEMS: Array<[number, string, string]> = [
 
 /** In every league match and never owned by a team. */
 export const SMASH4_3DS_ALWAYS_ON_ITEMS = ["smash-ball"];
+
+/** The songs each stage can play, for stages with more than one: [the game's music ID, title]. */
+export const SMASH4_3DS_SONGS: Record<number, Array<[string, string]>> = {
+  1: [["1277", "Battlefield"], ["1383", "Menu (Melee)"]],
+  2: [["1278", "Final Destination"], ["1384", "Menu (Melee): Ver. 2"]],
+  3: [["1259", "Super Mario 3D Land Theme / Beach Theme"], ["1256", "Super Mario Bros. 3 Medley"]],
+  4: [["1257", "Athletic Theme / Ground Theme"], ["1255", "Ground Theme / Underground Theme"]],
+  5: [["1266", "Rainbow Road Medley"], ["1267", "Rainbow Road (Mario Kart 7)"]],
+  6: [["1263", "Paper Mario Medley"], ["1261", "Try, Try Again"]],
+  7: [["1253", "Ground Theme (Super Mario Bros.)"], ["1254", "Underground Theme (Super Mario Bros.)"]],
+  8: [["1367", "Kongo Jungle"], ["1269", "Gear Getaway"]],
+  9: [["1273", "Gerudo Valley"], ["1270", "Ocarina of Time Medley"]],
+  10: [["1274", "Full Steam Ahead (Spirit Tracks)"], ["1271", "Main Theme / Underworld Theme"]],
+  11: [["1381", "Brinstar"], ["1375", "Brinstar Depths"]],
+  12: [["1302", "Obstacle Course (Spring/Summer)"], ["1301", "Ending (Yoshi's Story)"]],
+  14: [["1376", "Corneria"], ["1386", "Star Wolf's Theme / Sector Z"]],
+  15: [["1313", "N's Castle Medley"], ["1314", "Battle! (Reshiram / Zekrom)"]],
+  16: [["1315", "Battle! (Trainer Battle)"], ["1316", "Lumiose City"]],
+  19: [["1320", "Id (Purpose)"], ["1378", "Fire Emblem"]],
+  21: [["1340", "Wrath of the Reset Bomb"], ["1345", "Dark Pit's Theme"]],
+  23: [["1323", "Main Theme (Pikmin)"], ["1324", "Stage Select"]],
+  24: [["1337", "Tortimer Island Medley"], ["1338", "Kapp'n's Song"]],
+  25: [["1350", "Jogging / Countdown"], ["1356", "Minor Circuit"]],
+  26: [["1358", "Gaur Plain"], ["1359", "You Will Know Our Names"]],
+  28: [["1353", "Bath Time Theme"], ["1354", "Bath Time Theme (Vocal Mix)"]],
+  29: [["1362", "Dark Lord"], ["1361", "Save the World, Heroes!"]],
+  30: [["1388", "Tomodachi Life"], ["1355", "Mii Plaza"]],
+  31: [["1351", "PictoChat"], ["1379", "Dr. Mario"]],
+  32: [["1369", "Green Hill Zone"], ["1370", "Live & Learn"]],
+  33: [["1363", "Mega Man 2 Medley"], ["1366", "Mega Man 2 Retro Medley"]],
+  40: [["1934", "Duck Hunt Medley"], ["1935", "Wrecking Crew Retro Medley"]],
+};

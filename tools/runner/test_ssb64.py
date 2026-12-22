@@ -9,7 +9,7 @@ import ssb64_adapter
 import games
 import match_trace as trace
 import n64_codes
-from ssb64_adapter import REMIX_EXTENDED_ITEMS, REMIX_ITEM_CONTAINERS, RemixAdapter, request_lines, to_sample, Ssb64Adapter
+from ssb64_adapter import REMIX_EXTENDED_ITEMS, REMIX_ITEM_CONTAINERS, REMIX_MAIN_SONGS, REMIX_OTHER_SONGS, RemixAdapter, request_lines, to_sample, Ssb64Adapter
 
 
 def row(players):
@@ -276,6 +276,31 @@ class Display(unittest.TestCase):
             self.assertFalse(data['ClockThrottle'])
             self.assertFalse(data['StartFullscreen'])
             self.assertEqual(data['CoreSettings'][N64_SETTINGS]['VideoSizeX'], 320)
+
+
+class RemixSongTests(unittest.TestCase):
+    def test_a_voted_song_fills_every_slot_of_its_stage_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder) / 'remix.z64'
+            with image.open('wb') as rom:  # stage 0x2A shares its word with 0x2B, whose main song is 47
+                rom.seek(REMIX_MAIN_SONGS - 0x7D800000 + 0x2A * 2)
+                rom.write((55).to_bytes(2, 'big') + (48).to_bytes(2, 'big'))
+            adapter = RemixAdapter(image)
+            pokes = adapter.song_pokes({'stage': 0x2A, 'song': '310'})
+            self.assertEqual(pokes, ((REMIX_MAIN_SONGS + 0x54, 311 << 16 | 48), (REMIX_OTHER_SONGS + 0x150, 310 << 16 | 310),
+                                     (REMIX_OTHER_SONGS + 0x154, 310 << 16 | 0xFFFF)))
+            self.assertEqual(adapter.song_pokes({'stage': 0x2A}), ())
+            with self.assertRaises(ValueError):
+                adapter.song_pokes({'stage': 0x2A, 'song': '47'})  # Ganon's Tower's song
+
+    def test_only_the_song_the_game_reported_counts_as_played(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'Game.trace.jsonl'
+            path.write_text('{"kind":"end","song":310}\n')
+            self.assertEqual(RemixAdapter('unused').played_song(path, {'song': '310'}), '310')
+            self.assertIsNone(RemixAdapter('unused').played_song(path, {}))
+            path.write_text('{"kind":"end"}\n')
+            self.assertIsNone(RemixAdapter('unused').played_song(path, {'song': '310'}))
 
 
 if __name__ == '__main__':
