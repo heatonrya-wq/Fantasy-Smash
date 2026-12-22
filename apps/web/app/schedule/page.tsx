@@ -23,11 +23,10 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
         <Link href="/schedule?week=practice" aria-current={practice ? 'page' : undefined}>Practice</Link>
       </nav>
       {!practice && <Headliner sets={shown} week={week} />}
-      {practice && <p className="muted">Practice matches don’t count toward standings or fantasy points.</p>}
       {groupBy(shown, s => etDay(s.scheduled_at)).map(([day, list]) => (
         <section key={day}><Section title={day} /><div className="grid">{list.map(s => <SetCard key={s.id} s={s} teams={teams} />)}</div></section>
       ))}
-      {!shown.length && <p className="notice">{week === null ? 'No practice matches have been played yet.' : week > season.regular_weeks ? 'These sets are scheduled once the earlier rounds finish.' : 'No sets are scheduled this week.'}</p>}
+      {!shown.length && <p className="notice">{week === null ? 'No practice matches yet.' : week > season.regular_weeks ? 'Not scheduled yet.' : 'No sets this week.'}</p>}
     </div>
   );
 }

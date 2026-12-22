@@ -201,16 +201,16 @@ async function act(pool: pg.Pool, seasonId: string, run: Run, e: SeasonEvent) {
   const { week_number: week } = await currentWeek(pool, seasonId, e.at);
   if (e.kind === 'votes_in' || e.kind === 'votes_last') {
     const n = await vote(pool, seasonId, run, e.at, e.id ?? null, e.kind === 'votes_last');
-    note(seasonId, e.text, n ? `${n} test owner${n === 1 ? '' : 's'} voted. The votes so far are under Open votes.` : 'None of the test owners voted this time.');
+    note(seasonId, e.text, n ? `${n} test owner${n === 1 ? '' : 's'} voted.` : 'None of the test owners voted this time.');
   }
-  if (e.kind === 'lineups') { note(seasonId, e.text, 'Their best fighters start, by points so far and then by level. Owners who don’t show up keep last week’s lineup.'); await lineups(pool, seasonId, run, week, e.at); for (const kind of ['fighter', 'item', 'item'] as const) await proposeMove(pool, seasonId, run, e.at, kind); }
+  if (e.kind === 'lineups') { note(seasonId, e.text); await lineups(pool, seasonId, run, week, e.at); for (const kind of ['fighter', 'item', 'item'] as const) await proposeMove(pool, seasonId, run, e.at, kind); }
   if (e.kind === 'deals') await deals(pool, seasonId, run, e.at);
   if (e.kind === 'answer') await answer(pool, run, e.id!, e.at);
   if (e.kind === 'vetoes') { const n = await vetoes(pool, run, e.id!, e.at); note(seasonId, e.text, n ? `${n} voted to veto it.` : 'Nobody voted to veto it.'); }
 }
 
 const notes = new Map<string, Entry[]>(); // what test owners did that doesn't show in the standings, rosters or results
-const note = (seasonId: string, text: string, why: string) => notes.set(seasonId, [...(notes.get(seasonId) ?? []), { kind: 'owners', text, why }]);
+const note = (seasonId: string, text: string, why?: string) => notes.set(seasonId, [...(notes.get(seasonId) ?? []), { kind: 'owners', text, why }]);
 
 const running = new Set<string>();
 const seen = new Map<string, Map<string, string>>(); // what each guided season looked like when its story was last told

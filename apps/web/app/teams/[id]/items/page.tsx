@@ -23,7 +23,7 @@ export default async function ItemVotes({ params }: { params: Promise<{ id: stri
       ? await send('PUT', `/v1/vote-questions/${encodeURIComponent(String(question))}/ballot`, { optionId: data.get('choice') })
       : await send('POST', `/v1/cpu-teams/${encodeURIComponent(id)}/item-votes`, { give: data.get('give'), get: data.get('get') });
     revalidatePath(path + '/items');
-    return result.error ?? (question ? 'Vote saved.' : 'Proposal added. Cast your vote below.');
+    return result.error ?? (question ? 'Vote saved.' : 'Proposal added.');
   }
 
   return <div className="page">
@@ -35,11 +35,9 @@ export default async function ItemVotes({ params }: { params: Promise<{ id: stri
       <div className="card"><small className="label">On waivers</small>
         {names(null, 'No unclaimed items')}</div>
     </div>
-    <p>Each exchange takes effect next week. Both teams must approve a trade. For waiver swaps, the lowest-ranked team picks first and the outgoing item returns to waivers.{more && ` ${extra.map(kind => SUMMONS[kind].many).join(' and ')} work the same way, each only for its own kind.`}</p>
-    <p className="muted">A tied vote is settled at random. Approved trades settle before waivers. Each {more ? 'one' : 'item'} can move once per week.</p>
     {board.closes ? <div className="notice">
       <b>Voting closes {etDay(board.closes)} at {etTime(board.closes)}</b>
-      <p>{board.shares ? `Your voting weight is ${board.shares}. You can change your vote until close.` : 'You held no shares in this team when voting opened.'}</p>
+      <p>{board.shares ? `Your shares: ${board.shares}` : 'You held no shares in this team when voting opened.'}</p>
     </div> : <p className="notice">Weekly voting is closed.</p>}
     {board.shares > 0 && <ItemForms team={team.id} board={board} submit={submit} />}
     {board.history.length > 0 && <><Section title="Recent decisions" />
