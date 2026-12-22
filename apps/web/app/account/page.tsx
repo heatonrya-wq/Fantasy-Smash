@@ -11,7 +11,7 @@ export default async function Account() {
   if (!AUTH_ON) return <div className="page"><PageHead title="Your account" /><p className="notice">Accounts aren’t switched on here yet.</p></div>;
   const me = await getMe();
   if (me === 'signed-out') redirect('/sign-in');
-  if (me === 'unverified') return <div className="page"><PageHead title="Your account" /><p className="notice">Verify your email address to finish signing up. Open the account button at the top of the page to send a new code.</p></div>;
+  if (me === 'unverified') return <div className="page"><PageHead title="Your account" /><p className="notice">Verify your email address. The account button at the top can send a new code.</p></div>;
   if (me === 'suspended') return <div className="page"><PageHead title="Your account" /><p className="notice">This account is suspended.</p></div>;
   return (
     <div className="page">

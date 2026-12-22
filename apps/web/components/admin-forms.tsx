@@ -111,7 +111,7 @@ export function TeamForm({ team, data, chemistry, partners, pair }: { team: Edit
       <fieldset><legend><Word k="teamItems">Items</Word> ({v.itemIds.length})</legend>{list('itemIds', 'Item', items, 0)}</fieldset>
       {summons.map(({ kind, options }) => {
         const own = v.summonIds.filter(x => options.some(o => o.id === x));
-        return <fieldset key={kind}><legend>{SUMMONS[kind].many} ({own.length})</legend><SummonSlots kind={kind} who={team.name} value={own} options={options} onChange={next => e.set({ summonIds: [...v.summonIds.filter(x => !own.includes(x)), ...next] })} /></fieldset>;
+        return <fieldset key={kind}><legend>{SUMMONS[kind].many} ({own.length})</legend><SummonSlots kind={kind} who={team.name} value={own} options={options} onChange={next => e.set({ summonIds: [...v.summonIds.filter(x => !own.includes(x)), ...next] })} /></fieldset>;
       })}
       <Checks stops={stops} />
       <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save team'}</button></Why>

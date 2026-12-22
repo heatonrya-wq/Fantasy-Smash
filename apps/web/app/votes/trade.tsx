@@ -17,7 +17,7 @@ export function FighterTrade({ team, roster, propose }: { team: string; roster: 
   if (!mine.length || !others.length) return null;
   return <details className="vote-trade">
     <summary>Propose a fighter trade</summary>
-    <p>Both teams vote separately. An approved trade takes effect next week and resets chemistry for the new pairs.</p>
+    <p>The new pairs start without chemistry.</p>
     <form onSubmit={event => {
       event.preventDefault();
       if (!offered || !target || pending) return;
@@ -25,7 +25,7 @@ export function FighterTrade({ team, roster, propose }: { team: string; roster: 
         try {
           const error = await propose(team, target.teamId, offered.id, target.id);
           if (!error) { setGive(''); setGet(''); }
-          setMessage(error ?? 'Proposal added for both teams. Cast your vote above.');
+          setMessage(error ?? 'Proposal added.');
         } catch { setMessage('Could not confirm the proposal. Refresh to check the ballot.'); }
       });
     }}>

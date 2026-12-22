@@ -76,7 +76,7 @@ export default async function SetPage({ params }: Props) {
       {played(s) && summons.length > 0 && <><Section title="Pokémon and Assist Trophies" /><div className="grid">{summons}</div></>}
 
       {done && (<>
-        <Section title="Fantasy points"><span className="small muted">Average per game, plus the set-win bonus</span></Section>
+        <Section title="Fantasy points" />
         <div className="table-wrap"><table>
           <thead><tr><th>Fighter</th><th className="n"><Word k="average" /></th><th className="n"><Word k="bonus" /></th><th className="n">Total</th></tr></thead>
           <tbody>{s.points.toSorted((a, b) => b.total - a.total).map(p => (

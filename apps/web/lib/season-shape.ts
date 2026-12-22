@@ -23,8 +23,7 @@ export function shapeNotes(shapes: SeasonShapes, gameId: string, teams: number, 
     if (Math.floor(stages / teams) < Math.min(size, 3)) notes.push(`There are ${stages} stages, so each team gets ${Math.floor(stages / teams)}.`);
     if (items < 2 * teams) notes.push('There aren’t enough items for two each, so each team gets one.');
     const many = fightersAtOnce(gameId), word = ['', '', 'two', 'three', 'four'];
-    if (size > many) notes.push(`Each game is ${word[many]} against ${word[many]}, so teammates take turns. Everyone plays equally often.`);
-    else if (size > 2) notes.push(`Each game is ${word[size]} against ${word[size]}: the whole team plays.`);
+    if (size > many) notes.push(`Each game is ${word[many]} against ${word[many]}, so teammates take turns.`);
   }
   if (perWeek && perWeek > mostPerWeek(entries)) notes.push(`${entries} ${size === 1 ? 'fighters' : 'teams'} play ${mostPerWeek(entries)} matches a week each, not ${perWeek}.`);
   if (matchDays && perWeek && copied.slotTimesEt) {
