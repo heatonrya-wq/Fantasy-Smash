@@ -1,8 +1,8 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getGuide, send, VIEW_COOKIE } from '../../lib/api';
-import type { EditorRules, GuideView } from '../../lib/types';
+import { getGuide, getRun, send, VIEW_COOKIE } from '../../lib/api';
+import type { EditorRules, GuideView, RunView } from '../../lib/types';
 
 // The API checks that the caller is an admin and that the game can run the result. These pass the change on and say what happened.
 export interface Result { ok?: boolean; error?: string; id?: string }
@@ -38,6 +38,7 @@ const REFUSED: Record<string, string> = {
   match_is_live: 'That match is being played. Wait until it finishes.', bad_result: 'Those results don’t fit this match.', bad_score: 'That score isn’t possible: a team would have more wins than it needs to take the match.', bad_stat: 'One of those stats isn’t possible.',
   match_needs_winner: 'A match needs a winner.', match_was_played: 'That match has games, so it can’t go back to being unplayed. Replay it instead.', next_round_played: 'The next round has been played with the old result, so the winner can’t change.', bad_points: 'Points run from -100 to 100, with up to two decimals.',
   not_a_league_match: 'Exhibitions don’t count, so they can’t be changed.', season_paused: 'The season is paused. Continue it first.', not_a_test_season: 'That only works in a test season.', already_jumping: 'It’s already jumping. Give it a moment.', no_open_league: 'There’s no league waiting for owners. Create one on the Leagues page first.',
+  run_is_on: 'The automatic run is moving this season. Pause or stop it first.', runs_not_here: 'Automatic runs only work on the site that runs on the match PC.', run_not_on: 'This run isn’t on.', bad_run_size: 'Choose 1 to 1,000 leagues.', bad_real_match: 'Choose matches from the list.',
   event_is_stuck: 'The next event didn’t finish, so the season stopped there.', unknown_user: 'Nobody has that handle. They need to have signed in once.', owner_has_team: 'That person already has a team in this league.', last_team: 'A league needs at least one team.', bad_waiver_place: 'Choose a place in the waiver order.',
   not_drafted_yet: 'This league hasn’t drafted yet.', bad_roster: 'Those rosters don’t fit this league.', fighter_on_two_rosters: 'Another team in this league has that fighter.', fighter_has_played: 'One of those fighters has played this week, so they can’t move until it ends.', bad_lineup: 'Those starters don’t fit this team.',
   pick_not_made: 'That pick hasn’t been made.', roster_has_changed: 'One of those teams has changed its roster since the draft. Edit the rosters instead.',
@@ -116,6 +117,22 @@ export async function guideStep(s: string, to: JumpTo, seconds?: number): Promis
 export async function steer(s: string, change: object): Promise<GuideResult> {
   const { error, code } = await send('POST', `${season(s)}/test/steer`, change);
   return { ...(error ? said(error, code) : {}), view: await getGuide(s) };
+}
+export interface RunResult extends Result { view?: RunView | null }
+/** Starts, pauses or stops an automatic run, or just looks at it, and gives back how it is now. */
+export async function run(s: string, to: 'look' | 'start' | 'pause' | 'stop'): Promise<RunResult> {
+  const r = to === 'look' ? {} : await send('POST', `${season(s)}/run/${to}`);
+  return { ...(r.error ? said(r.error, r.code) : {}), view: await getRun(s) };
+}
+export async function playForReal(s: string, setId: string, real: boolean): Promise<RunResult> {
+  const { error, code } = await send('PATCH', `${season(s)}/run/real`, { setId, real });
+  return { ...(error ? said(error, code) : {}), view: await getRun(s) };
+}
+export async function createRun(input: object): Promise<Result> {
+  const made = await change('POST', '/admin/test-runs', input);
+  if (!made.id) return made;
+  const { error, code } = await send('POST', `${season(made.id)}/run/start`);
+  return error ? { ...said(error, code), id: made.id } : made;
 }
 export const createGuided = async (input: object) => change('POST', '/admin/seasons/guided', input);
 export const fillLeagues = async (s: string) => change('POST', `${season(s)}/test/owners`);

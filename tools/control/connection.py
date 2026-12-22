@@ -11,6 +11,7 @@ import win32crypt
 import jobs
 
 FILE = jobs.FOLDER / 'connection.bin'
+TEST_FILE = jobs.FOLDER / 'connection-test.bin'  # this PC's own test site (testsite.py), beside the live one
 SITE = 'https://fantasy-smash-web-staging.onrender.com'
 PREFIX = 'fs1.'
 WAKE_SECONDS = 100  # a free server that went to sleep needs about a minute
@@ -30,14 +31,14 @@ def read_code(code):
     return link
 
 
-def save(link):
+def save(link, test=False):
     FILE.parent.mkdir(parents=True, exist_ok=True)
-    FILE.write_bytes(win32crypt.CryptProtectData(json.dumps(link).encode(), 'Fantasy Smash', None, None, None, 0))
+    (TEST_FILE if test else FILE).write_bytes(win32crypt.CryptProtectData(json.dumps(link).encode(), 'Fantasy Smash', None, None, None, 0))
 
 
-def load():
+def load(test=False):
     try:
-        return json.loads(win32crypt.CryptUnprotectData(FILE.read_bytes(), None, None, None, 0)[1])
+        return json.loads(win32crypt.CryptUnprotectData((TEST_FILE if test else FILE).read_bytes(), None, None, None, 0)[1])
     except (OSError, ValueError, pywintypes.error):
         return None
 

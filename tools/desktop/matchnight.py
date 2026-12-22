@@ -13,6 +13,7 @@ import remote
 import server
 import service
 import stream
+import testsite
 
 BG, FG, GOLD = '#101a32', '#eef3ff', '#ffda69'
 DISPLAY = jobs.FOLDER / 'display.json'  # the last "Show on" choice
@@ -177,12 +178,12 @@ class Panel:
         if self.enabled() or jobs.league_on():
             raise ValueError('Turn off league matches first.')
 
-    def checked(self, form):
+    def checked(self, form, test=False):
         """Refuses a start that can't work, from the window or from the website."""
         chosen = (jobs.read_json(jobs.FOLDER / 'disc.json') or {}).get('games') or {}
         if not os.environ.get('FS_LOCAL_DISC') and not any(os.path.isfile(g.get('path') or '') for g in chosen.values()):
             raise ValueError('Verify a game file first.')
-        if not connection.load():
+        if not connection.load() and not (test and testsite.on()):
             raise ValueError('Pair this PC using a code from Admin → Match PC.')
         if form['screen']=='hidden' and (form['stream'] or form['record']):
             raise ValueError('Choose a display or Off screen for video.')
@@ -206,7 +207,7 @@ class Panel:
 
     def start(self, mode):
         self.available()
-        form = self.checked(dict(screen=self.displays[self.display.current()],stream=self.sending.get(),record=self.record.get()))
+        form = self.checked(dict(screen=self.displays[self.display.current()],stream=self.sending.get(),record=self.record.get()),mode == 'test')
         if mode == 'league':
             self.begin(mode,form)
         elif mode == 'practice':
@@ -217,7 +218,7 @@ class Panel:
         else:
             if self.season.current() < 0:
                 raise ValueError('Find and select a test season first.')
-            form.update(testSeason=self.seasons[self.season.current()]['id'],testYouTube=self.test_send.get())
+            form.update(testSeason=self.seasons[self.season.current()]['id'],testYouTube=self.test_send.get(),gamesOnly=self.games_only.get())
             if form['stream'] and not form['testYouTube']:
                 raise ValueError('Turn off streaming or explicitly allow the rehearsal on YouTube.')
             self.async_call(lambda:server.start_league(form),lambda _:self.notice.set('Rehearsal started'))
@@ -323,7 +324,11 @@ class Panel:
         button(r,'Find seasons',lambda:self.async_call(server.test_seasons,seasons))
         button(r,'Start',lambda:self.start('test'))
         button(r,'Next segment',lambda:server.next_segment({}))
-        self.test_send=toggle(row(),'Allow this rehearsal on YouTube')
+        if testsite.available():
+            button(r,'Open test site',lambda:self.async_call(testsite.open_site,lambda _:self.notice.set('Test site is open')))
+        r=row()
+        self.games_only=toggle(r,'Games only (skip countdowns and breaks)')
+        self.test_send=toggle(r,'Allow this rehearsal on YouTube')
         r=row()
         kept=stream.view()
         label(r,'YouTube link')

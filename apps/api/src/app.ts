@@ -12,6 +12,7 @@ import * as leagues from './services/leagues.js';
 import * as results from './services/results.js';
 import * as rehearsal from './services/rehearsal.js';
 import * as testing from './services/testSeason.js';
+import * as runs from './services/testRuns.js';
 import * as tools from './services/tools.js';
 import * as fantasy from './services/fantasy.js';
 import { pastVotes, voteCount } from './services/voteInbox.js';
@@ -40,6 +41,8 @@ export interface AppOptions {
   adminToken?: string;
   /** Lets the website say which visitor a request is for. See limits.ts. */
   webKey?: string;
+  /** Starts a large test run in its own process. Only given where the database is on the same computer. */
+  launchRun?: (seasonId: string) => void;
 }
 
 export function buildApp(opts: AppOptions) {
@@ -340,7 +343,9 @@ export function buildApp(opts: AppOptions) {
   app.post('/v1/leagues/:id/waiver-claims', async req => {
     const u = await user(req);
     const team = await one(pool, 'select t.id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.league_id = $1 and t.user_id = $2', [p(req).id, u.id]);
-    return tx(pool, async c => fantasy.claimWaiver(c, u.id, team.id, body(req).add, body(req).drop ?? null, await weekOf(team.season_id)));
+    // Read before the transaction: one that waits for a second connection can lock up the whole server when ten arrive together.
+    const week = await weekOf(team.season_id);
+    return tx(pool, c => fantasy.claimWaiver(c, u.id, team.id, body(req).add, body(req).drop ?? null, week));
   });
   app.delete('/v1/waiver-claims/:id', async req => {
     const u = await user(req);
@@ -352,7 +357,8 @@ export function buildApp(opts: AppOptions) {
     const u = await user(req);
     const from = await one(pool, 'select t.id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.league_id = $1 and t.user_id = $2', [p(req).id, u.id]);
     const b = body(req);
-    return tx(pool, async c => fantasy.proposeTrade(c, u.id, { fromTeamId: from.id, toTeamId: b.toTeamId, give: b.give, get: b.get }, await weekOf(from.season_id), await timeOf('season', from.season_id)));
+    const week = await weekOf(from.season_id), now = await timeOf('season', from.season_id); // before the transaction, as above
+    return tx(pool, c => fantasy.proposeTrade(c, u.id, { fromTeamId: from.id, toTeamId: b.toTeamId, give: b.give, get: b.get }, week, now));
   });
   for (const action of ['accept', 'reject', 'cancel'] as const) {
     app.post(`/v1/trades/:id/${action}`, async req => {
@@ -597,6 +603,19 @@ export function buildApp(opts: AppOptions) {
   app.get('/admin/seasons/:id/test/guide', async req => { const by = await admin(req); return testing.guideView(pool, p(req).id, by.id); });
   app.post('/admin/seasons/:id/test/steer', async req => { await admin(req); return testing.steer(pool, p(req).id, body(req)); });
   app.post('/admin/seasons/:id/test/owners', async req => { await admin(req); return tx(pool, c => testing.fillLeagues(c, p(req).id)); });
+
+  // Large automatic test seasons
+  app.get('/admin/test-runs', async req => { await admin(req); return { canRun: !!opts.launchRun }; });
+  app.post('/admin/test-runs', async req => { const by = await admin(req); return tx(pool, c => runs.create(c, by, body(req))); });
+  app.get('/admin/seasons/:id/run', async req => { await admin(req); return { run: await runs.view(pool, p(req).id, !!opts.launchRun) }; });
+  app.post('/admin/seasons/:id/run/start', async req => {
+    await admin(req);
+    const r = await tx(pool, c => runs.start(c, p(req).id, opts.launchRun));
+    if (r.launch) opts.launchRun!(p(req).id); // once the run is saved as started
+    return { ok: true };
+  });
+  for (const wants of ['pause', 'stop'] as const) app.post(`/admin/seasons/:id/run/${wants}`, async req => { await admin(req); return runs.ask(pool, p(req).id, wants); });
+  app.patch('/admin/seasons/:id/run/real', async req => { await admin(req); return tx(pool, c => runs.chooseReal(c, p(req).id, body(req))); });
 
   // Fantasy leagues
   app.get('/admin/seasons/:id/leagues', async req => { await admin(req); return leagues.leaguesOf(pool, p(req).id); });
