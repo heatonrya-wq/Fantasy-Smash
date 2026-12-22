@@ -9,6 +9,7 @@ Each team is dealt its own Pokémon and Assist Trophies. When a fighter opens a 
 Ryan decided:
 
 - They are assigned at random, not drafted. An admin can change them.
+- Legendaries come out of ordinary Poké Balls. They are dealt from the same pool as every other Pokémon, with no separate Master Ball picks.
 
 Proposed, and used below unless Ryan says otherwise:
 
@@ -18,7 +19,7 @@ Proposed, and used below unless Ryan says otherwise:
 4. **Each of a team's picks is equally likely,** rare ones included. With two, the same one can come out twice in a row.
 5. **They change hands like items:** weekly swap votes, waivers and admin moves, always Pokémon for Pokémon or Assist Trophy for Assist Trophy.
 6. **A Pokémon can hurt whoever the game lets it hurt.** We change who comes out, not how it behaves. Whether partners are hit with Team Attack on is measured in each game and written in the guide.
-7. **Master Balls (both Smash 4s and Ultimate) are switched off** in seasons with this feature. They hold only certain Pokémon, so most teams would have nothing to put in one.
+7. **Master Balls (both Smash 4s and Ultimate) are switched off** in seasons with this feature, since Poké Balls already bring out the legendaries.
 
 ## How many each team gets
 
