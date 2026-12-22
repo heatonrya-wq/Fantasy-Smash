@@ -196,8 +196,8 @@ class Sm4shAdapter(GameAdapter):
         return read
 
     def _set_song(self, settings):
-        regions = sm4sh_setup.scan(self.memory, 0x10000000, 0x50000000).items()
-        sm4sh_music.set_song(self.memory.read, self.memory.write, sm4sh_music.find(regions), sm4sh_songs.SONGS[settings['stage']], settings['song'])
+        sm4sh_music.set_song(self.memory.read, self.memory.write, sm4sh_setup.scan(self.memory, 0x10000000, 0x30000000).items(),
+                             sm4sh_songs, settings['stage'], settings['song'], sm4sh_music.WIIU)
 
     def _song(self, stage):
         """The stage's song the game is playing, from the name of the sound bank it loaded. None when it is not one of them."""

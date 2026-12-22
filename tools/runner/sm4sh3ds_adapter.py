@@ -132,8 +132,9 @@ class Sm4sh3dsAdapter(GameAdapter):
         return read
 
     def _set_song(self, settings):
-        regions = ((low, setup_.scan(self.rpc, low, high)) for low, high in (setup_.HEAP, setup_.LINEAR))
-        sm4sh_music.set_song(self.rpc.read, self.rpc.write, sm4sh_music.find(regions), sm4sh3ds_songs.SONGS[settings['stage']], settings['song'])
+        low, high = setup_.HEAP
+        sm4sh_music.set_song(self.rpc.read, self.rpc.write, [(low, setup_.scan(self.rpc, low, high))],
+                             sm4sh3ds_songs, settings['stage'], settings['song'], sm4sh_music.N3DS)
 
     def _objects(self, stocks):
         """The four fighters' stats objects in player order, once the battle has them all with full stocks."""

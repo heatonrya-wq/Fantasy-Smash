@@ -1,5 +1,6 @@
-"""Smash 4's song table: finding a stage's songs in it and leaving only the voted one. No emulator."""
+"""Smash 4's song lists in memory: finding a stage's row and leaving only the voted song. No emulator."""
 import struct
+import types
 import unittest
 
 import games
@@ -8,50 +9,55 @@ import sm4sh_music as music
 import sm4sh_songs
 from adapter import GameFailed
 
-
-def table(*places):
-    """A table like the game's. Each place is a list of (music ID, number, odds)."""
-    body, offsets = b'', []
-    for songs in places:
-        offsets.append(len(body))
-        body += struct.pack('<I', len(songs)) + b''.join(
-            struct.pack('<ihhi', music_id, number, 0, odds).ljust(music.ENTRY, b'\0') for music_id, number, odds in songs)
-    return music.MAGIC + struct.pack('<I', len(places)) + struct.pack(f'<{len(places)}I', *offsets) + bytes(0x20) + body
+ROW = ((10, 1), (11, 2), (12, 2), (13, 3))
+MODULE = types.SimpleNamespace(ROWS={1: ROW}, SONGS={5: ((1,), ((10, 'Ten', 100), (11, 'Eleven', 50), (13, 'Thirteen', 25)))})
+BASE = 0x1000
 
 
-DATA = table([(9, 0, 100)], [(10, 0, 100), (11, 1, 50), (12, 1, 50), (13, 2, 25)])
-SONGS = ((1,), ((10, 'Ten', 100), (11, 'Eleven', 50), (13, 'Thirteen', 25)))
+class Memory:
+    """The row at the given places: linked and big-endian (Wii U), or in a line and little-endian (3DS)."""
+
+    def __init__(self, layout, places):
+        self.data, self.layout, self.places = bytearray(0x1000), layout, places
+        for k, ((song, number), place) in enumerate(zip(ROW, places)):
+            struct.pack_into(layout['order'] + 'ihhi', self.data, place, song, number, -1, 50)
+            if not layout['step']:
+                struct.pack_into('>I', self.data, place - 8, BASE + places[(k + 1) % len(places)] - 8)
+
+    def read(self, address, size):
+        return bytes(self.data[address - BASE:address - BASE + size])
+
+    def write(self, address, data):
+        self.data[address - BASE:address - BASE + len(data)] = data
+
+    def set(self, song):
+        music.set_song(self.read, self.write, [(BASE, self.data)], MODULE, 5, song, self.layout)
+        return [struct.unpack_from(self.layout['order'] + 'i', self.data, place + 8)[0] for place in self.places]
 
 
-class Table(unittest.TestCase):
-    def test_only_the_voted_song_keeps_odds_with_all_its_parts(self):
-        memory = bytearray(0x100) + bytearray(DATA) + bytearray(0x100)
+class Setting(unittest.TestCase):
+    def test_wii_u_list_keeps_only_the_voted_song_with_all_its_parts(self):
+        self.assertEqual(Memory(music.WIIU, [0x100, 0x400, 0x200, 0x700]).set('11'), [0, 100, 100, 0])
 
-        def write(at, data):
-            memory[at:at + len(data)] = data
-        read = lambda at, n: bytes(memory[at:at + n])  # noqa: E731
-        self.assertEqual(music.size(read, 0x100), len(DATA))
-        music.set_song(read, write, [0x100], SONGS, '11')
-        rows = music.rows(read(0x100, len(DATA)))
-        self.assertEqual([r[3] for r in rows[0]], [100])  # another stage's row is left alone
-        self.assertEqual([r[3] for r in rows[1]], [0, 100, 100, 0])
+    def test_3ds_row_keeps_only_the_voted_song(self):
+        self.assertEqual(Memory(music.N3DS, [0x100, 0x140, 0x180, 0x1C0]).set('13'), [0, 0, 0, 100])
 
-    def test_another_stages_song_is_refused(self):
+    def test_another_stages_song_and_a_missing_list_are_refused(self):
         with self.assertRaises(GameFailed):
-            music.odds_for(DATA, SONGS, '9')
-
-    def test_no_table_is_an_error(self):
+            Memory(music.N3DS, [0x100, 0x140, 0x180, 0x1C0]).set('9')
         with self.assertRaises(GameFailed):
-            music.set_song(lambda at, n: bytes(n), None, [0x10], SONGS, '10')
+            Memory(music.N3DS, [0x100, 0x140, 0x180, 0x300]).set('10')
 
 
 class Lists(unittest.TestCase):
-    def test_every_stage_lists_its_songs_once(self):
-        for game, songs in (('smash4', sm4sh_songs.SONGS), ('smash4-3ds', sm4sh3ds_songs.SONGS)):
-            self.assertEqual(set(songs), set(games.get(game).stages))
-            for _, own in songs.values():
+    def test_every_stage_lists_its_songs_once_and_its_rows_have_them(self):
+        for game, module in (('smash4', sm4sh_songs), ('smash4-3ds', sm4sh3ds_songs)):
+            self.assertEqual(set(module.SONGS), set(games.get(game).stages))
+            for places, own in module.SONGS.values():
                 self.assertEqual(len({s[0] for s in own}), len(own))
                 self.assertEqual(len({s[1] for s in own}), len(own))
+                for place in places:
+                    self.assertLessEqual({s[0] for s in own}, {song for song, _ in module.ROWS[place]})
 
 
 if __name__ == '__main__':

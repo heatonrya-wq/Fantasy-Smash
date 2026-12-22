@@ -1,84 +1,64 @@
 """Which song a Smash 4 battle plays, on Wii U and 3DS.
 
-The game draws a song from bgm_mymusic.mmb, which it keeps in memory: a header, then for each row (a stage, a menu, ...) the
-offset of its songs, each 0x3C bytes with the music ID at 0, its number in the row at 4 and its odds at 8. The runner leaves
-odds only on the song it wants, before the stage select. A song in parts has several entries with one number. Little-endian on
-both consoles. Format: Sm4shExplorer's MyMusicFile.cs.
+The game reads its song lists from sound/config/bgm_mymusic.mmb at boot, into a row of songs for each stage, and draws one by
+its odds. The runner leaves odds only on the song it wants, before the stage select. A song in memory has its music ID at 0, its
+number in the row at 4 (16 bits) and its odds at 8. A song in parts has several entries with one number.
+Wii U: big-endian, a linked list (the next song's address is 8 before each song) with the odds again at 0x3C.
+3DS: little-endian, one after another, 0x40 apart. Found in memory snapshots of both games (December 22, 2026).
 """
 
 import struct
 
 from adapter import GameFailed
 
-MAGIC = b'MMB\0\4\0\0\0'
-ENTRY = 0x3C
+WIIU = {'order': '>', 'step': None, 'odds': (8, 0x3C)}
+N3DS = {'order': '<', 'step': 0x40, 'odds': (8,)}
 
 
-def rows(data):
-    """Every row of the table, as (offset, music ID, number, odds) for each song entry."""
-    count, = struct.unpack_from('<I', data, 8)
-    start, found = 12 + 4 * count + 0x20, []
-    for offset in struct.unpack_from(f'<{count}I', data, 12):
-        songs, = struct.unpack_from('<I', data, start + offset)
-        at = start + offset + 4
-        found.append([(at + ENTRY * i, *struct.unpack_from('<ih', data, at + ENTRY * i), *struct.unpack_from('<i', data, at + ENTRY * i + 8))
-                      for i in range(songs)])
-    return found
+def find(regions, row, layout):
+    """Every copy of this row, as the addresses of its songs. regions are (address, bytes) pairs of memory."""
+    regions = [(start, bytes(data)) for start, data in regions]
+    entries = [struct.pack(layout['order'] + 'ih', *song) for song in row]
 
-
-def find(regions):
-    """Where the table may be: every address holding MAGIC, in (address, bytes) pairs of memory."""
+    def at(address, size):
+        for start, data in regions:
+            if start <= address and address + size <= start + len(data):
+                return data[address - start:address - start + size]
+        return b''
     found = []
     for start, data in regions:
-        data = bytes(data)
-        at = data.find(MAGIC)
-        while at >= 0:
-            found.append(start + at)
-            at = data.find(MAGIC, at + 1)
+        i = data.find(entries[0])
+        while i >= 0:
+            songs = [start + i]
+            for entry in entries[1:]:
+                if layout['step']:
+                    songs.append(songs[-1] + layout['step'])
+                else:
+                    link = at(songs[-1] - 8, 4)
+                    songs.append(struct.unpack('>I', link)[0] + 8 if link else 0)
+                if at(songs[-1], 6) != entry:
+                    break
+            else:
+                found.append(songs)
+            i = data.find(entries[0], i + 1)
     return found
 
 
-def size(read, at):
-    """How many bytes the table at this address takes."""
-    count, = struct.unpack('<I', read(at + 8, 4))
-    if not 0 < count < 1000:
-        return 0
-    start = 12 + 4 * count + 0x20
-    last = max(struct.unpack(f'<{count}I', read(at + 12, 4 * count)))
-    if last > 0x100000:
-        return 0
-    songs, = struct.unpack('<I', read(at + start + last, 4))
-    return start + last + 4 + ENTRY * songs if songs < 1000 else 0
-
-
-def set_song(read, write, tables, songs, song):
-    """Leaves only this song in every copy of the table the game holds (tables: addresses where MAGIC was found)."""
-    done = 0
-    for at in tables:
-        length = size(read, at)
-        if not length:
-            continue  # MAGIC by chance, or a copy already thrown away
-        writes = odds_for(read(at, length), songs, song)
-        for offset, odds in writes.items():
-            write(at + offset, struct.pack('<i', odds))
-        after = read(at, length)
-        if any(struct.unpack_from('<i', after, offset)[0] != odds for offset, odds in writes.items()):
-            raise GameFailed('Smash 4 did not take the song')
-        done += 1
-    if not done:
-        raise GameFailed("Smash 4's song table was not found")
-
-
-def odds_for(data, songs, song):
-    """{offset: odds} that leave only this song (its ID as text) on every row the stage uses."""
-    places, own = songs
+def set_song(read, write, regions, module, stage, song, layout):
+    """Leaves only this song (its ID as text) in the stage's rows. module is sm4sh_songs or sm4sh3ds_songs."""
+    places, own = module.SONGS[stage]
     if int(song) not in {s[0] for s in own}:
-        raise GameFailed(f'Not one of the stage\'s songs: {song}')
-    writes, table = {}, rows(data)
+        raise GameFailed(f"Not one of the stage's songs: {song}")
     for place in places:
-        numbers = {number for _, music, number, _ in table[place] if music == int(song)}
-        if not numbers:
-            raise GameFailed(f'The game has no song {song} on this stage')
-        for at, _, number, _ in table[place]:
-            writes[at + 8] = 100 if number in numbers else 0
-    return writes
+        row = module.ROWS[place]
+        numbers = {number for music, number in row if music == int(song)}
+        copies = find(regions, row, layout)
+        if not numbers or not copies:
+            raise GameFailed("Smash 4's song list for this stage was not found")
+        for songs in copies:
+            for address, (_, number) in zip(songs, row):
+                odds = struct.pack(layout['order'] + 'i', 100 if number in numbers else 0)
+                for offset in layout['odds']:
+                    write(address + offset, odds)
+                    if read(address + offset, 4) != odds:
+                        raise GameFailed('Smash 4 did not take the song')
