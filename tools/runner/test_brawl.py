@@ -5,9 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import brawl_songs
 import games
 import match_trace as trace
-from brawl_adapter import CHANGE, COUNT_ZEROS, NOP, OTHER_FORM, SAME_FORM, BrawlAdapter, Game, configure, item_switch, to_sample
+from brawl_adapter import CHANGE, COUNT_ZEROS, NOP, OTHER_FORM, SAME_FORM, BrawlAdapter, Game, configure, item_switch, pick_song, to_sample
 
 
 def row(stocks, percent=0.0, kos=(0, 0, 0, 0), sds=0, taken=(0, 0, 0, 0)):
@@ -215,6 +216,21 @@ class Catalog(unittest.TestCase):
         self.assertEqual(brawl.characters[0x13], 'Marth')
         self.assertEqual(brawl.stages[0x21], 'Smashville')
         self.assertIsNone(games.get('ssb64').pool)
+
+
+class Songs(unittest.TestCase):
+    def test_every_league_stage_has_its_own_songs(self):
+        self.assertEqual(set(brawl_songs.SONGS), set(games.get('brawl').stages))
+        for _, songs in brawl_songs.SONGS.values():
+            self.assertEqual(len({s[0] for s in songs}), len({s[1] for s in songs}))
+            self.assertGreater(sum(s[2] for s in songs), 0)
+
+    def test_the_voted_song_or_one_of_the_stages_own(self):
+        self.assertEqual(pick_song({'stage': 6, 'song': '10022'}), 6 << 24 | 0x2726)  # Luigi Circuit on Mario Circuit
+        with self.assertRaises(Exception):
+            pick_song({'stage': 6, 'song': '9980'})  # Battlefield's
+        own = {s[0] for s in brawl_songs.SONGS[6][1]}
+        self.assertTrue(all(pick_song({'stage': 6}) & 0xFFFFFF in own for _ in range(50)))
 
 
 class Display(unittest.TestCase):

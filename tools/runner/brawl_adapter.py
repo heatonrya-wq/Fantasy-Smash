@@ -14,11 +14,13 @@ Layouts and names come from BrawlHeaders (Sammi-Husky) and its RSBE01.lst symbol
 """
 
 import configparser
+import random
 import struct
 import threading
 import time
 from pathlib import Path
 
+import brawl_songs
 import match_trace as trace
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
@@ -64,11 +66,26 @@ LOCKED_FORMS = {94: (0x9200, 0x9EEC, 0x179AC), 104: (0x9AE8, 0x1AF44)}
 COUNT_ZEROS, OTHER_FORM, SAME_FORM = 0x7C000034, 0x5405DE3E, 0x7C050378
 NOP = 0x60000000
 LOCKED_KINDS = {0x03, 0x0D, 0x0E, 0x18}  # ftKind: Samus, Zelda, Sheik, Zero Suit Samus
+SOUND = 0x805A01D0  # g_sndSystem: a flag that music is on at +0x6EF and the song playing at +0x6E4 (getBGMId, 0x80073FE8)
 FREQUENCIES = {'off': 0, 'low': 1, 'medium': 2, 'high': 3}  # gmMeleeInitData's item frequency
 
 
 POKE_BALL, ASSIST_TROPHY = 61, 62
 POKEMON_BITS, ASSIST_BITS = range(64 + 2, 96), range(96 + 5, 128)  # every Pokémon and every Assist Trophy character
+
+
+def pick_song(settings, rand=random):
+    """The song word a battle starts with: the stage's My Music group in the top byte, then the song. The voted song, or
+    one drawn by the game's own odds. The game draws in the VS sequence, before the runner has set the stage, so left
+    alone every match played one of Battlefield's songs."""
+    group, songs = brawl_songs.SONGS[settings['stage']]
+    if settings.get('song'):
+        song = int(settings['song'])
+        if song not in [row[0] for row in songs]:
+            raise GameFailed(f"Stage {settings['stage']} has no song {song}")
+    else:
+        song = rand.choices([row[0] for row in songs], [row[2] for row in songs])[0]
+    return group << 24 | song
 
 
 def item_switch(items):
@@ -210,6 +227,8 @@ class Game:
         self.m.write(init + 0x0E, bytes([FREQUENCIES[settings.get('item_frequency', 'off')] if items else 0]))
         self.m.write(init + 0x12, struct.pack('>HB', settings['stage'], 0))
         self.m.write(init + 0x18, struct.pack('>i', 0))  # no time limit
+        if 'song_word' in settings:
+            self.m.write(init + 0x54, struct.pack('>I', settings['song_word']))
         self.m.write(init + 0x28, item_switch(items))  # everything off the list stays off, containers included
         byte = self.m.u8(rules + 0x02)
         self.m.write(rules + 0x02, bytes([(byte & 0xF8) | RULE_STOCK]))
@@ -230,6 +249,11 @@ class Game:
             player = selection + 0xB8 + slot * 0x5C
             self.m.write(player, bytes([fighter['character'], CPU]))
             self.m.write(player + 0x0B, bytes([fighter['team']]))
+
+    def song(self):
+        """The song playing now, or None."""
+        sound = self.m.u32(SOUND)
+        return self.m.u32(sound + 0x6E4) if self.m.u8(sound + 0x6EF) else None
 
     def read_settings(self):
         gg = self.m.u32(GAME_GLOBAL)
@@ -384,14 +408,14 @@ class BrawlAdapter(GameAdapter):
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error = [], False, None
         try:
-            game, owners = self._start(settings)
+            game, owners = self._start(dict(settings, song_word=pick_song(settings)))
         except Exception:
             self.close()
             raise
         if not self.frame and self.window and not self.fullscreen:
             enlarge(self.process.pid)
         self.live, self.owners, self.first_frame = game, owners, game.frame()
-        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, game.read_settings(), FPS, measures=())
+        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, dict(game.read_settings(), song=game.song()), FPS, measures=())
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
 
@@ -551,6 +575,10 @@ class BrawlAdapter(GameAdapter):
 
     def extract_stats(self, recording):
         return trace.read(recording)[1]
+
+    def played_song(self, recording, settings):
+        song = trace.read(recording)[0]['read'].get('song')
+        return str(song) if song and settings.get('song') else None
 
     def verify(self, recording, settings):
         start, _ = trace.read(recording)

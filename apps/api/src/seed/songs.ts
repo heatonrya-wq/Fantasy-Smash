@@ -2,6 +2,7 @@
 // Stages with one song are left out: there is nothing to vote on. No stage is ever given another stage's songs (Ryan, December 22, 2026).
 // A game is listed here only once its runner can play the song it is told to. Smash 64 has one song per stage, so it never will be.
 
+import { BRAWL_SONGS } from './brawlCatalog.js';
 import { REMIX_SONGS } from './remixCatalog.js';
 
 export type Songs = Record<number, Array<[string, string]>>;
@@ -21,4 +22,4 @@ export const MELEE_SONGS: Songs = {
   32: [['78', 'Final Destination'], ['39', 'Multi-Man Melee 2']],
 };
 
-export const STAGE_SONGS: Record<string, Songs> = { melee: MELEE_SONGS, 'smash-remix': REMIX_SONGS };
+export const STAGE_SONGS: Record<string, Songs> = { melee: MELEE_SONGS, 'smash-remix': REMIX_SONGS, brawl: BRAWL_SONGS };

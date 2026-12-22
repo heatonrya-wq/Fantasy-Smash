@@ -296,7 +296,7 @@ REMIX_YOSHI_STAGES = frozenset({0x05, 0x0C, 0x60, 0x73, 0x77, 0x8E, 0xC1})
 REMIX_ROM_TO_RAM = 0x7D800000  # where Remix's own tables sit in memory, less where they sit in the ROM
 REMIX_MAIN_SONGS = 0x8045B790  # Stages.default_music_track_table: a halfword a stage, song + 1, or 0 for the stage file's own
 REMIX_OTHER_SONGS = 0x80458730  # Stages.alternate_music_table: occasional, rare and rare 2 as halfwords, then an unused one
-REMIX_SONG = 0x80486990  # BGM.current_track: the song the stage's pick (alternate_music_) ended on
+REMIX_SONG = 0x8048984C  # BGM.current_track: the song the stage's pick (alternate_music_) ended on
 REMIX_SETTINGS = (
     (0x80462AE8, 0),  # Random Music: off, so a stage only ever plays its own songs
     (0x80462B20, 0),  # Salty Runback Preserves Song: off
