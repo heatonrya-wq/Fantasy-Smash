@@ -7,6 +7,7 @@ import { leagueDefaults } from '../../api/src/domain/leagueRules';
 import { bracketShape, cutFor, overallSeedOrder, playoffSeeds, TIEBREAKS, type Row } from '../../api/src/domain/cpuLeague';
 import { gamePoints, setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../../api/src/domain/scoring';
 import { hasFeature, missingFeatures } from '../lib/game-features';
+import { SUMMONS, summonsOf } from '../lib/summons';
 import { inWords, whoGetsIn } from '../lib/seeds';
 import { GLOSSARY } from '../lib/terms';
 import type { Season } from '../lib/types';
@@ -66,6 +67,23 @@ const clock = (time: string) => { const [h, m] = time.split(':'); return `${+h! 
 /** The first few match times of a night, or all of them. */
 const times = (r: GuideRules, count = r.slotTimesEt.length) => r.slotTimesEt.slice(0, count).map(clock).join(', ').replace(/, ([^,]*)$/, ' and $1').replace(/ PM(?=.* PM)/g, '').replace(/ AM(?=.* AM)/g, '') + ' ET';
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
+/** Teams' own Pokémon and Assist Trophies, in seasons that have them. */
+function Summons({ r }: { r: GuideRules }) {
+  const on = summonsOf(r.season);
+  if (!on.length) return null;
+  const names = on.map(o => SUMMONS[o.kind].many).join(' and '), dealt = on.map(o => `${inWords(o.each)} ${o.each === 1 ? SUMMONS[o.kind].one : SUMMONS[o.kind].many}`).join(' and ');
+  return <>
+    <h3>{names}</h3>
+    <ul>
+      <li>Each {side(r)} is dealt {dealt} at random before the season. No two {side(r)}s have the same one.</li>
+      <li><b>When a fighter opens {on.map(o => SUMMONS[o.kind].from).join(' or ')}, one of {alone(r) ? 'its own' : 'its own team’s'} comes out.</b></li>
+      <li>{on.map(o => (o.kind === 'pokemon' ? 'Poké Balls' : 'Assist Trophies')).join(' and ')} appear in every match, and either {side(r)} can open them.</li>
+      <li>{alone(r) ? 'Fighters' : 'Teams'} swap them through <To s="voting">weekly votes</To>.</li>
+    </ul>
+  </>;
+}
+
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
 const STATS: Record<keyof Weights, [string, string]> = {
@@ -275,11 +293,12 @@ export const GUIDE: GuideSection[] = [
       <h3>Items</h3>
       <ul>
         <li>{r.items ? <>Each {side(r)} starts with {inWords(r.items)} item{r.items !== 1 && 's'}.</> : 'There aren’t enough items to go round, so nobody starts with one.'} Items nobody owns wait on waivers.</li>
-        <li>Both {side(r)}s’ items appear in their match, {r.items === 2 ? 'so up to four kinds' : 'however many they own'}. No others do.</li>
+        <li>Both {side(r)}s’ items appear in their match, {r.items === 2 ? 'so up to four kinds' : 'however many they own'}. {summonsOf(r.season).length ? '' : 'No others do.'}</li>
         <li><b>Only the {side(r)} that owns an item can pick it up and use it.</b>{!alone(r) && ' It can still hit anyone, partners included.'}</li>
         <li>Home shareholders vote on how often items appear: low, medium or high. Without votes it is {r.itemFrequencyDefault.replace('_', ' ')}.</li>
         <li>{alone(r) ? 'Fighters' : 'Teams'} can swap items through <To s="voting">weekly votes</To>.</li>
       </ul>
+      <Summons r={r} />
     </>,
   },
   {
@@ -326,6 +345,7 @@ export const GUIDE: GuideSection[] = [
         ...(alone(r) ? [] : [[<b>Team trade</b>, 'Any shareholder can suggest swapping one of their team’s fighters for one of another team’s. Both teams must approve it.'],
         [<b>Blind swap</b>, 'Each team may throw in one fighter. If at least two teams do, the fighters are shuffled between those teams. Nobody gets their own back.']]),
         [<b>Item swap</b>, `Suggest one of your ${side(r)}’s items for another ${side(r)}’s, which both sides must approve, or for one on waivers, which only your side votes on. If two ${side(r)}s want the same waiver item, the lower-ranked one gets it.`],
+        ...summonsOf(r.season).map(o => [<b>{SUMMONS[o.kind].one} swap</b>, `Works like an item swap, but only for ${o.kind === 'pokemon' ? 'another Pokémon' : 'another Assist Trophy'}.`]),
         [<b>Stage songs</b>, 'Pick a song for each home stage. A song with 60% of the votes plays about 60% of the time. Your vote stays until you change it.'],
         [<b>Rival</b>, 'Name a rival from your own division. It doesn’t change the match.'],
       ]} />

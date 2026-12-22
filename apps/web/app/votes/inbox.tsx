@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { FighterTrade, type FighterChoice, type Propose } from './trade';
 import { useEffect, useState, useTransition } from 'react';
 import { etDay, etTime } from '../../lib/format';
+import { SUMMONS } from '../../lib/summons';
+import type { SummonKind } from '../../lib/types';
 
 type Question = {
-  id: string; type: string; prompt: string; myOptionId: string | null;
+  id: string; type: string; kind?: SummonKind | null; prompt: string; myOptionId: string | null;
   options: { id: string; label: string; votes?: number }[];
 };
 export type VotingWindow = {
@@ -36,7 +38,7 @@ function Ballot({ q, cast }: { q: Question; cast: Cast }) {
     catch { setError('Unable to save. Refresh to check your vote.'); }
   });
   return <fieldset className="ballot" disabled={pending}>
-    <legend>{names[q.type] ?? 'Vote'}</legend>
+    <legend>{q.kind ? `${SUMMONS[q.kind].one} swap` : names[q.type] ?? 'Vote'}</legend>
     <b>{q.prompt}</b>
     {q.type === 'stage_music' && q.options.length > 6 ? <select aria-label={q.prompt} value={q.myOptionId ?? ''} onChange={e => vote(e.target.value)}>
       <option value="" disabled>Choose a song</option>{q.options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select>

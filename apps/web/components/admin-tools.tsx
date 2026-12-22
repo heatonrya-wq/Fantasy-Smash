@@ -7,6 +7,7 @@ import { shapeNotes } from '../lib/season-shape';
 import type { Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
 import { etDay, etTime } from '../lib/format';
 import { Options, Status, useEdit, type Option } from './admin-forms';
+import { SUMMONS } from '../lib/summons';
 import { LocalTime } from './local-time';
 import { LinkTip, Said, unsaved, Why, Word } from './tip';
 import { settingTerm } from '../lib/terms';
@@ -52,14 +53,15 @@ export function SettingsForm({ seasonId, settings, groups }: { seasonId: string;
 
 export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
   const ids = data.teams.map(t => t.id), team = (id: string) => data.teams.find(t => t.id === id)!;
-  const owner = new Map(data.teams.flatMap(t => t.itemIds.map(i => [i, t.id] as const)));
+  const summons = (tools.summons?.kinds ?? []).filter(k => k.on).map(k => ({ title: SUMMONS[k.kind].one, list: k.list.filter(s => !k.leftOut.includes(s.slug)) }));
+  const owner = new Map(data.teams.flatMap(t => [...t.itemIds, ...(t.summonIds ?? [])].map(i => [i, t.id] as const)));
   const saved = {
     teams: each(ids, id => ({ name: team(id).name, shortName: team(id).shortName, color: team(id).color ?? '#6479a3', divisionId: team(id).divisionId })),
     pairs: each(ids, id => data.fighters.filter(f => f.teamId === id).sort((a, b) => (a.turn ?? 0) - (b.turn ?? 0)).map(f => f.id)),
     levels: Object.fromEntries(data.fighters.map(f => [f.id, f.level])),
     chemistry: each(ids, id => tools.chemistry[id]!.matches),
     stages: each(ids, id => [...team(id).stageIds].sort()),
-    owners: Object.fromEntries(data.items.map(i => [i.id, owner.get(i.id) ?? null])) as Record<string, string | null>,
+    owners: Object.fromEntries([...data.items, ...summons.flatMap(k => k.list)].map(i => [i.id, owner.get(i.id) ?? null])) as Record<string, string | null>,
   };
   const e = useEdit(saved), v = e.value, [lo, hi] = data.limits.level;
   const fighters = data.fighters.map(f => ({ id: f.id, name: f.name })), name = (f: string) => fighters.find(x => x.id === f)?.name;
@@ -101,8 +103,8 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
         );
       })}</tbody>
     </table></div>
-    <div className="sec"><h2>Who has each <Word k="teamItems">item</Word></h2></div>
-    <div className="pick-grid">{data.items.map(i => <label key={i.id}>{i.name}<select value={v.owners[i.id] ?? ''} onChange={x => put('owners', i.id, x.target.value || null)}><option value="">Nobody</option>{ids.map(t => <option key={t} value={t}>{v.teams[t]!.name}</option>)}</select></label>)}</div>
+    {[{ title: 'item', list: data.items as Option[] }, ...summons].map(({ title, list }) => <div key={title}><div className="sec"><h2>Who has each {title === 'item' ? <Word k="teamItems">item</Word> : title}</h2></div>
+    <div className="pick-grid">{list.map(i => <label key={i.id}>{i.name}<select value={v.owners[i.id] ?? ''} onChange={x => put('owners', i.id, x.target.value || null)}><option value="">Nobody</option>{ids.map(t => <option key={t} value={t}>{v.teams[t]!.name}</option>)}</select></label>)}</div></div>)}
     <div className="sec"><h2><Word k="homeStages" /></h2></div>
     <div className="table-wrap"><table className="ticks">
       <thead><tr><th>Stage</th>{ids.map(t => <th key={t}><LinkTip kind="team" id={t}>{v.teams[t]!.shortName}</LinkTip></th>)}</tr></thead>

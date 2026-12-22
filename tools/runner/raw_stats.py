@@ -43,7 +43,7 @@ def read(path, followers=None):
                                      struct.unpack_from('>H', event, 8)[0]))
         elif kind == 0x3B:
             frame = struct.unpack('>i', event[1:5])[0]
-            items[frame].append({'type': struct.unpack('>H', event[5:7])[0], 'owner': struct.unpack('>b', event[0x2A:0x2B])[0],
+            items[frame].append({'spawn': struct.unpack('>I', event[0x22:0x26])[0], 'type': struct.unpack('>H', event[5:7])[0], 'owner': struct.unpack('>b', event[0x2A:0x2B])[0],
                                  'instance': struct.unpack('>H', event[0x2B:0x2D])[0]})
         elif kind == 0x39:
             ending = event[1]

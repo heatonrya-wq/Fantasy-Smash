@@ -45,6 +45,17 @@ class Api:
             raise ApiError(error.code, error.read().decode(errors='replace')[:500]) from error
 
 
+def summons(job):
+    """The teams' Pokémon and Assist Trophies as the adapters take them (see match_trace.wrong_summons), or nothing for a season without them."""
+    teams, spare = {}, {}
+    for one in job.get('summons') or []:
+        if one.get('owner'):
+            teams.setdefault(one['kind'], {'0': [], '1': []})['0' if one['owner'] == 'home' else '1'].append(one['internal_id'])
+        else:
+            spare.setdefault(one['kind'], []).append(one['internal_id'])
+    return {'summons': teams, 'summons_spare': spare} if teams else {}
+
+
 def game_settings(job, number):
     """Turn the API's locked set into one game's settings. Returns them with the stage's catalog ID."""
     stages = {stage['id']: stage for stage in job['stages']}
@@ -59,6 +70,7 @@ def game_settings(job, number):
                      for _, fighter in sorted(job['ports'].items(), key=lambda entry: int(entry[0]))],
         'stage': stage['internal_id'], 'items': [item['internal_id'] for item in job['items']],
         'item_owners': {str(item['internal_id']): 0 if item['owner'] == 'home' else 1 for item in job['items'] if item.get('owner')},
+        **summons(job),
         'item_frequency': job['rules']['itemFrequency'], 'stocks': job['rules']['stocks'], 'minutes': job['rules']['timerMinutes'],
         'team_attack': job['rules']['teamAttack'], 'delay_frames': job['rngDelayFrames'], 'seed': secrets.randbits(32),
         **({'song': song['internalId']} if song else {}),  # drawn from the fans' votes; without one the game picks

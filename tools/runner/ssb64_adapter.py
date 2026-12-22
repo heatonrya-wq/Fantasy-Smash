@@ -57,7 +57,7 @@ START_SECONDS = 120
 STALL_SECONDS = 60  # no word from the game while a battle is on
 
 
-def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int, song_address=None, costumes=()):
+def request_lines(settings, out, fast, extra=(), limit_frames=None, pokes=(), item_bit=int, song_address=None, costumes=()):
     """The request match.lua reads. pokes are (address, value) game settings written at setup. item_bit gives an item
     kind's bit in the item switch word, or None for an item switched on elsewhere (a poke). costumes: each fighter's."""
     items = 0
@@ -74,10 +74,10 @@ def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int
     if song_address:
         lines.append(f'song_address {song_address}')
     lines += [f'poke {address} {value}' for address, value in pokes]
-    memory, changes = n64_codes.item_codes(settings.get('item_owners'))
+    memory, changes = n64_codes.match_codes(settings)
     handicaps, rows = n64_codes.handicap_changes(settings['fighters'])
     lines += [f'memory {address} {word}' for address, word in memory.items()]
-    lines += [f'change {address} {old[0]} {old[1]} {new[0]} {new[1]}' for address, old, new in changes + rows]
+    lines += [f'change {address} {old[0]} {old[1]} {new[0]} {new[1]}' for address, old, new in [*changes, *rows, *extra]]
     seen = []
     for i, f in enumerate(settings['fighters']):
         twins = seen.count((f['character'], f['team']))  # the same fighter twice on a team: the game darkens the second
@@ -123,6 +123,10 @@ class Ssb64Adapter(GameAdapter):
 
     def pokes(self, settings):
         """Game settings outside the battle state, as (address, value). The original game needs none."""
+        return ()
+
+    def changes(self, settings):
+        """This game's own changes to its code, as n64_codes writes them. The original game needs none."""
         return ()
 
     @staticmethod
@@ -181,7 +185,7 @@ class Ssb64Adapter(GameAdapter):
         folder.mkdir(parents=True, exist_ok=True)
         raw, request = folder / 'ssb64.raw.jsonl', folder / 'ssb64.request.txt'
         raw.unlink(missing_ok=True)
-        request.write_text(request_lines(settings, raw, self.fast, pokes=self.pokes(settings), item_bit=self.item_bit,
+        request.write_text(request_lines(settings, raw, self.fast, extra=self.changes(settings), pokes=self.pokes(settings), item_bit=self.item_bit,
                                           song_address=self.song_address, costumes=self.costumes(settings['fighters'])), encoding='utf8')
         app = self._copy()
         configure(app / 'config.ini', self.fast, self.window, self.fullscreen, bare=self.frame is not None)
@@ -246,7 +250,8 @@ class Ssb64Adapter(GameAdapter):
                         if self.frame:
                             self.frame.over()
                         self._tell(self.trace.end(max(last, row['frame']), row.get('reason', 'stocks'), observedItems=row.get('observedItems', []),
-                                                  pickups=row.get('pickups', []), **({'song': row['song']} if 'song' in row else {})))
+                                                  pickups=row.get('pickups', []), summons=row.get('summons', []),
+                                                  **({'song': row['song']} if 'song' in row else {})))
                         return
         except Exception as error:  # noqa: BLE001 - reported by wait_for_end
             self.error = error if isinstance(error, GameFailed) else GameFailed(f'{type(error).__name__}: {error}')
@@ -303,11 +308,11 @@ class Ssb64Adapter(GameAdapter):
         for i, (asked, got) in enumerate(zip(handicaps, read.get('fighters', []))):
             if got.get('handicap', asked) != asked:
                 wrong.append(f"fighter {i + 1} handicap: asked {asked}, got {got['handicap']}")
-        changes = len(rows) + len(n64_codes.item_codes(settings.get('item_owners'))[1])
+        changes = len(rows) + len(n64_codes.match_codes(settings)[1]) + len(self.changes(settings))
         if read.get('changes', changes) != changes:
             wrong.append(f"changes to the game: asked {changes}, got {read['changes']}")
         end = trace.end_record(recording) or {}
-        wrong += trace.wrong_pickups(end, settings)
+        wrong += trace.wrong_pickups(end, settings) + trace.wrong_summons(end, settings)
         listed = set(requested['items'])
         for seen in end.get('observedItems', []):
             if seen['item'] in self.checked_items and seen['item'] not in listed:
@@ -405,6 +410,10 @@ class RemixAdapter(Ssb64Adapter):
         halves[stage % 2] = song + 1
         others = REMIX_OTHER_SONGS + stage * 8
         return ((word, halves[0] << 16 | halves[1]), (others, song << 16 | song), (others + 4, song << 16 | 0xFFFF))
+
+    def changes(self, settings):
+        # Remix keeps the egg switch on with containers off (see expected_mask_items), so Chansey would lay eggs nobody listed.
+        return () if 3 in (settings.get('items') or []) else (n64_codes.NO_EGGS,)
 
     @staticmethod
     def item_bit(kind):

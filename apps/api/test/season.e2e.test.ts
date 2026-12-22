@@ -46,7 +46,7 @@ test('a full season runs end to end through the API', { timeout: 900_000 }, asyn
       from item_ownerships where season_id = $1 and to_week is null group by cpu_team_id`, [season.id]);
     assert.equal(itemCounts.length, 13);
     assert.ok(itemCounts.every(row => row.count === 2));
-    const waiverPool = await one(db.pool, `select count(*)::int as count from items i where i.game_id = 'melee'
+    const waiverPool = await one(db.pool, `select count(*)::int as count from items i where i.game_id = 'melee' and i.kind = 'item'
       and not exists (select 1 from item_ownerships o where o.item_id = i.id and o.season_id = $1 and o.to_week is null)`, [season.id]);
     assert.equal(waiverPool.count, 4);
 

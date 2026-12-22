@@ -65,7 +65,8 @@ test('a test season runs from draft to champion, and corrections reach everythin
       where w.season_id = $1 and w.cadence = 'weekly' and w.status = 'open' and u.handle = 'boss' limit 1`, [id]);
     const board = await ok('GET', `/v1/cpu-teams/${mineToo.cpu_team_id}/item-votes`, 'boss');
     assert.ok(board.closes && board.shares > 0);
-    const swap = { give: board.items.find((i: any) => i.owner === mineToo.cpu_team_id).id, get: board.items.find((i: any) => !i.owner).id };
+    const gives = board.items.find((i: any) => i.owner === mineToo.cpu_team_id); // could be a Pokémon, which only swaps for another
+    const swap = { give: gives.id, get: board.items.find((i: any) => !i.owner && i.kind === gives.kind).id };
     const { questionId } = await ok('POST', `/v1/cpu-teams/${mineToo.cpu_team_id}/item-votes`, 'boss', swap);
     const yes = (await ok('GET', `/v1/cpu-teams/${mineToo.cpu_team_id}/item-votes`, 'boss')).questions.find((q: any) => q.id === questionId).options[1];
     await ok('PUT', `/v1/vote-questions/${questionId}/ballot`, 'boss', { optionId: yes.id });
