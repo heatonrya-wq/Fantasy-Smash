@@ -101,7 +101,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(read['rule'], 1)
         self.assertFalse(read['team_attack'])
         self.assertEqual(read['item_switch'], '00' * 16)
-        self.assertEqual(read['fighters'], settings['fighters'])
+        self.assertEqual(read['fighters'], [{**f, 'costume': 0, 'knockback_taken': 1.0} for f in settings['fighters']])
         self.assertEqual(self.m.u8(0x90180F29) & 0x03, 0x02)  # bits that are not the rule or the player count are kept
         self.assertEqual(self.m.u8(0x9017F362) & 0x07, 1)  # the rules menu's copy says stock too
         self.assertEqual(self.m.u8(0x9017F364), 2)
