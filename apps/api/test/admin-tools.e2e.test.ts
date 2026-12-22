@@ -50,7 +50,10 @@ test('settings and one match’s own rules reach the match', { timeout: 120_000 
     assert.equal((await get())['chemistry.halfHandicap'], 0.5);
     assert.deepEqual((await L.lastChange()).after, { chemistry: { halfAtSets: 3, fullAtSets: 8, penaltySets: 4 } });
 
-    const [m] = await many(db.pool, 'select * from sets where season_id = $1 order by scheduled_at', [season.id]), v = await L.view();
+    const [m] = await many(db.pool, 'select * from sets where season_id = $1 order by scheduled_at', [season.id]), all = await L.view();
+    // Four home stages, so two can be banned.
+    await edit('PATCH', `/cpu-teams/${m.home_team_id}`, { stageIds: all.stages.slice(0, 4).map((s: any) => s.id) });
+    const v = await L.view();
     const home = v.teams.find((t: any) => t.id === m.home_team_id), away = v.teams.find((t: any) => t.id === m.away_team_id), item = v.items.find((i: any) => !home.itemIds.includes(i.id) && !away.itemIds.includes(i.id)).id;
     const stage = v.stages.find((s: any) => !home.stageIds.includes(s.id)).id;
     for (const [o, code] of [[{ stocks: 0 }, 'bad_rule'], [{ nope: 1 }, 'bad_rule'], [{ itemIds: ['x'] }, 'bad_items'], [{ stages: { 4: stage } }, 'bad_game_number'], [{ stages: { 1: m.id } }, 'bad_stages']] as const) await refuse('PATCH', `/sets/${m.id}`, { overrides: o }, code);

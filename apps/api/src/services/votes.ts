@@ -30,7 +30,7 @@ export async function openGameDayWindows(db: Db, setId: string, now: Date) {
   const closes = new Date(s.scheduled_at.getTime() - s.config.gameDayVote.closesMinutesBefore * 60000);
   const homePool = await poolOptions(db, s.home_team_id, s.week_number);
   // With a single home stage there is nothing to protect or ban.
-  const on = (key: string) => setting(s.config, `votes.${key}`) && (homePool.length > 1 || !['stageProtect', 'stageBan'].includes(key));
+  const on = (key: string) => (homePool.length < 2 && ['stageProtect', 'stageBan'].includes(key) ? false : setting(s.config, `votes.${key}`));
   const out = [];
   for (const [teamId, side] of [[s.home_team_id, 'home'], [s.away_team_id, 'away']] as const) {
     const smashBall = side === 'home' && (s.config.alwaysItems ?? []).includes('smash-ball');
