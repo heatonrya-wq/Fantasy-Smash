@@ -251,11 +251,14 @@ class Setup:
     def goto(self, x, y, within=(24, 16), seconds=20):  # a tile is 66 by 40
         near = lambda dx, dy: abs(dx) < within[0] and abs(dy) < within[1]
         until = time.monotonic() + seconds
-        push = lambda v, far: 0 if not far else (v if abs(v) > 0.35 else 0.35 * (1 if v > 0 else -1))
+        push = lambda v, far: 0 if not far else max(abs(v), min(1, 0.25 + 0.1 * frames)) * (1 if v > 0 else -1)
+        frames, was = 1, None
         while time.monotonic() < until:
             self.check()
             cx, cy = struct.unpack('<2f', self.r.read(self.cursor, 8))
             dx, dy = x - cx, y - cy
+            # A push of one frame can be too short or too light to move it: while the cursor stays put, push longer and harder.
+            frames, was = (min(8, frames + 1) if was and max(abs(cx - was[0]), abs(cy - was[1])) < 0.5 else 1), (cx, cy)
             if near(dx, dy):
                 self.r.release()
                 self.pause(0.15)
@@ -264,7 +267,7 @@ class Setup:
                     return
                 continue
             self.r.hold(stick=(push(max(-1, min(1, dx / 60)), abs(dx) >= within[0] / 2), push(max(-1, min(1, -dy / 60)), abs(dy) >= within[1] / 2)))
-            self.pause(1 / 60)
+            self.pause(frames / 60)
             if max(abs(dx), abs(dy)) < 25:  # close: one frame's push at a time, or a fast game runs past it
                 self.r.release()
                 self.pause(4 / 60)
