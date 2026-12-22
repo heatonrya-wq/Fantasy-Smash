@@ -8,7 +8,7 @@
 //! - `sd:/fantasy/cmd.txt`, written by the runner, one command a line: `<id> <verb> <args..>`. Lines are run once, in id order:
 //!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
 //!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume> [card ui_chara]`
-//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `knockback <port> <ratio>` scales the knockback that fighter takes; `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
+//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `song <ui_bgm_id hex>` plays that song in the battle (music.rs); `knockback <port> <ratio>` scales the knockback that fighter takes; `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
 //!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
 //!
 //! Stats use only functions the game exports by name (lua_bind), so they don't depend on this build. The fixed code offsets
@@ -22,6 +22,8 @@ use std::sync::Mutex;
 
 use skyline::hooks::{getRegionAddress, InlineCtx, Region};
 use smash::app::{self, lua_bind::*};
+
+mod music;
 
 const DIR: &str = "sd:/fantasy";
 const OUT: &str = "sd:/fantasy/out.jsonl";
@@ -221,6 +223,7 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
             }
         }
         "stage" => STAGE.store(args.first().and_then(|x| x.parse().ok()).unwrap_or(NO_STAGE), Relaxed),
+        "song" => music::set(args.first().and_then(|x| u64::from_str_radix(x.trim_start_matches("0x"), 16).ok()).unwrap_or(0)),
         "knockback" => {
             let port: usize = args.first().and_then(|x| x.parse().ok()).unwrap_or(0);
             let ratio: f32 = args.get(1).and_then(|x| x.parse().ok()).unwrap_or(0.0);
@@ -239,6 +242,7 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
                 *levels = [0; 8];
             }
             STAGE.store(NO_STAGE, Relaxed);
+            music::set(0);
             for seen in &ITEMS_SEEN {
                 seen.store(0, Relaxed);
             }
@@ -564,6 +568,7 @@ unsafe fn set_stage(info: *mut u16, at: &str) {
     if asked != NO_STAGE {
         *info = asked as u16;
     }
+    music::in_stage_info(info);
     emit(format!("{{\"t\":\"stage\",\"at\":\"{at}\",\"had\":{had},\"set\":{},\"raw\":\"{raw}\"}}", *info));
 }
 
@@ -793,6 +798,7 @@ pub fn main() {
     if ok {
         skyline::install_hooks!(on_scene_change, on_controller_update, on_set_random, on_copy_record, on_css_ready_check, on_load_melee_scene,
                                 on_stage_preload, on_stage_info, on_stage_init, on_next_pokemon, on_hit);
+        music::install();
     } else {
         log(format!("game {version} is not {GAME_VERSION}: no hooks"));
     }

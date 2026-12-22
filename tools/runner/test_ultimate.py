@@ -5,13 +5,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import stage_songs
 import ultimate_catalog as catalog
 import ultimate_eden
 import ultimate_pc as pc
 import ultimate_rules as rules
 import ultimate_setup as setup
+import ultimate_songs
 import ultimate_trace as trace
 from adapter import GameFailed
+from ultimate_link import Link
 
 
 def row(entry, stocks=3, damage=0.0, dead=0, sds=0, beat=0, team=0, kind=1):
@@ -288,6 +291,30 @@ class ReadBack(unittest.TestCase):
             {'character': f['character'], 'cpu': True, 'team': f['team']} for f in self.SETTINGS['fighters'][1:]]}
         wrong = setup.mismatches({'read': read}, self.SETTINGS)
         self.assertEqual(len(wrong), 2)
+
+
+class Songs(unittest.TestCase):
+    def test_every_stage_has_its_own_songs(self):
+        self.assertEqual(set(ultimate_songs.SONGS), {stage for stage, _ in catalog.STAGES})
+        for songs in ultimate_songs.SONGS.values():
+            self.assertGreater(len(songs), 1)
+            self.assertEqual(len({s[0] for s in songs}), len(songs))
+            self.assertEqual(len({s[1] for s in songs}), len(songs))
+            self.assertTrue(all(s[2] > 0 for s in songs))
+
+    def test_the_voted_song_or_one_of_the_stages_own(self):
+        songs = ultimate_songs.SONGS[98]  # Midgar
+        self.assertEqual(stage_songs.pick(songs, {'stage': 98, 'song': str(songs[3][0])}), songs[3][0])
+        with self.assertRaises(GameFailed):
+            stage_songs.pick(songs, {'stage': 98, 'song': str(ultimate_songs.SONGS[0][0][0])})  # Battlefield's
+        self.assertTrue(all(stage_songs.pick(songs, {'stage': 98}) in {s[0] for s in songs} for _ in range(50)))
+
+    def test_the_link_keeps_the_song_the_game_played(self):
+        with tempfile.TemporaryDirectory() as folder:
+            link = Link(folder)
+            link.out.write_text('{"t":"song","at":"load","had":5,"set":7}\n{"t":"song","at":"play","had":5,"set":7}\n')
+            link.poll()
+            self.assertEqual(link.song, 7)
 
 
 if __name__ == '__main__':

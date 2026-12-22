@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 
 import brawl_songs
+import stage_songs
 import match_trace as trace
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
@@ -79,13 +80,7 @@ def pick_song(settings, rand=random):
     one drawn by the game's own odds. The game draws in the VS sequence, before the runner has set the stage, so left
     alone every match played one of Battlefield's songs."""
     group, songs = brawl_songs.SONGS[settings['stage']]
-    if settings.get('song'):
-        song = int(settings['song'])
-        if song not in [row[0] for row in songs]:
-            raise GameFailed(f"Stage {settings['stage']} has no song {song}")
-    else:
-        song = rand.choices([row[0] for row in songs], [row[2] for row in songs])[0]
-    return group << 24 | song
+    return group << 24 | stage_songs.pick(songs, settings, rand)
 
 
 def item_switch(items):

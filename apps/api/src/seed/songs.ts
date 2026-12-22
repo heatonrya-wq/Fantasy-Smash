@@ -4,6 +4,7 @@
 
 import { BRAWL_SONGS } from './brawlCatalog.js';
 import { REMIX_SONGS } from './remixCatalog.js';
+import { ULTIMATE_SONGS } from './ultimateCatalog.js';
 
 export type Songs = Record<number, Array<[string, string]>>;
 
@@ -22,4 +23,4 @@ export const MELEE_SONGS: Songs = {
   32: [['78', 'Final Destination'], ['39', 'Multi-Man Melee 2']],
 };
 
-export const STAGE_SONGS: Record<string, Songs> = { melee: MELEE_SONGS, 'smash-remix': REMIX_SONGS, brawl: BRAWL_SONGS };
+export const STAGE_SONGS: Record<string, Songs> = { melee: MELEE_SONGS, 'smash-remix': REMIX_SONGS, brawl: BRAWL_SONGS, ultimate: ULTIMATE_SONGS };

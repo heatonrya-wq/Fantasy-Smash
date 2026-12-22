@@ -30,6 +30,7 @@ class Link:
         self.position, self.partial, self.events = 0, b'', []
         self.next_id = 1
         self.css = None  # the character select's address, while it is open
+        self.song = None  # the last song the game was told to play, by its ui_bgm_id
         try:  # lines from an earlier session would read as this one's (the plugin only clears the file when the game boots)
             self.out.write_bytes(b'')
         except OSError:
@@ -81,6 +82,9 @@ class Link:
             except ValueError:
                 continue
         self.events.extend(fresh)
+        for event in fresh:
+            if event.get('t') == 'song' and event.get('at') == 'play':
+                self.song = event['set']
         return fresh
 
     def wait(self, check, seconds, alive=None):

@@ -79,6 +79,7 @@ class UltimateAdapter(GameAdapter):
                                             seconds=START_SECONDS, frame=self.frame)
                 self.order = read.pop('order')
                 read['rules'] = rules.problems(settings)
+                read['song'] = self.link.song
                 break
             except Exception:
                 again = eden.crashed(started) and attempt + 1 < BOOT_TRIES
@@ -154,6 +155,10 @@ class UltimateAdapter(GameAdapter):
 
     def extract_stats(self, recording):
         return trace.read(recording)[1]
+
+    def played_song(self, recording, settings):
+        song = trace.read(recording)[0]['read'].get('song')
+        return str(song) if song and settings.get('song') else None
 
     def verify(self, recording, settings):
         start, _ = trace.read(recording)
