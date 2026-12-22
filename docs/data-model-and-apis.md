@@ -929,6 +929,7 @@ Restricted to admins; every write lands in the audit log.
 | `GET /admin/users`, `PATCH /admin/users/{id}` | Find people; names, suspension, admin role |
 | `PUT /admin/announcement`, `GET /v1/announcement` | The message at the top of the site |
 | `GET /admin/seasons/shapes` | Every game's characters, stages and items, and how each season and preset is made up, for the New season form |
+| `POST /admin/pictures`, `GET /v1/pictures/{id}` | Store a team logo or fighter picture (PNG, JPEG, WebP or GIF up to 900 KB, sent as bytes) and read it back. It answers with an address, which the team or fighter is then saved with |
 | `POST /admin/runners`, `POST /admin/sim-batches` | Register a runner, queue a simulation batch |
 | `GET /admin/runners/connection`, `POST /admin/runners/connection` | Whether the match PC is on, what it plays, what waits and this week’s problems; or make its new code, which cuts off the old one |
 

@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getGuide, getRun, send, VIEW_COOKIE } from '../../lib/api';
+import { getGuide, getRun, send, sendPicture, VIEW_COOKIE } from '../../lib/api';
 import type { EditorRules, GuideView, RunView } from '../../lib/types';
 
 // The API checks that the caller is an admin and that the game can run the result. These pass the change on and say what happened.

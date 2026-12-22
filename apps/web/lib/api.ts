@@ -172,6 +172,19 @@ export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELE
   }
 }
 
+/** Stores a picture an admin chose. */
+export async function sendPicture(bytes: ArrayBuffer): Promise<{ data?: { url: string }; error?: string; code?: string }> {
+  try {
+    const r = await call('/admin/pictures', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: bytes });
+    const data = await r.json().catch(() => ({}));
+    return r.ok ? { data } : { error: REFUSED[data.error ?? ''] ?? 'That didn’t upload. Try again.', code: data.error };
+  } catch {
+    return { error: 'The league server didn’t answer. Try again.' };
+  }
+}
+/** A stored picture, asked for on behalf of the visitor so their limit applies. */
+export const getPicture = async (picture: string) => fetch(`${BASE}/v1/pictures/${id(picture)}`, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: await visitor() });
+
 export const isMock = (s: SetDetail) => s.games.some(g => g.lines.some(l => l.source === 'mock'));
 
 /** The API has no season-wide source flag, so the latest finished set decides the header label. */
