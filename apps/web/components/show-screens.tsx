@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CHEMISTRY, etTime } from '../lib/format';
 import { steadyClock, untilNextSecond } from '../lib/show-clock';
+import { facePath } from '../lib/faces';
 import type { Live, LiveShow, ShowFighter, ShowMatch, ShowTeam } from '../lib/types';
 import { points as shown } from './live-feed';
 
@@ -64,7 +65,7 @@ function Fighters({ list, team }: { list: ShowFighter[]; team?: (f: ShowFighter)
     <ol className="show-fighters">
       {list.map(f => (
         <li key={f.id}>
-          <img className={`face ${team ? '' : colour(f.side)}`} style={team ? { '--side': f.color ?? undefined } as CSSProperties : undefined} src={`/faces/${f.slug}.png`} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
+          <img className={`face ${team ? '' : colour(f.side)}`} style={team ? { '--side': f.color ?? undefined } as CSSProperties : undefined} src={facePath(f.slug, f.game) ?? undefined} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />
           <p><b>{f.name}</b>{team && <small>{team(f)}</small>}</p>
           <span>{f.kos} {f.kos === 1 ? 'KO' : 'KOs'}</span><span>{f.falls} {f.falls === 1 ? 'fall' : 'falls'}</span>
           <strong>{shown(f.points)}<small> pts</small></strong>
