@@ -104,6 +104,7 @@ class Match:
                                for item, team in data.get('item_owners', {}).items()}
         data['summons'] = {kind: {int(team): [int(pick) for pick in picks] for team, picks in teams.items()}
                            for kind, teams in (data.get('summons') or {}).items()}
+        data.pop('summons_spare', None)  # every Pokémon can appear on every stage here
         match = cls(fighters=[Fighter(**fighter) for fighter in data.pop('fighters')], **data)
         match.validate()
         return match

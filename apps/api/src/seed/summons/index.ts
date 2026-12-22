@@ -1,0 +1,13 @@
+// Pokémon and Assist Trophy characters that teams are dealt, by game (docs/pokemon-assists-plan.md). A game without a list keeps
+// Poké Balls and Assist Trophies as ordinary team items.
+import { SUMMONS as melee } from './melee.js';
+import { SUMMONS as remix } from './smash-remix.js';
+import { SUMMONS as ssb64 } from './ssb64.js';
+
+export type SummonKind = 'pokemon' | 'assist';
+/** The game's own number (what the runner is given), its kind, slug and name. */
+export type Summon = [number, SummonKind, string, string];
+
+export const SUMMONS: Record<string, Summon[]> = { melee, ssb64, 'smash-remix': remix };
+/** The item that brings each kind out, by slug in the games' item lists. */
+export const OPENED_BY: Record<SummonKind, string[]> = { pokemon: ['poke-ball', 'pok-ball'], assist: ['assist-trophy'] };

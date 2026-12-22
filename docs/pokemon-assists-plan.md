@@ -116,6 +116,13 @@ Seasons already running keep today's rules. The switches apply to new seasons, o
 
 **Results.** The trace records every opening: frame, fighter, team and what came out. A mismatch with the locked picks fails the settings check, as a wrong item owner does. A knockout by a Pokémon or Assist Trophy counts as an item knockout for the fighter who opened it; each game's trial checks that.
 
+## Shared format (every game and the site use this)
+
+- **Lists:** `apps/api/src/seed/summons/<game id>.ts`, one per game, registered in `index.ts` once the game's code works. Each row is the game's own number, `pokemon` or `assist`, slug and name.
+- **Runner job:** `job.summons` is a list of `{kind, internal_id, slug, name, owner}`, owner `home`, `away` or null. Null ones are the unowned, used only when a team's own can't appear.
+- **Adapter settings** (`summons` in `service.py`): `settings['summons'] = {'pokemon': {'0': [numbers], '1': [numbers]}, 'assist': ...}` and `settings['summons_spare'] = {'pokemon': [numbers], ...}`. Neither key is there in a season without the feature, and the adapter must then behave exactly as before.
+- **Trace:** the end record's `summons` list has `[frame, fighter's index or null, 'pokemon' or 'assist', number]` for everything that came out. `match_trace.wrong_summons(end, settings)` turns wrong ones into problems. Melee has no trace; `verify-replay.ts` does the same from the replay.
+
 ## Steps
 
 The simplest game goes first to prove the rule from the database to the screen. Brawl is second because it is the first with Assist Trophies and with loading ahead.
