@@ -2,6 +2,7 @@
 // An edit reaches every match whose settings haven't locked. Locked matches keep the copy made at the lock.
 // Each change is recorded with who made it and the old and new values, and undo applies the old value through the same checks.
 
+import { isPictureUrl } from './pictures.js';
 import { isDeepStrictEqual } from 'node:util';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { bracketShape, overallSeedOrder, playoffSeeds } from '../domain/cpuLeague.js';
@@ -147,7 +148,7 @@ export async function editTeam(db: Db, by: Editor, id: string, change: any, toge
   if (typeof next.shortName !== 'string' || !/^[A-Za-z0-9]{2,4}$/.test(next.shortName)) throw new HttpError(400, 'bad_short_name');
   next.shortName = next.shortName.toUpperCase();
   if (next.color !== null && !/^#[0-9a-f]{6}$/i.test(next.color)) throw new HttpError(400, 'bad_color');
-  if (next.logoUrl !== null && (typeof next.logoUrl !== 'string' || next.logoUrl.length > 1000 || !/^https:\/\/[^\s"'<>]+$/.test(next.logoUrl))) throw new HttpError(400, 'bad_logo');
+  if (next.logoUrl !== null && !isPictureUrl(next.logoUrl)) throw new HttpError(400, 'bad_logo');
   if (!together && await maybe(db, 'select 1 from cpu_teams where season_id = $1 and id <> $2 and (lower(name) = lower($3) or lower(short_name) = lower($4))', [season.id, id, next.name, next.shortName])) {
     throw new HttpError(409, 'team_name_taken');
   }

@@ -770,3 +770,10 @@ Smash Remix Season 1 kept its placeholder teams because a finished exhibition co
 - **Also fixed:** Balance the teams and Reroll all levels left out the third fighter of a trio. In seasons with an even number of teams, teams opposite each other in the schedule never met.
 - **Not a setting:** matches stay two against two. One against one and three against three need each game's runner, stats and screens changed and tested, game by game.
 - Tests: `season-structure.e2e.test.ts`, `trio.test.ts`, `domain.test.ts` (clinching is checked for every way into the playoffs), `apps/web/test/season-shape.test.ts` and `guide.test.tsx`.
+
+## Uploading pictures in the admin center, December 22, 2026
+
+- An admin chooses a team logo or fighter picture from their computer or phone instead of pasting a web address. The browser makes a copy of at most 512 pixels first, so a phone photo fits.
+- Pictures are kept in the database (migration `030_pictures.sql`), so they survive deploys and are in the backups. The server reads the file's own bytes to tell what it is, and refuses anything but PNG, JPEG, WebP and GIF. SVG is refused because it can carry a script.
+- The website serves them at `/pictures/<id>`. A picture's address never changes, so undoing a change brings the old picture back. Web addresses saved earlier keep working.
+- Test: `apps/api/test/pictures.e2e.test.ts`.

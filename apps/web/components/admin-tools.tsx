@@ -51,7 +51,7 @@ export function SettingsForm({ seasonId, settings, groups }: { seasonId: string;
 export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
   const ids = data.teams.map(t => t.id), team = (id: string) => data.teams.find(t => t.id === id)!;
   const summons = (tools.summons?.kinds ?? []).filter(k => k.on).map(k => ({ title: SUMMONS[k.kind].one, list: k.list.filter(s => !k.leftOut.includes(s.slug)) }));
-  const owner = new Map(data.teams.flatMap(t => [...t.itemIds, ...t.summonIds].map(i => [i, t.id] as const)));
+  const owner = new Map(data.teams.flatMap(t => [...t.itemIds, ...(t.summonIds ?? [])].map(i => [i, t.id] as const)));
   const saved = {
     teams: each(ids, id => ({ name: team(id).name, shortName: team(id).shortName, color: team(id).color ?? '#6479a3', divisionId: team(id).divisionId })),
     pairs: each(ids, id => data.fighters.filter(f => f.teamId === id).sort((a, b) => (a.turn ?? 0) - (b.turn ?? 0)).map(f => f.id)),

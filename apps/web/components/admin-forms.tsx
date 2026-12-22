@@ -6,6 +6,7 @@ import type { Editor, EditorFighter, EditorRules, EditorTeam, ScheduledSet, Tool
 import { SUMMONS } from '../lib/summons';
 import { SummonSlots } from './admin-summons';
 import { LocalTime } from './local-time';
+import { PictureField } from './picture-field';
 import { Mark } from './ui';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -45,7 +46,7 @@ function FighterRow({ f, data, hidden }: { f: EditorFighter; hidden: boolean; da
           <label>Swap teams with<select value={e.value.swapWith} onChange={x => e.set({ swapWith: x.target.value })}><option value="">Nobody</option><Options list={others} /></select></label>
           <label>Character<select disabled={f.played} value={e.value.characterId} onChange={x => e.set({ characterId: x.target.value })}><Options list={data.characters} /></select><span className="small muted">{f.played ? 'Has already played this season, so this is fixed.' : 'Trades characters with whoever has it.'}</span></label>
           <label>Nickname<input maxLength={40} placeholder={f.character} value={e.value.nickname} onChange={x => e.set({ nickname: x.target.value })} /></label>
-          <label>Picture address<input type="url" placeholder="https://" value={e.value.pictureUrl} onChange={x => e.set({ pictureUrl: x.target.value })} /></label>
+          <PictureField label="Picture" value={e.value.pictureUrl} onChange={pictureUrl => e.set({ pictureUrl })} />
         </div>
       )}
       {(e.changed || e.state.ok || e.state.error) && <span className="fighter-save">{e.changed && <button type="button" className="on" disabled={e.busy} aria-label={`Save ${f.name}`} onClick={() => e.run(() => saveFighter(f.id, e.changes))}>{e.busy ? 'Saving…' : 'Save'}</button>} <Status state={e.state} /></span>}
@@ -77,7 +78,8 @@ export function TeamForm({ team, data, chemistry, partners, pair }: { team: Edit
   const changes = e.changes.partners ? { ...e.changes, partners: Object.fromEntries(Object.entries(e.changes.partners).filter(([s, f]) => e.value.stageIds.includes(s) && f !== (partners[s] ?? null))) } : e.changes;
   const v = e.value;
   const owner = new Map(data.teams.flatMap(t => t.itemIds.map(i => [i, t] as const)));
-  const holder = new Map(data.teams.flatMap(t => t.summonIds.map(i => [i, t] as const)));
+  // An API that is still on an older version doesn’t send summonIds. The page must still show.
+  const holder = new Map(data.teams.flatMap(t => (t.summonIds ?? []).map(i => [i, t] as const)));
   const summons = summonOptions(data.summons).map(k => ({ ...k, options: k.options.map(s => ({ ...s, name: holder.has(s.id) && holder.get(s.id)!.id !== id ? `${s.name} (${holder.get(s.id)!.name})` : s.name })) }));
   const items = data.items.map(i => ({ id: i.id, name: owner.has(i.id) && owner.get(i.id)!.id !== id ? `${i.name} (${owner.get(i.id)!.name})` : i.name }));
   const spare = { stageIds: data.stages.find(s => !v.stageIds.includes(s.id)), itemIds: data.items.find(i => !owner.has(i.id) && !v.itemIds.includes(i.id)) ?? data.items.find(i => !v.itemIds.includes(i.id)) };
@@ -92,7 +94,7 @@ export function TeamForm({ team, data, chemistry, partners, pair }: { team: Edit
       <label>Name<input value={v.name} required maxLength={40} onChange={x => e.set({ name: x.target.value })} /></label>
       <label>Short name<input value={v.shortName} required maxLength={4} onChange={x => e.set({ shortName: x.target.value })} /></label>
       <label>Color<input type="color" value={v.color} onChange={x => e.set({ color: x.target.value })} /></label>
-      <label>Logo address (optional)<input type="url" placeholder="https://" value={v.logoUrl} onChange={x => e.set({ logoUrl: x.target.value })} /></label>
+      <PictureField label="Logo" value={v.logoUrl} onChange={logoUrl => e.set({ logoUrl })} />
       <label>Division<select value={v.divisionId} onChange={x => e.set({ divisionId: x.target.value })}>{data.divisions.map(d => <option key={d.id} value={d.id}>{d.conference} · {d.name}</option>)}</select></label>
       <fieldset><legend>Home stages ({v.stageIds.length})</legend>{list('stageIds', 'Home stage', data.stages, 1)}</fieldset>
       <fieldset><legend>Whose home each stage is</legend>{v.stageIds.map(s => <label key={s}>{data.stages.find(x => x.id === s)?.name}<select value={v.partners[s] ?? ''} onChange={x => e.set({ partners: { ...v.partners, [s]: x.target.value || null } })}><option value="">Both</option><Options list={pair} /></select></label>)}</fieldset>
