@@ -15,6 +15,15 @@ const etClock = (d: Date) => new Date(d).toLocaleTimeString('en-GB', { timeZone:
 test('a night goes through every screen on time', { timeout: 300_000 }, async () => {
   const L = await league(), { db, ok, edit, tickAt, play, set } = L, pool = db.pool;
   const live = () => ok('GET', '/v1/live', null), screen = async () => (await live()).show?.screen ?? null;
+  /** The first look at a screen with storylines, by more viewers at once than there are database connections. Everyone sees the lines that were saved. */
+  const crowd = async (setId: string, part: string) => {
+    const saved = () => many(pool, 'select stories from show_stories where set_id = $1 and part = $2', [setId, part]);
+    assert.equal((await saved()).length, 0, `${part} has no lines yet`);
+    const seen = await Promise.all(Array.from({ length: 25 }, live)), kept = await saved();
+    assert.equal(kept.length, 1);
+    for (const l of seen) assert.deepEqual(l.show.stories, kept[0].stories.map(({ kind, text }: any) => ({ kind, text })), part);
+    return seen[0]!;
+  };
   /** Moves the clock without playing, the way time passes while nothing is claimed. */
   const at = async (base: Date, minutes: number) => tickAt(+base + minutes * MINUTE);
   try {
@@ -36,7 +45,7 @@ test('a night goes through every screen on time', { timeout: 300_000 }, async ()
     assert.deepEqual([l.show.tonight.map((m: any) => m.id), +new Date(l.show.until)], [[a.id, b.id], +t0]);
     assert.equal(l.show.standings.flatMap((c: any) => c.teams).length, 13);
     await at(t0, -5);
-    l = await live();
+    l = await crowd(a.id, 'pregame');
     assert.equal(l.show.screen, 'pregame');
     assert.deepEqual([l.show.votes.open.length, l.show.votes.results.length], [3, 0]);
     assert.ok(!/total|votes":\d|tally/.test(JSON.stringify(l.show.votes)), 'no counts while the vote is open');
@@ -50,7 +59,7 @@ test('a night goes through every screen on time', { timeout: 300_000 }, async ()
     assert.equal(+new Date(claimed.set.startsAt), +t0, 'the first match starts on time');
     await at(t0, 0);
     await play(1);
-    l = await live();
+    l = await crowd(a.id, 'game 1');
     assert.deepEqual([l.show.screen, l.state, l.games.length, l.show.stories.length], ['break', 'between', 1, 1]);
     const lines = await many(pool, 'select l.* from game_stat_lines l join match_games g on g.id = l.game_id where g.set_id = $1', [a.id]);
     for (const f of l.show.fighters) { const x = lines.find(y => y.fighter_id === f.id)!; assert.deepEqual([f.kos, f.falls], [x.kos, x.stocks_lost]); }
@@ -84,7 +93,7 @@ test('a night goes through every screen on time', { timeout: 300_000 }, async ()
     const end = (await set(b.id)).completed_at;
     assert.equal(await screen(), 'postgame');
     await at(end, 2.5);
-    l = await live();
+    l = await crowd(b.id, 'wrapup');
     assert.equal(l.show.screen, 'wrapup');
     assert.equal(l.show.tonight.filter((m: any) => m.status === 'complete').length, 2);
     const best = await many(pool, 'select total from fighter_set_points where set_id = any($1) order by total desc limit 3', [[a.id, b.id]]);

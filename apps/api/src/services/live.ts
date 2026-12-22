@@ -6,6 +6,7 @@ import type { LiveStats } from './liveStats.js';
 import { lockSettings, rulesetFor } from './matches.js';
 import { jobSettings } from './runner.js';
 import { details, gameOn, showAt, SHOWN, type Screen } from './show.js';
+import { keepStories, type NewStories } from './storylines.js';
 
 const FINAL_SECONDS = 180; // how long a finished practice match stays up
 const STATE: Record<Screen, 'next' | 'between' | 'playing' | 'final'> = { opening: 'next', pregame: 'next', break: 'between', game: 'playing', postgame: 'final', wrapup: 'final' };
@@ -16,10 +17,13 @@ const STATE: Record<Screen, 'next' | 'between' | 'playing' | 'final'> = { openin
  */
 export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => LiveStats | null = () => null, testSeason: string | null = null) {
   // All from one moment: a result saved part-way through once showed game 2 as played while the match was not yet won ("Coming up Game 3" at 2-0).
-  return snapshot(db, c => onScreen(c, now, statsOf, testSeason));
+  const chosen: NewStories[] = [], screen = await snapshot(db, c => onScreen(c, now, statsOf, testSeason, s => chosen.push(s)));
+  // The snapshot can only read, so lines seen for the first time are saved after it.
+  for (const c of chosen) if (screen.state !== 'none' && screen.show) screen.show.stories = (await keepStories(db, c)).map(({ kind, text }) => ({ kind, text }));
+  return screen;
 }
 
-async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats | null, testSeason: string | null) {
+async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats | null, testSeason: string | null, isNew: (chosen: NewStories) => void) {
   const playing = testSeason ? null : await maybe(db, `select s.id, s.kind from runner_jobs j join sets s on s.id = j.set_id
     join seasons se on se.id=s.season_id where se.test_now is null and j.status in ('claimed','running') and s.status in ('locked','live') order by (s.status = 'live') desc, j.claimed_at desc limit 1`);
   const show = playing?.kind === 'exhibition' ? null : await showAt(db, now, testSeason);
@@ -53,7 +57,7 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
   return {
     onNow: playing?.id === s.id || !!testSeason && !!current, // a runner has it, so it is being played or about to start
     state: show ? STATE[show.screen] : final ? 'final' as const : current ? 'playing' as const : next || !games.length ? 'next' as const : 'between' as const,
-    show: show && await details(db, show),
+    show: show && await details(db, show, isNew),
     set: { id: s.id, gameId: s.game_id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, scheduledAt: s.scheduled_at },
     home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
     game: { number: s.status === 'complete' ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
