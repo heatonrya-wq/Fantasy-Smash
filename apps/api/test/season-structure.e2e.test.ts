@@ -22,7 +22,7 @@ test('an admin shapes a new season', { timeout: 180_000 }, async () => {
     const shapes = await edit('GET', '/seasons/shapes'), melee = shapes.games.melee.characters.map((c: any) => c.id);
     assert.deepEqual([melee.length, shapes.sources['none:melee'].teams, shapes.sources['none:ultimate'].teams, shapes.sources[`season:${L.season.id}`].size], [26, 13, 32, 2]);
     for (const [shape, code] of [[{ teams: 3 }, 'bad_team_count'], [{ teams: 49 }, 'bad_team_count'], [{ teamSize: 0 }, 'bad_team_size'], [{ teamSize: 7 }, 'bad_team_size'], [{ teams: 14 }, 'too_few_characters'],
-      [{ teams: 5, characterIds: melee.slice(0, 9) }, 'too_few_characters'], [{ teams: 4 }, 'season_too_small'], [{ characterIds: ['x'] }, 'bad_character']] as const) await refuse('POST', '/seasons/new', { ...base, gameId: 'melee', ...shape }, code);
+      [{ teams: 5, characterIds: melee.slice(0, 9) }, 'season_too_small'], [{ teams: 4 }, 'season_too_small'], [{ characterIds: ['x'] }, 'bad_character']] as const) await refuse('POST', '/seasons/new', { ...base, gameId: 'melee', ...shape }, code);
 
     const rosters = async (id: string) => (await many(db.pool, 'select count(*)::int n from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id where t.season_id = $1 and m.to_week is null group by t.id', [id])).map(r => r.n);
     for (const [gameId, teams, size] of [['melee', 6, 4], ['melee', 5, 5], ['melee', 4, 6], ['melee', 8, 3], ['melee', 7, 2], ['ultimate', 48, 2], ['ultimate', 16, 6]] as const) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SETTINGS } from '../../api/src/services/settings';
-import { divisionStops, lengthsFor, matchNote, matchStops, movedStops, nameStops, settingMost, settingNotes, settingStops, settingValues, type Checked } from '../lib/season-checks';
+import { divisionStops, lengthsFor, matchNote, matchStops, movedStops, nameStops, sharedName, settingMost, settingNotes, settingStops, settingValues, type Checked } from '../lib/season-checks';
 import type { ScheduledSet } from '../lib/types';
 
 /** Two divisions of three teams, each with `size` fighters. */
@@ -42,6 +42,8 @@ test('divisions keep enough teams, and names stay apart', () => {
   assert.deepEqual(divisionStops(tools, [{ name: 'East', divisions: [{ name: 'North', teams: 6 }] }]), []);
   assert.deepEqual(nameStops(data.teams, data.teams.map((t, i) => (i ? t : { ...t, name: 'team B ' }))), ['Two teams are called Team b']);
   assert.deepEqual(nameStops(data.teams, data.teams.map((t, i) => (i ? t : { ...t, shortName: 'A-' }))), ['Short names use 2 to 4 letters or numbers']);
+  assert.equal(sharedName([{ name: 'East', divisions: [{ name: 'One' }] }, { name: 'West', divisions: [{ name: 'one' }] }]), 'Two are called one');
+  assert.equal(sharedName(tools.conferences), null);
   const old = data.teams.map(t => ({ ...t, shortName: 'Q' }));
   assert.deepEqual(nameStops(old, old.map((t, i) => (i ? t : { ...t, name: 'New' }))), []);
 });

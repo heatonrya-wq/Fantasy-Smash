@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import * as act from '../app/admin/actions';
 import { calendarIssues, clashNote, lengthNote, mostPerWeek, newIssues, SEASON_LIMITS, startIssues, weeksNote } from '../../api/src/domain/seasonRules';
-import { divisionStops, movedStops, nameStops, nowIn, settingMost, settingNotes, settingStops, settingValues } from '../lib/season-checks';
+import { divisionStops, movedStops, nameStops, nowIn, settingMost, settingNotes, settingStops, settingValues, sharedName } from '../lib/season-checks';
 import { shapeNotes } from '../lib/season-shape';
 import type { Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
 import { etDay, etTime } from '../lib/format';
@@ -190,6 +190,8 @@ export function DivisionsForm({ data, tools }: { data: Editor; tools: Tools }) {
   const fresh = () => ({ key: crypto.randomUUID(), id: null, name: '' });
   const teamsIn = (key: string) => data.teams.filter(t => v.place[t.id] === key).length, homeless = data.teams.some(t => !v.conferences.some(c => c.divisions.some(d => d.key === v.place[t.id])));
   const stops = !e.changed ? [] : homeless ? ['Every team needs a division'] : divisionStops(tools, v.conferences.map(c => ({ name: c.name, divisions: c.divisions.map(d => ({ name: d.name, teams: teamsIn(d.key) })) })));
+  const twice = e.changed && sharedName(v.conferences);
+  if (twice) stops.push(twice);
   const save = () => act.saveDivisions(data.season.id, v.conferences.map(c => ({ id: c.id, name: c.name, divisions: c.divisions.map(d => ({ id: d.id, name: d.name, teamIds: data.teams.filter(t => v.place[t.id] === d.key).map(t => t.id) })) })));
   return (
     <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(save); }}>

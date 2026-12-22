@@ -24,7 +24,8 @@ The rules live in one file, `apps/api/src/domain/seasonRules.ts`. The API refuse
 | `division_too_small` | No empty division; playoff places and wildcards fit the conferences; at least 2 teams in the playoffs |
 | `handicap_too_high` | Handicap plus the home handicap is at most 9 |
 | `too_many_fighters`, `too_many_starters`, `too_many_playoff_teams` | Rosters × owners fit the season's fighters; starters fit the roster; playoff teams fit the league |
-| `draft_in_past` | A league's draft time is still to come, on the season's clock |
+| `draft_in_past`, `bad_draft_time` | A league's draft is still to come, on the season's clock, and before the season starts |
+| `bad_time`, `time_too_soon`, `outside_season`, `week_final`, `regular_weeks_only`, `playoff_week_fixed`, `same_week_only` | A match starts after there is time to lock it, in a week that isn't final. Regular matches stay in the regular season, playoff matches and replays in their own week |
 | `bad_vote_times` | Votes open before they close |
 | `bad_show_times` | The shortest pregame isn't longer than the pregame |
 
@@ -39,3 +40,7 @@ These work, but not the way someone may expect.
 - Another season with matches at the same time
 - A match that can last longer than the time until the next
 - 1 or 2 regular season weeks: fantasy playoffs shrink or disappear
+- Two matches that start at the same time
+- As many stage bans as a team has home stages; a trade deadline after the last week; items chosen for a match whose items are off
+
+`apps/web/lib/season-checks.ts` turns the rules into messages for the forms.

@@ -45,6 +45,14 @@ export function settingNotes({ data, tools }: Checked, changes: Values, v: Value
 
 /** What putting teams in other divisions would break. */
 export const divisionStops = (tools: Tools, next: Placed): string[] => texts(cutIssues(cutOf(settingValues(tools)), layoutOf(tools)), cutIssues(cutOf(settingValues(tools)), next));
+/** Standings are grouped by name, so no two can share one. */
+export function sharedName(conferences: Array<{ name: string; divisions: Array<{ name: string }> }>): string | null {
+  for (const names of [conferences.map(c => c.name.trim()), conferences.flatMap(c => c.divisions.map(d => d.name.trim()))]) {
+    const twice = names.find((n, i) => n && names.findIndex(x => x.toLowerCase() === n.toLowerCase()) < i);
+    if (twice) return `Two are called ${twice}`;
+  }
+  return null;
+}
 /** The same when only the teams move. `place` is each team's division. */
 export const movedStops = (tools: Tools, place: Record<string, string>): string[] =>
   divisionStops(tools, tools.conferences.map(c => ({ name: c.name, divisions: c.divisions.map(d => ({ name: d.name, teams: Object.values(place).filter(x => x === d.id).length })) })));
