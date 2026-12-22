@@ -1,8 +1,9 @@
 'use client';
 // What is on between the games of a match night. Each screen fills the part of the picture where the game goes, so the
 // scoreboard next to it stays. The server decides which screen is on (apps/api/src/services/show.ts).
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CHEMISTRY, etTime } from '../lib/format';
+import { steadyClock, untilNextSecond } from '../lib/show-clock';
 import type { Live, LiveShow, ShowFighter, ShowMatch, ShowTeam } from '../lib/types';
 import { points as shown } from './live-feed';
 
@@ -10,16 +11,25 @@ type On = Extract<Live, { show: unknown }>;
 type Side = 'home' | 'away';
 const colour = (side: Side) => side === 'home' ? 'red' : 'blue';
 
-/** The time now, every second. In a test season it is that season's own time, which only moves when an admin moves it. */
-export function useClock(test: string | null) {
-  const [now, setNow] = useState<number | null>(null);
+/**
+ * The time now, every second. In a test season it is that season's own time, which only moves when an admin moves it.
+ * While the PC plays a test season (`running`), its time moves by itself, and the page hears it at uneven moments, so the clock runs here in between.
+ */
+export function useClock(test: string | null, running = false) {
+  const [now, setNow] = useState<number | null>(null), clock = useRef(steadyClock()), own = !test || running;
+  useEffect(() => { if (test && running) clock.current.hear(Date.parse(test), performance.now()); }, [test, running]);
   useEffect(() => {
-    if (test) return;
-    const tick = () => setNow(Date.now()), timer = setInterval(tick, 1000);
+    if (!own) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const time = running ? clock.current.now(performance.now()) : Date.now();
+      setNow(time);
+      timer = setTimeout(tick, untilNextSecond(time));
+    };
     tick();
-    return () => clearInterval(timer);
-  }, [test]);
-  return test ? Date.parse(test) : now;
+    return () => clearTimeout(timer);
+  }, [own, running]);
+  return own ? now ?? (test ? Date.parse(test) : null) : Date.parse(test!);
 }
 
 /** "4:05", or null once it has passed. */
