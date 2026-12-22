@@ -13,7 +13,7 @@ import { computeStandings, lockSettings } from './matches.js';
 import { refundPredictions } from './predictions.js';
 import { insertWeeks, type SeasonConfig } from './season.js';
 import { allSettings, matchLength, cutFor, refuseIssues, setting } from './settings.js';
-import { cutIssues, handicapIssues, matchTimeIssues, settingsIssues, turnIssues, type Turns } from '../domain/seasonRules.js';
+import { cutIssues, handicapIssues, matchTimeIssues, settingsIssues, turnIssues, type Issue, type Turns } from '../domain/seasonRules.js';
 import { holdable, kindsOn, SUMMON_KINDS } from './summons.js';
 import { holidaysAhead, slotTaken } from './specials.js';
 
@@ -191,11 +191,12 @@ export async function editTeam(db: Db, by: Editor, id: string, change: any, toge
       throw new HttpError(400, 'bad_division');
     }
   }
+  const before = moving && !together ? await divisionIssues(db, season.id) : [];
   await db.query('update cpu_teams set name = $2, short_name = $3, colors = $4, logo_url = $5, division_id = $6 where id = $1',
     [id, next.name, next.shortName, { ...team.colors, ...(next.color ? { primary: next.color } : {}) }, next.logoUrl, next.divisionId]);
   if (moving) {
     if (!together) { // several teams at once may trade places, so they are checked when all have moved
-      await checkDivisions(db, season.id);
+      refuseIssues(await divisionIssues(db, season.id), before);
       await fitPlayoffs(db, season.id);
     }
   }
@@ -277,9 +278,9 @@ export async function divisionsOf(db: Db, seasonId: string): Promise<Conference[
 }
 
 /** The playoffs need a winner from every division and enough other teams for the wildcards. */
-export async function checkDivisions(db: Db, seasonId: string) {
+export async function divisionIssues(db: Db, seasonId: string): Promise<Issue[]> {
   const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
-  refuseIssues(cutIssues(cutFor(config), (await divisionsOf(db, seasonId)).map(c => ({ name: c.name, divisions: c.divisions.map(d => ({ name: d.name, teams: d.teamIds.length })) }))));
+  return cutIssues(cutFor(config), (await divisionsOf(db, seasonId)).map(c => ({ name: c.name, divisions: c.divisions.map(d => ({ name: d.name, teams: d.teamIds.length })) })));
 }
 
 // Game rules --------------------------------------------------------------------
@@ -297,7 +298,7 @@ export async function setRules(db: Db, by: Editor, seasonId: string, change: any
   for (const k of ['bestOfRegular', 'bestOfPlayoff'] as const) if (!RULE_LIMITS.bestOf.includes(next[k])) throw new HttpError(400, 'bad_rule', k);
   const handicaps = (r: typeof next) => [...handicapIssues(r.baseHandicap, r.homeHandicap), ...settingsIssues(allSettings(season.config), Infinity, r)]; // the playoffs can add their own
   refuseIssues(handicaps(next), handicaps(old));
-  if (next.bestOfRegular !== old.bestOfRegular) await checkTurns(db, seasonId, { ...season.config, bestOfRegular: next.bestOfRegular });
+  if (next.bestOfRegular !== old.bestOfRegular) await checkTurns(db, seasonId, { ...season.config, bestOfRegular: next.bestOfRegular }, season.config);
   if (typeof next.teamAttack !== 'boolean') throw new HttpError(400, 'bad_rule', 'teamAttack');
   if (!RULE_LIMITS.itemFrequency.includes(next.itemFrequencyDefault)) throw new HttpError(400, 'bad_rule', 'itemFrequencyDefault');
   next.chemistry = only(next.chemistry, ['halfAtSets', 'fullAtSets', 'penaltySets']);
@@ -311,11 +312,11 @@ export async function setRules(db: Db, by: Editor, seasonId: string, change: any
 }
 
 /** In teams that take turns, everyone has to get one within a regular match. */
-export async function checkTurns(db: Db, seasonId: string, config: any) {
+export async function checkTurns(db: Db, seasonId: string, config: any, old: any) {
   const { size } = await one(db, `select coalesce(max(n), 2)::int size from (select count(*) n from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id
     where t.season_id = $1 and m.to_week is null group by t.id) x`, [seasonId]);
   const { game_id } = await one(db, 'select game_id from seasons where id = $1', [seasonId]);
-  refuseIssues(turnIssues(size, turnsOf(config, game_id)));
+  refuseIssues(turnIssues(size, turnsOf(config, game_id)), turnIssues(size, turnsOf(old, game_id)));
 }
 /** How a season's teams share their regular matches. */
 export const turnsOf = (config: any, gameId: string): Turns => ({ atOnce: seasonAtOnce(config, gameId), bestOf: config.bestOfRegular, who: setting(config, 'lineup.who'), playAll: setting(config, 'lineup.playAll') });
@@ -424,7 +425,7 @@ export async function editSet(db: Db, by: Editor, id: string, change: any) {
   next.scheduledAt = at.toISOString();
   next.overrides = await cleanOverrides(db, season, set.kind, next.overrides);
   if (isDeepStrictEqual(old, next)) return { id: null };
-  if (set.kind === 'regular' && next.overrides.bestOf && next.overrides.bestOf !== old.overrides.bestOf) await checkTurns(db, season.id, { ...season.config, bestOfRegular: next.overrides.bestOf });
+  if (set.kind === 'regular' && next.overrides.bestOf && next.overrides.bestOf !== old.overrides.bestOf) await checkTurns(db, season.id, { ...season.config, bestOfRegular: next.overrides.bestOf }, season.config);
   await unlock(db, set);
   const teamsChanged = next.homeTeamId !== old.homeTeamId || next.awayTeamId !== old.awayTeamId;
   if (set.kind === 'playoff' && teamsChanged) await changePlayoffTeams(db, by, season, set, next);

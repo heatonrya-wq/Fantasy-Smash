@@ -16,7 +16,7 @@ import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import { GAMES } from '../seed/catalog.js';
 import { gameConfig, TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS } from '../seed/teams.js';
 import * as edit from './admin.js';
-import { checkDivisions, divisionsOf, editWeek, ids, openSeason, record, undoers, whole, type Change, type Conference, type Editor } from './admin.js';
+import { divisionIssues, divisionsOf, editWeek, ids, openSeason, record, undoers, whole, type Change, type Conference, type Editor } from './admin.js';
 import { rulesetFor, TEAM_SIZES, teamChemistry } from './matches.js';
 import { refundPredictions } from './predictions.js';
 import { setScoring } from './results.js';
@@ -45,11 +45,12 @@ export async function setSettings(db: Db, by: Editor, seasonId: string, input: u
   const old = allSettings(season.config), changed = Object.keys(change).filter(k => old[k] !== change[k]);
   if (!changed.length) return { id: null };
   const next = edit.only(change, changed), config = withSettings(season.config, next);
-  if (changed.some(k => k.startsWith('lineup.'))) await edit.checkTurns(db, seasonId, config);
+  if (changed.some(k => k.startsWith('lineup.'))) await edit.checkTurns(db, seasonId, config, season.config);
+  const before = await divisionIssues(db, seasonId);
   await db.query('update seasons set config = $2 where id = $1', [seasonId, config]);
   if (changed.some(k => TABLE_SETTINGS.includes(k))) {
     if (['playoffs', 'complete'].includes(season.phase)) throw new HttpError(409, 'divisions_final');
-    await checkDivisions(db, seasonId);
+    refuseIssues(await divisionIssues(db, seasonId), before);
     await edit.fitPlayoffs(db, seasonId);
   }
   if (changed.includes('gameDayVote.closesMinutesBefore')) {
@@ -96,7 +97,7 @@ export async function setDivisions(db: Db, by: Editor, seasonId: string, input: 
   for (const names of [next.map(c => c.name), next.flatMap(c => c.divisions.map(d => d.name))]) if (new Set(names.map(n => n.toLowerCase())).size !== names.length) throw new HttpError(400, 'division_name_taken');
   const teams = (await many(db, 'select id from cpu_teams where season_id = $1', [seasonId])).map(t => t.id), placed = next.flatMap(c => c.divisions.flatMap(d => d.teamIds));
   if (placed.length !== teams.length || new Set(placed).size !== teams.length || !placed.every(t => teams.includes(t))) throw new HttpError(400, 'teams_not_placed');
-  const old = await divisionsOf(db, seasonId), known = new Set(old.flatMap(c => [c.id, ...c.divisions.map(d => d.id)]));
+  const before = await divisionIssues(db, seasonId), old = await divisionsOf(db, seasonId), known = new Set(old.flatMap(c => [c.id, ...c.divisions.map(d => d.id)]));
   const save = async (table: 'conferences' | 'divisions', parent: string, parentId: string, row: { id?: string | null; name: string }): Promise<string> => {
     if (row.id && known.has(row.id)) { await db.query(`update ${table} set name = $2, ${parent} = $3 where id = $1`, [row.id, row.name, parentId]); return row.id; }
     if (row.id && !restoring) throw new HttpError(400, 'bad_divisions');
@@ -114,7 +115,7 @@ export async function setDivisions(db: Db, by: Editor, seasonId: string, input: 
   }
   await db.query('delete from divisions where conference_id in (select id from conferences where season_id = $1) and not id = any($2)', [seasonId, kept]);
   await db.query('delete from conferences where season_id = $1 and not id = any($2)', [seasonId, kept]);
-  await checkDivisions(db, seasonId);
+  refuseIssues(await divisionIssues(db, seasonId), before);
   await edit.fitPlayoffs(db, seasonId);
   return record(db, by, seasonId, 'season.divisions', 'seasons', seasonId, { conferences: old }, { conferences: await divisionsOf(db, seasonId) });
 }
@@ -272,9 +273,9 @@ export async function editTeams(db: Db, by: Editor, seasonId: string, input: any
   for (const part of ['teams', 'chemistry', 'stages']) {
     for (const [id] of map(input[part] ?? {}, 'bad_teams')) if ((await one(db, 'select season_id from cpu_teams where id = $1', [id])).season_id !== seasonId) throw new HttpError(400, 'bad_teams');
   }
-  const edits = map(input.teams ?? {}, 'bad_teams'), was = JSON.stringify(await divisionsOf(db, seasonId));
+  const edits = map(input.teams ?? {}, 'bad_teams'), was = JSON.stringify(await divisionsOf(db, seasonId)), before = await divisionIssues(db, seasonId);
   for (const [id, change] of edits) await edit.editTeam(db, by, id, change, true);
-  if (edits.some(([, change]) => change?.divisionId !== undefined) && JSON.stringify(await divisionsOf(db, seasonId)) !== was) { await checkDivisions(db, seasonId); await edit.fitPlayoffs(db, seasonId); }
+  if (edits.some(([, change]) => change?.divisionId !== undefined) && JSON.stringify(await divisionsOf(db, seasonId)) !== was) { refuseIssues(await divisionIssues(db, seasonId), before); await edit.fitPlayoffs(db, seasonId); }
   if (await maybe(db, 'select 1 from cpu_teams a join cpu_teams b on b.season_id = a.season_id and b.id > a.id and (lower(a.name) = lower(b.name) or lower(a.short_name) = lower(b.short_name)) where a.season_id = $1', [seasonId])) throw new HttpError(409, 'team_name_taken');
   if (input.pairs) await setPairs(db, by, seasonId, input.pairs);
   if (input.levels) await setLevels(db, by, seasonId, input.levels);
@@ -303,8 +304,8 @@ export const calendarOf = (s: any): Calendar => ({
   matchDays: s.config.matchDays ?? DEFAULT_CONFIG.matchDays, slotTimesEt: s.config.slotTimesEt, matchesPerWeek: s.config.matchesPerWeek ?? DEFAULT_CONFIG.matchesPerWeek,
 });
 
-function checkCalendar(c: Calendar): Calendar {
-  refuseIssues(timesIssues(c));
+function checkCalendar(c: Calendar, old?: Calendar): Calendar {
+  refuseIssues(timesIssues(c), old && timesIssues(old));
   return { ...c, matchDays: [...c.matchDays].sort((a, b) => a - b), slotTimesEt: [...c.slotTimesEt].sort() };
 }
 
@@ -407,7 +408,7 @@ async function replan(db: Db, by: Editor, season: any, old: Calendar, next: Cale
  */
 export async function setCalendar(db: Db, by: Editor, seasonId: string, input: any): Promise<Change> {
   const season = await openSeason(db, seasonId), old = calendarOf(season);
-  const next = checkCalendar({ ...old, ...edit.only(input, Object.keys(old).filter(k => input[k] !== undefined)) }), asked = next.startsOn;
+  const next = checkCalendar({ ...old, ...edit.only(input, Object.keys(old).filter(k => input[k] !== undefined)) }, old), asked = next.startsOn;
   next.startsOn = weekStart(next.startsOn);
   const changed = Object.keys(old).filter(k => !isDeepStrictEqual((old as any)[k], (next as any)[k]));
   if (!changed.length) return { id: null };

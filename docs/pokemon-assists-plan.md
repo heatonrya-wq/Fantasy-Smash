@@ -90,11 +90,31 @@ Still untested in Brawl:
 - **Method:** find the Poké Ball's and Assist Trophy's opening functions by name and hook the choice.
 - **To find out:** everything about loading. The 3DS has little memory, so expect it to choose ahead as Brawl does. Also whether the code area has room.
 
-### Smash 4 (Wii U): the hardest
+### Smash 4 (Wii U): works, the full rule
 
-- **Known:** no decompilation and no names. Places are found by reading the executable, with the 3DS and Ultimate versions as guides. In battle, item kinds 155–225 are Assist Trophies and their parts, and 226–276 are Pokémon and theirs (`sm4sh_codes.py`).
-- **Method:** a graphic pack patch where the ball or trophy creates its character, replacing the kind by the opener's team.
-- **To find out:** the places themselves, and loading. Do it after 3DS, which gives the names to look for.
+- **Found (December 22, 2026, read in the executable):** the game picks a character about once a second, loads it ahead (one assist, three Pokémon) and stores it in the next trophy or ball when that appears. Opening it only hands the stored character over with its last holder.
+- **Method (`sm4sh_codes.py`, second block):** both teams' picks are loaded with the battle's items and kept, so none has to load when it is needed. The game's pick ahead becomes one of the two teams' (0x026A4650, 0x026A4790, 0x026A47BC). At the opening (0x02DA035C) it becomes a random one of the last holder's team's, or of a team drawn at random. Just after (0x02DA03AC) it is noted for the trace. Without `summons` the patch is the same text as before.
+- **Catalog:** 40 Pokémon and 39 Assist Trophies from the game's own item table (0x103BAD5C). It has internal names; the English ones were matched by hand, and Phosphora (`eleka`) and Dillon (`jiro`) by elimination. The patch names characters directly, so it should not matter what the save has unlocked, but that is not tested.
+- The runner refuses a match with teams' own Pokémon and the Master Ball on.
+
+**First battle, December 22, 2026: passed.** Hidden, full speed, 17,067 frames, four level 9 CPUs on two teams, Team Attack on, very high item frequency, two Pokémon and two Assist Trophies per team. No freeze, a normal end by stocks, and the adapter's checks found nothing wrong. The test script kept damage high, moved balls and trophies onto fighters, and took the last stocks to end it.
+
+| | Team 0's openings | Team 1's openings | Wrong team's | Empty |
+|---|---|---|---|---|
+| Pokémon | 13 (Lugia 8, Staryu 5) | 14 (Moltres 9, Giratina 5) | 0 | 0 |
+| Assist Trophies | 5 (Knuckle Joe 4, Shadow 1) | 3 (Ghirahim 2, Sheriff 1) | 0 | 0 |
+
+- In all 35, the opener was also the last fighter to pick up a ball or trophy of that kind.
+- **Knockouts:** 27 falls had one of these characters, or a part of one, as the last hit. The game credited the opener every time, partners' falls included. The trace counts such hits as item hits.
+- **Partner damage:** with Team Attack on, Knuckle Joe, Giratina, Lugia and Staryu hurt the opener's partner.
+- An earlier launch never got to a battle: its first start waited 120 seconds in vain and the second was still in the menus when its turn ran out. The cause was not found. In the passing launch the picks loaded within about 4 seconds.
+
+Still untested in Smash 4 (Wii U):
+
+- 20 Assist Trophy openings (8 so far), and every character once (8 of 79 so far).
+- A battle without our code for comparison.
+- A ball or trophy opened by nobody (only in the unit tests).
+- Teams' own Pokémon together with team-only items, 1 v 1, and a windowed look at normal speed.
 
 ### Ultimate: most tools, most characters
 

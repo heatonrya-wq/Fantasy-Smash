@@ -55,7 +55,7 @@ export const SETTINGS: Record<string, Setting> = {
   'weeklyVote.closesHoursBefore': { group: 'Voting', label: 'Weekly votes close (hours before Sunday ends)', type: 'number', min: 0, max: 160, value: 0 },
 
   'lineup.who': { group: 'Matches', label: 'Who plays when a team is too big for one game', type: 'choice', options: [['turns', 'They take turns, so everyone plays'], ['first', 'The first in the order play every game']], value: 'turns', note: 'Fighters who never play score no fantasy points.' },
-  'lineup.together': { group: 'Matches', label: 'Up to four of a team fight at once', type: 'switch', value: false },
+  'lineup.together': { group: 'Matches', label: 'Up to four of a team fight at once', type: 'switch', value: false, note: 'Off means two a side.' },
   'lineup.playAll': { group: 'Matches', label: 'Teams that take turns play every game of a regular match', type: 'switch', value: true },
   'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true },
 
@@ -119,7 +119,8 @@ export function checkSettings(config: any, change: Record<string, unknown>, figh
   refuseIssues(settingsIssues(allSettings(withSettings(config, change)), fighters, config), settingsIssues(allSettings(config), fighters, config));
 }
 
-export const checkLeagueSizes = (owners: number, rosterSize: number, starters: number, playoffTeams: number, fighters: number) => refuseIssues(leagueIssues(owners, { rosterSize, starters, playoffTeams }, fighters));
+export const checkLeagueSizes = (owners: number, rosterSize: number, starters: number, playoffTeams: number, fighters: number, old: { maxTeams: number; rosterSize: number; starters: number; playoffTeams: number }) =>
+  refuseIssues(leagueIssues(owners, { rosterSize, starters, playoffTeams }, fighters), leagueIssues(old.maxTeams, old, fighters));
 
 export const sizesFor = (config: any, teams: number) => ({
   rosterSize: setting(config, `fantasy.sizes.${teams}.rosterSize`) as number, starters: setting(config, `fantasy.sizes.${teams}.starters`) as number,

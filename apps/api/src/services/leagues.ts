@@ -47,7 +47,7 @@ export async function editLeague(db: Db, by: Editor, leagueId: string, change: a
   if (has('maxTeams', 'draftAt', 'rosterSize', 'playoffTeams') && l.status !== 'forming') throw new HttpError(409, 'draft_started');
   if (typeof next.tradeVeto !== 'boolean' || !whole(next.tradeDeadlineWeek, [0, 30]) || !whole(next.rosterSize, [1, 13]) || !whole(next.starters, [1, 13]) || ![0, 2, 3, 4].includes(next.playoffTeams)) throw new HttpError(400, 'bad_setting');
   if (has('draftAt') && next.draftAt) await checkDraftTime(db, season.id, next.draftAt, clock(season, by));
-  if (has('maxTeams', 'rosterSize', 'starters', 'playoffTeams')) checkLeagueSizes(next.maxTeams, next.rosterSize, next.starters, next.playoffTeams, await fightersIn(db, season.id));
+  if (has('maxTeams', 'rosterSize', 'starters', 'playoffTeams')) checkLeagueSizes(next.maxTeams, next.rosterSize, next.starters, next.playoffTeams, await fightersIn(db, season.id), old as any);
   const { n } = await one(db, 'select count(*)::int n from fantasy_teams where league_id = $1', [leagueId]);
   if (next.maxTeams < n) throw new HttpError(409, 'too_many_teams');
   const commissioner = has('commissioner') ? await userBy(db, next.commissioner) : null;

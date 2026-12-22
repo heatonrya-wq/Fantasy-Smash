@@ -43,6 +43,20 @@ test('changes to a season', { timeout: 180_000 }, async () => {
     await refuse('PATCH', `${S}/rules`, { homeHandicap: 3 }, 'handicap_too_high');
     await edit('PATCH', `${S}/rules`, { homeHandicap: 0 });
 
+    // The same for playoffs too big for the season, a match too short for the teams and rosters nobody could fill.
+    const { config } = await one(db.pool, 'select config from seasons where id = $1', [season.id]), now = await L.view(), one1 = now.teams[0];
+    await put({ playoffs: { from: 'season', teams: 32 }, lineup: { who: 'turns', playAll: false }, bestOfRegular: 1, fantasy: { sizes: { 4: { rosterSize: 13 } } } });
+    for (const page of ['editor', 'tools', 'changes']) await edit('GET', `${S}/${page}`);
+    await edit('GET', '/seasons/shapes');
+    await edit('PATCH', `/cpu-teams/${one1.id}`, { divisionId: now.divisions.find((d: any) => d.id !== one1.divisionId).id });
+    await edit('PATCH', `${S}/teams`, { teams: { [one1.id]: { divisionId: one1.divisionId } } });
+    await edit('PATCH', `${S}/settings`, { 'votes.rivals': true, 'playoffs.bracket': 'fixed' });
+    await edit('PATCH', `${S}/rules`, { stocks: 4 });
+    await edit('PATCH', `${S}/calendar`, { regularWeeks: 11 });
+    await edit('PUT', `${S}/divisions`, { conferences: (await edit('GET', `${S}/tools`)).conferences.map((c: any, i: number) => ({ ...c, name: i ? c.name : 'Renamed' })) });
+    await edit('PATCH', `${S}/settings`, { 'playoffs.teams': 6 });
+    await db.pool.query('update seasons set config = $2 where id = $1', [season.id, config]);
+
     // Two teams trade divisions in one save.
     const { teams } = await L.view(), a = teams[0], b = teams.find((t: any) => t.divisionId !== a.divisionId);
     await edit('PATCH', `${S}/teams`, { teams: { [a.id]: { divisionId: b.divisionId }, [b.id]: { divisionId: a.divisionId } } });

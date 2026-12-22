@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LineupForm } from '../../../components/lineup-form';
 import { LivePoints, LiveScores } from '../../../components/live-scores';
-import { Tip, WeekPointsCard, Word } from '../../../components/tip';
+import { ColHead, Tip, WeekPointsCard, Word } from '../../../components/tip';
 import { FighterLink, PageHead } from '../../../components/ui';
 import { getFantasyTeam, getFighters, getLeague, viewer } from '../../../lib/api';
 import { pts } from '../../../lib/format';
@@ -34,7 +34,7 @@ export default async function FantasyTeamPage({ params }: Props) {
         })} />
       </>) : roster.length ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>Fighter</th><th>Slot</th><th>Lineup</th><th className="n">Week {team.week}</th><th className="n">Season</th></tr></thead>
+          <thead><tr><th>Fighter</th><th><ColHead tip="Starter or bench: which of their fighters they are.">Slot</ColHead></th><th>Lineup</th><th className="n"><ColHead tip="Fantasy points this week.">Week {team.week}</ColHead></th><th className="n"><ColHead tip="Fantasy points this season.">Season</ColHead></th></tr></thead>
           <tbody>{roster.map(r => {
             const f = byId.get(r.fighter_id);
             return <tr key={r.fighter_id}><td>{f ? <FighterLink f={f} /> : r.name}</td><td>{r.starter ? <Word k="starter" /> : <Word k="bench" />}</td><td>{r.locked ? <Word k="locked" /> : 'Open'}</td>

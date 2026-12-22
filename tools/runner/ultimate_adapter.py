@@ -21,7 +21,7 @@ from background import BackgroundProcess
 from games import ROOT, sha256
 
 FPS = 60
-START_SECONDS = 240
+START_SECONDS = 420  # on a busy PC the menus alone passed 240 (December 22, 2026)
 STALL_SECONDS = 60
 BOOT_TRIES = 3
 
