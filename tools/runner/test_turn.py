@@ -1,4 +1,4 @@
-"""Heavy work takes turns: one command at a time, and the turn comes back however the command ends. No emulator."""
+"""Heavy work takes turns: one command at a time with room for a light one beside it, short ones first, and the turn comes back however the command ends. No emulator."""
 import subprocess
 import sys
 import tempfile
@@ -28,6 +28,37 @@ class Turns(unittest.TestCase):
         for process in runs:
             process.communicate(timeout=60)
         self.assertEqual(self.log.read_text(), '()()()')
+
+    def wait_for(self, text):
+        until = time.monotonic() + 30
+        while text not in (out := subprocess.run([sys.executable, TURN, '--lock', self.lock, '--status'], capture_output=True, text=True).stdout):
+            self.assertLess(time.monotonic(), until, out)
+        return out
+
+    def test_short_jobs_go_first(self):
+        log = f'open({str(self.log)!r}, "a").write'
+        runs = [self.start('import time; time.sleep(8)', '--who', 'holder')]
+        self.wait_for('taken by holder since')
+        for who, minutes in (('long', '25'), ('short', '3')):
+            runs.append(self.start(f'{log}("{who} ")', '--who', who, '--minutes', minutes))
+            self.wait_for(f'waiting: {who}')
+        for process in runs:
+            process.communicate(timeout=60)
+        self.assertEqual(self.log.read_text(), 'short long ')
+
+    def test_a_light_job_runs_beside_a_heavy_one_when_there_is_room(self):
+        heavy = self.start('import time; time.sleep(60)', '--who', 'heavy')
+        self.addCleanup(heavy.communicate)
+        self.addCleanup(heavy.kill)
+        self.wait_for('taken by heavy since')
+        self.assertIn('light lane', self.start('print(1)', '--light', '--room', '101', '0', '1').communicate(timeout=30)[0])
+        crowded = self.start('print(1)', '--who', 'crowded', '--light', '--room', '-1', '0', '1')
+        self.wait_for('waiting: crowded 20 min, light')
+        time.sleep(3)
+        self.assertIsNone(crowded.poll())
+        heavy.kill()  # then it gets the heavy turn instead
+        out = crowded.communicate(timeout=30)[0]
+        self.assertIn('crowded starts after', out)
 
     def test_exit_code_and_output_come_through(self):
         process = self.start('print("hello"); raise SystemExit(3)')
