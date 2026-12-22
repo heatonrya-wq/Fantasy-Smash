@@ -517,7 +517,7 @@ export async function editorView(db: Db, seasonId: string) {
     divisions: await many(db, `select d.id, d.name, c.name conference from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]),
     weeks: await many(db, `select week_number number, phase, starts_at "startsAt", ends_at "endsAt", finalized_at is not null final from season_weeks where season_id = $1 order by week_number`, [seasonId]),
     teams,
-    fighters: await many(db, `select f.id, f.level, f.character_id "characterId", coalesce(f.nickname, c.name) name, c.name "character", f.nickname, f.picture_url "pictureUrl", c.slug, m.cpu_team_id "teamId", exists(select 1 from set_locked_settings l join sets s on s.id = l.set_id where s.season_id = $1
+    fighters: await many(db, `select f.id, f.level, f.character_id "characterId", coalesce(f.nickname, c.name) name, c.name "character", f.nickname, f.picture_url "pictureUrl", c.slug, c.game_id game, m.cpu_team_id "teamId", exists(select 1 from set_locked_settings l join sets s on s.id = l.set_id where s.season_id = $1
         and s.status in ('live','complete','void') and (l.home_fighters ? f.id::text or l.away_fighters ? f.id::text)) played
       from fighters f join characters c on c.id = f.character_id join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null where f.season_id = $1 order by c.name`, [seasonId]),
   };

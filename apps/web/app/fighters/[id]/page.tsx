@@ -26,7 +26,7 @@ export default async function FighterPage({ params }: Props) {
       <div className="teamhead" style={{ ['--team' as string]: team?.colors.primary }}>
         <div>{team ? <Link href={`/teams/${team.id}`}>{team.name}</Link> : 'No team'}
           <h1>{f.name}</h1>{f.character !== f.name && <p className="muted">{f.character}</p>}<div className="row"><span className="pill">CPU level {f.level}</span>{chem && <span className="pill">{CHEMISTRY[chem.state]}</span>}</div></div>
-        {f.picture_url ? <img className="portrait" src={f.picture_url} alt="" width={120} height={120} /> : <Mark slug={f.slug} size="l" />}
+        {f.picture_url ? <img className="portrait" src={f.picture_url} alt="" width={120} height={120} /> : <Mark slug={f.slug} game={f.game} size="l" />}
       </div>
       <br />
       <div className="grid">

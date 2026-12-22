@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { facePath } from '../lib/faces';
 import type { Live } from '../lib/types';
 import { useLive, WIDE } from './live-feed';
 import './reel.css';
@@ -13,9 +14,9 @@ type On = Exclude<Live, { state: 'none' }>;
 const colour = (side: Who['side']) => side === 'home' ? 'red' : 'blue';
 const plain = (slug: string) => slug.split('-').map(w => w[0]!.toUpperCase() + w.slice(1)).join(' ');
 
-function Face({ who, name }: { who: Who; name: string }) {
-  const [missing, setMissing] = useState(false);
-  return <span className={`reel-face ${colour(who.side)}`}>{missing ? <b>{name[0]}</b> : <img src={`/faces/${who.slug}.png`} alt="" onError={() => setMissing(true)} />}</span>;
+function Face({ who, name, game }: { who: Who; name: string; game?: string }) {
+  const [missing, setMissing] = useState(false), src = facePath(who.slug, game);
+  return <span className={`reel-face ${colour(who.side)}`}>{missing || !src ? <b>{name[0]}</b> : <img src={src} alt="" onError={() => setMissing(true)} />}</span>;
 }
 
 /** The curtain, the frame around the clips and what each one shows. The clip itself is under this page, in the frame's opening. */
@@ -64,9 +65,9 @@ export function Reel({ first }: { first: Live }) {
             <p className="reel-how">{title(shown)}</p>
             {shown.kos.slice(0, 2).map((k, i) => (
               <div className="reel-ko" key={i}>
-                <Face who={k.killer} name={name(k.killer)} />
+                <Face who={k.killer} name={name(k.killer)} game={on?.set.gameId} />
                 <p><strong>{name(k.killer)}</strong><span>knocks out <b>{name(k.victim)}</b> at {Math.round(k.percent)}%</span></p>
-                <Face who={k.victim} name={name(k.victim)} />
+                <Face who={k.victim} name={name(k.victim)} game={on?.set.gameId} />
               </div>
             ))}
           </section>
