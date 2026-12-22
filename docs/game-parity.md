@@ -57,3 +57,12 @@ How each game does it:
 - **Smash 64 and Remix:** `tools/runner/n64_codes.py` and `ssb64/match.lua`.
 - **Brawl:** `tools/runner/brawl_codes.py` puts a short routine in free memory and points three places in the fight module at it: the reach for an item, touching one, and a CPU's choice of one to chase. `ftManager::getTeam` returns the player's number, not the team; the team is the second word of the fighter's `ftOwner` data. Handicaps use the damage reaction multiplier in each player's init data, the clock is at init + 0x18, and `Game.details` reads the item in hand, the last hit and the way the fighter died.
 - **Melee costumes and colors:** `TEAM_COSTUMES` and `TEAM_COLORS` in `match_codes.py`. The replay check compares the costumes.
+
+## Lessons from the Smash 4 test show (December 22, 2026)
+
+- The show ran 53 minutes for one match. Each launch took about 2 min 15 s behind the title card, and game 3 needed four starts. The PC's 16 GB of memory was full, so Windows swapped to D:, the drive the games load from, while a folder copy, a disk scan and tests ran. Run nothing else during a show.
+- Smash 4, 3DS and Ultimate are now launched ahead of time (`LEAD_SECONDS` in `tools/control/league.py`) and wait at the stage select until their cue, while the countdown or break screen stays up. A test season hands a game over early, but not before votes close.
+- Smash 4 and 3DS stay in the picture for `ENDING_SECONDS` after the last knockout.
+- OBS was told twice at once to start the stream when the PC stalled, and crashed. `stream_guard.lua` now goes by the clock.
+- The highlight clips of games before an OBS crash are kept.
+- Tested with unit and API tests only; the next show is the first look at all of it.
