@@ -9,9 +9,9 @@ NEXT = jobs.FOLDER / 'next-show-segment'
 
 
 class Rehearsal(service.Api):
-    def __init__(self, link, season):
+    def __init__(self, link, season, games_only=False):
         super().__init__(link['api'], link['token'])
-        self.season = season
+        self.season, self.games_only = season, games_only  # games only: every countdown, vote and break is passed over
         begun = super().post('/runner/rehearsal/start', {'season': season})
         self.ticket, self.game = begun['ticket'], begun.get('game')  # which emulator the show needs from its opening on
         self.lead = 0  # seconds the PC needs to launch this season's game
@@ -22,7 +22,7 @@ class Rehearsal(service.Api):
     def post(self, path, body=None, **options):
         if path == '/runner/jobs/claim':
             now = time.monotonic()
-            skip = NEXT.exists()
+            skip = self.games_only or NEXT.exists()
             NEXT.unlink(missing_ok=True)
             elapsed = 0 if self.last is None else now - self.last
             answer = super().post('/runner/rehearsal/step', {'ticket': self.ticket, 'elapsed': elapsed, 'skip': skip, 'lead': self.lead}, **options)

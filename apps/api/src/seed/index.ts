@@ -3,6 +3,8 @@
 // With --number 2 --start <Wednesday> it adds only an empty season, open for new leagues.
 // --game smash-remix builds the Smash Remix season instead: 13 trio clubs from the 39-fighter pool, on the same schedule.
 // --game brawl does the same for Brawl (39 fighters, all 41 stages, the Smash Ball in every match).
+// --game project-m does the same for Project M (39 of its 41 fighters, its 41 arenas, the Smash Ball in every match), before
+// the 3DS matches each night (provisional, December 22, 2026).
 // --game smash4 builds a temporary Smash 4 for Wii U season (39 fighters in trios, all 40 stages, the Smash Ball in every match).
 // It stands in until the approved format, 29 pairs across Wii U and 3DS (docs/season-options.md), can run (Ryan, December 21, 2026).
 // --game smash4-3ds builds the same for Smash 4 for 3DS (the Wii U league's 39 fighters in trios, all 28 stages, the Smash
@@ -41,7 +43,7 @@ if (startsOn !== schedule.start) {
     return { ...set, date: date.toISOString().slice(0, 10) };
   });
 }
-const NAMES: Record<string, string> = { melee: 'Season', 'smash-remix': 'Smash Remix Season', ssb64: 'Smash Remix Season', brawl: 'Brawl Season', smash4: 'Smash 4 Season', 'smash4-3ds': 'Smash 4 for 3DS Season', ultimate: 'Ultimate Season' };
+const NAMES: Record<string, string> = { melee: 'Season', 'smash-remix': 'Smash Remix Season', ssb64: 'Smash Remix Season', brawl: 'Brawl Season', 'project-m': 'Project M Season', smash4: 'Smash 4 Season', 'smash4-3ds': 'Smash 4 for 3DS Season', ultimate: 'Ultimate Season' };
 const config: { slotTimesEt?: string[] } = gameConfig(gameId);
 // Ultimate has 32 teams, so it gets its own schedule: ring offsets 1 to 12, once at home and once away each week, after Brawl each night.
 if (gameId === 'ultimate') {

@@ -7,6 +7,7 @@
     "start": "tsx src/server.ts",
     "migrate": "tsx src/migrate.ts",
     "seed": "tsx src/seed/index.ts",
+    "test-site": "tsx src/sim/testSite.ts",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p .",
     "mock-runner": "tsx src/sim/mockRunner.ts",

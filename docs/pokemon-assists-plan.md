@@ -1,6 +1,6 @@
 # Pokémon and Assist Trophies for teams: plan for every game
 
-December 22, 2026. Asked for by Ryan, who approved the plan and step S.1 the same day. Each later step waits for his go-ahead.
+December 22, 2026. Asked for by Ryan, who approved every step the same day: "This needs to be implemented everywhere: Web app, every game, etc before you're done."
 
 Each team is dealt its own Pokémon and Assist Trophies. When a fighter opens a Poké Ball or Assist Trophy, one of its own team's comes out.
 

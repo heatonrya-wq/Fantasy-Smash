@@ -58,6 +58,14 @@ export async function drive(pool: pg.Pool, runner: any, input: any, now: Date) {
     and not exists (select 1 from sets where season_id=$1 and status='live') limit 1`,[b.season_id]))
     throw new HttpError(409,'real_match_pending');
   let id = b.ready_set, startsIn = 0;
+  // A large automatic run owns the clock. It only needs the PC for the matches chosen to be played for real.
+  const run = id ? null : await maybe(pool, 'select status, waiting_set from test_runs where season_id=$1', [b.season_id]);
+  if (run) {
+    if (['complete','stopped','failed'].includes(run.status)) return { kind:'idle', finished:true };
+    if (!run.waiting_set) return { kind:'idle', label:'Waiting for the next match to play for real' };
+    if (await maybe(pool, "select 1 from sets where id=$1 and status in ('complete','void')", [run.waiting_set])) return { kind:'idle', label:'The run is carrying on' };
+    id = run.waiting_set;
+  }
   if (!id) {
     const step = await advanceShow(pool,b.season_id, Math.min(10, Math.max(0, Number(input.elapsed) || 0)), input.skip === true, Math.min(300, Math.max(0, Number(input.lead) || 0)));
     if (!step.setId) return { kind:'idle', ...step };
