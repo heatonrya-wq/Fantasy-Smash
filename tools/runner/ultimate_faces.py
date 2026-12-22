@@ -3,11 +3,12 @@
 The portraits are ui/replace/chara/chara_0/chara_0_<name>_<costume>.bntx in the game's data.arc (ui/replace_patch for the
 fighters that came as DLC). This reads them straight out of the player's own game and update files, with the console keys
 the runner's Eden already has. No key is written or shown, and nothing but the portraits is taken. Fighters that already
-have a face keep it. A named Mii build only has its class's portrait here; its own face comes from --picture.
+have a face keep it. A named Mii build only has its class's portrait here; its own face comes from --screen.
 
     python ultimate_faces.py GAMES            write the faces of league fighters who have none. GAMES holds base and update
     python ultimate_faces.py GAMES SLUG ...   write these fighters' faces, replacing any there
-    python ultimate_faces.py --picture PNG LEFT TOP SIZE SLUG    a square of a screenshot as this fighter's face
+    python ultimate_faces.py --screen SLUG LEFT TOP SIZE PNG PNG PNG    the square of the portrait beside a fighter's damage,
+                                     from screenshots of the start of a battle
 
 Needs the zstandard, cryptography and Pillow packages (this PC's own Python has them; the runner's does not).
 """
@@ -259,12 +260,41 @@ def main(games, *slugs):
         print(slug)
 
 
-def cut(png, left, top, size, slug):
+def filled(size, allowed, starts):
+    """The allowed pixels reached from the starting ones."""
+    seen, line = set(), [at for at in starts if at in allowed]
+    while line:
+        at = line.pop()
+        if at in seen:
+            continue
+        seen.add(at)
+        line += [near for near in ((at[0] + 1, at[1]), (at[0] - 1, at[1]), (at[0], at[1] + 1), (at[0], at[1] - 1)) if near in allowed and near not in seen]
+    return seen
+
+
+def cut(slug, left, top, size, *pngs):
+    """A fighter's portrait beside its damage, from a few screenshots of the same unhurt fighter: the stage behind it changes
+    between them and the card is its team's flat red or blue, so both go and the fighter stays."""
     left, top, size = int(left), int(top), int(size)
     if slug not in league():
         raise SystemExit(f'Not an Ultimate fighter: {slug}')
-    Image.open(png).convert('RGBA').crop((left, top, left + size, top + size)).resize((SIZE, SIZE), Image.LANCZOS).save(FACES / f'{slug}.png', optimize=True)
+    shots = [Image.open(png).convert('RGB').crop((left, top, left + size, top + size)).load() for png in pngs]
+    everywhere = [(x, y) for x in range(size) for y in range(size)]
+    color = {at: tuple(sorted(shot[at][c] for shot in shots)[len(shots) // 2] for c in range(3)) for at in everywhere}
+    cards = [{at for at, (r, g, b) in color.items() if abs(r - 225) < 30 and abs(g - 32) < 28 and abs(b - 45) < 30},
+             {at for at, (r, g, b) in color.items() if r < 18 and abs(g - 108) < 26 and abs(b - 212) < 28}]
+    behind = max(cards, key=len) | {at for at in everywhere if any(max(s[at][c] for s in shots) - min(s[at][c] for s in shots) > 40 for c in range(3))}
+    left_over = set(everywhere) - filled(size, behind, [(x, y) for x, y in everywhere if y == 0 or x in (0, size - 1)])
+    fighter = set()
+    while left_over:  # the biggest piece is the fighter, the rest is specks
+        piece = filled(size, left_over, [next(iter(left_over))])
+        left_over -= piece
+        fighter = max(fighter, piece, key=len)
+    face = Image.new('RGBA', (size, size))
+    for at in everywhere:
+        face.putpixel(at, (*color[at], 255 if at in fighter else 0))
+    face.resize((SIZE, SIZE), Image.LANCZOS).save(FACES / f'{slug}.png', optimize=True)
 
 
 if __name__ == '__main__':
-    cut(*sys.argv[2:]) if sys.argv[1:2] == ['--picture'] else main(*sys.argv[1:])
+    cut(*sys.argv[2:]) if sys.argv[1:2] == ['--screen'] else main(*sys.argv[1:])

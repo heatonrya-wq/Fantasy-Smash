@@ -1,20 +1,20 @@
 //! Team-only items, how each knockout happened, downward hits and costumes: what the other games' runners also do.
 //!
 //! The runner says which team each port is on (`team <port 1-8> <0|1>`) and who owns an item (`owner <item kind> <0|1>`).
-//! A fighter can then only take its own team's items and unowned ones, by hand, by catching or by touch, and a CPU no longer
-//! picks the other team's items as the thing to go for. Reports:
+//! A fighter can then only take its own team's items and unowned ones, by hand, by catching or by touch. A CPU may still walk up
+//! to the other team's item; what CPUs go for isn't found yet. (0x2fa770 looks like it, but its list is stage hazards.) Reports:
 //!   `{"t":"owners","teams":[..],"owners":[[kind,team],..],"knockback":[..]}` as the battle loads,
 //!   `{"t":"pickup","n":frame,"e":entry,"kind":k,"how":"hand"|"use"|"attach"|"touch"}` for every item taken,
 //!   `{"t":"refused",...}` the same, once an item and entry, when a take was stopped.
 //! Fixed offsets are 13.0.5's, found by reading the game's code (December 22, 2026).
 
-use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicI32, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
 use smash::app::{self, lua_bind::*};
 use smash::lib::lua_const::*;
 
-use crate::{emit, readable, FRAME, KNOCKBACK};
+use crate::{emit, FRAME, KNOCKBACK};
 
 /// (item module): looks for an item in reach, once a frame. The one found is at +0x40 (kind) and +0x48 (item).
 const FIND_PICKABLE: usize = 0x4708b0;
@@ -27,12 +27,6 @@ const ATTACH_ITEM: usize = 0x4737b0;
 /// (fighter, message): a fighter touched an item that works on contact (mushrooms, stars, ..). The item is at +0x30 of the
 /// message, and the handler sets +0x28 when it accepted it.
 const TOUCH_ITEM: usize = 0x663c70;
-/// (the CPUs' list of items to go for, position, distance out, what): the nearest one, or null.
-const NEAREST_ITEM: usize = 0x2fa770;
-const LIST_LEN: usize = 10;
-const LIST_STRIDE: usize = 0x50;
-const LIST_COUNT: usize = 0x320;
-const LIST_SIZE: usize = 0x340;
 
 const NONE: u32 = 0x50000000;
 const FREE: i32 = -1;
@@ -43,7 +37,6 @@ static OWNERS: Mutex<Vec<(i32, i32)>> = Mutex::new(Vec::new());
 static TAKING: AtomicUsize = AtomicUsize::new(0);
 /// The last refusal reported for each entry, as kind and frame.
 static REFUSED: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
-static CPU_SKIPS: AtomicU32 = AtomicU32::new(0);
 /// Per entry: how its last knockout happened (reason, mode, where it was from left to right), while it is out.
 static DEATHS: Mutex<[(i32, i32, i32); 8]> = Mutex::new([(-1, 0, 0); 8]);
 
@@ -70,7 +63,6 @@ pub fn clear() {
     if let Ok(mut deaths) = DEATHS.lock() {
         *deaths = [(-1, 0, 0); 8];
     }
-    CPU_SKIPS.store(0, Relaxed);
 }
 
 /// What the plugin holds for the battle that is loading, so the runner can check it.
@@ -196,61 +188,6 @@ unsafe fn on_touch(fighter: usize, message: usize) {
     }
 }
 
-// ---------- what CPUs go for ----------
-
-/// The entry of the CPU asking: the position handed over sits in its own state (+0x80 or +0x90), whose +0x10 is the fighter.
-unsafe fn asker(position: usize) -> i32 {
-    for back in [0x80, 0x90] {
-        let state = position - back;
-        if !readable(state, 0x18) {
-            continue;
-        }
-        let object = *((state + 0x10) as *const usize);
-        if object == 0 || object & 7 != 0 || !readable(object, 0x10) {
-            continue;
-        }
-        let id = *((object + 8) as *const u32);
-        for entry in 0..8 {
-            if TEAMS[entry as usize].load(Relaxed) != FREE && id != NONE && app::Fighter::get_id_from_entry_id(entry) == id {
-                return entry;
-            }
-        }
-    }
-    -1
-}
-
-#[skyline::hook(offset = NEAREST_ITEM)]
-unsafe fn on_nearest(list: usize, position: usize, distance: usize, what: u64) -> usize {
-    let entry = if OWNERS.lock().map(|o| o.is_empty()).unwrap_or(true) { -1 } else { asker(position) };
-    if entry < 0 {
-        return call_original!(list, position, distance, what);
-    }
-    let mut copy = [0u64; LIST_SIZE / 8];
-    let own = copy.as_mut_ptr() as usize;
-    std::ptr::copy_nonoverlapping(list as *const u8, own as *mut u8, LIST_SIZE);
-    let mut hidden = 0;
-    for i in 0..LIST_LEN {
-        let slot = own + i * LIST_STRIDE;
-        if *((slot + 0xC) as *const u16) == 0 {
-            continue;
-        }
-        let boma = app::sv_battle_object::module_accessor(*(slot as *const u32));
-        if !boma.is_null() && refuses(entry, app::utility::get_kind(&mut *boma)) {
-            *((slot + 0xC) as *mut u16) = 0;
-            hidden += 1;
-        }
-    }
-    if hidden > 0 {
-        *((own + LIST_COUNT) as *mut i32) -= hidden;
-        let skips = CPU_SKIPS.fetch_add(1, Relaxed);
-        if skips % 600 == 0 {
-            emit(format!("{{\"t\":\"cpuskip\",\"n\":{},\"e\":{entry},\"hidden\":{hidden},\"times\":{}}}", FRAME.load(Relaxed), skips + 1));
-        }
-    }
-    let found = call_original!(own, position, distance, what);
-    if (own..own + LIST_COUNT).contains(&found) { list + (found - own) } else { found }
-}
-
 // ---------- each frame ----------
 
 /// What a fighter's row adds after its hit: costume, how it was knocked out (reason, mode and x; -1 while it is in), and
@@ -273,5 +210,5 @@ pub unsafe fn row(entry: usize, boma: *mut app::BattleObjectModuleAccessor) -> S
 }
 
 pub fn install() {
-    skyline::install_hooks!(on_find_pickable, on_take, on_have, on_use, on_attach, on_touch, on_nearest);
+    skyline::install_hooks!(on_find_pickable, on_take, on_have, on_use, on_attach, on_touch);
 }
