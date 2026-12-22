@@ -12,7 +12,8 @@ class Rehearsal(service.Api):
     def __init__(self, link, season):
         super().__init__(link['api'], link['token'])
         self.season = season
-        self.ticket = super().post('/runner/rehearsal/start', {'season': season})['ticket']
+        begun = super().post('/runner/rehearsal/start', {'season': season})
+        self.ticket, self.game = begun['ticket'], begun.get('game')  # which emulator the show needs from its opening on
         self.last = None
         self.cue = {}
         NEXT.unlink(missing_ok=True)

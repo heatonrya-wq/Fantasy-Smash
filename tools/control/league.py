@@ -205,7 +205,7 @@ class ShowRecording(Broadcast):
 
 
 class LeagueRunner(service.Runner):
-    def __init__(self, api, adapter, folder, save, broadcast=None, show_on=lambda: False, games=None, make_adapter=None):
+    def __init__(self, api, adapter, folder, save, broadcast=None, show_on=lambda: None, games=None, make_adapter=None):
         super().__init__(api, adapter, folder, games)
         self.make_adapter = make_adapter  # game id -> a new adapter, for a match in another game
         self.save, self.practice = save, None
@@ -262,10 +262,12 @@ class LeagueRunner(service.Runner):
         if not self.broadcast:
             return
         try:
-            on = self.show_on()
+            on = self.show_on()  # its game
         except (OSError, ValueError):
             return  # ask again next time
         if on and self.broadcast.kept:
+            if on in self.games:
+                self.use_game(on)  # changing games restarts the stream, so that comes before the show opens, not at its first match
             self.broadcast.start()
         elif self.broadcast.stream.state != 'off' and time.time() >= self.finished + RESULT_SECONDS:
             self.broadcast.stop()
@@ -383,6 +385,8 @@ def main():
             made.append(emulator(screen, scoreboard, broadcast, game, files.get(game)))
             return made[-1]
         first = 'melee' if 'melee' in files else next(iter(files))
+        if rehearsal and rehearsal.game in files:
+            first = rehearsal.game
         if broadcast:
             broadcast.stream.game = first
         adapter = make_adapter(first)

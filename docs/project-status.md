@@ -717,6 +717,11 @@ Where a series has too few stages, the team gets the closest match, for example 
 Ryan approved dropping the −1 for each stock lost, in every league. A fighter already misses the +1 for each stock left at the end, so the losing side paid twice. In the matches played so far, 10 of 40 fighter scores were zero or below before the win bonus. Self-destructs (−2) and knocking out a partner (−3) still cost points, so a very bad game can still go below zero.
 
 `apps/api/src/services/stockLoss.ts` moves each existing season once when staging starts, past matches included, through the same versioned change an admin can make and undo. New seasons use the new points. An admin can still give a lost stock points for one season.
+## The stream starts in the right game, and Smash 64 matches no longer repeat, December 22, 2026
+
+The stream was always set up for Melee first. A show in any other game went off the air for about ten seconds and restarted as its first match began, which also split its recording in two (Smash 64 at 08:07 and Remix at 08:52). The match PC now opens the show's own game before the stream starts, for test seasons and real nights. `tools/control/test_control.py` checks that the first match no longer restarts it.
+
+Smash 64 and Smash Remix start every match from the same random numbers, so the same settings gave the same match: games 1 and 2 of the Smash 64 test show were identical. `ssb64_adapter.py` now sends a new number for each game and `match.lua` writes it to the game's random seed (`sSYUtilsRandomSeedPtr`). On the real emulator the same number gives the same match and another number a different one.
 
 ## Every game is on screen before its countdown, December 22, 2026
 

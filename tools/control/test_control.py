@@ -431,17 +431,23 @@ class Streaming(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             broadcast, show = mock.Mock(), mock.Mock(return_value=False)
             broadcast.stream.state = 'off'
-            runner = league.LeagueRunner(mock.Mock(), mock.Mock(), folder, lambda **changes: None, broadcast, show)
+            melee, remix = mock.Mock(game_id='melee'), mock.Mock(game_id='smash-remix')
+            broadcast.stream.game = 'melee'
+            runner = league.LeagueRunner(mock.Mock(), melee, folder, lambda **changes: None, broadcast, show, games=['melee', 'smash-remix'], make_adapter=lambda game: remix)
             runner.follow_show()
             broadcast.start.assert_not_called()
             broadcast.stop.assert_not_called()
-            show.return_value = True  # the opening, before there is a match to play
+            show.return_value = 'smash-remix'  # the opening, before there is a match to play
+            broadcast.start.side_effect = lambda: self.assertEqual(broadcast.stream.game, 'smash-remix')
             runner.follow_show()
             broadcast.start.assert_called_once()
+            broadcast.stream.stop.reset_mock()
+            runner.use_game('smash-remix')  # its first match
+            broadcast.stream.stop.assert_not_called()
             broadcast.stream.state = 'live'
             show.side_effect = OSError  # the site can't be reached: leave it as it is
             runner.follow_show()
-            show.side_effect, show.return_value = None, False
+            show.side_effect, show.return_value = None, None
             runner.finished = league.time.time()
             runner.follow_show()
             broadcast.stop.assert_not_called()  # people are still looking at a practice result
@@ -449,7 +455,7 @@ class Streaming(unittest.TestCase):
             runner.follow_show()
             broadcast.stop.assert_called_once()
             broadcast.start.reset_mock()
-            broadcast.kept, show.return_value = None, True  # only saving videos: nobody is watching between matches
+            broadcast.kept, show.return_value = None, 'smash-remix'  # only saving videos: nobody is watching between matches
             runner.follow_show()
             broadcast.start.assert_not_called()
 

@@ -48,8 +48,9 @@ def get(link, path, timeout=WAKE_SECONDS):
 
 
 def show_on(link):
-    """Whether a match night is on: from the opening, 10 minutes before the first match, to the end of the wrap-up. The site decides."""
-    return bool(get(link, '/v1/live').get('show'))
+    """The game of the match night that is on, or None: from the opening, 10 minutes before the first match, to the end of the wrap-up. The site decides."""
+    live = get(link, '/v1/live')
+    return live['set']['gameId'] if live.get('show') else None
 
 
 def teams(link):

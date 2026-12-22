@@ -7,6 +7,7 @@ the credit, instead of guessing from the last hit.
 
 import json
 import os
+import secrets
 import shutil
 import threading
 import time
@@ -59,7 +60,7 @@ def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int
         if bit is not None:
             items |= 1 << bit
     lines = [f"stage {settings['stage']}", f"stocks {settings['stocks']}", f'rules {RULE_STOCK}', f"minutes {settings.get('minutes', 100)}",
-             f"team_attack {int(settings.get('team_attack', True))}", f'items {items}',
+             f"team_attack {int(settings.get('team_attack', True))}", f'items {items}', f"seed {settings.get('seed') or secrets.randbits(32) or 1}",  # without its own seed, the same settings replay the same match
              f"rate {FREQUENCY[settings.get('item_frequency', 'off')] if settings.get('items') else 0}", f'fast {int(fast)}']
     if limit_frames:
         lines.append(f'limit_frames {limit_frames}')

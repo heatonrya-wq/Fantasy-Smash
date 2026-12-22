@@ -14,6 +14,7 @@ local BUS = 'System Bus'
 local SCENE = 0x800A4AD0        -- gSCManagerSceneData.scene_curr, then scene_prev
 local GKIND = 0x800A4ADF        -- gSCManagerSceneData.gkind, which the VS battle copies
 local BATTLE = 0x800A4D08       -- gSCManagerTransferBattleState, which the VS battle uses
+local SEED_POINTER = 0x8003B944 -- sSYUtilsRandomSeedPtr: where the game keeps its random number. The same in Smash Remix
 local PLAYER, PLAYER_SIZE = 0x20, 0x74
 local VS_BATTLE, VS_RESULTS = 22, 24
 local STATUS_END = 5
@@ -74,6 +75,10 @@ local function percent(player)
 end
 
 local function set_up()
+  -- The game boots with the same random number every time, so the same settings would replay the same match.
+  local seed = r32(SEED_POINTER)
+  if not in_ram(seed) then error('no random seed') end
+  w32(seed, request.seed)
   w8(BATTLE + 0x00, 1)                     -- VS
   w8(BATTLE + 0x01, request.stage); w8(GKIND, request.stage)
   w8(BATTLE + 0x02, 1)                     -- teams

@@ -11,7 +11,7 @@ export function choices(db: Db) {
 }
 
 export async function begin(db: Db, runner: string, season: string) {
-  const s = await maybe(db, `select id from seasons where id=$1 and test_now is not null and paused_at is null
+  const s = await maybe(db, `select id, game_id from seasons where id=$1 and test_now is not null and paused_at is null
     and phase not in ('setup','complete') for update`, [season]);
   if (!s) throw new HttpError(409, 'choose_an_active_test_season');
   if (await maybe(db, `select 1 from runner_jobs j join sets s on s.id=j.set_id join seasons se on se.id=s.season_id
@@ -21,7 +21,7 @@ export async function begin(db: Db, runner: string, season: string) {
   const b = await maybe(db, `insert into test_broadcasts(season_id,runner_id,expires_at) values ($1,$2,${lease})
     on conflict do nothing returning ticket`, [season, runner]);
   if (!b) throw new HttpError(409, 'rehearsal_active');
-  return b;
+  return { ...b, game: s.game_id as string };
 }
 
 export async function session(db: Db, runner: string, ticket: string) {
