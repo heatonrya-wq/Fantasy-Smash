@@ -39,10 +39,20 @@ export const SETTINGS: Record<string, Setting> = {
   'votes.blindSwap': { group: 'Voting', label: 'Blind swaps', type: 'switch', value: true },
   'votes.trades': { group: 'Voting', label: 'Trades between CPU teams', type: 'switch', value: true },
   'votes.rivals': { group: 'Voting', label: 'Rivals', type: 'switch', value: true },
+  'votes.smashBall': { group: 'Voting', label: 'Home team can turn Smash Balls off', type: 'switch', value: true, note: 'Only in games that have Smash Balls.' },
   'gameDayVote.opensMinutesBefore': { group: 'Voting', label: 'Match votes open (minutes before)', type: 'number', min: 1, max: 1440, value: 15 },
   'gameDayVote.closesMinutesBefore': { group: 'Voting', label: 'Match votes close and settings lock (minutes before)', type: 'number', min: 1, max: 120, value: 2 },
   'weeklyVote.opensHoursAfter': { group: 'Voting', label: 'Weekly votes open (hours after Monday starts)', type: 'number', min: 0, max: 160, value: 0 },
   'weeklyVote.closesHoursBefore': { group: 'Voting', label: 'Weekly votes close (hours before Sunday ends)', type: 'number', min: 0, max: 160, value: 0 },
+
+  'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true, note: 'Only in games that have Smash Balls.' },
+
+  'show.opening': { group: 'Show', label: 'Opening before the first match (seconds)', type: 'number', min: 60, max: 3600, value: 600 },
+  'show.pregame': { group: 'Show', label: 'Pregame before a match (seconds)', type: 'number', min: 60, max: 1800, value: 300 },
+  'show.break': { group: 'Show', label: 'Break between games (seconds)', type: 'number', min: 10, max: 600, value: 60, note: 'The match PC also needs about a minute to load the next game, so a shorter break can end late.' },
+  'show.postgame': { group: 'Show', label: 'After a match (seconds)', type: 'number', min: 15, max: 1200, value: 150 },
+  'show.between': { group: 'Show', label: 'Shortest pregame when a night runs late (seconds)', type: 'number', min: 10, max: 900, value: 60 },
+  'show.wrapup': { group: 'Show', label: 'End of the night (seconds)', type: 'number', min: 0, max: 1800, value: 180 },
 
   'fantasy.pickSeconds': { group: 'Fantasy', label: 'Seconds for each draft pick', type: 'number', min: 10, max: 86400, value: 90, note: 'Reaches drafts that haven’t started.' },
   'fantasy.waiverOrder': { group: 'Fantasy', label: 'Waiver order', type: 'choice', options: [['rolling', 'Rolling: a winning claim goes to the back'], ['standings', 'Worst record first, every week']], value: 'rolling' },

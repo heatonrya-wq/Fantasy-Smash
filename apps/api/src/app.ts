@@ -5,7 +5,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import type { AuthProvider } from './auth.js';
-import { HttpError, many, maybe, one, tx } from './db.js';
+import { HttpError, many, maybe, one, tx, type Db } from './db.js';
 import { limits } from './limits.js';
 import * as edit from './services/admin.js';
 import * as leagues from './services/leagues.js';
@@ -17,7 +17,9 @@ import * as fantasy from './services/fantasy.js';
 import { pastVotes, voteCount } from './services/voteInbox.js';
 import { pushConfig, subscribe } from './services/votePush.js';
 import * as votes from './services/votes.js';
+import * as stepIn from './services/stepIn.js';
 import * as pcs from './services/matchPcs.js';
+import { pcOrders, pcReports, removePc, renamePc, retryMatch, videoId } from './services/pcOrders.js';
 import * as q from './services/queries.js';
 import * as runner from './services/runner.js';
 import * as live from './services/live.js';
@@ -46,6 +48,7 @@ export function buildApp(opts: AppOptions) {
   const stats = liveStats(), privateStats = liveStats();
   const feedFor = async (job: string) => await runner.testJob(pool,job) ? privateStats : stats;
   const video = videos();
+  const orders = pcOrders();
   const app = Fastify({ logger: false, bodyLimit: STAFF_BODY });
   const limit = limits(opts.webKey);
   app.addHook('onRoute', route => { if (route.url.startsWith('/v1/')) route.bodyLimit = PUBLIC_BODY; });
@@ -380,6 +383,7 @@ export function buildApp(opts: AppOptions) {
     const u = await user(req);
     const member = await maybe(pool, 'select id from fantasy_teams where league_id = $1 and user_id = $2', [p(req).id, u.id]);
     if (!member) throw new HttpError(403, 'members_only');
+    if (u.muted) throw new HttpError(403, 'muted');
     const raw = body(req).body;
     const text = typeof raw === 'string' ? raw.trim() : '';
     if (text.length > 1000 || text.includes('\0')) throw new HttpError(400, 'invalid_message');
@@ -437,6 +441,7 @@ export function buildApp(opts: AppOptions) {
     const r = await runnerOf(req);
     return tx(pool,c => pcs.lease(c,r,body(req).session,body(req).stop === true,clock()));
   });
+  app.post('/runner/orders', async req => { const r = await runnerOf(req); return tx(pool, c => orders.collect(c, r, body(req), clock())); });
   app.post('/runner/heartbeat', async req => { const r = await runnerOf(req); if (body(req).ticket) await rehearsal.session(pool,r.id,body(req).ticket); await runner.heartbeat(pool, r.id, body(req).status ?? 'online', clock()); return { ok: true }; });
   // A PC lists the games it can play. PCs from before Smash 64 and Remix send nothing and only play Melee.
   app.post('/runner/jobs/claim', async req => {
@@ -497,7 +502,11 @@ export function buildApp(opts: AppOptions) {
   });
   app.post('/admin/seasons', async req => { await admin(req); return tx(pool, c => createSeason(c, body(req))); });
   app.post('/admin/seasons/:id/setup', async req => { await admin(req); const b = body(req); return tx(pool, c => setupSeason(c, p(req).id, b.schedule, b.teams, b.options ?? { seed: Date.now() })); });
-  app.get('/admin/runners/connection', async req => { await admin(req); return runner.runnerView(pool, clock()); });
+  app.get('/admin/runners/connection', async req => {
+    await admin(req);
+    const view = await runner.runnerView(pool, clock()), reports = await pcReports(pool, clock());
+    return { ...view, computers: view.computers.map(pc => ({ ...pc, ...reports[pc.id] })), video: await video.saved(pool, clock()) };
+  });
   app.post('/admin/runners/connection', async req => {
     const by = await admin(req);
     return tx(pool,c => runner.connectRunner(c,body(req).name,by));
@@ -505,6 +514,18 @@ export function buildApp(opts: AppOptions) {
   app.patch('/admin/runners/:id/priority',async req => {
     const by = await admin(req);
     return tx(pool,c => pcs.priority(c,by,p(req).id,body(req).priority));
+  });
+  app.patch('/admin/runners/:id', async req => { const by = await admin(req); return tx(pool, c => renamePc(c, by, p(req).id, body(req).name)); });
+  app.delete('/admin/runners/:id', async req => { const by = await admin(req); return tx(pool, c => removePc(c, by, p(req).id)); });
+  app.post('/admin/runners/:id/orders', async req => { const by = await admin(req); return tx(pool, c => orders.give(c, by, p(req).id, body(req))); });
+  app.post('/admin/sets/:id/retry', async req => { const by = await admin(req); return tx(pool, c => retryMatch(c, by, p(req).id, body(req).takeBack === true)); });
+  // The video on the live page, without going through the PC: to fix a wrong link or delay, or take it down.
+  app.put('/admin/video', async req => {
+    const by = await admin(req), { link, delay } = body(req), before = await video.saved(pool, clock());
+    const next = { videoId: link ? videoId(link) : null, delay: delay ?? 0 };
+    await video.set(pool, next, clock());
+    await edit.record(pool, by, null, 'site.video', 'site_settings', null, before ?? {}, next.videoId ? { id: next.videoId, delay: next.delay } : {});
+    return { ok: true };
   });
   app.post('/admin/runners', async req => { await admin(req); return runner.registerRunner(pool, body(req)); });
   app.post('/admin/tick', async req => { await admin(req); const log: string[] = []; await tick(pool, clock(), m => log.push(m)); return { log }; });
@@ -588,6 +609,26 @@ export function buildApp(opts: AppOptions) {
   app.put('/admin/fantasy-teams/:id/lineups/:week', async req => { const by = await admin(req); return tx(pool, c => leagues.editLineup(c, by, p(req).id, +p(req).week, body(req).starters)); });
   app.patch('/admin/draft-picks/:id', async req => { const by = await admin(req); return tx(pool, c => leagues.editPick(c, by, p(req).id, body(req).fighterId)); });
   app.post('/admin/leagues/:id/draft/pause', async req => { const by = await admin(req); return tx(pool, c => leagues.pauseDraft(c, by, p(req).id, body(req).paused)); });
+  // Stepping in: votes, trades, waivers, drafts and chat
+  const change = (method: 'post' | 'put' | 'patch' | 'delete', path: string, act: (db: Db, by: edit.Editor, at: any, b: any) => Promise<unknown>) =>
+    app[method](path, async req => { const by = await admin(req); return tx(pool, c => act(c, by, p(req), body(req))); });
+  app.get('/admin/seasons/:id/votes', async req => { const by = await admin(req); return stepIn.votesView(pool, p(req).id, by.now); });
+  change('put', '/admin/votes/:id/result', (c, by, at, b) => stepIn.decideVote(c, by, at.id, b.optionIds ?? null));
+  change('patch', '/admin/vote-windows/:id', (c, by, at, b) => stepIn.timeVote(c, by, at.id, b));
+  change('post', '/admin/trades/:id', (c, by, at, b) => stepIn.ruleOnTrade(c, by, at.id, b.action));
+  change('post', '/admin/waiver-claims/:id', (c, by, at, b) => stepIn.ruleOnClaim(c, by, at.id, b.action));
+  change('post', '/admin/leagues/:id/waivers', (c, by, at) => stepIn.waiversNow(c, by, at.id));
+  change('put', '/admin/fantasy-teams/:id/adjustments/:week', (c, by, at, b) => stepIn.adjustPoints(c, by, at.id, +at.week, b.points));
+  change('post', '/admin/leagues/:id/draft', (c, by, at, b) => stepIn.runDraft(c, by, at.id, b));
+  change('post', '/admin/seasons/:id/leagues', (c, by, at, b) => stepIn.makeLeague(c, by, at.id, b));
+  change('post', '/admin/leagues/:id/delete', (c, by, at, b) => stepIn.deleteLeague(c, by, at.id, b.name));
+  change('post', '/admin/seasons/:id/hide', (c, by, at) => stepIn.hideSeason(c, by, at.id));
+  change('post', '/admin/seasons/:id/end', (c, by, at) => stepIn.endSeason(c, by, at.id));
+  change('post', '/admin/seasons/:id/reopen', (c, by, at) => stepIn.reopenSeason(c, by, at.id));
+  change('post', '/admin/seasons/:id/delete', (c, by, at, b) => stepIn.deleteSeason(c, by, at.id, b.name));
+  change('post', '/admin/leagues/:id/invite', (c, by, at) => stepIn.newInvite(c, by, at.id));
+  change('post', '/admin/leagues/:id/messages', (c, by, at, b) => stepIn.tellLeague(c, by, at.id, b.body));
+  change('delete', '/admin/messages/:id', (c, by, at) => stepIn.deleteMessage(c, by, at.id));
   app.patch('/admin/matchups/:id', async req => { const by = await admin(req); return tx(pool, c => leagues.editMatchup(c, by, p(req).id, body(req))); });
 
   // People and the site

@@ -11,7 +11,7 @@ import { createLeague, joinLeague, makePick } from './fantasy.js';
 import { describe, guide, snapshot, tell, type Entry } from './guide.js';
 import { ingestGame } from './matches.js';
 import { jobSettings } from './runner.js';
-import { gameOn, nightOf, plus, SHOW, showAt, startsAt } from './show.js';
+import { gameOn, nightOf, plus, showAt, showTimes, startsAt } from './show.js';
 import { setting } from './settings.js';
 import { answer, BOT, deals, lineups, NEW_RUN, order, OWNERS, pick, proposeMove, setStyle, steerMatch, steerShares, steerVote, vetoes, vote, type Run } from './testOwners.js';
 import { currentWeek } from './season.js';
@@ -127,10 +127,10 @@ async function nextPart(db: Db, seasonId: string, now: Date, rehearsal = false):
   if (!show || show.screen === 'wrapup') {
     const from = show?.until ?? now, first = (await nightOf(db, from, seasonId))[0];
     if (!first || show && first.id === show.night[0].id) return null;
-    return { at: new Date(Math.max(+from, +plus(first.scheduled_at, -SHOW.opening))), text: 'The stream opens' };
+    return { at: new Date(Math.max(+from, +plus(first.scheduled_at, -showTimes(first.config).opening))), text: 'The stream opens' };
   }
   const { screen, set, until } = show;
-  if (screen === 'opening') return { at: plus(set.scheduled_at, -SHOW.pregame), text: 'Pregame' };
+  if (screen === 'opening') return { at: plus(set.scheduled_at, -showTimes(set.config).pregame), text: 'Pregame' };
   if (screen === 'postgame') return { at: until!, text: show.night.some(s => !['complete', 'void'].includes(s.status)) ? 'The next pregame' : 'Wrap-up' };
   if (screen === 'pregame' && !['locked','live'].includes(set.status)) {
     const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]), closes = plus(set.scheduled_at, -60 * setting(config, 'gameDayVote.closesMinutesBefore'));
@@ -247,7 +247,7 @@ export async function advanceShow(pool: pg.Pool, seasonId: string, elapsed: numb
       const event = (await upcoming(pool, seasonId)).find(e => e.kind !== 'match');
       if (!part && !event) return { finished: true };
       // An early finish can leave a long gap before the next five-minute pregame.
-      const from = show?.screen === 'pregame' ? Math.max(+now, +plus(show.set.scheduled_at, -SHOW.pregame)) : +now;
+      const from = show?.screen === 'pregame' ? Math.max(+now, +plus(show.set.scheduled_at, -showTimes(show.set.config).pregame)) : +now;
       const limit = !show || skip ? Infinity : from + elapsed * 1000;
       if (event && (!part || event.at < part.at) && +event.at <= limit) {
         await step(pool, seasonId, event, false);

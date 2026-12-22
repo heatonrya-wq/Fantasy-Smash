@@ -47,6 +47,9 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
     case 'season.pause': return c.after.paused ? 'League paused' : 'League continued';
     case 'season.create': return 'Season created';
     case 'season.open': return 'Season opened to everyone';
+    case 'season.hide': return 'Season hidden again';
+    case 'season.end': return 'Season ended early';
+    case 'season.reopen': return 'Season reopened';
     case 'season.scoring': return `Fantasy points changed${c.after.wholeSeason ? ' for the whole season' : ''}`;
     case 'fighter.look': return `${name(c.entityId)}: ${diff()}`;
     case 'team.chemistry': return `${name(c.entityId)}: matches together from ${c.before.matches} to ${c.after.matches}`;
@@ -60,6 +63,18 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
     case 'league.pick': return `Draft pick ${c.after.pick}: ${name(c.before.fighterId)} to ${name(c.after.fighterId)}`;
     case 'league.draft': return `${leagues.get(c.entityId) ?? 'A league'}: draft ${c.after.paused ? 'paused' : 'continued'}`;
     case 'league.matchup': return `Fantasy matchup in week ${c.after.week} changed`;
+    case 'vote.decide': return `${c.after.team}, ${c.after.prompt}: ${c.after.decided ? 'an admin set the result' : 'the votes decide again'}`;
+    case 'vote.time': return `${c.after.team}: vote ${c.after.status === 'closed' ? 'closed early' : `open until ${etDay(c.after.closesAt)}, ${etTime(c.after.closesAt)}`}`;
+    case 'league.trade': return `Fantasy trade ${{ finish: 'approved', block: 'blocked', reverse: 'reversed' }[c.after.action as string] ?? 'changed'}`;
+    case 'league.claim': return `Waiver claim ${c.after.status === 'won' ? 'approved' : 'cancelled'}`;
+    case 'league.waivers': return `${leagues.get(c.entityId) ?? 'A league'}: waivers run early`;
+    case 'league.points': return `${c.after.name}, week ${c.after.week}: extra points from ${c.before.points} to ${c.after.points}`;
+    case 'league.draft_step': return `${leagues.get(c.entityId) ?? 'A league'}: ${{ start: 'draft started', restart: 'draft started over', clock: `pick clock set to ${c.after.seconds} seconds`, pick: `pick ${c.after.pick} made by an admin`, undo: `pick ${c.after.pick} taken back` }[c.after.action as string] ?? 'draft changed'}`;
+    case 'league.create': return `League ${c.after.name} made for ${c.after.commissioner}`;
+    case 'league.delete': return `League ${c.before.name} deleted`;
+    case 'league.invite': return `${leagues.get(c.entityId) ?? 'A league'}: new invite code`;
+    case 'league.tell': return `Message sent to ${leagues.get(c.after.leagueId) ?? 'a league'}`;
+    case 'league.message': return `Chat message by ${c.before.by} deleted`;
     default: return c.action;
   }
 }

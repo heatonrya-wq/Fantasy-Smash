@@ -15,6 +15,15 @@ const diff = <T,>(was: Record<string, T>, now: Record<string, T>) => {
   return out.length ? Object.fromEntries(out) : undefined;
 };
 
+/** A match time. Times from 24:00 to 27:59 are after midnight but belong to the night before, which a time box can't show by itself. */
+export function SlotTime({ n, value, onChange }: { n: number; value: string; onChange: (time: string) => void }) {
+  const [hour = 0, minute = 0] = value.split(':').map(Number), late = hour >= 24, two = (x: number) => String(x).padStart(2, '0');
+  return (<>
+    <input type="time" required max={late ? '03:59' : undefined} aria-label={`Match time ${n}, Eastern`} value={value && `${two(hour % 24)}:${two(minute)}`} onChange={x => { const [h = 0, m = 0] = x.target.value.split(':').map(Number); onChange(x.target.value && `${two(late && h < 4 ? h + 24 : h)}:${two(m)}`); }} />
+    {value && hour % 24 < 4 && <label className="check"><input type="checkbox" checked={late} onChange={x => onChange(`${two(hour % 24 + (x.target.checked ? 24 : 0))}:${two(minute)}`)} /> after midnight, same match night</label>}
+  </>);
+}
+
 // Settings described by the API ----------------------------------------------------
 
 export function SettingsForm({ seasonId, settings, groups }: { seasonId: string; settings: SavedSetting[]; groups: string[] }) {
@@ -139,7 +148,7 @@ export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
         <label>Regular season weeks<input type="number" required min={1} max={30} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
         <label>Matches a week for each team<select value={v.matchesPerWeek} onChange={x => e.set({ matchesPerWeek: Number(x.target.value) })}>{[2, 4, 6, 8, 10, 12].map(n => <option key={n}>{n}</option>)}</select></label>
         <div>{DAYS.map((d, i) => <label key={d} className="check"><input type="checkbox" checked={v.matchDays.includes(i)} onChange={x => e.set({ matchDays: x.target.checked ? [...v.matchDays, i].sort() : v.matchDays.filter(y => y !== i) })} /> {d}</label>)}</div>
-        {v.slotTimesEt.map((t, i) => <div key={i} className="slot"><input type="time" required aria-label={`Match time ${i + 1}, Eastern`} value={t} onChange={x => e.set({ slotTimesEt: v.slotTimesEt.map((y, j) => (j === i ? x.target.value : y)) })} />
+        {v.slotTimesEt.map((t, i) => <div key={i} className="slot"><SlotTime n={i + 1} value={t} onChange={time => e.set({ slotTimesEt: v.slotTimesEt.map((y, j) => (j === i ? time : y)) })} />
           {v.slotTimesEt.length > 1 && <button type="button" aria-label={`Remove ${t}`} onClick={() => e.set({ slotTimesEt: v.slotTimesEt.filter((_, j) => j !== i) })}>Remove</button>}</div>)}
         <button type="button" onClick={() => e.set({ slotTimesEt: [...v.slotTimesEt, ''] })}>Add a time</button>
         <span className="small muted">Times are Eastern, with one match at each. The season needs {data.teams.length * v.matchesPerWeek / 2} a week and this fits {v.matchDays.length * v.slotTimesEt.length}.</span>
@@ -183,16 +192,22 @@ export function DivisionsForm({ data, tools }: { data: Editor; tools: Tools }) {
 }
 
 export function SeasonSwitches({ season }: { season: Editor['season'] }) {
-  const e = useEdit({}), id = season.id;
+  const e = useEdit({}), id = season.id, [name, setName] = useState('');
+  const ask = (question: string, what: () => Promise<act.Result>) => { if (confirm(question)) e.run(what); };
   return (
     <div className="card profile">
       {season.phase === 'setup' ? (<>
         <p>Only admins can see {season.name}. When you open it, everyone sees it instead of the season before, and leagues can form.</p>
-        <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Open ${season.name} to everyone? You can’t hide it again.`)) e.run(() => act.openSeason(id)); }}>Open to everyone</button>
+        <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Open ${season.name} to everyone?`)) e.run(() => act.openSeason(id)); }}>Open to everyone</button>
       </>) : season.phase !== 'complete' && (<>
         <p>{season.paused ? 'The league is paused. No votes open, no matches start, and drafts wait.' : 'Pausing stops votes, matches and drafts until you continue.'}</p>
         <button type="button" disabled={e.busy} onClick={() => { if (!season.paused || confirm('Continue the league? Matches whose time has passed start right away, so move them first if you don’t want that.')) e.run(() => act.pauseSeason(id, !season.paused)); }}>{season.paused ? 'Continue the league' : 'Pause the league'}</button>
+        {season.phase === 'drafting' && <button type="button" disabled={e.busy} onClick={() => ask(`Hide ${season.name} from everyone but admins? Its leagues come back when you open it again.`, () => act.seasonStep(id, 'hide'))}>Hide it again</button>}
+        <button type="button" disabled={e.busy} onClick={() => ask(`End ${season.name} now? No more matches are played, and its fantasy leagues finish as they stand.`, () => act.seasonStep(id, 'end'))}>End the season early</button>
       </>)}
+      {season.phase === 'complete' && <><p>{season.name} is over. If an admin ended it early, you can take that back. It stays paused until you continue it.</p><button type="button" disabled={e.busy} onClick={() => e.run(() => act.seasonStep(id, 'reopen'))}>Reopen the season</button></>}
+      <label>To delete this season, type its name<input value={name} onChange={x => setName(x.target.value)} /><span className="small muted">Its teams, matches, votes and fantasy leagues go with it. This can’t be undone.</span></label>
+      <button type="button" disabled={e.busy || name !== season.name} onClick={() => ask(`Delete ${season.name} for good?`, () => act.deleteSeason(id, name))}>Delete season</button>
       <Status state={e.state} done="Done." />
     </div>
   );
@@ -381,11 +396,12 @@ function UserLine({ u, me }: { u: UserRow; me: boolean }) {
     <tr>
       <td><input aria-label={`Display name of ${u.handle}`} maxLength={40} value={v.displayName} onChange={x => e.set({ displayName: x.target.value })} /></td>
       <td><input aria-label={`Handle of ${u.handle}`} maxLength={20} value={v.handle} onChange={x => e.set({ handle: x.target.value })} /></td>
-      <td>{u.isAdmin && <span className="pill gold">Admin</span>} {u.status === 'suspended' && <span className="pill red">Suspended</span>}</td>
+      <td>{u.isAdmin && <span className="pill gold">Admin</span>} {u.status === 'suspended' && <span className="pill red">Suspended</span>} {u.muted && <span className="pill">Muted</span>}</td>
       <td><span className="acts">
         <button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveUser(u.id, e.changes))}>Save</button>
         {!me && <button type="button" disabled={e.busy} onClick={() => { if (confirm(u.isAdmin ? `Remove ${u.handle} as an admin?` : `Make ${u.handle} an admin? They can change everything, including who is an admin.`)) e.run(() => act.saveUser(u.id, { isAdmin: !u.isAdmin })); }}>{u.isAdmin ? 'Remove admin' : 'Make admin'}</button>}
         {!me && <button type="button" disabled={e.busy} onClick={() => { if (u.status === 'suspended' || confirm(`Suspend ${u.handle}? They can’t use their account until you lift it.`)) e.run(() => act.saveUser(u.id, { status: u.status === 'suspended' ? 'active' : 'suspended' })); }}>{u.status === 'suspended' ? 'Lift suspension' : 'Suspend'}</button>}
+        <button type="button" disabled={e.busy} onClick={() => e.run(() => act.saveUser(u.id, { muted: !u.muted }))}>{u.muted ? 'Unmute in chat' : 'Mute in chat'}</button>
       </span><Status state={e.state} /></td>
     </tr>
   );
@@ -393,8 +409,9 @@ function UserLine({ u, me }: { u: UserRow; me: boolean }) {
 
 export function People({ users, changes, me, query, seasonId }: { users: UserRow[]; changes: SiteChange[]; me: string; query: string; seasonId: string }) {
   const say = (c: SiteChange) => {
+    if (c.action === 'season.delete') return `${c.before.name} deleted`;
     if (c.action === 'site.announcement') return c.after.text ? `Announcement: ${c.after.text}` : 'Announcement removed';
-    const what = { handle: 'handle', displayName: 'display name', status: 'status', isAdmin: 'admin' } as Record<string, string>, show = (x: unknown) => (typeof x === 'boolean' ? (x ? 'yes' : 'no') : String(x));
+    const what = { handle: 'handle', displayName: 'display name', status: 'status', isAdmin: 'admin', muted: 'muted in chat' } as Record<string, string>, show = (x: unknown) => (typeof x === 'boolean' ? (x ? 'yes' : 'no') : String(x));
     return `${c.target}: ${Object.keys(c.after).map(k => `${what[k]} from ${show(c.before[k])} to ${show(c.after[k])}`).join(', ')}`;
   };
   return (<>

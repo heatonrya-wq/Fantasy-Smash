@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { register } from 'node:module';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+
+// Node cannot import the components' style sheets.
+register('data:text/javascript,' + encodeURIComponent("export const load = (url, context, next) => url.endsWith('.css') ? { format: 'module', source: '', shortCircuit: true } : next(url, context);"));
+
+const season = (id: string, name: string, phase: string, test = false) => ({ id, name, phase, test });
+const seasons = [season('s2', 'Season 2', 'preseason'), season('b1', 'Brawl Season 1', 'preseason'), season('new', 'Season 3', 'setup'),
+  season('t1', 'Smash 4 show test (test 1)', 'regular', true), season('s1', 'Season 1', 'complete')];
+const teams = [{ id: 'a', name: 'Arwing Aces' }, { id: 'm', name: 'Mushroom Crew' }];
+const fighter = (id: string, name: string, teamId: string, level: number) => ({ id, name, character: name, characterId: id, slug: name.toLowerCase(), teamId, level, nickname: null, pictureUrl: null, played: id === 'fox' });
+
+test('the admin center has one menu and one season list', async () => {
+  const { ADMIN_PAGES, AdminFrame } = await import('../components/admin-frame'), { FighterList } = await import('../components/admin-forms');
+  const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as never;
+  const fighters = [fighter('falco', 'Falco', 'a', 8), fighter('fox', 'Fox', 'a', 6), fighter('mario', 'Mario', 'm', 7), fighter('luigi', 'Luigi', 'm', 7)] as never;
+  const data = { fighters, characters: [{ id: 'falco', name: 'Falco' }, { id: 'fox', name: 'Fox' }], teams, limits: { level: [5, 9] } } as never;
+  const html = renderToStaticMarkup(<AppRouterContext.Provider value={router}><AdminFrame page="" seasonId="s2" seasons={seasons}><FighterList fighters={fighters} data={data} /></AdminFrame></AppRouterContext.Provider>);
+  if (process.env.PREVIEW) writeFileSync(process.env.PREVIEW, html);
+  const menu = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
+  assert.equal(menu.match(/<a /g)?.length, ADMIN_PAGES.reduce((n, [, pages]) => n + pages.length, 0));
+  assert.match(menu, /aria-current="page"[^>]*>Fighters</);
+  assert.match(html, /<optgroup label="Hidden"><option value="\/admin\?season=new">Season 3</);
+  assert.match(html, /<optgroup label="Test seasons"><option value="\/admin\?season=t1">/);
+  assert.equal(html.match(/>Edit</g)?.length, 4);
+  assert.doesNotMatch(html, /Swap teams with/); // only after Edit
+  assert.doesNotMatch(renderToStaticMarkup(<AppRouterContext.Provider value={router}><AdminFrame page="people" seasonId="s2" seasons={seasons}>x</AdminFrame></AppRouterContext.Provider>), /<span>Season<\/span>/);
+});
