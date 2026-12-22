@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LineupForm } from '../../../components/lineup-form';
 import { LiveNote, LivePoints, LiveScores } from '../../../components/live-scores';
+import { Tip, WeekPointsCard, Word } from '../../../components/tip';
 import { FighterLink, PageHead } from '../../../components/ui';
 import { getFantasyTeam, getFighters, getLeague, viewer } from '../../../lib/api';
 import { pts } from '../../../lib/format';
@@ -31,15 +32,15 @@ export default async function FantasyTeamPage({ params }: Props) {
         <p className="small muted">Choose {league.starters} starters. A fighter locks when their first set of the week starts.</p>
         <LineupForm saveAction={saveLineup} key={team.id + team.week} teamId={team.id} week={team.week} starters={league.starters} rows={roster.map(r => {
           const f = byId.get(r.fighter_id);
-          return { id: r.fighter_id, name: r.name, slug: f?.slug ?? '', level: r.level, starter: r.starter, locked: r.locked, week: r.weekPoints, season: f?.season_points ?? 0 };
+          return { id: r.fighter_id, name: r.name, slug: f?.slug ?? '', level: r.level, starter: r.starter, locked: r.locked, week: r.weekPoints, season: f?.season_points ?? 0, sets: r.weekSets ?? [] };
         })} />
       </>) : roster.length ? (
         <div className="table-wrap"><table>
           <thead><tr><th>Fighter</th><th>Slot</th><th>Lineup</th><th className="n">Week {team.week}</th><th className="n">Season</th></tr></thead>
           <tbody>{roster.map(r => {
             const f = byId.get(r.fighter_id);
-            return <tr key={r.fighter_id}><td>{f ? <FighterLink f={f} /> : r.name}</td><td>{r.starter ? 'Starter' : 'Bench'}</td><td>{r.locked ? 'Locked' : 'Open'}</td>
-              <td className="n">{r.starter && <LivePoints week={team.week} fighters={[r.fighter_id]} />} {r.weekPoints === null ? '–' : pts(r.weekPoints)}</td><td className="n">{f ? pts(f.season_points) : '–'}</td></tr>;
+            return <tr key={r.fighter_id}><td>{f ? <FighterLink f={f} /> : r.name}</td><td>{r.starter ? <Word k="starter" /> : <Word k="bench" />}</td><td>{r.locked ? <Word k="locked" /> : 'Open'}</td>
+              <td className="n">{r.starter && <LivePoints week={team.week} fighters={[r.fighter_id]} />} {r.weekPoints === null ? '–' : r.weekSets?.length ? <Tip button card={<WeekPointsCard name={r.name} week={team.week} sets={r.weekSets} total={r.weekPoints} />}>{pts(r.weekPoints)}</Tip> : pts(r.weekPoints)}</td><td className="n">{f ? pts(f.season_points) : '–'}</td></tr>;
           })}</tbody>
         </table></div>
       ) : <p className="notice">This team hasn’t drafted yet.</p>}

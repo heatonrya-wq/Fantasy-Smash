@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { MatchPointsCard, Tip, Word } from '../../../components/tip';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
 import { clock, etDay, etTime, played, pts, setLabel, statusLabel } from '../../../lib/format';
@@ -68,10 +69,10 @@ export default async function SetPage({ params }: Props) {
       {done && (<>
         <Section title="Fantasy points"><span className="small muted">Average per game, plus the set-win bonus</span></Section>
         <div className="table-wrap"><table>
-          <thead><tr><th>Fighter</th><th className="n">Average</th><th className="n">Bonus</th><th className="n">Total</th></tr></thead>
+          <thead><tr><th>Fighter</th><th className="n"><Word k="average" /></th><th className="n"><Word k="bonus" /></th><th className="n">Total</th></tr></thead>
           <tbody>{s.points.toSorted((a, b) => b.total - a.total).map(p => (
             <tr key={p.fighter_id}><td><Dot color={color(p.fighter_id)} /><FighterLink f={byId.get(p.fighter_id)!} /></td>
-              <td className="n">{pts(p.avg_game_points)}</td><td className="n">{p.set_win_bonus ? `+${p.set_win_bonus}` : '–'}</td><td className="n"><b>{pts(p.total)}</b></td></tr>
+              <td className="n">{pts(p.avg_game_points)}</td><td className="n">{p.set_win_bonus ? `+${p.set_win_bonus}` : '–'}</td><td className="n"><b>{p.games?.length ? <Tip button card={<MatchPointsCard p={p} title={name(p.fighter_id)} />}>{pts(p.total)}</Tip> : pts(p.total)}</b></td></tr>
           ))}</tbody>
         </table></div></>)}
 
@@ -79,7 +80,7 @@ export default async function SetPage({ params }: Props) {
         <section key={g.id}>
           <Section title={`Game ${g.game_number}: ${g.stage}`}><span className="small muted">{teams.get(g.winner_team_id)?.name} won{g.duration_frames ? ` in ${clock(g.duration_frames)}` : ''}</span></Section>
           <div className="table-wrap"><table>
-            <thead><tr><th>Fighter</th><th className="n">KOs</th><th className="n">Assists</th><th className="n">SDs</th><th className="n">TKs</th><th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
+            <thead><tr><th>Fighter</th><th className="n">KOs</th><th className="n">Assists</th><th className="n"><Word k="sd">SDs</Word></th><th className="n"><Word k="tk">TKs</Word></th><th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
             <tbody>{order.map(id => {
               const l = g.lines.find(x => x.fighter_id === id);
               return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={byId.get(id)!} /></td><td className="n">{l.kos}</td><td className="n">{l.ko_assists}</td><td className="n">{l.sds}</td>
