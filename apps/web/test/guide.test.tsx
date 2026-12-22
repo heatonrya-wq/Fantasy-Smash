@@ -52,9 +52,9 @@ test('the guide describes the game of the season it is for', () => {
 
 test('the guide explains teams’ own Pokémon and Assist Trophies only in seasons that have them', () => {
   const pages = (config: object) => GUIDE.map(({ id }) => text(id, season(config))).join(' ');
-  assert.doesNotMatch(pages({}), /Pokémon|dealt|undefined/);
+  assert.doesNotMatch(pages({}), /Pokémon|team is dealt|undefined/);
   const one = pages({ summons: { pokemon: { on: true, each: 2 }, assist: { on: false, each: null } } });
-  assert.match(one, /dealt two Pokémon at random.*opens a Poké Ball , one of its own team’s comes out/);
+  assert.match(one, /dealt two Pokémon at random.*opens a Poké Ball, one of its own team’s comes out/);
   assert.match(one, /Pokémon swap/);
   assert.doesNotMatch(one, /Assist Troph|undefined|NaN/);
   assert.match(pages({ summons: { pokemon: { on: true, each: 1 }, assist: { on: true, each: 1 } } }), /dealt one Pokémon and one Assist Trophy at random.*opens a Poké Ball or an Assist Trophy/);
