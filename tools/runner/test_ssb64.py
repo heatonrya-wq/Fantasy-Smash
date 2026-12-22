@@ -24,6 +24,9 @@ class Requests(unittest.TestCase):
         settings = {'fighters': [{'character': 1, 'level': 9, 'team': 0}, {'character': 7, 'level': 3, 'team': 1}],
                     'stage': 6, 'stocks': 3, 'items': [4, 7], 'item_frequency': 'high'}
         lines = request_lines(settings, 'C:/x/out.jsonl', fast=True).splitlines()
+        seeds = {next(line for line in request_lines(settings, 'o', fast=True).splitlines() if line.startswith('seed ')) for _ in range(3)}
+        self.assertEqual(len(seeds), 3)  # matches without a seed of their own never repeat
+        self.assertIn('seed 77', request_lines({**settings, 'seed': 77}, 'o', fast=True).splitlines())
         self.assertIn('stage 6', lines)
         self.assertIn('items 144', lines)  # bits 4 and 7
         self.assertIn('rate 4', lines)
