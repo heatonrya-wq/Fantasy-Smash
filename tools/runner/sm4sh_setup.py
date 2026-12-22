@@ -80,16 +80,23 @@ def frequency_tab(settings):
     return FREQUENCY_TABS[settings.get('item_frequency') or 'off'] if settings.get('items') else 0
 
 
+def left_out(read, settings):
+    """The asked items the game itself keeps off this stage, such as the Timer and Bumper on Mushroom Kingdom U."""
+    return sorted(set(settings.get('items') or []) - catalog.items_on(read['item_switch'])[0])
+
+
 def wrong_items(read, settings):
-    """What a battle's items have that wasn't asked for, or lacks, in words. Empty when it matches."""
+    """What a battle's items have that wasn't asked for, in words. Empty when they match. An asked item that is off is the
+    game's own choice for the stage (left_out): setup has already counted the menu's items, so a wrongly picked one shows
+    up here as an extra."""
     items = settings.get('items') or []
     on, containers = catalog.items_on(read['item_switch'])
     names = lambda ids: ', '.join(sorted(catalog.ITEMS[i][0] for i in ids))
-    extra, lacking, wrong = on - set(items), set(items) - on, []
-    if extra:
-        wrong.append(f'items on but not asked for: {names(extra)}')
-    if lacking:
-        wrong.append(f'items asked for but off: {names(lacking)}')
+    wrong = []
+    if on - set(items):
+        wrong.append(f'items on but not asked for: {names(on - set(items))}')
+        if set(items) - on:
+            wrong.append(f'items asked for but off: {names(set(items) - on)}')
     if containers:
         wrong.append('containers are on')
     if read['item_frequency'] != frequency_tab(settings):
