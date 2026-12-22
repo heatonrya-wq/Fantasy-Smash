@@ -101,7 +101,7 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
         );
       })}</tbody>
     </table></div>
-    {data.fighters.length > 2 * ids.length && <p className="small muted">Each game is two against two, so teammates take turns in the order shown here: the first two, then the next. You can change who plays in Game rules.</p>}
+    {data.fighters.length > 2 * ids.length && <p className="small muted">When a team has more fighters than one game takes, teammates take turns in the order shown here. You can change who plays in Game rules.</p>}
     <p className="small muted">{alone ? 'Names follow the fighters. To change one, change the fighter’s character or give them a nickname. Before the first match, two fighters can trade places here.' : 'Matches together decide a pair’s chemistry. They go on counting from the number you set.'}</p>
     <div className="sec"><h2>Who has each <Word k="teamItems">item</Word></h2></div>
     <div className="pick-grid">{data.items.map(i => <label key={i.id}>{i.name}<select value={v.owners[i.id] ?? ''} onChange={x => put('owners', i.id, x.target.value || null)}><option value="">Nobody</option>{ids.map(t => <option key={t} value={t}>{v.teams[t]!.name}</option>)}</select></label>)}</div>

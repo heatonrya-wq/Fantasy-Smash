@@ -1,6 +1,7 @@
 // The How to Play guide. Match rules come from the season's settings; scoring and league sizes from the API's own rules,
 // so those can't drift. Everything else is written by hand: update it when a rule changes.
 import Link from 'next/link';
+import { fightersAtOnce } from '../../api/src/domain/teamSize';
 import type { ReactNode } from 'react';
 import { leagueDefaults } from '../../api/src/domain/leagueRules';
 import { bracketShape, cutFor, overallSeedOrder, playoffSeeds, TIEBREAKS, type Row } from '../../api/src/domain/cpuLeague';
@@ -102,11 +103,14 @@ function finals(r: GuideRules) {
 }
 /** A season without teams: every fighter competes alone, one against one. */
 const alone = (r: GuideRules) => r.game.size === 1;
+/** How many of a team are in a game together. */
+const atOnce = (r: GuideRules) => Math.min(r.game.size, fightersAtOnce(r.gameId));
+const against = (r: GuideRules) => `${inWords(atOnce(r))} against ${inWords(atOnce(r))}`;
 const side = (r: GuideRules) => (alone(r) ? 'fighter' : 'team');
 /** Points that need a teammate. */
 const WITH_PARTNER = ['ko_assist', 'team_kill', 'partner_damage_per_100', 'last_standing'];
 /** Whether teams send different fighters each game, and whether they then play every game of a match. */
-const turns = (r: GuideRules) => r.game.size > 2 && r.lineup?.who !== 'first';
+const turns = (r: GuideRules) => r.game.size > atOnce(r) && r.lineup?.who !== 'first';
 const playsAll = (r: GuideRules) => turns(r) && r.lineup?.playAll !== false;
 const often = (r: GuideRules) => (r.perWeek === 2 ? 'twice' : `${inWords(r.perWeek)} times`);
 const TIES: Record<string, string> = { h2h: 'Results between the tied teams', diff: 'Games won minus games lost', won: 'Games won' };
@@ -125,7 +129,7 @@ export const GUIDE: GuideSection[] = [
     intro: 'Draft fighters from the same computer-controlled season as your friends. Each week, your starters earn points from their matches.',
     body: r => <>
       <div className="guide-pair">
-        <section><span className="guide-label">THE FIGHTER LEAGUE</span><h3>{alone(r) ? 'One against one' : 'Doubles matches'}</h3><p>In {r.season?.name ?? r.game.name}, {alone(r) ? `${r.game.teams} ${r.game.name} fighters compete, each on their own` : <>{r.game.teams * r.game.size} {r.game.name} fighters form {r.game.teams} doubles teams{r.game.size > 2 && ` of ${inWords(r.game.size)}${turns(r) ? ', and a different two play each game' : ''}`}</>}. The game’s own CPUs control them. They play a {r.weeks}-week season with standings, rivals and playoffs.</p></section>
+        <section><span className="guide-label">THE FIGHTER LEAGUE</span><h3>{alone(r) ? 'One against one' : atOnce(r) > 2 ? 'Team matches' : 'Doubles matches'}</h3><p>In {r.season?.name ?? r.game.name}, {alone(r) ? `${r.game.teams} ${r.game.name} fighters compete, each on their own` : <>{r.game.teams * r.game.size} {r.game.name} fighters form {r.game.teams} {atOnce(r) > 2 ? '' : 'doubles '}teams{r.game.size > 2 && ` of ${inWords(r.game.size)}${turns(r) ? `, and a different ${inWords(atOnce(r))} play each game` : ''}`}</>}. The game’s own CPUs control them. They play a {r.weeks}-week season with standings, rivals and playoffs.</p></section>
         <section><span className="guide-label">YOUR FANTASY LEAGUE</span><h3>Weekly matchups</h3><p>You face one other owner each week. Whoever scores more points wins the matchup.</p></section>
       </div>
       <h3>Your fighters give you votes</h3>
@@ -256,7 +260,7 @@ export const GUIDE: GuideSection[] = [
       <Table head={['Match rule', r.season?.name ?? 'This season']} rows={[
         ['Fighters', alone(r) ? `${r.game.fighters}. There are no teams` : `${r.game.fighters}. They form ${r.game.teams} teams of ${inWords(r.game.size)}`],
         ['CPU levels', `Drawn at random from ${r.levelRange[0]} to ${r.levelRange[1]} before the season, then fixed`],
-        ['Format', alone(r) ? 'One against one' : `Two against two. Partners ${r.teamAttack ? 'can' : 'can’t'} hit each other`],
+        ['Format', alone(r) ? 'One against one' : `${capital(against(r))}. Partners ${r.teamAttack ? 'can' : 'can’t'} hit each other`],
         ['Each game', `${r.stocks} stocks, ${r.timerMinutes} minutes`],
         ['Regular matches', `${playsAll(r) ? `All ${r.bestOfRegular} games are played` : `Best of ${r.bestOfRegular} games`}`],
         ['Playoff matches', `Best of ${r.bestOfPlayoff} games`],
@@ -264,8 +268,8 @@ export const GUIDE: GuideSection[] = [
       ]} />
       {missingFeatures(r.gameId).length > 0 && <Note title={`Not in ${r.game.name} yet`}><p>We are adding these. Until then, {r.game.name} matches are played without them.</p>
         <ul>{missingFeatures(r.gameId).map(what => <li key={what}>{what}</li>)}</ul></Note>}
-      {r.game.size > 2 && !turns(r) && <Note title={`Teams of ${inWords(r.game.size)}`}><p>Each game is two against two, and each team’s first two fighters play every game. The others don’t play or score points unless the team’s order changes.</p></Note>}
-      {turns(r) && <Note title={`Teams of ${inWords(r.game.size)}`}><p>Each game is still two against two: a team sends a different pair each game{r.game.size === 3 ? ', first fighters A and B, then B and C, then C and A' : ', and everyone plays once before anyone sits out twice'}. {playsAll(r) ? <>A regular match always plays all {inWords(r.bestOfRegular)} games{r.game.size === 3 && r.bestOfRegular === 3 && ', so every fighter plays two of them'}, and the team that wins more games wins the match. </> : 'A match stops once a team has won enough games. '}Playoff matches are best of {r.bestOfPlayoff} and use the same order, stopping once a team has won. A fighter’s match points are the average of the games they played, plus the bonus if their team won.</p></Note>}
+      {r.game.size > atOnce(r) && !turns(r) && <Note title={`Teams of ${inWords(r.game.size)}`}><p>Each game is {against(r)}, and each team’s first {inWords(atOnce(r))} fighters play every game. The others don’t play or score points unless the team’s order changes.</p></Note>}
+      {turns(r) && <Note title={`Teams of ${inWords(r.game.size)}`}><p>Each game is {against(r)}, so teammates take turns. A team sends different fighters each game, and over the season everyone plays equally often. {playsAll(r) ? <>A regular match always plays all {inWords(r.bestOfRegular)} games{r.game.size === 3 && r.bestOfRegular === 3 && ', so every fighter plays two of them'}, and the team that wins more games wins the match. </> : 'A match stops once a team has won enough games. '}Playoff matches are best of {r.bestOfPlayoff} and use the same order, stopping once a team has won. A fighter’s match points are the average of the games they played, plus the bonus if their team won.</p></Note>}
       {r.game.extra}
       <h3>The schedule</h3>
       <p>The regular season is {r.weeks} weeks. Each {side(r)} plays {often(r)} a week: {r.weeks * r.perWeek} matches, half at home and half away. No {side(r)} has a week off. That makes {r.game.teams * r.perWeek / 2 * r.weeks} matches. See the <Link href="/schedule">full schedule</Link>.</p>
