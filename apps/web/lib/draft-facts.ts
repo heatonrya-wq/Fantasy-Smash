@@ -17,9 +17,8 @@ export function draftFacts(cards: FighterCard[], sheets: TeamSheet[]): DraftFact
     const f = bySheet.get(c.id);
     facts.fighters[c.id] = { games: c.games ?? 0, stats: c.games ? SHOWN.map(([k, label]) => [label, show(k, perGame(c, k))]) : [], playsAt: f?.playsAt ?? null, plays: f?.plays ?? null, last: f?.last ?? null };
     if (!c.team) continue;
-    const t = facts.teams[c.team.id] ??= { conference: c.team.conference, division: c.team.division, stages: [], items: c.items.map(i => i.name), summons: byKind(c.summons).map(({ label, names }) => ({ label, names })), sheet: null };
-    // A card has the fighter's own stages. Home games use the whole team's.
-    t.stages = [...new Set([...t.stages, ...c.home_stages.map(s => s.name)])].sort();
+    // Two teammates can bring the same stage.
+    facts.teams[c.team.id] ??= { conference: c.team.conference, division: c.team.division, stages: [...new Set(c.home_stages.map(s => s.name))], items: c.items.map(i => i.name), summons: byKind(c.summons).map(({ label, names }) => ({ label, names })), sheet: null };
   }
   for (const { id, fighters: _, ...sheet } of sheets) if (facts.teams[id]) facts.teams[id].sheet = sheet;
   return facts;

@@ -22,10 +22,10 @@ test('a season without teams shows no partners or CPU teams', () => {
   assert.ok(!/with |CPU team|Partner|Riptide/.test(html));
 });
 
-test('facts give the whole team’s stages, and work without the newer team sheets', () => {
-  const card = (id: string, stage: string): FighterCard => ({ id, name: id, character: id, slug: id, game: 'melee', level: 5, picture_url: null, team: { id: 't1', name: 'Riptide', short_name: 'RIP', color: null, conference: 'East', division: 'North' },
-    partners: [], home_stages: [{ id: stage, name: stage }], items: [{ id: 'i', name: 'Bob-omb' }], summons: [], season_points: 40, games: 4, games_won: 2, kos: 6, stocks_left: 4, damage_dealt: 480 });
-  const cards = [card('Marth', 'Yoshi’s Story'), card('Falco', 'Corneria')], old = draftFacts(cards, []);
+test('facts name each home stage once, and work without the newer team sheets', () => {
+  const card = (id: string): FighterCard => ({ id, name: id, character: id, slug: id, game: 'melee', level: 5, picture_url: null, team: { id: 't1', name: 'Riptide', short_name: 'RIP', color: null, conference: 'East', division: 'North' },
+    partners: [], home_stages: [{ id: 'c', name: 'Corneria', fighter_id: 'Falco' }, { id: 'y', name: 'Yoshi’s Story', fighter_id: 'Falco' }, { id: 'y', name: 'Yoshi’s Story', fighter_id: 'Marth' }], items: [{ id: 'i', name: 'Bob-omb' }], summons: [], season_points: 40, games: 4, games_won: 2, kos: 6, stocks_left: 4, damage_dealt: 480 });
+  const cards = [card('Marth'), card('Falco')], old = draftFacts(cards, []);
   assert.deepEqual(old.teams.t1!.stages, ['Corneria', 'Yoshi’s Story']);
   assert.deepEqual([old.teams.t1!.sheet, old.fighters.Marth!.plays, old.fighters.Marth!.stats], [null, null, [['Games won', '50%'], ['KOs', '1.50'], ['Stocks left', '1.00'], ['Damage', '120%']]]);
   const sheet: TeamSheet = { id: 't1', chemistry: null, sets: 24, homeSets: 12, next: [], fighters: [{ id: 'Marth', playsAt: 4, plays: 'out', last: { season: 'Season 1', games: 9, points: 7 } }] };
