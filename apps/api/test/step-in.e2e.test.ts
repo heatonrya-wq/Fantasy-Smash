@@ -128,7 +128,7 @@ test('an admin runs a draft, rules on trades and claims, changes points, looks a
     const before = Number((await score()).home_points);
     await L.edit('PUT', `/fantasy-teams/${matchup.homeTeamId}/adjustments/1`, { points: 12.5 });
     assert.equal(Number((await score()).home_points), before + 12.5);
-    await L.refuse('PUT', `/fantasy-teams/${matchup.homeTeamId}/adjustments/1`, { points: 'lots' }, 'bad_points');
+    await L.refuse('PUT', `/fantasy-teams/${matchup.homeTeamId}/adjustments/1`, { points: 'lots' }, 'bad_extra_points');
 
     // Chat: a notice, a deleted message that also leaves inboxes, and someone who is muted.
     await L.edit('POST', `${url}/messages`, { body: 'Be nice' });

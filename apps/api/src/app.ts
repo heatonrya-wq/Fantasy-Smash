@@ -520,7 +520,7 @@ export function buildApp(opts: AppOptions) {
   app.post('/admin/sets/:id/retry', async req => { const by = await admin(req); return tx(pool, c => retryMatch(c, by, p(req).id, body(req).takeBack === true)); });
   // The video on the live page, without going through the PC: to fix a wrong link or delay, or take it down.
   app.put('/admin/video', async req => {
-    const by = await admin(req), { video: link, delay } = body(req), before = await video.saved(pool, clock());
+    const by = await admin(req), { link, delay } = body(req), before = await video.saved(pool, clock());
     const next = { videoId: link ? videoId(link) : null, delay: delay ?? 0 };
     await video.set(pool, next, clock());
     await edit.record(pool, by, null, 'site.video', 'site_settings', null, before ?? {}, next.videoId ? { id: next.videoId, delay: next.delay } : {});

@@ -150,7 +150,7 @@ export async function waiversNow(db: Db, by: Editor, leagueId: string): Promise<
 /** Points on top of what a team's starters score in a week. Below zero takes points away. */
 export async function adjustPoints(db: Db, by: Editor, teamId: string, week: number, points: unknown): Promise<Change> {
   const { league_id, name } = await one(db, 'select league_id, name from fantasy_teams where id::text = $1', [teamId]), { season, l } = await open(db, league_id);
-  if (typeof points !== 'number' || !Number.isFinite(points) || Math.abs(points) > 1000) throw new HttpError(400, 'bad_points');
+  if (typeof points !== 'number' || !Number.isFinite(points) || Math.abs(points) > 1000) throw new HttpError(400, 'bad_extra_points');
   if (!Number.isInteger(week) || !await maybe(db, 'select 1 from season_weeks where season_id = $1 and week_number = $2', [season.id, week])) throw new HttpError(400, 'bad_setting');
   const value = Math.round(points * 100) / 100, old = await maybe(db, 'select points::float from fantasy_adjustments where fantasy_team_id = $1 and week_number = $2', [teamId, week]);
   if (value) await db.query('insert into fantasy_adjustments values ($1,$2,$3) on conflict (fantasy_team_id, week_number) do update set points = excluded.points', [teamId, week, value]);

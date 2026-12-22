@@ -4,8 +4,9 @@ import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, 
 import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
-import { HeadlinerEditor, AddMatch, FighterRow, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
-import { PageHead, Section } from '../../../components/ui';
+import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
+import { AdminFrame, isAdminPage, Picker } from '../../../components/admin-frame';
+import { Section } from '../../../components/ui';
 import { findUsers, getAdminLeagues, getAnnouncement, getChanges, getEditor, getGuide, getLeagueEditor, getSchedule, getSeasons, getSet, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
@@ -13,13 +14,12 @@ import { signedIn } from '../../../lib/signed-in';
 
 export const metadata = { title: 'Admin' };
 
-const SECTIONS = [['', 'Fighters'], ['teams', 'Teams'], ['all-teams', 'All teams'], ['rules', 'Rules'], ['schedule', 'Schedule'], ['votes', 'Votes'], ['season', 'Season'], ['leagues', 'Leagues'], ['test', 'Test mode'], ['people', 'People'], ['history', 'History']] as const;
 type Props = { params: Promise<{ section?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function Admin({ params, searchParams }: Props) {
   const section = (await params).section?.join('/') ?? '';
   const me = await signedIn(`/admin${section && `/${section}`}`);
-  if (!me.isAdmin || !SECTIONS.some(([s]) => s === section)) notFound();
+  if (!me.isAdmin || section === 'runner' || !isAdminPage(section)) notFound();
   const query = await searchParams, one = (k: string) => (typeof query[k] === 'string' ? query[k] : undefined);
   const current = await requireSeason();
   const seasons = await getSeasons();
@@ -29,13 +29,10 @@ export default async function Admin({ params, searchParams }: Props) {
   const label = (w: (typeof data.weeks)[number]) => { const regular = data.weeks.filter(x => x.phase === 'regular').length; return w.phase === 'playoffs' ? roundLabel(w.number - regular, data.weeks.length - regular) : `Week ${w.number}`; };
 
   return (
-    <div className="page admin">
-      <PageHead title="Admin"><span className="small muted">{data.season.name}</span></PageHead>
-      {seasons.length > 1 && <nav className="seg weeks" aria-label="Season">{seasons.map(s => <Link key={s.id} aria-current={s.id === seasonId ? 'page' : undefined} href={`/admin${section && `/${section}`}?season=${s.id}`}>{s.name}{s.test ? ` (test ${s.number - 1000})` : s.phase === 'setup' ? ' (hidden)' : ''}</Link>)}</nav>}
-      <nav className="seg weeks" aria-label="Admin sections">{SECTIONS.map(([s, label]) => <Link key={s} aria-current={s === section ? 'page' : undefined} href={to(s)}>{label}</Link>)}<Link href="/admin/runner">Match PC</Link></nav>
+    <AdminFrame page={section} seasonId={seasonId} seasons={seasons.map(({ id, name, phase, test }) => ({ id, name, phase, test: Boolean(test) }))}>
       {['', 'teams', 'all-teams', 'rules', 'schedule'].includes(section) && <p className="small muted">Changes reach every match that hasn’t locked. Settings lock {data.lockMinutes} minutes before a match.</p>}
       {await body()}
-    </div>
+    </AdminFrame>
   );
 
   async function body() {
@@ -43,18 +40,12 @@ export default async function Admin({ params, searchParams }: Props) {
       const teams = new Map(data.teams.map(t => [t.id, t.name]));
       const rows = [...data.fighters].sort((a, b) => teams.get(a.teamId)!.localeCompare(teams.get(b.teamId)!) || a.name.localeCompare(b.name));
       const shared = { characters: data.characters, teams: data.teams, fighters: data.fighters, limits: data.limits };
-      return (<>
-        <p className="small muted">Two fighters always swap, so every team keeps two. The same goes for characters, until either fighter has played.</p>
-        <div className="table-wrap"><table>
-          <thead><tr><th>Fighter</th><th>Level</th><th>Swap teams with</th><th>Character</th><th>Nickname</th><th>Picture address</th><th aria-label="Save" /></tr></thead>
-          <tbody>{rows.map(f => <FighterRow key={f.id} f={f} data={shared} />)}</tbody>
-        </table></div>
-      </>);
+      return <FighterList key={seasonId} fighters={rows} data={shared} />;
     }
     if (section === 'teams') {
       const team = data.teams.find(t => t.id === one('team')) ?? data.teams[0]!;
       return (<>
-        <nav className="seg weeks" aria-label="Team">{data.teams.map(t => <Link key={t.id} aria-current={t.id === team.id ? 'page' : undefined} href={to('teams', `&team=${t.id}`)}>{t.name}</Link>)}</nav>
+        <Picker label="Team" value={to('teams', `&team=${team.id}`)} groups={[{ options: [...data.teams].sort((x, y) => x.name.localeCompare(y.name)).map(t => ({ href: to('teams', `&team=${t.id}`), name: t.name })) }]} />
         <TeamForm key={team.id} team={team} data={{ divisions: data.divisions, stages: data.stages, items: data.items, teams: data.teams }} pair={data.fighters.filter(f => f.teamId === team.id)} partners={tools.partners[team.id]!} chemistry={{ matches: tools.chemistry[team.id]!.matches, state: CHEMISTRY[tools.chemistry[team.id]!.state].toLowerCase() }} />
       </>);
     }
