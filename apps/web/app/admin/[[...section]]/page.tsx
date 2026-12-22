@@ -4,12 +4,13 @@ import { notFound } from 'next/navigation';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
 import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
+import { LookForm } from '../../../components/admin-look';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
 import { NewRun, RunPanel } from '../../../components/run-panel';
 import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
 import { AdminFrame, Picker } from '../../../components/admin-frame';
 import { Section } from '../../../components/ui';
-import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasons, getSet, getShapes, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
+import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getLook, getRun, getSchedule, getSeasons, getSet, getShapes, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
 import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
@@ -96,6 +97,7 @@ export default async function Admin({ params, searchParams }: Props) {
         <Section title="Empty test season" />{await newSeason()}
       </>);
     }
+    if (section === 'look') return <LookForm look={await getLook()} />;
     if (section === 'people') {
       const q = one('q') ?? '', { users, changes } = await findUsers(q);
       return <><AnnouncementForm now={await getAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} seasonId={seasonId} /></>;

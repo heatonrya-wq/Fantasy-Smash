@@ -433,6 +433,8 @@ function UserLine({ u, me }: { u: UserRow; me: boolean }) {
 export function People({ users, changes, me, query, seasonId }: { users: UserRow[]; changes: SiteChange[]; me: string; query: string; seasonId: string }) {
   const say = (c: SiteChange) => {
     if (c.action === 'season.delete') return `${c.before.name} deleted`;
+    if (c.action === 'site.look') return 'Name, colors, menu or home page changed';
+    if (c.action === 'site.video') return c.after.id ? 'Live video set' : 'Live video removed';
     if (c.action === 'site.announcement') return c.after.text ? `Announcement: ${c.after.text}` : 'Announcement removed';
     const what = { handle: 'handle', displayName: 'display name', status: 'status', isAdmin: 'admin', muted: 'muted in chat' } as Record<string, string>, show = (x: unknown) => (typeof x === 'boolean' ? (x ? 'yes' : 'no') : String(x));
     return `${c.target}: ${Object.keys(c.after).map(k => `${what[k]} from ${show(c.before[k])} to ${show(c.after[k])}`).join(', ')}`;

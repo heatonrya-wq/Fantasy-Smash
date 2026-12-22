@@ -928,6 +928,7 @@ Restricted to admins; every write lands in the audit log.
 | `PATCH /admin/draft-picks/{id}`, `POST /admin/leagues/{id}/draft/pause`, `PATCH /admin/matchups/{id}` | Draft picks, pausing a draft, matchups |
 | `GET /admin/users`, `PATCH /admin/users/{id}` | Find people; names, suspension, admin role |
 | `PUT /admin/announcement`, `GET /v1/announcement` | The message at the top of the site |
+| `PUT /admin/look`, `GET /v1/look` | The site's name, logo, colors, menu and home page. Only what differs from the standard; `{}` resets it |
 | `GET /admin/seasons/shapes` | Every game's characters, stages and items, and how each season and preset is made up, for the New season form |
 | `POST /admin/pictures`, `GET /v1/pictures/{id}` | Store a team logo or fighter picture (PNG, JPEG, WebP or GIF up to 900 KB, sent as bytes) and read it back. It answers with an address, which the team or fighter is then saved with |
 | `POST /admin/runners`, `POST /admin/sim-batches` | Register a runner, queue a simulation batch |

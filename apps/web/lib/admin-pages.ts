@@ -5,6 +5,6 @@ export const ADMIN_PAGES = [
   ['Teams', [['', 'Fighters'], ['teams', 'One team'], ['all-teams', 'All teams']]],
   ['Matches', [['schedule', 'Schedule'], ['votes', 'Votes'], ['runner', 'Match PC']]],
   ['Season', [['season', 'Setup and calendar'], ['rules', 'Rules'], ['leagues', 'Fantasy leagues'], ['test', 'Test mode']]],
-  ['Site', [['people', 'People and notices'], ['history', 'History']]],
+  ['Site', [['people', 'People and notices'], ['look', 'Name and colors'], ['history', 'History']]],
 ] as const;
 export const isAdminPage = (page: string) => ADMIN_PAGES.some(([, pages]) => pages.some(([p]) => p === page));

@@ -788,6 +788,15 @@ Smash Remix Season 1 kept its placeholder teams because a finished exhibition co
 - **On the site:** a fighter's page takes the place of the team page. Tables, stories, stream cards and How to Play speak of fighters.
 - Tests: `apps/api/test/singles.e2e.test.ts` plays a whole season, and `season-shape.test.ts` and `guide.test.tsx` cover the website.
 
+## The site's name, colors, menu and home page, December 22, 2026
+
+- **Request (Ryan):** everything a season's admin needs is set from the admin center. Branch `site-look`, no migration.
+- **Where:** Admin, Site, "Name and colors". It sets the site's name, description, logo, three colors (links and buttons, background, boxes), the words and links in the menu, and which parts the home page has and in what order. "Reset everything" goes back to the standard look.
+- **How it works:** `site_settings` row `look`, holding only what differs from the standard (`apps/api/src/domain/look.ts`, shared with the website). `colorsOf` in `apps/web/lib/look.ts` turns the colors into the CSS variables at the top of `globals.css`. With nothing set, no variable is set.
+- **Rules:** colors that make text hard to read are refused. Home, Live and Leagues always stay in the menu. A hidden page still opens from links to it.
+- **Also uses the name:** page titles, the live scoreboard, the highlight reel, the installed app (`app/manifest.ts`) and phone alerts. Not covered: "Fantasy Smash" in How to Play, and the match PC's app, which keeps its own name.
+- Tests: `apps/api/test/look.e2e.test.ts`, `apps/web/test/look.test.tsx`, `mobile.test.tsx`.
+
 ## Primetime and holiday specials, December 22, 2026
 
 - **Request (Ryan):** special primetime games, for example on holidays, built if they didn't exist. Before this, an admin could pick a week's headliner, title it and tick "Holiday special", which only changed the label and color of the card on Home and Schedule. No time slot, no holiday calendar, nothing on the match page, the live page or the stream.

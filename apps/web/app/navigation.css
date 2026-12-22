@@ -24,9 +24,10 @@ header { border-bottom: 1px solid #30405a }
   display: grid; grid-template-columns: 1.24fr 1fr; gap: 20px;
   padding: 24px 0 40px; align-items: start;
 }
+.season-board > .wide-part { grid-column: 1/-1; padding: 0; background: none; border: 0 }
 .season-board h1 { grid-column: 1/-1; font-size: clamp(26px, 4vw, 34px) }
 .season-board > div {
-  min-width: 0; padding: 8px 20px; background: #101c30;
+  min-width: 0; padding: 8px 20px; background: var(--panel);
   border: 1px solid #2b3c58; border-radius: 14px;
 }
 .season-board h2 { font: 700 19px/1.3 "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em }
@@ -50,7 +51,7 @@ header { border-bottom: 1px solid #30405a }
 @media(max-width:760px) {
   .season-board { grid-template-columns: 1fr; gap: 14px; padding-top: 18px }
   .season-board > div { padding: 4px 14px }
-  .dock { background: #101c30; border-color: #32425e }
+  .dock { background: var(--panel); border-color: #32425e }
   .dock a,.dock button { font-family: inherit }
-  .more-sheet { background: #101c30 }
+  .more-sheet { background: var(--panel) }
 }
