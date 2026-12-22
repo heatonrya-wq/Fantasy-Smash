@@ -141,7 +141,7 @@ export async function setFighterLook(db: Db, by: Editor, id: string, change: any
   await openSeason(db, f.season_id);
   const old: any = look(f), next: any = { ...old };
   for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = typeof change[k] === 'string' ? change[k].trim() || null : change[k];
-  if (next.nickname !== null && (typeof next.nickname !== 'string' || next.nickname.length > 30)) throw new HttpError(400, 'bad_nickname');
+  if (next.nickname !== null && (typeof next.nickname !== 'string' || next.nickname.length > 40)) throw new HttpError(400, 'bad_nickname');
   if (next.pictureUrl !== null && (typeof next.pictureUrl !== 'string' || next.pictureUrl.length > 1000 || !/^https:\/\/[^\s"'<>]+$/.test(next.pictureUrl))) throw new HttpError(400, 'bad_picture');
   if (next.nickname && await maybe(db, `select 1 from fighters f join characters c on c.id = f.character_id where f.season_id = $1 and f.id <> $2 and lower($3) in (lower(c.name), lower(f.nickname))`, [f.season_id, id, next.nickname])) throw new HttpError(409, 'nickname_taken');
   await db.query('update fighters set nickname = $2, picture_url = $3 where id = $1', [id, next.nickname, next.pictureUrl]);
@@ -503,14 +503,14 @@ export async function findUsers(db: Db, search: string) {
 
 export async function editUser(db: Db, by: Editor, id: string, change: any): Promise<Change> {
   const u = await one(db, `select * from users where id = $1 for update`, [id]);
-  const old: any = { handle: u.handle, displayName: u.display_name, status: u.status, isAdmin: u.is_admin }, next: any = { ...old };
+  const old: any = { handle: u.handle, displayName: u.display_name, status: u.status, isAdmin: u.is_admin, muted: u.muted }, next: any = { ...old };
   for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = typeof change[k] === 'string' ? change[k].trim() : change[k];
   if (typeof next.handle !== 'string' || !/^[A-Za-z0-9_]{3,20}$/.test(next.handle)) throw new HttpError(400, 'bad_handle');
   if (typeof next.displayName !== 'string' || !next.displayName || next.displayName.length > 40) throw new HttpError(400, 'bad_display_name');
-  if (!['active', 'suspended'].includes(next.status) || typeof next.isAdmin !== 'boolean') throw new HttpError(400, 'bad_setting');
+  if (!['active', 'suspended'].includes(next.status) || typeof next.isAdmin !== 'boolean' || typeof next.muted !== 'boolean') throw new HttpError(400, 'bad_setting');
   if (id === by.id && (!next.isAdmin || next.status !== 'active')) throw new HttpError(409, 'not_yourself');
   if (await maybe(db, 'select 1 from users where lower(handle) = lower($1) and id <> $2', [next.handle, id])) throw new HttpError(409, 'handle_taken');
-  await db.query('update users set handle = $2, display_name = $3, status = $4, is_admin = $5 where id = $1', [id, next.handle, next.displayName, next.status, next.isAdmin]);
+  await db.query('update users set handle = $2, display_name = $3, status = $4, is_admin = $5, muted = $6 where id = $1', [id, next.handle, next.displayName, next.status, next.isAdmin, next.muted]);
   const changed = Object.keys(old).filter(k => old[k] !== next[k]);
   return record(db, by, null, 'user.edit', 'users', id, edit.only(old, changed), edit.only(next, changed));
 }

@@ -191,8 +191,19 @@ export interface LeagueEditor {
 
 /** The PC that plays the matches, for admins. */
 interface RunnerMatch { set_id: string; home: string; away: string; kind: string; scheduled_at: string }
+export interface PcOrder { id: number; kind: string; by: string | null; at: string; error: string | null; status: 'waiting' | 'sent' | 'done' | 'failed' | 'expired' }
+/** `state` is what the PC last said about itself (tools/desktop/remote.py). Older apps say nothing. */
+export interface MatchPc {
+  id: string; name: string; priority: number; role: 'off' | 'standby' | 'active'; lastSeen: string | null; listening: boolean; orders: PcOrder[];
+  state: {
+    role?: string; on?: boolean; screens?: Array<{ id: string; name: string }>; screen?: string | null; room?: boolean; musicVolume?: number; loudness?: Record<string, number>;
+    stream?: { installed: boolean; key: boolean; video: string | null; delay: number };
+    job?: { state?: string | null; error?: string | null; match?: { game: number; home: string[]; away: string[] } | null; cue?: { label?: string; onAir?: boolean } | null;
+      streaming?: { state: string; error: string | null; warning: string | null } | null; stopping?: boolean; practice?: string[] | null; testSeason?: string | null; waitingFor?: string | null };
+  };
+}
 export interface RunnerView {
-  computers?: {id:string; name:string; priority:number; role:'off'|'standby'|'active'; lastSeen:string|null}[];
+  computers?: MatchPc[]; video?: { id: string; delay: number } | null;
   status: 'none' | 'offline' | 'online' | 'busy'; lastSeen: string | null;
   playing: (RunnerMatch & { home_games: number; away_games: number }) | null; waiting: RunnerMatch[];
   problems: Array<RunnerMatch & { at: string; type: string; error: string | null; game: number | null }>;

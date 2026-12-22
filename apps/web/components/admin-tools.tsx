@@ -15,6 +15,15 @@ const diff = <T,>(was: Record<string, T>, now: Record<string, T>) => {
   return out.length ? Object.fromEntries(out) : undefined;
 };
 
+/** A match time. Times from 24:00 to 27:59 are after midnight but belong to the night before, which a time box can't show by itself. */
+export function SlotTime({ n, value, onChange }: { n: number; value: string; onChange: (time: string) => void }) {
+  const [hour = 0, minute = 0] = value.split(':').map(Number), late = hour >= 24, two = (x: number) => String(x).padStart(2, '0');
+  return (<>
+    <input type="time" required max={late ? '03:59' : undefined} aria-label={`Match time ${n}, Eastern`} value={value && `${two(hour % 24)}:${two(minute)}`} onChange={x => { const [h = 0, m = 0] = x.target.value.split(':').map(Number); onChange(x.target.value && `${two(late && h < 4 ? h + 24 : h)}:${two(m)}`); }} />
+    {value && hour % 24 < 4 && <label className="check"><input type="checkbox" checked={late} onChange={x => onChange(`${two(hour % 24 + (x.target.checked ? 24 : 0))}:${two(minute)}`)} /> after midnight, same match night</label>}
+  </>);
+}
+
 // Settings described by the API ----------------------------------------------------
 
 export function SettingsForm({ seasonId, settings, groups }: { seasonId: string; settings: SavedSetting[]; groups: string[] }) {
@@ -139,7 +148,7 @@ export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
         <label>Regular season weeks<input type="number" required min={1} max={30} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
         <label>Matches a week for each team<select value={v.matchesPerWeek} onChange={x => e.set({ matchesPerWeek: Number(x.target.value) })}>{[2, 4, 6, 8, 10, 12].map(n => <option key={n}>{n}</option>)}</select></label>
         <div>{DAYS.map((d, i) => <label key={d} className="check"><input type="checkbox" checked={v.matchDays.includes(i)} onChange={x => e.set({ matchDays: x.target.checked ? [...v.matchDays, i].sort() : v.matchDays.filter(y => y !== i) })} /> {d}</label>)}</div>
-        {v.slotTimesEt.map((t, i) => <div key={i} className="slot"><input type="time" required aria-label={`Match time ${i + 1}, Eastern`} value={t} onChange={x => e.set({ slotTimesEt: v.slotTimesEt.map((y, j) => (j === i ? x.target.value : y)) })} />
+        {v.slotTimesEt.map((t, i) => <div key={i} className="slot"><SlotTime n={i + 1} value={t} onChange={time => e.set({ slotTimesEt: v.slotTimesEt.map((y, j) => (j === i ? time : y)) })} />
           {v.slotTimesEt.length > 1 && <button type="button" aria-label={`Remove ${t}`} onClick={() => e.set({ slotTimesEt: v.slotTimesEt.filter((_, j) => j !== i) })}>Remove</button>}</div>)}
         <button type="button" onClick={() => e.set({ slotTimesEt: [...v.slotTimesEt, ''] })}>Add a time</button>
         <span className="small muted">Times are Eastern, with one match at each. The season needs {data.teams.length * v.matchesPerWeek / 2} a week and this fits {v.matchDays.length * v.slotTimesEt.length}.</span>
