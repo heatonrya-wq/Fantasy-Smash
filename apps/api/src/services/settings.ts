@@ -47,6 +47,7 @@ export const SETTINGS: Record<string, Setting> = {
   'votes.blindSwap': { group: 'Voting', label: 'Blind swaps', type: 'switch', value: true },
   'votes.trades': { group: 'Voting', label: 'Trades between CPU teams', type: 'switch', value: true },
   'votes.rivals': { group: 'Voting', label: 'Rivals', type: 'switch', value: true },
+  'votes.music': { group: 'Voting', label: 'Songs on home stages', type: 'switch', value: true, note: 'Off means the game picks its own songs.' },
   'votes.smashBall': { group: 'Voting', label: 'Home team can turn Smash Balls off', type: 'switch', value: true, note: 'Only in games that have Smash Balls.' },
   'gameDayVote.opensMinutesBefore': { group: 'Voting', label: 'Match votes open (minutes before)', type: 'number', min: 1, max: 1440, value: 15 },
   'gameDayVote.closesMinutesBefore': { group: 'Voting', label: 'Match votes close and settings lock (minutes before)', type: 'number', min: 1, max: 120, value: 2 },

@@ -52,6 +52,7 @@ def game_settings(job, number):
     missing = [item['slug'] for item in job['items'] if item['internal_id'] is None]
     if missing:
         raise ValueError(f'Items without an internal ID: {missing}. Seed the catalog again')
+    song = job.get('songsByGame', {}).get(str(number), {}).get(stage['id'])
     return {
         'fighters': [{'character': fighter['characterInternalId'], 'level': fighter['effectiveLevel'], 'handicap': fighter['handicap'],
                       'team': 0 if fighter['team'] == 'home' else 1}
@@ -60,6 +61,7 @@ def game_settings(job, number):
         'item_owners': {str(item['internal_id']): 0 if item['owner'] == 'home' else 1 for item in job['items'] if item.get('owner')},
         'item_frequency': job['rules']['itemFrequency'], 'stocks': job['rules']['stocks'], 'minutes': job['rules']['timerMinutes'],
         'team_attack': job['rules']['teamAttack'], 'delay_frames': job['rngDelayFrames'], 'seed': secrets.randbits(32),
+        **({'song': song['internalId']} if song else {}),  # drawn from the fans' votes; without one the game picks
     }, stage['id']
 
 
@@ -154,14 +156,14 @@ class Runner:
         except (ApiError, *CONNECTION_ERRORS) as error:
             print(f'Could not report a problem: {error}', flush=True)
 
-    def upload(self, job, number, stage_id, recording):
+    def upload(self, job, number, stage_id, recording, song=None):
         """Upload a finished game. It is never played again just because the connection failed."""
         if recording.name.endswith('.trace.jsonl'):  # read from emulator memory: send the trace's stats
             path = f'/runner/jobs/{job["job"]["id"]}/games/{number}/trace'
-            options = {'body': {'stageId': stage_id, 'stats': self.adapter.extract_stats(recording)}}
+            options = {'body': {'stageId': stage_id, 'stats': self.adapter.extract_stats(recording), **({'songId': song} if song else {})}}
         else:
             path = f'/runner/jobs/{job["job"]["id"]}/games/{number}/replay'
-            options = {'raw': recording.read_bytes(), 'headers': {'x-stage-id': stage_id}}
+            options = {'raw': recording.read_bytes(), 'headers': {'x-stage-id': stage_id, **({'x-song-id': song} if song else {})}}
         for last_try in (False, True):
             try:
                 return self.post(path, **options)[0]['score']
@@ -200,6 +202,11 @@ class Runner:
             return None
         recording = self.adapter.finished_recording(self.folder / saved['folder'])
         return recording and (saved, recording)
+
+    def song_played(self, job, number, stage_id, settings, recording):
+        """The catalog ID of the song this game was set to play, for the site's history."""
+        song = job.get('songsByGame', {}).get(str(number), {}).get(stage_id)
+        return song['id'] if song and self.adapter.played_song(recording, settings) == song['internalId'] else None
 
     def play(self, settings, folder, path, number):
         """Play one game and return its recording, safely on disk."""
@@ -250,7 +257,7 @@ class Runner:
             entry['mismatches'] = self.adapter.verify(recording, settings)
             if entry['mismatches']:
                 self.report(path, 'wrong_settings', game=number, error='; '.join(entry['mismatches'])[:500])
-            score = self.upload(job, number, stage_id, recording)
+            score = self.upload(job, number, stage_id, recording, self.song_played(job, number, stage_id, settings, recording))
         except (GameFailed, ApiError, OSError) as error:
             # 422 means the game had no winner. Anything that failed is played again.
             self.unsent.unlink(missing_ok=True)
