@@ -92,6 +92,8 @@ The staged app built and passed its window and file check. A copy of it, with a 
 
 Adds Cemu 2.6, unpacked from `.runner-local/cemu-2.6/download/cemu-2.6-windows-x64.zip` (SHA-256 A6BCC2BC42A362D10213819948F3152FAE7D47F70067F25939B51D3DDCFB0896), and the Smash 4 runner files, along with everything in 0.4.4. The build also refuses Wii U images (.wua, .wud, .wux).
 
+The installer is `.runner-local/releases/local-0.4.5/FantasySmashSetup.exe` (606,431,539 bytes), SHA-256 33A790C562445090148FD2A0F0AE7736100F8E3CF7EC3F4A8726D4F2EE2469B6. Installed over 0.4.3 on Ryan's PC: `desktop.py --check` passed, all six games are listed and the saved state stayed. No Smash 4 match has been played on the installed copy yet, nor a recorded one. Ryan stopped further testing.
+
 Inno Setup 6.4.3 is now at `D:\Fantasy Smash Tools\inno\ISCC.exe`, a portable copy from the maintainers' GitHub release (`innosetup-6.4.3.exe`, signed by Pyrsys B.V., SHA-256 F3C42116542C4CC57263C5BA6C4FEABFC49FE771F2F98A79D2F7628B8762723B). On Ryan's PC, `.runner-local/releases`, `season-2`, `season-soak`, `batches`, `outage` and the recordings in Videos\Fantasy Smash are links to `D:\Fantasy Smash Data`, because C: was nearly full (Ryan, December 21, 2026). Stage builds on D: too, and not during a match.
 
 ## Which app to open (December 20, 2026)
