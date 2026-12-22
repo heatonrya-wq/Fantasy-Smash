@@ -10,7 +10,7 @@ USA Rev 11 dump. The routines sit in the unused end of the code's last page and 
 - TOUCH: Item::send_touch_message, used by every item taken by touching it, is not accepted by the other team.
 - CHASE: a computer player going over the items it could fetch skips the other team's.
 - TOOK: every pickup, by hand or touch, goes in a list with the fighter and the item's kind.
-- LAUNCH: DamageTransactorImpl::setup_speed_damage, each time something is launched: by what, and its vertical direction.
+- LAUNCH: DamageTransactorImpl::setup_damage_status_normal, each time something is hit: by what, and its launch's upward speed.
 - GONE: the fighter's own check of the blast zones, when it finds the fighter outside: 0 top, 1 bottom, 2 left, 3 right.
 """
 
@@ -32,7 +32,7 @@ HOOKS = {  # address: (the instruction there, the routine, whether it is called 
     0x5F9A68: (0xEBF7477A, 'area', True), 0x5F9BCC: (0xEBF74721, 'area', True),
     0x747284: (0xE5940000, 'touch', False), 0x747350: (0xE5DD0018, 'touched', False),
     0x65DDF8: (0xE3100020, 'took', False), 0x7D7238: (0xE1D464DA, 'chase', False),
-    0x9626C4: (0xE5950024, 'launch', False), 0x7842F8: (0xE1A00004, 'gone', False),
+    0x962D0C: (0xE35B0000, 'launch', False), 0x7842F8: (0xE1A00004, 'gone', False),
 }
 CONDITIONS = {'': 14, 'eq': 0, 'ne': 1, 'lt': 11, 'ge': 10, 'hs': 2, 'lo': 3}
 SP, LR, PC = 13, 14, 15
@@ -265,15 +265,15 @@ def program():
     c.put(0x01D464DA)  # ldrsb r6, [r4, #0x4a]
     c.jump(0x7D723C)
 
-    c.label('launch')  # r5 = who is hit, r4 = the damage, sp + 0x14 = upward part of the launch
-    c.ldr(1, 5, 4)
-    c.ldr(2, 4)
-    c.ldr(3, SP, 0x14)
+    c.label('launch')  # r8 = who is hit, r4 = the damage (+0x2C the object that hit), sp + 0x64 = the launch's upward speed
+    c.ldr(1, 8, 4)
+    c.ldr(2, 4, 0x2C)
+    c.ldr(3, SP, 0x64)
     c.const(0, LAUNCH)
     c.movi(12, LAUNCH_SLOTS - 1)
     c.call('note')
-    c.ldr(0, 5, 0x24)
-    c.jump(0x9626C8)
+    c.cmpi(11, 0)
+    c.jump(0x962D10)
 
     c.label('gone')  # r7 = the fighter, r4 = the side it is off, or -1
     c.cmni(4, 1)

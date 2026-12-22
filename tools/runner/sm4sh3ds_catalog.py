@@ -62,6 +62,21 @@ CELLS = [
     'unira', 'soccer-ball', 'team-healer', 'pow-block', 'spiny-shell', 'boomerang', 'beetle', 'cucco', 'beehive',
     'killer-eye', 'boss-galaga', 'franklin-badge', 'back-shield', 'screw-attack', 'super-leaf', 'rocket-belt', 'special-flag',
 ]
+# The kind a spawned item carries: its place in the game's item table (36-byte rows from 0xC2EB40, each starting with its name).
+# The item switch numbers its kinds differently.
+OBJECTS = {
+    'smash-ball': 101, 'assist-trophy': 0, 'poke-ball': 6, 'master-ball': 7, 'dragoon-parts': 102, 'daybreak-parts': 107,
+    'blast-box': 100, 'sandbag': 8, 'food': 14, 'maxim-tomato': 12, 'heart-container': 13, 'fairy-bottle': 15,
+    'super-mushroom': 21, 'poison-mushroom': 20, 'warp-star': 25, 'super-star': 23, 'metal-box': 19, 'bunny-hood': 95,
+    'superspicy-curry': 17, 'timer': 22, 'lightning': 24, 'bullet-bill': 105, 'beam-sword': 47, 'lips-stick': 53,
+    'star-rod': 56, 'fire-bar': 60, 'ore-club': 58, 'hammer': 49, 'home-run-bat': 51, 'golden-hammer': 48, 'super-scope': 39,
+    'ray-gun': 37, 'fire-flower': 36, 'gust-bellows': 45, 'steel-diver': 43, 'drill': 41, 'bob-omb': 62,
+    'motion-sensor-bomb': 73, 'gooey-bomb': 66, 'smart-bomb': 74, 'bombchu': 86, 'x-bomb': 79, 'hocotate-bomb': 80,
+    'deku-nut': 67, 'freezie': 69, 'smoke-ball': 76, 'pitfall': 72, 'hothead': 71, 'mr-saturn': 68, 'green-shell': 70,
+    'banana-peel': 61, 'bumper': 65, 'spring': 77, 'unira': 92, 'soccer-ball': 91, 'team-healer': 78, 'pow-block': 90,
+    'spiny-shell': 87, 'boomerang': 81, 'beetle': 89, 'cucco': 109, 'beehive': 82, 'killer-eye': 84, 'boss-galaga': 88,
+    'franklin-badge': 93, 'back-shield': 98, 'screw-attack': 94, 'super-leaf': 96, 'rocket-belt': 99, 'special-flag': 111,
+}
 CONTAINERS = 6
 SMASH_BALL_BIT = 71
 NAMES = {slug: name for name, slug, _ in wiiu.ITEMS.values()}
@@ -73,6 +88,7 @@ def cell_bit(cell):
 
 # item ID (its bit): (name, slug, cell)
 ITEMS = {cell_bit(cell): (NAMES[slug], slug, cell) for cell, slug in enumerate(CELLS) if slug}
+OBJECT_KINDS = {OBJECTS[slug]: item for item, (_, slug, _) in ITEMS.items()}
 BITS = 72  # 0 to 71 are the switch; 72 to 95 are always on and not items
 
 
@@ -81,6 +97,13 @@ def switch(items, on=True):
     data = bytearray(12)
     for bit in [*items, *range(BITS, 96)]:
         data[bit // 8] |= 1 << bit % 8
+    return bytes(data)
+
+
+def menu_switch(items):
+    """The same for the copy the battle takes its items from, where every item's bit is its cell, the Smash Ball's too."""
+    data = bytearray(switch(items))
+    data[0] = data[0] & 0xFE | (SMASH_BALL_BIT in items)
     return bytes(data)
 
 

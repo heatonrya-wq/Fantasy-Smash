@@ -201,7 +201,8 @@ class Setup:
         self.r.write(RULES + MINUTES, bytes([min(99, math.ceil(settings.get('minutes') or 0))]))
         for at in (RULES + ITEMS_ON, MENU_ITEMS):
             self.r.write(at, bytes([frequency(settings)]))
-            self.r.write(at + ITEM_BITS - ITEMS_ON, catalog.switch(items))
+        self.r.write(RULES + ITEM_BITS, catalog.switch(items))
+        self.r.write(MENU_ITEMS + 4, catalog.menu_switch(items))
 
     def blocks(self):
         found = []
@@ -242,24 +243,28 @@ class Setup:
                     return
         raise GameFailed('Could not find the stage select cursor')
 
-    def goto(self, x, y, tolerance=4, seconds=12):
+    def goto(self, x, y, within=(18, 12), seconds=20):  # a tile is 66 by 40
+        near = lambda dx, dy: abs(dx) < within[0] and abs(dy) < within[1]
         until = time.monotonic() + seconds
         push = lambda v, far: 0 if not far else (v if abs(v) > 0.35 else 0.35 * (1 if v > 0 else -1))
         while time.monotonic() < until:
             self.check()
             cx, cy = struct.unpack('<2f', self.r.read(self.cursor, 8))
             dx, dy = x - cx, y - cy
-            if abs(dx) < tolerance and abs(dy) < tolerance:
+            if near(dx, dy):
                 self.r.release()
                 self.pause(0.15)
-                return
-            self.r.hold(stick=(push(max(-1, min(1, dx / 60)), abs(dx) >= tolerance), push(max(-1, min(1, -dy / 60)), abs(dy) >= tolerance)))
+                cx, cy = struct.unpack('<2f', self.r.read(self.cursor, 8))
+                if near(x - cx, y - cy):  # still there once it has stopped
+                    return
+                continue
+            self.r.hold(stick=(push(max(-1, min(1, dx / 60)), abs(dx) >= within[0] / 2), push(max(-1, min(1, -dy / 60)), abs(dy) >= within[1] / 2)))
             self.pause(1 / 60)
             if max(abs(dx), abs(dy)) < 25:  # close: one frame's push at a time, or a fast game runs past it
                 self.r.release()
                 self.pause(4 / 60)
         self.r.release()
-        raise GameFailed('The stage select cursor did not get there')
+        raise GameFailed(f'The stage select cursor did not get to {x}, {y}: it is at {cx:.0f}, {cy:.0f}')
 
     def find_hover(self):
         """The stage under the cursor: a 16-bit value that reads 1, 3 and 8 over the tiles of Battlefield, 3D Land and
@@ -295,17 +300,18 @@ class Setup:
         found = struct.unpack('<4I', self.r.read(manager + 0x24, 16))
         return list(found) if all(HEAP[0] <= at < HEAP[1] for at in found) else None
 
-    def item_kinds(self):
-        """{the game's item kind: item}, from the game's own item switch."""
+    def switch_kinds(self):
+        """{the kind the battle's list of items goes by: item}, from the game's own item switch."""
         table = self.r.u32(self.r.u32(ITEM_NAMES) + 0x14)
         count, rows = struct.unpack('<2I', self.r.read(table + 8, 8))
         raw = self.r.read(rows, 0x3C * count)
         kinds = [struct.unpack_from('<h', raw, 0x3C * k + 0x34)[0] for k in range(count)]
-        return {kind: item for item, kind in enumerate(kinds) if item in catalog.ITEMS and kind >= 0}
+        return {kind: catalog.cell_bit(cell) for cell, kind in enumerate(kinds) if cell < len(catalog.CELLS) and catalog.CELLS[cell] and kind >= 0}
 
     def set_clock(self, minutes):
         """The rules only take whole minutes, so the battle's own clock gets the exact time before the match starts."""
         frames = round(minutes * 3600)
+        self.wait(30, 'the clock', lambda: self.r.u32(MELEE + 0x4C) and HEAP[0] <= self.r.u32(CLOCK) and self.r.u32(self.r.u32(CLOCK) + LIMIT), every=0.05)
         clock = self.r.u32(CLOCK)
         self.r.write(clock + LEFT, struct.pack('<2I', frames, frames))
 

@@ -38,6 +38,8 @@ ITEM_OBJECT = 4  # the top four bits of an item's battle object ID
 HIT_FRAMES = 30  # a launch this recent belongs to the damage just counted
 TIME_UP_SECONDS = 3  # the clock stands at 0 before the game goes to its results or sudden death
 ZONES = {0: ('top', None), 1: ('bottom', None), 2: ('side', 'left'), 3: ('side', 'right')}
+POSTURE, DEPTH = 0x73A8, 0x1C  # in a fighter: -> where it is, and how far into or out of the picture
+FAR = 20  # a fighter that far from the stage's depth is flying off as a star, or at the camera
 KIND, DAMAGE, FALLS, STOCKS, TAKEN, RECEIVED = 0x14, 0xD0, 0xDC, 0xE0, 0xE4, 0x848
 
 
@@ -129,11 +131,10 @@ class Sm4sh3dsAdapter(GameAdapter):
             self.frame.show()
         self.objects = setup.wait(LOAD_SECONDS, 'the battle', lambda: self._objects(settings['stocks']), every=0.5)
         self.entries = setup.entries()
-        self.kinds = setup.item_kinds()
         self._add_to_battle(setup, settings)
         read = setup.read_battle()
         on = int.from_bytes(bytes.fromhex(read.pop('item_kinds')), 'little')
-        read['items'] = sorted({item for kind, item in self.kinds.items() if on >> kind & 1}) if read['items_on'] else []
+        read['items'] = sorted({item for kind, item in setup.switch_kinds().items() if on >> kind & 1}) if read['items_on'] else []
         read['item_owners'] = self.owned
         wrong = setup_.wrong_items(read, settings)
         if wrong:
@@ -148,7 +149,7 @@ class Sm4sh3dsAdapter(GameAdapter):
     def _add_to_battle(self, setup, settings):
         """What the game's rules can't say, once the battle is loaded and nobody can move yet: whose items are whose, handicaps
         and the exact time. The list-keeping routines go in for every match."""
-        kind_of = {item: kind for kind, item in self.kinds.items()}
+        kind_of = {item: kind for kind, item in catalog.OBJECT_KINDS.items()}
         owners = {kind_of[int(item)]: team for item, team in (settings.get('item_owners') or {}).items() if int(item) in kind_of}
         try:
             codes.install(self.rpc, owners)
@@ -162,6 +163,12 @@ class Sm4sh3dsAdapter(GameAdapter):
             setup.set_clock(settings['minutes'])
         self.setup = setup
         self.first_frame = self.rpc.u32(setup_.FRAMES)
+
+    def depth(self, player):
+        try:
+            return self.rpc.f32(self.rpc.u32(self.rpc.u32(self.entries[player] + FIGHTERS + 8) + POSTURE) + DEPTH)
+        except OSError:
+            return 0
 
     def fighter_ids(self):
         """{battle object ID: player} of everyone's fighters."""
@@ -200,6 +207,7 @@ class Sm4sh3dsAdapter(GameAdapter):
         lists = {name: (at, slots) for name, at, slots in (('took', codes.TOOK, codes.TOOK_SLOTS), ('launch', codes.LAUNCH, codes.LAUNCH_SLOTS),
                                                            ('gone', codes.GONE, codes.GONE_SLOTS))}
         seen, pickups, launched, gone = dict.fromkeys(lists, 0), [], [None] * PLAYERS, [None] * PLAYERS
+        depth = [0] * PLAYERS
         try:
             while True:
                 if not self._alive():
@@ -216,17 +224,20 @@ class Sm4sh3dsAdapter(GameAdapter):
                     continue
                 frame = (now - self.first_frame) % 2 ** 32
                 for at, who, kind, _ in fresh['took']:
-                    if who in ids and kind in self.kinds:
-                        pickups.append([(at - self.first_frame) % 2 ** 32, ids[who], self.kinds[kind]])
+                    if who in ids and kind in catalog.OBJECT_KINDS:
+                        pickups.append([(at - self.first_frame) % 2 ** 32, ids[who], catalog.OBJECT_KINDS[kind]])
                 for at, who, by, up in fresh['launch']:
                     if who in ids:
                         launched[ids[who]] = (at, by >> 28 == ITEM_OBJECT, struct.unpack('<f', struct.pack('<I', up))[0] < 0)
                 for _, who, side, _ in fresh['gone']:
                     if who in ids:
-                        gone[ids[who]] = side
+                        gone[ids[who]], depth[ids[who]] = side, 0
+                for player, side in enumerate(gone):
+                    if side == 0:  # over the top: a star or screen KO flies on for two seconds before it counts
+                        depth[player] = max(depth[player], self.depth(player), key=abs)
                 if rows != before:
                     last, quiet = frame, time.monotonic()
-                    self._tell(self.trace.sample(frame, self._details(to_sample(rows, before), now, launched, gone)))
+                    self._tell(self.trace.sample(frame, self._details(to_sample(rows, before), now, launched, gone, depth)))
                     before = rows
                 elif time.monotonic() - quiet > STALL_SECONDS * 10:
                     raise GameFailed('Smash 4 for 3DS stopped changing')
@@ -249,7 +260,7 @@ class Sm4sh3dsAdapter(GameAdapter):
                 self.changed.notify_all()
 
     @staticmethod
-    def _details(sample, now, launched, gone):
+    def _details(sample, now, launched, gone, depth):
         """Adds how each hit launched and how each knockout happened to a sample."""
         for player, fighter in enumerate(sample):
             hit = launched[player]
@@ -257,6 +268,8 @@ class Sm4sh3dsAdapter(GameAdapter):
                 fighter.update(item=hit[1], down=hit[2])
             if 'koBy' in fighter and gone[player] is not None:
                 fighter['zone'], fighter['edge'] = ZONES.get(gone[player], (None, None))
+                if gone[player] == 0 and abs(depth[player]) > FAR:
+                    fighter['zone'] = 'star' if depth[player] < 0 else 'screen'
                 gone[player] = None
         return sample
 

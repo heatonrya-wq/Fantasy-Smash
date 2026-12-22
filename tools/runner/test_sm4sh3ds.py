@@ -111,7 +111,10 @@ class Rules(unittest.TestCase):
         self.assertEqual(memory.read(setup.RULES + setup.TEAM_ATTACK, 2), bytes([0, 3]))  # whole minutes; the clock gets the rest
         for at in (setup.RULES + setup.ITEMS_ON, setup.MENU_ITEMS):  # the battle takes its items from the second
             self.assertEqual(memory.read(at, 1), b'\3')
-            self.assertEqual(memory.read(at + 4, 12), catalog.switch([33, 71]))
+        self.assertEqual(memory.read(setup.RULES + setup.ITEM_BITS, 12), catalog.switch([33, 71]))
+        self.assertEqual(catalog.menu_switch([33])[0], 0)
+        self.assertEqual(memory.read(setup.MENU_ITEMS + 4, 12), catalog.menu_switch([33, 71]))
+        self.assertEqual(memory.read(setup.MENU_ITEMS + 4, 1), b'\1')  # the Smash Ball
         setup.Setup(memory, lambda: True).set_rules({'stocks': 4})
         self.assertEqual(memory.read(setup.RULES + setup.TEAM_ATTACK, 2), bytes([1, 0]))
         self.assertEqual(memory.read(setup.MENU_ITEMS, 1), b'\0')
@@ -122,13 +125,17 @@ class Rules(unittest.TestCase):
         self.assertEqual(setup.frequency({'items': [], 'item_frequency': 'high'}), 0)
         self.assertLessEqual(set(games.get('smash4-3ds').item_frequencies), set(setup.FREQUENCIES))
 
+    def test_object_kinds(self):
+        self.assertEqual(sorted(catalog.OBJECT_KINDS.values()), sorted(catalog.ITEMS))
+        self.assertLess(max(catalog.OBJECT_KINDS), codes.KINDS)
+
     def test_costumes(self):
         self.assertEqual(sorted(catalog.TEAM_COSTUMES), sorted(catalog.FIGHTERS))
         self.assertTrue(all(red != blue and 0 <= red < 8 and 0 <= blue < 8 for red, blue in catalog.TEAM_COSTUMES.values()))
         self.assertEqual(setup.costumes(SETTINGS['fighters']), [0, 3, 2, 2])
 
     def test_clock(self):
-        memory = Memory({setup.CLOCK: 0x31000000})
+        memory = Memory({setup.CLOCK: 0x31000000, 0x31000000 + setup.LIMIT: 10800, setup.MELEE + 0x4C: 10800})
         game = setup.Setup(memory, lambda: True)
         game.set_clock(2.5)
         self.assertEqual((game.time_left(), memory.u32(0x31000000 + setup.LIMIT)), (9000, 9000))
@@ -171,12 +178,17 @@ class Details(unittest.TestCase):
     def test_hit_and_knockout(self):
         sample = [{'hitBy': 2}, {'hitBy': 2}, {'hitBy': None}, {'hitBy': None, 'koBy': 0}]
         gone = [None, None, None, 2]
-        got = Sm4sh3dsAdapter._details(sample, 1000, [(990, True, True), (900, True, True), (990, True, True), None], gone)
+        got = Sm4sh3dsAdapter._details(sample, 1000, [(990, True, True), (900, True, True), (990, True, True), None], gone, [0] * 4)
         self.assertEqual(got[0], {'hitBy': 2, 'item': True, 'down': True})
         self.assertEqual(got[1], {'hitBy': 2})  # that launch was long ago
         self.assertEqual(got[2], {'hitBy': None})
         self.assertEqual(got[3], {'hitBy': None, 'koBy': 0, 'zone': 'side', 'edge': 'left'})
         self.assertEqual(gone, [None] * 4)
+
+    def test_over_the_top(self):
+        for depth, zone in ((3, 'top'), (-400, 'star'), (90, 'screen')):
+            got = Sm4sh3dsAdapter._details([{'hitBy': None, 'koBy': 1}], 1000, [None], [0], [depth])
+            self.assertEqual((got[0]['zone'], got[0]['edge']), (zone, None))
 
 
 class Verify(unittest.TestCase):
