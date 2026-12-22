@@ -5,11 +5,12 @@ import unittest
 from types import SimpleNamespace
 
 import games
+import match_trace
 import sm4sh_adapter
 import sm4sh_catalog as catalog
 import sm4sh_codes
 import sm4sh_setup
-from sm4sh_adapter import Sm4shAdapter, to_sample, zone_of
+from sm4sh_adapter import Sm4shAdapter, shared_stocks, to_sample, zone_of
 
 
 class Catalog(unittest.TestCase):
@@ -161,6 +162,25 @@ class Sample(unittest.TestCase):
         sample = to_sample(ko, hit, look)
         self.assertEqual((sample[2]['zone'], sample[2]['edge']), ('side', 'left'))
 
+    def test_stock_taken_from_a_teammate(self):
+        """As in the 9 against 1 battle: fighter 2 fell with their last stock and took one of fighter 3's between two looks."""
+        def row(stocks, damage, falls, taken=(0, 0, 0, 0), received=(0, 0, 0, 0)):
+            return [stocks, damage, falls, *taken, *received]
+        before = [row(2, 24.1, 1), row(3, 51.0, 0, (0, 0, 1, 1)), row(1, 43.7, 2), row(2, 145.2, 1)]
+        now = [row(2, 24.1, 1), row(3, 51.0, 0, (0, 0, 2, 1)), row(1, 43.7, 3), row(1, 145.2, 1)]
+        teams = [0, 0, 1, 1]
+        between, gave = shared_stocks(now, before, teams)
+        self.assertEqual(([r[0] for r in between], gave), ([2, 3, 0, 2], [3]))
+        tracker = match_trace.Tracker({'fighters': [{'team': t, 'character': 3} for t in teams]})
+        tracker.add(1, to_sample(before, None))
+        tracker.add(2, to_sample(between, before))
+        tracker.add(2, to_sample(now, between, None, gave))
+        self.assertEqual([(e['victim'], e['killer'], e['teamKill']) for e in tracker.events], [(2, 1, False)])
+        self.assertEqual([line['stocks'] for line in tracker.now()], [2, 3, 1, 1])
+        self.assertEqual(shared_stocks(before, before, teams), (None, []))
+        fell = [now[0], now[1], row(0, 43.7, 3), before[3]]
+        self.assertEqual(shared_stocks(fell, before, teams), (None, []))
+
     def test_zones(self):
         bounds = (-250, 250, 192, -138)  # Battlefield's
         for path, zone in (([(-200, 0, 0), (-251, 9, 0)], ('side', 'left')), ([(260, 150, 0)], ('side', 'right')), ([(3, -140, 0)], ('bottom', None)),
@@ -227,6 +247,20 @@ class Codes(unittest.TestCase):
         self.assertEqual(adapter.pickups(300), [(2, 24)])
         taken[:] = [(1, 47, 3)]  # a dropped sword picked up again counts again
         self.assertEqual(adapter.pickups(310) + adapter.pickups(320), [(1, 48), (1, 48)])
+
+    def test_fighter_who_cannot_be_read(self):
+        adapter = Sm4shAdapter('none')
+        adapter.seen, adapter.remember_things = [None] * 4, dict
+        adapter.look_at = lambda slot: {'place': (slot, 0, 0)}
+        first = list(adapter.look())
+
+        def broken(slot):
+            if slot == 2:
+                raise OSError
+            return {'place': (slot, 9, 0)}
+        adapter.look_at = broken
+        self.assertEqual([seen['place'][1] for seen in adapter.look()], [9, 9, 0, 9])
+        self.assertEqual(adapter.seen[2], first[2])
 
     def test_smash_ball_goes_to_who_breaks_it(self):
         adapter = Sm4shAdapter('none')
