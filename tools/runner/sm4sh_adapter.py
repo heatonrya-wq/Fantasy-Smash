@@ -179,10 +179,10 @@ class Sm4shAdapter(GameAdapter):
         if settings['stage'] not in catalog.STAGES:
             raise GameFailed(f"Not a Smash 4 stage: {settings['stage']}")
         configure(self.window, self.fullscreen)
-        sm4sh_codes.install(CEMU, settings, 0 if self.speed else FPS)
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error = [], False, None
         for attempt in range(STARTS):
+            sm4sh_codes.install(CEMU, settings, 0 if self.speed else FPS)  # each time: another run may have written its own
             self.pads = cemu_pad.PadServer()
             self.process = BackgroundProcess([CEMU / 'Cemu.exe', '-g', self.image], window=self.window, folder=CEMU)
             if self.frame:  # out of sight while it boots; placed when the battle starts
@@ -250,7 +250,9 @@ class Sm4shAdapter(GameAdapter):
         owners = sm4sh_codes.owners_read(*self.codes.read_back())
         wrong = sm4sh_codes.wrong_owners(owners, settings)
         if wrong:  # another pack in this copy of Cemu, for one
-            raise GameFailed('Smash 4 started with the wrong item owners: ' + '; '.join(wrong))
+            packs = sorted(p.name for p in (CEMU / 'portable' / 'graphicPacks').iterdir() if p.name != sm4sh_codes.PACK)
+            raise GameFailed('Smash 4 started with the wrong item owners: ' + '; '.join(wrong)
+                             + (f". Other packs in Cemu's graphicPacks folder: {', '.join(packs)}" if packs else ''))
         self.knockback = knockback_taken(settings['fighters'])
         self.keep_handicaps()
         time.sleep(0.2)
