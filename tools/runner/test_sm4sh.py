@@ -2,15 +2,20 @@
 
 import re
 import unittest
+from types import SimpleNamespace
 
 import games
 import sm4sh_catalog as catalog
 import sm4sh_codes
 import sm4sh_setup
-from sm4sh_adapter import to_sample, zone_of
+from sm4sh_adapter import Sm4shAdapter, to_sample, zone_of
 
 
 class Catalog(unittest.TestCase):
+    def test_team_costumes(self):
+        self.assertEqual(set(catalog.TEAM_COSTUMES), set(catalog.FIGHTERS))
+        self.assertTrue(all(0 <= red < 8 and 0 <= blue < 8 and red != blue for red, blue in catalog.TEAM_COSTUMES.values()))
+
     def test_tables_agree(self):
         self.assertEqual(len(catalog.FIGHTERS), 51)
         self.assertEqual(sorted(catalog.UI_ID.values()), list(range(51)))
@@ -101,6 +106,10 @@ class Items(unittest.TestCase):
         self.assertEqual(on, {catalog.ITEM_CELLS[i] for i in (102, 48, 112, 9)})
         self.assertEqual((tab, at_tabs), (3, True))
 
+    def test_nearest_frequency(self):
+        tabs = [sm4sh_setup.frequency_tab({'items': [102], 'item_frequency': f}) for f in ('off', 'very_low', 'low', 'medium', 'high', 'very_high')]
+        self.assertEqual(tabs, [0, 1, 1, 2, 3, 3])
+
     def test_no_items(self):
         on, tab, _ = self.walk(self.script([], 'medium'))
         self.assertEqual((on, tab), (set(), 0))
@@ -181,6 +190,25 @@ class Codes(unittest.TestCase):
         self.assertEqual(used - labels, set())
         self.assertEqual(sum(len(line.split(',')) for line in text.splitlines() if line.startswith('.int')) * 4, sm4sh_codes.BLOCK)
         self.assertIn('version = 7', sm4sh_codes.rules())
+
+    def test_parts_belong_to_items(self):
+        for part, whole in sm4sh_codes.PARTS.items():
+            self.assertIn(whole + 1, catalog.ITEMS)
+            self.assertNotIn(part + 1, catalog.ITEMS)
+
+    def test_pickups(self):
+        adapter = Sm4shAdapter('none')
+        adapter.things, adapter.in_play, adapter.had = {}, {}, set()
+        play = {1: 23, 2: 21, 3: 47, 4: 12}  # Super Star, Super Mushroom, Beam Sword, Maxim Tomato
+        taken, touched = [], {1: (2, 100), 2: (0, 40), 3: (1, 100), 4: (3, 99)}
+        adapter.remember_things = lambda: dict(play)
+        adapter.codes = SimpleNamespace(taken=lambda: taken.copy(), touched=touched.get)
+        self.assertEqual(adapter.pickups(98), [])
+        taken.append((3, 12, 4))
+        self.assertEqual(adapter.pickups(99), [(3, 13)])
+        taken.clear()
+        play.clear()  # the star was touched just now; the mushroom only ran out; the tomato was counted already
+        self.assertEqual(adapter.pickups(102), [(2, 24)])
 
 
 if __name__ == '__main__':
