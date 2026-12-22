@@ -47,7 +47,7 @@ AWAY = -5000.0  # outside the picture, where the game waits until its match is o
 # How much each game's own sound is raised or lowered, so they are all about as loud (near -16 LUFS). At 3 for every game,
 # Melee measured -22 and Ultimate -14.5, and the others went past full and distorted. Smash 4 is worked out from a recording made
 # with Cemu's older sound system, which cut 7 dB more.
-LOUDER = {'melee': 5.5, 'ssb64': 0.7, 'smash-remix': 0.7, 'brawl': 0.7, 'smash4': 4.0, 'smash4-3ds': 0.6, 'ultimate': 2.5}
+LOUDER = {'melee': 5.5, 'ssb64': 0.7, 'smash-remix': 0.7, 'brawl': 0.7, 'project-m': 0.7, 'smash4': 4.0, 'smash4-3ds': 0.6, 'ultimate': 2.5}
 DELAY = 15  # seconds the video is behind the game, until someone measures it
 MAX_DELAY = 120
 START_SECONDS, READY_SECONDS, CHECK_SECONDS, RETRY_SECONDS = 60, 40, 2, 30
