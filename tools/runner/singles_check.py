@@ -18,6 +18,8 @@ BATTLES = {
     'ssb64': {'fighters': (1, 5), 'stage': 6, 'items': [7, 8, 19], 'owners': {'7': 0, '8': 1}, 'summons': {'pokemon': {'0': [32, 34], '1': [33, 35]}}},
     'brawl': {'fighters': (0x13, 0x0F), 'stage': 2, 'items': [35, 43, 61, 62], 'owners': {'35': 0, '43': 1},
               'summons': {'pokemon': {'0': [104, 123], '1': [106, 129]}, 'assist': {'0': [171, 142], '1': [175, 148]}}},
+    'smash4': {'fighters': (3, 7), 'stage': 20, 'items': [1, 7, 37, 48], 'owners': {'37': 0, '48': 1},
+               'summons': {'pokemon': {'0': [230, 241], '1': [237, 252]}, 'assist': {'0': [164, 169], '1': [205, 195]}}},
     'smash-remix': {'fighters': (1, 5), 'stage': 6, 'items': [7, 8, 19], 'owners': {'7': 0, '8': 1}, 'summons': {'pokemon': {'0': [32, 34], '1': [33, 35]}}},
 }
 

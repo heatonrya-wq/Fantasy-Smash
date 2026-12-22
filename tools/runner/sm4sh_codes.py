@@ -110,7 +110,7 @@ def teams_table(settings):
 
 def owners_read(teams, owners):
     """The two tables as plain values, for the trace: each fighter's team, and each owned item with its team."""
-    return {'teams': list(teams[:4]), 'items': {str(kind + 1): team & 1 for kind, team in enumerate(owners) if team != ANYONE and kind + 1 in catalog.ITEMS}}
+    return {'teams': [team for team in teams if team != 0xFF], 'items': {str(kind + 1): team & 1 for kind, team in enumerate(owners) if team != ANYONE and kind + 1 in catalog.ITEMS}}
 
 
 def wrong_owners(read, settings):
