@@ -606,6 +606,10 @@ const teamItems = async (db: Db, gameId: string, config: any) => {
   return (await holdable(db, gameId, { summons }, ['item'])).filter(i => !(config.alwaysItems ?? []).includes(i.slug)).length;
 };
 
+/** Real seasons that aren't over. One PC plays them all, so two that share a match time run late. */
+const playingSeasons = async (db: Db): Promise<any[]> => (await many(db, `select id, name, to_char(starts_on, 'YYYY-MM-DD') "startsOn", regular_weeks "regularWeeks", config->'matchDays' "matchDays", config->'slotTimesEt' "slotTimesEt" from seasons
+  where test_now is null and phase <> 'complete' order by starts_on`)).map(r => ({ ...r, matchDays: r.matchDays ?? DEFAULT_CONFIG.matchDays }));
+
 export async function seasonShapes(db: Db) {
   const games = await many(db, `select g.id, (select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name) order by c.name), '[]') from characters c where c.game_id = g.id and c.cpu_allowed) characters,
       (select count(*)::int from stages s where s.game_id = g.id) stages from games g where g.id = any($1)`, [GAMES.map(g => g.id)]);
@@ -622,9 +626,7 @@ export async function seasonShapes(db: Db) {
       rosters: Array.from({ length: 11 }, (_, i) => sizesFor(c, i + 2).rosterSize) };
   }
   return {
-    // Real seasons that aren't over. One PC plays them all, so two that share a match time run late.
-    playing: await many(db, `select id, name, to_char(starts_on, 'YYYY-MM-DD') "startsOn", regular_weeks "regularWeeks", config->'matchDays' "matchDays", config->'slotTimesEt' "slotTimesEt" from seasons
-      where test_now is null and phase <> 'complete' order by starts_on`).then(rows => rows.map(r => ({ ...r, matchDays: r.matchDays ?? DEFAULT_CONFIG.matchDays }))),
+    playing: await playingSeasons(db),
     limits: { teams: entryLimits(2), singles: entryLimits(1), size: [2, TEAM_SIZES[1]], fighters: SEASON_LIMITS.fighters },
     games: Object.fromEntries(games.map(g => [g.id, { characters: g.characters, singles: SINGLES_GAMES.has(g.id), stages: g.stages, items: items.get(g.id)! }])),
     sources: Object.fromEntries([...seasons.map(r => [`season:${r.id}`, shape(r)]), ...saved.map(r => [`preset:${r.id}`, shape(r)]),
@@ -767,6 +769,7 @@ export async function toolsView(db: Db, seasonId: string, now: Date) {
   return {
     // Settings about teammates mean nothing when every fighter is alone.
     settings: Object.entries(SETTINGS).filter(([key]) => (key !== 'lineup.together' || TOGETHER.has(season.game_id)) && (!isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key))).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
+    playing: season.test_now ? [] : (await playingSeasons(db)).filter(s => s.id !== seasonId),
     calendar: calendarOf(season), openWeek: await openWeek(db, season, now), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners, summons: await summonsView(db, season),
     scoring: { weights: { ...V1_WEIGHTS, ...rs.weights }, setWinBonus: rs.set_win_bonus ?? V1_SET_WIN_BONUS }, presets: await presets(db, season.game_id),
   };

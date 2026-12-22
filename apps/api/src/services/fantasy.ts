@@ -6,7 +6,8 @@ import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import { fantasyPlayoffWeeks, fitPlayoffs, leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
 import { processWaivers, tradeVetoed } from '../domain/voting.js';
 import { currentWeek } from './season.js';
-import { setting, sizesFor } from './settings.js';
+import { refuseIssues, setting, sizesFor } from './settings.js';
+import { draftIssues } from '../domain/seasonRules.js';
 
 export function cleanName(v: unknown, code: string) {
   const name = typeof v === 'string' ? v.trim() : '';
@@ -27,8 +28,7 @@ export function checkSize(n: unknown): asserts n is number {
 /** Without `now` only the end is checked. A time that has passed would start the draft at once. */
 export async function checkDraftTime(db: Db, seasonId: string, draftAt: string, now?: Date) {
   const { opens } = await one(db, 'select min(starts_at) opens from season_weeks where season_id = $1', [seasonId]);
-  if (!(new Date(draftAt) < opens)) throw new HttpError(400, 'bad_draft_time', 'the draft must be scheduled before the season starts');
-  if (now && new Date(draftAt) <= now) throw new HttpError(400, 'draft_in_past');
+  refuseIssues(draftIssues(draftAt, opens, now));
 }
 
 export async function createLeague(db: Db, userId: string, input: {

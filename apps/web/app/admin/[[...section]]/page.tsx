@@ -16,6 +16,7 @@ import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
 import { SUMMONS } from '../../../lib/summons';
+import { clockOf, lengthsFor, settingValues } from '../../../lib/season-checks';
 import { signedIn } from '../../../lib/signed-in';
 
 export const metadata = { title: 'Admin' };
@@ -60,14 +61,14 @@ export default async function Admin({ params, searchParams }: Props) {
       const team = data.teams.find(t => t.id === one('team')) ?? data.teams[0]!;
       return (<>
         <Picker label="Team" value={to('teams', `&team=${team.id}`)} groups={[{ options: [...data.teams].sort((x, y) => x.name.localeCompare(y.name)).map(t => ({ href: to('teams', `&team=${t.id}`), name: t.name })) }]} />
-        <TeamForm key={team.id} team={team} data={{ divisions: data.divisions, stages: data.stages, items: data.items, teams: data.teams, summons: tools.summons }} pair={data.fighters.filter(f => f.teamId === team.id)} partners={tools.partners[team.id]!} chemistry={{ matches: tools.chemistry[team.id]!.matches, state: CHEMISTRY[tools.chemistry[team.id]!.state].toLowerCase() }} />
+        <TeamForm key={team.id} team={team} data={{ divisions: data.divisions, stages: data.stages, items: data.items, teams: data.teams, tools }} pair={data.fighters.filter(f => f.teamId === team.id)} partners={tools.partners[team.id]!} chemistry={{ matches: tools.chemistry[team.id]!.matches, state: CHEMISTRY[tools.chemistry[team.id]!.state].toLowerCase() }} />
       </>);
     }
     if (section === 'all-teams') return <><LevelTools seasonId={seasonId} limits={data.limits} range={tools.levelRange} /><AllTeams key={seasonId} data={data} tools={tools} /></>;
     if (section === 'rules') {
       return (<>
-        <RulesForm key={seasonId} seasonId={seasonId} rules={data.rules} limits={data.limits} />
-        <Section title="Playoffs, chemistry, voting and the show" /><SettingsForm key={`s${seasonId}`} seasonId={seasonId} settings={tools.settings} groups={['Matches', 'Playoffs', 'Chemistry', 'Voting', 'Show']} />
+        <RulesForm key={seasonId} data={data} tools={tools} />
+        <Section title="Playoffs, chemistry, voting and the show" /><SettingsForm key={`s${seasonId}`} data={data} tools={tools} groups={['Matches', 'Playoffs', 'Chemistry', 'Voting', 'Show']} />
         <Section title="Fantasy points" /><ScoringForm key={`p${seasonId}`} seasonId={seasonId} scoring={tools.scoring} />
       </>);
     }
@@ -79,7 +80,7 @@ export default async function Admin({ params, searchParams }: Props) {
     }
     if (section === 'season') {
       return (<>
-        <SeasonSwitches season={data.season} />
+        <SeasonSwitches season={data.season} startsOn={tools.calendar.startsOn} />
         <Section title="Name and calendar" /><SeasonForm key={seasonId} data={data} tools={tools} />
         <Section title="Divisions" /><DivisionsForm key={`d${seasonId}`} data={data} tools={tools} />
         {tools.summons && <><Section title={tools.summons.kinds.map(k => SUMMONS[k.kind].many).join(' and ')} /><SummonsForm key={`p${seasonId}`} seasonId={seasonId} summons={tools.summons} /></>}
@@ -106,18 +107,19 @@ export default async function Admin({ params, searchParams }: Props) {
       return <><AnnouncementForm now={await getAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} seasonId={seasonId} /></>;
     }
     if (section === 'leagues') {
+      const room = { fighters: data.fighters.length, opens: data.weeks[0]!.startsAt, testNow: data.season.testNow };
       const list = await getAdminLeagues(seasonId), chosen = list.find(l => l.id === one('league'));
-      const settings = <><Section title="Rules for new leagues" /><SettingsForm key={seasonId} seasonId={seasonId} settings={tools.settings} groups={['Fantasy', 'League sizes']} /></>;
+      const settings = <><Section title="Rules for new leagues" /><SettingsForm key={seasonId} data={data} tools={tools} groups={['Fantasy', 'League sizes']} /></>;
       const rows = list.length ? (
         <div className="table-wrap"><table><thead><tr><th>League</th><th>Commissioner</th><th className="n">Teams</th><th>Status</th></tr></thead>
           <tbody>{list.map(l => <tr key={l.id}><td><Link href={to('leagues', `&league=${l.id}`)}>{l.name}</Link></td><td>{l.commissioner}</td><td className="n">{l.teams} of {l.maxTeams}</td><td>{LEAGUE_STATUS[l.status]}</td></tr>)}</tbody></table></div>
       ) : <p className="notice">No leagues this season yet.</p>;
-      if (!chosen) return <>{rows}{['setup', 'drafting'].includes(data.season.phase) && <><Section title="New league" /><NewLeague key={`n${seasonId}`} seasonId={seasonId} /></>}{settings}</>;
+      if (!chosen) return <>{rows}{['setup', 'drafting'].includes(data.season.phase) && <><Section title="New league" /><NewLeague key={`n${seasonId}`} seasonId={seasonId} room={room} /></>}{settings}</>;
       const wanted = data.weeks.find(w => String(w.number) === one('week'))?.number, league = await getLeagueEditor(chosen.id, wanted), drafted = !['forming', 'drafting'].includes(league.status);
       const fighters = data.fighters.map(f => ({ id: f.id, name: f.name })), names = Object.fromEntries(fighters.map(f => [f.id, f.name])), key = `${league.id} ${league.week}`;
       return (<>
         <Link className="back" href={to('leagues')}>‹ All leagues</Link>
-        <Section title={league.settings.name} /><LeagueSettingsForm key={league.id} league={league} />
+        <Section title={league.settings.name} /><LeagueSettingsForm key={league.id} league={league} room={room} />
         <Section title="Teams" /><LeagueTeams key={`t${league.id}`} league={league} />
         {(league.draft || league.status === 'forming') && <Section title="Draft" />}{league.draft && <DraftEditor key={`d${league.id}`} league={league} fighters={fighters} />}
         {['setup', 'drafting'].includes(data.season.phase) && <DraftControls key={`c${league.id} ${league.teams.map(t => t.id)} ${league.draft?.currentPick}`} league={league} fighters={fighters} />}
@@ -146,16 +148,16 @@ export default async function Admin({ params, searchParams }: Props) {
     if (section === 'schedule') {
       const open = data.weeks.find(w => !w.final)?.number ?? data.weeks.at(-1)!.number;
       const week = data.weeks.find(w => String(w.number) === one('week')) ?? data.weeks.find(w => w.number === (seasonId === current.id ? Math.max(open, current.currentWeek) : open))!;
-      const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number);
+      const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number), clock = clockOf(data), lengths = lengthsFor({ data, tools }), playoffItems = settingValues(tools)['playoffRules.itemFrequencyDefault'] as string | null;
       return (<>
         <nav className="seg weeks" aria-label="Week">{data.weeks.map(w => <Link key={w.number} aria-current={w.number === week.number ? 'page' : undefined} href={to('schedule', `&week=${w.number}`)}>{label(w)}</Link>)}</nav>
         <HeadlinerEditor key={seasonId + ':' + week.number} season={seasonId} week={week.number} sets={sets} holidays={data.holidays?.map(h => ({ ...h, href: to('schedule', `&week=${h.week}`) }))} />
-        <AddMatch seasonId={seasonId} teams={data.teams} />
+        <AddMatch seasonId={seasonId} teams={data.teams} clock={clock} sets={sets} />
         {sets.length ? sets.map(s => (
           <details key={s.id} className="card match">
             <summary><b><LinkTip kind="team" id={s.away_team_id}>{s.away_name}</LinkTip> at <LinkTip kind="team" id={s.home_team_id}>{s.home_name}</LinkTip></b> <span className="muted">{etDay(s.scheduled_at)}, {etTime(s.scheduled_at)}</span> <span className="pill">{statusLabel(s.status)}</span></summary>
-            <MatchEditor s={s} teams={data.teams} final={week.final} />
-            {['scheduled', 'voting', 'locked'].includes(s.status) && <MatchRulesForm s={s} data={{ stages: data.stages, items: data.items, limits: data.limits, teams: data.teams, summons: tools.summons }} />}
+            <MatchEditor s={s} teams={data.teams} final={week.final} clock={clock} sets={sets} />
+            {['scheduled', 'voting', 'locked'].includes(s.status) && <MatchRulesForm s={s} data={{ stages: data.stages, items: data.items, limits: data.limits, teams: data.teams, summons: tools.summons }} lengths={lengths} items={(s.kind === 'playoff' && playoffItems) || data.rules.itemFrequencyDefault} />}
             {!['live', 'void'].includes(s.status) && s.kind !== 'exhibition' && <p><Link href={to('schedule', `&result=${s.id}`)}>{s.status === 'complete' ? 'Correct the result' : 'Enter a result without playing'}</Link></p>}
           </details>
         )) : <p className="notice">No matches this week yet.</p>}

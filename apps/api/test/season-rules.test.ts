@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarIssues, clashNote, cutIssues, fitRoster, handicapIssues, leagueIssues, lengthNote, mondayOf, mostPerWeek, newIssues, settingsIssues, shapeIssues, startIssues, teamRange, timesIssues, turnIssues, weeksNote, type Issue } from '../src/domain/seasonRules.js';
+import { calendarIssues, clashNote, cutIssues, draftIssues, fitRoster, handicapIssues, leagueIssues, lengthNote, matchTimeIssues, mondayOf, mostPerWeek, newIssues, settingsIssues, shapeIssues, startIssues, teamRange, timesIssues, turnIssues, weeksNote, type Issue } from '../src/domain/seasonRules.js';
 
 const texts = (l: Issue[]) => l.map(i => i.text), codes = (l: Issue[]) => l.map(i => i.code);
 const room = { size: 2, characters: 26, stages: 29, items: 30 };
@@ -107,4 +107,27 @@ test('what works but may surprise', () => {
   assert.equal(lengthNote(['19:00', '19:15'], length), 'A match can last 28 minutes, and they start 15 apart');
   assert.equal(lengthNote(['19:00', '19:30'], length), null);
   assert.deepEqual([1, 2, 3].map(w => !!weeksNote(w)), [true, true, false]);
+});
+
+test('a match starts in a week that is open, with time to lock first', () => {
+  const weeks = [{ number: 1, phase: 'regular', final: true }, { number: 2, phase: 'regular', final: false }, { number: 3, phase: 'playoffs', final: false }]
+    .map((w, i) => ({ ...w, startsAt: `2027-01-${String(4 + 7 * i).padStart(2, '0')}T05:00:00Z`, endsAt: new Date(`2027-01-${String(11 + 7 * i).padStart(2, '0')}T04:59:59Z`) }));
+  const code = (at: unknown, more: object = {}) => codes(matchTimeIssues(at, { now: new Date('2027-01-05T00:00:00Z'), lockMinutes: 2, weeks, ...more }))[0];
+  assert.equal(code('2027-01-13T00:00:00Z'), undefined);
+  assert.equal(code(''), 'bad_time');
+  assert.equal(code('2027-01-05T00:02:00Z'), 'time_too_soon');
+  assert.equal(code('2027-01-07T00:00:00Z'), 'week_final');
+  assert.equal(code('2027-01-20T00:00:00Z'), 'regular_weeks_only');
+  assert.equal(code('2027-03-01T00:00:00Z'), 'outside_season');
+  assert.equal(code('2027-01-20T00:00:00Z', { stay: { week: 3, code: 'playoff_week_fixed' } }), undefined);
+  assert.equal(code('2027-01-13T00:00:00Z', { stay: { week: 3, code: 'playoff_week_fixed' } }), 'playoff_week_fixed');
+});
+
+test('a draft is still to come and ends up before the season', () => {
+  const code = (at: string | null, now?: string) => codes(draftIssues(at, '2027-01-04T05:00:00Z', now ? new Date(now) : undefined))[0];
+  assert.equal(code(null), undefined);
+  assert.equal(code('2027-01-03T00:00:00Z', '2027-01-01T00:00:00Z'), undefined);
+  assert.equal(code('2027-01-04T05:00:00Z'), 'bad_draft_time');
+  assert.equal(code('2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z'), 'draft_in_past');
+  assert.equal(code('2027-01-01T00:00:00Z'), undefined);
 });

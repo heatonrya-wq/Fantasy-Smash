@@ -7,13 +7,13 @@ import { isSingles } from '../domain/singles.js';
 import { nameEntries } from './singles.js';
 import { isPictureUrl } from './pictures.js';
 import { isDeepStrictEqual } from 'node:util';
-import { HttpError, many, maybe, one, type Db } from '../db.js';
+import { HttpError, many, maybe, one, RuleError, type Db } from '../db.js';
 import { bracketShape, overallSeedOrder, playoffSeeds } from '../domain/cpuLeague.js';
 import { computeStandings, lockSettings } from './matches.js';
 import { refundPredictions } from './predictions.js';
 import { insertWeeks, type SeasonConfig } from './season.js';
-import { matchLength, cutFor, refuseIssues, setting } from './settings.js';
-import { cutIssues, handicapIssues, turnIssues, type Turns } from '../domain/seasonRules.js';
+import { allSettings, matchLength, cutFor, refuseIssues, setting } from './settings.js';
+import { cutIssues, handicapIssues, matchTimeIssues, settingsIssues, turnIssues, type Turns } from '../domain/seasonRules.js';
 import { holdable, kindsOn, SUMMON_KINDS } from './summons.js';
 import { holidaysAhead, slotTaken } from './specials.js';
 
@@ -295,7 +295,8 @@ export async function setRules(db: Db, by: Editor, seasonId: string, change: any
   for (const k of ['stocks', 'timerMinutes'] as const) if (!whole(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
   for (const k of ['baseHandicap', 'homeHandicap'] as const) if (!sixteenths(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
   for (const k of ['bestOfRegular', 'bestOfPlayoff'] as const) if (!RULE_LIMITS.bestOf.includes(next[k])) throw new HttpError(400, 'bad_rule', k);
-  refuseIssues(handicapIssues(next.baseHandicap, next.homeHandicap), handicapIssues(old.baseHandicap, old.homeHandicap));
+  const handicaps = (r: typeof next) => [...handicapIssues(r.baseHandicap, r.homeHandicap), ...settingsIssues(allSettings(season.config), Infinity, r)]; // the playoffs can add their own
+  refuseIssues(handicaps(next), handicaps(old));
   if (next.bestOfRegular !== old.bestOfRegular) await checkTurns(db, seasonId, { ...season.config, bestOfRegular: next.bestOfRegular });
   if (typeof next.teamAttack !== 'boolean') throw new HttpError(400, 'bad_rule', 'teamAttack');
   if (!RULE_LIMITS.itemFrequency.includes(next.itemFrequencyDefault)) throw new HttpError(400, 'bad_rule', 'itemFrequencyDefault');
@@ -348,14 +349,13 @@ export async function setOf(db: Db, id: string) {
 const setFields = (s: any) => ({ homeTeamId: s.home_team_id, awayTeamId: s.away_team_id, scheduledAt: new Date(s.scheduled_at).toISOString(), overrides: s.overrides ?? {} });
 
 /** The week a match at this time belongs to. The time must leave room for the settings to lock first. */
-async function weekAt(db: Db, season: any, value: unknown, now: Date) {
-  const at = new Date(typeof value === 'string' || value instanceof Date ? value : NaN);
-  if (Number.isNaN(at.getTime())) throw new HttpError(400, 'bad_time');
-  if (at.getTime() <= +(season.test_now ?? now) + season.config.gameDayVote.closesMinutesBefore * 60_000) throw new HttpError(400, 'time_too_soon');
-  const week = await maybe(db, 'select * from season_weeks where season_id = $1 and starts_at <= $2 and ends_at >= $2', [season.id, at]);
-  if (!week) throw new HttpError(400, 'outside_season');
-  if (week.finalized_at) throw new HttpError(409, 'week_final');
-  return { at, week };
+async function weekAt(db: Db, season: any, value: unknown, now: Date, stay?: { week: string; code: 'playoff_week_fixed' | 'same_week_only' }) {
+  const rows = await many(db, 'select * from season_weeks where season_id = $1 order by week_number', [season.id]);
+  const [bad] = matchTimeIssues(value, { now: season.test_now ?? now, lockMinutes: season.config.gameDayVote.closesMinutesBefore, weeks: rows.map(w => ({ number: w.week_number, phase: w.phase, startsAt: w.starts_at, endsAt: w.ends_at, final: !!w.finalized_at })),
+    ...(stay ? { stay: { week: rows.find(w => w.id === stay.week)!.week_number, code: stay.code } } : {}) });
+  if (bad) throw new RuleError(['bad_time', 'time_too_soon', 'outside_season'].includes(bad.code) ? 400 : 409, bad.code, bad.text);
+  const at = new Date(value as string | Date);
+  return { at, week: rows.find(w => w.starts_at <= at && w.ends_at >= at)! };
 }
 
 async function checkTeams(db: Db, season: any, setId: string | null, home: unknown, away: unknown, at: Date) {
@@ -420,12 +420,11 @@ export async function editSet(db: Db, by: Editor, id: string, change: any) {
   if (set.status === 'void') throw new HttpError(409, 'match_cancelled');
   const old = setFields(set), next: any = { ...old };
   for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = change[k];
-  const { at, week } = await weekAt(db, season, next.scheduledAt, by.now);
+  const { at, week } = await weekAt(db, season, next.scheduledAt, by.now, set.kind === 'playoff' ? { week: set.week_id, code: 'playoff_week_fixed' } : undefined);
   next.scheduledAt = at.toISOString();
   next.overrides = await cleanOverrides(db, season, set.kind, next.overrides);
   if (isDeepStrictEqual(old, next)) return { id: null };
   if (set.kind === 'regular' && next.overrides.bestOf && next.overrides.bestOf !== old.overrides.bestOf) await checkTurns(db, season.id, { ...season.config, bestOfRegular: next.overrides.bestOf });
-  if (set.kind === 'playoff' ? week.id !== set.week_id : week.phase !== 'regular') throw new HttpError(409, set.kind === 'playoff' ? 'playoff_week_fixed' : 'regular_weeks_only');
   await unlock(db, set);
   const teamsChanged = next.homeTeamId !== old.homeTeamId || next.awayTeamId !== old.awayTeamId;
   if (set.kind === 'playoff' && teamsChanged) await changePlayoffTeams(db, by, season, set, next);
@@ -461,7 +460,6 @@ async function changePlayoffTeams(db: Db, by: Editor, season: any, set: any, nex
 export async function addSet(db: Db, by: Editor, seasonId: string, input: any) {
   const season = await openSeason(db, seasonId);
   const { at, week } = await weekAt(db, season, input.scheduledAt, by.now);
-  if (week.phase !== 'regular') throw new HttpError(409, 'regular_weeks_only');
   await checkTeams(db, season, null, input.homeTeamId, input.awayTeamId, at);
   const set = await one(db, `insert into sets (season_id, week_id, kind, home_team_id, away_team_id, best_of, scheduled_at, status) values ($1,$2,'regular',$3,$4,$5,$6,'scheduled') returning *`,
     [seasonId, week.id, input.homeTeamId, input.awayTeamId, matchLength(season.config, { kind: 'regular' }), at]);
@@ -491,8 +489,7 @@ export async function cancelSet(db: Db, by: Editor, id: string) {
 export async function replaySet(db: Db, by: Editor, id: string, input: any) {
   const { season, set } = await setOf(db, id);
   if (!['live', 'complete'].includes(set.status)) throw new HttpError(409, 'not_played_yet');
-  const { at, week } = await weekAt(db, season, input.scheduledAt, by.now);
-  if (week.id !== set.week_id) throw new HttpError(409, 'same_week_only');
+  const { at } = await weekAt(db, season, input.scheduledAt, by.now, { week: set.week_id, code: 'same_week_only' });
   await voidSet(db, set);
   await checkTeams(db, season, id, set.home_team_id, set.away_team_id, at);
   const again = await one(db, `insert into sets (season_id, week_id, kind, playoff_round, home_team_id, away_team_id, best_of, scheduled_at, status, overrides) values ($1,$2,$3,$4,$5,$6,$7,$8,'scheduled',$9) returning id`,
@@ -577,7 +574,7 @@ export async function undo(db: Db, by: Editor, changeId: unknown) {
       // set.cancel
       const { season, set } = await setOf(db, id);
       if (set.status !== 'void' || c.before.status !== 'scheduled') throw new HttpError(409, set.status === 'void' ? 'cannot_undo' : 'changed_since');
-      const { at } = await weekAt(db, season, set.scheduled_at, by.now);
+      const { at } = await weekAt(db, season, set.scheduled_at, by.now, set.kind === 'playoff' ? { week: set.week_id, code: 'playoff_week_fixed' } : undefined);
       await checkTeams(db, season, id, set.home_team_id, set.away_team_id, at);
       await db.query(`update sets set status = 'scheduled', best_of = $2 where id = $1`, [id, matchLength(season.config, set)]);
       done = await record(db, by, season.id, 'set.restore', 'sets', id, { status: 'void' }, { status: 'scheduled' });

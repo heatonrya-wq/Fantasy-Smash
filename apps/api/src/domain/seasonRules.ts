@@ -129,6 +129,29 @@ export function calendarIssues(teams: number, c: Times): Issue[] {
   return need > room ? [{ code: 'schedule_does_not_fit', text: `${need} matches a week, but room for ${room}` }] : [];
 }
 
+export interface Week { number: number; phase: string; startsAt: string | Date; endsAt: string | Date; final: boolean }
+/**
+ * Whether a match can start at a time. `lockMinutes` is how long before a match its settings lock. `stay` is the week a playoff match
+ * or a replay has to stay in; without it, only regular season weeks will do.
+ */
+export function matchTimeIssues(value: unknown, s: { now: Date; lockMinutes: number; weeks: Week[]; stay?: { week: number; code: 'playoff_week_fixed' | 'same_week_only' } }): Issue[] {
+  const at = +new Date(typeof value === 'string' || value instanceof Date ? value : NaN);
+  if (Number.isNaN(at)) return [{ code: 'bad_time', text: 'Choose a time' }];
+  if (at <= +s.now + s.lockMinutes * 60_000) return [{ code: 'time_too_soon', text: `Matches lock ${count(s.lockMinutes, 'minute')} before they start, so that is too soon` }];
+  const week = s.weeks.find(w => +new Date(w.startsAt) <= at && +new Date(w.endsAt) >= at);
+  if (!week) return [{ code: 'outside_season', text: 'That’s outside the season' }];
+  if (week.final) return [{ code: 'week_final', text: `Week ${week.number} is final` }];
+  if (s.stay) return week.number === s.stay.week ? [] : [{ code: s.stay.code, text: s.stay.code === 'same_week_only' ? 'The replay has to be in the same week' : 'A playoff match has to stay in its own week' }];
+  return week.phase === 'regular' ? [] : [{ code: 'regular_weeks_only', text: 'That’s in the playoffs' }];
+}
+
+/** A draft has to end up before the season, and one in the past would start at once. */
+export function draftIssues(draftAt: string | null | undefined, opens: string | Date, now?: Date): Issue[] {
+  if (!draftAt) return [];
+  if (!(+new Date(draftAt) < +new Date(opens))) return [{ code: 'bad_draft_time', text: 'The draft has to be before the season starts' }];
+  return now && +new Date(draftAt) <= +now ? [{ code: 'draft_in_past', text: 'That draft time has passed' }] : [];
+}
+
 // Playoffs and divisions -----------------------------------------------------------------
 
 export interface Layout { name: string; divisions: Array<{ name: string; teams: number }> }

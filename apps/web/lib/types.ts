@@ -169,6 +169,8 @@ export type SavedSetting = { key: string; label: string; group: string; note?: s
 export interface Tools {
   settings: SavedSetting[]; levelRange: [number, number]; presets: Array<{ id: string; name: string }>;
   calendar: { startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number };
+  /** Other real seasons that aren't over. Missing while the API is older than the website. */
+  playing?: PlayingSeason[];
   /** The first week a calendar change can touch once the season is on. */
   openWeek: number;
   conferences: Array<{ id: string; name: string; divisions: Array<{ id: string; name: string; teamIds: string[] }> }>;
