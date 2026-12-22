@@ -16,6 +16,7 @@
 .show-matches time{color:var(--gold);font-weight:bold}
 .show-matches p{display:flex;flex-wrap:wrap;gap:.2em .7em}.show-matches i{color:var(--light)}
 .show-matches strong{font:italic 900 1.2em/1 var(--display)}
+.show-matches em{flex-basis:100%;font:bold .8em/1.2 Arial,sans-serif;color:#9fffe3}.show-table em{font-style:normal;color:#9fffe3}
 .show-matches .off p{text-decoration:line-through;opacity:.6}
 
 .show-cards{display:grid;grid-template-columns:1fr 1fr;gap:2.4vh}

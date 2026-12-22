@@ -1,8 +1,10 @@
 // What the show has to say about a match: short lines written from the season's own records. Every line that could be said is
 // worked out first, then the best few are kept. There are no predictions here, and nothing about fantasy leagues or their owners.
 
+import { isSingles } from '../domain/singles.js';
 import { many, maybe, one, type Db } from '../db.js';
 import { bracketShape, earlyClinches, overallSeedOrder, playoffSeeds, standings as rank, type Row, type SetResult, type TeamInfo } from '../domain/cpuLeague.js';
+import { cutFor, setting } from './settings.js';
 import { gamePoints, V1_WEIGHTS } from '../domain/scoring.js';
 import { rulesetFor, seasonResults, teamChemistry } from './matches.js';
 
@@ -39,6 +41,9 @@ async function facts(db: Db, set: any) {
   return {
     set: set.id as string, season, week, fighters, played, members, points,
     team: (id: string) => teams.get(id) ?? 'A team',
+    /** The right verb after a team's name: teams have, but in a season without teams Mario has. */
+    verb: (id: string, many: string, single: string) => (isSingles(season.config) && teams.get(id) !== 'Ice Climbers' ? single : many),
+    singles: isSingles(season.config),
     fighter: (id: string) => fighters.get(id)?.name ?? 'A fighter',
     of: (id: string) => played.filter(p => p.home === id || p.away === id),
     wl: (id: string, list: Played[]) => ({ w: list.filter(p => p.winner === id).length, l: list.filter(p => p.winner !== id).length }),
@@ -112,10 +117,10 @@ async function changes(db: Db, f: Facts, teamId: string, rival: string): Promise
 function history(f: Facts, home: string, away: string, rivals: any[]): Candidate[] {
   const out: Candidate[] = [], meetings = f.of(home).filter(p => p.home === away || p.away === away), last = meetings.at(-1);
   if (last && meetings.length > 1 && meetings.every(m => m.winner === last.winner)) {
-    out.push({ key: `met:${last.id}`, kind: 'Head to head', score: 78, text: `${f.team(last.winner)} have won ${meetings.length === 2 ? 'both' : `all ${meetings.length}`} meetings this season.` });
+    out.push({ key: `met:${last.id}`, kind: 'Head to head', score: 78, text: `${f.team(last.winner)} ${f.verb(last.winner, 'have', 'has')} won ${meetings.length === 2 ? 'both' : `all ${meetings.length}`} meetings this season.` });
   } else if (last) {
     const top = f.points.filter(p => p.set_id === last.id).sort((a, b) => b.total - a.total)[0], score = record(Math.max(last.homeGames, last.awayGames), Math.min(last.homeGames, last.awayGames));
-    out.push({ key: `met:${last.id}`, kind: 'Head to head', score: 72, text: `They last met in week ${last.week}. ${f.team(last.winner)} won ${score}${top ? `, and ${f.fighter(top.fighter_id)} led with ${top.total.toFixed(1)} points` : ''}.` });
+    out.push({ key: `met:${last.id}`, kind: 'Head to head', score: 72, text: `They last met in week ${last.week}. ${f.team(last.winner)} won ${score}${top && !f.singles ? `, and ${f.fighter(top.fighter_id)} led with ${top.total.toFixed(1)} points` : ''}.` });
   }
   const named = (a: string, b: string) => rivals.find(r => r.cpu_team_id === a && r.rival_team_id === b), first = named(home, away), second = named(away, home);
   if (first || second) {
@@ -127,9 +132,9 @@ function history(f: Facts, home: string, away: string, rivals: any[]): Candidate
     if (!end) continue;
     const won = end.winner === id, run = runOf(f, id, won), whole = run === list.length;
     if (run >= MIN_RUN) out.push({ key: `run:${id}`, kind: won ? 'On a roll' : 'Losing run', team: id, score: Math.min(80, 62 + run * 3), text: won
-      ? `${name} have won ${run} in a row${whole ? ' and are still unbeaten' : ''}.` : `${name} have lost ${run} in a row${whole ? ' and are still looking for their first win' : ''}.` });
+      ? `${name} ${f.verb(id, 'have', 'has')} won ${run} in a row${whole ? ` and ${f.verb(id, 'are', 'is')} still unbeaten` : ''}.` : `${name} ${f.verb(id, 'have', 'has')} lost ${run} in a row${whole ? ` and ${f.verb(id, 'are', 'is')} still looking for their first win` : ''}.` });
     const here = list.filter(p => p[side] === id), { w, l } = f.wl(id, here);
-    if (here.length >= MIN_HOME && (w / here.length >= 0.75 || w / here.length <= 0.25)) out.push({ key: `${side}:${id}`, kind: side === 'home' ? 'At home' : 'On the road', team: id, score: 55, text: `${name} are ${record(w, l)} ${side === 'home' ? 'at home' : 'away from home'} this season.` });
+    if (here.length >= MIN_HOME && (w / here.length >= 0.75 || w / here.length <= 0.25)) out.push({ key: `${side}:${id}`, kind: side === 'home' ? 'At home' : 'On the road', team: id, score: 55, text: `${name} ${f.verb(id, 'are', 'is')} ${record(w, l)} ${side === 'home' ? 'at home' : 'away from home'} this season.` });
   }
   return out;
 }
@@ -143,20 +148,20 @@ function runOf(f: Facts, id: string, won: boolean) {
 
 type Table = { teams: TeamInfo[]; results: SetResult[] };
 /** The table, and what each team is already sure of, given how many matches each still has. */
-export function sureOf({ teams, results }: Table, left: Map<string, number>, wildcards: number) {
-  const rows = rank(teams, results), order = overallSeedOrder(rows, playoffSeeds(rows, wildcards));
-  if ([...left.values()].some(n => n > 0)) return { rows, clinch: earlyClinches(rows, left, wildcards, bracketShape(order.length).byes) as Map<string, string> };
+export function sureOf({ teams, results }: Table, left: Map<string, number>, config: any) {
+  const cut = cutFor(config), rows = rank(teams, results, setting(config, 'standings.tiebreak')), order = overallSeedOrder(rows, playoffSeeds(rows, cut), cut);
+  if ([...left.values()].some(n => n > 0)) return { rows, clinch: earlyClinches(rows, left, cut, bracketShape(order.length).byes) as Map<string, string> };
   return { rows, clinch: new Map<string, string>(rows.map(r => [r.id, order.includes(r.id) ? 'playoff' : 'eliminated'])) };
 }
 
 /** The table before and after a match, whether or not it has been played. */
-export async function aroundMatch(db: Db, seasonId: string, week: number, set: any, wildcards: number) {
+export async function aroundMatch(db: Db, seasonId: string, week: number, set: any, config: any) {
   const table = await seasonResults(db, seasonId, week, set.id), both = [set.home_team_id, set.away_team_id] as string[];
   // Matches still to play are the ones the table leaves out: unfinished, or finished in a later week (a night looked at afterwards).
   const left = new Map((await many(db, `select t.id, count(*) n from sets s join season_weeks w on w.id = s.week_id join cpu_teams t on t.id in (s.home_team_id, s.away_team_id)
     where s.season_id = $1 and s.kind = 'regular' and s.status <> 'void' and (s.status <> 'complete' or w.week_number > $3) and s.id <> $2 group by t.id`, [seasonId, set.id, week])).map(r => [r.id as string, r.n as number]));
-  const before = sureOf(table, new Map([...new Set([...left.keys(), ...both])].map(id => [id, (left.get(id) ?? 0) + Number(both.includes(id))])), wildcards);
-  const after = (homeGames: number, awayGames: number) => sureOf({ teams: table.teams, results: [...table.results, { home: both[0]!, away: both[1]!, week, homeGames, awayGames }] }, left, wildcards);
+  const before = sureOf(table, new Map([...new Set([...left.keys(), ...both])].map(id => [id, (left.get(id) ?? 0) + Number(both.includes(id))])), config);
+  const after = (homeGames: number, awayGames: number) => sureOf({ teams: table.teams, results: [...table.results, { home: both[0]!, away: both[1]!, week, homeGames, awayGames }] }, left, config);
   return { before, after };
 }
 
@@ -167,14 +172,14 @@ async function stakes(db: Db, f: Facts, set: any): Promise<Candidate[]> {
     const pair = `seed ${seeds.get(home)} ${f.team(home)} against seed ${seeds.get(away)} ${f.team(away)}.`;
     return [{ key: `playoff:${set.id}`, kind: 'Playoffs', score: 92, text: set.playoff_round === f.season.playoff_rounds ? `One match for the championship: ${pair}` : `It’s ${pair} The loser’s season is over.` }];
   }
-  const { before, after } = await aroundMatch(db, f.season.id, f.week, set, f.season.config.wildcardsPerConference), need = Math.ceil(set.best_of / 2);
+  const { before, after } = await aroundMatch(db, f.season.id, f.week, set, f.season.config), need = Math.ceil(set.best_of / 2);
   // The closest result either way, so whatever is true after it is true after any other score.
   const homeWins = after(need, need - 1).clinch, awayWins = after(need - 1, need).clinch;
   for (const id of [home, away]) {
     const had = before.clinch.get(id), win = (id === home ? homeWins : awayWins).get(id), loss = (id === home ? awayWins : homeWins).get(id), name = f.team(id);
     const add = (key: string, score: number, text: string) => out.push({ key: `${key}:${id}`, kind: 'Playoff race', team: id, score, text });
-    if (had === 'eliminated') add('out', 60, `${name} are out of the playoff race. That never stopped anyone from ruining someone else’s.`);
-    else if (had) add('in', 58, `${name} already have a playoff spot.`);
+    if (had === 'eliminated') add('out', 60, `${name} ${f.verb(id, 'are', 'is')} out of the playoff race. That never stopped anyone from ruining someone else’s.`);
+    else if (had) add('in', 58, `${name} already ${f.verb(id, 'have', 'has')} a playoff spot.`);
     else if (win && win !== 'eliminated') add('win', 91, `A win tonight puts ${name} in the playoffs.`);
     else if (loss === 'eliminated') add('lose', 90, `A loss tonight ends ${poss(name)} playoff hopes.`);
   }
@@ -186,14 +191,14 @@ async function stakes(db: Db, f: Facts, set: any): Promise<Candidate[]> {
       out.push({ key: `top:${h[where]}`, kind: 'Standings', score: 86, text: `First against second in ${h[where]}: ${f.team(top.id)} (${record(top.wins, top.losses)}) and ${f.team(next.id)} (${record(next.wins, next.losses)}).` });
       break;
     }
-    for (const r of [h, a]) if (r.conferenceRank === 1) out.push({ key: `lead:${r.id}`, kind: 'Standings', team: r.id, score: 56, text: `${f.team(r.id)} are top of ${r.conference} at ${record(r.wins, r.losses)}.` });
+    for (const r of [h, a]) if (r.conferenceRank === 1) out.push({ key: `lead:${r.id}`, kind: 'Standings', team: r.id, score: 56, text: `${f.team(r.id)} ${f.verb(r.id, 'are', 'is')} top of ${r.conference} at ${record(r.wins, r.losses)}.` });
   }
   return out;
 }
 
 async function chemistryLines(db: Db, f: Facts, teamId: string): Promise<Candidate[]> {
   const p = f.season.config.chemistry, c = (await teamChemistry(db, teamId, f.week, f.season.config))[0], pair = f.now(teamId);
-  if (!c) return [];
+  if (!c || f.singles) return [];
   const formed = Math.max(...pair.map(m => m.from_week)), fresh = pair.some(m => m.from_week === formed && m.joined_via !== 'initial');
   const built = c.setsTogether - (fresh ? p.penaltySets : 0), names = listed(pair.map(m => f.fighter(m.fighter_id)));
   const line = (score: number, text: string): Candidate[] => [{ key: `chemistry:${teamId}:${c.state}`, kind: 'Chemistry', team: teamId, score, text }];
@@ -250,7 +255,7 @@ export async function pregameLines(db: Db, set: any): Promise<Candidate[]> {
     if (since(f, home, s.from_week)) out.push({ key: `stage:${s.id}`, kind: 'New stage', change: true, team: home, score: 86, text: `${s.name} is new to ${poss(f.team(home))} home stages.` });
   }
   // There is little history early on, so these keep the first weeks from being empty.
-  if (!f.of(home).length && !f.of(away).length) out.push({ key: 'opener', kind: 'First match', score: 45, text: 'It’s the first match of the season for both teams.' });
+  if (!f.of(home).length && !f.of(away).length) out.push({ key: 'opener', kind: 'First match', score: 45, text: `It’s the first match of the season for both ${f.singles ? 'fighters' : 'teams'}.` });
   for (const id of [home, away]) {
     const own = f.now(id).map(m => f.fighters.get(m.fighter_id)!).sort((x, y) => y.level - x.level), a = own[0], b = own.at(-1);
     if (a && b && a.level - b.level >= 3) out.push({ key: `gap:${id}`, kind: own.length > 2 ? 'The team' : 'The pair', team: id, score: 30, text: `${f.team(id)} ${own.length > 2 ? 'have' : 'pair'} level ${a.level} ${a.name} ${own.length > 2 ? 'and' : 'with'} level ${b.level} ${b.name}.` });
@@ -266,12 +271,12 @@ export async function gameLines(db: Db, set: any, number: number): Promise<Candi
   const lines: any[] = (await many(db, 'select l.*, m.cpu_team_id from game_stat_lines l join game_participants m on m.game_id = l.game_id and m.fighter_id = l.fighter_id where l.game_id = $1', [g.id]))
     .map(l => ({ ...l, points: gamePoints({ ...l, ...l.extras }, weights).total, name: f.fighter(l.fighter_id) }));
   const most = (key: string) => [...lines].sort((a, b) => b[key] - a[key])[0]!;
-  const add = (kind: string, score: number, text: string) => out.push({ key: `${kind}:${set.id}`, kind, score, text }), won = f.team(g.winner_team_id), best = most('points');
+  const add = (kind: string, score: number, text: string) => out.push({ key: `${kind}:${set.id}`, kind, score, text }), won = f.team(g.winner_team_id), best = most('points'), verb = (many: string, single: string) => f.verb(g.winner_team_id, many, single);
   const first = lines.filter(l => l.points.toFixed(1) === best.points.toFixed(1)); // a shared lead is nobody's best game
   const arrived = f.now(best.cpu_team_id).find(m => m.fighter_id === best.fighter_id);
   if (first.length === 1 && arrived?.joined_via === 'trade' && best.cpu_team_id === g.winner_team_id && since(f, best.cpu_team_id, arrived.from_week)) add('Trade', 90, `${best.name} arrived in a trade and just had the best game of the four. ${won} will take that.`);
   if (lines.some(l => l.extras?.shutout)) add('Shutout', 88, `${won} won that without losing a single stock.`);
-  if (lines.some(l => l.extras?.comeback)) add('Comeback', 86, `${won} were down to their last stock and still won it.`);
+  if (lines.some(l => l.extras?.comeback)) add('Comeback', 86, `${won} ${verb('were', 'was')} down to their last stock and still won it.`);
   const fell = most('sds'), careless = most('team_kills'), item = most('item_kos'), spike = most('spike_kos');
   if (fell.sds >= 2) add('Gravity', 80 + fell.sds, `${fell.name} self-destructed ${times(fell.sds)} in that game. Gravity is undefeated.`);
   if (careless.team_kills) add('Friendly fire', 78, `${careless.name} knocked out partner ${lines.find(l => l.cpu_team_id === careless.cpu_team_id && l !== careless).name}${careless.team_kills > 1 ? ` ${times(careless.team_kills)}` : ''}. They’ll talk about it later.`);
@@ -280,12 +285,12 @@ export async function gameLines(db: Db, set: any, number: number): Promise<Candi
   if (item.item_kos >= 2) add('Items', 72, `${item.name} got ${item.item_kos} knockouts with items. Finders keepers.`);
   const here = await many(db, `select g.winner_team_id winner from match_games g join sets s on s.id = g.set_id where s.season_id = $1 and s.kind <> 'exhibition' and g.stage_id = $2 and $3 in (s.home_team_id, s.away_team_id)
     and (s.id = $4 and g.game_number <= $5 or s.id <> $4 and s.scheduled_at < $6)`, [f.season.id, g.stage_id, g.winner_team_id, set.id, number, set.scheduled_at]);
-  if (here.length >= MIN_STAGE_GAMES && here.every(x => x.winner === g.winner_team_id)) add('This stage', 70, `${won} have won all ${here.length} of their games on ${g.stage} this season.`);
+  if (here.length >= MIN_STAGE_GAMES && here.every(x => x.winner === g.winner_team_id)) add('This stage', 70, `${won} ${verb('have', 'has')} won all ${here.length} of their games on ${g.stage} this season.`);
   if (spike.spike_kos) add('Spike', 66, `${spike.name} got ${spike.spike_kos > 1 ? `${spike.spike_kos} knockouts` : 'a knockout'} with ${spike.spike_kos > 1 ? 'spikes' : 'a spike'} in that game.`);
   const seconds = Math.round(g.duration_frames / 60);
   if (seconds < 150) add('Quick one', 64, `That took ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Blink and you missed it.`);
   if (seconds > 390) add('Long one', 60, `${Math.round(seconds / 60)} minutes. Everyone stretch.`);
-  add('Best of the four', 20, first.length === 1 ? `${best.name} led everyone with ${best.points.toFixed(1)} points.` : `${listed(first.map(l => l.name))} shared the lead with ${best.points.toFixed(1)} points each.`);
+  add(f.singles ? 'Top score' : 'Best of the four', 20, first.length === 1 ? `${best.name} led ${f.singles ? '' : 'everyone '}with ${best.points.toFixed(1)} points.` : `${listed(first.map(l => l.name))} shared the lead with ${best.points.toFixed(1)} points each.`);
   return out;
 }
 
@@ -295,14 +300,14 @@ export async function nightLines(db: Db, sets: any[]): Promise<Candidate[]> {
   for (const set of sets) {
     const f = await facts(db, set), winner: string = set.winner_team_id, loser: string = winner === set.home_team_id ? set.away_team_id : set.home_team_id, [won, lost] = [f.team(winner), f.team(loser)];
     const add = (kind: string, score: number, text: string) => out.push({ key: `night:${kind}:${set.id}`, kind, score, text });
-    if (set.kind === 'playoff') add('Playoffs', 95, set.playoff_round === f.season.playoff_rounds ? `${won} are the champions.` : `${won} move on. ${poss(lost)} season is over.`);
+    if (set.kind === 'playoff') add('Playoffs', 95, set.playoff_round === f.season.playoff_rounds ? `${won} ${f.verb(winner, 'are the champions', 'is the champion')}.` : `${won} ${f.verb(winner, 'move', 'moves')} on. ${poss(lost)} season is over.`);
     else {
-      const { before, after } = await aroundMatch(db, f.season.id, f.week, set, f.season.config.wildcardsPerConference), then = after(set.home_games_won, set.away_games_won);
-      if (then.clinch.has(winner) && then.clinch.get(winner) !== 'eliminated' && !before.clinch.has(winner)) add('Playoff race', 94, `${won} are in the playoffs.`);
+      const { before, after } = await aroundMatch(db, f.season.id, f.week, set, f.season.config), then = after(set.home_games_won, set.away_games_won);
+      if (then.clinch.has(winner) && then.clinch.get(winner) !== 'eliminated' && !before.clinch.has(winner)) add('Playoff race', 94, `${won} ${f.verb(winner, 'are', 'is')} in the playoffs.`);
       else if (then.clinch.get(loser) === 'eliminated' && before.clinch.get(loser) !== 'eliminated') add('Playoff race', 89, `${poss(lost)} playoff hopes ended tonight.`);
       const row = then.rows.find(r => r.id === winner)!;
       const { teams, results } = await seasonResults(db, f.season.id, f.week, ids), led = rank(teams, results).find(r => r.id === winner)!.conferenceRank === 1; // before any of tonight's matches
-      if (row.conferenceRank === 1 && !led && row.wins + row.losses >= MIN_TABLE) add('Standings', 85, `${won} are the new leaders of ${row.conference}.`);
+      if (row.conferenceRank === 1 && !led && row.wins + row.losses >= MIN_TABLE) add('Standings', 85, `${won} ${f.verb(winner, 'are the new leaders', 'is the new leader')} of ${row.conference}.`);
     }
     const wins = runOf(f, loser, true), losses = runOf(f, winner, false), got = f.now(winner).find(m => m.from_week > 1 && ['trade', 'blind_swap'].includes(m.joined_via));
     if (wins >= MIN_RUN) add('Streak over', 80 + wins, `${won} ended ${poss(lost)} run of ${wins} wins.`);

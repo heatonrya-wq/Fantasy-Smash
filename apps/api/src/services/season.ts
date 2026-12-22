@@ -73,21 +73,23 @@ export interface ScheduleFile {
  */
 export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFile, teams: TeamSpec[], opts: {
   seed: number; conferenceNames?: Record<string, string>; divisionNames?: Record<string, string>;
+  size?: number; characterIds?: string[]; // a season an admin shaped: how many fighters a team has, and who is in
 }) {
   const season = await one(db, 'select * from seasons where id = $1', [seasonId]);
   const cfg: SeasonConfig = season.config;
   const rand = rng(opts.seed);
   const shuffle = <T>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
-  const chars = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [season.game_id]);
+  const chars = (await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [season.game_id])).filter(c => !opts.characterIds || opts.characterIds.includes(c.id));
   const teamCount = Object.values(schedule.divisions).flat().length;
-  // Clubs are pairs (Melee: 26 fighters) or trios that rotate their pairs (Smash Remix: 39 fighters).
+  // Teams are pairs (Melee: 26 fighters), or bigger and take turns (Smash Remix: 39 fighters in trios).
   const size = chars.length / teamCount;
-  if (size !== 2 && size !== 3) throw new HttpError(400, 'roster_mismatch', `${chars.length} characters for ${teamCount} clubs of two or three`);
+  if (opts.size ? size !== opts.size : size !== 2 && size !== 3) throw new HttpError(400, 'roster_mismatch', `${chars.length} characters for ${teamCount} teams of ${opts.size ?? 'two or three'}`);
   if (teams.length !== teamCount) throw new HttpError(400, 'team_specs', `need ${teamCount} team specs`);
 
-  const itemsPerTeam = 2;
   const catalogItems = await many(db, 'select id from items where game_id = $1 and slug <> all($2) order by slug', [season.game_id, cfg.alwaysItems ?? []]);
+  // Two each. A season with many teams gives everyone fewer, so it stays fair.
+  const itemsPerTeam = opts.size ? Math.min(2, Math.max(size === 1 ? 0 : 1, Math.floor(catalogItems.length / teamCount))) : 2; // fighters on their own can go without
   if (catalogItems.length < teamCount * itemsPerTeam) {
     throw new HttpError(400, 'too_few_items', `need ${teamCount * itemsPerTeam} distinct items`);
   }
@@ -116,7 +118,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   const stages = shuffle(await many(db, 'select id from stages where game_id = $1', [season.game_id]));
   const items = shuffle(catalogItems);
   // Themed teams get stages that suit them afterwards (teamThemes.ts).
-  const perTeam = Math.min(size, Math.floor(stages.length / teamCount));
+  const perTeam = size === 1 ? 1 : Math.min(size, 3, Math.floor(stages.length / teamCount)); // fighters on their own share stages when there are too few
   if (!perTeam) throw new HttpError(400, 'too_few_stages', `need ${teamCount} stages`);
 
   const teamIds: string[] = [];
@@ -130,7 +132,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
       await db.query(`insert into cpu_team_memberships (cpu_team_id, fighter_id, from_week, joined_via) values ($1,$2,1,'initial')`, [t.id, f.id]);
     }
     for (let k = 0; k < perTeam; k++) {
-      await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`, [t.id, stages[perTeam * i + k].id, pair[k].id]);
+      await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`, [t.id, stages[(perTeam * i + k) % stages.length].id, pair[k].id]);
     }
   }
   for (let k = 0; k < teamCount * itemsPerTeam; k++) {

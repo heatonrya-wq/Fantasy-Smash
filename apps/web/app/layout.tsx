@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.webmanifest',
   icons: { icon: '/fs-192.png', apple: '/fs-192.png' },
   title: { default: 'Fantasy Smash', template: '%s · Fantasy Smash' },
-  description: 'Standings, schedules, fighters and results for the CPU doubles league.',
+  description: 'Standings, schedules, fighters and results for the CPU fighter league.',
 };
 
 const curves = (n: number, d: (i: number) => string) => Array.from({ length: n }, (_, i) => <path key={i} d={d(i)} />);

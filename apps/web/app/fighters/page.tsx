@@ -11,7 +11,7 @@ export default async function Fighters() {
   return (
     <div className="page">
       <PageHead title="Fighters"><span className="small muted">Fantasy points this season</span></PageHead>
-      <FighterTable rows={fighters.map(f => {
+      <FighterTable alone={!!season.config.singles} rows={fighters.map(f => {
         const t = f.cpu_team_id ? teams.get(f.cpu_team_id) : undefined;
         return { ...f, team: t ? { id: t.id, name: t.name, short_name: t.short_name, colors: t.colors } : null };
       })} />

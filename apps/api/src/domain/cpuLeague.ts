@@ -17,8 +17,11 @@ function h2h(results: SetResult[], a: string, b: string) {
   return w;
 }
 
-/** Tiebreak order: set wins, head-to-head set record, game differential, games won, then id for stability. */
-export function standings(teams: TeamInfo[], results: SetResult[]): Row[] {
+/** The tiebreakers an admin can order: head to head, game difference and games won. */
+export const TIEBREAKS = ['h2h,diff,won', 'h2h,won,diff', 'diff,h2h,won', 'diff,won,h2h', 'won,h2h,diff', 'won,diff,h2h'];
+
+/** Teams rank by set wins, then by the tiebreakers in the season's order, then by id for stability. */
+export function standings(teams: TeamInfo[], results: SetResult[], tiebreak = TIEBREAKS[0]!): Row[] {
   const rows = new Map<string, Row>(teams.map(t => [t.id, { ...t, wins: 0, losses: 0, gamesWon: 0, gamesLost: 0 }]));
   for (const r of results) {
     const h = rows.get(r.home)!, a = rows.get(r.away)!;
@@ -26,9 +29,11 @@ export function standings(teams: TeamInfo[], results: SetResult[]): Row[] {
     a.gamesWon += r.awayGames; a.gamesLost += r.homeGames;
     if (r.homeGames > r.awayGames) { h.wins++; a.losses++; } else { a.wins++; h.losses++; }
   }
-  const cmp = (x: Row, y: Row) =>
-    y.wins - x.wins || h2h(results, y.id, x.id) || (y.gamesWon - y.gamesLost) - (x.gamesWon - x.gamesLost) ||
-    y.gamesWon - x.gamesWon || x.id.localeCompare(y.id);
+  const by: Record<string, (x: Row, y: Row) => number> = {
+    h2h: (x, y) => h2h(results, y.id, x.id), diff: (x, y) => (y.gamesWon - y.gamesLost) - (x.gamesWon - x.gamesLost), won: (x, y) => y.gamesWon - x.gamesWon,
+  };
+  const order = tiebreak.split(',').map(k => by[k]!);
+  const cmp = (x: Row, y: Row) => y.wins - x.wins || order.reduce((d, f) => d || f(x, y), 0) || x.id.localeCompare(y.id);
   const all = [...rows.values()].sort(cmp);
   for (const key of ['division', 'conference'] as const) {
     const groups = new Map<string, Row[]>();
@@ -40,12 +45,24 @@ export function standings(teams: TeamInfo[], results: SetResult[]): Row[] {
 
 export interface Seed { conference: string; seed: number; teamId: string; via: 'division' | 'wildcard' }
 
+/** Who gets into the playoffs and how they are seeded. A plain number means the usual way with that many wildcards. */
+export interface Cut { from: 'divisions' | 'conferences' | 'season'; wildcards: number; perConference: number; teams: number; seeding: 'winners' | 'record' }
+export const CUT: Cut = { from: 'divisions', wildcards: 1, perConference: 3, teams: 6, seeding: 'winners' };
+/** Who gets in, from a season's config. The website uses it too. */
+export const cutFor = (config: any): Cut => ({ ...CUT, ...config?.playoffs, wildcards: config?.wildcardsPerConference ?? CUT.wildcards });
+const cutOf = (c: number | Cut): Cut => (typeof c === 'number' ? { from: 'divisions', wildcards: c, perConference: 0, teams: 0, seeding: 'winners' } : c);
+
 /**
- * Per conference: division winners take seeds 1-2 (ordered by record), the best remaining team is the wildcard (seed 3).
- * Overall seeding across conferences for byes: the two best division winners get round-1 byes.
+ * From divisions: every division winner, then each conference's best other teams as wildcards. From conferences or the whole
+ * season: the best records. Overall seeding across conferences for byes is in overallSeedOrder.
  */
-export function playoffSeeds(rows: Row[], wildcardsPerConference = 1): Seed[] {
-  const seeds: Seed[] = [];
+export function playoffSeeds(rows: Row[], how: number | Cut = 1): Seed[] {
+  const seeds: Seed[] = [], cut = cutOf(how), wildcardsPerConference = cut.wildcards;
+  const via = (r: Row) => (r.divisionRank === 1 ? 'division' as const : 'wildcard' as const);
+  if (cut.from === 'season') return rows.slice(0, cut.teams).map((r, i) => ({ conference: r.conference, seed: i + 1, teamId: r.id, via: via(r) }));
+  if (cut.from === 'conferences') {
+    return [...new Set(rows.map(r => r.conference))].flatMap(c => rows.filter(r => r.conference === c).slice(0, cut.perConference).map((r, i) => ({ conference: c, seed: i + 1, teamId: r.id, via: via(r) })));
+  }
   const confs = [...new Set(rows.map(r => r.conference))];
   for (const c of confs) {
     const inConf = rows.filter(r => r.conference === c);
@@ -63,7 +80,8 @@ export type Clinch = 'bye' | 'division' | 'wildcard' | 'playoff' | 'eliminated';
  * What each team is already sure of before the regular season ends. remaining: regular sets each team still has to play.
  * Only set wins count, because tiebreakers can still change. So a clinch is never wrong, but one that depends on a tie shows up later.
  */
-export function earlyClinches(rows: Row[], remaining: Map<string, number>, wildcardsPerConference = 1, byes = 2): Map<string, Clinch> {
+export function earlyClinches(rows: Row[], remaining: Map<string, number>, how: number | Cut = 1, byes = 2): Map<string, Clinch> {
+  const cut = cutOf(how), wildcardsPerConference = cut.wildcards;
   const most = (r: Row) => r.wins + (remaining.get(r.id) ?? 0);
   const found = new Map<string, Clinch>();
   for (const team of rows) {
@@ -75,11 +93,15 @@ export function earlyClinches(rows: Row[], remaining: Map<string, number>, wildc
       return { rivals: count(team.division), wildcards: divisions.reduce((sum, d) => sum + Math.max(0, count(d) - 1), 0) };
     };
     const could = ahead(r => most(r) >= team.wins), must = ahead(r => r.wins > most(team));
-    if (could.rivals === 0) {
-      const contenders = new Set(others.filter(r => r.division !== team.division && most(r) >= team.wins).map(r => r.division));
-      found.set(team.id, contenders.size < byes ? 'bye' : 'division');
-    } else if (could.wildcards < wildcardsPerConference) found.set(team.id, 'playoff');
-    else if (must.rivals > 0 && must.wildcards >= wildcardsPerConference) found.set(team.id, 'eliminated');
+    const field = others.filter(r => cut.from === 'season' || r.conference === team.conference), places = cut.from === 'season' ? cut.teams : cut.perConference;
+    const into = cut.from === 'divisions' ? could.rivals === 0 || could.wildcards < wildcardsPerConference : field.filter(r => most(r) >= team.wins).length < places;
+    const out = cut.from === 'divisions' ? must.rivals > 0 && must.wildcards >= wildcardsPerConference : field.filter(r => r.wins > most(team)).length >= places;
+    if (into) {
+      // Teams that could still be seeded ahead: the winners of other divisions, or anyone when seeds go by record alone.
+      const others_ = others.filter(r => most(r) >= team.wins);
+      const first = cut.seeding === 'record' ? others_.length < byes : could.rivals === 0 && new Set(others_.filter(r => r.division !== team.division).map(r => r.division)).size < byes;
+      found.set(team.id, first ? 'bye' : could.rivals === 0 ? 'division' : 'playoff');
+    } else if (out) found.set(team.id, 'eliminated');
   }
   return found;
 }
@@ -93,9 +115,24 @@ export function bracketShape(teams: number) {
 /** Pairs a round from the teams still in, best seed first: best against worst. The better seed hosts first. */
 export const roundPairs = <T>(alive: T[]): Array<[T, T]> => Array.from({ length: alive.length / 2 }, (_, i) => [alive[i]!, alive[alive.length - 1 - i]!]);
 
-/** Every playoff team from best seed to worst: division winners by record, then wildcards by record. */
-export function overallSeedOrder(rows: Row[], seeds: Seed[]): string[] {
+/** The seeds of a bracket from top to bottom: 1, 8, 4, 5, 2, 7, 3, 6 for eight. */
+export function bracketOrder(size: number): number[] {
+  let order = [1];
+  while (order.length < size) order = order.flatMap(s => [s, order.length * 2 + 1 - s]);
+  return order;
+}
+
+/** A round of a fixed bracket: each part of the bracket sends the team that is still in it. A part with one team has a bye. */
+export function fixedPairs(alive: number[], size: number, round: number): Array<[number, number]> {
+  const order = bracketOrder(size), width = 2 ** round, left = new Set(alive);
+  return Array.from({ length: size / width }, (_, i) => order.slice(i * width, (i + 1) * width).filter(s => left.has(s)).sort((a, b) => a - b))
+    .filter(g => g.length === 2) as Array<[number, number]>;
+}
+
+/** Every playoff team from best seed to worst: division winners by record, then the others by record. Or everyone by record. */
+export function overallSeedOrder(rows: Row[], seeds: Seed[], how: number | Cut = 1): string[] {
   const order = rows.map(r => r.id);
+  if (cutOf(how).seeding === 'record') return seeds.map(s => s.teamId).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const winners = seeds.filter(s => s.via === 'division').map(s => s.teamId).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const wild = seeds.filter(s => s.via === 'wildcard').map(s => s.teamId).sort((a, b) => order.indexOf(a) - order.indexOf(b));
   return [...winners, ...wild];
