@@ -161,8 +161,8 @@ local function play_reel(stop)
         place_clip(item, source, true)
         obs.obs_source_set_volume(source, 0.3)
         tell_page('clip', reel.n)
-      elseif reel.ticks == 10 then obs.obs_source_media_restart(source)
-      elseif reel.ticks > 25 then close_reel(reel.n < #reel.list and 'next' or 'end') end -- it never came: go on to the next
+      elseif reel.ticks == 6 then obs.obs_source_media_restart(source)
+      elseif reel.ticks > 15 then close_reel(reel.n < #reel.list and 'next' or 'end') end -- it never came: go on to the next
     elseif reel.state == 'on' then
       local at, long = obs.obs_source_media_get_time(source), obs.obs_source_media_get_duration(source)
       if reel.ticks <= 3 then obs.obs_source_set_volume(source, math.min(1, 0.3 + 0.25 * reel.ticks)) end
