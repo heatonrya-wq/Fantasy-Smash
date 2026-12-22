@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { AUTH_ON } from '../../../lib/auth';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -13,6 +14,7 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
 
 export default async function TeamPage({ params }: Props) {
   const t = await getTeam((await params).id);
+  if (t.fighters.length === 1) redirect(`/fighters/${t.fighters[0]!.id}`); // a season without teams
   const rows = await getStandings(t.season_id);
   const teams = teamMap(rows);
   const r = teams.get(t.id)!;

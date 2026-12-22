@@ -36,7 +36,7 @@ const REFUSED: Record<string, string> = {
   schedule_does_not_fit: 'Those days and times don’t have room for every match. Add days or times, or play fewer matches a week.', bad_date: 'Choose a date.', start_in_past: 'That week has already started.',
   season_has_started: 'The season has started, so this can’t change.', season_has_picks: 'People have already made predictions on these matches, so the schedule can’t be rebuilt.',
   weeks_already_played: 'Some of those weeks have already begun, so the season can’t be that short.', too_short_for_leagues: 'A fantasy league would have no room for its playoffs. Keep more weeks.', fantasy_playoffs_started: 'A fantasy league is in its playoffs, so the number of weeks can’t change.',
-  bad_team_count: 'A season has 4 to 48 teams.', bad_team_size: 'Teams have 2 to 6 fighters.', too_few_characters: 'There aren’t enough characters for those teams.', season_too_small: 'A season needs at least 12 fighters, so leagues can draft.',
+  bad_team_count: 'A season has 4 to 48 teams.', bad_team_size: 'Teams have 2 to 6 fighters.', bad_fighter_count: 'A season without teams has 12 to 96 fighters.', singles_not_ready: 'This game’s matches can’t be one against one yet.', no_teams: 'One of these two has already played, so they can’t trade places.', named_after_fighter: 'In a season without teams, each entry is named after its fighter. Give the fighter a nickname instead.', too_few_characters: 'There aren’t enough characters for those teams.', season_too_small: 'A season needs at least 12 fighters, so leagues can draft.',
   match_too_short: 'Regular matches have too few games for everyone on a team to play. Play more games, or let only the first two play.', too_few_stages: 'There aren’t enough stages for that many teams.', too_few_items: 'There aren’t enough items for that many teams.',
   draft_after_start: 'A fantasy draft is set for after that date. Move the draft first.', bad_season_name: 'Season names use 1 to 40 characters.', bad_preset_name: 'Preset names use 1 to 40 characters.', preset_does_not_fit: 'That preset doesn’t fit this season’s teams or fighters.',
   nothing_to_change: 'Choose what to load.', season_not_ready: 'Finish setting the season up first.', not_yourself: 'You can’t remove or suspend yourself. Ask another admin.', bad_announcement: 'Announcements use up to 300 characters.',
@@ -49,6 +49,7 @@ const REFUSED: Record<string, string> = {
   pick_not_made: 'That pick hasn’t been made.', roster_has_changed: 'One of those teams has changed its roster since the draft. Edit the rosters instead.',
   bad_split: 'Use whole numbers of shares from 0 to 99.', window_closed: 'That vote has closed.', real_votes_stay: 'That’s fewer shares than real people have already voted there. Their votes stay.', not_enough_voters: 'There aren’t enough test owners to split the vote that many ways.',
   unknown_owner: 'That owner isn’t in this season.', match_over: 'That match is over.', not_possible_now: 'The rules don’t allow that right now. The team may have no one to trade or claim, the trade deadline may have passed, or the vote may be closed.', not_guided: 'That only works in a guided test season.', bad_league_size: 'Leagues have 2 to 12 owners, and you can have up to 6 leagues.',
+  primetime_needs_match: 'Choose which match gets its own time.', special_same_week: 'Choose a time in this week.', slot_not_clear: 'Another match is within an hour of that time. Choose a time with an hour free on each side.',
   bad_headliner: 'Choose a match in this week and a title up to 80 characters.',
   vote_applied: 'That vote’s result has already been used, so it can’t change any more.', bad_vote_choice: 'Choose from this vote’s options, and no more than it allows.', bad_vote_end: 'Choose a time after now and before the latest time shown.',
   trade_not_accepted: 'The other owner hasn’t accepted that trade.', trade_is_over: 'That trade is already over.', trade_not_completed: 'That trade hasn’t gone through.', claim_is_over: 'That claim has already been settled.', no_claims: 'No claims are waiting.',
@@ -80,7 +81,7 @@ export async function saveFighter(fighter: string, edit: { level?: number; chara
   }
   return change('POST', `/admin/fighters/${id(fighter)}/swap`, { with: swapWith });
 }
-export const saveHeadliner = async (season: string, week: number, value: { setId: string | null; title: string; holiday: boolean }) =>
+export const saveHeadliner = async (season: string, week: number, value: { setId: string | null; title: string; holiday: boolean; primetimeAt?: string | null }) =>
   change('PATCH', `/admin/seasons/${id(season)}/weeks/${id(String(week))}/headliner`, value);
 export const saveTeam = async (team: string, edit: object) => change('PATCH', `/admin/cpu-teams/${id(team)}`, edit);
 export const saveRules = async (season: string, edit: Partial<EditorRules>) => change('PATCH', `/admin/seasons/${id(season)}/rules`, edit);

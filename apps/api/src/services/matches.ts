@@ -19,6 +19,7 @@ export async function teamFighters(db: Db, teamId: string, week: number) {
 
 export async function teamChemistry(db: Db, teamId: string, week: number, cfg: SeasonConfig) {
   const mem = await teamFighters(db, teamId, week);
+  if (mem.length === 1) return mem.map(m => ({ fighterId: m.fighter_id, level: m.level, setsTogether: 0, state: 'neutral' as const, levelMod: 0, handicapMod: 0, effectiveLevel: m.level as number })); // nobody to have chemistry with
   const formed = Math.max(...mem.map(m => m.from_week));
   const newPair = mem.some(m => m.from_week === formed && m.joined_via !== 'initial');
   // An admin's adjustment belongs to one pair: both partners carry the same value, and a new partner starts without it.
@@ -130,8 +131,8 @@ export function mapParsed(parsed: ParsedGame, ports: Record<number, string>) {
   return { lines, events };
 }
 
-/** The most fighters a team can have. Six all play within a best of three. */
-export const TEAM_SIZES: [number, number] = [2, 6];
+/** How many fighters a team can have. One is a season without teams (domain/singles.ts). Six all play within a best of three. */
+export const TEAM_SIZES: [number, number] = [1, 6];
 export type Lineup = { who: 'turns' | 'first'; playAll: boolean } | null | undefined;
 
 /** The pairs of a bigger team in turn. Three: AB, BC, CA. Every size sends everyone once before anyone waits twice, then new pairs. */
@@ -196,7 +197,7 @@ export async function ingestGame(db: Db, setId: string, input: {
       damage_to_partner, damage_taken, spike_kos, item_kos, last_standing, game_win, extras, source)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
       [g.id, l.fighterId, l.kos, l.ko_assists, l.stocks_lost, l.sds, l.team_kills, l.stocks_remaining, l.damage_dealt, l.damage_to_partner,
-        l.damage_taken ?? 0, l.spike_kos, l.item_kos, l.last_standing, l.game_win, { shutout: !!l.shutout, comeback: !!l.comeback }, input.source]);
+        l.damage_taken ?? 0, l.spike_kos, l.item_kos, l.last_standing && expected.size > 2, l.game_win, { shutout: !!l.shutout, comeback: !!l.comeback }, input.source]);
   }
   for (const e of input.events) {
     await db.query(`insert into stock_events (game_id, victim_fighter_id, stock_number, death_frame, death_percent, blast_zone, killer_fighter_id, kill_move_id, is_sd, is_team_kill, is_spike)

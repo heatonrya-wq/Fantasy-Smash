@@ -65,7 +65,7 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
   const e = useEdit(saved), v = e.value, [lo, hi] = data.limits.level;
   const fighters = data.fighters.map(f => ({ id: f.id, name: f.name })), name = (f: string) => fighters.find(x => x.id === f)?.name;
   const changes = { teams: diff(saved.teams, v.teams), pairs: diff(saved.pairs, v.pairs), levels: diff(saved.levels, v.levels), chemistry: diff(saved.chemistry, v.chemistry), stages: diff(saved.stages, v.stages), owners: diff(saved.owners, v.owners) };
-  const changed = Object.values(changes).some(Boolean);
+  const changed = Object.values(changes).some(Boolean), alone = ids.every(id => saved.pairs[id]!.length === 1); // fighters without teams
   const put = <K extends keyof typeof saved>(key: K, id: string, to: (typeof saved)[K][string]) => e.set({ [key]: { ...v[key], [id]: to } } as Partial<typeof saved>);
   /** Choosing a fighter who is on another team trades the two, so no one is on two teams. */
   const place = (t: string, i: number, f: string) => {
@@ -82,13 +82,13 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
   return (<>
     {save}
     <div className="table-wrap"><table className="bulk">
-      <thead><tr><th>Team</th><th>Short</th><th>Color</th><th>Division</th><th>Fighters and <Word k="level">levels</Word></th><th><Word k="chemistry">Matches together</Word></th></tr></thead>
+      <thead><tr><th>{alone ? 'Fighter' : 'Team'}</th><th>Short</th><th>Color</th><th>Division</th><th>{alone ? 'Character' : 'Fighters'} and <Word k="level">level{!alone && 's'}</Word></th>{!alone && <th><Word k="chemistry">Matches together</Word></th>}</tr></thead>
       <tbody>{ids.map(id => {
         const t = v.teams[id]!, edit = (c: Partial<typeof t>) => put('teams', id, { ...t, ...c }), who = team(id).name;
         return (
           <tr key={id}>
-            <td><div className="small"><LinkTip kind="team" id={id}>{who}</LinkTip></div><input aria-label={`Name of ${who}`} maxLength={40} value={t.name} onChange={x => edit({ name: x.target.value })} /></td>
-            <td><input aria-label={`Short name of ${who}`} size={4} maxLength={4} value={t.shortName} onChange={x => edit({ shortName: x.target.value })} /></td>
+            <td><div className="small"><LinkTip kind="team" id={id}>{who}</LinkTip></div><input aria-label={`Name of ${who}`} disabled={alone} maxLength={40} value={t.name} onChange={x => edit({ name: x.target.value })} /></td>
+            <td><input aria-label={`Short name of ${who}`} disabled={alone} size={4} maxLength={4} value={t.shortName} onChange={x => edit({ shortName: x.target.value })} /></td>
             <td><input type="color" aria-label={`Color of ${who}`} value={t.color} onChange={x => edit({ color: x.target.value })} /></td>
             <td><select aria-label={`Division of ${who}`} value={t.divisionId} onChange={x => edit({ divisionId: x.target.value })}>{data.divisions.map(d => <option key={d.id} value={d.id}>{d.conference} · {d.name}</option>)}</select></td>
             <td>{v.pairs[id]!.map((f, i) => (
@@ -97,13 +97,13 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
                 <select aria-label={`Level of ${name(f)}`} value={v.levels[f]} onChange={x => put('levels', f, Number(x.target.value))}>{Array.from({ length: hi - lo + 1 }, (_, n) => lo + n).map(n => <option key={n}>{n}</option>)}</select>
               </div>
             ))}</td>
-            <td><input type="number" aria-label={`Matches together for ${who}`} min={0} max={100} value={blank(v.chemistry[id]!)} onChange={x => put('chemistry', id, x.target.valueAsNumber)} /></td>
+            {!alone && <td><input type="number" aria-label={`Matches together for ${who}`} min={0} max={100} value={blank(v.chemistry[id]!)} onChange={x => put('chemistry', id, x.target.valueAsNumber)} /></td>}
           </tr>
         );
       })}</tbody>
     </table></div>
     {data.fighters.length > 2 * ids.length && <p className="small muted">Each game is two against two, so teammates take turns in the order shown here: the first two, then the next. You can change who plays in Game rules.</p>}
-    <p className="small muted">Matches together decide a pair’s chemistry. They go on counting from the number you set.</p>
+    <p className="small muted">{alone ? 'Names follow the fighters. To change one, change the fighter’s character or give them a nickname. Before the first match, two fighters can trade places here.' : 'Matches together decide a pair’s chemistry. They go on counting from the number you set.'}</p>
     {[{ title: 'item', list: data.items as Option[] }, ...summons].map(({ title, list }) => <div key={title}><div className="sec"><h2>Who has each {title === 'item' ? <Word k="teamItems">item</Word> : title}</h2></div>
     <div className="pick-grid">{list.map(i => <label key={i.id}>{i.name}<select value={v.owners[i.id] ?? ''} onChange={x => put('owners', i.id, x.target.value || null)}><option value="">Nobody</option>{ids.map(t => <option key={t} value={t}>{v.teams[t]!.name}</option>)}</select></label>)}</div></div>)}
     <div className="sec"><h2><Word k="homeStages" /></h2></div>
@@ -246,11 +246,11 @@ export function Presets({ seasonId, presets }: { seasonId: string; presets: Tool
 export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonListing[]; presets: Tools['presets']; from: string; shapes: SeasonShapes }) {
   const start = (source: string) => { const s = shapes.sources[source]!; return { source, regularWeeks: s.regularWeeks, teams: s.teams, size: s.size, characterIds: s.characterIds }; };
   const e = useEdit({ name: '', startsOn: '', keepTeams: true, own: false, ...start(`season:${from}`) }), v = e.value, router = useRouter();
-  const { gameId } = shapes.sources[v.source]!, characters = shapes.games[gameId]!.characters, { stops, notes } = shapeNotes(shapes, gameId, v.teams, v.size, v.characterIds.length), blocked = v.own && stops.length > 0;
+  const { gameId } = shapes.sources[v.source]!, alone = v.size === 1, canAlone = !!shapes.games[gameId]!.singles, characters = shapes.games[gameId]!.characters, { stops, notes } = shapeNotes(shapes, gameId, v.teams, v.size, v.characterIds.length), blocked = v.own && stops.length > 0;
   const create = async (test: boolean) => {
     const [kind, id] = v.source.split(':');
     const r = await act.createSeason({ name: v.name || 'Test season', ...(v.startsOn ? { startsOn: v.startsOn } : {}), ...(kind === 'season' ? { fromSeason: id } : kind === 'preset' ? { fromPreset: id } : id ? { gameId: id } : {}), keepTeams: v.keepTeams, regularWeeks: v.regularWeeks,
-      ...(v.own ? { teams: v.teams, teamSize: v.size, characterIds: v.characterIds } : {}), test });
+      ...(v.own ? { teams: alone ? v.characterIds.length : v.teams, teamSize: v.size, characterIds: v.characterIds } : {}), test });
     if (r.id) router.push(`/admin/${test ? 'test' : 'season'}?season=${r.id}`);
     return r;
   };
@@ -269,15 +269,16 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
         </optgroup></select></label>
       {!v.source.startsWith('none') && <label className="check"><input type="checkbox" checked={v.keepTeams} onChange={x => e.set({ keepTeams: x.target.checked })} /> Keep the same teams, levels, stages and items</label>}
       <label>Regular season weeks<input type="number" min={1} max={30} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
-      <label className="check"><input type="checkbox" checked={v.own} onChange={x => e.set({ own: x.target.checked })} /> Change the number of teams, their size or who is in</label>
-      {v.own && <fieldset><legend>Teams and characters</legend>
-        <label>Teams<input type="number" min={shapes.limits.teams[0]} max={shapes.limits.teams[1]} value={blank(v.teams)} onChange={x => e.set({ teams: x.target.valueAsNumber })} /></label>
-        <label>Fighters on each team<input type="number" min={shapes.limits.size[0]} max={shapes.limits.size[1]} value={blank(v.size)} onChange={x => e.set({ size: x.target.valueAsNumber })} /></label>
+      <label className="check"><input type="checkbox" checked={v.own} onChange={x => e.set({ own: x.target.checked })} /> Change the teams or who is in</label>
+      {v.own && <fieldset><legend>{alone ? 'Fighters' : 'Teams and characters'}</legend>
+        <Why reason={!canAlone && !alone && 'This game’s matches can’t be one against one yet.'}><label className="check"><input type="checkbox" disabled={!canAlone && !alone} checked={alone} onChange={x => e.set({ size: x.target.checked ? 1 : 2, teams: Math.floor(v.characterIds.length / 2) })} /> No teams: every fighter competes alone</label></Why>
+        {!alone && <><label>Teams<input type="number" min={shapes.limits.teams[0]} max={shapes.limits.teams[1]} value={blank(v.teams)} onChange={x => e.set({ teams: x.target.valueAsNumber })} /></label>
+        <label>Fighters on each team<input type="number" min={shapes.limits.size[0]} max={shapes.limits.size[1]} value={blank(v.size)} onChange={x => e.set({ size: x.target.valueAsNumber })} /></label></>}
         <div className="row actions"><b>{v.characterIds.length} of {characters.length} characters are in</b>
           <button type="button" onClick={() => e.set({ characterIds: characters.map(c => c.id) })}>Choose all</button><button type="button" onClick={() => e.set({ characterIds: [] })}>Clear</button></div>
         <div className="tick-grid">{characters.map(c => <label key={c.id} className="check"><input type="checkbox" checked={v.characterIds.includes(c.id)} onChange={x => e.set({ characterIds: x.target.checked ? [...v.characterIds, c.id] : v.characterIds.filter(y => y !== c.id) })} /> {c.name}</label>)}</div>
         <div role="status">{stops.map(t => <p key={t}><b>{t}</b></p>)}{notes.map(t => <p key={t} className="small muted">{t}</p>)}</div>
-        <span className="small muted">The site makes new teams, unless you keep the old ones and their number, size and characters don’t change. Before you open the season, you can rearrange them in All teams and change divisions on this page.</span>
+        <span className="small muted">{alone ? 'Each fighter gets a color, a home stage and a division. Before you open the season, you can change them in All teams and on this page.' : 'The site makes new teams, unless you keep the old ones and their number, size and characters don’t change. Before you open the season, you can rearrange them in All teams and change divisions on this page.'}</span>
       </fieldset>}
       <div className="row actions">
         <Why reason={!e.busy && (blocked ? stops[0] : !v.name.trim() ? 'Name the season first.' : !v.startsOn ? 'Choose its first week first.' : v.source === 'none:ssb64' && 'An empty Smash 64 season can only be a test season.')}><button disabled={blocked || e.busy || !v.name.trim() || !v.startsOn || v.source === 'none:ssb64'}>{e.busy ? 'Creating…' : 'Create season'}</button></Why>

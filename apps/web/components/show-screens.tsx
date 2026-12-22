@@ -53,7 +53,7 @@ function Matches({ list }: { list: ShowMatch[] }) {
       {list.map(m => (
         <li key={m.id} className={m.status === 'void' ? 'off' : ''}>
           <time dateTime={m.scheduledAt}>{etTime(m.scheduledAt)}</time>
-          <p><Team team={m.away} won={m.winner ? m.winner === 'away' : undefined} /><i>at</i><Team team={m.home} won={m.winner ? m.winner === 'home' : undefined} /></p>
+          <p><Team team={m.away} won={m.winner ? m.winner === 'away' : undefined} /><i>at</i><Team team={m.home} won={m.winner ? m.winner === 'home' : undefined} />{m.special && list.length > 1 && <em>{m.special}</em>}</p>
           <strong>{m.status === 'complete' ? `${m.awayGames}–${m.homeGames}` : m.status === 'void' ? 'Off' : ''}</strong>
         </li>
       ))}
@@ -112,7 +112,7 @@ function Card({ live, side }: { live: On; side: Side }) {
       <h2>{team.name}</h2>
       <p><strong>{c.record}</strong><span>{c.place}</span></p>
       <div className="show-form">{c.form.length ? c.form.map((f, i) => <i key={i} className={f === 'W' ? 'won' : ''}>{f}</i>) : <small>No matches yet</small>}</div>
-      <small>{CHEMISTRY[c.chemistry]}</small>
+      {c.chemistry && <small>{CHEMISTRY[c.chemistry]}</small>}
       {byKind(team.summons).map(k => <small key={k.kind}>{k.label}: <b>{k.names.join(', ')}</b></small>)}
     </section>
   );
@@ -122,7 +122,7 @@ function Card({ live, side }: { live: On; side: Side }) {
 export function ShowScreen({ live, now, label }: { live: On; now: number | null; label: string }) {
   const show = live.show!, time = left(show.until, now), winner = live.winner && live[live.winner];
   switch (show.screen) {
-    case 'opening': return <div className="show"><Title over="Match night">{time ? <span className="show-clock">{time}</span> : 'Starting soon'}</Title><Matches list={show.tonight!} /></div>;
+    case 'opening': return <div className="show"><Title over={show.tonight!.length === 1 && show.tonight![0]!.special || 'Match night'}>{time ? <span className="show-clock">{time}</span> : 'Starting soon'}</Title><Matches list={show.tonight!} /></div>;
     case 'pregame': return (
       <div className="show">
         <Title over={<>{label}{time ? ` · Starts in ${time}` : ' · Starting soon'}</>}>{live.away.name} <i>at</i> {live.home.name}</Title>
@@ -136,7 +136,7 @@ export function ShowScreen({ live, now, label }: { live: On; now: number | null;
     }
     case 'postgame': return (
       <div className="show">
-        <Title over="Final">{winner?.name} win {Math.max(live.home.games, live.away.games)}–{Math.min(live.home.games, live.away.games)}</Title>
+        <Title over={live.set.special ? `${live.set.special} · Final` : 'Final'}>{winner?.name} win {Math.max(live.home.games, live.away.games)}–{Math.min(live.home.games, live.away.games)}</Title>
         <Fighters list={show.fighters!} />
         {show.moves!.length > 0 && <ul className="show-moves">{show.moves!.map(m => <li key={m.side}><b className={colour(m.side)}>{live[m.side].name}</b><strong>{m.record}</strong><span>{m.place}{m.change > 0 ? `, up ${m.change}` : m.change < 0 ? `, down ${-m.change}` : ''}</span>{m.news && <em>{m.news}</em>}</li>)}</ul>}
       </div>
@@ -156,7 +156,7 @@ export function ShowScreen({ live, now, label }: { live: On; now: number | null;
 export function ShowSide({ show }: { show: LiveShow }) {
   return (
     <>
-      {show.next && show.next.length > 0 && <section className="show-table"><h2>Next matches</h2>{show.next.map(m => <p key={m.id}><span>{m.away.name} at {m.home.name}</span><b>{new Date(m.scheduledAt).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' })} {etTime(m.scheduledAt).replace(' ET', '')}</b></p>)}</section>}
+      {show.next && show.next.length > 0 && <section className="show-table"><h2>Next matches</h2>{show.next.map(m => <p key={m.id}><span>{m.special && <em>{m.special}: </em>}{m.away.name} at {m.home.name}</span><b>{new Date(m.scheduledAt).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short' })} {etTime(m.scheduledAt).replace(' ET', '')}</b></p>)}</section>}
       {show.standings!.map(c => <section className="show-table" key={c.conference}><h2>{c.conference}</h2>{c.teams.map(t => <p key={t.id}><Team team={t} /><b>{t.wins}–{t.losses}</b></p>)}</section>)}
     </>
   );

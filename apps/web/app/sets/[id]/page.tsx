@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { MatchPointsCard, Tip, Word } from '../../../components/tip';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
-import { clock, etDay, etTime, played, pts, setLabel, statusLabel } from '../../../lib/format';
+import { clock, etDay, etTime, played, pts, setLabel, specialName, statusLabel } from '../../../lib/format';
 import { byKind } from '../../../lib/summons';
 import type { StockEvent } from '../../../lib/types';
 
@@ -23,7 +23,8 @@ export default async function SetPage({ params }: Props) {
   // Locked settings record who actually played. Before that, show the current pairs.
   const homeIds = s.settings?.home_fighters ?? home.fighters.map(f => f.id);
   const awayIds = s.settings?.away_fighters ?? away.fighters.map(f => f.id);
-  const order = [...awayIds, ...homeIds];
+  const order = [...awayIds, ...homeIds], alone = order.length === 2; // one against one
+
   const name = (id: string | null) => (id && byId.get(id)?.name) || 'Unknown';
   const color = (id: string) => teams.get(homeIds.includes(id) ? s.home_team_id : s.away_team_id)?.colors.primary;
   const items = s.settings && season ? (await getItems(season.game_id)).filter(i => s.settings!.item_ids.includes(i.id)) : home.items;
@@ -35,7 +36,7 @@ export default async function SetPage({ params }: Props) {
 
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>
-      <span className="pair">{ids.map(f => `${name(f)} (L${byId.get(f)?.level})`).join(' & ')}</span></div>
+      <span className="pair">{alone ? `CPU level ${byId.get(ids[0]!)?.level}` : ids.map(f => `${name(f)} (L${byId.get(f)?.level})`).join(' & ')}</span></div>
   );
   const event = (e: StockEvent) => {
     const victim = <b>{name(e.victim_fighter_id)}</b>;
@@ -49,6 +50,7 @@ export default async function SetPage({ params }: Props) {
     <div className="page">
       <Link className="back" href={`/schedule?week=${s.kind === 'exhibition' ? 'practice' : s.week}`}>‹ {s.kind === 'exhibition' ? 'Practice matches' : 'Schedule'}</Link>
       <div className="card">
+        {specialName(s.headliner) && <b className="special-name">{specialName(s.headliner)}</b>}
         <div className="sec" style={{ marginTop: 0 }}><h1 style={{ fontSize: 22 }}>{setLabel(s)}</h1>
           <span className="small muted">{etDay(s.scheduled_at)} · {etTime(s.scheduled_at)} · best of {s.best_of}{s.status === 'live' && <> · <Link href="/live">Watch live</Link></>}</span></div>
         <div className="versus">
@@ -87,17 +89,17 @@ export default async function SetPage({ params }: Props) {
         <section key={g.id}>
           <Section title={`Game ${g.game_number}: ${g.stage}`}><span className="small muted">{teams.get(g.winner_team_id)?.name} won{g.duration_frames ? ` in ${clock(g.duration_frames)}` : ''}{g.song && ` · Song: ${g.song}`}</span></Section>
           <div className="table-wrap"><table>
-            <thead><tr><th>Fighter</th><th className="n">KOs</th><th className="n">Assists</th><th className="n"><Word k="sd">SDs</Word></th><th className="n"><Word k="tk">TKs</Word></th><th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
+            <thead><tr><th>Fighter</th><th className="n">KOs</th>{!alone && <th className="n">Assists</th>}<th className="n"><Word k="sd">SDs</Word></th>{!alone && <th className="n"><Word k="tk">TKs</Word></th>}<th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
             <tbody>{order.map(id => {
               const l = g.lines.find(x => x.fighter_id === id);
-              return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={byId.get(id)!} /></td><td className="n">{l.kos}</td><td className="n">{l.ko_assists}</td><td className="n">{l.sds}</td>
-                <td className="n">{l.team_kills}</td><td className="n">{l.stocks_remaining}</td><td className="n">{Math.round(l.damage_dealt)}%</td></tr>;
+              return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={byId.get(id)!} /></td><td className="n">{l.kos}</td>{!alone && <td className="n">{l.ko_assists}</td>}<td className="n">{l.sds}</td>
+                {!alone && <td className="n">{l.team_kills}</td>}<td className="n">{l.stocks_remaining}</td><td className="n">{Math.round(l.damage_dealt)}%</td></tr>;
             })}</tbody>
           </table></div>
           {g.events.length > 0 && <details><summary>Every stock ({g.events.length})</summary><ol className="feed">{g.events.map(e => <li key={e.id}><time>{clock(e.death_frame)}</time> {event(e)}</li>)}</ol></details>}
         </section>
       ))}
-      {s.games.length > 0 && <p className="small muted">SD: self-destruct. TK: team-kill.</p>}
+      {s.games.length > 0 && <p className="small muted">SD: self-destruct.{!alone && ' TK: team-kill.'}</p>}
     </div>
   );
 }

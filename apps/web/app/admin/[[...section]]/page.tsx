@@ -149,7 +149,7 @@ export default async function Admin({ params, searchParams }: Props) {
       const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number);
       return (<>
         <nav className="seg weeks" aria-label="Week">{data.weeks.map(w => <Link key={w.number} aria-current={w.number === week.number ? 'page' : undefined} href={to('schedule', `&week=${w.number}`)}>{label(w)}</Link>)}</nav>
-        <HeadlinerEditor key={seasonId + ':' + week.number} season={seasonId} week={week.number} sets={sets} />
+        <HeadlinerEditor key={seasonId + ':' + week.number} season={seasonId} week={week.number} sets={sets} holidays={data.holidays?.map(h => ({ ...h, href: to('schedule', `&week=${h.week}`) }))} />
         <AddMatch seasonId={seasonId} teams={data.teams} />
         {sets.length ? sets.map(s => (
           <details key={s.id} className="card match">

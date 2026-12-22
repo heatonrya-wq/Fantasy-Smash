@@ -14,5 +14,12 @@ test('the new season form says what is missing and what teams get', () => {
   assert.match(notes(12, 3, 40).notes.join(' '), /29 stages, so each team gets 2/);
   assert.match(notes(30, 2, 96).stops.join(' '), /29 stages.*20 items/);
   assert.match(notes(4, 2).stops[0]!, /at least 12 fighters/);
-  for (const [teams, size] of [[3, 4], [49, 2], [6, 1], [6, 7], [NaN, 2], [6.5, 2]] as const) assert.equal(notes(teams, size).stops.length, 1, `${teams} of ${size}`);
+  for (const [teams, size] of [[3, 4], [49, 2], [6, 0], [6, 7], [NaN, 2], [6.5, 2]] as const) assert.equal(notes(teams, size).stops.length, 1, `${teams} of ${size}`);
+});
+
+test('a season without teams', () => {
+  assert.deepEqual(notes(26, 1).stops, []);
+  assert.match(notes(26, 1).notes.join(' '), /20 items for 26 fighters, so nobody starts with one.*one against one/);
+  assert.match(notes(40, 1, 40).notes[0]!, /29 stages for 40 fighters, so some share/);
+  assert.match(notes(11, 1, 11).stops[0]!, /12 to 96 fighters. You have 11/);
 });

@@ -544,7 +544,7 @@ export function buildApp(opts: AppOptions) {
     return { now: clock().toISOString() };
   });
   // Editing the league
-  app.get('/admin/seasons/:id/editor', async req => { await admin(req); return edit.editorView(pool, p(req).id); });
+  app.get('/admin/seasons/:id/editor', async req => { await admin(req); return edit.editorView(pool, p(req).id, clock()); });
   app.get('/admin/seasons/:id/changes', async req => { await admin(req); return edit.changes(pool, p(req).id); });
   app.post('/admin/changes/:id/undo', async req => { const by = await admin(req); return tx(pool, c => edit.undo(c, by, p(req).id)); });
   app.patch('/admin/seasons/:id/weeks/:week/headliner', async req => {

@@ -93,7 +93,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   const summons = cfg.summons && readRules(season.game_id, teamCount, cfg.summons, {}, true);
   const catalogItems = await many(db, `select id from items where game_id = $1 and kind = 'item' and slug <> all($2) order by slug`, [season.game_id, [...(cfg.alwaysItems ?? []), ...outOfPool({ summons })]]);
   // Two each. A season with many teams gives everyone fewer, so it stays fair.
-  const itemsPerTeam = opts.size ? Math.min(2, Math.max(1, Math.floor(catalogItems.length / teamCount))) : 2;
+  const itemsPerTeam = opts.size ? Math.min(2, Math.max(size === 1 ? 0 : 1, Math.floor(catalogItems.length / teamCount))) : 2; // fighters on their own can go without
   if (catalogItems.length < teamCount * itemsPerTeam) {
     throw new HttpError(400, 'too_few_items', `need ${teamCount * itemsPerTeam} distinct items`);
   }
@@ -122,7 +122,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   const stages = shuffle(await many(db, 'select id from stages where game_id = $1', [season.game_id]));
   const items = shuffle(catalogItems);
   // Themed teams get stages that suit them afterwards (teamThemes.ts).
-  const perTeam = Math.min(size, 3, Math.floor(stages.length / teamCount));
+  const perTeam = size === 1 ? 1 : Math.min(size, 3, Math.floor(stages.length / teamCount)); // fighters on their own share stages when there are too few
   if (!perTeam) throw new HttpError(400, 'too_few_stages', `need ${teamCount} stages`);
 
   const teamIds: string[] = [];
@@ -136,7 +136,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
       await db.query(`insert into cpu_team_memberships (cpu_team_id, fighter_id, from_week, joined_via) values ($1,$2,1,'initial')`, [t.id, f.id]);
     }
     for (let k = 0; k < perTeam; k++) {
-      await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`, [t.id, stages[perTeam * i + k].id, pair[k].id]);
+      await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`, [t.id, stages[(perTeam * i + k) % stages.length].id, pair[k].id]);
     }
   }
   for (let k = 0; k < teamCount * itemsPerTeam; k++) {

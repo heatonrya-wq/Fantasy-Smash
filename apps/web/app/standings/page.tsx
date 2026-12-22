@@ -18,7 +18,7 @@ export default async function Standings() {
     <div className="page">
       <LiveScores />
       <PageHead title="Standings" />
-      <p className="lede">In the playoffs: {whoGetsIn(cutFor(season.config)).replace(/^The/, 'the')}. {started && season.phase === 'regular' && 'Seeds show where teams stand today.'}</p>
+      <p className="lede">In the playoffs: {whoGetsIn(cutFor(season.config)).replace(/^The/, 'the')}. {started && season.phase === 'regular' && `Seeds show where ${season.config.singles ? 'fighters' : 'teams'} stand today.`}</p>
       {groupBy(rows, r => r.conference).sort(([a], [b]) => a.localeCompare(b)).map(([conference, inConf]) => (
         <section key={conference} className="conf">
           <Section title={conference} />
@@ -26,7 +26,7 @@ export default async function Standings() {
             {groupBy(inConf, r => r.division).sort(([a], [b]) => a.localeCompare(b)).map(([division, teams]) => (
               <div key={division} className="table-wrap"><table>
                 <caption>{division}</caption>
-                <thead><tr><th>Team</th><th className="n">W–L</th><th className="n">Games</th><th className="n">Seed</th><th>Status</th></tr></thead>
+                <thead><tr><th>{season.config.singles ? 'Fighter' : 'Team'}</th><th className="n">W–L</th><th className="n">Games</th><th className="n">Seed</th><th>Status</th></tr></thead>
                 <tbody>{teams.map(t => (
                   <tr key={t.id}><td><TeamLink t={t} /></td><td className="n"><b>{t.wins}–{t.losses}</b></td><td className="n">{t.gamesWon}–{t.gamesLost}</td>
                     <td className="n">{started && seeds.has(t.id) ? <span className="pill gold">{seeds.get(t.id)}</span> : '–'}</td><td>{t.clinch ? CLINCHED[t.clinch] : '–'}</td></tr>
