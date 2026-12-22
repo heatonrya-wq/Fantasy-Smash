@@ -38,6 +38,6 @@ export function ItemForms({ team, board, submit }: { team: string; board: ItemBo
     </form> : <p>Two assigned items are required to propose an exchange.</p>}
     <h2>Open ballots</h2>
     {board.questions.length ? <div className="grid">{board.questions.map(q => <Ballot key={q.id} q={q} submit={submit} />)}</div>
-      : <p className="muted">No proposals this week yet.</p>}
+      : <p className="muted">No proposals yet.</p>}
   </>;
 }

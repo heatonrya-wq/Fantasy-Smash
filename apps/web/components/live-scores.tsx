@@ -25,7 +25,7 @@ export function LiveScores({ children }: { children?: ReactNode }) {
 }
 
 const live = (n: number) => `${n < 0 ? '−' : '+'}${points(Math.abs(n))}`;
-const NOT_FINAL = 'Not final. These points count once the match is over.';
+const NOT_FINAL = 'Not final';
 
 function usePlaying(week: number, fighters: string[]) {
   const stats = useContext(Playing);
@@ -42,9 +42,4 @@ export function LivePoints({ week, fighters }: { week: number; fighters: string[
 export function LiveStarters({ week, fighters }: { week: number; fighters: Array<{ id: string; name: string }> }) {
   const playing = usePlaying(week, fighters.map(f => f.id));
   return playing.length ? <p className="small muted">Playing now: {playing.map(p => `${fighters.find(f => f.id === p.id)!.name} ${live(p.matchPoints)}`).join(', ')}</p> : null;
-}
-
-/** Shown once on a page while any of these fighters is playing. */
-export function LiveNote({ week, fighters }: { week: number; fighters: string[] }) {
-  return usePlaying(week, fighters).length ? <p className="small muted">Live points are not final. They count once the match is over.</p> : null;
 }

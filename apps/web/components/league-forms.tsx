@@ -10,9 +10,7 @@ function DraftTime({ value }: { value?: string | null }) {
   const [at, setAt] = useState(value ?? '');
   useEffect(() => setAt(value ?? ''), [value]);
   return (<>
-    <LocalTime label="Draft time (your time zone, optional)" value={at} onChange={setAt}>
-      <span className="small muted">The draft starts by itself then. The commissioner can also start it at any time.</span>
-    </LocalTime>
+    <LocalTime label="Draft starts (your time zone, optional)" value={at} onChange={setAt} />
     <input type="hidden" name="draftAt" value={at} />
   </>);
 }

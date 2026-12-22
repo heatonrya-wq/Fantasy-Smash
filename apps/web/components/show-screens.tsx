@@ -99,7 +99,7 @@ function Votes({ live, now }: { live: On; now: number | null }) {
   return (
     <section className="show-votes">
       <h2>The votes are in</h2>
-      {won.length ? won.map(r => <p key={r.side + r.question}><b className={colour(r.side)}>{live[r.side].name}</b> {decided(r)}</p>) : <p>Nobody voted on this one, so nothing changes.</p>}
+      {won.length ? won.map(r => <p key={r.side + r.question}><b className={colour(r.side)}>{live[r.side].name}</b> {decided(r)}</p>) : <p>Nobody voted.</p>}
     </section>
   );
 }
