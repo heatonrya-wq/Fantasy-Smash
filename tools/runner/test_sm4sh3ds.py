@@ -259,6 +259,16 @@ class Verify(unittest.TestCase):
             menus.goto(36, 200, seconds=2)
             self.assertLess(abs(place[1] - 200), 16)
 
+    def test_a_lost_handicap_is_put_back(self):
+        kept = {1000 * k + setup.KNOCKBACK: v for k, v in enumerate((0.97, 1.0, 1.0, 1.03))}
+        adapter = Sm4sh3dsAdapter.__new__(Sm4sh3dsAdapter)
+        adapter.entries, adapter.ratios, adapter.put_back = [0, 1000, 2000, 3000], [0.97, 0.97, 1.03, 1.03], []
+        adapter.rpc = mock.Mock(f32=kept.get, write=lambda at, raw: kept.__setitem__(at, struct.unpack('<f', raw)[0]))
+        for frame in (60, 61):
+            adapter._keep_handicaps(frame, [[4], [0], [2], [1]])  # the second fighter is out
+        self.assertEqual(adapter.put_back, [[60, 2, 1.0]])
+        self.assertAlmostEqual(kept[2000 + setup.KNOCKBACK], 1.03, 5)
+
     def test_every_setting_is_checked(self):
         self.assertIn('team_attack', self.check(read={'team_attack': True})[0])
         self.assertIn('minutes', self.check(read={'minutes': 3})[0])
