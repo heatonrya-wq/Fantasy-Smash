@@ -583,6 +583,7 @@ export function buildApp(opts: AppOptions) {
 
   // The whole season
   app.get('/admin/seasons/:id/tools', async req => { const by = await admin(req); return tools.toolsView(pool, p(req).id, by.now); });
+  app.get('/admin/seasons/shapes', async req => { await admin(req); return tools.seasonShapes(pool); });
   app.post('/admin/seasons/new', async req => { const by = await admin(req); return tx(pool, c => tools.newSeason(c, by, body(req))); });
   app.patch('/admin/seasons/:id', async req => { const by = await admin(req); return tx(pool, c => tools.renameSeason(c, by, p(req).id, body(req).name)); });
   app.post('/admin/seasons/:id/open', async req => { const by = await admin(req); return tx(pool, c => tools.openToAll(c, by, p(req).id)); });

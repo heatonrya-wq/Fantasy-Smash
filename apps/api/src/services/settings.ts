@@ -2,7 +2,7 @@
 // so adding a setting here is enough for the API to check it and for the admin page to show it.
 
 import { HttpError } from '../db.js';
-import { CHEMISTRY_EFFECTS } from '../domain/cpuLeague.js';
+import { CHEMISTRY_EFFECTS, CUT, cutFor, TIEBREAKS } from '../domain/cpuLeague.js';
 
 export type Setting = { label: string; group: string; note?: string; value: unknown } & (
   | { type: 'number'; min: number; max: number; step?: number; optional?: boolean }
@@ -15,6 +15,8 @@ const ROSTER: Record<number, [number, number, number]> = {
 };
 const FIGHTERS = 26;
 
+const TIE: Record<string, string> = { h2h: 'Head to head', diff: 'Game difference', won: 'Games won' };
+
 export const SETTINGS: Record<string, Setting> = {
   // Blank means the same as the regular season.
   'playoffRules.stocks': { group: 'Playoffs', label: 'Stocks', type: 'number', min: 1, max: 99, optional: true, value: null },
@@ -23,7 +25,13 @@ export const SETTINGS: Record<string, Setting> = {
   'playoffRules.itemFrequencyDefault': { group: 'Playoffs', label: 'Items appear', type: 'choice', options: FREQUENCY, optional: true, value: null },
   'playoffRules.baseHandicap': { group: 'Playoffs', label: 'Handicap', type: 'number', min: 1, max: 9, step: 0.0625, optional: true, value: null },
   'playoffRules.homeHandicap': { group: 'Playoffs', label: 'Extra handicap at home', type: 'number', min: 0, max: 8, step: 0.0625, optional: true, value: null },
-  'wildcardsPerConference': { group: 'Playoffs', label: 'Wildcards in each conference', type: 'number', min: 0, max: 5, value: 1, note: 'Every division winner also gets in. Byes and the number of rounds follow from how many teams that makes.' },
+  'playoffs.from': { group: 'Playoffs', label: 'Who gets in', type: 'choice', options: [['divisions', 'Division winners and wildcards'], ['conferences', 'The best teams of each conference'], ['season', 'The best teams of the whole season']], value: CUT.from },
+  'playoffs.perConference': { group: 'Playoffs', label: 'Teams from each conference', type: 'number', min: 1, max: 16, value: CUT.perConference, note: 'Only when the best of each conference get in.' },
+  'playoffs.teams': { group: 'Playoffs', label: 'Teams from the whole season', type: 'number', min: 2, max: 32, value: CUT.teams, note: 'Only when the best of the season get in. 2, 4, 8 or 16 teams means no byes.' },
+  'playoffs.seeding': { group: 'Playoffs', label: 'Seeds', type: 'choice', options: [['winners', 'Division winners first, then the others'], ['record', 'By record only']], value: CUT.seeding },
+  'playoffs.bracket': { group: 'Playoffs', label: 'After each round', type: 'choice', options: [['reseed', 'The best seed left plays the worst'], ['fixed', 'Teams stay in their part of the bracket']], value: 'reseed' },
+  'standings.tiebreak': { group: 'Playoffs', label: 'When teams have the same number of wins', type: 'choice', options: TIEBREAKS.map(t => [t, t.split(',').map((k, i) => (i ? TIE[k]!.toLowerCase() : TIE[k])).join(', then ')] as [string, string]), value: TIEBREAKS[0]!, note: 'Also decides places in the standings.' },
+  'wildcardsPerConference': { group: 'Playoffs', label: 'Wildcards in each conference', type: 'number', min: 0, max: 5, value: 1, note: 'Only with division winners, who all get in. Byes and the number of rounds follow from how many teams that makes.' },
 
   'chemistry.penaltyLevels': { group: 'Chemistry', label: 'Levels a new pair loses', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.penaltyLevels },
   'chemistry.halfHandicap': { group: 'Chemistry', label: 'Handicap for half chemistry', type: 'number', min: 0, max: 8, step: 0.0625, value: CHEMISTRY_EFFECTS.halfHandicap },
@@ -45,6 +53,8 @@ export const SETTINGS: Record<string, Setting> = {
   'weeklyVote.opensHoursAfter': { group: 'Voting', label: 'Weekly votes open (hours after Monday starts)', type: 'number', min: 0, max: 160, value: 0 },
   'weeklyVote.closesHoursBefore': { group: 'Voting', label: 'Weekly votes close (hours before Sunday ends)', type: 'number', min: 0, max: 160, value: 0 },
 
+  'lineup.who': { group: 'Matches', label: 'Who plays in teams of more than two', type: 'choice', options: [['turns', 'They take turns, so everyone plays'], ['first', 'The first two play every game']], value: 'turns', note: 'A team’s order is in All teams. Fighters who never play score no fantasy points.' },
+  'lineup.playAll': { group: 'Matches', label: 'Teams that take turns play every game of a regular match', type: 'switch', value: true, note: 'Off means a match ends once a team has won enough games.' },
   'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true, note: 'Only in games that have Smash Balls.' },
 
   'show.opening': { group: 'Show', label: 'Opening before the first match (seconds)', type: 'number', min: 60, max: 3600, value: 600 },
@@ -70,6 +80,10 @@ const read = (config: any, key: string) => key.split('.').reduce((o, k) => o?.[k
 /** One setting, with its default for seasons saved before it existed. */
 export const setting = (config: any, key: string): any => read(config, key) ?? SETTINGS[key]!.value;
 export const allSettings = (config: any) => Object.fromEntries(Object.keys(SETTINGS).map(k => [k, setting(config, k)]));
+
+export { cutFor };
+/** Settings that change the table or the bracket. */
+export const TABLE_SETTINGS = ['playoffs.from', 'playoffs.perConference', 'playoffs.teams', 'playoffs.seeding', 'playoffs.bracket', 'standings.tiebreak', 'wildcardsPerConference'];
 
 /** Puts flat settings into a copy of a season's config. */
 export function withSettings(config: any, flat: Record<string, unknown>) {

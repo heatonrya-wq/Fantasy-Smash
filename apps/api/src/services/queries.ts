@@ -9,7 +9,12 @@ import { currentWeek } from './season.js';
 export async function seasonSummary(db: Db, seasonId: string, now: Date) {
   const s = await one(db, 'select id, game_id, number, name, phase, regular_weeks, playoff_rounds, starts_on, paused_at is not null paused, test_now, config from seasons where id = $1', [seasonId]);
   const w = await currentWeek(db, seasonId, now);
-  return { ...s, currentWeek: w.week_number };
+  // How the season is made up, for the guide. Stages and items are what each team started with.
+  const shape = await one(db, `select count(*)::int teams, coalesce(max(n), 0)::int size, coalesce(round(avg(stages)), 0)::int stages, coalesce(round(avg(items)), 0)::int items from (select
+      (select count(*) from cpu_team_memberships m where m.cpu_team_id = t.id and m.to_week is null) n, (select count(*) from home_stage_pool_entries p where p.cpu_team_id = t.id and p.from_week = 1) stages,
+      (select count(*) from item_ownerships o where o.cpu_team_id = t.id and o.from_week = 1) items from cpu_teams t where t.season_id = $1) x`, [seasonId]);
+  const divisions = await many(db, `select d.conference_id c, (select count(*)::int from cpu_teams t where t.division_id = d.id) n from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]);
+  return { ...s, currentWeek: w.week_number, shape: shape.teams ? { ...shape, conferences: [...new Set(divisions.map(d => d.c))].map(c => divisions.filter(d => d.c === c).map(d => d.n)) } : null };
 }
 
 export async function cpuStandings(db: Db, seasonId: string, now: Date) {

@@ -30,6 +30,7 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
     case 'team.edit': return `${name(c.entityId)}: ${diff()}`;
     case 'team.stages': return `${name(c.entityId)} home stages: ${list(c.before.stageIds, c.after.stageIds)}`;
     case 'team.items': return `${name(c.entityId)} items: ${list(c.before.itemIds, c.after.itemIds)}`;
+    case 'team.order': return `${name(c.entityId)}: order is now ${c.after.fighterIds.map(name).join(', ')}`;
     case 'season.rules': return `Game rules: ${diff()}`;
     case 'set.edit': return `${match}: ${diff()}`;
     case 'set.add': return `${match}: added`;

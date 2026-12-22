@@ -2,17 +2,17 @@
 
 import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { bracketShape, chemistry, earlyClinches, roundPairs, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
+import { bracketShape, chemistry, earlyClinches, fixedPairs, roundPairs, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../domain/scoring.js';
 import { setOdds } from '../domain/odds.js';
 import { slotPlace } from '../domain/schedule.js';
 import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
-import { matchLength, matchRules, setting } from './settings.js';
+import { cutFor, matchLength, matchRules, setting } from './settings.js';
 
 export async function teamFighters(db: Db, teamId: string, week: number) {
   return many(db, `select m.fighter_id, m.from_week, m.joined_via, m.chemistry_offset, f.level from cpu_team_memberships m join fighters f on f.id = m.fighter_id
-    where m.cpu_team_id = $1 and m.from_week <= $2 and (m.to_week is null or m.to_week >= $2) order by m.from_week, m.fighter_id`, [teamId, week]);
+    where m.cpu_team_id = $1 and m.from_week <= $2 and (m.to_week is null or m.to_week >= $2) order by m.position nulls last, m.from_week, m.fighter_id`, [teamId, week]);
 }
 
 export async function teamChemistry(db: Db, teamId: string, week: number, cfg: SeasonConfig) {
@@ -88,9 +88,10 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
     [Object.keys(mods)])).map(f => [f.id, { slug: f.slug, internalId: f.internal_id }]));
   const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters,
-    item_owners, home_handicap, rules, characters) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *`,
+    item_owners, home_handicap, rules, characters, lineup) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *`,
     [setId, now, { games }, JSON.stringify(items), frequency, mods, randomInt(0, 600),
-      JSON.stringify(home.map(f => f.fighterId)), JSON.stringify(away.map(f => f.fighterId)), itemOwners, rules.homeHandicap, { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack }, characters]);
+      JSON.stringify(home.map(f => f.fighterId)), JSON.stringify(away.map(f => f.fighterId)), itemOwners, rules.homeHandicap, { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack }, characters,
+      { who: setting(cfg, 'lineup.who'), playAll: setting(cfg, 'lineup.playAll') }]);
   await db.query(`update sets set status = 'locked' where id = $1`, [setId]);
   await db.query(`update vote_windows set status = 'applied' where set_id = $1 and status = 'closed'`, [setId]);
   return row;
@@ -111,25 +112,34 @@ export function mapParsed(parsed: ParsedGame, ports: Record<number, string>) {
   return { lines, events };
 }
 
-/** A trio club plays its pairs in turn: AB, BC, CA, then again (design spec section 2, Smash Remix in season-options). */
-const TRIO_PAIRS = [[0, 1], [1, 2], [2, 0]];
+/** The most fighters a team can have. Six all play within a best of three. */
+export const TEAM_SIZES: [number, number] = [2, 6];
+export type Lineup = { who: 'turns' | 'first'; playAll: boolean } | null | undefined;
 
-/** Who plays a game for one side. A pair plays every game; a trio sends the pair whose turn it is. */
-export function gameLineup(fighters: string[], gameNumber: number): string[] {
-  if (fighters.length !== 3) return fighters;
-  return TRIO_PAIRS[(gameNumber - 1) % 3].map(i => fighters[i]);
+/** The pairs of a bigger team in turn. Three: AB, BC, CA. Every size sends everyone once before anyone waits twice, then new pairs. */
+const TURNS: Record<number, string[]> = {
+  3: ['AB', 'BC', 'CA'], 4: ['AB', 'CD', 'AC', 'BD', 'AD', 'BC'], 5: ['AB', 'CD', 'EA', 'BC', 'DE'],
+  6: ['AB', 'CD', 'EF', 'AC', 'BE', 'DF', 'AD', 'BF', 'CE', 'AE', 'BD', 'CF', 'AF', 'BC', 'DE'],
+};
+
+/** Who plays a game for one side. A pair plays every game; a bigger team sends the pair whose turn it is, or always its first two. */
+export function gameLineup(fighters: string[], gameNumber: number, lineup?: Lineup): string[] {
+  const turns = TURNS[fighters.length];
+  if (!turns) return fighters;
+  if (lineup?.who === 'first') return fighters.slice(0, 2);
+  return [...turns[(gameNumber - 1) % turns.length]!].map(c => fighters[c.charCodeAt(0) - 65]!);
 }
 
-/** Trio clubs play every regular-season game, so each fighter plays twice per set; playoffs stop when a side has won. */
-export function playsAllGames(kind: string, homeFighters: string[], awayFighters: string[]) {
-  return kind === 'regular' && (homeFighters.length === 3 || awayFighters.length === 3);
+/** Teams that take turns play every regular-season game, so everyone gets their turn; playoffs stop when a side has won. */
+export function playsAllGames(kind: string, homeFighters: string[], awayFighters: string[], lineup?: Lineup) {
+  return kind === 'regular' && (homeFighters.length > 2 || awayFighters.length > 2) && lineup?.who !== 'first' && lineup?.playAll !== false;
 }
 
 /** Ports for one game: the home lineup on 1 and 2, the away lineup after it. */
 export async function portAssignment(db: Db, setId: string, gameNumber: number) {
-  const ls = await one(db, 'select home_fighters, away_fighters from set_locked_settings where set_id = $1', [setId]);
+  const ls = await one(db, 'select home_fighters, away_fighters, lineup from set_locked_settings where set_id = $1', [setId]);
   const ports: Record<number, string> = {};
-  [...gameLineup(ls.home_fighters, gameNumber), ...gameLineup(ls.away_fighters, gameNumber)].forEach((f: string, i: number) => { ports[i + 1] = f; });
+  [...gameLineup(ls.home_fighters, gameNumber, ls.lineup), ...gameLineup(ls.away_fighters, gameNumber, ls.lineup)].forEach((f: string, i: number) => { ports[i + 1] = f; });
   return ports;
 }
 
@@ -141,7 +151,7 @@ export async function ingestGame(db: Db, setId: string, input: {
   const s = await setWithWeek(db, setId);
   if (!['locked', 'live'].includes(s.status)) throw new HttpError(409, 'set_not_running', `set is ${s.status}`);
   const ls = await one(db, 'select * from set_locked_settings where set_id = $1', [setId]);
-  const homeF: string[] = gameLineup(ls.home_fighters, input.gameNumber), awayF: string[] = gameLineup(ls.away_fighters, input.gameNumber);
+  const homeF: string[] = gameLineup(ls.home_fighters, input.gameNumber, ls.lineup), awayF: string[] = gameLineup(ls.away_fighters, input.gameNumber, ls.lineup);
   const expected = new Set([...homeF, ...awayF]);
   if (input.lines.length !== expected.size || !input.lines.every(l => expected.has(l.fighterId))) throw new HttpError(400, 'wrong_fighters');
   const homeWon = input.lines.filter(l => homeF.includes(l.fighterId)).some(l => l.game_win);
@@ -175,7 +185,7 @@ export async function ingestGame(db: Db, setId: string, input: {
   }
   const homeGames = s.home_games_won + (homeWon ? 1 : 0), awayGames = s.away_games_won + (homeWon ? 0 : 1);
   const need = Math.ceil(s.best_of / 2);
-  const done = playsAllGames(s.kind, ls.home_fighters, ls.away_fighters) ? homeGames + awayGames >= s.best_of : homeGames >= need || awayGames >= need;
+  const done = playsAllGames(s.kind, ls.home_fighters, ls.away_fighters, ls.lineup) ? homeGames + awayGames >= s.best_of : homeGames >= need || awayGames >= need;
   await db.query(`update sets set home_games_won = $2, away_games_won = $3, status = $4, winner_team_id = $5, completed_at = $6 where id = $1`,
     [setId, homeGames, awayGames, done ? 'complete' : 'live', done ? (homeGames > awayGames ? s.home_team_id : s.away_team_id) : null, done ? now : null]);
   if (done && s.kind !== 'exhibition') await scoreSet(db, setId); // practice matches never count
@@ -222,7 +232,8 @@ export async function seasonResults(db: Db, seasonId: string, throughWeek: numbe
 
 export async function computeStandings(db: Db, seasonId: string, throughWeek: number) {
   const { teams, results } = await seasonResults(db, seasonId, throughWeek);
-  return rankStandings(teams, results);
+  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
+  return rankStandings(teams, results, setting(config, 'standings.tiebreak'));
 }
 
 /** Playoff seeds and what each team has clinched. Seeds are set once no regular sets are left. */
@@ -230,11 +241,11 @@ export async function clinches(db: Db, seasonId: string, rows: Row[], throughWee
   const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
   const left = await many(db, `select t.id, count(*)::int n from sets s join season_weeks w on w.id = s.week_id join cpu_teams t on t.id in (s.home_team_id, s.away_team_id)
     where s.season_id = $1 and s.kind = 'regular' and s.status <> 'void' and not (s.status = 'complete' and w.week_number <= $2) group by t.id`, [seasonId, throughWeek]);
-  const seeds = playoffSeeds(rows, config.wildcardsPerConference), order = overallSeedOrder(rows, seeds), { byes } = bracketShape(order.length);
-  if (left.length) return { order: [] as string[], clinch: earlyClinches(rows, new Map(left.map(r => [r.id, r.n])), config.wildcardsPerConference, byes) };
+  const cut = cutFor(config), seeds = playoffSeeds(rows, cut), order = overallSeedOrder(rows, seeds, cut), { byes } = bracketShape(order.length);
+  if (left.length) return { order: [] as string[], clinch: earlyClinches(rows, new Map(left.map(r => [r.id, r.n])), cut, byes) };
   const clinch = new Map<string, Clinch>(rows.map(r => {
     const seed = order.indexOf(r.id) + 1;
-    return [r.id, !seed ? 'eliminated' : seed <= byes ? 'bye' : seeds.find(x => x.teamId === r.id)!.via];
+    return [r.id, !seed ? 'eliminated' : seed <= byes ? 'bye' : cut.from !== 'divisions' && r.divisionRank !== 1 ? 'playoff' : seeds.find(x => x.teamId === r.id)!.via];
   }));
   return { order, clinch };
 }
@@ -254,12 +265,19 @@ export async function snapshotStandings(db: Db, seasonId: string, week: number) 
 /** Who meets whom in a round, from the seeds and the results so far. */
 export async function roundTeams(db: Db, seasonId: string, round: number): Promise<Array<[string, string]>> {
   const seeds = await many(db, 'select cpu_team_id, seed from playoff_bracket_slots where season_id = $1 and round = 0 order by seed', [seasonId]);
-  const seedOf = new Map<string, number>(seeds.map(x => [x.cpu_team_id, x.seed])), { byes } = bracketShape(seeds.length);
-  if (round === 1) return roundPairs(seeds.slice(byes).map(x => x.cpu_team_id));
+  const seedOf = new Map<string, number>(seeds.map(x => [x.cpu_team_id, x.seed])), { byes, rounds } = bracketShape(seeds.length);
+  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]), fixed = setting(config, 'playoffs.bracket') === 'fixed';
+  const teamOf = new Map<number, string>(seeds.map(x => [x.seed, x.cpu_team_id]));
+  /** The bracket's own pairs. If an admin moved teams to other matches they can't be made, so the best seed left meets the worst. */
+  const pairUp = (alive: string[], waiting = 0) => {
+    const own = fixed ? fixedPairs(alive.map(t => seedOf.get(t)!), 2 ** rounds, round) : [];
+    return own.length * 2 === alive.length - waiting ? own.map(([a, b]) => [teamOf.get(a)!, teamOf.get(b)!] as [string, string]) : roundPairs(alive.slice(waiting));
+  };
+  if (round === 1) return pairUp(seeds.map(x => x.cpu_team_id), byes);
   const prev = await many(db, `select s.winner_team_id from playoff_bracket_slots b join sets s on s.id = b.set_id where b.season_id = $1 and b.round = $2`, [seasonId, round - 1]);
   if (prev.some(p => !p.winner_team_id)) throw new HttpError(409, 'round_not_finished');
   const rested = round === 2 ? seeds.slice(0, byes).map(x => x.cpu_team_id) : [];
-  return roundPairs([...rested, ...prev.map(p => p.winner_team_id)].sort((a, b) => seedOf.get(a)! - seedOf.get(b)!));
+  return pairUp([...rested, ...prev.map(p => p.winner_team_id)].sort((a, b) => seedOf.get(a)! - seedOf.get(b)!));
 }
 
 /**

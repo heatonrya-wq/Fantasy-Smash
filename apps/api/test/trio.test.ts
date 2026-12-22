@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gameLineup, playsAllGames } from '../src/services/matches.js';
+import { gameLineup, playsAllGames, TEAM_SIZES } from '../src/services/matches.js';
 
 test('a trio sends its pairs in turn: AB, BC, CA, then again', () => {
   const trio = ['a', 'b', 'c'];
@@ -76,4 +76,17 @@ test('the Smash 4 catalog matches the runner: 39 fighters, 40 stages and the gam
   assert.ok(!SMASH4_ITEMS.some(i => [2, 3, 4, 6].includes(i[0]))); // no containers
   assert.deepEqual(SMASH4_ALWAYS_ON_ITEMS, ['smash-ball']);
   assert.equal(SMASH4_ITEMS.find(i => i[1] === 'smash-ball')?.[0], 102);
+});
+
+test('teams of any size send everyone within a best of three, and take equal turns', () => {
+  for (let size = 3; size <= TEAM_SIZES[1]; size++) {
+    const team = 'abcdef'.slice(0, size).split(''), pairs = (games: number) => Array.from({ length: games }, (_, i) => gameLineup(team, i + 1));
+    assert.ok(pairs(200).every(p => p.length === 2 && p[0] !== p[1] && p.every(f => team.includes(f))));
+    assert.equal(new Set(pairs(3).flat()).size, size, `${size} fighters`);
+    const turns = team.map(f => pairs(size * 30).flat().filter(x => x === f).length);
+    assert.equal(new Set(turns).size, 1, `${size}: ${turns}`);
+  }
+  assert.deepEqual(gameLineup(['a', 'b', 'c', 'd'], 2, { who: 'first', playAll: true }), ['a', 'b']);
+  assert.equal(playsAllGames('regular', ['a', 'b', 'c'], ['d', 'e', 'f'], { who: 'first', playAll: true }), false);
+  assert.equal(playsAllGames('regular', ['a', 'b', 'c'], ['d', 'e', 'f'], { who: 'turns', playAll: false }), false);
 });

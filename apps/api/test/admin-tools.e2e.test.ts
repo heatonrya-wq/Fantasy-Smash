@@ -247,10 +247,10 @@ test('all teams at once, divisions, the calendar, presets and new seasons', { ti
     await refuse('POST', '/seasons/new', { name: 'X', gameId: 'fake', startsOn: '2027-09-01' }, 'bad_game');
     assert.deepEqual(await look(), saved);
 
-    // Once a match has locked, the calendar is fixed.
+    // Once a match has locked, the start is fixed. The weeks ahead can still change (season-structure.e2e.test.ts).
     const [m] = await many(db.pool, 'select id from sets where season_id = $1 order by scheduled_at', [season.id]);
     await L.lockAt(m.id);
-    await refuse('PATCH', `${S}/calendar`, { regularWeeks: 9 }, 'season_has_started');
+    await refuse('PATCH', `${S}/calendar`, { startsOn: '2027-01-06' }, 'season_has_started');
   } finally { await L.close(); }
 });
 
