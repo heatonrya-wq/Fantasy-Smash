@@ -87,6 +87,16 @@ def owners_read(teams, owners):
     return {'teams': list(teams[:4]), 'items': {str(kind + 1): team & 1 for kind, team in enumerate(owners) if team != ANYONE and kind + 1 in catalog.ITEMS}}
 
 
+def wrong_owners(read, settings):
+    """What the game's own copy of the owners has that wasn't asked for, in words. Empty when they match."""
+    asked = owners_read(teams_table(settings), owners_table(settings))
+    items = sorted(set(asked['items'].items()) ^ set(read['items'].items()), key=lambda pair: (int(pair[0]), pair[1]))
+    wrong = [f"team-only items: the game has other owners than asked for items {', '.join(dict.fromkeys(i for i, _ in items))}"] if items else []
+    if read['teams'] != asked['teams']:
+        wrong.append(f"team-only items: asked teams {asked['teams']}, got {read['teams']}")
+    return wrong
+
+
 def _check(label, item, fighter, passed):
     """Go to `passed` unless the item (its object ID in r11 or r12) belongs to the team the fighter is not on. Leaves the
     item's kind in r7 and its owners entry in r9. Uses r6 to r10."""

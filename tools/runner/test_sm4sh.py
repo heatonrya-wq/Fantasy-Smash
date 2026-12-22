@@ -178,6 +178,18 @@ class Codes(unittest.TestCase):
         self.assertEqual(sum(1 for kind in range(sm4sh_codes.KINDS) if table[kind] != sm4sh_codes.ANYONE and sm4sh_codes.item_of(kind) not in (48, 95)), 0)
         self.assertEqual(set(sm4sh_codes.owners_table({'fighters': self.SETTINGS['fighters']})), {sm4sh_codes.ANYONE})
 
+    def test_another_match_s_owners(self):
+        """A battle with another match's owners in the game must not start."""
+        def read(settings):
+            return sm4sh_codes.owners_read(sm4sh_codes.teams_table(settings), sm4sh_codes.owners_table(settings))
+        self.assertEqual(sm4sh_codes.wrong_owners(read(self.SETTINGS), self.SETTINGS), [])
+        other = dict(self.SETTINGS, item_owners={'48': 1, '95': 1, '63': 0})
+        self.assertEqual(sm4sh_codes.wrong_owners(read(other), self.SETTINGS),
+                         ['team-only items: the game has other owners than asked for items 48, 63'])
+        self.assertEqual(len(sm4sh_codes.wrong_owners(read(dict(self.SETTINGS, item_owners={})), self.SETTINGS)), 1)
+        swapped = dict(self.SETTINGS, fighters=[{'team': 1}, {'team': 1}, {'team': 0}, {'team': 0}])
+        self.assertEqual(len(sm4sh_codes.wrong_owners(read(swapped), self.SETTINGS)), 1)
+
     def test_items_and_fighters_own(self):
         self.assertTrue(sm4sh_codes.is_item(62))  # Bob-omb
         self.assertTrue(sm4sh_codes.is_item(226))  # a Pokemon
