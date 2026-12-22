@@ -1,7 +1,8 @@
 """Super Smash Bros. for Nintendo 3DS (USA, Rev 11) in Azahar 2127.1.1. Python reads and writes the game's memory and
-presses its buttons and touch screen through Azahar's scripting port (azahar.py); nothing is patched into the game.
+presses its buttons and touch screen through Azahar's scripting port (azahar.py); the game file is never changed.
 
-No decompilation or symbol map exists for Smash 4, so the layouts here were found live (docs/multi-game-plan.md, G.4).
+No decompilation exists for Smash 4, so the layouts here were found live, with the function names the game's own static.crs
+gives (docs/multi-game-plan.md, G.4). Small routines go into the running game's memory for each match (sm4sh3ds_codes.py).
 Match setup is in sm4sh3ds_setup.py. During the battle, each fighter has a stats object on the heap
 (sm4sh3ds_setup.fighter_objects): +0x08 its player, +0x14 its fighter kind, +0xD0 its damage, +0xDC its falls, +0xE0 its
 stocks left, +0xE4 the stocks it took from each player and +0x848 the damage it took from each player (its own column
@@ -36,10 +37,10 @@ SAMPLE_SECONDS = 1 / 30
 TEAM, FIGHTERS = 0x1C, 0xD68  # in an entry: its team; how many fighters it has, then their addresses from 8 bytes on
 ITEM_OBJECT = 4  # the top four bits of an item's battle object ID
 HIT_FRAMES = 30  # a launch this recent belongs to the damage just counted
-TIME_UP_SECONDS = 3  # the clock stands at 0 before the game goes to its results or sudden death
 ZONES = {0: ('top', None), 1: ('bottom', None), 2: ('side', 'left'), 3: ('side', 'right')}
 POSTURE, DEPTH = 0x73A8, 0x1C  # in a fighter: -> where it is, and how far into or out of the picture
-FAR = 20  # a fighter that far from the stage's depth is flying off as a star, or at the camera
+FAR = 20  # a fighter that far behind the stage is flying off as a star
+LINGERS = 60  # frames: a plain KO counts at once, a star or screen KO after about 130 or 143
 KIND, DAMAGE, FALLS, STOCKS, TAKEN, RECEIVED = 0x14, 0xD0, 0xDC, 0xE0, 0xE4, 0x848
 
 
@@ -239,12 +240,12 @@ class Sm4sh3dsAdapter(GameAdapter):
                 for at, who, by, up in fresh['launch']:
                     if who in ids:
                         launched[ids[who]] = (at, by >> 28 == ITEM_OBJECT, struct.unpack('<f', struct.pack('<I', up))[0] < 0)
-                for _, who, side, _ in fresh['gone']:
+                for at, who, side, _ in fresh['gone']:
                     if who in ids:
-                        gone[ids[who]], depth[ids[who]] = side, 0
-                for player, side in enumerate(gone):
-                    if side == 0:  # over the top: a star or screen KO flies on for two seconds before it counts
-                        depth[player] = max(depth[player], self.depth(player), key=abs)
+                        gone[ids[who]], depth[ids[who]] = (side, at), 0
+                for player, out in enumerate(gone):
+                    if out and out[0] == 0:  # over the top: a star or screen KO goes on for two seconds before it counts
+                        depth[player] = min(depth[player], self.depth(player))
                 if rows != before:
                     last, quiet = frame, time.monotonic()
                     self._tell(self.trace.sample(frame, self._details(to_sample(rows, before), now, launched, gone, depth)))
@@ -277,9 +278,9 @@ class Sm4sh3dsAdapter(GameAdapter):
             if fighter['hitBy'] is not None and hit and (now - hit[0]) % 2 ** 32 <= HIT_FRAMES:
                 fighter.update(item=hit[1], down=hit[2])
             if 'koBy' in fighter and gone[player] is not None:
-                fighter['zone'], fighter['edge'] = ZONES.get(gone[player], (None, None))
-                if gone[player] == 0 and abs(depth[player]) > FAR:
-                    fighter['zone'] = 'star' if depth[player] < 0 else 'screen'
+                fighter['zone'], fighter['edge'] = ZONES.get(gone[player][0], (None, None))
+                if gone[player][0] == 0 and (now - gone[player][1]) % 2 ** 32 > LINGERS:
+                    fighter['zone'] = 'star' if depth[player] < -FAR else 'screen'
                 gone[player] = None
         return sample
 
