@@ -250,6 +250,8 @@ class Stream:
         self.lock, self.closed = threading.RLock(), threading.Event()
         self.started = self.worked = 0  # when OBS was started, and when it last did what was asked
         self.on_air = 0  # since when YouTube has been getting the video without a break, 0 while it isn't
+        if clips:  # a match that goes on after a restart has clips already: the new ones are numbered after them
+            self.want['clip'] = max(self.collect_clips(), default=0)
 
     def start(self):
         if self.state != 'off':
@@ -308,9 +310,18 @@ class Stream:
                         pass  # OBS is still closing it
             return {int(file.stem): file for file in clip_folder().glob('*.mp4')}
 
+    def keep_clip_list(self, match, clips):
+        """What is known about each clip, so it isn't lost if this program stops during the match."""
+        jobs.write_json(FOLDER / 'clips.json', {'match': match, 'clips': clips})
+
+    def clip_list(self, match):
+        kept = jobs.read_json(FOLDER / 'clips.json') or {}
+        return kept['clips'] if kept.get('match') == match else []
+
     def clear_clips(self):
         """Delete every clip."""
         self.collect_clips()
+        (FOLDER / 'clips.json').unlink(missing_ok=True)
         for file in [*clip_folder().glob('*.mp4'), *RECORDINGS.glob(f'{CLIP}*.mp4')]:
             try:
                 file.unlink()
