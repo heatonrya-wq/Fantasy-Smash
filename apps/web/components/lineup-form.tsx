@@ -4,7 +4,7 @@ import type { saveLineup, Result } from '../app/leagues/actions';
 import { pts } from '../lib/format';
 import { LivePoints } from './live-scores';
 import type { WeekSet } from '../lib/types';
-import { Tip, WeekPointsCard, Why, Word } from './tip';
+import { ColHead, Tip, WeekPointsCard, Why, Word } from './tip';
 import { FighterLink } from './ui';
 
 export interface LineupRow { id: string; name: string; slug: string; level: number; starter: boolean; locked: boolean; week: number | null; season: number; sets?: WeekSet[] }
@@ -24,7 +24,7 @@ export function LineupForm({ saveAction, teamId, week, starters, rows }: { saveA
   });
   return (<>
     <div className="table-wrap lineup-table"><table>
-      <thead><tr><th>Start</th><th>Fighter</th><th className="n">Week {week}</th><th className="n">Season</th></tr></thead>
+      <thead><tr><th><ColHead tip="Tick to start this fighter this week.">Start</ColHead></th><th>Fighter</th><th className="n"><ColHead tip="Fantasy points this week.">Week {week}</ColHead></th><th className="n"><ColHead tip="Fantasy points this season.">Season</ColHead></th></tr></thead>
       <tbody>{rows.map(r => (
         <tr key={r.id}>
           <td><label><input type="checkbox" checked={starts(r)} disabled={r.locked || busy} aria-label={`Start ${r.name}`} onChange={e => { setMoved({ ...moved, [r.id]: e.target.checked }); setState({}); }} /></label>{r.locked && <> <Word k="locked"><span className="pill">Locked</span></Word></>}</td>

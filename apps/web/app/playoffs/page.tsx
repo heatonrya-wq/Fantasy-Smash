@@ -1,4 +1,5 @@
 import { PageHead, Section, SetCard, TeamLink, teamMap } from '../../components/ui';
+import { ColHead } from '../../components/tip';
 import { getBracket, getSchedule, getStandings, requireSeason } from '../../lib/api';
 import { roundLabel } from '../../lib/format';
 import { firstRound, projectedSeeds } from '../../lib/seeds';
@@ -34,7 +35,7 @@ export default async function Playoffs() {
       <Section title={official.length ? 'Seeds' : 'If the season ended today'} />
       {seeds.length ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>Seed</th><th>{season.config.singles ? 'Fighter' : 'Team'}</th><th className="n">W–L</th><th>First round</th></tr></thead>
+          <thead><tr><th><ColHead tip="Playoff seed: 1 is the best record.">Seed</ColHead></th><th>{season.config.singles ? 'Fighter' : 'Team'}</th><th className="n"><ColHead tip="Matches won and lost in the regular season.">W–L</ColHead></th><th>First round</th></tr></thead>
           <tbody>{seeds.map(([id, seed]) => {
             const t = teams.get(id)!;
             return <tr key={id}><td><b>{seed}</b></td><td><TeamLink t={t} /></td><td className="n">{t.wins}–{t.losses}</td><td>{plays.opponent(seed) ? `Plays seed ${plays.opponent(seed)}` : 'Bye'}</td></tr>;

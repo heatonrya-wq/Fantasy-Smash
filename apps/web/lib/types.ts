@@ -34,7 +34,12 @@ export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack
 
 export interface BracketSlot { round: number; slot: number; cpu_team_id: string | null; seed: number | null; set_id: string | null; team_name: string | null }
 
-export interface FighterRow { id: string; level: number; name: string; slug: string; game?: string; picture_url: string | null; cpu_team_id: string | null; season_points: number; projection: number | null }
+/** Totals over the games a fighter played in matches that scored them. Older APIs send none of these, and a fighter who hasn't played has null. */
+export interface StatTotals {
+  games?: number; sets?: number; games_won?: number; kos?: number | null; ko_assists?: number | null; sds?: number | null; team_kills?: number | null;
+  stocks_lost?: number | null; stocks_left?: number | null; damage_dealt?: number | null; damage_taken?: number | null; spike_kos?: number | null; item_kos?: number | null; last_standing?: number;
+}
+export interface FighterRow extends StatTotals { id: string; level: number; name: string; slug: string; game?: string; picture_url: string | null; cpu_team_id: string | null; season_points: number; projection?: number | null; conference?: string | null; division?: string | null; sets_won?: number | null }
 
 export interface Chemistry { state: 'penalty' | 'neutral' | 'half' | 'full'; effectiveLevel: number; handicapMod: number }
 
@@ -47,13 +52,20 @@ export interface Team {
   schedule: ScheduledSet[]; logo_url: string | null;
 }
 
+/** One game of a fighter's match. Fields after win come from newer APIs. */
+export interface LogGame {
+  game: number; kos: number; sds: number; team_kills: number; stocks_lost: number; damage: number; win: boolean;
+  ko_assists?: number; stocks_left?: number; damage_taken?: number; spike_kos?: number; item_kos?: number; last_standing?: boolean; stage?: string; points?: number | null;
+}
 export interface LogEntry {
   set_id: string; week: number; points: number; avg_game_points: number; set_win_bonus: number;
-  games: Array<{ game: number; kos: number; sds: number; team_kills: number; stocks_lost: number; damage: number; win: boolean }> | null;
+  games: LogGame[] | null;
 }
+export interface Foe { id: string; name: string; times: number }
 export interface Fighter {
   id: string; season_id: string; level: number; name: string; character: string; picture_url: string | null; slug: string; game?: string; cpu_team_id: string | null; seasonPoints: number; projection: number | null;
   log: LogEntry[]; career: { games: number; kos: number; sds: number; team_kills: number };
+  totals?: StatTotals; koMost?: Foe | null; koBy?: Foe | null;
 }
 
 export interface Me {

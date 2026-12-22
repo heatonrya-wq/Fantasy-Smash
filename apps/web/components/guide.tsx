@@ -1,7 +1,7 @@
 // The How to Play guide. Match rules come from the season's settings; scoring and league sizes from the API's own rules,
 // so those can't drift. Everything else is written by hand: update it when a rule changes.
 import Link from 'next/link';
-import { fightersAtOnce } from '../../api/src/domain/teamSize';
+import { seasonAtOnce } from '../../api/src/domain/teamSize';
 import type { ReactNode } from 'react';
 import { leagueDefaults } from '../../api/src/domain/leagueRules';
 import { bracketShape, cutFor, overallSeedOrder, playoffSeeds, TIEBREAKS, type Row } from '../../api/src/domain/cpuLeague';
@@ -40,7 +40,7 @@ const GAMES: Record<string, Game> = {
   'smash4-3ds': { name: 'Smash 4 for 3DS', ...TRIOS, stages: 2, smashBalls: true },
   ultimate: { name: 'Ultimate', teams: 32, size: 3, stages: 3, nights: [['Every night', 4], ['Four nights a week', 5]], smashBalls: true },
 };
-interface Own { matchDays?: number[]; matchesPerWeek?: number; lineup?: { who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
+interface Own { matchDays?: number[]; matchesPerWeek?: number; lineup?: { together?: boolean; who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
 export type GuideRules = typeof RULES & Own & { season: Season | null; game: Game; gameId: string; weeks: number; perWeek: number; days: number[]; items: number; conferences: number[][] };
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const USUAL: Record<string, number[][]> = { ultimate: [[4, 4, 4, 4], [4, 4, 4, 4]], ssb64: [[3], [3]] };
@@ -119,7 +119,7 @@ function finals(r: GuideRules) {
 /** A season without teams: every fighter competes alone, one against one. */
 const alone = (r: GuideRules) => r.game.size === 1;
 /** How many of a team are in a game together. */
-const atOnce = (r: GuideRules) => Math.min(r.game.size, fightersAtOnce(r.gameId));
+const atOnce = (r: GuideRules) => Math.min(r.game.size, seasonAtOnce(r, r.gameId));
 const against = (r: GuideRules) => `${inWords(atOnce(r))} against ${inWords(atOnce(r))}`;
 const side = (r: GuideRules) => (alone(r) ? 'fighter' : 'team');
 /** Points that need a teammate. */

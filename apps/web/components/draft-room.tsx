@@ -1,4 +1,5 @@
 'use client';
+import { ColHead } from './tip';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { pickFighter, saveQueue, type Result } from '../app/leagues/actions';
 import { FighterLink } from './ui';
@@ -47,7 +48,7 @@ export function DraftRoom({ leagueId, teamId, myTurn, fighters, queue }: { leagu
       )}
       <input className="search" type="search" placeholder="Find a fighter or team" aria-label="Find a fighter or team" value={query} onChange={e => setQuery(e.target.value)} />
       <div className="table-wrap pool"><table>
-        <thead><tr><th>Fighter</th><th className="wide">CPU team</th><th className="n">Level</th><th aria-label="Actions" /></tr></thead>
+        <thead><tr><th>Fighter</th><th className="wide">CPU team</th><th className="n"><ColHead tip="CPU level: how strong the computer plays this fighter.">Level</ColHead></th><th aria-label="Actions" /></tr></thead>
         <tbody>{shown.map(f => (
           <tr key={f.id}><td><FighterLink f={f} level={false} /></td><td className="wide">{f.team ?? 'No team'}</td><td className="n">{f.level}</td>
             <td className="n"><span className="acts">

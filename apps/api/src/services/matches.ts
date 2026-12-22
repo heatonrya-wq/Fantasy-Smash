@@ -1,6 +1,6 @@
 // CPU league runtime: rosters per week, chemistry, settings lock, game ingest, set completion, standings, playoffs.
 
-import { fightersAtOnce } from '../domain/teamSize.js';
+import { seasonAtOnce } from '../domain/teamSize.js';
 import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { bracketShape, chemistry, earlyClinches, fixedPairs, roundPairs, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
@@ -54,7 +54,7 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const week = s.week_number ?? 1;
   const home = await teamChemistry(db, s.home_team_id, week, cfg);
   const away = await teamChemistry(db, s.away_team_id, week, cfg);
-  const lineup = { who: setting(cfg, 'lineup.who'), playAll: setting(cfg, 'lineup.playAll'), atOnce: fightersAtOnce(s.game_id) };
+  const lineup = { who: setting(cfg, 'lineup.who'), playAll: setting(cfg, 'lineup.playAll'), atOnce: seasonAtOnce(cfg, s.game_id) };
   const homeOrder = await turnOrder(db, setId, s.home_team_id, home.map(f => f.fighterId), lineup), awayOrder = await turnOrder(db, setId, s.away_team_id, away.map(f => f.fighterId), lineup);
   const pool = async (teamId: string) => many(db, `select stage_id, protected_through_week from home_stage_pool_entries
     where cpu_team_id = $1 and from_week <= $2 and (to_week is null or to_week >= $2)`, [teamId, week]);
@@ -159,11 +159,11 @@ export function gameLineup(fighters: string[], gameNumber: number, lineup?: Line
 }
 
 /** The order a team takes its turns in. It moves on by one fighter each match, so the extra game in a match isn't always the same fighter's. */
+export const movedOn = (fighters: string[], matches: number) => [...fighters.slice(matches % fighters.length), ...fighters.slice(0, matches % fighters.length)];
 async function turnOrder(db: Db, setId: string, teamId: string, fighters: string[], lineup: NonNullable<Lineup>) {
   if (fighters.length <= lineup.atOnce! || lineup.who === 'first') return fighters;
   const { n } = await one(db, 'select count(*)::int n from set_locked_settings l join sets s on s.id = l.set_id where (s.home_team_id = $1 or s.away_team_id = $1) and s.id <> $2', [teamId, setId]);
-  const by = n % fighters.length;
-  return [...fighters.slice(by), ...fighters.slice(0, by)];
+  return movedOn(fighters, n);
 }
 
 /** Teams that take turns play every regular-season game, so everyone gets their turn; playoffs stop when a side has won. */
