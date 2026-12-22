@@ -75,13 +75,14 @@ def library(image):
     return folder.parent if any((folder.parent / name).is_dir() for name in ('update', 'dlc')) else folder
 
 
-def configure(eden=EDEN, fullscreen=False, resolution=2, image=None):
+def configure(eden=EDEN, fullscreen=False, resolution=2, image=None, speed=1):
     """Eden's own settings for one run, changed in place in qt-config.ini. Airplane mode stays on: Eden builds after
     0ce29be608 crash Skyline plugins at boot with it off. resolution is Eden's resolution_setup: 2 is 1x (1080p docked),
-    3 is 1.5x. Eden keeps running at full speed when it isn't the window in front."""
+    3 is 1.5x. Eden keeps running at full speed when it isn't the window in front. speed 0 runs as fast as the PC can, for
+    hidden development battles."""
     path = user(eden) / 'config' / 'qt-config.ini'
     values = {'airplane_mode': 'true', 'confirmStop': '0', 'pauseWhenInBackground': 'false', 'muteWhenInBackground': 'false',
-              'check_for_updates': 'false', 'fullscreen': 'true' if fullscreen else 'false', 'use_speed_limit': 'true',
+              'check_for_updates': 'false', 'fullscreen': 'true' if fullscreen else 'false', 'use_speed_limit': 'true' if speed else 'false',
               'speed_limit': '100', 'use_docked_mode': '1', 'resolution_setup': str(resolution), 'showStatusBar': 'false'}
     if image is not None:
         values['Paths\\gamedirs\\4\\path'] = library(image).as_posix()
