@@ -6,6 +6,7 @@ import datetime
 import json
 import tempfile
 import threading
+import time
 import unittest
 import unittest.mock
 from unittest import mock
@@ -139,6 +140,44 @@ class Games(unittest.TestCase):
         runner.post.assert_called_with('/runner/jobs/claim', body={'games': ['smash-remix']})
 
 
+class EarlyLaunch(unittest.TestCase):
+    """Games that take long to launch are launched ahead, and announced on time."""
+
+    def runner(self, api=None, frame=object()):
+        adapter = mock.Mock(game_id='smash4', frame=frame)
+        return league.LeagueRunner(api or mock.Mock(), adapter, 'unused', lambda **changes: None)
+
+    def test_it_is_launched_early_and_told_on_time(self):
+        runner, told = self.runner(), []
+        at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=100)  # sooner than Smash 4 needs
+        job = {**Timing().job(at.isoformat()), 'game': 'smash4'}
+        with mock.patch.object(league.time, 'sleep') as slept:
+            self.assertTrue(runner.before_game(job, 1))
+        slept.assert_not_called()
+        self.assertAlmostEqual(runner.start_at, at.timestamp(), delta=0.01)
+        runner.start_at = time.time() + 0.3
+        runner.starting(lambda: told.append(time.time()))
+        self.assertEqual(told, [])
+        runner.ready()
+        self.assertGreaterEqual(told[0], runner.start_at)
+        runner.ready()  # a second start of the same game
+        self.assertEqual(len(told), 1)
+
+    def test_a_hidden_game_is_not_held(self):
+        self.assertEqual(self.runner(frame=None).lead({'game': 'smash4'}), 0)
+        self.assertEqual(self.runner().lead({'game': 'smash4'}), league.LEAD_SECONDS['smash4'])
+        self.assertEqual(self.runner().lead({'game': 'ssb64'}), 0)
+
+    def test_the_test_clock_goes_on_while_a_game_is_launched(self):
+        api = mock.Mock(spec=league.Rehearsal)
+        runner = self.runner(api)
+        self.assertTrue(runner.before_game({**Timing().job('2099-01-01T00:00:00Z'), 'game': 'smash4', 'startsIn': 1.5}, 1))
+        runner.starting(lambda: None)
+        runner.ready()
+        self.assertGreaterEqual(api.wait.call_count, 1)
+        self.assertGreater(api.wait.call_args.args[0], 0.5)
+
+
 class Timing(unittest.TestCase):
     def runner(self, folder):
         self.saved = []
@@ -233,6 +272,7 @@ class Clips(unittest.TestCase):
         found.watch(1, {'done': True, 'events': [*events[:-1], self.ko(victim=1)], 'lines': [{'playerIndex': 1, 'port': 4, 'teamId': 1, 'stocks_remaining': 0}]})
         self.assertEqual(sending.save_clip.call_count, 5)
         self.assertEqual([clip['number'] for clip in found.best()], [2, 4, 5])
+        self.assertEqual([clip['number'] for clip in found.best({1, 3, 5})], [1, 3, 5])  # the others were lost
         found.watch(1, {'done': True, 'events': events})  # the same news again
         self.assertEqual(sending.save_clip.call_count, 5)
         found.begin(2)
@@ -247,6 +287,7 @@ class Clips(unittest.TestCase):
     def test_the_page_is_told_who_did_what(self):
         sending = mock.Mock()
         sending.save_clip.return_value = 1
+        sending.collect_clips.return_value = {1: 'a file'}
         found = highlights.Highlights(sending)
         ports = {'1': {'character': 'fox', 'team': 'home'}, '4': {'character': 'marth', 'team': 'away'}}
         lines = [{'playerIndex': 0, 'port': 1, 'teamId': 0, 'stocks_remaining': 2}, {'playerIndex': 1, 'port': 4, 'teamId': 1, 'stocks_remaining': 0}]
@@ -291,6 +332,16 @@ class Clips(unittest.TestCase):
         self.assertEqual([list(videos.iterdir()), list(stream.clip_folder().iterdir())], [[mine], []])
         sending.play_clips({2: {}})
         self.assertEqual(stream.jobs.read_json(stream.FOLDER / 'want.json')['play'], 1)  # nothing to show, so nothing is asked
+
+    def test_a_crash_of_obs_keeps_the_clips_so_far(self):
+        sending, clip = stream.Stream('https://web.example', 'key', clips=True), stream.RECORDINGS / f'{stream.CLIP} 2026-12-22 14-41-53.mp4'
+        clip.touch()
+        stream.jobs.write_json(stream.FOLDER / 'status.json', {'clips': f'1 {clip.as_posix()}'})
+        with mock.patch.object(stream, 'prepare', return_value=None), mock.patch.object(stream, 'BackgroundProcess'):
+            sending._open()
+        self.assertFalse((stream.FOLDER / 'status.json').exists())
+        sending.play_clips({1: {'game': 1}})
+        self.assertEqual(stream.jobs.read_json(stream.FOLDER / 'want.json')['list'], [{'path': (stream.clip_folder() / '1.mp4').as_posix()}])
 
     def test_only_a_stream_has_clips(self):
         self.assertIsNone(league.Broadcast({'web': 'https://web.example'}, mock.Mock(), None, True).highlights)

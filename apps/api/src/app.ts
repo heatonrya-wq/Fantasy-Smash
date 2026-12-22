@@ -420,6 +420,7 @@ export function buildApp(opts: AppOptions) {
     return tx(pool,c => rehearsal.begin(c,r.id,body(req).season));
   });
   app.post('/runner/rehearsal/step', async req => rehearsal.drive(pool,await runnerOf(req),body(req),clock()));
+  app.post('/runner/rehearsal/wait', async req => rehearsal.wait(pool,await runnerOf(req),body(req)));
   app.post('/runner/rehearsal/stop', async req => {
     const r = await runnerOf(req);
     return tx(pool,c => rehearsal.end(c,r.id,body(req).season));

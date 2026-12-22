@@ -7,6 +7,10 @@ instruction becomes a jump to a short routine of ours that also looks the item's
 - touch: BaseItem::sendTouchMessage, for items that work on contact (stars, mushrooms, curry, lightning, springs).
 - chase: the CPU players' choice of a nearby item to walk to, so they don't stand over one they can't have.
 
+Three more places only write down who took what: the fighter eating or using an item it found through search (on the
+ground and in the air) and an item that attaches itself (Bunny Hood and the like). Those are never held, so the runner
+would not see them otherwise.
+
 Function names are from doldecomp/brawl and BrawlHeaders; the places were read from the module itself, which is the same
 in every copy of revision 2 (its file is checked by the instructions found there). The module is loaded anew for each
 battle at an address known only then, so everything here is built from where its code (text) and variables (bss) are.
@@ -19,7 +23,7 @@ from brawl_items import KINDS
 CAVE = 0x80001810  # 0x80001800-0x80003000 is kept free on every Wii game for cheat handlers; nothing of Brawl's is there
 OWNERS = 0x80001800 + 0x400  # item kind -> owning team, a byte each
 ANYONE = 0xFF
-TOUCHED, TOUCH_SLOTS = OWNERS + 0x100, 16  # how many items were taken on contact, then the last 16 as (task ID, item kind)
+TOUCHED, TOUCH_SLOTS = OWNERS + 0x100, 16  # how many items were taken without being held, then the last 16 as (task ID, item kind)
 KIND_COUNT = 0x100
 
 GET_ITEM_MANAGER, ITEM_FROM_CONTACT = 0x2A1718, 0x2A88C4  # itManager::getInstance, and the item behind a contact's ID
@@ -32,7 +36,11 @@ TASK_ID = 0x28  # gfTask
 SEARCH, SEARCH_WAS = 0xBE5DC, 0x8803000C  # lbz r0,0xC(r3): what the fighter's reach is touching; 3 is an item
 TOUCH, TOUCH_WAS = 0x28FE5C, 0x9421FFC0  # stwu r1,-0x40(r1): the start of the function
 CHASE, CHASE_WAS, CHASE_NEXT = 0x1F475C, 0x88830056, 0x1F4748  # lbz r4,0x56(r3): how much the CPU wants it; next candidate
-HOOKS = ((SEARCH, SEARCH_WAS), (TOUCH, TOUCH_WAS), (CHASE, CHASE_WAS))
+USE, USE_AIR, USE_WAS = 0xBE978, 0xBE998, 0x818C0030  # lwz r12,0x30(r12): the item module's useItem, about to be called
+ATTACH, ATTACH_WAS = 0xBE9F0, 0x818C0034  # lwz r12,0x34(r12): its attachItem
+# place, instruction there, our routine, whether it returns by itself (bl)
+HOOKS = ((SEARCH, SEARCH_WAS, 'search', False), (TOUCH, TOUCH_WAS, 'touch', False), (CHASE, CHASE_WAS, 'chase', False),
+         (USE, USE_WAS, 'use', True), (USE_AIR, USE_WAS, 'use', True), (ATTACH, ATTACH_WAS, 'attach', True))
 
 SP = 1
 CONDITIONS = {'beq': (12, 2), 'bne': (4, 2), 'blt': (12, 0), 'bgt': (12, 1)}
@@ -186,6 +194,12 @@ def program(text, bss):
         'chase:', stwu(SP, -0x20, SP), lbz(3, 0x42, 31), extsb(3, 3), ('bl', 'team_of_entry'), lwz(4, 4, 23), ('bl', 'refused'),
         addi(SP, SP, 0x20), cmpwi(3, 0), ('bne', 'chase_no'), mr(3, 23), CHASE_WAS, ('b', text + CHASE + 4),
         'chase_no:', ('b', text + CHASE_NEXT),
+
+        # r4 = the item, r27 = the fighter's modules. r3, r4, r5 and r12 go on to the game's call, which sets the link register anew
+        'use:', USE_WAS, ('b', 'record'),
+        'attach:', ATTACH_WAS,
+        'record:', lwz(6, 8, 27), lwz(6, TASK_ID, 6), lwz(7, ITEM_KIND, 4), address(8, TOUCHED), lwz(9, 0, 8), addi(0, 9, 1),
+        stw(0, 0, 8), rlwinm(9, 9, 3, 25, 28), add(8, 8, 9), stw(6, 4, 8), stw(7, 8, 8), BLR,
     ]
 
 
@@ -203,5 +217,5 @@ def item_codes(owners, text, bss):
     words, names = assemble(program(text, bss), CAVE)
     assert CAVE + 4 * len(words) <= OWNERS
     memory = [(TOUCHED, bytes(4 + 8 * TOUCH_SLOTS)), (CAVE, struct.pack(f'>{len(words)}I', *words)), (OWNERS, owners_table(owners))]
-    hooks = [(text + place, was, branch(text + place, names[name])) for (place, was), name in zip(HOOKS, ('search', 'touch', 'chase'))]
+    hooks = [(text + place, was, branch(text + place, names[name], returns)) for place, was, name, returns in HOOKS]
     return memory, hooks
