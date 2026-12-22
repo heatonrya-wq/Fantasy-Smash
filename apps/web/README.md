@@ -24,6 +24,10 @@ node --experimental-detect-module --env-file=apps/web/.env.local --import tsx ap
 
 Signed-in owners get an account page (handle, display name, picture). They can create a league, join one by invite link or code, queue and draft fighters, and set their lineup. Commissioners can change settings, remove teams and start the draft. Without keys every page works as it does for a visitor.
 
+## Deleting a season
+
+Admin center, All seasons (`/admin/seasons`, `components/season-list.tsx`) lists every season from `GET /admin/seasons`. Clicking one opens its delete step in place: copy the name, paste it, delete. The request carries the clicked season's id, and the API checks the name against that id. It refuses while one of the season's matches is being played, while its automatic run is on, or when it is the only season open to everyone. The list shows that reason before anyone tries.
+
 ## ChatGPT Sites build
 
 Use Node 22.19 or later to install dependencies and build the Worker. The existing Next.js commands above still serve the regular development build.
