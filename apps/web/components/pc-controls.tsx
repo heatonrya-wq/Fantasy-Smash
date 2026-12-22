@@ -48,11 +48,11 @@ export function PcControls({ pc, teams, tests }: { pc: MatchPc; teams: Array<{ s
   const wrong = screen === 'hidden' && video ? 'A hidden match has no video.' : screen === 'offscreen' && !video ? 'Off screen needs the stream or a saved video.'
     : show.stream && !ready ? 'Save the YouTube link and stream key first.' : '';
   const send = (order: object, done = 'Sent to the PC.') => s.run(() => orderPc(pc.id, order), done);
-  if (!pc.listening) return <p className="muted">This PC isn’t answering, so it can’t be controlled from here. The Fantasy Smash app has to be open on it, with website control on under League matches.</p>;
+  if (!pc.listening) return <p className="muted">This PC isn’t answering. Open the Fantasy Smash app on it and turn on website control, under League matches.</p>;
   const picked = teams[season]?.teams ?? [];
   return (<>
     <p><b>{pcNow(pc)}</b></p>
-    {state.room === false && <p className="bad">The PC is nearly out of disk space, so it can’t save videos.</p>}
+    {state.room === false && <p className="bad">The PC is too low on disk space to save videos.</p>}
     {on ? (
       <div className="row">
         <button className="btn" disabled={s.busy || state.job?.stopping} onClick={() => send({ kind: 'stop', now: false })}>Stop after this match</button>
@@ -108,13 +108,13 @@ function StreamForm({ pc, on }: { pc: MatchPc; on: boolean }) {
     <form onSubmit={submit}>
       <fieldset disabled={on}>
         <label>YouTube link <input name="video" defaultValue={link} placeholder="https://youtu.be/…" /></label>
-        <label>Seconds the video is behind <input name="delay" type="number" min={0} max={120} required defaultValue={stream?.delay ?? 15} /></label>
+        <label>Video delay (seconds) <input name="delay" type="number" min={0} max={120} required defaultValue={stream?.delay ?? 15} /></label>
         <label>Stream key <input name="key" type="password" autoComplete="off" placeholder={stream?.key ? 'Saved. Leave blank to keep it' : 'From YouTube Studio'} /></label>
       </fieldset>
-      {on && <p className="small muted">The link, delay and key can change once matches are off. To fix the live page right now, use “Video on the live page”.</p>}
+      {on && <p className="small muted">Turn matches off to change these.</p>}
       <label>Music volume (%) <input name="music" type="number" min={0} max={100} required defaultValue={Math.round(musicVolume * 100)} /></label>
       <details><summary>How loud each game is</summary>{Object.entries(loudness).map(([g, v]) => <label key={g}>{GAME[g] ?? g} <input name={`loud-${g}`} type="number" min={0} max={20} step={0.1} required defaultValue={v} /></label>)}</details>
-      <p className="small muted">Sound changes start the next time the stream or a video starts.</p>
+      <p className="small muted">Sound changes start with the next stream or video.</p>
       <button className="btn" disabled={s.busy}>Save</button> {s.said}
     </form>
   );
@@ -124,9 +124,8 @@ export function LiveVideo({ now }: { now: { id: string; delay: number } | null }
   const s = useSay();
   return (
     <form className="card" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); s.run(() => saveVideo(String(f.get('link') ?? '').trim() || null, Number(f.get('delay'))), 'Saved.'); }}>
-      <p>The PC sets this by itself when a stream starts and ends. Change it here only to fix a wrong video, or to clear one that stayed up.</p>
       <label>YouTube link <input name="link" defaultValue={now ? `https://youtu.be/${now.id}` : ''} placeholder="No video now" /></label>
-      <label>Seconds the video is behind <input name="delay" type="number" min={0} max={120} required defaultValue={now?.delay ?? 15} /></label>
+      <label>Video delay (seconds) <input name="delay" type="number" min={0} max={120} required defaultValue={now?.delay ?? 15} /></label>
       <button className="btn" disabled={s.busy}>Save</button> {now && <button type="button" disabled={s.busy} onClick={() => s.run(() => saveVideo(null, 0), 'The video is off the live page.')}>Take it down</button>} {s.said}
     </form>
   );
@@ -137,7 +136,7 @@ export function PcName({ id, name }: { id: string; name: string }) {
   return (<>
     <form className="row" onSubmit={e => { e.preventDefault(); const next = String(new FormData(e.currentTarget).get('name')); s.run(() => renamePc(id, next), 'Saved.'); }}>
       <label>Name <input name="name" maxLength={40} required defaultValue={name} /></label><button disabled={s.busy}>Rename</button>
-      <button type="button" disabled={s.busy} onClick={() => confirm(`Disconnect ${name}? Its code stops working at once, and a match it is playing goes back in the queue.`) && s.run(() => removePc(id), 'Disconnected.')}>Disconnect</button>
+      <button type="button" disabled={s.busy} onClick={() => confirm(`Disconnect ${name}? A match it is playing goes back in the queue.`) && s.run(() => removePc(id), 'Disconnected.')}>Disconnect</button>
     </form>{s.said}
   </>);
 }
@@ -147,7 +146,7 @@ export function Retry({ set }: { set: string }) {
   const go = async () => {
     const first = await retryMatch(set, false);
     if (first.code !== 'pc_still_playing') return first.error;
-    if (!confirm('A PC is still answering for this match. Take it back anyway? The game being played starts again from its beginning.')) return 'Left as it was.';
+    if (!confirm('A PC is still answering for this match. Take it back anyway? The game starts again from its beginning.')) return 'Left as it was.';
     return (await retryMatch(set, true)).error;
   };
   return <><button disabled={s.busy} onClick={() => s.run(go, 'Back in the queue.')}>Retry</button> {s.said}</>;

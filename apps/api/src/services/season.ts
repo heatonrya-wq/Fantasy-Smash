@@ -150,6 +150,9 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   return { fighters: fighters.length, teams: teamIds.length, sets: schedule.sets.length };
 }
 
+/** How many fighters a season has. */
+export const fightersIn = async (db: Db, seasonId: string): Promise<number> => (await one(db, 'select count(*)::int n from fighters where season_id = $1', [seasonId])).n;
+
 export async function currentWeek(db: Db, seasonId: string, now: Date) {
   const w = await many(db, `select week_number, phase, starts_at, ends_at from season_weeks where season_id = $1 order by week_number`, [seasonId]);
   return w.find(x => now >= x.starts_at && now <= x.ends_at) ?? (now < w[0].starts_at ? w[0] : w[w.length - 1]);

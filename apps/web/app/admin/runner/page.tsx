@@ -11,8 +11,8 @@ import { signedIn } from '../../../lib/signed-in';
 export const metadata = { title: 'Match PC' };
 
 const STATUS = {
-  none: 'No PC has been connected yet.', offline: 'The PC isn’t playing matches. Turn on league matches in its command center.',
-  online: 'The PC is on and waiting for the next match.', busy: 'The PC is playing a match.',
+  none: 'No PC is connected.', offline: 'The PC isn’t playing matches.',
+  online: 'Waiting for the next match.', busy: 'Playing a match.',
 };
 const PROBLEM: Record<string, string> = { game_failed: 'A game failed and was played again', wrong_settings: 'The game didn’t use the match’s settings', crashed: 'The match was handed back' };
 const when = (at: string) => `${etDay(at)}, ${etTime(at)}`;
@@ -29,7 +29,6 @@ export default async function RunnerPage({ searchParams }: { searchParams: Promi
   return (
     <AdminFrame page="runner" seasonId={seasons.find(s => s.id === query.season)?.id ?? current.id} seasons={[]}>
       <KeepFresh />
-      <p>The PC has to be on, with the Fantasy Smash app open. With more than one PC on, the lowest number plays first.</p>
       {r.computers?.map(pc => <div className="card" key={pc.id}>
         <b>{pc.name}</b> <span className="pill">{pc.role}</span>
         {pc.lastSeen && <p className="small muted">Last seen {when(pc.lastSeen)}</p>}
@@ -49,7 +48,7 @@ export default async function RunnerPage({ searchParams }: { searchParams: Promi
         <p className="card" key={i}><b>{PROBLEM[p.type]}</b>: {match(p)}{p.game && `, game ${p.game}`} <span className="muted">{when(p.at)}</span>{p.error && <><br /><span className="small muted">{p.error}</span></>}</p>))}
       <Section title="Connect a PC" />
       <div className="card">
-        <p>The command center on the PC that runs the games needs a code to play this site’s matches. Give each PC a different name. Reusing a name replaces only that PC’s code. Turn off league matches before reconnecting it.</p>
+        <p>Reusing a name replaces that PC’s code.</p>
         <ConnectPc />
       </div>
     </AdminFrame>

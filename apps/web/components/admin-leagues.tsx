@@ -12,15 +12,15 @@ const byName = (a: Option, b: Option) => a.name.localeCompare(b.name);
 
 export function LeagueSettingsForm({ league }: { league: LeagueEditor }) {
   const e = useEdit(league.settings), v = e.value, forming = league.status === 'forming';
-  const num = (label: ReactNode, key: 'maxTeams' | 'rosterSize' | 'starters' | 'tradeDeadlineWeek', min: number, max: number, note?: string) => (
-    <label>{label}<input type="number" required min={min} max={max} value={blank(v[key])} onChange={x => e.set({ [key]: x.target.valueAsNumber })} />{note && <span className="small muted">{note}</span>}</label>
+  const num = (label: ReactNode, key: 'maxTeams' | 'rosterSize' | 'starters' | 'tradeDeadlineWeek', min: number, max: number) => (
+    <label>{label}<input type="number" required min={min} max={max} value={blank(v[key])} onChange={x => e.set({ [key]: x.target.valueAsNumber })} /></label>
   );
   return (
     <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveLeague(league.id, e.changes)); }}>
       <label>Name<input required maxLength={40} value={v.name} onChange={x => e.set({ name: x.target.value })} /></label>
       <label>Who can see it<select value={v.visibility} onChange={x => e.set({ visibility: x.target.value as 'public' | 'private' })}><option value="public">Everyone</option><option value="private">Only its members</option></select></label>
       <label>Commissioner’s handle<input required maxLength={20} value={v.commissioner} onChange={x => e.set({ commissioner: x.target.value })} /></label>
-      <fieldset disabled={!forming} title={forming ? undefined : 'The draft has started, so these can’t change.'}><legend>Before the draft</legend>
+      <fieldset disabled={!forming}><legend>Before the draft</legend>
         {!forming && <span className="small muted">The draft has started, so these can’t change.</span>}
         {num('Teams', 'maxTeams', 2, 12)}
         <LocalTime label="Draft (your time zone)" value={v.draftAt ?? ''} onChange={draftAt => e.set({ draftAt: draftAt || null })} />
@@ -29,7 +29,7 @@ export function LeagueSettingsForm({ league }: { league: LeagueEditor }) {
       </fieldset>
       {num(<Word k="starter">Starters</Word>, 'starters', 1, 13)}
       <label className="check"><input type="checkbox" checked={v.tradeVeto} onChange={x => e.set({ tradeVeto: x.target.checked })} /> Other owners can <Word k="veto">veto</Word> trades</label>
-      {num(<Word k="tradeDeadline">Last week for trades</Word>, 'tradeDeadlineWeek', 0, 30, '0 turns trades off.')}
+      {num(<Word k="tradeDeadline">Last week for trades (0 for none)</Word>, 'tradeDeadlineWeek', 0, 30)}
       <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save league'}</button></Why>
       <Status state={e.state} />
     </form>
@@ -44,7 +44,7 @@ function TeamLine({ t, count, forming }: { t: LeagueTeam; count: number; forming
       <td><input aria-label={`Owner of ${t.name}`} maxLength={20} value={v.owner} onChange={x => e.set({ owner: x.target.value })} /></td>
       <td><select aria-label={`Waiver place of ${t.name}`} value={v.waiverPriority} onChange={x => e.set({ waiverPriority: Number(x.target.value) })}>{Array.from({ length: count }, (_, i) => <option key={i}>{i + 1}</option>)}</select></td>
       <td><span className="acts"><Why reason={unsaved(e)}><button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveLeagueTeam(t.id, e.changes))}>Save</button></Why>
-        {forming && <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Remove ${t.name} from the league? This can’t be undone.`)) e.run(() => act.removeLeagueTeam(t.id)); }}>Remove</button>}</span><Status state={e.state} /></td>
+        {forming && <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Remove ${t.name} from the league?`)) e.run(() => act.removeLeagueTeam(t.id)); }}>Remove</button>}</span><Status state={e.state} /></td>
     </tr>
   );
 }

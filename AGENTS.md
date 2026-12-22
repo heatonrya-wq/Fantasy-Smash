@@ -24,6 +24,8 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read tools/runner/README.md for the automated Melee runner, its tests and how match setup works.
 - Read tools/desktop/README.md for the Windows installer, native command center, Match PC activation, packaging and smoke tests.
 - Read tools/control/README.md for the command center: the local page and icon Ryan uses to play matches and run balance games.
+- Read docs/season-rules.md for what season settings are refused or warned about, and the one shared file of rules the API and the admin forms use.
+- Read docs/interface-copy.md before writing any text people see on the site: no sentence stays unless it tells them something surprising about their own choices or data, or prevents a real mistake.
 - Read docs/season-options.md for proposed non-Melee club formats, schedules, platform choices and fantasy drafts.
 - Read docs/multi-game-plan.md for adding Smash 64, Brawl, Project M, Smash 4 (Wii U and 3DS) and Ultimate locally: shared framework, steps G.0 to G.7 and the files Ryan provides.
 - Read docs/music-votes.md for the vote on home-stage songs: its rules, how a song is drawn, and how each game is told what to play.

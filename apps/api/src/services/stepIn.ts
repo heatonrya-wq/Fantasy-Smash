@@ -266,6 +266,7 @@ export async function deleteSeason(db: Db, by: Editor, seasonId: string, name: u
 
 export async function makeLeague(db: Db, by: Editor, seasonId: string, input: any): Promise<Change> {
   const owner = await userBy(db, input.commissioner), season = await openSeason(db, seasonId);
+  if (input.draftAt) await fantasy.checkDraftTime(db, season.id, input.draftAt, season.test_now ?? by.now);
   const l = await fantasy.createLeague(db, owner.id, { seasonId: season.id, name: input.name, visibility: input.visibility, maxTeams: input.maxTeams, draftAt: input.draftAt || undefined, teamName: input.teamName });
   await record(db, by, season.id, 'league.create', 'leagues', l.id, {}, { name: l.name, commissioner: owner.handle });
   return { id: l.id };

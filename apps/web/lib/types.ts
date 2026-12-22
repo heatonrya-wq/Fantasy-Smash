@@ -177,8 +177,13 @@ export interface Tools {
 export interface SeasonShapes {
   limits: { teams: [number, number]; singles?: [number, number]; size: [number, number]; fighters: number };
   games: Record<string, { characters: Array<{ id: string; name: string }>; /** Whether its matches can be one against one. */ singles?: boolean; stages: number; items: number }>;
-  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] }>;
+  /** Real seasons that aren't over. This and what `CopiedRules` holds are missing while the API is older than the website. */
+  playing?: PlayingSeason[];
+  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] } & Partial<CopiedRules>>;
 }
+/** `rosters` are the fantasy roster sizes of leagues with 2 to 12 owners. */
+export interface CopiedRules { matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number; turns: import('../../api/src/domain/seasonRules').Turns; rosters: number[] }
+export interface PlayingSeason { id: string; name: string; startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[] }
 export interface TestView { now: string; phase: Phase; played: number; left: number; openVotes: number; guided: boolean; upcoming: Array<{ at: string; kind: string; text: string }> }
 /** A large automatic test season (apps/api/src/services/testRuns.ts). */
 export interface RunTiming { count: number; median: number; p95: number; slowest: number }
@@ -203,7 +208,7 @@ export interface GuideQuestion { id: string; type: string; prompt: string; steer
 export interface GuideVote { id: string; cadence: 'game_day' | 'weekly'; setId: string | null; closesAt: string; team: string; home: string | null; away: string | null; steered: boolean; owners: Array<{ id: string; name: string; shares: number; test: boolean; you: boolean }>; questions: GuideQuestion[] }
 export interface GuideMatch { id: string; scheduledAt: string; bestOf: number; homeGames: number; awayGames: number; home: string; away: string; homeLevel: number; awayLevel: number; steer: { winner: 'home' | 'away' | 'underdog'; sweep?: boolean } | null }
 export interface GuideView {
-  now: string; phase: Phase; paused: boolean; week: number; regularWeeks: number; played: number; left: number; next: { at: string; kind: string; text: string; what: string } | null;
+  now: string; phase: Phase; paused: boolean; week: number; regularWeeks: number; played: number; left: number; next: { at: string; kind: string; text: string } | null;
   you: { pick: { id: string; name: string } | null; votes: number; offers: number; vetoes: number };
   log: GuideEntry[]; leagues: GuideLeague[]; votes: GuideVote[]; matches: GuideMatch[];
   trades: Array<{ id: string; status: 'proposed' | 'accepted'; leagueId: string; league: string; from: string; to: string; toYou: boolean; canVeto: boolean; vetoes: number; vetoDeadline: string | null }>;

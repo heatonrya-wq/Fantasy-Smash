@@ -12,7 +12,8 @@ import { bracketShape, overallSeedOrder, playoffSeeds } from '../domain/cpuLeagu
 import { computeStandings, lockSettings } from './matches.js';
 import { refundPredictions } from './predictions.js';
 import { insertWeeks, type SeasonConfig } from './season.js';
-import { matchLength, cutFor, setting } from './settings.js';
+import { matchLength, cutFor, refuseIssues, setting } from './settings.js';
+import { cutIssues, handicapIssues, turnIssues, type Turns } from '../domain/seasonRules.js';
 import { holidaysAhead, slotTaken } from './specials.js';
 
 /** Who is making the change. Scripts using the admin token have no user. */
@@ -192,11 +193,10 @@ export async function editTeam(db: Db, by: Editor, id: string, change: any, toge
   await db.query('update cpu_teams set name = $2, short_name = $3, colors = $4, logo_url = $5, division_id = $6 where id = $1',
     [id, next.name, next.shortName, { ...team.colors, ...(next.color ? { primary: next.color } : {}) }, next.logoUrl, next.divisionId]);
   if (moving) {
-    // The playoffs need a winner from every division and enough other teams for the wildcards.
-    const sizes = await many(db, `select c.id conference, count(distinct d.id)::int divisions, count(t.id)::int teams, bool_or(t.id is null) empty from conferences c
-      join divisions d on d.conference_id = c.id left join cpu_teams t on t.division_id = d.id where c.season_id = $1 group by c.id`, [season.id]);
-    if (sizes.some(c => c.empty || c.teams < c.divisions + season.config.wildcardsPerConference)) throw new HttpError(409, 'division_too_small');
-    await fitPlayoffs(db, season.id);
+    if (!together) { // several teams at once may trade places, so they are checked when all have moved
+      await checkDivisions(db, season.id);
+      await fitPlayoffs(db, season.id);
+    }
   }
   const changed = Object.keys(old).filter(k => (old as any)[k] !== next[k]);
   return record(db, by, season.id, 'team.edit', 'cpu_teams', id, only(old, changed), only(next, changed));
@@ -253,6 +253,20 @@ export async function setItems(db: Db, by: Editor, id: string, itemIds: unknown,
   return record(db, by, season.id, 'team.items', 'cpu_teams', id, { itemIds: now, ...(moves.length ? { moves } : {}) }, { itemIds: [...itemIds].sort() });
 }
 
+export type Conference = { id?: string | null; name: string; divisions: Array<{ id?: string | null; name: string; teamIds: string[] }> };
+
+export async function divisionsOf(db: Db, seasonId: string): Promise<Conference[]> {
+  const rows = await many(db, `select c.id, c.name, d.id division_id, d.name division, (select coalesce(json_agg(t.id order by t.name), '[]') from cpu_teams t where t.division_id = d.id) "teamIds"
+    from conferences c join divisions d on d.conference_id = c.id where c.season_id = $1 order by c.name, d.name`, [seasonId]);
+  return [...new Set(rows.map(r => r.id))].map(id => ({ id, name: rows.find(r => r.id === id)!.name, divisions: rows.filter(r => r.id === id).map(r => ({ id: r.division_id, name: r.division, teamIds: r.teamIds })) }));
+}
+
+/** The playoffs need a winner from every division and enough other teams for the wildcards. */
+export async function checkDivisions(db: Db, seasonId: string) {
+  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
+  refuseIssues(cutIssues(cutFor(config), (await divisionsOf(db, seasonId)).map(c => ({ name: c.name, divisions: c.divisions.map(d => ({ name: d.name, teams: d.teamIds.length })) }))));
+}
+
 // Game rules --------------------------------------------------------------------
 
 const RULES = ['stocks', 'timerMinutes', 'teamAttack', 'itemFrequencyDefault', 'baseHandicap', 'homeHandicap', 'bestOfRegular', 'bestOfPlayoff', 'chemistry'] as const;
@@ -266,6 +280,7 @@ export async function setRules(db: Db, by: Editor, seasonId: string, change: any
   for (const k of ['stocks', 'timerMinutes'] as const) if (!whole(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
   for (const k of ['baseHandicap', 'homeHandicap'] as const) if (!sixteenths(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
   for (const k of ['bestOfRegular', 'bestOfPlayoff'] as const) if (!RULE_LIMITS.bestOf.includes(next[k])) throw new HttpError(400, 'bad_rule', k);
+  refuseIssues(handicapIssues(next.baseHandicap, next.homeHandicap), handicapIssues(old.baseHandicap, old.homeHandicap));
   if (next.bestOfRegular !== old.bestOfRegular) await checkTurns(db, seasonId, { ...season.config, bestOfRegular: next.bestOfRegular });
   if (typeof next.teamAttack !== 'boolean') throw new HttpError(400, 'bad_rule', 'teamAttack');
   if (!RULE_LIMITS.itemFrequency.includes(next.itemFrequencyDefault)) throw new HttpError(400, 'bad_rule', 'itemFrequencyDefault');
@@ -284,13 +299,10 @@ export async function checkTurns(db: Db, seasonId: string, config: any) {
   const { size } = await one(db, `select coalesce(max(n), 2)::int size from (select count(*) n from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id
     where t.season_id = $1 and m.to_week is null group by t.id) x`, [seasonId]);
   const { game_id } = await one(db, 'select game_id from seasons where id = $1', [seasonId]);
-  if (size > fightersInMatch(config, game_id)) throw new HttpError(409, 'match_too_short', `${size} fighters`);
+  refuseIssues(turnIssues(size, turnsOf(config, game_id)));
 }
-/** How many fighters of a team surely play in a regular match. */
-export function fightersInMatch(config: any, gameId: string) {
-  if (setting(config, 'lineup.who') === 'first') return Infinity; // the others aren't meant to play
-  return seasonAtOnce(config, gameId) * (setting(config, 'lineup.playAll') ? config.bestOfRegular : Math.ceil(config.bestOfRegular / 2));
-}
+/** How a season's teams share their regular matches. */
+export const turnsOf = (config: any, gameId: string): Turns => ({ atOnce: seasonAtOnce(config, gameId), bestOf: config.bestOfRegular, who: setting(config, 'lineup.who'), playAll: setting(config, 'lineup.playAll') });
 
 /** Gives the season as many playoff weeks as its bracket needs. The bracket is drawn when the regular season ends, so nothing changes after that. */
 export async function fitPlayoffs(db: Db, seasonId: string) {
@@ -388,6 +400,7 @@ export async function editSet(db: Db, by: Editor, id: string, change: any) {
   next.scheduledAt = at.toISOString();
   next.overrides = await cleanOverrides(db, season, set.kind, next.overrides);
   if (isDeepStrictEqual(old, next)) return { id: null };
+  if (set.kind === 'regular' && next.overrides.bestOf && next.overrides.bestOf !== old.overrides.bestOf) await checkTurns(db, season.id, { ...season.config, bestOfRegular: next.overrides.bestOf });
   if (set.kind === 'playoff' ? week.id !== set.week_id : week.phase !== 'regular') throw new HttpError(409, set.kind === 'playoff' ? 'playoff_week_fixed' : 'regular_weeks_only');
   await unlock(db, set);
   const teamsChanged = next.homeTeamId !== old.homeTeamId || next.awayTeamId !== old.awayTeamId;

@@ -1,8 +1,9 @@
 // Season settings beyond the basic game rules. One table says what exists, its limits and how the site labels it,
 // so adding a setting here is enough for the API to check it and for the admin page to show it.
 
-import { HttpError } from '../db.js';
+import { HttpError, RuleError } from '../db.js';
 import { CHEMISTRY_EFFECTS, CUT, cutFor, TIEBREAKS } from '../domain/cpuLeague.js';
+import { leagueIssues, newIssues, settingsIssues, type Issue } from '../domain/seasonRules.js';
 
 export type Setting = { label: string; group: string; note?: string; value: unknown } & (
   | { type: 'number'; min: number; max: number; step?: number; optional?: boolean }
@@ -13,7 +14,6 @@ const FREQUENCY: Array<[string, string]> = [['off', 'Off'], ['very_low', 'Very l
 const ROSTER: Record<number, [number, number, number]> = {
   2: [12, 6, 0], 3: [8, 5, 0], 4: [6, 4, 2], 5: [4, 3, 2], 6: [4, 3, 2], 7: [3, 2, 3], 8: [3, 2, 3], 9: [2, 2, 3], 10: [2, 2, 4], 11: [2, 2, 4], 12: [2, 2, 4],
 };
-const FIGHTERS = 26;
 
 const TIE: Record<string, string> = { h2h: 'Head to head', diff: 'Game difference', won: 'Games won' };
 
@@ -26,12 +26,12 @@ export const SETTINGS: Record<string, Setting> = {
   'playoffRules.baseHandicap': { group: 'Playoffs', label: 'Handicap', type: 'number', min: 1, max: 9, step: 0.0625, optional: true, value: null },
   'playoffRules.homeHandicap': { group: 'Playoffs', label: 'Extra handicap at home', type: 'number', min: 0, max: 8, step: 0.0625, optional: true, value: null },
   'playoffs.from': { group: 'Playoffs', label: 'Who gets in', type: 'choice', options: [['divisions', 'Division winners and wildcards'], ['conferences', 'The best teams of each conference'], ['season', 'The best teams of the whole season']], value: CUT.from },
-  'playoffs.perConference': { group: 'Playoffs', label: 'Teams from each conference', type: 'number', min: 1, max: 16, value: CUT.perConference, note: 'Only when the best of each conference get in.' },
-  'playoffs.teams': { group: 'Playoffs', label: 'Teams from the whole season', type: 'number', min: 2, max: 32, value: CUT.teams, note: 'Only when the best of the season get in. 2, 4, 8 or 16 teams means no byes.' },
+  'playoffs.perConference': { group: 'Playoffs', label: 'Best teams from each conference', type: 'number', min: 1, max: 16, value: CUT.perConference },
+  'playoffs.teams': { group: 'Playoffs', label: 'Best teams from the whole season', type: 'number', min: 2, max: 32, value: CUT.teams },
   'playoffs.seeding': { group: 'Playoffs', label: 'Seeds', type: 'choice', options: [['winners', 'Division winners first, then the others'], ['record', 'By record only']], value: CUT.seeding },
   'playoffs.bracket': { group: 'Playoffs', label: 'After each round', type: 'choice', options: [['reseed', 'The best seed left plays the worst'], ['fixed', 'Teams stay in their part of the bracket']], value: 'reseed' },
-  'standings.tiebreak': { group: 'Playoffs', label: 'When teams have the same number of wins', type: 'choice', options: TIEBREAKS.map(t => [t, t.split(',').map((k, i) => (i ? TIE[k]!.toLowerCase() : TIE[k])).join(', then ')] as [string, string]), value: TIEBREAKS[0]!, note: 'Also decides places in the standings.' },
-  'wildcardsPerConference': { group: 'Playoffs', label: 'Wildcards in each conference', type: 'number', min: 0, max: 5, value: 1, note: 'Only with division winners, who all get in. Byes and the number of rounds follow from how many teams that makes.' },
+  'standings.tiebreak': { group: 'Playoffs', label: 'When teams have the same number of wins', type: 'choice', options: TIEBREAKS.map(t => [t, t.split(',').map((k, i) => (i ? TIE[k]!.toLowerCase() : TIE[k])).join(', then ')] as [string, string]), value: TIEBREAKS[0]! },
+  'wildcardsPerConference': { group: 'Playoffs', label: 'Wildcards in each conference (with division winners)', type: 'number', min: 0, max: 5, value: 1 },
 
   'chemistry.penaltyLevels': { group: 'Chemistry', label: 'Levels a new pair loses', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.penaltyLevels },
   'chemistry.halfHandicap': { group: 'Chemistry', label: 'Handicap for half chemistry', type: 'number', min: 0, max: 8, step: 0.0625, value: CHEMISTRY_EFFECTS.halfHandicap },
@@ -47,29 +47,29 @@ export const SETTINGS: Record<string, Setting> = {
   'votes.blindSwap': { group: 'Voting', label: 'Blind swaps', type: 'switch', value: true },
   'votes.trades': { group: 'Voting', label: 'Trades between CPU teams', type: 'switch', value: true },
   'votes.rivals': { group: 'Voting', label: 'Rivals', type: 'switch', value: true },
-  'votes.music': { group: 'Voting', label: 'Songs on home stages', type: 'switch', value: true, note: 'Off means the game picks its own songs.' },
-  'votes.smashBall': { group: 'Voting', label: 'Home team can turn Smash Balls off', type: 'switch', value: true, note: 'Only in games that have Smash Balls.' },
+  'votes.music': { group: 'Voting', label: 'Songs on home stages', type: 'switch', value: true },
+  'votes.smashBall': { group: 'Voting', label: 'Home team can turn Smash Balls off', type: 'switch', value: true },
   'gameDayVote.opensMinutesBefore': { group: 'Voting', label: 'Match votes open (minutes before)', type: 'number', min: 1, max: 1440, value: 15 },
   'gameDayVote.closesMinutesBefore': { group: 'Voting', label: 'Match votes close and settings lock (minutes before)', type: 'number', min: 1, max: 120, value: 2 },
   'weeklyVote.opensHoursAfter': { group: 'Voting', label: 'Weekly votes open (hours after Monday starts)', type: 'number', min: 0, max: 160, value: 0 },
   'weeklyVote.closesHoursBefore': { group: 'Voting', label: 'Weekly votes close (hours before Sunday ends)', type: 'number', min: 0, max: 160, value: 0 },
 
-  'lineup.who': { group: 'Matches', label: 'Who plays when a team is too big for one game', type: 'choice', options: [['turns', 'They take turns, so everyone plays'], ['first', 'The first in the order play every game']], value: 'turns', note: 'A team’s order is in All teams. Fighters who never play score no fantasy points.' },
-  'lineup.together': { group: 'Matches', label: 'Up to four of a team fight at once', type: 'switch', value: false, note: 'Teams of three or four all play every game. Bigger teams send four and take turns. Off means two a side.' },
-  'lineup.playAll': { group: 'Matches', label: 'Teams that take turns play every game of a regular match', type: 'switch', value: true, note: 'Off means a match ends once a team has won enough games.' },
-  'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true, note: 'Only in games that have Smash Balls.' },
+  'lineup.who': { group: 'Matches', label: 'Who plays when a team is too big for one game', type: 'choice', options: [['turns', 'They take turns, so everyone plays'], ['first', 'The first in the order play every game']], value: 'turns', note: 'Fighters who never play score no fantasy points.' },
+  'lineup.together': { group: 'Matches', label: 'Up to four of a team fight at once', type: 'switch', value: false },
+  'lineup.playAll': { group: 'Matches', label: 'Teams that take turns play every game of a regular match', type: 'switch', value: true },
+  'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true },
 
   'show.opening': { group: 'Show', label: 'Opening before the first match (seconds)', type: 'number', min: 60, max: 3600, value: 600 },
   'show.pregame': { group: 'Show', label: 'Pregame before a match (seconds)', type: 'number', min: 60, max: 1800, value: 300 },
-  'show.break': { group: 'Show', label: 'Break between games (seconds)', type: 'number', min: 10, max: 600, value: 60, note: 'The match PC also needs about a minute to load the next game, so a shorter break can end late.' },
+  'show.break': { group: 'Show', label: 'Break between games (seconds)', type: 'number', min: 10, max: 600, value: 60, note: 'The next game takes about a minute to load, so a shorter break can end late.' },
   'show.postgame': { group: 'Show', label: 'After a match (seconds)', type: 'number', min: 15, max: 1200, value: 150 },
   'show.between': { group: 'Show', label: 'Shortest pregame when a night runs late (seconds)', type: 'number', min: 10, max: 900, value: 60 },
   'show.wrapup': { group: 'Show', label: 'End of the night (seconds)', type: 'number', min: 0, max: 1800, value: 180 },
 
-  'fantasy.pickSeconds': { group: 'Fantasy', label: 'Seconds for each draft pick', type: 'number', min: 10, max: 86400, value: 90, note: 'Reaches drafts that haven’t started.' },
+  'fantasy.pickSeconds': { group: 'Fantasy', label: 'Seconds for each draft pick', type: 'number', min: 10, max: 86400, value: 90 },
   'fantasy.waiverOrder': { group: 'Fantasy', label: 'Waiver order', type: 'choice', options: [['rolling', 'Rolling: a winning claim goes to the back'], ['standings', 'Worst record first, every week']], value: 'rolling' },
-  'fantasy.tradeDeadlineWeek': { group: 'Fantasy', label: 'Last week for trades', type: 'number', min: 0, max: 30, value: 8, note: '0 turns trades off.' },
-  'fantasy.vetoHours': { group: 'Fantasy', label: 'Hours to veto a trade', type: 'number', min: 0, max: 168, value: 24, note: '0 turns vetoes off. Leagues of 2 or 3 never have them.' },
+  'fantasy.tradeDeadlineWeek': { group: 'Fantasy', label: 'Last week for trades (0 for none)', type: 'number', min: 0, max: 30, value: 8 },
+  'fantasy.vetoHours': { group: 'Fantasy', label: 'Hours to veto a trade (0 for no vetoes)', type: 'number', min: 0, max: 168, value: 24 },
   ...Object.fromEntries(Object.entries(ROSTER).flatMap(([n, [rosterSize, starters, playoffTeams]]) => [
     [`fantasy.sizes.${n}.rosterSize`, { group: 'League sizes', label: `${n} teams: roster`, type: 'number', min: 1, max: 13, value: rosterSize }],
     [`fantasy.sizes.${n}.starters`, { group: 'League sizes', label: `${n} teams: starters`, type: 'number', min: 1, max: 13, value: starters }],
@@ -101,8 +101,14 @@ export function withSettings(config: any, flat: Record<string, unknown>) {
 
 const refuse = (key: string) => { throw new HttpError(400, 'bad_setting', SETTINGS[key]?.label ?? key); };
 
-/** Refuses unknown settings, values out of range and combinations that can't work. */
-export function checkSettings(config: any, change: Record<string, unknown>) {
+/** Refuses a change that breaks a season rule. What was already broken `before` it doesn't count, so an older season can still change the rest. */
+export function refuseIssues(after: Issue[], before: Issue[] = []) {
+  const [first] = newIssues(before, after);
+  if (first) throw new RuleError(400, first.code, first.text);
+}
+
+/** Refuses unknown settings, values out of range and combinations that can't work. `fighters` is how many the season has. */
+export function checkSettings(config: any, change: Record<string, unknown>, fighters: number) {
   for (const [key, v] of Object.entries(change)) {
     const s = Object.hasOwn(SETTINGS, key) ? SETTINGS[key]! : refuse(key);
     if (v === null && s.optional) continue;
@@ -110,18 +116,10 @@ export function checkSettings(config: any, change: Record<string, unknown>) {
       : s.type === 'switch' ? typeof v === 'boolean' : s.options.some(([o]) => o === v);
     if (!ok) refuse(key);
   }
-  const next = allSettings(withSettings(config, change));
-  if (next['gameDayVote.opensMinutesBefore'] <= next['gameDayVote.closesMinutesBefore']) throw new HttpError(400, 'bad_vote_times');
-  if (next['weeklyVote.opensHoursAfter'] + next['weeklyVote.closesHoursBefore'] >= 166) throw new HttpError(400, 'bad_vote_times');
-  for (const n of Object.keys(ROSTER).map(Number)) checkLeagueSizes(n, next[`fantasy.sizes.${n}.rosterSize`], next[`fantasy.sizes.${n}.starters`], next[`fantasy.sizes.${n}.playoffTeams`], config.fighterCount);
+  refuseIssues(settingsIssues(allSettings(withSettings(config, change)), fighters, config), settingsIssues(allSettings(config), fighters, config));
 }
 
-/** Every fighter belongs to at most one team in a league, so the rosters have to fit the season's fighters (Melee's 26, Ultimate's 96). */
-export function checkLeagueSizes(teams: number, rosterSize: number, starters: number, playoffTeams: number, fighters: number = FIGHTERS) {
-  if (rosterSize * teams > fighters) throw new HttpError(400, 'too_many_fighters', `${teams} teams`);
-  if (starters > rosterSize) throw new HttpError(400, 'too_many_starters', `${teams} teams`);
-  if (playoffTeams > teams) throw new HttpError(400, 'too_many_playoff_teams', `${teams} teams`);
-}
+export const checkLeagueSizes = (owners: number, rosterSize: number, starters: number, playoffTeams: number, fighters: number) => refuseIssues(leagueIssues(owners, { rosterSize, starters, playoffTeams }, fighters));
 
 export const sizesFor = (config: any, teams: number) => ({
   rosterSize: setting(config, `fantasy.sizes.${teams}.rosterSize`) as number, starters: setting(config, `fantasy.sizes.${teams}.starters`) as number,

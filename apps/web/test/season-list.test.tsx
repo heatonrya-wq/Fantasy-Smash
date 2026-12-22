@@ -19,12 +19,12 @@ test('every season is listed with what tells it apart, and nothing can be delete
 test('the delete step says which season, what goes with it, and why it can’t go', () => {
   const step = html('b');
   assert.equal(step.match(/<form/g)?.length, 1);
-  for (const words of ['Test season', 'Another season has the same name.', '13 teams, 84 matches, 168 votes and 1 fantasy league.', 'can’t be undone', 'class="copy-name">Season 2<', 'Copy name']) assert.ok(step.includes(words), words);
+  for (const words of ['Test season', 'Another season has the same name.', '13 teams · 84 matches · 1 fantasy league', 'class="copy-name">Season 2<', 'Copy name']) assert.ok(step.includes(words), words);
   assert.match(step, /<button disabled="">Delete this season/);
   const stuck = html('d');
   assert.match(stuck, /One of its matches is being played/);
   assert.doesNotMatch(stuck, /<input|Another season/);
   const { teams, matches, votes, leagues, blocked, ...old } = seasons[0]!; // an API from before the counts
-  assert.match(html('a', [old]), /Its teams, matches, votes and fantasy leagues go with it/);
+  assert.match(html('a', [old]), /Delete Season 2\?/);
   assert.match(html(null, []), /There are no seasons/);
 });
