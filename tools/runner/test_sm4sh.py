@@ -5,6 +5,7 @@ import unittest
 from types import SimpleNamespace
 
 import games
+import sm4sh_adapter
 import sm4sh_catalog as catalog
 import sm4sh_codes
 import sm4sh_setup
@@ -210,7 +211,7 @@ class Codes(unittest.TestCase):
 
     def test_pickups(self):
         adapter = Sm4shAdapter('none')
-        adapter.things, adapter.in_play, adapter.had, adapter.last_taken, adapter.looked = {}, {}, set(), {}, 90
+        adapter.things, adapter.in_play, adapter.had, adapter.last_taken, adapter.looked, adapter.balls = {}, {}, set(), {}, 90, {}
         play = {1: 23, 2: 21, 3: 47, 4: 12}  # Super Star, Super Mushroom, Beam Sword, Maxim Tomato
         taken, touched = [], {1: (2, 100), 2: (0, 40), 3: (1, 100), 4: (3, 99)}
         adapter.remember_things = lambda: dict(play)
@@ -226,6 +227,28 @@ class Codes(unittest.TestCase):
         self.assertEqual(adapter.pickups(300), [(2, 24)])
         taken[:] = [(1, 47, 3)]  # a dropped sword picked up again counts again
         self.assertEqual(adapter.pickups(310) + adapter.pickups(320), [(1, 48), (1, 48)])
+
+    def test_smash_ball_goes_to_who_breaks_it(self):
+        adapter = Sm4shAdapter('none')
+        adapter.things, adapter.in_play, adapter.had, adapter.last_taken, adapter.looked, adapter.balls = {}, {}, set(), {}, 0, {}
+        adapter.codes = SimpleNamespace(taken=lambda: [], touched=lambda thing: None)
+        pool, ball = 0x12000000, 0x40000003
+        words = {sm4sh_adapter.OBJECTS: 0x14000000, 0x14000000 + sm4sh_adapter.ITEM_POOL: pool, pool + sm4sh_adapter.MODULES: 1 << 24,
+                 (1 << 24) + sm4sh_adapter.DAMAGE_MODULE: 2 << 24, (2 << 24) + sm4sh_adapter.LAST_HIT: 3 << 24,
+                 0x14000000 + sm4sh_adapter.SHOTS: 4 << 24, (4 << 24) + sm4sh_adapter.SHOT_SIZE: 0x10010002,
+                 (4 << 24) + sm4sh_adapter.SHOT_SIZE + sm4sh_adapter.SHOT_OWNER: 0x30000}
+        damage = [0.0]
+        adapter.memory = SimpleNamespace(u32=lambda a: words.get(a, 0), f32=lambda a: damage[0])
+
+        def play(frame, total, by, there=True):
+            damage[0], words[(3 << 24) + sm4sh_adapter.HIT_BY] = total, by
+            adapter.remember_things = lambda: {ball: sm4sh_codes.SMASH_BALL} if there else {}
+            return adapter.pickups(frame)
+        self.assertEqual(play(10, 10.0, 0x10000) + play(70, 12.0, 0x10000) + play(200, 14.0, 0x10000), [])
+        self.assertEqual(play(300, 14.0, 0x10000, there=False), [])  # it flew away
+        play(400, 0.0, 0)
+        play(420, 30.0, 0x10010002)  # fighter 3's shot
+        self.assertEqual(play(430, 30.0, 0x10010002, there=False), [(3, 102)])
 
 
 class TinyPowerPc:

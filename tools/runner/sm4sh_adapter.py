@@ -59,6 +59,8 @@ OBJECT_KIND_ITEM = 4  # the top four bits of an object ID
 STAGES, KNOCKOUT_ZONE = 0x102C0AA0, 0xE8  # the stage manager; in its stage (+4): the knockout lines left, right, top, bottom
 DOWN_ANGLES = range(200, 341)
 GONE_FRAMES = 12  # an item used on touch is gone this soon after the touch
+SHOTS, SHOT_SIZE, SHOT_OWNER = 0x40, 0x1E00, 0x60  # the shots' array in the objects manager, and a shot's fighter's object ID
+BALL_BREAK, BALL_GONE_FRAMES = 2.5, 40  # a Smash Ball's damage rises by 2 on its own; one hit harder than that and gone this soon was broken
 SAME_FRAMES = 90  # a touched item that is then worn is one pickup
 PATH_SAMPLES = 15  # half a second of where a fighter was, to tell how they went out
 
@@ -195,7 +197,7 @@ class Sm4shAdapter(GameAdapter):
                 print(f'Starting Smash 4 again: {error}', flush=True)
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'spike', 'zone'))
         self.lines, self.things, self.in_play, self.had = self.bounds(), {}, {}, set()
-        self.last_taken, self.looked = {}, 0
+        self.last_taken, self.looked, self.balls = {}, 0, {}
         if not self.speed:
             self.memory.write_program(VSYNC, struct.pack('<i', FAST_HZ))
         self.thread = threading.Thread(target=self._follow, daemon=True)
@@ -325,6 +327,12 @@ class Sm4shAdapter(GameAdapter):
             kind, touch = self.in_play[thing], self.codes.touched(thing)
             if kind in sm4sh_codes.USED_ON_TOUCH and kind != sm4sh_codes.SMASH_BALL and touch and touch[1] >= self.looked - GONE_FRAMES:
                 found.append((touch[0], kind + 1))
+        for thing in {t for t, kind in now.items() if kind == sm4sh_codes.SMASH_BALL}:
+            self.watch_ball(thing, frame)
+        for thing in set(self.balls) - set(now):
+            _, slot, hit = self.balls.pop(thing)
+            if slot is not None and frame - hit <= BALL_GONE_FRAMES:
+                found.append((slot, sm4sh_codes.SMASH_BALL + 1))
         self.in_play, self.looked, new = now, frame, []
         for taken in found:
             if taken[1] in catalog.ITEMS and not (taken[1] - 1 in sm4sh_codes.USED_ON_TOUCH
@@ -332,6 +340,27 @@ class Sm4shAdapter(GameAdapter):
                 self.last_taken[taken] = frame
                 new.append(taken)
         return new
+
+    def watch_ball(self, thing, frame):
+        """Notes who hit this Smash Ball last, as (its damage, fighter, frame): the one who breaks it gets it."""
+        try:
+            pool = self.memory.u32(self.memory.u32(OBJECTS) + ITEM_POOL)
+            modules = self.memory.u32(pool + (thing >> 16 & 0xFFF) * ITEM_SIZE + MODULES)
+            hit = self.memory.u32(self.memory.u32(modules + DAMAGE_MODULE) + LAST_HIT)
+            damage, by = self.memory.f32(hit), self.memory.u32(hit + HIT_BY)
+            was, slot, when = self.balls.get(thing, (0.0, None, 0))
+            if damage - was > BALL_BREAK:
+                slot, when = self.fighter_of(by), frame
+            self.balls[thing] = damage, slot, when
+        except OSError:  # its modules come a moment after the ball
+            pass
+
+    def fighter_of(self, thing):
+        """The fighter an attack came from, by the attacker's object ID: the fighter or the fighter's shot. None for others."""
+        if thing >> 28 == 1:
+            shot = self.memory.u32(self.memory.u32(OBJECTS) + SHOTS) + (thing >> 16 & 0xFFF) * SHOT_SIZE
+            thing = self.memory.u32(shot + SHOT_OWNER) if self.memory.u32(shot) == thing else 0xFFFFFFFF
+        return thing >> 16 if thing >> 16 < PLAYERS else None
 
     def remember_things(self):
         """Every item in play, as {object ID: in-battle kind}. All are remembered: a bomb is gone from the game's list by the
