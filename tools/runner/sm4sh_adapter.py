@@ -243,7 +243,10 @@ class Sm4shAdapter(GameAdapter):
         self.codes = sm4sh_codes.Codes(self.memory)
         if not self.codes.find():
             raise GameFailed("Cemu did not put in the runner's changes to Smash 4")
-        table, owners = self.codes.read_back()
+        owners = sm4sh_codes.owners_read(*self.codes.read_back())
+        wrong = sm4sh_codes.wrong_owners(owners, settings)
+        if wrong:  # another pack in this copy of Cemu, for one
+            raise GameFailed('Smash 4 started with the wrong item owners: ' + '; '.join(wrong))
         self.knockback = knockback_taken(settings['fighters'])
         self.keep_handicaps()
         time.sleep(0.2)
@@ -251,7 +254,7 @@ class Sm4shAdapter(GameAdapter):
         read.update({'items_left_out': sm4sh_setup.left_out(read, settings), 'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
                      'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team'], 'costume': s['costume'],
                                    'knockback_taken': round(k, 4)} for s, k in zip(slots, knockback)],
-                     'item_owners': sm4sh_codes.owners_read(table, owners)})
+                     'item_owners': owners})
         return read
 
     def _entries(self, stocks):
@@ -438,9 +441,8 @@ class Sm4shAdapter(GameAdapter):
         for i, (asked, fighter) in enumerate(zip(settings['fighters'], read.get('fighters', []))):
             if 'costume' in fighter and fighter['costume'] != sm4sh_setup.costume_of(asked):
                 wrong.append(f"fighter {i + 1} costume: asked {sm4sh_setup.costume_of(asked)}, got {fighter['costume']}")
-        owners = sm4sh_codes.owners_read(sm4sh_codes.teams_table(settings), sm4sh_codes.owners_table(settings))
-        if read.get('item_owners', owners) != owners:
-            wrong.append('team-only items: the game does not have the owners asked for')
+        if 'item_owners' in read:
+            wrong += sm4sh_codes.wrong_owners(read['item_owners'], settings)
         wrong += trace.wrong_pickups(trace.end_record(recording), settings)
         wrong += sm4sh_setup.wrong_items(read, settings)
         return wrong
