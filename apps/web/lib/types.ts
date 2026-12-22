@@ -172,6 +172,7 @@ export interface Tools {
   scoring: { weights: Record<string, number>; setWinBonus: number };
 }
 /** What a new season can be made of. Sources are named as in the form: season:id, preset:id or none:game. */
+export interface Announcement { text: string; from: string | null; until: string | null; link: string | null }
 export interface SeasonShapes {
   limits: { teams: [number, number]; singles?: [number, number]; size: [number, number]; fighters: number };
   games: Record<string, { characters: Array<{ id: string; name: string }>; /** Whether its matches can be one against one. */ singles?: boolean; stages: number; items: number }>;

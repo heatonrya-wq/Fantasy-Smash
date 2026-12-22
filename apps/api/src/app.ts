@@ -663,6 +663,7 @@ export function buildApp(opts: AppOptions) {
   app.get('/admin/users', async req => { await admin(req); return { users: await tools.findUsers(pool, String(qs(req).q ?? '')), changes: await tools.siteChanges(pool) }; });
   app.patch('/admin/users/:id', async req => { const by = await admin(req); return tx(pool, c => tools.editUser(c, by, p(req).id, body(req))); });
   app.put('/admin/look', async req => { const by = await admin(req); return tx(pool, c => setLook(c, by, body(req))); });
+  app.get('/admin/announcement', async req => { await admin(req); return tools.savedAnnouncement(pool); });
   app.put('/admin/announcement', async req => { const by = await admin(req); return tx(pool, c => tools.announce(c, by, body(req))); });
 
   return app;

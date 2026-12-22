@@ -4,6 +4,7 @@ import { createHmac } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import type { Look } from '../../api/src/domain/look';
+import type { Announcement } from './types';
 import { AUTH_ON, sessionToken } from './auth';
 import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonShapes, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
 
@@ -117,7 +118,9 @@ export const getLook = cache(async (): Promise<Look> => {
     return r.ok ? await r.json() as Look : {};
   } catch { return {}; }
 });
-export const getAnnouncement = async () => ((await get('/v1/announcement')) as { announcement: { text: string; until: string | null } | null } | null)?.announcement ?? null;
+export const getAnnouncement = async () => ((await get('/v1/announcement')) as { announcement: Partial<Announcement> & { text: string } | null } | null)?.announcement ?? null;
+/** For admins: the saved announcement, also before it shows. While the API is older than the site, the one showing now. */
+export const getSavedAnnouncement = async () => ((await get('/admin/announcement').catch(() => null)) ?? await getAnnouncement()) as Partial<Announcement> | null;
 export const getRunner = () => need<RunnerView>('/admin/runners/connection');
 
 /** The signed-in user, or why there isn't one. */

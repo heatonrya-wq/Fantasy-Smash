@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import * as act from '../app/admin/actions';
 import { shapeNotes } from '../lib/season-shape';
-import type { Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
+import type { Announcement, Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
 import { etDay, etTime } from '../lib/format';
 import { Options, Status, useEdit, type Option } from './admin-forms';
 import { LocalTime } from './local-time';
@@ -446,11 +446,13 @@ export function People({ users, changes, me, query, seasonId }: { users: UserRow
   </>);
 }
 
-export function AnnouncementForm({ now }: { now: { text: string; until: string | null } | null }) {
-  const e = useEdit({ text: now?.text ?? '', until: now?.until ?? '' }), v = e.value;
+export function AnnouncementForm({ now }: { now: Partial<Announcement> | null }) {
+  const e = useEdit({ text: now?.text ?? '', link: now?.link ?? '', from: now?.from ?? '', until: now?.until ?? '' }), v = e.value;
   return (
-    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveAnnouncement({ text: v.text, until: v.until || null })); }}>
+    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveAnnouncement({ text: v.text, link: v.link || null, from: v.from || null, until: v.until || null })); }}>
       <label>Announcement<input maxLength={300} value={v.text} onChange={x => e.set({ text: x.target.value })} /><span className="small muted">Shown at the top of every page. Empty it to remove it.</span></label>
+      <label>Link (optional)<input maxLength={500} placeholder="/schedule or https://…" value={v.link} onChange={x => e.set({ link: x.target.value })} /></label>
+      <LocalTime label="Show from (optional, your time zone)" value={v.from} onChange={from => e.set({ from })} />
       <LocalTime label="Show until (optional, your time zone)" value={v.until} onChange={until => e.set({ until })} />
       <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save announcement'}</button></Why>
       <Status state={e.state} />

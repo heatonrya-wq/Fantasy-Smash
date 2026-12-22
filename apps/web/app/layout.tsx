@@ -67,7 +67,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
           {AUTH_ON && <AccountLink admin={admin} />}
         </header>
         <Tabs />
-        {news && <p className="news" role="status">{news.text}</p>}
+        {news && <p className="news" role="status">{news.link ? <a href={news.link}>{news.text}</a> : news.text}</p>}
         {admin && h && (h.season.test_now || h.season.phase === 'setup') && <TestBar season={h.season} />}
         <main id="app">{children}</main>
         <AutoRefresh activeSeason={!!h && h.season.phase !== 'complete'} />

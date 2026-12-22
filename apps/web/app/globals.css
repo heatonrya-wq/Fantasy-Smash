@@ -314,6 +314,7 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .tip-why{max-width:260px}
 .tip-wait{margin:0}
 .brand img{width:1.3em;height:1.3em;object-fit:contain;margin-right:5px}
+.news a{color:inherit;text-decoration:underline}
 .look-colors{display:grid;gap:10px}
 .look-colors input[type=color]{width:64px;height:38px;padding:4px}
 .profile.look button[type=button]{justify-self:start;padding:7px 12px;background:#13234a;color:#fff;border:1px solid var(--line);font:600 14px/1.3 inherit}
