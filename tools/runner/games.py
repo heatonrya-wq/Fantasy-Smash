@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import remix_catalog
+import sm4sh3ds_catalog
 import sm4sh_catalog
 import ultimate_catalog
 
@@ -97,6 +98,9 @@ class Game:
         if self.id == 'smash4':
             from sm4sh_adapter import Sm4shAdapter
             return Sm4shAdapter(image, **options)
+        if self.id == 'smash4-3ds':
+            from sm4sh3ds_adapter import Sm4sh3dsAdapter
+            return Sm4sh3dsAdapter(image, **options)
         if self.id == 'ultimate':
             from ultimate_adapter import UltimateAdapter
             return UltimateAdapter(image, **options)
@@ -178,6 +182,16 @@ SMASH4 = Game('smash4', 'Super Smash Bros. for Wii U', 'the Super Smash Bros. fo
               range(1, 10), range(1, 100), pinned='89698503fd84177e7f2ca08c0f229ccf7591794ed571f13623b90a7c50d87b08',
               wide=True, pool=sm4sh_catalog.POOL)
 
+# Smash 4 for 3DS's own IDs (sm4sh3ds_catalog.py): the Wii U fighter kinds, its own stage IDs, and items numbered by their
+# bit in the rules' item switch. The image is the decrypted USA Rev 11 cartridge dump (.3ds), no update or DLC. Its item
+# switch has no frequency, only on and off, and its top screen is 5:3, shown as wide.
+SMASH4_3DS = Game('smash4-3ds', 'Super Smash Bros. for Nintendo 3DS', 'the decrypted Super Smash Bros. for Nintendo 3DS (USA) .3ds',
+                  ('.3ds', '.cci'), {kind: name for kind, (name, _) in sm4sh3ds_catalog.FIGHTERS.items()},
+                  {stage: name for stage, (name, _, _) in sm4sh3ds_catalog.STAGES.items()},
+                  {item: name for item, (name, _, _) in sm4sh3ds_catalog.ITEMS.items()}, ('off', 'on'),
+                  range(1, 10), range(1, 100), pinned='cbfd4403f1346d80f002fe14f732b95277161b47eefa3115df0f26d2c16e6da7',
+                  wide=True, pool=sm4sh3ds_catalog.POOL)
+
 # Ultimate 13.0.5's own IDs (ultimate_catalog.py): FIGHTER_KIND for fighters, made-up IDs from 1001 for named Mii builds.
 # The image is the base game NSP; Eden finds the 13.0.5 update and the DLC beside it. Its fingerprint isn't pinned: the plugin
 # refuses any game version but 13.0.5 and the adapter checks what it reads.
@@ -204,6 +218,8 @@ def get(game_id):
             _cache[game_id] = BRAWL
         elif game_id == 'smash4':
             _cache[game_id] = SMASH4
+        elif game_id == 'smash4-3ds':
+            _cache[game_id] = SMASH4_3DS
         elif game_id == 'ultimate':
             _cache[game_id] = ULTIMATE
         elif game_id == 'fake':
@@ -222,6 +238,8 @@ def playable():
         installed.append(get('brawl'))
     if (ROOT / '.runner-local/cemu-2.6/app/Cemu.exe').is_file():
         installed.append(get('smash4'))
+    if (ROOT / '.runner-local/azahar-2127.1.1/app/azahar.exe').is_file():
+        installed.append(get('smash4-3ds'))
     if (ROOT / '.runner-local/eden-8aeb5cdd3d/app/eden.exe').is_file():
         installed.append(get('ultimate'))
     return installed

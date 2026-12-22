@@ -389,7 +389,7 @@ def main():
         center.league.show()
         center.league.win.withdraw()
         for file in (stream.PROGRAM, stream.GUARD, ROOT / '.runner-local/mainline-beta21/app/Slippi_Dolphin.exe', ROOT / '.runner-local/dolphin-2609b/app/Dolphin.exe',
-                     ROOT / '.runner-local/cemu-2.6/app/Cemu.exe', ultimate_eden.EDEN / 'eden.exe', ultimate_eden.BUILT, ultimate_eden.SKYLINE_ZIP, ultimate_eden.SETTINGS):
+                     ROOT / '.runner-local/cemu-2.6/app/Cemu.exe', ROOT / '.runner-local/azahar-2127.1.1/app/azahar.exe', ultimate_eden.EDEN / 'eden.exe', ultimate_eden.BUILT, ultimate_eden.SKYLINE_ZIP, ultimate_eden.SETTINGS):
             if not file.is_file():
                 raise FileNotFoundError(file)
         for script in ('extract-stats.ts','verify-replay.ts','live-stats.ts'):
