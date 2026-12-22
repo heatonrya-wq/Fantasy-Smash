@@ -22,7 +22,7 @@ async function postChat(id: string, body: string) {
 
 export default async function LivePage({ searchParams }: { searchParams: Promise<{ tv?: string; rehearsal?: string }> }) {
   const query = await searchParams;
-  if (query.rehearsal !== undefined) return <Scoreboard first={{ state:'none', video:null }} tv />;
+  if (query.rehearsal !== undefined) return <Scoreboard first={{ state:'none', video:null }} tv rehearsal />;
   const first = await getLive();
   if (query.tv !== undefined) return <Scoreboard first={first} tv />;
   const me = await viewer().catch(() => null);
