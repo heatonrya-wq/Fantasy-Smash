@@ -58,6 +58,7 @@ OBJECTS, ITEM_POOL, ITEM_SIZE, ITEMS_IN_PLAY = 0x102C06B0, 0x88, 0x3B68, 64
 OBJECT_KIND_ITEM = 4  # the top four bits of an object ID
 STAGES, KNOCKOUT_ZONE = 0x102C0AA0, 0xE8  # the stage manager; in its stage (+4): the knockout lines left, right, top, bottom
 DOWN_ANGLES = range(200, 341)
+LOOK_TRIES = 3
 GONE_FRAMES = 12  # an item used on touch is gone this soon after the touch
 SHOTS, SHOT_SIZE, SHOT_OWNER = 0x40, 0x1E00, 0x60  # the shots' array in the objects manager, and a shot's fighter's object ID
 BALL_BREAK, BALL_GONE_FRAMES = 2.5, 40  # a Smash Ball's damage rises by 2 on its own; one hit harder than that and gone this soon was broken
@@ -118,10 +119,21 @@ def zone_of(path, bounds):
                key=lambda pair: pair[0])[1]
 
 
-def to_sample(rows, before, details=None):
+def shared_stocks(rows, before, teams):
+    """A fighter who is out takes a stock from a teammate who has one to spare, often between two looks. Returns the rows as
+    they were just before that, with only the falls counted, and who gave a stock, or (None, []) when none was taken."""
+    if not before:
+        return None, []
+    fallen = [was[0] - (now[2] - was[2]) for now, was in zip(rows, before)]
+    takers = {team for team, now, left in zip(teams, rows, fallen) if now[0] > left}
+    gave = [i for i, (now, left) in enumerate(zip(rows, fallen)) if now[0] < left and teams[i] in takers]
+    return ([[left, *now[1:]] for now, left in zip(rows, fallen)], gave) if gave else (None, [])
+
+
+def to_sample(rows, before, details=None, gave=()):
     """One trace sample from the game's counters. A row is stocks, damage, falls, stocks taken from each player and the
     damage taken from each player. before is the previous rows, or None. details says for each fighter whether an item
-    did the last hit, whether it sent them down, and how they went out."""
+    did the last hit, whether it sent them down, and how they went out. gave lists who handed a stock to a teammate."""
     fighters = []
     for victim, now in enumerate(rows):
         stocks, percent = now[0], now[1]
@@ -141,6 +153,8 @@ def to_sample(rows, before, details=None):
             sample.update(item=seen['item'], down=seen['down'])
         if seen and ko_by is not None:
             sample.update(zone=seen['zone'][0], edge=seen['zone'][1])
+        if victim in gave:
+            sample['gaveStock'] = True
         fighters.append(sample)
     return fighters
 
@@ -200,6 +214,7 @@ class Sm4shAdapter(GameAdapter):
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'spike', 'zone'))
         self.lines, self.things, self.in_play, self.had = self.bounds(), {}, {}, set()
         self.last_taken, self.looked, self.balls = {}, 0, {}
+        self.seen = [None] * PLAYERS
         if not self.speed:
             self.memory.write_program(VSYNC, struct.pack('<i', FAST_HZ))
         self.thread = threading.Thread(target=self._follow, daemon=True)
@@ -378,16 +393,24 @@ class Sm4shAdapter(GameAdapter):
         return now
 
     def look(self):
-        """Where each fighter is and what hit them last."""
+        """Where each fighter is and what hit them last. A fighter who can't be read, as happens for a moment when they
+        fall, is as they were a look ago: how they went out comes from where they were last seen."""
         self.remember_things()
-        seen = []
         for slot in range(PLAYERS):
-            modules = self.modules(slot)[0]
-            place = struct.unpack('>3f', self.memory.read(self.memory.u32(modules + POSTURE) + 0x10, 12))
-            hit = self.memory.u32(self.memory.u32(modules + DAMAGE_MODULE) + LAST_HIT)
-            by, angle = self.memory.u32(hit + HIT_BY), self.memory.s32(hit + HIT_ANGLE)
-            seen.append({'place': place, 'item': sm4sh_codes.is_item(self.things.get(by)), 'down': angle in DOWN_ANGLES})
-        return seen
+            for _ in range(LOOK_TRIES):
+                try:
+                    self.seen[slot] = self.look_at(slot)
+                    break
+                except (OSError, IndexError):
+                    time.sleep(0.002)
+        return self.seen
+
+    def look_at(self, slot):
+        modules = self.modules(slot)[0]
+        place = struct.unpack('>3f', self.memory.read(self.memory.u32(modules + POSTURE) + 0x10, 12))
+        hit = self.memory.u32(self.memory.u32(modules + DAMAGE_MODULE) + LAST_HIT)
+        by, angle = self.memory.u32(hit + HIT_BY), self.memory.s32(hit + HIT_ANGLE)
+        return {'place': place, 'item': sm4sh_codes.is_item(self.things.get(by)), 'down': angle in DOWN_ANGLES}
 
     def bounds(self):
         return struct.unpack('>4f', self.memory.read(self.memory.u32(self.memory.u32(STAGES) + 4) + KNOCKOUT_ZONE, 16))
@@ -405,16 +428,21 @@ class Sm4shAdapter(GameAdapter):
                 alive = {team for team, row in zip(teams, rows) if row[0] > 0}
                 try:
                     resets += sum(abs(was - ratio) > 0.001 for was, ratio in zip(self.keep_handicaps(), self.knockback))
-                    details = self.look()
-                except OSError:  # caught a fighter in the middle of a change
-                    details = None
-                for slot, seen in enumerate(details or []):
-                    paths[slot].append(seen['place'])
-                    seen['zone'] = zone_of(paths[slot], self.lines)
+                except (OSError, IndexError):  # caught a fighter in the middle of a change
+                    pass
+                details = self.look()
+                for slot, seen in enumerate(details):
+                    if seen:
+                        paths[slot].append(seen['place'])
+                        seen['zone'] = zone_of(paths[slot], self.lines)
                 pickups += [[frame, slot, item] for slot, item in self.pickups(frame)]
                 if rows != before:
                     last, quiet = frame, time.monotonic()
-                    self._tell(self.trace.sample(frame, to_sample(rows, before, details)))
+                    between, gave = shared_stocks(rows, before, teams)
+                    if gave:
+                        self._tell(self.trace.sample(frame, to_sample(between, before, details)))
+                        before = between
+                    self._tell(self.trace.sample(frame, to_sample(rows, before, details, gave)))
                     before = rows
                 elif time.monotonic() - quiet > STALL_SECONDS * 10:
                     raise GameFailed('Smash 4 stopped changing')
