@@ -5,8 +5,10 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import games
+import sm4sh3ds_adapter
 import sm4sh3ds_catalog as catalog
 import sm4sh3ds_codes as codes
 import sm4sh3ds_setup as setup
@@ -193,10 +195,29 @@ class Details(unittest.TestCase):
         self.assertEqual(got[3], {'hitBy': None, 'koBy': 0, 'zone': 'side', 'edge': 'left'})
         self.assertEqual(gone, [None] * 4)
 
+    def test_gave_a_stock_stays_marked(self):
+        got = Sm4sh3dsAdapter._details([{'hitBy': None, 'gaveStock': True}], 1000, [None], [None], [0])
+        self.assertEqual(got, [{'hitBy': None, 'gaveStock': True}])
+
     def test_over_the_top(self):
         for frame, depth, zone in ((998, 0, 'top'), (870, -347, 'star'), (857, 0, 'screen')):
             got = Sm4sh3dsAdapter._details([{'hitBy': None, 'koBy': 1}], 1000, [None], [(0, frame)], [depth])
             self.assertEqual((got[0]['zone'], got[0]['edge']), (zone, None))
+
+
+class Hangs(unittest.TestCase):
+    def test_a_hung_azahar_ends_the_battle(self):
+        adapter = Sm4sh3dsAdapter('game.3ds')
+        adapter.settings = {'fighters': [{'team': 0}, {'team': 0}, {'team': 1}, {'team': 1}]}
+        adapter._alive = lambda: True
+
+        def silent():
+            raise TimeoutError('Azahar did not answer')
+        adapter.counters = silent
+        with mock.patch.object(sm4sh3ds_adapter, 'STALL_SECONDS', 0.3):
+            adapter._follow()
+        self.assertIn('stopped responding', str(adapter.error))
+        self.assertTrue(adapter.done)
 
 
 class Verify(unittest.TestCase):
