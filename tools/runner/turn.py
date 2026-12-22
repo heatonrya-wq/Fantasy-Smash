@@ -28,7 +28,6 @@ import background
 
 PROCESS_TERMINATE = 1
 LOCK = 'FantasySmashHeavyWork'
-HOLDER = Path(tempfile.gettempdir()) / 'fantasy-smash-turn.txt'  # who has the turn, for the ones waiting
 TOOK = (win32event.WAIT_OBJECT_0, win32event.WAIT_ABANDONED)
 TOO_LONG = 124
 
@@ -63,9 +62,14 @@ def close_the_rest(job):
     end_with_job(job, False)
 
 
-def holder():
+def note(lock):
+    """Where the one with the turn says who it is, for the ones waiting."""
+    return Path(tempfile.gettempdir()) / f'{lock}.txt'
+
+
+def holder(lock):
     try:
-        return HOLDER.read_text(encoding='utf8')
+        return note(lock).read_text(encoding='utf8')
     except OSError:
         return 'another agent'
 
@@ -75,7 +79,7 @@ def status(lock=LOCK):
     if win32event.WaitForSingleObject(handle, 0) in TOOK:
         win32event.ReleaseMutex(handle)
         return 'free'
-    return f'taken by {holder()}'
+    return f'taken by {holder(lock)}'
 
 
 def wait_for_match():
@@ -91,13 +95,13 @@ def wait_for_match():
 def run(command, who, minutes, lock, job):
     handle, started = win32event.CreateMutex(None, False, lock), time.monotonic()
     if win32event.WaitForSingleObject(handle, 0) not in TOOK:
-        print(f'turn: waiting for {holder()}\nturn: meanwhile, work on something that needs no run', flush=True)
+        print(f'turn: waiting for {holder(lock)}\nturn: meanwhile, work on something that needs no run', flush=True)
         while win32event.WaitForSingleObject(handle, win32event.INFINITE) not in TOOK:  # one long wait keeps its place in line
             pass
     try:
-        HOLDER.write_text(f'{who}, waiting for a match to finish', encoding='utf8')
+        note(lock).write_text(f'{who}, waiting for a match to finish', encoding='utf8')
         wait_for_match()
-        HOLDER.write_text(f'{who} since {time.strftime("%H:%M:%S")}: {" ".join(command)[:200]}', encoding='utf8')
+        note(lock).write_text(f'{who} since {time.strftime("%H:%M:%S")}: {" ".join(command)[:200]}', encoding='utf8')
         print(f'turn: {who} starts after {time.monotonic() - started:.0f} s', flush=True)
         process = subprocess.Popen([shutil.which(command[0]) or command[0], *command[1:]], creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS)
         try:
@@ -107,7 +111,7 @@ def run(command, who, minutes, lock, job):
             return TOO_LONG
     finally:
         close_the_rest(job)  # before the turn is given back
-        HOLDER.unlink(missing_ok=True)
+        note(lock).unlink(missing_ok=True)
         win32event.ReleaseMutex(handle)
 
 
