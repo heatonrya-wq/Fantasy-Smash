@@ -748,3 +748,12 @@ Smash Remix Season 1 kept its placeholder teams because a finished exhibition co
 - **Built:** the teams, names, short names and colors for all seven games are in `apps/api/src/seed/themes.ts`. New seasons start with them. `apps/api/src/services/teamThemes.ts` also gives them once to seasons that still have only placeholder names, when the staging API starts.
 - Fighters keep their levels, so team strength changes with the grouping. A season with a locked or played match keeps its fighters and only gets names (Melee Season 1). Names an admin chose are left alone. Each fighter move and name change is in Admin, History, where it can be undone.
 - Test: `apps/api/test/team-themes.e2e.test.ts` (every game's list uses every fighter once, names are unique, levels and home stages are kept).
+
+## Every feature in every game, Melee, Smash 64, Remix and Brawl part, December 22, 2026
+
+- **Decision (Ryan):** every feature one game has must work in all seven. League matches wait until then. Steps P.0 to P.10 in the implementation plan; what is left is in docs/game-parity.md.
+- **Smash 64, Remix and Brawl now have:** team-only items, handicaps for home and chemistry boosts, the season's time limit, item knockouts and how each knockout happened. The numbers from the test battles are in docs/game-parity.md.
+- **Costumes and markers:** Melee, Smash 64 and Brawl fighters wear their team's red or blue, from each game's own Team Battle table. Melee showed computer players a faded "CP"; they now get bright P1 to P4 markers in their team's color. Remix has the same code as Smash 64 and still needs a look.
+- **Spikes:** built in Smash 64, Remix and Brawl. Downward hits and bottom knockouts are both recorded, but no battle so far had them within a second of each other. The guide keeps saying these games lack spike points until one is seen.
+- **Brawl:** the first version asked the game for a fighter's team and got the player's number, so one fighter took the wrong team's items and two got none. The test battle caught it. Memory being cleared after time ran out also counted as lost stocks, and no longer does.
+- **One heavy job at a time (Ryan):** test battles, builds and full test sets of all agents take turns through `tools/runner/turn.py`, and agents work on things that need no run meanwhile.
