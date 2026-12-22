@@ -28,7 +28,7 @@ export interface ScheduledSet {
   home_games_won: number; away_games_won: number; winner_team_id: string | null; playoff_rounds: number; overrides: MatchRules;
 }
 /** What one match does differently from the game rules. `stages` is by game number. */
-export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack?: boolean; itemFrequencyDefault?: string; bestOf?: number; itemIds?: string[]; stages?: Record<string, string> }
+export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack?: boolean; baseHandicap?: number; homeHandicap?: number; chemistry?: boolean; fighters?: Record<string, { level?: number; handicap?: number }>; itemFrequencyDefault?: string; bestOf?: number; itemIds?: string[]; stages?: Record<string, string> }
 
 export interface BracketSlot { round: number; slot: number; cpu_team_id: string | null; seed: number | null; set_id: string | null; team_name: string | null }
 

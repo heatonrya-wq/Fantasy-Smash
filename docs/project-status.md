@@ -2,6 +2,10 @@
 
 The canonical root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Start at AGENTS.md. Keep the local ISO outside version control.
 
+## Levels, handicaps and chemistry for one match (December 22, 2026)
+
+An admin can give one match its own handicap, home handicap, and a level or handicap for each fighter, or leave chemistry out (`sets.overrides`: `baseHandicap`, `homeHandicap`, `chemistry: false`, `fighters: { id: { level, handicap } }`). A fighter's own numbers replace the season's and the chemistry's; the home boost still comes on top. No migration. Test: `apps/api/test/match-rules.e2e.test.ts`.
+
 ## Waivers and vetoes a season can set (December 22, 2026)
 
 Season settings under Fantasy, no migration. Seasons without them work as before.

@@ -314,6 +314,7 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .tip-why{max-width:260px}
 .tip-wait{margin:0}
 .brand img{width:1.3em;height:1.3em;object-fit:contain;margin-right:5px}
+.own-rules{display:grid;grid-template-columns:minmax(0,1fr) 90px 110px;gap:10px;align-items:end;margin:6px 0}
 .news a{color:inherit;text-decoration:underline}
 .look-colors{display:grid;gap:10px}
 .look-colors input[type=color]{width:64px;height:38px;padding:4px}

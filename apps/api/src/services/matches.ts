@@ -96,9 +96,12 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
     for (const a of rows) if (!items.includes(a.id)) items.push(a.id);
   }
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
-  const mods = Object.fromEntries([...home, ...away].map(f => [f.fighterId, {
-    level: f.level, effectiveLevel: f.effectiveLevel, handicap: rules.baseHandicap + f.handicapMod, chemistry: f.state,
-  }]));
+  // A match can leave chemistry out, and give a fighter a level or handicap of its own. The home boost comes on top.
+  const mods = Object.fromEntries([...home, ...away].map(f => {
+    const mine = own.fighters?.[f.fighterId], plain = own.chemistry === false;
+    return [f.fighterId, { level: f.level, effectiveLevel: mine?.level ?? (plain ? f.level : f.effectiveLevel),
+      handicap: mine?.handicap ?? rules.baseHandicap + (plain ? 0 : f.handicapMod), chemistry: plain ? 'neutral' : f.state }];
+  }));
   const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
     [Object.keys(mods)])).map(f => [f.id, { slug: f.slug, internalId: f.internal_id }]));
   const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters,
