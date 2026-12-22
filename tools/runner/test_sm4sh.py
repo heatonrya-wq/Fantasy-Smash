@@ -1,6 +1,7 @@
 """Smash 4 for Wii U: catalog, menu scripts and the trace from the game's counters, without Cemu."""
 
 import re
+import time
 import unittest
 from types import SimpleNamespace
 
@@ -10,7 +11,7 @@ import sm4sh_adapter
 import sm4sh_catalog as catalog
 import sm4sh_codes
 import sm4sh_setup
-from sm4sh_adapter import Sm4shAdapter, shared_stocks, to_sample, zone_of
+from sm4sh_adapter import Sm4shAdapter, see_out, shared_stocks, to_sample, zone_of
 
 
 class Catalog(unittest.TestCase):
@@ -187,6 +188,18 @@ class Sample(unittest.TestCase):
                            ([(3, 193, 0)], ('top', None)), ([(3, 190, -400)], ('star', None)), ([(3, 100, 90)], ('screen', None)),
                            ([(3, 0, 0), (240, 20, 0)], ('side', 'right')), ([(3, 0, 0), (9, 185, 0)], ('top', None))):
             self.assertEqual(zone_of(path, bounds), zone)
+
+
+class Ending(unittest.TestCase):
+    def test_the_game_stays_in_the_picture_after_the_last_knockout(self):
+        away = []
+        frame, start = SimpleNamespace(over=lambda: away.append(time.monotonic())), time.monotonic()
+        see_out(frame, lambda: True, 0.3)
+        self.assertGreaterEqual(away[0] - start, 0.3)
+        see_out(frame, lambda: False, 60)  # its window was closed: no waiting
+        see_out(None, lambda: True, 60)  # nobody watching
+        self.assertEqual(len(away), 2)
+        self.assertLess(time.monotonic() - start, 5)
 
 
 class Codes(unittest.TestCase):
