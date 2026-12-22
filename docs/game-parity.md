@@ -12,8 +12,8 @@ Ryan asked for the "only the owning team can use an item" rule in every game, an
 | How a knockout happened (star, screen, side, bottom) | yes | yes | yes | yes | no | no | yes |
 | Voted item frequency | yes | yes | yes | yes | yes | no, on or off only | yes |
 | Team Attack set by the runner | yes | yes | yes | yes | yes | no | yes |
-| Fighters in team costumes | yes | yes | built, not looked at | yes | no | no | yes |
-| Markers in team colors | yes | yes | built, not looked at | yes | yes | yes | yes |
+| Fighters in team costumes | yes | yes | yes | yes | no | no | yes |
+| Markers in team colors | yes | yes | yes | yes | yes | yes | yes |
 | Balance measured from many games | yes | no | no | no | no | no | no |
 
 Also:

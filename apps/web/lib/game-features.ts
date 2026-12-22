@@ -6,7 +6,7 @@ const FEATURES: Record<string, { what: string; games: string[] }> = {
   timer: { what: 'The time limit on each game', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate'] },
   spikes: { what: 'Points for spike and meteor knockouts', games: ['melee', 'ssb64', 'smash-remix', 'ultimate'] },
   itemKos: { what: 'Points for item knockouts', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate'] },
-  costumes: { what: 'Red costumes for the home team and blue for the visitors', games: ['melee', 'ssb64', 'brawl', 'ultimate'] },
+  costumes: { what: 'Red costumes for the home team and blue for the visitors', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate'] },
 };
 export type Feature = 'teamItems' | 'boosts' | 'timer' | 'spikes' | 'itemKos' | 'costumes';
 export const hasFeature = (game: string, feature: Feature) => FEATURES[feature]!.games.includes(game);
