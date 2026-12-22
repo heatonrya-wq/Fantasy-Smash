@@ -49,13 +49,14 @@ class Link:
         return command_id
 
     def _write(self, text, mode):
-        for attempt in range(100):  # the game may be reading the file this moment (Windows sharing)
+        until = time.monotonic() + 15  # the game may be reading the file this moment, or the last game may still be closing (Windows sharing)
+        while True:
             try:
                 with self.cmd.open(mode, encoding='utf8') as file:
                     file.write(text)
                 return
             except PermissionError:
-                if attempt == 99:
+                if time.monotonic() > until:
                     raise
                 time.sleep(0.02)
 
