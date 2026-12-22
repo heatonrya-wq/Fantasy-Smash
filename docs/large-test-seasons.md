@@ -42,4 +42,10 @@ The owners, the API and the database share one PC, so response times show which 
 
 ## Results
 
-None yet. No run of any size has finished.
+- **10 leagues, 4 weeks, Fast (December 22, 2026, automatic test):** finished in 199 s with every score matching: 85 owners, 57 matches, 3,261 votes, 34 trades and 10,714 requests, none refused or failed. Slowest to answer were making a league (2.0 s median, 6.2 s at worst, all ten at once), accepting a trade (3.2 s at worst) and a fantasy team's page (0.4 s median, 2.4 s at worst). Finishing a week took 2.0 s median and 5.6 s at worst.
+- 100 and 500 leagues have not been run yet.
+
+Problems the runs found, both fixed:
+
+- Ten waiver claims or trade offers at the same moment froze the whole API until it was restarted. Each held a database connection while it waited for a second one, and there are ten. Read what a transaction needs from the pool before opening it (`apps/api/test/many-at-once.e2e.test.ts`).
+- A season of one or two weeks left no regular week before three- and four-team fantasy playoffs, so closing the first week failed. Playoffs now shrink to fit (`fitPlayoffs`).

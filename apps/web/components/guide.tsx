@@ -135,7 +135,7 @@ export const GUIDE: GuideSection[] = [
       </ul>
       <h3>Roster sizes</h3>
       <Table head={['Owners', 'Roster', 'Starters', 'Fantasy playoffs']} rows={SIZES.map(([label, n]) => { const d = leagueDefaults(n); return [label, d.rosterSize, d.starters, PLAYOFFS[d.playoffTeams]]; })} />
-      <p>These are the standard sizes. They follow the number of teams that actually draft, not the number of places. Your league page shows your league’s own rules.</p>
+      <p>These are the standard sizes. They follow the number of teams that actually draft, not the number of places. A season of only one or two weeks has smaller fantasy playoffs, or none. Your league page shows your league’s own rules.</p>
     </>,
   },
   {

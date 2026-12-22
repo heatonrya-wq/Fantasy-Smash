@@ -15,8 +15,8 @@ const ROSTER: Record<number, [number, number]> = {
 
 export function leagueDefaults(teams: number, seasonRegularWeeks = 12, sizes?: Pick<LeagueDefaults, 'rosterSize' | 'starters' | 'playoffTeams'>): LeagueDefaults {
   if (!Number.isInteger(teams) || teams < 2 || teams > 12) throw new Error('leagues have 2 to 12 teams');
-  const [rosterSize, starters, playoffTeams] = sizes ? [sizes.rosterSize, sizes.starters, sizes.playoffTeams] : [...ROSTER[teams], teams <= 3 ? 0 : teams <= 6 ? 2 : teams <= 9 ? 3 : 4];
-  const playoffWeeks = fantasyPlayoffWeeks(playoffTeams);
+  const [rosterSize, starters, wanted] = sizes ? [sizes.rosterSize, sizes.starters, sizes.playoffTeams] : [...ROSTER[teams], teams <= 3 ? 0 : teams <= 6 ? 2 : teams <= 9 ? 3 : 4];
+  const playoffTeams = fitPlayoffs(wanted, seasonRegularWeeks), playoffWeeks = fantasyPlayoffWeeks(playoffTeams);
   return { rosterSize, starters, playoffTeams, tradeVeto: teams > 3, regularWeeks: seasonRegularWeeks - playoffWeeks };
 }
 
@@ -49,6 +49,9 @@ export function roundRobin<T>(ids: T[], weeks: number): Array<Array<[T, T]>> {
 }
 
 export const fantasyPlayoffWeeks = (playoffTeams: number) => (playoffTeams === 0 ? 0 : playoffTeams === 2 ? 1 : 2);
+
+/** A very short season has smaller playoffs, or none, so at least one week is left to decide who gets in. */
+export const fitPlayoffs = (playoffTeams: number, seasonWeeks: number) => (seasonWeeks < 2 ? 0 : seasonWeeks < 3 ? Math.min(playoffTeams, 2) : playoffTeams);
 
 export interface FantasyRecord { id: string; wins: number; losses: number; ties: number; pointsFor: number }
 
