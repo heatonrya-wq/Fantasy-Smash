@@ -388,7 +388,7 @@ function showNow() {
     shown = key;
     const title = { starting: 'Opening the match…', playing: 'Live now', finished: watch.winner === null ? 'Nobody won' : `${['Red', 'Blue'][watch.winner]} team wins!`, failed: watch.error }[watch.state];
     box.replaceChildren(make('h2', title), versus(watch.settings), make('p', '', 'dim'));
-    if (watch.wrong?.length) box.append(make('p', `Melee did not use every setting: ${watch.wrong.join('; ')}`));
+    if (watch.wrong?.length) box.append(make('p', `The game did not use every setting: ${watch.wrong.join('; ')}`));
     if (watch.video || (watch.record && on)) box.append(make('p', watch.video ?? 'Saving a video.', 'dim'));
     if (on) { const stop = make('button', 'Stop match'); stop.onclick = () => { stop.disabled = true; post('/api/stop'); }; box.append(stop); }
   }

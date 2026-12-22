@@ -9,7 +9,8 @@ import { leagueDefaults } from '../domain/leagueRules.js';
 import { rng } from '../domain/odds.js';
 import { datedGame, makeSchedule, SLOT_TIME } from '../domain/schedule.js';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
-import { TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISION_TEAMS, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS, ultimateConfig } from '../seed/teams.js';
+import { GAMES } from '../seed/catalog.js';
+import { gameConfig, TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISION_TEAMS, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS } from '../seed/teams.js';
 import * as edit from './admin.js';
 import { editWeek, ids, openSeason, record, undoers, whole, type Change, type Editor } from './admin.js';
 import { rulesetFor, teamChemistry } from './matches.js';
@@ -440,8 +441,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   const gameId: string = input.fromSeason ? (await one(db, 'select game_id from seasons where id = $1', [input.fromSeason])).game_id
     : input.fromPreset ? (await one(db, 'select game_id from presets where id = $1', [input.fromPreset])).game_id : input.gameId ?? 'melee';
   // The original Smash 64 has no league season, only test seasons to rehearse a show with.
-  if (!source && !['melee', 'ultimate', ...(test ? ['ssb64'] : [])].includes(gameId)) throw new HttpError(400, 'bad_game', 'start from a season or preset of this game');
-  const fresh = gameId === 'ultimate' ? { ...DEFAULT_CONFIG, ...ultimateConfig() } : DEFAULT_CONFIG;
+  if (!source && (!GAMES.some(g => g.id === gameId) || (gameId === 'ssb64' && !test))) throw new HttpError(400, 'bad_game', 'this game has no season of its own');
+  const fresh = { ...DEFAULT_CONFIG, ...gameConfig(gameId) };
   const { regularWeeks: weeks, ...config } = (source?.settings ?? { ...fresh, regularWeeks: 12 }) as SeasonConfig;
   // A test starts next week, so there is still time to draft.
   const startsOn = weekStart(input.startsOn ?? (test ? shift(by.now.toISOString().slice(0, 10), 7) : undefined));

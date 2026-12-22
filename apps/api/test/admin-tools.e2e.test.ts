@@ -235,6 +235,16 @@ test('all teams at once, divisions, the calendar, presets and new seasons', { ti
     await refuse('POST', '/seasons/new', { name: 'N64', gameId: 'ssb64', startsOn: '2027-09-01' }, 'bad_game');
     const n64 = await edit('GET', `/seasons/${(await edit('POST', '/seasons/new', { name: 'N64', gameId: 'ssb64', test: true, regularWeeks: 4 })).id}/editor`);
     assert.deepEqual([n64.teams.length, n64.fighters.length, new Set(n64.teams.map((t: any) => t.divisionId)).size], [6, 12, 2]);
+    // Every game can start fresh, with its own team sizes, Smash Balls and times that don't clash on the one match PC.
+    for (const [gameId, size, first, balls] of [['melee', 2, '19:00', false], ['smash-remix', 3, '20:30', false], ['brawl', 3, '22:00', true], ['smash4', 3, '17:30', true], ['smash4-3ds', 3, '16:00', true]] as const) {
+      const { id } = await edit('POST', '/seasons/new', { name: `Fresh ${gameId}`, gameId, startsOn: '2027-09-01' });
+      const fresh = await one(db.pool, `select config, game_id from seasons where id = $1`, [id]);
+      const [match] = await many(db.pool, `select to_char(min(scheduled_at at time zone 'America/New_York')::time, 'HH24:MI') "at", count(*)::int n from sets where season_id = $1`, [id]);
+      const teams = await many(db.pool, `select count(*)::int n from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id where t.season_id = $1 group by t.id`, [id]);
+      assert.deepEqual([fresh.game_id, fresh.config.slotTimesEt[0], (fresh.config.alwaysItems ?? []).includes('smash-ball')], [gameId, first, balls]);
+      assert.deepEqual([match.n, teams.map((t: any) => t.n)], [156, Array(13).fill(size)], gameId);
+    }
+    await refuse('POST', '/seasons/new', { name: 'X', gameId: 'fake', startsOn: '2027-09-01' }, 'bad_game');
     assert.deepEqual(await look(), saved);
 
     // Once a match has locked, the calendar is fixed.
