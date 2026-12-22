@@ -135,10 +135,18 @@ class Rules(unittest.TestCase):
         self.assertEqual(setup.costumes(SETTINGS['fighters']), [0, 3, 2, 2])
 
     def test_clock(self):
-        memory = Memory({setup.CLOCK: 0x31000000, 0x31000000 + setup.LIMIT: 10800, setup.MELEE + 0x4C: 10800})
+        memory = Memory({setup.MELEE + 0x4C: 7200})
         game = setup.Setup(memory, lambda: True)
-        game.set_clock(2.5)
-        self.assertEqual((game.time_left(), memory.u32(0x31000000 + setup.LIMIT)), (9000, 9000))
+        game.exact_time(2.5)  # not the match's time yet
+        self.assertEqual(memory.u32(setup.MELEE + 0x4C), 7200)
+        memory.write(setup.MELEE + 0x4C, struct.pack('<I', 10800))
+        game.exact_time(2.5)
+        self.assertEqual(memory.u32(setup.MELEE + 0x4C), 9000)
+        self.assertFalse(game.clock_is_set())
+        for at, value in ((setup.CLOCK, 0x31000000), (0x31000000 + setup.LEFT, 8990), (0x31000000 + setup.GONE_BY, 10)):
+            memory.write(at, struct.pack('<I', value))
+        self.assertTrue(game.clock_is_set())
+        self.assertEqual((game.time_left(), game.clock_total()), (8990, 9000))
 
 
 class Codes(unittest.TestCase):

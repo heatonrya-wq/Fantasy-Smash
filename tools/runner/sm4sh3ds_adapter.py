@@ -121,6 +121,7 @@ class Sm4sh3dsAdapter(GameAdapter):
         setup.ready()
         setup.choose(settings)
         setup.set_rules(settings)
+        setup.dress(settings)
         slots = setup.blocks()
         costumes = setup_.costumes(settings['fighters'])
         self.rpc.press('START', seconds=0.15, gap=2.5)
@@ -129,16 +130,25 @@ class Sm4sh3dsAdapter(GameAdapter):
         setup.choose_stage(settings['stage'])
         if self.frame:  # in the picture while it loads, so the countdown is seen
             self.frame.show()
+        if settings.get('minutes'):
+            until = time.monotonic() + LOAD_SECONDS
+            while not setup.entries() and time.monotonic() < until:
+                setup.check()
+                setup.exact_time(settings['minutes'])
+                time.sleep(0.02)
         self.objects = setup.wait(LOAD_SECONDS, 'the battle', lambda: self._objects(settings['stocks']), every=0.5)
-        self.entries = setup.entries()
+        self.entries = setup.entries()  # their fighters come a moment later, and what each player was given is settled by then
+        setup.wait(LOAD_SECONDS, 'the fighters', lambda: all(self.rpc.u32(entry + FIGHTERS + 8) for entry in self.entries), every=0.05)
         self._add_to_battle(setup, settings)
         read = setup.read_battle()
         on = int.from_bytes(bytes.fromhex(read.pop('item_kinds')), 'little')
         read['items'] = sorted({item for kind, item in setup.switch_kinds().items() if on >> kind & 1}) if read['items_on'] else []
         read['item_owners'] = self.owned
         wrong = setup_.wrong_items(read, settings)
+        if abs(read['minutes'] - (settings.get('minutes') or 0)) > 0.01:
+            wrong.append(f"minutes: asked {settings.get('minutes') or 0}, got {read['minutes']}")
         if wrong:
-            raise GameFailed('Smash 4 for 3DS started with the wrong items: ' + '; '.join(wrong))
+            raise GameFailed('Smash 4 for 3DS started with the wrong settings: ' + '; '.join(wrong))
         kinds = [struct.unpack('<i', self.rpc.read(self.objects[k] + KIND, 4))[0] for k in range(PLAYERS)]
         worn = [self.rpc.u8(setup_.PLAYERS + setup_.PLAYER_STRIDE * k + setup_.PLAYER_COSTUME) for k in range(PLAYERS)]
         read['fighters'] = [{'character': kind, 'level': s['level'], 'team': self.rpc.u32(entry + TEAM), 'costume': costume,
@@ -160,7 +170,7 @@ class Sm4sh3dsAdapter(GameAdapter):
         for entry, ratio in zip(self.entries, knockback_taken(settings['fighters'])):
             self.rpc.write(entry + setup_.KNOCKBACK, struct.pack('<f', ratio))
         if settings.get('minutes'):
-            setup.set_clock(settings['minutes'])
+            setup.wait(LOAD_SECONDS, 'the clock', setup.clock_is_set, every=0.05)
         self.setup = setup
         self.first_frame = self.rpc.u32(setup_.FRAMES)
 
