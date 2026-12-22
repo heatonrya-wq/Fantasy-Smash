@@ -17,7 +17,7 @@ const ROUNDS = ['Playoffs', 'Wild Card', 'Quarterfinals', 'Semifinals', 'Grand F
  * On a phone the scoreboard stays, under the video and in step with it.
  */
 export function Scoreboard({ first, tv = false, rehearsal = false }: { first: Live; tv?: boolean; rehearsal?: boolean }) {
-  const { live, lost, stats, video, synced, refresh } = useLive(first, !tv), clock = useClock(live.test?.now ?? null);
+  const { live, lost, stats, video, synced, refresh } = useLive(first, !tv), clock = useClock(live.test?.now ?? null, !!live.test?.rehearsal);
   const [gains, setGains] = useState<Record<string, { n: number; points: number }>>({});
   useNews(stats, k => setGains(g => ({ ...g, ...Object.fromEntries(k.gains.map(x => [x.fighterId, { n: (g[x.fighterId]?.n ?? 0) + 1, points: x.points }])) })));
 
