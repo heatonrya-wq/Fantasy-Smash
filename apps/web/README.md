@@ -91,6 +91,19 @@ They expect simulated data, because they check the "Simulated result" label. Run
 - Simulated results are labelled on set pages and in the header.
 - Times are Eastern.
 
+## Hover cards
+
+`components/tip.tsx` shows a small card when someone points at something, focuses it with the keyboard or taps it on a phone (tapping a link still opens its page). Escape, scrolling or clicking elsewhere closes it.
+
+- **CPU team names** (`TeamLink`, set cards): record, division place, both fighters with level, the level they play at during a chemistry penalty and season points, then chemistry, home stages, items and rivals.
+- **Fantasy team names** (`FantasyLink`, league page): owner, record, points for, starters with their CPU team, and the bench.
+- **Fighter names** (`FighterLink`): CPU level, team, season points, last match and matches won.
+- These three load from `app/tips/[kind]/[id]/route.ts` the first time a card opens, built by `lib/tips.ts` from the API's existing team, fantasy team and fighter routes. Private leagues answer 404 the same way their pages do.
+- **Points** on set pages and fantasy team pages: what each point was for, the average, the bonus and the total. The API sends each fighter's saved per-game breakdown (`pointDetails` in `apps/api/src/services/queries.ts`, ported from the unmerged point-breakdown branch).
+- **Rule words** (`Word`): meanings from `lib/terms.ts` with a link to the How to Play page. The guide's word table is built from the same list, so the two can't drift.
+- **Locked controls** (`Why`): a disabled lineup box or roster button says why, such as a fighter who has already played this week or a full roster.
+- **Admin center**: team and fighter names in lists and pickers open the same cards; setting labels open a rule word (`settingTerm` in `lib/terms.ts` maps setting keys to words, and settings with no word stay plain); disabled buttons say why, such as nothing changed yet, a missing date or name, or a stage that is a team’s only home stage. Rule words avoid fixed numbers, because team size, items, playoff places and weeks vary by season.
+
 ## League pages
 
 They show public leagues only: standings, weekly matchups, the draft board and each team's roster. Private leagues need sign-in (B.7) and show as not found. The seed creates only a private league, so its league list is empty; to see the pages, set `leagues.visibility` to `public` in a local test database.

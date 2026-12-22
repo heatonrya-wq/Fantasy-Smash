@@ -10,7 +10,7 @@ fails or is stopped. Everything the command started is closed with it, except Do
 cut short. Run it in the background and keep working while it waits. Any branch can use the main checkout's copy of this file.
 
 --light is for website and API tests, Smash 64, Remix and 3DS battles. A light job takes whichever comes first: the heavy turn, or
-the light lane once the processor has been under 60% for 10 seconds and 3 GB of memory is free.
+the light lane once the processor has been under 70% for 10 seconds and 2 GB of memory is free.
 Short jobs go first: the line is sorted by when a job joined plus its --minutes, so a long one is passed for a while but never forever.
 
 One session coordinates the line (AGENTS.md says which). It sees process ids in --status and uses --go ID to let a job go next, and
@@ -46,7 +46,7 @@ PROCESS_TERMINATE = 1
 LOCK = 'FantasySmashHeavyWork'
 TOOK = (win32event.WAIT_OBJECT_0, win32event.WAIT_ABANDONED)
 TOO_LONG = 124
-BUSY, FREE_GB, WATCHED = 60, 3, 10  # a light job starts beside a heavy one below this processor use, over this many seconds
+BUSY, FREE_GB, WATCHED = 70, 2, 10  # a light job starts beside a heavy one below this processor use, over this many seconds
 LONG, LONG_WAIT = 10, 30 * 60  # a job of more minutes than this needs the coordinator's go-ahead, or this many seconds in line
 MEMORY, LIGHT_MEMORY, MEMORY_WAIT = 3, 1, 5 * 60  # GB free before a heavy or a light job takes the heavy turn, and the longest wait for it
 

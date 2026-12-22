@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getGuide, getRun, send, VIEW_COOKIE } from '../../lib/api';
+import { getGuide, getRun, send, sendPicture, VIEW_COOKIE } from '../../lib/api';
 import type { EditorRules, GuideView, RunView } from '../../lib/types';
 
 // The API checks that the caller is an admin and that the game can run the result. These pass the change on and say what happened.
@@ -16,6 +16,7 @@ const REFUSED: Record<string, string> = {
   bad_level: 'Levels run from 1 to 9.', bad_character: 'Choose a character from the list.', bad_fighter: 'Choose a fighter from the list.', same_team: 'Those two are already partners.',
   character_has_played: 'One of these two fighters has already played this season. Swap their teams and levels instead, so past results stay right.',
   bad_team_name: 'Team names use 1 to 40 characters.', team_name_taken: 'Another team has that name or short name.', bad_short_name: 'Short names use 2 to 4 letters or numbers.',
+  not_a_picture: 'Choose a PNG, JPEG, WebP or GIF picture.', picture_too_big: 'That picture is too big. Choose one under 900 KB.',
   bad_color: 'Choose a color.', bad_logo: 'The logo must be a web address that starts with https://.', bad_division: 'Choose a division from the list.',
   divisions_final: 'The playoffs have started, so divisions can’t change.', division_too_small: 'That would leave too few teams there to fill the playoffs.',
   bad_stages: 'Choose at least one stage, each only once.', bad_items: 'Choose each item only once.',
@@ -32,7 +33,10 @@ const REFUSED: Record<string, string> = {
   bad_chemistry_matches: 'Use a whole number from 0 to 100.', bad_partner: 'Choose one of this team’s fighters.', fighter_used_twice: 'A fighter can only be on one team. Reload the page and try again.',
   bad_weeks: 'Use 1 to 30 weeks.', bad_days: 'Choose at least one day.', bad_times: 'Give every match time a different time.', bad_matches_per_week: 'Choose an even number of matches a week.',
   schedule_does_not_fit: 'Those days and times don’t have room for every match. Add days or times, or play fewer matches a week.', bad_date: 'Choose a date.', start_in_past: 'That week has already started.',
-  season_has_started: 'The season has started, so this can’t change.', season_has_picks: 'People have already made predictions on these matches, so the schedule can’t be rebuilt.', leagues_have_drafted: 'A fantasy league has already drafted, so the number of weeks can’t change.',
+  season_has_started: 'The season has started, so this can’t change.', season_has_picks: 'People have already made predictions on these matches, so the schedule can’t be rebuilt.',
+  weeks_already_played: 'Some of those weeks have already begun, so the season can’t be that short.', too_short_for_leagues: 'A fantasy league would have no room for its playoffs. Keep more weeks.', fantasy_playoffs_started: 'A fantasy league is in its playoffs, so the number of weeks can’t change.',
+  bad_team_count: 'A season has 4 to 48 teams.', bad_team_size: 'Teams have 2 to 6 fighters.', too_few_characters: 'There aren’t enough characters for those teams.', season_too_small: 'A season needs at least 12 fighters, so leagues can draft.',
+  match_too_short: 'Regular matches have too few games for everyone on a team to play. Play more games, or let only the first two play.', too_few_stages: 'There aren’t enough stages for that many teams.', too_few_items: 'There aren’t enough items for that many teams.',
   draft_after_start: 'A fantasy draft is set for after that date. Move the draft first.', bad_season_name: 'Season names use 1 to 40 characters.', bad_preset_name: 'Preset names use 1 to 40 characters.', preset_does_not_fit: 'That preset doesn’t fit this season’s teams or fighters.',
   nothing_to_change: 'Choose what to load.', season_not_ready: 'Finish setting the season up first.', not_yourself: 'You can’t remove or suspend yourself. Ask another admin.', bad_announcement: 'Announcements use up to 300 characters.',
   match_is_live: 'That match is being played. Wait until it finishes.', bad_result: 'Those results don’t fit this match.', bad_score: 'That score isn’t possible: a team would have more wins than it needs to take the match.', bad_stat: 'One of those stats isn’t possible.',
@@ -57,6 +61,14 @@ async function change(...args: Parameters<typeof send>): Promise<Result> {
   const { error, code, data } = await send<{ id?: unknown }>(...args);
   revalidatePath('/', 'layout');
   return error ? { error: REFUSED[code ?? ''] ?? error } : { ok: true, ...(typeof data?.id === 'string' ? { id: data.id } : {}) };
+}
+
+/** Stores a picture and gives its address. Nothing shows it until the form is saved. */
+export async function uploadPicture(form: FormData): Promise<{ url?: string; error?: string }> {
+  const file = form.get('picture');
+  if (!(file instanceof File) || !file.size) return { error: REFUSED.not_a_picture };
+  const { data, error, code } = await sendPicture(await file.arrayBuffer());
+  return data ? { url: data.url } : { error: REFUSED[code ?? ''] ?? error };
 }
 
 export async function saveFighter(fighter: string, edit: { level?: number; characterId?: string; swapWith?: string; nickname?: string; pictureUrl?: string }): Promise<Result> {

@@ -3,6 +3,7 @@
 
 import { many, maybe, one, type Db } from '../db.js';
 import { bracketShape, earlyClinches, overallSeedOrder, playoffSeeds, standings as rank, type Row, type SetResult, type TeamInfo } from '../domain/cpuLeague.js';
+import { cutFor, setting } from './settings.js';
 import { gamePoints, V1_WEIGHTS } from '../domain/scoring.js';
 import { rulesetFor, seasonResults, teamChemistry } from './matches.js';
 
@@ -143,20 +144,20 @@ function runOf(f: Facts, id: string, won: boolean) {
 
 type Table = { teams: TeamInfo[]; results: SetResult[] };
 /** The table, and what each team is already sure of, given how many matches each still has. */
-export function sureOf({ teams, results }: Table, left: Map<string, number>, wildcards: number) {
-  const rows = rank(teams, results), order = overallSeedOrder(rows, playoffSeeds(rows, wildcards));
-  if ([...left.values()].some(n => n > 0)) return { rows, clinch: earlyClinches(rows, left, wildcards, bracketShape(order.length).byes) as Map<string, string> };
+export function sureOf({ teams, results }: Table, left: Map<string, number>, config: any) {
+  const cut = cutFor(config), rows = rank(teams, results, setting(config, 'standings.tiebreak')), order = overallSeedOrder(rows, playoffSeeds(rows, cut), cut);
+  if ([...left.values()].some(n => n > 0)) return { rows, clinch: earlyClinches(rows, left, cut, bracketShape(order.length).byes) as Map<string, string> };
   return { rows, clinch: new Map<string, string>(rows.map(r => [r.id, order.includes(r.id) ? 'playoff' : 'eliminated'])) };
 }
 
 /** The table before and after a match, whether or not it has been played. */
-export async function aroundMatch(db: Db, seasonId: string, week: number, set: any, wildcards: number) {
+export async function aroundMatch(db: Db, seasonId: string, week: number, set: any, config: any) {
   const table = await seasonResults(db, seasonId, week, set.id), both = [set.home_team_id, set.away_team_id] as string[];
   // Matches still to play are the ones the table leaves out: unfinished, or finished in a later week (a night looked at afterwards).
   const left = new Map((await many(db, `select t.id, count(*) n from sets s join season_weeks w on w.id = s.week_id join cpu_teams t on t.id in (s.home_team_id, s.away_team_id)
     where s.season_id = $1 and s.kind = 'regular' and s.status <> 'void' and (s.status <> 'complete' or w.week_number > $3) and s.id <> $2 group by t.id`, [seasonId, set.id, week])).map(r => [r.id as string, r.n as number]));
-  const before = sureOf(table, new Map([...new Set([...left.keys(), ...both])].map(id => [id, (left.get(id) ?? 0) + Number(both.includes(id))])), wildcards);
-  const after = (homeGames: number, awayGames: number) => sureOf({ teams: table.teams, results: [...table.results, { home: both[0]!, away: both[1]!, week, homeGames, awayGames }] }, left, wildcards);
+  const before = sureOf(table, new Map([...new Set([...left.keys(), ...both])].map(id => [id, (left.get(id) ?? 0) + Number(both.includes(id))])), config);
+  const after = (homeGames: number, awayGames: number) => sureOf({ teams: table.teams, results: [...table.results, { home: both[0]!, away: both[1]!, week, homeGames, awayGames }] }, left, config);
   return { before, after };
 }
 
@@ -167,7 +168,7 @@ async function stakes(db: Db, f: Facts, set: any): Promise<Candidate[]> {
     const pair = `seed ${seeds.get(home)} ${f.team(home)} against seed ${seeds.get(away)} ${f.team(away)}.`;
     return [{ key: `playoff:${set.id}`, kind: 'Playoffs', score: 92, text: set.playoff_round === f.season.playoff_rounds ? `One match for the championship: ${pair}` : `It’s ${pair} The loser’s season is over.` }];
   }
-  const { before, after } = await aroundMatch(db, f.season.id, f.week, set, f.season.config.wildcardsPerConference), need = Math.ceil(set.best_of / 2);
+  const { before, after } = await aroundMatch(db, f.season.id, f.week, set, f.season.config), need = Math.ceil(set.best_of / 2);
   // The closest result either way, so whatever is true after it is true after any other score.
   const homeWins = after(need, need - 1).clinch, awayWins = after(need - 1, need).clinch;
   for (const id of [home, away]) {
@@ -297,7 +298,7 @@ export async function nightLines(db: Db, sets: any[]): Promise<Candidate[]> {
     const add = (kind: string, score: number, text: string) => out.push({ key: `night:${kind}:${set.id}`, kind, score, text });
     if (set.kind === 'playoff') add('Playoffs', 95, set.playoff_round === f.season.playoff_rounds ? `${won} are the champions.` : `${won} move on. ${poss(lost)} season is over.`);
     else {
-      const { before, after } = await aroundMatch(db, f.season.id, f.week, set, f.season.config.wildcardsPerConference), then = after(set.home_games_won, set.away_games_won);
+      const { before, after } = await aroundMatch(db, f.season.id, f.week, set, f.season.config), then = after(set.home_games_won, set.away_games_won);
       if (then.clinch.has(winner) && then.clinch.get(winner) !== 'eliminated' && !before.clinch.has(winner)) add('Playoff race', 94, `${won} are in the playoffs.`);
       else if (then.clinch.get(loser) === 'eliminated' && before.clinch.get(loser) !== 'eliminated') add('Playoff race', 89, `${poss(lost)} playoff hopes ended tonight.`);
       const row = then.rows.find(r => r.id === winner)!;

@@ -3,8 +3,11 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { leagueDefaults } from '../../api/src/domain/leagueRules';
+import { bracketShape, cutFor, overallSeedOrder, playoffSeeds, TIEBREAKS, type Row } from '../../api/src/domain/cpuLeague';
 import { gamePoints, setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../../api/src/domain/scoring';
 import { hasFeature, missingFeatures } from '../lib/game-features';
+import { inWords, whoGetsIn } from '../lib/seeds';
+import { GLOSSARY } from '../lib/terms';
 import type { Season } from '../lib/types';
 
 const RULES = {
@@ -21,7 +24,7 @@ const Note = ({ title, children }: { title: string; children: ReactNode }) => <d
 const Ask = ({ q, children }: { q: string; children: ReactNode }) => <details><summary>{q}</summary><p>{children}</p></details>;
 const To = ({ s, children }: { s: string; children: ReactNode }) => <Link href={`/about/${s}`}>{children}</Link>;
 
-interface Game { name: string; fighters: string; teams: number; size: 2 | 3; stages: number; nights: Array<[string, number]>; extra?: ReactNode }
+interface Game { name: string; fighters: string; teams: number; size: number; stages: number; nights: Array<[string, number]>; extra?: ReactNode }
 const NIGHTS: Game['nights'] = [['Wednesday and Thursday', 2], ['Friday to Sunday', 3]];
 const TRIOS = { teams: 13, size: 3, stages: 3, nights: NIGHTS } as const;
 const SMASH_BALLS = 'Its matches have Smash Balls on top of the two teams’ items. Nobody owns them, and they come as often as the match’s item frequency says. Before each match the home team’s fans vote to keep them on or turn them off for that match. With no votes they stay on.';
@@ -37,10 +40,22 @@ const GAMES: Record<string, Game> = {
   ultimate: { name: 'Ultimate', fighters: '96 fighters', teams: 32, size: 3, stages: 3, nights: [['Every night', 4], ['Four nights a week', 5]], extra: <Note title="Ultimate: Smash Balls and Mii Fighters"><p>{SMASH_BALLS} Every stage in Ultimate can be a home stage.</p>
     <p>Mii Fighters are drafted by build. There are ten builds, each with its own costume and special moves: Knuckles, Bomberman and Shantae (Mii Brawler), Arthur, Dante and Dragonborn (Mii Swordfighter), and X, Sans, Cuphead and Doom Slayer (Mii Gunner). Each build is a fighter of its own, with its own stats, and keeps its specials all season. Pokémon Trainer’s three Pokémon, and Pyra and Mythra, are separate fighters too.</p></Note> },
 };
-export type GuideRules = typeof RULES & { season: Season | null; game: Game; gameId: string };
+interface Own { matchDays?: number[]; matchesPerWeek?: number; lineup?: { who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
+export type GuideRules = typeof RULES & Own & { season: Season | null; game: Game; gameId: string; weeks: number; perWeek: number; days: number[]; items: number; conferences: number[][] };
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const USUAL: Record<string, number[][]> = { ultimate: [[4, 4, 4, 4], [4, 4, 4, 4]], ssb64: [[3], [3]] };
+const and = (words: string[]) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
 export const guideRules = (season: Season | null): GuideRules => {
   const gameId = season && GAMES[season.game_id] ? season.game_id : 'melee';
-  return { ...RULES, ...season?.config, season, gameId, game: GAMES[gameId]! };
+  const usual = GAMES[gameId]!, own = (season?.config ?? {}) as Own & { slotTimesEt?: string[] }, shape = season?.shape;
+  const teams = shape?.teams ?? usual.teams, size = shape?.size || usual.size, usualDays = gameId === 'ultimate' ? [0, 1, 2, 3, 4, 5, 6] : [2, 3, 4, 5, 6], days = own.matchDays ?? usualDays, perWeek = own.matchesPerWeek ?? 2;
+  const slots = own.slotTimesEt?.length ?? (gameId === 'ultimate' ? 5 : 3), most = Math.min(slots, Math.ceil(teams * perWeek / 2 / days.length));
+  // A season with its own teams or calendar says how many matches a night has at most. The others keep their usual nights.
+  const nights: Game['nights'] = teams === usual.teams && perWeek === 2 && days.join() === usualDays.join() ? usual.nights : [[days.length === 7 ? 'Every night' : and(days.map(d => DAY_NAMES[d]!)), most]];
+  return {
+    ...RULES, ...season?.config, season, gameId, weeks: season?.regular_weeks ?? 12, perWeek, days, items: shape ? shape.items : 2, conferences: shape?.conferences ?? USUAL[gameId] ?? [[4, 3], [3, 3]],
+    game: { ...usual, teams, size, stages: shape?.stages || usual.stages, nights, fighters: teams * size === usual.teams * usual.size ? usual.fighters : `${teams * size} fighters` },
+  };
 };
 
 const day = (date: string, back = 0) => new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) - back * 86_400_000)
@@ -49,7 +64,7 @@ const day = (date: string, back = 0) => new Date(Date.parse(`${date.slice(0, 10)
 const clock = (time: string) => { const [h, m] = time.split(':'); return `${+h! % 12 || 12}:${m} ${+h! % 24 < 12 ? 'AM' : 'PM'}`; };
 /** The first few match times of a night, or all of them. */
 const times = (r: GuideRules, count = r.slotTimesEt.length) => r.slotTimesEt.slice(0, count).map(clock).join(', ').replace(/, ([^,]*)$/, ' and $1').replace(/ PM(?=.* PM)/g, '').replace(/ AM(?=.* AM)/g, '') + ' ET';
-const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five'];
+const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
 const STATS: Record<keyof Weights, [string, string]> = {
@@ -69,10 +84,24 @@ const STATS: Record<keyof Weights, [string, string]> = {
   last_standing: ['Last one standing', 'You are the only fighter left at the end'],
 };
 const SIZES: Array<[string, number]> = [['2', 2], ['3', 3], ['4', 4], ['5 or 6', 6], ['7 or 8', 8], ['9', 9], ['10 to 12', 12]];
-const PLAYOFFS: Record<number, string> = {
-  0: 'None. The best record after week 12 wins', 2: 'Top 2: one final in week 12',
-  3: 'Top 3: weeks 11 and 12. First place skips to the final', 4: 'Top 4: weeks 11 and 12',
-};
+const playoffText = (teams: number, w: number) => (({
+  0: `None. The best record after week ${w} wins`, 2: `Top 2: one final in week ${w}`,
+  3: `Top 3: weeks ${w - 1} and ${w}. First place skips to the final`, 4: `Top 4: weeks ${w - 1} and ${w}`,
+}) as Record<number, string>)[teams];
+/** League sizes, one row for those that share their rules. A season with its own sizes lists them all. */
+const leagueSizes = (r: GuideRules) => (r.fantasy?.sizes ? Array.from({ length: 11 }, (_, i): [string, number] => [String(i + 2), i + 2]) : SIZES)
+  .map(([label, n]) => ({ label, ...leagueDefaults(n, r.weeks, { ...leagueDefaults(n), ...r.fantasy?.sizes?.[n] }) }));
+/** The playoffs of a season like this one: how many teams, rounds and byes. */
+function finals(r: GuideRules) {
+  const rows = r.conferences.flatMap((divisions, c) => divisions.flatMap((n, d) => Array.from({ length: n }, (_, i) => ({ id: `${c}.${d}.${i}`, conference: `${c}`, division: `${c}.${d}`, divisionRank: i + 1 })))) as unknown as Row[];
+  const usual = r.gameId === 'ultimate' ? 0 : 1, cut = { ...cutFor(r.season?.config), wildcards: r.season?.config.wildcardsPerConference ?? usual }, teams = overallSeedOrder(rows, playoffSeeds(rows, cut), cut).length;
+  return { cut, teams, ...bracketShape(teams), divisions: r.conferences.flat().length };
+}
+/** Whether teams send different fighters each game, and whether they then play every game of a match. */
+const turns = (r: GuideRules) => r.game.size > 2 && r.lineup?.who !== 'first';
+const playsAll = (r: GuideRules) => turns(r) && r.lineup?.playAll !== false;
+const often = (r: GuideRules) => (r.perWeek === 2 ? 'twice' : `${inWords(r.perWeek)} times`);
+const TIES: Record<string, string> = { h2h: 'Results between the tied teams', diff: 'Games won minus games lost', won: 'Games won' };
 const line = (o: Partial<StatLine>): StatLine => ({
   kos: 0, ko_assists: 0, stocks_lost: 0, sds: 0, team_kills: 0, stocks_remaining: 0, damage_dealt: 0, damage_to_partner: 0, spike_kos: 0, item_kos: 0,
   last_standing: false, game_win: false, ...o,
@@ -88,7 +117,7 @@ export const GUIDE: GuideSection[] = [
     intro: 'Draft fighters from the same computer-controlled season as your friends. Each week, your starters earn points from their matches.',
     body: r => <>
       <div className="guide-pair">
-        <section><span className="guide-label">THE FIGHTER LEAGUE</span><h3>Doubles matches</h3><p>In {r.season?.name ?? r.game.name}, {r.game.teams * r.game.size} {r.game.name} fighters form {r.game.teams} doubles teams{r.game.size === 3 && ' of three, and a different two play each game'}. The game’s own CPUs control them. They play a 12-week season with standings, rivals and playoffs.</p></section>
+        <section><span className="guide-label">THE FIGHTER LEAGUE</span><h3>Doubles matches</h3><p>In {r.season?.name ?? r.game.name}, {r.game.teams * r.game.size} {r.game.name} fighters form {r.game.teams} doubles teams{r.game.size > 2 && ` of ${inWords(r.game.size)}${turns(r) ? ', and a different two play each game' : ''}`}. The game’s own CPUs control them. They play a {r.weeks}-week season with standings, rivals and playoffs.</p></section>
         <section><span className="guide-label">YOUR FANTASY LEAGUE</span><h3>Weekly matchups</h3><p>You face one other owner each week. Whoever scores more points wins the matchup.</p></section>
       </div>
       <h3>Your fighters give you votes</h3>
@@ -100,7 +129,7 @@ export const GUIDE: GuideSection[] = [
         <li><b>Draft your fighters</b> before the season starts.</li>
         <li><b>Set your lineup</b> every week. <To s="your-week">Your week</To></li>
         <li><b>Vote</b> for the teams you hold shares in. <To s="voting">Voting</To></li>
-        <li><b>Watch the matches</b> live, {r.gameId === 'ultimate' ? 'every night' : 'Wednesday to Sunday'}. <To s="watching">Match nights</To></li>
+        <li><b>Watch the matches</b> live, {r.days.length === 7 ? 'every night' : r.days.join() === '2,3,4,5,6' ? 'Wednesday to Sunday' : `on ${and(r.days.map(d => DAY_NAMES[d]!))}`}. <To s="watching">Match nights</To></li>
       </ol>
       {r.season?.phase === 'drafting' && <Note title={`${r.season.name} is next`}><p>The first match is on {day(r.season.starts_on)}. Create or join a league, and draft, before week 1 opens at midnight ET as {day(r.season.starts_on, 2)} begins.</p></Note>}
       <h3>What it costs</h3><p>Nothing. There are no entry fees, no cash prizes and nothing to buy.</p>
@@ -134,7 +163,7 @@ export const GUIDE: GuideSection[] = [
         <li><b>Votes.</b> Owning both partners gives you two votes in that team.</li>
       </ul>
       <h3>Roster sizes</h3>
-      <Table head={['Owners', 'Roster', 'Starters', 'Fantasy playoffs']} rows={SIZES.map(([label, n]) => { const d = leagueDefaults(n); return [label, d.rosterSize, d.starters, PLAYOFFS[d.playoffTeams]]; })} />
+      <Table head={['Owners', 'Roster', 'Starters', 'Fantasy playoffs']} rows={leagueSizes(r).map(d => [d.label, d.rosterSize, d.starters, playoffText(d.playoffTeams, r.weeks)])} />
       <p>These are the standard sizes. They follow the number of teams that actually draft, not the number of places. A season of only one or two weeks has smaller fantasy playoffs, or none. Your league page shows your league’s own rules.</p>
     </>,
   },
@@ -146,14 +175,14 @@ export const GUIDE: GuideSection[] = [
       <Table head={['When (Eastern)', 'What happens']} rows={[
         ['Monday, 12:00 AM', 'The week starts. Weekly team votes open.'],
         ['Before your fighter’s first match', 'Your last chance to start or bench that fighter.'],
-        ...r.game.nights.map(([when, count]) => [when, `${NUMBERS[count]![0]!.toUpperCase()}${NUMBERS[count]!.slice(1)} matches: ${times(r, count)}.`]),
+        ...r.game.nights.map(([when, count]) => [when, r.game.nights.length === 1 ? `Up to ${inWords(count)} matches: ${times(r, count)}.` : `${capital(inWords(count))} matches: ${times(r, count)}.`]),
         [`${r.gameDayVote.opensMinutesBefore} to ${r.gameDayVote.closesMinutesBefore} minutes before each match`, 'Match votes are open for the two teams playing.'],
         ['Sunday, 11:59 PM', 'The week ends and weekly votes close. Once every match is played, matchups become final, waiver claims run, and new team trades and swaps take effect.'],
       ]} />
       <h3>Your lineup</h3>
       <ul>
         <li>Only starters score. Points on your bench don’t count.</li>
-        <li>Every doubles team plays twice a week on different days, so each starter normally has two matches.</li>
+        <li>Every doubles team plays {often(r)} a week, on different days when there are enough, so each starter normally has {inWords(r.perWeek)} matches.</li>
         <li>A fighter <b>locks when their first match of the week starts</b>. After that you can’t start or bench them until next week. Your other fighters stay open.</li>
         <li>If you do nothing, last week’s starters play again. Empty places are filled from your bench, highest level first.</li>
         <li>You must start the full number of fighters.</li>
@@ -217,26 +246,28 @@ export const GUIDE: GuideSection[] = [
     intro: 'All fantasy leagues use results from the same doubles matches.',
     body: r => <>
       <Table head={['Match rule', r.season?.name ?? 'This season']} rows={[
-        ['Fighters', `${r.game.fighters}. They form ${r.game.teams} teams of ${NUMBERS[r.game.size]}`],
+        ['Fighters', `${r.game.fighters}. They form ${r.game.teams} teams of ${inWords(r.game.size)}`],
         ['CPU levels', `Drawn at random from ${r.levelRange[0]} to ${r.levelRange[1]} before the season, then fixed`],
         ['Format', `Two against two. Partners ${r.teamAttack ? 'can' : 'can’t'} hit each other`],
         ['Each game', `${r.stocks} stocks, ${r.timerMinutes} minutes`],
-        ['Regular matches', `${r.game.size === 3 ? `All ${r.bestOfRegular} games are played` : `Best of ${r.bestOfRegular} games`}`],
+        ['Regular matches', `${playsAll(r) ? `All ${r.bestOfRegular} games are played` : `Best of ${r.bestOfRegular} games`}`],
         ['Playoff matches', `Best of ${r.bestOfPlayoff} games`],
         ['If time runs out', 'The team with more stocks wins. If those are equal, the team with less damage wins'],
       ]} />
       {missingFeatures(r.gameId).length > 0 && <Note title={`Not in ${r.game.name} yet`}><p>We are adding these. Until then, {r.game.name} matches are played without them.</p>
         <ul>{missingFeatures(r.gameId).map(what => <li key={what}>{what}</li>)}</ul></Note>}
-      {r.game.size === 3 && <Note title="Teams of three"><p>Each game is still two against two: a team sends a different pair each game, first fighters A and B, then B and C, then C and A. A regular match always plays all three games, so every fighter plays two of them, and the team that wins more games wins the match. Playoff matches are best of {r.bestOfPlayoff} and carry on the same order (A and B, then B and C), stopping once a team has won. A fighter’s match points are the average of the games they played, plus the bonus if their team won.</p></Note>}
+      {r.game.size > 2 && !turns(r) && <Note title={`Teams of ${inWords(r.game.size)}`}><p>Each game is two against two, and each team’s first two fighters play every game. The others don’t play or score points unless the team’s order changes.</p></Note>}
+      {turns(r) && <Note title={`Teams of ${inWords(r.game.size)}`}><p>Each game is still two against two: a team sends a different pair each game{r.game.size === 3 ? ', first fighters A and B, then B and C, then C and A' : ', and everyone plays once before anyone sits out twice'}. {playsAll(r) ? <>A regular match always plays all {inWords(r.bestOfRegular)} games{r.game.size === 3 && r.bestOfRegular === 3 && ', so every fighter plays two of them'}, and the team that wins more games wins the match. </> : 'A match stops once a team has won enough games. '}Playoff matches are best of {r.bestOfPlayoff} and use the same order, stopping once a team has won. A fighter’s match points are the average of the games they played, plus the bonus if their team won.</p></Note>}
       {r.game.extra}
       <h3>The schedule</h3>
-      <p>The regular season is 12 weeks. Each team plays twice a week, on different days: 24 matches, 12 at home and 12 away. No team has a week off. That makes {r.game.teams * 12} matches. See the <Link href="/schedule">full schedule</Link>.</p>
+      <p>The regular season is {r.weeks} weeks. Each team plays {often(r)} a week: {r.weeks * r.perWeek} matches, half at home and half away. No team has a week off. That makes {r.game.teams * r.perWeek / 2 * r.weeks} matches. See the <Link href="/schedule">full schedule</Link>.</p>
       <h3>Conferences and divisions</h3>
-      {r.gameId === 'ultimate' ? <p>There are two conferences of 16 teams, each with four divisions of four. Each team plays 24 different opponents.</p>
-        : r.gameId === 'ssb64' ? <p>There are two conferences of three teams.</p>
-        : <p>There are two conferences with two divisions each. One division has four teams and the others have three. Teams meet their own division most often.</p>}
+      <p>{(() => {
+        const all = r.conferences.flat(), few = Math.min(...all), many = Math.max(...all);
+        return `There ${r.conferences.length === 1 ? 'is one conference' : `are ${inWords(r.conferences.length)} conferences`} with ${all.length === 1 ? 'one division' : `${inWords(all.length)} divisions in all`}. ${few === many ? `Each division has ${inWords(few)} teams` : `Divisions have ${inWords(few)} to ${inWords(many)} teams`}.`;
+      })()}</p>
       <h3>How teams are ranked</h3>
-      <ol><li>Matches won</li><li>Results between the tied teams</li><li>Games won minus games lost</li><li>Games won</li></ol>
+      <ol><li>Matches won</li>{(r.standings?.tiebreak ?? TIEBREAKS[0]!).split(',').map(k => <li key={k}>{TIES[k]}</li>)}</ol>
       <p>The <Link href="/standings">standings</Link> show who is in a playoff place, who has secured one and who is out.</p>
       <h3>Nobody plays them</h3><p>Nobody holds a controller, and results aren’t decided ahead of time. Each match is played live on its night. If a game crashes, that game is played again and finished games keep their results.</p>
     </>,
@@ -247,7 +278,7 @@ export const GUIDE: GuideSection[] = [
     body: r => <>
       <h3>Home stages</h3>
       <ul>
-        <li>Every team in a season has the same number of home stages, picked to suit its fighters, and no two teams share one. In {r.game.name} that is {NUMBERS[r.game.stages]}.</li>
+        <li>Every team in a season has the same number of home stages, picked to suit its fighters, and no two teams share one. This season that is {inWords(r.game.stages)}.</li>
         <li>Stages with hazards are included. The few left over once every team has its share aren’t used.</li>
         <li>In the regular season every game is on one of the home team’s stages. Each game’s stage is drawn at random, so one can come up twice.</li>
         <li>Before the match, the visitors vote to ban a home stage and the home team votes to protect one. A protected stage can’t be banned.</li>
@@ -258,8 +289,8 @@ export const GUIDE: GuideSection[] = [
       <p>{(!hasFeature(r.gameId, 'boosts') || !hasFeature(r.gameId, 'teamItems')) && <>{r.game.name} doesn’t have all of this yet. See <To s="fighter-league">The fighter league</To>. </>}Home fighters send opponents a little farther and fly a little less far themselves, about 2.5% each way. From our test games, we estimate that this wins the home side 57 games in 100 between equal teams. In the playoffs it goes to whichever team is hosting that game.</p>
       <h3>Items</h3>
       <ul>
-        <li>Each team owns two items. Items nobody owns wait on waivers.</li>
-        <li>Both teams’ items appear in their match, so up to four kinds. No others do.</li>
+        <li>Each team starts with {inWords(r.items)} item{r.items !== 1 && 's'}. Items nobody owns wait on waivers.</li>
+        <li>Both teams’ items appear in their match, {r.items === 2 ? 'so up to four kinds' : 'however many they own'}. No others do.</li>
         <li><b>Only the team that owns an item can pick it up and use it.</b> It can still hit anyone, partners included.</li>
         <li>Home shareholders vote on how often items appear: low, medium or high. Without votes it is {r.itemFrequencyDefault.replace('_', ' ')}.</li>
         <li>Teams can swap items through <To s="voting">weekly votes</To>.</li>
@@ -322,24 +353,28 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: 'playoffs', label: 'Playoffs', tag: 'THE FINISH', title: 'Fighter and fantasy playoffs',
-    intro: 'Your fantasy league finishes in week 12. Then the doubles teams play their own playoffs.',
+    intro: 'Your fantasy league finishes in the last week of the regular season. Then the doubles teams play their own playoffs.',
     body: r => <>
       <div className="guide-pair">
-        <section><span className="guide-label">WEEKS 11 AND 12</span><h3>Your fantasy playoffs</h3><p>The best owners meet head to head, and the weekly score decides it. How many get in depends on the size of your league.</p></section>
-        <section><span className="guide-label">{r.gameId === 'ssb64' ? 'WEEKS 13 AND 14' : 'WEEKS 13 TO 15'}</span><h3>The fighter playoffs</h3><p>{{ ultimate: 'Eight', ssb64: 'Four' }[r.gameId] ?? 'Six'} doubles teams play for the season’s title. These matches don’t count for fantasy.</p></section>
+        <section><span className="guide-label">{r.weeks < 3 ? `WEEK ${r.weeks}` : `WEEKS ${r.weeks - 1} AND ${r.weeks}`}</span><h3>Your fantasy playoffs</h3><p>The best owners meet head to head, and the weekly score decides it. How many get in depends on the size of your league.</p></section>
+        <section><span className="guide-label">{finals(r).rounds === 1 ? `WEEK ${r.weeks + 1}` : `WEEKS ${r.weeks + 1} ${finals(r).rounds === 2 ? 'AND' : 'TO'} ${r.weeks + finals(r).rounds}`}</span><h3>The fighter playoffs</h3><p>{capital(inWords(finals(r).teams))} doubles teams play for the season’s title. These matches don’t count for fantasy.</p></section>
       </div>
       <h3>Fantasy playoffs</h3>
-      <Table head={['Owners', 'Who gets in']} rows={SIZES.map(([label, n]) => [label, PLAYOFFS[leagueDefaults(n).playoffTeams]])} />
+      <Table head={['Owners', 'Who gets in']} rows={leagueSizes(r).map(d => [d.label, playoffText(d.playoffTeams, r.weeks)])} />
       <p>Lineups and locks work as they do in the regular season. If a playoff matchup is tied, the higher seed goes through.</p>
       <h3>Fighter playoffs</h3>
       <ul>
-        {r.gameId === 'ultimate' ? <><li>The eight division winners get in.</li><li>The best team plays the worst in every round.</li></>
-          : r.gameId === 'ssb64' ? <li>The two division winners get in, plus the best remaining team from each conference. The best team plays the worst in each round.</li> : <>
-          <li>The four division winners get in, plus the best remaining team from each conference. Division winners get seeds 1 to 4.</li>
-          <li>Seeds 1 and 2 skip the first round. In the first round 3 plays 6 and 4 plays 5. After that, the best team left plays the worst.</li></>}
-        <li>Matches are best of {r.bestOfPlayoff}, starting on the Friday of each week. There are {r.gameId === 'ssb64' ? 'two' : 'three'} rounds.</li>
+        {(() => {
+          const { cut, teams, byes, divisions } = finals(r);
+          return <>
+            <li>These get in: {whoGetsIn(cut, divisions).replace(/^The/, 'the')}. {cut.seeding === 'record' ? 'Seeds go by record alone.' : cut.from === 'divisions' && !cut.wildcards ? 'Seeds go by record.' : 'Division winners get the best seeds, then the others by record.'}</li>
+            {byes > 0 && <li>{byes === 1 ? 'Seed 1 skips' : byes === 2 ? 'Seeds 1 and 2 skip' : `Seeds 1 to ${byes} skip`} the first round. In it, {and(Array.from({ length: (teams - byes) / 2 }, (_, i) => `${byes + 1 + i} plays ${teams - i}`))}.</li>}
+            <li>{r.playoffs?.bracket === 'fixed' ? 'Teams stay in their part of the bracket, so you can see who the winners would meet.' : 'In every round, the best team left plays the worst.'}</li>
+          </>;
+        })()}
+        <li>Matches are best of {r.bestOfPlayoff}, starting on the Friday of each week. There {finals(r).rounds === 1 ? 'is one round' : `are ${inWords(finals(r).rounds)} rounds`}.</li>
         <li>Home field alternates. The higher seed hosts games 1, 3 and 5, with its stages and the home boost. The lower seed hosts games 2 and 4.</li>
-        <li>Match votes continue, with the higher seed as the home team. Weekly votes stop after week 12, and week 12’s changes apply in the playoffs.</li>
+        <li>Match votes continue, with the higher seed as the home team. Weekly votes stop after week {r.weeks}, and that week’s changes apply in the playoffs.</li>
       </ul>
       <p>Follow the <Link href="/playoffs">bracket</Link>. During the season it shows who would be in today.</p>
     </>,
@@ -403,21 +438,8 @@ export const GUIDE: GuideSection[] = [
       <Ask q="Are results decided ahead of time?">No. League matches are played live, and each result is read from the game itself.</Ask>
       <Ask q="Which time zone is this?">Eastern Time, everywhere in this guide.</Ask>
       <h3>Words on the site</h3>
-      <Table head={['Word', 'Meaning']} rows={[
-        ['CPU', 'A fighter controlled by the game'],
-        ['Stock', 'One life. A fighter is out of the game after losing them all'],
-        ['Set', 'A whole match: best of three or best of five games'],
-        ['Self-destruct (SD)', 'Losing a stock with no opponent to blame'],
-        ['Team kill (TK)', 'Knocking out your own partner'],
-        ['Spike or meteor', 'A hit that sends someone downwards'],
-        ['Handicap', 'The game’s setting for sending opponents farther and flying less far. Home field and chemistry use small steps of it'],
-        ['Share', 'One vote in a doubles team, from owning one of its fighters'],
-        ['Shareholder', 'Anyone who owns a fighter from that team, in any league'],
-        ['Waivers', 'Where fighters or items without an owner wait to be claimed'],
-        ['Commissioner', 'The owner who created the league'],
-        ['Seed', 'A team’s rank going into the playoffs'],
-        ['Bye', 'A round or week without an opponent'],
-      ]} />
+      <p>Point at a dotted word on the site to see what it means, and at a team, fighter or score to see more about it. On a phone, tap it.</p>
+      <Table head={['Word', 'Meaning']} rows={Object.values(GLOSSARY).map(t => [t.word, t.meaning])} />
     </>,
   },
 ];

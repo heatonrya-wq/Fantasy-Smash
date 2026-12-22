@@ -214,6 +214,8 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#
 .bulk td:first-child input{min-width:150px}
 .pairline{display:grid;grid-template-columns:1fr 64px;gap:6px;margin:3px 0}
 .pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:12px 0}
+.picture-field{display:grid;gap:6px;justify-items:start}.picture-field img{object-fit:contain}
+.tick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;max-height:340px;overflow:auto;margin:10px 0}
 .pick-grid label{display:grid;gap:4px;font-size:14px}
 .ticks th,.ticks td{text-align:center;padding:6px}
 .ticks th:first-child,.ticks td:first-child{text-align:left;white-space:nowrap}
@@ -281,3 +283,31 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#
 .admin-top .picker{flex:1 1 150px;min-width:0}
 .picker select{width:100%;min-width:0}
 }
+
+/* Hover cards (components/tip.tsx) */
+.tip-host{display:inline}
+.tip-why-host{display:inline-block}
+.tip-why-host :disabled{pointer-events:none}
+.tip-host button.tip-btn,.tip-host button.tip-btn:hover{background:none;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit;cursor:help;border-bottom:1px dotted currentColor}
+.tip-host button.tip-btn:hover{color:var(--gold)}
+.tip-card{position:fixed;z-index:1000;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:10px 12px;background:#0b1631;border:1px solid var(--line);box-shadow:0 8px 24px #000a;font:14px/1.4 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:normal;color:#fff;text-align:left;text-transform:none;font-style:normal;pointer-events:auto}
+.tip-card p{margin:2px 0 6px}
+.tip-card .muted{color:var(--light)}
+.tip-card .bad{color:#ff8d8d}
+.tip-head{display:grid;gap:2px;margin:-10px -12px 8px;padding:8px 12px;border-top:4px solid var(--line);border-bottom:1px solid #263a66}
+.tip-head small{color:var(--light);font:12px/1.3 Arial,sans-serif;letter-spacing:0}
+.tip-label{display:block;margin-top:6px;color:#94e4ff;font:bold 11px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.tip-list{list-style:none;margin:2px 0 4px;padding:0}
+.tip-list li,.tip-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:2px 0}
+.tip-list .name{gap:6px}
+.tip-list .lvl{padding:1px 4px;font-size:11px}
+.tip-list.bench .name{opacity:.75}
+.tip-list.sum{border-top:1px solid #263a66;margin-top:6px;padding-top:4px}
+.tip-list .total{font-weight:bold;color:var(--gold)}
+.tip-title{display:block;margin-bottom:4px}
+.tip-match{padding:4px 0;border-top:1px solid #263a66}
+.tip-match small{display:block;letter-spacing:0;font-weight:normal}
+.tip-def b{display:block;margin-bottom:2px;color:var(--gold)}
+.tip-more{font-size:12px;color:#94e4ff}
+.tip-why{max-width:260px}
+.tip-wait{margin:0}

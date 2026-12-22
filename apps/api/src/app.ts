@@ -14,6 +14,7 @@ import * as rehearsal from './services/rehearsal.js';
 import * as testing from './services/testSeason.js';
 import * as runs from './services/testRuns.js';
 import * as tools from './services/tools.js';
+import { picture, savePicture } from './services/pictures.js';
 import * as fantasy from './services/fantasy.js';
 import { pastVotes, voteCount } from './services/voteInbox.js';
 import { pushConfig, subscribe } from './services/votePush.js';
@@ -559,6 +560,11 @@ export function buildApp(opts: AppOptions) {
       return { ok: true };
     });
   });
+  app.post('/admin/pictures', async req => { const by = await admin(req); return savePicture(pool, by, req.body); });
+  app.get('/v1/pictures/:id', async (req, reply) => {
+    const { type, bytes } = await picture(pool, p(req).id);
+    return reply.header('content-type', type).header('x-content-type-options', 'nosniff').header('cache-control', 'public, max-age=31536000, immutable').send(bytes);
+  });
   app.post('/admin/fighters/:id/swap', async req => { const by = await admin(req); return tx(pool, c => edit.swapTeams(c, by, p(req).id, body(req).with)); });
   app.patch('/admin/cpu-teams/:id', async req => {
     const by = await admin(req), { stageIds, itemIds, partners, chemistryMatches, ...b } = body(req);
@@ -583,6 +589,7 @@ export function buildApp(opts: AppOptions) {
 
   // The whole season
   app.get('/admin/seasons/:id/tools', async req => { const by = await admin(req); return tools.toolsView(pool, p(req).id, by.now); });
+  app.get('/admin/seasons/shapes', async req => { await admin(req); return tools.seasonShapes(pool); });
   app.post('/admin/seasons/new', async req => { const by = await admin(req); return tx(pool, c => tools.newSeason(c, by, body(req))); });
   app.patch('/admin/seasons/:id', async req => { const by = await admin(req); return tx(pool, c => tools.renameSeason(c, by, p(req).id, body(req).name)); });
   app.post('/admin/seasons/:id/open', async req => { const by = await admin(req); return tx(pool, c => tools.openToAll(c, by, p(req).id)); });

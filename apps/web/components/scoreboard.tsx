@@ -90,7 +90,8 @@ function Side({ team, side, need, where, won, stats, gains, costumes }: {
       <small>{where}{costumes && ` · ${side === 'red' ? 'Red' : 'Blue'} costumes`}</small>
       <h2>{team.name}</h2>
       <div className="live-wins" aria-label={`${team.games} games won`}>{Array.from({ length: need }, (_, i) => <i key={i} className={i < team.games ? 'on' : ''} />)}</div>
-      {team.fighters.map(f => {
+      {/* A team of four or more is too long for the panel, so it shows who is playing. */}
+      {team.fighters.filter(f => team.fighters.length < 4 || f.plays !== false).map(f => {
         const s = stats?.fighters.find(x => x.id === f.id), points = s ? s.points : f.points, gain = s && gains[f.id];
         return (
           <div className="live-fighter" key={f.id}>

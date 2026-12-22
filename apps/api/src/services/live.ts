@@ -3,7 +3,7 @@
 import { HttpError, many, maybe, one, snapshot, type Db } from '../db.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import type { LiveStats } from './liveStats.js';
-import { lockSettings, playsAllGames, rulesetFor } from './matches.js';
+import { gameLineup, lockSettings, playsAllGames, rulesetFor } from './matches.js';
 import { jobSettings } from './runner.js';
 import { details, gameOn, showAt, SHOWN, type Screen } from './show.js';
 import { keepStories, type NewStories } from './storylines.js';
@@ -40,17 +40,18 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
   // The stage stays secret until the game is on.
   const started = await gameOn(db, testSeason), current = started?.setId === s.id && started?.game === games.length + 1 ? started : null;
   const stage = current?.stageId ? await maybe(db, 'select name from stages where id::text = $1', [current.stageId]) : null;
-  const locked = await maybe(db, 'select home_fighters, away_fighters, fighter_mods, characters, item_ids, item_owners from set_locked_settings where set_id = $1', [s.id]);
+  const locked = await maybe(db, 'select home_fighters, away_fighters, fighter_mods, characters, item_ids, item_owners, lineup from set_locked_settings where set_id = $1', [s.id]);
 
   const points = await matchPoints(db, s);
   const side = async (which: 'home' | 'away') => {
     const t = await one(db, 'select id, name, short_name, colors from cpu_teams where id = $1', [s[`${which}_team_id`]]);
-    const ids: string[] = locked ? locked[`${which}_fighters`] : (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null', [t.id])).map(m => m.fighter_id);
+    const ids: string[] = locked ? locked[`${which}_fighters`] : (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null order by position nulls last, from_week, fighter_id', [t.id])).map(m => m.fighter_id);
     const known = await many(db, `select f.id, f.level, coalesce(to_jsonb(f)->>'nickname', c.name) name, c.slug, c.game_id game from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [ids]);
     const items = locked ? await many(db, 'select name from items where id = any($1) order by name', [Object.keys(locked.item_owners).filter(i => locked.item_owners[i] === which)]) : [];
+    const pair = gameLineup(ids, s.status === 'complete' ? Math.max(1, games.length) : games.length + 1, locked?.lineup);
     return {
       id: t.id, name: t.name, shortName: t.short_name, color: t.colors.primary ?? null, games: s[`${which}_games_won`] as number, items: items.map(i => i.name as string),
-      fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { id, points: points.get(id) ?? null, name: f.name as string, slug: f.slug as string, game: f.game as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
+      fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { id, plays: pair.includes(id), points: points.get(id) ?? null, name: f.name as string, slug: f.slug as string, game: f.game as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
     };
   };
   const homeWon = s.winner_team_id === s.home_team_id;
@@ -58,7 +59,7 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
     onNow: playing?.id === s.id || !!testSeason && !!current, // a runner has it, so it is being played or about to start
     state: show ? STATE[show.screen] : final ? 'final' as const : current ? 'playing' as const : next || !games.length ? 'next' as const : 'between' as const,
     show: show && await details(db, show, isNew),
-    set: { id: s.id, gameId: s.game_id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, playsAll: !!locked && playsAllGames(s.kind, locked.home_fighters, locked.away_fighters), scheduledAt: s.scheduled_at },
+    set: { id: s.id, gameId: s.game_id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, playsAll: !!locked && playsAllGames(s.kind, locked.home_fighters, locked.away_fighters, locked.lineup), scheduledAt: s.scheduled_at },
     home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
     game: { number: s.status === 'complete' ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
     games: games.map(g => ({ number: g.number, stage: g.stage, winner: g.home_won ? 'home' : 'away' })),
