@@ -14,6 +14,9 @@ The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5)
   file and the plugin copies it into the forced record (+0x38, the card's +0x228).
 - Stage: the menus pick Random, and the plugin (`stage`) swaps in the stage asked for as the game loads it.
 - Handicap: Ultimate's own only gives starting damage, so the league's steps scale knockback as Melee's do (`knockback`).
+- Costumes: each team's fighters wear red or blue (ultimate_costumes.py); named Mii builds keep their own.
+- Team-only items: the plugin holds each port's team (`team`) and each owned item's team (`owner`), and reports what it
+  holds as the battle loads.
 - Team battle: the banner at the top toggles it; the default teams are red for P1 and P2, blue for P3 and P4, which is
   the runner's order (fighter i is on team i // 2).
 """
@@ -29,7 +32,9 @@ import ultimate_eden
 import ultimate_link as ul
 import ultimate_songs
 from adapter import GameFailed
+from ultimate_costumes import costume
 from match_codes import knockback_ratios
+from ultimate_trace import COSTUME
 
 RANDOM = 'ui_chara_random'
 NO_FIGHTER = 0xC1FFFF0000000000
@@ -283,8 +288,11 @@ def start(link, settings, alive, seconds, frame=None):
         card = [key] if fighter['character'] in SHARED_ENTRY else []
         if fighter['character'] in miis:
             card = [key, miis[fighter['character']].hex()]
-        link.send('force', port + 1, key, fighter.get('costume', 0), *card)
+        link.send('force', port + 1, key, costume(fighter), *card)
         link.send('level', port + 1, fighter['level'])
+        link.send('team', port + 1, fighter['team'])
+    for item, team in (settings.get('item_owners') or {}).items():
+        link.send('owner', item, team)
     for ratio, port in zip(knockback_taken(settings['fighters']), order):
         link.send('knockback', port + 1, f'{ratio:.4f}')
     if settings.get('stage') is not None:
@@ -318,13 +326,19 @@ def read_start(link, alive, order, teams, seconds=30):
     Teams are the card colors at the last look before the start: in battle, TeamModule gives each fighter its own
     number when Team Attack is on."""
     end = time.monotonic() + seconds
+    held = next((event for event in reversed(link.events) if event.get('t') == 'owners'), {})
     while time.monotonic() < end and alive():
         for event in link.poll():
+            if event.get('t') == 'owners':
+                held = event
             if event.get('t') == 'f' and all(row[1] >= 0 for row in event['p']):
                 rows = {row[0]: row for row in event['p']}
                 stage = catalog.STAGE_IDS.index(event['stage']) if event['stage'] in catalog.STAGE_IDS else -1
                 return {'stage': stage, 'order': order, 'stocks': max(row[3] for row in event['p']),
-                        'fighters': [{'character': rows[entry][1], 'cpu': bool(rows[entry][8]), 'team': teams[entry]}
+                        'itemOwners': {str(item): team for item, team in held.get('owners', [])},
+                        'fighters': [{'character': rows[entry][1], 'cpu': bool(rows[entry][8]), 'team': teams[entry],
+                                      'costume': rows[entry][COSTUME], 'itemTeam': held.get('teams', {entry: None})[entry],
+                                      'knockback': held.get('knockback', {entry: None})[entry]}
                                      for entry in order if entry in rows]}
         time.sleep(0.05)
     raise GameFailed('The battle never showed its fighters')
@@ -344,6 +358,16 @@ def mismatches(start_record, settings):
         wrong.append(f"stage: asked {names[settings['stage']]}, got {names.get(read['stage'], 'an unknown stage')}")
     if 'stocks' in read and settings.get('stocks') and read['stocks'] != settings['stocks']:
         wrong.append(f"stocks: asked {settings['stocks']}, the game's ruleset has {read['stocks']}")
+    owners = {str(item): team for item, team in (settings.get('item_owners') or {}).items()}
+    if read.get('itemOwners', {}) != owners:
+        wrong.append(f"team-only items: asked {owners}, the game has {read.get('itemOwners', {})}")
+    for i, (asked, got, ratio) in enumerate(zip(settings['fighters'], read.get('fighters') or [], knockback_taken(settings['fighters']))):
+        if 'costume' in got and got['costume'] != costume(asked):
+            wrong.append(f"fighter {i + 1} costume: asked {costume(asked)}, got {got['costume']}")
+        if owners and got.get('itemTeam') != asked['team']:
+            wrong.append(f"fighter {i + 1} takes team {got.get('itemTeam')}'s items, asked {asked['team']}")
+        if got.get('knockback') is not None and abs(got['knockback'] - ratio) > 0.001:
+            wrong.append(f"fighter {i + 1} knockback taken: asked {ratio:.3f}, got {got['knockback']}")
     wrong += read.get('rules') or []
     if len(read.get('fighters') or []) != len(settings['fighters']):
         wrong.append(f"{len(read.get('fighters') or [])} fighters in the battle, asked {len(settings['fighters'])}")

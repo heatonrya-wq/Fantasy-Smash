@@ -177,7 +177,7 @@ class Panel:
         self.available()
         chosen = (jobs.read_json(jobs.FOLDER / 'disc.json') or {}).get('games') or {}
         if not os.environ.get('FS_LOCAL_DISC') and not any(os.path.isfile(g.get('path') or '') for g in chosen.values()):
-            raise ValueError('Verify a game file first: Melee, Smash 64 or Smash Remix.')
+            raise ValueError('Verify a game file first.')
         link = connection.load()
         if not link:
             raise ValueError('Pair this PC using a code from Admin → Match PC.')

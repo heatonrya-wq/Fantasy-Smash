@@ -1,17 +1,25 @@
 """Super Smash Bros. for Wii U (USA, base game v16) in Cemu 2.6. Python reads and writes the console's memory from outside
-(cemu_memory.py) and presses buttons through a virtual controller (cemu_pad.py); nothing is patched into the game.
+(cemu_memory.py) and presses buttons through a virtual controller (cemu_pad.py). A Cemu patch (sm4sh_codes.py) gives teams
+their own items and notes who took which.
 
 No decompilation or symbol map exists for Smash 4, so the layouts here were found live (docs/multi-game-plan.md, G.3).
 Match setup is in sm4sh_setup.py. During the battle, each fighter has an entry on the heap. The four are a fixed distance
 apart, found by the code pointer at +0x14 that most carry (Little Mac's has another value): +0x04 its player, +0xB0 its
 damage, +0xBC its falls, +0xC0 its stocks left, +0xC4 the stocks it took from each player and +0x834 the damage it took
 from each player (its own column stays 0). The game's own counters decide who gets the credit, as in Brawl.
+
+An entry also leads to the fighter object of each form (+0xDAC), whose modules (object +0x0C) say the rest: +0x14 posture
+(position at +0x10), +0x1C status (kind at +0x84), +0x50 damage. The damage module's +0x0C is the last hit: the attacker's
+object ID at +0x2C (an item's own when an item did it) and the launch angle at +0x64. Its +0xD4 is a multiplier on the
+knockback taken that the game never uses itself, only setting it to 1 when a fighter comes back; the runner keeps the
+handicap there.
 """
 
 import struct
 import threading
 import time
 import xml.etree.ElementTree as ElementTree
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +27,7 @@ import numpy as np
 import cemu_pad
 import match_trace as trace
 import sm4sh_catalog as catalog
+import sm4sh_codes
 import sm4sh_music
 import sm4sh_setup
 import sm4sh_songs
@@ -26,6 +35,7 @@ from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
 from cemu_memory import CemuMemory
 from games import ROOT, sha256
+from ultimate_setup import knockback_taken
 
 CEMU = ROOT / '.runner-local' / 'cemu-2.6' / 'app'
 CEMU_SHA256 = 'd35da74021799ebffa762b6c29ba0de5d9c1914c9539610b994bfd6499cf3c0d'
@@ -36,11 +46,22 @@ START_SECONDS = 120
 LOAD_SECONDS = 75
 STARTS = 3  # setup goes through the game's menus, so a failed start closes the game and tries again
 STALL_SECONDS = 60
+FIGHT_FRAMES = 0x1042F53C  # frames since GO; it stops at the time limit
+VSYNC, FAST_HZ = 0x1583600, 240  # in Cemu.exe: the screen's rate when a pack sets one. The menus need 60
 SAMPLE_SECONDS = 1 / 30
 PLAYING = 0x10E1115C  # the name of the sound bank with the music the game plays, like snd_bgm_D01_MR_MainTheme
 ENTRY_MARK, ENTRY_MARK_AT = 0x02D3D0F0, 0x14
 ENTRY_SIZE, ENTRY_STRIDE = 0x860, 0x15C0
 DAMAGE, FALLS, STOCKS, TAKEN, RECEIVED = 0xB0, 0xBC, 0xC0, 0xC4, 0x834
+
+FORMS, FORM_COUNT, FORM = 0xDAC, 0xDA0, 0x14D5
+MODULES, POSTURE, STATUS, DAMAGE_MODULE = 0x0C, 0x14, 0x1C, 0x50
+KNOCKBACK, LAST_HIT, HIT_BY, HIT_ANGLE = 0xD4, 0x0C, 0x2C, 0x64
+OBJECTS, ITEM_POOL, ITEM_SIZE, ITEMS_IN_PLAY = 0x102C06B0, 0x88, 0x3B68, 64
+OBJECT_KIND_ITEM = 4  # the top four bits of an object ID
+STAGES, KNOCKOUT_ZONE = 0x102C0AA0, 0xE8  # the stage manager; in its stage (+4): the knockout lines left, right, top, bottom
+DOWN_ANGLES = range(200, 341)
+PATH_SAMPLES = 15  # half a second of where a fighter was, to tell how they went out
 
 
 def configure(watched, fullscreen):
@@ -73,9 +94,31 @@ def configure(watched, fullscreen):
     (profiles / 'controller0.xml').write_text(cemu_pad.profile(0, 'Wii U GamePad'), encoding='utf8')
 
 
-def to_sample(rows, before):
+def zone_of(path, bounds):
+    """How a fighter went out, as (zone, edge), from the last places they were seen in and the stage's knockout lines."""
+    left, right, top, bottom = bounds
+    for x, y, z in reversed(path):
+        if x <= left:
+            return 'side', 'left'
+        if x >= right:
+            return 'side', 'right'
+        if y <= bottom:
+            return 'bottom', None
+        if z < -50:
+            return 'star', None
+        if z > 50:
+            return 'screen', None
+        if y >= top:
+            return 'top', None
+    x, y, _ = path[-1]  # caught just short of the line: the nearest one
+    return min((x - left, ('side', 'left')), (right - x, ('side', 'right')), (y - bottom, ('bottom', None)), (top - y, ('top', None)),
+               key=lambda pair: pair[0])[1]
+
+
+def to_sample(rows, before, details=None):
     """One trace sample from the game's counters. A row is stocks, damage, falls, stocks taken from each player and the
-    damage taken from each player. before is the previous rows, or None."""
+    damage taken from each player. before is the previous rows, or None. details says for each fighter whether an item
+    did the last hit, whether it sent them down, and how they went out."""
     fighters = []
     for victim, now in enumerate(rows):
         stocks, percent = now[0], now[1]
@@ -89,8 +132,13 @@ def to_sample(rows, before):
                 for attacker in range(PLAYERS):
                     if attacker != victim and rows[attacker][3 + victim] > before[attacker][3 + victim]:
                         ko_by = attacker
-        fighters.append({'stocks': max(stocks, 0), 'percent': max(0.0, percent), 'hitBy': hit_by,
-                         **({'koBy': ko_by} if ko_by is not None else {})})
+        sample = {'stocks': max(stocks, 0), 'percent': max(0.0, percent), 'hitBy': hit_by, **({'koBy': ko_by} if ko_by is not None else {})}
+        seen = details[victim] if details else None
+        if seen and hit_by is not None:
+            sample.update(item=seen['item'], down=seen['down'])
+        if seen and ko_by is not None:
+            sample.update(zone=seen['zone'][0], edge=seen['zone'][1])
+        fighters.append(sample)
     return fighters
 
 
@@ -100,8 +148,9 @@ class Sm4shAdapter(GameAdapter):
     def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
         import games
         self.game = games.get(self.game_id)
+        self.speed = speed
         self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
-        self.process = self.thread = self.trace = self.memory = self.pads = None
+        self.process = self.thread = self.trace = self.memory = self.pads = self.codes = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
 
     def launch(self):
@@ -128,6 +177,7 @@ class Sm4shAdapter(GameAdapter):
         if settings['stage'] not in catalog.STAGES:
             raise GameFailed(f"Not a Smash 4 stage: {settings['stage']}")
         configure(self.window, self.fullscreen)
+        sm4sh_codes.install(CEMU, settings, 0 if self.speed else FPS)
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error = [], False, None
         for attempt in range(STARTS):
@@ -144,7 +194,10 @@ class Sm4shAdapter(GameAdapter):
                 if closed or attempt == STARTS - 1 or not isinstance(error, GameFailed):
                     raise
                 print(f'Starting Smash 4 again: {error}', flush=True)
-        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=())
+        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'spike', 'zone'))
+        self.lines, self.things = self.bounds(), {}
+        if not self.speed:
+            self.memory.write_program(VSYNC, struct.pack('<i', FAST_HZ))
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
 
@@ -190,8 +243,18 @@ class Sm4shAdapter(GameAdapter):
         wrong = sm4sh_setup.wrong_items(read, settings)
         if wrong:
             raise GameFailed('Smash 4 started with the wrong items: ' + '; '.join(wrong))
+        self.codes = sm4sh_codes.Codes(self.memory)
+        if not self.codes.find():
+            raise GameFailed("Cemu did not put in the runner's changes to Smash 4")
+        table, owners = self.codes.read_back()
+        self.knockback = knockback_taken(settings['fighters'])
+        self.keep_handicaps()
+        time.sleep(0.2)
+        knockback = self.keep_handicaps()
         read.update({'items_left_out': sm4sh_setup.left_out(read, settings), 'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
-                     'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team']} for s in slots]})
+                     'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team'], 'costume': s['costume'],
+                                   'knockback_taken': round(k, 4)} for s, k in zip(slots, knockback)],
+                     'item_owners': sm4sh_codes.owners_read(table, owners)})
         read['song'] = self._song(settings['stage'])
         return read
 
@@ -237,25 +300,84 @@ class Sm4shAdapter(GameAdapter):
             rows.append([stocks, round(damage, 2), falls, *taken, *(round(x, 2) for x in received)])
         return rows
 
+    def modules(self, slot):
+        """The module accessor of every form this fighter has, the one in play first."""
+        entry = self.entries[slot]
+        count, form = self.memory.s32(entry + FORM_COUNT), self.memory.u8(entry + FORM)
+        order = sorted(range(max(1, min(count, 4))), key=lambda i: i != form)
+        objects = [self.memory.u32(entry + FORMS + 4 * i) for i in order]
+        return [self.memory.u32(o + MODULES) for o in objects if o]
+
+    def keep_handicaps(self):
+        """Puts each fighter's knockback multiplier back where the game has reset it. Returns what was there."""
+        found = []
+        for slot, ratio in enumerate(self.knockback):
+            want = struct.pack('>f', ratio)
+            for i, modules in enumerate(self.modules(slot)):
+                at = self.memory.u32(modules + DAMAGE_MODULE) + KNOCKBACK
+                now = self.memory.read(at, 4)
+                if i == 0:
+                    found.append(struct.unpack('>f', now)[0])
+                if now != want:
+                    self.memory.write(at, want)
+        return found
+
+    def remember_things(self):
+        """Notes what every item in play is: a bomb is gone from the game's list by the time its hit is seen."""
+        pool = self.memory.u32(self.memory.u32(OBJECTS) + ITEM_POOL)
+        for i in range(ITEMS_IN_PLAY):
+            thing, kind = struct.unpack('>2I', self.memory.read(pool + i * ITEM_SIZE, 8))
+            if thing >> 28 == OBJECT_KIND_ITEM:
+                self.things[thing] = kind
+
+    def look(self):
+        """Where each fighter is and what hit them last."""
+        self.remember_things()
+        seen = []
+        for slot in range(PLAYERS):
+            modules = self.modules(slot)[0]
+            place = struct.unpack('>3f', self.memory.read(self.memory.u32(modules + POSTURE) + 0x10, 12))
+            hit = self.memory.u32(self.memory.u32(modules + DAMAGE_MODULE) + LAST_HIT)
+            by, angle = self.memory.u32(hit + HIT_BY), self.memory.s32(hit + HIT_ANGLE)
+            seen.append({'place': place, 'item': sm4sh_codes.is_item(self.things.get(by)), 'down': angle in DOWN_ANGLES})
+        return seen
+
+    def bounds(self):
+        return struct.unpack('>4f', self.memory.read(self.memory.u32(self.memory.u32(STAGES) + 4) + KNOCKOUT_ZONE, 16))
+
     def _follow(self):
-        before, last, quiet, start = None, 0, time.monotonic(), time.monotonic()
-        teams = [f['team'] for f in self.settings['fighters']]
+        before, last, quiet = None, 0, time.monotonic()
+        teams, limit = [f['team'] for f in self.settings['fighters']], (self.settings.get('minutes') or 0) * 60 * FPS
+        paths, pickups, resets = [deque(maxlen=PATH_SAMPLES) for _ in range(PLAYERS)], [], 0
         try:
             while True:
                 if not self._alive():
                     raise GameFailed('Smash 4 closed before the battle ended')
                 rows = self.counters()
-                frame = int((time.monotonic() - start) * FPS)
+                frame = self.memory.u32(FIGHT_FRAMES)
+                alive = {team for team, row in zip(teams, rows) if row[0] > 0}
+                try:
+                    resets += sum(abs(was - ratio) > 0.001 for was, ratio in zip(self.keep_handicaps(), self.knockback))
+                    details = self.look()
+                except OSError:  # caught a fighter in the middle of a change
+                    details = None
+                for slot, seen in enumerate(details or []):
+                    paths[slot].append(seen['place'])
+                    seen['zone'] = zone_of(paths[slot], self.lines)
+                for slot, kind in self.codes.taken():
+                    if sm4sh_codes.item_of(kind) is not None:
+                        pickups.append([frame, slot, sm4sh_codes.item_of(kind)])
                 if rows != before:
                     last, quiet = frame, time.monotonic()
-                    self._tell(self.trace.sample(frame, to_sample(rows, before)))
+                    self._tell(self.trace.sample(frame, to_sample(rows, before, details)))
                     before = rows
                 elif time.monotonic() - quiet > STALL_SECONDS * 10:
                     raise GameFailed('Smash 4 stopped changing')
-                if len({team for team, row in zip(teams, rows) if row[0] > 0}) <= 1:
+                reason = 'stocks' if len(alive) <= 1 else 'time' if limit and frame >= limit else None
+                if reason:
                     if self.frame:
                         self.frame.over()
-                    self._tell(self.trace.end(last, 'stocks'))
+                    self._tell(self.trace.end(last, reason, pickups=pickups, knockbackResets=resets))
                     return
                 time.sleep(SAMPLE_SECONDS)
         except Exception as error:  # noqa: BLE001 - reported by wait_for_end
@@ -308,6 +430,18 @@ class Sm4shAdapter(GameAdapter):
             wrong.append(f"rule: asked stock, got {read.get('rule')}")
         if read.get('teams') != 1:
             wrong.append('not a team battle')
+        for i, (ratio, fighter) in enumerate(zip(knockback_taken(settings['fighters']), read.get('fighters', []))):
+            if abs(fighter.get('knockback_taken', 1) - ratio) > 0.001:
+                wrong.append(f"fighter {i + 1} knockback taken: asked {ratio:.3f}, got {fighter['knockback_taken']}")
+        if (read.get('minutes') or 0) != (settings.get('minutes') or 0):
+            wrong.append(f"minutes: asked {settings.get('minutes') or 0}, got {read.get('minutes') or 0}")
+        for i, (asked, fighter) in enumerate(zip(settings['fighters'], read.get('fighters', []))):
+            if 'costume' in fighter and fighter['costume'] != sm4sh_setup.costume_of(asked):
+                wrong.append(f"fighter {i + 1} costume: asked {sm4sh_setup.costume_of(asked)}, got {fighter['costume']}")
+        owners = sm4sh_codes.owners_read(sm4sh_codes.teams_table(settings), sm4sh_codes.owners_table(settings))
+        if read.get('item_owners', owners) != owners:
+            wrong.append('team-only items: the game does not have the owners asked for')
+        wrong += trace.wrong_pickups(trace.end_record(recording), settings)
         wrong += sm4sh_setup.wrong_items(read, settings)
         return wrong
 

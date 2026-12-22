@@ -233,10 +233,13 @@ export function NewSeason({ seasons, presets, from }: { seasons: SeasonListing[]
       <label>Start from<select value={v.source} onChange={x => e.set({ source: x.target.value })}>
         <optgroup label="Copy a season">{seasons.map(s => <option key={s.id} value={`season:${s.id}`}>{s.name}</option>)}</optgroup>
         {presets.length > 0 && <optgroup label="Use a preset">{presets.map(p => <option key={p.id} value={`preset:${p.id}`}>{p.name}</option>)}</optgroup>}
-        <option value="none">Nothing: standard Melee settings and teams</option>
-        <option value="none:ultimate">Nothing: standard Ultimate settings and 32 teams of three</option>
-        <option value="none:ssb64">Nothing: Smash 64 with 6 pairs (test seasons only)</option></select></label>
-      {!v.source.startsWith('none') && <label className="check"><input type="checkbox" checked={v.keepTeams} onChange={x => e.set({ keepTeams: x.target.checked })} /> Keep the same pairs, levels, stages and items</label>}
+        <optgroup label="Start fresh with the standard settings">
+          <option value="none:melee">Melee: 13 pairs</option>
+          {[['smash-remix', 'Smash Remix'], ['brawl', 'Brawl'], ['smash4', 'Smash 4 for Wii U'], ['smash4-3ds', 'Smash 4 for 3DS']].map(([id, name]) => <option key={id} value={`none:${id}`}>{name}: 13 teams of three</option>)}
+          <option value="none:ultimate">Ultimate: 32 teams of three</option>
+          <option value="none:ssb64">Smash 64: 6 pairs (test seasons only)</option>
+        </optgroup></select></label>
+      {!v.source.startsWith('none') && <label className="check"><input type="checkbox" checked={v.keepTeams} onChange={x => e.set({ keepTeams: x.target.checked })} /> Keep the same teams, levels, stages and items</label>}
       <div className="row actions">
         <button disabled={e.busy || !v.name.trim() || !v.startsOn || v.source === 'none:ssb64'}>{e.busy ? 'Creating…' : 'Create season'}</button>
         <button type="button" disabled={e.busy} onClick={() => e.run(() => create(true))}>Create test season</button>

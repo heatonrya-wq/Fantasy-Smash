@@ -74,6 +74,14 @@ class CemuMemory:
         if not kernel32.WriteProcessMemory(self.handle, self.base + address, data, len(data), ctypes.byref(done)):
             raise OSError(f'Cemu memory at {address:#x} could not be written')
 
+    def write_program(self, offset, data):
+        """Writes into Cemu itself: offset is from where Cemu.exe is loaded, its first module."""
+        first, needed = ctypes.c_void_p(), ctypes.c_ulong()
+        done = ctypes.c_size_t()
+        if not (kernel32.K32EnumProcessModules(ctypes.c_void_p(self.handle), ctypes.byref(first), ctypes.sizeof(first), ctypes.byref(needed))
+                and kernel32.WriteProcessMemory(self.handle, first.value + offset, data, len(data), ctypes.byref(done))):
+            raise OSError('Could not change Cemu itself')
+
     def u8(self, address):
         return self.read(address, 1)[0]
 

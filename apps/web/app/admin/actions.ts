@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { getGuide, send, VIEW_COOKIE } from '../../lib/api';
 import type { EditorRules, GuideView } from '../../lib/types';
 
-// The API checks that the caller is an admin and that Melee can run the result. These pass the change on and say what happened.
+// The API checks that the caller is an admin and that the game can run the result. These pass the change on and say what happened.
 export interface Result { ok?: boolean; error?: string; id?: string }
 export interface GuideResult extends Result { done?: boolean; view?: GuideView }
 export type JumpTo = 'next' | 'wait' | 'season' | 'show' | 'week' | 'playoffs' | 'end';

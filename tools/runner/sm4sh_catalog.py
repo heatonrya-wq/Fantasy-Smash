@@ -51,6 +51,18 @@ RANDOM_TILE = (1038, 335)
 # Smash Remix. Mega Man (the last fighter kind) sits out until a 41st fighter is unlocked; provisional (December 21, 2026).
 POOL = tuple(sorted(kind for kind in TILES if kind != 50))
 
+# Each fighter's most red and most blue costume, by its place in the character select's color order. Smash 4 has no team
+# colors of its own: its team battles draw a red or blue outline around fighters in any costume. The color order is from
+# SmashWiki's "Alternate costume (SSB4)"; a few fighters have no plain red or blue, so the nearest stands in (Samus's and
+# Luigi's reds, Fox's purple for blue, the Koopalings Roy and Ludwig for Bowser Jr.).
+TEAM_COSTUMES = {
+    0: (1, 3), 1: (1, 3), 2: (1, 3), 3: (0, 2), 4: (2, 3), 5: (1, 2), 6: (0, 1), 7: (1, 2), 8: (3, 2), 9: (2, 7), 10: (1, 5), 11: (2, 6),
+    12: (2, 4), 13: (0, 4), 14: (2, 3), 15: (6, 7), 16: (1, 2), 17: (1, 0), 18: (1, 5), 19: (1, 3), 20: (4, 7), 21: (3, 2), 22: (1, 0),
+    23: (2, 0), 24: (2, 4), 25: (2, 1), 26: (1, 3), 27: (0, 5), 28: (0, 6), 29: (2, 3), 30: (1, 0), 31: (7, 4), 32: (1, 2), 33: (1, 6),
+    34: (7, 0), 35: (1, 3), 36: (1, 2), 37: (4, 0), 38: (4, 5), 39: (4, 0), 40: (4, 0), 41: (3, 4), 42: (0, 5), 43: (5, 4), 44: (3, 4),
+    45: (7, 2), 46: (2, 7), 47: (0, 4), 48: (1, 0), 49: (6, 1), 50: (1, 0),
+}
+
 # stage ID: (name, slug, tile index on the stage select)
 STAGES = {
     1: ('Battlefield', 'battlefield', 0), 47: ('Big Battlefield', 'big-battlefield', 1), 2: ('Final Destination', 'final-destination', 2),
