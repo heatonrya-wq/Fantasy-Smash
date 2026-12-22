@@ -142,6 +142,20 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.m.u8(0x9017F362) & 0x07, 1)  # the rules menu's copy says stock too
         self.assertEqual(self.m.u8(0x9017F364), 2)
 
+    def test_one_against_one_leaves_the_other_places_empty(self):
+        players = 0x90180F20 + 0x98
+        for slot in range(7):
+            self.m.write(players + slot * 0x5C, bytes([0x3E, 3]) if slot > 3 else bytes([0x05, 1]))
+        settings = {'stage': 0x21, 'stocks': 2, 'fighters': [{'character': 0x2B, 'level': 9, 'team': 0}, {'character': 0x22, 'level': 7, 'team': 1}]}
+        game = Game(self.m)
+        game.write_settings(settings)
+        self.assertEqual(self.m.u8(0x90180F29) >> 2 & 7, 2)
+        self.assertEqual([self.m.read(players + slot * 0x5C, 2) for slot in (2, 3)], [bytes([0x3E, 3])] * 2)
+        self.assertEqual([f['character'] for f in game.read_settings()['fighters']], [0x2B, 0x22])
+        self.m.write(players + 4 * 0x5C, bytes([0x3E, 1]))
+        with self.assertRaises(Exception):
+            game.write_settings(settings)
+
 
 class Forms(unittest.TestCase):
     def module(self, m, module_id, text, at):

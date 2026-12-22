@@ -16,6 +16,8 @@ import games
 BATTLES = {
     'melee': {'fighters': (2, 9), 'stage': 31, 'items': [11, 12, 34], 'owners': {'11': 0, '12': 1}, 'summons': {'pokemon': {'0': [161, 163], '1': [184, 187]}}},
     'ssb64': {'fighters': (1, 5), 'stage': 6, 'items': [7, 8, 19], 'owners': {'7': 0, '8': 1}, 'summons': {'pokemon': {'0': [32, 34], '1': [33, 35]}}},
+    'brawl': {'fighters': (0x13, 0x0F), 'stage': 2, 'items': [35, 43, 61, 62], 'owners': {'35': 0, '43': 1},
+              'summons': {'pokemon': {'0': [104, 123], '1': [106, 129]}, 'assist': {'0': [171, 142], '1': [175, 148]}}},
     'smash-remix': {'fighters': (1, 5), 'stage': 6, 'items': [7, 8, 19], 'owners': {'7': 0, '8': 1}, 'summons': {'pokemon': {'0': [32, 34], '1': [33, 35]}}},
 }
 
