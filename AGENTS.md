@@ -27,7 +27,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/season-options.md for proposed non-Melee club formats, schedules, platform choices and fantasy drafts.
 - Read docs/multi-game-plan.md for adding Smash 64, Brawl, Smash 4 (Wii U and 3DS) and Ultimate locally: shared framework, steps G.0 to G.6 and the files Ryan provides.
 - Read docs/balance-testing.md for simulation speed, which match settings work in game, and how each setting's effect is measured.
-- The project is a local Git repository on main. Launch emulators through tools/runner/background.py so they never take focus from Ryan. League matches, Quick matches and balance games take the one-emulator lock (`take_turn`) and run one at a time. Development runs (probes, explorations and checks while building a game's support) skip the lock, so agents working on different games can run them at the same time (Ryan, December 20, 2026). Balance games run hidden. Every match Ryan or an agent starts otherwise (Quick match, practice, test rounds, checks) opens in a normal window at normal speed and full resolution (Ryan, December 20, 2026).
+- The project is a local Git repository on main. Launch emulators through tools/runner/background.py so they never take focus from Ryan. League matches, Quick matches and balance games take the one-emulator lock (`take_turn`) and run one at a time. Development runs (probes, explorations and checks while building a game's support) skip the lock, so agents working on different games can run them at the same time (Ryan, December 20, 2026). Balance games and agents' development test battles run hidden at full speed (Ryan, December 22, 2026). League, Quick and practice matches, and one final look at each game before a feature is called done, open in a normal window at normal speed and full resolution.
 
 ## Working agreements
 
@@ -39,3 +39,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Build every feature on its own branch, in its own worktree under `.claude/worktrees/<branch>`, and merge it into main when it is done and tested. Edit whatever files the feature needs, even if another agent is changing them too: merge main into your branch, resolve the conflicts there, rerun the tests, then merge into main. The project root stays on main.
 - Use the smallest relevant set of files. Preserve unrelated edits and verify the current checkout before editing.
 - Always run tests, builds and other slow checks in the background and keep working. Never wait on them.
+- Work fast in real hours (Ryan, December 22, 2026):
+  1. Run development test battles hidden at full speed (`speed=0`, `window=False`). Finish each game with one windowed battle at normal speed to check how it looks and sounds.
+  2. Work on different games at the same time, one agent per game, each on its own branch. Do the code reading, disassembly and unit tests without an emulator. Memory is the limit on this PC, so check before launching: wait while less than 2 GB is free, and close your emulator as soon as you have the answer.
+  3. Get as much as possible from each launch: check every feature in one battle, save a memory snapshot to study afterwards, and stop the battle once the answers are in. Use your own copy of the emulator folder when another agent is running the same game.
