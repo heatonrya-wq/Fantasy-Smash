@@ -45,8 +45,9 @@ class Highlights:
         self.stream, self.lock = stream, threading.RLock()
         self.clips, self.game, self.seen, self.pending, self.timer, self.ports = [], None, 0, None, None, {}
         self.showing, self.shown = None, False
+        self.match = None  # whose clips these are, so a match that goes on after a restart still has them
 
-    def begin(self, game, ports=None):
+    def begin(self, game, ports=None, match=None):
         """A game is about to start. One that failed is played again, so what was kept of it goes."""
         with self.lock:
             self._drop()
@@ -55,6 +56,9 @@ class Highlights:
             if game == 1:
                 self.clips = []
                 self.stream.clear_clips()
+            elif match and match != self.match:  # this program has just started, or another match went on
+                self.clips = self.stream.clip_list(match)
+            self.match = match
             self.clips = [clip for clip in self.clips if clip['game'] != game]
             self.game, self.seen, self.ports = game, 0, ports or {}
 
@@ -73,6 +77,7 @@ class Highlights:
                 self.clips[-1]['won'] = True
             if state['done']:
                 self.flush()  # the game is about to leave the picture
+                self._write()
 
     @staticmethod
     def _told(event, players):
@@ -103,6 +108,11 @@ class Highlights:
             if clip:
                 self.timer.cancel()
                 clip['number'] = self.stream.save_clip()
+                self._write()
+
+    def _write(self):
+        if self.match:
+            self.stream.keep_clip_list(self.match, [clip for clip in self.clips if 'number' in clip])
 
     def _drop(self):
         if self.pending:

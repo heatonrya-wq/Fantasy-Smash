@@ -1,4 +1,4 @@
-"""Make the website's fighter faces (apps/web/public/faces/<slug>.png) from Smash 4's own damage-display portraits.
+"""Make the website's fighter faces (apps/web/public/faces/smash4/<slug>.png) from Smash 4's own damage-display portraits.
 
 The game image is a ZArchive (.wua: 64 KB zstandard blocks). Inside, content/ls lists what is packed in dt00 and dt01, and
 the packed file index ("RF", zlib) names every file. The portraits are ui/replace/chr/chr_00/chr_00_<name>_<costume>.nut:
@@ -19,11 +19,16 @@ from PIL import Image
 
 import sm4sh_catalog as catalog
 
-FACES = Path(__file__).resolve().parents[2] / 'apps/web/public/faces'
+FACES = Path(__file__).resolve().parents[2] / 'apps/web/public/faces/smash4'
 CONTENT = '0000000000000000_v0/content/'
 FOLDER = 'ui/replace/chr/chr_00/'
 BLOCK = 65536
-NAMES = {  # the game's own names, for the fighters without a face from another game
+NAMES = {  # the game's own names
+    'mario': 'Mario', 'donkey-kong': 'Donkey', 'link': 'Link', 'samus': 'Samus', 'yoshi': 'Yoshi', 'kirby': 'Kirby', 'fox': 'Fox',
+    'pikachu': 'Pikachu', 'luigi': 'Luigi', 'captain-falcon': 'Captain', 'ness': 'Ness', 'peach': 'Peach', 'bowser': 'Koopa',
+    'zelda': 'Zelda', 'sheik': 'Sheik', 'marth': 'Marth', 'ganondorf': 'Ganon', 'meta-knight': 'Metaknight', 'pit': 'Pit',
+    'zero-suit-samus': 'Szerosuit', 'olimar': 'Pikmin', 'diddy-kong': 'Diddy', 'king-dedede': 'Dedede', 'ike': 'Ike',
+    'lucario': 'Lucario', 'toon-link': 'Toonlink', 'charizard': 'Lizardon', 'sonic': 'Sonic', 'jigglypuff': 'Purin',
     'rosalina-and-luma': 'Rosetta', 'wii-fit-trainer': 'Wiifit', 'little-mac': 'Littlemac', 'villager': 'Murabito',
     'palutena': 'Palutena', 'robin': 'Reflet', 'bowser-jr': 'KoopaJr', 'shulk': 'Shulk', 'greninja': 'Gekkouga',
     'pac-man': 'Pacman',

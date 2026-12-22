@@ -224,7 +224,7 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/seasons/:id/practice', async req => q.practiceMatches(pool, p(req).id));
   app.get('/v1/seasons/:id/schedule', async req => q.schedule(pool, p(req).id, qs(req).week ? +qs(req).week : undefined, qs(req).team));
   app.get('/v1/seasons/:id/bracket', async req => many(pool, `select b.*, t.name team_name from playoff_bracket_slots b left join cpu_teams t on t.id = b.cpu_team_id where b.season_id = $1 order by round, slot`, [p(req).id]));
-  app.get('/v1/seasons/:id/fighters', async req => many(pool, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug, f.picture_url, m.cpu_team_id,
+  app.get('/v1/seasons/:id/fighters', async req => many(pool, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug, c.game_id game, f.picture_url, m.cpu_team_id,
       coalesce((select sum(total) from fighter_set_points sp where sp.fighter_id = f.id), 0) season_points,
       (select projected_pts from fighter_projections fp where fp.fighter_id = f.id order by week_number desc limit 1) projection
     from fighters f join characters c on c.id = f.character_id left join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null

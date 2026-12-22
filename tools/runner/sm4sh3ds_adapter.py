@@ -170,12 +170,22 @@ class Sm4sh3dsAdapter(GameAdapter):
             raise GameFailed(f'Smash 4 for 3DS: {error}')
         self.owned = len(owners)
         self.owners = owners
-        for entry, ratio in zip(self.entries, knockback_taken(settings['fighters'])):
+        self.ratios, self.put_back = knockback_taken(settings['fighters']), []
+        for entry, ratio in zip(self.entries, self.ratios):
             self.rpc.write(entry + setup_.KNOCKBACK, struct.pack('<f', ratio))
         if settings.get('minutes'):
             setup.wait(LOAD_SECONDS, 'the clock', setup.clock_is_set, every=0.05)
         self.setup = setup
         self.first_frame = self.rpc.u32(setup_.FRAMES)
+
+    def _keep_handicaps(self, frame, rows):
+        """The game puts some fighters' handicap back to none during a battle (seen in the show of December 22, 2026; what does it
+        is not known yet). Set it again, and keep when it happened: [frame, player, what it had become]."""
+        for player, (entry, ratio, row) in enumerate(zip(self.entries, self.ratios, rows)):
+            now = self.rpc.f32(entry + setup_.KNOCKBACK)
+            if row[0] > 0 and abs(now - ratio) > 0.001:
+                self.rpc.write(entry + setup_.KNOCKBACK, struct.pack('<f', ratio))
+                self.put_back.append([frame, player, round(now, 5)])
 
     def depth(self, player):
         try:
@@ -232,6 +242,7 @@ class Sm4sh3dsAdapter(GameAdapter):
                     for name, (at, slots) in lists.items():
                         fresh[name], seen[name] = codes.entries(self.rpc, at, slots, seen[name])
                     left = self.setup.time_left() if minutes else None
+                    self._keep_handicaps((now - self.first_frame) % 2 ** 32, rows)
                 except (TimeoutError, OSError):
                     if time.monotonic() - heard > STALL_SECONDS:
                         raise GameFailed('Smash 4 for 3DS stopped responding')
@@ -262,12 +273,12 @@ class Sm4sh3dsAdapter(GameAdapter):
                 elif time.monotonic() - quiet > STALL_SECONDS * 10:
                     raise GameFailed('Smash 4 for 3DS stopped changing')
                 if len({team for team, row in zip(teams, rows) if row[0] > 0}) <= 1:
-                    end = self.trace.end(last, 'stocks', **self._at_end(pickups))
+                    end = self.trace.end(last, 'stocks', **self._at_end(pickups, rows))
                     see_out(self.frame, lambda: self.process.poll() is None)
                     self._tell(end)
                     return
                 if left == 0:  # on level stocks the game would go on to sudden death: the league decides by damage
-                    end = self.trace.end(last, 'time', **self._at_end(pickups))
+                    end = self.trace.end(last, 'time', **self._at_end(pickups, rows))
                     see_out(self.frame, lambda: self.process.poll() is None)
                     self._tell(end)
                     return
@@ -293,10 +304,10 @@ class Sm4sh3dsAdapter(GameAdapter):
                 gone[player] = None
         return sample
 
-    def _at_end(self, pickups):
-        try:
-            return {'pickups': pickups, 'itemLocks': codes.installed(self.rpc, self.owners),
-                    'knockbackTaken': [round(self.rpc.f32(entry + setup_.KNOCKBACK), 5) for entry in self.entries]}
+    def _at_end(self, pickups, rows):
+        try:  # only those still in: nobody puts the handicap of one who is out back
+            return {'pickups': pickups, 'handicapsPutBack': self.put_back, 'itemLocks': codes.installed(self.rpc, self.owners),
+                    'knockbackTaken': [round(self.rpc.f32(entry + setup_.KNOCKBACK), 5) if row[0] > 0 else None for entry, row in zip(self.entries, rows)]}
         except (TimeoutError, OSError):
             return {'pickups': pickups}
 
@@ -340,7 +351,7 @@ class Sm4sh3dsAdapter(GameAdapter):
         end = trace.end_record(recording) or {}
         for i, (ratio, fighter) in enumerate(zip(knockback_taken(settings['fighters']), read.get('fighters', []))):
             for got in (fighter.get('knockback_taken', 1), end.get('knockbackTaken', [ratio] * PLAYERS)[i]):
-                if abs(got - ratio) > 0.001:
+                if got is not None and abs(got - ratio) > 0.001:
                     wrong.append(f"fighter {i + 1} knockback taken: asked {ratio:.3f}, got {got}")
                     break
         lineup = [(f['character'], f['team']) for f in settings['fighters']]
