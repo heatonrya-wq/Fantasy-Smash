@@ -111,6 +111,9 @@ class MeleeAdapter(GameAdapter):
         found = [line[2:] for line in result.stderr.splitlines() if line.startswith('- ')]
         return found or [f'checker failed: {result.stderr.strip()[-300:]}']
 
+    def played_song(self, recording, settings):
+        return settings.get('song')  # written into the game's own song pick (match_codes.py), which has nothing else to choose
+
     def close(self):
         if self.follower is not None:
             follower, self.follower = self.follower, None

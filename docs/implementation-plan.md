@@ -231,6 +231,7 @@ Fantasy owners become shareholders who run the CPU teams. Build order matters he
 | 2.7 | Blind swaps | Weekly pool; each team votes whether to enter and which fighter; executes only with 2+ entries; random shuffle with no team getting its own fighter back; no level limit; chemistry penalty; reveal at next week’s first block | 2.2, 2.5, 1.2 | One entry cancels the round; 2+ entries always produce a valid shuffle |
 | ~~2.8~~ | ~~Item roster votes~~ | Approve one-for-one CPU team item trades on both sides and vote on item waiver swaps | 2.2 | Two items stay on each team, lowest-ranked CPU teams get first waiver priority, and ownership history updates. **Done Dec 19, 2026** |
 | 2.9 | Rivals and identity | Rival declaration (extra billing on stream); team name, colours, costumes, walkout music | 2.2, 1.2 | Votes change what appears on stream and team pages |
+| 2.10 | Stage songs | Weekly vote on the song for each home stage with two or more of its own, in every game that has them; vote shares set the odds, votes carry over, play history on the team page (docs/music-votes.md) | 2.2 | Every game listed there plays the voted song, confirmed in two stages per game |
 
 ## Tier 3: rewards and social
 

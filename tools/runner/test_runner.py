@@ -158,6 +158,18 @@ class MatchTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # no balls to open
             Match.from_dict(self.match(items=['hammer'], item_owners={}, summons={'pokemon': {'0': [163], '1': [161]}}))
 
+    def test_a_voted_song_is_one_of_the_stages_own(self):
+        def code(song, stage=31):
+            return dict(gecko_codes(Match.from_dict({**self.match(), 'stage': stage, 'song': song}))).get('Fantasy Smash: Stage Song')
+        self.assertIsNone(code(None))
+        main, second = code('81'), code('38')
+        self.assertEqual(main[0], 'C21C24F8 00000004')
+        self.assertIn('60840001 7C0802A6', main)
+        self.assertIn('60840002 7C0802A6', second)
+        for song, stage in (('78', 31), ('81', 2)):  # another stage's song, and a stage with only one
+            with self.assertRaises(ValueError):
+                code(song, stage)
+
     def test_codes_are_complete_lines(self):
         for seed in (None, 7):
             for _, lines in gecko_codes(Match.from_dict(self.match(seed=seed))):
@@ -274,6 +286,26 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual([(f['character'], f['level'], f['handicap'], f['team']) for f in fighters], [(1, 6, 6, 0), (2, 6, 6, 0), (3, 6, 6, 1), (4, 6, 6, 1)])
         match = Match.from_dict(adapter.played[0])
         self.assertEqual((match.items, match.item_owners), (['bob-omb'], {'bob-omb': 1}))
+
+    def test_the_drawn_song_is_played_and_reported(self):
+        class Songs(FakeApi):
+            def __init__(self):
+                super().__init__()
+                self.songs = []
+
+            def post(self, path, body=None, raw=None, headers=None):
+                if path.endswith('/replay'):
+                    self.songs.append(headers.get('x-song-id'))
+                reply = super().post(path, body=body, raw=raw, headers=headers)
+                if path.endswith('/claim') and 'job' in reply:
+                    reply['songsByGame'] = {'1': {'a': {'id': 'song', 'internalId': '38', 'name': 'Multi-Man Melee'}}}
+                return reply
+        for able, reported in ((True, ['song', None]), (False, [None, None])):
+            with mock.patch.object(FakeAdapter, 'played_song', lambda self, recording, settings, able=able: settings.get('song') if able else None):
+                api = Songs()
+                played = self.play(api, 2)
+            self.assertEqual([settings.get('song') for settings in played], ['38', None])
+            self.assertEqual(api.songs, reported)
 
     def play(self, api, games):
         adapter = FakeAdapter([0] * games)

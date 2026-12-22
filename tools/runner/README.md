@@ -15,6 +15,7 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | File | Purpose |
 | --- | --- |
 | `adapter.py` | The game interface: `launch`, `setup_match`, `wait_for_end`, `extract_stats`, `verify`, `close` |
+| `stage_songs.py`, `*_songs.py` | Each stage's own songs from the games' data, and the pick of a voted or drawn one. An adapter's `played_song` reports the song the game played. See docs/music-votes.md |
 | `turn.py` | One heavy job at a time across every agent (a development battle, a build or a full test set), with room for one light job beside it (`--light`). Short jobs go first. Waits in line, runs the command and closes everything it started |
 | `melee_adapter.py` | Melee behind that interface. Pins the disc image by SHA-256 |
 | `service.py` | The runner: claims sets from the API, plays them, checks and uploads each replay |
