@@ -209,7 +209,7 @@ class Sm4shAdapter(GameAdapter):
             raise GameFailed(f'Not on this Smash 4 character select: {missing}')
         if settings['stage'] not in catalog.STAGES:
             raise GameFailed(f"Not a Smash 4 stage: {settings['stage']}")
-        if settings.get('summons') and sm4sh_codes.MASTER_BALL + 1 in (settings.get('items') or []):
+        if (settings.get('summons') or {}).get('pokemon') and sm4sh_codes.MASTER_BALL + 1 in (settings.get('items') or []):
             raise GameFailed("The Master Ball must be off when teams have their own Pokémon")
         configure(self.window, self.fullscreen)
         self.settings, self.folder = settings, folder
