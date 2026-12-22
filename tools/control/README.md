@@ -48,3 +48,9 @@ In **League matches**, choose **Show on** and optionally **Save a video**. Under
 - A pending real match takes priority before the rehearsal or between matches. If the PC reports a real match waiting, turn on normal league matches to play it.
 
 The site and PC need matching versions. The API applies migration 016. The normal runner queue, public scoreboard, public video and public score events exclude rehearsals. The TV and OBS use a temporary read-only ticket for the selected show. Keep browser-source URLs private.
+
+## Queue page
+
+`queue_page.py` shows what runs on this PC, what waits and in which order, each session's newest line in `docs/agent-activity.log`, finished work, free memory and processor load. The desktop icon **Fantasy Smash Queue** opens it at http://localhost:3470 (`queue_page.py --icon` makes the icon). It only reads, answers only this PC, and ends 10 minutes after the last look. It runs from the project folder, because the installed app has no activity log or queue, so it is not on `build.ps1`'s lists.
+
+Names come from a job's `--what`, or are guessed from its branch: add new features to `FEATURES`. Ready, Merged, Sent to the site and Live come from the log's READY, "pushed to staging" and "LIVE with" lines, checked against Git.

@@ -7,6 +7,8 @@ import unittest
 import uuid
 from pathlib import Path
 
+import turn
+
 TURN = Path(__file__).with_name('turn.py')
 
 
@@ -116,6 +118,18 @@ class Turns(unittest.TestCase):
         self.assertEqual(process.returncode, 124)
         time.sleep(6)
         self.assertFalse(self.log.exists())
+
+    def test_the_queue_page_can_read_the_line(self):
+        first = self.start('import time; time.sleep(5)', '--who', 'one', '--what', 'First job', '--minutes', '2')
+        self.wait_for('taken by one')
+        second = self.start('pass', '--who', 'two', '--what', 'Next – job', '--minutes', '3', '--light', '--room', '-1', '0', '1')
+        self.wait_for('two')
+        seen = turn.snapshot(self.lock)
+        self.assertEqual((seen['heavy']['what'], seen['heavy']['minutes'], seen['light']), ('First job', 2, None))
+        self.assertEqual([(row['who'], row['what'], row['minutes'], row['light'], row['why']) for row in seen['waiting']], [('two', 'Next – job', 3, True, '')])
+        for process in (first, second):
+            process.communicate(timeout=30)
+        self.assertEqual(turn.snapshot(self.lock), {'heavy': None, 'light': None, 'waiting': []})
 
     def test_a_killed_holder_gives_the_turn_back(self):
         first = self.start('import time; print("on", flush=True); time.sleep(60)')
