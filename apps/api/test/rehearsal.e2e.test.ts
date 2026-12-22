@@ -31,7 +31,10 @@ test('private rehearsal follows the show, never synthesizes a game and cannot cl
     assert.equal((await screen()).show.screen,'pregame');
     await step();
     assert.ok((await screen()).show.votes.results.length);
-    let job=await step();
+    // Votes close 2 minutes before a match, and a game is never handed over before that, however long it takes to launch.
+    let job=await post('step',{ticket,skip:false,elapsed:1,lead:300});
+    for(let i=0;i<60 && !job.set;i++) job=await post('step',{ticket,skip:false,elapsed:10,lead:300});
+    assert.ok(job.startsIn>100 && job.startsIn<=120,`${job.startsIn}`);
     const first=job.set.id;
     await post('stop',{season:seasonId});
     assert.equal((await ok('POST','/runner/jobs/claim',null,{},run)).kind,'idle');
@@ -62,8 +65,16 @@ test('private rehearsal follows the show, never synthesizes a game and cannot cl
       assert.equal(Date.parse(after.test.now)-Date.parse(playing.test.now),Math.round(saved.duration_frames*1000/60));
       if(result.setComplete) { assert.equal(after.show.screen,'postgame'); break; }
       assert.equal(after.show.screen,'break');
-      job=await step();
+      job=n===1 ? {} : await step();
+      for(let i=0;i<10 && !job.set;i++) job=await post('step',{ticket,skip:false,elapsed:10,lead:45});  // a game that takes long to launch comes early
       assert.equal(job.set.id,first);
+      if(n===1) {
+        assert.ok(job.startsIn>30 && job.startsIn<=45);
+        const before=await screen();
+        assert.equal(before.show.screen,'break');
+        await post('wait',{ticket,elapsed:3});
+        assert.equal(Date.parse((await screen()).test.now)-Date.parse(before.test.now),3000);
+      }
     }
     await step();
     assert.equal((await screen()).show.screen,'pregame');

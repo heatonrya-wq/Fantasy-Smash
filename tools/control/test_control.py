@@ -6,6 +6,7 @@ import datetime
 import json
 import tempfile
 import threading
+import time
 import unittest
 import unittest.mock
 from unittest import mock
@@ -137,6 +138,44 @@ class Games(unittest.TestCase):
         runner.post = mock.Mock(return_value=({'kind': 'idle'}, False))
         runner.claim()
         runner.post.assert_called_with('/runner/jobs/claim', body={'games': ['smash-remix']})
+
+
+class EarlyLaunch(unittest.TestCase):
+    """Games that take long to launch are launched ahead, and announced on time."""
+
+    def runner(self, api=None, frame=object()):
+        adapter = mock.Mock(game_id='smash4', frame=frame)
+        return league.LeagueRunner(api or mock.Mock(), adapter, 'unused', lambda **changes: None)
+
+    def test_it_is_launched_early_and_told_on_time(self):
+        runner, told = self.runner(), []
+        at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=100)  # sooner than Smash 4 needs
+        job = {**Timing().job(at.isoformat()), 'game': 'smash4'}
+        with mock.patch.object(league.time, 'sleep') as slept:
+            self.assertTrue(runner.before_game(job, 1))
+        slept.assert_not_called()
+        self.assertAlmostEqual(runner.start_at, at.timestamp(), delta=0.01)
+        runner.start_at = time.time() + 0.3
+        runner.starting(lambda: told.append(time.time()))
+        self.assertEqual(told, [])
+        runner.ready()
+        self.assertGreaterEqual(told[0], runner.start_at)
+        runner.ready()  # a second start of the same game
+        self.assertEqual(len(told), 1)
+
+    def test_a_hidden_game_is_not_held(self):
+        self.assertEqual(self.runner(frame=None).lead({'game': 'smash4'}), 0)
+        self.assertEqual(self.runner().lead({'game': 'smash4'}), league.LEAD_SECONDS['smash4'])
+        self.assertEqual(self.runner().lead({'game': 'ssb64'}), 0)
+
+    def test_the_test_clock_goes_on_while_a_game_is_launched(self):
+        api = mock.Mock(spec=league.Rehearsal)
+        runner = self.runner(api)
+        self.assertTrue(runner.before_game({**Timing().job('2099-01-01T00:00:00Z'), 'game': 'smash4', 'startsIn': 1.5}, 1))
+        runner.starting(lambda: None)
+        runner.ready()
+        self.assertGreaterEqual(api.wait.call_count, 1)
+        self.assertGreater(api.wait.call_args.args[0], 0.5)
 
 
 class Timing(unittest.TestCase):
