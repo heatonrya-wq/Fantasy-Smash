@@ -20,6 +20,8 @@ import match_trace as trace
 import sm4sh3ds_catalog as catalog
 import sm4sh3ds_codes as codes
 import sm4sh3ds_setup as setup_
+import sm4sh3ds_songs
+import sm4sh_music
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
 from games import sha256
@@ -32,6 +34,7 @@ BOOT_SECONDS = 150
 START_SECONDS = 60
 LOAD_SECONDS = 60
 STARTS = 3  # setup goes through the game's menus, so a failed start closes the game and tries again
+PLAYING = 0x083B4934  # the music ID the game plays, 0x100 after the path of the sound bank it has open
 STALL_SECONDS = 60
 SAMPLE_SECONDS = 1 / 30
 TEAM, FIGHTERS = 0x1C, 0xD68  # in an entry: its team; how many fighters it has, then their addresses from 8 bytes on
@@ -127,6 +130,8 @@ class Sm4sh3dsAdapter(GameAdapter):
         setup.dress(settings)
         slots = setup.blocks()
         costumes = setup_.costumes(settings['fighters'])
+        if settings.get('song'):
+            self._set_song(settings)
         self.rpc.press('START', seconds=0.15, gap=2.5)
         if self.frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
             self.frame.near()
@@ -157,6 +162,7 @@ class Sm4sh3dsAdapter(GameAdapter):
         read['fighters'] = [{'character': kind, 'level': s['level'], 'team': self.rpc.u32(entry + TEAM), 'costume': costume,
                              'costume_asked': asked, 'knockback_taken': round(self.rpc.f32(entry + setup_.KNOCKBACK), 5)}
                             for kind, s, entry, costume, asked in zip(kinds, slots, self.entries, worn, costumes)]
+        read['song'] = self._song(settings['stage'])
         return read
 
     def _add_to_battle(self, setup, settings):
@@ -202,6 +208,20 @@ class Sm4sh3dsAdapter(GameAdapter):
                 if fighter:
                     found[self.rpc.u32(fighter + 4)] = player
         return found
+
+    def _set_song(self, settings):
+        low, high = setup_.HEAP
+        sm4sh_music.set_song(self.rpc.read, self.rpc.write, [(low, setup_.scan(self.rpc, low, high))],
+                             sm4sh3ds_songs, settings['stage'], settings['song'], sm4sh_music.N3DS)
+
+    def _song(self, stage):
+        """The stage's song the game is playing. None when it is not one of them."""
+        song = struct.unpack('<i', self.rpc.read(PLAYING, 4))[0]
+        return song if song in {s[0] for s in sm4sh3ds_songs.SONGS[stage][1]} else None
+
+    def played_song(self, recording, settings):
+        song = trace.read(recording)[0]['read'].get('song')
+        return str(song) if song and settings.get('song') else None
 
     def _objects(self, stocks):
         """The four fighters' stats objects in player order, once the battle has them all with full stocks."""

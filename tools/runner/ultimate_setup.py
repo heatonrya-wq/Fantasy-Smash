@@ -26,9 +26,11 @@ import time
 import zlib
 from pathlib import Path
 
+import stage_songs
 import ultimate_catalog as catalog
 import ultimate_eden
 import ultimate_link as ul
+import ultimate_songs
 from adapter import GameFailed
 from ultimate_costumes import costume
 from match_codes import knockback_ratios
@@ -295,6 +297,8 @@ def start(link, settings, alive, seconds, frame=None):
         link.send('knockback', port + 1, f'{ratio:.4f}')
     if settings.get('stage') is not None:
         link.send('stage', catalog.STAGE_IDS[settings['stage']])
+        # The menus draw a song for the stage they picked at random, so the runner always says which of this stage's to play.
+        link.send('song', format(stage_songs.pick(ultimate_songs.SONGS[settings['stage']], settings), 'x'))
     for attempt in range(3):
         write_cards(link, levels)
         back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens

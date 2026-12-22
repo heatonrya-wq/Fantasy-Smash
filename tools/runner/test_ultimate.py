@@ -5,14 +5,19 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import match_trace
+import stage_songs
 import ultimate_catalog as catalog
 import ultimate_costumes as costumes
 import ultimate_eden
 import ultimate_pc as pc
 import ultimate_rules as rules
 import ultimate_setup as setup
+import ultimate_songs
 import ultimate_trace as trace
 from adapter import GameFailed
+from ultimate_adapter import UltimateAdapter
+from ultimate_link import Link
 
 
 def row(entry, stocks=3, damage=0.0, dead=0, sds=0, beat=0, team=0, kind=1):
@@ -289,6 +294,48 @@ class ReadBack(unittest.TestCase):
             {'character': f['character'], 'cpu': True, 'team': f['team']} for f in self.SETTINGS['fighters'][1:]]}
         wrong = setup.mismatches({'read': read}, self.SETTINGS)
         self.assertEqual(len(wrong), 2)
+
+
+class Songs(unittest.TestCase):
+    def test_every_stage_has_its_own_songs(self):
+        self.assertEqual(set(ultimate_songs.SONGS), {stage for stage, _ in catalog.STAGES})
+        for songs in ultimate_songs.SONGS.values():
+            self.assertGreater(len(songs), 1)
+            self.assertEqual(len({s[0] for s in songs}), len(songs))
+            self.assertEqual(len({s[1] for s in songs}), len(songs))
+            self.assertTrue(all(s[2] > 0 for s in songs))
+
+    def test_the_voted_song_or_one_of_the_stages_own(self):
+        songs = ultimate_songs.SONGS[98]  # Midgar
+        self.assertEqual(stage_songs.pick(songs, {'stage': 98, 'song': str(songs[3][0])}), songs[3][0])
+        with self.assertRaises(GameFailed):
+            stage_songs.pick(songs, {'stage': 98, 'song': str(ultimate_songs.SONGS[0][0][0])})  # Battlefield's
+        self.assertTrue(all(stage_songs.pick(songs, {'stage': 98}) in {s[0] for s in songs} for _ in range(50)))
+
+    def test_the_song_played_is_the_one_whose_file_was_opened(self):
+        song, other = ultimate_songs.SONGS[98][3][0], ultimate_songs.SONGS[98][0][0]
+        opened = [ultimate_songs.file_hash(ultimate_songs.FILES[s][0]) for s in (other, song)]
+        self.assertEqual(ultimate_songs.file_hash('crs2_01_menu') >> 32, len('stream:/sound/bgm/bgm_crs2_01_menu.nus3audio'))
+        with tempfile.TemporaryDirectory() as folder:
+            link = Link(folder)
+            link.out.write_text(f'{{"t":"stream","hash":{opened[0]}}}\n{{"t":"song","had":5,"set":{song}}}\n{{"t":"stream","hash":1}}\n')
+            link.poll()
+            self.assertIsNone(ultimate_songs.playing(98, link.song, link.streams))  # only opened before the battle: not this battle's
+            with link.out.open('a') as out:
+                out.write(f'{{"t":"stream","hash":{opened[1]}}}\n')
+            link.poll()
+            self.assertEqual(ultimate_songs.playing(98, link.song, link.streams), song)
+            self.assertEqual(ultimate_songs.playing(98, song, {opened[0]}), other)  # the game played something else
+
+    def test_the_match_reports_the_song_only_when_one_was_asked_for(self):
+        with tempfile.TemporaryDirectory() as folder:
+            recording = Path(folder) / 'Game.trace.jsonl'
+            settings = {'fighters': [], 'song': '7'}
+            writer = match_trace.TraceWriter(recording, 'ultimate', settings, {}, 60)
+            writer.end(10, 'stocks', song=7)
+            adapter = UltimateAdapter('none')
+            self.assertEqual(adapter.played_song(recording, settings), '7')
+            self.assertIsNone(adapter.played_song(recording, {'fighters': []}))
 
 
 class Parity(unittest.TestCase):

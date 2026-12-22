@@ -250,7 +250,7 @@ test('a whole guided season with three leagues adds up at every step', { timeout
     assert.equal((await one(pool, 'select count(*)::int n from notifications where read_at is null')).n, 0, 'the inbox badge stays for real seasons');
     assert.equal(said.filter(e => e.kind === 'champion').length, 4, 'three leagues and the CPU teams');
     for (const e of said) assert.ok(!/undefined|null|NaN|\[object/.test(`${e.text} ${e.why ?? ''}`), e.text);
-    assert.ok(A.seen.tie && A.seen.none && A.seen.yes && A.seen.no && A.seen.vetoed && A.seen.cpuTrades && A.seen.swaps && A.seen.types.size === 7, JSON.stringify({ ...A.seen, types: [...A.seen.types] }));
+    assert.ok(A.seen.tie && A.seen.none && A.seen.yes && A.seen.no && A.seen.vetoed && A.seen.cpuTrades && A.seen.swaps && A.seen.types.size === 8, JSON.stringify({ ...A.seen, types: [...A.seen.types] }));
     for (const [type, n] of Object.entries(A.seen.by)) assert.ok(n.pass && n.tie && (n.fail || MATCH_VOTES.includes(type)), `${type}: ${JSON.stringify(n)}`);
     assert.ok(A.seen.drawn.first && A.seen.drawn.other, 'ties go either way');
     assert.equal(await real(), was, 'the real season is untouched');

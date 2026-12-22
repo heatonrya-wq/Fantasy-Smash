@@ -30,7 +30,7 @@ async function loop() {
   const pool = job.stagePoolByGame[n];
   const stageId = pool[Math.floor(Math.random() * pool.length)];
   const g = mockGame(home, away, Math.random);
-  const r = await call(`/runner/jobs/${job.job.id}/games/${n}`, { stageId, durationFrames: g.durationFrames, endReason: 'stocks', lines: g.lines, events: g.events });
+  const r = await call(`/runner/jobs/${job.job.id}/games/${n}`, { stageId, songId: job.songsByGame[n]?.[stageId]?.id, durationFrames: g.durationFrames, endReason: 'stocks', lines: g.lines, events: g.events });
   console.log(`set ${job.set.id} game ${n}: ${r.score.join('-')}`);
   return true;
 }
