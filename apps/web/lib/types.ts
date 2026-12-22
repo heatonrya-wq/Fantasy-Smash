@@ -41,6 +41,20 @@ export interface StatTotals {
 }
 export interface FighterRow extends StatTotals { id: string; level: number; name: string; slug: string; game?: string; picture_url: string | null; cpu_team_id: string | null; season_points: number; projection?: number | null; conference?: string | null; division?: string | null; sets_won?: number | null }
 
+/** The shared shape for one fighter: hover card and draft room (apps/api/src/services/fighterCards.ts). */
+export interface FighterCard extends StatTotals {
+  id: string; name: string; character: string; slug: string; game: string; level: number; picture_url: string | null;
+  team: { id: string; name: string; short_name: string; color: string | null; conference: string; division: string } | null;
+  partners: Array<{ id: string; name: string; slug: string; game: string; level: number }>;
+  home_stages: Array<{ id: string; name: string }>; items: Array<{ id: string; name: string }>; summons: Array<{ id: string; name: string; kind: SummonKind }>; season_points: number;
+}
+/** What the draft room adds per CPU team (apps/api/src/services/teamSheets.ts). */
+export interface TeamSheet {
+  id: string; chemistry: { state: Chemistry['state']; setsTogether: number } | null; sets: number; homeSets: number;
+  fighters: Array<{ id: string; playsAt: number; plays: 'all' | 'turns' | 'out'; last: { season: string; games: number; points: number } | null }>;
+  next: Array<{ id: string; week: number; home: boolean; opponentId: string; opponent: string }>;
+}
+
 export interface Chemistry { state: 'penalty' | 'neutral' | 'half' | 'full'; effectiveLevel: number; handicapMod: number }
 
 export interface Team {
