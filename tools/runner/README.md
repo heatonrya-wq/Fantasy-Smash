@@ -48,6 +48,9 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `ultimate_setup.py` | Ultimate's match setup: four CPU cards at character select, team battle, forced fighters, read-back check |
 | `ultimate_link.py`, `ultimate_trace.py`, `ultimate_eden.py` | The plugin's file link (`sdmc/fantasy/cmd.txt` in, `out.jsonl` out), its frame lines as trace samples, and the Eden copy's install and settings |
 | `ultimate_rules.py` | Writes each match's stocks, time, item list and item frequency into the runner's Ultimate save before Eden starts |
+| `ultimate_costumes.py` | The red and the blue costume of every Ultimate fighter. Mii builds keep their own |
+| `ultimate_faces.py` | Makes the website's missing fighter faces from the player's own Ultimate files, no emulator needed |
+| `ultimate/plugin/src/parity.rs` | The plugin's team-only items, pickup reports, how each knockout happened and downward hits |
 | `ultimate_pc.py` | Gets another PC ready: copies the player's own keys, firmware and save from an Eden there, and moves the ten league Miis in one file |
 | `ultimate/plugin/build.sh` | Builds the plugin in Docker (cargo-skyline); first-time setup is in its header |
 | `ultimate_catalog.py`, `export_ultimate_catalog.py` | Ultimate's league catalog and the website copy of it |
