@@ -10,6 +10,8 @@ module checksum 0x776abb2b, which Cemu checks before it patches) with Ultimate's
   body. With the other team's item the reach never touches, and neither does the body when the item is one that works on
   touch (USED_ON_TOUCH). A mine's trigger (0x19), a bumper or a peel still works on everyone, and hits are not areas.
 - take: ItemModule's "have this item", which every way of getting an item in hand ends in. It refuses the other team's.
+- hit: DamageModule's "take this hit". A Smash Ball is won by whoever breaks it, so one that belongs to a team ignores the
+  other team's hits, their shots included.
 - taken: the same function's successful end, noted in a ring the runner reads.
 
 Item kinds in the battle count from 0, one less than the item switch's IDs (sm4sh_catalog.ITEMS).
@@ -25,19 +27,21 @@ PACK = 'FantasySmash'
 ANYONE = 0xFF
 KINDS = 312
 MAGIC = 0x46534F57  # FSOW
-CONTACT, TAKE, TAKEN = 0x02986A14, 0x029D079C, 0x029D0B0C
+CONTACT, TAKE, TAKEN, HIT = 0x02986A14, 0x029D079C, 0x029D0B0C, 0x029AC1D8
+OBJECT_OF_ID = 0x0297B658  # r4 an object ID; returns the object: of a shot, +8 its fighter's index or -1, +0x60 its fighter's object ID
 OBJECTS = 0x102C06B0  # the battle object manager
 ITEM_POOL, ITEM_SIZE = 0x88, 0x3B68  # in it: the items' array; each has its ID at +0 and its kind at +4
 
 # The block the patch keeps in front of its code
-REFUSED_CONTACTS, REFUSED_TAKES, TAKEN_COUNT, TOUCH_COUNT = 0x04, 0x08, 0x0C, 0x10
-TAKEN_RING, TOUCH_RING, RING = 0x20, 0x220, 32  # each 32 times (fighter's object ID, item kind, item's object ID, area kind)
-TEAMS, OWNERS = 0x420, 0x428
+REFUSED_CONTACTS, REFUSED_TAKES, TAKEN_COUNT, REFUSED_HITS = 0x04, 0x08, 0x0C, 0x14
+TAKEN_RING, RING = 0x20, 32  # each 32 times (fighter's object ID, item kind, item's object ID, 0)
+TOUCHES, PLACES = 0x220, 64  # for each place in the items' array (fighter's object ID, item kind, item's object ID, frame) of the last fighter on it
+TEAMS, OWNERS = 0x620, 0x628
 BLOCK = OWNERS + KINDS
 
 # What each in-battle kind an item turns into or shoots belongs to, by in-battle kind (the executable's item table)
 PARTS = {18: 17, 38: 37, 40: 39, 42: 41, 44: 43, 46: 45, 50: 49, 52: 51, 54: 53, 55: 53, 57: 56, 59: 58, 63: 62, 64: 62, 75: 74, 83: 82,
-         85: 84, 97: 96, 102: 103, 104: 103, 106: 105, 107: 108, 110: 109}
+         85: 84, 97: 96, 103: 102, 104: 102, 106: 105, 108: 107, 110: 109}
 FIGHTERS_OWN = range(112, 143)  # Mega Man's Metal Blade, Link's bomb, Peach's turnips, the Wario Bike's pieces...
 STAGES_OWN = range(143, 155)
 ASSISTS, POKEMON = range(155, 226), range(226, 277)
@@ -47,6 +51,8 @@ ASSISTS, POKEMON = range(155, 226), range(226, 277)
 USED_ON_TOUCH = {12, 13, 14, 17, 18, *range(19, 26), *range(93, 100), *range(101, 109), 111}
 ON_TOUCH = 0x80  # in the owners table, beside the team
 GRAB_REACH, RUN_INTO = 4, 5
+SMASH_BALL = 101
+FRAMES = 0x1042F53C  # frames since GO
 
 
 def item_of(kind):
@@ -170,19 +176,18 @@ addi r9, r9, 1
 stw r9, {REFUSED_CONTACTS:#x}(r8)
 blr
 contact_allowed:
+cmplwi r0, {GRAB_REACH}
+beq contact_go
 lis r8, block@ha
 addi r8, r8, block@l
-lwz r9, {TOUCH_COUNT:#x}(r8)
-addi r9, r9, -1
-rlwinm r9, r9, 4, {28 - RING.bit_length() + 1}, 27
+rlwinm r9, r11, 20, 22, 27
 add r9, r9, r8
-lwz r10, {TOUCH_RING + 8:#x}(r9)
-cmplw r10, r11
-bne contact_note
-lwz r10, {TOUCH_RING:#x}(r9)
-cmplw r10, r12
-beq contact_go
-contact_note:{_note(TOUCH_COUNT, TOUCH_RING, 'r12', 'r7', 'r11', 'r0')}
+stw r12, {TOUCHES:#x}(r9)
+stw r7, {TOUCHES + 4:#x}(r9)
+stw r11, {TOUCHES + 8:#x}(r9)
+lis r10, {(FRAMES + 0x8000) >> 16:#x}
+lwz r10, {FRAMES - ((FRAMES + 0x8000) & ~0xFFFF)}(r10)
+stw r10, {TOUCHES + 12:#x}(r9)
 contact_go:
 mflr r0
 b {CONTACT + 4:#x}
@@ -226,9 +231,94 @@ lwz r12, 0(r12)
 li r0, 0{_note(TAKEN_COUNT, TAKEN_RING, 'r12', 'r7', 'r11', 'r0')}
 li r3, 1
 b {TAKEN + 4:#x}
+
+# DamageModule: r3 the module, r4 the attacker's object ID
+hit:
+lwz r11, 4(r3)
+lwz r11, 0(r11)
+rlwinm r12, r11, 4, 28, 31
+cmplwi r12, 4
+bne hit_go
+stw r8, -0x24(r1)
+lis r8, block@ha
+addi r8, r8, block@l
+lbz r12, {OWNERS + SMASH_BALL:#x}(r8)
+cmplwi r12, {ANYONE:#x}
+beq hit_restore
+stwu r1, -0x40(r1)
+mflr r0
+stw r0, 0x44(r1)
+stw r3, 8(r1)
+stw r4, 0xc(r1)
+stw r5, 0x10(r1)
+stw r6, 0x14(r1)
+stw r7, 0x18(r1)
+stw r9, 0x20(r1)
+stw r10, 0x24(r1)
+rlwinm r12, r11, 16, 20, 31
+mulli r12, r12, {ITEM_SIZE:#x}
+lis r7, {OBJECTS >> 16:#x}
+lwz r7, {OBJECTS & 0xFFFF:#x}(r7)
+lwz r7, {ITEM_POOL:#x}(r7)
+add r12, r12, r7
+lwz r12, 4(r12)
+cmplwi r12, {SMASH_BALL}
+bne hit_allowed
+rlwinm r12, r4, 4, 28, 31
+cmplwi r12, 0
+beq hit_fighter
+cmplwi r12, 1
+bne hit_refused
+bl {OBJECT_OF_ID:#x}
+cmplwi r3, 0
+beq hit_refused
+lwz r4, 8(r3)
+cmpwi r4, 0
+rlwinm r4, r4, 16, 0, 15
+bge hit_fighter
+lwz r4, 0x60(r3)
+hit_fighter:
+rlwinm r12, r4, 16, 29, 31
+lis r8, block@ha
+addi r8, r8, block@l
+add r12, r12, r8
+lbz r12, {TEAMS:#x}(r12)
+lbz r11, {OWNERS + SMASH_BALL:#x}(r8)
+rlwinm r11, r11, 0, 31, 31
+cmplw r11, r12
+beq hit_allowed
+hit_refused:
+lis r8, block@ha
+addi r8, r8, block@l
+lwz r9, {REFUSED_HITS:#x}(r8)
+addi r9, r9, 1
+stw r9, {REFUSED_HITS:#x}(r8)
+lwz r0, 0x44(r1)
+mtlr r0
+addi r1, r1, 0x40
+li r3, 0
+blr
+hit_allowed:
+lwz r0, 0x44(r1)
+mtlr r0
+lwz r3, 8(r1)
+lwz r4, 0xc(r1)
+lwz r5, 0x10(r1)
+lwz r6, 0x14(r1)
+lwz r7, 0x18(r1)
+lwz r9, 0x20(r1)
+lwz r10, 0x24(r1)
+lwz r8, 0x1c(r1)
+addi r1, r1, 0x40
+b hit_go
+hit_restore:
+lwz r8, -0x24(r1)
+hit_go:
+stwu r1, -0xd0(r1)
+b {HIT + 4:#x}
 """
     return (f'[FantasySmash]\nmoduleMatches = {MODULE:#x}\n.origin = codecave\nblock:\n{rows}\n{code}\n'
-            f'{CONTACT:#x} = b contact\n{TAKE:#x} = b take\n{TAKEN:#x} = b taken\n')
+            f'{CONTACT:#x} = b contact\n{TAKE:#x} = b take\n{TAKEN:#x} = b taken\n{HIT:#x} = b hit\n')
 
 
 def rules(vsync=0):
@@ -271,6 +361,11 @@ class Codes:
         return total, found
 
     def taken(self):
-        """The items taken since the last call: (fighter index, in-battle kind)."""
+        """The items taken since the last call: (fighter index, in-battle kind, the item's object ID)."""
         self.seen, found = self.ring(TAKEN_COUNT, TAKEN_RING, self.seen)
-        return [(fighter >> 16 & 7, kind) for fighter, kind, _, _ in found]
+        return [(fighter >> 16 & 7, kind, thing) for fighter, kind, thing, _ in found]
+
+    def touched(self, thing):
+        """(fighter index, frame) of the last fighter whose body was on this item, by its object ID, or None."""
+        fighter, _, seen, frame = struct.unpack('>4I', self.m.read(self.block + TOUCHES + 16 * (thing >> 16 & PLACES - 1), 16))
+        return (fighter >> 16 & 7, frame) if seen == thing else None
