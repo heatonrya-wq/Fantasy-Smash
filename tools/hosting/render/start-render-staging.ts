@@ -29,10 +29,15 @@ await pool.query(`update seasons set paused_at = now() where game_id = 'melee' a
 const { many, tx } = await import('./db.js');
 const { themeTeams } = await import('./services/teamThemes.js');
 for (const s of await many(pool, 'select id, name from seasons order by starts_on, id')) {
-  try {
+  // The version being replaced still runs its clock, so an update can clash with it. Try a few times.
+  for (let attempt = 1; attempt <= 4; attempt++) try {
     const done = await tx(pool, c => themeTeams(c, { id: null, now: new Date() }, s.id));
     if (done) console.log(`${s.name}: teams ${done}`);
-  } catch (e) { console.error(`${s.name}: teams not changed`, e); }
+    break;
+  } catch (e) {
+    console.error(`${s.name}: teams not changed (try ${attempt})`, e);
+    await new Promise(r => setTimeout(r, 2000 * attempt));
+  }
 }
 await pool.end();
 
