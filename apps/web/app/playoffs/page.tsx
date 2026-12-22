@@ -26,7 +26,7 @@ export default async function Playoffs() {
           {Array.from({ length: rounds }, (_, i) => roundLabel(i + 1, rounds)).map((name, i) => (
             <section key={name} className="round"><h2>{name}</h2>
               {setOf(i + 1).map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}
-              {!setOf(i + 1).length && <p className="notice">Set when the previous round finishes.</p>}
+              {!setOf(i + 1).length && <p className="notice">To be decided</p>}
             </section>
           ))}
         </div>
@@ -40,7 +40,7 @@ export default async function Playoffs() {
             return <tr key={id}><td><b>{seed}</b></td><td><TeamLink t={t} /></td><td className="n">{t.wins}–{t.losses}</td><td>{plays.opponent(seed) ? `Plays seed ${plays.opponent(seed)}` : 'Bye'}</td></tr>;
           })}</tbody>
         </table></div>
-      ) : <p className="notice">Seeds appear after the first sets are played.</p>}
+      ) : <p className="notice">No seeds yet.</p>}
     </div>
   );
 }

@@ -25,7 +25,6 @@ export default async function About({ params }: Props) {
       <article className="guide-content">
 
         <h1 className="guide-title">{section.title}</h1>
-        <p className="guide-intro">{section.intro}</p>
         {section.body(rules)}
         <div className="guide-next">
           {i > 0 ? <Link href={href(i - 1)}>← {GUIDE[i - 1]!.label}</Link> : <span />}

@@ -10,7 +10,6 @@
 .guide-content .guide-title{font-size:clamp(26px,3.7vw,38px);line-height:1.15;margin:10px 0 14px}
 .guide-content h3{display:block;margin:28px 0 10px;font:bold 18px/1.4 Arial}
 .guide-content p{margin:10px 0 18px;color:#d4dff3}
-.guide-content .guide-intro{font-size:18px;color:#fff;margin-bottom:24px}
 .guide-content li{margin:10px 0;padding-left:4px;color:#d4dff3}
 .guide-content :is(ol,ul){padding-left:22px;margin:10px 0 18px}
 .guide-content a{color:var(--gold);text-decoration:underline;text-underline-offset:3px}

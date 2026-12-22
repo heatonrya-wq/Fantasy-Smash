@@ -1,9 +1,9 @@
 // The server sends only an event category. Never open a URL supplied by a push.
 const alerts = {
-  draft: ['Your draft starts soon. Open your league to get ready.', '/leagues'],
-  deadline: ['Voting closes soon. You still have a choice to make.', '/votes'],
-  match: ['A match starts soon. Check the schedule.', '/schedule'],
-  result: ['A match just finished. See the results.', '/schedule'],
+  draft: ['Your draft starts soon.', '/leagues'],
+  deadline: ['Voting closes soon.', '/votes'],
+  match: ['A match starts soon.', '/schedule'],
+  result: ['A match just finished.', '/schedule'],
 };
 self.addEventListener('push', event => {
   const kind = event.data?.text();

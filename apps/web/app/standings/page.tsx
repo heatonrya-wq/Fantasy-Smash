@@ -18,7 +18,7 @@ export default async function Standings() {
     <div className="page">
       <LiveScores />
       <PageHead title="Standings" />
-      <p className="lede">In the playoffs: {whoGetsIn(cutFor(season.config)).replace(/^The/, 'the')}. {started && season.phase === 'regular' && `Seeds show where ${season.config.singles ? 'fighters' : 'teams'} stand today.`}</p>
+      <p className="lede">In the playoffs: {whoGetsIn(cutFor(season.config)).replace(/^The/, 'the')}.</p>
       {groupBy(rows, r => r.conference).sort(([a], [b]) => a.localeCompare(b)).map(([conference, inConf]) => (
         <section key={conference} className="conf">
           <Section title={conference} />
