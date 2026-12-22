@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import { gameHandicap, hostOf } from '../src/services/matches.js';
-import { MELEE_CHARACTERS, MELEE_HOME_STAGES, MELEE_STAGES, homeStages } from '../src/seed/catalog.js';
 import assert from 'node:assert/strict';
 import { gamePoints, setPoints, type StatLine } from '../src/domain/scoring.js';
 import { leagueDefaults, snakeOrder, roundRobin, fantasyPlayoffPlan, rankFantasy } from '../src/domain/leagueRules.js';
@@ -14,7 +13,7 @@ const base: StatLine = {
 
 test('every scoring row', () => {
   const cases: Array<[Partial<StatLine>, number]> = [
-    [{ game_win: true }, 3], [{ kos: 1 }, 2], [{ ko_assists: 1 }, 1], [{ stocks_lost: 1 }, -1], [{ sds: 1 }, -2],
+    [{ game_win: true }, 3], [{ kos: 1 }, 2], [{ ko_assists: 1 }, 1], [{ stocks_lost: 1 }, 0], [{ sds: 1 }, -2],
     [{ team_kills: 1 }, -3], [{ stocks_remaining: 1 }, 1], [{ damage_dealt: 100 }, 1], [{ damage_to_partner: 100 }, -1],
     [{ spike_kos: 1 }, 1], [{ item_kos: 1 }, 1], [{ game_win: true, shutout: true }, 5], [{ game_win: true, comeback: true }, 5],
     [{ last_standing: true }, 1], [{ shutout: true }, 0], [{ comeback: true }, 0],
@@ -24,7 +23,7 @@ test('every scoring row', () => {
 
 test('strong Lvl 9 game is about 10 points', () => {
   const p = gamePoints({ ...base, game_win: true, kos: 2, ko_assists: 1, stocks_lost: 1, stocks_remaining: 2, damage_dealt: 150 });
-  assert.equal(p.total, 10.5);
+  assert.equal(p.total, 11.5);
 });
 
 test('set averaging: a 2-0 sweep and a 2-1 set count equally per game', () => {
@@ -181,20 +180,6 @@ test('trade veto majority and prediction payouts', () => {
   assert.equal(predictionPayout(100, 0.5, true), 200);
   assert.equal(predictionPayout(100, 0.5, false), 0);
   assert.equal(predictionPayout(100, 0.99, true), 105);
-});
-
-test('themed home stages: any pairing gets four different stages and no stage goes unused', () => {
-  const stages = new Set(MELEE_STAGES.map(([, slug]) => slug));
-  const fighters = MELEE_CHARACTERS.map(([, slug]) => slug);
-  assert.deepEqual(Object.keys(MELEE_HOME_STAGES).sort(), [...fighters].sort());
-  assert.ok(Object.values(MELEE_HOME_STAGES).flat().every(slug => stages.has(slug)));
-  assert.equal(new Set(Object.values(MELEE_HOME_STAGES).flatMap(list => list.slice(0, 2))).size, stages.size);
-  for (const a of fighters) for (const b of fighters) {
-    if (a === b) continue;
-    const pool = homeStages(a, b).flat();
-    assert.equal(new Set(pool).size, 4, `${a} + ${b}`);
-    for (const own of [a, b].flatMap(f => MELEE_HOME_STAGES[f].slice(0, 2))) assert.ok(pool.includes(own));
-  }
 });
 
 test('the home handicap follows the host of each game', () => {

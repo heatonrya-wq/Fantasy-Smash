@@ -337,6 +337,27 @@ test('the rarer lines: blind swaps, old teams and partners, new levels and stage
     const done = await one(pool, `select * from sets where season_id = $1 and status = 'complete' order by scheduled_at limit 1`, [id]);
     await pool.query('update match_games set duration_frames = $2 where set_id = $1 and game_number = 1', [done.id, 125 * 60]);
     assert.equal((await gameLines(pool, done, 1)).find(c => c.kind === 'Quick one')?.text, 'That took 2:05. Blink and you missed it.');
+
+    // The wrap-up says how close a match was from the order its games were won in, not from how many there were.
+    const [won, lost] = done.winner_team_id === done.home_team_id ? [done.home_team_id, done.away_team_id] : [done.away_team_id, done.home_team_id], [W, Z] = [await team(won), await team(lost)];
+    const first = await one(pool, 'select * from match_games where set_id = $1 and game_number = 1', [done.id]);
+    const ended = async (order: string) => {
+      for (const { t } of await many(pool, `select conrelid::regclass::text t from pg_constraint where confrelid = 'match_games'::regclass`)) await pool.query(`delete from ${t} where game_id in (select id from match_games where set_id = $1 and game_number > 1)`, [done.id]);
+      await pool.query('delete from match_games where set_id = $1 and game_number > 1', [done.id]);
+      for (const [i, c] of [...order].entries()) {
+        if (i) await pool.query(`insert into match_games (set_id, game_number, stage_id, status, winner_team_id) values ($1,$2,$3,'complete',$4)`, [done.id, i + 1, first.stage_id, c === 'W' ? won : lost]);
+        else await pool.query('update match_games set winner_team_id = $2 where id = $1', [first.id, c === 'W' ? won : lost]);
+      }
+      const w = [...order].filter(c => c === 'W').length, l = order.length - w, atHome = won === done.home_team_id;
+      await pool.query('update sets set home_games_won = $2, away_games_won = $3 where id = $1', [done.id, atHome ? w : l, atHome ? l : w]);
+      const set = await one(pool, 'select * from sets where id = $1', [done.id]);
+      return (await nightLines(pool, [set])).filter(c => ['Last game', 'Clean sweep', 'Result', 'Closest match'].includes(c.kind)).map(c => c.text);
+    };
+    assert.deepEqual(await ended('WWW'), [`${W} won all 3 games against ${Z}.`], 'three games played is not three games needed');
+    assert.deepEqual(await ended('WW'), [`${W} won both games against ${Z}.`]);
+    assert.deepEqual(await ended('WWL'), [`${W} beat ${Z} 2–1.`], 'it was already won');
+    assert.deepEqual(await ended('LWW'), [`${W} and ${Z} were level going into the last game. ${W} took it.`]);
+    assert.deepEqual(await ended('WLWW'), [`${W} beat ${Z} 3–1.`]);
   } finally { await L.close(); }
 });
 

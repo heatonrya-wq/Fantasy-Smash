@@ -230,7 +230,7 @@ class Clips(unittest.TestCase):
         happen()                                  # 4, two at once
         happen(wait=1)
         happen()                                  # 5, which wins the game
-        found.watch(1, {'done': True, 'events': events})
+        found.watch(1, {'done': True, 'events': [*events[:-1], self.ko(victim=1)], 'lines': [{'playerIndex': 1, 'port': 4, 'teamId': 1, 'stocks_remaining': 0}]})
         self.assertEqual(sending.save_clip.call_count, 5)
         self.assertEqual([clip['number'] for clip in found.best()], [2, 4, 5])
         found.watch(1, {'done': True, 'events': events})  # the same news again
@@ -249,7 +249,7 @@ class Clips(unittest.TestCase):
         sending.save_clip.return_value = 1
         found = highlights.Highlights(sending)
         ports = {'1': {'character': 'fox', 'team': 'home'}, '4': {'character': 'marth', 'team': 'away'}}
-        lines = [{'playerIndex': 0, 'port': 1}, {'playerIndex': 1, 'port': 4}]
+        lines = [{'playerIndex': 0, 'port': 1, 'teamId': 0, 'stocks_remaining': 2}, {'playerIndex': 1, 'port': 4, 'teamId': 1, 'stocks_remaining': 0}]
         found.begin(1, ports)
         found.watch(1, {'done': True, 'lines': lines, 'events': [self.ko(killer=0, victim=1, percent=88.4, spike=True)]})
         found.show()
@@ -257,6 +257,13 @@ class Clips(unittest.TestCase):
         self.assertEqual(sending.play_clips.call_args.args[0], {1: {'game': 1, 'won': True, 'kos': [
             {'killer': {'slug': 'fox', 'side': 'home'}, 'victim': {'slug': 'marth', 'side': 'away'}, 'percent': 88.4, 'how': 'Spike'}]}})
         self.assertEqual([highlights.how(self.ko(**k)) for k in ({}, {'itemKo': True}, {'screenKo': True}, {'blastZone': 'star'}, {'blastZone': 'other'})], ['Blast KO', 'Item KO', 'Screen KO', 'Star KO', 'KO'])
+
+    def test_only_a_knockout_that_ends_the_game_wins_it(self):
+        def state(left):
+            return {'events': [self.ko(killer=0, victim=1)], 'lines': [{'playerIndex': i, 'teamId': t, 'stocks_remaining': n} for i, t, n in ((0, 0, 2), (1, 1, 0), (2, 1, left))]}
+        self.assertTrue(highlights.decided(state(0)))
+        self.assertFalse(highlights.decided(state(1)), 'time ran out while the partner still had a stock')
+        self.assertFalse(highlights.decided({'events': [self.ko(killer=0, victim=1)]}))
 
     def test_the_frame_goes_over_the_clip(self):
         made = stream.scene('https://web.example', True)
@@ -424,17 +431,23 @@ class Streaming(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             broadcast, show = mock.Mock(), mock.Mock(return_value=False)
             broadcast.stream.state = 'off'
-            runner = league.LeagueRunner(mock.Mock(), mock.Mock(), folder, lambda **changes: None, broadcast, show)
+            melee, remix = mock.Mock(game_id='melee'), mock.Mock(game_id='smash-remix')
+            broadcast.stream.game = 'melee'
+            runner = league.LeagueRunner(mock.Mock(), melee, folder, lambda **changes: None, broadcast, show, games=['melee', 'smash-remix'], make_adapter=lambda game: remix)
             runner.follow_show()
             broadcast.start.assert_not_called()
             broadcast.stop.assert_not_called()
-            show.return_value = True  # the opening, before there is a match to play
+            show.return_value = 'smash-remix'  # the opening, before there is a match to play
+            broadcast.start.side_effect = lambda: self.assertEqual(broadcast.stream.game, 'smash-remix')
             runner.follow_show()
             broadcast.start.assert_called_once()
+            broadcast.stream.stop.reset_mock()
+            runner.use_game('smash-remix')  # its first match
+            broadcast.stream.stop.assert_not_called()
             broadcast.stream.state = 'live'
             show.side_effect = OSError  # the site can't be reached: leave it as it is
             runner.follow_show()
-            show.side_effect, show.return_value = None, False
+            show.side_effect, show.return_value = None, None
             runner.finished = league.time.time()
             runner.follow_show()
             broadcast.stop.assert_not_called()  # people are still looking at a practice result
@@ -442,7 +455,7 @@ class Streaming(unittest.TestCase):
             runner.follow_show()
             broadcast.stop.assert_called_once()
             broadcast.start.reset_mock()
-            broadcast.kept, show.return_value = None, True  # only saving videos: nobody is watching between matches
+            broadcast.kept, show.return_value = None, 'smash-remix'  # only saving videos: nobody is watching between matches
             runner.follow_show()
             broadcast.start.assert_not_called()
 

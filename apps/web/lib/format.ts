@@ -26,7 +26,7 @@ export const LEAGUE_STATUS = {
 } as const;
 
 export const CHEMISTRY = {
-  penalty: 'New pair: level penalty', neutral: 'Neutral', half: 'Half chemistry', full: 'Full chemistry',
+  penalty: 'New partner: level penalty', neutral: 'Neutral', half: 'Half chemistry', full: 'Full chemistry',
 } as const;
 
 export function groupBy<T>(rows: T[], key: (r: T) => string) {

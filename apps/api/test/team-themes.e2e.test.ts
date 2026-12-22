@@ -3,10 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
-import { THEMES } from '../src/seed/themes.js';
+import { HOME_STAGES, THEMES } from '../src/seed/themes.js';
 import { ULTIMATE_CONFERENCES, ULTIMATE_DIVISION_TEAMS, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS, ultimateConfig } from '../src/seed/teams.js';
 import { createSeason, setupSeason } from '../src/services/season.js';
-import { themeTeams } from '../src/services/teamThemes.js';
+import { giveHomeStages, themeTeams } from '../src/services/teamThemes.js';
 import { newSeason } from '../src/services/tools.js';
 import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
 
@@ -26,6 +26,16 @@ test('every game has themed teams that use each fighter once', { timeout: 300_00
       assert.ok(list.every(t => /^[A-Z0-9]{2,4}$/.test(t.shortName) && t.name.length <= 40), game);
     }
 
+    for (const [game, picks] of Object.entries(HOME_STAGES)) {
+      const list = THEMES[game]![0]!, all = new Set((await many(db.pool, 'select slug from stages where game_id = $1', [game])).map(s => s.slug));
+      assert.deepEqual(Object.keys(picks).sort(), list.map(t => t.shortName).sort(), game);
+      const own = list.map(t => { const places = picks[t.shortName]!.split(' '); assert.equal(places.length, t.fighters.length, `${game} ${t.name}`); return places.filter(s => s !== '-'); });
+      assert.equal(new Set(own.map(o => o.length)).size, 1, `${game}: the same number for every team`);
+      assert.equal(new Set(own.flat()).size, own.flat().length, `${game}: none shared`);
+      assert.deepEqual(own.flat().filter(s => !all.has(s)), [], `${game}: only its own stages`);
+      assert.ok(all.size - own.flat().length < list.length || own[0]!.length === list[0]!.fighters.length, `${game}: as many as go round`);
+    }
+
     for (const game of ['melee', 'smash-remix', 'brawl', 'smash4', 'smash4-3ds', 'ultimate']) {
       const big = game === 'ultimate';
       const season = await tx(db.pool, c => createSeason(c, { gameId: game, number: 1, name: game, startsOn: '2027-01-06', config: big ? ultimateConfig() : game === 'melee' ? {} : { alwaysItems: ['smash-ball'] } }));
@@ -33,7 +43,6 @@ test('every game has themed teams that use each fighter once', { timeout: 300_00
       await tx(db.pool, c => setupSeason(c, season.id, big ? { divisions: ULTIMATE_DIVISION_TEAMS, sets: [] } : file, big ? ULTIMATE_TEAMS : TEAM_SPECS as any,
         { seed: 7, ...(big ? { conferenceNames: ULTIMATE_CONFERENCES, divisionNames: ULTIMATE_DIVISIONS } : {}) }));
       const levels = await many(db.pool, 'select id, level from fighters where season_id = $1 order by id', [season.id]);
-      const pools = await many(db.pool, `select distinct p.stage_id from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id where t.season_id = $1 and p.to_week is null`, [season.id]);
       // A finished exhibition is not a league match, so the season still counts as unplayed.
       await db.pool.query(`insert into sets (season_id, kind, home_team_id, away_team_id, best_of, scheduled_at, status)
         select $1, 'exhibition', min(id::text)::uuid, max(id::text)::uuid, 1, now(), 'complete' from cpu_teams where season_id = $1`, [season.id]);
@@ -42,9 +51,12 @@ test('every game has themed teams that use each fighter once', { timeout: 300_00
       assert.deepEqual(got(rows), wanted(game), game);
       assert.deepEqual(await many(db.pool, 'select id, level from fighters where season_id = $1 order by id', [season.id]), levels, 'fighters keep their levels');
       const stages = await many(db.pool, `select p.cpu_team_id, p.stage_id, p.source_fighter_id from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id where t.season_id = $1 and p.to_week is null`, [season.id]);
-      assert.equal(stages.length, rows.length * 4);
+      const each = { melee: 2, 'smash4-3ds': 2 }[game] ?? 3;
+      assert.equal(stages.length, rows.length * each);
+      assert.ok(rows.every(t => stages.filter(s => s.cpu_team_id === t.id).length === each), 'the same number for every team');
       assert.ok(stages.every(s => rows.find(r => r.id === s.cpu_team_id).ids.includes(s.source_fighter_id)), 'every home stage belongs to a fighter on the team');
-      if (game !== 'melee') assert.equal(new Set(stages.map(s => s.stage_id)).size, pools.length, 'no home stage is lost');
+      assert.equal(new Set(stages.map(s => s.stage_id)).size, stages.length, 'no two teams share a stage');
+      assert.equal(await tx(db.pool, c => giveHomeStages(c, by, season.id)), false, 'stages are given once');
       assert.equal(await tx(db.pool, c => themeTeams(c, by, season.id)), null, 'it happens once');
     }
 

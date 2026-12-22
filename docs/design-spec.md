@@ -76,7 +76,7 @@ Viewers could otherwise simulate matches in their own Dolphin and know results i
 | --- | --- |
 | Secret seed | Every game gets a secret random RNG state (a random number of frames waited on the menus) so no one can replay it exactly |
 | Stage reveal | The stage is revealed only when the game loads |
-| Home stage pool | 4 stages per team, 2 matched to each partner by theme (Fox: Corneria and Venom); across all pools every Melee stage is used |
+| Home stage pool | The same number for every team, picked by hand to suit its fighters, and none shared between teams: 2 in Melee and Smash 4 for 3DS, 1 in Smash 64, 3 in the other games. The rest go unused (December 22, 2026; before that, 4 per team with repeats) |
 | Hazard stages | Stay in the pools (Icicle Mountain, Big Blue, Poké Floats, etc.); the chaos is part of the fun |
 | Regular-season stages | All games of a set draw from the home team’s pool |
 | Playoff stages | Home field alternates; higher seed hosts games 1, 3, 5 |
@@ -212,8 +212,8 @@ Points are counted per game and averaged across the set, so a 2–0 sweep and a 
 | Game win (team result) | +3 |
 | KO on an opponent (last hit gets credit) | +2 |
 | KO assist (damaged the victim that stock, didn’t finish) | +1 |
-| Stock lost | −1 |
-| SD (in addition to the stock lost) | −2 |
+| Stock lost | 0 (was −1 until December 22, 2026) |
+| SD | −2 |
 | Team-kill (KO’d own partner) | −3 |
 | Each own stock left at game end | +1 |
 | Every 100% damage to opponents | +1 |
@@ -224,7 +224,7 @@ Points are counted per game and averaged across the set, so a 2–0 sweep and a 
 | Comeback (team wins from its last stock vs 2+ opponent stocks) | +2 |
 | Last fighter standing | +1 |
 
-A strong Lvl 9 game is about 10 points; a strong week with two set wins about 30. A fighter that SDs repeatedly can score negative. Highlight bonuses are deliberately small because they are mostly luck.
+A strong Lvl 9 game is about 11 points; a strong week with two set wins about 30. A fighter that SDs repeatedly can score negative. Highlight bonuses are deliberately small because they are mostly luck.
 
 ### Stats available from Slippi replays
 

@@ -46,7 +46,7 @@ STAGE_NAMES = {2: 'Fountain of Dreams', 3: 'Pokemon Stadium', 4: "Princess Peach
                31: 'Battlefield', 32: 'Final Destination'}
 STAGES = [stage for stage in range(2, 33) if stage not in (21, 26)]
 # What each stat is worth in fantasy. Keep in step with V1_WEIGHTS in apps/api/src/domain/scoring.ts.
-FANTASY = {'game_win': 3, 'ko': 2, 'ko_assist': 1, 'stock_lost': -1, 'sd': -2, 'team_kill': -3, 'stock_remaining': 1, 'damage_per_100': 1,
+FANTASY = {'game_win': 3, 'ko': 2, 'ko_assist': 1, 'stock_lost': 0, 'sd': -2, 'team_kill': -3, 'stock_remaining': 1, 'damage_per_100': 1,
            'partner_damage_per_100': -1, 'spike_ko': 1, 'item_ko': 1, 'shutout': 2, 'comeback': 2, 'last_standing': 1}
 ITEMS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
 
