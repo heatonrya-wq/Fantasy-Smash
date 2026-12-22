@@ -4,7 +4,7 @@
 import { many, maybe, one, type Db } from '../db.js';
 import { gamePoints, V1_WEIGHTS } from '../domain/scoring.js';
 import { rulesetFor, teamChemistry } from './matches.js';
-import { aroundMatch, storiesFor } from './storylines.js';
+import { aroundMatch, storiesFor, type NewStories } from './storylines.js';
 
 /** How long each part lasts, in seconds. The opening and the first pregame count back from the first match. */
 export const SHOW = { opening: 600, pregame: 300, break: 60, postgame: 150, between: 60, wrapup: 180 };
@@ -152,10 +152,10 @@ async function moves(db: Db, set: any) {
   });
 }
 
-/** Everything the screen shows besides the match itself. */
-export async function details(db: Db, show: Show) {
+/** Everything the screen shows besides the match itself. It only reads: `isNew` gets lines that still have to be saved. */
+export async function details(db: Db, show: Show, isNew: (chosen: NewStories) => void) {
   const { screen, set, night, until } = show, base = { screen, until, stories: [] as Array<{ kind: string; text: string }> };
-  const say = async (part: string) => (await storiesFor(db, set, part, night)).map(({ kind, text }) => ({ kind, text })), ids = night.map(s => s.id);
+  const say = async (part: string) => (await storiesFor(db, set, part, night, isNew)).map(({ kind, text }) => ({ kind, text })), ids = night.map(s => s.id);
   switch (screen) {
     case 'opening': return { ...base, tonight: await listed(db, ids), standings: await table(db, set) };
     case 'pregame': return { ...base, cards: await cards(db, set), votes: await votesOn(db, set), stories: await say('pregame') };

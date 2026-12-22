@@ -330,10 +330,10 @@ export function choose(all: Candidate[], limit: number, said: Set<string> = new 
 
 const JOKES = new Set(['Friendly fire', 'Gravity']);
 
-/** The lines for one screen: 'pregame', 'game 1' or 'wrapup'. Chosen once and then kept. `night` is every match of the night, so nothing is said twice. */
-export async function storiesFor(db: Db, set: any, part: string, night: any[]): Promise<Story[]> {
-  const saved = async () => (await maybe(db, 'select stories from show_stories where set_id = $1 and part = $2', [set.id, part]))?.stories as Story[] | undefined;
-  const before = await saved();
+/** The lines for one screen: 'pregame', 'game 1' or 'wrapup'. Chosen once and then kept. `night` is every match of the night, so nothing is said twice.
+ *  This only reads. When the lines are new, `isNew` gets them, and the caller saves them with keepStories once its snapshot is over. */
+export async function storiesFor(db: Db, set: any, part: string, night: any[], isNew: (chosen: NewStories) => void): Promise<Story[]> {
+  const before = await savedStories(db, set.id, part);
   if (before) return before;
   const ids = night.map(n => n.id), rows = await many(db, `select p.stories, p.set_id from show_stories p join sets s on s.id = p.set_id
     where p.set_id = any($1) or (s.season_id = $2 and s.scheduled_at < $3 and s.scheduled_at > $3::timestamptz - interval '10 days')`,
@@ -346,6 +346,16 @@ export async function storiesFor(db: Db, set: any, part: string, night: any[]): 
   all = all.filter(c => !JOKES.has(c.kind) || ![...said, ...recent].some(s => s.kind === c.kind))
     .map(c => said.some(s => s.kind === c.kind) ? { ...c, score: c.score - (game ? 70 : part === 'pregame' && !c.kind.startsWith('Playoff') ? 15 : 0) } : c);
   const picked = choose(all, part === 'pregame' ? LIMITS.pregame : game ? LIMITS.game : LIMITS.wrapup, new Set(said.map(s => s.key)), new Set(recent.map(s => s.key)));
-  await db.query('insert into show_stories (set_id, part, stories) values ($1,$2,$3) on conflict do nothing', [set.id, part, JSON.stringify(picked)]);
-  return (await saved()) ?? picked;
+  isNew({ setId: set.id, part, stories: picked });
+  return picked;
+}
+
+export interface NewStories { setId: string; part: string; stories: Story[] }
+
+const savedStories = async (db: Db, setId: string, part: string) => (await maybe(db, 'select stories from show_stories where set_id = $1 and part = $2', [setId, part]))?.stories as Story[] | undefined;
+
+/** Saves the lines for one screen and returns the ones to show. If another viewer's were saved first, everyone gets those. */
+export async function keepStories(db: Db, { setId, part, stories }: NewStories): Promise<Story[]> {
+  await db.query('insert into show_stories (set_id, part, stories) values ($1,$2,$3) on conflict do nothing', [setId, part, JSON.stringify(stories)]);
+  return (await savedStories(db, setId, part)) ?? stories;
 }
