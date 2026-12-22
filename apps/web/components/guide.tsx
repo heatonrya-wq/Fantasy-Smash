@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { leagueDefaults } from '../../api/src/domain/leagueRules';
 import { gamePoints, setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../../api/src/domain/scoring';
 import { hasFeature, missingFeatures } from '../lib/game-features';
+import { GLOSSARY } from '../lib/terms';
 import type { Season } from '../lib/types';
 
 const RULES = {
@@ -403,21 +404,8 @@ export const GUIDE: GuideSection[] = [
       <Ask q="Are results decided ahead of time?">No. League matches are played live, and each result is read from the game itself.</Ask>
       <Ask q="Which time zone is this?">Eastern Time, everywhere in this guide.</Ask>
       <h3>Words on the site</h3>
-      <Table head={['Word', 'Meaning']} rows={[
-        ['CPU', 'A fighter controlled by the game'],
-        ['Stock', 'One life. A fighter is out of the game after losing them all'],
-        ['Set', 'A whole match: best of three or best of five games'],
-        ['Self-destruct (SD)', 'Losing a stock with no opponent to blame'],
-        ['Team kill (TK)', 'Knocking out your own partner'],
-        ['Spike or meteor', 'A hit that sends someone downwards'],
-        ['Handicap', 'The game’s setting for sending opponents farther and flying less far. Home field and chemistry use small steps of it'],
-        ['Share', 'One vote in a doubles team, from owning one of its fighters'],
-        ['Shareholder', 'Anyone who owns a fighter from that team, in any league'],
-        ['Waivers', 'Where fighters or items without an owner wait to be claimed'],
-        ['Commissioner', 'The owner who created the league'],
-        ['Seed', 'A team’s rank going into the playoffs'],
-        ['Bye', 'A round or week without an opponent'],
-      ]} />
+      <p>Point at a dotted word on the site to see what it means, and at a team, fighter or score to see more about it. On a phone, tap it.</p>
+      <Table head={['Word', 'Meaning']} rows={Object.values(GLOSSARY).map(t => [t.word, t.meaning])} />
     </>,
   },
 ];

@@ -1,6 +1,7 @@
 import { AUTH_ON } from '../../../lib/auth';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Word } from '../../../components/tip';
 import { FighterLink, Section, SetCard, teamMap } from '../../../components/ui';
 import { getStandings, getTeam } from '../../../lib/api';
 import { Songs } from '../../../components/songs';
@@ -27,12 +28,12 @@ export default async function TeamPage({ params }: Props) {
       <br />
       <div className="grid">
         <div className="card"><small className="label">Fighters</small>{t.fighters.map(f => <p key={f.id}><FighterLink f={f} /></p>)}</div>
-        {chem && <div className="card"><small className="label">Chemistry</small><p><b>{CHEMISTRY[chem.state]}</b></p>
+        {chem && <div className="card"><small className="label"><Word k="chemistry" /></small><p><b>{CHEMISTRY[chem.state]}</b></p>
           {t.fighters.map(f => f.chemistry && f.chemistry.effectiveLevel !== f.level && <p key={f.id} className="muted">{f.name} plays at level {f.chemistry.effectiveLevel}</p>)}</div>}
-        <div className="card"><small className="label">Home stages</small>{t.homePool.map(s => <div key={s.id}><p><b>{s.name}</b>{s.has_hazards && <span className="muted"> · hazards</span>}</p><Songs songs={s.songs ?? []} /></div>)}</div>
-        <div className="card"><small className="label">Team items</small>{t.items.map(i => <p key={i.id}><b>{i.name}</b></p>)}
+        <div className="card"><small className="label"><Word k="homeStages" /></small>{t.homePool.map(s => <div key={s.id}><p><b>{s.name}</b>{s.has_hazards && <span className="muted"> · hazards</span>}</p><Songs songs={s.songs ?? []} /></div>)}</div>
+        <div className="card"><small className="label"><Word k="teamItems" /></small>{t.items.map(i => <p key={i.id}><b>{i.name}</b></p>)}
           {AUTH_ON && <Link href={`/teams/${t.id}/items`}>Item votes &amp; waivers ›</Link>}</div>
-        {t.rivals.length > 0 && <div className="card"><small className="label">Rivals</small>{t.rivals.map(x => <p key={x.rival_team_id + x.declared_week}><Link href={`/teams/${x.rival_team_id}`}>{x.name}</Link> <span className="muted">since week {x.declared_week}</span></p>)}</div>}
+        {t.rivals.length > 0 && <div className="card"><small className="label"><Word k="rival">Rivals</Word></small>{t.rivals.map(x => <p key={x.rival_team_id + x.declared_week}><Link href={`/teams/${x.rival_team_id}`}>{x.name}</Link> <span className="muted">since week {x.declared_week}</span></p>)}</div>}
       </div>
       {upcoming.length > 0 && <><Section title="Upcoming" /><div className="grid">{upcoming.map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}</div></>}
       {done.length > 0 && <><Section title="Results" /><div className="grid">{done.map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}</div></>}
