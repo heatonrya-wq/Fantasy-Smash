@@ -16,7 +16,7 @@ const ROUNDS = ['Playoffs', 'Wild Card', 'Quarterfinals', 'Semifinals', 'Grand F
  * and the stream's game picture goes in the same place. Someone in a league who opens it while there is a video sees the video instead, which has this scoreboard in it.
  * On a phone the scoreboard stays, under the video and in step with it.
  */
-export function Scoreboard({ first, tv = false }: { first: Live; tv?: boolean }) {
+export function Scoreboard({ first, tv = false, rehearsal = false }: { first: Live; tv?: boolean; rehearsal?: boolean }) {
   const { live, lost, stats, video, synced, refresh } = useLive(first, !tv), clock = useClock(live.test?.now ?? null);
   const [gains, setGains] = useState<Record<string, { n: number; points: number }>>({});
   useNews(stats, k => setGains(g => ({ ...g, ...Object.fromEntries(k.gains.map(x => [x.fighterId, { n: (g[x.fighterId]?.n ?? 0) + 1, points: x.points }])) })));
@@ -24,7 +24,7 @@ export function Scoreboard({ first, tv = false }: { first: Live; tv?: boolean })
   const id = video && 'id' in video ? video.id : null;
   if (!synced) return <div className="live" data-video={id ? '' : undefined}><div className="live-game">{id ? <Player id={id} /> : <p className="live-small">Loading…</p>}</div><div className="live-side"><Brand /><p className="live-wait" role="status">Waiting for the video to catch up…</p></div></div>;
   const skip = live.test && !live.test.rehearsal && !tv && <Suspense><TestShow {...live.test} onMoved={refresh} /></Suspense>;
-  if (live.state === 'none' && !id) return <div className="live"><div className="live-game"><p className="live-big">No matches scheduled</p></div><div className="live-side"><Brand /></div>{skip}</div>;
+  if (live.state === 'none' && !id) return <div className="live"><div className="live-game">{!rehearsal && <p className="live-big">No matches scheduled</p>}</div><div className="live-side"><Brand /></div>{skip}</div>;
   if (live.state === 'none') return <div className="live" data-video=""><div className="live-game"><Player id={id!} /></div><div className="live-side"><Brand /></div></div>;
   const { set, home, away, game, games } = live, need = Math.ceil(set.bestOf / 2);
   const label = set.kind === 'exhibition' ? 'Practice match' : set.kind === 'playoff' ? ROUNDS[set.round ?? 0] ?? 'Playoffs' : `Week ${set.week}`;

@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Live, LiveKnockout, LiveStats } from '../lib/types';
 import { points, signed, useLive, useNews, WIDE } from './live-feed';
 import './scoreboard.css';
@@ -42,6 +42,9 @@ export function PopUps({ first, keyed }: { first: Live; keyed: boolean }) {
   const add = (n: { knockout: LiveKnockout } | { end: LiveStats }) => setNews(q => ({ next: q.next + 1, list: [...q.list, { id: q.next, ...n }] }));
   const remove = (id: number) => setNews(q => ({ ...q, list: q.list.filter(n => n.id !== id) }));
   useNews(stats, knockout => add({ knockout }), end => add({ end }));
+  // The show's own screens fill the space and have the points, so nothing is left over them or kept for the next game.
+  const over = live.state !== 'none' && !!live.show && live.show.screen !== 'game', waiting = news.list.length;
+  useEffect(() => { if (over && waiting) setNews(q => ({ ...q, list: [] })); }, [over, waiting]);
 
   const teams = live.state === 'none' ? [] : [{ side: 'red', ...live.home }, { side: 'blue', ...live.away }];
   const who = (id: string | null) => {
@@ -50,7 +53,7 @@ export function PopUps({ first, keyed }: { first: Live; keyed: boolean }) {
   };
   // The corner and the end of a game share the left side, so those wait for each other.
   const placeOf = (n: News) => { const place = 'end' in n ? 'left' : look(n.knockout).place; return place === 'corner' ? 'left' : place; };
-  const shown = news.list.filter((n, i) => news.list.findIndex(x => placeOf(x) === placeOf(n)) === i);
+  const shown = over ? [] : news.list.filter((n, i) => news.list.findIndex(x => placeOf(x) === placeOf(n)) === i);
   return (
     <div className={`pops${keyed ? ' keyed' : ''}${live.state !== 'none' && WIDE.has(live.set.gameId) ? ' wide' : ''}`} aria-live="polite">
       {shown.map(n => {
