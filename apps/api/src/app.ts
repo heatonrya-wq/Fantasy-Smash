@@ -347,8 +347,8 @@ export function buildApp(opts: AppOptions) {
     const u = await user(req);
     const team = await one(pool, 'select t.id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.league_id = $1 and t.user_id = $2', [p(req).id, u.id]);
     // Read before the transaction: one that waits for a second connection can lock up the whole server when ten arrive together.
-    const week = await weekOf(team.season_id);
-    return tx(pool, c => fantasy.claimWaiver(c, u.id, team.id, body(req).add, body(req).drop ?? null, week));
+    const week = await weekOf(team.season_id), now = await timeOf('league', p(req).id);
+    return tx(pool, c => fantasy.claimWaiver(c, u.id, team.id, body(req).add, body(req).drop ?? null, week, now));
   });
   app.delete('/v1/waiver-claims/:id', async req => {
     const u = await user(req);

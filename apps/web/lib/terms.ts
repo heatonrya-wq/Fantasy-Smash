@@ -30,7 +30,7 @@ export const TERMS = {
   tiebreak: { word: 'Tiebreakers', meaning: 'How teams with the same number of wins are ranked, such as results between them or games won minus games lost.', page: 'fighter-league' },
   draftClock: { word: 'Pick clock', meaning: 'How long each owner has to pick. When it runs out, the pick is made from their list, or for them.', page: 'getting-started' },
   tradeDeadline: { word: 'Trade deadline', meaning: 'The last week owners can trade fighters with each other. Waivers stay open after it.', page: 'roster-moves' },
-  veto: { word: 'Veto', meaning: 'After a trade is accepted, the other owners have a set time to object. The trade is blocked if more than half of them do.', page: 'roster-moves' },
+  veto: { word: 'Veto', meaning: 'After a trade is accepted, the other owners have a set time to object. The trade is blocked if enough of them do, normally more than half.', page: 'roster-moves' },
   rosterSize: { word: 'Roster', meaning: 'How many fighters each owner keeps, starters and bench together.', page: 'getting-started' },
   fantasyPlayoffs: { word: 'Fantasy playoffs', meaning: 'At the end of the season the best owners in a league meet head to head. How many get in depends on the league’s size.', page: 'playoffs' },
   waiverOrder: { word: 'Waiver priority', meaning: 'If two owners claim the same fighter, the one higher in the waiver order gets them. Winning a claim moves you to the back.', page: 'roster-moves' },
@@ -67,7 +67,7 @@ export function settingTerm(key: string): TermKey | GlossaryKey | null {
     [/^votes\.music$/, 'homeStages'], [/smashBall/i, 'smashBalls'], [/^gameDayVote\./, 'matchVote'], [/^weeklyVote\./, 'weeklyVote'], [/^votes\.liveGameDayTallies$/, 'matchVote'],
     [/^lineup\./, 'whoPlays'], [/^playoffs\.(from|perConference|teams)$/, 'playoffCut'], [/^playoffs\.(seeding|bracket)$/, 'seed'], [/^wildcards/, 'wildcard'],
     [/^standings\.tiebreak$/, 'tiebreak'], [/^fantasy\.pickSeconds$/, 'draftClock'], [/^fantasy\.waiverOrder$/, 'waiverOrder'], [/^fantasy\.tradeDeadlineWeek$/, 'tradeDeadline'],
-    [/^fantasy\.vetoHours$/, 'veto'], [/\.rosterSize$/, 'rosterSize'], [/\.starters$/, 'starter'], [/\.playoffTeams$/, 'fantasyPlayoffs'], [/stocks$/i, 'stock'], [/bestOf/, 'bestOf'],
+    [/^fantasy\.veto(es|Hours)$/, 'veto'], [/^fantasy\.waiver(s|Hour)$/, 'waivers'], [/\.rosterSize$/, 'rosterSize'], [/\.starters$/, 'starter'], [/\.playoffTeams$/, 'fantasyPlayoffs'], [/stocks$/i, 'stock'], [/bestOf/, 'bestOf'],
   ];
   return rules.find(([re]) => re.test(key))?.[1] ?? null;
 }

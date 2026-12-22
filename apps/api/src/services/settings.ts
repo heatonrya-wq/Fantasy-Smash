@@ -67,8 +67,11 @@ export const SETTINGS: Record<string, Setting> = {
 
   'fantasy.pickSeconds': { group: 'Fantasy', label: 'Seconds for each draft pick', type: 'number', min: 10, max: 86400, value: 90, note: 'Reaches drafts that haven’t started.' },
   'fantasy.waiverOrder': { group: 'Fantasy', label: 'Waiver order', type: 'choice', options: [['rolling', 'Rolling: a winning claim goes to the back'], ['standings', 'Worst record first, every week']], value: 'rolling' },
+  'fantasy.waivers': { group: 'Fantasy', label: 'Waiver claims run', type: 'choice', options: [['week', 'When the week ends'], ['day', 'Every day, and when the week ends']], value: 'week', note: 'Claims with a fighter who has played this week wait until it ends.' },
+  'fantasy.waiverHour': { group: 'Fantasy', label: 'Hour of the daily claims (0 to 23, ET)', type: 'number', min: 0, max: 23, value: 10 },
   'fantasy.tradeDeadlineWeek': { group: 'Fantasy', label: 'Last week for trades', type: 'number', min: 0, max: 30, value: 8, note: '0 turns trades off.' },
   'fantasy.vetoHours': { group: 'Fantasy', label: 'Hours to veto a trade', type: 'number', min: 0, max: 168, value: 24, note: '0 turns vetoes off. Leagues of 2 or 3 never have them.' },
+  'fantasy.vetoes': { group: 'Fantasy', label: 'Vetoes that block a trade', type: 'number', min: 1, max: 10, optional: true, value: null, note: 'Blank means more than half of the other owners. A small league never needs more than it has.' },
   ...Object.fromEntries(Object.entries(ROSTER).flatMap(([n, [rosterSize, starters, playoffTeams]]) => [
     [`fantasy.sizes.${n}.rosterSize`, { group: 'League sizes', label: `${n} teams: roster`, type: 'number', min: 1, max: 13, value: rosterSize }],
     [`fantasy.sizes.${n}.starters`, { group: 'League sizes', label: `${n} teams: starters`, type: 'number', min: 1, max: 13, value: starters }],

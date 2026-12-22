@@ -41,7 +41,7 @@ const GAMES: Record<string, Game> = {
   ultimate: { name: 'Ultimate', fighters: '96 fighters', teams: 32, size: 3, stages: 3, nights: [['Every night', 4], ['Four nights a week', 5]], extra: <Note title="Ultimate: Smash Balls and Mii Fighters"><p>{SMASH_BALLS} Every stage in Ultimate can be a home stage.</p>
     <p>Mii Fighters are drafted by build. There are ten builds, each with its own costume and special moves: Knuckles, Bomberman and Shantae (Mii Brawler), Arthur, Dante and Dragonborn (Mii Swordfighter), and X, Sans, Cuphead and Doom Slayer (Mii Gunner). Each build is a fighter of its own, with its own stats, and keeps its specials all season. Pokémon Trainer’s three Pokémon, and Pyra and Mythra, are separate fighters too.</p></Note> },
 };
-interface Own { matchDays?: number[]; matchesPerWeek?: number; lineup?: { who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
+interface Own { matchDays?: number[]; matchesPerWeek?: number; lineup?: { who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { waivers?: string; waiverHour?: number; waiverOrder?: string; tradeDeadlineWeek?: number; vetoHours?: number; vetoes?: number | null; sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
 export type GuideRules = typeof RULES & Own & { season: Season | null; game: Game; gameId: string; weeks: number; perWeek: number; days: number[]; items: number; conferences: number[][] };
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const USUAL: Record<string, number[][]> = { ultimate: [[4, 4, 4, 4], [4, 4, 4, 4]], ssb64: [[3], [3]] };
@@ -65,6 +65,7 @@ const day = (date: string, back = 0) => new Date(Date.parse(`${date.slice(0, 10)
 const clock = (time: string) => { const [h, m] = time.split(':'); return `${+h! % 12 || 12}:${m} ${+h! % 24 < 12 ? 'AM' : 'PM'}`; };
 /** The first few match times of a night, or all of them. */
 const times = (r: GuideRules, count = r.slotTimesEt.length) => r.slotTimesEt.slice(0, count).map(clock).join(', ').replace(/, ([^,]*)$/, ' and $1').replace(/ PM(?=.* PM)/g, '').replace(/ AM(?=.* AM)/g, '') + ' ET';
+const daily = (r: GuideRules) => r.fantasy?.waivers === 'day' && `${clock(`${r.fantasy.waiverHour ?? 10}:00`)} ET`;
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
@@ -236,18 +237,19 @@ export const GUIDE: GuideSection[] = [
       <h3>Waivers: claiming a free fighter</h3>
       <ul>
         <li>Choose a free fighter, and who to release if your roster is full. Nobody sees your claims until one succeeds, and you can cancel them.</li>
-        <li>Claims run once a week, after Sunday’s last match and before the next lineups lock.</li>
-        <li>If two owners want the same fighter, the one higher in the waiver order gets them. The order starts as the draft order reversed.</li>
-        <li>Each time you win a claim, you move to the back of the order.</li>
+        <li>{daily(r) ? `Claims run every day at ${daily(r)}, and when the week ends. If either fighter has played this week, the claim waits until it ends.` : 'Claims run once a week, after Sunday’s last match and before the next lineups lock.'}</li>
+        {r.fantasy?.waiverOrder === 'standings' ? <li>If two owners want the same fighter, the one with the worst record gets them.</li> : <>
+          <li>If two owners want the same fighter, the one higher in the waiver order gets them. The order starts as the draft order reversed.</li>
+          <li>Each time you win a claim, you move to the back of the order.</li></>}
         <li>Your own claims are tried in the order you made them. A released fighter is free for the next claim.</li>
       </ul>
       <h3>Trades with other owners</h3>
       <ul>
         <li>Offer any of your fighters for <b>the same number</b> of theirs. You can withdraw an offer until it is answered.</li>
-        <li>After they accept, the other owners have 24 hours to object. The trade is blocked if more than half of them do. Leagues of two or three owners skip this.</li>
+        {r.fantasy?.vetoHours !== 0 && <li>After they accept, the other owners have {r.fantasy?.vetoHours ?? 24} hours to object. The trade is blocked if {r.fantasy?.vetoes ? inWords(r.fantasy.vetoes) : 'more than half'} of them do. Leagues of two or three owners skip this.</li>}
         <li>If a fighter in the trade has already played this week, the trade waits until the week is over. Points already earned stay where they were earned.</li>
         <li>A new fighter takes the lineup place of the one you gave up.</li>
-        <li>The last week for trades is normally <b>week 8</b>. Waivers stay open until your league’s season ends.</li>
+        <li>The last week for trades is normally <b>week {r.fantasy?.tradeDeadlineWeek ?? 8}</b>. Waivers stay open until your league’s season ends.</li>
       </ul>
       <Note title="Roster moves also move votes"><p>Your shares follow your roster. Trade a fighter away and you lose that vote the next time voting opens. See <To s="voting">Voting</To>.</p></Note>
       <p>These trades change who owns a fighter in your league only.{!alone(r) && <> <To s="voting">Team trades</To> are different: they change which doubles team a fighter plays for, for everyone.</>}</p>

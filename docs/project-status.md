@@ -2,6 +2,15 @@
 
 The canonical root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Start at AGENTS.md. Keep the local ISO outside version control.
 
+## Waivers and vetoes a season can set (December 22, 2026)
+
+Season settings under Fantasy, no migration. Seasons without them work as before.
+
+- `fantasy.waivers`: `week` (the default) or `day`. Daily claims run at `fantasy.waiverHour` in New York, on claims made before that time, and again when the week ends. A claim waits for the week's end if either fighter has played, or is about to. The new fighter takes the released one's lineup place, so nobody moves up from the bench. The admin's "Run waivers now" follows the same two rules.
+- `fantasy.vetoes`: how many vetoes block a trade. Blank means more than half of the other owners. It is never more than the other owners there are, and it counts for trades already under review.
+- The guide reads these, the veto hours, the waiver order and the trade deadline from the season it describes.
+- Test: `apps/api/test/daily-waivers.e2e.test.ts`.
+
 ## Ultimate in the league, December 21, 2026
 - Branch `ultimate-league`: Ultimate catalog (96 fighters with ten Miis, 115 stages, 75 items), `npm run seed -- --game ultimate`, Ultimate Season 1 on staging, the How to Play guide, the season switcher and a fresh Ultimate season in the admin New season form. Matches run 11:30 pm to 1:30 am ET every night after Brawl's (docs/season-options.md). Details in docs/multi-game-plan.md. The emulator adapter is branch `ultimate`.
 - Runner (branch `ultimate`, G.5): Ultimate 13.0.5 plays in the runner's Eden copy with our Skyline plugin. From the title screen it sets up a 2v2 of four CPUs at the asked levels on the right teams in about 50–90 seconds, under the saved "4 Stock - 8:00" ruleset (Team Attack on, Smash Ball only), and traces stocks, damage and KO credit live. A full match on December 21, 2026 ran from title to result at about 98% speed; the KO credit matched the game's own counts. The command center and league runner pick it up like the other games once the Ultimate base NSP is chosen in the app (done on this PC). A recorded match (OBS, as the command center records) saved a video of the match. Pyra, Mythra and all ten Mii builds play since December 21, 2026: the Miis are saved Mii fighters in the runner's save, each in its costume (tools/runner/README.md), and the plugin now also sets each CPU's level in the game's player record (P2 was playing at level 3 before).
