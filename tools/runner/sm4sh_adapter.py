@@ -58,6 +58,7 @@ OBJECTS, ITEM_POOL, ITEM_SIZE, ITEMS_IN_PLAY = 0x102C06B0, 0x88, 0x3B68, 64
 OBJECT_KIND_ITEM = 4  # the top four bits of an object ID
 STAGES, KNOCKOUT_ZONE = 0x102C0AA0, 0xE8  # the stage manager; in its stage (+4): the knockout lines left, right, top, bottom
 DOWN_ANGLES = range(200, 341)
+GONE_FRAMES = 12  # an item used on touch is gone this soon after the touch, with the time between two looks
 PATH_SAMPLES = 15  # half a second of where a fighter was, to tell how they went out
 
 
@@ -85,6 +86,7 @@ def configure(watched, fullscreen):
     put('fullscreen', 'true' if watched and fullscreen else 'false')
     put('open_pad', 'false')
     put('Audio/TVVolume', '50' if watched else '0')
+    put('Audio/TVDevice', 'default')  # with no device named, Cemu makes no sound at all
     tree.write(settings, encoding='utf-8', xml_declaration=True)
     profiles = portable / 'controllerProfiles'
     profiles.mkdir(parents=True, exist_ok=True)
@@ -192,7 +194,7 @@ class Sm4shAdapter(GameAdapter):
                     raise
                 print(f'Starting Smash 4 again: {error}', flush=True)
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'spike', 'zone'))
-        self.lines, self.things = self.bounds(), {}
+        self.lines, self.things, self.in_play, self.had = self.bounds(), {}, {}, set()
         if not self.speed:
             self.memory.write_program(VSYNC, struct.pack('<i', FAST_HZ))
         self.thread = threading.Thread(target=self._follow, daemon=True)
@@ -241,7 +243,10 @@ class Sm4shAdapter(GameAdapter):
         self.codes = sm4sh_codes.Codes(self.memory)
         if not self.codes.find():
             raise GameFailed("Cemu did not put in the runner's changes to Smash 4")
-        table, owners = self.codes.read_back()
+        owners = sm4sh_codes.owners_read(*self.codes.read_back())
+        wrong = sm4sh_codes.wrong_owners(owners, settings)
+        if wrong:  # another pack in this copy of Cemu, for one
+            raise GameFailed('Smash 4 started with the wrong item owners: ' + '; '.join(wrong))
         self.knockback = knockback_taken(settings['fighters'])
         self.keep_handicaps()
         time.sleep(0.2)
@@ -249,7 +254,7 @@ class Sm4shAdapter(GameAdapter):
         read.update({'items_left_out': sm4sh_setup.left_out(read, settings), 'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
                      'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team'], 'costume': s['costume'],
                                    'knockback_taken': round(k, 4)} for s, k in zip(slots, knockback)],
-                     'item_owners': sm4sh_codes.owners_read(table, owners)})
+                     'item_owners': owners})
         return read
 
     def _entries(self, stocks):
@@ -307,13 +312,32 @@ class Sm4shAdapter(GameAdapter):
                     self.memory.write(at, want)
         return found
 
+    def pickups(self, frame):
+        """(fighter, item ID) of the items taken since the last call: those noted by the game's own "have this item", and
+        those that work on touch, which are gone the moment a fighter's body is on them."""
+        found = []
+        for slot, kind, thing in self.codes.taken():
+            self.had.add(thing)
+            if kind + 1 in catalog.ITEMS:
+                found.append((slot, kind + 1))
+        now = self.remember_things()
+        for thing in set(self.in_play) - set(now) - self.had:
+            kind, touch = self.in_play[thing], self.codes.touched(thing)
+            if kind in sm4sh_codes.USED_ON_TOUCH and kind + 1 in catalog.ITEMS and touch and frame - touch[1] <= GONE_FRAMES:
+                found.append((touch[0], kind + 1))
+        self.in_play = now
+        return found
+
     def remember_things(self):
-        """Notes what every item in play is: a bomb is gone from the game's list by the time its hit is seen."""
+        """Every item in play, as {object ID: in-battle kind}. All are remembered: a bomb is gone from the game's list by the
+        time its hit is seen."""
+        now = {}
         pool = self.memory.u32(self.memory.u32(OBJECTS) + ITEM_POOL)
         for i in range(ITEMS_IN_PLAY):
             thing, kind = struct.unpack('>2I', self.memory.read(pool + i * ITEM_SIZE, 8))
             if thing >> 28 == OBJECT_KIND_ITEM:
-                self.things[thing] = kind
+                self.things[thing] = now[thing] = kind
+        return now
 
     def look(self):
         """Where each fighter is and what hit them last."""
@@ -349,9 +373,7 @@ class Sm4shAdapter(GameAdapter):
                 for slot, seen in enumerate(details or []):
                     paths[slot].append(seen['place'])
                     seen['zone'] = zone_of(paths[slot], self.lines)
-                for slot, kind in self.codes.taken():
-                    if sm4sh_codes.item_of(kind) is not None:
-                        pickups.append([frame, slot, sm4sh_codes.item_of(kind)])
+                pickups += [[frame, slot, item] for slot, item in self.pickups(frame)]
                 if rows != before:
                     last, quiet = frame, time.monotonic()
                     self._tell(self.trace.sample(frame, to_sample(rows, before, details)))
@@ -419,9 +441,8 @@ class Sm4shAdapter(GameAdapter):
         for i, (asked, fighter) in enumerate(zip(settings['fighters'], read.get('fighters', []))):
             if 'costume' in fighter and fighter['costume'] != sm4sh_setup.costume_of(asked):
                 wrong.append(f"fighter {i + 1} costume: asked {sm4sh_setup.costume_of(asked)}, got {fighter['costume']}")
-        owners = sm4sh_codes.owners_read(sm4sh_codes.teams_table(settings), sm4sh_codes.owners_table(settings))
-        if read.get('item_owners', owners) != owners:
-            wrong.append('team-only items: the game does not have the owners asked for')
+        if 'item_owners' in read:
+            wrong += sm4sh_codes.wrong_owners(read['item_owners'], settings)
         wrong += trace.wrong_pickups(trace.end_record(recording), settings)
         wrong += sm4sh_setup.wrong_items(read, settings)
         return wrong
