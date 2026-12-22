@@ -22,6 +22,7 @@ const ratio = (handicap: number, column: 0 | 1) => {
   const low = Math.floor(handicap), below = RATIOS[low - 1]![column]!;
   return low === handicap ? below : below * (RATIOS[low]![column]! / below) ** (handicap - low);
 };
+const FIRST_POKEMON = 161, LAST_POKEMON = 190; // POKEMON in match_codes.py
 const CHANSEY = 186; // this Pokémon lays eggs, so they can appear without the egg switch
 const ZELDA = 19, SHEIK = 7; // internal IDs, used in frame data
 
@@ -72,6 +73,7 @@ const owners = new Map<number, number>(); // item -> port that last owned it
 const users: Record<string, number[]> = {}; // item -> ports that picked it up or used it
 let transforms = 0;
 let chansey = false;
+const released = new Map<number, { frame: number; port: number; pokemon: number }>(); // every Pokémon, with whoever opened its ball
 const form = new Map<number, number>();
 for (const frame of frames) {
   for (const item of (frame as any).items ?? []) {
@@ -84,6 +86,8 @@ for (const frame of frames) {
       owners.set(item.spawnId, item.owner);
     }
     if (item.typeId === CHANSEY) chansey = true;
+    if (item.typeId >= FIRST_POKEMON && item.typeId <= LAST_POKEMON && !released.has(item.spawnId))
+      released.set(item.spawnId, { frame: (frame as any).frame ?? item.frame, port: item.owner, pokemon: item.typeId });
   }
   for (const [index, player] of Object.entries((frame as any).players ?? {}) as any) {
     const id = player?.post?.internalCharacterId;
@@ -105,7 +109,15 @@ for (const [item, team] of Object.entries(want.item_owners ?? {})) {
   for (const port of users[item] ?? []) if (want.fighters[port].team !== team) failures.push(`${item} belongs to team ${team}, but P${port + 1} used it`);
 }
 
-const report: Record<string, unknown> = { seed: settings.randomSeed, frames: frames.length, itemsSpawned: items, itemUsers: users, transforms };
+const picks: Record<string, number[]> | undefined = want.summons?.pokemon;
+if (picks) for (const { frame, port, pokemon } of released.values()) {
+  const team = want.fighters[port]?.team;
+  // A ball nobody held has no owner. Either team's Pokémon may come out of it.
+  if (!(team === undefined ? Object.values(picks).flat() : picks[team] ?? []).includes(pokemon))
+    failures.push(`Pokémon ${pokemon} came out for ${team === undefined ? 'nobody' : `P${port + 1} of team ${team}`} at frame ${frame}, but is not one of theirs`);
+}
+
+const report: Record<string, unknown> = { released: [...released.values()], seed: settings.randomSeed, frames: frames.length, itemsSpawned: items, itemUsers: users, transforms };
 if (game.getGameEnd()) {
   const parsed = parseReplay(replayPath);
   check('winner found', parsed.winnerTeam !== null, true);

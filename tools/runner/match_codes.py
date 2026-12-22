@@ -35,6 +35,19 @@ ITEM_CHECKS = (
     (0x800A5FB8, 0x8026B1A4, 26), (0x800A6240, 0x8026B1A4, 27), (0x80081A98, 0x8026BC68, 27),
 )
 
+# Pokémon a Poké Ball can release, by the item ID the game and Slippi give them (It_PKind_* in doldecomp/melee). Ditto (180)
+# is left out: the game never releases it, and turns it into Goldeen when four fighters are in the battle.
+POKEMON = {
+    161: 'Goldeen', 162: 'Chikorita', 163: 'Snorlax', 164: 'Blastoise', 165: 'Weezing', 166: 'Charizard', 167: 'Moltres', 168: 'Zapdos',
+    169: 'Articuno', 170: 'Wobbuffet', 171: 'Scizor', 172: 'Unown', 173: 'Entei', 174: 'Raikou', 175: 'Suicune', 176: 'Bellossom',
+    177: 'Electrode', 178: 'Lugia', 179: 'Ho-Oh', 181: 'Clefairy', 182: 'Togepi', 183: 'Mew', 184: 'Celebi', 185: 'Staryu', 186: 'Chansey',
+    187: 'Porygon2', 188: 'Cyndaquil', 189: 'Marill', 190: 'Venusaur',
+}
+FIRST_POKEMON = 161
+# In the function that opens a Poké Ball (it_8027AB64), where every way of choosing the Pokémon has met: r31 is the ball and
+# 0x24(r1) the choice, counted from FIRST_POKEMON. r27 to r29 are free there, and the return address is already saved.
+POKEMON_CHOSEN, RANDOM = 0x8027ACD0, 0x80380580  # HSD_Randi(n): 0 to n - 1
+
 # Character table entries for down-B, replaced with the same character's neutral-B so
 # neither can transform. Tables are indexed by internal character ID.
 TRANSFORM_BLOCK = (
@@ -73,6 +86,7 @@ class Match:
     stage: int
     items: list = field(default_factory=list)
     item_owners: dict = field(default_factory=dict)  # item -> the only team that can use it
+    summons: dict = field(default_factory=dict)  # 'pokemon' -> {team: the Pokémon that come out of the balls its fighters open}
     item_frequency: str = 'off'
     stocks: int = 4
     minutes: int = 8
@@ -88,6 +102,8 @@ class Match:
         data['items'] = [ITEM_NAMES.get(item, item) for item in data.get('items', [])]
         data['item_owners'] = {ITEM_NAMES.get(int(item) if str(item).isdigit() else item, item): team
                                for item, team in data.get('item_owners', {}).items()}
+        data['summons'] = {kind: {int(team): [int(pick) for pick in picks] for team, picks in teams.items()}
+                           for kind, teams in (data.get('summons') or {}).items()}
         match = cls(fighters=[Fighter(**fighter) for fighter in data.pop('fighters')], **data)
         match.validate()
         return match
@@ -116,6 +132,14 @@ class Match:
         for item, team in self.item_owners.items():
             require(item in self.items, f'{item} has an owner but is not in the match')
             require(team in teams, f'{item} belongs to a team that is not playing')
+        require(set(self.summons) <= {'pokemon'}, 'Melee has Pokémon but no Assist Trophies')
+        if 'pokemon' in self.summons:
+            picks = self.summons['pokemon']
+            require('poke-ball' in self.items, 'Teams have Pokémon but there are no Poké Balls in the match')
+            require('poke-ball' not in self.item_owners, 'Poké Balls belong to nobody when teams have their own Pokémon')
+            require(set(picks) == set(teams) and all(picks.values()), 'Both teams need at least one Pokémon')
+            for pokemon in (pick for team in picks.values() for pick in team):
+                require(pokemon in POKEMON, f'Unknown Pokémon {pokemon}')
 
     def item_mask(self):
         return sum(1 << ITEM_BITS[item] for item in set(self.items))
@@ -204,6 +228,32 @@ def item_check_ops(match, function, fighter):
     return ops + [0x48000008, 0x38600000]                         # b done; blocked: li r3, 0
 
 
+def call(function):
+    return [*load_r12(function), 0x7D8903A6, 0x4E800421]  # mtctr r12; bctrl
+
+
+def pokemon_ops(picks):
+    """Replace the game's choice with one of the Pokémon of the team whose fighter opened the ball, each as likely.
+
+    A ball nobody ever held has no owner, so one of the two teams is drawn for it.
+    """
+    one, two = sorted(picks)
+    unowned = [0x38600002, *call(RANDOM), 0x2C030000,         # r3 = 0 or 1; cmpwi r3, 0
+               0x3B800000 | one, 0x41820008, 0x3B800000 | two]  # li r28, one; beq past; li r28, two
+    ops = [0x807F0518, 0x28030000, 0x41820000 | 4 * 7,        # r3 = ball->owner; none: to unowned
+           0xA0030000, 0x28000004, 0x40820000 | 4 * 4,        # not a fighter: to unowned
+           0x8063002C, 0x8B83061B,                            # r28 = fighter->team
+           0x48000000 | 4 * (len(unowned) + 1), *unowned]
+    for team in (one, two):
+        numbers = [pokemon - FIRST_POKEMON for pokemon in picks[team]]
+        draw = [0x38600000 | len(numbers), *call(RANDOM), 0x38000000 | numbers[0]]  # r0 = the first
+        for position, number in enumerate(numbers[1:], 1):
+            draw += [0x2C030000 | position, 0x40820008, 0x38000000 | number]        # cmpwi r3, position; bne past; li r0, number
+        draw.append(0x90010024)                                                     # the choice = r0
+        ops += [0x2C1C0000 | team, 0x40820000 | 4 * (len(draw) + 1), *draw]         # cmpwi r28, team; bne past
+    return ops + [0x839E002C]  # the instruction the hook replaced
+
+
 def gecko_codes(match):
     """Return (name, lines) for each code."""
     ops = []
@@ -220,6 +270,8 @@ def gecko_codes(match):
     if match.item_owners:
         codes.append(('Fantasy Smash: Team Items',
                       [line for address, function, fighter in ITEM_CHECKS for line in hook(address, item_check_ops(match, function, fighter))]))
+    if match.summons.get('pokemon'):
+        codes.append(('Fantasy Smash: Team Pokemon', hook(POKEMON_CHOSEN, pokemon_ops(match.summons['pokemon']))))
     if match.block_transform:
         codes.append(('Fantasy Smash: Block Transform',
                       [f'04{address & 0xFFFFFF:06X} {value:08X} #{note}' for address, value, note in TRANSFORM_BLOCK]))

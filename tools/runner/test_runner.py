@@ -20,7 +20,7 @@ import run_set
 import service
 from adapter import GameAdapter, GameFailed
 from match import keep_shaders
-from match_codes import Match, gecko_codes, item_check_ops, setup_words
+from match_codes import POKEMON, POKEMON_CHOSEN, Match, gecko_codes, item_check_ops, pokemon_ops, setup_words
 
 HERE = Path(__file__).parent
 DESCRIPTION = json.loads((HERE / 'matches' / 'short-set.json').read_text())
@@ -105,6 +105,58 @@ class MatchTests(unittest.TestCase):
         for owners in ({'fan': 0}, {'hammer': 2}):
             with self.assertRaises(ValueError):
                 Match.from_dict(self.match(items=['hammer'], item_owners=owners))
+
+    def opened(self, picks, team, *draws):
+        """Run the Pokémon code on a tiny PowerPC: the Pokémon that comes out for a fighter of this team (None: nobody's ball)."""
+        ops, draws = pokemon_ops(picks), list(draws)
+        reg, at, equal, asked, chosen = [0] * 32, 0, False, [], None
+        signed = lambda value: value - 0x10000 if value & 0x8000 else value
+        while at < len(ops):
+            op = ops[at]
+            top, d, a, low = op >> 26, op >> 21 & 31, op >> 16 & 31, op & 0xFFFF
+            step = 1
+            if op == 0x807F0518: reg[3] = 0 if team is None else 0x1000  # the ball's owner
+            elif op == 0xA0030000: reg[0] = 4                            # a fighter
+            elif op == 0x8063002C: reg[3] = 0x2000
+            elif op == 0x8B83061B: reg[28] = team
+            elif op == 0x4E800421:
+                self.assertEqual(reg[12], 0x80380580)
+                asked.append(reg[3])
+                reg[3] = draws.pop(0)
+                self.assertLess(reg[3], asked[-1])
+            elif op == 0x7D8903A6: pass
+            elif op == 0x839E002C: self.assertEqual(at, len(ops) - 1)
+            elif op == 0x90010024: chosen = reg[0]
+            elif top == 14: reg[d] = signed(low) + (reg[a] if a else 0)
+            elif top == 15: reg[d] = low << 16
+            elif top == 24: reg[a] = reg[d] | low
+            elif top in (10, 11): equal = reg[a] == low
+            elif top == 16: step = signed(low) // 4 if equal == (d == 12) else 1
+            elif top == 18: step = (op & 0x3FFFFFC) // 4
+            else: self.fail(f'{op:08X}')
+            at += step
+        self.assertEqual(draws, [])
+        return chosen + 161
+
+    def test_a_poke_ball_releases_its_teams_pokemon(self):
+        picks = {0: [163, 184], 1: [161, 190, 177]}
+        for team, team_picks in picks.items():
+            for draw, pokemon in enumerate(team_picks):
+                self.assertEqual(self.opened(picks, team, draw), pokemon)
+        self.assertEqual(self.opened(picks, None, 0, 1), 184)  # nobody's ball: a team is drawn, then its Pokémon
+        self.assertEqual(self.opened(picks, None, 1, 2), 177)
+        self.assertEqual(self.opened({0: [170], 2: [171]}, 2, 0), 171)  # one each, green against red
+        self.assertEqual(len(POKEMON), 29)
+
+        match = Match.from_dict(self.match(items=['poke-ball'], item_owners={}, summons={'pokemon': {'0': [163], '1': [161]}}))
+        codes = dict(gecko_codes(match))
+        self.assertTrue(codes['Fantasy Smash: Team Pokemon'][0].startswith(f'C2{POKEMON_CHOSEN & 0xFFFFFF:06X} '))
+        self.assertNotIn('Fantasy Smash: Team Pokemon', dict(gecko_codes(Match.from_dict(self.match()))))
+        for wrong in ({'pokemon': {'0': [163]}}, {'pokemon': {'0': [163], '1': []}}, {'pokemon': {'0': [163], '1': [180]}}, {'assist': {'0': [1], '1': [2]}}):
+            with self.assertRaises(ValueError):
+                Match.from_dict(self.match(items=['poke-ball'], item_owners={}, summons=wrong))
+        with self.assertRaises(ValueError):  # no balls to open
+            Match.from_dict(self.match(items=['hammer'], item_owners={}, summons={'pokemon': {'0': [163], '1': [161]}}))
 
     def test_codes_are_complete_lines(self):
         for seed in (None, 7):

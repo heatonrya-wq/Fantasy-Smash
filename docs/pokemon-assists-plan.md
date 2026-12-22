@@ -1,6 +1,6 @@
 # Pokémon and Assist Trophies for teams: plan for every game
 
-December 22, 2026. Asked for by Ryan. **Nothing here is built or approved yet.** Each step waits for Ryan's go-ahead.
+December 22, 2026. Asked for by Ryan, who approved the plan and step S.1 the same day. Each later step waits for his go-ahead.
 
 Each team is dealt its own Pokémon and Assist Trophies. When a fighter opens a Poké Ball or Assist Trophy, one of its own team's comes out.
 
@@ -11,7 +11,7 @@ Ryan decided:
 - They are assigned at random, not drafted. An admin can change them.
 - Legendaries come out of ordinary Poké Balls. They are dealt from the same pool as every other Pokémon, with no separate Master Ball picks.
 
-Proposed, and used below unless Ryan says otherwise:
+Approved with the plan:
 
 1. **Balls and trophies belong to nobody.** Every match has them, like Smash Balls, at the match's item frequency. Anyone can pick one up. They leave the pool of items that teams own.
 2. **What comes out belongs to the team of the fighter who opened it.** If a ball is reflected or caught, the game's own idea of its owner decides.
@@ -83,7 +83,7 @@ Every game keeps enough items for two per team after Poké Balls, Assist Trophie
 - **Known:** public names exist for every Pokémon and Assist Trophy (`ITEM_KIND_…` in skyline-smash), and our plugin already hooks picking up, using and touching items.
 - **Known limits (SmashWiki):** two Assist Trophies at once, some can't appear together, and some Pokémon and Assist Trophies can't appear on some stages. The page doesn't list them all.
 - **Method:** hook the choice in `parity.rs`, sending the picks with a new line like `owner`.
-- **To find out:** where the choice is made, whether it is loaded ahead, and which stages block which characters. **With one pick each, a blocked character leaves a team with nothing,** so this needs the rule in decision 3 below.
+- **To find out:** where the choice is made, whether it is loaded ahead, and which stages block which characters. **With one pick each, a blocked character leaves a team with nothing,** so a random unowned one comes out instead (decision 3 below).
 
 ## If a game won't do it
 
@@ -152,14 +152,12 @@ Hidden, at full speed, with only Poké Balls (and Assist Trophies) on at the hig
 - **More items at once.** Two more kinds in every match may leave fewer of the teams' own items.
 - **CPUs may not use trophies well.** Each trial counts how often they do.
 
-## Decisions for Ryan
+## Decisions (Ryan, December 22, 2026)
 
-The plan uses the first answer in each unless told otherwise.
-
-1. **Odds:** equal for each pick, or the game's own weights, so legendaries stay rare?
-2. **Whole-screen characters:** leave them in, or out from the start?
-3. **A pick that can't appear on a stage (Ultimate):** a random unowned one comes out instead, or nothing does?
-4. **Smash 64,** which is for tests only: include it, since Remix's hook covers it, or skip it?
+1. **Odds:** each of a team's picks is equally likely.
+2. **Whole-screen characters** stay in. An admin can leave any out.
+3. **A pick that can't appear on a stage (Ultimate):** a random unowned one comes out instead.
+4. **Smash 64** is included, since it shares Remix's hook.
 
 ## Sources
 
