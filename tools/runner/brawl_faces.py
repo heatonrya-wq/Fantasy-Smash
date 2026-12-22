@@ -7,6 +7,7 @@ least 72 pixels, the size of the Melee faces. Fighters that already have a pictu
 
     python brawl_faces.py IMAGE            write the faces of league fighters who have none
     python brawl_faces.py IMAGE SLUG ...   write these fighters' faces, replacing any there
+    python brawl_faces.py --project-m      write the faces of the fighters Project M draws itself, from its unpacked release
 
 The numbers below were matched by eye against a sheet of every portrait (December 21, 2026).
 """
@@ -29,6 +30,7 @@ PORTRAITS = {
     'lucas': 25, 'diddy-kong': 26, 'charizard': 28, 'squirtle': 29, 'ivysaur': 30, 'king-dedede': 31, 'lucario': 32,
     'ike': 33, 'rob': 34, 'jigglypuff': 36, 'wario': 37, 'toon-link': 40, 'wolf': 43, 'snake': 45, 'sonic': 46,
 }
+PROJECT_M = {'mewtwo': 27, 'wario': 37, 'roy': 39}  # Project M's own; its other default portraits are Brawl's
 def rgb5a3(v):
     if v & 0x8000:
         r, g, b = (v >> 10) & 31, (v >> 5) & 31, v & 31
@@ -113,7 +115,18 @@ def square(w, h, px):
     return side * scale, side * scale, out
 
 
+def write(source, portraits, faces):
+    faces.mkdir(exist_ok=True)
+    for slug, number in portraits.items():
+        w, h, px = square(*decode((source / f'InfFace{number:02d}1.brres').read_bytes()))
+        png(faces / f'{slug}.png', w, h, px)
+        print(f'{slug}.png {w}x{h}')
+
+
 def main(argv):
+    if argv[:1] == ['--project-m']:
+        source = next((ROOT / '.runner-local/project-m/files').glob('*/projectm/pf/info/portrite'))
+        return write(source, PROJECT_M, ROOT / 'apps/web/public/faces/project-m')
     image, wanted = Path(argv[0]), argv[1:]
     if not wanted:
         wanted = [slug for slug in PORTRAITS if not (FACES / f'{slug}.png').exists()]
@@ -123,10 +136,7 @@ def main(argv):
     with tempfile.TemporaryDirectory() as folder:
         subprocess.run([TOOL, 'extract', '-i', image, '-g', '-s', 'info/portrite', '-o', folder, '-q'], check=True)
         source = Path(folder) / 'DATA/files/info/portrite'
-        for slug in wanted:
-            w, h, px = square(*decode((source / f'InfFace{PORTRAITS[slug]:02d}1.brres').read_bytes()))
-            png(FACES / f'{slug}.png', w, h, px)
-            print(f'{slug}.png {w}x{h}')
+        write(source, {slug: PORTRAITS[slug] for slug in wanted}, FACES)
 
 
 if __name__ == '__main__':
