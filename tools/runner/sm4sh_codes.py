@@ -65,6 +65,11 @@ def teams_table(settings):
     return bytes(f['team'] for f in settings['fighters']).ljust(8, b'\xff')
 
 
+def owners_read(teams, owners):
+    """The two tables as plain values, for the trace: each fighter's team, and each owned item with its team."""
+    return {'teams': list(teams[:4]), 'items': {str(kind + 1): team for kind, team in enumerate(owners) if team != ANYONE and kind + 1 in catalog.ITEMS}}
+
+
 def _check(label, item, fighter, passed):
     """Go to `passed` unless the item (its object ID in r11 or r12) belongs to the team the fighter is not on. Leaves the
     item's kind in r7. Uses r6 to r10."""
@@ -121,7 +126,11 @@ def patch(settings):
 contact:
 lwz r11, 8(r4)
 lwz r12, 8(r5)
-lwz r0, 0x18(r5)
+lbz r0, 0x18(r5)
+lbz r6, 0x18(r4)
+rlwimi r0, r6, 8, 16, 23
+lbz r6, 0x14(r5)
+rlwimi r0, r6, 16, 8, 15
 rlwinm r6, r11, 4, 28, 31
 rlwinm r7, r12, 4, 28, 31
 cmplwi r6, 4
@@ -141,6 +150,7 @@ contact_check:{_check('contact', 'r11', 'r12', 'contact_allowed')}
 lwz r9, {REFUSED_CONTACTS:#x}(r8)
 addi r9, r9, 1
 stw r9, {REFUSED_CONTACTS:#x}(r8)
+oris r0, r0, 0x8000{_note(TOUCH_COUNT, TOUCH_RING, 'r12', 'r7', 'r11', 'r0')}
 blr
 contact_allowed:
 lis r8, block@ha

@@ -1,11 +1,13 @@
 """Smash 4 for Wii U: catalog, menu scripts and the trace from the game's counters, without Cemu."""
 
+import re
 import unittest
 
 import games
 import sm4sh_catalog as catalog
+import sm4sh_codes
 import sm4sh_setup
-from sm4sh_adapter import to_sample
+from sm4sh_adapter import to_sample, zone_of
 
 
 class Catalog(unittest.TestCase):
@@ -135,6 +137,49 @@ class Sample(unittest.TestCase):
         self.assertEqual(to_sample(ko, hit)[2]['koBy'], 0)
         sd = self.rows([2, 1, 1, 2], [0.0] * 4, [0, 1, 1, 0], [[0, 0, 1, 0], [0] * 4, [0] * 4, [0] * 4], [[0] * 4, [0] * 4, [12.0, 0, 0, 0], [0] * 4])
         self.assertEqual(to_sample(sd, ko)[1]['koBy'], -1)
+
+    def test_knockout_zone_and_last_hit(self):
+        zero4 = [[0] * 4] * 4
+        before = self.rows([2] * 4, [0.0] * 4, [0] * 4, zero4, [[0.0] * 4] * 4)
+        look = [{'item': True, 'down': True, 'zone': ('side', 'left')}] * 4
+        hit = self.rows([2] * 4, [0.0, 0.0, 12.0, 0.0], [0] * 4, zero4, [[0] * 4, [0] * 4, [12.0, 0, 0, 0], [0] * 4])
+        sample = to_sample(hit, before, look)
+        self.assertEqual((sample[2]['item'], sample[2]['down']), (True, True))
+        self.assertNotIn('zone', sample[2])
+        self.assertNotIn('item', sample[1])
+        ko = self.rows([2, 2, 1, 2], [0.0] * 4, [0, 0, 1, 0], [[0, 0, 1, 0], [0] * 4, [0] * 4, [0] * 4], [[0] * 4, [0] * 4, [12.0, 0, 0, 0], [0] * 4])
+        sample = to_sample(ko, hit, look)
+        self.assertEqual((sample[2]['zone'], sample[2]['edge']), ('side', 'left'))
+
+    def test_zones(self):
+        bounds = (-250, 250, 192, -138)  # Battlefield's
+        for path, zone in (([(-200, 0, 0), (-251, 9, 0)], ('side', 'left')), ([(260, 150, 0)], ('side', 'right')), ([(3, -140, 0)], ('bottom', None)),
+                           ([(3, 193, 0)], ('top', None)), ([(3, 190, -400)], ('star', None)), ([(3, 100, 90)], ('screen', None)),
+                           ([(3, 0, 0), (240, 20, 0)], ('side', 'right')), ([(3, 0, 0), (9, 185, 0)], ('top', None))):
+            self.assertEqual(zone_of(path, bounds), zone)
+
+
+class Codes(unittest.TestCase):
+    SETTINGS = {'fighters': [{'team': 0}, {'team': 1}, {'team': 1}, {'team': 0}], 'item_owners': {'48': 0, 95: 1}}
+
+    def test_owners(self):
+        table = sm4sh_codes.owners_table(self.SETTINGS)
+        self.assertEqual((table[47], table[94]), (0, 1))  # Beam Sword is team 0's, Screw Attack team 1's
+        self.assertEqual(sum(1 for kind in range(sm4sh_codes.KINDS) if table[kind] != sm4sh_codes.ANYONE and sm4sh_codes.item_of(kind) not in (48, 95)), 0)
+        self.assertEqual(set(sm4sh_codes.owners_table({'fighters': self.SETTINGS['fighters']})), {sm4sh_codes.ANYONE})
+
+    def test_items_and_fighters_own(self):
+        self.assertTrue(sm4sh_codes.is_item(62))  # Bob-omb
+        self.assertTrue(sm4sh_codes.is_item(226))  # a Pokemon
+        self.assertFalse(sm4sh_codes.is_item(115))  # Link's own bomb
+
+    def test_patch(self):
+        text = sm4sh_codes.patch(self.SETTINGS)
+        labels = set(re.findall(r'^(\w+):', text, re.M))
+        used = set(re.findall(r'\bb(?:eq|ne|ge|lt|gt|le)? ([a-z]\w*)$', text, re.M))
+        self.assertEqual(used - labels, set())
+        self.assertEqual(sum(len(line.split(',')) for line in text.splitlines() if line.startswith('.int')) * 4, sm4sh_codes.BLOCK)
+        self.assertIn('version = 7', sm4sh_codes.rules())
 
 
 if __name__ == '__main__':
