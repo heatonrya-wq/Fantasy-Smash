@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ColHead, MatchPointsCard, Tip, Word } from '../../../components/tip';
+import { ColHead, LinkTip, MatchPointsCard, Tip, Word } from '../../../components/tip';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
 import { clock, etDay, etTime, played, pts, setLabel, specialName, statusLabel } from '../../../lib/format';
@@ -39,11 +39,11 @@ export default async function SetPage({ params }: Props) {
       <span className="pair">{alone ? `CPU level ${byId.get(ids[0]!)?.level}` : ids.map(f => `${name(f)} (L${byId.get(f)?.level})`).join(' & ')}</span></div>
   );
   const event = (e: StockEvent) => {
-    const victim = <b>{name(e.victim_fighter_id)}</b>;
+    const victim = <LinkTip kind="fighter" id={e.victim_fighter_id}><b>{name(e.victim_fighter_id)}</b></LinkTip>;
     const at = e.death_percent === null ? '' : ` at ${Math.round(e.death_percent)}%`;
     if (e.is_sd) return <>{victim} self-destructed{at}</>;
     if (!e.killer_fighter_id) return <>{victim} lost a stock{at}</>;
-    return <><b>{name(e.killer_fighter_id)}</b> {e.is_team_kill ? 'team-killed' : 'KO’d'} {victim}{at}{e.is_spike && ' with a spike'}</>;
+    return <><LinkTip kind="fighter" id={e.killer_fighter_id}><b>{name(e.killer_fighter_id)}</b></LinkTip> {e.is_team_kill ? 'team-killed' : 'KO’d'} {victim}{at}{e.is_spike && ' with a spike'}</>;
   };
 
   return (

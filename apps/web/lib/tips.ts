@@ -1,7 +1,7 @@
 // What the hover cards for teams, fantasy teams and fighters show, built from what the API already sends.
 // Pure, so the cards can be tested without a server. app/tips/[kind]/[id]/route.ts loads the data.
 import { CHEMISTRY } from './format';
-import type { FantasyTeam, Fighter, FighterRow, League, Standing, Team } from './types';
+import type { FantasyTeam, Fighter, FighterCard, FighterRow, SummonKind, League, Standing, Team } from './types';
 
 export type TipKind = 'team' | 'fantasy' | 'fighter';
 export const TIP_KINDS: TipKind[] = ['team', 'fantasy', 'fighter'];
@@ -17,8 +17,10 @@ export interface FantasyTipData {
   bench: FantasyTipData['starters'];
 }
 export interface FighterTipData {
-  name: string; character: string; level: number; team: { name: string; color: string | null } | null;
+  name: string; character: string; level: number; team: { name: string; color: string | null; place?: string | null } | null;
   seasonPoints: number; last: { week: number; points: number } | null; record: string;
+  /** From the shared fighter card; an older API leaves these out. */
+  perGame?: number | null; partners?: Array<{ name: string; slug: string; game?: string; level: number }>; stages?: string[]; items?: string[]; summons?: Array<{ kind: SummonKind; name: string }>;
 }
 
 const winLoss = (w: number, l: number, t = 0) => `${w}–${l}${t ? `–${t}` : ''}`;
@@ -52,5 +54,17 @@ export function fighterTip(f: Fighter, standings: Standing[]): FighterTipData {
   return {
     name: f.name, character: f.character, level: f.level, team: team ? { name: team.name, color: team.colors.primary ?? null } : null,
     seasonPoints: f.seasonPoints, last: last ? { week: last.week, points: last.points } : null, record: winLoss(won, f.log.length - won),
+  };
+}
+
+/** The hover card from the shared fighter card (one query): team, partners, stages, items, Pokémon and Assist Trophies. */
+export function fighterCardTip(c: FighterCard): FighterTipData {
+  const games = c.games ?? 0;
+  return {
+    name: c.name, character: c.character, level: c.level,
+    team: c.team ? { name: c.team.name, color: c.team.color, place: [c.team.conference, c.team.division].filter(Boolean).join(' · ') || null } : null,
+    seasonPoints: c.season_points, last: null, record: games ? `${c.games_won ?? 0} of ${games} games` : 'No games yet',
+    perGame: games ? c.season_points / games : null, partners: c.partners.map(({ name, slug, game, level }) => ({ name, slug, game, level })),
+    stages: c.home_stages.map(s => s.name), items: c.items.map(i => i.name), summons: c.summons.map(({ kind, name }) => ({ kind, name })),
   };
 }
