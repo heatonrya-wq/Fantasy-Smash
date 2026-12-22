@@ -12,6 +12,10 @@ from sm4sh_adapter import Sm4shAdapter, to_sample, zone_of
 
 
 class Catalog(unittest.TestCase):
+    def test_team_costumes(self):
+        self.assertEqual(set(catalog.TEAM_COSTUMES), set(catalog.FIGHTERS))
+        self.assertTrue(all(0 <= red < 8 and 0 <= blue < 8 and red != blue for red, blue in catalog.TEAM_COSTUMES.values()))
+
     def test_tables_agree(self):
         self.assertEqual(len(catalog.FIGHTERS), 51)
         self.assertEqual(sorted(catalog.UI_ID.values()), list(range(51)))
@@ -101,6 +105,10 @@ class Items(unittest.TestCase):
         on, tab, at_tabs = self.walk(self.script([102, 48, 112, 9], 'high'))
         self.assertEqual(on, {catalog.ITEM_CELLS[i] for i in (102, 48, 112, 9)})
         self.assertEqual((tab, at_tabs), (3, True))
+
+    def test_nearest_frequency(self):
+        tabs = [sm4sh_setup.frequency_tab({'items': [102], 'item_frequency': f}) for f in ('off', 'very_low', 'low', 'medium', 'high', 'very_high')]
+        self.assertEqual(tabs, [0, 1, 1, 2, 3, 3])
 
     def test_no_items(self):
         on, tab, _ = self.walk(self.script([], 'medium'))
