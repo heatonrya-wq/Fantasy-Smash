@@ -176,3 +176,9 @@ export function WeekPointsCard({ name, week, sets, total }: { name: string; week
     <ul className="tip-list sum"><li className="total"><span>Week total</span><b>{pts(total)}</b></li></ul>
   </>;
 }
+
+/** Words that open as a rule word when the site explains them, else plain words. */
+export const Said = ({ k, children }: { k: TermKey | GlossaryKey | null | undefined; children: ReactNode }) => (k ? <Word k={k}>{children}</Word> : <>{children}</>);
+
+/** Why a save button is off: nothing to save yet. */
+export const unsaved = (e: { busy: boolean; changed: boolean }) => !e.busy && !e.changed && 'Nothing has changed yet.';

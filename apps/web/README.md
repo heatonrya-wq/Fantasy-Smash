@@ -102,6 +102,7 @@ They expect simulated data, because they check the "Simulated result" label. Run
 - **Points** on set pages and fantasy team pages: what each point was for, the average, the bonus and the total. The API sends each fighter's saved per-game breakdown (`pointDetails` in `apps/api/src/services/queries.ts`, ported from the unmerged point-breakdown branch).
 - **Rule words** (`Word`): meanings from `lib/terms.ts` with a link to the How to Play page. The guide's word table is built from the same list, so the two can't drift.
 - **Locked controls** (`Why`): a disabled lineup box or roster button says why, such as a fighter who has already played this week or a full roster.
+- **Admin center**: team and fighter names in lists and pickers open the same cards; setting labels open a rule word (`settingTerm` in `lib/terms.ts` maps setting keys to words, and settings with no word stay plain); disabled buttons say why, such as nothing changed yet, a missing date or name, or a stage that is a team’s only home stage. Rule words avoid fixed numbers, because team size, items, playoff places and weeks vary by season.
 
 ## League pages
 

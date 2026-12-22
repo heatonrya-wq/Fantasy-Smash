@@ -1,4 +1,6 @@
 'use client';
+import type { ReactNode } from 'react';
+import { LinkTip, unsaved, Why, Word } from './tip';
 import { useState, useTransition } from 'react';
 import { etDay, etTime } from '../lib/format';
 import { saveHeadliner, addMatch, cancelMatch, relockMatch, replayMatch, saveFighter, saveMatch, saveRules, saveTeam, undoChange, type Result } from '../app/admin/actions';
@@ -38,13 +40,13 @@ function FighterRow({ f, data, hidden }: { f: EditorFighter; hidden: boolean; da
   const [open, setOpen] = useState(false);
   return (
     <li className="fighter" hidden={hidden}>
-      <span className="name"><Mark slug={f.slug} game={f.game} /><span><b>{f.name}</b><span className="small muted">{teams.get(f.teamId)}</span></span></span>
-      <label className="lvl-pick">Level<select value={e.value.level} onChange={x => e.set({ level: Number(x.target.value) })}>{Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => <option key={n}>{n}</option>)}</select></label>
+      <span className="name"><Mark slug={f.slug} game={f.game} /><span><LinkTip kind="fighter" id={f.id}><b>{f.name}</b></LinkTip><span className="small muted"><LinkTip kind="team" id={f.teamId}>{teams.get(f.teamId)}</LinkTip></span></span></span>
+      <label className="lvl-pick"><Word k="level" /><select value={e.value.level} onChange={x => e.set({ level: Number(x.target.value) })}>{Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => <option key={n}>{n}</option>)}</select></label>
       <button type="button" aria-expanded={open} aria-label={`${open ? 'Close' : 'Edit'} ${f.name}`} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Edit'}</button>
       {open && (
         <div className="fighter-more">
           <label>Swap teams with<select value={e.value.swapWith} onChange={x => e.set({ swapWith: x.target.value })}><option value="">Nobody</option><Options list={others} /></select></label>
-          <label>Character<select disabled={f.played} value={e.value.characterId} onChange={x => e.set({ characterId: x.target.value })}><Options list={data.characters} /></select><span className="small muted">{f.played ? 'Has already played this season, so this is fixed.' : 'Trades characters with whoever has it.'}</span></label>
+          <label>Character<Why reason={f.played && 'Has already played this season, so the character is fixed.'}><select disabled={f.played} value={e.value.characterId} onChange={x => e.set({ characterId: x.target.value })}><Options list={data.characters} /></select></Why><span className="small muted">{f.played ? 'Has already played this season, so this is fixed.' : 'Trades characters with whoever has it.'}</span></label>
           <label>Nickname<input maxLength={40} placeholder={f.character} value={e.value.nickname} onChange={x => e.set({ nickname: x.target.value })} /></label>
           <PictureField label="Picture" value={e.value.pictureUrl} onChange={pictureUrl => e.set({ pictureUrl })} />
         </div>
@@ -96,17 +98,17 @@ export function TeamForm({ team, data, chemistry, partners, pair }: { team: Edit
       <label>Color<input type="color" value={v.color} onChange={x => e.set({ color: x.target.value })} /></label>
       <PictureField label="Logo" value={v.logoUrl} onChange={logoUrl => e.set({ logoUrl })} />
       <label>Division<select value={v.divisionId} onChange={x => e.set({ divisionId: x.target.value })}>{data.divisions.map(d => <option key={d.id} value={d.id}>{d.conference} · {d.name}</option>)}</select></label>
-      <fieldset><legend>Home stages ({v.stageIds.length})</legend>{list('stageIds', 'Home stage', data.stages, 1)}</fieldset>
+      <fieldset><legend><Word k="homeStages" /> ({v.stageIds.length})</legend>{list('stageIds', 'Home stage', data.stages, 1)}</fieldset>
       <fieldset><legend>Whose home each stage is</legend>{v.stageIds.map(s => <label key={s}>{data.stages.find(x => x.id === s)?.name}<select value={v.partners[s] ?? ''} onChange={x => e.set({ partners: { ...v.partners, [s]: x.target.value || null } })}><option value="">Both</option><Options list={pair} /></select></label>)}</fieldset>
-      <label>Matches together<input type="number" required min={0} max={100} value={Number.isNaN(v.chemistryMatches) ? '' : v.chemistryMatches} onChange={x => e.set({ chemistryMatches: x.target.valueAsNumber })} /><span className="small muted">Now: {chemistry.state}. It goes on counting from the number you set.</span></label>
-      <fieldset><legend>Items ({v.itemIds.length})</legend>{list('itemIds', 'Item', items, 0)}
+      <label><Word k="chemistry">Matches together</Word><input type="number" required min={0} max={100} value={Number.isNaN(v.chemistryMatches) ? '' : v.chemistryMatches} onChange={x => e.set({ chemistryMatches: x.target.valueAsNumber })} /><span className="small muted">Now: {chemistry.state}. It goes on counting from the number you set.</span></label>
+      <fieldset><legend><Word k="teamItems">Items</Word> ({v.itemIds.length})</legend>{list('itemIds', 'Item', items, 0)}
         <span className="small muted">If you take another team’s item, they get one you removed. If you removed none, they have one fewer.</span></fieldset>
       {summons.map(({ kind, options }) => {
         const own = v.summonIds.filter(x => options.some(o => o.id === x));
         return <fieldset key={kind}><legend>{SUMMONS[kind].many} ({own.length})</legend><SummonSlots kind={kind} who={team.name} value={own} options={options} onChange={next => e.set({ summonIds: [...v.summonIds.filter(x => !own.includes(x)), ...next] })} />
           <span className="small muted">If you take another team’s, they get one you removed. Every team keeps at least one.</span></fieldset>;
       })}
-      <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save team'}</button>
+      <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save team'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -119,26 +121,26 @@ const FREQUENCY: Record<string, string> = { off: 'Off', very_low: 'Very low', lo
 export function RulesForm({ seasonId, rules, limits }: { seasonId: string; rules: EditorRules; limits: Editor['limits'] }) {
   const e = useEdit(rules), v = e.value;
   // An emptied box is not a number yet, so it is sent as one the API refuses.
-  const num = (label: string, value: number, [min, max]: [number, number], set: (n: number) => void, note?: string, step = 1) => (
+  const num = (label: ReactNode, value: number, [min, max]: [number, number], set: (n: number) => void, note?: string, step = 1) => (
     <label>{label}<input type="number" required min={min} max={max} step={step} value={Number.isNaN(value) ? '' : value} onChange={x => set(x.target.valueAsNumber)} />{note && <span className="small muted">{note}</span>}</label>
   );
-  const best = (label: string, value: number, set: (n: number) => void) => <label>{label}<select value={value} onChange={x => set(Number(x.target.value))}>{limits.bestOf.map(n => <option key={n} value={n}>{n === 1 ? 'One game' : `Best of ${n}`}</option>)}</select></label>;
+  const best = (label: ReactNode, value: number, set: (n: number) => void) => <label>{label}<select value={value} onChange={x => set(Number(x.target.value))}>{limits.bestOf.map(n => <option key={n} value={n}>{n === 1 ? 'One game' : `Best of ${n}`}</option>)}</select></label>;
   const chem = (change: Partial<EditorRules['chemistry']>) => e.set({ chemistry: { ...v.chemistry, ...change } });
   return (
     <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => saveRules(seasonId, e.changes)); }}>
-      {num('Stocks', v.stocks, limits.stocks, stocks => e.set({ stocks }))}
+      {num(<Word k="stock">Stocks</Word>, v.stocks, limits.stocks, stocks => e.set({ stocks }))}
       {num('Timer (minutes)', v.timerMinutes, limits.timerMinutes, timerMinutes => e.set({ timerMinutes }))}
-      <label className="check"><input type="checkbox" checked={v.teamAttack} onChange={x => e.set({ teamAttack: x.target.checked })} /> Partners can hit each other</label>
-      <label>Items appear<select value={v.itemFrequencyDefault} onChange={x => e.set({ itemFrequencyDefault: x.target.value })}>{limits.itemFrequency.map(f => <option key={f} value={f}>{FREQUENCY[f]}</option>)}</select>
+      <label className="check"><input type="checkbox" checked={v.teamAttack} onChange={x => e.set({ teamAttack: x.target.checked })} /> Partners can hit each other <Word k="tk">(team kills)</Word></label>
+      <label><Word k="itemFrequency" /><select value={v.itemFrequencyDefault} onChange={x => e.set({ itemFrequencyDefault: x.target.value })}>{limits.itemFrequency.map(f => <option key={f} value={f}>{FREQUENCY[f]}</option>)}</select>
         <span className="small muted">The home team’s vote replaces this for a match.</span></label>
-      {best('Regular season matches', v.bestOfRegular, bestOfRegular => e.set({ bestOfRegular }))}
-      {best('Playoff matches', v.bestOfPlayoff, bestOfPlayoff => e.set({ bestOfPlayoff }))}
-      {num('Handicap', v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), '5 is even. Higher hits harder and flies less far. Goes in sixteenths (0.0625).', 0.0625)}
-      {num('Extra handicap at home', v.homeHandicap, limits.homeHandicap, homeHandicap => e.set({ homeHandicap }), 'Goes in sixteenths (0.0625). In test games, 0.1875 is worth about 57% of games and a whole step about 81%.', 0.0625)}
-      {num('Matches together for half chemistry', v.chemistry.halfAtSets, limits.chemistrySets, halfAtSets => chem({ halfAtSets }))}
-      {num('Matches together for full chemistry', v.chemistry.fullAtSets, limits.chemistrySets, fullAtSets => chem({ fullAtSets }))}
-      {num('Matches a new pair plays a level lower', v.chemistry.penaltySets, limits.chemistrySets, penaltySets => chem({ penaltySets }))}
-      <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save rules'}</button>
+      {best(<Word k="bestOf">Regular season matches</Word>, v.bestOfRegular, bestOfRegular => e.set({ bestOfRegular }))}
+      {best(<Word k="bestOf">Playoff matches</Word>, v.bestOfPlayoff, bestOfPlayoff => e.set({ bestOfPlayoff }))}
+      {num(<Word k="handicap" />, v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), '5 is even. Higher hits harder and flies less far. Goes in sixteenths (0.0625).', 0.0625)}
+      {num(<Word k="homeBoost">Extra handicap at home</Word>, v.homeHandicap, limits.homeHandicap, homeHandicap => e.set({ homeHandicap }), 'Goes in sixteenths (0.0625). In test games, 0.1875 is worth about 57% of games and a whole step about 81%.', 0.0625)}
+      {num(<Word k="chemistry">Matches together for half chemistry</Word>, v.chemistry.halfAtSets, limits.chemistrySets, halfAtSets => chem({ halfAtSets }))}
+      {num(<Word k="chemistry">Matches together for full chemistry</Word>, v.chemistry.fullAtSets, limits.chemistrySets, fullAtSets => chem({ fullAtSets }))}
+      {num(<Word k="chemistry">Matches a new pair plays a level lower</Word>, v.chemistry.penaltySets, limits.chemistrySets, penaltySets => chem({ penaltySets }))}
+      <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save rules'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -166,7 +168,7 @@ export function HeadlinerEditor({ season, week, sets }: { season: string; week: 
       </select></label>
       <label>Event title (optional)<input value={e.value.title} maxLength={80} placeholder="Winter Classic" onChange={x => e.set({title:x.target.value})} /></label>
       <label className="row"><input type="checkbox" checked={e.value.holiday} onChange={x => e.set({holiday:x.target.checked})} /> Holiday special</label>
-      <div className="row actions"><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save headliner'}</button><Status state={e.state} /></div>
+      <div className="row actions"><Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save headliner'}</button></Why><Status state={e.state} /></div>
     </form>
   </section>;
 }
@@ -182,7 +184,7 @@ export function MatchEditor({ s, teams, final }: { s: ScheduledSet; teams: Optio
       <div className="profile">
         <LocalTime label="Play it again at (your time zone)" value={again} onChange={setAgain} />
         <div className="row actions">
-          <button type="button" disabled={e.busy || !again} onClick={() => ask(`Replay ${title}? The first result stops counting. This can’t be undone.`, () => replayMatch(s.id, again))}>Replay match</button>
+          <Why reason={!e.busy && !again && 'Choose when to play it again first.'}><button type="button" disabled={e.busy || !again} onClick={() => ask(`Replay ${title}? The first result stops counting. This can’t be undone.`, () => replayMatch(s.id, again))}>Replay match</button></Why>
           {s.kind !== 'playoff' && <button type="button" disabled={e.busy} onClick={() => ask(`Cancel ${title}? Its result stops counting. This can’t be undone.`, () => cancelMatch(s.id))}>Cancel match</button>}
         </div>
         <Status state={e.state} />
@@ -195,7 +197,7 @@ export function MatchEditor({ s, teams, final }: { s: ScheduledSet; teams: Optio
       <TeamSelect label="Away" value={v.awayTeamId} teams={teams} set={awayTeamId => e.set({ awayTeamId })} />
       <TeamSelect label="Home" value={v.homeTeamId} teams={teams} set={homeTeamId => e.set({ homeTeamId })} />
       <div className="row actions">
-        <button disabled={e.busy || !e.changed || !v.scheduledAt}>{e.busy ? 'Saving…' : 'Save match'}</button>
+        <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed || !v.scheduledAt}>{e.busy ? 'Saving…' : 'Save match'}</button></Why>
         {s.status === 'locked' && <button type="button" disabled={e.busy} onClick={() => e.run(() => relockMatch(s.id))}>Use the latest settings</button>}
         {s.kind !== 'playoff' && <button type="button" disabled={e.busy} onClick={() => ask(`Cancel ${title}?`, () => cancelMatch(s.id))}>Cancel match</button>}
       </div>
@@ -239,7 +241,7 @@ export function MatchRulesForm({ s, data }: { s: ScheduledSet; data: Pick<Editor
               <SummonSlots kind={kind} who={team} value={own[side]} options={options} onChange={next => put({ ...own, [side]: next })} /></fieldset>)}
           </div>);
         })}
-        <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save rules'}</button>
+        <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save rules'}</button></Why>
         <Status state={e.state} />
       </form>
     </details>
@@ -255,7 +257,7 @@ export function AddMatch({ seasonId, teams }: { seasonId: string; teams: Option[
         <LocalTime label="Starts (your time zone)" value={v.scheduledAt} onChange={scheduledAt => e.set({ scheduledAt })} />
         <TeamSelect label="Away" value={v.awayTeamId} teams={teams} set={awayTeamId => e.set({ awayTeamId })} />
         <TeamSelect label="Home" value={v.homeTeamId} teams={teams} set={homeTeamId => e.set({ homeTeamId })} />
-        <button disabled={e.busy || !v.scheduledAt}>{e.busy ? 'Adding…' : 'Add match'}</button>
+        <Why reason={!e.busy && !v.scheduledAt && 'Choose when it starts first.'}><button disabled={e.busy || !v.scheduledAt}>{e.busy ? 'Adding…' : 'Add match'}</button></Why>
         <Status state={e.state} done="Match added." />
       </form>
     </details>
