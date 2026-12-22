@@ -248,7 +248,7 @@ class Setup:
                     return
         raise GameFailed('Could not find the stage select cursor')
 
-    def goto(self, x, y, within=(18, 12), seconds=20):  # a tile is 66 by 40
+    def goto(self, x, y, within=(24, 16), seconds=20):  # a tile is 66 by 40
         near = lambda dx, dy: abs(dx) < within[0] and abs(dy) < within[1]
         until = time.monotonic() + seconds
         push = lambda v, far: 0 if not far else (v if abs(v) > 0.35 else 0.35 * (1 if v > 0 else -1))
@@ -313,22 +313,20 @@ class Setup:
         kinds = [struct.unpack_from('<h', raw, 0x3C * k + 0x34)[0] for k in range(count)]
         return {kind: catalog.cell_bit(cell) for cell, kind in enumerate(kinds) if cell < len(catalog.CELLS) and catalog.CELLS[cell] and kind >= 0}
 
-    def clock_is_set(self):
-        """The clock is made a moment after the fighters: it is ready once it adds up to the rules' time."""
-        asked = self.r.u32(MELEE + 0x4C)
-        return asked and self.r.u32(CLOCK) >= HEAP[0] and self.clock_total() == asked
+    def exact_time(self, minutes):
+        """The rules only take whole minutes, so the exact time goes into the battle's settings while it loads. The clock takes
+        its time from there once, when it is made. Azahar's scripting port can read the clock itself but not write to it."""
+        whole, frames = math.ceil(minutes) * 3600, round(minutes * 3600)
+        if whole != frames and self.r.u32(MELEE + 0x4C) == whole:
+            self.r.write(MELEE + 0x4C, struct.pack('<I', frames))
 
     def clock_total(self):
         return sum(struct.unpack('<2I', self.r.read(self.r.u32(CLOCK) + LEFT, 8)))
 
-    def set_clock(self, minutes):
-        """The rules only take whole minutes, so the battle's own clock gets the exact time before the match starts."""
-        frames = round(minutes * 3600)
-        self.wait(30, 'the clock', self.clock_is_set, every=0.05)
-        self.r.write(MELEE + 0x4C, struct.pack('<I', frames))
-        clock = self.r.u32(CLOCK)
-        self.r.write(clock + LEFT, struct.pack('<I', frames - self.r.u32(clock + GONE_BY)))
-        self.pause(0.2)  # read_battle looks at whether it stayed
+    def clock_is_set(self):
+        """The clock is made a moment after the fighters: it is ready once it adds up to the battle's time."""
+        asked = self.r.u32(MELEE + 0x4C)
+        return asked and self.r.u32(CLOCK) >= HEAP[0] and self.clock_total() == asked
 
     def time_left(self):
         return self.r.u32(self.r.u32(CLOCK) + LEFT)
