@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import match_trace
 import stage_songs
 import ultimate_catalog as catalog
 import ultimate_eden
@@ -14,6 +15,7 @@ import ultimate_setup as setup
 import ultimate_songs
 import ultimate_trace as trace
 from adapter import GameFailed
+from ultimate_adapter import UltimateAdapter
 from ultimate_link import Link
 
 
@@ -315,6 +317,16 @@ class Songs(unittest.TestCase):
             link.out.write_text('{"t":"song","at":"load","had":5,"set":7}\n{"t":"song","at":"play","had":5,"set":7}\n')
             link.poll()
             self.assertEqual(link.song, 7)
+
+    def test_the_match_reports_the_song_only_when_one_was_asked_for(self):
+        with tempfile.TemporaryDirectory() as folder:
+            recording = Path(folder) / 'Game.trace.jsonl'
+            settings = {'fighters': [], 'song': '7'}
+            writer = match_trace.TraceWriter(recording, 'ultimate', settings, {}, 60)
+            writer.end(10, 'stocks', song=7)
+            adapter = UltimateAdapter('none')
+            self.assertEqual(adapter.played_song(recording, settings), '7')
+            self.assertIsNone(adapter.played_song(recording, {'fighters': []}))
 
 
 if __name__ == '__main__':

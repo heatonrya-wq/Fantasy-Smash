@@ -79,7 +79,6 @@ class UltimateAdapter(GameAdapter):
                                             seconds=START_SECONDS, frame=self.frame)
                 self.order = read.pop('order')
                 read['rules'] = rules.problems(settings)
-                read['song'] = self.link.song
                 break
             except Exception:
                 again = eden.crashed(started) and attempt + 1 < BOOT_TRIES
@@ -113,7 +112,7 @@ class UltimateAdapter(GameAdapter):
                     elif kind == 'result' or (kind == 'scene' and before is not None and 'Melee' not in event.get('to', '')):
                         if self.frame:
                             self.frame.over()
-                        self._tell(self.trace.end(last, 'stocks'))
+                        self._tell(self.trace.end(last, 'stocks', song=self.link.song))
                         return
                 if not fresh and time.monotonic() - quiet > STALL_SECONDS:
                     raise GameFailed('Ultimate stopped responding')
@@ -157,7 +156,7 @@ class UltimateAdapter(GameAdapter):
         return trace.read(recording)[1]
 
     def played_song(self, recording, settings):
-        song = trace.read(recording)[0]['read'].get('song')
+        song = (trace.end_record(recording) or {}).get('song')  # at the end: the music can start after the first frame
         return str(song) if song and settings.get('song') else None
 
     def verify(self, recording, settings):
