@@ -26,6 +26,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read tools/control/README.md for the command center: the local page and icon Ryan uses to play matches and run balance games.
 - Read docs/season-options.md for proposed non-Melee club formats, schedules, platform choices and fantasy drafts.
 - Read docs/multi-game-plan.md for adding Smash 64, Brawl, Project M, Smash 4 (Wii U and 3DS) and Ultimate locally: shared framework, steps G.0 to G.7 and the files Ryan provides.
+- Read docs/music-votes.md for the vote on home-stage songs: its rules, how a song is drawn, and how each game is told what to play.
 - Read docs/game-parity.md for what each game still lacks compared with Melee, and what the site promises that a game does not do.
 - Read docs/large-test-seasons.md for automatic test seasons with hundreds of leagues: the test site on the match PC, real matches by choice, the report and results.
 - Read docs/balance-testing.md for simulation speed, which match settings work in game, and how each setting's effect is measured.
@@ -41,6 +42,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Build every feature on its own branch, in its own worktree under `.claude/worktrees/<branch>`, and merge it into main when it is done and tested. Edit whatever files the feature needs, even if another agent is changing them too: merge main into your branch, resolve the conflicts there, rerun the tests, then merge into main. The project root stays on main.
 - Use the smallest relevant set of files. Preserve unrelated edits and verify the current checkout before editing.
 - Always run tests, builds and other slow checks in the background and keep working. Never wait on them.
+- **Features and pushes come before tests** (Ryan, December 22, 2026). Merge a finished feature after quick checks: the types, the small tests of what you changed, and its migration on a database that has main's. Longer tests run afterwards, and what they find is fixed then. Say in the log what has not been tested. Large tests (full sets, 100 leagues or more, long battles) wait until feature development is over; don't queue them. This goes before "done and tested" and "rerun the tests" elsewhere in this file.
 - Work fast in real hours (Ryan, December 22, 2026):
   1. Run development test battles hidden at full speed (`speed=0`, `window=False`). Finish each game with one windowed battle at normal speed to check how it looks and sounds.
   2. One heavy job at a time across all agents, with room for one light job beside it. Heavy: Smash 4 Wii U, Ultimate, Brawl and Melee test battles, plugin and app builds, full test sets. Light (`--light`): website and API tests, Smash 64, Remix and 3DS test battles. Three emulators and a build at once filled the CPU, and launches timed out and had to be repeated. Start every heavy job through the shared turn, from any branch, and put nothing else in that command:
