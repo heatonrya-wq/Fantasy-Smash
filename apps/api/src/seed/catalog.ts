@@ -9,6 +9,7 @@ import { BRAWL_CHARACTERS, BRAWL_ITEMS, BRAWL_STAGES } from './brawlCatalog.js';
 import { PROJECT_M_CHARACTERS, PROJECT_M_ITEMS, PROJECT_M_STAGES } from './projectMCatalog.js';
 import { SMASH4_CHARACTERS, SMASH4_ITEMS, SMASH4_STAGES } from './sm4shCatalog.js';
 import { SMASH4_3DS_CHARACTERS, SMASH4_3DS_ITEMS, SMASH4_3DS_STAGES } from './sm4sh3dsCatalog.js';
+import { STAGE_SONGS } from './songs.js';
 import { ULTIMATE_CHARACTERS, ULTIMATE_ITEMS, ULTIMATE_STAGES } from './ultimateCatalog.js';
 
 export const GAMES = [
@@ -103,6 +104,9 @@ export async function seedCatalog(db: Db) {
     for (const [id, s, name] of items) await db.query(`insert into items (game_id, slug, name, internal_id) values ($1,$2,$3,$4)
       on conflict (game_id, slug) do update set internal_id = excluded.internal_id`, [game, s, name, id]);
   }
+  for (const [game, stages] of Object.entries(STAGE_SONGS)) for (const [stage, songs] of Object.entries(stages)) for (const [i, [id, name]] of songs.entries())
+    await db.query(`insert into stage_songs (stage_id, internal_id, name, position) select id, $3, $4, $5 from stages where game_id = $1 and internal_id = $2
+      on conflict (stage_id, internal_id) do update set name = excluded.name, position = excluded.position`, [game, +stage, id, name, i]);
   const knownMoves = Object.values(MoveId)
     .filter((id): id is MoveId => typeof id === 'number')
     .map(id => moves.getMoveInfo(id))
