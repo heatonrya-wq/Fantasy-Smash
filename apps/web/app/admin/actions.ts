@@ -16,6 +16,7 @@ const REFUSED: Record<string, string> = {
   bad_level: 'Levels run from 1 to 9.', bad_character: 'Choose a character from the list.', bad_fighter: 'Choose a fighter from the list.', same_team: 'Those two are already partners.',
   character_has_played: 'One of these two fighters has already played this season. Swap their teams and levels instead, so past results stay right.',
   bad_team_name: 'Team names use 1 to 40 characters.', team_name_taken: 'Another team has that name or short name.', bad_short_name: 'Short names use 2 to 4 letters or numbers.',
+  not_a_picture: 'Choose a PNG, JPEG, WebP or GIF picture.', picture_too_big: 'That picture is too big. Choose one under 900 KB.',
   bad_color: 'Choose a color.', bad_logo: 'The logo must be a web address that starts with https://.', bad_division: 'Choose a division from the list.',
   divisions_final: 'The playoffs have started, so divisions can’t change.', division_too_small: 'That would leave too few teams there to fill the playoffs.',
   bad_stages: 'Choose at least one stage, each only once.', bad_items: 'Choose each item only once.',
@@ -60,6 +61,14 @@ async function change(...args: Parameters<typeof send>): Promise<Result> {
   const { error, code, data } = await send<{ id?: unknown }>(...args);
   revalidatePath('/', 'layout');
   return error ? { error: REFUSED[code ?? ''] ?? error } : { ok: true, ...(typeof data?.id === 'string' ? { id: data.id } : {}) };
+}
+
+/** Stores a picture and gives its address. Nothing shows it until the form is saved. */
+export async function uploadPicture(form: FormData): Promise<{ url?: string; error?: string }> {
+  const file = form.get('picture');
+  if (!(file instanceof File) || !file.size) return { error: REFUSED.not_a_picture };
+  const { data, error, code } = await sendPicture(await file.arrayBuffer());
+  return data ? { url: data.url } : { error: REFUSED[code ?? ''] ?? error };
 }
 
 export async function saveFighter(fighter: string, edit: { level?: number; characterId?: string; swapWith?: string; nickname?: string; pictureUrl?: string }): Promise<Result> {

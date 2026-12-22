@@ -1,6 +1,7 @@
 // Admin tools for a whole season: settings, the calendar, divisions, every team at once, presets, new seasons, pausing,
 // people and the announcement. Single fighters, teams and matches are in admin.ts.
 
+import { isPictureUrl } from './pictures.js';
 import { randomInt } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
@@ -144,7 +145,7 @@ export async function setFighterLook(db: Db, by: Editor, id: string, change: any
   const old: any = look(f), next: any = { ...old };
   for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = typeof change[k] === 'string' ? change[k].trim() || null : change[k];
   if (next.nickname !== null && (typeof next.nickname !== 'string' || next.nickname.length > 40)) throw new HttpError(400, 'bad_nickname');
-  if (next.pictureUrl !== null && (typeof next.pictureUrl !== 'string' || next.pictureUrl.length > 1000 || !/^https:\/\/[^\s"'<>]+$/.test(next.pictureUrl))) throw new HttpError(400, 'bad_picture');
+  if (next.pictureUrl !== null && !isPictureUrl(next.pictureUrl)) throw new HttpError(400, 'bad_picture');
   if (next.nickname && await maybe(db, `select 1 from fighters f join characters c on c.id = f.character_id where f.season_id = $1 and f.id <> $2 and lower($3) in (lower(c.name), lower(f.nickname))`, [f.season_id, id, next.nickname])) throw new HttpError(409, 'nickname_taken');
   await db.query('update fighters set nickname = $2, picture_url = $3 where id = $1', [id, next.nickname, next.pictureUrl]);
   const changed = Object.keys(old).filter(k => old[k] !== next[k]);
