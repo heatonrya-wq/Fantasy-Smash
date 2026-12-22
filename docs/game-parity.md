@@ -41,6 +41,11 @@ Development battles on this PC, level 9 fighters. "Owned" gave each team half of
 | Smash 4 | 8 of 8 by the owners, 3,632 reaches refused. An earlier recording had another test's owners in the game, most likely from a test pack left in that copy of Cemu (deleted before it was read); a battle now refuses to start then | 11 pickups, 6 and 5 by the two teams | 3:00 battle ended on time | Being checked | Side, top, bottom, 1 spike, 3 item knockouts (forced: the test script sets damage and drops fighters) |
 | 3DS | 21 of 21, then 32 of 32 by the owners | 25 pickups, 11 and 14 by the two teams | 8:00 and 1:30 battles ended on time | 6-0 in 69 s | Side, top, bottom, star, 1 spike, 4 and 6 item knockouts |
 
+Battles with every item switched on and owned, at very high frequency:
+
+- **Smash 64:** 8 minutes, 60 pickups, all by the owners, 12 of 16 kinds (Bob-omb was seen in an earlier battle). Heart Container, Ray Gun and Green Shell did not come up; on that stage (6) the game gives them 4, 7 and 5 of 172, so they are rare, not missing.
+- **Remix:** 6 minutes, 45 pickups, all by the owners, 16 of 29 kinds. Super and Poison Mushrooms appeared but are not noted as pickups: they work on touch, through the same check as the Starman (`ftMainSearchHitItem`), which the team rule covers.
+
 How each game does it:
 
 - **Smash 64 and Remix:** `tools/runner/n64_codes.py` and `ssb64/match.lua`.
