@@ -24,10 +24,10 @@ import numpy as np
 import sm4sh_catalog as catalog
 from adapter import GameFailed
 
-CSS_SLOTS, CSS_STRIDE = 0x104323F0, 0x80  # per player: +1 CPU level, +2 fighter (UI ID), +5 team, +6 type, +7 the fighter it plays, +9 port
+CSS_SLOTS, CSS_STRIDE = 0x104323F0, 0x80  # per player: +1 CPU level, +2 fighter (UI ID), +4 costume, +5 team, +6 type, +7 the fighter it plays, +8 costume, +9 port
 CSS_CPU, CSS_PLAYER = 0, 2  # +6: 0 a CPU, 1 nobody, 2 a player
 TEAM_MODE = 0x10432830  # 1 while the character select is on Team Battle
-SLOTS, SLOT_STRIDE = 0x10419C04, 0x3A0  # the battle's players: UI ID, kind, type (1 CPU, 2 none), port; +0x0F team; +0x10 "Lv. N"
+SLOTS, SLOT_STRIDE = 0x10419C04, 0x3A0  # the battle's players: UI ID, kind, type (1 CPU, 2 none), port; +0x06 costume; +0x0F team; +0x10 "Lv. N"
 CPU, NO_PLAYER = 1, 2
 STAGE_HOVER = 0x10E140DC  # the stage under the stage select's cursor
 BATTLE = 0x10E91024  # the battle's rules: +0x08 rule (1 stock), +0x30 teams, +0x40 stocks, +0x4C item switch (192 bits)
@@ -74,6 +74,11 @@ def item_cell(item):
     """(row, column) of an item on the Item Switch grid. Row 0 starts with All Off."""
     index = catalog.ITEM_CELLS[item]
     return index // 10, index % 10
+
+
+def costume_of(fighter):
+    """The costume in the fighter's team color: red for team 0, blue for team 1."""
+    return catalog.TEAM_COSTUMES[fighter['character']][1 if fighter['team'] else 0]
 
 
 def frequency_tab(settings):
@@ -235,7 +240,10 @@ class Setup:
             ui = catalog.KIND_UI[fighter['character']]
             self.m.write(base + 1, bytes([fighter['level']]))
             self.m.write(base + 2, bytes([ui]))
+            costume = bytes([costume_of(fighter)])
+            self.m.write(base + 4, costume)
             self.m.write(base + 5, bytes([fighter['team']]))
+            self.m.write(base + 8, costume)
             self.m.write(base + 7, bytes([ui]))
 
     # rules
@@ -260,6 +268,7 @@ class Setup:
         self.key('RIGHT')  # More Rules
         self.key('A')
         time.sleep(1)
+        self.key('RIGHT', settings.get('minutes') or 0)  # Stock Time Limit: none, then 1 minute, 2...
         self.key('DOWN')  # Team Attack: On, Off
         self.key('LEFT' if settings.get('team_attack', True) else 'RIGHT')
         self.key('B')
@@ -315,7 +324,7 @@ class Setup:
         for slot in range(4):
             raw = self.m.read(SLOTS + SLOT_STRIDE * slot, 0x20)
             level = raw[0x10:0x1A].decode('utf-16-be', 'replace').replace('\0', '')
-            found.append({'ui': raw[0], 'character': raw[1], 'type': raw[2], 'team': raw[0x0F],
+            found.append({'ui': raw[0], 'character': raw[1], 'type': raw[2], 'team': raw[0x0F], 'costume': raw[6],
                           'level': int(level[3:]) if level.startswith('Lv.') and level[3:].strip().isdigit() else None})
         return found
 
