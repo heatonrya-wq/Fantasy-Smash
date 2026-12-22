@@ -694,6 +694,12 @@ The source command center now supports Smash 64 quick matches, balance runs and 
 - **Not checked yet:** stopping the reel early, and game speed measured while the clips are being saved.
 - **Smash 64 test season:** Admin, New season, can now make a private test season for the original Smash 64: 12 fighters in 6 pairs. A real season for it is still refused.
 
+## The stream starts in the right game, and Smash 64 matches no longer repeat, December 22, 2026
+
+The stream was always set up for Melee first. A show in any other game went off the air for about ten seconds and restarted as its first match began, which also split its recording in two (Smash 64 at 08:07 and Remix at 08:52). The match PC now opens the show's own game before the stream starts, for test seasons and real nights. `tools/control/test_control.py` checks that the first match no longer restarts it.
+
+Smash 64 and Smash Remix start every match from the same random numbers, so the same settings gave the same match: games 1 and 2 of the Smash 64 test show were identical. `ssb64_adapter.py` now sends a new number for each game and `match.lua` writes it to the game's random seed (`sSYUtilsRandomSeedPtr`). On the real emulator the same number gives the same match and another number a different one.
+
 ## Every game is on screen before its countdown, December 22, 2026
 
 Ryan saw Smash 64 appear only after GO on the stream. OBS needs a second or two to take hold of a game, and every game except Melee started that only once its battle was running. Now each adapter calls `frame.near()` while the game is still in its menus and `frame.show()` when the battle loads. The menus stay out of the picture.
