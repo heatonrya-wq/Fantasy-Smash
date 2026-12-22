@@ -88,8 +88,9 @@ def configure(watched, fullscreen):
     put('check_update', 'false')
     put('fullscreen', 'true' if watched and fullscreen else 'false')
     put('open_pad', 'false')
+    put('Audio/api', '3')  # Cubeb: the only one whose default speakers can be named in the settings. No name means no sound at all
+    put('Audio/TVDevice', 'default' if watched else '')
     put('Audio/TVVolume', '50' if watched else '0')
-    put('Audio/TVDevice', 'default')  # with no device named, Cemu makes no sound at all
     tree.write(settings, encoding='utf-8', xml_declaration=True)
     profiles = portable / 'controllerProfiles'
     profiles.mkdir(parents=True, exist_ok=True)
