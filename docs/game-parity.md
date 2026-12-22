@@ -4,8 +4,8 @@ Ryan asked for the "only the owning team can use an item" rule in every game, an
 
 | Feature | Melee | Smash 64 | Remix | Brawl | Smash 4 | 3DS | Ultimate |
 |---|---|---|---|---|---|---|---|
-| Only the owning team can pick up an item | yes | yes | yes | yes | built, owners being checked | yes | yes |
-| Home boost and the handicap part of chemistry | yes | yes | yes | yes | set in the game, effect being checked | yes | yes |
+| Only the owning team can pick up an item | yes | yes | yes | yes | yes | yes | yes |
+| Home boost and the handicap part of chemistry | yes | yes | yes | yes | yes | yes | yes |
 | Match time limit (site says 8 minutes) | yes | yes | yes | yes | yes | yes | yes |
 | Spike knockouts (+1) | yes | yes | yes | built, none seen | yes | yes | yes |
 | Item knockouts (+1) | yes | yes | yes | yes | yes | yes | yes |
@@ -38,8 +38,19 @@ Development battles on this PC, level 9 fighters. "Owned" gave each team half of
 | Brawl | 7 of 7, then 15 of 15 by the owners, both teams | Both teams took the same kinds | Ended on time | 6-0 | Star, screen, side, top, bottom, 4 item knockouts |
 | Melee | Already done | Already done | 1:00 battle ended on time | Already done | Already done |
 | Ultimate | 52 of 52 by the owners | Not run | Already done | Already done | Side, bottom, top, star, 2 spikes, 6 item knockouts |
-| Smash 4 | One recording had an earlier test's owners in the game; being looked into | Not run | 3:00 battle ended on time | Being checked | Side, top, bottom, 1 spike, 3 item knockouts (forced: the test script sets damage and drops fighters) |
+| Smash 4 | 8 of 8 by the owners, 3,632 reaches refused. An earlier recording had another test's owners in the game, most likely from a test pack left in that copy of Cemu (deleted before it was read); a battle now refuses to start then | 11 pickups, 6 and 5 by the two teams | 3:00 battle ended on time | Won with 3 stocks to 0 | Side, top, bottom, 1 spike, 3 item knockouts (forced: the test script sets damage and drops fighters) |
 | 3DS | 21 of 21, then 32 of 32 by the owners | 25 pickups, 11 and 14 by the two teams | 8:00 and 1:30 battles ended on time | 6-0 in 69 s | Side, top, bottom, star, 1 spike, 4 and 6 item knockouts |
+
+Battles with every item switched on and owned, at very high frequency:
+
+- **Smash 64:** 8 minutes, 60 pickups, all by the owners, 12 of 16 kinds (Bob-omb was seen in an earlier battle). Heart Container, Ray Gun and Green Shell did not come up; on that stage (6) the game gives them 4, 7 and 5 of 172, so they are rare, not missing.
+- **Remix:** 6 minutes, 45 pickups, all by the owners, 16 of 29 kinds. Super and Poison Mushrooms appeared but are not noted as pickups: they work on touch, through the same check as the Starman (`ftMainSearchHitItem`), which the team rule covers.
+
+- **Brawl:** 8 minutes, 71 pickups, all by the owners, 22 of 48 kinds. Items that are eaten or work on touch are mostly missing from the pickup list, so the check can't fully cover them. Food's healing only went to its owners in an earlier battle; the other touch items are unproven.
+
+3DS freezes (December 22, 2026): Azahar "did not answer" while the stage test loaded save states. Azahar's log shows one load taking 7 seconds, longer than the 3.5 our calls wait, after which it carried on; another time the program closed at a load, cause unknown. Matches never use save states. Four full battles in a row, launched as league matches are, on Boxing Ring, Prism Tower, Gaur Plain and Arena Ferox all finished with nothing wrong. A slow or crashed start is now tried again, and a silent Azahar ends the battle after a minute instead of never. Stocks taken from a teammate no longer count as falls on 3DS.
+
+Skipped at Ryan's word, so still unproven: a Brawl spike KO, the shared-stock fix on Smash 4 and 3DS in a live battle, Melee's and Smash 4's new sound levels, and Ultimate's rule that CPUs leave the other team's items alone.
 
 How each game does it:
 
