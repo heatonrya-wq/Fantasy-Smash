@@ -233,9 +233,9 @@ export function NewSeason({ seasons, presets, from }: { seasons: SeasonListing[]
       <label>Start from<select value={v.source} onChange={x => e.set({ source: x.target.value })}>
         <optgroup label="Copy a season">{seasons.map(s => <option key={s.id} value={`season:${s.id}`}>{s.name}</option>)}</optgroup>
         {presets.length > 0 && <optgroup label="Use a preset">{presets.map(p => <option key={p.id} value={`preset:${p.id}`}>{p.name}</option>)}</optgroup>}
-        <option value="none">Nothing: standard Melee settings and random teams</option>
-        <option value="none:ultimate">Nothing: standard Ultimate settings and 32 random teams of three</option>
-        <option value="none:ssb64">Nothing: Smash 64 with 6 random pairs (test seasons only)</option></select></label>
+        <option value="none">Nothing: standard Melee settings and teams</option>
+        <option value="none:ultimate">Nothing: standard Ultimate settings and 32 teams of three</option>
+        <option value="none:ssb64">Nothing: Smash 64 with 6 pairs (test seasons only)</option></select></label>
       {!v.source.startsWith('none') && <label className="check"><input type="checkbox" checked={v.keepTeams} onChange={x => e.set({ keepTeams: x.target.checked })} /> Keep the same pairs, levels, stages and items</label>}
       <div className="row actions">
         <button disabled={e.busy || !v.name.trim() || !v.startsOn || v.source === 'none:ssb64'}>{e.busy ? 'Creating…' : 'Create season'}</button>

@@ -27,6 +27,20 @@ seed('--game', 'ultimate', '--number', '1', '--start', '2027-01-06');
 const { createPool } = await import('./db.js');
 const pool = createPool();
 await pool.query(`update seasons set paused_at = now() where game_id = 'melee' and number = 1 and paused_at is null`);
+// Seasons made before teams had themes get them once. A season with names of its own is left alone, and a failure never stops the site.
+const { many, tx } = await import('./db.js');
+const { themeTeams } = await import('./services/teamThemes.js');
+for (const s of await many(pool, 'select id, name from seasons order by starts_on, id')) {
+  // The version being replaced still runs its clock, so an update can clash with it. Try a few times.
+  for (let attempt = 1; attempt <= 4; attempt++) try {
+    const done = await tx(pool, c => themeTeams(c, { id: null, now: new Date() }, s.id));
+    if (done) console.log(`${s.name}: teams ${done}`);
+    break;
+  } catch (e) {
+    console.error(`${s.name}: teams not changed (try ${attempt})`, e);
+    await new Promise(r => setTimeout(r, 2000 * attempt));
+  }
+}
 await pool.end();
 
 await import('./server.js');
