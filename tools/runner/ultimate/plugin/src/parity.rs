@@ -1,16 +1,17 @@
 //! Team-only items, how each knockout happened, downward hits and costumes: what the other games' runners also do.
 //!
 //! The runner says which team each port is on (`team <port 1-8> <0|1>`) and who owns an item (`owner <item kind> <0|1>`).
-//! A fighter can then only take its own team's items and unowned ones, by hand, by catching or by touch. A CPU may still walk up
-//! to the other team's item; what CPUs go for isn't found yet. (0x2fa770 looks like it, but its list is stage hazards.) Reports:
+//! A fighter can then only take its own team's items and unowned ones, by hand, by catching or by touch, and a CPU no longer
+//! picks the other team's items as the thing to go for. Reports:
 //!   `{"t":"owners","teams":[..],"owners":[[kind,team],..],"knockback":[..]}` as the battle loads,
 //!   `{"t":"pickup","n":frame,"e":entry,"kind":k,"how":"hand"|"use"|"attach"|"touch"}` for every item taken,
 //!   `{"t":"refused",...}` the same, once an item and entry, when a take was stopped.
 //! Fixed offsets are 13.0.5's, found by reading the game's code (December 22, 2026).
 
-use std::sync::atomic::{AtomicI32, AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
+use skyline::hooks::InlineCtx;
 use smash::app::{self, lua_bind::*};
 use smash::lib::lua_const::*;
 
@@ -27,13 +28,17 @@ const ATTACH_ITEM: usize = 0x4737b0;
 /// (fighter, message): a fighter touched an item that works on contact (mushrooms, stars, ..). The item is at +0x30 of the
 /// message, and the handler sets +0x28 when it accepted it.
 const TOUCH_ITEM: usize = 0x663c70;
+/// Where a CPU's search for an item to go for adds up how much it wants one. x22 is the item in the CPUs' own list (its kind
+/// at +4), x26 points at the CPU's state, whose first field is its fighter. The sum of w24 and w25 is compared with the
+/// best so far, which fits in a signed byte.
+const CPU_WANTS: usize = 0x2df014;
 
-const NONE: u32 = 0x50000000;
 const FREE: i32 = -1;
 
 static TEAMS: [AtomicI32; 8] = [const { AtomicI32::new(FREE) }; 8];
 static OWNERS: Mutex<Vec<(i32, i32)>> = Mutex::new(Vec::new());
 /// The module accessor of the fighter taking an item right now, or 0.
+static CPU_SKIPS: AtomicU32 = AtomicU32::new(0);
 static TAKING: AtomicUsize = AtomicUsize::new(0);
 /// The last refusal reported for each entry, as kind and frame.
 static REFUSED: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
@@ -188,6 +193,33 @@ unsafe fn on_touch(fighter: usize, message: usize) {
     }
 }
 
+// ---------- what CPUs go for ----------
+
+/// A CPU never wants the other team's item. Reports the first one passed over and every 600th: `{"t":"cpuskip",..}`.
+#[skyline::hook(offset = CPU_WANTS, inline)]
+unsafe fn on_cpu_wants(ctx: &mut InlineCtx) {
+    let kind = *((ctx.registers[22].x() as usize + 4) as *const i32);
+    let fighter = **(ctx.registers[26].x() as *const *const usize);
+    if fighter == 0 {
+        return;
+    }
+    let id = *((fighter + 8) as *const u32);
+    for entry in 0..8 {
+        if TEAMS[entry as usize].load(Relaxed) == FREE || app::Fighter::get_id_from_entry_id(entry) != id {
+            continue;
+        }
+        if refuses(entry, kind) {
+            ctx.registers[24].set_w(-200i32 as u32);
+            ctx.registers[25].set_w(0);
+            let times = CPU_SKIPS.fetch_add(1, Relaxed);
+            if times % 600 == 0 {
+                emit(format!("{{\"t\":\"cpuskip\",\"n\":{},\"e\":{entry},\"kind\":{kind},\"times\":{}}}", FRAME.load(Relaxed), times + 1));
+            }
+        }
+        return;
+    }
+}
+
 // ---------- each frame ----------
 
 /// What a fighter's row adds after its hit: costume, how it was knocked out (reason, mode and x; -1 while it is in), and
@@ -210,5 +242,5 @@ pub unsafe fn row(entry: usize, boma: *mut app::BattleObjectModuleAccessor) -> S
 }
 
 pub fn install() {
-    skyline::install_hooks!(on_find_pickable, on_take, on_have, on_use, on_attach, on_touch);
+    skyline::install_hooks!(on_find_pickable, on_take, on_have, on_use, on_attach, on_touch, on_cpu_wants);
 }
