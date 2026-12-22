@@ -38,7 +38,7 @@ Every game keeps enough items for two per team after Poké Balls, Assist Trophie
 - **Remix has no spares.** Leaving out even one Pokémon would leave a team without. One team also gets Goldeen, which does nothing.
 - **Ultimate can't give two each:** that needs 64.
 - Counts for Melee, Smash 64, Remix and Brawl come from the decompilations, headers or Remix's source. Brawl's Pokémon and Assist Trophy counts also match the switches our runner sets. Smash 4's and Ultimate's come from SmashWiki, read through a summary, and are **checked against the game** when its catalog is made. SmashWiki also lists version differences for some Smash 4 unlocks.
-- Project M is on its own branch with 13 teams. It is built on Brawl, so it should follow Brawl's row and method, but nothing was checked for it.
+- Project M has 13 teams and is meant to follow Brawl's row and method. It isn't proven there yet.
 
 ## What the code shows for each game
 
@@ -61,11 +61,29 @@ Every game keeps enough items for two per team after Poké Balls, Assist Trophie
 ### Brawl: both kinds, with a loading problem
 
 - **Known:** `gmItSwitch` has a switch for every Pokémon and Assist Trophy. Our runner turns them all on (`item_switch` in `brawl_adapter.py`). Switching on only the two teams' picks is a small change, and is the fallback below.
-- **Known:** the item manager (`itManager` in BrawlHeaders) loads them **ahead of time**: a list of up to 12 Pokémon with a "next" position, and just **one** next Assist Trophy. So the next Assist Trophy is chosen before anyone picks the trophy up.
-- **Method, Pokémon:** switch on the four picks so the list holds only those, then choose the "next" one by the opener's team.
-- **Method, Assist Trophies:** when a fighter picks up the trophy, load one of its team's with the game's own `preloadAssist` (`sora_melee` 0x2A4FF8). If loading is slower than raising the trophy, hold the summon until it is ready.
-- **To find out:** whether all four Pokémon stay loaded at once, how long an Assist Trophy takes to load, and whether the league save has the six that need unlocking.
+- **Found (December 22, 2026, read in `sora_melee` revision 2 and in memory snapshots):** what comes out is decided at the opening, from what is loaded: up to five Pokémon taken in turn (`itManager` +0x10C8, next at +0x1160) and one Assist Trophy character (+0x10BC). Five random Pokémon used 0.45 MB of their 1 MB, so four picks fit. Assist Trophy characters have 0.4 MB, enough for one.
+- **Method, Pokémon:** the game's draw of what to load next gives one of the four picks that is missing. At the opening, "next" is set to a loaded one of the opener's team.
+- **Method, Assist Trophies:** one per team is loaded ahead. The second goes in the 1.4 MB heap for online play, which is empty in a battle. At the opening "next" becomes the opener's team's. One that isn't loaded yet comes out of the same spot as soon as it is.
+- **Numbers:** Infantry & Tanks is 171 (the tank), not 168: the game's own table of switches says so.
+- **Where:** `brawl_codes.py`, "summons". Our routines moved to 0x80002340, after Project M's code handler, which starts at 0x80001800. In Project M, team-only items would have overwritten it.
+- **Project M** uses the same module, and its code list changes nothing at our places. It only rebalances some of the characters, so it has Brawl's list.
 
+**First battle, December 22, 2026: passed in Brawl.** Hidden, 6 minutes, 21,867 frames, four level 9 CPUs on two teams, very high item frequency, two Pokémon and two Assist Trophies per team, with a team-only item set too. It ended on time with no freeze, and the adapter's checks found nothing wrong.
+
+| | Team 0's openings | Team 1's openings | Wrong team's | Empty |
+|---|---|---|---|---|
+| Pokémon | 12 (Munchlax 8, Metagross 4) | 16 (Groudon 8, Goldeen 8) | 0 | 0 |
+| Assist Trophies | 3 (Devil 2, Infantry & Tanks 1) | 7 (Knuckle Joe 5, Waluigi 2) | 0 | 0 |
+
+Still untested in Brawl:
+
+- 20 Assist Trophy openings (10 so far), and every character once (8 of 57 so far).
+- An Assist Trophy opened before its team's character has loaded, and a ball or trophy opened by nobody. Neither happened; both are only in the unit tests.
+- That a knockout by a Pokémon or Assist Trophy counts as an item knockout for the opener. Two item knockouts were credited to a fighter, but what caused them wasn't checked.
+- Damage to partners. Item hits by a fighter on its own partner were recorded with Team Attack on, but not which character or ball made them.
+- Opening by Nana, a control battle without the feature, and a windowed look at normal speed.
+
+**Project M: not proven, not registered.** Its one battle (4 minutes, same picks) ended on time, but no fighter took any damage and nothing was opened: one Poké Ball was picked up. No Project M match had finished on this PC before, so whether the idle fighters come from our code is unknown. Play it once without `summons` and `item_owners` to find out. Also, 4 bytes of the space we use (0x80002340-0x80003000) weren't zero before we wrote there; find what they are first.
 ### Smash 4 (3DS): should be workable
 
 - **Known:** no decompilation, but the game's own `static.crs` names its functions, and `sm4sh3ds_codes.py` already adds routines to it.
