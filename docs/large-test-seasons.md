@@ -43,9 +43,11 @@ The owners, the API and the database share one PC, so response times show which 
 ## Results
 
 - **10 leagues, 4 weeks, Fast (December 22, 2026, automatic test):** finished in 199 s with every score matching: 85 owners, 57 matches, 3,261 votes, 34 trades and 10,714 requests, none refused or failed. Slowest to answer were making a league (2.0 s median, 6.2 s at worst, all ten at once), accepting a trade (3.2 s at worst) and a fantasy team's page (0.4 s median, 2.4 s at worst). Finishing a week took 2.0 s median and 5.6 s at worst.
-- 100 and 500 leagues have not been run yet.
+- **100 leagues, 4 weeks, Fast (December 22, 2026, on Ryan's PC beside other jobs, memory low):** passed in 15 min 21 s: 805 owners, 57 matches, 31,899 votes, 231 trades and 105,141 requests, none refused or failed. The matchup and fantasy team pages took 1.1 to 1.2 s median, 3.7 s for the slowest 5%. Closing a week took 20 s median and 89 s at worst, because each fantasy team was scored and saved with its own questions to the database. Those are now asked per league; not measured again yet.
+- 500 leagues have not been run yet.
 
-Problems the runs found, both fixed:
+Problems the runs found, all fixed:
 
 - Ten waiver claims or trade offers at the same moment froze the whole API until it was restarted. Each held a database connection while it waited for a second one, and there are ten. Read what a transaction needs from the pool before opening it (`apps/api/test/many-at-once.e2e.test.ts`).
 - A season of one or two weeks left no regular week before three- and four-team fantasy playoffs, so closing the first week failed. Playoffs now shrink to fit (`fitPlayoffs`).
+- Correcting a finished week scored it with today's rosters, so a starter who had been traded since lost the points earned that week. A finished week now keeps its own lineup.
