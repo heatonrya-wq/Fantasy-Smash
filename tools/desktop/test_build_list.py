@@ -1,4 +1,4 @@
-"""Every runner file the app's code imports is on build.ps1's list. A missing one only shows when that game starts."""
+"""Every project file the app's code imports is on build.ps1's lists. A missing one stops the app, or shows only when that game starts."""
 
 import ast
 import re
@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RUNNER = HERE.parent / 'runner'
+TOOLS = HERE.parent
 NOT_SHIPPED = {'fake_adapter'}  # a pretend game for tests
 
 
@@ -19,11 +19,19 @@ def imports(path):
 
 
 class BuildList(unittest.TestCase):
-    def test_every_imported_runner_file_is_packed(self):
+    def test_every_imported_file_is_packed(self):
         lines = (HERE / 'build.ps1').read_text(encoding='utf8').splitlines()
-        packed = set(re.findall(r"'(\w+)'", next(line for line in lines if "'adapter','service'" in line)))
-        needed = {name for module in packed for name in imports(RUNNER / f'{module}.py') if (RUNNER / f'{name}.py').exists()}
-        self.assertEqual(needed - packed - NOT_SHIPPED, set())
+        line = lambda text: next(line for line in lines if text in line and 'Copy-Item' in line)
+        packed = {
+            'runner': set(re.findall(r"'(\w+)'", line("'adapter','service'"))),
+            'control': set(re.findall(r"'(\w+)\.py'", line("'jobs.py'"))),
+            'desktop': set(re.findall(r'(\w+)\.py"', line('desktop.py"'))),
+        }
+        ours = {path.stem for folder in packed for path in (TOOLS / folder).glob('*.py')}
+        every = set().union(*packed.values())
+        self.assertGreater(min(map(len, packed.values())), 3)
+        needed = {name for folder, names in packed.items() for module in names for name in imports(TOOLS / folder / f'{module}.py')}
+        self.assertEqual((needed & ours) - every - NOT_SHIPPED, set())
 
 
 if __name__ == '__main__':
