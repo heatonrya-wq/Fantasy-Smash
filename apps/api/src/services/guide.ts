@@ -81,7 +81,7 @@ export async function describe(db: Db, seasonId: string, run: Run, before: Seen,
   if (weekly.length) add('votes_open', `Weekly votes opened for ${n(weekly.length, 'team')}`, 'Owners vote for the CPU teams their fighters play on, with one share for each of those fighters. A fighter they own in two leagues still counts once. They can throw a fighter into the blind swap, name a rival, and propose trades.', '/votes');
   for (const set of new Set(windows.filter(w => opened.includes(w.id) && w.set_id).map(w => w.set_id))) {
     const two = windows.filter(w => w.set_id === set), home = two.find(w => w.cpu_team_id === w.home_team_id), away = two.find(w => w.cpu_team_id !== w.home_team_id), side = (w: any) => (w ? `${w.team} has ${n(w.shares, 'share')} from ${n(w.voters, 'owner')}` : '');
-    add('votes_open', `Votes opened for ${two[0].away} at ${two[0].home}`, `The home side protects a stage and picks how often items appear. The visitors ban a stage. ${[side(home), side(away)].filter(Boolean).join(', and ')}.`, `/sets/${set}`);
+    add('votes_open', `Votes opened for ${two[0].away} at ${two[0].home}`, `${away ? 'The home side protects a stage and picks how often items appear. The visitors ban a stage.' : 'The home side picks how often items appear.'} ${[side(home), side(away)].filter(Boolean).join(', and ')}.`, `/sets/${set}`);
   }
   if (closed.length) {
     const qs = await many(db, `select q.*, (select json_agg(json_build_object('id', o.id, 'label', o.label) order by o.position) from vote_options o where o.question_id = q.id) options from vote_questions q where q.window_id = any($1) order by q.type`, [closed]);
@@ -111,12 +111,13 @@ export async function describe(db: Db, seasonId: string, run: Run, before: Seen,
       const total = s.home_games_won + s.away_games_won;
       if (total > +games!) {
         const forced = !!run.matches[s.id], over = s.status === 'complete', won = s.home_games_won > s.away_games_won ? s.home : s.away, lost = won === s.home ? s.away : s.home, score = [s.home_games_won, s.away_games_won].sort((a, b) => b - a).join('–');
+        const rule = s.kind === 'regular' && s.home_fighters?.length === 3 ? `All ${n(s.best_of, 'game')} are played, and the most wins takes the match.` : `First to ${n(Math.ceil(s.best_of / 2), 'win')} takes the match.`;
         if (over) {
           const [best] = await many(db, 'select fighter_id, total from fighter_set_points where set_id = $1 order by total desc limit 1', [s.id]);
-          add('match', `${won} beat ${lost} ${score}`, `${best ? `${names.get(best.fighter_id)} scored the most: ${pts(best.total)} points, for every fantasy team that started them. ` : ''}First to ${n(Math.ceil(s.best_of / 2), 'win')} takes the match.`, href, forced);
+          add('match', `${won} beat ${lost} ${score}`, `${best ? `${names.get(best.fighter_id)} scored the most: ${pts(best.total)} points, for every fantasy team that started them. ` : ''}${rule}`, href, forced);
         } else {
           const last = await one(db, `select g.game_number, t.name from match_games g join cpu_teams t on t.id = g.winner_team_id where g.set_id = $1 order by g.game_number desc limit 1`, [s.id]);
-          add('game', `Game ${last.game_number}: ${last.name} won`, `${s.home} ${s.home_games_won}, ${s.away} ${s.away_games_won}. First to ${n(Math.ceil(s.best_of / 2), 'win')} takes the match.`, href, forced);
+          add('game', `Game ${last.game_number}: ${last.name} won`, `${s.home} ${s.home_games_won}, ${s.away} ${s.away_games_won}. ${rule}`, href, forced);
         }
       }
       if (s.status === 'void' && was !== 'void') add('match', `${s.away} at ${s.home} was cancelled`, 'It counts for nobody.', href, true);

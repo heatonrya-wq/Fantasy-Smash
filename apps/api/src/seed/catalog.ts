@@ -42,46 +42,6 @@ export const MELEE_STAGES: Array<[number, string, string, boolean]> = [
   [30, 'kongo-jungle-n64', 'Kongo Jungle N64', false], [31, 'battlefield', 'Battlefield', false], [32, 'final-destination', 'Final Destination', false],
 ];
 
-/**
- * Home stages by theme: the first two are the fighter's own. The others step in when a teammate already brings one of them.
- * Every stage is in someone's first two, so every stage stays in use however fighters are paired.
- */
-export const MELEE_HOME_STAGES: Record<string, string[]> = {
-  'captain-falcon': ['mute-city', 'big-blue', 'final-destination', 'fourside'],
-  'donkey-kong': ['kongo-jungle', 'jungle-japes', 'kongo-jungle-n64', 'green-greens'],
-  'fox': ['corneria', 'venom', 'battlefield', 'final-destination'],
-  'mr-game-and-watch': ['flat-zone', 'kongo-jungle-n64', 'mushroom-kingdom', 'icicle-mountain'],
-  'kirby': ['green-greens', 'fountain-of-dreams', 'dream-land-n64', 'yoshis-story'],
-  'bowser': ['princess-peachs-castle', 'brinstar-depths', 'mushroom-kingdom', 'final-destination'],
-  'link': ['hyrule-temple', 'great-bay', 'battlefield', 'jungle-japes'],
-  'luigi': ['mushroom-kingdom-ii', 'rainbow-cruise', 'mushroom-kingdom', 'princess-peachs-castle'],
-  'mario': ['mushroom-kingdom', 'rainbow-cruise', 'princess-peachs-castle', 'mushroom-kingdom-ii'],
-  'marth': ['battlefield', 'princess-peachs-castle', 'hyrule-temple', 'final-destination'],
-  'mewtwo': ['final-destination', 'pokemon-stadium', 'poke-floats', 'venom'],
-  'ness': ['onett', 'fourside', 'fountain-of-dreams', 'flat-zone'],
-  'peach': ['princess-peachs-castle', 'mushroom-kingdom-ii', 'rainbow-cruise', 'mushroom-kingdom'],
-  'pikachu': ['pokemon-stadium', 'poke-floats', 'dream-land-n64', 'onett'],
-  'ice-climbers': ['icicle-mountain', 'flat-zone', 'mushroom-kingdom', 'kongo-jungle-n64'],
-  'jigglypuff': ['poke-floats', 'dream-land-n64', 'pokemon-stadium', 'fountain-of-dreams'],
-  'samus': ['brinstar', 'brinstar-depths', 'venom', 'big-blue'],
-  'yoshi': ['yoshis-island', 'yoshis-island-n64', 'yoshis-story', 'rainbow-cruise'],
-  'zelda': ['hyrule-temple', 'fountain-of-dreams', 'great-bay', 'princess-peachs-castle'],
-  'sheik': ['hyrule-temple', 'fourside', 'great-bay', 'battlefield'],
-  'falco': ['corneria', 'venom', 'big-blue', 'mute-city'],
-  'young-link': ['great-bay', 'hyrule-temple', 'yoshis-story', 'green-greens'],
-  'dr-mario': ['mushroom-kingdom', 'flat-zone', 'mushroom-kingdom-ii', 'rainbow-cruise'],
-  'roy': ['battlefield', 'brinstar-depths', 'hyrule-temple', 'final-destination'],
-  'pichu': ['yoshis-story', 'pokemon-stadium', 'poke-floats', 'onett'],
-  'ganondorf': ['hyrule-temple', 'final-destination', 'brinstar-depths', 'venom'],
-};
-
-/** Two home stages for each partner, four different ones in all. */
-export function homeStages(first: string, second: string): [string[], string[]] {
-  const a = MELEE_HOME_STAGES[first].slice(0, 2);
-  const b = MELEE_HOME_STAGES[second].filter(stage => !a.includes(stage)).slice(0, 2);
-  return [a, b];
-}
-
 // Item switch items with their in-game item IDs (the bit numbers of the item switch; see tools/runner/match_codes.py).
 export const MELEE_ITEMS: Array<[number, string]> = [
   [12, 'Beam Sword'], [11, 'Home-Run Bat'], [24, 'Fan'], [22, 'Star Rod'], [23, "Lip's Stick"], [16, 'Ray Gun'], [25, 'Fire Flower'],

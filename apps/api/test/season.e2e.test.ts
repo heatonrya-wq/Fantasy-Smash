@@ -39,8 +39,8 @@ test('a full season runs end to end through the API', { timeout: 900_000 }, asyn
     assert.equal(fighters.length, 26);
     assert.ok(fighters.every((f: any) => f.level >= 5 && f.level <= 9));
     const pools = await many(db.pool, `select stage_id from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id where t.season_id = $1`, [season.id]);
-    assert.equal(pools.length, 52);
-    assert.equal(new Set(pools.map(p => p.stage_id)).size, 29, 'every stage is in some pool');
+    assert.equal(pools.length, 26);
+    assert.equal(new Set(pools.map(p => p.stage_id)).size, 26, 'two home stages for each team, none shared');
 
     const itemCounts = await many(db.pool, `select cpu_team_id, count(*)::int as count
       from item_ownerships where season_id = $1 and to_week is null group by cpu_team_id`, [season.id]);

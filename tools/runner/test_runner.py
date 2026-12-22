@@ -476,7 +476,7 @@ class BatchTests(unittest.TestCase):
         self.assertEqual({key: float(value) for key, value in re.findall(r'(\w+): (-?[\d.]+)', rules)}, batch.FANTASY)
         line = {'kos': 3, 'ko_assists': 1, 'stocks_lost': 2, 'sds': 1, 'team_kills': 1, 'stocks_remaining': 2, 'damage_dealt': 250, 'damage_to_partner': 50,
                 'spike_kos': 1, 'item_kos': 1, 'last_standing': True, 'game_win': True, 'shutout': False, 'comeback': True}
-        self.assertAlmostEqual(batch.fantasy_points(line), 12)
+        self.assertAlmostEqual(batch.fantasy_points(line), 14)
 
     @mock.patch.object(batch, 'CASTS', 1)  # faster, and who plays doesn't matter here
     def test_fantasy_effects_find_who_scores(self):

@@ -34,8 +34,9 @@ export interface Weights {
   last_standing: number;
 }
 
+/** Losing a stock costs nothing by itself since December 22, 2026. An admin can still give it points for a season. */
 export const V1_WEIGHTS: Weights = {
-  game_win: 3, ko: 2, ko_assist: 1, stock_lost: -1, sd: -2, team_kill: -3, stock_remaining: 1,
+  game_win: 3, ko: 2, ko_assist: 1, stock_lost: 0, sd: -2, team_kill: -3, stock_remaining: 1,
   damage_per_100: 1, partner_damage_per_100: -1, spike_ko: 1, item_ko: 1, shutout: 2, comeback: 2, last_standing: 1,
 };
 export const V1_SET_WIN_BONUS = 5;

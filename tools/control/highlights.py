@@ -33,6 +33,13 @@ def how(event):
     return {'side': 'Blast KO', 'bottom': 'Pit KO', 'top': 'Sky KO', 'star': 'Star KO'}.get(event['blastZone'], 'KO')
 
 
+def decided(state):
+    """Whether the last knockout ended the game: the fighter it took and their partner have no stocks left. When time runs out, it didn't."""
+    lines = state.get('lines') or []
+    team = next((line.get('teamId') for line in lines if line['playerIndex'] == state['events'][-1].get('victim')), None)
+    return team is not None and all(line.get('stocks_remaining') == 0 for line in lines if line.get('teamId') == team)
+
+
 class Highlights:
     def __init__(self, stream):
         self.stream, self.lock = stream, threading.RLock()
@@ -61,7 +68,7 @@ class Highlights:
             for event in events:
                 if worth(event):
                     self._add(worth(event), self._told(event, players))
-            if state['done'] and state['events'] and worth(state['events'][-1]) and self.clips:
+            if state['done'] and state['events'] and worth(state['events'][-1]) and self.clips and decided(state):
                 self.clips[-1]['worth'] += 4  # it won the game
                 self.clips[-1]['won'] = True
             if state['done']:

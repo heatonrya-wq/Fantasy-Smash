@@ -61,7 +61,7 @@ test('an Ultimate season: 32 trios, 384 matches after Brawl each night, the Smas
     assert.ok(sets.filter(s => s.et === '01:30').length <= 4 * 12, 'no more than four 1:30 am matches a week');
 
     const pools = await many(db.pool, `select distinct stage_id from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id where t.season_id = $1`, [season.id]);
-    assert.equal(pools.length, 115, 'every Ultimate stage is somebody’s home stage');
+    assert.equal(pools.length, 96, 'three home stages for each team, none shared');
     const owned = await many(db.pool, `select i.slug from item_ownerships o join items i on i.id = o.item_id where o.season_id = $1`, [season.id]);
     assert.equal(owned.length, 64);
     assert.ok(!owned.some(r => r.slug === 'smash-ball'), 'no team owns the Smash Ball');

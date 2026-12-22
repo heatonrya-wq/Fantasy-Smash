@@ -34,7 +34,7 @@ const STATS: Record<keyof Weights, [string, string]> = {
   ko: ['Knockout', 'For whoever landed the last hit on an opponent'],
   ko_assist: ['Assist', 'You damaged that stock, but your partner got the knockout'],
   stock_lost: ['Stock lost', 'However it happened'],
-  sd: ['Self-destruct', 'No one else caused it. Comes on top of the lost stock'],
+  sd: ['Self-destruct', 'No one else caused it. You lose the stock as well'],
   team_kill: ['Knocking out your partner', 'For the fighter who did it. The partner still loses the stock'],
   stock_remaining: ['Each stock you have left', 'Counted at the end of the game'],
   damage_per_100: ['Each 100% damage to opponents', 'Part of 100% counts for part of the points'],
@@ -149,10 +149,10 @@ export const GUIDE: GuideSection[] = [
       const set = setPoints([GAME_1, GAME_2], true);
       return <>
         <div className="guide-formula">Match points = average points per game + {V1_SET_WIN_BONUS} if your team won the match</div>
-        <Table head={['In each game', 'Points', 'Details']} rows={(Object.keys(V1_WEIGHTS) as Array<keyof Weights>).map(k => [STATS[k][0], <b key={k}>{signed(V1_WEIGHTS[k])}</b>, STATS[k][1]])} />
+        <Table head={['In each game', 'Points', 'Details']} rows={(Object.keys(V1_WEIGHTS) as Array<keyof Weights>).filter(k => V1_WEIGHTS[k]).map(k => [STATS[k][0], <b key={k}>{signed(V1_WEIGHTS[k])}</b>, STATS[k][1]])} />
         <Note title={`A worked example: ${set.total} points`}>
-          <p><b>Game 1, won:</b> 3 knockouts, one with an item, 1 assist, 2 stocks lost and 2 left, 240% damage to opponents and 20% to a partner. That is {gamePoints(GAME_1).total} points.</p>
-          <p><b>Game 2, won:</b> 1 knockout, 2 assists, 3 stocks lost, one by self-destruct, 1 stock left and 180% damage. That is {gamePoints(GAME_2).total} points.</p>
+          <p><b>Game 1, won:</b> 3 knockouts, one with an item, 1 assist, 2 stocks left, 240% damage to opponents and 20% to a partner. That is {gamePoints(GAME_1).total} points.</p>
+          <p><b>Game 2, won:</b> 1 knockout, 2 assists, 1 self-destruct, 1 stock left and 180% damage. That is {gamePoints(GAME_2).total} points.</p>
           <p>The average is {set.avg_game_points}. Winning the match adds {V1_SET_WIN_BONUS}.</p>
         </Note>
         <h3>Why an average?</h3><p>Some matches take two games and some take three. The average means a longer match isn’t worth more by itself.</p>
@@ -162,7 +162,7 @@ export const GUIDE: GuideSection[] = [
           <li>A fighter who recovers from a hit and later falls has self-destructed. So has one killed by the stage with no opponent to blame.</li>
           <li>Both partners can earn from one knockout: one gets the knockout, the other the assist.</li>
         </ul>
-        <p>Scores can go below zero. Every number comes from the game’s own recording, and you can see them on each match page. If a result was wrong, an admin can correct it and the points are worked out again.</p>
+        <p>Losing a stock costs nothing by itself, but you miss the point for having it left. Scores can go below zero. Every number comes from the game’s own recording, and you can see them on each match page. If a result was wrong, an admin can correct it and the points are worked out again.</p>
       </>;
     },
   },
@@ -225,7 +225,8 @@ export const GUIDE: GuideSection[] = [
     body: r => <>
       <h3>Home stages</h3>
       <ul>
-        <li>Each team has four home stages: two that suit each starting partner. Every Melee stage is used, including the ones with hazards.</li>
+        <li>Every team in a season has the same number of home stages, picked to suit its fighters, and no two teams share one. Teams have two in Melee and Smash 4 for 3DS, and three in Smash Remix, Brawl, Smash 4 for Wii U and Ultimate.</li>
+        <li>Stages with hazards are included. The few left over once every team has its share aren’t used.</li>
         <li>In the regular season every game is on one of the home team’s stages. Each game’s stage is drawn at random, so one can come up twice.</li>
         <li>Before the match, the visitors vote to ban a home stage and the home team votes to protect one. A protected stage can’t be banned.</li>
         <li>The stage stays secret until the game loads.</li>
