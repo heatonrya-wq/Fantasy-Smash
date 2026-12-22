@@ -117,7 +117,7 @@ export function GuidePanel({ seasonId, initial, viewing }: { seasonId: string; i
           <button type="button" disabled={busy || playing} onClick={() => go('end')}>The season’s end</button>
         </div>
         <details><summary>Stop by itself when…</summary>{(Object.keys(STOPS) as Stop[]).map(k => <label key={k} className="check"><input type="checkbox" checked={stops[k]} onChange={e => setStops({ ...stops, [k]: e.target.checked })} /> {STOPS[k]}</label>)}</details>
-        <p className="small muted">Matches get made-up results here. To play them in Melee, use the command center. <a href={`/admin/schedule?season=${seasonId}`}>Move or cancel a match</a>, or <button type="button" className="link" disabled={busy} onClick={() => run(async () => { const r = await act.pauseSeason(seasonId, !view.paused); return r.error ? r : act.guideLook(seasonId); })}>{view.paused ? 'continue the season' : 'pause the season'}</button>.</p>
+        <p className="small muted">Matches get made-up results here. To play them in the real game, use the command center. <a href={`/admin/schedule?season=${seasonId}`}>Move or cancel a match</a>, or <button type="button" className="link" disabled={busy} onClick={() => run(async () => { const r = await act.pauseSeason(seasonId, !view.paused); return r.error ? r : act.guideLook(seasonId); })}>{view.paused ? 'continue the season' : 'pause the season'}</button>.</p>
       </section>}
 
       <section aria-labelledby="guide-leagues"><div className="sec"><h2 id="guide-leagues">Leagues</h2></div><div className="guide-grid">{view.leagues.map(l => <LeagueCard key={l.id} l={l} />)}</div></section>

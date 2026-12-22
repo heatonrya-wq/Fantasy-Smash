@@ -18,6 +18,11 @@ export function videos() {
       const v = await current(db, now);
       return v && { delay: v.delay, since: v.at };
     },
+    /** The video itself, for admins only. */
+    async saved(db: Db, now: Date) {
+      const v = await current(db, now);
+      return v && { id: v.id, delay: v.delay };
+    },
     /** Seconds the video is behind. Only right after `about` was asked once. */
     delay: (now: Date) => known(now)?.delay ?? 0,
 

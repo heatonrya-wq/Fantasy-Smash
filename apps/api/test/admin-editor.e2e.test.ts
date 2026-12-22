@@ -309,7 +309,7 @@ test('teams can have different numbers of items and home stages', { timeout: 120
     assert.deepEqual([(await teamNow(away.id)).items, (await teamNow(away.id)).stages], [[], sorted(many7)]);
     await L.tickAt(first.scheduled_at.getTime() - 10 * MINUTE); // opens the stage votes
     const questions = await many(db.pool, `select q.type, count(*)::int n from vote_questions q join vote_windows w on w.id = q.window_id join vote_options o on o.question_id = q.id where w.set_id = $1 group by 1 order by 1`, [first.id]);
-    assert.deepEqual(questions.filter((q: any) => q.type !== 'item_frequency').map((q: any) => q.n), [1, 1]);
+    assert.deepEqual(questions.map((q: any) => q.type), ['item_frequency'], 'with one home stage there is nothing to protect or ban');
     await L.restart();
     await L.lockAt(first.id);
     const job = await L.play();

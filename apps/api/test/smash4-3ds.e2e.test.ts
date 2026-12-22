@@ -9,7 +9,7 @@ import { lockSettings } from '../src/services/matches.js';
 import { jobSettings } from '../src/services/runner.js';
 import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
 
-test('a Smash 4 for 3DS season has trio teams, every stage, and the Smash Ball in every match', { timeout: 120_000 }, async () => {
+test('a Smash 4 for 3DS season has trio teams, two home stages each, and the Smash Ball in every match', { timeout: 120_000 }, async () => {
   const db = await freshDb();
   try {
     const season = await tx(db.pool, c => createSeason(c, { gameId: 'smash4-3ds', number: 1, name: 'Smash 4 for 3DS Season 1', startsOn: '2027-01-06', config: { alwaysItems: ['smash-ball'] } }));
@@ -17,7 +17,7 @@ test('a Smash 4 for 3DS season has trio teams, every stage, and the Smash Ball i
     assert.deepEqual(setup, { fighters: 39, teams: 13, sets: 156 });
 
     const pools = await many(db.pool, `select distinct stage_id from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id where t.season_id = $1`, [season.id]);
-    assert.equal(pools.length, 28, 'every Smash 4 for 3DS stage is somebody’s home stage');
+    assert.equal(pools.length, 26, 'two home stages for each team, none shared');
 
     const owned = await many(db.pool, `select i.slug from item_ownerships o join items i on i.id = o.item_id where o.season_id = $1`, [season.id]);
     assert.equal(owned.length, 26);

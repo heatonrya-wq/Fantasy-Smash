@@ -38,15 +38,16 @@ SETTINGS = {
 }
 
 
-def configure(watched, fullscreen, layout=1, scale=3):
+def configure(watched, fullscreen, layout=1, scale=3, fast=False):
     """Writes the settings the runner needs into the copy's portable config. layout 1 shows the top screen alone; scale is
-    the internal resolution (3 draws the top screen at 1200x720)."""
+    the internal resolution (3 draws the top screen at 1200x720). fast runs the game as fast as the PC can."""
     path = APP / 'user' / 'config' / 'qt-config.ini'
     path.parent.mkdir(parents=True, exist_ok=True)
     wanted = {section: dict(keys) for section, keys in SETTINGS.items()}
     wanted.setdefault('UI', {})['fullscreen'] = 'true' if watched and fullscreen else 'false'
     wanted['Layout'] = {'layout_option': str(layout), 'swap_screen': 'false'}
-    wanted['Renderer'] = {'resolution_factor': str(scale), 'frame_limit': '100', 'use_vsync': 'true'}
+    wanted['Renderer'] = {'resolution_factor': str(scale), 'frame_limit': '0' if fast else '100',
+                          'use_vsync': 'false' if fast else 'true'}
     wanted['Audio'] = {'volume': '1' if watched else '0'}
     # The console's NAND and SD card, with the game's save and extra data, live in a short folder of their own: the extra
     # data's paths are long enough to pass Windows' 260-character limit inside the app folder, and the game then refuses

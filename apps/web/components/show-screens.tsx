@@ -86,11 +86,19 @@ function Votes({ live, now }: { live: On; now: number | null }) {
       </section>
     );
   }
-  const won = votes.results.filter(r => r.won.length), list = (w: string[]) => w.length < 2 ? w[0] : `${w.slice(0, -1).join(', ')} and ${w.at(-1)}`;
+  const won = votes.results.filter(r => r.won.length), kept = won.filter(r => r.question === 'stage_protect').flatMap(r => r.won), list = (w: string[]) => w.length < 2 ? w[0] : `${w.slice(0, -1).join(', ')} and ${w.at(-1)}`;
+  // A protected stage can't be banned, so a ban on one didn't happen.
+  const decided = ({ question, won }: { question: string; won: string[] }) => {
+    if (question === 'stage_protect') return `protected ${list(won)}`;
+    if (question === 'smash_ball') return `voted Smash Balls ${won[0]!.toLowerCase()}`;
+    if (question !== 'stage_ban') return `set items to ${won[0]!.toLowerCase()}`;
+    const out = won.filter(w => !kept.includes(w)), safe = won.filter(w => kept.includes(w));
+    return [out.length && `banned ${list(out)}`, safe.length && `voted to ban ${list(safe)}, but ${safe.length > 1 ? 'they’re' : 'it’s'} protected`].filter(Boolean).join('. They also ');
+  };
   return (
     <section className="show-votes">
       <h2>The votes are in</h2>
-      {won.length ? won.map(r => <p key={r.side + r.question}><b className={colour(r.side)}>{live[r.side].name}</b> {r.question === 'stage_ban' ? `banned ${list(r.won)}` : r.question === 'stage_protect' ? `protected ${list(r.won)}` : `chose ${list(r.won)!.toLowerCase()} items`}</p>) : <p>Nobody voted on this one, so nothing changes.</p>}
+      {won.length ? won.map(r => <p key={r.side + r.question}><b className={colour(r.side)}>{live[r.side].name}</b> {decided(r)}</p>) : <p>Nobody voted on this one, so nothing changes.</p>}
     </section>
   );
 }

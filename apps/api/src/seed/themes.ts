@@ -141,3 +141,57 @@ export const THEMES: Record<string, Theme[][]> = {
     ['Treasure Hunters', 'GOLD', '#c99a00', 'wario mii-brawler shantae-mii-brawler'],
   ])],
 };
+
+/**
+ * Home stages that suit each team (Ryan, December 22, 2026): one place for each fighter, in the order above, and "-" where a fighter brings none.
+ * Every team in a game has the same number and no two teams share one, so a few stages go unused. They fit each game's first list of teams.
+ */
+export const HOME_STAGES: Record<string, Record<string, string>> = {
+  melee: {
+    BROS: 'mushroom-kingdom mushroom-kingdom-ii', CLN: 'princess-peachs-castle rainbow-cruise', BOSS: 'brinstar-depths venom', JGL: 'kongo-jungle yoshis-island',
+    TIME: 'hyrule-temple great-bay', SECR: 'fountain-of-dreams fourside', BNTY: 'brinstar mute-city', ACE: 'corneria big-blue', ZAP: 'pokemon-stadium yoshis-story',
+    LULL: 'poke-floats dream-land-n64', RYL: 'final-destination battlefield', RTRO: 'flat-zone icicle-mountain', DRM: 'green-greens onett',
+  },
+  ssb64: { BROS: 'mushroom-kingdom -', JGL: 'kongo-jungle -', EXP: 'hyrule-castle -', SPD: 'sector-z -', PUFF: 'dream-land -', ZAP: 'saffron-city -' },
+  'smash-remix': {
+    MUSH: 'mushroom-kingdom-dl big-boo-s-haunt peach-s-castle-dl', MED: 'dr-mario delfino-plaza warioware-inc', ARW: 'sector-z-dl final-destination-dl battlefield',
+    ACE: 'fray-s-stage fray-s-stage-night mute-city-dl', TRI: 'hyrule-castle-dl deku-tree-dl ganon-s-tower', NIN: 'tal-tal-heights mementos gerudo-valley',
+    MTL: 'planet-zebes-dl crateria-dl planet-clancer', PKMN: 'saffron-city-dl pokemon-stadium gym-leader-castle', STAR: 'fountain-of-dreams smashville new-pork-city',
+    DRGN: 'castle-siege melrode first-destination', JGL: 'congo-jungle-dl yoshi-s-story yoshi-s-island-dl', KING: 'bowser-s-keep winter-dream-land datadyne-central',
+    MASC: 'green-hill-zone glacial-river spiral-mountain',
+  },
+  brawl: {
+    MUSH: 'mushroomy-kingdom luigis-mansion delfino-plaza', HYR: 'bridge-of-eldin pirate-ship temple', DRM: 'green-greens halberd rainbow-cruise', JGL: '75m rumble-falls yoshis-island',
+    BNTY: 'norfair frigate-orpheon port-town-aero-dive', DOG: 'corneria lylat-cruise big-blue', KAN: 'pokemon-stadium jungle-japes hanenbow', PKMN: 'pokemon-stadium-2 spear-pillar pictochat',
+    BOSS: 'mario-circuit final-destination warioware-inc', BLD: 'castle-siege battlefield skyworld', SML: 'onett new-pork-city distant-planet', RTRO: 'flat-zone-2 mario-bros summit',
+    STL: 'shadow-moses-island smashville green-hill-zone',
+  },
+  'project-m': {
+    MUSH: 'delfinos-secret luigis-mansion peachs-castle', HYR: 'pirate-ship temple hyrule-castle', DRM: 'dreamland halberd fountain-of-dreams', JGL: 'kongo-jungle jungle-japes yoshis-island',
+    BNTY: 'norfair port-town-aero-dive shadow-moses-island', DOG: 'corneria lylat-cruise big-blue', KAN: 'pokemon-stadium-2 rumble-falls hanenbow', PKMN: 'saffron-city yoshis-story spear-pillar',
+    BOSS: 'bowsers-castle final-destination wario-land', RYL: 'castle-siege battlefield metal-cavern', SML: 'onett fourside distant-planet', RTRO: 'flat-zone-2 pictochat infinite-glacier',
+    SKY: 'skyworld green-hill-zone smashville',
+  },
+  smash4: {
+    MUSH: 'mushroom-kingdom-u luigis-mansion delfino-plaza', HYR: 'bridge-of-eldin skyloft temple', DRM: 'the-great-cave-offensive halberd woolly-world',
+    JGL: 'jungle-hijinxs 75-m yoshis-island', BNTY: 'pyrosphere norfair port-town-aero-dive', KAN: 'kalos-pokemon-league pilotwings wuhu-island', SHDW: 'wily-castle gamer windy-hill-zone',
+    FIT: 'boxing-ring wii-fit-studio big-battlefield', BLD: 'coliseum castle-siege battlefield', BOSS: 'mario-circuit mario-circuit-brawl final-destination',
+    CEL: 'skyworld palutenas-temple mario-galaxy', SPC: 'lylat-cruise garden-of-hope onett', ODD: 'town-and-city gaur-plain wrecking-crew',
+  },
+  'smash4-3ds': {
+    MUSH: '3d-land - paper-mario', HYR: 'gerudo-valley spirit-train -', DRM: 'pictochat-2 - living-room', JGL: 'jungle-japes - yoshis-island', BNTY: 'brinstar - rainbow-road',
+    KAN: 'prism-tower - unova-pokemon-league', SHDW: 'wily-castle - green-hill-zone', FIT: 'boxing-ring - battlefield', BLD: 'find-mii - arena-ferox',
+    BOSS: 'mushroomy-kingdom - final-destination', CEL: 'reset-bomb-forest - golden-plains', SPC: 'corneria distant-planet -', ODD: 'tortimer-island gaur-plain -',
+  },
+  ultimate: {
+    MUSH: 'mushroom-kingdom-u luigis-mansion princess-peachs-castle', GLXY: '3d-land yoshis-island mario-galaxy', KOOP: 'peachs-castle delfino-plaza mushroom-kingdom',
+    DOC: 'mushroomy-kingdom wii-fit-studio boxing-ring', TIME: 'great-plateau-tower great-bay pirate-ship', TRI: 'hyrule-castle temple gerudo-valley', KONG: 'kongo-jungle jungle-japes kongo-falls',
+    SUIT: 'brinstar norfair frigate-orpheon', BOSS: 'spear-pillar brinstar-depths northern-cave', DRM: 'dream-land halberd fountain-of-dreams', DOG: 'corneria venom lylat-cruise',
+    TINY: 'saffron-city pokemon-stadium-2 dream-land-gb', KAN: 'pokemon-stadium wuhu-island hanenbow', EVO: 'kalos-pokemon-league prism-tower unova-pokemon-league',
+    FALC: 'castle-siege arena-ferox coliseum', SWRD: 'battlefield small-battlefield garreg-mach-monastery', DRGN: 'find-mii big-battlefield bridge-of-eldin', SKY: 'skyworld reset-bomb-forest palutenas-temple',
+    MEGA: 'onett new-pork-city magicant', NBR: 'town-and-city smashville duck-hunt', XENO: 'gaur-plain cloud-sea-of-alrest skyloft', WAR: 'suzaku-castle new-donk-city-hall king-of-fighters-stadium',
+    PNCH: 'mishima-dojo spring-stadium port-town-aero-dive', RPG: 'midgar hollow-bastion yggdrasils-altar', STYL: 'mementos umbra-clock-tower final-destination', GHL: 'draculas-castle spirit-train tomodachi-life',
+    MASC: 'green-hill-zone pac-land spiral-mountain', GUN: 'wily-castle pilotwings balloon-fight', LOAD: 'shadow-moses-island moray-towers the-great-cave-offensive', RTRO: 'flat-zone-x mario-bros summit',
+    DEMO: 'minecraft-world wrecking-crew garden-of-hope', GOLD: 'warioware-inc golden-plains tortimer-island',
+  },
+};

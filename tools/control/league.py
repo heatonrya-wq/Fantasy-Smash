@@ -32,6 +32,10 @@ TURN_SECONDS = 60
 RESULT_SECONDS = 45  # how long a practice result stays up. On a match night the site decides
 GAME_BREAK_SECONDS = 35  # between games. Choosing characters takes about 25 more, so people get a minute
 NOTICE_SECONDS = 2
+# How long before its time a game is launched. These take long to get through their menus, and can wait at the stage select
+# until the match is on. Meanwhile the site keeps up its countdown or break screen.
+LEAD_SECONDS = {'smash4': 130, 'smash4-3ds': 45, 'ultimate': 75}
+BREAK_SECONDS = 60  # the site's break between games (SHOW.break in apps/api/src/services/show.ts)
 ON_AIR_SECONDS = 20  # YouTube has the video this long, past the site's delay, before the first game, so people watching see it from "Ready"
 ON_AIR_LIMIT = 150  # but a stream that never gets going doesn't hold up a match for longer than this
 CHECK_SECONDS = 15  # YouTube turns "Allow embedding" off again when a stream goes live, so it is checked all along
@@ -48,7 +52,7 @@ def stay_awake(screen_too):
 
 
 def game_files():
-    """The games this PC can play in league matches, with the game file the app was given for each: Melee, Smash 64 and Smash Remix."""
+    """The games this PC can play in league matches, with the game file the app was given for each."""
     saved = jobs.read_json(jobs.FOLDER / 'disc.json') or {}
     found = {}
     for game in game_list.playable():
@@ -60,9 +64,13 @@ def game_files():
     return found
 
 
-def emulator(screen, scoreboard, broadcast=None, game='melee', image=None):
+def emulator(screen, scoreboard, broadcast=None, game='melee', image=None, ready=lambda: None):
     """On a screen the game has a window and sound. Hidden, it can't draw at all: it freezes on a desktop nobody can see."""
-    frame = Frame(screen, scoreboard, *((broadcast.show_game, broadcast.stream.attach) if broadcast else ()), wide=game_list.get(game).wide) if screen else None
+    def near():
+        ready()
+        if broadcast:
+            broadcast.stream.attach()
+    frame = Frame(screen, scoreboard, broadcast.show_game if broadcast else lambda shown: None, near, wide=game_list.get(game).wide) if screen else None
     if image is None:
         image = game_files().get(game)
     if image is None:
@@ -205,7 +213,7 @@ class ShowRecording(Broadcast):
 
 
 class LeagueRunner(service.Runner):
-    def __init__(self, api, adapter, folder, save, broadcast=None, show_on=lambda: False, games=None, make_adapter=None):
+    def __init__(self, api, adapter, folder, save, broadcast=None, show_on=lambda: None, games=None, make_adapter=None):
         super().__init__(api, adapter, folder, games)
         self.make_adapter = make_adapter  # game id -> a new adapter, for a match in another game
         self.save, self.practice = save, None
@@ -215,6 +223,36 @@ class LeagueRunner(service.Runner):
         self.finished = 0  # when the last match ended
         self.recorded = 0  # when the last game ended
         self.stop = threading.Event()
+        self.announce, self.start_at = None, 0  # the news that a game has started, until it is told, and when that may be
+
+    def lead(self, job):
+        return LEAD_SECONDS.get(job.get('game'), 0) if getattr(self.adapter, 'frame', None) else 0  # hidden games can't be held
+
+    def starting(self, announce):
+        self.announce = announce
+        if self.rehearsal and self.start_at > time.time():
+            threading.Thread(target=self._keep_time, args=(announce,), daemon=True).start()
+
+    def _keep_time(self, announce):
+        """A test season's clock moves only when the PC says so, also while a game is being launched."""
+        told = time.monotonic()
+        while self.announce is announce and time.time() < self.start_at:
+            time.sleep(1)
+            now = time.monotonic()
+            try:
+                self.api.wait(now - told)
+                told = now
+            except (service.ApiError, *service.CONNECTION_ERRORS) as error:
+                print(f'The test clock stands still: {error}')
+                return
+
+    def ready(self):
+        """The game waits in its menus until its time, and only then does the site leave the countdown or break screen."""
+        if self.announce:  # not when a start is tried again
+            while self.start_at > time.time():
+                time.sleep(min(0.2, max(0.01, self.start_at - time.time())))
+            announce, self.announce = self.announce, None  # only now: until then the test clock goes on
+            announce()
 
     def stopping(self):
         return jobs.STOP_AFTER.exists()
@@ -262,10 +300,12 @@ class LeagueRunner(service.Runner):
         if not self.broadcast:
             return
         try:
-            on = self.show_on()
+            on = self.show_on()  # its game
         except (OSError, ValueError):
             return  # ask again next time
         if on and self.broadcast.kept:
+            if on in self.games:
+                self.use_game(on)  # changing games restarts the stream, so that comes before the show opens, not at its first match
             self.broadcast.start()
         elif self.broadcast.stream.state != 'off' and time.time() >= self.finished + RESULT_SECONDS:
             self.broadcast.stop()
@@ -276,12 +316,15 @@ class LeagueRunner(service.Runner):
         match = {'game': number, 'bestOf': job['set']['bestOf'], 'score': job['set']['score'], 'practice': job['kind'] == 'exhibition', **names}
         if self.broadcast:
             self.broadcast.start()
-        # A rehearsal reaches the cue before the PC claims the game.
-        if not self.rehearsal and number == 1:
+        lead, self.start_at = self.lead(job), 0
+        if self.rehearsal:  # the PC claims the game this long before its cue
+            self.start_at = time.time() + job.get('startsIn', 0)
+        elif number == 1:
             at = job['set'].get('startsAt') or job['set']['scheduledAt']
-            start = max(datetime.datetime.fromisoformat(at.replace('Z', '+00:00')).timestamp(), self.finished + RESULT_SECONDS)
+            self.start_at = max(datetime.datetime.fromisoformat(at.replace('Z', '+00:00')).timestamp(), self.finished + RESULT_SECONDS)
+            start = self.start_at - lead
             if start > time.time():
-                self.save(state='soon', match=match, startsAt=start)
+                self.save(state='soon', match=match, startsAt=self.start_at)
             while start > time.time():
                 if self.stopping():
                     # Give it back, so it can be played later.
@@ -289,7 +332,9 @@ class LeagueRunner(service.Runner):
                     self.stop.set()
                     return False
                 time.sleep(min(NOTICE_SECONDS, max(0.05, start - time.time())))
-        elif not self.rehearsal:
+        elif lead:
+            self.start_at = self.recorded + BREAK_SECONDS
+        else:
             time.sleep(max(0, self.recorded + GAME_BREAK_SECONDS - time.time()))
         if self.broadcast and not self.broadcast.on_air_long_enough():
             self.save(state='soon', match=match, startsAt=time.time(), waitingFor='YouTube')
@@ -359,6 +404,7 @@ def main():
             raise GameFailed('Another run is still using the emulator')
         if status.get('testSeason'):
             rehearsal = Rehearsal(link, status['testSeason'])
+            rehearsal.lead = LEAD_SECONDS.get(rehearsal.game, 0) if status['screen'] != HIDDEN else 0
             link = {**link, 'web': {'site': link['web'], 'ticket': rehearsal.ticket}}
         screen = None
         if status['screen'] == OFF_SCREEN['id']:
@@ -377,12 +423,14 @@ def main():
         files = game_files()
         if not files:
             raise GameFailed('Choose a game file in the app first')
-        made = []
+        made, runner = [], None
 
         def make_adapter(game):
-            made.append(emulator(screen, scoreboard, broadcast, game, files.get(game)))
+            made.append(emulator(screen, scoreboard, broadcast, game, files.get(game), lambda: runner and runner.ready()))
             return made[-1]
         first = 'melee' if 'melee' in files else next(iter(files))
+        if rehearsal and rehearsal.game in files:
+            first = rehearsal.game
         if broadcast:
             broadcast.stream.game = first
         adapter = make_adapter(first)

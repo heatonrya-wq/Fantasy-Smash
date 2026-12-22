@@ -204,11 +204,19 @@ class Runner:
     def play(self, settings, folder, path, number):
         """Play one game and return its recording, safely on disk."""
         self.adapter.setup_match(settings, folder)
+        self.ready()  # for a game that didn't say so itself
         LiveFeed(self.api, self.adapter, path, number, folder, self.watching)
         recording = self.adapter.wait_for_end()
         with recording.open('rb+') as file:
             os.fsync(file.fileno())
         return recording
+
+    def starting(self, announce):
+        """A game is about to be launched. announce tells the site it has started."""
+        announce()
+
+    def ready(self):
+        """The game is about to leave its menus, or already did."""
 
     def play_next(self):
         """Play one game of the current job. Returns False when there is nothing to play."""
@@ -236,7 +244,7 @@ class Runner:
             if saved:
                 entry['recovered'] = True
             else:
-                self.post(f'{path}/events', body={'type': 'game_started', 'data': {'game': number, 'stageId': stage_id}})
+                self.starting(lambda: self.post(f'{path}/events', body={'type': 'game_started', 'data': {'game': number, 'stageId': stage_id}}))
                 recording = self.play(settings, folder, path, number)
             entry.update(seconds=round(time.monotonic() - started), replay=str(recording.relative_to(self.folder)))
             entry['mismatches'] = self.adapter.verify(recording, settings)

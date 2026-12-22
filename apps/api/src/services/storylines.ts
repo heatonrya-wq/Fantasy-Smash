@@ -17,8 +17,8 @@ const MIN_VOTES = 3, MIN_RUN = 3, MIN_HOME = 3, MIN_STAGE_GAMES = 3, MIN_GRUDGE 
 const poss = (name: string) => `${name}${name.endsWith('s') ? '’' : '’s'}`;
 const has = (name: string) => name === 'Ice Climbers' ? 'have' : 'has';
 const is = (name: string) => name === 'Ice Climbers' ? 'are' : 'is';
-const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 const record = (w: number, l: number) => `${w}–${l}`;
+const listed = (names: string[]) => names.length < 2 ? names[0] ?? '' : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 const avg = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 
@@ -71,7 +71,8 @@ async function changes(db: Db, f: Facts, teamId: string, rival: string): Promise
       const t = await maybe(db, `select * from cpu_trades where season_id = $1 and status = 'completed' and effective_week = $2 and $3 in (fighter_a_id, fighter_b_id)`, [f.season.id, m.from_week, m.fighter_id]);
       if (!t) continue; // moved by an admin
       const sideA = t.team_a_id === teamId, gave = f.fighter(sideA ? t.fighter_a_id : t.fighter_b_id), other = sideA ? t.team_b_id : t.team_a_id;
-      if (other === rival) add({ key: `trade:${t.id}`, kind: 'Trade', score: 110, text: `These two made a trade after week ${m.from_week - 1}: ${got} to ${name}, ${gave} to ${f.team(other)}. Now they find out who got the better deal.` });
+      // Once they have met since the trade, there is nothing left to find out.
+      if (other === rival && !f.of(teamId).some(p => p.week >= m.from_week && (p.home === rival || p.away === rival))) add({ key: `trade:${t.id}`, kind: 'Trade', score: 110, text: `These two made a trade after week ${m.from_week - 1}: ${got} to ${name}, ${gave} to ${f.team(other)}. Now they find out who got the better deal.` });
       else add({ key: `trade:${t.id}`, kind: 'Trade', score: s.score, text: `${name} sent ${gave} to ${f.team(other)} for ${got} after week ${m.from_week - 1}.${await voteShare(db, sideA ? t.approval_a_question_id : t.approval_b_question_id)}${s.text}` });
     } else if (m.joined_via === 'blind_swap') {
       const e = await maybe(db, `select e.fighter_id, r.id from blind_swap_entries e join blind_swap_rounds r on r.id = e.round_id where r.season_id = $1 and r.week_number = $2 and e.cpu_team_id = $3 and e.received_fighter_id = $4`, [f.season.id, m.from_week - 1, teamId, m.fighter_id]);
@@ -185,7 +186,7 @@ async function stakes(db: Db, f: Facts, set: any): Promise<Candidate[]> {
       out.push({ key: `top:${h[where]}`, kind: 'Standings', score: 86, text: `First against second in ${h[where]}: ${f.team(top.id)} (${record(top.wins, top.losses)}) and ${f.team(next.id)} (${record(next.wins, next.losses)}).` });
       break;
     }
-    for (const r of [h, a]) if (r.conferenceRank === 1) out.push({ key: `lead:${r.id}`, kind: 'Standings', team: r.id, score: 56, text: `${f.team(r.id)} lead ${r.conference} at ${record(r.wins, r.losses)}.` });
+    for (const r of [h, a]) if (r.conferenceRank === 1) out.push({ key: `lead:${r.id}`, kind: 'Standings', team: r.id, score: 56, text: `${f.team(r.id)} are top of ${r.conference} at ${record(r.wins, r.losses)}.` });
   }
   return out;
 }
@@ -194,10 +195,10 @@ async function chemistryLines(db: Db, f: Facts, teamId: string): Promise<Candida
   const p = f.season.config.chemistry, c = (await teamChemistry(db, teamId, f.week, f.season.config))[0], pair = f.now(teamId);
   if (!c) return [];
   const formed = Math.max(...pair.map(m => m.from_week)), fresh = pair.some(m => m.from_week === formed && m.joined_via !== 'initial');
-  const built = c.setsTogether - (fresh ? p.penaltySets : 0), names = pair.map(m => f.fighter(m.fighter_id)).join(' and ');
+  const built = c.setsTogether - (fresh ? p.penaltySets : 0), names = listed(pair.map(m => f.fighter(m.fighter_id)));
   const line = (score: number, text: string): Candidate[] => [{ key: `chemistry:${teamId}:${c.state}`, kind: 'Chemistry', team: teamId, score, text }];
   if (c.state === 'penalty') return line(50, `${names} are still getting used to each other, so ${f.team(teamId)} play below their level.`);
-  if (built === p.fullAtSets) return line(76, `${names} reach full chemistry tonight, their ${nth(c.setsTogether + 1)} match together.`);
+  if (built === p.fullAtSets) return line(76, `${names} reach full chemistry tonight.`);
   if (built === p.halfAtSets) return line(64, `${names} reach half chemistry tonight.`);
   if (built === p.fullAtSets - 1) return line(54, `After tonight, ${names} have full chemistry.`);
   return [];
@@ -216,8 +217,8 @@ async function fighterLines(db: Db, f: Facts, set: any): Promise<Candidate[]> {
       const n = kos(a, b, false), back = kos(b, a, false), [x, y] = [f.fighter(a), f.fighter(b)];
       if (n >= MIN_GRUDGE && n >= back * 2) add(a, { key: `grudge:${a}:${b}`, kind: 'Grudge', score: 68 + Math.min(6, n - MIN_GRUDGE), text: `${x} ${has(x)} knocked out ${y} ${times(n)} this season. ${back ? `${y} ${has(y)} managed it ${times(back)}.` : `${y} ${is(y)} still waiting to return the favor.`}` });
     }
-    const [a, b] = mine;
-    if (a && b) for (const [x, y] of [[a, b], [b, a]] as const) {
+    for (const x of mine) for (const y of mine) {
+      if (x === y) continue;
       const n = kos(x, y, true);
       if (n >= 2) add(x, { key: `friendly:${x}:${y}`, kind: 'Friendly fire', score: 66, text: `${f.fighter(x)} ${has(f.fighter(x))} knocked out partner ${f.fighter(y)} ${times(n)} this season. We’re told it was an accident.` });
     }
@@ -251,8 +252,8 @@ export async function pregameLines(db: Db, set: any): Promise<Candidate[]> {
   // There is little history early on, so these keep the first weeks from being empty.
   if (!f.of(home).length && !f.of(away).length) out.push({ key: 'opener', kind: 'First match', score: 45, text: 'It’s the first match of the season for both teams.' });
   for (const id of [home, away]) {
-    const [a, b] = f.now(id).map(m => f.fighters.get(m.fighter_id)!).sort((x, y) => y.level - x.level);
-    if (a && b && a.level - b.level >= 3) out.push({ key: `gap:${id}`, kind: 'The pair', team: id, score: 30, text: `${f.team(id)} pair level ${a.level} ${a.name} with level ${b.level} ${b.name}.` });
+    const own = f.now(id).map(m => f.fighters.get(m.fighter_id)!).sort((x, y) => y.level - x.level), a = own[0], b = own.at(-1);
+    if (a && b && a.level - b.level >= 3) out.push({ key: `gap:${id}`, kind: own.length > 2 ? 'The team' : 'The pair', team: id, score: 30, text: `${f.team(id)} ${own.length > 2 ? 'have' : 'pair'} level ${a.level} ${a.name} ${own.length > 2 ? 'and' : 'with'} level ${b.level} ${b.name}.` });
   }
   return out;
 }
@@ -266,8 +267,9 @@ export async function gameLines(db: Db, set: any, number: number): Promise<Candi
     .map(l => ({ ...l, points: gamePoints({ ...l, ...l.extras }, weights).total, name: f.fighter(l.fighter_id) }));
   const most = (key: string) => [...lines].sort((a, b) => b[key] - a[key])[0]!;
   const add = (kind: string, score: number, text: string) => out.push({ key: `${kind}:${set.id}`, kind, score, text }), won = f.team(g.winner_team_id), best = most('points');
+  const first = lines.filter(l => l.points.toFixed(1) === best.points.toFixed(1)); // a shared lead is nobody's best game
   const arrived = f.now(best.cpu_team_id).find(m => m.fighter_id === best.fighter_id);
-  if (arrived?.joined_via === 'trade' && best.cpu_team_id === g.winner_team_id && since(f, best.cpu_team_id, arrived.from_week)) add('Trade', 90, `${best.name} arrived in a trade and just had the best game of the four. ${won} will take that.`);
+  if (first.length === 1 && arrived?.joined_via === 'trade' && best.cpu_team_id === g.winner_team_id && since(f, best.cpu_team_id, arrived.from_week)) add('Trade', 90, `${best.name} arrived in a trade and just had the best game of the four. ${won} will take that.`);
   if (lines.some(l => l.extras?.shutout)) add('Shutout', 88, `${won} won that without losing a single stock.`);
   if (lines.some(l => l.extras?.comeback)) add('Comeback', 86, `${won} were down to their last stock and still won it.`);
   const fell = most('sds'), careless = most('team_kills'), item = most('item_kos'), spike = most('spike_kos');
@@ -279,17 +281,17 @@ export async function gameLines(db: Db, set: any, number: number): Promise<Candi
   const here = await many(db, `select g.winner_team_id winner from match_games g join sets s on s.id = g.set_id where s.season_id = $1 and s.kind <> 'exhibition' and g.stage_id = $2 and $3 in (s.home_team_id, s.away_team_id)
     and (s.id = $4 and g.game_number <= $5 or s.id <> $4 and s.scheduled_at < $6)`, [f.season.id, g.stage_id, g.winner_team_id, set.id, number, set.scheduled_at]);
   if (here.length >= MIN_STAGE_GAMES && here.every(x => x.winner === g.winner_team_id)) add('This stage', 70, `${won} have won all ${here.length} of their games on ${g.stage} this season.`);
-  if (spike.spike_kos) add('Spike', 66, `${spike.name} spiked ${spike.spike_kos > 1 ? `${spike.spike_kos} opponents` : 'one straight down'} in that game.`);
+  if (spike.spike_kos) add('Spike', 66, `${spike.name} got ${spike.spike_kos > 1 ? `${spike.spike_kos} knockouts` : 'a knockout'} with ${spike.spike_kos > 1 ? 'spikes' : 'a spike'} in that game.`);
   const seconds = Math.round(g.duration_frames / 60);
   if (seconds < 150) add('Quick one', 64, `That took ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}. Blink and you missed it.`);
   if (seconds > 390) add('Long one', 60, `${Math.round(seconds / 60)} minutes. Everyone stretch.`);
-  add('Best of the four', 20, `${best.name} led everyone with ${best.points.toFixed(1)} points.`);
+  add('Best of the four', 20, first.length === 1 ? `${best.name} led everyone with ${best.points.toFixed(1)} points.` : `${listed(first.map(l => l.name))} shared the lead with ${best.points.toFixed(1)} points each.`);
   return out;
 }
 
 /** Every line that could sum up a night. `sets` are its finished matches. */
 export async function nightLines(db: Db, sets: any[]): Promise<Candidate[]> {
-  const out: Candidate[] = [];
+  const out: Candidate[] = [], ids = sets.map(s => s.id as string);
   for (const set of sets) {
     const f = await facts(db, set), winner: string = set.winner_team_id, loser: string = winner === set.home_team_id ? set.away_team_id : set.home_team_id, [won, lost] = [f.team(winner), f.team(loser)];
     const add = (kind: string, score: number, text: string) => out.push({ key: `night:${kind}:${set.id}`, kind, score, text });
@@ -299,18 +301,25 @@ export async function nightLines(db: Db, sets: any[]): Promise<Candidate[]> {
       if (then.clinch.has(winner) && then.clinch.get(winner) !== 'eliminated' && !before.clinch.has(winner)) add('Playoff race', 94, `${won} are in the playoffs.`);
       else if (then.clinch.get(loser) === 'eliminated' && before.clinch.get(loser) !== 'eliminated') add('Playoff race', 89, `${poss(lost)} playoff hopes ended tonight.`);
       const row = then.rows.find(r => r.id === winner)!;
-      if (row.conferenceRank === 1 && before.rows.find(r => r.id === winner)!.conferenceRank !== 1 && row.wins + row.losses >= MIN_TABLE) add('Standings', 85, `${won} are the new leaders of ${row.conference}.`);
+      const { teams, results } = await seasonResults(db, f.season.id, f.week, ids), led = rank(teams, results).find(r => r.id === winner)!.conferenceRank === 1; // before any of tonight's matches
+      if (row.conferenceRank === 1 && !led && row.wins + row.losses >= MIN_TABLE) add('Standings', 85, `${won} are the new leaders of ${row.conference}.`);
     }
     const wins = runOf(f, loser, true), losses = runOf(f, winner, false), got = f.now(winner).find(m => m.from_week > 1 && ['trade', 'blind_swap'].includes(m.joined_via));
     if (wins >= MIN_RUN) add('Streak over', 80 + wins, `${won} ended ${poss(lost)} run of ${wins} wins.`);
     if (losses >= MIN_RUN) add('Finally', 78 + losses, `${won} won after ${losses} losses in a row. Worth the wait.`);
-    if (got && !f.of(winner).some(p => p.week >= got.from_week && p.winner === winner)) add('New pair', 84, `${won} got their first win since ${f.fighter(got.fighter_id)} arrived.`);
+    if (got && !f.of(winner).some(p => p.week >= got.from_week && p.winner === winner)) add('First win', 84, `${won} got their first win since ${f.fighter(got.fighter_id)} arrived.`);
     const top = await maybe(db, 'select fighter_id, total from fighter_set_points where set_id = $1 order by total desc limit 1', [set.id]);
-    if (top && f.points.length >= 20 && top.total > Math.max(...f.points.map(p => p.total))) add('Season high', 82, `${poss(f.fighter(top.fighter_id))} ${top.total.toFixed(1)} points are the most by anyone in a match this season.`);
+    // The night's other matches count too, whichever order they were played in.
+    const others = f.points.length >= 20 ? [...f.points.map(p => p.total), ...(await many(db, 'select total from fighter_set_points where set_id = any($1) and set_id <> $2', [ids, set.id])).map(p => p.total)] : [];
+    if (top && others.length && top.total > Math.max(...others)) add('Season high', 82, `${poss(f.fighter(top.fighter_id))} ${top.total.toFixed(1)} points are the most by anyone in a match this season.`);
     const { n } = await one(db, 'select coalesce(sum(l.sds),0)::int n from game_stat_lines l join match_games g on g.id = l.game_id where g.set_id = $1', [set.id]);
     if (n >= 5) add('Gravity', 60 + n, `${won} and ${lost} self-destructed ${n} times between them. Gravity gets the rest of the night off.`);
-    if (set.home_games_won + set.away_games_won === set.best_of) add('Closest match', 50, `${won} needed all ${set.best_of} games to beat ${lost}.`);
-    else add('Straight wins', 40, `${won} beat ${lost} without dropping a game.`);
+    // Teams of three always play every game, so the number of games says nothing about how close it was.
+    const games = await many(db, `select winner_team_id = $2 won from match_games where set_id = $1 and status = 'complete' order by game_number`, [set.id, winner]);
+    const winsIn = (list: any[]) => list.filter(g => g.won).length, total = games.length, taken = winsIn(games), early = games.slice(0, -1);
+    if (total > 1 && winsIn(early) * 2 === early.length) add('Last game', 50, `${won} and ${lost} were level going into the last game. ${won} took it.`);
+    else if (total > 1 && taken === total) add('Clean sweep', 40, `${won} won ${total === 2 ? 'both' : `all ${total}`} games against ${lost}.`);
+    else add('Result', 30, `${won} beat ${lost} ${record(Math.max(set.home_games_won, set.away_games_won), Math.min(set.home_games_won, set.away_games_won))}.`);
   }
   return out;
 }

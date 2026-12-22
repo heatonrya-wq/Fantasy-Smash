@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 import ultimate_catalog as catalog
+import ultimate_costumes as costumes
 import ultimate_eden
 import ultimate_pc as pc
 import ultimate_rules as rules
@@ -288,6 +289,59 @@ class ReadBack(unittest.TestCase):
             {'character': f['character'], 'cpu': True, 'team': f['team']} for f in self.SETTINGS['fighters'][1:]]}
         wrong = setup.mismatches({'read': read}, self.SETTINGS)
         self.assertEqual(len(wrong), 2)
+
+
+class Parity(unittest.TestCase):
+    """Team-only items, how a knockout happened, downward hits and team costumes."""
+    FIGHTERS = [{'character': 0x00, 'team': 0}, {'character': 0x09, 'team': 0}, {'character': 0x07, 'team': 1}, {'character': 1021, 'team': 1}]
+
+    @staticmethod
+    def full(entry, by=-1, item=0, reason=-1, mode=0, launch=0, **more):
+        return row(entry, **more)[:trace.HIT_BY] + [by, item, 0, reason, mode, 0, launch]
+
+    def lost(self, **how):
+        before = rows(self.full(0, stocks=3, damage=90), self.full(1))
+        now = rows(self.full(0, stocks=2, dead=1, **how), self.full(1, beat=1))
+        return trace.to_sample(now, before, 2)[0]
+
+    def test_how_a_knockout_happened(self):
+        self.assertEqual((self.lost(reason=2)['zone'], self.lost(reason=2)['edge']), ('side', 'left'))
+        self.assertEqual(self.lost(reason=3)['edge'], 'right')
+        self.assertEqual([self.lost(reason=1)['zone'], self.lost(reason=0)['zone']], ['bottom', 'top'])
+        self.assertEqual([self.lost(reason=0, mode=1)['zone'], self.lost(reason=0, mode=2)['zone']], ['star', 'screen'])
+        self.assertNotIn('zone', self.lost())  # the game gave no reason: left out, never guessed
+
+    def test_a_downward_hit_is_marked(self):
+        before = rows(self.full(0), self.full(1))
+        now = rows(self.full(0, damage=12, by=1, launch=-250), self.full(1))
+        self.assertTrue(trace.to_sample(now, before, 2)[0]['down'])
+        now = rows(self.full(0, damage=12, by=1, launch=250), self.full(1))
+        self.assertNotIn('down', trace.to_sample(now, before, 2)[0])
+
+    def test_the_clock_ran_out_when_both_teams_have_stocks(self):
+        left = rows(*(row(e, stocks=s) for e, s in enumerate([1, 0, 2, 0])))
+        self.assertEqual(trace.reason(left, [0, 1, 2, 3], self.FIGHTERS), 'time')
+        left = rows(*(row(e, stocks=s) for e, s in enumerate([1, 1, 0, 0])))
+        self.assertEqual(trace.reason(left, [0, 1, 2, 3], self.FIGHTERS), 'stocks')
+
+    def test_costumes(self):
+        self.assertEqual(set(costumes.COSTUMES), set(catalog.POOL) - set(catalog.MII_BUILDS))
+        self.assertTrue(all(red != blue and 0 <= red < 8 and 0 <= blue < 8 for red, blue in costumes.COSTUMES.values()))
+        self.assertEqual([costumes.costume(f) for f in self.FIGHTERS], [0, 1, 7, 0])  # Sans keeps his own
+        self.assertEqual(costumes.costume({'character': 0, 'team': 1, 'costume': 6}), 6)
+
+    def test_wrong_owners_costumes_and_knockback_are_caught(self):
+        settings = {'fighters': self.FIGHTERS, 'item_owners': {'66': 0}}
+        good = {'itemOwners': {'66': 0}, 'fighters': [{'character': catalog.fighter_kind(f['character']), 'cpu': True, 'team': f['team'],
+                                                       'costume': costumes.costume(f), 'itemTeam': f['team'], 'knockback': 1.0} for f in self.FIGHTERS]}
+        self.assertEqual(setup.mismatches({'read': good}, settings), [])
+        for key, value in (('costume', 5), ('itemTeam', 1), ('knockback', 1.2)):
+            bad = {**good, 'fighters': [{**good['fighters'][0], key: value}] + good['fighters'][1:]}
+            self.assertEqual(len(setup.mismatches({'read': bad}, settings)), 1, key)
+        self.assertEqual(len(setup.mismatches({'read': {**good, 'itemOwners': {}}}, settings)), 1)
+
+    def test_very_low_and_very_high_are_the_nearest_the_game_has(self):
+        self.assertEqual([rules.FREQUENCIES[f] for f in ('very_low', 'very_high')], [rules.FREQUENCIES['low'], rules.FREQUENCIES['high']])
 
 
 if __name__ == '__main__':

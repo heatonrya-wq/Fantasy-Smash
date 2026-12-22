@@ -3,12 +3,12 @@
 //! It talks to the runner (tools/runner/ultimate_adapter.py) through two files on the emulated SD card:
 //!
 //! - `sd:/fantasy/out.jsonl`, written here, one JSON object a line:
-//!   `{"t":"boot",...}`, `{"t":"scene","to":name,"from":name}`, `{"t":"f","n":frame,"p":[[entry,kind,color,stocks,damage,dead,sd,beat,cpu],..],"stage":id,"go":bool,"result":bool}`
+//!   `{"t":"boot",...}`, `{"t":"scene","to":name,"from":name}`, `{"t":"f","n":frame,"p":[[entry,kind,color,stocks,damage,dead,sd,beat,cpu,team,hit by,item,costume,ko reason,ko mode,ko x,launch speed],..],"stage":id,"go":bool,"result":bool}`
 //!   (only when something changed), `{"t":"ack","id":n}`, `{"t":"peek","id":n,"addr":a,"hex":...}`, `{"t":"pad",...}`, `{"t":"force",...}`, `{"t":"log","msg":...}`.
 //! - `sd:/fantasy/cmd.txt`, written by the runner, one command a line: `<id> <verb> <args..>`. Lines are run once, in id order:
 //!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
 //!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume> [card ui_chara]`
-//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `knockback <port> <ratio>` scales the knockback that fighter takes; `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
+//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `knockback <port> <ratio>` scales the knockback that fighter takes; `team <port> <0|1>` and `owner <item kind> <0|1>` make items one team's (parity.rs); `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
 //!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
 //!
 //! Stats use only functions the game exports by name (lua_bind), so they don't depend on this build. The fixed code offsets
@@ -22,6 +22,8 @@ use std::sync::Mutex;
 
 use skyline::hooks::{getRegionAddress, InlineCtx, Region};
 use smash::app::{self, lua_bind::*};
+
+mod parity;
 
 const DIR: &str = "sd:/fantasy";
 const OUT: &str = "sd:/fantasy/out.jsonl";
@@ -228,7 +230,13 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
                 KNOCKBACK[port - 1].store(ratio.to_bits(), Relaxed);
             }
         }
+        "team" | "owner" => {
+            if let (Some(what), Some(team)) = (args.first().and_then(|x| x.parse::<i32>().ok()), args.get(1).and_then(|x| x.parse().ok())) {
+                if verb == "team" { parity::set_team(what as usize, team) } else { parity::set_owner(what, team) }
+            }
+        }
         "unforce" => {
+            parity::clear();
             if let Ok(mut forced) = FORCED.lock() {
                 *forced = [None; 8];
             }
@@ -548,6 +556,7 @@ unsafe fn on_stage_info(ctx: &mut InlineCtx) {
 
 #[skyline::hook(offset = STAGE_INIT, inline)]
 unsafe fn on_stage_init(ctx: &mut InlineCtx) {
+    parity::report();
     let (had, asked) = (ctx.registers[1].w(), STAGE.load(Relaxed));
     if asked != NO_STAGE {
         ctx.registers[1].set_w(asked);
@@ -708,9 +717,11 @@ unsafe fn sample() {
         let color = FighterInformation::fighter_color(info) as i64;
         let cpu = FighterInformation::is_operation_cpu(info);
         let id = app::Fighter::get_id_from_entry_id(entry);
+        let mut own = std::ptr::null_mut();
         let (mut kind, mut damage, mut team) = (-1, -1.0f32, -1i64);
         if id != 0x50000000 {
             let boma = app::sv_battle_object::module_accessor(id);
+            own = boma;
             if !boma.is_null() {
                 kind = app::utility::get_kind(&mut *boma);
                 team = TeamModule::team_no(boma) as i64;
@@ -741,7 +752,7 @@ unsafe fn sample() {
         let (by, item, at) = HITS.try_lock().map(|h| h[entry as usize]).unwrap_or((-1, false, 0));
         let fresh = at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES;
         let (by, item) = if fresh { (by, item as u8) } else { (-1, 0) };
-        players.push(format!("[{entry},{kind},{color},{stocks},{damage:.1},{dead},{sds},{beat},{},{team},{by},{item}]", cpu as u8));
+        players.push(format!("[{entry},{kind},{color},{stocks},{damage:.1},{dead},{sds},{beat},{},{team},{by},{item},{}]", cpu as u8, parity::row(entry as usize, own)));
     }
     note_items();
     let stage = app::stage::get_stage_id();
@@ -793,6 +804,7 @@ pub fn main() {
     if ok {
         skyline::install_hooks!(on_scene_change, on_controller_update, on_set_random, on_copy_record, on_css_ready_check, on_load_melee_scene,
                                 on_stage_preload, on_stage_info, on_stage_init, on_next_pokemon, on_hit);
+        parity::install();
     } else {
         log(format!("game {version} is not {GAME_VERSION}: no hooks"));
     }

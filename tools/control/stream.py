@@ -30,6 +30,7 @@ SECRETS = jobs.FOLDER / 'stream.bin'
 MUSIC = jobs.FOLDER / 'music'  # plays between games. Any files put here are used
 MUSIC_KINDS = {'.mp3', '.m4a', '.ogg', '.opus', '.flac', '.wav'}
 MUSIC_VOLUME = 0.6
+SOUND = jobs.FOLDER / 'sound.json'  # volumes an admin chose, instead of MUSIC_VOLUME and LOUDER
 CLIP = 'FantasySmashClip'  # how OBS names a clip, which tells it from a video
 CLIP_MEMORY_SECONDS = 11  # the longest clip. OBS can only cut where the video has a whole picture, every 4 seconds, so the shortest is about 7
 GUARD = jobs.ROOT / 'tools' / 'control' / 'stream_guard.lua'
@@ -43,7 +44,10 @@ WIDE = {'project-m', 'smash4', 'smash4-3ds', 'ultimate'}  # games with a 16:9 pi
 EXACT_PROGRAM = 2
 FASTEST = 3  # how often OBS tries to attach to the game
 AWAY = -5000.0  # outside the picture, where the game waits until its match is on
-LOUDER = 3.0  # the game's loudest moments measured 18 dB below full, which is too quiet next to other videos
+# How much each game's own sound is raised or lowered, so they are all about as loud (near -16 LUFS). At 3 for every game,
+# Melee measured -22 and Ultimate -14.5, and the others went past full and distorted. Smash 4 is worked out from a recording made
+# with Cemu's older sound system, which cut 7 dB more.
+LOUDER = {'melee': 5.5, 'ssb64': 0.7, 'smash-remix': 0.7, 'brawl': 0.7, 'smash4': 4.0, 'smash4-3ds': 0.6, 'ultimate': 2.5}
 DELAY = 15  # seconds the video is behind the game, until someone measures it
 MAX_DELAY = 120
 START_SECONDS, READY_SECONDS, CHECK_SECONDS, RETRY_SECONDS = 60, 40, 2, 30
@@ -105,6 +109,21 @@ def view():
     return {'installed': PROGRAM.exists(), 'folder': str(RECORDINGS), 'key': bool(kept.get('key')), 'video': kept.get('video'), 'delay': kept.get('delay', DELAY)}
 
 
+def sound():
+    """How loud the music and each game are. The next time OBS starts it uses these."""
+    chosen = jobs.read_json(SOUND) or {}
+    return {'music': chosen.get('music', MUSIC_VOLUME), 'games': {**LOUDER, **chosen.get('games', {})}}
+
+
+def save_sound(music=None, games=None):
+    chosen = jobs.read_json(SOUND) or {}
+    if music is not None:
+        chosen['music'] = float(music)
+    if games:
+        chosen['games'] = {**chosen.get('games', {}), **{game: float(volume) for game, volume in games.items() if game in LOUDER}}
+    jobs.write_json(SOUND, chosen)
+
+
 def room():
     """Whether there is space on the disk to save a night of matches."""
     RECORDINGS.mkdir(parents=True, exist_ok=True)
@@ -125,8 +144,9 @@ def graphics_card_encodes():
         return False
 
 
-def source(name, kind, settings, sound=False):
-    return {'name': name, 'id': kind, 'versioned_id': kind, 'settings': settings, 'enabled': True, 'muted': sound, 'volume': LOUDER if sound else 1.0, 'mixers': 255 if sound else 0, 'filters': []}
+def source(name, kind, settings, sound=None):
+    """sound: how loud, for the game's own sound and its clips. Those start muted, until the guard shows them."""
+    return {'name': name, 'id': kind, 'versioned_id': kind, 'settings': settings, 'enabled': True, 'muted': sound is not None, 'volume': 1.0 if sound is None else sound, 'mixers': 0 if sound is None else 255, 'filters': []}
 
 
 def tracks():
@@ -165,16 +185,16 @@ def scene(web, clips=False, width=1920, game='melee'):
         source('Game', 'game_capture', {'capture_mode': 'window', 'window': target, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False, 'hook_rate': FASTEST}),
         *([source('Pop-ups', 'browser_source', page(pages['popups']))] if web else []),
         *([source('Highlights', 'browser_source', page(pages['highlights']))] if web and clips else []),  # the curtain and the frame around the clips
-        source('Game sound', 'wasapi_process_output_capture', {'window': target, 'priority': EXACT_PROGRAM}, sound=True)]
+        source('Game sound', 'wasapi_process_output_capture', {'window': target, 'priority': EXACT_PROGRAM}, sound=sound()['games'][game])]
     if clips:  # the guard chooses the file, and brings it into the picture only while it plays
-        sources.insert(2, {**source('Clip', 'ffmpeg_source', {'is_local_file': True, 'local_file': '', 'looping': False, 'restart_on_activate': False, 'close_when_inactive': False, 'clear_on_media_end': True}, sound=True), 'volume': 1.0})
+        sources.insert(2, source('Clip', 'ffmpeg_source', {'is_local_file': True, 'local_file': '', 'looping': False, 'restart_on_activate': False, 'close_when_inactive': False, 'clear_on_media_end': True}, sound=1.0))  # its sound was already raised or lowered
     music = tracks() if web else []
     if music:  # the guard fades it in and out, and goes on to the next track
         sources.append({**source('Music', 'ffmpeg_source', {'is_local_file': True, 'local_file': music[0], 'looping': len(music) == 1, 'restart_on_activate': False, 'close_when_inactive': False}), 'volume': 0.0, 'mixers': 255})
     items = [{'name': s['name'], 'id': n, 'visible': s['name'] != 'Game', 'locked': True, 'pos': {'x': AWAY if s['name'] in ('Game', 'Clip') else 0.0, 'y': 0.0}, 'crop_right': width // 4 if s['name'] == 'Clip' else 0, 'scale': {'x': 1.0, 'y': 1.0}, 'align': 5,
               'bounds_type': 2, 'bounds_align': 0, 'bounds': dict(zip('xy', spots.get(s['name'], (1920.0, 1080.0))))} for n, s in enumerate(sources, 1)]
     sources.append({'name': 'Match', 'id': 'scene', 'versioned_id': 'scene', 'settings': {'id_counter': len(items), 'custom_size': False, 'items': items}, 'enabled': True, 'mixers': 0, 'filters': []})
-    script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': target, 'music': [{'path': path} for path in music], 'music_volume': MUSIC_VOLUME, 'clips': clip_folder().as_posix() if clips else '', **pages}}
+    script = {'path': GUARD.as_posix(), 'settings': {'folder': FOLDER.as_posix(), 'game': target, 'music': [{'path': path} for path in music], 'music_volume': sound()['music'], 'clips': clip_folder().as_posix() if clips else '', **pages}}
     return {'name': NAME, 'current_scene': 'Match', 'current_program_scene': 'Match', 'scene_order': [{'name': 'Match'}], 'sources': sources, 'groups': [], 'transitions': [],
             'modules': {'scripts-tool': [script]}}
 
@@ -367,6 +387,8 @@ class Stream:
             jobs.write_json(FOLDER / 'want.json', self.want)
 
     def _open(self):
+        if self.clips:
+            self.collect_clips()  # OBS may have crashed during a match, and only its old status says which clip is which
         with self.lock:
             self._close()
             (FOLDER / 'status.json').unlink(missing_ok=True)

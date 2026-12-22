@@ -21,9 +21,9 @@ test('every guide section renders with and without a season, and links only to s
 
 test('the guide lists every scoring rule and its example adds up', () => {
   const t = text('scoring');
-  for (const n of Object.values(V1_WEIGHTS)) assert.ok(t.includes(n > 0 ? `+${n}` : `−${-n}`));
-  // 3 + 6 + 1 − 2 + 2 + 2.4 − 0.2 + 1, then 3 + 2 + 2 − 3 − 2 + 1 + 1.8, averaged, plus 5.
-  assert.match(t, /example: 14 points.* 13\.2 points.* 4\.8 points.*average is 9\./);
+  for (const n of Object.values(V1_WEIGHTS)) if (n) assert.ok(t.includes(n > 0 ? `+${n}` : `−${-n}`));
+  // 3 + 6 + 1 + 2 + 2.4 − 0.2 + 1, then 3 + 2 + 2 − 2 + 1 + 1.8, averaged, plus 5.
+  assert.match(t, /example: 16\.5 points.* 15\.2 points.* 7\.8 points.*average is 11\.5\./);
 });
 
 test('match rules follow the season, and leagues close on the Monday before opening night', () => {
@@ -33,4 +33,19 @@ test('match rules follow the season, and leagues close on the Monday before open
   assert.match(t, /from 4 to 8/);
   assert.match(t, /3 stocks, 8 minutes/);
   assert.match(t, /Regular matches Best of 5/);
+});
+
+test('the guide describes the game of the season it is for', () => {
+  const of = (game_id: string, config = {}) => ({ ...season(config), game_id }) as Season;
+  for (const game of ['melee', 'ssb64', 'smash-remix', 'brawl', 'smash4', 'smash4-3ds', 'ultimate']) for (const { id } of GUIDE) {
+    const page = text(id, of(game));
+    assert.doesNotMatch(page, /undefined|NaN|\[object/, `${game} ${id}`);
+    if (game !== 'melee') assert.doesNotMatch(page, /Melee/, `${game} ${id}`);
+  }
+  assert.match(text('fighter-league', of('brawl')), /39 fighters.*13 teams of three.*All 3 games are played.*156 matches/);
+  assert.match(text('your-week', of('brawl', { slotTimesEt: ['22:00', '22:30', '23:00'] })), /Two matches: 10:00 and 10:30 PM ET.*Three matches: 10:00, 10:30 and 11:00 PM ET/);
+  const late = of('ultimate', { slotTimesEt: ['23:30', '24:00', '24:30', '25:00', '25:30'] });
+  assert.match(text('your-week', late), /Four matches: 11:30 PM, 12:00, 12:30 and 1:00 AM ET/);
+  assert.match(text('fighter-league', late), /32 teams of three.*384 matches/);
+  assert.match(text('playoffs', late), /eight division winners/);
 });

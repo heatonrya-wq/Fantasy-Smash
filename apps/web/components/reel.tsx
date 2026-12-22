@@ -44,7 +44,7 @@ export function Reel({ first }: { first: Live }) {
   const shown = cue.clips[board - 1], coming = cue.clips[cue.n - 1];
   const where = (c: Clip) => <>Game {c.game}{on?.games.find(g => g.number === c.game) && <> <i>·</i> {on.games.find(g => g.number === c.game)!.stage}</>}</>;
   const score = on && <div className="reel-score"><span className="red">{on.home.name}</span><b>{on.home.games}–{on.away.games}</b><span className="blue">{on.away.name}</span></div>;
-  const title = (c: Clip) => c.won ? 'Game winner' : c.kos.length > 1 ? 'Double KO' : c.kos[0]!.how;
+  const title = (c: Clip) => c.won ? 'Game winner' : c.kos.length > 2 ? `${c.kos.length} quick KOs` : c.kos.length > 1 ? 'Double KO' : c.kos[0]!.how;
 
   return (
     <div className={`reel${wide ? ' wide' : ''}`} data-step={cue.step}>
@@ -75,7 +75,7 @@ export function Reel({ first }: { first: Live }) {
       <div className={`reel-curtain${closed ? ' closed' : ''}`}>
         <div className="reel-sheet" />
         <div className="reel-card" key={`${cue.step}${cue.n}`}>
-          {cue.step === 'intro' && <><p>{cue.clips.length > 1 ? `The best ${cue.clips.length} knockouts` : 'Knockout of the match'}</p><h1>Highlights</h1>{score}</>}
+          {cue.step === 'intro' && <><p>{cue.clips.length > 1 ? 'The best of the match' : 'Knockout of the match'}</p><h1>Highlights</h1>{score}</>}
           {cue.step === 'next' && coming && <><p>Highlight {cue.n} of {cue.clips.length}</p><h2>{title(coming)}</h2><p className="reel-where">{where(coming)}</p></>}
           {cue.step === 'end' && <><p>Final</p>{on?.winner && <h2>{on[on.winner].name} win</h2>}{score}</>}
         </div>

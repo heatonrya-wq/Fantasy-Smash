@@ -17,7 +17,7 @@ test('a Smash 4 season has trio teams, every stage, and the Smash Ball in every 
     assert.deepEqual(setup, { fighters: 39, teams: 13, sets: 156 });
 
     const pools = await many(db.pool, `select distinct stage_id from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id where t.season_id = $1`, [season.id]);
-    assert.equal(pools.length, 40, 'every Smash 4 stage is somebody’s home stage');
+    assert.equal(pools.length, 39, 'three home stages for each team, none shared');
 
     const owned = await many(db.pool, `select i.slug from item_ownerships o join items i on i.id = o.item_id where o.season_id = $1`, [season.id]);
     assert.equal(owned.length, 26);

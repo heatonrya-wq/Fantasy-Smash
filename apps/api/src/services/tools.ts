@@ -9,7 +9,8 @@ import { leagueDefaults } from '../domain/leagueRules.js';
 import { rng } from '../domain/odds.js';
 import { datedGame, makeSchedule, SLOT_TIME } from '../domain/schedule.js';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
-import { TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISION_TEAMS, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS, ultimateConfig } from '../seed/teams.js';
+import { GAMES } from '../seed/catalog.js';
+import { gameConfig, TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISION_TEAMS, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS } from '../seed/teams.js';
 import * as edit from './admin.js';
 import { editWeek, ids, openSeason, record, undoers, whole, type Change, type Editor } from './admin.js';
 import { rulesetFor, teamChemistry } from './matches.js';
@@ -140,7 +141,7 @@ export async function setFighterLook(db: Db, by: Editor, id: string, change: any
   await openSeason(db, f.season_id);
   const old: any = look(f), next: any = { ...old };
   for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = typeof change[k] === 'string' ? change[k].trim() || null : change[k];
-  if (next.nickname !== null && (typeof next.nickname !== 'string' || next.nickname.length > 30)) throw new HttpError(400, 'bad_nickname');
+  if (next.nickname !== null && (typeof next.nickname !== 'string' || next.nickname.length > 40)) throw new HttpError(400, 'bad_nickname');
   if (next.pictureUrl !== null && (typeof next.pictureUrl !== 'string' || next.pictureUrl.length > 1000 || !/^https:\/\/[^\s"'<>]+$/.test(next.pictureUrl))) throw new HttpError(400, 'bad_picture');
   if (next.nickname && await maybe(db, `select 1 from fighters f join characters c on c.id = f.character_id where f.season_id = $1 and f.id <> $2 and lower($3) in (lower(c.name), lower(f.nickname))`, [f.season_id, id, next.nickname])) throw new HttpError(409, 'nickname_taken');
   await db.query('update fighters set nickname = $2, picture_url = $3 where id = $1', [id, next.nickname, next.pictureUrl]);
@@ -440,8 +441,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   const gameId: string = input.fromSeason ? (await one(db, 'select game_id from seasons where id = $1', [input.fromSeason])).game_id
     : input.fromPreset ? (await one(db, 'select game_id from presets where id = $1', [input.fromPreset])).game_id : input.gameId ?? 'melee';
   // The original Smash 64 has no league season, only test seasons to rehearse a show with.
-  if (!source && !['melee', 'ultimate', ...(test ? ['ssb64'] : [])].includes(gameId)) throw new HttpError(400, 'bad_game', 'start from a season or preset of this game');
-  const fresh = gameId === 'ultimate' ? { ...DEFAULT_CONFIG, ...ultimateConfig() } : DEFAULT_CONFIG;
+  if (!source && (!GAMES.some(g => g.id === gameId) || (gameId === 'ssb64' && !test))) throw new HttpError(400, 'bad_game', 'this game has no season of its own');
+  const fresh = { ...DEFAULT_CONFIG, ...gameConfig(gameId) };
   const { regularWeeks: weeks, ...config } = (source?.settings ?? { ...fresh, regularWeeks: 12 }) as SeasonConfig;
   // A test starts next week, so there is still time to draft.
   const startsOn = weekStart(input.startsOn ?? (test ? shift(by.now.toISOString().slice(0, 10), 7) : undefined));
@@ -496,20 +497,20 @@ export async function openToAll(db: Db, by: Editor, seasonId: string): Promise<C
 // People and the announcement -------------------------------------------------------------
 
 export async function findUsers(db: Db, search: string) {
-  return many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
+  return many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
     and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_admin desc, created_at desc limit 50`, [search.trim().slice(0, 40)]);
 }
 
 export async function editUser(db: Db, by: Editor, id: string, change: any): Promise<Change> {
   const u = await one(db, `select * from users where id = $1 for update`, [id]);
-  const old: any = { handle: u.handle, displayName: u.display_name, status: u.status, isAdmin: u.is_admin }, next: any = { ...old };
+  const old: any = { handle: u.handle, displayName: u.display_name, status: u.status, isAdmin: u.is_admin, muted: u.muted }, next: any = { ...old };
   for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = typeof change[k] === 'string' ? change[k].trim() : change[k];
   if (typeof next.handle !== 'string' || !/^[A-Za-z0-9_]{3,20}$/.test(next.handle)) throw new HttpError(400, 'bad_handle');
   if (typeof next.displayName !== 'string' || !next.displayName || next.displayName.length > 40) throw new HttpError(400, 'bad_display_name');
-  if (!['active', 'suspended'].includes(next.status) || typeof next.isAdmin !== 'boolean') throw new HttpError(400, 'bad_setting');
+  if (!['active', 'suspended'].includes(next.status) || typeof next.isAdmin !== 'boolean' || typeof next.muted !== 'boolean') throw new HttpError(400, 'bad_setting');
   if (id === by.id && (!next.isAdmin || next.status !== 'active')) throw new HttpError(409, 'not_yourself');
   if (await maybe(db, 'select 1 from users where lower(handle) = lower($1) and id <> $2', [next.handle, id])) throw new HttpError(409, 'handle_taken');
-  await db.query('update users set handle = $2, display_name = $3, status = $4, is_admin = $5 where id = $1', [id, next.handle, next.displayName, next.status, next.isAdmin]);
+  await db.query('update users set handle = $2, display_name = $3, status = $4, is_admin = $5, muted = $6 where id = $1', [id, next.handle, next.displayName, next.status, next.isAdmin, next.muted]);
   const changed = Object.keys(old).filter(k => old[k] !== next[k]);
   return record(db, by, null, 'user.edit', 'users', id, edit.only(old, changed), edit.only(next, changed));
 }
@@ -531,7 +532,7 @@ export async function announce(db: Db, by: Editor, input: any): Promise<Change> 
 
 /** Changes to people and the site, which belong to no season. */
 export const siteChanges = (db: Db) => many(db, `select a.id, a.action, a.before, a.after, a.at, u.handle "by", t.handle target from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.entity_id and a.entity = 'users'
-  where a.season_id is null and a.action in ('user.edit','site.announcement') order by a.id desc limit 50`);
+  where a.season_id is null and a.action in ('user.edit','site.announcement','season.delete') order by a.id desc limit 50`);
 
 // What the admin pages show --------------------------------------------------------------------
 

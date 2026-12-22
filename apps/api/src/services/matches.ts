@@ -8,7 +8,7 @@ import { setOdds } from '../domain/odds.js';
 import { slotPlace } from '../domain/schedule.js';
 import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
-import { matchLength, matchRules } from './settings.js';
+import { matchLength, matchRules, setting } from './settings.js';
 
 export async function teamFighters(db: Db, teamId: string, week: number) {
   return many(db, `select m.fighter_id, m.from_week, m.joined_via, m.chemistry_offset, f.level from cpu_team_memberships m join fighters f on f.id = m.fighter_id
@@ -76,7 +76,7 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
     [[s.home_team_id, s.away_team_id], week]);
   const items: string[] = own.itemIds ?? owned.map(r => r.item_id);
   // Items every match of the season has, such as Brawl's Smash Ball. Nobody owns them. The home fans can vote the Smash Ball off.
-  const always = (cfg.alwaysItems ?? []).filter(slug => slug !== 'smash-ball' || smashBall);
+  const always = (cfg.alwaysItems ?? []).filter(slug => slug !== 'smash-ball' || (setting(cfg, 'smashBalls') && smashBall));
   if (always.length) {
     const rows = await many(db, 'select id from items where game_id = $1 and slug = any($2)', [s.game_id, always]);
     for (const a of rows) if (!items.includes(a.id)) items.push(a.id);
@@ -212,11 +212,11 @@ export async function scoreSet(db: Db, setId: string, useCurrent = false) {
 }
 
 /** The teams and the regular-season results up to a week. Leaves out `without`, to see the table as it was before that match. */
-export async function seasonResults(db: Db, seasonId: string, throughWeek: number, without: string | null = null) {
+export async function seasonResults(db: Db, seasonId: string, throughWeek: number, without: string | string[] | null = null) {
   const teams = await many(db, `select t.id, d.name division, c.name conference from cpu_teams t join divisions d on d.id = t.division_id
     join conferences c on c.id = d.conference_id where t.season_id = $1`, [seasonId]);
   const results = await many(db, `select s.home_team_id home, s.away_team_id away, s.home_games_won "homeGames", s.away_games_won "awayGames", w.week_number week
-    from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and s.kind = 'regular' and s.status = 'complete' and w.week_number <= $2 and s.id is distinct from $3::uuid`, [seasonId, throughWeek, without]);
+    from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and s.kind = 'regular' and s.status = 'complete' and w.week_number <= $2 and s.id <> all($3::uuid[])`, [seasonId, throughWeek, [without ?? []].flat()]);
   return { teams, results };
 }
 

@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { getGuide, send, VIEW_COOKIE } from '../../lib/api';
 import type { EditorRules, GuideView } from '../../lib/types';
 
-// The API checks that the caller is an admin and that Melee can run the result. These pass the change on and say what happened.
+// The API checks that the caller is an admin and that the game can run the result. These pass the change on and say what happened.
 export interface Result { ok?: boolean; error?: string; id?: string }
 export interface GuideResult extends Result { done?: boolean; view?: GuideView }
 export type JumpTo = 'next' | 'wait' | 'season' | 'show' | 'week' | 'playoffs' | 'end';
@@ -44,6 +44,11 @@ const REFUSED: Record<string, string> = {
   bad_split: 'Use whole numbers of shares from 0 to 99.', window_closed: 'That vote has closed.', real_votes_stay: 'That’s fewer shares than real people have already voted there. Their votes stay.', not_enough_voters: 'There aren’t enough test owners to split the vote that many ways.',
   unknown_owner: 'That owner isn’t in this season.', match_over: 'That match is over.', not_possible_now: 'The rules don’t allow that right now. The team may have no one to trade or claim, the trade deadline may have passed, or the vote may be closed.', not_guided: 'That only works in a guided test season.', bad_league_size: 'Leagues have 2 to 12 owners, and you can have up to 6 leagues.',
   bad_headliner: 'Choose a match in this week and a title up to 80 characters.',
+  vote_applied: 'That vote’s result has already been used, so it can’t change any more.', bad_vote_choice: 'Choose from this vote’s options, and no more than it allows.', bad_vote_end: 'Choose a time after now and before the latest time shown.',
+  trade_not_accepted: 'The other owner hasn’t accepted that trade.', trade_is_over: 'That trade is already over.', trade_not_completed: 'That trade hasn’t gone through.', claim_is_over: 'That claim has already been settled.', no_claims: 'No claims are waiting.',
+  bad_extra_points: 'Use a number from -1000 to 1000.', bad_draft_order: 'The league has changed. Reload the page and set the order again.', league_has_moves: 'This league has trades or waiver claims already, so its draft can’t start over.',
+  already_started: 'This draft has already started.', need_two_teams: 'A draft needs at least two teams.', fighter_unavailable: 'That fighter is taken.', draft_not_live: 'The draft isn’t running.',
+  wrong_name: 'That isn’t the league’s name.', wrong_season_name: 'That isn’t the season’s name.', only_season: 'This is the only open season, so the site needs it. Open another one first.', season_played_out: 'This season was played to its end, so there is nothing to reopen.', bad_message: 'Messages use 1 to 1,000 characters.', season_started: 'Leagues are made before the season starts.', bad_name: 'League names use 1 to 40 characters.',
   cannot_undo: 'That can’t be undone.', already_undone: 'That was already undone.', changed_since: 'This was changed again later. Undo the later change first.',
 };
 
@@ -82,6 +87,12 @@ export const saveDivisions = async (s: string, conferences: object[]) => change(
 export const newLevels = async (s: string, how: object) => change('POST', `${season(s)}/levels`, how);
 export const renameSeason = async (s: string, name: string) => change('PATCH', season(s), { name });
 export const openSeason = async (s: string) => change('POST', `${season(s)}/open`);
+export const seasonStep = async (s: string, step: 'hide' | 'end' | 'reopen') => change('POST', `${season(s)}/${step}`);
+export async function deleteSeason(s: string, name: string): Promise<Result> {
+  const r = await change('POST', `${season(s)}/delete`, { name });
+  if (r.ok) (await cookies()).delete(VIEW_COOKIE); // it may have been the one this admin was looking at
+  return r;
+}
 export const pauseSeason = async (s: string, paused: boolean) => change('POST', `${season(s)}/pause`, { paused });
 export const createSeason = async (input: object) => change('POST', '/admin/seasons/new', input);
 export const savePreset = async (s: string, name: string) => change('POST', `${season(s)}/presets`, { name });
@@ -126,6 +137,20 @@ export const saveLineup = async (team: string, week: number, starters: string[])
 export const savePick = async (pick: string, fighterId: string) => change('PATCH', `/admin/draft-picks/${id(pick)}`, { fighterId });
 export const pauseDraft = async (league: string, paused: boolean) => change('POST', `/admin/leagues/${id(league)}/draft/pause`, { paused });
 export const saveMatchup = async (matchup: string, edit: object) => change('PATCH', `/admin/matchups/${id(matchup)}`, edit);
+
+// Stepping in: votes, trades, waivers, drafts and chat
+export const decideVote = async (question: string, optionIds: string[] | null) => change('PUT', `/admin/votes/${id(question)}/result`, { optionIds });
+export const timeVote = async (vote: string, how: { close: true } | { closesAt: string }) => change('PATCH', `/admin/vote-windows/${id(vote)}`, how);
+export const ruleOnTrade = async (trade: string, action: 'finish' | 'block' | 'reverse') => change('POST', `/admin/trades/${id(trade)}`, { action });
+export const ruleOnClaim = async (claim: string, action: 'approve' | 'cancel') => change('POST', `/admin/waiver-claims/${id(claim)}`, { action });
+export const waiversNow = async (league: string) => change('POST', `/admin/leagues/${id(league)}/waivers`);
+export const adjustPoints = async (team: string, week: number, points: number) => change('PUT', `/admin/fantasy-teams/${id(team)}/adjustments/${Number(week)}`, { points });
+export const runDraft = async (league: string, step: object) => change('POST', `/admin/leagues/${id(league)}/draft`, step);
+export const makeLeague = async (s: string, league: object) => change('POST', `${season(s)}/leagues`, league);
+export const deleteLeague = async (league: string, name: string) => change('POST', `/admin/leagues/${id(league)}/delete`, { name });
+export const newInvite = async (league: string) => change('POST', `/admin/leagues/${id(league)}/invite`);
+export const tellLeague = async (league: string, body: string) => change('POST', `/admin/leagues/${id(league)}/messages`, { body });
+export const deleteMessage = async (message: string) => change('DELETE', `/admin/messages/${id(message)}`);
 
 // People
 export const saveUser = async (user: string, edit: object) => change('PATCH', `/admin/users/${id(user)}`, edit);

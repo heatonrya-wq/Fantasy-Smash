@@ -68,12 +68,19 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(words[0x0C], 0xFF6E001F)
         self.assertEqual(words[0x10], 300)
         self.assertEqual((words[0x20], words[0x24]), (0x4, 0x40))
-        self.assertEqual(words[0x60 + 0x24], 0x13010100)  # CPU Sheik with one stock
+        self.assertEqual(words[0x60 + 0x24], 0x13010101)  # CPU Sheik with one stock, in red
 
     def test_handicap_sets_the_knockback_ratios(self):
         fighters = [{**fighter, 'handicap': 6} for fighter in self.match()['fighters']]
         words = dict(setup_words(Match.from_dict(self.match(fighters=fighters))))
         self.assertEqual((words[0x78], words[0x7C]), (0x3F333333, 0x3FB6E979))  # 0.7 and 1.429
+
+    def test_fighters_wear_their_teams_color(self):
+        fighters = [{**fighter, 'character': character} for fighter, character in zip(self.match()['fighters'], (9, 2, 9, 16))]
+        match = Match.from_dict(self.match(fighters=fighters))
+        color = {0: {9: 1, 2: 1, 16: 0}, 1: {9: 0, 2: 2, 16: 4}}  # Marth's own blue is his first costume, and Samus's red is hers
+        self.assertEqual([f.costume for f in match.fighters], [color[f.team][f.character] for f in match.fighters])
+        self.assertEqual(Match.from_dict(self.match(fighters=[{**f, 'costume': 3} for f in fighters])).fighters[0].costume, 3)
 
     def test_part_steps_fall_between_whole_steps(self):
         fighters = [{**fighter, 'handicap': 5.25} for fighter in self.match()['fighters']]
@@ -476,7 +483,7 @@ class BatchTests(unittest.TestCase):
         self.assertEqual({key: float(value) for key, value in re.findall(r'(\w+): (-?[\d.]+)', rules)}, batch.FANTASY)
         line = {'kos': 3, 'ko_assists': 1, 'stocks_lost': 2, 'sds': 1, 'team_kills': 1, 'stocks_remaining': 2, 'damage_dealt': 250, 'damage_to_partner': 50,
                 'spike_kos': 1, 'item_kos': 1, 'last_standing': True, 'game_win': True, 'shutout': False, 'comeback': True}
-        self.assertAlmostEqual(batch.fantasy_points(line), 12)
+        self.assertAlmostEqual(batch.fantasy_points(line), 14)
 
     @mock.patch.object(batch, 'CASTS', 1)  # faster, and who plays doesn't matter here
     def test_fantasy_effects_find_who_scores(self):

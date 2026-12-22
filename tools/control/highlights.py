@@ -33,6 +33,13 @@ def how(event):
     return {'side': 'Blast KO', 'bottom': 'Pit KO', 'top': 'Sky KO', 'star': 'Star KO'}.get(event['blastZone'], 'KO')
 
 
+def decided(state):
+    """Whether the last knockout ended the game: the fighter it took and their partner have no stocks left. When time runs out, it didn't."""
+    lines = state.get('lines') or []
+    team = next((line.get('teamId') for line in lines if line['playerIndex'] == state['events'][-1].get('victim')), None)
+    return team is not None and all(line.get('stocks_remaining') == 0 for line in lines if line.get('teamId') == team)
+
+
 class Highlights:
     def __init__(self, stream):
         self.stream, self.lock = stream, threading.RLock()
@@ -61,7 +68,7 @@ class Highlights:
             for event in events:
                 if worth(event):
                     self._add(worth(event), self._told(event, players))
-            if state['done'] and state['events'] and worth(state['events'][-1]) and self.clips:
+            if state['done'] and state['events'] and worth(state['events'][-1]) and self.clips and decided(state):
                 self.clips[-1]['worth'] += 4  # it won the game
                 self.clips[-1]['won'] = True
             if state['done']:
@@ -103,9 +110,9 @@ class Highlights:
             self.clips.remove(self.pending)
             self.pending = None
 
-    def best(self):
-        """The clips worth showing, in the order they happened."""
-        saved = [clip for clip in self.clips if 'number' in clip]
+    def best(self, kept=None):
+        """The clips worth showing, in the order they happened. kept: the numbers that really have a file, so a lost clip makes room for the next best."""
+        saved = [clip for clip in self.clips if 'number' in clip and (kept is None or clip['number'] in kept)]
         chosen = sorted(saved, key=lambda clip: -clip['worth'])[:SHOWN]
         return [clip for clip in saved if clip in chosen]
 
@@ -123,6 +130,6 @@ class Highlights:
     def show(self):
         """The match is over: play the best ones once people have seen the result."""
         self.shown = True
-        self.showing = threading.Timer(RESULT_FIRST_SECONDS, lambda: self.stream.play_clips({clip['number']: {key: clip[key] for key in ('game', 'won', 'kos')} for clip in self.best()}))
+        self.showing = threading.Timer(RESULT_FIRST_SECONDS, lambda: self.stream.play_clips({clip['number']: {key: clip[key] for key in ('game', 'won', 'kos')} for clip in self.best(self.stream.collect_clips())}))
         self.showing.daemon = True
         self.showing.start()

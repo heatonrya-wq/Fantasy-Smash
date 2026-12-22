@@ -694,9 +694,68 @@ The source command center now supports Smash 64 quick matches, balance runs and 
 - **Not checked yet:** stopping the reel early, and game speed measured while the clips are being saved.
 - **Smash 64 test season:** Admin, New season, can now make a private test season for the original Smash 64: 12 fighters in 6 pairs. A real season for it is still refused.
 
+## Lines the show writes by itself are checked against what happened, December 22, 2026
+
+The Remix show said "Mascot Mayhem needed all 3 games" about a 3–0 win. Teams of three always play every game, so the number of games says nothing about how close a match was. Every generated line and graphic was read for claims that could be wrong. These changed:
+
+- Wrap-up: a match is "level going into the last game" only if it was. Otherwise it is a clean sweep or just the score. A 3–1 win no longer counts as "without dropping a game".
+- "New leaders" compares with the table before the night, and "most points this season" also counts the night's other matches.
+- A shared top score is called shared. "Now they find out who got the better deal" is only for the first meeting since the trade.
+- Teams of three are no longer called a pair, and chemistry no longer counts matches together, because an admin can adjust that number.
+- Votes: Smash Ball results read "voted Smash Balls on" (they read "chose on items"). A ban on a protected stage says it didn't happen.
+- Highlights: "Game winner" is only for a knockout that took the last stock, not one before time ran out. Three knockouts in a clip are no longer a "Double KO".
+- The test panel no longer says "first to 2 wins" about matches that always play three games.
+
+## Home stages suit their teams and none is shared, December 22, 2026
+
+Ryan asked for stages that make sense for each team, handed out evenly in every game, with none shared between teams, even if some fighters then bring one or none. `HOME_STAGES` in `apps/api/src/seed/themes.ts` holds the picks. Each team has two in Melee, one in Smash 64, three in Smash Remix, Brawl, Smash 4 for Wii U and Ultimate, and two in Smash 4 for 3DS. Left over: 3 in Melee, 3 in Smash 64, 8 in Remix, 2 in Brawl, 1 in Smash 4, 2 on 3DS and 19 in Ultimate.
+
+Where a series has too few stages, the team gets the closest match, for example F-Zero's Big Blue for Falco or Remix's Tal Tal Heights for Goemon. Before this, only Melee's stages followed the fighters. `giveHomeStages` changes each season once, when staging starts, unless it has already played. Later changes by an admin stay. With a single home stage there is no vote to protect or ban one.
+
+## Losing a stock is free, December 22, 2026
+
+Ryan approved dropping the −1 for each stock lost, in every league. A fighter already misses the +1 for each stock left at the end, so the losing side paid twice. In the matches played so far, 10 of 40 fighter scores were zero or below before the win bonus. Self-destructs (−2) and knocking out a partner (−3) still cost points, so a very bad game can still go below zero.
+
+`apps/api/src/services/stockLoss.ts` moves each existing season once when staging starts, past matches included, through the same versioned change an admin can make and undo. New seasons use the new points. An admin can still give a lost stock points for one season.
+## The stream starts in the right game, and Smash 64 matches no longer repeat, December 22, 2026
+
+The stream was always set up for Melee first. A show in any other game went off the air for about ten seconds and restarted as its first match began, which also split its recording in two (Smash 64 at 08:07 and Remix at 08:52). The match PC now opens the show's own game before the stream starts, for test seasons and real nights. `tools/control/test_control.py` checks that the first match no longer restarts it.
+
+Smash 64 and Smash Remix start every match from the same random numbers, so the same settings gave the same match: games 1 and 2 of the Smash 64 test show were identical. `ssb64_adapter.py` now sends a new number for each game and `match.lua` writes it to the game's random seed (`sSYUtilsRandomSeedPtr`). On the real emulator the same number gives the same match and another number a different one.
+
+## Every game is on screen before its countdown, December 22, 2026
+
+Ryan saw Smash 64 appear only after GO on the stream. OBS needs a second or two to take hold of a game, and every game except Melee started that only once its battle was running. Now each adapter calls `frame.near()` while the game is still in its menus and `frame.show()` when the battle loads. The menus stay out of the picture.
+
+| Game | Shown when | Seen in a real recorded start |
+|---|---|---|
+| Melee | in game (unchanged) | Ready, GO |
+| Smash 64, Smash Remix | the runner script starts the battle; it writes a new `loading` line in `ssb64.raw.jsonl` | black while it loads, then the whole countdown |
+| Brawl | half a second after its first fighter arrives | the stage, 3, 2, 1, GO |
+| Smash 4 (Wii U) | a stage is chosen | tip screen, 3, 2, 1, GO |
+| Smash 4 for 3DS | a stage is chosen | tip screen, then the countdown from 3 |
+| Ultimate | the versus screen loads | versus screen, 3, 2, 1, GO |
+
+Brawl keeps its last menu picture on screen while a stage loads, and its scene number changes 3 seconds too early, so the first fighter's arrival is the signal.
+
+Smash 4 took over 2 minutes to boot and had to start again while another program read recordings from the same disk. Leave that disk alone during a Smash 4 show.
+
+Smash Remix Season 1 kept its placeholder teams because a finished exhibition counted as a league match. Exhibitions no longer count, for new team names or for whether a team swap costs chemistry.
+
 ## Teams that belong together, December 22, 2026
 
 - **Decision (Ryan):** every team in every league gets a name that fits its fighters, and the teams should make sense. Until now only Melee Season 2's pairs had been chosen. All other seasons were random, and every league shared the same placeholder names.
 - **Built:** the teams, names, short names and colors for all seven games are in `apps/api/src/seed/themes.ts`. New seasons start with them. `apps/api/src/services/teamThemes.ts` also gives them once to seasons that still have only placeholder names, when the staging API starts.
 - Fighters keep their levels, so team strength changes with the grouping. A season with a locked or played match keeps its fighters and only gets names (Melee Season 1). Names an admin chose are left alone. Each fighter move and name change is in Admin, History, where it can be undone.
 - Test: `apps/api/test/team-themes.e2e.test.ts` (every game's list uses every fighter once, names are unique, levels and home stages are kept).
+
+## Every feature in every game, Melee, Smash 64, Remix and Brawl part, December 22, 2026
+
+- **Decision (Ryan):** every feature one game has must work in all seven. League matches wait until then. Steps P.0 to P.10 in the implementation plan; what is left is in docs/game-parity.md.
+- **Smash 64, Remix and Brawl now have:** team-only items, handicaps for home and chemistry boosts, the season's time limit, item knockouts and how each knockout happened. The numbers from the test battles are in docs/game-parity.md.
+- **Costumes and markers:** Melee, Smash 64 and Brawl fighters wear their team's red or blue, from each game's own Team Battle table. Melee showed computer players a faded "CP"; they now get bright P1 to P4 markers in their team's color. Remix wears its own table's team costumes too (seen in frames; Fox's red is orange-red).
+- **Spikes:** built in Smash 64, Remix and Brawl. Smash 64 credited one in a 20-stock battle at handicap 9 against 1. Remix credited 8 in a short battle with forced drops. The guide says Brawl lacks spike points until one is seen there.
+- **Brawl:** the first version asked the game for a fighter's team and got the player's number, so one fighter took the wrong team's items and two got none. The test battle caught it. Memory being cleared after time ran out also counted as lost stocks, and no longer does.
+- **One heavy job at a time (Ryan):** test battles, builds and full test sets of all agents take turns through `tools/runner/turn.py`, and agents work on things that need no run meanwhile.
+- **Website and command center for every game:** an admin can start a fresh season of any game (Smash 64 as a test only), with its own team sizes, Smash Balls and match times. Seasons of the later games were saved with Melee's match times in their settings, so their playoffs would have been set for Melee's hours; migration 024 corrects them. How to Play now describes the game of the season you are looking at. The desktop app offers the home advantage in every game except the two Smash 4 games, which wait for step P.2.
+- **Forced spikes in tests:** the test scripts, never the adapters, move a fighter beside the stage right after a real downward hit, so a spike shows in a short battle instead of by luck.

@@ -37,7 +37,19 @@ export const ULTIMATE_DIVISION_TEAMS: Record<string, number[]> = Object.fromEntr
 export const ULTIMATE_SLOT_TIMES = ['23:30', '24:00', '24:30', '25:00', '25:30'];
 export const ULTIMATE_MATCH_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
-/** The season's settings: trios on the night slots, the eight division winners in the playoffs, the Smash Ball, and fantasy sizes for 96 fighters. */
+// One match PC plays every game, so the others play before or after Melee's 7:00, 7:30 and 8:00 pm ET on the same nights: Smash 4 for
+// 3DS from 4:00 (Project M before that, from 2:30, provisional), Smash 4 from 5:30, Remix (and the original Smash 64) from 8:30 and Brawl from 10:00 pm ET.
+const START: Record<string, string[]> = {
+  'project-m': ['14:30', '15:00', '15:30'], 'smash4-3ds': ['16:00', '16:30', '17:00'], smash4: ['17:30', '18:00', '18:30'],
+  'smash-remix': ['20:30', '21:00', '21:30'], ssb64: ['20:30', '21:00', '21:30'], brawl: ['22:00', '22:30', '23:00'],
+};
+/** What a new season of a game changes in the standard settings. */
+export function gameConfig(gameId: string) {
+  if (gameId === 'ultimate') return ultimateConfig();
+  return { ...(START[gameId] ? { slotTimesEt: START[gameId] } : {}), ...(['brawl', 'project-m', 'smash4', 'smash4-3ds'].includes(gameId) ? { alwaysItems: ['smash-ball'] } : {}) };
+}
+
+/** Ultimate's settings: trios on the night slots, the eight division winners in the playoffs, the Smash Ball, and fantasy sizes for 96 fighters. */
 export function ultimateConfig() {
   // Owners split the fighters, keeping at least 12 free agents and five starters in seven (12 owners: 7 and 5, 12 free agents).
   const sizes = Object.fromEntries(Array.from({ length: 11 }, (_, i) => i + 2).map(n => {

@@ -4,10 +4,12 @@
 import { many, maybe, one, type Db } from '../db.js';
 import { gamePoints, V1_WEIGHTS } from '../domain/scoring.js';
 import { rulesetFor, teamChemistry } from './matches.js';
+import { setting } from './settings.js';
 import { aroundMatch, storiesFor, type NewStories } from './storylines.js';
 
-/** How long each part lasts, in seconds. The opening and the first pregame count back from the first match. */
-export const SHOW = { opening: 600, pregame: 300, break: 60, postgame: 150, between: 60, wrapup: 180 };
+const PARTS = ['opening', 'pregame', 'break', 'postgame', 'between', 'wrapup'] as const;
+/** How long each part lasts, in seconds, from the season's settings. The opening and the first pregame count back from the first match. */
+export const showTimes = (config: any) => Object.fromEntries(PARTS.map(p => [p, setting(config, `show.${p}`)])) as Record<typeof PARTS[number], number>;
 const NIGHT_GAP = 2 * 3600; // matches further apart than this are different shows
 const LATE = 3 * 3600; // a match this late isn't coming
 const TOP = 3, NEXT = 3;
@@ -23,8 +25,8 @@ const later = (a: Date, b: Date) => a > b ? a : b;
 /** When a match may begin: on time, or once the one before it has had its postgame and this one a short pregame. */
 export async function startsAt(db: Db, set: { id: string; season_id: string; kind: string; scheduled_at: Date }): Promise<Date> {
   if (set.kind === 'exhibition') return set.scheduled_at;
-  const { last } = await one(db, `select max(completed_at) last from sets where season_id = $1 and kind <> 'exhibition' and id <> $2 and status = 'complete'`, [set.season_id, set.id]);
-  return last ? later(set.scheduled_at, plus(last, SHOW.postgame + SHOW.between)) : set.scheduled_at;
+  const { last, config } = await one(db, `select (select config from seasons where id = $1) config, max(completed_at) last from sets where season_id = $1 and kind <> 'exhibition' and id <> $2 and status = 'complete'`, [set.season_id, set.id]);
+  return last ? later(set.scheduled_at, plus(last, showTimes(config).postgame + showTimes(config).between)) : set.scheduled_at;
 }
 
 /** The game being played: which set, and the runner's announcement of it. An announcement for a recorded game is out of date. */
@@ -38,7 +40,7 @@ export async function gameOn(db: Db, seasonId: string | null) {
   return e && e.data.game === e.played + 1 ? { setId: e.set_id as string, game: e.data.game as number, stageId: e.data.stageId as string | undefined, at: e.at as Date } : null;
 }
 
-const SETS = `select s.*, w.week_number, (select count(*)::int from match_games g where g.set_id = s.id) games, (select max(g.ended_at) from match_games g where g.set_id = s.id) last_game
+const SETS = `select s.*, w.week_number, se.config, (select count(*)::int from match_games g where g.set_id = s.id) games, (select max(g.ended_at) from match_games g where g.set_id = s.id) last_game
   from sets s join seasons se on se.id = s.season_id left join season_weeks w on w.id = s.week_id`;
 const isDone = (s: any) => s.status === 'complete', isLeft = (s: any) => !['complete', 'void'].includes(s.status);
 
@@ -54,13 +56,14 @@ export async function nightOf(db: Db, now: Date, seasonId: string | null): Promi
     if (last && last.season_id === s.season_id && +s.scheduled_at - +last.scheduled_at <= NIGHT_GAP * 1000) nights.at(-1)!.push(s); else nights.push([s]);
   }
   const ended = (n: any[]) => Math.max(0, ...n.filter(isDone).map(s => +s.completed_at));
-  return nights.find(n => n.some(s => s.id === playing?.id)) ?? nights.find(n => n.some(s => isLeft(s) && (s.status === 'live' || +s.scheduled_at > +now - LATE * 1000)) || +now < ended(n) + (SHOW.postgame + SHOW.wrapup) * 1000) ?? [];
+  return nights.find(n => n.some(s => s.id === playing?.id)) ?? nights.find(n => n.some(s => isLeft(s) && (s.status === 'live' || +s.scheduled_at > +now - LATE * 1000)) || +now < ended(n) + (showTimes(n[0].config).postgame + showTimes(n[0].config).wrapup) * 1000) ?? [];
 }
 
 /** What is on at a moment, or null when there is no show. */
 export async function showAt(db: Db, now: Date, seasonId: string | null = null): Promise<Show | null> {
   const night = await nightOf(db, now, seasonId);
   if (!night.length) return null;
+  const SHOW = showTimes(night[0].config);
   const on = await gameOn(db, seasonId), current = night.find(s => s.id === on?.setId);
   if (current) return { screen: 'game', set: current, until: null, night };
   const started = night.find(s => isLeft(s) && s.games > 0);

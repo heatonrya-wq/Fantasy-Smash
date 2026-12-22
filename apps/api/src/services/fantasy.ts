@@ -14,6 +14,8 @@ export function cleanName(v: unknown, code: string) {
   return name;
 }
 
+export const inviteCode = () => randomBytes(4).toString('hex');
+
 export function checkVisibility(v: unknown) {
   if (v !== 'public' && v !== 'private') throw new HttpError(400, 'bad_visibility');
 }
@@ -41,7 +43,7 @@ export async function createLeague(db: Db, userId: string, input: {
   const league = await one(db, `insert into leagues (season_id, name, visibility, invite_code, max_teams, roster_size, starters, draft_type, draft_at,
       trade_deadline_week, trade_veto, playoff_teams, regular_weeks, commissioner_id, status)
     values ($1,$2,$3,$4,$5,$6,$7,'snake',$8,$13,$9,$10,$11,$12,'forming') returning *`,
-    [input.seasonId, name, input.visibility, randomBytes(4).toString('hex'), input.maxTeams, d.rosterSize, d.starters, input.draftAt ?? null,
+    [input.seasonId, name, input.visibility, inviteCode(), input.maxTeams, d.rosterSize, d.starters, input.draftAt ?? null,
       d.tradeVeto, d.playoffTeams, d.regularWeeks, userId, setting(season.config, 'fantasy.tradeDeadlineWeek')]);
   await joinLeague(db, userId, league.id, input.teamName);
   return league;
@@ -99,12 +101,13 @@ export async function startDraft(db: Db, userId: string, leagueId: string, now: 
   return beginDraft(db, leagueId, now, rand);
 }
 
-async function beginDraft(db: Db, leagueId: string, now: Date, rand = Math.random) {
+/** `chosen` is the order an admin set. Otherwise it is drawn. */
+export async function beginDraft(db: Db, leagueId: string, now: Date, rand = Math.random, chosen: string[] | null = null) {
   const l = await one(db, 'select l.*, s.regular_weeks season_weeks, s.config from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
   if (l.status !== 'forming') throw new HttpError(409, 'already_started');
   const teams = await many(db, 'select id from fantasy_teams where league_id = $1', [leagueId]);
   if (teams.length < 2) throw new HttpError(409, 'need_two_teams');
-  const order = teams.map(t => t.id).sort(() => rand() - 0.5);
+  const order = chosen ?? teams.map(t => t.id).sort(() => rand() - 0.5);
   for (const [i, t] of order.entries()) await db.query('update fantasy_teams set draft_slot = $2 where id = $1', [t, i + 1]);
   // A league can draft before it fills up, so its rules come from the teams that are actually in it.
   const rules = l.custom_rules && l.playoff_teams <= order.length ? ownRules(l) : leagueDefaults(order.length, l.season_weeks, sizesFor(l.config, order.length));
@@ -273,7 +276,8 @@ export async function teamWeekPoints(db: Db, teamId: string, week: number) {
     join season_weeks w on w.id = s.week_id where s.season_id = $1 and w.week_number = $2 and p.fighter_id = any($3) group by p.fighter_id`,
     [t.season_id, week, starters]);
   const pts = Object.fromEntries(starters.map(f => [f, rows.find(r => r.fighter_id === f)?.pts ?? 0]));
-  return { total: Math.round(Object.values(pts).reduce((a: number, b: any) => a + b, 0) * 100) / 100, byFighter: pts };
+  const extra = (await maybe(db, 'select points::float from fantasy_adjustments where fantasy_team_id = $1 and week_number = $2', [teamId, week]))?.points ?? 0; // from an admin
+  return { total: Math.round((Object.values(pts).reduce((a: number, b: any) => a + b, 0) + extra) * 100) / 100, byFighter: pts };
 }
 
 /** Freeze lineups for the week (so later roster moves don't rewrite history), score matchups, snapshot standings. */

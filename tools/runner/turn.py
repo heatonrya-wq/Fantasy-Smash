@@ -1,0 +1,225 @@
+"""Take turns on heavy work: one emulator test battle, build or full test set at a time across every agent, with room beside it for
+one light job (Ryan, December 22, 2026).
+
+  .runner-venv/Scripts/python.exe tools/runner/turn.py --who music-votes --minutes 5 -- python my_probe.py 14:1808
+  .runner-venv/Scripts/python.exe tools/runner/turn.py --who game-parity --minutes 4 --light -- npx tsx --test test/live.e2e.test.ts
+  .runner-venv/Scripts/python.exe tools/runner/turn.py --status
+
+It waits for the turn, runs the command, passes its output and exit code through, and gives the turn back when the command ends,
+fails or is stopped. Everything the command started is closed with it, except Docker containers: stop those yourself if a build is
+cut short. Run it in the background and keep working while it waits. Any branch can use the main checkout's copy of this file.
+
+--light is for website and API tests, Smash 64, Remix and 3DS battles. A light job takes whichever comes first: the heavy turn, or
+the light lane once the processor has been under 60% for 10 seconds and 3 GB of memory is free.
+Short jobs go first: the line is sorted by when a job joined plus its --minutes, so a long one is passed for a while but never forever.
+
+League, Quick and practice matches and balance games never wait for it: they have their own lock (background.take_turn), and a
+job only starts once no such run holds that one. Do not wrap those in this.
+"""
+
+import argparse
+import ctypes
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import pywintypes
+import win32api
+import win32con
+import win32event
+import win32file
+import win32job
+
+import background
+
+PROCESS_TERMINATE = 1
+LOCK = 'FantasySmashHeavyWork'
+TOOK = (win32event.WAIT_OBJECT_0, win32event.WAIT_ABANDONED)
+TOO_LONG = 124
+BUSY, FREE_GB, WATCHED = 60, 3, 10  # a light job starts beside a heavy one below this processor use, over this many seconds
+
+
+def close_with_me():
+    """Everything started from here on ends when this program does, however it ends."""
+    job = win32job.CreateJobObject(None, '')
+    end_with_job(job, True)
+    win32job.AssignProcessToJobObject(job, win32api.GetCurrentProcess())
+    return job
+
+
+def end_with_job(job, on):
+    limits = win32job.QueryInformationJobObject(job, win32job.JobObjectExtendedLimitInformation)
+    limits['BasicLimitInformation']['LimitFlags'] = win32job.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE if on else 0
+    win32job.SetInformationJobObject(job, win32job.JobObjectExtendedLimitInformation, limits)
+
+
+def close_the_rest(job):
+    """End everything else in the job, then leave it. Windows would otherwise end this program with it and lose the exit code."""
+    until = time.monotonic() + 10
+    while time.monotonic() < until:
+        others = [pid for pid in win32job.QueryInformationJobObject(job, win32job.JobObjectBasicProcessIdList) if pid != os.getpid()]
+        if not others:
+            break
+        for pid in others:
+            try:
+                win32api.TerminateProcess(win32api.OpenProcess(PROCESS_TERMINATE, False, pid), 1)
+            except pywintypes.error:
+                pass  # it ended by itself
+        time.sleep(0.05)
+    end_with_job(job, False)
+
+
+def note(lock):
+    """Where the one with the turn says who it is, for the ones waiting."""
+    return Path(tempfile.gettempdir()) / f'{lock}.txt'
+
+
+def holder(lock):
+    try:
+        return note(lock).read_text(encoding='utf8')
+    except OSError:
+        return 'another agent'
+
+
+def line_of(lock):
+    return Path(tempfile.gettempdir()) / f'{lock}.line'
+
+
+def join(lock, who, minutes):
+    """A place in line: a file Windows removes when this program ends, however it ends. Its name sorts by when it joined plus how
+    long it may run."""
+    line_of(lock).mkdir(exist_ok=True)
+    name = f'{time.time() + minutes * 60:014.2f} {os.getpid()} {re.sub("[^A-Za-z0-9._-]", "-", who)} {minutes:g} min'
+    return name, win32file.CreateFile(str(line_of(lock) / name), win32con.GENERIC_WRITE, win32con.FILE_SHARE_READ | win32con.FILE_SHARE_DELETE,
+                                      None, win32con.CREATE_NEW, win32con.FILE_FLAG_DELETE_ON_CLOSE, None)
+
+
+def waiting(lock):
+    try:
+        return sorted(os.listdir(line_of(lock)))
+    except OSError:
+        return []
+
+
+def status(lock=LOCK):
+    lines = []
+    for lane, name in (('heavy', lock), ('light', lock + 'Light')):
+        handle = win32event.CreateMutex(None, False, name)
+        if win32event.WaitForSingleObject(handle, 0) in TOOK:
+            win32event.ReleaseMutex(handle)
+            lines.append(f'{lane}: free')
+        else:
+            lines.append(f'{lane}: taken by {holder(name)}')
+    light = {entry.split()[1] for entry in waiting(lock + 'Light')}
+    for entry in waiting(lock):
+        _, pid, who = entry.split(' ', 2)
+        lines.append(f'waiting: {who}{", light" if pid in light else ""}')
+    return '\n'.join(lines)
+
+
+class Room:
+    """Whether the PC has room for a light job beside a heavy one."""
+
+    def __init__(self, busy, free, watched):
+        self.busy, self.free, self.watched, self.seen = busy, free, watched, []
+
+    @staticmethod
+    def times():
+        idle, kernel, user = (ctypes.c_ulonglong() for _ in range(3))
+        ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user))
+        return idle.value, kernel.value + user.value  # kernel time includes idle time
+
+    def there(self):
+        now, (idle, total) = time.monotonic(), self.times()
+        self.seen.append((now, idle, total))
+        while len(self.seen) > 1 and now - self.seen[1][0] >= self.watched:
+            self.seen.pop(0)
+        since, idle_then, total_then = self.seen[0]
+        if now - since < self.watched or total == total_then:
+            return False
+        used = 100 * (1 - (idle - idle_then) / (total - total_then))
+        return used < self.busy and win32api.GlobalMemoryStatusEx()['AvailPhys'] >= self.free * 2 ** 30
+
+
+def take(lock, who, minutes, light, room):
+    """Wait in line. Returns the lane taken, as its name and its handle."""
+    lanes = [lock, lock + 'Light'] if light else [lock]
+    handles = {name: win32event.CreateMutex(None, False, name) for name in lanes}
+    places = {name: join(name, who, minutes) for name in lanes}
+    told = False
+    try:
+        while True:
+            for name in lanes:
+                first = waiting(name)[:1] == [places[name][0]]
+                if first and (name == lock or room.there()) and win32event.WaitForSingleObject(handles[name], 0) in TOOK:
+                    return name, handles[name]
+            if not told:
+                told = True
+                print(f'turn: waiting for {holder(lock)}\nturn: meanwhile, work on something that needs no run', flush=True)
+            time.sleep(0.5)
+    finally:
+        for _, place in places.values():
+            place.Close()
+
+
+def wait_for_match():
+    """Until no match or balance game is running. Its lock is given straight back, so a match can start at any time."""
+    turn = background.take_turn(0)
+    if turn is None:
+        print('turn: waiting for a match to finish', flush=True)
+        while turn is None:
+            turn = background.take_turn(3600)
+    win32event.ReleaseMutex(turn)
+
+
+def run(command, who, minutes, lock, job, light, room):
+    started = time.monotonic()
+    lock, handle = take(lock, who, minutes, light, room)
+    try:
+        note(lock).write_text(f'{who}, waiting for a match to finish', encoding='utf8')
+        wait_for_match()
+        note(lock).write_text(f'{who} since {time.strftime("%H:%M:%S")}: {" ".join(command)[:200]}', encoding='utf8')
+        print(f'turn: {who} starts{" in the light lane" if lock.endswith("Light") else ""} after {time.monotonic() - started:.0f} s', flush=True)
+        process = subprocess.Popen([shutil.which(command[0]) or command[0], *command[1:]], creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+        try:
+            return process.wait(minutes * 60)
+        except subprocess.TimeoutExpired:
+            print(f'turn: stopped after {minutes:g} minutes, so others get theirs (--minutes)', flush=True)
+            return TOO_LONG
+    finally:
+        close_the_rest(job)  # before the turn is given back
+        note(lock).unlink(missing_ok=True)
+        win32event.ReleaseMutex(handle)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--who', default='an agent', help='your branch, shown to the ones waiting')
+    parser.add_argument('--minutes', type=float, default=20, help='longest the command may run. Shorter goes sooner')
+    parser.add_argument('--light', action='store_true', help='website and API tests, Smash 64, Remix, 3DS: may run beside a heavy job')
+    parser.add_argument('--status', action='store_true', help='say who has the turn and who waits')
+    parser.add_argument('--lock', default=LOCK, help=argparse.SUPPRESS)
+    parser.add_argument('--room', type=float, nargs=3, default=(BUSY, FREE_GB, WATCHED), help=argparse.SUPPRESS)
+    parser.add_argument('command', nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    if args.status:
+        print(status(args.lock))
+        return 0
+    command = args.command[1:] if args.command[:1] == ['--'] else args.command
+    if not command:
+        parser.error('no command to run')
+    job = close_with_me()
+    try:
+        return run(command, args.who, args.minutes, args.lock, job, args.light, Room(*args.room))
+    except OSError as error:
+        print(f'turn: could not start {command[0]}: {error}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

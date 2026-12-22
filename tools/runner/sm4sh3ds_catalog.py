@@ -21,6 +21,15 @@ import sm4sh_catalog as wiiu
 FIGHTERS = {kind: entry for kind, entry in wiiu.FIGHTERS.items() if kind not in wiiu.MIIS}
 UI_ID = {ui: kind for ui, kind in wiiu.UI_ID.items() if kind in FIGHTERS}
 KIND_UI = {kind: ui for ui, kind in UI_ID.items()}
+# The costume each fighter wears on the red and on the blue team, by the place of the costume on the character select. The game
+# has no such table (it only draws a red or blue outline), so these are the closest colors, picked from its costume portraits.
+TEAM_COSTUMES = {
+    3: (0, 2), 4: (2, 3), 5: (1, 2), 6: (0, 7), 7: (1, 2), 8: (3, 2), 9: (2, 1), 10: (1, 3), 11: (2, 3), 12: (3, 0), 13: (0, 6),
+    14: (2, 3), 15: (6, 7), 16: (1, 2), 17: (1, 3), 18: (1, 0), 19: (1, 3), 20: (6, 7), 21: (3, 6), 22: (5, 6), 23: (2, 0),
+    24: (2, 4), 25: (2, 1), 26: (1, 4), 27: (0, 5), 28: (0, 6), 29: (2, 3), 30: (1, 0), 31: (7, 4), 32: (1, 2), 33: (1, 6),
+    34: (7, 0), 35: (1, 6), 36: (1, 2), 37: (3, 0), 38: (4, 5), 39: (4, 0), 40: (4, 0), 41: (3, 4), 42: (0, 4), 43: (3, 2),
+    44: (3, 4), 45: (1, 2), 46: (2, 7), 47: (0, 4), 48: (1, 0), 49: (6, 1), 50: (1, 0),
+}
 POOL = tuple(sorted(FIGHTERS))
 # The league's fighters: the Wii U league's 39, so a fighter plays the same in both versions' seasons until the approved
 # 29-pair format across Wii U and 3DS can run (docs/season-options.md). Quick matches can use all of POOL.
@@ -53,6 +62,21 @@ CELLS = [
     'unira', 'soccer-ball', 'team-healer', 'pow-block', 'spiny-shell', 'boomerang', 'beetle', 'cucco', 'beehive',
     'killer-eye', 'boss-galaga', 'franklin-badge', 'back-shield', 'screw-attack', 'super-leaf', 'rocket-belt', 'special-flag',
 ]
+# The kind a spawned item carries: its place in the game's item table (36-byte rows from 0xC2EB40, each starting with its name).
+# The item switch numbers its kinds differently.
+OBJECTS = {
+    'smash-ball': 101, 'assist-trophy': 0, 'poke-ball': 6, 'master-ball': 7, 'dragoon-parts': 102, 'daybreak-parts': 107,
+    'blast-box': 100, 'sandbag': 8, 'food': 14, 'maxim-tomato': 12, 'heart-container': 13, 'fairy-bottle': 15,
+    'super-mushroom': 21, 'poison-mushroom': 20, 'warp-star': 25, 'super-star': 23, 'metal-box': 19, 'bunny-hood': 95,
+    'superspicy-curry': 17, 'timer': 22, 'lightning': 24, 'bullet-bill': 105, 'beam-sword': 47, 'lips-stick': 53,
+    'star-rod': 56, 'fire-bar': 60, 'ore-club': 58, 'hammer': 49, 'home-run-bat': 51, 'golden-hammer': 48, 'super-scope': 39,
+    'ray-gun': 37, 'fire-flower': 36, 'gust-bellows': 45, 'steel-diver': 43, 'drill': 41, 'bob-omb': 62,
+    'motion-sensor-bomb': 73, 'gooey-bomb': 66, 'smart-bomb': 74, 'bombchu': 86, 'x-bomb': 79, 'hocotate-bomb': 80,
+    'deku-nut': 67, 'freezie': 69, 'smoke-ball': 76, 'pitfall': 72, 'hothead': 71, 'mr-saturn': 68, 'green-shell': 70,
+    'banana-peel': 61, 'bumper': 65, 'spring': 77, 'unira': 92, 'soccer-ball': 91, 'team-healer': 78, 'pow-block': 90,
+    'spiny-shell': 87, 'boomerang': 81, 'beetle': 89, 'cucco': 109, 'beehive': 82, 'killer-eye': 84, 'boss-galaga': 88,
+    'franklin-badge': 93, 'back-shield': 98, 'screw-attack': 94, 'super-leaf': 96, 'rocket-belt': 99, 'special-flag': 111,
+}
 CONTAINERS = 6
 SMASH_BALL_BIT = 71
 NAMES = {slug: name for name, slug, _ in wiiu.ITEMS.values()}
@@ -64,6 +88,7 @@ def cell_bit(cell):
 
 # item ID (its bit): (name, slug, cell)
 ITEMS = {cell_bit(cell): (NAMES[slug], slug, cell) for cell, slug in enumerate(CELLS) if slug}
+OBJECT_KINDS = {OBJECTS[slug]: item for item, (_, slug, _) in ITEMS.items()}
 BITS = 72  # 0 to 71 are the switch; 72 to 95 are always on and not items
 
 
@@ -72,6 +97,13 @@ def switch(items, on=True):
     data = bytearray(12)
     for bit in [*items, *range(BITS, 96)]:
         data[bit // 8] |= 1 << bit % 8
+    return bytes(data)
+
+
+def menu_switch(items):
+    """The same for the copy the battle takes its items from, where every item's bit is its cell, the Smash Ball's too."""
+    data = bytearray(switch(items))
+    data[0] = data[0] & 0xFE | (SMASH_BALL_BIT in items)
     return bytes(data)
 
 

@@ -104,7 +104,7 @@ class MeleeAdapter(GameAdapter):
     def verify(self, recording, settings):
         match = Match.from_dict(settings)
         request = Path(recording).with_suffix('.request.json')
-        request.write_text(json.dumps({**settings, 'items': match.items, 'item_owners': match.item_owners}))
+        request.write_text(json.dumps({**settings, 'fighters': [vars(fighter) for fighter in match.fighters], 'items': match.items, 'item_owners': match.item_owners}))
         result = node('verify-replay.ts', request, recording)
         if result.returncode == 0:
             return []

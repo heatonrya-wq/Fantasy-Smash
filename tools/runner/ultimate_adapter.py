@@ -31,10 +31,12 @@ class UltimateAdapter(GameAdapter):
     def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
         import games
         self.game = games.get('ultimate')
+        self.speed = speed
         self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
         self.process = self.thread = self.trace = self.link = self.order = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
         self.appeared = set()  # every item kind seen in the battle, fighters' own items included
+        self.pickups, self.refused = [], []  # [frame, fighter, item], taken and stopped (team-only items)
 
     def launch(self):
         exe = eden.EDEN / 'eden.exe'
@@ -62,10 +64,11 @@ class UltimateAdapter(GameAdapter):
         if needs:
             raise GameFailed(f"Ultimate still needs {', '.join(needs)} on this PC (tools/runner/ultimate_pc.py)")
         eden.install()
-        eden.configure(fullscreen=self.window and self.fullscreen, image=self.image)
+        eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed)
         rules.write(settings)
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared = [], False, None, set()
+        self.pickups, self.refused = [], []
         # The game sometimes crashes in its first seconds (a file read out of range, seen twice on December 21, 2026) and
         # starts fine the next time.
         for attempt in range(BOOT_TRIES):
@@ -76,7 +79,7 @@ class UltimateAdapter(GameAdapter):
                 self.frame.hold(self.process.pid)
             try:
                 read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None and not eden.crashed(started),
-                                            seconds=START_SECONDS)
+                                            seconds=START_SECONDS, frame=self.frame)
                 self.order = read.pop('order')
                 read['rules'] = rules.problems(settings)
                 break
@@ -85,15 +88,13 @@ class UltimateAdapter(GameAdapter):
                 self.close()
                 if not again:
                     raise
-        if self.frame:
-            self.frame.near()
-            self.frame.show()
-        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item',))
+        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'zone', 'spike'))
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
 
     def _follow(self):
         players = len(self.settings['fighters'])
+        fighter_of = {entry: i for i, entry in enumerate(self.order)}
         before, first, last, quiet = None, None, 0, time.monotonic()
         try:
             while True:
@@ -112,10 +113,14 @@ class UltimateAdapter(GameAdapter):
                         before = now
                     elif kind == 'item':
                         self.appeared.add(event['kind'])
+                    elif kind in ('pickup', 'refused') and event['e'] in fighter_of:
+                        took = [max(0, event['n'] - first) if first is not None else 0, fighter_of[event['e']], event['kind']]
+                        (self.pickups if kind == 'pickup' else self.refused).append(took)
                     elif kind == 'result' or (kind == 'scene' and before is not None and 'Melee' not in event.get('to', '')):
                         if self.frame:
                             self.frame.over()
-                        self._tell(self.trace.end(last, 'stocks'))
+                        self._tell(self.trace.end(last, ultimate_trace.reason(before, self.order, self.settings['fighters']),
+                                                  pickups=self.pickups, refused=self.refused))
                         return
                 if not fresh and time.monotonic() - quiet > STALL_SECONDS:
                     raise GameFailed('Ultimate stopped responding')
@@ -161,7 +166,7 @@ class UltimateAdapter(GameAdapter):
     def verify(self, recording, settings):
         start, _ = trace.read(recording)
         import ultimate_setup
-        return ultimate_setup.mismatches(start, settings)
+        return ultimate_setup.mismatches(start, settings) + trace.wrong_pickups(trace.end_record(recording), settings)
 
     def close(self):
         if self.process is not None:

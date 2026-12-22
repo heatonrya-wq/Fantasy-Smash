@@ -1,7 +1,6 @@
 // Season setup: create season and weeks, roll levels, form teams, assign pools and items, import the schedule.
 
 import type { ChemistryParams } from '../domain/cpuLeague.js';
-import { homeStages } from '../seed/catalog.js';
 import type pg from 'pg';
 import { HttpError, many, one, type Db } from '../db.js';
 import { rng } from '../domain/odds.js';
@@ -69,7 +68,7 @@ export interface ScheduleFile {
 
 /**
  * Full Melee-style setup from the solver's schedule file: conferences/divisions from the division keys
- * (first letter = conference), random fighter levels and pairs, home pools (2 stages per partner, every stage used),
+ * (first letter = conference), random fighter levels and pairs, home stages (as many for every team as go round, none shared),
  * two items per team with unassigned items on waivers, then every regular-season set.
  */
 export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFile, teams: TeamSpec[], opts: {
@@ -114,20 +113,11 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   const divOfIdx = new Map<number, string>();
   for (const [k, idxs] of Object.entries(schedule.divisions)) for (const i of idxs) divOfIdx.set(i, k);
 
-  const stages = shuffle(await many(db, 'select id, slug from stages where game_id = $1', [season.game_id]));
-  const stageBySlug = new Map(stages.map(s => [s.slug, s.id]));
+  const stages = shuffle(await many(db, 'select id from stages where game_id = $1', [season.game_id]));
   const items = shuffle(catalogItems);
-  const slotsNeeded = teamCount * 4;
-  const stageSlots = [...stages, ...shuffle(stages)];
-  while (stageSlots.length < slotsNeeded + stages.length) stageSlots.push(...shuffle(stages)); // Smash 64 has only 9
-  // A team never gets the same stage twice: it swaps with the next one in line that it doesn't have.
-  for (let at = 0; at < slotsNeeded; at++) {
-    const own = stageSlots.slice(at - at % 4, at), has = (s: { id: string }) => own.some(o => o.id === s.id);
-    if (!has(stageSlots[at]!)) continue;
-    const other = stageSlots.findIndex((s, i) => i > at && !has(s));
-    [stageSlots[at], stageSlots[other]] = [stageSlots[other]!, stageSlots[at]!];
-  }
-  if (stages.length > slotsNeeded) throw new HttpError(400, 'too_many_stages', 'not every stage fits in the pools');
+  // Themed teams get stages that suit them afterwards (teamThemes.ts).
+  const perTeam = Math.min(size, Math.floor(stages.length / teamCount));
+  if (!perTeam) throw new HttpError(400, 'too_few_stages', `need ${teamCount} stages`);
 
   const teamIds: string[] = [];
   for (let i = 0; i < teamCount; i++) {
@@ -139,11 +129,8 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
     for (const f of pair) {
       await db.query(`insert into cpu_team_memberships (cpu_team_id, fighter_id, from_week, joined_via) values ($1,$2,1,'initial')`, [t.id, f.id]);
     }
-    // Melee's home stages follow each fighter's theme. Games without themes get random ones.
-    const themed = season.game_id === 'melee' ? homeStages(pair[0].slug, pair[1].slug).flat().map(slug => stageBySlug.get(slug)) : null;
-    for (let k = 0; k < 4; k++) {
-      await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`,
-        [t.id, themed ? themed[k] : stageSlots[4 * i + k].id, pair[Math.floor(k * size / 4)].id]);
+    for (let k = 0; k < perTeam; k++) {
+      await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`, [t.id, stages[perTeam * i + k].id, pair[k].id]);
     }
   }
   for (let k = 0; k < teamCount * itemsPerTeam; k++) {
