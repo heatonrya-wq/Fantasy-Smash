@@ -37,9 +37,11 @@ class LocalTests(unittest.TestCase):
             self.assertEqual(kept['path'], 'C:/old/melee.iso')  # overnight.py still finds Melee
             self.assertEqual(kept['games']['fake']['sha256'], 'two')
 
-    def test_other_games_have_no_home_boost_yet(self):
-        match = desktop.settings([(1,9),(2,8),(3,7),(4,6)], 1, 3, 0, [None]*4, 'off', 'fake')
-        self.assertEqual({f['handicap'] for f in match['fighters']}, {5})
+    def test_every_game_gets_the_home_boost(self):
+        for game in ('melee', 'ssb64', 'smash-remix', 'brawl', 'smash4', 'smash4-3ds', 'ultimate'):
+            match = desktop.settings([(1,9),(2,8),(3,7),(4,6)], 8, 3, 0, [None]*4, 'off', game)
+            boost = 5 if game in desktop.NO_HOME_BOOST else 5.1875
+            self.assertEqual([f['handicap'] for f in match['fighters']], [boost,boost,5,5], game)
 
     def test_startup(self):
         with patch.object(desktop, 'winreg') as registry:

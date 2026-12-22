@@ -1,0 +1,276 @@
+"""Changes to Smash 4 (Wii U)'s own code for one match, as a Cemu graphic pack written before each launch: an item can only
+be taken by the team that owns it, and every item taken is noted down for the runner.
+
+Cemu compiles the game's code, so writing over it from outside is not reliable. A graphic pack's patch is put in before
+the game starts. No decompilation of Smash 4 exists; the places below were found by reading the USA executable (v16,
+module checksum 0x776abb2b, which Cemu checks before it patches) with Ultimate's module names as a guide:
+
+- contact: AreaModule's note that one area touches another, which it makes on both sides. A fighter's reach for items is
+  area kind 4 (what lies near, met by an item's 0x12 or 0x13) and 5 (what it runs into, met by an item's 0x11); 0 is its
+  body. With the other team's item the reach never touches, and neither does the body when the item is one that works on
+  touch (USED_ON_TOUCH). A mine's trigger (0x19), a bumper or a peel still works on everyone, and hits are not areas.
+- take: ItemModule's "have this item", which every way of getting an item in hand ends in. It refuses the other team's.
+- taken: the same function's successful end, noted in a ring the runner reads.
+
+Item kinds in the battle count from 0, one less than the item switch's IDs (sm4sh_catalog.ITEMS).
+"""
+
+import struct
+
+import sm4sh_catalog as catalog
+
+TITLE = '0005000010144F00'
+MODULE = 0x776ABB2B
+PACK = 'FantasySmash'
+ANYONE = 0xFF
+KINDS = 312
+MAGIC = 0x46534F57  # FSOW
+CONTACT, TAKE, TAKEN = 0x02986A14, 0x029D079C, 0x029D0B0C
+OBJECTS = 0x102C06B0  # the battle object manager
+ITEM_POOL, ITEM_SIZE = 0x88, 0x3B68  # in it: the items' array; each has its ID at +0 and its kind at +4
+
+# The block the patch keeps in front of its code
+REFUSED_CONTACTS, REFUSED_TAKES, TAKEN_COUNT, TOUCH_COUNT = 0x04, 0x08, 0x0C, 0x10
+TAKEN_RING, TOUCH_RING, RING = 0x20, 0x220, 32  # each 32 times (fighter's object ID, item kind, item's object ID, area kind)
+TEAMS, OWNERS = 0x420, 0x428
+BLOCK = OWNERS + KINDS
+
+# What each in-battle kind an item turns into or shoots belongs to, by in-battle kind (the executable's item table)
+PARTS = {18: 17, 38: 37, 40: 39, 42: 41, 44: 43, 46: 45, 50: 49, 52: 51, 54: 53, 55: 53, 57: 56, 59: 58, 63: 62, 64: 62, 75: 74, 83: 82,
+         85: 84, 97: 96, 102: 103, 104: 103, 106: 105, 107: 108, 110: 109}
+FIGHTERS_OWN = range(112, 143)  # Mega Man's Metal Blade, Link's bomb, Peach's turnips, the Wario Bike's pieces...
+STAGES_OWN = range(143, 155)
+ASSISTS, POKEMON = range(155, 226), range(226, 277)
+
+
+# Mushrooms, stars, food, Timer, Lightning, Warp Star, Dragoon and Daybreak parts, Bullet Bill and what fighters wear
+USED_ON_TOUCH = {12, 13, 14, 17, 18, *range(19, 26), *range(93, 100), *range(101, 109), 111}
+ON_TOUCH = 0x80  # in the owners table, beside the team
+GRAB_REACH, RUN_INTO = 4, 5
+
+
+def item_of(kind):
+    """The item ID an in-battle kind belongs to, or None for a fighter's own thing or a stage's."""
+    item = PARTS.get(kind, kind) + 1
+    return item if item in catalog.ITEMS else None
+
+
+def is_item(kind):
+    """Whether a hit by this in-battle kind is an item's doing: the items, and the helpers that come out of them."""
+    return kind is not None and (item_of(kind) is not None or kind in ASSISTS or kind in POKEMON)
+
+
+def owners_table(settings):
+    table = bytearray([ANYONE] * KINDS)
+    for item, team in (settings.get('item_owners') or {}).items():
+        table[int(item) - 1] = team
+    for part, whole in PARTS.items():
+        table[part] = table[whole]
+    for kind in USED_ON_TOUCH:
+        if table[kind] != ANYONE:
+            table[kind] |= ON_TOUCH
+    return bytes(table)
+
+
+def teams_table(settings):
+    return bytes(f['team'] for f in settings['fighters']).ljust(8, b'\xff')
+
+
+def owners_read(teams, owners):
+    """The two tables as plain values, for the trace: each fighter's team, and each owned item with its team."""
+    return {'teams': list(teams[:4]), 'items': {str(kind + 1): team & 1 for kind, team in enumerate(owners) if team != ANYONE and kind + 1 in catalog.ITEMS}}
+
+
+def _check(label, item, fighter, passed):
+    """Go to `passed` unless the item (its object ID in r11 or r12) belongs to the team the fighter is not on. Leaves the
+    item's kind in r7 and its owners entry in r9. Uses r6 to r10."""
+    return f"""
+rlwinm r6, {item}, 16, 20, 31
+mulli r6, r6, {ITEM_SIZE:#x}
+lis r7, {OBJECTS >> 16:#x}
+lwz r7, {OBJECTS & 0xFFFF:#x}(r7)
+lwz r7, {ITEM_POOL:#x}(r7)
+add r6, r6, r7
+lwz r7, 0(r6)
+cmplw r7, {item}
+bne {passed}
+lwz r7, 4(r6)
+cmplwi r7, {KINDS}
+bge {passed}
+lis r8, block@ha
+addi r8, r8, block@l
+add r9, r8, r7
+lbz r9, {OWNERS:#x}(r9)
+cmplwi r9, {ANYONE:#x}
+beq {passed}
+rlwinm r10, {fighter}, 16, 29, 31
+add r10, r8, r10
+lbz r10, {TEAMS:#x}(r10)
+rlwinm r6, r9, 0, 31, 31
+cmplw r6, r10
+beq {passed}"""
+
+
+def _note(count, ring, fighter, kind, item, area):
+    """Add one entry to a ring. r8 holds the block. Uses r9 and r10."""
+    return f"""
+lwz r9, {count:#x}(r8)
+addi r10, r9, 1
+stw r10, {count:#x}(r8)
+rlwinm r9, r9, 4, {28 - RING.bit_length() + 1}, 27
+add r9, r9, r8
+stw {fighter}, {ring:#x}(r9)
+stw {kind}, {ring + 4:#x}(r9)
+stw {item}, {ring + 8:#x}(r9)
+stw {area}, {ring + 12:#x}(r9)"""
+
+
+def patch(settings):
+    """The patch file: the block, then the code."""
+    block = bytearray(BLOCK)
+    struct.pack_into('>I', block, 0, MAGIC)
+    block[TEAMS:TEAMS + 8] = teams_table(settings)
+    block[OWNERS:OWNERS + KINDS] = owners_table(settings)
+    words = struct.unpack(f'>{len(block) // 4}I', block)
+    rows = '\n'.join('.int ' + ', '.join(f'{w:#010x}' for w in words[i:i + 8]) for i in range(0, len(words), 8))
+    code = f"""
+# AreaModule: r3 the module, r4 its area, r5 the other area; +8 of an area is its owner's object ID, +0x18 its kind. r0 is the fighter's
+contact:
+lwz r11, 8(r4)
+lwz r12, 8(r5)
+lbz r0, 0x18(r4)
+rlwinm r6, r11, 4, 28, 31
+rlwinm r7, r12, 4, 28, 31
+cmplwi r6, 4
+bne contact_other
+cmplwi r7, 0
+bne contact_go
+lbz r0, 0x18(r5)
+b contact_check
+contact_other:
+cmplwi r6, 0
+bne contact_go
+cmplwi r7, 4
+bne contact_go
+or r6, r11, r11
+or r11, r12, r12
+or r12, r6, r6
+contact_check:{_check('contact', 'r11', 'r12', 'contact_allowed')}
+cmplwi r0, {GRAB_REACH}
+beq contact_refused
+cmplwi r0, {RUN_INTO}
+beq contact_refused
+cmplwi r0, 0
+bne contact_go
+cmplwi r9, {ON_TOUCH:#x}
+blt contact_go
+contact_refused:
+lwz r9, {REFUSED_CONTACTS:#x}(r8)
+addi r9, r9, 1
+stw r9, {REFUSED_CONTACTS:#x}(r8)
+blr
+contact_allowed:
+lis r8, block@ha
+addi r8, r8, block@l
+lwz r9, {TOUCH_COUNT:#x}(r8)
+addi r9, r9, -1
+rlwinm r9, r9, 4, {28 - RING.bit_length() + 1}, 27
+add r9, r9, r8
+lwz r10, {TOUCH_RING + 8:#x}(r9)
+cmplw r10, r11
+bne contact_note
+lwz r10, {TOUCH_RING:#x}(r9)
+cmplw r10, r12
+beq contact_go
+contact_note:{_note(TOUCH_COUNT, TOUCH_RING, 'r12', 'r7', 'r11', 'r0')}
+contact_go:
+mflr r0
+b {CONTACT + 4:#x}
+
+# ItemModule: r3 the module, r5 the item
+take:
+cmplwi r5, 0
+beq take_go
+lwz r11, 0(r5)
+lwz r12, 4(r3)
+lwz r12, 0(r12)
+rlwinm r0, r12, 4, 28, 31
+cmplwi r0, 0
+bne take_go
+stw r6, -0x1c(r1)
+stw r7, -0x10(r1)
+stw r8, -0x14(r1)
+stw r9, -0x18(r1){_check('take', 'r11', 'r12', 'take_allowed')}
+lwz r9, {REFUSED_TAKES:#x}(r8)
+addi r9, r9, 1
+stw r9, {REFUSED_TAKES:#x}(r8)
+li r3, 0
+blr
+take_allowed:
+lwz r7, -0x10(r1)
+lwz r8, -0x14(r1)
+lwz r9, -0x18(r1)
+lwz r6, -0x1c(r1)
+take_go:
+stwu r1, -0x70(r1)
+b {TAKE + 4:#x}
+
+# the end of the same function: r26 the module, r27 the item
+taken:
+lis r8, block@ha
+addi r8, r8, block@l
+lwz r11, 0(r27)
+lwz r7, 4(r27)
+lwz r12, 4(r26)
+lwz r12, 0(r12)
+li r0, 0{_note(TAKEN_COUNT, TAKEN_RING, 'r12', 'r7', 'r11', 'r0')}
+li r3, 1
+b {TAKEN + 4:#x}
+"""
+    return (f'[FantasySmash]\nmoduleMatches = {MODULE:#x}\n.origin = codecave\nblock:\n{rows}\n{code}\n'
+            f'{CONTACT:#x} = b contact\n{TAKE:#x} = b take\n{TAKEN:#x} = b taken\n')
+
+
+def rules(vsync=0):
+    text = (f'[Definition]\ntitleIds = {TITLE}\nname = Fantasy Smash\npath = "Fantasy Smash"\n'
+            'description = Team-only items for one match\nversion = 7\ndefault = true\n')
+    return text + (f'\n[Control]\nvsyncFrequency = {vsync}\n' if vsync else '')
+
+
+def install(cemu, settings, vsync=0):
+    """Write the pack for one match into this copy of Cemu."""
+    folder = cemu / 'portable' / 'graphicPacks' / PACK
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / 'rules.txt').write_text(rules(vsync), encoding='utf8')
+    (folder / 'patch_items.asm').write_text(patch(settings), encoding='utf8')
+
+
+class Codes:
+    """Reads what the patch notes down during a battle."""
+
+    def __init__(self, memory):
+        self.m, self.block, self.seen = memory, None, 0
+
+    def find(self):
+        """The block's address, from the jump at the first place, or None when the patch isn't in."""
+        word = self.m.u32(CONTACT)
+        if word >> 26 != 18:
+            return None
+        offset = word & 0x03FFFFFC
+        at = CONTACT + (offset - 0x04000000 if offset & 0x02000000 else offset) - BLOCK
+        self.block = at if self.m.u32(at) == MAGIC else None
+        return self.block
+
+    def read_back(self):
+        """(teams, owners) as the patch has them, for verify."""
+        return self.m.read(self.block + TEAMS, 8), self.m.read(self.block + OWNERS, KINDS)
+
+    def ring(self, count, ring, seen):
+        total = self.m.u32(self.block + count)
+        found = [struct.unpack('>4I', self.m.read(self.block + ring + 16 * (i % RING), 16)) for i in range(max(seen, total - RING), total)]
+        return total, found
+
+    def taken(self):
+        """The items taken since the last call: (fighter index, in-battle kind)."""
+        self.seen, found = self.ring(TAKEN_COUNT, TAKEN_RING, self.seen)
+        return [(fighter >> 16 & 7, kind) for fighter, kind, _, _ in found]

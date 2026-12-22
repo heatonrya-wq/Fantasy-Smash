@@ -28,6 +28,8 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `batch.py` | Simulation batches for balance testing: plan, run (resumable), report, and home/level effects in season games |
 | `transform_soak.py` | Plays many Zelda and Sheik matches and checks for transformations |
 | `brawl_adapter.py` | Brawl (RSBE01 rev 2) in Dolphin 2609b: boots straight to a configured VS battle, locks Zelda/Sheik and Samus/Zero Suit Samus forms, traces stocks, damage and KO credit from memory. See docs/multi-game-plan.md, G.2 |
+| `brawl_codes.py`, `brawl_items.py` | Brawl's team-only items: the small patch written into the running game, and the item kind behind each item switch |
+| `n64_codes.py`, `ssb64/match.lua` | Smash 64 and Remix: team-only items and handicaps as changes to the running game, and the BizHawk script that sets up and follows a battle |
 | `brawl_faces.py` | Makes the website's faces for Brawl fighters who have none, from the disc's damage-display portraits |
 | `export_brawl_catalog.py` | Writes the website's Brawl catalog (`apps/api/src/seed/brawlCatalog.ts`) from `games.py` |
 | `dolphin_memory.py` | Reads and writes a running Dolphin's emulated memory from outside |
@@ -46,6 +48,9 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `ultimate_setup.py` | Ultimate's match setup: four CPU cards at character select, team battle, forced fighters, read-back check |
 | `ultimate_link.py`, `ultimate_trace.py`, `ultimate_eden.py` | The plugin's file link (`sdmc/fantasy/cmd.txt` in, `out.jsonl` out), its frame lines as trace samples, and the Eden copy's install and settings |
 | `ultimate_rules.py` | Writes each match's stocks, time, item list and item frequency into the runner's Ultimate save before Eden starts |
+| `ultimate_costumes.py` | The red and the blue costume of every Ultimate fighter. Mii builds keep their own |
+| `ultimate_faces.py` | Makes the website's missing fighter faces from the player's own Ultimate files, no emulator needed |
+| `ultimate/plugin/src/parity.rs` | The plugin's team-only items, pickup reports, how each knockout happened and downward hits |
 | `ultimate_pc.py` | Gets another PC ready: copies the player's own keys, firmware and save from an Eden there, and moves the ten league Miis in one file |
 | `ultimate/plugin/build.sh` | Builds the plugin in Docker (cargo-skyline); first-time setup is in its header |
 | `ultimate_catalog.py`, `export_ultimate_catalog.py` | Ultimate's league catalog and the website copy of it |

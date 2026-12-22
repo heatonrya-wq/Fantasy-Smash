@@ -1,0 +1,46 @@
+# What each game still lacks, December 22, 2026
+
+Ryan asked for the "only the owning team can use an item" rule in every game, and for a thorough list of anything else missing. Checked in each game's runner code and in recorded frames. Cross a cell off only with evidence from a real match.
+
+| Feature | Melee | Smash 64 | Remix | Brawl | Smash 4 | 3DS | Ultimate |
+|---|---|---|---|---|---|---|---|
+| Only the owning team can pick up an item | yes | yes | yes | yes | no | no | yes |
+| Home boost and the handicap part of chemistry | yes | yes | yes | yes | no | no | yes |
+| Match time limit (site says 8 minutes) | yes | yes | yes | yes | not set | not set | yes |
+| Spike knockouts (+1) | yes | yes | yes | built, none seen | no | no | yes |
+| Item knockouts (+1) | yes | yes | yes | yes | no | no | yes |
+| How a knockout happened (star, screen, side, bottom) | yes | yes | yes | yes | no | no | yes |
+| Voted item frequency | yes | yes | yes | yes | yes | no, on or off only | yes |
+| Team Attack set by the runner | yes | yes | yes | yes | yes | no | yes |
+| Fighters in team costumes | yes | yes | built, not looked at | yes | no | no | yes |
+| Markers in team colors | yes | yes | built, not looked at | yes | yes | yes | yes |
+| Balance measured from many games | yes | no | no | no | no | no | no |
+
+Also:
+
+- The scoreboard says "Red costumes" and "Blue costumes" in every game, which is untrue in all seven.
+- Brawl shows "Battlefield" as the song on Mario Circuit. The stage menu, which the runner skips, probably picks the song. Not yet confirmed by ear or in memory.
+- Fixed: Brawl's frequency table had no `very_low` or `very_high`. They now play as low and high, the ends of what Brawl offers.
+- Stats a game can't measure are saved in `unmeasured`, but the API and website never show it, and the guide promises those points in every game.
+- The site calls a regular match between teams of three "Best of 3", though all three games are always played, and calls the three "The pair".
+- 40 of Ultimate's 96 fighters have no picture on the show.
+- Fixed: Melee's FPS counter is gone. The BizHawk line under Smash 64 and Remix is switched off and still needs a look.
+- Smash 4 (Wii U): 20 stages started a battle in the stage check; the rest were not run. 3DS: no league set has been played through the runner service, and its stages have not all been checked.
+
+## Evidence, December 22, 2026
+
+Development battles on this PC, level 9 fighters. "Owned" gave each team half of the items at the highest frequency; "free" gave them to nobody, to show the rule makes the difference. "9 v 1" set one team's handicap to 9 and the other's to 1.
+
+| Game | Owned items | Free items | Clock | 9 v 1 | Knockouts |
+|---|---|---|---|---|---|
+| Smash 64 | 19 of 19 pickups by the owners | Both teams took all four kinds | 3:00 battle ended on time | 6-0 in 37 s | Item knockouts, how each one happened, and a spike in a 20-stock 9 v 1 battle |
+| Remix | 23 of 23 by the owners | Not run | Ended on time | 6-0 in 35 s | Star, side, bottom, one item knockout, 8 spikes (forced: the test drops a fighter beside the stage after a real downward hit) |
+| Brawl | 7 of 7, then 15 of 15 by the owners, both teams | Both teams took the same kinds | Ended on time | 6-0 | Star, screen, side, top, bottom, 4 item knockouts |
+| Melee | Already done | Already done | 1:00 battle ended on time | Already done | Already done |
+| Ultimate | 52 of 52 by the owners | Not run | Already done | Already done | Side, bottom, top, star, 2 spikes, 6 item knockouts |
+
+How each game does it:
+
+- **Smash 64 and Remix:** `tools/runner/n64_codes.py` and `ssb64/match.lua`.
+- **Brawl:** `tools/runner/brawl_codes.py` puts a short routine in free memory and points three places in the fight module at it: the reach for an item, touching one, and a CPU's choice of one to chase. `ftManager::getTeam` returns the player's number, not the team; the team is the second word of the fighter's `ftOwner` data. Handicaps use the damage reaction multiplier in each player's init data, the clock is at init + 0x18, and `Game.details` reads the item in hand, the last hit and the way the fighter died.
+- **Melee costumes and colors:** `TEAM_COSTUMES` and `TEAM_COLORS` in `match_codes.py`. The replay check compares the costumes.

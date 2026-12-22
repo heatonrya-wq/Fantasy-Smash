@@ -4,21 +4,13 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { leagueDefaults } from '../../api/src/domain/leagueRules';
 import { gamePoints, setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../../api/src/domain/scoring';
+import { hasFeature, missingFeatures } from '../lib/game-features';
 import type { Season } from '../lib/types';
 
 const RULES = {
   stocks: 4, timerMinutes: 8, teamAttack: true, bestOfRegular: 3, bestOfPlayoff: 5, levelRange: [5, 9], slotTimesEt: ['19:00', '19:30', '20:00'],
   gameDayVote: { opensMinutesBefore: 15, closesMinutesBefore: 2 }, itemFrequencyDefault: 'medium',
 };
-export type GuideRules = typeof RULES & { season: Season | null };
-export const guideRules = (season: Season | null): GuideRules => ({ ...RULES, ...season?.config, season });
-
-const day = (date: string, back = 0) => new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) - back * 86_400_000)
-  .toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
-const clock = (time: string) => { const [h, m] = time.split(':'); return `${+h! % 12 || 12}:${m}`; };
-const times = (r: GuideRules) => r.slotTimesEt.map(clock).join(', ').replace(/, ([^,]*)$/, ' and $1') + ' PM ET';
-const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
-
 const Table = ({ head, rows }: { head: string[]; rows: ReactNode[][] }) => (
   <div className="table-wrap guide-table" tabIndex={0} role="region" aria-label={head.join(', ')}><table>
     <thead><tr>{head.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
@@ -28,6 +20,36 @@ const Table = ({ head, rows }: { head: string[]; rows: ReactNode[][] }) => (
 const Note = ({ title, children }: { title: string; children: ReactNode }) => <div className="guide-callout"><b>{title}</b>{children}</div>;
 const Ask = ({ q, children }: { q: string; children: ReactNode }) => <details><summary>{q}</summary><p>{children}</p></details>;
 const To = ({ s, children }: { s: string; children: ReactNode }) => <Link href={`/about/${s}`}>{children}</Link>;
+
+interface Game { name: string; fighters: string; teams: number; size: 2 | 3; stages: number; nights: Array<[string, number]>; extra?: ReactNode }
+const NIGHTS: Game['nights'] = [['Wednesday and Thursday', 2], ['Friday to Sunday', 3]];
+const TRIOS = { teams: 13, size: 3, stages: 3, nights: NIGHTS } as const;
+const SMASH_BALLS = 'Its matches have Smash Balls on top of the two teams’ items. Nobody owns them, and they come as often as the match’s item frequency says. Before each match the home team’s fans vote to keep them on or turn them off for that match. With no votes they stay on.';
+/** What differs between games' seasons. The guide describes the season you are looking at. */
+const GAMES: Record<string, Game> = {
+  melee: { name: 'Melee', fighters: '26 fighters, one of each Melee character. Zelda and Sheik are separate, and Ice Climbers count as one fighter', teams: 13, size: 2, stages: 2, nights: NIGHTS },
+  ssb64: { name: 'Smash 64', fighters: '12 fighters, one of each Smash 64 character', teams: 6, size: 2, stages: 1, nights: NIGHTS },
+  'smash-remix': { name: 'Smash Remix', fighters: '39 fighters', ...TRIOS },
+  brawl: { name: 'Brawl', fighters: '39 fighters', ...TRIOS, extra: <Note title="Brawl: Smash Balls, unless the home fans say no"><p>{SMASH_BALLS} Every stage in Brawl can be a home stage. Fighters keep their own form all match: Zelda never becomes Sheik, Samus’s and Zero Suit Samus’s Final Smashes play out and each comes back as herself, and each of Pokémon Trainer’s three Pokémon is a fighter of its own.</p></Note> },
+  smash4: { name: 'Smash 4 for Wii U', fighters: '39 fighters', ...TRIOS, extra: <Note title="Smash 4: Smash Balls, unless the home fans say no"><p>{SMASH_BALLS} Every stage on the game’s stage select can be a home stage, always in its normal form.</p></Note> },
+  'smash4-3ds': { name: 'Smash 4 for 3DS', fighters: '39 fighters, the same ones as in the Wii U seasons', ...TRIOS, stages: 2, extra: <Note title="Smash 4 for 3DS"><p>{SMASH_BALLS} Stages are the 3DS’s own 28.</p></Note> },
+  ultimate: { name: 'Ultimate', fighters: '96 fighters', teams: 32, size: 3, stages: 3, nights: [['Every night', 4], ['Four nights a week', 5]], extra: <Note title="Ultimate: Smash Balls and Mii Fighters"><p>{SMASH_BALLS} Every stage in Ultimate can be a home stage.</p>
+    <p>Mii Fighters are drafted by build. There are ten builds, each with its own costume and special moves: Knuckles, Bomberman and Shantae (Mii Brawler), Arthur, Dante and Dragonborn (Mii Swordfighter), and X, Sans, Cuphead and Doom Slayer (Mii Gunner). Each build is a fighter of its own, with its own stats, and keeps its specials all season. Pokémon Trainer’s three Pokémon, and Pyra and Mythra, are separate fighters too.</p></Note> },
+};
+export type GuideRules = typeof RULES & { season: Season | null; game: Game; gameId: string };
+export const guideRules = (season: Season | null): GuideRules => {
+  const gameId = season && GAMES[season.game_id] ? season.game_id : 'melee';
+  return { ...RULES, ...season?.config, season, gameId, game: GAMES[gameId]! };
+};
+
+const day = (date: string, back = 0) => new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) - back * 86_400_000)
+  .toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+/** "19:00" as 7:00 PM. Times from 24:00 are after midnight. */
+const clock = (time: string) => { const [h, m] = time.split(':'); return `${+h! % 12 || 12}:${m} ${+h! % 24 < 12 ? 'AM' : 'PM'}`; };
+/** The first few match times of a night, or all of them. */
+const times = (r: GuideRules, count = r.slotTimesEt.length) => r.slotTimesEt.slice(0, count).map(clock).join(', ').replace(/, ([^,]*)$/, ' and $1').replace(/ PM(?=.* PM)/g, '').replace(/ AM(?=.* AM)/g, '') + ' ET';
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five'];
+const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
 const STATS: Record<keyof Weights, [string, string]> = {
   game_win: ['Game win', 'Both partners get it'],
@@ -62,10 +84,10 @@ export interface GuideSection { id: string; label: string; tag: string; title: s
 export const GUIDE: GuideSection[] = [
   {
     id: 'overview', label: 'Overview', tag: 'START HERE', title: 'How Fantasy Smash works',
-    intro: 'Draft fighters from the same computer-controlled Melee season as your friends. Each week, your starters earn points from their matches.',
+    intro: 'Draft fighters from the same computer-controlled season as your friends. Each week, your starters earn points from their matches.',
     body: r => <>
       <div className="guide-pair">
-        <section><span className="guide-label">THE FIGHTER LEAGUE</span><h3>Doubles matches</h3><p>All 26 Melee characters are paired into 13 doubles teams. The game’s own CPUs control them. They play a 12-week season with standings, rivals and playoffs.</p></section>
+        <section><span className="guide-label">THE FIGHTER LEAGUE</span><h3>Doubles matches</h3><p>In {r.season?.name ?? r.game.name}, {r.game.teams * r.game.size} {r.game.name} fighters form {r.game.teams} doubles teams{r.game.size === 3 && ' of three, and a different two play each game'}. The game’s own CPUs control them. They play a 12-week season with standings, rivals and playoffs.</p></section>
         <section><span className="guide-label">YOUR FANTASY LEAGUE</span><h3>Weekly matchups</h3><p>You face one other owner each week. Whoever scores more points wins the matchup.</p></section>
       </div>
       <h3>Your fighters give you votes</h3>
@@ -77,7 +99,7 @@ export const GUIDE: GuideSection[] = [
         <li><b>Draft your fighters</b> before the season starts.</li>
         <li><b>Set your lineup</b> every week. <To s="your-week">Your week</To></li>
         <li><b>Vote</b> for the teams you hold shares in. <To s="voting">Voting</To></li>
-        <li><b>Watch the matches</b> live, Wednesday to Sunday. <To s="watching">Match nights</To></li>
+        <li><b>Watch the matches</b> live, {r.gameId === 'ultimate' ? 'every night' : 'Wednesday to Sunday'}. <To s="watching">Match nights</To></li>
       </ol>
       {r.season?.phase === 'drafting' && <Note title={`${r.season.name} is next`}><p>The first match is on {day(r.season.starts_on)}. Create or join a league, and draft, before week 1 opens at midnight ET as {day(r.season.starts_on, 2)} begins.</p></Note>}
       <h3>What it costs</h3><p>Nothing. There are no entry fees, no cash prizes and nothing to buy.</p>
@@ -123,8 +145,7 @@ export const GUIDE: GuideSection[] = [
       <Table head={['When (Eastern)', 'What happens']} rows={[
         ['Monday, 12:00 AM', 'The week starts. Weekly team votes open.'],
         ['Before your fighter’s first match', 'Your last chance to start or bench that fighter.'],
-        ['Wednesday and Thursday', `Two matches a night, from ${clock(r.slotTimesEt[0]!)} PM.`],
-        ['Friday to Sunday', `Three matches a night: ${times(r)}.`],
+        ...r.game.nights.map(([when, count]) => [when, `${NUMBERS[count]![0]!.toUpperCase()}${NUMBERS[count]!.slice(1)} matches: ${times(r, count)}.`]),
         [`${r.gameDayVote.opensMinutesBefore} to ${r.gameDayVote.closesMinutesBefore} minutes before each match`, 'Match votes are open for the two teams playing.'],
         ['Sunday, 11:59 PM', 'The week ends and weekly votes close. Once every match is played, matchups become final, waiver claims run, and new team trades and swaps take effect.'],
       ]} />
@@ -195,24 +216,24 @@ export const GUIDE: GuideSection[] = [
     intro: 'All fantasy leagues use results from the same doubles matches.',
     body: r => <>
       <Table head={['Match rule', r.season?.name ?? 'This season']} rows={[
-        ['Fighters', 'One of each Melee character. Zelda and Sheik are separate, and Ice Climbers count as one fighter'],
+        ['Fighters', `${r.game.fighters}. They form ${r.game.teams} teams of ${NUMBERS[r.game.size]}`],
         ['CPU levels', `Drawn at random from ${r.levelRange[0]} to ${r.levelRange[1]} before the season, then fixed`],
         ['Format', `Two against two. Partners ${r.teamAttack ? 'can' : 'can’t'} hit each other`],
         ['Each game', `${r.stocks} stocks, ${r.timerMinutes} minutes`],
-        ['Regular matches', `Best of ${r.bestOfRegular} games`],
+        ['Regular matches', `${r.game.size === 3 ? `All ${r.bestOfRegular} games are played` : `Best of ${r.bestOfRegular} games`}`],
         ['Playoff matches', `Best of ${r.bestOfPlayoff} games`],
         ['If time runs out', 'The team with more stocks wins. If those are equal, the team with less damage wins'],
       ]} />
-      <Note title="Smash Remix, Brawl and Smash 4 seasons: teams of three"><p>A Smash Remix, Brawl or Smash 4 season (Wii U or 3DS) has 39 fighters in 13 teams of three. Each game is still two against two: a team sends a different pair each game, first fighters A and B, then B and C, then C and A. A regular match always plays all three games, so every fighter plays two of them, and the team that wins more games wins the match. Playoff matches are best of {r.bestOfPlayoff} and carry on the same order (A and B, then B and C), stopping once a team has won. A fighter’s match points are the average of the games they played, plus the bonus if their team won.</p></Note>
-      <Note title="Brawl: Smash Balls, unless the home fans say no"><p>Brawl matches have Smash Balls on top of the two teams’ items. Nobody owns them, and they come as often as the match’s item frequency says. Before each match the home team’s fans vote to keep them on or turn them off for that match. With no votes they stay on. Every stage in Brawl can be a home stage. Fighters keep their own form all match: Zelda never becomes Sheik, Samus’s and Zero Suit Samus’s Final Smashes play out and each comes back as herself, and each of Pokémon Trainer’s three Pokémon is a fighter of its own.</p></Note>
-      <Note title="Smash 4: Smash Balls, unless the home fans say no"><p>Smash 4 seasons are played on Super Smash Bros. for Wii U. As in Brawl, its matches have Smash Balls on top of the two teams’ items, nobody owns them, and the home team’s fans can vote them off before each match. Every stage on the game’s stage select can be a home stage, always in its normal form.</p></Note>
-      <Note title="Smash 4 for 3DS"><p>Smash 4 for 3DS seasons are played on Super Smash Bros. for Nintendo 3DS, with the same 39 fighters as the Wii U seasons and the 3DS’s own 28 stages. Smash Balls work as on Wii U. The 3DS has no item frequency: items are either on or off, so a match’s items come at the game’s one rate.</p></Note>
-      <Note title="Ultimate seasons: 32 teams of three"><p>An Ultimate season has 96 fighters in 32 teams of three, rotating pairs the same way: A and B, then B and C, then C and A, and a regular match always plays all three games. The teams are in two conferences of 16, each with four divisions of four. Each team plays once at home and once away every week, 24 different opponents over 12 weeks, so the season has 384 matches. They are played late, after Brawl’s, from 11:30 pm Eastern every night. The eight division winners make the playoffs, seeded best against worst and reseeded after each round. As in Brawl, Smash Balls are in every match unless the home team’s fans vote them off, and every stage in Ultimate can be a home stage.</p>
-        <p>Mii Fighters are drafted by build. There are ten builds, each with its own costume and special moves: Knuckles, Bomberman and Shantae (Mii Brawler), Arthur, Dante and Dragonborn (Mii Swordfighter), and X, Sans, Cuphead and Doom Slayer (Mii Gunner). Each build is a fighter of its own, with its own stats, and keeps its specials all season. Pokémon Trainer’s three Pokémon, and Pyra and Mythra, are separate fighters too.</p></Note>
+      {missingFeatures(r.gameId).length > 0 && <Note title={`Not in ${r.game.name} yet`}><p>We are adding these. Until then, {r.game.name} matches are played without them.</p>
+        <ul>{missingFeatures(r.gameId).map(what => <li key={what}>{what}</li>)}</ul></Note>}
+      {r.game.size === 3 && <Note title="Teams of three"><p>Each game is still two against two: a team sends a different pair each game, first fighters A and B, then B and C, then C and A. A regular match always plays all three games, so every fighter plays two of them, and the team that wins more games wins the match. Playoff matches are best of {r.bestOfPlayoff} and carry on the same order (A and B, then B and C), stopping once a team has won. A fighter’s match points are the average of the games they played, plus the bonus if their team won.</p></Note>}
+      {r.game.extra}
       <h3>The schedule</h3>
-      <p>The regular season is 12 weeks. Each team plays twice a week, on different days: 24 matches, 12 at home and 12 away. No team has a week off. That makes 156 matches. See the <Link href="/schedule">full schedule</Link>.</p>
+      <p>The regular season is 12 weeks. Each team plays twice a week, on different days: 24 matches, 12 at home and 12 away. No team has a week off. That makes {r.game.teams * 12} matches. See the <Link href="/schedule">full schedule</Link>.</p>
       <h3>Conferences and divisions</h3>
-      <p>There are two conferences with two divisions each. One division has four teams and the others have three. Teams meet their own division most often.</p>
+      {r.gameId === 'ultimate' ? <p>There are two conferences of 16 teams, each with four divisions of four. Each team plays 24 different opponents.</p>
+        : r.gameId === 'ssb64' ? <p>There are two conferences of three teams.</p>
+        : <p>There are two conferences with two divisions each. One division has four teams and the others have three. Teams meet their own division most often.</p>}
       <h3>How teams are ranked</h3>
       <ol><li>Matches won</li><li>Results between the tied teams</li><li>Games won minus games lost</li><li>Games won</li></ol>
       <p>The <Link href="/standings">standings</Link> show who is in a playoff place, who has secured one and who is out.</p>
@@ -225,7 +246,7 @@ export const GUIDE: GuideSection[] = [
     body: r => <>
       <h3>Home stages</h3>
       <ul>
-        <li>Every team in a season has the same number of home stages, picked to suit its fighters, and no two teams share one. Teams have two in Melee and Smash 4 for 3DS, and three in Smash Remix, Brawl, Smash 4 for Wii U and Ultimate.</li>
+        <li>Every team in a season has the same number of home stages, picked to suit its fighters, and no two teams share one. In {r.game.name} that is {NUMBERS[r.game.stages]}.</li>
         <li>Stages with hazards are included. The few left over once every team has its share aren’t used.</li>
         <li>In the regular season every game is on one of the home team’s stages. Each game’s stage is drawn at random, so one can come up twice.</li>
         <li>Before the match, the visitors vote to ban a home stage and the home team votes to protect one. A protected stage can’t be banned.</li>
@@ -233,7 +254,7 @@ export const GUIDE: GuideSection[] = [
         <li>Stages belong to the team. They stay when a fighter moves.</li>
       </ul>
       <h3>The home boost</h3>
-      <p>Home fighters send opponents a little farther and fly a little less far themselves, about 2.5% each way. From our test games, we estimate that this wins the home side 57 games in 100 between equal teams. In the playoffs it goes to whichever team is hosting that game.</p>
+      <p>{(!hasFeature(r.gameId, 'boosts') || !hasFeature(r.gameId, 'teamItems')) && <>{r.game.name} doesn’t have all of this yet. See <To s="fighter-league">The fighter league</To>. </>}Home fighters send opponents a little farther and fly a little less far themselves, about 2.5% each way. From our test games, we estimate that this wins the home side 57 games in 100 between equal teams. In the playoffs it goes to whichever team is hosting that game.</p>
       <h3>Items</h3>
       <ul>
         <li>Each team owns two items. Items nobody owns wait on waivers.</li>
@@ -303,16 +324,18 @@ export const GUIDE: GuideSection[] = [
     body: r => <>
       <div className="guide-pair">
         <section><span className="guide-label">WEEKS 11 AND 12</span><h3>Your fantasy playoffs</h3><p>The best owners meet head to head, and the weekly score decides it. How many get in depends on the size of your league.</p></section>
-        <section><span className="guide-label">WEEKS 13 TO 15</span><h3>The fighter playoffs</h3><p>Six doubles teams play for the season’s title. These matches don’t count for fantasy.</p></section>
+        <section><span className="guide-label">{r.gameId === 'ssb64' ? 'WEEKS 13 AND 14' : 'WEEKS 13 TO 15'}</span><h3>The fighter playoffs</h3><p>{{ ultimate: 'Eight', ssb64: 'Four' }[r.gameId] ?? 'Six'} doubles teams play for the season’s title. These matches don’t count for fantasy.</p></section>
       </div>
       <h3>Fantasy playoffs</h3>
       <Table head={['Owners', 'Who gets in']} rows={SIZES.map(([label, n]) => [label, PLAYOFFS[leagueDefaults(n).playoffTeams]])} />
       <p>Lineups and locks work as they do in the regular season. If a playoff matchup is tied, the higher seed goes through.</p>
       <h3>Fighter playoffs</h3>
       <ul>
-        <li>The four division winners get in, plus the best remaining team from each conference. Division winners get seeds 1 to 4.</li>
-        <li>Seeds 1 and 2 skip the first round. In the first round 3 plays 6 and 4 plays 5. After that, the best team left plays the worst.</li>
-        <li>Matches are best of {r.bestOfPlayoff}, starting on the Friday of each week. There are three rounds.</li>
+        {r.gameId === 'ultimate' ? <><li>The eight division winners get in.</li><li>The best team plays the worst in every round.</li></>
+          : r.gameId === 'ssb64' ? <li>The two division winners get in, plus the best remaining team from each conference. The best team plays the worst in each round.</li> : <>
+          <li>The four division winners get in, plus the best remaining team from each conference. Division winners get seeds 1 to 4.</li>
+          <li>Seeds 1 and 2 skip the first round. In the first round 3 plays 6 and 4 plays 5. After that, the best team left plays the worst.</li></>}
+        <li>Matches are best of {r.bestOfPlayoff}, starting on the Friday of each week. There are {r.gameId === 'ssb64' ? 'two' : 'three'} rounds.</li>
         <li>Home field alternates. The higher seed hosts games 1, 3 and 5, with its stages and the home boost. The lower seed hosts games 2 and 4.</li>
         <li>Match votes continue, with the higher seed as the home team. Weekly votes stop after week 12, and week 12’s changes apply in the playoffs.</li>
       </ul>
@@ -331,7 +354,7 @@ export const GUIDE: GuideSection[] = [
         ['After each match', 'The winner, top scorers and what changed in the standings.'],
         ['End of the night', 'All results, the night’s best fighters and what comes next.'],
       ]} />
-      <p>Matches are set for {times(r)}. Wednesday and Thursday have only the first two. A match can start late if the one before it runs long.</p>
+      <p>Matches are set for {times(r)}. {r.gameId === 'ultimate' ? 'Some nights don’t have the last one.' : 'Wednesday and Thursday have only the first two.'} A match can start late if the one before it runs long.</p>
       <h3>Live video</h3><p>When a night is streamed, the video is on <Link href="/live">Live</Link>, for signed-in members of a league. Live scores work for everyone, with or without video. Scores may wait a few seconds so they don’t get ahead of the picture.</p>
       <h3>Talk about it</h3><p>Each league has its own chat, and you can open it next to the live scores. The league’s draft, trades, waivers and results are announced there too.</p>
       <h3>On your phone</h3>
@@ -363,7 +386,7 @@ export const GUIDE: GuideSection[] = [
     id: 'faq', label: 'Questions & terms', tag: 'QUICK ANSWERS', title: 'Frequently asked questions',
     intro: 'Select a question to see its answer.',
     body: r => <>
-      <Ask q="Do I need to know Melee?">No. High levels, wins and knockouts are good. You can learn the rest by watching.</Ask>
+      <Ask q={`Do I need to know ${r.game.name}?`}>No. High levels, wins and knockouts are good. You can learn the rest by watching.</Ask>
       <Ask q="Do I play the matches myself?">No. The game’s CPUs play every match. You choose fighters and vote.</Ask>
       <Ask q="Does it cost anything, or can I win money?">It is free, and there are no cash prizes.</Ask>
       <Ask q="Can two people own the same fighter?">Not in the same league. In different leagues, yes, and you all vote for the same doubles team.</Ask>
@@ -385,7 +408,7 @@ export const GUIDE: GuideSection[] = [
         ['Self-destruct (SD)', 'Losing a stock with no opponent to blame'],
         ['Team kill (TK)', 'Knocking out your own partner'],
         ['Spike or meteor', 'A hit that sends someone downwards'],
-        ['Handicap', 'Melee’s setting for sending opponents farther and flying less far. Home field and chemistry use small steps of it'],
+        ['Handicap', 'The game’s setting for sending opponents farther and flying less far. Home field and chemistry use small steps of it'],
         ['Share', 'One vote in a doubles team, from owning one of its fighters'],
         ['Shareholder', 'Anyone who owns a fighter from that team, in any league'],
         ['Waivers', 'Where fighters or items without an owner wait to be claimed'],

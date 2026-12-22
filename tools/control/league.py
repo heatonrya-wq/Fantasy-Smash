@@ -48,7 +48,7 @@ def stay_awake(screen_too):
 
 
 def game_files():
-    """The games this PC can play in league matches, with the game file the app was given for each: Melee, Smash 64 and Smash Remix."""
+    """The games this PC can play in league matches, with the game file the app was given for each."""
     saved = jobs.read_json(jobs.FOLDER / 'disc.json') or {}
     found = {}
     for game in game_list.playable():

@@ -43,7 +43,7 @@ export default async function RunnerPage() {
         <p className="card" key={i}><b>{PROBLEM[p.type]}</b>: {match(p)}{p.game && `, game ${p.game}`} <span className="muted">{when(p.at)}</span>{p.error && <><br /><span className="small muted">{p.error}</span></>}</p>))}
       <Section title="Connect a PC" />
       <div className="card">
-        <p>The command center on the PC that runs Melee needs a code to play this site’s matches. Give each PC a different name. Reusing a name replaces only that PC’s code. Turn off league matches before reconnecting it.</p>
+        <p>The command center on the PC that runs the games needs a code to play this site’s matches. Give each PC a different name. Reusing a name replaces only that PC’s code. Turn off league matches before reconnecting it.</p>
         <ConnectPc />
       </div>
     </div>

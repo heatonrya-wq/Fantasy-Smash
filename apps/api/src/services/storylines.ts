@@ -253,7 +253,7 @@ export async function pregameLines(db: Db, set: any): Promise<Candidate[]> {
   if (!f.of(home).length && !f.of(away).length) out.push({ key: 'opener', kind: 'First match', score: 45, text: 'It’s the first match of the season for both teams.' });
   for (const id of [home, away]) {
     const own = f.now(id).map(m => f.fighters.get(m.fighter_id)!).sort((x, y) => y.level - x.level), a = own[0], b = own.at(-1);
-    if (a && b && a.level - b.level >= 3) out.push({ key: `gap:${id}`, kind: 'The pair', team: id, score: 30, text: `${f.team(id)} ${own.length > 2 ? 'have' : 'pair'} level ${a.level} ${a.name} ${own.length > 2 ? 'and' : 'with'} level ${b.level} ${b.name}.` });
+    if (a && b && a.level - b.level >= 3) out.push({ key: `gap:${id}`, kind: own.length > 2 ? 'The team' : 'The pair', team: id, score: 30, text: `${f.team(id)} ${own.length > 2 ? 'have' : 'pair'} level ${a.level} ${a.name} ${own.length > 2 ? 'and' : 'with'} level ${b.level} ${b.name}.` });
   }
   return out;
 }

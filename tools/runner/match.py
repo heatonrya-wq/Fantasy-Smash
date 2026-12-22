@@ -75,13 +75,18 @@ console_module.get_dolphin_version = _dolphin_version
 
 
 def skip_dialogs(ini_path):
-    """Answer mainline Dolphin's prompts in advance. Nobody can click them on a hidden desktop."""
+    """Answer mainline Dolphin's prompts in advance: nobody can click them on a hidden desktop. Keep its own text off the picture too."""
+    write_settings(ini_path, {'Analytics': {'PermissionAsked': 'True', 'Enabled': 'False'},
+                              'Interface': {'ConfirmStop': 'False', 'UsePanicHandlers': 'False', 'OnScreenDisplayMessages': 'False'},
+                              'AutoUpdate': {'UpdateTrack': ''}})
+    write_settings(ini_path.with_name('GFX.ini'), {'Settings': {'ShowFPS': 'False'}})
+
+
+def write_settings(ini_path, sections):
     config = configparser.ConfigParser()
     config.optionxform = str
     config.read(ini_path)
-    for section, values in {'Analytics': {'PermissionAsked': 'True', 'Enabled': 'False'},
-                            'Interface': {'ConfirmStop': 'False', 'UsePanicHandlers': 'False'},
-                            'AutoUpdate': {'UpdateTrack': ''}}.items():
+    for section, values in sections.items():
         if not config.has_section(section):
             config.add_section(section)
         config[section].update(values)

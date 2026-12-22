@@ -79,12 +79,14 @@ def save_disc(game, path, fingerprint):
     return noticed
 
 
+NO_HOME_BOOST = {'smash4', 'smash4-3ds'}  # until their adapters set handicaps (docs/game-parity.md, step P.2)
+
+
 def settings(fighters, stage, stocks, home, items, frequency, game='melee'):
     owners = {str(item): index // 2 for index, item in enumerate(items) if item is not None}
     if len(owners) != sum(item is not None for item in items):
         raise ValueError('Choose each item only once.')
-    # Only Melee has a home boost so far. Each game's boost is decided in its own step (docs/multi-game-plan.md).
-    boost = 5.1875 if game == 'melee' else 5
+    boost = 5 if game in NO_HOME_BOOST else 5.1875  # as in league matches
     data = dict(fighters=[dict(character=c, level=l, team=i // 2, costume=0,
                                handicap=boost if home == i // 2 else 5)
                           for i, (c, l) in enumerate(fighters)],
@@ -235,8 +237,8 @@ class Center:
         if self.busy:
             raise ValueError('Wait until the game file has been checked.')
         self.game, self.ready, self.image = game, False, None
-        self.home.configure(state='readonly' if game.id == 'melee' else 'disabled')
-        if game.id != 'melee':
+        self.home.configure(state='disabled' if game.id in NO_HOME_BOOST else 'readonly')
+        if game.id in NO_HOME_BOOST:
             self.home.current(2)
         self.picker.current(self.games.index(game))
         self.stages = sorted(game.stages, key=game.stages.get)

@@ -8,6 +8,7 @@ import ssb64_adapter
 
 import games
 import match_trace as trace
+import n64_codes
 from ssb64_adapter import REMIX_EXTENDED_ITEMS, REMIX_ITEM_CONTAINERS, RemixAdapter, request_lines, to_sample, Ssb64Adapter
 
 
@@ -30,7 +31,7 @@ class Requests(unittest.TestCase):
         self.assertIn('stage 6', lines)
         self.assertIn('items 144', lines)  # bits 4 and 7
         self.assertIn('rate 4', lines)
-        self.assertIn('fighter 7 3 1', lines)
+        self.assertIn('fighter 7 3 1 9 0 0', lines)
         self.assertEqual(lines[-1], 'out C:/x/out.jsonl')
 
     def test_item_readback_and_verification(self):
@@ -85,11 +86,117 @@ class Requests(unittest.TestCase):
         self.assertIn('rate 0', request_lines(settings, 'o', fast=False).splitlines())
 
 
+def run(words, base, regs, memory):
+    """A tiny MIPS machine, enough for the ownership checks: where the code jumps out to, and the registers then."""
+    names = {number: name for name, number in n64_codes.REG.items() if name not in ('fp',)}
+    regs, at = {'zero': 0, **regs}, 0
+
+    def step(word):
+        op, rs, rt, low = word >> 26, names[word >> 21 & 31], names[word >> 16 & 31], word & 0xFFFF
+        signed = low - 0x10000 if low & 0x8000 else low
+        if op in (0x20, 0x21, 0x23, 0x24):
+            regs[rt] = memory[regs[rs] + signed]
+        elif op == 0x09:
+            regs[rt] = regs[rs] + signed
+        elif op == 0x0B:
+            regs[rt] = int(regs[rs] < low)
+        elif op == 0x0D:
+            regs[rt] = regs[rs] | low
+        elif op == 0x0F:
+            regs[rt] = low << 16
+        elif word and op == 0 and word & 0x3F == 0x21:
+            regs[names[word >> 11 & 31]] = regs[rs] + regs[rt]
+        elif word:
+            raise AssertionError(f'{word:08X}')
+    while True:
+        word = words[at]
+        op = word >> 26
+        if op == 0x02:
+            step(words[at + 1])
+            return (word & 0x3FFFFFF) << 2 | 0x80000000, regs
+        if op in (0x01, 0x04, 0x05):
+            a, b = regs[names[word >> 21 & 31]], regs.get(names[word >> 16 & 31])
+            taken = a >= 0 if op == 0x01 else (a == b) == (op == 0x04)
+            assert words[at + 1] == 0
+            at += 1 + (word & 0xFFFF) if taken else 2
+        else:
+            step(word)
+            at += 1
+
+
+class Codes(unittest.TestCase):
+    ITEM, FIGHTER, NEXT = 0x80200000, 0x80300000, 0x80210000
+
+    def ask(self, hook, kind, team, free=True, touch=4):
+        memory, changes = n64_codes.item_codes({'7': 0, '9': 1})
+        address, _, new = changes[hook]
+        base = (new[0] & 0x3FFFFFF) << 2 | 0x80000000
+        words = [memory[a] for a in range(base, n64_codes.OWNERS, 4) if a in memory]
+        flags = -1 if free else 1  # the top bit is is_allow_pickup
+        ram = {self.ITEM + 0x2CE: flags, self.ITEM + 0x0C: kind, self.ITEM + 0x10: touch, self.FIGHTER + 0x0C: team, self.NEXT + 4: 0x99,
+               0x80400000 + 0xB4: 0x99}
+        ram.update({n64_codes.OWNERS + i: memory[n64_codes.OWNERS + i // 4 * 4] >> 24 - 8 * (i % 4) & 0xFF for i in range(n64_codes.KINDS)})
+        out, _ = run(words, base, {'a1': self.ITEM, 's0': self.ITEM, 's8': self.ITEM, 'v0': self.FIGHTER, 's4': self.FIGHTER, 's7': self.FIGHTER,
+                                   'a3': self.NEXT, 's1': self.NEXT, 'sp': 0x80400000, 't7': flags, 't6': int(free)}, ram)
+        return out
+
+    def test_only_the_owning_team_can_take_an_item(self):
+        for hook, (take, leave) in enumerate(((0x801459DC, 0x80145BC8), (0x801363F8, 0x801364B4), (0x800E5680, 0x800E5BF4))):
+            self.assertEqual(self.ask(hook, 7, 0), take)
+            self.assertEqual(self.ask(hook, 7, 1), leave)
+            self.assertEqual(self.ask(hook, 9, 1), take)
+            self.assertEqual(self.ask(hook, 9, 0), leave)
+            self.assertEqual(self.ask(hook, 21, 1), take)  # nobody owns Link's bombs
+            self.assertEqual(self.ask(hook, 7, 0, free=False), leave)  # the game's own answer stands
+        self.assertEqual(self.ask(2, 7, 1, touch=3), 0x800E5680)  # a thrown item still hits the other team
+        self.assertEqual(n64_codes.item_codes({}), ({}, []))
+
+    def test_handicaps_use_the_leagues_table(self):
+        import struct
+        numbers, rows = n64_codes.handicap_changes([{'handicap': 9}, {'handicap': 5}, {}, {'handicap': 5.1875}])
+        self.assertEqual(numbers, [10, 9, 9, 13])
+        self.assertEqual([address for address, _, _ in rows], [0x8012C878, 0x8012C890])
+        deal, take = struct.unpack('>2f', struct.pack('>2I', *rows[1][2]))
+        self.assertTrue(1.0 < deal / n64_codes.NEUTRAL[0] < 1.05 and 0.95 < take / n64_codes.NEUTRAL[1] < 1.0)
+
+    def test_a_clock_is_a_stock_match_with_the_time_rule(self):
+        settings = dict(fighters=[], stage=0, stocks=3)
+        self.assertIn('rules 2', request_lines(settings, 'o', fast=False).splitlines())
+        lines = request_lines({**settings, 'minutes': 8}, 'o', fast=False).splitlines()
+        self.assertTrue({'rules 3', 'minutes 8'} <= set(lines))
+
+    def test_wrong_team_pickups_and_unused_settings_fail_the_check(self):
+        settings = dict(fighters=[{'character': 0, 'level': 9, 'team': 0}, {'character': 1, 'level': 9, 'team': 1, 'handicap': 7}],
+                        stage=1, stocks=3, minutes=8, items=[7], item_frequency='high', item_owners={'7': 0})
+        read = dict(stage=1, stocks=3, items=128, rate=4, team_attack=1, minutes=8, changes=4, fighters=[
+            {'kind': 0, 'level': 9, 'team': 0, 'handicap': 9, 'costume': 0}, {'kind': 1, 'level': 9, 'team': 1, 'handicap': 11, 'costume': 2}])
+
+        def problems(pickups, **changes):
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / 'match.trace.jsonl'
+                writer = trace.TraceWriter(path, 'ssb64', settings, Ssb64Adapter._read({**read, **changes}))
+                writer.end(0, 'stocks', observedItems=[], pickups=pickups)
+                return Ssb64Adapter('unused').verify(path, settings)
+        self.assertEqual(problems([[5, 0, 7]]), [])
+        self.assertEqual(problems([[5, 1, 7]]), ["fighter 2 picked up the other team's item 7 at frame 5"])
+        self.assertEqual(problems([], minutes=100, changes=1), ['minutes: asked 8, got 100', 'changes to the game: asked 4, got 1'])
+
+
 class Samples(unittest.TestCase):
     def test_damage_is_credited_to_who_dealt_it(self):
         before = row([QUIET] * 4)
         after = row([QUIET, (3, 12, (0,) * 4, (0, 0, 12, 0), 0), QUIET, QUIET])
         self.assertEqual(to_sample(after, before)[1], {'stocks': 4, 'percent': 12, 'hitBy': 2})
+
+    def test_how_a_fighter_was_hit_and_went(self):
+        before, after = row([QUIET] * 4), row([QUIET, (3, 12, (0,) * 4, (0, 0, 12, 0), 0), QUIET, (2, 0, (0,) * 4, (0,) * 4, 1)])
+        for r, last in ((before, [(0, 0, -1, 0)] * 4), (after, [(0, 0, -1, 0), (1, 1, -1, 0), (0, 0, -1, 0), (0, 0, 1, -1)])):
+            for player, extra in zip(r['p'], last):
+                player += extra
+        fighters = to_sample(after, before)
+        self.assertEqual((fighters[1]['item'], fighters[1]['down']), (True, True))
+        self.assertEqual((fighters[3]['zone'], fighters[3]['edge'], fighters[3]['koBy']), ('side', 'left', -1))
+        self.assertNotIn('zone', fighters[1])
 
     def test_the_game_says_who_scored_each_knockout(self):
         before = row([QUIET, (3, 90, (0,) * 4, (0, 0, 90, 0), 0), QUIET, QUIET])
