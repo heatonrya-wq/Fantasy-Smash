@@ -22,7 +22,7 @@ export type Decision = {
 type Cast = (question: string, option: string) => Promise<string | null>;
 const names: Record<string, string> = {
   stage_ban: 'Stage ban', stage_protect: 'Stage protection', item_frequency: 'Item frequency', smash_ball: 'Smash Balls',
-  blind_swap_entry: 'Blind swap', rival: 'Rival', cpu_trade_approve: 'Fighter trade', item_roster: 'Item exchange',
+  blind_swap_entry: 'Blind swap', rival: 'Rival', cpu_trade_approve: 'Fighter trade', item_roster: 'Exchange',
 };
 const deadline = (date: string) => <time dateTime={date}>{etDay(date)} · {etTime(date)}</time>;
 
@@ -92,7 +92,7 @@ function WindowCard({ w, cast, propose }: { w: VotingWindow; cast: Cast; propose
       <div className="grid">{w.questions.map(q => <Ballot key={q.id} q={q} cast={cast} />)}</div>
       {w.cadence === 'weekly' ? <>
         {propose && w.trade_roster && <FighterTrade team={w.cpu_team_id} roster={w.trade_roster} propose={propose} />}
-        {w.trade_roster && <Link href={`/teams/${w.cpu_team_id}/items`}>Propose an item exchange ›</Link>}
+        {w.trade_roster && <Link href={`/teams/${w.cpu_team_id}/items`}>Propose an exchange ›</Link>}
       </> : w.set_id && <Link href={`/sets/${w.set_id}`}>View match ›</Link>}
     </>}
   </section>;
