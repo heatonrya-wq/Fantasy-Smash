@@ -4,6 +4,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 from xml.etree import ElementTree
 
@@ -12,19 +13,23 @@ import sm4sh_adapter
 import sm4sh_catalog as catalog
 import sm4sh_codes
 import sm4sh_setup
-from sm4sh_adapter import to_sample, zone_of
+from sm4sh_adapter import Sm4shAdapter, to_sample, zone_of
 
 
 class Settings(unittest.TestCase):
     def test_a_watched_match_has_sound_and_a_hidden_one_does_not(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(sm4sh_adapter, 'CEMU', Path(folder)):
-            for watched, device in ((True, 'default'), (False, None)):
+            for watched, volume in ((True, '50'), (False, '0')):
                 sm4sh_adapter.configure(watched, False)
                 audio = ElementTree.parse(Path(folder) / 'portable' / 'settings.xml').getroot().find('Audio')
-                self.assertEqual((audio.find('api').text, audio.find('TVDevice').text), ('3', device))
+                self.assertEqual((audio.find('TVDevice').text, audio.find('TVVolume').text), ('default', volume))
 
 
 class Catalog(unittest.TestCase):
+    def test_team_costumes(self):
+        self.assertEqual(set(catalog.TEAM_COSTUMES), set(catalog.FIGHTERS))
+        self.assertTrue(all(0 <= red < 8 and 0 <= blue < 8 and red != blue for red, blue in catalog.TEAM_COSTUMES.values()))
+
     def test_tables_agree(self):
         self.assertEqual(len(catalog.FIGHTERS), 51)
         self.assertEqual(sorted(catalog.UI_ID.values()), list(range(51)))
@@ -115,6 +120,10 @@ class Items(unittest.TestCase):
         self.assertEqual(on, {catalog.ITEM_CELLS[i] for i in (102, 48, 112, 9)})
         self.assertEqual((tab, at_tabs), (3, True))
 
+    def test_nearest_frequency(self):
+        tabs = [sm4sh_setup.frequency_tab({'items': [102], 'item_frequency': f}) for f in ('off', 'very_low', 'low', 'medium', 'high', 'very_high')]
+        self.assertEqual(tabs, [0, 1, 1, 2, 3, 3])
+
     def test_no_items(self):
         on, tab, _ = self.walk(self.script([], 'medium'))
         self.assertEqual((on, tab), (set(), 0))
@@ -183,6 +192,18 @@ class Codes(unittest.TestCase):
         self.assertEqual(sum(1 for kind in range(sm4sh_codes.KINDS) if table[kind] != sm4sh_codes.ANYONE and sm4sh_codes.item_of(kind) not in (48, 95)), 0)
         self.assertEqual(set(sm4sh_codes.owners_table({'fighters': self.SETTINGS['fighters']})), {sm4sh_codes.ANYONE})
 
+    def test_another_match_s_owners(self):
+        """A battle with another match's owners in the game must not start."""
+        def read(settings):
+            return sm4sh_codes.owners_read(sm4sh_codes.teams_table(settings), sm4sh_codes.owners_table(settings))
+        self.assertEqual(sm4sh_codes.wrong_owners(read(self.SETTINGS), self.SETTINGS), [])
+        other = dict(self.SETTINGS, item_owners={'48': 1, '95': 1, '63': 0})
+        self.assertEqual(sm4sh_codes.wrong_owners(read(other), self.SETTINGS),
+                         ['team-only items: the game has other owners than asked for items 48, 63'])
+        self.assertEqual(len(sm4sh_codes.wrong_owners(read(dict(self.SETTINGS, item_owners={})), self.SETTINGS)), 1)
+        swapped = dict(self.SETTINGS, fighters=[{'team': 1}, {'team': 1}, {'team': 0}, {'team': 0}])
+        self.assertEqual(len(sm4sh_codes.wrong_owners(read(swapped), self.SETTINGS)), 1)
+
     def test_items_and_fighters_own(self):
         self.assertTrue(sm4sh_codes.is_item(62))  # Bob-omb
         self.assertTrue(sm4sh_codes.is_item(226))  # a Pokemon
@@ -195,6 +216,145 @@ class Codes(unittest.TestCase):
         self.assertEqual(used - labels, set())
         self.assertEqual(sum(len(line.split(',')) for line in text.splitlines() if line.startswith('.int')) * 4, sm4sh_codes.BLOCK)
         self.assertIn('version = 7', sm4sh_codes.rules())
+
+    def test_parts_belong_to_items(self):
+        for part, whole in sm4sh_codes.PARTS.items():
+            self.assertIn(whole + 1, catalog.ITEMS)
+            self.assertNotIn(part + 1, catalog.ITEMS)
+
+    def test_pickups(self):
+        adapter = Sm4shAdapter('none')
+        adapter.things, adapter.in_play, adapter.had = {}, {}, set()
+        play = {1: 23, 2: 21, 3: 47, 4: 12}  # Super Star, Super Mushroom, Beam Sword, Maxim Tomato
+        taken, touched = [], {1: (2, 100), 2: (0, 40), 3: (1, 100), 4: (3, 99)}
+        adapter.remember_things = lambda: dict(play)
+        adapter.codes = SimpleNamespace(taken=lambda: taken.copy(), touched=touched.get)
+        self.assertEqual(adapter.pickups(98), [])
+        taken.append((3, 12, 4))
+        self.assertEqual(adapter.pickups(99), [(3, 13)])
+        taken.clear()
+        play.clear()  # the star was touched just now; the mushroom only ran out; the tomato was counted already
+        self.assertEqual(adapter.pickups(102), [(2, 24)])
+
+
+class TinyPowerPc:
+    """Runs the pack's own code, as text, on made-up memory. Knows only the instructions the pack uses."""
+
+    BLOCK = 0x01800000
+
+    def __init__(self, text, memory):
+        self.lines, self.labels, words = [], {'block': self.BLOCK}, []
+        for line in (line.split('#')[0].strip() for line in text.splitlines()):
+            if line.startswith('.int'):
+                words += [int(w, 16) for w in line[4:].split(',')]
+            elif line.endswith(':'):
+                self.labels.setdefault(line[:-1], len(self.lines))
+            elif line and line[0] not in '.[0' and ' = ' not in line:
+                self.lines.append(line)
+        self.memory = {**memory, **{self.BLOCK + 4 * i: w for i, w in enumerate(words)}}
+
+    def load(self, address, size=4):
+        word = self.memory.get(address & ~3, 0)
+        return word if size == 4 else word >> 24 - 8 * (address & 3) & 0xFF
+
+    def value(self, text):
+        if '@' in text:
+            address = self.labels[text.split('@')[0]]
+            return (address + 0x8000) >> 16 if text.endswith('@ha') else (address & 0xFFFF ^ 0x8000) - 0x8000
+        return int(text, 0)
+
+    def run(self, label, registers):
+        """The address the code leaves for, or 'back' when it returned to its caller, and the registers then."""
+        r = {i: 0 for i in range(32)} | {1: 0x20000000} | registers
+        at, compared = self.labels[label], 0
+        for _ in range(500):
+            name, _, rest = self.lines[at].partition(' ')
+            a = [x.strip() for x in rest.split(',')]
+            reg, at = [int(x[1:]) if x[:1] == 'r' and x[1:].isdigit() else None for x in a], at + 1
+            if name in ('lwz', 'lbz', 'stw', 'stwu'):
+                offset, base = a[1][:-1].split('(')
+                address = r[int(base[1:])] + self.value(offset) & 0xFFFFFFFF
+                if name in ('lwz', 'lbz'):
+                    r[reg[0]] = self.load(address, 4 if name == 'lwz' else 1)
+                else:
+                    self.memory[address] = r[reg[0]]
+                    if name == 'stwu':
+                        r[int(base[1:])] = address
+            elif name in ('li', 'lis'):
+                r[reg[0]] = self.value(a[1]) << (16 if name == 'lis' else 0) & 0xFFFFFFFF
+            elif name in ('addi', 'mulli', 'add', 'or'):
+                b = r[reg[2]] if name in ('add', 'or') else self.value(a[2])
+                r[reg[0]] = (r[reg[1]] * b if name == 'mulli' else r[reg[1]] | b if name == 'or' else r[reg[1]] + b) & 0xFFFFFFFF
+            elif name == 'rlwinm':
+                shift, first, last = map(int, a[2:])
+                turned = (r[reg[1]] << shift | r[reg[1]] >> 32 - shift) & 0xFFFFFFFF
+                r[reg[0]] = turned & sum(1 << 31 - bit for bit in range(first, last + 1))
+            elif name in ('cmplwi', 'cmplw', 'cmpwi'):
+                x, y = r[reg[0]], r[reg[1]] if name == 'cmplw' else self.value(a[1])
+                compared = (x - (1 << 32) if name == 'cmpwi' and x >> 31 else x) - y
+            elif name in ('beq', 'bne', 'blt', 'bge', 'b'):
+                if {'beq': compared == 0, 'bne': compared != 0, 'blt': compared < 0, 'bge': compared >= 0, 'b': True}[name]:
+                    if a[0] not in self.labels:
+                        return int(a[0], 16), r
+                    at = self.labels[a[0]]
+            elif name == 'blr':
+                return 'back', r
+            elif name not in ('mflr', 'mtlr'):
+                raise AssertionError(f'{name} is not known here')
+        raise AssertionError('It never ends')
+
+
+class PackRuns(unittest.TestCase):
+    ITEM, POOL, MODULE, ACCESSOR = 0x40010002, 0x12000000, 0x13000000, 0x13001000
+
+    def hit(self, kind, attacker, owners):
+        """Whether an item of this kind takes a hit from this attacker."""
+        settings = {'fighters': [{'team': t} for t in (0, 0, 1, 1)], 'item_owners': owners}
+        thing = self.POOL + sm4sh_codes.ITEM_SIZE
+        cpu = TinyPowerPc(sm4sh_codes.patch(settings), {
+            sm4sh_codes.OBJECTS: 0x14000000, 0x14000000 + sm4sh_codes.ITEM_POOL: self.POOL, thing: self.ITEM, thing + 4: kind,
+            self.MODULE + 4: self.ACCESSOR, self.ACCESSOR: self.ITEM})
+        given = {3: self.MODULE, 4: attacker, **{i: 0x1111 * i for i in (5, 6, 7, 8, 9, 10)}}
+        left, r = cpu.run('hit', given)
+        if left == 'back':
+            self.assertEqual((r[1], r[3]), (0x20000000, 0))
+            self.assertEqual(cpu.load(cpu.BLOCK + sm4sh_codes.REFUSED_HITS), 1)
+            return False
+        self.assertEqual(left, sm4sh_codes.HIT + 4)
+        self.assertEqual(r[1], 0x20000000 - 0xD0)
+        self.assertEqual({i: r[i] for i in given}, given)
+        return True
+
+    def meets(self, kind, fighter, area, owners):
+        """Whether this fighter's area of this kind may meet an item of this kind, whichever of the two comes first."""
+        thing, one, other = self.POOL + sm4sh_codes.ITEM_SIZE, 0x15000000, 0x15001000
+        answers = set()
+        for item_at, fighter_at in ((one, other), (other, one)):
+            cpu = TinyPowerPc(sm4sh_codes.patch({'fighters': [{'team': t} for t in (0, 0, 1, 1)], 'item_owners': owners}), {
+                sm4sh_codes.OBJECTS: 0x14000000, 0x14000000 + sm4sh_codes.ITEM_POOL: self.POOL, thing: self.ITEM, thing + 4: kind,
+                item_at + 8: self.ITEM, fighter_at + 8: fighter << 16, fighter_at + 0x18: area << 24})
+            answers.add(cpu.run('contact', {4: one, 5: other})[0] != 'back')
+        self.assertEqual(len(answers), 1)
+        return answers.pop()
+
+    def test_contacts(self):
+        reach, run_into, body, trigger = sm4sh_codes.GRAB_REACH, sm4sh_codes.RUN_INTO, 0, 0x19
+        sword, star = 47, 23
+        for area, allowed in ((reach, False), (run_into, False), (body, True), (trigger, True)):
+            self.assertEqual(self.meets(sword, 2, area, {'48': 0}), allowed)
+            self.assertTrue(self.meets(sword, 1, area, {'48': 0}))
+            self.assertTrue(self.meets(sword, 2, area, {}))
+        self.assertFalse(self.meets(star, 1, body, {'24': 1}))  # used by touching it
+        self.assertTrue(self.meets(star, 3, body, {'24': 1}))
+
+    def test_owned_smash_ball(self):
+        ball = sm4sh_codes.SMASH_BALL
+        owners = {str(ball + 1): 0}
+        self.assertEqual([self.hit(ball, i << 16, owners) for i in range(4)], [True, True, False, False])
+        self.assertEqual([self.hit(ball, i << 16, {str(ball + 1): 1}) for i in range(4)], [False, False, True, True])
+        self.assertTrue(all(self.hit(ball, i << 16, {}) for i in range(4)))
+        self.assertFalse(self.hit(ball, 0x40020008, owners))  # another item belongs to nobody here
+        self.assertTrue(all(self.hit(ball - 1, i << 16, owners) for i in range(4)))
 
 
 if __name__ == '__main__':

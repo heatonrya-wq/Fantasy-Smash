@@ -559,6 +559,7 @@ unsafe fn on_stage_info(ctx: &mut InlineCtx) {
 
 #[skyline::hook(offset = STAGE_INIT, inline)]
 unsafe fn on_stage_init(ctx: &mut InlineCtx) {
+    parity::report();
     let (had, asked) = (ctx.registers[1].w(), STAGE.load(Relaxed));
     if asked != NO_STAGE {
         ctx.registers[1].set_w(asked);
@@ -643,7 +644,6 @@ fn hex_at(addr: usize, len: usize) -> String {
 
 #[skyline::hook(offset = LOAD_MELEE_SCENE)]
 unsafe fn on_load_melee_scene(setup: u64) {
-    parity::report();
     let len = DUMP_LEN.load(Relaxed);
     emit(format!("{{\"t\":\"melee\",\"n\":{},\"setup\":\"{setup:#x}\",\"hex\":\"{}\"}}", FRAME.load(Relaxed), hex_at(setup as usize, len)));
     call_original!(setup)

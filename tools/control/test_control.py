@@ -553,6 +553,9 @@ class Rehearsals(unittest.TestCase):
                 self.assertEqual(sources[name]['window'], expected)
                 self.assertEqual(sources[name]['priority'], stream.EXACT_PROGRAM)
             self.assertEqual(scene['modules']['scripts-tool'][0]['settings']['game'], expected)
+            sound = next(s for s in scene['sources'] if s['name'] == 'Game sound')
+            self.assertEqual([sound['volume'], sound['muted'], sound['mixers']], [stream.LOUDER[game], True, 255])
+        self.assertEqual(set(stream.LOUDER), set(stream.CAPTURE))
         with self.assertRaises(KeyError):
             stream.scene(None, game='unknown')
 
