@@ -438,7 +438,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   // A copy is of the same game as what it copies. From scratch it is Melee unless another game is chosen.
   const gameId: string = input.fromSeason ? (await one(db, 'select game_id from seasons where id = $1', [input.fromSeason])).game_id
     : input.fromPreset ? (await one(db, 'select game_id from presets where id = $1', [input.fromPreset])).game_id : input.gameId ?? 'melee';
-  if (!source && !['melee', 'ultimate'].includes(gameId)) throw new HttpError(400, 'bad_game', 'start from a season or preset of this game');
+  // The original Smash 64 has no league season, only test seasons to rehearse a show with.
+  if (!source && !['melee', 'ultimate', ...(test ? ['ssb64'] : [])].includes(gameId)) throw new HttpError(400, 'bad_game', 'start from a season or preset of this game');
   const fresh = gameId === 'ultimate' ? { ...DEFAULT_CONFIG, ...ultimateConfig() } : DEFAULT_CONFIG;
   const { regularWeeks: weeks, ...config } = (source?.settings ?? { ...fresh, regularWeeks: 12 }) as SeasonConfig;
   // A test starts next week, so there is still time to draft.
@@ -447,14 +448,15 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   const calendar = checkCalendar({ ...calendarOf({ starts_on: startsOn, regular_weeks: weeks ?? 12, config }), ...(input.regularWeeks !== undefined ? { regularWeeks: input.regularWeeks } : {}) });
   // Test seasons count from 1001, so real ones stay in order.
   const { number } = await one(db, 'select coalesce(max(number), $2)::int + 1 number from seasons where game_id = $1 and (number > 1000) = $3', [gameId, test ? 1000 : 0, test]);
-  // Melee's teams are pairs. Every other game's are trios.
-  const size = source?.teams[0]?.fighters.length ?? (gameId === 'melee' ? 2 : 3);
+  // Melee's teams are pairs, and so are the original Smash 64's 12 fighters. Every other game's are trios.
+  const size = source?.teams[0]?.fighters.length ?? (['melee', 'ssb64'].includes(gameId) ? 2 : 3);
   const { teams } = await one(db, 'select (count(*) / $2)::int teams from characters where game_id = $1 and cpu_allowed', [gameId, size]);
   const ultimate = () => ULTIMATE_TEAMS.map((t, i) => {
     const key = Object.keys(ULTIMATE_DIVISION_TEAMS).find(k => ULTIMATE_DIVISION_TEAMS[k]!.includes(i))!;
     return { ...t, conference: ULTIMATE_CONFERENCES[key[0] as 'A' | 'B'], division: ULTIMATE_DIVISIONS[key as keyof typeof ULTIMATE_DIVISIONS] };
   });
   const layout: Array<Pick<SavedTeam, 'name' | 'shortName' | 'color' | 'conference' | 'division'>> = source?.teams ?? (gameId === 'ultimate' ? ultimate() : null)
+    ?? (gameId === 'ssb64' ? TEAMS.slice(0, teams).map((t, i) => ({ ...t, conference: i < 3 ? 'Sky Conference' : 'Ground Conference', division: i < 3 ? 'Gale Division' : 'Tide Division' })) : null)
     ?? TEAMS.map((t, i) => ({ ...t, conference: i < 7 ? 'Sky Conference' : 'Ground Conference', division: i < 4 ? 'Gale Division' : i < 7 ? 'Ember Division' : i < 10 ? 'Tide Division' : 'Stone Division' }));
   if (layout.length !== teams) throw new HttpError(409, 'preset_does_not_fit');
   // Divisions are keyed by a letter for the conference and a number for the division, as in the schedule files.
