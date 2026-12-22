@@ -34,6 +34,9 @@ test('every game has themed teams that use each fighter once', { timeout: 300_00
         { seed: 7, ...(big ? { conferenceNames: ULTIMATE_CONFERENCES, divisionNames: ULTIMATE_DIVISIONS } : {}) }));
       const levels = await many(db.pool, 'select id, level from fighters where season_id = $1 order by id', [season.id]);
       const pools = await many(db.pool, `select distinct p.stage_id from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id where t.season_id = $1 and p.to_week is null`, [season.id]);
+      // A finished exhibition is not a league match, so the season still counts as unplayed.
+      await db.pool.query(`insert into sets (season_id, kind, home_team_id, away_team_id, best_of, scheduled_at, status)
+        select $1, 'exhibition', min(id::text)::uuid, max(id::text)::uuid, 1, now(), 'complete' from cpu_teams where season_id = $1`, [season.id]);
       assert.equal(await tx(db.pool, c => themeTeams(c, by, season.id)), 'regrouped', game);
       const rows = await rosters(db.pool, season.id);
       assert.deepEqual(got(rows), wanted(game), game);

@@ -154,20 +154,24 @@ class Ssb64Adapter(GameAdapter):
             self.frame.hold(self.process.pid)
         self.settings, self.folder, self.raw = settings, folder, raw
         self.states, self.done, self.error = [], False, None
-        deadline = time.monotonic() + START_SECONDS
+        deadline, near, shown = time.monotonic() + START_SECONDS, False, False
         while time.monotonic() < deadline:
-            if raw.exists() and raw.stat().st_size:
-                if self.frame:
-                    self.frame.near()
-                    self.frame.show()
-                first = json.loads(raw.read_text(encoding='utf8').splitlines()[0])
+            if self.frame and not near and raw.exists():  # the script runs, so the game is on its boot screens
+                near = True
+                self.frame.near()
+            rows = [json.loads(line) for line in raw.read_text(encoding='utf8').splitlines(True) if line.endswith('\n')] if raw.exists() else []
+            if self.frame and rows and not shown:  # in the picture while it loads, so the countdown is seen
+                shown = True
+                self.frame.show()
+            first = next((row for row in rows if row['kind'] == 'read'), None)
+            if first:
                 self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, self._read(first), FPS, measures=())
                 self.thread = threading.Thread(target=self._follow, daemon=True)
                 self.thread.start()
                 return
             if self.process.poll() is not None:
                 break
-            time.sleep(0.25)
+            time.sleep(0.05)
         self.close()
         raise GameFailed('Smash 64 did not start the battle')
 

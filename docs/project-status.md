@@ -694,6 +694,25 @@ The source command center now supports Smash 64 quick matches, balance runs and 
 - **Not checked yet:** stopping the reel early, and game speed measured while the clips are being saved.
 - **Smash 64 test season:** Admin, New season, can now make a private test season for the original Smash 64: 12 fighters in 6 pairs. A real season for it is still refused.
 
+## Every game is on screen before its countdown, December 22, 2026
+
+Ryan saw Smash 64 appear only after GO on the stream. OBS needs a second or two to take hold of a game, and every game except Melee started that only once its battle was running. Now each adapter calls `frame.near()` while the game is still in its menus and `frame.show()` when the battle loads. The menus stay out of the picture.
+
+| Game | Shown when | Seen in a real recorded start |
+|---|---|---|
+| Melee | in game (unchanged) | Ready, GO |
+| Smash 64, Smash Remix | the runner script starts the battle; it writes a new `loading` line in `ssb64.raw.jsonl` | black while it loads, then the whole countdown |
+| Brawl | half a second after its first fighter arrives | the stage, 3, 2, 1, GO |
+| Smash 4 (Wii U) | a stage is chosen | tip screen, 3, 2, 1, GO |
+| Smash 4 for 3DS | a stage is chosen | tip screen, then the countdown from 3 |
+| Ultimate | the versus screen loads | versus screen, 3, 2, 1, GO |
+
+Brawl keeps its last menu picture on screen while a stage loads, and its scene number changes 3 seconds too early, so the first fighter's arrival is the signal.
+
+Smash 4 took over 2 minutes to boot and had to start again while another program read recordings from the same disk. Leave that disk alone during a Smash 4 show.
+
+Smash Remix Season 1 kept its placeholder teams because a finished exhibition counted as a league match. Exhibitions no longer count, for new team names or for whether a team swap costs chemistry.
+
 ## Teams that belong together, December 22, 2026
 
 - **Decision (Ryan):** every team in every league gets a name that fits its fighters, and the teams should make sense. Until now only Melee Season 2's pairs had been chosen. All other seasons were random, and every league shared the same placeholder names.

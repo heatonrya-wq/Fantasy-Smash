@@ -141,9 +141,6 @@ class Sm4shAdapter(GameAdapter):
                 if closed or attempt == STARTS - 1 or not isinstance(error, GameFailed):
                     raise
                 print(f'Starting Smash 4 again: {error}', flush=True)
-        if self.frame:
-            self.frame.near()
-            self.frame.show()
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=())
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
@@ -176,7 +173,11 @@ class Sm4shAdapter(GameAdapter):
         setup.choose(settings)  # written again: the Rules screen redraws the character select
         setup.start_stage_select(settings)
         slots = setup.battle_slots()
+        if self.frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
+            self.frame.near()
         setup.choose_stage(settings['stage'])
+        if self.frame:  # in the picture while it loads, so the countdown is seen
+            self.frame.show()
         self.entries = setup.wait(START_SECONDS, 'the battle', lambda: self._entries(settings['stocks']), every=0.5)
         # The loading screen sometimes never ends, mostly while something else is using the disk the game is on.
         setup.wait(LOAD_SECONDS, 'the fight: it stayed on the loading screen', lambda: self.memory.u32(sm4sh_setup.BATTLE_CLOCK))

@@ -13,6 +13,7 @@ def require(ok, detail):
 
 def load(path, first):
     rows = [json.loads(line) for line in path.read_text(encoding='utf8').splitlines() if line.strip()]
+    rows = rows[1:] if rows and rows[0]['kind'] == 'loading' else rows
     require(len(rows) >= 3 and rows[0]['kind'] == first and rows[-1]['kind'] == 'end'
             and all(row['kind'] == 'sample' for row in rows[1:-1]), f'{path.name}: incomplete or invalid records')
     return rows[0], rows[1:-1], rows[-1]

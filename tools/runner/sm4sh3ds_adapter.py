@@ -85,9 +85,6 @@ class Sm4sh3dsAdapter(GameAdapter):
                 if closed or attempt == STARTS - 1 or not isinstance(error, GameFailed):
                     raise
                 print(f'Starting Smash 4 for 3DS again: {error}', flush=True)
-        if self.frame:
-            self.frame.near()
-            self.frame.show()
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=())
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
@@ -116,7 +113,11 @@ class Sm4sh3dsAdapter(GameAdapter):
         setup.set_rules(settings)
         slots = setup.blocks()
         self.rpc.press('START', seconds=0.15, gap=2.5)
+        if self.frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
+            self.frame.near()
         setup.choose_stage(settings['stage'])
+        if self.frame:  # in the picture while it loads, so the countdown is seen
+            self.frame.show()
         self.objects = setup.wait(LOAD_SECONDS, 'the battle', lambda: self._objects(settings['stocks']), every=0.5)
         read = setup.read_battle()
         wrong = setup_.wrong_items(read, settings)

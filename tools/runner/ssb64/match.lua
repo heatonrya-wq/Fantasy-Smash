@@ -5,7 +5,8 @@
 -- (SHA-1 e2929e10fccc0aa84e5776227e798abc07cedabf); see docs/multi-game-plan.md, G.1.
 --
 -- The request file (FS64_REQUEST) has one setting per line, "name value ...". This writes JSON lines to the "out" path:
---   {"kind":"read", ...}   the settings as the battle loaded them
+--   {"kind":"loading"}     the battle starts to load: its countdown is still to come
+--   {"kind":"read", ...}   the settings as the battle loaded them, once the countdown is over
 --   {"kind":"sample", "frame":n, "status":s, "p":[[stock, percent, kos x4, damage taken from x4, self-destructs], x4]}
 --   {"kind":"end", "frame":n, "status":s, "scene":s}
 
@@ -161,6 +162,7 @@ while frame < limit do
     set_up()
     w8(SCENE + 1, scene); w8(SCENE, VS_BATTLE)
     forced, scene = true, VS_BATTLE
+    write('{"kind":"loading"}')
   end
   last_scene = scene
   if forced and scene == VS_BATTLE then

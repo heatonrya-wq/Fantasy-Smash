@@ -113,7 +113,7 @@ export async function swapTeams(db: Db, by: Editor, id: string, withId: unknown,
   const a = await membership(db, id), b = await membership(db, other.id);
   if (a.cpu_team_id === b.cpu_team_id) throw new HttpError(400, 'same_team');
   // Before either team has played there is no chemistry to lose, so the new pairs start fresh.
-  const started = await maybe(db, `select 1 from match_games g join sets s on s.id = g.set_id where s.season_id = $1
+  const started = await maybe(db, `select 1 from match_games g join sets s on s.id = g.set_id where s.season_id = $1 and s.kind <> 'exhibition'
     and (s.home_team_id = any($2) or s.away_team_id = any($2)) limit 1`, [season.id, [a.cpu_team_id, b.cpu_team_id]]);
   const via = started ? 'admin' : 'initial';
   await putOnTeam(db, id, b.cpu_team_id, week, restore?.[0] ?? via);
