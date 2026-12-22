@@ -2,6 +2,7 @@
 
 import { many, maybe, one, type Db } from '../db.js';
 import { fantasyStandingsRows, teamWeekPoints } from './fantasy.js';
+import { playsAllGames } from './matches.js';
 import { currentWeek } from './season.js';
 import { setting } from './settings.js';
 import { STYLES, styleOf, type Run } from './testOwners.js';
@@ -99,7 +100,7 @@ export async function describe(db: Db, seasonId: string, run: Run, before: Seen,
   // Matches
   const sets = changed('set');
   if (sets.length) {
-    const rows = new Map((await many(db, `select s.*, h.name home, a.name away, l.stage_pool, l.item_frequency, l.item_ids, l.home_handicap, l.fighter_mods, l.home_fighters from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id left join set_locked_settings l on l.set_id = s.id where s.id = any($1)`, [sets.map(s => s.id)])).map(s => [s.id, s]));
+    const rows = new Map((await many(db, `select s.*, h.name home, a.name away, l.stage_pool, l.item_frequency, l.item_ids, l.home_handicap, l.fighter_mods, l.home_fighters, l.away_fighters, l.lineup from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id left join set_locked_settings l on l.set_id = s.id where s.id = any($1)`, [sets.map(s => s.id)])).map(s => [s.id, s]));
     const stages = new Map((await many(db, 'select id, name from stages')).map(s => [s.id, s.name]));
     for (const c of sets) {
       const s = rows.get(c.id)!, href = `/sets/${s.id}`, [was, games, ...at] = (c.was ?? 'new 0').split(' ');
@@ -113,7 +114,7 @@ export async function describe(db: Db, seasonId: string, run: Run, before: Seen,
       const total = s.home_games_won + s.away_games_won;
       if (total > +games!) {
         const forced = !!run.matches[s.id], over = s.status === 'complete', won = s.home_games_won > s.away_games_won ? s.home : s.away, lost = won === s.home ? s.away : s.home, score = [s.home_games_won, s.away_games_won].sort((a, b) => b - a).join('–');
-        const rule = s.kind === 'regular' && s.home_fighters?.length === 3 ? `All ${n(s.best_of, 'game')} are played, and the most wins takes the match.` : `First to ${n(Math.ceil(s.best_of / 2), 'win')} takes the match.`;
+        const rule = s.home_fighters && playsAllGames(s.kind, s.home_fighters, s.away_fighters, s.lineup) ? `All ${n(s.best_of, 'game')} are played, and the most wins takes the match.` : `First to ${n(Math.ceil(s.best_of / 2), 'win')} takes the match.`;
         if (over) {
           const [best] = await many(db, 'select fighter_id, total from fighter_set_points where set_id = $1 order by total desc limit 1', [s.id]);
           add('match', `${won} beat ${lost} ${score}`, `${best ? `${names.get(best.fighter_id)} scored the most: ${pts(best.total)} points, for every fantasy team that started them. ` : ''}${rule}`, href, forced);

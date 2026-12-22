@@ -8,13 +8,13 @@ export const TERMS = {
   level: { word: 'Level', meaning: 'A fighter’s CPU level runs from 1 to 9 and sets how well the computer plays. It doesn’t change during the season, except while a new pair is settling in.', page: 'chemistry' },
   chemistry: { word: 'Chemistry', meaning: 'Partners who stay together earn a small boost: half chemistry after 4 matches and full chemistry after 8. A new pair after a trade or swap plays one level lower for its first 4 matches.', page: 'chemistry' },
   homeStages: { word: 'Home stages', meaning: 'In the regular season every game is on one of the home team’s stages, drawn at random. The visitors vote to ban one and the home team votes to protect one.', page: 'stages-items' },
-  teamItems: { word: 'Team items', meaning: 'Each team owns two items. Only the team that owns an item can pick it up and use it, but it can still hit anyone.', page: 'stages-items' },
+  teamItems: { word: 'Team items', meaning: 'Each team owns its own items. Only the team that owns an item can pick it up and use it, but it can still hit anyone.', page: 'stages-items' },
   rival: { word: 'Rival', meaning: 'A team from the same division that shareholders named as a rival. It adds to the story on match nights and doesn’t change the match.', page: 'voting' },
   starter: { word: 'Starter', meaning: 'Only starters score. A fighter locks when their first match of the week starts, and you can’t start or bench them again until next week.', page: 'your-week' },
   bench: { word: 'Bench', meaning: 'Points on your bench don’t count. Bench fighters still give you a share in their team’s votes.', page: 'your-week' },
   locked: { word: 'Locked', meaning: 'This fighter’s first match of the week has started, so they stay where they are until next week. Your other fighters stay open.', page: 'your-week' },
   average: { word: 'Average', meaning: 'A fighter’s match points are the average of their games, so a longer match isn’t worth more by itself.', page: 'scoring' },
-  bonus: { word: 'Bonus', meaning: 'Both fighters on the team that wins the match get a bonus on top of their average.', page: 'scoring' },
+  bonus: { word: 'Bonus', meaning: 'The fighters on the team that wins the match get a bonus on top of their average.', page: 'scoring' },
   waiverOrder: { word: 'Waiver priority', meaning: 'If two owners claim the same fighter, the one higher in the waiver order gets them. Winning a claim moves you to the back.', page: 'roster-moves' },
 } satisfies Record<string, Term>;
 export type TermKey = keyof typeof TERMS;

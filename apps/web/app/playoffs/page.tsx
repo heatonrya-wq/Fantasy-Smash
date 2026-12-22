@@ -13,8 +13,8 @@ export default async function Playoffs() {
   const started = rows.some(r => r.wins + r.losses > 0);
   const seeds = official.length
     ? official.map(s => [s.cpu_team_id!, s.seed!] as const)
-    : started ? [...projectedSeeds(rows, season.config.wildcardsPerConference)] : [];
-  const rounds = season.playoff_rounds, plays = firstRound(new Set(rows.map(r => r.division)).size + new Set(rows.map(r => r.conference)).size * season.config.wildcardsPerConference);
+    : started ? [...projectedSeeds(rows, season.config)] : [];
+  const rounds = season.playoff_rounds, plays = firstRound(official.length || projectedSeeds(rows, season.config).size);
   const setOf = (round: number) => slots.filter(s => s.round === round && s.set_id).map(s => sets.find(x => x.id === s.set_id)).filter(s => s !== undefined);
   const champion = setOf(rounds)[0]?.winner_team_id;
   return (
