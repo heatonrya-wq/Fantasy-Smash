@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { FighterTrade, type FighterChoice, type Propose } from './trade';
 import { useEffect, useState, useTransition } from 'react';
 import { etDay, etTime } from '../../lib/format';
+import { SUMMONS } from '../../lib/summons';
+import type { SummonKind } from '../../lib/types';
 
 type Question = {
-  id: string; type: string; prompt: string; myOptionId: string | null;
+  id: string; type: string; kind?: SummonKind | null; prompt: string; myOptionId: string | null;
   options: { id: string; label: string; votes?: number }[];
 };
 export type VotingWindow = {
@@ -36,17 +38,17 @@ function Ballot({ q, cast }: { q: Question; cast: Cast }) {
     catch { setError('Unable to save. Refresh to check your vote.'); }
   });
   return <fieldset className="ballot" disabled={pending}>
-    <legend>{names[q.type] ?? 'Vote'}</legend>
+    <legend>{q.kind ? `${SUMMONS[q.kind].one} swap` : names[q.type] ?? 'Vote'}</legend>
     <b>{q.prompt}</b>
     {q.type === 'stage_music' && q.options.length > 6 ? <select aria-label={q.prompt} value={q.myOptionId ?? ''} onChange={e => vote(e.target.value)}>
       <option value="" disabled>Choose a song</option>{q.options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
     : <div className="row actions">{q.options.map(o =>
       <button key={o.id} type="button" aria-pressed={o.id === q.myOptionId}
         onClick={() => vote(o.id)}>{o.id === q.myOptionId && '✓ '}{o.label}</button>)}</div>}
-    {q.type === 'stage_music' && <small className="muted">Each song plays as often as its share of the votes. Your vote stays every week until you change it.</small>}
+    {q.type === 'stage_music' && <small className="muted">Your vote stays every week until you change it.</small>}
     {q.options.some(o => o.votes !== undefined) && <Tally rows={q.options} live />}
     <small role="status" className={error ? 'vote-error' : 'muted'}>
-      {pending ? 'Saving…' : error ?? (choice ? `Saved · ${choice.label}` : 'Choose an option to vote')}
+      {pending ? 'Saving…' : error ?? (choice ? `Saved · ${choice.label}` : '')}
     </small>
   </fieldset>;
 }
@@ -93,7 +95,7 @@ function WindowCard({ w, cast, propose }: { w: VotingWindow; cast: Cast; propose
         <small>Closes {deadline(w.closes_at)}</small>
       </div>
     </div>
-    {closed ? <p>Voting closed. Results will appear after settlement.</p> : <>
+    {closed ? <p>Voting closed.</p> : <>
       <div className="grid">{w.questions.map(q => <Ballot key={q.id} q={q} cast={cast} />)}</div>
       {w.cadence === 'weekly' ? <>
         {propose && w.trade_roster && <FighterTrade team={w.cpu_team_id} roster={w.trade_roster} propose={propose} />}
@@ -118,17 +120,17 @@ export function Inbox({ windows, history, cast, propose }: { windows: VotingWind
         <option value="">All teams</option>{Array.from(teams, ([id, name]) => <option key={id} value={id}>{name}</option>)}</select>}
     </div>
     {view === 'Open' ? <>
-      {visible.length ? <p aria-live="polite"><strong>{questions.length - pending} of {questions.length} saved</strong> · Choose again to change your vote before closing.</p>
-        : <p className="notice">No ballots open for you right now. Your shares are counted when voting opens for each team.</p>}
+      {visible.length ? <p aria-live="polite"><strong>{questions.length - pending} of {questions.length} saved</strong></p>
+        : <p className="notice">No ballots open.</p>}
       {visible.map(w => <WindowCard key={w.id} w={w} cast={cast} propose={propose} />)}
     </> : history.length ? <div className="grid vote-history">{history.map(h =>
       <article className="card" key={h.id}>
         <small className="label">{h.season_name} · {h.team_name}</small>
         <p><b>{h.prompt}</b></p>
-        <p>{h.type === 'stage_music' ? 'Most votes' : 'Selected'} <strong>{h.tally.filter(o => o.won).map(o => o.label).join(', ') || h.winner || 'No votes'}</strong>{h.type === 'stage_music' ? ' · every song with votes can play' : h.tied && ' · tied, so picked at random'}{h.outcome && ` · ${h.outcome}`}</p>
+        <p>{h.type === 'stage_music' ? 'Most votes' : 'Selected'} <strong>{h.tally.filter(o => o.won).map(o => o.label).join(', ') || h.winner || 'No votes'}</strong>{h.type !== 'stage_music' && h.tied && ' · tied, so picked at random'}{h.outcome && ` · ${h.outcome}`}</p>
         <p className="muted">Your vote · {h.choice ?? 'Abstained'}</p>
         <Tally rows={h.tally} />
         <small>{deadline(h.closes_at)}</small>
-      </article>)}</div> : <p className="notice">Your teams’ decisions will appear here after voting closes.</p>}
+      </article>)}</div> : <p className="notice">No decisions yet.</p>}
   </>;
 }

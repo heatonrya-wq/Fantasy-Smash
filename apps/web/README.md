@@ -24,6 +24,10 @@ node --experimental-detect-module --env-file=apps/web/.env.local --import tsx ap
 
 Signed-in owners get an account page (handle, display name, picture). They can create a league, join one by invite link or code, queue and draft fighters, and set their lineup. Commissioners can change settings, remove teams and start the draft. Without keys every page works as it does for a visitor.
 
+## Deleting a season
+
+Admin center, All seasons (`/admin/seasons`, `components/season-list.tsx`) lists every season from `GET /admin/seasons`. Clicking one opens its delete step in place: copy the name, paste it, delete. The request carries the clicked season's id, and the API checks the name against that id. It refuses while one of the season's matches is being played, while its automatic run is on, or when it is the only season open to everyone. The list shows that reason before anyone tries.
+
 ## ChatGPT Sites build
 
 Use Node 22.19 or later to install dependencies and build the Worker. The existing Next.js commands above still serve the regular development build.
@@ -110,7 +114,7 @@ They show public leagues only: standings, weekly matchups, the draft board and e
 
 ## Admin pages
 
-`/admin` edits everything about the league: fighters, teams, rules, votes, points, schedule, results, the season’s calendar and divisions, fantasy leagues, people and the announcement. It also shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Teams can have any number of items and one or more home stages. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
+`/admin` edits everything about the league: fighters, teams, rules, votes, points, schedule, results, the season’s calendar and divisions, fantasy leagues, people and the announcement. It also shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Teams can have any number of items and one or more home stages. In games that have them, Setup and calendar also turns teams' own Pokémon and Assist Trophies on or off, sets how many each team gets, leaves some out and deals them again, until the season's first match locks. One team, All teams and each match's rules can change them after that. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
 
 Most season settings come from one list, `apps/api/src/services/settings.ts`. Adding a setting there makes the API check it and the page show it.
 

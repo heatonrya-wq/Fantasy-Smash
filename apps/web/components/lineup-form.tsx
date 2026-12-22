@@ -35,7 +35,7 @@ export function LineupForm({ saveAction, teamId, week, starters, rows }: { saveA
     <div className="row lineup">
       <span role="status" className={state.error || chosen.length !== starters ? 'bad' : 'muted'}>{state.error ?? (state.ok && !changed ? 'Lineup saved.' : `${chosen.length} of ${starters} starters chosen`)}</span>
       <button type="button" disabled={busy || !changed} onClick={() => { setMoved({}); setState({}); }}>Reset</button>
-      <Why reason={!busy && (!changed ? 'Nothing has changed yet. Tick or untick a fighter first.' : chosen.length !== starters && `Choose exactly ${starters} starters. You have ${chosen.length}.`)}>
+      <Why reason={!busy && (!changed ? 'Nothing has changed yet.' : chosen.length !== starters && `Choose exactly ${starters} starters. You have ${chosen.length}.`)}>
         <button type="button" className="on" disabled={busy || !changed || chosen.length !== starters} onClick={save}>{busy ? 'Saving…' : 'Save lineup'}</button></Why>
     </div>
   </>);

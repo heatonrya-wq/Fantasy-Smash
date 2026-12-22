@@ -7,6 +7,7 @@ import { billings, specialName } from './specials.js';
 import { gameLineup, lockSettings, playsAllGames, rulesetFor } from './matches.js';
 import { jobSettings } from './runner.js';
 import { details, gameOn, showAt, SHOWN, type Screen } from './show.js';
+import { picksOf } from './summons.js';
 import { keepStories, type NewStories } from './storylines.js';
 
 const FINAL_SECONDS = 180; // how long a finished practice match stays up
@@ -41,9 +42,10 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
   // The stage stays secret until the game is on.
   const started = await gameOn(db, testSeason), current = started?.setId === s.id && started?.game === games.length + 1 ? started : null;
   const stage = current?.stageId ? await maybe(db, 'select name from stages where id::text = $1', [current.stageId]) : null;
-  const locked = await maybe(db, 'select home_fighters, away_fighters, fighter_mods, characters, item_ids, item_owners, lineup from set_locked_settings where set_id = $1', [s.id]);
+  const locked = await maybe(db, 'select home_fighters, away_fighters, fighter_mods, characters, item_ids, item_owners, lineup, summons from set_locked_settings where set_id = $1', [s.id]);
 
   const points = await matchPoints(db, s);
+  const picks = await picksOf(db, s as any, s.week_number ?? 1, locked?.summons);
   const side = async (which: 'home' | 'away') => {
     const t = await one(db, 'select id, name, short_name, colors from cpu_teams where id = $1', [s[`${which}_team_id`]]);
     const ids: string[] = locked ? locked[`${which}_fighters`] : (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null order by position nulls last, from_week, fighter_id', [t.id])).map(m => m.fighter_id);
@@ -51,7 +53,7 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
     const items = locked ? await many(db, 'select name from items where id = any($1) order by name', [Object.keys(locked.item_owners).filter(i => locked.item_owners[i] === which)]) : [];
     const pair = gameLineup(ids, s.status === 'complete' ? Math.max(1, games.length) : games.length + 1, locked?.lineup);
     return {
-      id: t.id, name: t.name, shortName: t.short_name, color: t.colors.primary ?? null, games: s[`${which}_games_won`] as number, items: items.map(i => i.name as string),
+      id: t.id, name: t.name, shortName: t.short_name, color: t.colors.primary ?? null, games: s[`${which}_games_won`] as number, items: items.map(i => i.name as string), summons: picks.filter(x => x.owner === which).map(({ kind, name }) => ({ kind, name })),
       fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { id, plays: pair.includes(id), points: points.get(id) ?? null, name: f.name as string, slug: f.slug as string, game: f.game as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
     };
   };

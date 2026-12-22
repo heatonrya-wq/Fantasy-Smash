@@ -34,12 +34,11 @@ export default async function Inbox() {
     <PageHead title="Inbox">{!!unread.length && <MarkRead mark={mark} ids={unread} batch />}</PageHead>
     <details className="device-alerts">
       <summary>League alerts on this device</summary>
-      <p>Get draft and match reminders, voting deadlines and results. Anyone who uses this device can see alerts, even after sign-out.</p>
+      <p>Anyone who uses this device can see alerts, even after sign-out.</p>
       <Alerts mobile publicKey={push?.publicKey ?? null} user={me.id} save={saveAlerts} />
-      <p>For new ballots, manage <Link href="/votes">vote alerts</Link> separately.</p>
+      <p><Link href="/votes">Vote alerts</Link></p>
     </details>
-    {!alerts.length ? <p className="notice">You have no notifications yet.</p> :
-      <p className="small muted">Unread first · Up to 100 notifications</p>}
+    {!alerts.length && <p className="notice">No notifications yet.</p>}
     {alerts.map(({ id, kind, data, created_at, read_at }) => {
       const vote = kind === 'vote_open';
       const href = vote ? '/votes' : `/leagues/${data.leagueId}` + (data.messageId ? `/chat#${data.messageId}` : '');

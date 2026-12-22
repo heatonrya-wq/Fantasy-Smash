@@ -174,6 +174,25 @@ def wrong_pickups(end, settings):
             if owners.get(item, settings['fighters'][fighter]['team']) != settings['fighters'][fighter]['team']]
 
 
+def wrong_summons(end, settings):
+    """Pokémon and Assist Trophy characters that came out for a team they don't belong to.
+
+    settings['summons'] is {'pokemon': {'0': [numbers], '1': [numbers]}, 'assist': the same}; a kind that isn't there is not
+    checked. settings['summons_spare'] ({'pokemon': [numbers], ..}) may come out for either team, when a team's own can't appear.
+    The end record's summons are [frame, fighter's index or None, kind, number]; nobody's may be either team's.
+    """
+    wrong, spare = [], settings.get('summons_spare') or {}
+    for frame, fighter, kind, number in (end or {}).get('summons', []):
+        teams = {int(team): picks for team, picks in ((settings.get('summons') or {}).get(kind) or {}).items()}
+        if not teams:
+            continue
+        team = None if fighter is None else settings['fighters'][fighter]['team']
+        mine = [pick for picks in teams.values() for pick in picks] if team is None else teams.get(team, [])
+        if number not in mine and number not in spare.get(kind, []):
+            wrong.append(f"{kind} {number} came out for {'nobody' if fighter is None else f'fighter {fighter + 1}'} at frame {frame}, but is not one of theirs")
+    return wrong
+
+
 def read(path):
     """The start record and the finished stats of a trace. Raises ValueError for a trace that never ended."""
     records = [json.loads(line) for line in Path(path).read_text(encoding='utf8').splitlines() if line.strip()]

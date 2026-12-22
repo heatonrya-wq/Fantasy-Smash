@@ -2,6 +2,7 @@
 
 import type { Db } from '../db.js';
 import { MoveId, moves } from '@slippi/slippi-js/node';
+import { seedSummons } from '../services/summons.js';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import { REMIX_CHARACTERS, REMIX_ITEMS, REMIX_STAGES } from './remixCatalog.js';
 import { SSB64_CHARACTERS, SSB64_ITEMS, SSB64_STAGES } from './ssb64Catalog.js';
@@ -104,6 +105,7 @@ export async function seedCatalog(db: Db) {
     for (const [id, s, name] of items) await db.query(`insert into items (game_id, slug, name, internal_id) values ($1,$2,$3,$4)
       on conflict (game_id, slug) do update set internal_id = excluded.internal_id`, [game, s, name, id]);
   }
+  await seedSummons(db); // every game's Pokémon and Assist Trophies
   for (const [game, stages] of Object.entries(STAGE_SONGS)) for (const [stage, songs] of Object.entries(stages)) for (const [i, [id, name]] of songs.entries())
     await db.query(`insert into stage_songs (stage_id, internal_id, name, position) select id, $3, $4, $5 from stages where game_id = $1 and internal_id = $2
       on conflict (stage_id, internal_id) do update set name = excluded.name, position = excluded.position`, [game, +stage, id, name, i]);

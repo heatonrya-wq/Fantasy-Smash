@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonShapes, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -23,7 +23,7 @@ async function visitor(): Promise<Record<string, string>> {
 
 async function call(path: string, init: RequestInit = {}) {
   const token = await sessionToken();
-  return fetch(`${BASE}${path}`, { ...init, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: { ...init.headers, ...await visitor(), ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  return fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(TIMEOUT), ...init, cache: 'no-store', headers: { ...init.headers, ...await visitor(), ...(token ? { authorization: `Bearer ${token}` } : {}) } });
 }
 
 const get = cache(async (path: string): Promise<unknown> => {
@@ -98,6 +98,8 @@ export const getEditor = (season: string) => need<Editor>(`/admin/seasons/${id(s
 export const getChanges = (season: string) => need<LeagueChange[]>(`/admin/seasons/${id(season)}/changes`);
 
 export const getTools = (season: string) => need<Tools>(`/admin/seasons/${id(season)}/tools`);
+/** Every season with what goes with it. Without the counts while the API is still on an older version. */
+export const getSeasonRows = async () => ((await get('/admin/seasons').catch(() => null)) ?? await getSeasons()) as SeasonRow[];
 /** Null while the API is still on an older version, which happens for a few minutes after an update. The rest of the page must still show. */
 export const getShapes = async () => (await get('/admin/seasons/shapes').catch(() => null)) as SeasonShapes | null;
 export const getTest = (season: string) => need<TestView>(`/admin/seasons/${id(season)}/test`);
@@ -134,7 +136,7 @@ export const getDraftQueue = async (team: string) => ((await get(`/v1/fantasy-te
 export interface ItemBoard {
   shares: number;
   closes: string | null;
-  items: { id: string; name: string; owner: string | null; team: string | null }[];
+  items: { id: string; name: string; kind?: 'item' | 'pokemon' | 'assist'; owner: string | null; team: string | null }[];
   questions: { id: string; prompt: string; choice: string | null; options: { id: string; label: string }[] }[];
   history: { week: string; prompt: string; outcome: string }[];
 }
@@ -146,6 +148,7 @@ const REFUSED: Record<string, string> = {
   fighter_not_on_team: 'The roster changed. Choose fighters from the updated list.', bad_trade: 'Choose one fighter from each team.',
   window_closed: 'Voting has closed for this week.', already_proposed: 'This exchange is already on the ballot.',
   invalid_item_pair: 'Choose one of your items and one from another team or waivers.',
+  different_kind: 'Items swap for items, Pokémon for Pokémon, and Assist Trophies for Assist Trophies.',
   not_a_shareholder: 'You have no voting shares for this team this week.',
   bad_handle: 'Handles use 3 to 20 letters, numbers or underscores.', handle_taken: 'That handle is taken.',
   bad_display_name: 'Display names use 1 to 40 characters.', sign_in_required: 'Sign in first.', session_expired: 'Your session has ended. Sign in again.',
@@ -161,9 +164,9 @@ const REFUSED: Record<string, string> = {
 };
 
 /** Makes a change as the signed-in user. `error` is a message to show when it was refused. */
-export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown): Promise<{ data?: T; error?: string; code?: string }> {
+export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown, timeout = TIMEOUT): Promise<{ data?: T; error?: string; code?: string }> {
   try {
-    const r = await call(path, { method, ...(change === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) }) });
+    const r = await call(path, { method, signal: AbortSignal.timeout(timeout), ...(change === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) }) });
     const data = await r.json().catch(() => ({}));
     if (r.ok) return { data };
     return { error: REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.', code: data.error };

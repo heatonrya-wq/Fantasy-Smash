@@ -28,6 +28,9 @@ test('a season is hidden, ended, reopened and deleted, and the other one keeps e
     await L.play(1);
     await no(L.season.id, 'end', 'match_is_live');
     await no(L.season.id, 'delete', 'match_is_live', { name: 'S1' });
+    const listed = async (id: string) => (await L.edit('GET', '/seasons')).find((s: any) => s.id === id);
+    assert.equal((await listed(L.season.id)).blocked, 'match_is_live');
+    assert.equal((await L.call('GET', '/admin/seasons', 'guest')).b.error, 'admin_only');
     await L.play();
     assert.equal((await L.set(first.id)).status, 'complete');
 
@@ -57,7 +60,14 @@ test('a season is hidden, ended, reopened and deleted, and the other one keeps e
 
     await L.db.pool.query('update season_weeks w set headline_set = (select id from sets where week_id = w.id limit 1)'); // weeks and matches point at each other
     had.season_weeks = (await all()).season_weeks;
-    await act(L.season.id, 'delete', { name: 'S1' });
+    // The same name twice: only the season that was clicked goes, whatever the other is called. Spaces around a pasted name don't matter.
+    await L.db.pool.query(`update seasons set name = 'S1' where id = $1`, [s2.id]);
+    had.seasons = (await all()).seasons;
+    const shown = await listed(L.season.id);
+    assert.deepEqual([shown.name, shown.test, shown.blocked, shown.teams, shown.leagues], ['S1', false, null, 13, 1]);
+    assert.ok(shown.matches > 0 && shown.votes > 0);
+    for (const name of ['', 's1', 'S 1', undefined, ['S1']]) await no(L.season.id, 'delete', 'wrong_season_name', { name });
+    await act(L.season.id, 'delete', { name: ' S1\n' });
     const left = await all(), text = Object.values(left).flatMap(s => [...s]).join('\n');
     assert.ok(!text.includes(L.season.id), 'something still names the deleted season');
     assert.equal(left.seasons.size, 1);
@@ -70,6 +80,15 @@ test('a season is hidden, ended, reopened and deleted, and the other one keeps e
     assert.equal((await one(L.db.pool, 'select count(*)::int n from audit_log')).n, history + 1); // the history stays
     assert.equal((await L.call('GET', `/v1/seasons/${s2.id}/standings`, 'boss')).s, 200);
     await L.db.pool.query(`update seasons set phase = 'drafting' where id = $1`, [s2.id]);
-    await no(s2.id, 'delete', 'only_season', { name: 'S2' });
+    assert.equal((await listed(s2.id)).blocked, 'only_season');
+    await no(s2.id, 'delete', 'only_season', { name: 'S1' });
+    // Nobody sees a season that is still being set up, so it can always go. A test season waits for its automatic run.
+    const third = await L.ok('POST', '/admin/seasons', null, { gameId: 'melee', number: 3, name: 'S3', startsOn: '2027-01-06' }, L.token);
+    await L.db.pool.query('insert into test_runs (season_id, plan, status) values ($1, $2, $3)', [third.id, {}, 'running']);
+    await no(third.id, 'delete', 'run_is_on', { name: 'S3' });
+    await L.db.pool.query(`update test_runs set status = 'paused'`);
+    await act(third.id, 'delete', { name: 'S3' });
+    await no(third.id, 'delete', 'not_found', { name: 'S3' });
+    assert.deepEqual((await L.edit('GET', '/seasons')).map((s: any) => s.id), [s2.id]);
   } finally { await L.close(); }
 });
