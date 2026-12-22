@@ -79,7 +79,7 @@ def save_disc(game, path, fingerprint):
     return noticed
 
 
-NO_HOME_BOOST = {'smash4', 'smash4-3ds'}  # until their adapters set handicaps (docs/game-parity.md, step P.2)
+NO_HOME_BOOST = {'smash4'}  # until its handicaps are seen to change a battle (docs/game-parity.md, step P.2)
 
 
 def settings(fighters, stage, stocks, home, items, frequency, game='melee'):

@@ -5,14 +5,14 @@ Ryan asked for the "only the owning team can use an item" rule in every game, an
 | Feature | Melee | Smash 64 | Remix | Brawl | Smash 4 | 3DS | Ultimate |
 |---|---|---|---|---|---|---|---|
 | Only the owning team can pick up an item | yes | yes | yes | yes | built, owners being checked | yes | yes |
-| Home boost and the handicap part of chemistry | yes | yes | yes | yes | set in the game, effect being checked | built, none seen | yes |
+| Home boost and the handicap part of chemistry | yes | yes | yes | yes | set in the game, effect being checked | yes | yes |
 | Match time limit (site says 8 minutes) | yes | yes | yes | yes | yes | yes | yes |
 | Spike knockouts (+1) | yes | yes | yes | built, none seen | yes | yes | yes |
 | Item knockouts (+1) | yes | yes | yes | yes | yes | yes | yes |
 | How a knockout happened (star, screen, side, bottom) | yes | yes | yes | yes | yes | yes | yes |
-| Voted item frequency | yes | yes | yes | yes | yes | no, on or off only | yes |
+| Voted item frequency | yes | yes | yes | yes | yes | yes | yes |
 | Team Attack set by the runner | yes | yes | yes | yes | yes | yes | yes |
-| Fighters in team costumes | yes | yes | yes | yes | yes | built, did not apply yet | yes |
+| Fighters in team costumes | yes | yes | yes | yes | yes | yes | yes |
 | Markers in team colors | yes | yes | yes | yes | yes | yes | yes |
 | Balance measured from many games | yes | no | no | no | no | no | no |
 
@@ -39,7 +39,7 @@ Development battles on this PC, level 9 fighters. "Owned" gave each team half of
 | Melee | Already done | Already done | 1:00 battle ended on time | Already done | Already done |
 | Ultimate | 52 of 52 by the owners | Not run | Already done | Already done | Side, bottom, top, star, 2 spikes, 6 item knockouts |
 | Smash 4 | One recording had an earlier test's owners in the game; being looked into | Not run | 3:00 battle ended on time | Being checked | Side, top, bottom, 1 spike, 3 item knockouts (forced: the test script sets damage and drops fighters) |
-| 3DS | 21 of 21, then 32 of 32 by the owners | Not run | 8:00 battle ended on time | Not run | Side, top, bottom, star, 1 spike, 4 and 6 item knockouts |
+| 3DS | 21 of 21, then 32 of 32 by the owners | 25 pickups, 11 and 14 by the two teams | 8:00 and 1:30 battles ended on time | 6-0 in 69 s | Side, top, bottom, star, 1 spike, 4 and 6 item knockouts |
 
 How each game does it:
 
