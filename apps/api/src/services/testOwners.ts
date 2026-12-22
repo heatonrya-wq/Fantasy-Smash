@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import { claimWaiver, freeAgents, lockedFighters, makePick, proposeTrade, respondTrade, roster, setLineup, lineup, vetoTrade } from './fantasy.js';
-import { proposeItems } from './itemVotes.js';
+import { exchangeable, proposeItems } from './itemVotes.js';
 import { currentWeek } from './season.js';
 import { castBallot, proposeCpuTrade } from './votes.js';
 
@@ -102,8 +102,8 @@ export async function proposeMove(pool: pg.Pool, seasonId: string, run: Run, now
       const give = any(pool26.filter(f => f.team === h.team)), get = give && any(pool26.filter(f => f.team !== h.team && Math.abs(f.level - give.level) <= 1));
       if (get && await attempt(pool, c => proposeCpuTrade(c, h.user_id, { seasonId, fromTeamId: h.team, toTeamId: get.team, give: give.id, get: get.id, week }, now))) return true;
     } else {
-      const items = await many(pool, `select i.id, o.cpu_team_id owner from items i join seasons s on s.game_id = i.game_id left join item_ownerships o on o.item_id = i.id and o.season_id = s.id and o.to_week is null where s.id = $1`, [seasonId]);
-      const give = any(items.filter(i => i.owner === h.team)), wanted = items.filter(i => i.owner !== h.team), free = wanted.filter(i => !i.owner);
+      const items = await exchangeable(pool, seasonId);
+      const give = any(items.filter(i => i.owner === h.team)), wanted = items.filter(i => i.owner !== h.team && i.kind === give?.kind), free = wanted.filter(i => !i.owner);
       const get = any(Math.random() < 0.5 && free.length ? free : wanted);
       if (give && get && await attempt(pool, c => proposeItems(c, h.team, h.user_id, give.id, get.id, now))) return true;
     }

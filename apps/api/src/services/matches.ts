@@ -9,6 +9,7 @@ import { setOdds } from '../domain/odds.js';
 import { slotPlace } from '../domain/schedule.js';
 import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
+import { matchSummons, openers, outOfPool } from './summons.js';
 import { drawSong, songVotes } from './music.js';
 import { cutFor, matchLength, matchRules, setting } from './settings.js';
 
@@ -86,26 +87,33 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
       if (drawn.length) songs[g] = Object.fromEntries(drawn);
     }
   }
-  const owned = await many(db, `select item_id, cpu_team_id from item_ownerships where cpu_team_id = any($1) and from_week <= $2 and (to_week is null or to_week >= $2)`,
+  const held = await many(db, `select item_id, cpu_team_id, (select kind from items i where i.id = item_id) kind from item_ownerships where cpu_team_id = any($1) and from_week <= $2 and (to_week is null or to_week >= $2)`,
     [[s.home_team_id, s.away_team_id], week]);
-  const items: string[] = own.itemIds ?? owned.map(r => r.item_id);
+  const owned = held.filter(r => r.kind === 'item'), outside = outOfPool(cfg);
+  let items: string[] = own.itemIds ?? owned.map(r => r.item_id);
+  if (own.itemIds && outside.length) { // chosen for this match before teams had their own Pokémon
+    const gone = new Set((await many(db, 'select id from items where game_id = $1 and slug = any($2)', [s.game_id, outside])).map(r => r.id));
+    items = items.filter(i => !gone.has(i));
+  }
   // Items every match of the season has, such as Brawl's Smash Ball. Nobody owns them. The home fans can vote the Smash Ball off.
-  const always = (cfg.alwaysItems ?? []).filter(slug => slug !== 'smash-ball' || (setting(cfg, 'smashBalls') && smashBall));
+  // Poké Balls and Assist Trophies are among them once teams have their own Pokémon and Assist Trophies.
+  const always = [...(cfg.alwaysItems ?? []), ...openers(cfg)].filter(slug => slug !== 'smash-ball' || (setting(cfg, 'smashBalls') && smashBall));
   if (always.length) {
     const rows = await many(db, 'select id from items where game_id = $1 and slug = any($2)', [s.game_id, always]);
     for (const a of rows) if (!items.includes(a.id)) items.push(a.id);
   }
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
+  const summons = await matchSummons(db, { id: s.season_id, game_id: s.game_id, config: cfg }, held.map(r => ({ id: r.item_id, kind: r.kind, owner: r.cpu_team_id === s.home_team_id ? 'home' : 'away' })), own.summons, week, n => randomInt(0, n));
   const mods = Object.fromEntries([...home, ...away].map(f => [f.fighterId, {
     level: f.level, effectiveLevel: f.effectiveLevel, handicap: rules.baseHandicap + f.handicapMod, chemistry: f.state,
   }]));
   const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
     [Object.keys(mods)])).map(f => [f.id, { slug: f.slug, internalId: f.internal_id }]));
   const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters,
-    item_owners, home_handicap, rules, characters, songs, lineup) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *`,
+    item_owners, home_handicap, rules, characters, songs, lineup, summons) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *`,
     [setId, now, { games }, JSON.stringify(items), frequency, mods, randomInt(0, 600),
       JSON.stringify(homeOrder), JSON.stringify(awayOrder), itemOwners, rules.homeHandicap, { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack }, characters, songs,
-      lineup]);
+      lineup, JSON.stringify(summons)]);
   await db.query(`update sets set status = 'locked' where id = $1`, [setId]);
   await db.query(`update vote_windows set status = 'applied' where set_id = $1 and status = 'closed'`, [setId]);
   return row;
