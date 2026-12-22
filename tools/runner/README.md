@@ -36,6 +36,11 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `sm4sh_faces.py` | Makes the website's faces for Smash 4 fighters who have none, from the game image's damage-display portraits |
 | `cemu_memory.py`, `cemu_pad.py` | Reads and writes a running Cemu's Wii U memory from outside; a DSU virtual controller Cemu reads without window focus |
 | `test_sm4sh.py` | Smash 4 tests that need no emulator |
+| `sm4sh3ds_adapter.py` | Smash 4 for 3DS (USA Rev 11, decrypted .3ds) in Azahar 2127.1.1: setup through the menus, touch screen and memory, traces stocks, damage and KO credit from each fighter's stats object. See docs/multi-game-plan.md, G.4 |
+| `sm4sh3ds_setup.py` | Smash 4 for 3DS match setup: boot to the character select, CPUs by touch, blocks and rules written, stage by the stage select's cursor, read-back of the battle's rules and items |
+| `sm4sh3ds_catalog.py`, `export_sm4sh3ds_catalog.py` | Smash 4 for 3DS's fighters (the Wii U kinds), stage IDs and tiles, item switch bits, the league's 39 and the website copy |
+| `azahar.py` | Azahar's settings for the runner's copy and its RPC port: memory, buttons, Circle Pad, touch screen and screenshots without window focus |
+| `test_sm4sh3ds.py` | Smash 4 for 3DS tests that need no emulator |
 | `ultimate_adapter.py` | Ultimate 13.0.5 in Eden nightly 8aeb5cdd3d with our Skyline plugin (`ultimate/plugin`). See docs/multi-game-plan.md, G.5 |
 | `ultimate_setup.py` | Ultimate's match setup: four CPU cards at character select, team battle, forced fighters, read-back check |
 | `ultimate_link.py`, `ultimate_trace.py`, `ultimate_eden.py` | The plugin's file link (`sdmc/fantasy/cmd.txt` in, `out.jsonl` out), its frame lines as trace samples, and the Eden copy's install and settings |

@@ -16,6 +16,8 @@ seed('--game', 'smash-remix', '--number', '1', '--start', '2027-01-06');
 seed('--game', 'brawl', '--number', '1', '--start', '2027-01-06');
 // Smash 4 Season 1 as well, in trios, before Melee's matches each night (5:30, 6:00 and 6:30 pm ET).
 seed('--game', 'smash4', '--number', '1', '--start', '2027-01-06');
+// Smash 4 for 3DS Season 1 too, in trios, before the Wii U matches (4:00, 4:30 and 5:00 pm ET).
+seed('--game', 'smash4-3ds', '--number', '1', '--start', '2027-01-06');
 // Ultimate Season 1 too: 32 trio teams, its matches after Brawl's from 11:30 pm ET every night.
 seed('--game', 'ultimate', '--number', '1', '--start', '2027-01-06');
 
