@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ColHead } from '../../../components/tip';
 import Link from 'next/link';
 import { DraftRoom } from '../../../components/draft-room';
 import { Invite, JoinLeagueForm, LeagueSettings, RemoveTeam, StartDraft } from '../../../components/league-forms';
@@ -61,7 +62,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
       {!forming && room}
       {!drafted && board}
       <div className="table-wrap"><table>
-        <thead><tr><th>Team</th><th>Owner</th><th className="n">W–L–T</th><th className="n">For</th><th className="n">Against</th>{forming && mine && <th aria-label="Actions" />}</tr></thead>
+        <thead><tr><th>Team</th><th>Owner</th><th className="n"><ColHead tip="Wins, losses and ties in head-to-head weeks.">W–L–T</ColHead></th><th className="n"><ColHead tip="Fantasy points their starters scored.">For</ColHead></th><th className="n"><ColHead tip="Fantasy points scored against them.">Against</ColHead></th>{forming && mine && <th aria-label="Actions" />}</tr></thead>
         <tbody>{l.standings.map((r, i) => (
           <tr key={r.id} className={i + 1 === l.playoff_teams ? 'cut' : ''}><td><FantasyLink t={{ id: r.id, name: teams.get(r.id)?.name ?? '' }} /></td><td>{teams.get(r.id)?.handle}</td>
             <td className="n"><b>{r.wins}–{r.losses}–{r.ties}</b></td><td className="n">{pts(r.pointsFor)}</td><td className="n">{pts(r.pointsAgainst)}</td>
