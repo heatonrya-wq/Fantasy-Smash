@@ -67,12 +67,12 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
 }
 
 /** Game stats a fighter's list and page average, by game. Every game's runner measures all of them (docs/game-parity.md). */
-const STAT_SUMS = `count(l.game_id)::int games, count(distinct g.set_id)::int sets, count(*) filter (where l.game_win)::int games_won,
+export const STAT_SUMS = `count(l.game_id)::int games, count(distinct g.set_id)::int sets, count(*) filter (where l.game_win)::int games_won,
       sum(l.kos)::int kos, sum(l.ko_assists)::int ko_assists, sum(l.sds)::int sds, sum(l.team_kills)::int team_kills, sum(l.stocks_lost)::int stocks_lost,
       sum(l.stocks_remaining)::int stocks_left, sum(l.damage_dealt)::float damage_dealt, sum(l.damage_taken)::float damage_taken,
       sum(l.spike_kos)::int spike_kos, sum(l.item_kos)::int item_kos, count(*) filter (where l.last_standing)::int last_standing`;
 /** A fighter's games in matches that scored them, so exhibitions and cancelled matches stay out. */
-const SCORED_GAMES = `game_stat_lines l join match_games g on g.id = l.game_id join fighter_set_points sp on sp.set_id = g.set_id and sp.fighter_id = l.fighter_id`;
+export const SCORED_GAMES = `game_stat_lines l join match_games g on g.id = l.game_id join fighter_set_points sp on sp.set_id = g.set_id and sp.fighter_id = l.fighter_id`;
 
 /** Every fighter in a season with their team's conference and division and their totals, in one query. Pages divide by games. */
 export async function fighters(db: Db, seasonId: string) {
