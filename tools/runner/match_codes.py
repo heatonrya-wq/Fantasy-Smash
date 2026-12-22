@@ -52,6 +52,10 @@ class Fighter:
     costume: int = 0
 
 
+# The two songs of each stage that has a choice, main song first, from the disc's grGroundParam tables. Numbers are the game's hps_files.
+STAGE_SONGS = {3: (64, 63), 9: (60, 61), 13: (34, 74), 14: (75, 1), 16: (95, 77), 19: (41, 7), 20: (43, 7), 24: (3, 55), 25: (40, 2), 31: (81, 38), 32: (78, 39)}
+
+
 @dataclass
 class Match:
     fighters: list
@@ -65,6 +69,7 @@ class Match:
     delay_frames: int = 0
     seed: int | None = None
     block_transform: bool = True
+    song: int | None = None  # one of the stage's own songs; None lets the game pick
 
     @classmethod
     def from_dict(cls, data):
@@ -73,6 +78,8 @@ class Match:
         data['items'] = [ITEM_NAMES.get(item, item) for item in data.get('items', [])]
         data['item_owners'] = {ITEM_NAMES.get(int(item) if str(item).isdigit() else item, item): team
                                for item, team in data.get('item_owners', {}).items()}
+        if data.get('song') is not None:
+            data['song'] = int(data['song'])
         match = cls(fighters=[Fighter(**fighter) for fighter in data.pop('fighters')], **data)
         match.validate()
         return match
@@ -96,6 +103,7 @@ class Match:
         require(self.delay_frames >= 0, 'The delay cannot be negative')
         require(self.seed is None or 0 <= self.seed <= 0xFFFFFFFF, 'The seed must fit in 32 bits')
         require(self.item_frequency in ITEM_FREQUENCY, f'Unknown item frequency {self.item_frequency}')
+        require(self.song is None or self.song in STAGE_SONGS.get(self.stage, ()), f'Stage {self.stage} does not play song {self.song}')
         for item in self.items:
             require(item in ITEM_BITS, f'Unknown item {item}')
         for item, team in self.item_owners.items():
@@ -189,6 +197,19 @@ def item_check_ops(match, function, fighter):
     return ops + [0x48000008, 0x38600000]                         # b done; blocked: li r3, 0
 
 
+def song_ops(match):
+    """Where the game picks between a stage's two songs (Ground_801C24F8), answer for it.
+
+    Bit 2 of r4 asks for a random pick, bit 6 for the second song, bits 0 and 1 name the first and the second. The low-time
+    version of a song follows the same choice.
+    """
+    choice = 1 + STAGE_SONGS[match.stage].index(match.song)
+    return [0x708C0004, 0x41820010,            # andi. r12, r4, 4; beq past the change
+            0x39800047, 0x7C846078,            # r4 &= ~0x47
+            0x60840000 | choice,               # r4 |= choice
+            0x7C0802A6]                        # the instruction the hook replaced
+
+
 def gecko_codes(match):
     """Return (name, lines) for each code."""
     ops = []
@@ -204,6 +225,8 @@ def gecko_codes(match):
     if match.item_owners:
         codes.append(('Fantasy Smash: Team Items',
                       [line for address, function, fighter in ITEM_CHECKS for line in hook(address, item_check_ops(match, function, fighter))]))
+    if match.song is not None:
+        codes.append(('Fantasy Smash: Stage Song', hook(0x801C24F8, song_ops(match))))
     if match.block_transform:
         codes.append(('Fantasy Smash: Block Transform',
                       [f'04{address & 0xFFFFFF:06X} {value:08X} #{note}' for address, value, note in TRANSFORM_BLOCK]))

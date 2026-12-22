@@ -158,6 +158,7 @@ end
 emu.limitframerate(request.fast ~= 1)  -- always say which: BizHawk remembers the last run's choice
 
 local frame, last_scene, forced, read, battle_frame, sent = 0, r8(SCENE), false, false, 0, ''
+local song = ''
 local limit = request.limit_frames or (60 * 60 * 20)
 while frame < limit do
   emu.frameadvance()
@@ -171,7 +172,10 @@ while frame < limit do
   end
   last_scene = scene
   if forced and scene == VS_BATTLE then
-    if not read and r8(BATTLE + 0x11) >= 1 then read_back(); read = true end
+    if not read and r8(BATTLE + 0x11) >= 1 then
+      read_back(); read = true
+      if request.song_address then song = string.format(',"song":%d', rs32(request.song_address)) end  -- the song Remix picked for this battle
+    end
     if read then
       battle_frame = battle_frame + 1
       if battle_frame == 30 and request.stock_dump == 1 then dump_stocks() end
@@ -186,6 +190,6 @@ while frame < limit do
   end
   if forced and scene ~= VS_BATTLE and scene ~= VS_RESULTS and read then break end
 end
-write(string.format('{"kind":"end","frame":%d,"status":%d,"scene":%d,"observedItems":[%s]}', battle_frame, r8(BATTLE + 0x11), r8(SCENE), table.concat(observed, ',')))
+write(string.format('{"kind":"end","frame":%d,"status":%d,"scene":%d,"observedItems":[%s]%s}', battle_frame, r8(BATTLE + 0x11), r8(SCENE), table.concat(observed, ','), song))
 out:close()
 client.exit()

@@ -42,7 +42,7 @@ export async function upcoming(db: Db, seasonId: string): Promise<SeasonEvent[]>
     if (s.test_run && d.test) add(new Date(+d.pick_deadline - d.pick_seconds * 900), 'pick', `${d.team} picks in ${d.name}`, d.id);
     else add(d.pick_deadline, 'pick', `Time runs out for ${d.team} to pick in ${d.name}`);
   const weeks = await many(db, 'select * from season_weeks where season_id = $1 and finalized_at is null order by week_number', [seasonId]);
-  const weekly = ['blindSwap', 'trades', 'rivals'].some(k => setting(s.config, `votes.${k}`));
+  const weekly = ['blindSwap', 'trades', 'rivals', 'music'].some(k => setting(s.config, `votes.${k}`));
   if (s.phase === 'drafting' && weeks[0]) add(weeks[0].starts_at, 'season_start', 'The season starts');
   for (const w of weeks.slice(0, 2)) {
     if (weekly && w.phase === 'regular') {
@@ -99,7 +99,7 @@ async function nextGame(db: Db, setId: string) {
   let g = make();
   // A steered game is played again, with the winner stronger, until the right side wins.
   while (winner && g.winner !== winner) { const as = (team: 'home' | 'away') => side(team).map(f => ({ ...f, level: team === winner ? 9 : 5 })); g = make(as('home'), as('away')); }
-  const result = (stageId: string) => ({ gameNumber, stageId, durationFrames: g.durationFrames, endReason: 'stocks' as const, lines: g.lines, events: g.events, source: 'mock' as const });
+  const result = (stageId: string) => ({ gameNumber, stageId, songId: job.songsByGame[gameNumber]?.[stageId]?.id, durationFrames: g.durationFrames, endReason: 'stocks' as const, lines: g.lines, events: g.events, source: 'mock' as const });
   return { number: gameNumber, stageId: stages[Math.floor(Math.random() * stages.length)] as string, seconds: Math.round(g.durationFrames / 60), result };
 }
 

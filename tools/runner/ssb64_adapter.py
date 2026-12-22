@@ -9,6 +9,7 @@ import json
 import os
 import secrets
 import shutil
+import struct
 import threading
 import time
 from pathlib import Path
@@ -16,6 +17,7 @@ from pathlib import Path
 import match_trace as trace
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
+import remix_catalog
 from games import REMIX, ROOT, SSB64, sha256
 
 BIZHAWK = ROOT / '.runner-local' / 'bizhawk' / 'app'
@@ -51,7 +53,7 @@ START_SECONDS = 120
 STALL_SECONDS = 60  # no word from the game while a battle is on
 
 
-def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int):
+def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int, song_address=None):
     """The request match.lua reads. pokes are (address, value) game settings written at setup. item_bit gives an item
     kind's bit in the item switch word, or None for an item switched on elsewhere (a poke)."""
     items = 0
@@ -64,6 +66,8 @@ def request_lines(settings, out, fast, limit_frames=None, pokes=(), item_bit=int
              f"rate {FREQUENCY[settings.get('item_frequency', 'off')] if settings.get('items') else 0}", f'fast {int(fast)}']
     if limit_frames:
         lines.append(f'limit_frames {limit_frames}')
+    if song_address:
+        lines.append(f'song_address {song_address}')
     lines += [f'poke {address} {value}' for address, value in pokes]
     lines += [f"fighter {f['character']} {f['level']} {f['team']}" for f in settings['fighters']]
     return '\n'.join(lines + [f'out {out}']) + '\n'
@@ -112,6 +116,12 @@ class Ssb64Adapter(GameAdapter):
     def bit_kind(bit):
         return bit
 
+    song_address = None  # where the game keeps the song it picked, for a game with a choice of songs
+
+    def played_song(self, recording, settings):
+        song = (trace.end_record(recording) or {}).get('song')
+        return None if song is None or not settings.get('song') else str(song)
+
     def expected_mask_items(self, requested):
         """The item switch bits the game should report for a request. What actually spawns is checked separately."""
         return requested['items']
@@ -146,7 +156,7 @@ class Ssb64Adapter(GameAdapter):
         folder.mkdir(parents=True, exist_ok=True)
         raw, request = folder / 'ssb64.raw.jsonl', folder / 'ssb64.request.txt'
         raw.unlink(missing_ok=True)
-        request.write_text(request_lines(settings, raw, self.fast, pokes=self.pokes(settings), item_bit=self.item_bit), encoding='utf8')
+        request.write_text(request_lines(settings, raw, self.fast, pokes=self.pokes(settings), item_bit=self.item_bit, song_address=self.song_address), encoding='utf8')
         app = self._copy()
         configure(app / 'config.ini', self.fast, self.window, self.fullscreen, bare=self.frame is not None)
         os.environ['FS64_REQUEST'] = str(request)
@@ -207,7 +217,8 @@ class Ssb64Adapter(GameAdapter):
                     elif row['kind'] == 'end':
                         if self.frame:
                             self.frame.over()
-                        self._tell(self.trace.end(max(last, row['frame']), 'stocks', observedItems=row.get('observedItems', [])))
+                        self._tell(self.trace.end(max(last, row['frame']), 'stocks', observedItems=row.get('observedItems', []),
+                                                  **({'song': row['song']} if 'song' in row else {})))
                         return
         except Exception as error:  # noqa: BLE001 - reported by wait_for_end
             self.error = error if isinstance(error, GameFailed) else GameFailed(f'{type(error).__name__}: {error}')
@@ -282,7 +293,13 @@ REMIX_EXTENDED_ITEMS = 0x8044571C  # Item.EXTENDED_ENABLED_BITMASK, in-match wor
 
 # Remix's Yoshi stages (Item.asm, item_containers_spawn_toggle): with containers off, other stages keep the egg bit (3) on
 REMIX_YOSHI_STAGES = frozenset({0x05, 0x0C, 0x60, 0x73, 0x77, 0x8E, 0xC1})
+REMIX_ROM_TO_RAM = 0x7D800000  # where Remix's own tables sit in memory, less where they sit in the ROM
+REMIX_MAIN_SONGS = 0x8045B790  # Stages.default_music_track_table: a halfword a stage, song + 1, or 0 for the stage file's own
+REMIX_OTHER_SONGS = 0x80458730  # Stages.alternate_music_table: occasional, rare and rare 2 as halfwords, then an unused one
+REMIX_SONG = 0x80486990  # BGM.current_track: the song the stage's pick (alternate_music_) ended on
 REMIX_SETTINGS = (
+    (0x80462AE8, 0),  # Random Music: off, so a stage only ever plays its own songs
+    (0x80462B20, 0),  # Salty Runback Preserves Song: off
     (0x804625D8, 1),  # Improved AI: on
     (0x80461FF4, 1),  # Neutral Spawns: on
     (0x80466F10, 0),  # Hazard Mode: normal
@@ -330,7 +347,24 @@ class RemixAdapter(Ssb64Adapter):
 
     def pokes(self, settings):
         stopwatch = int(REMIX_STOPWATCH in (settings.get('items') or []))
-        return REMIX_SETTINGS + ((REMIX_EXTENDED_ITEMS, stopwatch),)
+        return REMIX_SETTINGS + ((REMIX_EXTENDED_ITEMS, stopwatch),) + self.song_pokes(settings)
+
+    song_address = REMIX_SONG
+
+    def song_pokes(self, settings):
+        """The voted song in every slot of its stage, so each of Remix's picks (and a held C button) lands on it."""
+        if not settings.get('song'):
+            return ()
+        stage, song = settings['stage'], int(settings['song'])
+        if song not in dict(remix_catalog.STAGE_SONGS.get(stage, ())):
+            raise ValueError(f'Stage {stage} has no song {song}')
+        word = REMIX_MAIN_SONGS + stage // 2 * 4  # two stages share a word: keep the neighbour's half
+        with self.image.open('rb') as rom:
+            rom.seek(word - REMIX_ROM_TO_RAM)
+            halves = list(struct.unpack('>2H', rom.read(4)))
+        halves[stage % 2] = song + 1
+        others = REMIX_OTHER_SONGS + stage * 8
+        return ((word, halves[0] << 16 | halves[1]), (others, song << 16 | song), (others + 4, song << 16 | 0xFFFF))
 
     @staticmethod
     def item_bit(kind):
