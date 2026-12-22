@@ -165,6 +165,11 @@ def pokemon_codes(teams):
     return memory, changes
 
 
+# itMLuckyMakeEggProcUpdate: Chansey, and Clefairy when it copies Chansey, lay eggs while the egg switch is on. This makes the
+# game's own test of that switch fail.
+NO_EGGS = (0x8018124C, (0x31CF0008, 0x51E00039), (0x31CF0000, 0x51E00039))
+
+
 def match_codes(settings):
     """All of a match's code changes but the handicaps."""
     items, pokemon = item_codes(settings.get('item_owners')), pokemon_codes((settings.get('summons') or {}).get('pokemon'))
