@@ -99,7 +99,6 @@ export default async function SetPage({ params }: Props) {
           {g.events.length > 0 && <details><summary>Every stock ({g.events.length})</summary><ol className="feed">{g.events.map(e => <li key={e.id}><time>{clock(e.death_frame)}</time> {event(e)}</li>)}</ol></details>}
         </section>
       ))}
-      {s.games.length > 0 && <p className="small muted">SD: self-destruct.{!alone && ' TK: team-kill.'}</p>}
     </div>
   );
 }

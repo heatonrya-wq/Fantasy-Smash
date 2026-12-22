@@ -5,7 +5,7 @@ import { etDay, etTime } from '../lib/format';
 import type { AdminVote, LeagueEditor, LeagueTeam } from '../lib/types';
 import { Options, Status, useEdit, type Option } from './admin-forms';
 import { LocalTime } from './local-time';
-import { LinkTip, unsaved, Why, Word } from './tip';
+import { LinkTip, Why, Word } from './tip';
 
 const when = (iso: string) => `${etDay(iso)}, ${etTime(iso)}`;
 
@@ -20,7 +20,7 @@ function Decide({ q, open }: { q: AdminVote['questions'][number]; open: boolean 
       <p className="small muted">{q.voters === 1 ? '1 person has voted.' : `${q.voters} people have voted.`} {q.decided ? 'An admin set the result.' : open ? '' : q.winners?.length ? '' : 'Nobody won.'}</p>
       {q.options.map(o => <p key={o.id}><label className="check"><Why reason={q.count > 1 && full && !picks.includes(o.id) && `${q.count} are already chosen. Untick one first.`}><input type={q.count === 1 ? 'radio' : 'checkbox'} name={q.id} checked={picks.includes(o.id)} disabled={q.count > 1 && full && !picks.includes(o.id)} onChange={() => pick(o.id)} /></Why> {o.label} <span className="muted">{o.votes}</span></label></p>)}
       <span className="acts">
-        <Why reason={!e.busy && !e.changed && Boolean(q.decided) && 'This is already the result.'}><button type="button" disabled={e.busy || (!e.changed && Boolean(q.decided))} onClick={() => e.run(() => act.decideVote(q.id, picks))}>Make this the result</button></Why>
+        <button type="button" disabled={e.busy || (!e.changed && Boolean(q.decided))} onClick={() => e.run(() => act.decideVote(q.id, picks))}>Make this the result</button>
         {q.decided && <button type="button" disabled={e.busy} onClick={() => e.run(() => act.decideVote(q.id, null))}>Let the votes decide</button>}
       </span> <Status state={e.state} />
     </fieldset>
@@ -31,12 +31,12 @@ export function VoteCard({ v }: { v: AdminVote }) {
   const e = useEdit({ closesAt: '' }), open = v.status === 'open';
   return (
     <details className="card">
-      <summary><b>{v.team}</b> <span className="muted">{v.setId ? <Word k="matchVote">match vote</Word> : <Word k="weeklyVote">{`week ${v.week} vote`}</Word>}, {open ? 'closes' : 'closed'} {when(v.closesAt)}</span> <span className="pill">{v.locked ? 'Match locked' : open ? 'Open' : 'Closed'}</span></summary>
+      <summary><b>{v.team}</b> <span className="muted">{v.setId ? 'match vote' : `week ${v.week} vote`}, {open ? 'closes' : 'closed'} {when(v.closesAt)}</span> <span className="pill">{v.locked ? 'Match locked' : open ? 'Open' : 'Closed'}</span></summary>
       {v.questions.length ? v.questions.map(q => <Decide key={`${q.id} ${q.decided} ${q.winners}`} q={q} open={open} />) : <p className="muted">No questions yet.</p>}
       {!v.locked && (
         <div className="row actions">
           <LocalTime label={open ? 'New closing time (your time zone)' : 'Open again until (your time zone)'} value={e.value.closesAt} onChange={closesAt => e.set({ closesAt })}><span className="small muted">Latest: {when(v.latest)} ET</span></LocalTime>
-          <Why reason={!e.busy && !e.value.closesAt && 'Choose a closing time first.'}><button type="button" disabled={e.busy || !e.value.closesAt} onClick={() => e.run(() => act.timeVote(v.id, { closesAt: e.value.closesAt }))}>{open ? 'Change closing time' : 'Open again'}</button></Why>
+          <button type="button" disabled={e.busy || !e.value.closesAt} onClick={() => e.run(() => act.timeVote(v.id, { closesAt: e.value.closesAt }))}>{open ? 'Change closing time' : 'Open again'}</button>
           {open && <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Close ${v.team}’s vote now?`)) e.run(() => act.timeVote(v.id, { close: true })); }}>Close now</button>}
           <Status state={e.state} />
         </div>
@@ -86,7 +86,7 @@ export function PointsLine({ t, week }: { t: LeagueTeam; week: number }) {
   return (
     <form className="row actions" onSubmit={x => { x.preventDefault(); e.run(() => act.adjustPoints(t.id, week, v)); }}>
       <label><LinkTip kind="fantasy" id={t.id}>{t.name}</LinkTip><input type="number" required step="0.01" min={-1000} max={1000} value={Number.isNaN(v) ? '' : v} onChange={x => e.set({ points: x.target.valueAsNumber })} /></label>
-      <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed || Number.isNaN(v)}>Save</button></Why><Status state={e.state} />
+      <button disabled={e.busy || !e.changed || Number.isNaN(v)}>Save</button><Status state={e.state} />
     </form>
   );
 }
@@ -116,9 +116,9 @@ export function DraftControls({ league, fighters }: { league: LeagueEditor; figh
       {running && (<>
         {d.status === 'live' && now && <label>Pick {now.number}, for {team.get(now.teamId)}<select value={v.fighterId} onChange={x => e.set({ fighterId: x.target.value })}><option value="">From their list, or the best one left</option><Options list={fighters.filter(f => !taken.has(f.id)).sort((a, b) => a.name.localeCompare(b.name))} /></select></label>}
         <span className="acts">{d.status === 'live' && <button type="button" disabled={e.busy} onClick={() => step({ action: 'pick', fighterId: v.fighterId })}>Make this pick</button>}
-          <Why reason={!e.busy && d.currentPick < 2 && 'No pick has been made yet.'}><button type="button" disabled={e.busy || d.currentPick < 2} onClick={() => step({ action: 'undo' }, 'Take back the last pick?')}>Take back the last pick</button></Why></span>
-        <label><Word k="draftClock">Seconds for each pick</Word><input type="number" min={10} max={32000} value={Number.isNaN(v.seconds) ? '' : v.seconds} onChange={x => e.set({ seconds: x.target.valueAsNumber })} /></label>
-        <Why reason={!e.busy && v.seconds === d.pickSeconds && 'That is already the clock.'}><button type="button" disabled={e.busy || Number.isNaN(v.seconds) || v.seconds === d.pickSeconds} onClick={() => step({ action: 'clock', seconds: v.seconds })}>Save and restart the clock</button></Why>
+          <button type="button" disabled={e.busy || d.currentPick < 2} onClick={() => step({ action: 'undo' }, 'Take back the last pick?')}>Take back the last pick</button></span>
+        <label>Seconds for each pick<input type="number" min={10} max={32000} value={Number.isNaN(v.seconds) ? '' : v.seconds} onChange={x => e.set({ seconds: x.target.valueAsNumber })} /></label>
+        <button type="button" disabled={e.busy || Number.isNaN(v.seconds) || v.seconds === d.pickSeconds} onClick={() => step({ action: 'clock', seconds: v.seconds })}>Save and restart the clock</button>
       </>)}
       <button type="button" disabled={e.busy} onClick={() => step({ action: 'restart' }, 'Throw away every pick?')}>Start the draft over</button>
       <Status state={e.state} done="Done." />
@@ -150,7 +150,7 @@ export function LeagueDoor({ league }: { league: LeagueEditor }) {
       <p>Invite code: <b>{league.inviteCode ?? 'none'}</b></p>
       <button type="button" disabled={e.busy} onClick={() => { if (confirm('Make a new code? Old invite links stop working.')) e.run(() => act.newInvite(league.id)); }}>New invite code</button>
       <label>To delete this league, type its name<input value={name} onChange={x => setName(x.target.value)} /></label>
-      <Why reason={!e.busy && name !== league.settings.name && `Type its name first.`}><button type="button" disabled={e.busy || name !== league.settings.name} onClick={() => { if (confirm(`Delete ${league.settings.name}?`)) e.run(() => act.deleteLeague(league.id, name)); }}>Delete league</button></Why>
+      <button type="button" disabled={e.busy || name !== league.settings.name} onClick={() => { if (confirm(`Delete ${league.settings.name}?`)) e.run(() => act.deleteLeague(league.id, name)); }}>Delete league</button>
       <Status state={e.state} done="Done." />
     </div>
   );

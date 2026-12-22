@@ -12,7 +12,7 @@ export default async function Leagues() {
   const mine = me?.teams ?? [];
   return (
     <div className="page">
-      <PageHead title="Leagues"><span className="small muted">Public fantasy leagues</span></PageHead>
+      <PageHead title="Public leagues" />
       {AUTH_ON && (
         <p className="row actions">
           {season.phase === 'drafting' && <Link className="btn" href="/leagues/new">Create a league</Link>}

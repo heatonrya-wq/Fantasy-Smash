@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Word } from '../../../components/tip';
 import { FighterLink, Section, SetCard, teamMap } from '../../../components/ui';
 import { getStandings, getTeam } from '../../../lib/api';
-import { byKind, SUMMONS } from '../../../lib/summons';
+import { byKind } from '../../../lib/summons';
 import { Songs } from '../../../components/songs';
 import { CHEMISTRY } from '../../../lib/format';
 

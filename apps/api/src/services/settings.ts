@@ -36,7 +36,7 @@ export const SETTINGS: Record<string, Setting> = {
   'chemistry.penaltyLevels': { group: 'Chemistry', label: 'Levels a new pair loses', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.penaltyLevels },
   'chemistry.halfHandicap': { group: 'Chemistry', label: 'Handicap for half chemistry', type: 'number', min: 0, max: 8, step: 0.0625, value: CHEMISTRY_EFFECTS.halfHandicap },
   'chemistry.fullHandicap': { group: 'Chemistry', label: 'Handicap for full chemistry', type: 'number', min: 0, max: 8, step: 0.0625, value: CHEMISTRY_EFFECTS.fullHandicap },
-  'chemistry.fullLevels': { group: 'Chemistry', label: 'Levels full chemistry adds', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.fullLevels, note: 'A level 9 can’t go higher, so each level it misses becomes a step of handicap.' },
+  'chemistry.fullLevels': { group: 'Chemistry', label: 'Levels full chemistry adds', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.fullLevels },
 
   'votes.liveGameDayTallies': { group: 'Voting', label: 'Show live game-day totals to eligible voters', type: 'switch', value: false },
   'votes.stageBan': { group: 'Voting', label: 'Visitors ban a stage', type: 'switch', value: true },

@@ -27,7 +27,7 @@ export function LineupForm({ saveAction, teamId, week, starters, rows }: { saveA
       <thead><tr><th>Start</th><th>Fighter</th><th className="n">Week {week}</th><th className="n">Season</th></tr></thead>
       <tbody>{rows.map(r => (
         <tr key={r.id}>
-          <td><Why reason={r.locked && `${r.name}’s first match of the week has started, so they stay ${r.starter ? 'a starter' : 'on the bench'} until next week.`}><label><input type="checkbox" checked={starts(r)} disabled={r.locked || busy} aria-label={`Start ${r.name}`} onChange={e => { setMoved({ ...moved, [r.id]: e.target.checked }); setState({}); }} /></label></Why>{r.locked && <> <Word k="locked"><span className="pill">Locked</span></Word></>}</td>
+          <td><label><input type="checkbox" checked={starts(r)} disabled={r.locked || busy} aria-label={`Start ${r.name}`} onChange={e => { setMoved({ ...moved, [r.id]: e.target.checked }); setState({}); }} /></label>{r.locked && <> <Word k="locked"><span className="pill">Locked</span></Word></>}</td>
           <td><FighterLink f={r} /></td><td className="n">{r.starter && <LivePoints week={week} fighters={[r.id]} />} {r.week === null ? '–' : r.sets?.length ? <Tip button card={<WeekPointsCard name={r.name} week={week} sets={r.sets} total={r.week} />}>{pts(r.week)}</Tip> : pts(r.week)}</td><td className="n">{pts(r.season)}</td>
         </tr>
       ))}</tbody>
@@ -35,7 +35,7 @@ export function LineupForm({ saveAction, teamId, week, starters, rows }: { saveA
     <div className="row lineup">
       <span role="status" className={state.error || chosen.length !== starters ? 'bad' : 'muted'}>{state.error ?? (state.ok && !changed ? 'Lineup saved.' : `${chosen.length} of ${starters} starters chosen`)}</span>
       <button type="button" disabled={busy || !changed} onClick={() => { setMoved({}); setState({}); }}>Reset</button>
-      <Why reason={!busy && (!changed ? 'Nothing has changed yet.' : chosen.length !== starters && `Choose exactly ${starters} starters. You have ${chosen.length}.`)}>
+      <Why reason={!busy && (changed && chosen.length !== starters && `Choose exactly ${starters} starters. You have ${chosen.length}.`)}>
         <button type="button" className="on" disabled={busy || !changed || chosen.length !== starters} onClick={save}>{busy ? 'Saving…' : 'Save lineup'}</button></Why>
     </div>
   </>);
