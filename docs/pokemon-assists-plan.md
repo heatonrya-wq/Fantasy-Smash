@@ -116,6 +116,22 @@ Seasons already running keep today's rules. The switches apply to new seasons, o
 
 **Results.** The trace records every opening: frame, fighter, team and what came out. A mismatch with the locked picks fails the settings check, as a wrong item owner does. A knockout by a Pokémon or Assist Trophy counts as an item knockout for the fighter who opened it; each game's trial checks that.
 
+## Results in battle (December 22, 2026)
+
+All were hidden 2 v 2 battles at full speed with only Poké Balls at very high frequency. "Wrong" is a Pokémon that wasn't the opener's team's.
+
+| Game | Openings | Wrong | Seen | Notes |
+|---|---|---|---|---|
+| Melee, without our code | 42 | | 19 of 29 | Both teams got a random mix, as expected |
+| Melee | 271 | 0 | 20 of 29 | No freeze. 28 of 28 knockouts by Pokémon went to the opener. The second battle (110 of the openings) was cut off by its time limit, so only its replay was read |
+| Smash 64, without our code | 15 | | 9 of 13 | |
+| Smash 64 | 21 | 0 | 9 of 13 | No problems from the checks |
+| Remix | 27 | 0 | 10 of 13 | An unlisted egg came out: see below |
+
+- **Partner damage:** with Team Attack on, Pokémon hurt the opener's partner in Melee, and 10 of the 28 knockouts were partners.
+- **Eggs in Remix:** Chansey, and Clefairy when it copies Chansey, lay eggs while the egg switch is on, and Remix leaves it on. This could already fail a Remix match with Poké Balls before this feature. `NO_EGGS` in `n64_codes.py` stops it.
+- **Still to test:** the Pokémon not seen yet (9 in Melee, 4 in Smash 64, 3 in Remix), a Melee replay played back in step, who gets the knockout in Smash 64 and Remix, a ball nobody owns, 1 v 1, and a look at normal speed in a window.
+
 ## Shared format (every game and the site use this)
 
 - **Lists:** `apps/api/src/seed/summons/<game id>.ts`, one per game, registered in `index.ts` once the game's code works. Each row is the game's own number, `pokemon` or `assist`, slug and name.
