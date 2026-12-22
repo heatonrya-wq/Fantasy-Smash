@@ -122,6 +122,8 @@ main{display:block}
 .weeks a[aria-current]{background:linear-gradient(#fff794,#ffbd23);color:#0c0c13}
 .setcard{display:block;color:#fff}
 .page .setcard{color:#fff;font-weight:normal}
+.setcard.special{border-color:#88e6cf;background:linear-gradient(110deg,#0d413e,#132b40 55%,#452338)}
+.special-name{display:block;margin-bottom:6px;color:#9fffe3;overflow-wrap:anywhere}
 .setcard:hover{border-color:var(--gold);text-decoration:none;color:#fff}
 .setcard .side{display:flex;align-items:center;margin-top:7px}
 .setcard .side strong{margin-left:auto;font:italic 900 22px/1 Arial}

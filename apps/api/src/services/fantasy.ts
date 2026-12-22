@@ -239,9 +239,12 @@ export async function roster(db: Db, teamId: string) {
 }
 
 export async function lineup(db: Db, teamId: string, week: number) {
-  const t = await one(db, 'select t.*, l.starters from fantasy_teams t join leagues l on l.id = t.league_id where t.id = $1', [teamId]);
-  const ros = await roster(db, teamId);
+  const t = await one(db, `select t.*, l.starters, exists(select 1 from season_weeks w where w.season_id = l.season_id and w.week_number = $2 and w.finalized_at is not null) finished
+    from fantasy_teams t join leagues l on l.id = t.league_id where t.id = $1`, [teamId, week]);
   const saved = await many(db, 'select fighter_id, slot from lineup_slots where fantasy_team_id = $1 and week_number = $2', [teamId, week]);
+  // A finished week keeps the lineup it was played with, whoever owns those fighters now.
+  if (t.finished && saved.length) return { starters: saved.filter(s => s.slot === 'starter').map(s => s.fighter_id as string), bench: saved.filter(s => s.slot === 'bench').map(s => s.fighter_id as string) };
+  const ros = await roster(db, teamId);
   let starters: string[];
   if (saved.length) starters = saved.filter(s => s.slot === 'starter').map(s => s.fighter_id).filter(f => ros.some(r => r.fighter_id === f));
   else {
@@ -289,8 +292,7 @@ export async function finalizeLeagueWeek(db: Db, leagueId: string, week: number)
   for (const t of teams) {
     const lu = await lineup(db, t.id, week);
     await db.query('delete from lineup_slots where fantasy_team_id = $1 and week_number = $2', [t.id, week]);
-    for (const f of lu.starters) await db.query(`insert into lineup_slots values ($1,$2,$3,'starter')`, [t.id, week, f]);
-    for (const f of lu.bench) await db.query(`insert into lineup_slots values ($1,$2,$3,'bench')`, [t.id, week, f]);
+    await db.query(`insert into lineup_slots select $1::uuid, $2::int, f, case when f = any($4::uuid[]) then 'starter' else 'bench' end from unnest($3::uuid[]) f`, [t.id, week, [...lu.starters, ...lu.bench], lu.starters]);
   }
   await scoreLeagueWeek(db, leagueId, week);
 }
@@ -298,8 +300,14 @@ export async function finalizeLeagueWeek(db: Db, leagueId: string, week: number)
 /** Scores a week's matchups from its saved lineups and updates the standings. Can run again after a correction. */
 export async function scoreLeagueWeek(db: Db, leagueId: string, week: number) {
   const ms = await many(db, 'select * from fantasy_matchups where league_id = $1 and week_number = $2', [leagueId, week]);
+  // One question for the whole league. Asking per team made closing a week take minutes with hundreds of leagues.
+  const totals = new Map((await many(db, `with points as (select p.fighter_id, sum(p.total) pts from fighter_set_points p join sets s on s.id = p.set_id join season_weeks w on w.id = s.week_id
+      where s.season_id = (select season_id from leagues where id = $1) and w.week_number = $2 group by p.fighter_id)
+    select t.id, coalesce(sum(p.pts), 0) + coalesce(max(a.points), 0) total from fantasy_teams t
+    left join lineup_slots l on l.fantasy_team_id = t.id and l.week_number = $2 and l.slot = 'starter' left join points p on p.fighter_id = l.fighter_id
+    left join fantasy_adjustments a on a.fantasy_team_id = t.id and a.week_number = $2 where t.league_id = $1 group by t.id`, [leagueId, week])).map(t => [t.id, Math.round(t.total * 100) / 100]));
   for (const m of ms) {
-    const h = (await teamWeekPoints(db, m.home_team_id, week)).total, a = (await teamWeekPoints(db, m.away_team_id, week)).total;
+    const h = totals.get(m.home_team_id)!, a = totals.get(m.away_team_id)!;
     await db.query('update fantasy_matchups set home_points = $2, away_points = $3, winner_id = $4 where id = $1',
       [m.id, h, a, h === a ? null : h > a ? m.home_team_id : m.away_team_id]);
   }
@@ -321,10 +329,9 @@ export async function fantasyStandingsRows(db: Db, leagueId: string, throughWeek
 export async function snapshotFantasyStandings(db: Db, leagueId: string, week: number) {
   const rows = await fantasyStandingsRows(db, leagueId, week);
   await db.query('delete from fantasy_standings where league_id = $1 and week_number = $2', [leagueId, week]);
-  for (const [i, r] of rows.entries()) {
-    await db.query('insert into fantasy_standings values ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [leagueId, week, r.id, r.wins, r.losses, r.ties, Math.round(r.pointsFor * 100) / 100, Math.round(r.pointsAgainst * 100) / 100, i + 1]);
-  }
+  const col = (f: (r: (typeof rows)[number], i: number) => unknown) => rows.map(f);
+  await db.query('insert into fantasy_standings select $1::uuid, $2::int, s.* from unnest($3::uuid[], $4::int[], $5::int[], $6::int[], $7::numeric[], $8::numeric[], $9::int[]) s',
+    [leagueId, week, col(r => r.id), col(r => r.wins), col(r => r.losses), col(r => r.ties), col(r => Math.round(r.pointsFor * 100) / 100), col(r => Math.round(r.pointsAgainst * 100) / 100), col((_, i) => i + 1)]);
 }
 
 /** The fantasy playoff pairs for the week after `finishedWeek`, best seed first. */

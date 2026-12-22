@@ -3,6 +3,7 @@
 import { HttpError, many, maybe, one, snapshot, type Db } from '../db.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import type { LiveStats } from './liveStats.js';
+import { billings, specialName } from './specials.js';
 import { gameLineup, lockSettings, playsAllGames, rulesetFor } from './matches.js';
 import { jobSettings } from './runner.js';
 import { details, gameOn, showAt, SHOWN, type Screen } from './show.js';
@@ -54,12 +55,12 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
       fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { id, plays: pair.includes(id), points: points.get(id) ?? null, name: f.name as string, slug: f.slug as string, game: f.game as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
     };
   };
-  const homeWon = s.winner_team_id === s.home_team_id;
+  const homeWon = s.winner_team_id === s.home_team_id, special = s.kind === 'exhibition' ? null : specialName((await billings(db, s.season_id, [s.id])).get(s.id));
   return {
     onNow: playing?.id === s.id || !!testSeason && !!current, // a runner has it, so it is being played or about to start
     state: show ? STATE[show.screen] : final ? 'final' as const : current ? 'playing' as const : next || !games.length ? 'next' as const : 'between' as const,
     show: show && await details(db, show, isNew),
-    set: { id: s.id, gameId: s.game_id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, playsAll: !!locked && playsAllGames(s.kind, locked.home_fighters, locked.away_fighters, locked.lineup), scheduledAt: s.scheduled_at },
+    set: { id: s.id, gameId: s.game_id, kind: s.kind, week: s.week_number, round: s.playoff_round, bestOf: s.best_of, playsAll: !!locked && playsAllGames(s.kind, locked.home_fighters, locked.away_fighters, locked.lineup), scheduledAt: s.scheduled_at, special },
     home: await side('home'), away: await side('away'), winner: s.winner_team_id ? (homeWon ? 'home' : 'away') : null,
     game: { number: s.status === 'complete' ? games.length : games.length + 1, stage: stage?.name ?? null, startedAt: current?.at ?? null },
     games: games.map(g => ({ number: g.number, stage: g.stage, winner: g.home_won ? 'home' : 'away' })),

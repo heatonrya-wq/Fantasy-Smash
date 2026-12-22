@@ -1,10 +1,11 @@
 'use client';
 import type { ReactNode } from 'react';
 import { LinkTip, unsaved, Why, Word } from './tip';
+import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { etDay, etTime } from '../lib/format';
 import { saveHeadliner, addMatch, cancelMatch, relockMatch, replayMatch, saveFighter, saveMatch, saveRules, saveTeam, undoChange, type Result } from '../app/admin/actions';
-import type { Editor, EditorFighter, EditorRules, EditorTeam, ScheduledSet } from '../lib/types';
+import type { Editor, EditorFighter, EditorRules, EditorTeam, ScheduledSet, SeasonHoliday } from '../lib/types';
 import { LocalTime } from './local-time';
 import { PictureField } from './picture-field';
 import { Mark } from './ui';
@@ -139,24 +140,37 @@ const TeamSelect = ({ label, value, teams, set }: { label: string; value: string
   <label>{label}<select required value={value} onChange={x => set(x.target.value)}>{!value && <option value="">Choose a team</option>}<Options list={teams} /></select></label>
 );
 
-export function HeadlinerEditor({ season, week, sets }: { season: string; week: number; sets: ScheduledSet[] }) {
+/** The week's special. Without `holidays` the API is still the older one, which can't give a match its own time. */
+export function HeadlinerEditor({ season, week, sets, holidays }: { season: string; week: number; sets: ScheduledSet[]; holidays?: Array<SeasonHoliday & { href: string }> }) {
   const chosen = sets.find(s => s.headliner);
   const saved = chosen?.headliner;
-  const e = useEdit({ setId: saved?.automatic ? null : chosen?.id ?? null, title: saved?.title ?? '', holiday: saved?.holiday ?? false });
+  const e = useEdit({ setId: saved?.automatic ? null : chosen?.id ?? null, title: saved?.title ?? '', holiday: saved?.holiday ?? false, primetimeAt: saved?.primetime ? chosen!.scheduled_at : '' });
   const eligible = sets.filter(s => s.kind !== 'exhibition' && !['void','postponed'].includes(s.status));
-  if (!eligible.length) return <p className="muted">The headliner appears once this week has a match.</p>;
+  const waiting = (s: ScheduledSet) => ['scheduled', 'voting', 'locked'].includes(s.status), day = (h: SeasonHoliday) => etDay(`${h.date}T17:00:00Z`);
+  const here = holidays?.filter(h => h.week === week) ?? [], later = holidays?.filter(h => h.week !== week) ?? [];
+  // The chosen match, or else one already on the holiday, or else the last one still to come.
+  const use = (h: SeasonHoliday) => {
+    const pick = eligible.find(s => s.id === e.value.setId && waiting(s)) ?? eligible.findLast(s => waiting(s) && etDay(s.scheduled_at) === day(h)) ?? eligible.findLast(waiting);
+    e.set({ setId: pick?.id ?? e.value.setId, title: `${h.name} Special`, holiday: true, ...(pick && h.at ? { primetimeAt: h.at } : {}) });
+  };
+  const ahead = later.length > 0 && <p className="small muted">Holidays ahead: {later.map((h, i) => <span key={h.name + h.date}>{i > 0 && ' · '}<Link href={h.href}>{h.name}</Link>, {day(h)}</span>)}</p>;
+  if (!eligible.length) return <><p className="muted">The headliner appears once this week has a match.</p>{ahead}</>;
   return <section className="card">
-    <h2>Weekly headliner</h2>
-    {chosen && <p>Featured on Home and Schedule · {chosen.away_name} at {chosen.home_name}</p>}
-    <form className="profile" onSubmit={x => { x.preventDefault(); e.run(() => saveHeadliner(season,week,e.value)); }}>
-      <label>Match<select value={e.value.setId ?? ''} onChange={x => e.set({ setId: x.target.value || null })}>
+    <h2>Weekly headliner and specials</h2>
+    {chosen && <p>{saved?.primetime ? 'In primetime' : 'Featured on Home and Schedule'} · {chosen.away_name} at {chosen.home_name}</p>}
+    <form className="profile" onSubmit={x => { x.preventDefault(); e.run(() => saveHeadliner(season, week, { ...e.value, primetimeAt: holidays ? e.value.primetimeAt || null : undefined })); }}>
+      {here.map(h => <button key={h.name + h.date} type="button" disabled={e.busy} onClick={() => use(h)}>Fill in a {h.name} special ({day(h)})</button>)}
+      <label>Match<select value={e.value.setId ?? ''} onChange={x => e.set({ setId: x.target.value || null, ...(x.target.value ? {} : { primetimeAt: '' }) })}>
         <option value="">Automatic · last match of the week</option>
         {eligible.map(s => <option key={s.id} value={s.id}>{etDay(s.scheduled_at)} {etTime(s.scheduled_at)} · {s.away_name} at {s.home_name}</option>)}
       </select></label>
       <label>Event title (optional)<input value={e.value.title} maxLength={80} placeholder="Winter Classic" onChange={x => e.set({title:x.target.value})} /></label>
-      <label className="row"><input type="checkbox" checked={e.value.holiday} onChange={x => e.set({holiday:x.target.checked})} /> Holiday special</label>
+      <label className="check"><input type="checkbox" checked={e.value.holiday} onChange={x => e.set({holiday:x.target.checked})} /> Holiday special</label>
+      {holidays && e.value.setId && <LocalTime label="Its own time (your time zone, optional)" value={e.value.primetimeAt} onChange={primetimeAt => e.set({ primetimeAt })}>
+        <span className="small muted">Moves the match to primetime, with an hour free on each side. It has to stay in this week, and any votes on it open again. Empty this to put the match back at its usual time.</span></LocalTime>}
       <div className="row actions"><Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save headliner'}</button></Why><Status state={e.state} /></div>
     </form>
+    {ahead}
   </section>;
 }
 
