@@ -214,6 +214,7 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#
 .bulk td:first-child input{min-width:150px}
 .pairline{display:grid;grid-template-columns:1fr 64px;gap:6px;margin:3px 0}
 .pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin:12px 0}
+.picture-field{display:grid;gap:6px;justify-items:start}.picture-field img{object-fit:contain}
 .tick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;max-height:340px;overflow:auto;margin:10px 0}
 .pick-grid label{display:grid;gap:4px;font-size:14px}
 .ticks th,.ticks td{text-align:center;padding:6px}
