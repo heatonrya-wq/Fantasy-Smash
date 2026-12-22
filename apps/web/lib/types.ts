@@ -6,8 +6,10 @@ export type SetStatus = 'scheduled' | 'voting' | 'locked' | 'live' | 'complete' 
 export interface SeasonListing { id: string; game_id: string; number: number; name: string; phase: Phase; starts_on: string; test?: boolean }
 export interface Season extends SeasonListing {
   regular_weeks: number; playoff_rounds: number; currentWeek: number; paused: boolean; test_now: string | null;
-  config: { bestOfPlayoff: number; wildcardsPerConference: number };
+  config: { bestOfPlayoff: number; wildcardsPerConference: number; summons?: Partial<Record<SummonKind, { on: boolean; each: number | null }>> };
 }
+/** What a Poké Ball or an Assist Trophy brings out, for teams that have their own. */
+export type SummonKind = 'pokemon' | 'assist';
 
 export interface Standing {
   id: string; name: string; short_name: string; colors: { primary?: string }; division: string; conference: string;
@@ -22,7 +24,7 @@ export interface ScheduledSet {
   home_games_won: number; away_games_won: number; winner_team_id: string | null; playoff_rounds: number; overrides: MatchRules;
 }
 /** What one match does differently from the game rules. `stages` is by game number. */
-export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack?: boolean; itemFrequencyDefault?: string; bestOf?: number; itemIds?: string[]; stages?: Record<string, string> }
+export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack?: boolean; itemFrequencyDefault?: string; bestOf?: number; itemIds?: string[]; stages?: Record<string, string>; summons?: Partial<Record<SummonKind, { home: string[]; away: string[] }>> }
 
 export interface BracketSlot { round: number; slot: number; cpu_team_id: string | null; seed: number | null; set_id: string | null; team_name: string | null }
 
@@ -34,7 +36,7 @@ export interface Team {
   id: string; season_id: string; name: string; short_name: string; colors: { primary?: string }; division: string; conference: string; week: number;
   fighters: Array<{ id: string; level: number; name: string; slug: string; game?: string; chemistry?: Chemistry }>;
   homePool: Array<{ id: string; name: string; has_hazards: boolean; source_fighter_id: string | null }>;
-  items: Array<{ id: string; name: string }>;
+  items: Array<{ id: string; name: string }>; summons?: Array<{ id: string; name: string; kind: SummonKind }>;
   rivals: Array<{ rival_team_id: string; name: string; declared_week: number }>;
   schedule: ScheduledSet[]; logo_url: string | null;
 }
@@ -86,14 +88,14 @@ export interface StockEvent {
 }
 export interface SetDetail extends ScheduledSet {
   season_id: string;
-  odds: { home: number; away: number } | null;
+  odds: { home: number; away: number } | null; summons?: Array<{ id: string; name: string; kind: SummonKind; owner: 'home' | 'away' }>;
   settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
   games: Array<{ id: string; game_number: number; stage: string; winner_team_id: string; duration_frames: number | null; end_reason: string | null; lines: StatLine[]; events: StockEvent[] }>;
   points: Array<{ fighter_id: string; avg_game_points: number; set_win_bonus: number; total: number }>;
 }
 
 /** What is on screen now (apps/api/src/services/live.ts). */
-export interface LiveTeam { id: string; name: string; shortName: string; color: string | null; games: number; items: string[]; fighters: Array<{ id: string; name: string; slug: string; game?: string; level: number; points: number | null }> }
+export interface LiveTeam { id: string; name: string; shortName: string; color: string | null; games: number; items: string[]; summons?: Array<{ kind: SummonKind; name: string }>; fighters: Array<{ id: string; name: string; slug: string; game?: string; level: number; points: number | null }> }
 export interface LiveKnockout {
   number: number; victimId: string; killerId: string | null; style: 'star' | 'screen' | 'side' | 'bottom' | 'top' | 'other'; edge: 'left' | 'right' | null;
   sd: boolean; teamKill: boolean; spike: boolean; item: boolean; gains: Array<{ fighterId: string; points: number; reasons: string[] }>;
@@ -133,7 +135,7 @@ export interface EditorRules {
   stocks: number; timerMinutes: number; teamAttack: boolean; itemFrequencyDefault: string; baseHandicap: number; homeHandicap: number;
   bestOfRegular: number; bestOfPlayoff: number; chemistry: { halfAtSets: number; fullAtSets: number; penaltySets: number };
 }
-export interface EditorTeam { id: string; name: string; shortName: string; color: string | null; logoUrl: string | null; divisionId: string; stageIds: string[]; itemIds: string[] }
+export interface EditorTeam { id: string; name: string; shortName: string; color: string | null; logoUrl: string | null; divisionId: string; stageIds: string[]; itemIds: string[]; summonIds: string[] }
 export interface EditorFighter { id: string; level: number; characterId: string; name: string; character: string; nickname: string | null; pictureUrl: string | null; slug: string; game?: string; teamId: string; played: boolean }
 type Range = [number, number];
 export interface Editor {
@@ -155,6 +157,8 @@ export interface Tools {
   conferences: Array<{ id: string; name: string; divisions: Array<{ id: string; name: string; teamIds: string[] }> }>;
   chemistry: Record<string, { matches: number; state: keyof typeof import('./format').CHEMISTRY }>; partners: Record<string, Record<string, string | null>>;
   scoring: { weights: Record<string, number>; setWinBonus: number };
+  /** Null for a game whose teams can't have their own. */
+  summons: { locked: boolean; kinds: Array<{ kind: SummonKind; on: boolean; each: number; teams: number; leftOut: string[]; list: Array<{ id: string; name: string; slug: string }> }> } | null;
 }
 export interface TestView { now: string; phase: Phase; played: number; left: number; openVotes: number; guided: boolean; upcoming: Array<{ at: string; kind: string; text: string }> }
 /** A large automatic test season (apps/api/src/services/testRuns.ts). */

@@ -102,6 +102,20 @@ export async function matchSummons(db: Db, season: { id: string; game_id: string
   return out;
 }
 
+/** What each side of a match has: as locked, or before that as it stands now, with anything an admin chose for this match. */
+export async function picksOf(db: Db, s: { season_id: string; home_team_id: string; away_team_id: string; overrides?: any }, week: number, locked: Array<{ id: string; owner: string | null }> | null | undefined) {
+  if (locked) return summonNames(db, locked);
+  const [season] = await many(db, 'select config from seasons where id = $1', [s.season_id]), on = kindsOn(season!.config);
+  if (!on.length) return [];
+  const held = await many(db, `select i.id, i.kind, o.cpu_team_id from item_ownerships o join items i on i.id = o.item_id
+    where o.cpu_team_id = any($1) and i.kind = any($2) and o.from_week <= $3 and (o.to_week is null or o.to_week >= $3)`, [[s.home_team_id, s.away_team_id], on, week]);
+  return summonNames(db, on.flatMap(kind => {
+    const own = s.overrides?.summons?.[kind];
+    if (own) return (['home', 'away'] as const).flatMap(owner => (own[owner] as string[]).map(id => ({ id, owner })));
+    return held.filter(h => h.kind === kind).map(h => ({ id: h.id as string, owner: h.cpu_team_id === s.home_team_id ? 'home' : 'away' }));
+  }));
+}
+
 /** The names of a match's Pokémon and Assist Trophies, by team. */
 export async function summonNames(db: Db, locked: Array<{ id: string; owner: string | null }> | null | undefined): Promise<Array<{ id: string; kind: SummonKind; name: string; owner: 'home' | 'away' }>> {
   const mine = (locked ?? []).filter(s => s.owner);

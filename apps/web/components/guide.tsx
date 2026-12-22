@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { leagueDefaults } from '../../api/src/domain/leagueRules';
 import { gamePoints, setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../../api/src/domain/scoring';
 import { hasFeature, missingFeatures } from '../lib/game-features';
+import { SUMMONS, summonsOf } from '../lib/summons';
 import type { Season } from '../lib/types';
 
 const RULES = {
@@ -50,6 +51,24 @@ const clock = (time: string) => { const [h, m] = time.split(':'); return `${+h! 
 /** The first few match times of a night, or all of them. */
 const times = (r: GuideRules, count = r.slotTimesEt.length) => r.slotTimesEt.slice(0, count).map(clock).join(', ').replace(/, ([^,]*)$/, ' and $1').replace(/ PM(?=.* PM)/g, '').replace(/ AM(?=.* AM)/g, '') + ' ET';
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five'];
+
+/** Teams' own Pokémon and Assist Trophies, in seasons that have them. */
+function Summons({ r }: { r: GuideRules }) {
+  const on = summonsOf(r.season);
+  if (!on.length) return null;
+  const names = on.map(o => SUMMONS[o.kind].many).join(' and '), dealt = on.map(o => `${NUMBERS[o.each] ?? o.each} ${o.each === 1 ? SUMMONS[o.kind].one : SUMMONS[o.kind].many}`).join(' and ');
+  return <>
+    <h3>{names}</h3>
+    <ul>
+      <li>Each team is dealt {dealt} at random before the season. No two teams have the same one. Any left over wait on waivers.</li>
+      <li><b>When a fighter opens {on.map(o => SUMMONS[o.kind].from).join(' or ')}, one of its own team’s comes out.</b>{on.some(o => o.each > 1) && ' Which of them is random, so the same one can come out twice in a row.'}</li>
+      <li>{on.map(o => (o.kind === 'pokemon' ? 'Poké Balls' : 'Assist Trophies')).join(' and ')} themselves belong to nobody. They appear in every match as well as the two teams’ items, and either team can open them.</li>
+      {on.some(o => o.kind === 'pokemon') && <li>Legendary Pokémon come out of ordinary Poké Balls, like the rest.</li>}
+      <li>Teams swap them through <To s="voting">weekly votes</To>, always for the same kind. A match uses what its teams have when its settings lock.</li>
+    </ul>
+  </>;
+}
+
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
 
 const STATS: Record<keyof Weights, [string, string]> = {
@@ -259,12 +278,13 @@ export const GUIDE: GuideSection[] = [
       <h3>Items</h3>
       <ul>
         <li>Each team owns two items. Items nobody owns wait on waivers.</li>
-        <li>Both teams’ items appear in their match, so up to four kinds. No others do.</li>
+        <li>Both teams’ items appear in their match, so up to four kinds. {summonsOf(r.season).length ? 'The only others are the ones nobody owns, described below.' : 'No others do.'}</li>
         <li><b>Only the team that owns an item can pick it up and use it.</b> It can still hit anyone, partners included.</li>
         <li>Home shareholders vote on how often items appear: low, medium or high. Without votes it is {r.itemFrequencyDefault.replace('_', ' ')}.</li>
         <li>Teams can swap items through <To s="voting">weekly votes</To>.</li>
       </ul>
-      <p>Each team’s page shows its home stages and items. Start from the <Link href="/standings">standings</Link>.</p>
+      <Summons r={r} />
+      <p>Each team’s page shows {['its home stages', ...summonsOf(r.season).map(o => SUMMONS[o.kind].many)].join(', ')} and items. Start from the <Link href="/standings">standings</Link>.</p>
     </>,
   },
   {
@@ -313,6 +333,7 @@ export const GUIDE: GuideSection[] = [
         [<b>Team trade</b>, 'Any shareholder can suggest swapping one of their team’s fighters for one of another team’s. Both teams must approve it.'],
         [<b>Blind swap</b>, 'Each team may throw in one fighter. If at least two teams do, the fighters are shuffled between those teams. Nobody gets their own back, and nobody knows who they will get.'],
         [<b>Item swap</b>, 'Suggest one of your team’s items for another team’s, which both teams must approve, or for one on waivers, which only your team votes on. If two teams want the same waiver item, the lower-ranked team gets it. These are on the team’s items page.'],
+        ...summonsOf(r.season).map(o => [<b>{SUMMONS[o.kind].one} swap</b>, `Works like an item swap, but only for ${o.kind === 'pokemon' ? 'another Pokémon' : 'another Assist Trophy'}.`]),
         [<b>Rival</b>, 'Name a rival from your own division. It adds to the story on match nights and doesn’t change the match.'],
       ]} />
       <p>A fighter can change teams once a week. Blind swaps go first, then the approved trade with the most votes in favor.</p>

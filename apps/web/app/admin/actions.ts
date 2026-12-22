@@ -18,7 +18,8 @@ const REFUSED: Record<string, string> = {
   bad_team_name: 'Team names use 1 to 40 characters.', team_name_taken: 'Another team has that name or short name.', bad_short_name: 'Short names use 2 to 4 letters or numbers.',
   bad_color: 'Choose a color.', bad_logo: 'The logo must be a web address that starts with https://.', bad_division: 'Choose a division from the list.',
   divisions_final: 'The playoffs have started, so divisions can’t change.', division_too_small: 'That would leave too few teams there to fill the playoffs.',
-  bad_stages: 'Choose at least one stage, each only once.', bad_items: 'Choose each item only once.',
+  bad_stages: 'Choose at least one stage, each only once.', bad_items: 'Choose each one only once.', bad_summons: 'One of those Pokémon or Assist Trophy settings isn’t possible.', bad_match_summons: 'Give both teams at least one, each only once.',
+  too_few_summons: 'There aren’t enough for every team to get that many.', team_needs_summon: 'Every team keeps at least one. Swap two instead.', no_summons: 'This game doesn’t have these yet.',
   bad_rule: 'One of those values is out of range.', bad_chemistry: 'Use whole numbers from 0 to 50. Full chemistry can’t come before half.',
   match_started: 'That match has started, so it keeps its settings.', match_cancelled: 'That match was cancelled.', not_locked: 'That match isn’t locked.', not_played_yet: 'That match hasn’t been played.',
   bad_time: 'Choose a time.', time_too_soon: 'Choose a later time. Settings lock just before a match starts.', outside_season: 'That’s outside the season.',
@@ -82,6 +83,7 @@ export const undoChange = async (entry: number) => change('POST', `/admin/change
 const season = (s: string) => `/admin/seasons/${id(s)}`;
 export const saveSettings = async (s: string, edit: object) => change('PATCH', `${season(s)}/settings`, edit);
 export const saveTeams = async (s: string, edit: object) => change('PATCH', `${season(s)}/teams`, edit);
+export const saveSummons = async (s: string, edit: object) => change('PATCH', `${season(s)}/summons`, edit);
 export const saveCalendar = async (s: string, edit: object) => change('PATCH', `${season(s)}/calendar`, edit);
 export const saveScoring = async (s: string, edit: object) => change('PATCH', `${season(s)}/scoring`, edit);
 export const saveDivisions = async (s: string, conferences: object[]) => change('PUT', `${season(s)}/divisions`, { conferences });

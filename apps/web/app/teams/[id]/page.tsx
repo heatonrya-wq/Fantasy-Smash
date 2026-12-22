@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FighterLink, Section, SetCard, teamMap } from '../../../components/ui';
 import { getStandings, getTeam } from '../../../lib/api';
+import { byKind, SUMMONS } from '../../../lib/summons';
 import { CHEMISTRY } from '../../../lib/format';
 
 type Props = { params: Promise<{ id: string }> };
@@ -29,8 +30,9 @@ export default async function TeamPage({ params }: Props) {
         {chem && <div className="card"><small className="label">Chemistry</small><p><b>{CHEMISTRY[chem.state]}</b></p>
           {t.fighters.map(f => f.chemistry && f.chemistry.effectiveLevel !== f.level && <p key={f.id} className="muted">{f.name} plays at level {f.chemistry.effectiveLevel}</p>)}</div>}
         <div className="card"><small className="label">Home stages</small>{t.homePool.map(s => <p key={s.id}><b>{s.name}</b>{s.has_hazards && <span className="muted"> · hazards</span>}</p>)}</div>
+        {byKind(t.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small>{k.names.map(n => <p key={n}><b>{n}</b></p>)}<p className="small muted">Comes out when one of this team’s fighters opens {SUMMONS[k.kind].from}.</p></div>)}
         <div className="card"><small className="label">Team items</small>{t.items.map(i => <p key={i.id}><b>{i.name}</b></p>)}
-          {AUTH_ON && <Link href={`/teams/${t.id}/items`}>Item votes &amp; waivers ›</Link>}</div>
+          {AUTH_ON && <Link href={`/teams/${t.id}/items`}>{t.summons?.length ? 'Swap votes' : 'Item votes'} &amp; waivers ›</Link>}</div>
         {t.rivals.length > 0 && <div className="card"><small className="label">Rivals</small>{t.rivals.map(x => <p key={x.rival_team_id + x.declared_week}><Link href={`/teams/${x.rival_team_id}`}>{x.name}</Link> <span className="muted">since week {x.declared_week}</span></p>)}</div>}
       </div>
       {upcoming.length > 0 && <><Section title="Upcoming" /><div className="grid">{upcoming.map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}</div></>}

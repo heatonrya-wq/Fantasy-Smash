@@ -1,4 +1,5 @@
 import { etDay, etTime } from './format';
+import { SUMMON_KINDS, SUMMONS } from './summons';
 import type { Editor, LeagueChange, ScheduledSet } from './types';
 
 const FIELDS: Record<string, string> = {
@@ -9,9 +10,19 @@ const FIELDS: Record<string, string> = {
   owner: 'owner', waiverPriority: 'waiver place', overrides: 'own rules', bestOfRegular: 'regular season best of', bestOfPlayoff: 'playoff best of', halfAtSets: 'half chemistry', fullAtSets: 'full chemistry', penaltySets: 'new pair matches',
 };
 
+function summonChange(before: any, after: any) {
+  const said = SUMMON_KINDS.flatMap(k => {
+    const a = before?.[k], b = after?.[k], { many } = SUMMONS[k];
+    if (!!a?.on !== !!b?.on) return [`${many} ${b?.on ? 'on' : 'off'}`];
+    if (!b?.on) return [];
+    return [...(a.each !== b.each ? [`${b.each} ${many} each`] : []), ...(String(a.leftOut) !== String(b.leftOut) ? [`${b.leftOut.length} ${many} left out`] : [])];
+  });
+  return said.join(', ') || 'Pokémon and Assist Trophies dealt again';
+}
+
 /** One line saying what an admin changed, with the old and new values. */
-export function describeChange(c: LeagueChange, data: Editor, schedule: ScheduledSet[], settings: Record<string, string>, leagues: Map<string, string>): string {
-  const names = new Map([...data.characters, ...data.stages, ...data.items, ...data.divisions, ...data.teams, ...data.fighters].map(x => [x.id, x.name]));
+export function describeChange(c: LeagueChange, data: Editor, schedule: ScheduledSet[], settings: Record<string, string>, leagues: Map<string, string>, summons: Array<{ id: string; name: string }> = []): string {
+  const names = new Map([...data.characters, ...data.stages, ...data.items, ...summons, ...data.divisions, ...data.teams, ...data.fighters].map(x => [x.id, x.name]));
   const name = (id: unknown) => names.get(String(id)) ?? 'Unknown';
   const show = (k: string, v: any): string => v === null || v === undefined || v === '' ? 'none' : k === 'overrides' ? (Object.keys(v).length ? 'some' : 'none') : k === 'matchDays' ? v.map((d: number) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d]).join(' ') : Array.isArray(v) ? v.join(', ') : ['scheduledAt', 'draftAt'].includes(k) ? `${etDay(v)}, ${etTime(v)}` : k.endsWith('Id') ? name(v)
     : typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v).replace('_', ' ');
@@ -30,6 +41,8 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
     case 'team.edit': return `${name(c.entityId)}: ${diff()}`;
     case 'team.stages': return `${name(c.entityId)} home stages: ${list(c.before.stageIds, c.after.stageIds)}`;
     case 'team.items': return `${name(c.entityId)} items: ${list(c.before.itemIds, c.after.itemIds)}`;
+    case 'team.summons': return `${name(c.entityId)} Pokémon and Assist Trophies: ${list(c.before.itemIds, c.after.itemIds)}`;
+    case 'season.summons': return summonChange(c.before.summons, c.after.summons);
     case 'season.rules': return `Game rules: ${diff()}`;
     case 'set.edit': return `${match}: ${diff()}`;
     case 'set.add': return `${match}: added`;

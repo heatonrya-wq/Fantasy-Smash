@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react';
 import type { Live, LiveStats, LiveTeam } from '../lib/types';
+import { byKind } from '../lib/summons';
 import { hasFeature } from '../lib/game-features';
 import { points as shown, signed, useLive, useNews, WIDE, type Video } from './live-feed';
 import { ShowScreen, ShowSide, useClock } from './show-screens';
@@ -101,6 +102,7 @@ function Side({ team, side, need, where, won, stats, gains, costumes }: {
         );
       })}
       {team.items.length > 0 && <small className="live-items">{team.items.join(' · ')}</small>}
+      {byKind(team.summons).map(k => <small className="live-items" key={k.kind}>{k.label}: {k.names.join(', ')}</small>)}
     </section>
   );
 }
