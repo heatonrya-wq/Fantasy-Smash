@@ -244,6 +244,27 @@ class Clips(unittest.TestCase):
         found.begin(1)
         self.assertEqual([found.best(), sending.clear_clips.call_count], [[], 2])
 
+    def test_the_page_is_told_who_did_what(self):
+        sending = mock.Mock()
+        sending.save_clip.return_value = 1
+        found = highlights.Highlights(sending)
+        ports = {'1': {'character': 'fox', 'team': 'home'}, '4': {'character': 'marth', 'team': 'away'}}
+        lines = [{'playerIndex': 0, 'port': 1}, {'playerIndex': 1, 'port': 4}]
+        found.begin(1, ports)
+        found.watch(1, {'done': True, 'lines': lines, 'events': [self.ko(killer=0, victim=1, percent=88.4, spike=True)]})
+        found.show()
+        highlights.threading.Timer.call_args.args[1]()  # the result has been up long enough
+        self.assertEqual(sending.play_clips.call_args.args[0], {1: {'game': 1, 'won': True, 'kos': [
+            {'killer': {'slug': 'fox', 'side': 'home'}, 'victim': {'slug': 'marth', 'side': 'away'}, 'percent': 88.4, 'how': 'Spike'}]}})
+        self.assertEqual([highlights.how(self.ko(**k)) for k in ({}, {'itemKo': True}, {'screenKo': True}, {'blastZone': 'star'}, {'blastZone': 'other'})], ['Blast KO', 'Item KO', 'Screen KO', 'Star KO', 'KO'])
+
+    def test_the_frame_goes_over_the_clip(self):
+        made = stream.scene('https://web.example', True)
+        names = [i['name'] for i in next(s for s in made['sources'] if s['name'] == 'Match')['settings']['items']]
+        self.assertLess(names.index('Clip'), names.index('Highlights'))
+        self.assertEqual(made['modules']['scripts-tool'][0]['settings']['highlights'], 'https://web.example/live/highlights')
+        self.assertNotIn('Highlights', [s['name'] for s in stream.scene('https://web.example')['sources']])
+
     def test_clips_fit_in_memory(self):
         self.assertLess(highlights.MOST_SECONDS + 1, stream.CLIP_MEMORY_SECONDS - 4.2)  # the shortest OBS makes, with the knockout in it
 
@@ -255,12 +276,13 @@ class Clips(unittest.TestCase):
         self.assertEqual(sending._videos(), {mine})
         self.assertEqual([sending.save_clip(), sending.save_clip()], [1, 2])
         stream.jobs.write_json(stream.FOLDER / 'status.json', {'clips': f'2 {clip.as_posix()}\n3 {mine.as_posix()}\n4 {(videos / "gone.mp4").as_posix()}'})
-        sending.play_clips([1, 2])
+        sending.play_clips({1: {'game': 1}, 2: {'game': 2}})
         want = stream.jobs.read_json(stream.FOLDER / 'want.json')
         self.assertEqual([want['play'], want['list']], [1, [{'path': (stream.clip_folder() / '2.mp4').as_posix()}]])  # the first was never saved
+        self.assertEqual(stream.json.loads(want['about']), [{'game': 2}])  # what the page says stays with its clip
         sending.clear_clips()
         self.assertEqual([list(videos.iterdir()), list(stream.clip_folder().iterdir())], [[mine], []])
-        sending.play_clips([2])
+        sending.play_clips({2: {}})
         self.assertEqual(stream.jobs.read_json(stream.FOLDER / 'want.json')['play'], 1)  # nothing to show, so nothing is asked
 
     def test_only_a_stream_has_clips(self):

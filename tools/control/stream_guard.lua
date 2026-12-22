@@ -7,7 +7,7 @@ local stream, record, game_on, near = false, false, false, false -- the last req
 local problem, ticks, recording, tried = nil, 0, false, -25
 local music, allowed, track, loudest, loud = {}, {}, 1, 0, 0
 local clips, saves, waiting, saved = '', nil, {}, {} -- the clips folder, the last number asked for, and the numbers OBS is still saving
-local played, queue, playing, rest = nil, {}, nil, 0 -- the last list asked for, what is left of it, the clip that is on, and the wait before the next
+local played, reel, about = nil, nil, '[]' -- the last list asked for, the clips being shown, and what the page says about them (JSON)
 
 local KINDS = { scene = true, game_capture = true, wasapi_process_output_capture = true, browser_source = true, ffmpeg_source = true }
 
@@ -84,7 +84,8 @@ end
 local function play_music(on)
   local source = obs.obs_get_source_by_name('Music')
   if not source then return end
-  loud = on and math.min(1, loud + 0.06) or math.max(0, loud - 0.15)
+  local most = reel and 0.3 or 1 -- quiet under the clips, which have the game's sound
+  loud = on and (loud < most and math.min(most, loud + 0.06) or math.max(most, loud - 0.15)) or math.max(0, loud - 0.15)
   obs.obs_source_set_volume(source, loudest * loud)
   if obs.obs_source_media_get_state(source) == obs.OBS_MEDIA_STATE_ENDED and #music > 1 then
     track = track % #music + 1
@@ -96,7 +97,7 @@ local function play_music(on)
   obs.obs_source_release(source)
 end
 
--- A clip is moved into the picture once it really plays, and out as soon as it ends or starts over.
+-- A clip is moved into the picture once it really plays, and out once the curtain is over it.
 local function clip_item(work)
   local match = obs.obs_get_source_by_name('Match')
   if not match then return end
@@ -120,30 +121,68 @@ local function load_clip(source, file)
   obs.obs_data_release(settings)
 end
 
-local function play_clips(stop)
-  if stop then queue = {} end
-  rest = math.max(0, rest - 1)
-  if not playing and #queue == 0 then return end
+-- The site's page draws everything around the clips. It is told what is on, inside this OBS.
+local function tell_page(step, n)
+  local page = obs.obs_get_source_by_name('Highlights')
+  if not page then return end
+  local call = obs.calldata_create()
+  obs.calldata_set_string(call, 'eventName', 'fs-reel')
+  obs.calldata_set_string(call, 'jsonString', string.format('{"step":"%s","n":%d,"clips":%s}', step, n, about))
+  obs.proc_handler_call(obs.obs_source_get_proc_handler(page), 'javascript_event', call)
+  obs.calldata_destroy(call)
+  obs.obs_source_release(page)
+end
+
+-- One reel: a title, then the clips with a curtain between them, then back to the result. The curtain is closed whenever no clip is on,
+-- so the result is never seen in between. Times are in looks, five a second; the page's curtain takes 0.45 seconds (apps/web/components/reel.css).
+local TITLE, CURTAIN, BETWEEN, FINAL = 14, 3, 5, 8
+local ENDING = 700 -- milliseconds before the end of a clip, when the curtain starts to close
+local function close_reel(step)
+  reel.state, reel.ticks = 'closing', 0
+  tell_page(step, reel.n + 1)
+end
+
+local function play_reel(stop)
+  if not reel then return end
+  reel.ticks = reel.ticks + 1
   clip_item(function(item, source)
-    if playing then
-      local state, at = obs.obs_source_media_get_state(source), obs.obs_source_media_get_time(source)
-      playing.ticks = playing.ticks + 1
-      if not playing.on and state == obs.OBS_MEDIA_STATE_PLAYING and at > 0 then
-        playing.on, playing.at = true, at
+    local state = obs.obs_source_media_get_state(source)
+    if stop and not reel.stopped then
+      reel.stopped = true
+      if reel.state ~= 'final' then close_reel('end') end
+    end
+    if reel.state == 'waiting' then
+      if reel.ticks < reel.wait then return end
+      load_clip(source, reel.list[reel.n])
+      reel.state, reel.ticks = 'loading', 0
+    elseif reel.state == 'loading' then
+      if state == obs.OBS_MEDIA_STATE_PLAYING and obs.obs_source_media_get_time(source) > 0 then
+        reel.state, reel.ticks, reel.at = 'on', 0, 0
         place_clip(item, source, true)
+        obs.obs_source_set_volume(source, 0.3)
+        tell_page('clip', reel.n)
+      elseif reel.ticks == 10 then obs.obs_source_media_restart(source)
+      elseif reel.ticks > 25 then close_reel(reel.n < #reel.list and 'next' or 'end') end -- it never came: go on to the next
+    elseif reel.state == 'on' then
+      local at, long = obs.obs_source_media_get_time(source), obs.obs_source_media_get_duration(source)
+      if reel.ticks <= 3 then obs.obs_source_set_volume(source, math.min(1, 0.3 + 0.25 * reel.ticks)) end
+      local over = at < reel.at or state ~= obs.OBS_MEDIA_STATE_PLAYING and state ~= obs.OBS_MEDIA_STATE_BUFFERING
+      reel.at = at
+      if over or long > 0 and at >= long - ENDING or reel.ticks > LONGEST then close_reel(reel.n < #reel.list and 'next' or 'end') end
+    elseif reel.state == 'closing' then
+      obs.obs_source_set_volume(source, math.max(0, 1 - reel.ticks / CURTAIN))
+      if reel.ticks < CURTAIN then return end
+      place_clip(item, source, false)
+      load_clip(source, '')
+      reel.ticks = 0
+      if reel.stopped or reel.n == #reel.list then
+        reel.state = 'final'
+      else
+        reel.n, reel.state, reel.wait = reel.n + 1, 'waiting', BETWEEN -- OBS needs a moment to let go of one file before the next
       end
-      if not playing.on and playing.ticks == 10 then obs.obs_source_media_restart(source) end
-      local over = playing.on and (at < playing.at or state ~= obs.OBS_MEDIA_STATE_PLAYING and state ~= obs.OBS_MEDIA_STATE_BUFFERING)
-      playing.at = at
-      if stop or over or playing.ticks > (playing.on and LONGEST or 25) then
-        place_clip(item, source, false)
-        load_clip(source, '')
-        playing, rest = nil, 3 -- OBS needs a moment to let go of one file before the next
-      end
-    elseif rest == 0 then
-      playing = table.remove(queue, 1)
-      playing.ticks = 0
-      load_clip(source, playing.path)
+    elseif reel.ticks >= (reel.stopped and 1 or FINAL) then
+      tell_page('off', reel.n)
+      reel = nil
     end
   end)
 end
@@ -174,13 +213,20 @@ local function read_clips(want, active)
   if played and list_number > played then
     local list = obs.obs_data_get_array(want, 'list')
     halt = obs.obs_data_array_count(list) == 0
+    local files = {}
     for i = 0, obs.obs_data_array_count(list) - 1 do
       local item = obs.obs_data_array_item(list, i)
       local file = obs.obs_data_get_string(item, 'path')
-      if is_clip(file) then queue[#queue + 1] = { path = file } end
+      if is_clip(file) then files[#files + 1] = file end
       obs.obs_data_release(item)
     end
     obs.obs_data_array_release(list)
+    if #files > 0 and not reel then
+      about = obs.obs_data_get_string(want, 'about')
+      if about == '' then about = '[]' end
+      reel = { list = files, n = 1, state = 'waiting', ticks = 0, wait = TITLE }
+      tell_page('intro', 1)
+    end
   end
   played = list_number
   return halt
@@ -199,8 +245,8 @@ local function tick()
   end
   if problem then stream, record, game_on, near = false, false, false, false end
   show_game(game_on, near)
-  if clips ~= '' then play_clips(halt or game_on or near or problem ~= nil or not (stream or record)) end
-  play_music((stream or record) and not game_on and not near and not playing)
+  if clips ~= '' then play_reel(halt or game_on or near or problem ~= nil or not (stream or record)) end
+  play_music((stream or record) and not game_on and not near)
   local active = obs.obs_frontend_streaming_active()
   if clips ~= '' then keep_clips((stream or record) and (active or recording)) end
   if stream and not active and ticks % 25 == 0 then obs.obs_frontend_streaming_start() end
@@ -218,7 +264,7 @@ local function tick()
     obs.obs_data_set_bool(status, 'recording', recording)
     obs.obs_data_set_string(status, 'problem', problem or '')
     obs.obs_data_set_string(status, 'clips', table.concat(saved, '\n'))
-    obs.obs_data_set_string(status, 'clip', playing and playing.path or '')
+    obs.obs_data_set_string(status, 'clip', reel and reel.list[reel.n] or '')
     local output = obs.obs_frontend_get_streaming_output()
     if output then
       obs.obs_data_set_bool(status, 'streaming', obs.obs_output_active(output) and not obs.obs_output_reconnecting(output))
@@ -235,7 +281,7 @@ function script_description() return 'Fantasy Smash: shows only the game and the
 
 function script_load(settings)
   folder, game = obs.obs_data_get_string(settings, 'folder'), obs.obs_data_get_string(settings, 'game')
-  for _, name in ipairs({ 'scoreboard', 'popups' }) do
+  for _, name in ipairs({ 'scoreboard', 'popups', 'highlights' }) do
     local page = obs.obs_data_get_string(settings, name)
     if page ~= '' then pages[page] = true end
   end
