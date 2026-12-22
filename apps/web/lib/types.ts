@@ -26,13 +26,13 @@ export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack
 
 export interface BracketSlot { round: number; slot: number; cpu_team_id: string | null; seed: number | null; set_id: string | null; team_name: string | null }
 
-export interface FighterRow { id: string; level: number; name: string; slug: string; picture_url: string | null; cpu_team_id: string | null; season_points: number; projection: number | null }
+export interface FighterRow { id: string; level: number; name: string; slug: string; game?: string; picture_url: string | null; cpu_team_id: string | null; season_points: number; projection: number | null }
 
 export interface Chemistry { state: 'penalty' | 'neutral' | 'half' | 'full'; effectiveLevel: number; handicapMod: number }
 
 export interface Team {
   id: string; season_id: string; name: string; short_name: string; colors: { primary?: string }; division: string; conference: string; week: number;
-  fighters: Array<{ id: string; level: number; name: string; slug: string; chemistry?: Chemistry }>;
+  fighters: Array<{ id: string; level: number; name: string; slug: string; game?: string; chemistry?: Chemistry }>;
   homePool: Array<{ id: string; name: string; has_hazards: boolean; source_fighter_id: string | null }>;
   items: Array<{ id: string; name: string }>;
   rivals: Array<{ rival_team_id: string; name: string; declared_week: number }>;
@@ -44,7 +44,7 @@ export interface LogEntry {
   games: Array<{ game: number; kos: number; sds: number; team_kills: number; stocks_lost: number; damage: number; win: boolean }> | null;
 }
 export interface Fighter {
-  id: string; season_id: string; level: number; name: string; character: string; picture_url: string | null; slug: string; cpu_team_id: string | null; seasonPoints: number; projection: number | null;
+  id: string; season_id: string; level: number; name: string; character: string; picture_url: string | null; slug: string; game?: string; cpu_team_id: string | null; seasonPoints: number; projection: number | null;
   log: LogEntry[]; career: { games: number; kos: number; sds: number; team_kills: number };
 }
 
@@ -93,7 +93,7 @@ export interface SetDetail extends ScheduledSet {
 }
 
 /** What is on screen now (apps/api/src/services/live.ts). */
-export interface LiveTeam { id: string; name: string; shortName: string; color: string | null; games: number; items: string[]; fighters: Array<{ id: string; name: string; slug: string; level: number; points: number | null }> }
+export interface LiveTeam { id: string; name: string; shortName: string; color: string | null; games: number; items: string[]; fighters: Array<{ id: string; name: string; slug: string; game?: string; level: number; points: number | null }> }
 export interface LiveKnockout {
   number: number; victimId: string; killerId: string | null; style: 'star' | 'screen' | 'side' | 'bottom' | 'top' | 'other'; edge: 'left' | 'right' | null;
   sd: boolean; teamKill: boolean; spike: boolean; item: boolean; gains: Array<{ fighterId: string; points: number; reasons: string[] }>;
@@ -107,7 +107,7 @@ export interface LiveStats {
 export interface LiveVideo { delay: number; since: string; id?: string }
 export interface ShowTeam { id: string; name: string; shortName: string; color: string | null }
 export interface ShowMatch { id: string; scheduledAt: string; status: SetStatus; kind: ScheduledSet['kind']; homeGames: number; awayGames: number; home: ShowTeam; away: ShowTeam; winner: 'home' | 'away' | null }
-export interface ShowFighter { id: string; name: string; slug: string; side: 'home' | 'away'; points: number; kos: number; falls: number; team?: string; color?: string | null }
+export interface ShowFighter { id: string; name: string; slug: string; game?: string; side: 'home' | 'away'; points: number; kos: number; falls: number; team?: string; color?: string | null }
 interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chemistry: 'penalty' | 'neutral' | 'half' | 'full' }
 /** Which screen of the match-night show is on, and what it needs (apps/api/src/services/show.ts). */
 export interface LiveShow {
@@ -134,7 +134,7 @@ export interface EditorRules {
   bestOfRegular: number; bestOfPlayoff: number; chemistry: { halfAtSets: number; fullAtSets: number; penaltySets: number };
 }
 export interface EditorTeam { id: string; name: string; shortName: string; color: string | null; logoUrl: string | null; divisionId: string; stageIds: string[]; itemIds: string[] }
-export interface EditorFighter { id: string; level: number; characterId: string; name: string; character: string; nickname: string | null; pictureUrl: string | null; slug: string; teamId: string; played: boolean }
+export interface EditorFighter { id: string; level: number; characterId: string; name: string; character: string; nickname: string | null; pictureUrl: string | null; slug: string; game?: string; teamId: string; played: boolean }
 type Range = [number, number];
 export interface Editor {
   season: { id: string; name: string; number: number; phase: Phase; paused: boolean; testNow: string | null }; rules: EditorRules; lockMinutes: number;

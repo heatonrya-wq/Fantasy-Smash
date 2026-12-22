@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { FACES } from '../lib/faces';
+import { facePath } from '../lib/faces';
 import { etDay, etTime, played, setLabel, statusLabel } from '../lib/format';
 import type { ScheduledSet, Standing } from '../lib/types';
 
@@ -10,12 +10,13 @@ export const teamMap = (rows: Standing[]): TeamMap => new Map(rows.map(t => [t.i
 export const Dot = ({ color }: { color?: string }) => <span className="dot" style={{ background: color ?? '#6479a3' }} aria-hidden="true" />;
 export const Level = ({ n }: { n: number }) => <span className="lvl" title={`CPU level ${n}`}>L{n}</span>;
 
-export function Mark({ slug, size = 's' }: { slug: string; size?: 's' | 'l' }) {
-  return FACES.has(slug) ? <img className={`mark ${size}`} src={`/faces/${slug}.png`} alt="" loading="lazy" /> : null;
+export function Mark({ slug, game, size = 's' }: { slug: string; game?: string; size?: 's' | 'l' }) {
+  const src = facePath(slug, game);
+  return src ? <img className={`mark ${size}`} src={src} alt="" loading="lazy" /> : null;
 }
 
-export const FighterLink = ({ f, level = true }: { f: { id: string; name: string; slug: string; level: number }; level?: boolean }) => (
-  <span className="name"><Mark slug={f.slug} /><Link href={`/fighters/${f.id}`}>{f.name}</Link>{level && <Level n={f.level} />}</span>
+export const FighterLink = ({ f, level = true }: { f: { id: string; name: string; slug: string; game?: string; level: number }; level?: boolean }) => (
+  <span className="name"><Mark slug={f.slug} game={f.game} /><Link href={`/fighters/${f.id}`}>{f.name}</Link>{level && <Level n={f.level} />}</span>
 );
 export const TeamLink = ({ t }: { t: { id: string; name: string; colors?: { primary?: string } } }) => (
   <span className="name"><Dot color={t.colors?.primary} /><Link href={`/teams/${t.id}`}>{t.name}</Link></span>

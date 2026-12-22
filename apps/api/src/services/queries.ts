@@ -50,7 +50,7 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
   const season = await one(db, 'select * from seasons where id = $1', [t.season_id]);
   const w = (await currentWeek(db, t.season_id, now)).week_number;
   const chem = await teamChemistry(db, teamId, w, season.config);
-  const fighters = await many(db, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [chem.map(c => c.fighterId)]);
+  const fighters = await many(db, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug, c.game_id game from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [chem.map(c => c.fighterId)]);
   const pool = await many(db, `select s.id, s.name, s.has_hazards, p.source_fighter_id from home_stage_pool_entries p join stages s on s.id = p.stage_id
     where p.cpu_team_id = $1 and p.from_week <= $2 and (p.to_week is null or p.to_week >= $2)`, [teamId, w]);
   const items = await many(db, `select i.id, i.name from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, w]);
@@ -60,7 +60,7 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
 }
 
 export async function fighter(db: Db, fighterId: string) {
-  const f = await one(db, `select f.*, coalesce(f.nickname, c.name) name, c.name "character", c.slug, m.cpu_team_id from fighters f join characters c on c.id = f.character_id
+  const f = await one(db, `select f.*, coalesce(f.nickname, c.name) name, c.name "character", c.slug, c.game_id game, m.cpu_team_id from fighters f join characters c on c.id = f.character_id
     left join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null where f.id = $1`, [fighterId]);
   const log = await many(db, `select s.id set_id, w.week_number week, p.total points, p.avg_game_points, p.set_win_bonus,
       (select json_agg(json_build_object('game', g.game_number, 'kos', l.kos, 'sds', l.sds, 'team_kills', l.team_kills, 'stocks_lost', l.stocks_lost, 'damage', l.damage_dealt, 'win', l.game_win) order by g.game_number)
