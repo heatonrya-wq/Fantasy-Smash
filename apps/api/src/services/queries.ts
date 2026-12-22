@@ -1,5 +1,6 @@
 // Read models for the public API. Secrets (RNG delay, unrevealed vote results) never leave here.
 
+import { isSingles } from '../domain/singles.js';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { fantasyStandingsRows, lineup, lockedFighters, roster, teamWeekPoints } from './fantasy.js';
 import { clinches, computeStandings, oddsForSet, teamChemistry } from './matches.js';
@@ -7,6 +8,7 @@ import { stageMusic } from './music.js';
 export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
 import { picksOf } from './summons.js';
+import { billings, FEATURED } from './specials.js';
 import { scoredCounts } from '../domain/scoring.js';
 
 export async function seasonSummary(db: Db, seasonId: string, now: Date) {
@@ -29,15 +31,9 @@ export async function cpuStandings(db: Db, seasonId: string, now: Date) {
 }
 
 export async function schedule(db: Db, seasonId: string, week?: number, teamId?: string) {
-  return many(db, `with featured as (
-    select distinct on (x.week_id) x.week_id, x.id, x.id is distinct from w.headline_set automatic
-    from sets x join season_weeks w on w.id=x.week_id
-    where x.season_id=$1 and x.kind <> 'exhibition' and x.status not in ('void','postponed')
-      and x.home_team_id is not null and x.away_team_id is not null
-    order by x.week_id, (x.id=w.headline_set) desc, x.scheduled_at desc, x.id
-  )
+  return many(db, `with featured as (${FEATURED})
   select s.id, w.week_number week,
-      case when f.id is not null then json_build_object('title',w.headline_title,'holiday',w.holiday_special,'automatic',f.automatic) end headliner, s.kind, s.playoff_round, s.scheduled_at, s.status, s.best_of, s.home_team_id, s.away_team_id,
+      f.billing headliner, s.kind, s.playoff_round, s.scheduled_at, s.status, s.best_of, s.home_team_id, s.away_team_id,
       s.home_games_won, s.away_games_won, s.winner_team_id, s.overrides, n.playoff_rounds, h.name home_name, a.name away_name
     from sets s left join featured f on f.id=s.id join seasons n on n.id = s.season_id join season_weeks w on w.id = s.week_id join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id
     where s.season_id = $1 and ($2::int is null or w.week_number = $2) and ($3::uuid is null or $3 in (s.home_team_id, s.away_team_id))
@@ -66,7 +62,7 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
   const items = held.filter(i => i.kind === 'item').map(({ id, name }) => ({ id, name }));
   const summons = held.filter(i => i.kind !== 'item').sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name)); // Pokémon first
   const rivals = await many(db, `select r.rival_team_id, t.name, r.declared_week from rivalries r join cpu_teams t on t.id = r.rival_team_id where r.cpu_team_id = $1 order by r.declared_week desc`, [teamId]);
-  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, summons, rivals,
+  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: isSingles(season.config) ? undefined : chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, summons, rivals,
     schedule: await schedule(db, t.season_id, undefined, teamId) };
 }
 
@@ -111,7 +107,7 @@ export async function setDetail(db: Db, setId: string) {
   const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1) order by array_position($2::uuid[], l.fighter_id), l.fighter_id`, [games.map(g => g.id), [...(ls?.away_fighters ?? []), ...(ls?.home_fighters ?? [])]]);
   const events = await many(db, `select * from stock_events where game_id = any($1) order by death_frame`, [games.map(g => g.id)]);
   const points = await pointDetails(db, [setId]);
-  return { ...s, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls && { ...ls, summons: undefined }, summons: await picksOf(db, s as any, s.week ?? 1, ls?.summons), games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
+  return { ...s, headliner: s.kind === 'exhibition' ? null : (await billings(db, s.season_id, [setId])).get(setId) ?? null, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls && { ...ls, summons: undefined }, summons: await picksOf(db, s as any, s.week ?? 1, ls?.summons), games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
 }
 
 /** The league, or 403 if it is private and the user is neither a member nor the commissioner. */

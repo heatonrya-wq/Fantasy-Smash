@@ -68,3 +68,12 @@ test('the guide follows a season an admin shaped', () => {
   assert.match(text('fighter-league', s), /6 teams of four.*All 3 games are played.*8 weeks.*four times a week: 32 matches.*96 matches.*two conferences with two divisions in all.*Matches won Games won Games won minus/);
   assert.match(text('playoffs', s), /WEEKS 9 TO 11.*Five doubles teams.*best five teams of the season\. Seeds go by record alone.*Seeds 1 to 3 skip the first round\. In it, 4 plays 5.*part of the bracket/);
 });
+
+test('the guide of a season without teams', () => {
+  const s = { ...season({ singles: true }), shape: { teams: 26, size: 1, stages: 1, items: 0, conferences: [[7, 6], [7, 6]] } } as unknown as Season;
+  for (const { id } of GUIDE) assert.doesNotMatch(text(id, s), /undefined|NaN|\[object|doubles|both partners|blind swap|Team trade/i, id);
+  assert.match(text('overview', s), /26 Melee fighters compete, each on their own/);
+  assert.match(text('fighter-league', s), /There are no teams.*One against one.*Each fighter plays/);
+  assert.match(text('stages-items', s), /nobody starts with one/);
+  assert.doesNotMatch(text('scoring', s), /assist|partner/i);
+});

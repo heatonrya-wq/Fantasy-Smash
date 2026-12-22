@@ -1,6 +1,8 @@
 // Admin tools for a whole season: settings, the calendar, divisions, every team at once, presets, new seasons, pausing,
 // people and the announcement. Single fighters, teams and matches are in admin.ts.
 
+import { entryLimits, isSingles, SINGLES_GAMES } from '../domain/singles.js';
+import { nameEntries } from './singles.js';
 import { isPictureUrl } from './pictures.js';
 import { randomInt } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -150,6 +152,7 @@ export async function setFighterLook(db: Db, by: Editor, id: string, change: any
   if (next.pictureUrl !== null && !isPictureUrl(next.pictureUrl)) throw new HttpError(400, 'bad_picture');
   if (next.nickname && await maybe(db, `select 1 from fighters f join characters c on c.id = f.character_id where f.season_id = $1 and f.id <> $2 and lower($3) in (lower(c.name), lower(f.nickname))`, [f.season_id, id, next.nickname])) throw new HttpError(409, 'nickname_taken');
   await db.query('update fighters set nickname = $2, picture_url = $3 where id = $1', [id, next.nickname, next.pictureUrl]);
+  await nameEntries(db, f.season_id);
   const changed = Object.keys(old).filter(k => old[k] !== next[k]);
   return record(db, by, f.season_id, 'fighter.look', 'fighters', id, edit.only(old, changed), edit.only(next, changed));
 }
@@ -387,7 +390,8 @@ async function replan(db: Db, by: Editor, season: any, old: Calendar, next: Cale
   }
   const moment = `($2::date + $3::time) at time zone 'America/New_York'`, rand = rng(randomInt(2 ** 31));
   if (!fresh && (!isDeepStrictEqual(old.matchDays, next.matchDays) || !isDeepStrictEqual(old.slotTimesEt, next.slotTimesEt))) {
-    const left = await setsFrom(from, waiting), nights = new Set<string>();
+    // A match in primetime stays in the slot an admin gave it.
+    const left = await setsFrom(from, `${waiting} and not exists (select 1 from season_weeks p where p.headline_set = s.id and p.primetime_at = s.scheduled_at)`), nights = new Set<string>();
     for (const week of new Set(left.map(s => s.week as number))) {
       const sets = left.filter(s => s.week === week), placed = placeWeek(sets.map(s => [at.get(s.home_team_id)!, at.get(s.away_team_id)!]), week, next.matchDays, next.slotTimesEt, nights, rand);
       if (!placed) throw new HttpError(400, 'schedule_does_not_fit', `${sets.length} matches in week ${week}`);
@@ -439,7 +443,7 @@ export async function setCalendar(db: Db, by: Editor, seasonId: string, input: a
     const days = Math.round((+new Date(next.startsOn) - +new Date(old.startsOn)) / 86_400_000);
     // In New York time, so 7 PM stays 7 PM when the clocks change.
     const move = (column: string) => `${column} = ((${column} at time zone 'America/New_York') + make_interval(days => $2)) at time zone 'America/New_York'`;
-    await db.query(`update season_weeks set ${move('starts_at')}, ${move('ends_at')} where season_id = $1`, [seasonId, days]);
+    await db.query(`update season_weeks set ${move('starts_at')}, ${move('ends_at')}, ${move('primetime_at')}, ${move('primetime_from')} where season_id = $1`, [seasonId, days]);
     await db.query(`update sets set ${move('scheduled_at')} where season_id = $1`, [seasonId, days]);
   } else {
     if (await maybe(db, 'select 1 from predictions p join sets s on s.id = p.set_id where s.season_id = $1', [seasonId])) throw new HttpError(409, 'season_has_picks');
@@ -534,6 +538,7 @@ async function applyTeams(db: Db, by: Editor, seasonId: string, saved: SavedTeam
   const current = new Map((await many(db, 'select id, nickname from fighters where season_id = $1', [seasonId])).map(f => [f.id, f.nickname]));
   for (const f of looks) if (current.get(f.id) && current.get(f.id) !== f.nickname) await setFighterLook(db, by, f.id, { nickname: null });
   for (const { id: f, ...l } of looks) await setFighterLook(db, by, f, l);
+  await nameEntries(db, seasonId);
 }
 
 const presets = (db: Db, gameId: string) => many(db, 'select id, name, created_at "createdAt" from presets where game_id = $1 order by name', [gameId]);
@@ -561,7 +566,6 @@ export async function loadPreset(db: Db, by: Editor, seasonId: string, presetId:
   return { ok: true };
 }
 
-const TEAMS_IN_SEASON: [number, number] = [4, 48];
 /** Leagues of up to 12 owners each need someone to draft. */
 const FEWEST_FIGHTERS = 12;
 
@@ -619,8 +623,8 @@ export async function seasonShapes(db: Db) {
       (select coalesce(json_agg(c.id), '[]') from characters c where c.game_id = p.game_id and c.slug in (select f->>'slug' from jsonb_array_elements(p.teams) t, jsonb_array_elements(t->'fighters') f)) "characterIds" from presets p`);
   const shape = (r: any) => ({ gameId: r.gameId, regularWeeks: r.regularWeeks ?? 12, teams: r.teams, size: r.teams ? r.characterIds.length / r.teams : 0, characterIds: r.characterIds as string[] });
   return {
-    limits: { teams: TEAMS_IN_SEASON, size: TEAM_SIZES, fighters: FEWEST_FIGHTERS },
-    games: Object.fromEntries(games.map(g => [g.id, { characters: g.characters, stages: g.stages, items: g.items - ((gameConfig(g.id) as any).alwaysItems?.length ?? 0) }])),
+    limits: { teams: entryLimits(2), singles: entryLimits(1), size: [2, TEAM_SIZES[1]], fighters: FEWEST_FIGHTERS },
+    games: Object.fromEntries(games.map(g => [g.id, { characters: g.characters, singles: SINGLES_GAMES.has(g.id), stages: g.stages, items: g.items - ((gameConfig(g.id) as any).alwaysItems?.length ?? 0) }])),
     sources: Object.fromEntries([...seasons.map(r => [`season:${r.id}`, shape(r)]), ...saved.map(r => [`preset:${r.id}`, shape(r)]),
       ...games.map(g => [`none:${g.id}`, shape({ gameId: g.id, teams: Math.floor(g.characters.length / usualSize(g.id)), characterIds: g.characters.map((c: any) => c.id) })])]),
   };
@@ -655,9 +659,10 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   const pool = all.filter(c => (input.characterIds ? input.characterIds.includes(c.id) : !had || shaped || had.has(c.slug)));
   const size: number = input.teamSize ?? source?.teams[0]?.fighters.length ?? usualSize(gameId);
   if (!whole(size, TEAM_SIZES)) throw new HttpError(400, 'bad_team_size');
+  if (size === 1 && !SINGLES_GAMES.has(gameId)) throw new HttpError(409, 'singles_not_ready');
   const teams: number = input.teams ?? (input.teamSize || input.characterIds ? Math.floor(pool.length / size) : source?.teams.length ?? Math.floor(pool.length / size));
   if (shaped) {
-    if (!whole(teams, TEAMS_IN_SEASON)) throw new HttpError(400, 'bad_team_count');
+    if (!whole(teams, entryLimits(size))) throw new HttpError(400, size === 1 ? 'bad_fighter_count' : 'bad_team_count');
     if (teams * size > pool.length) throw new HttpError(400, 'too_few_characters', `${teams * size} needed, ${pool.length} chosen`);
     if (teams * size < FEWEST_FIGHTERS) throw new HttpError(400, 'season_too_small');
     if (size > edit.fightersInMatch(config)) throw new HttpError(409, 'match_too_short', `${size} fighters`);
@@ -666,7 +671,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   const mix = rng(randomInt(2 ** 31)), fighters = pool.map(c => ({ id: c.id as string, slug: c.slug as string, at: mix() })).sort((a, b) => a.at - b.at).slice(0, teams * size);
   // A copy keeps its teams only if they are the same size and their fighters are all in.
   const same = !!source && source.teams.length === teams && size === source.teams[0]!.fighters.length && fighters.every(f => had!.has(f.slug));
-  const layout: Place[] = source?.teams.length === teams ? source.teams : layoutFor(teams), plan = shaped ? fitTimes(teams, calendar) : calendar, settings = shaped ? fitSettings(config as SeasonConfig, layout, teams * size) : config;
+  const layout: Place[] = source?.teams.length === teams ? source.teams : layoutFor(teams), plan = shaped ? fitTimes(teams, calendar) : calendar, settings: any = shaped ? fitSettings(config as SeasonConfig, layout, teams * size) : { ...config };
+  if (size === 1) settings.singles = true; else delete settings.singles;
   // Divisions are keyed by a letter for the conference and a number for the division, as in the schedule files.
   const conferenceNames: Record<string, string> = {}, divisionNames: Record<string, string> = {}, divisions: Record<string, number[]> = {};
   for (const [i, c] of [...new Set(layout.map(t => t.conference))].entries()) {
@@ -683,7 +689,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   await edit.fitPlayoffs(db, season.id);
   if (same && input.keepTeams !== false) {
     await applyTeams(db, by, season.id, source!.teams);
-  } else await themeTeams(db, by, season.id);
+  } else if (size === 1) await nameEntries(db, season.id, true);
+  else await themeTeams(db, by, season.id);
   await db.query('delete from audit_log where season_id = $1', [season.id]); // setting it up isn't a change anyone made
   if (test) await db.query('update seasons set test_now = $2 where id = $1', [season.id, by.now]);
   else await db.query(`update seasons set phase = 'setup' where id = $1`, [season.id]);
@@ -753,7 +760,8 @@ export async function toolsView(db: Db, seasonId: string, now: Date) {
   }
   const values = allSettings(season.config);
   return {
-    settings: Object.entries(SETTINGS).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
+    // Settings about teammates mean nothing when every fighter is alone.
+    settings: Object.entries(SETTINGS).filter(([key]) => !isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key)).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
     calendar: calendarOf(season), openWeek: await openWeek(db, season, now), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners, summons: await summonsView(db, season),
     scoring: { weights: { ...V1_WEIGHTS, ...rs.weights }, setWinBonus: rs.set_win_bonus ?? V1_SET_WIN_BONUS }, presets: await presets(db, season.game_id),
   };

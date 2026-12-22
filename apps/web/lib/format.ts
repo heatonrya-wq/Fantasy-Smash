@@ -1,4 +1,4 @@
-import type { ScheduledSet, SetStatus } from './types';
+import type { Billing, ScheduledSet, SetStatus } from './types';
 
 const TZ = 'America/New_York';
 const day = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
@@ -14,6 +14,12 @@ export const clock = (frames: number) => `${Math.floor(frames / 3600)}:${String(
 export const roundLabel = (round: number, rounds: number) => (round === rounds ? 'Final' : round === rounds - 1 ? 'Semifinal' : round === 1 ? 'First round' : 'Quarterfinal');
 export const setLabel = (s: Pick<ScheduledSet, 'kind' | 'playoff_round' | 'playoff_rounds' | 'week'>) =>
   s.kind === 'playoff' ? roundLabel(s.playoff_round ?? 0, s.playoff_rounds) : s.kind === 'exhibition' ? 'Practice match' : `Week ${s.week}`;
+
+export const billingLabel = (b: Billing) => b.primetime ? (b.holiday ? 'Primetime holiday special' : 'Primetime') : b.holiday ? 'Holiday special' : 'Headliner';
+/** What a special match is called. Null for an ordinary match, a plain weekly headliner included. */
+export const specialName = (b?: Billing | null) => b && (b.title || b.holiday || b.primetime) ? b.title || billingLabel(b) : null;
+/** The week after this one, when it has a special to announce early. */
+export const comingSpecial = (sets: ScheduledSet[], week: number) => sets.some(s => s.week === week + 1 && s.headliner && !s.headliner.automatic && specialName(s.headliner)) ? week + 1 : null;
 
 const STATUS: Record<SetStatus, string> = {
   scheduled: 'Upcoming', voting: 'Voting open', locked: 'Starting', live: 'Live', complete: 'Final', postponed: 'Postponed', void: 'Void',

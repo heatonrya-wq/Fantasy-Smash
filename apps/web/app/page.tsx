@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { LiveBanner } from '../components/live-banner';
 import { Dot, teamMap } from '../components/ui';
 import { currentSeason, getOnNow, getSchedule, getStandings } from '../lib/api';
-import { etDay, etTime, played } from '../lib/format';
+import { comingSpecial, etDay, etTime, played } from '../lib/format';
 import type { ScheduledSet } from '../lib/types';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ team?: string }> }) {
@@ -29,6 +29,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     <section className="season-board">
       <h1>Season overview</h1>
       <Headliner sets={all} week={season.currentWeek} />
+      <Headliner sets={all} week={comingSpecial(all, season.currentWeek)} />
       <div className="fixtures">
         <h2><Link href={next[0]?.week ? `/schedule?week=${next[0].week}` : '/schedule'}>Up next <span>Schedule →</span></Link></h2>
         {next.length ? next.map(fixture) : <p>No upcoming matches.</p>}
@@ -36,11 +37,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         {results.length ? results.map(fixture) : <p>No matches played yet.</p>}
       </div>
       <div className="leaders">
-        <h2><Link href="/standings">Top teams <span>Standings →</span></Link></h2>
+        <h2><Link href="/standings">{season.config.singles ? 'Top fighters' : 'Top teams'} <span>Standings →</span></Link></h2>
         {rows.slice(0, 5).map((t, i) => <Link key={t.id} className="fixture" href={`/teams/${t.id}`}>
           <span>{i + 1}</span><Dot color={t.colors.primary} />{t.name}<strong>{t.wins}–{t.losses}</strong>
         </Link>)}
-        {!rows.length && <p>No teams yet.</p>}
+        {!rows.length && <p>{season.config.singles ? 'No fighters yet.' : 'No teams yet.'}</p>}
       </div>
     </section>
   </>);

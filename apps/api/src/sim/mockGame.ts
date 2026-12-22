@@ -62,7 +62,7 @@ export function mockGame(home: MockFighter[], away: MockFighter[], rand: () => n
     const l = L.get(f.id)!;
     l.stocks_remaining = stocks.get(f.id)!;
     l.game_win = side.get(f.id) === winner;
-    l.last_standing = survivors.length === 1 && survivors[0].id === f.id;
+    l.last_standing = all.length > 2 && survivors.length === 1 && survivors[0].id === f.id;
     l.shutout = l.game_win && winnerLost === 0;
     l.comeback = l.game_win && brink[winner];
     l.damage_dealt = Math.round(l.damage_dealt * 10) / 10;

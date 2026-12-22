@@ -4,6 +4,14 @@ import type { SeasonShapes } from './types';
 export function shapeNotes(shapes: SeasonShapes, gameId: string, teams: number, size: number, chosen: number) {
   const { stages, items } = shapes.games[gameId]!, need = teams * size, { limits } = shapes, stops: string[] = [], notes: string[] = [];
   const inside = (n: number, [lo, hi]: [number, number]) => Number.isInteger(n) && n >= lo && n <= hi;
+  if (size === 1) {
+    const [least, most] = limits.singles ?? [limits.fighters, 96];
+    if (!inside(chosen, [least, most])) stops.push(`A season without teams has ${least} to ${most} fighters. You have ${chosen}.`);
+    if (stages < chosen) notes.push(`There are ${stages} stages for ${chosen} fighters, so some share a home stage.`);
+    notes.push(items < chosen ? `There are ${items} items for ${chosen} fighters, so nobody starts with one. They wait on waivers.` : `Each fighter gets ${items < 2 * chosen ? 'one item' : 'two items'}.`);
+    notes.push('Every game is one against one. There is no chemistry, and there are no trades or swaps between teams.', 'If a week has more matches than times, the site adds later times.');
+    return { stops, notes };
+  }
   if (!inside(teams, limits.teams)) stops.push(`A season has ${limits.teams[0]} to ${limits.teams[1]} teams.`);
   if (!inside(size, limits.size)) stops.push(`Teams have ${limits.size[0]} to ${limits.size[1]} fighters.`);
   if (stops.length) return { stops, notes };
