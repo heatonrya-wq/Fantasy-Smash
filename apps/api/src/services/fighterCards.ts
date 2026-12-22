@@ -1,5 +1,6 @@
 // What a fighter's hover card and the draft room show about each fighter: their team, partners, home stages, the team's
-// items, Pokémon and Assist Trophies, and season totals. One query for a whole season, or for chosen fighters.
+// items, Pokémon and Assist Trophies, and season totals. home_stages are the whole team's, since home games draw from all of
+// them; fighter_id says which teammate brought each one (null: the team's own). One query for a whole season, or for chosen fighters.
 // This is the shared shape (FighterCard in apps/web/lib/types.ts); add fields, never rename them.
 import { many, type Db } from '../db.js';
 import { SCORED_GAMES, STAT_SUMS } from './queries.js';
@@ -16,8 +17,8 @@ export async function fighterCards(db: Db, seasonId: string, week: number, ids: 
       coalesce((select json_agg(json_build_object('id', p.id, 'name', coalesce(p.nickname, pc.name), 'slug', pc.slug, 'game', pc.game_id, 'level', p.level) order by coalesce(p.nickname, pc.name))
         from cpu_team_memberships pm join fighters p on p.id = pm.fighter_id join characters pc on pc.id = p.character_id
         where pm.cpu_team_id = fs.team_id and pm.fighter_id <> fs.id and pm.from_week <= $2 and (pm.to_week is null or pm.to_week >= $2)), '[]') partners,
-      coalesce((select json_agg(json_build_object('id', s.id, 'name', s.name) order by s.name) from home_stage_pool_entries h join stages s on s.id = h.stage_id
-        where h.cpu_team_id = fs.team_id and (h.source_fighter_id is null or h.source_fighter_id = fs.id) and h.from_week <= $2 and (h.to_week is null or h.to_week >= $2)), '[]') home_stages,
+      coalesce((select json_agg(json_build_object('id', s.id, 'name', s.name, 'fighter_id', h.source_fighter_id) order by s.name) from home_stage_pool_entries h join stages s on s.id = h.stage_id
+        where h.cpu_team_id = fs.team_id and h.from_week <= $2 and (h.to_week is null or h.to_week >= $2)), '[]') home_stages,
       coalesce((select json_agg(json_build_object('id', i.id, 'name', i.name, 'kind', i.kind) order by i.kind, i.name) from item_ownerships o join items i on i.id = o.item_id
         where o.cpu_team_id = fs.team_id and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)), '[]') held,
       coalesce(pt.points, 0)::float season_points, st.*
