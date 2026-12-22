@@ -35,8 +35,8 @@ export function Scoreboard({ first, tv = false, rehearsal = false }: { first: Li
   const whole = live.show && (live.show.screen === 'opening' || live.show.screen === 'wrapup'), screen = !id && live.show && live.show.screen !== 'game';
   return (
     <div className="live" data-state={live.state} data-video={id ? '' : undefined} data-wide={!id && !screen && WIDE.has(set.gameId) ? '' : undefined}>
-      <div className="live-game">{id ? <Player id={id} /> : screen ? <ShowScreen live={live} now={clock} label={label} /> : <>
-        {live.state === 'next' && <><p className="live-small">Up next</p><p className="live-big">{away.name}<br /><i>at</i> {home.name}</p><p className="live-small">{clock && startsIn(set.scheduledAt, clock)}</p></>}
+      <div className="live-game">{id ? <Player id={id} /> : screen ? <ShowScreen live={live} now={clock} label={set.special ? `${set.special} · ${label}` : label} /> : <>
+        {live.state === 'next' && <><p className="live-small">{set.special ?? 'Up next'}</p><p className="live-big">{away.name}<br /><i>at</i> {home.name}</p><p className="live-small">{clock && startsIn(set.scheduledAt, clock)}</p></>}
         {live.state === 'between' && <><p className="live-small">Coming up</p><p className="live-big">Game {game.number}</p></>}
         {live.state === 'playing' && <><p className="live-small">Game {game.number}</p><p className="live-big">{game.stage}</p></>}
         {live.state === 'final' && winner && <><p className="live-small">Final</p><p className="live-big">{winner.name} win {Math.max(home.games, away.games)}–{Math.min(home.games, away.games)}</p></>}
@@ -44,6 +44,7 @@ export function Scoreboard({ first, tv = false, rehearsal = false }: { first: Li
       <div className="live-side">
         <Brand />
         {whole ? <ShowSide show={live.show!} /> : <>
+        {set.special && <p className="live-special">{set.special}</p>}
         <p className="live-label"><Link href={`/sets/${set.id}`}>{label}</Link><span>{set.playsAll ? `${set.bestOf} games` : `Best of ${set.bestOf}`}</span></p>
         <Side team={home} side="red" need={need} where="Home" costumes={hasFeature(set.gameId, 'costumes')} won={live.winner === 'home'} stats={current} gains={gains} />
         <Side team={away} side="blue" need={need} where="Away" costumes={hasFeature(set.gameId, 'costumes')} won={live.winner === 'away'} stats={current} gains={gains} />

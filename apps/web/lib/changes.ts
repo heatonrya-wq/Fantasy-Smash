@@ -22,7 +22,7 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
   switch (c.action) {
     case 'week.headliner': {
       const pick = schedule.find(m => m.id === c.after.setId);
-      return [`Week ${c.after.week} headliner`, pick ? `${pick.away_name} at ${pick.home_name}` : 'Automatic', c.after.title, c.after.holiday && 'Holiday special'].filter(Boolean).join(' · ');
+      return [`Week ${c.after.week} headliner`, pick ? `${pick.away_name} at ${pick.home_name}` : 'Automatic', c.after.title, c.after.holiday && 'Holiday special', c.after.primetimeAt && `Primetime ${etDay(c.after.primetimeAt)}, ${etTime(c.after.primetimeAt)}`].filter(Boolean).join(' · ');
     }
     case 'fighter.level': return `${name(c.entityId)}: level from ${c.before.level} to ${c.after.level}`;
     case 'fighter.character': return `${name(c.before.characterId)} and ${name(c.after.characterId)} swapped characters`;

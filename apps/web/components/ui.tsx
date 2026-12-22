@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { facePath } from '../lib/faces';
-import { etDay, etTime, played, setLabel, statusLabel } from '../lib/format';
+import { etDay, etTime, played, setLabel, statusLabel, specialName } from '../lib/format';
 import type { ScheduledSet, Standing } from '../lib/types';
 import { LinkTip } from './tip';
 
@@ -44,7 +44,8 @@ export function SetCard({ s, teams, showDay = false }: { s: ScheduledSet; teams:
     </span>
   );
   return (
-    <Link className="card setcard" href={`/sets/${s.id}`}>
+    <Link className={`card setcard${specialName(s.headliner) ? ' special' : ''}`} href={`/sets/${s.id}`}>
+      {specialName(s.headliner) && <b className="special-name">{specialName(s.headliner)}</b>}
       <span className="top small muted">
         <span>{showDay ? `${setLabel(s)} · ${etDay(s.scheduled_at)}` : etTime(s.scheduled_at)}</span>
         <span className={`pill ${s.status === 'live' ? 'red' : ''}`}>{statusLabel(s.status)}</span>

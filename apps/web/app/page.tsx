@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { LiveBanner } from '../components/live-banner';
 import { Dot, teamMap } from '../components/ui';
 import { currentSeason, getOnNow, getSchedule, getStandings } from '../lib/api';
-import { etDay, etTime, played } from '../lib/format';
+import { comingSpecial, etDay, etTime, played } from '../lib/format';
 import type { ScheduledSet } from '../lib/types';
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ team?: string }> }) {
@@ -29,6 +29,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
     <section className="season-board">
       <h1>Season overview</h1>
       <Headliner sets={all} week={season.currentWeek} />
+      <Headliner sets={all} week={comingSpecial(all, season.currentWeek)} />
       <div className="fixtures">
         <h2><Link href={next[0]?.week ? `/schedule?week=${next[0].week}` : '/schedule'}>Up next <span>Schedule →</span></Link></h2>
         {next.length ? next.map(fixture) : <p>No upcoming matches.</p>}
