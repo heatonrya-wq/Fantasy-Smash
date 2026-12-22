@@ -4,7 +4,7 @@ import { byKind } from './summons';
 import { perGame, show, type StatKey } from './stats';
 import type { FighterCard, TeamSheet } from './types';
 
-export interface TeamFacts { conference: string; division: string; stages: string[]; items: string[]; summons: Array<{ label: string; names: string[] }>; sheet: Omit<TeamSheet, 'id' | 'fighters'> | null }
+export interface TeamFacts { conference: string | null; division: string | null; stages: string[]; items: string[]; summons: Array<{ label: string; names: string[] }>; sheet: Omit<TeamSheet, 'id' | 'fighters'> | null }
 export interface FighterFacts { games: number; stats: Array<[string, string]>; playsAt: number | null; plays: 'all' | 'turns' | 'out' | null; last: { season: string; games: number; points: number } | null }
 export interface DraftFacts { teams: Record<string, TeamFacts>; fighters: Record<string, FighterFacts> }
 

@@ -97,3 +97,19 @@ test('admin settings open the right rule word, and settings without one stay pla
   for (const [key, word] of Object.entries(want)) assert.equal(term(settingTerm(key)!).word, word, key);
   assert.equal(settingTerm('show.opening'), null);
 });
+
+test('a fighter’s card shows the team, partners with level, home stages, items, Pokémon and Assist Trophies', async () => {
+  const { fighterCardTip } = await import('../lib/tips');
+  const card = {
+    id: 'f1', name: 'Roy', character: 'Roy', slug: 'roy', game: 'ultimate', level: 7, picture_url: null, season_points: 55.4, games: 4, games_won: 3,
+    team: { id: 't1', name: 'Rocket Boys', short_name: 'RKT', color: '#c00', conference: 'Conference A', division: 'Division A2' },
+    partners: [{ id: 'f2', name: 'Marth', slug: 'marth', game: 'ultimate', level: 9 }, { id: 'f3', name: 'Ike', slug: 'ike', game: 'ultimate', level: 6 }],
+    home_stages: [{ id: 's1', name: 'Battlefield' }], items: [{ id: 'i1', name: 'Home-Run Bat' }],
+    summons: [{ id: 'p1', name: 'Pikachu', kind: 'pokemon' as const }, { id: 'a1', name: 'Knuckle Joe', kind: 'assist' as const }],
+  };
+  const html = renderToStaticMarkup(<FighterCard d={fighterCardTip(card)} />);
+  for (const want of ['Rocket Boys', 'Conference A · Division A2', 'Partners', 'Marth', 'L9', 'Ike', 'Battlefield', 'Home-Run Bat', 'Pokémon', 'Pikachu', 'Assist Trophies', 'Knuckle Joe', '13.9 pts', '3 of 4 games'])
+    assert.ok(html.includes(want), want);
+  const alone = renderToStaticMarkup(<FighterCard d={fighterCardTip({ ...card, partners: [], items: [], summons: [] })} />);
+  assert.ok(!alone.includes('Partner') && !alone.includes('Team items') && !alone.includes('Pokémon'), 'a team of one leaves out what it lacks');
+});

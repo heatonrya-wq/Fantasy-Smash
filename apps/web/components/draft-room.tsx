@@ -138,7 +138,7 @@ function Details({ f, facts, team, mates, taken, mine, view }: { f: DraftFighter
     <dl>
       <dt><Word k="level" /></dt><dd><b>{f.level}</b>{own?.playsAt != null && own.playsAt !== f.level && ` · plays at ${own.playsAt}`}</dd>
       {team && <><dt>CPU team</dt><dd><b>{team}</b></dd></>}
-      {t && <><dt>Division</dt><dd>{t.conference} · {t.division}</dd></>}
+      {t && (t.conference || t.division) && <><dt>Division</dt><dd>{[t.conference, t.division].filter(Boolean).join(' · ')}</dd></>}
       {mates.length > 0 && <><dt>{mates.length === 1 ? 'Partner' : 'Partners'}</dt><dd>{mates.map(m => <div key={m.id} className="draft-mate"><button type="button" className="draft-name" onClick={() => view(m.id)}><Mark slug={m.slug} game={m.game} /><b>{m.name}</b><Level n={m.level} /></button>
         {taken[m.id] ? taken[m.id]!.id === mine ? <span className="pill yours">Yours</span> : <small className="muted">{taken[m.id]!.name}</small> : <small className="muted">Available</small>}</div>)}</dd></>}
       {s?.chemistry && (s.chemistry.setsTogether > 0 || s.chemistry.state === 'penalty') && <><dt><Word k="chemistry" /></dt><dd>{CHEMISTRY[s.chemistry.state]}</dd></>}

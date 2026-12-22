@@ -65,6 +65,8 @@ export const getFighterCards = async (season: string) => (await get(`/v1/seasons
 export const getTeamSheets = async (season: string) => (await get(`/v1/seasons/${id(season)}/team-sheets`)) as TeamSheet[] | null;
 export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`);
 export const getFighter = (fighter: string) => need<Fighter>(`/v1/fighters/${id(fighter)}`);
+/** A fighter's hover card in one query. Null from an older API without it. */
+export const getFighterCard = async (fighter: string): Promise<FighterCard | null> => { const r = await call(`/v1/fighters/${id(fighter)}/card`); return r.ok ? r.json() : null; };
 export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
 export const getLive = async () => {
   // An admin looking at a test season sees its stream, which they can step through.

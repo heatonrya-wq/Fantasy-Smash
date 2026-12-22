@@ -41,13 +41,6 @@ export interface StatTotals {
 }
 export interface FighterRow extends StatTotals { id: string; level: number; name: string; slug: string; game?: string; picture_url: string | null; cpu_team_id: string | null; season_points: number; projection?: number | null; conference?: string | null; division?: string | null; sets_won?: number | null }
 
-/** The shared shape for one fighter: hover card and draft room (apps/api/src/services/fighterCards.ts). */
-export interface FighterCard extends StatTotals {
-  id: string; name: string; character: string; slug: string; game: string; level: number; picture_url: string | null;
-  team: { id: string; name: string; short_name: string; color: string | null; conference: string; division: string } | null;
-  partners: Array<{ id: string; name: string; slug: string; game: string; level: number }>;
-  home_stages: Array<{ id: string; name: string }>; items: Array<{ id: string; name: string }>; summons: Array<{ id: string; name: string; kind: SummonKind }>; season_points: number;
-}
 /** What the draft room adds per CPU team (apps/api/src/services/teamSheets.ts). */
 export interface TeamSheet {
   id: string; chemistry: { state: Chemistry['state']; setsTogether: number } | null; sets: number; homeSets: number;
@@ -74,6 +67,13 @@ export interface LogGame {
 export interface LogEntry {
   set_id: string; week: number; points: number; avg_game_points: number; set_win_bonus: number;
   games: LogGame[] | null;
+}
+/** What hover cards and the draft room know about a fighter (GET /v1/seasons/:id/fighter-cards, /v1/fighters/:id/card). Shared: add fields, never rename. */
+export interface FighterCard extends StatTotals {
+  id: string; name: string; character: string; slug: string; game?: string; level: number; picture_url: string | null; season_points: number;
+  team: { id: string; name: string; short_name: string; color: string | null; conference: string | null; division: string | null } | null;
+  partners: Array<{ id: string; name: string; slug: string; game?: string; level: number }>;
+  home_stages: Array<{ id: string; name: string }>; items: Array<{ id: string; name: string }>; summons: Array<{ id: string; name: string; kind: SummonKind }>;
 }
 export interface Foe { id: string; name: string; times: number }
 export interface Fighter {

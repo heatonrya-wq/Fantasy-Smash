@@ -37,5 +37,21 @@ test('fighters carry game totals, conference and division; a fighter shows each 
     const sum = one.log.reduce((a: number, e: any) => a + e.games.reduce((b: number, g: any) => b + g.points, 0) / e.games.length, 0);
     assert.ok(Math.abs(sum - one.log.reduce((a: number, e: any) => a + e.avg_game_points, 0)) < 0.05, 'game points average to the match average');
     if (one.totals.kos > 0) assert.ok(one.koMost?.times > 0);
+
+    // The shared fighter card: one query for the season, and the same for one fighter.
+    const cards = await L.ok('GET', `/v1/seasons/${L.season.id}/fighter-cards`, null);
+    assert.equal(cards.length, list.length);
+    const teamOf = await many(L.db.pool, 'select fighter_id, cpu_team_id from cpu_team_memberships where to_week is null', []);
+    for (const c of cards) {
+      const mates = teamOf.filter(m => m.cpu_team_id === c.team.id && m.fighter_id !== c.id).map(m => m.fighter_id).sort();
+      assert.deepEqual(c.partners.map((p: any) => p.id).sort(), mates, `${c.name}'s partners`);
+      assert.ok(c.team.conference && c.team.division && c.home_stages.length > 0, `${c.name} has a place and home stages`);
+      for (const p of c.partners) assert.ok(p.slug && p.level >= 1);
+      assert.ok(Array.isArray(c.items) && Array.isArray(c.summons));
+      assert.ok(c.items.every((i: any) => !('kind' in i)) && c.summons.every((x: any) => x.kind !== 'item'));
+    }
+    const card = await L.ok('GET', `/v1/fighters/${top.id}/card`, null);
+    assert.deepEqual(card, cards.find((c: any) => c.id === top.id));
+    assert.equal(card.games, top.games);
   } finally { await L.close(); }
 });
