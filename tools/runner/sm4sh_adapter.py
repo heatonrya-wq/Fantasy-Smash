@@ -58,7 +58,8 @@ OBJECTS, ITEM_POOL, ITEM_SIZE, ITEMS_IN_PLAY = 0x102C06B0, 0x88, 0x3B68, 64
 OBJECT_KIND_ITEM = 4  # the top four bits of an object ID
 STAGES, KNOCKOUT_ZONE = 0x102C0AA0, 0xE8  # the stage manager; in its stage (+4): the knockout lines left, right, top, bottom
 DOWN_ANGLES = range(200, 341)
-GONE_FRAMES = 12  # an item used on touch is gone this soon after the touch, with the time between two looks
+GONE_FRAMES = 12  # an item used on touch is gone this soon after the touch
+SAME_FRAMES = 90  # a touched item that is then worn is one pickup
 PATH_SAMPLES = 15  # half a second of where a fighter was, to tell how they went out
 
 
@@ -194,6 +195,7 @@ class Sm4shAdapter(GameAdapter):
                 print(f'Starting Smash 4 again: {error}', flush=True)
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'spike', 'zone'))
         self.lines, self.things, self.in_play, self.had = self.bounds(), {}, {}, set()
+        self.last_taken, self.looked = {}, 0
         if not self.speed:
             self.memory.write_program(VSYNC, struct.pack('<i', FAST_HZ))
         self.thread = threading.Thread(target=self._follow, daemon=True)
@@ -312,20 +314,24 @@ class Sm4shAdapter(GameAdapter):
         return found
 
     def pickups(self, frame):
-        """(fighter, item ID) of the items taken since the last call: those noted by the game's own "have this item", and
-        those that work on touch, which are gone the moment a fighter's body is on them."""
+        """(fighter, item ID) of the items taken since the last call: those noted by the game's own "have this item" and
+        "attach this item", and those that work on touch, which are gone the moment a fighter's body is on them."""
         found = []
         for slot, kind, thing in self.codes.taken():
+            found.append((slot, kind + 1))
             self.had.add(thing)
-            if kind + 1 in catalog.ITEMS:
-                found.append((slot, kind + 1))
         now = self.remember_things()
         for thing in set(self.in_play) - set(now) - self.had:
             kind, touch = self.in_play[thing], self.codes.touched(thing)
-            if kind in sm4sh_codes.USED_ON_TOUCH and kind + 1 in catalog.ITEMS and touch and frame - touch[1] <= GONE_FRAMES:
+            if kind in sm4sh_codes.USED_ON_TOUCH and kind != sm4sh_codes.SMASH_BALL and touch and touch[1] >= self.looked - GONE_FRAMES:
                 found.append((touch[0], kind + 1))
-        self.in_play = now
-        return found
+        self.in_play, self.looked, new = now, frame, []
+        for taken in found:
+            if taken[1] in catalog.ITEMS and not (taken[1] - 1 in sm4sh_codes.USED_ON_TOUCH
+                                                  and frame - self.last_taken.get(taken, -SAME_FRAMES) < SAME_FRAMES):
+                self.last_taken[taken] = frame
+                new.append(taken)
+        return new
 
     def remember_things(self):
         """Every item in play, as {object ID: in-battle kind}. All are remembered: a bomb is gone from the game's list by the
