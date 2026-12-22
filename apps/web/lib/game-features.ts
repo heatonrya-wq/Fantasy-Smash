@@ -2,7 +2,7 @@
 // do. Add a game here once the feature has been seen working in it. When every game has every feature, delete this file.
 const FEATURES: Record<string, { what: string; games: string[] }> = {
   teamItems: { what: 'Only the team that owns an item can pick it up', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate', 'smash4', 'smash4-3ds'] },
-  boosts: { what: 'The home boost, and the small and full chemistry boosts', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate', 'smash4-3ds'] },
+  boosts: { what: 'The home boost, and the small and full chemistry boosts', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate', 'smash4', 'smash4-3ds'] },
   timer: { what: 'The time limit on each game', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate', 'smash4', 'smash4-3ds'] },
   spikes: { what: 'Points for spike and meteor knockouts', games: ['melee', 'ssb64', 'smash-remix', 'ultimate', 'smash4', 'smash4-3ds'] },
   itemKos: { what: 'Points for item knockouts', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate', 'smash4', 'smash4-3ds'] },
