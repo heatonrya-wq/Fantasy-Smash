@@ -239,12 +239,33 @@ class Verify(unittest.TestCase):
         self.assertEqual(self.check(), [])
         self.assertEqual(self.check({'item_owners': {'33': 0, '71': 1}}, {'item_owners': 2}, {'pickups': [[5, 0, 33], [6, 2, 71]]}), [])
 
+    def test_a_cursor_that_ignores_light_pushes_still_arrives(self):
+        for lightest, shortest in ((0.5, 1), (0.3, 3)):  # the stick strength and the frames it takes to move it
+            place, stick = [45.0, 183.0], [None]
+
+            class Rpc:
+                read = staticmethod(lambda at, size: struct.pack('<2f', *place))
+                hold = staticmethod(lambda stick_=None, **more: stick.__setitem__(0, more.get('stick', stick_)))
+                release = staticmethod(lambda: stick.__setitem__(0, None))
+
+            def pause(seconds):
+                frames = round(seconds * 60)
+                if stick[0] and frames >= shortest:
+                    for axis, way in ((0, 1), (1, -1)):
+                        if abs(stick[0][axis]) >= lightest:
+                            place[axis] += way * stick[0][axis] * 4 * frames
+            menus = setup.Setup.__new__(setup.Setup)
+            menus.r, menus.cursor, menus.check, menus.pause = Rpc, 0, lambda: None, pause
+            menus.goto(36, 200, seconds=2)
+            self.assertLess(abs(place[1] - 200), 16)
+
     def test_every_setting_is_checked(self):
         self.assertIn('team_attack', self.check(read={'team_attack': True})[0])
         self.assertIn('minutes', self.check(read={'minutes': 3})[0])
         self.assertIn('item frequency', self.check(read={'items_on': 2})[0])
         self.assertIn('items in the battle', self.check(read={'items': [33]})[0])
         self.assertIn('knockback', self.check(end={'knockbackTaken': [1, 1, 1.2, 1]})[0])
+        self.assertEqual(self.check(end={'knockbackTaken': [1, 1, None, None]}), [])  # those two are out
         uneven = [{**f, 'handicap': 9 if f['team'] == 0 else 1} for f in SETTINGS['fighters']]
         self.assertEqual(len(self.check({'fighters': uneven})), 4)
         self.assertIn("other team's item 71", self.check({'item_owners': {'33': 0, '71': 1}}, {'item_owners': 2}, {'pickups': [[6, 0, 71]]})[0])

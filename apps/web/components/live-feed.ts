@@ -7,6 +7,16 @@ const POLL_MS = 3000, RETRY_MS = 5000;
 /** Games with a 16:9 picture. The game takes the top of the space and the two teams go under it (tools/runner/games.py, wide). */
 export const WIDE = new Set(['project-m', 'smash4', 'smash4-3ds', 'ultimate']);
 
+/**
+ * The show's read ticket from the address. Kept for this tab too: when the site is updated the page reloads itself without
+ * the part after the #, which blanked the scoreboard of a whole match on December 22, 2026.
+ */
+export function showTicket(hash: string, kept: Pick<Storage, 'getItem' | 'setItem'>) {
+  const given = new URLSearchParams(hash.slice(1)).get('show');
+  if (given) kept.setItem('show', given);
+  return given ?? kept.getItem('show') ?? '';
+}
+
 /** Runs things later, in order, or at once for a delay of 0. `stop` forgets what is still waiting. */
 export function waiting() {
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -91,7 +101,7 @@ export function useLive(first: Live, follow = false) {
     let stopped = false, timer: ReturnType<typeof setTimeout>;
     // OBS gets a short-lived read ticket in the URL fragment, never the PC token.
     const privateView = new URLSearchParams(location.search).has('rehearsal');
-    const ticket = new URLSearchParams(location.hash.slice(1)).get('show') ?? '';
+    const ticket = showTicket(location.hash, sessionStorage);
     const load = async () => {
       try {
         const r = await fetch('/live/data', { cache: 'no-store', headers: privateView ? { 'x-show-ticket': ticket } : {} });
