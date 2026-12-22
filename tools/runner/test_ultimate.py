@@ -312,12 +312,20 @@ class Songs(unittest.TestCase):
             stage_songs.pick(songs, {'stage': 98, 'song': str(ultimate_songs.SONGS[0][0][0])})  # Battlefield's
         self.assertTrue(all(stage_songs.pick(songs, {'stage': 98}) in {s[0] for s in songs} for _ in range(50)))
 
-    def test_the_link_keeps_the_song_the_game_played(self):
+    def test_the_song_played_is_the_one_whose_file_was_opened(self):
+        song, other = ultimate_songs.SONGS[98][3][0], ultimate_songs.SONGS[98][0][0]
+        opened = [ultimate_songs.file_hash(ultimate_songs.FILES[s][0]) for s in (other, song)]
+        self.assertEqual(ultimate_songs.file_hash('crs2_01_menu') >> 32, len('stream:/sound/bgm/bgm_crs2_01_menu.nus3audio'))
         with tempfile.TemporaryDirectory() as folder:
             link = Link(folder)
-            link.out.write_text('{"t":"song","at":"load","had":5,"set":7}\n{"t":"song","at":"play","had":5,"set":7}\n')
+            link.out.write_text(f'{{"t":"stream","hash":{opened[0]}}}\n{{"t":"song","had":5,"set":{song}}}\n{{"t":"stream","hash":1}}\n')
             link.poll()
-            self.assertEqual(link.song, 7)
+            self.assertIsNone(ultimate_songs.playing(98, link.song, link.streams))  # only opened before the battle: not this battle's
+            with link.out.open('a') as out:
+                out.write(f'{{"t":"stream","hash":{opened[1]}}}\n')
+            link.poll()
+            self.assertEqual(ultimate_songs.playing(98, link.song, link.streams), song)
+            self.assertEqual(ultimate_songs.playing(98, song, {opened[0]}), other)  # the game played something else
 
     def test_the_match_reports_the_song_only_when_one_was_asked_for(self):
         with tempfile.TemporaryDirectory() as folder:

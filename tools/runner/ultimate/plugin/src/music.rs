@@ -1,24 +1,25 @@
 //! Which song a battle plays. The menus draw a song for the stage they picked at random, before the runner swaps the
 //! stage, so left alone a battle plays another stage's music. The runner's `song <ui_bgm_id hex>` command puts the wanted
-//! one in the battle's stage info, and on the calls that load and play that battle's song in case they come first.
-//! Reports: `{"t":"song","at":"info","had":id,"set":id}`, and `"at":"load"` or `"play"` for every song the game loads or plays.
+//! one in the battle's stage info.
+//! Reports: `{"t":"song","had":id,"set":id}` when it does, and `{"t":"stream","hash":h}` for every sound or video file the game
+//! looks up to stream, by the hash of its path. That is how the runner knows which song the battle really played.
 
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 
-use crate::emit;
+use crate::{emit, log};
+use skyline::hooks::{getRegionAddress, InlineCtx, Region};
 
-const PLAY: usize = 0x3313500; // (player, ui_bgm_id, ..): found from its caller in the battle scene
-const LOAD: usize = 0x33145d0; // (player, ui_bgm_id, ..): called before a scene plays its song
 const INFO_SONG: usize = 0x28; // in the battle's stage info: ui_bgm_id in the low 40 bits
 const ID: u64 = 0xFF_FFFF_FFFF;
+/// The start of the game's stream file lookup (out path, archive, out size, out offset, path hash), from ARCropolis's offsets.rs.
+const LOOKUP_CODE: [u32; 6] = [0xF9405829, 0xF9406028, 0xB940052A, 0x8B0A0D09, 0x340001AA, 0xF100015F];
 
-/// The song this battle should play, and the one the menus drew. 0 for none.
+/// The song this battle should play. 0 for the menus' own.
 static SONG: AtomicU64 = AtomicU64::new(0);
-static DRAWN: AtomicU64 = AtomicU64::new(0);
+static LOOKUP: AtomicUsize = AtomicUsize::new(0);
 
 pub fn set(song: u64) {
     SONG.store(song & ID, Relaxed);
-    DRAWN.store(0, Relaxed);
 }
 
 /// Puts the song in the battle's stage info. The caller has checked that the info can be read.
@@ -28,30 +29,27 @@ pub unsafe fn in_stage_info(info: *mut u16) {
     if had == 0 {
         return; // menus only: no song yet
     }
-    if asked != 0 && had != asked {
-        DRAWN.store(had, Relaxed);
+    if asked != 0 {
         *place = (*place & !ID) | asked;
     }
-    emit(format!("{{\"t\":\"song\",\"at\":\"info\",\"had\":{had},\"set\":{}}}", *place & ID));
+    emit(format!("{{\"t\":\"song\",\"had\":{had},\"set\":{}}}", *place & ID));
 }
 
-fn swap(id: u64, at: &str) -> u64 {
-    let (asked, drawn) = (SONG.load(Relaxed), DRAWN.load(Relaxed));
-    let song = if asked != 0 && drawn != 0 && id & ID == drawn { (id & !ID) | asked } else { id };
-    emit(format!("{{\"t\":\"song\",\"at\":\"{at}\",\"had\":{},\"set\":{}}}", id & ID, song & ID));
-    song
-}
-
-#[skyline::hook(offset = PLAY)]
-unsafe fn on_play(player: u64, id: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 {
-    call_original!(player, swap(id, "play"), a2, a3, a4, a5)
-}
-
-#[skyline::hook(offset = LOAD)]
-unsafe fn on_load(player: u64, id: u64, a2: u64, a3: u64, a4: u64, a5: u64) -> u64 {
-    call_original!(player, swap(id, "load"), a2, a3, a4, a5)
+#[skyline::hook(offset = LOOKUP.load(Relaxed), inline)]
+unsafe fn on_stream(ctx: &InlineCtx) {
+    emit(format!("{{\"t\":\"stream\",\"hash\":{}}}", ctx.registers[4].x() & ID));
 }
 
 pub fn install() {
-    skyline::install_hooks!(on_play, on_load);
+    let code = unsafe {
+        let (start, end) = (getRegionAddress(Region::Text) as usize, getRegionAddress(Region::Rodata) as usize);
+        std::slice::from_raw_parts(start as *const u32, (end - start) / 4)
+    };
+    match code.windows(LOOKUP_CODE.len()).position(|w| w == LOOKUP_CODE) {
+        Some(at) => {
+            LOOKUP.store(at * 4, Relaxed);
+            skyline::install_hooks!(on_stream);
+        }
+        None => log("the stream file lookup was not found: the song played cannot be reported"),
+    }
 }

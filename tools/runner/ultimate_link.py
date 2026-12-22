@@ -30,7 +30,7 @@ class Link:
         self.position, self.partial, self.events = 0, b'', []
         self.next_id = 1
         self.css = None  # the character select's address, while it is open
-        self.song = None  # the last song the game was told to play, by its ui_bgm_id
+        self.song, self.streams = None, set()  # the song put in the battle's info, and the files the game has opened to stream since
         try:  # lines from an earlier session would read as this one's (the plugin only clears the file when the game boots)
             self.out.write_bytes(b'')
         except OSError:
@@ -83,8 +83,10 @@ class Link:
                 continue
         self.events.extend(fresh)
         for event in fresh:
-            if event.get('t') == 'song' and event.get('at') == 'play':
-                self.song = event['set']
+            if event.get('t') == 'song':
+                self.song, self.streams = event['set'], set()
+            elif event.get('t') == 'stream':
+                self.streams.add(event['hash'])
         return fresh
 
     def wait(self, check, seconds, alive=None):
