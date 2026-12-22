@@ -9,7 +9,7 @@ import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, Ru
 import { SummonsForm } from '../../../components/admin-summons';
 import { AdminFrame, Picker } from '../../../components/admin-frame';
 import { Section } from '../../../components/ui';
-import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasons, getSet, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
+import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasons, getSet, getShapes, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
 import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
@@ -75,7 +75,7 @@ export default async function Admin({ params, searchParams }: Props) {
         <Section title="Divisions" /><DivisionsForm key={`d${seasonId}`} data={data} tools={tools} />
         {tools.summons && <><Section title={tools.summons.kinds.map(k => SUMMONS[k.kind].many).join(' and ')} /><SummonsForm key={`p${seasonId}`} seasonId={seasonId} summons={tools.summons} /></>}
         <Section title="Presets" /><Presets seasonId={seasonId} presets={tools.presets} />
-        <Section title="New season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} />
+        <Section title="New season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} shapes={await getShapes()} />
       </>);
     }
     if (section === 'test') {
@@ -90,7 +90,7 @@ export default async function Admin({ params, searchParams }: Props) {
         {tests.length > 0 && <p>{tests.map(s => <Link key={s.id} className="btn" href={`/admin/test?season=${s.id}`}>Open {s.name}</Link>)}</p>}
         <Section title="Automatic season" /><p>Up to 500 leagues play a whole season by themselves. Every owner drafts, votes, trades and sets lineups through the real site, and you get a report at the end.</p><NewRun seasons={seasons.filter(s => !s.test)} from={seasonId} canRun={await getCanRun()} />
         <Section title="Guided run-through" /><p>Several leagues play a whole season while a guide says what is happening and why. You can let it play by itself, stop it anywhere, and change votes, matches and what owners do.</p><NewGuided fromSeason={seasonId} />
-        <Section title="Empty test season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} />
+        <Section title="Empty test season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} shapes={await getShapes()} />
       </>);
     }
     if (section === 'people') {

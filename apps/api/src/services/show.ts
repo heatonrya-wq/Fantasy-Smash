@@ -107,8 +107,8 @@ async function votesOn(db: Db, set: any) {
 /** The regular-season table, best first in each conference. */
 async function table(db: Db, set: any) {
   const season = await one(db, 'select config, regular_weeks from seasons where id = $1', [set.season_id]);
-  const { before } = await aroundMatch(db, set.season_id, Math.min(set.week_number, season.regular_weeks), set, season.config.wildcardsPerConference);
-  const { rows } = isDone(set) && set.kind === 'regular' ? (await aroundMatch(db, set.season_id, set.week_number, set, season.config.wildcardsPerConference)).after(set.home_games_won, set.away_games_won) : before;
+  const { before } = await aroundMatch(db, set.season_id, Math.min(set.week_number, season.regular_weeks), set, season.config);
+  const { rows } = isDone(set) && set.kind === 'regular' ? (await aroundMatch(db, set.season_id, set.week_number, set, season.config)).after(set.home_games_won, set.away_games_won) : before;
   const teams = new Map((await many(db, `select t.id, ${TEAM('t')} team from cpu_teams t where season_id = $1`, [set.season_id])).map(t => [t.id, t.team]));
   return [...new Set(rows.map(r => r.conference))].sort().map(conference => ({ conference, teams: rows.filter(r => r.conference === conference).map(r => ({ ...teams.get(r.id), wins: r.wins, losses: r.losses })) }));
 }
@@ -118,7 +118,7 @@ const PLACE = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`;
 /** Each team's record, form and chemistry before a match. */
 async function cards(db: Db, set: any) {
   const season = await one(db, 'select config, regular_weeks from seasons where id = $1', [set.season_id]), week = Math.min(set.week_number, season.regular_weeks);
-  const { rows } = (await aroundMatch(db, set.season_id, week, set, season.config.wildcardsPerConference)).before;
+  const { rows } = (await aroundMatch(db, set.season_id, week, set, season.config)).before;
   const card = async (id: string) => {
     const r = rows.find(x => x.id === id)!, chem = (await teamChemistry(db, id, set.week_number, season.config))[0];
     const form = await many(db, `select winner_team_id = $1 won from sets where $1 in (home_team_id, away_team_id) and status = 'complete' and kind <> 'exhibition' and id <> $2 order by scheduled_at desc limit 5`, [id, set.id]);
@@ -148,7 +148,7 @@ async function topScorers(db: Db, ids: string[], homeTeam: string | null, limit:
 /** What a finished match did to each team's record and place. Nothing for playoffs, which don't change the table. */
 async function moves(db: Db, set: any) {
   if (set.kind !== 'regular') return [];
-  const { config } = await one(db, 'select config from seasons where id = $1', [set.season_id]), { before, after } = await aroundMatch(db, set.season_id, set.week_number, set, config.wildcardsPerConference), then = after(set.home_games_won, set.away_games_won);
+  const { config } = await one(db, 'select config from seasons where id = $1', [set.season_id]), { before, after } = await aroundMatch(db, set.season_id, set.week_number, set, config), then = after(set.home_games_won, set.away_games_won);
   return (['home', 'away'] as const).map(side => {
     const id = set[`${side}_team_id`], was = before.rows.find(r => r.id === id)!, now = then.rows.find(r => r.id === id)!, sure = then.clinch.get(id), news = sure && sure !== before.clinch.get(id) && (sure === 'eliminated' || !before.clinch.has(id));
     return { side, record: `${now.wins}–${now.losses}`, place: `${PLACE(now.divisionRank!)} in ${now.division}`, change: was.wins + was.losses ? was.divisionRank! - now.divisionRank! : 0, news: news ? sure === 'eliminated' ? 'Out of the playoff race' : 'In the playoffs' : null };

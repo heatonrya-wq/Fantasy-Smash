@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonShapes, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -98,6 +98,7 @@ export const getEditor = (season: string) => need<Editor>(`/admin/seasons/${id(s
 export const getChanges = (season: string) => need<LeagueChange[]>(`/admin/seasons/${id(season)}/changes`);
 
 export const getTools = (season: string) => need<Tools>(`/admin/seasons/${id(season)}/tools`);
+export const getShapes = () => need<SeasonShapes>('/admin/seasons/shapes');
 export const getTest = (season: string) => need<TestView>(`/admin/seasons/${id(season)}/test`);
 export const getRun = async (season: string) => (await need<{ run: RunView | null }>(`/admin/seasons/${id(season)}/run`)).run;
 export const getCanRun = async () => (await need<{ canRun: boolean }>('/admin/test-runs')).canRun;

@@ -7,6 +7,8 @@ export interface SeasonListing { id: string; game_id: string; number: number; na
 export interface Season extends SeasonListing {
   regular_weeks: number; playoff_rounds: number; currentWeek: number; paused: boolean; test_now: string | null;
   config: { bestOfPlayoff: number; wildcardsPerConference: number; summons?: Partial<Record<SummonKind, { on: boolean; each: number | null }>> };
+  /** How the season is made up. Conferences list how many teams each division has. */
+  shape?: { teams: number; size: number; stages: number; items: number; conferences: number[][] } | null;
 }
 /** What a Poké Ball or an Assist Trophy brings out, for teams that have their own. */
 export type SummonKind = 'pokemon' | 'assist';
@@ -73,9 +75,15 @@ export interface Draft {
   status: string; current_pick: number; secondsLeft: number | null;
   picks: Array<{ id: string; round: number; pick_number: number; fantasy_team_id: string; team_name: string; fighter_id: string | null; autopicked: boolean }>;
 }
+/** One game of a fighter's match points: each kind of point, how many of it (damage in percent) and what it was worth. */
+export interface PointGame { game: number; total: number; items: Array<{ key: string; count: number | null; points: number }> }
+export interface MatchPoints { fighter_id: string; avg_game_points: number; set_win_bonus: number; total: number; games: PointGame[] }
+/** A match behind a starter's week points. `home` says which side the fighter played on. */
+export interface WeekSet extends Omit<MatchPoints, 'fighter_id'> { set_id: string; scheduled_at: string; home_name: string; away_name: string; home: boolean }
+
 export interface FantasyTeam {
   id: string; user_id: string; league_id: string; season_id: string; name: string; handle: string; week: number; weekPoints: number;
-  roster: Array<{ fighter_id: string; level: number; name: string; starter: boolean; locked: boolean; weekPoints: number | null }>;
+  roster: Array<{ fighter_id: string; level: number; name: string; starter: boolean; locked: boolean; weekPoints: number | null; weekSets?: WeekSet[] }>;
 }
 
 export interface StatLine {
@@ -91,11 +99,11 @@ export interface SetDetail extends ScheduledSet {
   odds: { home: number; away: number } | null; summons?: Array<{ id: string; name: string; kind: SummonKind; owner: 'home' | 'away' }>;
   settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
   games: Array<{ id: string; game_number: number; stage: string; song?: string | null; winner_team_id: string; duration_frames: number | null; end_reason: string | null; lines: StatLine[]; events: StockEvent[] }>;
-  points: Array<{ fighter_id: string; avg_game_points: number; set_win_bonus: number; total: number }>;
+  points: MatchPoints[];
 }
 
 /** What is on screen now (apps/api/src/services/live.ts). */
-export interface LiveTeam { id: string; name: string; shortName: string; color: string | null; games: number; items: string[]; summons?: Array<{ kind: SummonKind; name: string }>; fighters: Array<{ id: string; name: string; slug: string; game?: string; level: number; points: number | null }> }
+export interface LiveTeam { id: string; name: string; shortName: string; color: string | null; games: number; items: string[]; summons?: Array<{ kind: SummonKind; name: string }>; fighters: Array<{ id: string; name: string; slug: string; game?: string; level: number; plays?: boolean; points: number | null }> }
 export interface LiveKnockout {
   number: number; victimId: string; killerId: string | null; style: 'star' | 'screen' | 'side' | 'bottom' | 'top' | 'other'; edge: 'left' | 'right' | null;
   sd: boolean; teamKill: boolean; spike: boolean; item: boolean; gains: Array<{ fighterId: string; points: number; reasons: string[] }>;
@@ -136,7 +144,7 @@ export interface EditorRules {
   bestOfRegular: number; bestOfPlayoff: number; chemistry: { halfAtSets: number; fullAtSets: number; penaltySets: number };
 }
 export interface EditorTeam { id: string; name: string; shortName: string; color: string | null; logoUrl: string | null; divisionId: string; stageIds: string[]; itemIds: string[]; summonIds: string[] }
-export interface EditorFighter { id: string; level: number; characterId: string; name: string; character: string; nickname: string | null; pictureUrl: string | null; slug: string; game?: string; teamId: string; played: boolean }
+export interface EditorFighter { id: string; level: number; characterId: string; name: string; character: string; nickname: string | null; pictureUrl: string | null; slug: string; game?: string; teamId: string; turn?: number; played: boolean }
 type Range = [number, number];
 export interface Editor {
   season: { id: string; name: string; number: number; phase: Phase; paused: boolean; testNow: string | null }; rules: EditorRules; lockMinutes: number;
@@ -154,11 +162,19 @@ export type SavedSetting = { key: string; label: string; group: string; note?: s
 export interface Tools {
   settings: SavedSetting[]; levelRange: [number, number]; presets: Array<{ id: string; name: string }>;
   calendar: { startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number };
+  /** The first week a calendar change can touch once the season is on. */
+  openWeek: number;
   conferences: Array<{ id: string; name: string; divisions: Array<{ id: string; name: string; teamIds: string[] }> }>;
   chemistry: Record<string, { matches: number; state: keyof typeof import('./format').CHEMISTRY }>; partners: Record<string, Record<string, string | null>>;
   scoring: { weights: Record<string, number>; setWinBonus: number };
   /** Null for a game whose teams can't have their own. */
   summons: { locked: boolean; kinds: Array<{ kind: SummonKind; on: boolean; each: number; teams: number; leftOut: string[]; list: Array<{ id: string; name: string; slug: string }> }> } | null;
+}
+/** What a new season can be made of. Sources are named as in the form: season:id, preset:id or none:game. */
+export interface SeasonShapes {
+  limits: { teams: [number, number]; size: [number, number]; fighters: number };
+  games: Record<string, { characters: Array<{ id: string; name: string }>; stages: number; items: number }>;
+  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] }>;
 }
 export interface TestView { now: string; phase: Phase; played: number; left: number; openVotes: number; guided: boolean; upcoming: Array<{ at: string; kind: string; text: string }> }
 /** A large automatic test season (apps/api/src/services/testRuns.ts). */

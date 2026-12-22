@@ -107,7 +107,7 @@ export async function jobSettings(db: Db, setId: string) {
   return {
     game: s.game_id as string, // which emulator plays it
     set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, startsAt: await startsAt(db, s as any), bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number),
-      playAll: playsAllGames(s.kind, ls.home_fighters, ls.away_fighters) },
+      playAll: playsAllGames(s.kind, ls.home_fighters, ls.away_fighters, ls.lineup) },
     rules: { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack, itemFrequency: ls.item_frequency },
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;

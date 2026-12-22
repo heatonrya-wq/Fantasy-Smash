@@ -43,6 +43,7 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
     case 'team.items': return `${name(c.entityId)} items: ${list(c.before.itemIds, c.after.itemIds)}`;
     case 'team.summons': return `${name(c.entityId)} Pokémon and Assist Trophies: ${list(c.before.itemIds, c.after.itemIds)}`;
     case 'season.summons': return summonChange(c.before.summons, c.after.summons);
+    case 'team.order': return `${name(c.entityId)}: order is now ${c.after.fighterIds.map(name).join(', ')}`;
     case 'season.rules': return `Game rules: ${diff()}`;
     case 'set.edit': return `${match}: ${diff()}`;
     case 'set.add': return `${match}: added`;

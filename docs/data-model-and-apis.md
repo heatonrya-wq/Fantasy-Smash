@@ -919,7 +919,7 @@ Restricted to admins; every write lands in the audit log.
 | `PUT /admin/seasons/{id}/divisions` | Conferences, divisions and which teams are in them |
 | `POST /admin/seasons/{id}/levels` | Reroll or balance all levels |
 | `POST /admin/seasons/{id}/pause`, `/open`, `PATCH /admin/seasons/{id}` | Pause, show a new season to everyone, rename |
-| `POST /admin/seasons/new` | A season copied from another, a preset or the defaults. `test: true` makes a test season |
+| `POST /admin/seasons/new` | A season copied from another, a preset or the defaults. Optional: `teams`, `teamSize`, `characterIds`, `regularWeeks`. `test: true` makes a test season |
 | `POST /admin/seasons/{id}/presets`, `.../presets/{id}/load`, `DELETE /admin/presets/{id}` | Save, load and delete presets |
 | `GET /admin/seasons/{id}/test`, `POST .../test/jump`, `.../test/owners` | Test seasons: what is next, jump to it, fill leagues with test owners |
 | `POST /admin/seasons/guided` | A guided test season: `fromSeason`, `weeks`, and `leagues` with `name`, `teams` and `you` |
@@ -932,6 +932,7 @@ Restricted to admins; every write lands in the audit log.
 | `PATCH /admin/draft-picks/{id}`, `POST /admin/leagues/{id}/draft/pause`, `PATCH /admin/matchups/{id}` | Draft picks, pausing a draft, matchups |
 | `GET /admin/users`, `PATCH /admin/users/{id}` | Find people; names, suspension, admin role |
 | `PUT /admin/announcement`, `GET /v1/announcement` | The message at the top of the site |
+| `GET /admin/seasons/shapes` | Every game's characters, stages and items, and how each season and preset is made up, for the New season form |
 | `POST /admin/runners`, `POST /admin/sim-batches` | Register a runner, queue a simulation batch |
 | `GET /admin/runners/connection`, `POST /admin/runners/connection` | Whether the match PC is on, what it plays, what waits and this week’s problems; or make its new code, which cuts off the old one |
 

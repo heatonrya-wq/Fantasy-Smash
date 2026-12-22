@@ -8,7 +8,7 @@ import { bracketShape, overallSeedOrder, playoffSeeds } from '../domain/cpuLeagu
 import { computeStandings, lockSettings } from './matches.js';
 import { refundPredictions } from './predictions.js';
 import { insertWeeks, type SeasonConfig } from './season.js';
-import { matchLength } from './settings.js';
+import { matchLength, cutFor, setting } from './settings.js';
 import { holdable, kindsOn, SUMMON_KINDS } from './summons.js';
 
 /** Who is making the change. Scripts using the admin token have no user. */
@@ -119,6 +119,8 @@ export async function swapTeams(db: Db, by: Editor, id: string, withId: unknown,
   const via = started ? 'admin' : 'initial';
   await putOnTeam(db, id, b.cpu_team_id, week, restore?.[0] ?? via);
   await putOnTeam(db, other.id, a.cpu_team_id, week, restore?.[1] ?? via);
+  // Each takes the other's place in the team's order.
+  await db.query('update cpu_team_memberships set position = case fighter_id when $1 then $3::smallint else $4::smallint end where fighter_id in ($1, $2) and to_week is null', [id, other.id, b.position, a.position]);
   return record(db, by, season.id, 'fighter.swap', 'fighters', id,
     { with: other.id, teamId: a.cpu_team_id, withTeamId: b.cpu_team_id, via: [a.joined_via, b.joined_via] }, { with: other.id, teamId: b.cpu_team_id, withTeamId: a.cpu_team_id });
 }
@@ -247,6 +249,7 @@ export async function setRules(db: Db, by: Editor, seasonId: string, change: any
   for (const k of ['stocks', 'timerMinutes'] as const) if (!whole(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
   for (const k of ['baseHandicap', 'homeHandicap'] as const) if (!sixteenths(next[k], RULE_LIMITS[k])) throw new HttpError(400, 'bad_rule', k);
   for (const k of ['bestOfRegular', 'bestOfPlayoff'] as const) if (!RULE_LIMITS.bestOf.includes(next[k])) throw new HttpError(400, 'bad_rule', k);
+  if (next.bestOfRegular !== old.bestOfRegular) await checkTurns(db, seasonId, { ...season.config, bestOfRegular: next.bestOfRegular });
   if (typeof next.teamAttack !== 'boolean') throw new HttpError(400, 'bad_rule', 'teamAttack');
   if (!RULE_LIMITS.itemFrequency.includes(next.itemFrequencyDefault)) throw new HttpError(400, 'bad_rule', 'itemFrequencyDefault');
   next.chemistry = only(next.chemistry, ['halfAtSets', 'fullAtSets', 'penaltySets']);
@@ -259,10 +262,22 @@ export async function setRules(db: Db, by: Editor, seasonId: string, change: any
   return record(db, by, seasonId, 'season.rules', 'seasons', seasonId, only(old, changed as any), only(next, changed as any));
 }
 
+/** In teams that take turns, everyone has to get one within a regular match. */
+export async function checkTurns(db: Db, seasonId: string, config: any) {
+  const { size } = await one(db, `select coalesce(max(n), 2)::int size from (select count(*) n from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id
+    where t.season_id = $1 and m.to_week is null group by t.id) x`, [seasonId]);
+  if (size > fightersInMatch(config)) throw new HttpError(409, 'match_too_short', `${size} fighters`);
+}
+/** How many fighters of a team surely play in a regular match. */
+export function fightersInMatch(config: any) {
+  if (setting(config, 'lineup.who') === 'first') return Infinity; // the others aren't meant to play
+  return 2 * (setting(config, 'lineup.playAll') ? config.bestOfRegular : Math.ceil(config.bestOfRegular / 2));
+}
+
 /** Gives the season as many playoff weeks as its bracket needs. The bracket is drawn when the regular season ends, so nothing changes after that. */
 export async function fitPlayoffs(db: Db, seasonId: string) {
   const season = await one(db, 'select * from seasons where id = $1', [seasonId]);
-  const rows = await computeStandings(db, seasonId, 0), teams = overallSeedOrder(rows, playoffSeeds(rows, season.config.wildcardsPerConference)).length;
+  const rows = await computeStandings(db, seasonId, 0), teams = overallSeedOrder(rows, playoffSeeds(rows, cutFor(season.config))).length;
   if (teams < 2) throw new HttpError(409, 'division_too_small');
   const { rounds, byes } = bracketShape(teams);
   if (rounds !== season.playoff_rounds) {
@@ -543,7 +558,7 @@ export async function editorView(db: Db, seasonId: string) {
     divisions: await many(db, `select d.id, d.name, c.name conference from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]),
     weeks: await many(db, `select week_number number, phase, starts_at "startsAt", ends_at "endsAt", finalized_at is not null final from season_weeks where season_id = $1 order by week_number`, [seasonId]),
     teams,
-    fighters: await many(db, `select f.id, f.level, f.character_id "characterId", coalesce(f.nickname, c.name) name, c.name "character", f.nickname, f.picture_url "pictureUrl", c.slug, c.game_id game, m.cpu_team_id "teamId", exists(select 1 from set_locked_settings l join sets s on s.id = l.set_id where s.season_id = $1
+    fighters: await many(db, `select f.id, f.level, f.character_id "characterId", coalesce(f.nickname, c.name) name, c.name "character", f.nickname, f.picture_url "pictureUrl", c.slug, c.game_id game, m.cpu_team_id "teamId", row_number() over (partition by m.cpu_team_id order by m.position nulls last, m.from_week, m.fighter_id)::int turn, exists(select 1 from set_locked_settings l join sets s on s.id = l.set_id where s.season_id = $1
         and s.status in ('live','complete','void') and (l.home_fighters ? f.id::text or l.away_fighters ? f.id::text)) played
       from fighters f join characters c on c.id = f.character_id join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null where f.season_id = $1 order by c.name`, [seasonId]),
   };

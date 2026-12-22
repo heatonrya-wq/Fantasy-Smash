@@ -59,3 +59,12 @@ test('the guide explains teams’ own Pokémon and Assist Trophies only in seaso
   assert.doesNotMatch(one, /Assist Troph|undefined|NaN/);
   assert.match(pages({ summons: { pokemon: { on: true, each: 1 }, assist: { on: true, each: 1 } } }), /dealt one Pokémon and one Assist Trophy at random.*opens a Poké Ball or an Assist Trophy/);
 });
+
+test('the guide follows a season an admin shaped', () => {
+  const s = { ...season({ playoffs: { from: 'season', teams: 5, seeding: 'record', bracket: 'fixed' }, standings: { tiebreak: 'won,diff,h2h' }, matchDays: [5, 6], matchesPerWeek: 4, slotTimesEt: ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00'] }), game_id: 'melee', regular_weeks: 8,
+    shape: { teams: 6, size: 4, stages: 3, items: 1, conferences: [[3], [3]] } } as unknown as Season;
+  for (const { id } of GUIDE) assert.doesNotMatch(text(id, s), /undefined|NaN|\[object|week 12|12-week/i, id);
+  assert.match(text('overview', s), /24 Melee fighters form 6 doubles teams of four.*8-week season.*Saturday and Sunday/);
+  assert.match(text('fighter-league', s), /6 teams of four.*All 3 games are played.*8 weeks.*four times a week: 32 matches.*96 matches.*two conferences with two divisions in all.*Matches won Games won Games won minus/);
+  assert.match(text('playoffs', s), /WEEKS 9 TO 11.*Five doubles teams.*best five teams of the season\. Seeds go by record alone.*Seeds 1 to 3 skip the first round\. In it, 4 plays 5.*part of the bracket/);
+});
