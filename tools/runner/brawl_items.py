@@ -9,3 +9,10 @@ KINDS = {
     55: (0x20,), 56: (0x24,), 57: (0x40,), 58: (0x31,), 59: (0x2B,), 61: (0x2A,), 62: (0x00,), 63: (0x37,),
 }
 ITEMS = {kind: item for item, kinds in KINDS.items() for kind in kinds}
+
+# itKinds of what comes out of a Poké Ball and an Assist Trophy, in the order of their switch bits: the first is the last bit of
+# the switch's third word (Pokémon) or fourth word (Assist Trophies), read from the game's own table at 0x8042C0D0.
+POKEMON = (98, 99, 100, 102, 103, 104, 105, 106, 107, 108, 110, 112, 113, 114, 115, 117, 118, 120, 121, 122, 123, 124, 125, 127, 128, 129, 130,
+           131, 132, 133)
+ASSISTS = (134, 136, 137, 138, 141, 142, 143, 144, 147, 148, 150, 152, 153, 155, 156, 157, 158, 159, 161, 162, 164, 167, 170, 171, 173, 175, 176)
+SUMMON_BITS = {'pokemon': {kind: 95 - n for n, kind in enumerate(POKEMON)}, 'assist': {kind: 127 - n for n, kind in enumerate(ASSISTS)}}

@@ -1,6 +1,6 @@
 """Super Smash Bros. Brawl (USA, RSBE01 revision 2) in Dolphin 2609b. Python reads and writes the game's memory from
-outside (dolphin_memory.py). The only changes to the game's own code are the form lock below and team-only items
-(brawl_codes.py), both written to its memory for one battle.
+outside (dolphin_memory.py). The only changes to the game's own code are the form lock below, team-only items and a team's
+own Pokémon and Assist Trophies (brawl_codes.py), all written to its memory for one battle.
 
 Layouts and names come from BrawlHeaders (Sammi-Husky) and its RSBE01.lst symbol map, checked live on this disc:
 
@@ -26,7 +26,7 @@ import match_trace as trace
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
 from dolphin_memory import DolphinMemory
-from brawl_items import ITEMS as ITEM_OF_KIND
+from brawl_items import ITEMS as ITEM_OF_KIND, SUMMON_BITS
 from games import BRAWL, ROOT, sha256
 from ultimate_setup import knockback_taken
 
@@ -81,18 +81,19 @@ FREQUENCIES = {'off': 0, 'low': 1, 'medium': 2, 'high': 3, 'very_low': 1, 'very_
 
 
 POKE_BALL, ASSIST_TROPHY = 61, 62
-POKEMON_BITS, ASSIST_BITS = range(64 + 2, 96), range(96 + 5, 128)  # every Pokémon and every Assist Trophy character
+OPENED_BY = {'pokemon': POKE_BALL, 'assist': ASSIST_TROPHY}
+SUMMONED_BY = {brawl_codes.POKE_BALL: 'pokemon', brawl_codes.TROPHY: 'assist'}  # itKind of what was opened
 
 
-def item_switch(items):
+def item_switch(items, summons=None):
     """gmItSwitch (16 bytes) with only these items on. Bit n is the n-th field of BrawlHeaders' gmItSwitch, counted from
     the first byte's top bit (bit 63, the Smash Ball, was confirmed in a live match). Containers (bit 60) are never on.
-    A Poké Ball or Assist Trophy brings out every Pokémon or Assist Trophy character, so it never opens empty."""
+    A Poké Ball or Assist Trophy brings out every Pokémon or Assist Trophy character, or only the two teams' own (summons)."""
     bits = set(items)
-    if POKE_BALL in bits:
-        bits |= set(POKEMON_BITS)
-    if ASSIST_TROPHY in bits:
-        bits |= set(ASSIST_BITS)
+    for kind, item in OPENED_BY.items():
+        if item in bits:
+            teams = (summons or {}).get(kind) or {}
+            bits |= {SUMMON_BITS[kind][number] for picks in teams.values() for number in picks} or set(SUMMON_BITS[kind].values())
     switch = bytearray(16)
     for bit in bits:
         switch[bit // 8] |= 0x80 >> bit % 8
@@ -228,7 +229,7 @@ class Game:
         self.m.write(init + 0x0E, bytes([FREQUENCIES[settings.get('item_frequency', 'off')] if items else 0]))
         self.m.write(init + 0x12, struct.pack('>HB', settings['stage'], 0))
         self.m.write(init + 0x18, struct.pack('>i', settings.get('minutes', 0) * 60 * FPS))  # 0 is no time limit
-        self.m.write(init + 0x28, item_switch(items))  # everything off the list stays off, containers included
+        self.m.write(init + 0x28, item_switch(items, settings.get('summons')))  # everything off the list stays off, containers included
         byte = self.m.u8(rules + 0x02)
         self.m.write(rules + 0x02, bytes([(byte & 0xF8) | RULE_STOCK]))
         self.m.write(rules + 0x04, bytes([settings['stocks']]))
@@ -309,13 +310,13 @@ class Game:
         found = self.arrived()
         return [found[slot] for slot in range(PLAYERS)] if len(found) == PLAYERS else None
 
-    def own_items(self, owners):
-        """Let each item be taken only by the team that owns it (brawl_codes.py). Returns how many of the places are changed.
-        The fight module is loaded just before the battle, so callers repeat this until it is there."""
+    def own_items(self, owners, summons=None):
+        """Let each item be taken only by the team that owns it, and bring out its own Pokémon and Assist Trophy characters
+        (brawl_codes.py). Returns how many of the places are changed. The fight module is loaded just before the battle, so callers repeat this until it is there."""
         text, bss = self._module_section(MELEE_MODULE, 1), self._module_section(MELEE_MODULE, 6)
-        if not owners or not text or not bss:
+        if not owners and summons is None or not text or not bss:
             return 0
-        memory, hooks = brawl_codes.item_codes(owners, text, bss)
+        memory, hooks = brawl_codes.item_codes(owners, text, bss, summons)
         now = [self.m.u32(at) for at, _, _ in hooks]
         if any(word not in (was, new) for word, (_, was, new) in zip(now, hooks)):
             return 0  # not loaded yet, or not the code we know
@@ -387,6 +388,21 @@ class Game:
         """[(task, kind)] of the items taken on contact since the first `sent`, from the list our own code keeps."""
         count = self.m.u32(brawl_codes.TOUCHED)
         return [struct.unpack('>2I', self.m.read(brawl_codes.TOUCHED + 4 + 8 * (n % brawl_codes.TOUCH_SLOTS), 8)) for n in range(sent, count)], count
+
+    def opened(self, sent):
+        """[(frame since boot, opener's task or -1, itKind opened, itKind that came out or -1)] of the openings since the first `sent`."""
+        count, slots = self.m.u32(brawl_codes.OPENED), brawl_codes.OPEN_SLOTS
+        return [struct.unpack('>4i', self.m.read(brawl_codes.OPENED + 4 + 16 * (n % slots), 16)) for n in range(max(sent, count - slots), count)], count
+
+    def tasks(self, entries):
+        """{task ID: slot} of every fighter in the battle, both Ice Climbers included."""
+        found = {}
+        for slot, entry in enumerate(entries):
+            for form in range(4):
+                fighter = self.m.pointer(entry + 0x34 + 8 * form)
+                if fighter:
+                    found[self.m.s32(fighter + 0x28)] = slot
+        return found
 
     def _module_section(self, module_id, section):
         """Where a loaded REL module's section is, from the OS module list (first module at 0x800030C8)."""
@@ -546,7 +562,7 @@ class BrawlAdapter(GameAdapter):
 
         def battle():
             game.write_settings(settings)
-            self.owned = game.own_items(settings.get('item_owners'))
+            self.owned = game.own_items(settings.get('item_owners'), settings.get('summons') or None)
             return game.scene() == game.scenes['scMelee']
         self._wait(deadline, 'the battle', battle)
         shown, arrived = False, None
@@ -569,7 +585,7 @@ class BrawlAdapter(GameAdapter):
         while time.monotonic() < until:  # the countdown: nobody can move yet
             game.write_settings(settings)
             self.locked = game.lock_forms()
-            self.owned = game.own_items(settings.get('item_owners'))
+            self.owned = game.own_items(settings.get('item_owners'), settings.get('summons') or None)
             fighters()
             time.sleep(0.005)
         owners = self._wait(deadline, 'its fighters', fighters)
@@ -593,6 +609,8 @@ class BrawlAdapter(GameAdapter):
         forms = self.live.forms(entries)
         forms_at_start = list(forms)
         changes, pickups, held, touches = [], [], [None] * PLAYERS, 0
+        summons, empty, openings, tasks = [], [], 0, {}
+        notes = {'formChanges': changes, 'pickups': pickups, **({'summons': summons, 'emptyOpenings': empty} if self.settings.get('summons') else {})}
         minutes, teams = self.settings.get('minutes', 0), [f['team'] for f in self.settings['fighters']]
         try:
             while True:
@@ -602,8 +620,8 @@ class BrawlAdapter(GameAdapter):
                     if self.frame:
                         self.frame.over()
                     alive = {team for team, row in zip(teams, before or []) if row[0] > 0}
-                    self._tell(self.trace.end(last, 'time' if minutes and len(alive) > 1 else 'stocks', formChanges=changes,
-                                              formLocks=self.locked, itemLocks=self.owned, pickups=pickups))
+                    self._tell(self.trace.end(last, 'time' if minutes and len(alive) > 1 else 'stocks', formLocks=self.locked,
+                                              itemLocks=self.owned, **notes))
                     return
                 frame = self.live.frame() - self.first_frame
                 if frame != last or before is None:
@@ -631,14 +649,20 @@ class BrawlAdapter(GameAdapter):
                 if minutes and frame > minutes * 60 * FPS and len(tied) > 1 and len(tied) == sum(row[0] > 0 for row in rows):
                     if self.frame:  # time ran out on level stocks: the league decides by damage, not by sudden death
                         self.frame.over()
-                    self._tell(self.trace.end(last, 'time', formChanges=changes, formLocks=self.locked, itemLocks=self.owned, pickups=pickups))
+                    self._tell(self.trace.end(last, 'time', formLocks=self.locked, itemLocks=self.owned, **notes))
                     return
                 for slot, seen in enumerate(details):
                     if seen and seen['held'] != held[slot]:
                         held[slot] = seen['held']
                         if seen['held'] and seen['held'][0] in ITEM_OF_KIND:
                             pickups.append([frame, slot, ITEM_OF_KIND[seen['held'][0]]])
-                if self.owned:
+                if 'summons' in notes and self.owned:
+                    fresh, openings = self.live.opened(openings)
+                    if fresh:
+                        tasks.update(self.live.tasks(entries))
+                    for at, task, item, kind in fresh:
+                        (summons if kind >= 0 else empty).append([at - self.first_frame, tasks.get(task), SUMMONED_BY[item], *([kind] if kind >= 0 else [])])
+                if self.owned and self.settings.get('item_owners'):
                     fresh, touches = self.live.touched(touches)
                     slots = {seen['task']: slot for slot, seen in enumerate(details) if seen}
                     pickups.extend([frame, slots[task], ITEM_OF_KIND[kind]] for task, kind in fresh if task in slots and kind in ITEM_OF_KIND)
@@ -695,16 +719,19 @@ class BrawlAdapter(GameAdapter):
             if abs(fighter.get('knockback_taken', 1) - ratio) > 0.001:
                 wrong.append(f"fighter {i + 1} knockback taken: asked {ratio:.3f}, got {fighter['knockback_taken']}")
         end = trace.end_record(recording) or {}
+        changes = len(brawl_codes.hooks_for(settings.get('item_owners'), settings.get('summons') or None))
+        if changes and end.get('itemLocks') != changes:
+            wrong.append(f"team-only items: asked {changes} changes to the game, got {end.get('itemLocks')}")
         if settings.get('item_owners'):
-            if end.get('itemLocks') != len(brawl_codes.HOOKS):
-                wrong.append(f"team-only items: asked {len(brawl_codes.HOOKS)} changes to the game, got {end.get('itemLocks')}")
             wrong += trace.wrong_pickups(end, settings)
+        if settings.get('summons'):
+            wrong += trace.wrong_summons(end, settings)
         if read.get('rule') != RULE_STOCK:
             wrong.append(f"rule: asked stock, got {read.get('rule')}")
         for change in (trace.end_record(recording) or {}).get('formChanges', []):
             if 'back' not in change:  # a fighter who changed and changed back ended the match as herself
                 wrong.append(f"fighter {change['slot'] + 1} changed form at frame {change['frame']}")
-        wanted = item_switch(settings.get('items') or []).hex()
+        wanted = item_switch(settings.get('items') or [], settings.get('summons')).hex()
         if read.get('item_switch') != wanted:
             wrong.append(f"item switch: asked {wanted}, got {read.get('item_switch')}")
         return wrong
