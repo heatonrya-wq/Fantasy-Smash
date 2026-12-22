@@ -33,7 +33,7 @@ export interface Chemistry { state: 'penalty' | 'neutral' | 'half' | 'full'; eff
 export interface Team {
   id: string; season_id: string; name: string; short_name: string; colors: { primary?: string }; division: string; conference: string; week: number;
   fighters: Array<{ id: string; level: number; name: string; slug: string; game?: string; chemistry?: Chemistry }>;
-  homePool: Array<{ id: string; name: string; has_hazards: boolean; source_fighter_id: string | null }>;
+  homePool: Array<{ id: string; name: string; has_hazards: boolean; source_fighter_id: string | null; songs?: Array<{ id: string; name: string; chance: number | null; played: number }> }>;
   items: Array<{ id: string; name: string }>;
   rivals: Array<{ rival_team_id: string; name: string; declared_week: number }>;
   schedule: ScheduledSet[]; logo_url: string | null;
@@ -88,7 +88,7 @@ export interface SetDetail extends ScheduledSet {
   season_id: string;
   odds: { home: number; away: number } | null;
   settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
-  games: Array<{ id: string; game_number: number; stage: string; winner_team_id: string; duration_frames: number | null; end_reason: string | null; lines: StatLine[]; events: StockEvent[] }>;
+  games: Array<{ id: string; game_number: number; stage: string; song?: string | null; winner_team_id: string; duration_frames: number | null; end_reason: string | null; lines: StatLine[]; events: StockEvent[] }>;
   points: Array<{ fighter_id: string; avg_game_points: number; set_win_bonus: number; total: number }>;
 }
 

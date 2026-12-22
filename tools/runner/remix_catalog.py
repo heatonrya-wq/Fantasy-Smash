@@ -182,3 +182,56 @@ CUSTOM_ITEMS = {
     0x38: 'Mr. Saturn',
     0x39: 'Stopwatch',
 }
+
+# The songs each league stage can play: (Remix's music ID, name), the main song first, then its occasional and rare ones. Read from
+# the 2.0.1 ROM: Stages.default_music_track_table and Stages.alternate_music_table, or the stage file's own song (+0x7C) where the
+# table has none. Final Destination DL's file names the Master Hand intro (24); 25 is the song itself, as Remix picks in its demo.
+STAGE_SONGS = {
+    0x2A: ((54, 'Final Destination (Melee)'), (176, 'Multi-Man Melee 2'), (310, 'Credits (Brawl)')),  # First Destination
+    0x2B: ((47, 'Ganondorf Battle'), (230, 'Middle Boss Battle'), (288, 'Ganon Battle Medley'), (353, 'Dark Mountain Forest')),  # Ganon's Tower
+    0x2C: ((88, 'Gym Leader Battle'), (100, 'Champion Battle'), (75, 'Trainer Battle')),  # Gym Leader Castle
+    0x2D: ((75, 'Trainer Battle'), (100, 'Champion Battle'), (94, 'Red & Blue Medley')),  # Pokemon Stadium
+    0x2E: ((204, "Link's Awakening Medley"), (236, 'Ocarina of Time Medley'), (95, 'Gerudo Valley')),  # Tal Tal Heights
+    0x2F: ((90, 'River Stage'), (111, 'Clock Tower'), (267, "Roll's Theme"), (328, 'Theme of Morrigan')),  # Glacial River
+    0x30: ((218, 'WarioWare, Inc.'), (304, "Ashley's Theme"), (187, 'Monkey Watch')),  # WarioWare, Inc.
+    0x31: ((65, 'Battlefield'), (244, 'Battlefield Ver. 2'), (126, 'Multi-Man Melee')),  # Battlefield
+    0x33: ((50, 'Fever'), (266, 'Chill'), (282, 'Que Que'), (366, "Lip's Theme")),  # Dr. Mario
+    0x37: ((25, 'Final Destination'), (142, 'Targets!'), (265, 'Traveling')),  # Fray's Stage
+    0x39: ((59, 'Gourmet Race (Melee)'), (298, "Final Boss (Nightmare's Battle)"), (171, 'Vs. Marx'), (290, 'Nutty Noon')),  # Fountain of Dreams
+    0x3B: ((61, 'Last Surprise'), (107, 'The Days When My Mother Was There'), (308, 'Battle C1')),  # Mementos
+    0x3D: ((62, 'Spiral Mountain'), (124, 'Main Title (Banjo-Kazooie)'), (145, 'Final Battle (Banjo-Kazooie)'), (368, 'Treasure Trove Cove')),  # Spiral Mountain
+    0x3F: ((64, 'Mute City'), (122, 'F-Zero Medley'), (93, 'Mach Rider (Melee)')),  # Mute City DL
+    0x41: ((2, 'Mushroom Kingdom'), (315, 'Underground Theme'), (157, 'Overworld Theme')),  # Mushroom Kingdom DL
+    0x45: ((79, 'Delfino Plaza'), (342, 'Boss Battle (Sunshine)'), (212, 'Super Mario World Title/Credits')),  # Delfino Plaza
+    0x4C: ((257, 'Animal Crossing Theme'), (113, 'Go K.K. Rider!'), (52, "Town Hall and Tom Nook's Store"), (365, 'Balloon Fight')),  # Smashville
+    0x50: ((65, 'Battlefield'), (244, 'Battlefield Ver. 2'), (126, 'Multi-Man Melee')),  # Battlefield DL
+    0x58: ((105, 'Master Porky Medley'), (106, 'Unfounded Revenge'), (314, 'Porky Means Business!')),  # New Pork City
+    0x60: ((168, "Yoshi's Tale"), (120, 'Obstacle Course'), (196, 'Baby Bowser')),  # Yoshi's Story
+    0x63: ((95, 'Gerudo Valley'), (236, 'Ocarina of Time Medley')),  # Gerudo Valley
+    0x67: ((9, 'Hyrule Castle'), (119, 'Great Temple/Dark Link'), (56, 'Ballad of the Goddess'), (353, 'Dark Mountain Forest')),  # Hyrule Castle DL
+    0x69: ((5, 'Congo Jungle'), (135, "K. Rool's Acid Punk"), (114, 'Snakey Chantey'), (322, 'Donkey Kong Medley')),  # Congo Jungle DL
+    0x6B: ((6, "Peach's Castle"), (245, 'Main Theme (Super Mario 64)'), (175, 'Slider'), (87, 'Powerful Mario')),  # Peach's Castle DL
+    0x6E: ((130, 'Astral Observatory'), (160, "Toad's Turnpike"), (205, 'Corridors of Time')),  # Fray's Stage - Night
+    0x6F: ((132, 'Battle Fanfare'), (347, 'Attack of the Koopa Bros.'), (264, 'Fight Against Monsters'), (136, "Beware the Forest's Mushrooms")),  # Goomba Road
+    0x71: ((4, 'Sector Z'), (144, 'Surprise Attack'), (48, 'Corneria'), (336, 'Titania')),  # Sector Z DL
+    0x72: ((7, 'Saffron City'), (51, 'Game Corner'), (343, 'Cobalt Coast'), (284, 'Goldenrod City')),  # Saffron City DL
+    0x73: ((8, "Yoshi's Island"), (120, 'Obstacle Course'), (295, "Yoshi's Song")),  # Yoshi's Island DL
+    0x74: ((1, 'Planet Zebes'), (73, 'Brinstar Depths'), (84, 'Upper Brinstar')),  # Planet Zebes DL
+    0x7C: ((137, 'Fight Against Bowser'), (133, 'King of the Koopas'), (228, 'In The Final'), (249, 'Boss Encounter')),  # Bowser's Keep
+    0x84: ((150, 'dataDyne Central: Defection'), (151, 'dataDyne Central: Investigation X'), (152, 'Antenna Cradle'), (226, 'Control Center')),  # dataDyne Central
+    0x85: ((223, 'Trouble Maker'), (153, 'Opening Title (Mischief Makers)'), (154, 'Esperance')),  # Planet Clancer
+    0x8D: ((167, 'Fire Emblem Medley'), (177, 'Together We Ride (Melee)'), (273, "With Mila's Divine Protection"), (358, 'Binding Blade Medley')),  # Castle Siege
+    0x8E: ((169, 'Flower Garden'), (170, 'Wildlands'), (118, "Yoshi's Island (Mario Golf)"), (120, 'Obstacle Course')),  # Yoshi's Island II
+    0x8F: ((25, 'Final Destination'), (54, 'Final Destination (Melee)'), (129, 'Final Destination (Brawl)')),  # Final Destination DL
+    0x92: ((36, 'Duel Zone'), (126, 'Multi-Man Melee'), (127, 'Boss Battle Song 2')),  # Duel Zone DL
+    0x94: ((37, 'Meta Crystal'), (174, 'Metal Battle'), (86, 'Easton Kingdom')),  # Meta Crystal DL
+    0x9C: ((194, 'Green Hill Zone'), (191, 'Emerald Hill Zone'), (195, 'Chemical Plant Zone'), (192, 'Live and Learn')),  # Green Hill Zone
+    0xA4: ((276, 'Gold & Silver Medley'), (178, 'Kanto Wild Pokemon Battle'), (173, 'S.S. Aqua')),  # Pokemon Stadium 2
+    0xA9: ((0, 'Dream Land'), (220, 'Frozen Hillside'), (286, 'Bumper Crop Bump'), (337, 'Theater')),  # Winter Dream Land
+    0xAB: ((90, 'River Stage'), (111, 'Clock Tower'), (267, "Roll's Theme"), (362, 'Level 1 (Silver Surfer)')),  # Glacial River Remix
+    0xB5: ((49, 'Kokiri Forest'), (236, 'Ocarina of Time Medley'), (57, "Saria's Song")),  # Deku Tree DL
+    0xB6: ((234, 'Crateria Surface'), (84, 'Upper Brinstar'), (73, 'Brinstar Depths')),  # Crateria DL
+    0xBB: ((241, 'Battle Theme (Quest 64)'), (243, 'Decisive'), (324, 'Clash on the Big Bridge'), (339, 'Shevat, the Wind is Calling')),  # Melrode
+    0xC0: ((277, 'Haunted House'), (256, 'Horror Land'), (291, 'Ghost Gulping')),  # Big Boo's Haunt
+    0xC4: ((101, 'Title Theme (Wild World)'), (113, 'Go K.K. Rider!'), (333, 'Bubblegum K.K.'), (279, '7AM')),  # Smashville Remix
+}

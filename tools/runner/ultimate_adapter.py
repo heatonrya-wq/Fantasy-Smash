@@ -14,6 +14,7 @@ import match_trace as trace
 import ultimate_catalog as catalog
 import ultimate_eden as eden
 import ultimate_rules as rules
+import ultimate_songs
 import ultimate_trace
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
@@ -120,7 +121,7 @@ class UltimateAdapter(GameAdapter):
                         if self.frame:
                             self.frame.over()
                         self._tell(self.trace.end(last, ultimate_trace.reason(before, self.order, self.settings['fighters']),
-                                                  pickups=self.pickups, refused=self.refused))
+                                                  pickups=self.pickups, refused=self.refused, song=ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams)))
                         return
                 if not fresh and time.monotonic() - quiet > STALL_SECONDS:
                     raise GameFailed('Ultimate stopped responding')
@@ -162,6 +163,10 @@ class UltimateAdapter(GameAdapter):
 
     def extract_stats(self, recording):
         return trace.read(recording)[1]
+
+    def played_song(self, recording, settings):
+        song = (trace.end_record(recording) or {}).get('song')  # at the end: the music can start after the first frame
+        return str(song) if song and settings.get('song') else None
 
     def verify(self, recording, settings):
         start, _ = trace.read(recording)
