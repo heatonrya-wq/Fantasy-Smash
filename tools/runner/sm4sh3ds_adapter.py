@@ -23,7 +23,7 @@ import sm4sh3ds_setup as setup_
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
 from games import sha256
-from sm4sh_adapter import shared_stocks, to_sample
+from sm4sh_adapter import see_out, shared_stocks, to_sample
 from ultimate_setup import knockback_taken
 
 FPS = 60
@@ -262,14 +262,14 @@ class Sm4sh3dsAdapter(GameAdapter):
                 elif time.monotonic() - quiet > STALL_SECONDS * 10:
                     raise GameFailed('Smash 4 for 3DS stopped changing')
                 if len({team for team, row in zip(teams, rows) if row[0] > 0}) <= 1:
-                    if self.frame:
-                        self.frame.over()
-                    self._tell(self.trace.end(last, 'stocks', **self._at_end(pickups)))
+                    end = self.trace.end(last, 'stocks', **self._at_end(pickups))
+                    see_out(self.frame, lambda: self.process.poll() is None)
+                    self._tell(end)
                     return
                 if left == 0:  # on level stocks the game would go on to sudden death: the league decides by damage
-                    if self.frame:
-                        self.frame.over()
-                    self._tell(self.trace.end(last, 'time', **self._at_end(pickups)))
+                    end = self.trace.end(last, 'time', **self._at_end(pickups))
+                    see_out(self.frame, lambda: self.process.poll() is None)
+                    self._tell(end)
                     return
                 time.sleep(SAMPLE_SECONDS)
         except Exception as error:  # noqa: BLE001 - reported by wait_for_end
