@@ -60,6 +60,7 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `ultimate_catalog.py`, `export_ultimate_catalog.py` | Ultimate's league catalog and the website copy of it |
 | `test_ultimate.py`, `test_ultimate_catalog.py` | Ultimate tests that need no emulator |
 | `test_runner.py` | Tests that need no emulator |
+| `singles_check.py` | One short hidden battle, one against one, per game: the proof a game needs before a season without teams can offer it |
 | `smoke.py`, `inspect-replay.ts` | The original free-for-all diagnostic |
 | `matches/` | Example descriptions |
 
@@ -101,6 +102,16 @@ Item bit numbers in `match_codes.py` are the game's internal item IDs. Chansey, 
 A match may give each team its own Pokémon and Assist Trophies: `"summons": {"pokemon": {"0": [186], "1": [161, 190]}}`, by team, in the game's own numbers (`POKEMON` in `match_codes.py` for Melee, `n64_codes.py` for Smash 64 and Remix). A Poké Ball then releases one of the opener's team's, each as likely as the others. Poké Balls must be among the items and belong to nobody. Without `summons`, the game draws as it always did. The check after a match fails it if another team's came out. See docs/pokemon-assists-plan.md for every game.
 
 Replays contain the seed, so do not publish one before its game has been shown. Keep game files, emulators and replays in the ignored local folders.
+
+## One against one
+
+A season without teams plays one fighter against one. The match has two entries in `fighters`, on teams 0 and 1, in ports 1 and 2; the other places stay empty.
+
+- Melee: `match_codes.py` writes "nobody" into the empty places of the match setup block.
+- Smash 64 and Remix: the adapter and `ssb64/match.lua` follow the number of fighters.
+- Brawl, Project M, Smash 4 Wii U, Smash 4 3DS and Ultimate still need four fighters.
+
+Run `singles_check.py <folder> <game> <image>` through `turn.py` to prove a game. Then add it to `SINGLES_GAMES` in `apps/api/src/domain/singles.ts`. Melee passed on December 22, 2026.
 
 ## Ultimate Mii fighters
 
