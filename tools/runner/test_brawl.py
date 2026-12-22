@@ -110,6 +110,9 @@ class FakeMemory:
     def u16(self, address):
         return struct.unpack('>H', self.read(address, 2))[0]
 
+    def s32(self, address):
+        return struct.unpack('>i', self.read(address, 4))[0]
+
     def u32(self, address):
         return struct.unpack('>I', self.read(address, 4))[0]
 
@@ -197,11 +200,342 @@ class Forms(unittest.TestCase):
         self.assertEqual(switch[8:12].hex(), '3fffffff')  # every Pokémon
         self.assertEqual(switch[12:].hex(), '07ffffff')  # every Assist Trophy character
 
+    def test_teams_own_pokemon_are_the_only_ones_on(self):
+        switch = item_switch([61, 62], {'pokemon': {'0': [98], '1': [133]}, 'assist': {'0': [134, 171], '1': [176]}})
+        self.assertEqual(switch[8:].hex(), '20000001' + '04800001')
+        self.assertEqual(item_switch([61, 62], {'pokemon': {'0': [98], '1': []}})[8:].hex(), '00000001' + '07ffffff')
+        self.assertEqual(item_switch([15], {'pokemon': {'0': [98]}})[8:], bytes(8))
+
     def test_the_catalog_has_no_containers_or_collectibles(self):
         items = games.get('brawl').items
         self.assertEqual(len(items), 48)
         for bit in (12, 13, 14, 60):  # CD, trophy, sticker, containers
             self.assertNotIn(bit, items)
+
+
+class Processor:
+    """Runs the routines of brawl_codes.py: just the PowerPC instructions they use. calls: {address: function(processor)} for the game's own."""
+
+    def __init__(self, memory, calls):
+        self.m, self.calls = memory, calls
+        self.r, self.lr, self.ctr, self.cr = [0] * 32, 0, 0, (False, False, False)
+        self.r[1] = 0x80600000
+
+    def run(self, address, **registers):
+        for name, value in registers.items():
+            self.r[int(name[1:])] = value & 0xFFFFFFFF
+        kept, outside = self.r[14:], self.lr
+        self.lr = 0
+        self._go(address)
+        self.lr = outside
+        return kept
+
+    def _go(self, pc):
+        signed = lambda value, bits=32: (value & (1 << bits) - 1) - ((value >> bits - 1 & 1) << bits)  # noqa: E731
+        r = self.r
+        for _ in range(100000):
+            if pc == 0:
+                return
+            if pc in self.calls:
+                self.calls[pc](self)
+                pc = self.lr
+                continue
+            word = self.m.u32(pc)
+            op, t, a, b, imm = word >> 26, word >> 21 & 31, word >> 16 & 31, word >> 11 & 31, signed(word, 16)
+            at, following = (r[a] if a else 0) + imm & 0xFFFFFFFF, pc + 4
+            if op in (14, 15):
+                r[t] = (r[a] if a else 0) + (imm << 16 if op == 15 else imm) & 0xFFFFFFFF
+            elif op == 24:
+                r[a] = r[t] | word & 0xFFFF
+            elif op == 32:
+                r[t] = self.m.u32(at)
+            elif op == 34:
+                r[t] = self.m.u8(at)
+            elif op in (36, 37):
+                self.m.write(at, struct.pack('>I', r[t]))
+                if op == 37:
+                    r[a] = at
+            elif op in (46, 47):
+                for n in range(t, 32):
+                    if op == 46:
+                        r[n] = self.m.u32(at + 4 * (n - t))
+                    else:
+                        self.m.write(at + 4 * (n - t), struct.pack('>I', r[n]))
+            elif op in (10, 11):
+                x, y = (r[a], word & 0xFFFF) if op == 10 else (signed(r[a]), imm)
+                self.cr = (x < y, x > y, x == y)
+            elif op == 21:
+                first, last = word >> 6 & 31, word >> 1 & 31
+                turned = r[t] << b | r[t] >> 32 - b
+                r[a] = turned & sum(1 << 31 - n for n in range(first, last + 1)) & 0xFFFFFFFF
+            elif op == 18:
+                if word & 1:
+                    self.lr = following
+                following = pc + signed(word & 0x3FFFFFC, 26) & 0xFFFFFFFF
+            elif op == 16:
+                if self.cr[a] == (t == 12):
+                    following = pc + signed(word & 0xFFFC, 16)
+            elif word == 0x4E800020:
+                following = self.lr
+            elif word == 0x4E800421:
+                self.lr, following = following, self.ctr
+            else:
+                kind = word >> 1 & 0x3FF
+                assert op == 31, hex(word)
+                if kind == 0:
+                    x, y = signed(r[a]), signed(r[b])
+                    self.cr = (x < y, x > y, x == y)
+                elif kind == 87:
+                    r[t] = self.m.u8((r[a] if a else 0) + r[b] & 0xFFFFFFFF)
+                elif kind == 266:
+                    r[t] = r[a] + r[b] & 0xFFFFFFFF
+                elif kind == 444:
+                    r[a] = r[t] | r[b]
+                elif word == 0x7D8903A6:
+                    self.ctr = r[12]
+                elif kind == 339:
+                    r[t] = self.lr
+                elif kind == 467:
+                    self.lr = r[t]
+                else:
+                    raise AssertionError(hex(word))
+            pc = following
+        raise AssertionError('The routine never ends')
+
+
+class Summons(unittest.TestCase):
+    """The routines that decide what a Poké Ball or Assist Trophy brings out, run against a small stand-in for the game."""
+    TEXT, BSS, MANAGER, LIST, BALL, FIGHTERS = 0x8070AA00, 0x80B84DC0, 0x90000000, 0x90200000, 0x90100000, {101: 0, 102: 0, 103: 1, 104: 1}
+    PICKS = {'pokemon': {'0': [98, 99], '1': [105, 133]}, 'assist': {'0': [134, 136], '1': [171, 176]}}
+
+    def setUp(self):
+        import random
+        self.random, self.m = random.Random(1), FakeMemory()
+        memory, hooks = brawl_codes.item_codes(None, self.TEXT, self.BSS, self.PICKS)
+        for address, data in memory:
+            self.m.write(address, data)
+        self.names = {name: brawl_codes.CAVE + 4 * index for name, index in self.labels().items()}
+        self.loaded, self.throwing_out, self.pokemon, self.made, self.asked = set(), 0, [], [], []
+        c, text = brawl_codes, self.TEXT
+        self.m.write(self.MANAGER + c.POKEMON, struct.pack('>I', self.LIST))  # the list's own functions
+        for offset, function in ((0x10, 1), (0x14, 2)):
+            self.m.write(self.LIST + offset, struct.pack('>I', function * 4))
+        self.field(c.NEXT_ASSIST, -1)
+
+        def answer(function):
+            def call(p):
+                p.r[3] = function(p) & 0xFFFFFFFF
+                for n in (0, *range(4, 13)):
+                    p.r[n] = 0xDEAD0000 + n  # a call may change any of these
+            return call
+
+        def at(p):
+            self.m.write(0x90300000, struct.pack('>i', self.pokemon[p.r[4]]))
+            return 0x90300000
+
+        def load(p):
+            second = self.word(c.SECOND)
+            self.asked.append((p.r[4], second))
+            return p.r[4] in self.loaded or self.room
+
+        def swap(p):
+            self.field(c.NEXT_ASSIST, -1)
+            self.swapped = p.r[4]
+            return 0
+
+        def open_lot(p):
+            self.lot = [p.r[n] for n in range(5, 11)] + [self.m.read(p.r[4], 8), self.m.read(p.r[6], 12), self.m.read(p.r[7], 12)]
+            self.make(self.field(c.NEXT_ASSIST))
+            return 3
+        self.room, self.swapped = True, None
+        self.cpu = Processor(self.m, {
+            4: answer(at), 8: answer(lambda p: len(self.pokemon)), c.RANDOM: answer(lambda p: self.random.randrange(p.r[3])),
+            text + c.READY: answer(lambda p: p.r[4] in self.loaded), text + c.LOAD: answer(load), text + c.SWAP: answer(swap),
+            text + c.CAN_MAKE: answer(lambda p: self.field(c.NEXT_ASSIST) == p.r[4]), text + c.OPEN_LOT: answer(open_lot),
+            self.names['team_of_task']: answer(lambda p: self.FIGHTERS.get(p.r[3], -1))})
+
+    def labels(self):
+        steps = brawl_codes.program(self.TEXT, self.BSS) + brawl_codes.summon_program(self.TEXT, True)
+        names = brawl_codes.assemble(steps, brawl_codes.CAVE)[1]
+        return {name: (address - brawl_codes.CAVE) // 4 for name, address in names.items()}
+
+    def field(self, offset, value=None):
+        if value is not None:
+            self.m.write(self.MANAGER + offset, struct.pack('>i', value))
+        return self.m.s32(self.MANAGER + offset)
+
+    def word(self, offset):
+        return self.m.u32(brawl_codes.STATE + offset)
+
+    def make(self, kind):
+        self.m.write(0x90400000 + brawl_codes.ITEM_KIND, struct.pack('>i', kind))
+        kept = self.cpu.r[14:]
+        self.cpu.run(self.names['made'], r14=0x90400000)
+        self.assertEqual(self.cpu.r[3], 0x90400000)
+        self.cpu.r[14:] = kept
+
+    def open(self, kind, task):
+        """An opening as the game does it. Returns the number the game is told to make, or -1 for what it is pointed at."""
+        self.m.write(self.BALL + brawl_codes.ITEM_KIND, struct.pack('>i', kind))
+        self.m.write(self.BALL + 0x8CC, struct.pack('>i', -1))
+        for n in range(0x10, 0x80, 4):
+            self.m.write(self.cpu.r[1] + n, struct.pack('>I', 0x5000 + n))
+        kept = self.cpu.run(self.names['open'], r3=self.MANAGER, r28=self.BALL, r29=kind, r30=task, r31=55)
+        self.assertEqual((self.cpu.r[14:], self.cpu.r[3], self.cpu.r[1]), (kept, self.MANAGER, 0x80600000))
+        return self.m_signed(self.cpu.r[10])
+
+    @staticmethod
+    def m_signed(value):
+        return struct.unpack('>i', struct.pack('>I', value))[0]
+
+    def close(self, result):
+        self.cpu.run(self.names['close'], r3=result)
+        self.assertEqual((self.cpu.r[3], self.cpu.cr[2]), (result, result == 2))
+
+    def openings(self):
+        count = self.m.u32(brawl_codes.OPENED)
+        return [struct.unpack('>4i', self.m.read(brawl_codes.OPENED + 4 + 16 * (n % brawl_codes.OPEN_SLOTS), 16))[1:] for n in range(count)]
+
+    def test_a_poke_ball_brings_out_one_of_its_openers_team(self):
+        self.pokemon, self.loaded = [105, 98, 133, 99], {98, 99, 105, 133}
+        for task, team in self.FIGHTERS.items():
+            out = []
+            for _ in range(60):
+                self.assertEqual(self.open(brawl_codes.POKE_BALL, task), -1)
+                out.append(self.pokemon[self.field(brawl_codes.NEXT_POKEMON)])
+            self.assertEqual(set(out), set(self.PICKS['pokemon'][str(team)]))
+            self.assertGreater(min(out.count(kind) for kind in set(out)), 15)
+        seen = set()
+        for _ in range(60):  # nobody's: either team's
+            self.open(brawl_codes.POKE_BALL, -1)
+            seen.add(self.pokemon[self.field(brawl_codes.NEXT_POKEMON)])
+        self.assertEqual(seen, {98, 99, 105, 133})
+
+    def test_one_that_is_still_loading_gives_way_to_the_teams_other(self):
+        self.pokemon, self.loaded = [105, 98, 99], {98, 105}
+        for _ in range(20):
+            self.assertEqual(self.open(brawl_codes.POKE_BALL, 101), -1)
+            self.assertEqual(self.field(brawl_codes.NEXT_POKEMON), 1)
+        self.loaded = {105}
+        self.assertIn(self.open(brawl_codes.POKE_BALL, 101), (98, 99))  # not loaded, so the game brings out nothing
+        self.close(1)
+        self.assertEqual(self.openings()[-1], (101, 0x2A, -1))
+
+    def test_other_items_open_as_always(self):
+        self.pokemon, self.loaded = [105, 98], {98, 105}
+        self.field(brawl_codes.NEXT_POKEMON, 1)
+        self.assertEqual(self.open(0x0B, 103), -1)
+        self.assertEqual(self.field(brawl_codes.NEXT_POKEMON), 1)
+        self.close(3)
+        self.assertEqual(self.openings(), [])
+
+    def test_what_came_out_is_written_down_once(self):
+        self.pokemon, self.loaded = [105], {105}
+        self.make(98)  # not from an opening
+        self.open(brawl_codes.POKE_BALL, 103)
+        self.make(105)
+        self.make(105)  # what it makes itself
+        self.close(3)
+        self.assertEqual(self.openings(), [(103, 0x2A, 105)])
+
+    def test_an_assist_trophy_brings_out_its_openers_team(self):
+        self.loaded = {134, 136, 171, 176}
+        for task, team in self.FIGHTERS.items():
+            out = []
+            for _ in range(60):
+                self.assertEqual(self.open(brawl_codes.TROPHY, task), -1)
+                out.append(self.field(brawl_codes.NEXT_ASSIST))
+            self.assertEqual(set(out), set(self.PICKS['assist'][str(team)]))
+            self.assertGreater(min(out.count(kind) for kind in set(out)), 15)
+
+    def test_a_late_assist_trophy_character_comes_out_of_the_same_spot(self):
+        self.field(brawl_codes.NEXT_ASSIST, 134)
+        self.loaded = {134}
+        kind = self.open(brawl_codes.TROPHY, 103)
+        self.assertIn(kind, (171, 176))
+        self.close(1)
+        self.assertEqual(self.openings(), [])
+        self.tick()
+        self.assertEqual(self.asked, [(kind, 1)])  # asked for in the second heap
+        self.assertEqual((self.openings(), self.field(brawl_codes.NEXT_ASSIST)), ([], 134))
+        self.loaded.add(kind)
+        self.tick()
+        self.assertEqual(self.openings(), [(103, 0, kind)])
+        words = lambda start, count: struct.pack(f'>{count}I', *(0x5000 + start + 4 * n for n in range(count)))  # noqa: E731
+        self.assertEqual([self.lot[0], *self.lot[3:]], [0, 55, 103, 0xFFFFFFFF, words(0x10, 2), words(0x58, 3), words(0x70, 3)])
+        self.tick()
+        self.assertEqual(len(self.openings()), 1)
+
+    def tick(self):
+        self.m.write(self.MANAGER + 0x10C8, struct.pack('>I', self.LIST))
+        kept = self.cpu.run(self.names['tick'], r28=self.MANAGER, r31=self.throwing_out)
+        self.assertEqual((self.cpu.r[14:], self.cpu.r[12]), (kept, self.LIST))
+
+    def test_with_no_room_the_loaded_one_is_swapped_out(self):
+        self.field(brawl_codes.NEXT_ASSIST, 134)
+        self.loaded, self.room = {134}, False
+        kind = self.open(brawl_codes.TROPHY, 104)
+        self.close(1)
+        self.tick()
+        self.assertEqual(self.swapped, kind)
+        self.cpu.run(self.names['draw_assist'], r3=self.MANAGER)
+        self.assertEqual(self.cpu.r[3], kind)
+
+    def test_one_that_cannot_come_is_drawn_again(self):
+        self.field(brawl_codes.NEXT_ASSIST, 134)
+        self.loaded = {134}
+        self.open(brawl_codes.TROPHY, 104)
+        self.close(1)
+        for _ in range(brawl_codes.WAIT):
+            self.tick()
+        self.assertEqual(self.word(brawl_codes.NEXT + 4), 0)
+        self.loaded |= {171, 176}
+        self.tick()
+        self.assertIn(self.openings()[0][2], (171, 176))
+
+    def test_both_teams_next_are_loaded_ahead(self):
+        self.cpu.run(self.names['draw_assist'], r3=self.MANAGER)
+        first = self.cpu.r[3]
+        self.assertIn(first, (134, 136, 171, 176))
+        self.field(brawl_codes.NEXT_ASSIST, first)
+        self.tick()
+        self.assertEqual(self.asked, [])  # one at a time
+        self.loaded = {first}
+        self.tick()
+        self.assertEqual({kind < 140 for kind, _ in self.asked}, {True, False})
+        self.field(brawl_codes.ASSISTS_OUT, 1)
+        self.asked = []
+        self.tick()
+        self.assertEqual(self.asked, [])  # not while one is out
+        for second, heap in ((0, 0x23), (1, 6)):
+            self.m.write(brawl_codes.STATE + brawl_codes.SECOND, struct.pack('>I', second))
+            self.cpu.run(self.names['free_heap'])
+            self.assertEqual(self.cpu.r[3], heap)
+            kept = self.cpu.r[29]
+            self.cpu.run(self.names['file_heap'])
+            self.assertEqual(self.cpu.r[29], heap)
+            self.cpu.r[29] = kept
+
+    def test_only_the_teams_missing_pokemon_are_loaded(self):
+        for _ in range(4):
+            self.cpu.run(self.names['draw_pokemon'], r3=self.MANAGER)
+            self.pokemon.append(self.m_signed(self.cpu.r[3]))
+        self.assertEqual(sorted(self.pokemon), [98, 99, 105, 133])
+        self.assertEqual({kind < 100 for kind in self.pokemon[:2]}, {True, False})  # the teams in turn
+        self.cpu.run(self.names['draw_pokemon'], r3=self.MANAGER)
+        self.assertEqual(self.m_signed(self.cpu.r[3]), -1)
+
+    def test_nothing_is_changed_without_picks(self):
+        text, bss = self.TEXT, self.BSS
+        self.assertEqual(brawl_codes.hooks_for({44: 0}, None), brawl_codes.HOOKS)
+        only = {'pokemon': self.PICKS['pokemon']}
+        names = [hook[2] for hook in brawl_codes.hooks_for(None, only)]
+        self.assertEqual(names, ['open', 'close', 'made', 'draw_pokemon'])
+        memory, hooks = brawl_codes.item_codes({44: 0}, text, bss, self.PICKS)
+        self.assertEqual(len(hooks), 15)
+        for address, was, new in hooks:
+            to = address + ((new & 0x3FFFFFC) ^ 0x2000000) - 0x2000000
+            self.assertTrue(brawl_codes.CAVE <= to < brawl_codes.CAVE_END)
 
 
 class Boot(unittest.TestCase):
@@ -230,6 +564,23 @@ class Checks(unittest.TestCase):
             trace.TraceWriter(path, 'brawl', settings, read).end(0, 'no_contest')
             wrong = BrawlAdapter('unused').verify(path, settings)
         self.assertEqual(wrong, ['stage: asked 1, got 2', 'rule: asked stock, got 0'])
+
+    def test_verify_reports_another_teams_pokemon(self):
+        fighters = [{'character': 0, 'level': 9, 'team': i // 2} for i in range(4)]
+        settings = {'stage': 1, 'stocks': 3, 'fighters': fighters, 'items': [61], 'summons': {'pokemon': {'0': [98], '1': [133]}}}
+        read = {'stage': 1, 'stocks': 3, 'rule': 1, 'team_attack': True, 'item_switch': item_switch([61], settings['summons']).hex(), 'fighters': fighters}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'Game.trace.jsonl'
+            trace.TraceWriter(path, 'brawl', settings, read).end(0, 'stocks', itemLocks=4, summons=[[9, 0, 'pokemon', 98], [20, 3, 'pokemon', 98]])
+            wrong = BrawlAdapter('unused').verify(path, settings)
+        self.assertEqual(len(wrong), 1)
+        self.assertIn('pokemon 98 came out for fighter 4', wrong[0])
+
+    def test_the_catalog_lists_every_pokemon_and_assist_trophy(self):
+        import re
+        text = (Path(__file__).resolve().parents[2] / 'apps/api/src/seed/summons/brawl.ts').read_text(encoding='utf8')
+        for kind, bits in brawl_items.SUMMON_BITS.items():
+            self.assertEqual({int(n) for n in re.findall(rf"\[(\d+), '{kind}'", text)}, set(bits))
 
     def test_items_off_the_catalog_are_refused(self):
         with self.assertRaises(Exception):

@@ -4,6 +4,10 @@ const TZ = 'America/New_York';
 const day = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
 const time = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 
+export const GAME_NAME: Record<string, string> = {
+  melee: 'Melee', ssb64: 'Smash 64', 'smash-remix': 'Smash Remix', brawl: 'Brawl', 'project-m': 'Project M', smash4: 'Smash 4 for Wii U', 'smash4-3ds': 'Smash 4 for 3DS', ultimate: 'Ultimate',
+};
+
 export const pts = (n: number) => n.toFixed(1);
 export const etDay = (iso: string) => day.format(new Date(iso));
 export const etTime = (iso: string) => `${time.format(new Date(iso))} ET`;

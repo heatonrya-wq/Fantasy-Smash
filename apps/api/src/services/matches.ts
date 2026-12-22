@@ -1,5 +1,6 @@
 // CPU league runtime: rosters per week, chemistry, settings lock, game ingest, set completion, standings, playoffs.
 
+import { fightersAtOnce } from '../domain/teamSize.js';
 import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { bracketShape, chemistry, earlyClinches, fixedPairs, roundPairs, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
@@ -53,6 +54,8 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const week = s.week_number ?? 1;
   const home = await teamChemistry(db, s.home_team_id, week, cfg);
   const away = await teamChemistry(db, s.away_team_id, week, cfg);
+  const lineup = { who: setting(cfg, 'lineup.who'), playAll: setting(cfg, 'lineup.playAll'), atOnce: fightersAtOnce(s.game_id) };
+  const homeOrder = await turnOrder(db, setId, s.home_team_id, home.map(f => f.fighterId), lineup), awayOrder = await turnOrder(db, setId, s.away_team_id, away.map(f => f.fighterId), lineup);
   const pool = async (teamId: string) => many(db, `select stage_id, protected_through_week from home_stage_pool_entries
     where cpu_team_id = $1 and from_week <= $2 and (to_week is null or to_week >= $2)`, [teamId, week]);
   const results = await many(db, `select q.type, q.result, w.cpu_team_id from vote_questions q join vote_windows w on w.id = q.window_id
@@ -109,8 +112,8 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters,
     item_owners, home_handicap, rules, characters, songs, lineup, summons) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *`,
     [setId, now, { games }, JSON.stringify(items), frequency, mods, randomInt(0, 600),
-      JSON.stringify(home.map(f => f.fighterId)), JSON.stringify(away.map(f => f.fighterId)), itemOwners, rules.homeHandicap, { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack }, characters, songs,
-      { who: setting(cfg, 'lineup.who'), playAll: setting(cfg, 'lineup.playAll') }, JSON.stringify(summons)]);
+      JSON.stringify(homeOrder), JSON.stringify(awayOrder), itemOwners, rules.homeHandicap, { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack }, characters, songs,
+      lineup, JSON.stringify(summons)]);
   await db.query(`update sets set status = 'locked' where id = $1`, [setId]);
   await db.query(`update vote_windows set status = 'applied' where set_id = $1 and status = 'closed'`, [setId]);
   return row;
@@ -133,7 +136,8 @@ export function mapParsed(parsed: ParsedGame, ports: Record<number, string>) {
 
 /** How many fighters a team can have. One is a season without teams (domain/singles.ts). Six all play within a best of three. */
 export const TEAM_SIZES: [number, number] = [1, 6];
-export type Lineup = { who: 'turns' | 'first'; playAll: boolean } | null | undefined;
+/** `atOnce`: how many of a side are in a game together. Matches locked before it existed have two. */
+export type Lineup = { who: string; playAll: boolean; atOnce?: number } | null | undefined;
 
 /** The pairs of a bigger team in turn. Three: AB, BC, CA. Every size sends everyone once before anyone waits twice, then new pairs. */
 const TURNS: Record<number, string[]> = {
@@ -141,17 +145,30 @@ const TURNS: Record<number, string[]> = {
   6: ['AB', 'CD', 'EF', 'AC', 'BE', 'DF', 'AD', 'BF', 'CE', 'AE', 'BD', 'CF', 'AF', 'BC', 'DE'],
 };
 
-/** Who plays a game for one side. A pair plays every game; a bigger team sends the pair whose turn it is, or always its first two. */
+/** Who plays a game for one side. A team that fits plays every game; a bigger one takes turns, or always sends its first fighters. */
 export function gameLineup(fighters: string[], gameNumber: number, lineup?: Lineup): string[] {
-  const turns = TURNS[fighters.length];
-  if (!turns) return fighters;
-  if (lineup?.who === 'first') return fighters.slice(0, 2);
+  const atOnce = lineup?.atOnce ?? 2, n = fighters.length, out = n - atOnce;
+  if (out <= 0) return fighters;
+  if (lineup?.who === 'first') return fighters.slice(0, atOnce);
+  if (atOnce > 2) { // the ones sitting out change every game, in order
+    const resting = new Set(Array.from({ length: out }, (_, i) => ((gameNumber - 1) * out + i) % n));
+    return fighters.filter((_, i) => !resting.has(i));
+  }
+  const turns = TURNS[n]!;
   return [...turns[(gameNumber - 1) % turns.length]!].map(c => fighters[c.charCodeAt(0) - 65]!);
+}
+
+/** The order a team takes its turns in. It moves on by one fighter each match, so the extra game in a match isn't always the same fighter's. */
+async function turnOrder(db: Db, setId: string, teamId: string, fighters: string[], lineup: NonNullable<Lineup>) {
+  if (fighters.length <= lineup.atOnce! || lineup.who === 'first') return fighters;
+  const { n } = await one(db, 'select count(*)::int n from set_locked_settings l join sets s on s.id = l.set_id where (s.home_team_id = $1 or s.away_team_id = $1) and s.id <> $2', [teamId, setId]);
+  const by = n % fighters.length;
+  return [...fighters.slice(by), ...fighters.slice(0, by)];
 }
 
 /** Teams that take turns play every regular-season game, so everyone gets their turn; playoffs stop when a side has won. */
 export function playsAllGames(kind: string, homeFighters: string[], awayFighters: string[], lineup?: Lineup) {
-  return kind === 'regular' && (homeFighters.length > 2 || awayFighters.length > 2) && lineup?.who !== 'first' && lineup?.playAll !== false;
+  return kind === 'regular' && Math.max(homeFighters.length, awayFighters.length) > (lineup?.atOnce ?? 2) && lineup?.who !== 'first' && lineup?.playAll !== false;
 }
 
 /** Ports for one game: the home lineup on 1 and 2, the away lineup after it. */

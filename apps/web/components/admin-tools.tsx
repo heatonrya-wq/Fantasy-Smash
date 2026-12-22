@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import * as act from '../app/admin/actions';
@@ -102,7 +103,7 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
         );
       })}</tbody>
     </table></div>
-    {data.fighters.length > 2 * ids.length && <p className="small muted">Each game is two against two, so teammates take turns in the order shown here: the first two, then the next. You can change who plays in Game rules.</p>}
+    {data.fighters.length > 2 * ids.length && <p className="small muted">When a team has more fighters than one game takes, teammates take turns in the order shown here. You can change who plays in Game rules.</p>}
     <p className="small muted">{alone ? 'Names follow the fighters. To change one, change the fighter’s character or give them a nickname. Before the first match, two fighters can trade places here.' : 'Matches together decide a pair’s chemistry. They go on counting from the number you set.'}</p>
     {[{ title: 'item', list: data.items as Option[] }, ...summons].map(({ title, list }) => <div key={title}><div className="sec"><h2>Who has each {title === 'item' ? <Word k="teamItems">item</Word> : title}</h2></div>
     <div className="pick-grid">{list.map(i => <label key={i.id}>{i.name}<select value={v.owners[i.id] ?? ''} onChange={x => put('owners', i.id, x.target.value || null)}><option value="">Nobody</option>{ids.map(t => <option key={t} value={t}>{v.teams[t]!.name}</option>)}</select></label>)}</div></div>)}
@@ -202,7 +203,7 @@ export function DivisionsForm({ data, tools }: { data: Editor; tools: Tools }) {
 }
 
 export function SeasonSwitches({ season }: { season: Editor['season'] }) {
-  const e = useEdit({}), id = season.id, [name, setName] = useState('');
+  const e = useEdit({}), id = season.id;
   const ask = (question: string, what: () => Promise<act.Result>) => { if (confirm(question)) e.run(what); };
   return (
     <div className="card profile">
@@ -216,9 +217,8 @@ export function SeasonSwitches({ season }: { season: Editor['season'] }) {
         <button type="button" disabled={e.busy} onClick={() => ask(`End ${season.name} now? No more matches are played, and its fantasy leagues finish as they stand.`, () => act.seasonStep(id, 'end'))}>End the season early</button>
       </>)}
       {season.phase === 'complete' && <><p>{season.name} is over. If an admin ended it early, you can take that back. It stays paused until you continue it.</p><button type="button" disabled={e.busy} onClick={() => e.run(() => act.seasonStep(id, 'reopen'))}>Reopen the season</button></>}
-      <label>To delete this season, type its name<input value={name} onChange={x => setName(x.target.value)} /><span className="small muted">Its teams, matches, votes and fantasy leagues go with it. This can’t be undone.</span></label>
-      <Why reason={!e.busy && name !== season.name && `Type ${season.name} above to delete it.`}><button type="button" disabled={e.busy || name !== season.name} onClick={() => ask(`Delete ${season.name} for good?`, () => act.deleteSeason(id, name))}>Delete season</button></Why>
       <Status state={e.state} done="Done." />
+      <Link href={`/admin/seasons?season=${id}&delete=${id}`}>Delete this season ›</Link>
     </div>
   );
 }

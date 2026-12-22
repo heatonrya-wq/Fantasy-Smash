@@ -2,6 +2,7 @@
 // An edit reaches every match whose settings haven't locked. Locked matches keep the copy made at the lock.
 // Each change is recorded with who made it and the old and new values, and undo applies the old value through the same checks.
 
+import { fightersAtOnce } from '../domain/teamSize.js';
 import { isSingles } from '../domain/singles.js';
 import { nameEntries } from './singles.js';
 import { isPictureUrl } from './pictures.js';
@@ -297,12 +298,13 @@ export async function setRules(db: Db, by: Editor, seasonId: string, change: any
 export async function checkTurns(db: Db, seasonId: string, config: any) {
   const { size } = await one(db, `select coalesce(max(n), 2)::int size from (select count(*) n from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id
     where t.season_id = $1 and m.to_week is null group by t.id) x`, [seasonId]);
-  if (size > fightersInMatch(config)) throw new HttpError(409, 'match_too_short', `${size} fighters`);
+  const { game_id } = await one(db, 'select game_id from seasons where id = $1', [seasonId]);
+  if (size > fightersInMatch(config, game_id)) throw new HttpError(409, 'match_too_short', `${size} fighters`);
 }
 /** How many fighters of a team surely play in a regular match. */
-export function fightersInMatch(config: any) {
+export function fightersInMatch(config: any, gameId: string) {
   if (setting(config, 'lineup.who') === 'first') return Infinity; // the others aren't meant to play
-  return 2 * (setting(config, 'lineup.playAll') ? config.bestOfRegular : Math.ceil(config.bestOfRegular / 2));
+  return fightersAtOnce(gameId) * (setting(config, 'lineup.playAll') ? config.bestOfRegular : Math.ceil(config.bestOfRegular / 2));
 }
 
 /** Gives the season as many playoff weeks as its bracket needs. The bracket is drawn when the regular season ends, so nothing changes after that. */

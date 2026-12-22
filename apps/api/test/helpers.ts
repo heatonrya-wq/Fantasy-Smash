@@ -19,6 +19,7 @@ export async function freshDb() {
   return {
     pool,
     async drop() {
+      pool.on('error', () => {}); // on a busy PC a connection can still be closing when the forced drop below ends it
       await pool.end();
       const a = new pg.Client({ connectionString: ADMIN_URL });
       await a.connect();
