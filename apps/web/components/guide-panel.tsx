@@ -93,14 +93,14 @@ export function GuidePanel({ seasonId, initial, viewing }: { seasonId: string; i
         <p className="small">{PHASES[view.phase]}{['regular', 'playoffs'].includes(view.phase) && `, ${round}`}. <When at={view.now} />. {view.played} match{view.played === 1 ? '' : 'es'} played, {view.left} to go.</p>
         <h2 id="guide-now">What’s happening now</h2>
         <div aria-live="polite">
-          {!shown.length && <p>Nothing has happened yet. Press Play, or take one step at a time.</p>}
-          {latest.length > shown.length && <p className="muted">{latest.length - shown.length} other things happened first. They’re in the list at the bottom.</p>}
+          {!shown.length && <p>Nothing yet.</p>}
+          {latest.length > shown.length && <p className="muted">{latest.length - shown.length} more below</p>}
           {shown.map(e => <div key={e.id} className="guide-entry"><p><b>{e.href ? <a href={e.href} target="_blank" rel="noreferrer">{e.text}</a> : e.text}</b>{e.forced && <Forced />}</p>{e.why && <p className="muted">{e.why}</p>}</div>)}
         </div>
-        {view.next && <p className="guide-next"><b>Next:</b> {view.next.text}, <When at={view.next.at} />. <span className="muted">{view.next.what}</span></p>}
+        {view.next && <p className="guide-next"><b>Next:</b> {view.next.text}, <When at={view.next.at} />.</p>}
         {todo.length > 0 && <p className="row"><b>Your move:</b> {todo.map(t => (viewing ? <a key={t.text} className="btn" href={t.href} target="_blank" rel="noreferrer">{t.text}</a> : <span key={t.text}>{t.text}.</span>))}</p>}
-        {!viewing && <p className="small"><button type="button" onClick={async () => { await act.viewSeason(seasonId); router.refresh(); }}>Show this season on the site</button> to vote, draft and trade as yourself. Only you see it.</p>}
-        {viewing && <p className="small muted">The rest of the site shows you this season. <button type="button" className="link" onClick={async () => { await act.viewSeason(null); router.refresh(); }}>Go back to the real one</button></p>}
+        {!viewing && <p className="small"><button type="button" onClick={async () => { await act.viewSeason(seasonId); router.refresh(); }}>Show me this season</button></p>}
+        {viewing && <p className="small muted"><button type="button" className="link" onClick={async () => { await act.viewSeason(null); router.refresh(); }}>Show me the real season</button></p>}
       </section>
 
       {!over && <div className="guide-bar row" role="group" aria-label="Play">
@@ -117,15 +117,15 @@ export function GuidePanel({ seasonId, initial, viewing }: { seasonId: string; i
           <button type="button" disabled={busy || playing} onClick={() => go('end')}>The season’s end</button>
         </div>
         <details><summary>Stop by itself when…</summary>{(Object.keys(STOPS) as Stop[]).map(k => <label key={k} className="check"><input type="checkbox" checked={stops[k]} onChange={e => setStops({ ...stops, [k]: e.target.checked })} /> {STOPS[k]}</label>)}</details>
-        <p className="small muted">Matches get made-up results here. To play them in the real game, use the command center. <a href={`/admin/schedule?season=${seasonId}`}>Move or cancel a match</a>, or <button type="button" className="link" disabled={busy} onClick={() => run(async () => { const r = await act.pauseSeason(seasonId, !view.paused); return r.error ? r : act.guideLook(seasonId); })}>{view.paused ? 'continue the season' : 'pause the season'}</button>.</p>
+        <p className="small muted"><a href={`/admin/schedule?season=${seasonId}`}>Move or cancel a match</a> · <button type="button" className="link" disabled={busy} onClick={() => run(async () => { const r = await act.pauseSeason(seasonId, !view.paused); return r.error ? r : act.guideLook(seasonId); })}>{view.paused ? 'Continue the season' : 'Pause the season'}</button></p>
       </section>}
 
       <section aria-labelledby="guide-leagues"><div className="sec"><h2 id="guide-leagues">Leagues</h2></div><div className="guide-grid">{view.leagues.map(l => <LeagueCard key={l.id} l={l} />)}</div></section>
 
       {!over && <section aria-labelledby="guide-votes"><div className="sec"><h2 id="guide-votes">Open votes</h2></div>
-        {!view.votes.length && <p className="muted">No votes are open. When some open, you can watch them here and set how they come out.</p>}
+        {!view.votes.length && <p className="muted">No votes are open.</p>}
         {today.map(v => <VoteCard key={v.id} v={v} busy={busy} steer={steer} open />)}
-        {weekly.length > 0 && <><h3>Weekly votes</h3><p className="small muted">Proposed trades and item exchanges appear under both teams. The votes are counted when the week ends.</p>{weekly.map(v => <VoteCard key={v.id} v={v} busy={busy} steer={steer} />)}</>}
+        {weekly.length > 0 && <><h3>Weekly votes</h3>{weekly.map(v => <VoteCard key={v.id} v={v} busy={busy} steer={steer} />)}</>}
       </section>}
 
       {view.matches.length > 0 && <section aria-labelledby="guide-matches"><div className="sec"><h2 id="guide-matches">Next matches</h2></div><div className="guide-grid">{view.matches.map(m => <MatchCard key={m.id} m={m} busy={busy} steer={steer} />)}</div></section>}
@@ -167,10 +167,9 @@ function VoteCard({ v, busy, steer, open = false }: { v: GuideVote; busy: boolea
     <details className="card guide-vote" open={open}>
       <summary><b>{v.team}</b>{v.home && ` (${v.away} at ${v.home})`} <span className="small muted">{shares(total)}, {v.questions.length} question{v.questions.length === 1 ? '' : 's'}, closes <When at={v.closesAt} /></span>{(v.steered || v.questions.some(q => q.steered)) && <Forced />}</summary>
       {v.questions.map(q => <Question key={q.id} q={q} busy={busy} steer={steer} />)}
-      <fieldset><legend>Who can vote</legend>
-        {!v.owners.length && <p className="small muted">No owner has a fighter on this team. You can still set the result above.</p>}
+      <fieldset><legend>Shares in this vote</legend>
+        {!v.owners.length && <p className="small muted">No owner has a fighter on this team.</p>}
         <div className="guide-owners">{v.owners.map(o => <label key={o.id}>{o.you ? 'You' : o.name}<Num label={`${o.name}’s shares`} value={o.shares} busy={busy} save={n => steer({ windowId: v.id, userId: o.id, shares: n })} /></label>)}</div>
-        <p className="small muted">An owner’s shares are the fighters they own on this team. Changing a number counts for this vote only.</p>
       </fieldset>
     </details>
   );
@@ -224,7 +223,6 @@ function Owners({ view, busy, steer }: { view: GuideView; busy: boolean; steer: 
   const started = !['setup', 'drafting'].includes(view.phase);
   return (
     <section aria-labelledby="guide-people"><div className="sec"><h2 id="guide-people">Test owners</h2></div>
-      <p className="small muted">How an owner acts decides how often they vote, trade, claim fighters and set their lineup. {started ? 'You can also have them do something right now.' : 'Once the season starts, you can also have them do something right away.'}</p>
       <div className="table-wrap"><table><thead><tr><th>Owner</th><th>Acts like</th>{started && <th>Do now</th>}</tr></thead><tbody>
         {view.owners.map(o => <tr key={o.id}><td><b>{o.name}</b><span className="small muted">{o.teams.map(t => t.league).join(', ')}</span></td>
           <td><select aria-label={`${o.name} acts like`} value={o.style} disabled={busy} onChange={e => steer({ userId: o.id, style: e.target.value })}>{view.styles.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></td>
@@ -258,7 +256,6 @@ export function NewGuided({ fromSeason }: { fromSeason: string }) {
         {leagues.length > 1 && <button type="button" onClick={() => setLeagues(leagues.filter((_, k) => k !== i))}>Remove</button>}
       </fieldset>)}
       <div className="row"><button disabled={busy} className="on">{busy ? 'Setting up…' : 'Set it up'}</button>{leagues.length < 6 && <button type="button" onClick={() => setLeagues([...leagues, { name: `League ${leagues.length + 1}`, teams: 6, you: false }])}>Add a league</button>}</div>
-      <span className="small muted">Copies the season chosen above into a test season only you can see. Test owners fill the leagues, vote, trade and manage their teams.</span>
       <span role="status" className="bad">{bad}</span>
     </form>
   );

@@ -34,7 +34,7 @@ export function DraftRoom({ leagueId, teamId, myTurn, fighters, queue }: { leagu
   return (
     <section className={`card draftroom ${myTurn ? 'turn' : ''}`} aria-label="Your draft">
       <h3>{myTurn ? 'Your pick' : 'Your queue'}</h3>
-      <p role="status" className={state.error ? 'bad' : 'small muted'}>{state.error ?? (myTurn ? 'Choose a fighter below.' : 'If your time runs out, you get the first fighter left in your queue, or the highest level left.')}</p>
+      <p role="status" className={state.error ? 'bad' : 'small muted'}>{state.error ?? (myTurn ? '' : 'If your time runs out, you get the first fighter in your queue.')}</p>
       {waiting.length > 0 && (
         <ol>{waiting.map((id, i) => (
           <li key={id}><FighterLink f={left.get(id)!} />

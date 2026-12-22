@@ -9,7 +9,7 @@ export function Songs({ songs }: { songs: Song[] }) {
   const shown = songs.length <= 6 ? order : used, rest = songs.length <= 6 ? [] : order.filter(s => !used.includes(s));
   const row = (s: Song) => <li key={s.id}>{s.name}<span className="muted">{voted && ` · ${Math.round((s.chance ?? 0) * 100)}%`} · played {s.played} {s.played === 1 ? 'time' : 'times'}</span></li>;
   return <div className="small">
-    <span className="muted">{voted ? 'Songs, by the fans’ votes' : 'Songs · no votes yet, so the game picks'}</span>
+    <span className="muted">{voted ? 'Songs' : 'Songs · no votes yet'}</span>
     {shown.length > 0 && <ul>{shown.map(row)}</ul>}
     {rest.length > 0 && <details><summary>{rest.length} more songs</summary><ul>{rest.map(row)}</ul></details>}
   </div>;

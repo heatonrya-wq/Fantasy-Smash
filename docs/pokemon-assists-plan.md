@@ -165,6 +165,7 @@ All were hidden 2 v 2 battles at full speed with only Poké Balls at very high f
 | Smash 64, without our code | 15 | | 9 of 13 | |
 | Smash 64 | 21 | 0 | 9 of 13 | No problems from the checks |
 | Remix | 27 | 0 | 10 of 13 | An unlisted egg came out: see below |
+| Remix, with the egg fix | 11 | 0 | Chansey 7, Clefairy 4 | 2 minutes, only these two. No egg, no problems from the checks |
 
 - **Partner damage:** with Team Attack on, Pokémon hurt the opener's partner in Melee, and 10 of the 28 knockouts were partners.
 - **Eggs in Remix:** Chansey, and Clefairy when it copies Chansey, lay eggs while the egg switch is on, and Remix leaves it on. This could already fail a Remix match with Poké Balls before this feature. `NO_EGGS` in `n64_codes.py` stops it.

@@ -13,7 +13,7 @@ export default async function NewLeague() {
     <div className="page">
       <Link className="back" href="/leagues">‹ Leagues</Link>
       <PageHead title="Create a league" />
-      {season.phase === 'drafting' ? <CreateLeagueForm seasonId={season.id} /> : <p className="notice">{season.name} has started, so new leagues are closed until the next season.</p>}
+      {season.phase === 'drafting' ? <CreateLeagueForm seasonId={season.id} /> : <p className="notice">{season.name} has started, so new leagues are closed.</p>}
     </div>
   );
 }

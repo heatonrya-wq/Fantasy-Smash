@@ -7,15 +7,14 @@ import { Why } from './tip';
 
 const PHASE = { setup: 'Not open yet', drafting: 'Before the first match', regular: 'Regular season', playoffs: 'Playoffs', complete: 'Ended' };
 const BLOCKED: Record<string, string> = {
-  match_is_live: 'One of its matches is being played. Wait until it finishes, then reload this page.',
-  run_is_on: 'Its automatic run is on. Pause or stop it in Test mode first, then reload this page.',
-  only_season: 'It’s the only season open to everyone, so the site needs it. Open another one first.',
+  match_is_live: 'One of its matches is being played.',
+  run_is_on: 'Its automatic run is on. Stop it in Test mode first.',
+  only_season: 'It’s the only open season. Open another one first.',
 };
 const day = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
 const about = (s: SeasonRow) => `${GAME_NAME[s.game_id] ?? s.game_id} · ${s.phase === 'setup' || s.phase === 'drafting' ? 'starts' : 'started'} ${day.format(new Date(s.starts_on))}`;
 const count = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
-const goesToo = (s: SeasonRow) => (s.teams === undefined ? 'Its teams, matches, votes and fantasy leagues go with it.'
-  : `This also deletes its ${count(s.teams, s.singles ? 'fighter' : 'team')}, ${count(s.matches!, 'match').replace(/matchs$/, 'matches')}, ${count(s.votes!, 'vote')} and ${count(s.leagues!, 'fantasy league')}.`);
+const size = (s: SeasonRow) => (s.teams === undefined ? '' : ` · ${count(s.teams, s.singles ? 'fighter' : 'team')} · ${count(s.matches!, 'match').replace(/matchs$/, 'matches')} · ${count(s.leagues!, 'fantasy league')}`);
 
 function DeleteStep({ s, twin, busy, error, onDelete }: { s: SeasonRow; twin: boolean; busy: boolean; error?: string; onDelete: (name: string) => void }) {
   const [name, setName] = useState(''), [copied, setCopied] = useState(''), text = useRef<HTMLElement>(null), box = useRef<HTMLInputElement>(null);
@@ -28,15 +27,14 @@ function DeleteStep({ s, twin, busy, error, onDelete }: { s: SeasonRow; twin: bo
   };
   return (
     <form className="season-delete" id={`delete-${s.id}`} aria-label={`Delete ${s.name}`} onSubmit={x => { x.preventDefault(); if (right && !blocked && !busy) onDelete(name); }}>
-      <p><b>Delete {s.name}?</b><br /><span className="small muted">{about(s)} · {PHASE[s.phase]}{s.test && ' · Test season'}</span></p>
-      {twin && <p><b>Another season has the same name.</b> Check the game and the date. Only this one is deleted.</p>}
-      <p>{goesToo(s)} <b>This can’t be undone.</b></p>
-      {blocked ? <p className="bad">You can’t delete this season now. {blocked}</p> : <>
+      <p><b>Delete {s.name}?</b><br /><span className="small muted">{about(s)} · {PHASE[s.phase]}{s.test && ' · Test season'}{size(s)}</span></p>
+      {twin && <p><b>Another season has the same name.</b></p>}
+      {blocked ? <p className="bad">{blocked}</p> : <>
         <div className="copy"><span ref={text} className="copy-name">{s.name}</span><button type="button" onClick={copy}>Copy name</button><span role="status" className="small muted">{copied}</span></div>
         <label>Paste the name here<input ref={box} value={name} autoComplete="off" spellCheck={false} onChange={x => setName(x.target.value)} /></label>
       </>}
       <div className="row actions">
-        <Why reason={!busy && (blocked || (!right && (name.trim() ? 'That isn’t this season’s name.' : 'Paste the season’s name first.')))}><button disabled={busy || !right || !!blocked}>{busy ? 'Deleting…' : 'Delete this season'}</button></Why>
+        <Why reason={!busy && !blocked && !right && (name.trim() ? 'That isn’t this season’s name.' : 'Paste the season’s name first.')}><button disabled={busy || !right || !!blocked}>{busy ? 'Deleting…' : 'Delete this season'}</button></Why>
         <span role="status" className="bad">{error}</span>
       </div>
     </form>
@@ -57,7 +55,6 @@ export function SeasonList({ seasons, shown, open: first }: { seasons: SeasonRow
   });
   const lost = said?.error && !seasons.some(s => s.id === said.id); // someone else deleted it meanwhile
   return (<>
-    <p>Click a season to delete it. This doesn’t change which season you’re working on.</p>
     <div role="status" ref={news}>{(said?.gone || lost) && <p className="notice">{said!.gone ?? 'That season is already gone.'}</p>}</div>
     {seasons.length ? <ul className="season-list">{seasons.map(s => (
       <li key={s.id}>
@@ -69,7 +66,7 @@ export function SeasonList({ seasons, shown, open: first }: { seasons: SeasonRow
             {!s.test && s.phase === 'setup' && <span className="pill">Hidden</span>}
             {s.phase === 'complete' && <span className="pill">Ended</span>}
           </span>
-          <span aria-hidden="true">{open === s.id ? '▴' : '▾'}</span>
+          <span className="small">{open === s.id ? 'Close' : 'Delete'}</span>
         </button>
         {open === s.id && <DeleteStep s={s} twin={seasons.some(x => x.id !== s.id && x.name.trim() === s.name.trim())} busy={busy} error={said?.id === s.id ? said.error : undefined} onDelete={name => remove(s, name)} />}
       </li>
