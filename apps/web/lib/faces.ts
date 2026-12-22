@@ -30,9 +30,9 @@ export const FACES: Record<string, Set<string>> = {
     toon-link villager wario wii-fit-trainer wolf yoshi young-link zelda zero-suit-samus
   `),
 };
-// Smash 4 for 3DS has the same fighters as the Wii U game. Until Smash 64's and the rest of Remix's icons are read from those games,
+// Smash 4 for 3DS has the same fighters as the Wii U game. Project M is Brawl with Melee's Roy and Mewtwo. Until Smash 64's and the rest of Remix's icons are read from those games,
 // their fighters borrow each other's, then Melee's.
-const ALSO: Record<string, string[]> = { 'smash4-3ds': ['smash4'], ssb64: ['smash-remix', 'melee'], 'smash-remix': ['melee'] };
+const ALSO: Record<string, string[]> = { 'smash4-3ds': ['smash4'], 'project-m': ['brawl', 'melee'], ssb64: ['smash-remix', 'melee'], 'smash-remix': ['melee'] };
 
 /** The picture of a fighter in the game they play in, or null: then only their name shows. */
 export function facePath(slug: string, game?: string) {

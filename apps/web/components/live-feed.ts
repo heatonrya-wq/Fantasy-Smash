@@ -5,7 +5,7 @@ import type { Live, LiveKnockout, LiveStats, LiveVideo } from '../lib/types';
 const POLL_MS = 3000, RETRY_MS = 5000;
 
 /** Games with a 16:9 picture. The game takes the top of the space and the two teams go under it (tools/runner/games.py, wide). */
-export const WIDE = new Set(['smash4', 'smash4-3ds', 'ultimate']);
+export const WIDE = new Set(['project-m', 'smash4', 'smash4-3ds', 'ultimate']);
 
 /**
  * The show's read ticket from the address. Kept for this tab too: when the site is updated the page reloads itself without

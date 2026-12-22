@@ -17,7 +17,7 @@ test('every fighter shows a picture from their own game, except the ones known t
   const own: Array<[string, string, string]> = [['catalog', 'melee', 'melee'], ['brawlCatalog', 'brawl', 'brawl'], ['sm4shCatalog', 'smash4', 'smash4'], ['sm4sh3dsCatalog', 'smash4-3ds', 'smash4'], ['ultimateCatalog', 'ultimate', 'ultimate']];
   const wrong = own.flatMap(([file, game, from]) => fighters(file).filter(f => facePath(f, game) !== `/faces/${from}/${f}.png`));
   assert.deepEqual(wrong.sort(), ['cuphead-mii-gunner', 'doom-slayer-mii-gunner']);
-  for (const [file, game] of [['remixCatalog', 'smash-remix'], ['ssb64Catalog', 'ssb64']] as const) for (const f of fighters(file)) assert.ok(facePath(f, game), `${game} ${f}`);
+  for (const [file, game] of [['remixCatalog', 'smash-remix'], ['ssb64Catalog', 'ssb64'], ['projectMCatalog', 'project-m']] as const) for (const f of fighters(file)) assert.ok(facePath(f, game), `${game} ${f}`);
 });
 
 test('a fighter without a picture gets no icon', () => {
