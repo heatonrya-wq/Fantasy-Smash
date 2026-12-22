@@ -23,6 +23,7 @@ import * as votes from './services/votes.js';
 import * as stepIn from './services/stepIn.js';
 import * as pcs from './services/matchPcs.js';
 import { pcOrders, pcReports, removePc, renamePc, retryMatch, videoId } from './services/pcOrders.js';
+import { teamSheets } from './services/teamSheets.js';
 import * as q from './services/queries.js';
 import * as runner from './services/runner.js';
 import * as live from './services/live.js';
@@ -230,6 +231,7 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/seasons/:id/schedule', async req => q.schedule(pool, p(req).id, qs(req).week ? +qs(req).week : undefined, qs(req).team));
   app.get('/v1/seasons/:id/bracket', async req => many(pool, `select b.*, t.name team_name from playoff_bracket_slots b left join cpu_teams t on t.id = b.cpu_team_id where b.season_id = $1 order by round, slot`, [p(req).id]));
   app.get('/v1/seasons/:id/fighters', async req => q.fighters(pool, p(req).id));
+  app.get('/v1/seasons/:id/team-sheets', async req => teamSheets(pool, p(req).id, await timeOf('season', p(req).id), qs(req).team ?? null));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));
   app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
   // Read-only, short-lived browser source. No runner credentials or video links in OBS.
