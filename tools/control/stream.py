@@ -43,7 +43,9 @@ WIDE = {'smash4', 'smash4-3ds', 'ultimate'}  # games with a 16:9 picture (games.
 EXACT_PROGRAM = 2
 FASTEST = 3  # how often OBS tries to attach to the game
 AWAY = -5000.0  # outside the picture, where the game waits until its match is on
-LOUDER = 3.0  # the game's loudest moments measured 18 dB below full, which is too quiet next to other videos
+# How much each game's own sound is raised or lowered, so they are all about as loud (near -16 LUFS). At 3 for every game,
+# Melee measured -22 and Ultimate -14.5, and the others went past full and distorted. Smash 4 has not been measured yet.
+LOUDER = {'melee': 5.5, 'ssb64': 0.7, 'smash-remix': 0.7, 'brawl': 0.7, 'smash4': 1.0, 'smash4-3ds': 0.8, 'ultimate': 2.5}
 DELAY = 15  # seconds the video is behind the game, until someone measures it
 MAX_DELAY = 120
 START_SECONDS, READY_SECONDS, CHECK_SECONDS, RETRY_SECONDS = 60, 40, 2, 30
@@ -125,8 +127,9 @@ def graphics_card_encodes():
         return False
 
 
-def source(name, kind, settings, sound=False):
-    return {'name': name, 'id': kind, 'versioned_id': kind, 'settings': settings, 'enabled': True, 'muted': sound, 'volume': LOUDER if sound else 1.0, 'mixers': 255 if sound else 0, 'filters': []}
+def source(name, kind, settings, sound=None):
+    """sound: how loud, for the game's own sound and its clips. Those start muted, until the guard shows them."""
+    return {'name': name, 'id': kind, 'versioned_id': kind, 'settings': settings, 'enabled': True, 'muted': sound is not None, 'volume': 1.0 if sound is None else sound, 'mixers': 0 if sound is None else 255, 'filters': []}
 
 
 def tracks():
@@ -165,9 +168,9 @@ def scene(web, clips=False, width=1920, game='melee'):
         source('Game', 'game_capture', {'capture_mode': 'window', 'window': target, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False, 'hook_rate': FASTEST}),
         *([source('Pop-ups', 'browser_source', page(pages['popups']))] if web else []),
         *([source('Highlights', 'browser_source', page(pages['highlights']))] if web and clips else []),  # the curtain and the frame around the clips
-        source('Game sound', 'wasapi_process_output_capture', {'window': target, 'priority': EXACT_PROGRAM}, sound=True)]
+        source('Game sound', 'wasapi_process_output_capture', {'window': target, 'priority': EXACT_PROGRAM}, sound=LOUDER[game])]
     if clips:  # the guard chooses the file, and brings it into the picture only while it plays
-        sources.insert(2, {**source('Clip', 'ffmpeg_source', {'is_local_file': True, 'local_file': '', 'looping': False, 'restart_on_activate': False, 'close_when_inactive': False, 'clear_on_media_end': True}, sound=True), 'volume': 1.0})
+        sources.insert(2, source('Clip', 'ffmpeg_source', {'is_local_file': True, 'local_file': '', 'looping': False, 'restart_on_activate': False, 'close_when_inactive': False, 'clear_on_media_end': True}, sound=1.0))  # its sound was already raised or lowered
     music = tracks() if web else []
     if music:  # the guard fades it in and out, and goes on to the next track
         sources.append({**source('Music', 'ffmpeg_source', {'is_local_file': True, 'local_file': music[0], 'looping': len(music) == 1, 'restart_on_activate': False, 'close_when_inactive': False}), 'volume': 0.0, 'mixers': 255})

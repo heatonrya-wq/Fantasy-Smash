@@ -86,6 +86,7 @@ def configure(watched, fullscreen):
     put('fullscreen', 'true' if watched and fullscreen else 'false')
     put('open_pad', 'false')
     put('Audio/TVVolume', '50' if watched else '0')
+    put('Audio/TVDevice', 'default')  # with no device named, Cemu makes no sound at all
     tree.write(settings, encoding='utf-8', xml_declaration=True)
     profiles = portable / 'controllerProfiles'
     profiles.mkdir(parents=True, exist_ok=True)
