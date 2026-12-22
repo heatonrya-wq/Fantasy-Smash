@@ -21,6 +21,15 @@ import sm4sh_catalog as wiiu
 FIGHTERS = {kind: entry for kind, entry in wiiu.FIGHTERS.items() if kind not in wiiu.MIIS}
 UI_ID = {ui: kind for ui, kind in wiiu.UI_ID.items() if kind in FIGHTERS}
 KIND_UI = {kind: ui for ui, kind in UI_ID.items()}
+# The costume each fighter wears on the red and on the blue team, by the place of the costume on the character select. The game
+# has no such table (it only draws a red or blue outline), so these are the closest colors, picked from its costume portraits.
+TEAM_COSTUMES = {
+    3: (0, 2), 4: (2, 3), 5: (1, 2), 6: (0, 7), 7: (1, 2), 8: (3, 2), 9: (2, 1), 10: (1, 3), 11: (2, 3), 12: (3, 0), 13: (0, 6),
+    14: (2, 3), 15: (6, 7), 16: (1, 2), 17: (1, 3), 18: (1, 0), 19: (1, 3), 20: (6, 7), 21: (3, 6), 22: (5, 6), 23: (2, 0),
+    24: (2, 4), 25: (2, 1), 26: (1, 4), 27: (0, 5), 28: (0, 6), 29: (2, 3), 30: (1, 0), 31: (7, 4), 32: (1, 2), 33: (1, 6),
+    34: (7, 0), 35: (1, 6), 36: (1, 2), 37: (3, 0), 38: (4, 5), 39: (4, 0), 40: (4, 0), 41: (3, 4), 42: (0, 4), 43: (3, 2),
+    44: (3, 4), 45: (1, 2), 46: (2, 7), 47: (0, 4), 48: (1, 0), 49: (6, 1), 50: (1, 0),
+}
 POOL = tuple(sorted(FIGHTERS))
 # The league's fighters: the Wii U league's 39, so a fighter plays the same in both versions' seasons until the approved
 # 29-pair format across Wii U and 3DS can run (docs/season-options.md). Quick matches can use all of POOL.

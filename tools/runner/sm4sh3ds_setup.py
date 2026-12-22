@@ -2,7 +2,7 @@
 without patching anything. Everything goes through Azahar's scripting port (azahar.py).
 
 No decompilation exists for this game; the addresses below were found live in Azahar 2127.1.1 on the USA Rev 11 dump on
-December 21, 2026 (docs/multi-game-plan.md, G.4). CSS and RULES are in the game's static data, the same on every boot.
+December 21 and 22, 2026 (docs/multi-game-plan.md, G.4), the second day with the names in the game's own static.crs. CSS and RULES are in the game's static data, the same on every boot.
 
 How a match is set up:
 - Boot: A is pressed every few seconds until the character select holds its default players: Player 1 a person, Player 2
@@ -18,6 +18,7 @@ How a match is set up:
 - Everything is read back from the battle itself: its stage (STAGE), rules (RULES) and each fighter's stats object.
 """
 
+import math
 import struct
 import time
 
@@ -28,10 +29,19 @@ from adapter import GameFailed
 
 CSS, CSS_STRIDE = 0xCA9F08, 0x68  # per player: +5 CPU level, +6 fighter (UI ID), +9 team, +10 type, +11 the fighter it plays
 CSS_CPU, CSS_NONE, CSS_PLAYER = 0, 1, 2  # +10
-RULES = 0xCAA620  # +4 team battle, +7 rule (1 stock), +0xC stocks, +0x24 items (3 on, 0 off), +0x28 item switch (12 bytes)
-TEAMS, RULE, STOCKS, ITEMS_ON, ITEM_BITS = 0x04, 0x07, 0x0C, 0x24, 0x28
+RULES = 0xCAA620  # +4 team battle, +7 rule (1 stock), +0xC stocks, +0x13 Team Attack, +0x14 the stock match's minutes, +0x24 how often items appear, +0x28 item switch (12 bytes)
+TEAMS, RULE, STOCKS, TEAM_ATTACK, MINUTES, ITEMS_ON, ITEM_BITS = 0x04, 0x07, 0x0C, 0x13, 0x14, 0x24, 0x28
+MENU_ITEMS = 0xCA75C8  # the saved rules' item frequency, then the switch at +4: the battle takes its items from here
+COSTUME = 12  # in a player's CSS block
+MELEE = 0xC95CD0  # what the battle was started with: +0x0A Team Attack (0x80), +0x44 teams, +0x4C time in frames, +0x50 stocks, +0x58 item frequency, +0x5C items by kind
+PLAYERS, PLAYER_STRIDE, PLAYER_COSTUME = 0xC96C70, 0x3B4, 7  # and each player
+FIGHTER_MANAGER = 0xC6B554  # -> +0x24 the four fighters' entries, which are the stats objects
+KNOCKBACK = 0x5AC  # in an entry: what the knockback the fighter takes is multiplied by
+CLOCK, ELAPSED, LEFT, LIMIT = 0xC2EB08, 0x254, 0x258, 0x25C  # -> the rule's clock, in frames
+ITEM_NAMES = 0xC6B5D4  # -> +0x14 the item switch's table: +8 how many, +0xC the rows, each 0x3C with its item kind at +0x34
+FREQUENCIES = {'off': 0, 'very_low': 1, 'low': 1, 'medium': 2, 'on': 2, 'high': 3, 'very_high': 3}
 STAGE = 0xCAA63C  # the battle's stage ID, set when it loads
-RULE_STOCK, ITEMS_SWITCHED_ON = 1, 3
+RULE_STOCK = 1
 PLATES = [(40, 47), (120, 47), (200, 47), (280, 47)]  # the name plates on the touch screen
 HEAP = (0x08000000, 0x08600000)  # the game's heap, where the fighters' stats objects live
 LINEAR = (0x30000000, 0x32800000)  # the linear heap, where the menus keep their cursors
@@ -59,14 +69,24 @@ def fighter_objects(rpc):
     return found
 
 
+def frequency(settings):
+    """The game's number for how often items appear: 0 off, 1 low, 2 medium, 3 high."""
+    return FREQUENCIES[settings.get('item_frequency') or 'medium'] if settings.get('items') else 0
+
+
+def costumes(fighters):
+    """Each fighter's costume in its team's color."""
+    return [catalog.TEAM_COSTUMES[f['character']][f['team']] for f in fighters]
+
+
 def wrong_items(read, settings):
     """What a battle's items have that wasn't asked for, in words. Empty when they match."""
     items = set(settings.get('items') or [])
     on, containers = catalog.items_on(bytes.fromhex(read['item_switch']))
     names = lambda ids: ', '.join(sorted(catalog.ITEMS[i][0] for i in ids))
     wrong = []
-    if read['items_on'] != (ITEMS_SWITCHED_ON if items else 0):
-        wrong.append(f"items switched {'on' if read['items_on'] else 'off'}")
+    if read['items_on'] != frequency(settings):
+        wrong.append(f"item frequency: asked {frequency(settings)}, got {read['items_on']}")
     if items and on != items:
         if on - items:
             wrong.append(f'items on but not asked for: {names(on - items)}')
@@ -169,6 +189,7 @@ class Setup:
             self.r.write(base + 6, bytes([ui]))
             self.r.write(base + 9, bytes([fighter['team']]))
             self.r.write(base + 11, bytes([ui]))
+            self.r.write(base + COSTUME, bytes([costumes(settings['fighters'])[slot]]))
             self.r.write(base + 10, bytes([CSS_CPU]))
 
     def set_rules(self, settings):
@@ -176,8 +197,11 @@ class Setup:
         self.r.write(RULES + TEAMS, b'\1')
         self.r.write(RULES + RULE, bytes([RULE_STOCK]))
         self.r.write(RULES + STOCKS, struct.pack('<I', settings['stocks']))
-        self.r.write(RULES + ITEMS_ON, bytes([ITEMS_SWITCHED_ON if items else 0]))
-        self.r.write(RULES + ITEM_BITS, catalog.switch(items))
+        self.r.write(RULES + TEAM_ATTACK, bytes([bool(settings.get('team_attack', True))]))
+        self.r.write(RULES + MINUTES, bytes([min(99, math.ceil(settings.get('minutes') or 0))]))
+        for at in (RULES + ITEMS_ON, MENU_ITEMS):
+            self.r.write(at, bytes([frequency(settings)]))
+            self.r.write(at + ITEM_BITS - ITEMS_ON, catalog.switch(items))
 
     def blocks(self):
         found = []
@@ -263,7 +287,36 @@ class Setup:
 
     # the battle
 
+    def entries(self):
+        """The four fighters' entries in player order, or None before the battle has them."""
+        manager = self.r.u32(FIGHTER_MANAGER)
+        if not HEAP[0] <= manager < HEAP[1]:
+            return None
+        found = struct.unpack('<4I', self.r.read(manager + 0x24, 16))
+        return list(found) if all(HEAP[0] <= at < HEAP[1] for at in found) else None
+
+    def item_kinds(self):
+        """{the game's item kind: item}, from the game's own item switch."""
+        table = self.r.u32(self.r.u32(ITEM_NAMES) + 0x14)
+        count, rows = struct.unpack('<2I', self.r.read(table + 8, 8))
+        raw = self.r.read(rows, 0x3C * count)
+        kinds = [struct.unpack_from('<h', raw, 0x3C * k + 0x34)[0] for k in range(count)]
+        return {kind: item for item, kind in enumerate(kinds) if item in catalog.ITEMS and kind >= 0}
+
+    def set_clock(self, minutes):
+        """The rules only take whole minutes, so the battle's own clock gets the exact time before the match starts."""
+        frames = round(minutes * 3600)
+        clock = self.r.u32(CLOCK)
+        self.r.write(clock + LEFT, struct.pack('<2I', frames, frames))
+
+    def time_left(self):
+        return self.r.u32(self.r.u32(CLOCK) + LEFT)
+
     def read_battle(self):
         rules = self.r.read(RULES, 0x34)
-        return {'rule': rules[RULE], 'teams': rules[TEAMS], 'stocks': struct.unpack_from('<I', rules, STOCKS)[0],
-                'items_on': rules[ITEMS_ON], 'item_switch': rules[ITEM_BITS:ITEM_BITS + 12].hex(), 'stage': self.r.u8(STAGE)}
+        battle = self.r.read(MELEE, 0x74)
+        limit = self.r.u32(self.r.u32(CLOCK) + LIMIT) if struct.unpack_from('<I', battle, 0x4C)[0] else 0
+        return {'rule': rules[RULE], 'teams': battle[0x44], 'stocks': struct.unpack_from('<I', battle, 0x50)[0],
+                'team_attack': bool(battle[0x0A] & 0x80), 'minutes': round(limit / 3600, 4),
+                'items_on': battle[0x58], 'item_switch': rules[ITEM_BITS:ITEM_BITS + 12].hex(), 'item_kinds': battle[0x5C:0x74].hex(),
+                'stage': self.r.u8(STAGE)}

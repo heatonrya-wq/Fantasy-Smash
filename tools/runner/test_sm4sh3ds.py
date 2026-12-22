@@ -1,12 +1,17 @@
 """Smash 4 for 3DS: catalog, item switch, setup checks and the trace from the game's counters, without Azahar."""
 
+import json
 import struct
+import tempfile
 import unittest
+from pathlib import Path
 
 import games
 import sm4sh3ds_catalog as catalog
+import sm4sh3ds_codes as codes
 import sm4sh3ds_setup as setup
 import sm4sh_catalog as wiiu
+from sm4sh3ds_adapter import Sm4sh3dsAdapter
 
 
 class Catalog(unittest.TestCase):
@@ -50,11 +55,12 @@ def read(items_on, items, containers=False):
 
 class Items(unittest.TestCase):
     def test_match(self):
-        self.assertEqual(setup.wrong_items(read(3, [33, 71]), {'items': [33, 71]}), [])
+        self.assertEqual(setup.wrong_items(read(2, [33, 71]), {'items': [33, 71]}), [])
+        self.assertEqual(setup.wrong_items(read(3, [33, 71]), {'items': [33, 71], 'item_frequency': 'high'}), [])
         self.assertEqual(setup.wrong_items(read(0, []), {'items': []}), [])
 
     def test_wrong(self):
-        self.assertIn('items switched off', setup.wrong_items(read(0, [33]), {'items': [33]}))
+        self.assertIn('item frequency: asked 2, got 0', setup.wrong_items(read(0, [33]), {'items': [33]}))
         self.assertIn('items on but not asked for: Bob-omb', setup.wrong_items(read(3, [33, 37]), {'items': [33]}))
         self.assertIn('items asked for but off: Fire Flower', setup.wrong_items(read(3, [71]), {'items': [33, 71]}))
         self.assertIn('containers are on', setup.wrong_items(read(3, [33], containers=True), {'items': [33]}))
@@ -74,6 +80,136 @@ class Objects(unittest.TestCase):
                 return bytes(heap[at:at + size]) if at < len(heap) else bytes(size)
         found = setup.fighter_objects(Rpc())
         self.assertEqual(found, {k: setup.HEAP[0] + at + 0xC for k, at in enumerate((0x100, 0x2000, 0x4000, 0x8000))})
+
+
+class Memory:
+    """The game's memory, for the parts that only read and write it."""
+    def __init__(self, words=()):
+        self.bytes = {}
+        for at, word in dict(words).items():
+            self.write(at, struct.pack('<I', word))
+
+    def write(self, at, data):
+        self.bytes.update({at + k: b for k, b in enumerate(data)})
+
+    def read(self, at, size):
+        return bytes(self.bytes.get(at + k, 0) for k in range(size))
+
+    def u32(self, at):
+        return struct.unpack('<I', self.read(at, 4))[0]
+
+
+SETTINGS = {'fighters': [{'character': 3, 'level': 9, 'team': 0}, {'character': 8, 'level': 9, 'team': 0},
+                         {'character': 5, 'level': 9, 'team': 1}, {'character': 3, 'level': 9, 'team': 1}],
+            'stage': 1, 'stocks': 4, 'items': [33, 71], 'item_frequency': 'high', 'team_attack': False, 'minutes': 2.5}
+
+
+class Rules(unittest.TestCase):
+    def test_written(self):
+        memory = Memory()
+        setup.Setup(memory, lambda: True).set_rules(SETTINGS)
+        self.assertEqual(memory.read(setup.RULES + setup.TEAM_ATTACK, 2), bytes([0, 3]))  # whole minutes; the clock gets the rest
+        for at in (setup.RULES + setup.ITEMS_ON, setup.MENU_ITEMS):  # the battle takes its items from the second
+            self.assertEqual(memory.read(at, 1), b'\3')
+            self.assertEqual(memory.read(at + 4, 12), catalog.switch([33, 71]))
+        setup.Setup(memory, lambda: True).set_rules({'stocks': 4})
+        self.assertEqual(memory.read(setup.RULES + setup.TEAM_ATTACK, 2), bytes([1, 0]))
+        self.assertEqual(memory.read(setup.MENU_ITEMS, 1), b'\0')
+
+    def test_frequency(self):
+        rate = lambda name: setup.frequency({'items': [33], 'item_frequency': name})
+        self.assertEqual([rate(n) for n in ('off', 'very_low', 'low', 'medium', 'high', 'very_high')], [0, 1, 1, 2, 3, 3])
+        self.assertEqual(setup.frequency({'items': [], 'item_frequency': 'high'}), 0)
+        self.assertLessEqual(set(games.get('smash4-3ds').item_frequencies), set(setup.FREQUENCIES))
+
+    def test_costumes(self):
+        self.assertEqual(sorted(catalog.TEAM_COSTUMES), sorted(catalog.FIGHTERS))
+        self.assertTrue(all(red != blue and 0 <= red < 8 and 0 <= blue < 8 for red, blue in catalog.TEAM_COSTUMES.values()))
+        self.assertEqual(setup.costumes(SETTINGS['fighters']), [0, 3, 2, 2])
+
+    def test_clock(self):
+        memory = Memory({setup.CLOCK: 0x31000000})
+        game = setup.Setup(memory, lambda: True)
+        game.set_clock(2.5)
+        self.assertEqual((game.time_left(), memory.u32(0x31000000 + setup.LIMIT)), (9000, 9000))
+
+
+class Codes(unittest.TestCase):
+    def test_fits(self):
+        code, labels = codes.program()
+        self.assertLessEqual(codes.CAVE + len(code), codes.CAVE_END)
+        self.assertLessEqual({name for _, name, _ in codes.HOOKS.values()}, set(labels))
+        self.assertLessEqual(codes.OWNERS + codes.KINDS, codes.TOUCHER)
+        ends = [at + 16 + codes.ENTRY * slots for at, slots in ((codes.TOOK, codes.TOOK_SLOTS), (codes.GONE, codes.GONE_SLOTS), (codes.LAUNCH, codes.LAUNCH_SLOTS))]
+        self.assertLessEqual(ends[0], codes.GONE)
+        self.assertLessEqual(ends[1], codes.LAUNCH)
+        self.assertLessEqual(ends[2], codes.DATA_END)
+
+    def test_installed(self):
+        memory = Memory({at: there for at, (there, _, _) in codes.HOOKS.items()})
+        self.assertFalse(codes.installed(memory, {5: 1}))
+        codes.install(memory, {5: 1})
+        self.assertTrue(codes.installed(memory, {5: 1}))
+        self.assertFalse(codes.installed(memory, {5: 0}))
+        self.assertEqual(memory.read(codes.OWNERS + 4, 3), bytes([255, 1, 255]))
+        at, labels = 0x65DD0C, codes.program()[1]
+        word = memory.u32(at)
+        self.assertEqual((word >> 24, at + 8 + 4 * (word & 0xFFFFFF)), (0xEB, labels['hand']))
+        with self.assertRaises(ValueError):  # the hooks are there already: this isn't the game's own code
+            codes.install(memory, {5: 1})
+
+    def test_lists(self):
+        memory = Memory({codes.TOOK: 3})
+        for k in range(3):
+            memory.write(codes.TOOK + 16 + 16 * k, struct.pack('<4I', k, 1, 2, 3))
+        self.assertEqual(codes.entries(memory, codes.TOOK, 32, 1), ([(1, 1, 2, 3), (2, 1, 2, 3)], 3))
+        memory.write(codes.TOOK, struct.pack('<I', 40))  # more than fit since the last look: the newest 32
+        self.assertEqual(len(codes.entries(memory, codes.TOOK, 32, 3)[0]), 32)
+
+
+class Details(unittest.TestCase):
+    def test_hit_and_knockout(self):
+        sample = [{'hitBy': 2}, {'hitBy': 2}, {'hitBy': None}, {'hitBy': None, 'koBy': 0}]
+        gone = [None, None, None, 2]
+        got = Sm4sh3dsAdapter._details(sample, 1000, [(990, True, True), (900, True, True), (990, True, True), None], gone)
+        self.assertEqual(got[0], {'hitBy': 2, 'item': True, 'down': True})
+        self.assertEqual(got[1], {'hitBy': 2})  # that launch was long ago
+        self.assertEqual(got[2], {'hitBy': None})
+        self.assertEqual(got[3], {'hitBy': None, 'koBy': 0, 'zone': 'side', 'edge': 'left'})
+        self.assertEqual(gone, [None] * 4)
+
+
+class Verify(unittest.TestCase):
+    def check(self, settings=(), read=(), end=()):
+        settings = {**SETTINGS, **dict(settings)}
+        found = {'stage': 1, 'stocks': 4, 'team_attack': False, 'minutes': 2.5, 'rule': 1, 'teams': 1, 'items_on': 3, 'items': [33, 71],
+                 'item_switch': catalog.switch([33, 71]).hex(), 'item_owners': 0,
+                 'fighters': [{'character': f['character'], 'level': 9, 'team': f['team'], 'costume': c, 'costume_asked': c, 'knockback_taken': 1.0}
+                              for f, c in zip(settings['fighters'], (0, 3, 2, 2))], **dict(read)}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'Game.trace.jsonl'
+            path.write_text('\n'.join(json.dumps(line) for line in (
+                {'kind': 'start', 'version': 1, 'settings': settings, 'read': found},
+                {'kind': 'end', 'frame': 9, 'reason': 'time', 'pickups': [], 'itemLocks': True, 'knockbackTaken': [1.0] * 4, **dict(end)})), encoding='utf8')
+            adapter = Sm4sh3dsAdapter.__new__(Sm4sh3dsAdapter)
+            return adapter.verify(path, settings)
+
+    def test_match(self):
+        self.assertEqual(self.check(), [])
+        self.assertEqual(self.check({'item_owners': {'33': 0, '71': 1}}, {'item_owners': 2}, {'pickups': [[5, 0, 33], [6, 2, 71]]}), [])
+
+    def test_every_setting_is_checked(self):
+        self.assertIn('team_attack', self.check(read={'team_attack': True})[0])
+        self.assertIn('minutes', self.check(read={'minutes': 3})[0])
+        self.assertIn('item frequency', self.check(read={'items_on': 2})[0])
+        self.assertIn('items in the battle', self.check(read={'items': [33]})[0])
+        self.assertIn('knockback', self.check(end={'knockbackTaken': [1, 1, 1.2, 1]})[0])
+        uneven = [{**f, 'handicap': 9 if f['team'] == 0 else 1} for f in SETTINGS['fighters']]
+        self.assertEqual(len(self.check({'fighters': uneven})), 4)
+        self.assertIn("other team's item 71", self.check({'item_owners': {'33': 0, '71': 1}}, {'item_owners': 2}, {'pickups': [[6, 0, 71]]})[0])
+        self.assertIn('not in force', self.check({'item_owners': {'33': 0}}, {'item_owners': 1}, {'itemLocks': False})[0])
+        wrong = json.loads(json.dumps([{'character': f['character'], 'level': 9, 'team': f['team'], 'costume': 5, 'costume_asked': 0} for f in SETTINGS['fighters']]))
+        self.assertIn('costume', self.check(read={'fighters': wrong})[0])
 
 
 if __name__ == '__main__':

@@ -183,12 +183,12 @@ SMASH4 = Game('smash4', 'Super Smash Bros. for Wii U', 'the Super Smash Bros. fo
               wide=True, pool=sm4sh_catalog.POOL)
 
 # Smash 4 for 3DS's own IDs (sm4sh3ds_catalog.py): the Wii U fighter kinds, its own stage IDs, and items numbered by their
-# bit in the rules' item switch. The image is the decrypted USA Rev 11 cartridge dump (.3ds), no update or DLC. Its item
-# switch has no frequency, only on and off, and its top screen is 5:3, shown as wide.
+# bit in the rules' item switch. The image is the decrypted USA Rev 11 cartridge dump (.3ds), no update or DLC. Its top screen
+# is 5:3, shown as wide.
 SMASH4_3DS = Game('smash4-3ds', 'Super Smash Bros. for Nintendo 3DS', 'the decrypted Super Smash Bros. for Nintendo 3DS (USA) .3ds',
                   ('.3ds', '.cci'), {kind: name for kind, (name, _) in sm4sh3ds_catalog.FIGHTERS.items()},
                   {stage: name for stage, (name, _, _) in sm4sh3ds_catalog.STAGES.items()},
-                  {item: name for item, (name, _, _) in sm4sh3ds_catalog.ITEMS.items()}, ('off', 'on'),
+                  {item: name for item, (name, _, _) in sm4sh3ds_catalog.ITEMS.items()}, ('off', 'low', 'medium', 'high'),
                   range(1, 10), range(1, 100), pinned='cbfd4403f1346d80f002fe14f732b95277161b47eefa3115df0f26d2c16e6da7',
                   wide=True, pool=sm4sh3ds_catalog.POOL)
 
