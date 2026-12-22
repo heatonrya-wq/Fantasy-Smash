@@ -306,13 +306,14 @@ export const GUIDE: GuideSection[] = [
         ['Home team', 'Which home stage to protect', 'Nothing is protected'],
         ['Home team', 'How often items appear', r.itemFrequencyDefault[0]!.toUpperCase() + r.itemFrequencyDefault.slice(1).replace('_', ' ')],
       ]} />
-      <p>The option with the most shares wins. If options tie for the most, one of them is picked at random. That goes for every vote, including the weekly ones below.</p>
+      <p>The option with the most shares wins. If options tie for the most, one of them is picked at random. That goes for every vote, including the weekly ones below, except stage songs, where every song with votes can play.</p>
       <h3>Every week</h3>
       <p>Open all week, Monday to Sunday, during the 12 regular-season weeks. Changes start the next week. If nobody votes, nothing changes.</p>
       <Table head={['Vote', 'How it works']} rows={[
         [<b>Team trade</b>, 'Any shareholder can suggest swapping one of their team’s fighters for one of another team’s. Both teams must approve it.'],
         [<b>Blind swap</b>, 'Each team may throw in one fighter. If at least two teams do, the fighters are shuffled between those teams. Nobody gets their own back, and nobody knows who they will get.'],
         [<b>Item swap</b>, 'Suggest one of your team’s items for another team’s, which both teams must approve, or for one on waivers, which only your team votes on. If two teams want the same waiver item, the lower-ranked team gets it. These are on the team’s items page.'],
+        [<b>Stage songs</b>, 'Pick a song for each home stage that has more than one. A song with 60% of the votes plays about 60% of the time. Your vote stays every week until you change it, and playoff games use the last vote. If nobody votes, the game picks.'],
         [<b>Rival</b>, 'Name a rival from your own division. It adds to the story on match nights and doesn’t change the match.'],
       ]} />
       <p>A fighter can change teams once a week. Blind swaps go first, then the approved trade with the most votes in favor.</p>

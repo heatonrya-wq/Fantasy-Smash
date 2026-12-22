@@ -27,3 +27,5 @@
 .vote-trade select{width:100%;font-size:16px}
 .vote-trade button:disabled{opacity:.6}
 .vote-trade [role=status]:empty{display:none}
+.votes .ballot select{display:block;width:100%;min-width:0;margin:10px 0}
+.votes .ballot>small{display:block;margin-top:8px}

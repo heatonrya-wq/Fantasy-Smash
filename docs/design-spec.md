@@ -154,6 +154,7 @@ Fantasy owners are shareholders in the CPU teams their fighters play on and vote
 - **Item frequency:** low, medium or high for home games.
 - **Training:** spend the training budget (design open, section 14).
 - **Rival declaration:** rivalry games get extra stakes and stream billing.
+- **Stage songs:** which song plays on each home stage that has more than one of its own. Vote shares set the odds from the next week, and votes carry over until changed. See docs/music-votes.md.
 - **Team identity:** name, colours, costumes, walkout music.
 
 ### Blind swaps (force trades)

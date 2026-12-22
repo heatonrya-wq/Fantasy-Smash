@@ -1,9 +1,13 @@
 """Smash 4 for Wii U: catalog, menu scripts and the trace from the game's counters, without Cemu."""
 
 import re
+import tempfile
 import time
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
+from xml.etree import ElementTree
 
 import games
 import match_trace
@@ -12,6 +16,15 @@ import sm4sh_catalog as catalog
 import sm4sh_codes
 import sm4sh_setup
 from sm4sh_adapter import Sm4shAdapter, see_out, shared_stocks, to_sample, zone_of
+
+
+class Settings(unittest.TestCase):
+    def test_a_watched_match_has_sound_and_a_hidden_one_does_not(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sm4sh_adapter, 'CEMU', Path(folder)):
+            for watched, device, volume in ((True, 'default', '50'), (False, None, '0')):
+                sm4sh_adapter.configure(watched, False)
+                audio = ElementTree.parse(Path(folder) / 'portable' / 'settings.xml').getroot().find('Audio')
+                self.assertEqual((audio.find('TVDevice').text, audio.find('TVVolume').text), (device, volume))
 
 
 class Catalog(unittest.TestCase):

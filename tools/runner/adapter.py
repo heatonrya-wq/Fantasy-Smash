@@ -43,6 +43,10 @@ class GameAdapter(ABC):
     def verify(self, recording, settings):
         """Compare the recording with the requested settings. Returns a list of mismatches."""
 
+    def played_song(self, recording, settings):
+        """The game's own ID of the song it played, when settings asked for one and this game can tell. Otherwise None."""
+        return None
+
     @abstractmethod
     def close(self):
         """Stop the emulator if it is running. Safe to call at any time."""

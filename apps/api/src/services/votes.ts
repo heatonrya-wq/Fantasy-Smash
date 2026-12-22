@@ -5,6 +5,7 @@ import { resolveItems } from './itemVotes.js';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { blindSwap, pickWinners, tally } from '../domain/voting.js';
 
+import { carryVotes, songsOf } from './music.js';
 import { setting } from './settings.js';
 
 async function snapshotEligibility(db: Db, windowId: string, teamId: string) {
@@ -14,7 +15,8 @@ async function snapshotEligibility(db: Db, windowId: string, teamId: string) {
 
 async function addQuestion(db: Db, windowId: string, type: string, prompt: string, options: Array<{ label: string; value: unknown }>, params: object = {}) {
   const q = await one(db, 'insert into vote_questions (window_id, type, prompt, params) values ($1,$2,$3,$4) returning *', [windowId, type, prompt, params]);
-  for (const [i, o] of options.entries()) await db.query('insert into vote_options (question_id, label, value, position) values ($1,$2,$3,$4)', [q.id, o.label, JSON.stringify(o.value), i]);
+  await db.query('insert into vote_options (question_id, label, value, position) select $1, o.label, o.value, o.position from jsonb_to_recordset($2::jsonb) o(label text, value jsonb, position int)',
+    [q.id, JSON.stringify(options.map((o, position) => ({ ...o, position })))]);
   return q;
 }
 
@@ -51,11 +53,11 @@ export async function openGameDayWindows(db: Db, setId: string, now: Date) {
   return out;
 }
 
-/** Weekly window per team: blind swap entry and rival declaration. CPU trade approvals are added when proposed. */
+/** Weekly window per team: blind swap entry, rival declaration and the songs of home stages that have more than one. CPU trade approvals are added when proposed. */
 export async function openWeeklyWindows(db: Db, seasonId: string, week: number, opens: Date, closes: Date) {
   const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
-  const swaps = setting(config, 'votes.blindSwap'), rivals = setting(config, 'votes.rivals');
-  if (!swaps && !rivals && !setting(config, 'votes.trades')) return [];
+  const swaps = setting(config, 'votes.blindSwap'), rivals = setting(config, 'votes.rivals'), music = setting(config, 'votes.music');
+  if (!swaps && !rivals && !music && !setting(config, 'votes.trades')) return [];
   const teams = await many(db, `select t.id, t.division_id from cpu_teams t where t.season_id = $1 and not exists (select 1 from vote_windows w where w.cpu_team_id = t.id and w.cadence = 'weekly' and w.opens_at > $2 and w.opens_at < $3)`,
     [seasonId, new Date(+closes - 7 * 86_400_000), closes]);
   if (!teams.length) return [];
@@ -71,6 +73,13 @@ export async function openWeeklyWindows(db: Db, seasonId: string, week: number, 
       [{ label: 'Stay put', value: { fighterId: null } }, ...fighters.map(f => ({ label: `Throw in Lvl ${f.level} ${f.name}`, value: { fighterId: f.fighter_id } }))], { week });
     if (rivals) await addQuestion(db, w.id, 'rival', 'Declare a rival', [{ label: 'No rival', value: { teamId: null } },
       ...all.filter(x => x.division_id === t.division_id && x.id !== t.id).map(x => ({ label: x.name, value: { teamId: x.id } }))], { week });
+    if (music) {
+      const stages = await poolOptions(db, t.id, week), songs = await songsOf(db, stages.map(s => s.stage_id));
+      for (const s of stages.filter(s => songs.has(s.stage_id))) {
+        const q = await addQuestion(db, w.id, 'stage_music', `Which song should play on ${s.name}?`, songs.get(s.stage_id)!.map(x => ({ label: x.name, value: { songId: x.id } })), { week, stageId: s.stage_id });
+        await carryVotes(db, q as any, t.id, s.stage_id, opens);
+      }
+    }
     out.push(w);
   }
   return out;
