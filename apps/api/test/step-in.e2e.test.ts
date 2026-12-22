@@ -39,6 +39,7 @@ test('an admin sets, times and reopens votes', { timeout: 300_000 }, async () =>
     };
     await L.lockAt(s.id);
     assert.deepEqual(await banned(), { first: true, second: false });
+    assert.equal((await now()).locked, true); // still on the page, so it can be changed
     await L.edit('PUT', `/votes/${ban.id}/result`, { optionIds: [ban.options[1].id] });
     assert.deepEqual(await banned(), { first: false, second: true });
     await L.refuse('PATCH', `/vote-windows/${ban.window.id}`, { close: true }, 'vote_applied');

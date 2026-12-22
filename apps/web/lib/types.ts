@@ -185,7 +185,7 @@ export interface LeagueSettings {
 export interface LeagueTeam { id: string; name: string; owner: string; waiverPriority: number; roster: string[]; lineup: { starters: string[]; bench: string[] }; adjustment: number }
 /** A vote whose result can still change something (apps/api/src/services/stepIn.ts). */
 export interface AdminVote {
-  id: string; team: string; setId: string | null; week: number | null; status: 'scheduled' | 'open' | 'closed'; opensAt: string; closesAt: string; latest: string; locked: boolean;
+  id: string; team: string; setId: string | null; week: number | null; status: 'scheduled' | 'open' | 'closed' | 'applied'; opensAt: string; closesAt: string; latest: string; locked: boolean;
   questions: Array<{ id: string; prompt: string; type: string; count: number; voters: number; options: Array<{ id: string; label: string; votes: number }>; decided: string[] | null; winners: string[] | null }>;
 }
 export interface LeagueEditor {

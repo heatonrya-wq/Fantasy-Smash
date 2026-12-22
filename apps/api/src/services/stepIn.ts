@@ -25,7 +25,7 @@ const counts = (w: any) => (w.set_id ? ['scheduled', 'voting', 'locked'].include
 /** Every vote whose result can still change something. Totals and how many people voted, but never who voted for what. */
 export async function votesView(db: Db, seasonId: string, now: Date) {
   const season = await one(db, 'select test_now from seasons where id = $1', [seasonId]), at: Date = season.test_now ?? now;
-  const windows = (await many(db, `${WINDOW} where w.season_id = $1 and w.status <> 'applied' and (w.set_id is null or s.status in ('scheduled','voting','locked')) and w.closes_at > $2 order by w.closes_at, t.name`,
+  const windows = (await many(db, `${WINDOW} where w.season_id = $1 and (w.status <> 'applied' or s.status = 'locked') and (w.set_id is null or s.status in ('scheduled','voting','locked')) and w.closes_at > $2 order by w.closes_at, t.name`,
     [seasonId, new Date(+at - 14 * 24 * 60 * MINUTE)])).filter(counts);
   const questions = await many(db, `select q.*, (select count(*)::int from ballots b where b.question_id = q.id) voters from vote_questions q where q.window_id = any($1) order by q.type, q.prompt`, [windows.map(w => w.id)]);
   const out = [];
@@ -52,7 +52,7 @@ export async function decideVote(db: Db, by: Editor, questionId: string, choice:
   if (choice !== null && (!Array.isArray(choice) || new Set(choice).size !== choice.length || choice.length > (q.params.count ?? 1) || !choice.every(o => options.includes(o)))) throw new HttpError(400, 'bad_vote_choice');
   const { decided = null, ...params } = q.params;
   await db.query('update vote_questions set params = $2 where id = $1', [q.id, choice === null ? params : { ...params, decided: choice }]);
-  if (w.status === 'closed') await db.query('update vote_questions set result = $2 where id = $1', [q.id, await resultOf(db, q.id)]);
+  if (['closed', 'applied'].includes(w.status)) await db.query('update vote_questions set result = $2 where id = $1', [q.id, await resultOf(db, q.id)]);
   if (w.set_status === 'locked') await relockSet(db, by, w.set_id); // so the match uses it
   return record(db, by, w.season_id, 'vote.decide', 'vote_questions', q.id, { decided }, { decided: choice, team: w.team, prompt: q.prompt });
 }
