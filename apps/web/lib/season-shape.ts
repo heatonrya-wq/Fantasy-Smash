@@ -16,7 +16,7 @@ export function shapeNotes(shapes: SeasonShapes, gameId: string, teams: number, 
   if (!inside(teams, limits.teams)) stops.push(`A season has ${limits.teams[0]} to ${limits.teams[1]} teams.`);
   if (!inside(size, limits.size)) stops.push(`Teams have ${limits.size[0]} to ${limits.size[1]} fighters.`);
   if (stops.length) return { stops, notes };
-  if (need > chosen) stops.push(`${teams} teams of ${size} need ${need} characters. You have ${chosen}, so choose ${need - chosen} more or make fewer or smaller teams.`);
+  if (need > chosen) stops.push(`${teams} teams of ${size} need ${need} characters. You have ${chosen}, so choose ${need - chosen} more.`);
   else if (need < chosen) notes.push(`${chosen - need} of the ${chosen} chosen characters won’t play. The site picks which at random.`);
   if (need < limits.fighters) stops.push(`A season needs at least ${limits.fighters} fighters, so leagues can draft.`);
   if (stages < teams) stops.push(`This game has ${stages} stages, and every team needs its own.`);
@@ -24,7 +24,6 @@ export function shapeNotes(shapes: SeasonShapes, gameId: string, teams: number, 
   if (items < teams) stops.push(`This game has ${items} items, and every team needs one.`);
   else if (items < 2 * teams) notes.push('There aren’t enough items for two each, so each team gets one.');
   const many = fightersAtOnce(gameId), word = ['', '', 'two', 'three', 'four'];
-  if (size > many) notes.push(`Each game is ${word[many]} against ${word[many]}, so teammates take turns. Everyone plays equally often.`);
-  else if (size > 2) notes.push(`Each game is ${word[size]} against ${word[size]}: the whole team plays.`);
+  if (size > many) notes.push(`Each game is ${word[many]} against ${word[many]}, so teammates take turns.`);
   return { stops, notes };
 }

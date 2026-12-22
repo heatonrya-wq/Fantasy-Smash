@@ -99,7 +99,7 @@ export function Roster({ board: b, fighters, size, open, submit }: {
         const claimed = pending.some(c => c.add_fighter_id === f.id);
         return <article className="card" key={f.id}>
           <div className="move-row"><FighterLink f={f} /><span>{pts(f.season_points)} pts</span>
-            {open && <Why reason={!busy && claimed && `You already claimed ${f.name}. Cancel it under Waivers to change it.`}><button disabled={busy || claimed} aria-expanded={add === f.id} onClick={() => {
+            {open && <Why reason={!busy && claimed && `You already claimed ${f.name}.`}><button disabled={busy || claimed} aria-expanded={add === f.id} onClick={() => {
               setAdd(add === f.id ? '' : f.id); setDrop(''); setNotice('');
             }}>{claimed ? 'Pending' : add === f.id ? 'Close' : 'Claim'}</button></Why>}</div>
           {open && !claimed && selected?.id === f.id && <div className="move-row claim">
