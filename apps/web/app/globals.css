@@ -378,3 +378,14 @@ button.season-row:hover:not(:disabled,[class*=cl-]){background:#13234a;color:#ff
 .chip button{padding:2px 8px;border:0;background:none}
 main:has(.page.admin),main .page.admin{max-width:min(1240px,94vw);width:auto}
 @media(max-width:560px){.home-stages li{grid-template-columns:minmax(0,1fr)}}
+/* Column headings that explain themselves, the Fighters column switch, and a fighter's games under each match. */
+th .th-tip button{border-bottom:1px dotted currentColor;cursor:help}
+th[aria-sort] .th-tip button{cursor:pointer}
+th[aria-sort=ascending] button:after{content:" ▴"}
+.col-switch{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.col-switch select{max-width:100%}
+tr.log-game td{background:#0b1736;font-size:13px}
+tr.log-game td:first-child{padding-left:22px}
+.log-toggle{all:unset;cursor:pointer;margin-right:4px}
+.log-toggle:focus-visible{outline:3px solid #fff887}
+@media(max-width:760px){.col-wide{display:none}}

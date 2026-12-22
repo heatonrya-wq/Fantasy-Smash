@@ -8,6 +8,7 @@ import { SUMMONS as brawl } from '../src/seed/summons/brawl.js';
 import { OPENED_BY, SUMMONS } from '../src/seed/summons/index.js';
 import { SUMMONS as melee } from '../src/seed/summons/melee.js';
 import { SUMMONS as remix } from '../src/seed/summons/smash-remix.js';
+import { SUMMONS as smash4 } from '../src/seed/summons/smash4.js';
 import { SUMMONS as ssb64 } from '../src/seed/summons/ssb64.js';
 import { applyWeekly, closeWindow, openWeeklyWindows } from '../src/services/votes.js';
 import { league } from './league.js';
@@ -18,7 +19,7 @@ const owned = (L: League, season: string) => many(L.db.pool, `select o.cpu_team_
 const counts = (rows: any[], teams: string[]) => [...new Set(teams.map(t => rows.filter(r => r.team === t).length))];
 
 // The site offers a game only once its battles are proven, so these tests bring their own lists.
-const LISTS = { melee, ssb64, 'smash-remix': remix, brawl };
+const LISTS = { melee, ssb64, 'smash-remix': remix, brawl, smash4 };
 const offer = (lists: Partial<typeof LISTS>) => { for (const game of Object.keys(SUMMONS)) delete SUMMONS[game]; Object.assign(SUMMONS, lists); };
 
 test('a game without a list has none of it, and adding its list is enough', async () => {

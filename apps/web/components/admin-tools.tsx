@@ -9,7 +9,7 @@ import { etDay, etTime } from '../lib/format';
 import { Options, Status, useEdit, type Option } from './admin-forms';
 import { SUMMONS } from '../lib/summons';
 import { LocalTime } from './local-time';
-import { LinkTip, Said, unsaved, Why, Word } from './tip';
+import { ColHead, LinkTip, Said, unsaved, Why, Word } from './tip';
 import { settingTerm } from '../lib/terms';
 
 const blank = (n: number) => (Number.isNaN(n) ? '' : n);
@@ -83,7 +83,7 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
   return (<>
     {save}
     <div className="table-wrap fit"><table className="bulk stack early">
-      <thead><tr><th>{alone ? 'Fighter' : 'Team'}</th><th>Short</th><th>Color</th><th>Division</th><th>{alone ? 'Character' : 'Fighters'} and <Word k="level">level{!alone && 's'}</Word></th>{!alone && <th><Word k="chemistry">Matches together</Word></th>}</tr></thead>
+      <thead><tr><th>{alone ? 'Fighter' : 'Team'}</th><th><ColHead tip="Short name, shown where space is tight.">Short</ColHead></th><th>Color</th><th>Division</th><th>{alone ? 'Character' : 'Fighters'} and <Word k="level">level{!alone && 's'}</Word></th>{!alone && <th><Word k="chemistry">Matches together</Word></th>}</tr></thead>
       <tbody>{ids.map(id => {
         const t = v.teams[id]!, edit = (c: Partial<typeof t>) => put('teams', id, { ...t, ...c }), who = team(id).name;
         return (
@@ -158,7 +158,6 @@ export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
         <label>Regular season weeks<input type="number" required min={1} max={30} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
         <label>Matches a week for each team<select value={v.matchesPerWeek} onChange={x => e.set({ matchesPerWeek: Number(x.target.value) })}>{[2, 4, 6, 8, 10, 12].map(n => <option key={n}>{n}</option>)}</select></label>
         <div>{DAYS.map((d, i) => <label key={d} className="check"><input type="checkbox" checked={v.matchDays.includes(i)} onChange={x => e.set({ matchDays: x.target.checked ? [...v.matchDays, i].sort() : v.matchDays.filter(y => y !== i) })} /> {d}</label>)}</div>
-        <b>Match times (ET)</b>
         <b>Match times (ET)</b>
         {v.slotTimesEt.map((t, i) => <div key={i} className="slot"><SlotTime n={i + 1} value={t} onChange={time => e.set({ slotTimesEt: v.slotTimesEt.map((y, j) => (j === i ? time : y)) })} />
           {v.slotTimesEt.length > 1 && <button type="button" aria-label={`Remove ${t}`} onClick={() => e.set({ slotTimesEt: v.slotTimesEt.filter((_, j) => j !== i) })}>Remove</button>}</div>)}

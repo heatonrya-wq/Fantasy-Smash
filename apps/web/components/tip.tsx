@@ -17,8 +17,8 @@ const OPEN_MS = 250, CLOSE_MS = 150;
  * Wraps `children` and shows `card` beside it. `focusable` lets the keyboard reach a wrapper whose children can't take focus,
  * like a disabled button. `button` makes the children a plain-text button, for numbers and words that aren't links.
  */
-export function Tip({ card, children, focusable = false, button = false, label, className = '' }: {
-  card: ReactNode | (() => ReactNode); children: ReactNode; focusable?: boolean; button?: boolean; label?: string; className?: string;
+export function Tip({ card, children, focusable = false, button = false, tap = false, label, className = '' }: {
+  card: ReactNode | (() => ReactNode); children: ReactNode; focusable?: boolean; button?: boolean; /** A tap on the control inside also opens the card, as when it sorts a column. */ tap?: boolean; label?: string; className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const host = useRef<HTMLSpanElement>(null), box = useRef<HTMLDivElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined), over = useRef(false);
@@ -60,7 +60,7 @@ export function Tip({ card, children, focusable = false, button = false, label, 
       aria-describedby={open ? id : undefined} onFocus={e => { if (e.target.matches(':focus-visible')) setOpen(true); }} onBlur={e => { if (!over.current && !box.current?.contains(e.relatedTarget as Node)) later(false, CLOSE_MS); }}
       onClick={e => {
         // A tap toggles the card. A mouse click keeps open the card its hover already opened.
-        if ((e.target as Element).closest('a') || !(button || focusable)) return;
+        if ((e.target as Element).closest('a') || !(button || focusable || tap)) return;
         e.preventDefault(); clearTimeout(timer.current);
         setOpen(o => ((e.nativeEvent as PointerEvent).pointerType === 'touch' ? !o : true));
       }}>
@@ -182,3 +182,13 @@ export const Said = ({ k, children }: { k: TermKey | GlossaryKey | null | undefi
 
 /** Why a save button is off: nothing to save yet. */
 export const unsaved = (e: { busy: boolean; changed: boolean }) => !e.busy && !e.changed && 'Nothing has changed yet.';
+
+/**
+ * A column heading with a dotted underline that says what it means: by pointer, keyboard focus and tap.
+ * With `sort`, the heading is also the button that sorts the column.
+ */
+export function ColHead({ tip, children, sort }: { tip: string; children: ReactNode; sort?: () => void }) {
+  const card = <p className="tip-def">{tip}</p>;
+  if (!sort) return <Tip card={card} button className="th-tip">{children}</Tip>;
+  return <Tip card={card} tap className="th-tip"><button type="button" onClick={sort}>{children}</button></Tip>;
+}

@@ -2,7 +2,7 @@
 // An edit reaches every match whose settings haven't locked. Locked matches keep the copy made at the lock.
 // Each change is recorded with who made it and the old and new values, and undo applies the old value through the same checks.
 
-import { fightersAtOnce } from '../domain/teamSize.js';
+import { seasonAtOnce } from '../domain/teamSize.js';
 import { isSingles } from '../domain/singles.js';
 import { nameEntries } from './singles.js';
 import { isPictureUrl } from './pictures.js';
@@ -304,7 +304,7 @@ export async function checkTurns(db: Db, seasonId: string, config: any) {
 /** How many fighters of a team surely play in a regular match. */
 export function fightersInMatch(config: any, gameId: string) {
   if (setting(config, 'lineup.who') === 'first') return Infinity; // the others aren't meant to play
-  return fightersAtOnce(gameId) * (setting(config, 'lineup.playAll') ? config.bestOfRegular : Math.ceil(config.bestOfRegular / 2));
+  return seasonAtOnce(config, gameId) * (setting(config, 'lineup.playAll') ? config.bestOfRegular : Math.ceil(config.bestOfRegular / 2));
 }
 
 /** Gives the season as many playoff weeks as its bracket needs. The bracket is drawn when the regular season ends, so nothing changes after that. */
