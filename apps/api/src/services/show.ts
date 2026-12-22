@@ -5,6 +5,7 @@ import { many, maybe, one, type Db } from '../db.js';
 import { gamePoints, V1_WEIGHTS } from '../domain/scoring.js';
 import { rulesetFor, teamChemistry } from './matches.js';
 import { setting } from './settings.js';
+import { billings, specialName } from './specials.js';
 import { aroundMatch, storiesFor, type NewStories } from './storylines.js';
 
 const PARTS = ['opening', 'pregame', 'break', 'postgame', 'between', 'wrapup'] as const;
@@ -79,11 +80,12 @@ export async function showAt(db: Db, now: Date, seasonId: string | null = null):
 
 const TEAM = (t: string) => `json_build_object('id', ${t}.id, 'name', ${t}.name, 'shortName', ${t}.short_name, 'color', ${t}.colors->>'primary')`;
 
-/** Matches as a list for the screen. */
-async function listed(db: Db, ids: string[]) {
-  return many(db, `select s.id, s.scheduled_at "scheduledAt", s.status, s.kind, s.playoff_round round, s.home_games_won "homeGames", s.away_games_won "awayGames", ${TEAM('h')} home, ${TEAM('a')} away,
+/** Matches of one season as a list for the screen. A special match carries its name. */
+async function listed(db: Db, season: string, ids: string[]) {
+  const bills = await billings(db, season, ids);
+  return (await many(db, `select s.id, s.scheduled_at "scheduledAt", s.status, s.kind, s.playoff_round round, s.home_games_won "homeGames", s.away_games_won "awayGames", ${TEAM('h')} home, ${TEAM('a')} away,
     case when s.winner_team_id = h.id then 'home' when s.winner_team_id = a.id then 'away' end winner
-    from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id where s.id = any($1) order by s.scheduled_at, s.id`, [ids]);
+    from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id where s.id = any($1) order by s.scheduled_at, s.id`, [ids])).map(m => ({ ...m, special: specialName(bills.get(m.id)) }));
 }
 
 const NAMES: Record<string, string> = { stage_protect: 'Protect a stage', stage_ban: 'Ban a stage', item_frequency: 'How many items', smash_ball: 'Smash Balls' };
@@ -160,13 +162,13 @@ export async function details(db: Db, show: Show, isNew: (chosen: NewStories) =>
   const { screen, set, night, until } = show, base = { screen, until, stories: [] as Array<{ kind: string; text: string }> };
   const say = async (part: string) => (await storiesFor(db, set, part, night, isNew)).map(({ kind, text }) => ({ kind, text })), ids = night.map(s => s.id);
   switch (screen) {
-    case 'opening': return { ...base, tonight: await listed(db, ids), standings: await table(db, set) };
+    case 'opening': return { ...base, tonight: await listed(db, set.season_id, ids), standings: await table(db, set) };
     case 'pregame': return { ...base, cards: await cards(db, set), votes: await votesOn(db, set), stories: await say('pregame') };
     case 'break': return { ...base, fighters: await lastGame(db, set), stories: await say(`game ${set.games}`) };
     case 'postgame': return { ...base, fighters: await topScorers(db, [set.id], set.home_team_id, 4), moves: await moves(db, set) };
     case 'wrapup': return {
-      ...base, tonight: await listed(db, ids), fighters: await topScorers(db, night.filter(isDone).map(s => s.id), null, TOP), standings: await table(db, set), stories: await say('wrapup'),
-      next: await listed(db, (await many(db, `select id from sets where season_id = $1 and kind <> 'exhibition' and status not in ('complete','void') and scheduled_at > $2 order by scheduled_at limit ${NEXT}`, [set.season_id, set.scheduled_at])).map(s => s.id)),
+      ...base, tonight: await listed(db, set.season_id, ids), fighters: await topScorers(db, night.filter(isDone).map(s => s.id), null, TOP), standings: await table(db, set), stories: await say('wrapup'),
+      next: await listed(db, set.season_id, (await many(db, `select id from sets where season_id = $1 and kind <> 'exhibition' and status not in ('complete','void') and scheduled_at > $2 order by scheduled_at limit ${NEXT}`, [set.season_id, set.scheduled_at])).map(s => s.id)),
     };
     default: return base;
   }

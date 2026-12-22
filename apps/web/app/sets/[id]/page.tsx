@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { MatchPointsCard, Tip, Word } from '../../../components/tip';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
-import { clock, etDay, etTime, played, pts, setLabel, statusLabel } from '../../../lib/format';
+import { clock, etDay, etTime, played, pts, setLabel, specialName, statusLabel } from '../../../lib/format';
 import type { StockEvent } from '../../../lib/types';
 
 type Props = { params: Promise<{ id: string }> };
@@ -45,6 +45,7 @@ export default async function SetPage({ params }: Props) {
     <div className="page">
       <Link className="back" href={`/schedule?week=${s.kind === 'exhibition' ? 'practice' : s.week}`}>‹ {s.kind === 'exhibition' ? 'Practice matches' : 'Schedule'}</Link>
       <div className="card">
+        {specialName(s.headliner) && <b className="special-name">{specialName(s.headliner)}</b>}
         <div className="sec" style={{ marginTop: 0 }}><h1 style={{ fontSize: 22 }}>{setLabel(s)}</h1>
           <span className="small muted">{etDay(s.scheduled_at)} · {etTime(s.scheduled_at)} · best of {s.best_of}{s.status === 'live' && <> · <Link href="/live">Watch live</Link></>}</span></div>
         <div className="versus">

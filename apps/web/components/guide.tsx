@@ -392,6 +392,7 @@ export const GUIDE: GuideSection[] = [
         ['End of the night', 'All results, the night’s best fighters and what comes next.'],
       ]} />
       <p>Matches are set for {times(r)}. {r.gameId === 'ultimate' ? 'Some nights don’t have the last one.' : 'Wednesday and Thursday have only the first two.'} A match can start late if the one before it runs long.</p>
+      <h3>Primetime and holiday specials</h3><p>Some weeks, often around a holiday, one league match gets a title of its own and may move to a time with no other match near it. Look for it on Home, Schedule and Live. It counts like any other match, with the same teams, items and rules. If it moves after voting has opened, those votes start again before the new time.</p>
       <h3>Live video</h3><p>When a night is streamed, the video is on <Link href="/live">Live</Link>, for signed-in members of a league. Live scores work for everyone, with or without video. Scores may wait a few seconds so they don’t get ahead of the picture.</p>
       <h3>Talk about it</h3><p>Each league has its own chat, and you can open it next to the live scores. The league’s draft, trades, waivers and results are announced there too.</p>
       <h3>On your phone</h3>

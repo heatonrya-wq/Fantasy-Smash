@@ -777,3 +777,14 @@ Smash Remix Season 1 kept its placeholder teams because a finished exhibition co
 - Pictures are kept in the database (migration `030_pictures.sql`), so they survive deploys and are in the backups. The server reads the file's own bytes to tell what it is, and refuses anything but PNG, JPEG, WebP and GIF. SVG is refused because it can carry a script.
 - The website serves them at `/pictures/<id>`. A picture's address never changes, so undoing a change brings the old picture back. Web addresses saved earlier keep working.
 - Test: `apps/api/test/pictures.e2e.test.ts`.
+
+## Primetime and holiday specials, December 22, 2026
+
+- **Request (Ryan):** special primetime games, for example on holidays, built if they didn't exist. Before this, an admin could pick a week's headliner, title it and tick "Holiday special", which only changed the label and color of the card on Home and Schedule. No time slot, no holiday calendar, nothing on the match page, the live page or the stream.
+- **Now, in Admin, Schedule:** the same form suggests the holidays that fall inside the season. One button fills in the match, the title and a free time that day, and the admin saves. Any match can get its own time without a holiday too. Migration `031_primetime.sql`.
+- **It is a real league match, moved,** never an extra one. Rules, teams, items and points are the same. It works for every game and for seasons already running, playoffs included, until the match starts.
+- **Defaults chosen:** one special a week (the headliner). An hour free on each side, counting every season on the site because one PC plays them all. 9 PM ET is suggested first, then 8, 10, and earlier hours. The match stays in its own week, so standings and lineups keep their weeks. Nothing becomes a special by itself: an admin presses the button.
+- **Votes:** moving a match cancels votes already open on it, and they open again before the new time, as with any moved match.
+- **Putting it back:** emptying the time, or picking another match, returns it to its usual time unless that has passed. Undoing the move in History, or moving the match by hand, also ends primetime; the title stays. A replayed special stays special. New match days or times leave it where it is. A different number of matches a week makes new matches, so the special has to be set again.
+- **Where it stands out:** its own colors and name on Home (from the week before), Schedule, team and match pages, the live page, and the stream's opening, pregame, final and side panel. More than two hours from other matches, it gets its own opening and wrap-up.
+- Code: `apps/api/src/domain/holidays.ts`, `services/specials.ts`, `setHeadliner` in `services/admin.ts`. Tests: `apps/api/test/headliner.e2e.test.ts`, `apps/web/test/headliner.test.tsx`.

@@ -384,7 +384,8 @@ async function replan(db: Db, by: Editor, season: any, old: Calendar, next: Cale
   }
   const moment = `($2::date + $3::time) at time zone 'America/New_York'`, rand = rng(randomInt(2 ** 31));
   if (!fresh && (!isDeepStrictEqual(old.matchDays, next.matchDays) || !isDeepStrictEqual(old.slotTimesEt, next.slotTimesEt))) {
-    const left = await setsFrom(from, waiting), nights = new Set<string>();
+    // A match in primetime stays in the slot an admin gave it.
+    const left = await setsFrom(from, `${waiting} and not exists (select 1 from season_weeks p where p.headline_set = s.id and p.primetime_at = s.scheduled_at)`), nights = new Set<string>();
     for (const week of new Set(left.map(s => s.week as number))) {
       const sets = left.filter(s => s.week === week), placed = placeWeek(sets.map(s => [at.get(s.home_team_id)!, at.get(s.away_team_id)!]), week, next.matchDays, next.slotTimesEt, nights, rand);
       if (!placed) throw new HttpError(400, 'schedule_does_not_fit', `${sets.length} matches in week ${week}`);
@@ -436,7 +437,7 @@ export async function setCalendar(db: Db, by: Editor, seasonId: string, input: a
     const days = Math.round((+new Date(next.startsOn) - +new Date(old.startsOn)) / 86_400_000);
     // In New York time, so 7 PM stays 7 PM when the clocks change.
     const move = (column: string) => `${column} = ((${column} at time zone 'America/New_York') + make_interval(days => $2)) at time zone 'America/New_York'`;
-    await db.query(`update season_weeks set ${move('starts_at')}, ${move('ends_at')} where season_id = $1`, [seasonId, days]);
+    await db.query(`update season_weeks set ${move('starts_at')}, ${move('ends_at')}, ${move('primetime_at')}, ${move('primetime_from')} where season_id = $1`, [seasonId, days]);
     await db.query(`update sets set ${move('scheduled_at')} where season_id = $1`, [seasonId, days]);
   } else {
     if (await maybe(db, 'select 1 from predictions p join sets s on s.id = p.set_id where s.season_id = $1', [seasonId])) throw new HttpError(409, 'season_has_picks');
