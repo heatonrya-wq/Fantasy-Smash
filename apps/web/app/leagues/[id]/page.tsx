@@ -4,7 +4,7 @@ import { DraftRoom } from '../../../components/draft-room';
 import { Invite, JoinLeagueForm, LeagueSettings, RemoveTeam, StartDraft } from '../../../components/league-forms';
 import { LiveDraft } from '../../../components/live-draft';
 import { LiveNote, LivePoints, LiveScores, LiveStarters } from '../../../components/live-scores';
-import { FighterLink, PageHead, Section } from '../../../components/ui';
+import { FantasyLink, FighterLink, PageHead, Section } from '../../../components/ui';
 import { currentSeason, getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getStandings, viewer } from '../../../lib/api';
 import { etDay, etTime, LEAGUE_STATUS, pts } from '../../../lib/format';
 
@@ -63,7 +63,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
       <div className="table-wrap"><table>
         <thead><tr><th>Team</th><th>Owner</th><th className="n">W–L–T</th><th className="n">For</th><th className="n">Against</th>{forming && mine && <th aria-label="Actions" />}</tr></thead>
         <tbody>{l.standings.map((r, i) => (
-          <tr key={r.id} className={i + 1 === l.playoff_teams ? 'cut' : ''}><td><Link href={`/fantasy-teams/${r.id}`}>{teams.get(r.id)?.name}</Link></td><td>{teams.get(r.id)?.handle}</td>
+          <tr key={r.id} className={i + 1 === l.playoff_teams ? 'cut' : ''}><td><FantasyLink t={{ id: r.id, name: teams.get(r.id)?.name ?? '' }} /></td><td>{teams.get(r.id)?.handle}</td>
             <td className="n"><b>{r.wins}–{r.losses}–{r.ties}</b></td><td className="n">{pts(r.pointsFor)}</td><td className="n">{pts(r.pointsAgainst)}</td>
             {forming && mine && <td className="n">{r.id !== mine.id ? commissioner && <RemoveTeam leagueId={l.id} team={{ id: r.id, name: teams.get(r.id)?.name ?? '' }} /> : !commissioner && <RemoveTeam leagueId={l.id} team={mine} own />}</td>}</tr>
         ))}</tbody>
@@ -82,7 +82,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
           <div key={m.id} className="card">
             <div className="row small muted"><span>{m.kind === 'playoff' ? 'Playoffs' : `Week ${m.week_number}`}</span><span className="pill" style={{ marginLeft: 'auto' }}>{upcoming ? 'Upcoming' : m.live ? 'In progress' : 'Final'}</span></div>
             {([[m.home_team_id, m.home_name, m.home_points, m.home_starters], [m.away_team_id, m.away_name, m.away_points, m.away_starters]] as const).map(([team, name, points, starters = []]) => (<div key={team}>
-              <p className="row"><Link href={`/fantasy-teams/${team}`}>{name}</Link><span className="row" style={{ marginLeft: 'auto' }}><LivePoints week={week} fighters={starters.map(f => f.id)} />{!upcoming && <b>{pts(points)}</b>}</span></p>
+              <p className="row"><FantasyLink t={{ id: team, name }} /><span className="row" style={{ marginLeft: 'auto' }}><LivePoints week={week} fighters={starters.map(f => f.id)} />{!upcoming && <b>{pts(points)}</b>}</span></p>
               <LiveStarters week={week} fighters={starters} />
             </div>))}
           </div>

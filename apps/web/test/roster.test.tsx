@@ -18,7 +18,7 @@ const render = (changes: Partial<Board>) => renderToStaticMarkup(
 
 test('only unowned fighters appear in free agents and the waiver rank matches the order', () => {
   const html = render({});
-  assert.match(html,/priority #4 of 4/);
+  assert.match(html,/Waiver priority<\/button><\/span> #4 of 4/);
   assert.match(html,/fighters\/free/);
   assert.doesNotMatch(html,/fighters\/a"/);
 });
