@@ -9,8 +9,9 @@ import { GuidePanel, NewGuided } from '../../../components/guide-panel';
 import { NewRun, RunPanel } from '../../../components/run-panel';
 import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
 import { AdminFrame, Picker } from '../../../components/admin-frame';
+import { SeasonList } from '../../../components/season-list';
 import { Section } from '../../../components/ui';
-import { findUsers, getAdminLeagues, getSavedAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getLook, getRun, getSchedule, getSeasons, getSet, getShapes, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
+import { findUsers, getAdminLeagues, getSavedAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getLook, getRun, getSchedule, getSeasonRows, getSeasons, getSet, getShapes, getTest, getTools, getVotes, currentSeason, requireSeason } from '../../../lib/api';
 import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
@@ -25,6 +26,10 @@ export default async function Admin({ params, searchParams }: Props) {
   const me = await signedIn(`/admin${section && `/${section}`}`);
   if (!me.isAdmin || section === 'runner' || !isAdminPage(section)) notFound();
   const query = await searchParams, one = (k: string) => (typeof query[k] === 'string' ? query[k] : undefined);
+  if (section === 'seasons') { // on its own, so it opens whatever happened to the other seasons
+    const [rows, shown] = [await getSeasonRows(), await currentSeason()], on = rows.find(s => s.id === one('season')) ?? rows.find(s => s.id === shown?.id) ?? rows[0];
+    return <AdminFrame page={section} seasonId={on?.id ?? ''} seasons={[]}><SeasonList seasons={rows} shown={shown?.id ?? null} open={one('delete') ?? null} /></AdminFrame>;
+  }
   const current = await requireSeason();
   const seasons = await getSeasons();
   const seasonId = seasons.find(s => s.id === one('season'))?.id ?? current.id;

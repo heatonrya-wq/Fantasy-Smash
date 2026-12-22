@@ -104,8 +104,9 @@ export const renameSeason = async (s: string, name: string) => change('PATCH', s
 export const openSeason = async (s: string) => change('POST', `${season(s)}/open`);
 export const seasonStep = async (s: string, step: 'hide' | 'end' | 'reopen') => change('POST', `${season(s)}/${step}`);
 export async function deleteSeason(s: string, name: string): Promise<Result> {
-  const r = await change('POST', `${season(s)}/delete`, { name });
-  if (r.ok) (await cookies()).delete(VIEW_COOKIE); // it may have been the one this admin was looking at
+  const r = await change('POST', `${season(s)}/delete`, { name: name.trim() }, 60_000); // a big test season takes a while
+  const jar = await cookies();
+  if (r.ok && jar.get(VIEW_COOKIE)?.value === s) jar.delete(VIEW_COOKIE); // this admin was looking at it
   return r;
 }
 export const pauseSeason = async (s: string, paused: boolean) => change('POST', `${season(s)}/pause`, { paused });

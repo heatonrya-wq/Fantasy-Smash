@@ -509,6 +509,7 @@ export function buildApp(opts: AppOptions) {
     if (!hasAdminToken(req)) throw new HttpError(403, 'admin_token_required');
     return one(pool, 'update users set is_admin = $2 where lower(handle) = lower($1) returning handle, is_admin', [p(req).handle, body(req).isAdmin !== false]);
   });
+  app.get('/admin/seasons', async req => { await admin(req); return stepIn.seasonList(pool); });
   app.post('/admin/seasons', async req => { await admin(req); return tx(pool, c => createSeason(c, body(req))); });
   app.post('/admin/seasons/:id/setup', async req => { await admin(req); const b = body(req); return tx(pool, c => setupSeason(c, p(req).id, b.schedule, b.teams, b.options ?? { seed: Date.now() })); });
   app.get('/admin/runners/connection', async req => {
