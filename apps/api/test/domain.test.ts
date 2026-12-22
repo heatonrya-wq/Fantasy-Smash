@@ -244,7 +244,8 @@ for (const how of [undefined, { from: 'divisions', seeding: 'record' }, { from: 
           if (clinch === 'eliminated') assert.equal(place, 0);
           else assert.ok(place > 0, `${clinch} but missed the playoffs`);
           if (clinch === 'bye') assert.ok(place <= 2);
-          if (clinch === 'division' || clinch === 'bye') assert.equal(seeds.find(x => x.teamId === id)!.via, 'division');
+          // By record alone, a team can rest in the first round without winning its division.
+          if (clinch === 'division' || clinch === 'bye' && how?.seeding !== 'record') assert.equal(seeds.find(x => x.teamId === id)!.via, 'division');
         }
       }
     }

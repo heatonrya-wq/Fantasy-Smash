@@ -547,7 +547,7 @@ type Place = Pick<SavedTeam, 'name' | 'shortName' | 'color' | 'conference' | 'di
 export function layoutFor(teams: number, names = teams === TEAMS.length ? TEAMS : ULTIMATE_TEAMS): Place[] {
   const conferences = teams < 6 ? ['A'] : ['A', 'B'], first = conferences.length === 1 ? teams : Math.ceil(teams / 2);
   return conferences.flatMap((letter, c) => {
-    const size = c ? teams - first : first, start = c ? first : 0, divisions = Math.min(4, Math.max(1, Math.round(size / 4)));
+    const size = c ? teams - first : first, start = c ? first : 0, divisions = Math.min(4, Math.max(1, Math.round((conferences.length === 1 ? teams : Math.floor(teams / 2)) / 4))); // as many in both
     return Array.from({ length: size }, (_, i): Place => {
       const n = start + i, big = size % divisions, each = Math.floor(size / divisions); // the first divisions take the teams left over
       const d = i < big * (each + 1) ? Math.floor(i / (each + 1)) : big + Math.floor((i - big * (each + 1)) / each);

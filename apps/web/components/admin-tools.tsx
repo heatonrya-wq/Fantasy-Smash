@@ -273,7 +273,7 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
           <button type="button" onClick={() => e.set({ characterIds: characters.map(c => c.id) })}>Choose all</button><button type="button" onClick={() => e.set({ characterIds: [] })}>Clear</button></div>
         <div className="tick-grid">{characters.map(c => <label key={c.id} className="check"><input type="checkbox" checked={v.characterIds.includes(c.id)} onChange={x => e.set({ characterIds: x.target.checked ? [...v.characterIds, c.id] : v.characterIds.filter(y => y !== c.id) })} /> {c.name}</label>)}</div>
         <div role="status">{stops.map(t => <p key={t}><b>{t}</b></p>)}{notes.map(t => <p key={t} className="small muted">{t}</p>)}</div>
-        <span className="small muted">The site makes the teams. Before you open the season, you can rearrange them in All teams and change divisions on this page.</span>
+        <span className="small muted">The site makes new teams, unless you keep the old ones and their number, size and characters don’t change. Before you open the season, you can rearrange them in All teams and change divisions on this page.</span>
       </fieldset>}
       <div className="row actions">
         <button disabled={blocked || e.busy || !v.name.trim() || !v.startsOn || v.source === 'none:ssb64'}>{e.busy ? 'Creating…' : 'Create season'}</button>

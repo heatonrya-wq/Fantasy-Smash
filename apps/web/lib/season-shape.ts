@@ -14,7 +14,7 @@ export function shapeNotes(shapes: SeasonShapes, gameId: string, teams: number, 
   else if (Math.floor(stages / teams) < Math.min(size, 3)) notes.push(`There are ${stages} stages, so each team gets ${Math.floor(stages / teams)}.`);
   if (items < teams) stops.push(`This game has ${items} items, and every team needs one.`);
   else if (items < 2 * teams) notes.push('There aren’t enough items for two each, so each team gets one.');
-  notes.push(`With two matches a week for each team, that is ${teams} matches a week. Match times are added if they don’t fit.`);
+  notes.push('If a week has more matches than times, the site adds later times.');
   if (size > 2) notes.push('Each game is two against two, so teammates take turns.');
   return { stops, notes };
 }
