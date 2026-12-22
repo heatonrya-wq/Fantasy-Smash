@@ -118,7 +118,15 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   const stageBySlug = new Map(stages.map(s => [s.slug, s.id]));
   const items = shuffle(catalogItems);
   const slotsNeeded = teamCount * 4;
-  const stageSlots = [...stages, ...shuffle(stages)].slice(0, slotsNeeded);
+  const stageSlots = [...stages, ...shuffle(stages)];
+  while (stageSlots.length < slotsNeeded + stages.length) stageSlots.push(...shuffle(stages)); // Smash 64 has only 9
+  // A team never gets the same stage twice: it swaps with the next one in line that it doesn't have.
+  for (let at = 0; at < slotsNeeded; at++) {
+    const own = stageSlots.slice(at - at % 4, at), has = (s: { id: string }) => own.some(o => o.id === s.id);
+    if (!has(stageSlots[at]!)) continue;
+    const other = stageSlots.findIndex((s, i) => i > at && !has(s));
+    [stageSlots[at], stageSlots[other]] = [stageSlots[other]!, stageSlots[at]!];
+  }
   if (stages.length > slotsNeeded) throw new HttpError(400, 'too_many_stages', 'not every stage fits in the pools');
 
   const teamIds: string[] = [];

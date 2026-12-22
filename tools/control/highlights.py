@@ -1,6 +1,7 @@
 """The best knockouts of a match, shown on the stream after it.
 
-OBS keeps the last few seconds in memory. A moment after each knockout it saves them, and after the match it plays the best three.
+OBS keeps the last few seconds in memory. A moment after each knockout it saves them, and after the match it plays the best three,
+with a title, a curtain between them and who did what, which the site draws (apps/web/components/reel.tsx).
 Nothing here can hold up a match: without clips the stream just stays on the result.
 """
 
@@ -21,13 +22,24 @@ def worth(event):
     return 1 + 4 * event['spike'] + 2 * event['itemKo'] + 1.5 * (event['blastZone'] == 'star') + (2 if percent < 60 else 1 if percent < 90 else 0)
 
 
+def how(event):
+    """What the pop-ups on the site call this knockout (look in apps/web/components/pop-ups.tsx)."""
+    if event['spike']:
+        return 'Spike'
+    if event['itemKo']:
+        return 'Item KO'
+    if event.get('screenKo'):
+        return 'Screen KO'
+    return {'side': 'Blast KO', 'bottom': 'Pit KO', 'top': 'Sky KO', 'star': 'Star KO'}.get(event['blastZone'], 'KO')
+
+
 class Highlights:
     def __init__(self, stream):
         self.stream, self.lock = stream, threading.RLock()
-        self.clips, self.game, self.seen, self.pending, self.timer = [], None, 0, None, None
+        self.clips, self.game, self.seen, self.pending, self.timer, self.ports = [], None, 0, None, None, {}
         self.showing, self.shown = None, False
 
-    def begin(self, game):
+    def begin(self, game, ports=None):
         """A game is about to start. One that failed is played again, so what was kept of it goes."""
         with self.lock:
             self._drop()
@@ -37,7 +49,7 @@ class Highlights:
                 self.clips = []
                 self.stream.clear_clips()
             self.clips = [clip for clip in self.clips if clip['game'] != game]
-            self.game, self.seen = game, 0
+            self.game, self.seen, self.ports = game, 0, ports or {}
 
     def watch(self, game, state):
         """Called with everything known about the game so far, each time something changed."""
@@ -45,22 +57,33 @@ class Highlights:
             if game != self.game:
                 return
             events, self.seen = state['events'][self.seen:], max(self.seen, len(state['events']))
+            players = {line['playerIndex']: self.ports.get(str(line['port'])) for line in state.get('lines', [])}
             for event in events:
                 if worth(event):
-                    self._add(worth(event))
+                    self._add(worth(event), self._told(event, players))
             if state['done'] and state['events'] and worth(state['events'][-1]) and self.clips:
                 self.clips[-1]['worth'] += 4  # it won the game
+                self.clips[-1]['won'] = True
             if state['done']:
                 self.flush()  # the game is about to leave the picture
 
-    def _add(self, points):
+    @staticmethod
+    def _told(event, players):
+        """Who knocked out whom, or None if this PC doesn't know the fighters."""
+        killer, victim = (players.get(event.get(who)) for who in ('killer', 'victim'))
+        if not killer or not victim:
+            return None
+        return {'killer': {'slug': killer['character'], 'side': killer['team']}, 'victim': {'slug': victim['character'], 'side': victim['team']}, 'percent': event['percent'], 'how': how(event)}
+
+    def _add(self, points, told=None):
         now = time.monotonic()
         if self.pending and now - self.pending['at'] < MOST_SECONDS - AFTER_SECONDS:
             self.pending['worth'] += points + 2  # two at once
+            self.pending['kos'] += [told] if told else []
             self.timer.cancel()
         else:
             self.flush()
-            self.pending = {'game': self.game, 'at': now, 'worth': points}
+            self.pending = {'game': self.game, 'at': now, 'worth': points, 'won': False, 'kos': [told] if told else []}
             self.clips.append(self.pending)
         self.timer = threading.Timer(AFTER_SECONDS, self.flush)
         self.timer.daemon = True
@@ -100,6 +123,6 @@ class Highlights:
     def show(self):
         """The match is over: play the best ones once people have seen the result."""
         self.shown = True
-        self.showing = threading.Timer(RESULT_FIRST_SECONDS, lambda: self.stream.play_clips([clip['number'] for clip in self.best()]))
+        self.showing = threading.Timer(RESULT_FIRST_SECONDS, lambda: self.stream.play_clips({clip['number']: {key: clip[key] for key in ('game', 'won', 'kos')} for clip in self.best()}))
         self.showing.daemon = True
         self.showing.start()

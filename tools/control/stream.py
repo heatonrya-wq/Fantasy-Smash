@@ -150,12 +150,12 @@ def page_url(web, path):
 def scene(web, clips=False, width=1920, game='melee'):
     """Like the TV: the scoreboard page, the game over its empty 4:3 space, and the pop-ups over both. Between games the game is off, so menus are never seen or heard, and OBS leaves them alone.
 
-    A wide game takes the top 16:9 part of that space, and the page puts the teams under it. Without a site there is only the game. Clips of the match play over the game's empty space, cut down to the game itself. width is that of the finished video.
+    A wide game takes the top 16:9 part of that space, and the page puts the teams under it. Without a site there is only the game. Clips of the match play over the game's empty space, cut down to the game itself, inside the highlights page's frame. width is that of the finished video.
     """
     target = CAPTURE[game]
     wide = game in WIDE
     spots = {'Game': (1440.0, 810.0) if web and wide else (1920.0, 1080.0) if wide else (1440.0, 1080.0), 'Clip': (1440.0, 1080.0)}
-    pages = {'scoreboard': page_url(web, '/live?tv'), 'popups': page_url(web, '/live/overlay')} if web else {}
+    pages = {'scoreboard': page_url(web, '/live?tv'), 'popups': page_url(web, '/live/overlay'), **({'highlights': page_url(web, '/live/highlights')} if clips else {})} if web else {}
 
     def page(url):
         return {'url': url, 'width': 1920, 'height': 1080, 'fps': 60, 'shutdown': False, 'restart_when_active': False, 'reroute_audio': True, 'is_local_file': False, 'webpage_control_level': 0}
@@ -164,6 +164,7 @@ def scene(web, clips=False, width=1920, game='melee'):
         *([source('Scoreboard', 'browser_source', page(pages['scoreboard']))] if web else []),
         source('Game', 'game_capture', {'capture_mode': 'window', 'window': target, 'priority': EXACT_PROGRAM, 'capture_cursor': False, 'capture_overlays': False, 'capture_audio': False, 'hook_rate': FASTEST}),
         *([source('Pop-ups', 'browser_source', page(pages['popups']))] if web else []),
+        *([source('Highlights', 'browser_source', page(pages['highlights']))] if web and clips else []),  # the curtain and the frame around the clips
         source('Game sound', 'wasapi_process_output_capture', {'window': target, 'priority': EXACT_PROGRAM}, sound=True)]
     if clips:  # the guard chooses the file, and brings it into the picture only while it plays
         sources.insert(2, {**source('Clip', 'ffmpeg_source', {'is_local_file': True, 'local_file': '', 'looping': False, 'restart_on_activate': False, 'close_when_inactive': False, 'clear_on_media_end': True}, sound=True), 'volume': 1.0})
@@ -297,11 +298,11 @@ class Stream:
                 pass
 
     def play_clips(self, wanted):
-        """Play the clips with these numbers over the result."""
+        """Play the clips with these numbers over the result. wanted is {number: what the page says about it}, in order."""
         files = self.collect_clips()
-        found = [{'path': files[number].as_posix()} for number in wanted if number in files]
+        found = [number for number in wanted if number in files]
         if found:
-            self._ask(play=self.want['play'] + 1, list=found)
+            self._ask(play=self.want['play'] + 1, list=[{'path': files[number].as_posix()} for number in found], about=json.dumps([wanted[number] for number in found]))
 
     def clip_on(self):
         """Whether OBS is playing a clip now."""
