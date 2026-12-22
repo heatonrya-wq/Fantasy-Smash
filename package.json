@@ -13,6 +13,7 @@
     "build": "npm -w apps/web run build",
     "start": "npm -w apps/api run start",
     "test": "npm -w apps/api test",
+    "test-site": "npm -w apps/api run test-site",
     "mock-runner": "npm -w apps/api run mock-runner",
     "typecheck": "npm -w apps/api run typecheck && npm -w apps/web run typecheck",
     "test:web": "npm -w apps/web test"

@@ -18,7 +18,7 @@ const auth = CLERK_SECRET_KEY
   : undefined;
 const app = buildApp({ pool, auth, devAuth: DEV_AUTH === '1', adminToken: process.env.ADMIN_TOKEN, webKey: CLERK_SECRET_KEY && webKey(CLERK_SECRET_KEY),
   launchRun: process.env.TEST_RUNS === '1' && databaseIsLocal() ? launch : undefined }); // large test runs, on Ryan's PC only
-await app.listen({ port: Number(process.env.PORT ?? 3000), host: '0.0.0.0' });
+await app.listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? '0.0.0.0' });
 console.log(`api listening on ${process.env.PORT ?? 3000}`);
 
 // In-process worker loop. Split into its own process when traffic needs it.

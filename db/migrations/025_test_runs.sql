@@ -11,3 +11,16 @@ create table test_runs (
   started_at  timestamptz,
   updated_at  timestamptz not null default now()
 );
+
+-- Lookups that read whole tables until now, which shows once there are hundreds of leagues.
+create index leagues_season on leagues (season_id);
+create index fantasy_teams_user on fantasy_teams (user_id);
+create index owner_trades_league on owner_trades (league_id);
+create index owner_trade_items_trade on owner_trade_items (trade_id);
+create index waiver_claims_league on waiver_claims (league_id);
+create index vote_windows_season on vote_windows (season_id, status);
+create index vote_windows_set on vote_windows (set_id);
+create index vote_eligibility_user on vote_eligibility (user_id);
+create index vote_questions_window on vote_questions (window_id);
+create index vote_options_question on vote_options (question_id);
+create index sets_season on sets (season_id);

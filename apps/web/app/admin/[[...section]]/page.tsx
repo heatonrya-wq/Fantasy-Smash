@@ -85,7 +85,7 @@ export default async function Admin({ params, searchParams }: Props) {
       return (<>
         <p>A test season has its own clock. You jump it to the next vote, match, draft pick or week end, and matches get made-up results, so you can run through a whole season in minutes. Real seasons can’t be jumped.</p>
         {tests.length > 0 && <p>{tests.map(s => <Link key={s.id} className="btn" href={`/admin/test?season=${s.id}`}>Open {s.name}</Link>)}</p>}
-        <Section title="Automatic season" /><p>Up to 500 leagues play a whole season by themselves. Every owner drafts, votes, trades and sets lineups through the real site, and you get a report at the end.</p><NewRun fromSeason={seasonId} canRun={await getCanRun()} />
+        <Section title="Automatic season" /><p>Up to 500 leagues play a whole season by themselves. Every owner drafts, votes, trades and sets lineups through the real site, and you get a report at the end.</p><NewRun seasons={seasons.filter(s => !s.test)} from={seasonId} canRun={await getCanRun()} />
         <Section title="Guided run-through" /><p>Several leagues play a whole season while a guide says what is happening and why. You can let it play by itself, stop it anywhere, and change votes, matches and what owners do.</p><NewGuided fromSeason={seasonId} />
         <Section title="Empty test season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} />
       </>);

@@ -18,6 +18,7 @@ from reports import stats
 import service
 import rehearsal
 import stream
+import testsite
 from match_codes import ITEM_FREQUENCY, Match
 from screen import screens
 
@@ -140,12 +141,21 @@ def connect(form):
 
 
 def test_seasons():
-    link = connection.load()
-    if not link:
+    """Test seasons that can be played, from the live site and from this PC's test site when it is open."""
+    link, found = connection.load(), []
+    if testsite.on():
+        here = connection.load(test=True)
+        try:
+            found = [{**s, 'name': f"{s['name']} (test site)", 'testSite': True} for s in service.Api(here['api'], here['token']).post('/runner/rehearsal/list', timeout=5)]
+        except (service.ApiError, *service.CONNECTION_ERRORS):
+            pass  # it is still starting
+    if not link and not testsite.on():
         raise Refused('Connect this PC first')
     try:
-        return service.Api(link['api'], link['token']).post('/runner/rehearsal/list')
+        return found + (service.Api(link['api'], link['token']).post('/runner/rehearsal/list') if link else [])
     except (service.ApiError, *service.CONNECTION_ERRORS) as error:
+        if found:
+            return found
         raise Refused('The site could not list test seasons. Check the connection and site version.') from error
 
 
@@ -158,7 +168,7 @@ def next_segment(form):
 
 def start_league(form):
     refuse_if_busy()
-    if not connection.load():
+    if not connection.load() and not (form.get('testSeason') and testsite.on()):
         raise Refused('Connect this PC to the live site first')
     practice = form.get('practice')
     if practice is not None and (len(practice) != 2 or practice[0] == practice[1] or not all(practice)):
@@ -170,7 +180,8 @@ def start_league(form):
             raise Refused('Select a test season and a screen, recording or stream')
         if sending and form.get('testYouTube') is not True:
             raise Refused('Select YouTube explicitly for this rehearsal')
-        if not any(s['id'] == season for s in test_seasons()):
+        chosen = next((s for s in test_seasons() if s['id'] == season), None)
+        if not chosen:
             raise Refused('Choose an active, unpaused test season')
     if screen == 'hidden' and (sending or record):
         raise Refused('A hidden match has no picture. Choose a screen, or “Off screen”')
@@ -183,7 +194,7 @@ def start_league(form):
     elif screen == 'offscreen' and not record:
         raise Refused('Turn on the YouTube stream or the video, or choose a screen')
     if season is not None:
-        jobs.start_league(screen, None, sending, record, test_season=season, games_only=form.get('gamesOnly') is True)
+        jobs.start_league(screen, None, sending, record, test_season=season, games_only=form.get('gamesOnly') is True, test_site=chosen.get('testSite') is True)
     else:
         jobs.start_league(screen, practice, sending, record)
 
@@ -195,7 +206,7 @@ def stop_league(form):
     season = jobs.league().get('testSeason')
     jobs.stop_league(now)
     if now and season:
-        link = connection.load()
+        link = connection.load(jobs.league().get('testSite') is True)
         if sending:
             stream.forget_key()
         try:

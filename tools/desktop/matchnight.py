@@ -12,6 +12,7 @@ import connection
 import server
 import service
 import stream
+import testsite
 
 BG, FG, GOLD = '#101a32', '#eef3ff', '#ffda69'
 DISPLAY = jobs.FOLDER / 'display.json'  # the last "Show on" choice
@@ -179,7 +180,7 @@ class Panel:
         if not os.environ.get('FS_LOCAL_DISC') and not any(os.path.isfile(g.get('path') or '') for g in chosen.values()):
             raise ValueError('Verify a game file first.')
         link = connection.load()
-        if not link:
+        if not link and not (mode == 'test' and testsite.on()):
             raise ValueError('Pair this PC using a code from Admin → Match PC.')
         form = dict(screen=self.displays[self.display.current()],stream=self.sending.get(),record=self.record.get())
         if form['screen']=='hidden' and (form['stream'] or form['record']):
@@ -303,6 +304,8 @@ class Panel:
         button(r,'Find seasons',lambda:self.async_call(server.test_seasons,seasons))
         button(r,'Start',lambda:self.start('test'))
         button(r,'Next segment',lambda:server.next_segment({}))
+        if testsite.available():
+            button(r,'Open test site',lambda:self.async_call(testsite.open_site,lambda _:self.notice.set('Test site is open')))
         r=row()
         self.games_only=toggle(r,'Games only (skip countdowns and breaks)')
         self.test_send=toggle(r,'Allow this rehearsal on YouTube')

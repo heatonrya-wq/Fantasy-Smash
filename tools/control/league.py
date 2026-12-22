@@ -355,7 +355,7 @@ def main():
     save(pid=os.getpid(), created=jobs.created(os.getpid()))
     turn = scoreboard = popups = adapter = broadcast = rehearsal = None
     try:
-        link = connection.load()
+        link = connection.load(status.get('testSite') is True)
         turn = take_turn(TURN_SECONDS)
         if turn is None:
             raise GameFailed('Another run is still using the emulator')

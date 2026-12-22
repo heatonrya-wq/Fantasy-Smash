@@ -14,11 +14,12 @@ const SIZES = [[10, 'Small', '10 leagues'], [50, 'Medium', '50 leagues'], [500, 
 const MOMENTS = [['opening', 'Opening match'], ['midseason', 'One midseason match'], ['final', 'The final']] as const;
 const STATES: Record<RunView['status'], string> = { ready: 'Ready to start', running: 'Running', waiting: 'Waiting for the match PC', paused: 'Paused', stopped: 'Stopped', failed: 'Failed', complete: 'Finished', cut_off: 'Cut off' };
 
-export function NewRun({ fromSeason, canRun }: { fromSeason: string; canRun: boolean }) {
-  const e = useEdit({ leagues: 10, weeks: 6, rush: false, moments: [] as string[] }), v = e.value, router = useRouter();
+export function NewRun({ seasons, from, canRun }: { seasons: Array<{ id: string; name: string }>; from: string; canRun: boolean }) {
+  const e = useEdit({ fromSeason: from, leagues: 10, weeks: 6, rush: false, moments: [] as string[] }), v = e.value, router = useRouter();
   if (!canRun) return <p className="notice">Automatic seasons run on the match PC, so they never slow this site down. Here you can use a guided run-through with up to 6 leagues.</p>;
   return (
-    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(async () => { const r = await act.createRun({ ...v, fromSeason }); if (r.id) router.push(`/admin/test?season=${r.id}`); return r; }); }}>
+    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(async () => { const r = await act.createRun(v); if (r.id) router.push(`/admin/test?season=${r.id}`); return r; }); }}>
+      <label>Copy the teams and rules of<select value={v.fromSeason} onChange={x => e.set({ fromSeason: x.target.value })}>{seasons.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <fieldset><legend>Size</legend>{SIZES.map(([n, name, about]) => <label key={n} className="check"><input type="radio" name="size" checked={v.leagues === n} onChange={() => e.set({ leagues: n })} /> {name}: {about}</label>)}</fieldset>
       <fieldset><legend>Matches to play for real</legend>
         {MOMENTS.map(([id, name]) => <label key={id} className="check"><input type="checkbox" checked={v.moments.includes(id)} onChange={x => e.set({ moments: x.target.checked ? [...v.moments, id] : v.moments.filter(m => m !== id) })} /> {name}</label>)}
