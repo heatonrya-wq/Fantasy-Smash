@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -23,7 +23,7 @@ async function visitor(): Promise<Record<string, string>> {
 
 async function call(path: string, init: RequestInit = {}) {
   const token = await sessionToken();
-  return fetch(`${BASE}${path}`, { ...init, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: { ...init.headers, ...await visitor(), ...(token ? { authorization: `Bearer ${token}` } : {}) } });
+  return fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(TIMEOUT), ...init, cache: 'no-store', headers: { ...init.headers, ...await visitor(), ...(token ? { authorization: `Bearer ${token}` } : {}) } });
 }
 
 const get = cache(async (path: string): Promise<unknown> => {
@@ -98,6 +98,10 @@ export const getEditor = (season: string) => need<Editor>(`/admin/seasons/${id(s
 export const getChanges = (season: string) => need<LeagueChange[]>(`/admin/seasons/${id(season)}/changes`);
 
 export const getTools = (season: string) => need<Tools>(`/admin/seasons/${id(season)}/tools`);
+/** Every season with what goes with it. Without the counts while the API is still on an older version. */
+export const getSeasonRows = async () => ((await get('/admin/seasons').catch(() => null)) ?? await getSeasons()) as SeasonRow[];
+/** Null while the API is still on an older version, which happens for a few minutes after an update. The rest of the page must still show. */
+export const getShapes = async () => (await get('/admin/seasons/shapes').catch(() => null)) as SeasonShapes | null;
 export const getTest = (season: string) => need<TestView>(`/admin/seasons/${id(season)}/test`);
 export const getRun = async (season: string) => (await need<{ run: RunView | null }>(`/admin/seasons/${id(season)}/run`)).run;
 export const getCanRun = async () => (await need<{ canRun: boolean }>('/admin/test-runs')).canRun;
@@ -159,9 +163,9 @@ const REFUSED: Record<string, string> = {
 };
 
 /** Makes a change as the signed-in user. `error` is a message to show when it was refused. */
-export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown): Promise<{ data?: T; error?: string; code?: string }> {
+export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown, timeout = TIMEOUT): Promise<{ data?: T; error?: string; code?: string }> {
   try {
-    const r = await call(path, { method, ...(change === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) }) });
+    const r = await call(path, { method, signal: AbortSignal.timeout(timeout), ...(change === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) }) });
     const data = await r.json().catch(() => ({}));
     if (r.ok) return { data };
     return { error: REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.', code: data.error };
@@ -169,6 +173,19 @@ export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELE
     return { error: 'The league server didn’t answer. Try again.' };
   }
 }
+
+/** Stores a picture an admin chose. */
+export async function sendPicture(bytes: ArrayBuffer): Promise<{ data?: { url: string }; error?: string; code?: string }> {
+  try {
+    const r = await call('/admin/pictures', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: bytes });
+    const data = await r.json().catch(() => ({}));
+    return r.ok ? { data } : { error: REFUSED[data.error ?? ''] ?? 'That didn’t upload. Try again.', code: data.error };
+  } catch {
+    return { error: 'The league server didn’t answer. Try again.' };
+  }
+}
+/** A stored picture, asked for on behalf of the visitor so their limit applies. */
+export const getPicture = async (picture: string) => fetch(`${BASE}/v1/pictures/${id(picture)}`, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: await visitor() });
 
 export const isMock = (s: SetDetail) => s.games.some(g => g.lines.some(l => l.source === 'mock'));
 

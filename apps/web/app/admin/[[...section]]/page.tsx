@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { LinkTip } from '../../../components/tip';
 import { notFound } from 'next/navigation';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
 import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
@@ -7,8 +8,9 @@ import { GuidePanel, NewGuided } from '../../../components/guide-panel';
 import { NewRun, RunPanel } from '../../../components/run-panel';
 import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
 import { AdminFrame, Picker } from '../../../components/admin-frame';
+import { SeasonList } from '../../../components/season-list';
 import { Section } from '../../../components/ui';
-import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasons, getSet, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
+import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasonRows, getSeasons, getSet, getShapes, getTest, getTools, getVotes, currentSeason, requireSeason } from '../../../lib/api';
 import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
@@ -23,6 +25,10 @@ export default async function Admin({ params, searchParams }: Props) {
   const me = await signedIn(`/admin${section && `/${section}`}`);
   if (!me.isAdmin || section === 'runner' || !isAdminPage(section)) notFound();
   const query = await searchParams, one = (k: string) => (typeof query[k] === 'string' ? query[k] : undefined);
+  if (section === 'seasons') { // on its own, so it opens whatever happened to the other seasons
+    const [rows, shown] = [await getSeasonRows(), await currentSeason()], on = rows.find(s => s.id === one('season')) ?? rows.find(s => s.id === shown?.id) ?? rows[0];
+    return <AdminFrame page={section} seasonId={on?.id ?? ''} seasons={[]}><SeasonList seasons={rows} shown={shown?.id ?? null} open={one('delete') ?? null} /></AdminFrame>;
+  }
   const current = await requireSeason();
   const seasons = await getSeasons();
   const seasonId = seasons.find(s => s.id === one('season'))?.id ?? current.id;
@@ -36,6 +42,11 @@ export default async function Admin({ params, searchParams }: Props) {
       {await body()}
     </AdminFrame>
   );
+
+  async function newSeason() {
+    const shapes = await getShapes();
+    return shapes?.sources[`season:${seasonId}`] ? <NewSeason seasons={seasons} presets={tools.presets} from={seasonId} shapes={shapes} /> : <p className="notice">The site is being updated. Reload this page in a few minutes to make a season.</p>;
+  }
 
   async function body() {
     if (section === '') {
@@ -72,7 +83,7 @@ export default async function Admin({ params, searchParams }: Props) {
         <Section title="Name and calendar" /><SeasonForm key={seasonId} data={data} tools={tools} />
         <Section title="Divisions" /><DivisionsForm key={`d${seasonId}`} data={data} tools={tools} />
         <Section title="Presets" /><Presets seasonId={seasonId} presets={tools.presets} />
-        <Section title="New season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} />
+        <Section title="New season" />{await newSeason()}
       </>);
     }
     if (section === 'test') {
@@ -87,7 +98,7 @@ export default async function Admin({ params, searchParams }: Props) {
         {tests.length > 0 && <p>{tests.map(s => <Link key={s.id} className="btn" href={`/admin/test?season=${s.id}`}>Open {s.name}</Link>)}</p>}
         <Section title="Automatic season" /><p>Up to 500 leagues play a whole season by themselves. Every owner drafts, votes, trades and sets lineups through the real site, and you get a report at the end.</p><NewRun seasons={seasons.filter(s => !s.test)} from={seasonId} canRun={await getCanRun()} />
         <Section title="Guided run-through" /><p>Several leagues play a whole season while a guide says what is happening and why. You can let it play by itself, stop it anywhere, and change votes, matches and what owners do.</p><NewGuided fromSeason={seasonId} />
-        <Section title="Empty test season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} />
+        <Section title="Empty test season" />{await newSeason()}
       </>);
     }
     if (section === 'people') {
@@ -140,11 +151,11 @@ export default async function Admin({ params, searchParams }: Props) {
       const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number);
       return (<>
         <nav className="seg weeks" aria-label="Week">{data.weeks.map(w => <Link key={w.number} aria-current={w.number === week.number ? 'page' : undefined} href={to('schedule', `&week=${w.number}`)}>{label(w)}</Link>)}</nav>
-        <HeadlinerEditor key={seasonId + ':' + week.number} season={seasonId} week={week.number} sets={sets} />
+        <HeadlinerEditor key={seasonId + ':' + week.number} season={seasonId} week={week.number} sets={sets} holidays={data.holidays?.map(h => ({ ...h, href: to('schedule', `&week=${h.week}`) }))} />
         <AddMatch seasonId={seasonId} teams={data.teams} />
         {sets.length ? sets.map(s => (
           <details key={s.id} className="card match">
-            <summary><b>{s.away_name} at {s.home_name}</b> <span className="muted">{etDay(s.scheduled_at)}, {etTime(s.scheduled_at)}</span> <span className="pill">{statusLabel(s.status)}</span></summary>
+            <summary><b><LinkTip kind="team" id={s.away_team_id}>{s.away_name}</LinkTip> at <LinkTip kind="team" id={s.home_team_id}>{s.home_name}</LinkTip></b> <span className="muted">{etDay(s.scheduled_at)}, {etTime(s.scheduled_at)}</span> <span className="pill">{statusLabel(s.status)}</span></summary>
             <MatchEditor s={s} teams={data.teams} final={week.final} />
             {['scheduled', 'voting', 'locked'].includes(s.status) && <MatchRulesForm s={s} data={{ stages: data.stages, items: data.items, limits: data.limits }} />}
             {!['live', 'void'].includes(s.status) && s.kind !== 'exhibition' && <p><Link href={to('schedule', `&result=${s.id}`)}>{s.status === 'complete' ? 'Correct the result' : 'Enter a result without playing'}</Link></p>}

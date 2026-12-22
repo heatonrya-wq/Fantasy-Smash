@@ -240,12 +240,24 @@ export async function reopenSeason(db: Db, by: Editor, seasonId: string): Promis
   return record(db, by, season.id, 'season.reopen', 'seasons', season.id, { phase: 'complete' }, { phase: last.before.phase });
 }
 
-/** Gone for good, with its teams, matches, votes and fantasy leagues. `name` has to match, so nobody deletes the wrong one. */
+/** Why season `s` can't be deleted now, or null. The list says it up front and deleting checks it again. */
+const DELETE_BLOCKED = `case
+  when exists (select 1 from sets where season_id = s.id and status = 'live') then 'match_is_live'
+  when exists (select 1 from test_runs where season_id = s.id and status in ('running','waiting') and updated_at > now() - interval '30 seconds') then 'run_is_on'
+  when s.test_now is null and s.phase <> 'setup' and not exists (select 1 from seasons o where o.id <> s.id and o.test_now is null and o.phase <> 'setup') then 'only_season' end`;
+
+/** Every season, hidden and test ones too, with what would go with it if it were deleted. */
+export const seasonList = (db: Db) => many(db, `select s.id, s.game_id, s.number, s.name, s.phase, s.starts_on, s.test_now is not null test, coalesce(s.config->'singles' = 'true', false) singles,
+    (select count(*)::int from cpu_teams where season_id = s.id) teams, (select count(*)::int from sets where season_id = s.id and kind <> 'exhibition') matches,
+    (select count(*)::int from vote_windows where season_id = s.id) votes, (select count(*)::int from leagues where season_id = s.id) leagues, ${DELETE_BLOCKED} blocked
+  from seasons s order by s.starts_on desc, s.game_id, s.number desc`);
+
+/** Gone for good, with its teams, matches, votes and fantasy leagues. `name` has to match, so nobody deletes the wrong one. Spaces around a pasted name don't count. */
 export async function deleteSeason(db: Db, by: Editor, seasonId: string, name: unknown): Promise<Change> {
   const season = await openSeason(db, seasonId);
-  if (name !== season.name) throw new HttpError(409, 'wrong_season_name');
-  await notPlaying(db, season.id);
-  if (!season.test_now && !await maybe(db, `select 1 from seasons where id <> $1 and test_now is null and phase <> 'setup'`, [season.id])) throw new HttpError(409, 'only_season');
+  if (typeof name !== 'string' || name.trim() !== season.name.trim()) throw new HttpError(409, 'wrong_season_name');
+  const { blocked } = await one(db, `select ${DELETE_BLOCKED} blocked from seasons s where s.id = $1`, [season.id]);
+  if (blocked) throw new HttpError(409, blocked);
   await wipe(db, 'seasons', season.id);
   return record(db, by, null, 'season.delete', 'seasons', season.id, { name: season.name }, {});
 }

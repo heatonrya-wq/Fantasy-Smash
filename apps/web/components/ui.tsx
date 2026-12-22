@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { facePath } from '../lib/faces';
-import { etDay, etTime, played, setLabel, statusLabel } from '../lib/format';
+import { etDay, etTime, played, setLabel, statusLabel, specialName } from '../lib/format';
 import type { ScheduledSet, Standing } from '../lib/types';
+import { LinkTip } from './tip';
 
 export type TeamMap = Map<string, Standing>;
 export const teamMap = (rows: Standing[]): TeamMap => new Map(rows.map(t => [t.id, t]));
@@ -16,10 +17,14 @@ export function Mark({ slug, game, size = 's' }: { slug: string; game?: string; 
 }
 
 export const FighterLink = ({ f, level = true }: { f: { id: string; name: string; slug: string; game?: string; level: number }; level?: boolean }) => (
-  <span className="name"><Mark slug={f.slug} game={f.game} /><Link href={`/fighters/${f.id}`}>{f.name}</Link>{level && <Level n={f.level} />}</span>
+  <span className="name"><Mark slug={f.slug} game={f.game} /><LinkTip kind="fighter" id={f.id}><Link href={`/fighters/${f.id}`}>{f.name}</Link></LinkTip>{level && <Level n={f.level} />}</span>
 );
 export const TeamLink = ({ t }: { t: { id: string; name: string; colors?: { primary?: string } } }) => (
-  <span className="name"><Dot color={t.colors?.primary} /><Link href={`/teams/${t.id}`}>{t.name}</Link></span>
+  <span className="name"><Dot color={t.colors?.primary} /><LinkTip kind="team" id={t.id}><Link href={`/teams/${t.id}`}>{t.name}</Link></LinkTip></span>
+);
+/** A fantasy team's name, with its owner, record and lineup on hover. */
+export const FantasyLink = ({ t }: { t: { id: string; name: string } }) => (
+  <LinkTip kind="fantasy" id={t.id}><Link href={`/fantasy-teams/${t.id}`}>{t.name}</Link></LinkTip>
 );
 
 export const PageHead = ({ title, children }: { title: string; children?: ReactNode }) => (
@@ -35,11 +40,12 @@ export const Stat = ({ label, value, note }: { label: string; value: ReactNode; 
 export function SetCard({ s, teams, showDay = false }: { s: ScheduledSet; teams: TeamMap; showDay?: boolean }) {
   const side = (id: string, name: string, won: number) => (
     <span className={`side ${s.winner_team_id && s.winner_team_id !== id ? 'lost' : ''}`}>
-      <Dot color={teams.get(id)?.colors.primary} /><b>{name}</b>{played(s) && <strong>{won}</strong>}
+      <Dot color={teams.get(id)?.colors.primary} /><LinkTip kind="team" id={id}><b>{name}</b></LinkTip>{played(s) && <strong>{won}</strong>}
     </span>
   );
   return (
-    <Link className="card setcard" href={`/sets/${s.id}`}>
+    <Link className={`card setcard${specialName(s.headliner) ? ' special' : ''}`} href={`/sets/${s.id}`}>
+      {specialName(s.headliner) && <b className="special-name">{specialName(s.headliner)}</b>}
       <span className="top small muted">
         <span>{showDay ? `${setLabel(s)} · ${etDay(s.scheduled_at)}` : etTime(s.scheduled_at)}</span>
         <span className={`pill ${s.status === 'live' ? 'red' : ''}`}>{statusLabel(s.status)}</span>

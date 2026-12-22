@@ -136,6 +136,13 @@ test('a test season runs from draft to champion, and corrections reach everythin
     };
     await check();
 
+    // Two week 1 starters have changed owners since. Corrections below must still score week 1 for whoever started them then.
+    const traded = await many(pool, `select distinct on (t.id) r.id, r.fantasy_team_id from fantasy_teams t join lineup_slots s on s.fantasy_team_id = t.id and s.week_number = 1 and s.slot = 'starter'
+      join roster_entries r on r.fantasy_team_id = t.id and r.fighter_id = s.fighter_id and r.released_at is null where t.league_id = $1 order by t.id, r.id limit 2`, [l.id]);
+    assert.equal(traded.length, 2);
+    const owners = async (back: boolean) => { for (const [i, r] of traded.entries()) await pool.query('update roster_entries set fantasy_team_id = $2 where id = $1', [r.id, traded[back ? i : 1 - i].fantasy_team_id]); };
+    await owners(false);
+
     // Turn round week 1 results until the seeds change, with the playoffs already drawn.
     const bracket = async () => (await many(pool, 'select cpu_team_id from playoff_bracket_slots where season_id = $1 and round = 0 order by seed', [id])).map(r => r.cpu_team_id);
     const drawn = await bracket(), flips: number[] = [];
@@ -151,6 +158,8 @@ test('a test season runs from draft to champion, and corrections reach everythin
     assert.deepEqual(firstRound.map(s => [s.home_team_id, s.away_team_id]), [[seeds[2], seeds[5]], [seeds[3], seeds[4]]]);
     for (const c of flips.reverse()) await edit('POST', `/changes/${c}/undo`);
     assert.deepEqual(await bracket(), drawn, 'undone');
+    await check();
+    await owners(true);
 
     // One fighter's stats, and points for the whole season.
     const g = await one(pool, 'select g.id, g.set_id, l.fighter_id from match_games g join game_stat_lines l on l.game_id = g.id join sets s on s.id = g.set_id where s.season_id = $1 order by g.id, l.fighter_id limit 1', [id]);
