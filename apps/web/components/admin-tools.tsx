@@ -250,7 +250,7 @@ export function NewSeason({ seasons, presets, from }: { seasons: SeasonListing[]
         {presets.length > 0 && <optgroup label="Use a preset">{presets.map(p => <option key={p.id} value={`preset:${p.id}`}>{p.name}</option>)}</optgroup>}
         <optgroup label="Start fresh with the standard settings">
           <option value="none:melee">Melee: 13 pairs</option>
-          {[['smash-remix', 'Smash Remix'], ['brawl', 'Brawl'], ['smash4', 'Smash 4 for Wii U'], ['smash4-3ds', 'Smash 4 for 3DS']].map(([id, name]) => <option key={id} value={`none:${id}`}>{name}: 13 teams of three</option>)}
+          {[['smash-remix', 'Smash Remix'], ['brawl', 'Brawl'], ['project-m', 'Project M'], ['smash4', 'Smash 4 for Wii U'], ['smash4-3ds', 'Smash 4 for 3DS']].map(([id, name]) => <option key={id} value={`none:${id}`}>{name}: 13 teams of three</option>)}
           <option value="none:ultimate">Ultimate: 32 teams of three</option>
           <option value="none:ssb64">Smash 64: 6 pairs (test seasons only)</option>
         </optgroup></select></label>

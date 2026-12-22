@@ -31,6 +31,7 @@ const GAMES: Record<string, Game> = {
   ssb64: { name: 'Smash 64', fighters: '12 fighters, one of each Smash 64 character', teams: 6, size: 2, stages: 1, nights: NIGHTS },
   'smash-remix': { name: 'Smash Remix', fighters: '39 fighters', ...TRIOS },
   brawl: { name: 'Brawl', fighters: '39 fighters', ...TRIOS, extra: <Note title="Brawl: Smash Balls, unless the home fans say no"><p>{SMASH_BALLS} Every stage in Brawl can be a home stage. Fighters keep their own form all match: Zelda never becomes Sheik, Samus’s and Zero Suit Samus’s Final Smashes play out and each comes back as herself, and each of Pokémon Trainer’s three Pokémon is a fighter of its own.</p></Note> },
+  'project-m': { name: 'Project M', fighters: '39 of its 41 fighters: Toon Link and Zero Suit Samus sit out', ...TRIOS, extra: <Note title="Project M"><p>Project M seasons are played on Project M 3.6, a fan-made version of Brawl that plays more like Melee. Mewtwo and Roy are in it. {SMASH_BALLS} Every arena on its stage select can be a home stage, always in its normal form. Fighters keep their own form all match, as in Brawl.</p></Note> },
   smash4: { name: 'Smash 4 for Wii U', fighters: '39 fighters', ...TRIOS, extra: <Note title="Smash 4: Smash Balls, unless the home fans say no"><p>{SMASH_BALLS} Every stage on the game’s stage select can be a home stage, always in its normal form.</p></Note> },
   'smash4-3ds': { name: 'Smash 4 for 3DS', fighters: '39 fighters, the same ones as in the Wii U seasons', ...TRIOS, stages: 2, extra: <Note title="Smash 4 for 3DS"><p>{SMASH_BALLS} Stages are the 3DS’s own 28.</p></Note> },
   ultimate: { name: 'Ultimate', fighters: '96 fighters', teams: 32, size: 3, stages: 3, nights: [['Every night', 4], ['Four nights a week', 5]], extra: <Note title="Ultimate: Smash Balls and Mii Fighters"><p>{SMASH_BALLS} Every stage in Ultimate can be a home stage.</p>
@@ -134,7 +135,7 @@ export const GUIDE: GuideSection[] = [
       </ul>
       <h3>Roster sizes</h3>
       <Table head={['Owners', 'Roster', 'Starters', 'Fantasy playoffs']} rows={SIZES.map(([label, n]) => { const d = leagueDefaults(n); return [label, d.rosterSize, d.starters, PLAYOFFS[d.playoffTeams]]; })} />
-      <p>These are the standard sizes. They follow the number of teams that actually draft, not the number of places. Your league page shows your league’s own rules.</p>
+      <p>These are the standard sizes. They follow the number of teams that actually draft, not the number of places. A season of only one or two weeks has smaller fantasy playoffs, or none. Your league page shows your league’s own rules.</p>
     </>,
   },
   {

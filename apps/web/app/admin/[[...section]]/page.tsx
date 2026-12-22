@@ -4,10 +4,12 @@ import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, 
 import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
+import { NewRun, RunPanel } from '../../../components/run-panel';
 import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
-import { AdminFrame, isAdminPage, Picker } from '../../../components/admin-frame';
+import { AdminFrame, Picker } from '../../../components/admin-frame';
 import { Section } from '../../../components/ui';
-import { findUsers, getAdminLeagues, getAnnouncement, getChanges, getEditor, getGuide, getLeagueEditor, getSchedule, getSeasons, getSet, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
+import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasons, getSet, getTest, getTools, getVotes, requireSeason } from '../../../lib/api';
+import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
 import { signedIn } from '../../../lib/signed-in';
@@ -76,12 +78,14 @@ export default async function Admin({ params, searchParams }: Props) {
     if (section === 'test') {
       const tests = seasons.filter(s => s.test);
       if (data.season.testNow) {
-        const test = await getTest(seasonId), viewing = current.id === seasonId;
+        const [test, run] = await Promise.all([getTest(seasonId), getRun(seasonId)]), viewing = current.id === seasonId;
+        if (run) return <RunPanel key={seasonId} seasonId={seasonId} initial={run} viewing={viewing} />;
         return test.guided ? <GuidePanel key={seasonId} seasonId={seasonId} initial={await getGuide(seasonId)} viewing={viewing} /> : <TestPanel key={seasonId} seasonId={seasonId} test={test} viewing={viewing} />;
       }
       return (<>
         <p>A test season has its own clock. You jump it to the next vote, match, draft pick or week end, and matches get made-up results, so you can run through a whole season in minutes. Real seasons can’t be jumped.</p>
         {tests.length > 0 && <p>{tests.map(s => <Link key={s.id} className="btn" href={`/admin/test?season=${s.id}`}>Open {s.name}</Link>)}</p>}
+        <Section title="Automatic season" /><p>Up to 500 leagues play a whole season by themselves. Every owner drafts, votes, trades and sets lineups through the real site, and you get a report at the end.</p><NewRun seasons={seasons.filter(s => !s.test)} from={seasonId} canRun={await getCanRun()} />
         <Section title="Guided run-through" /><p>Several leagues play a whole season while a guide says what is happening and why. You can let it play by itself, stop it anywhere, and change votes, matches and what owners do.</p><NewGuided fromSeason={seasonId} />
         <Section title="Empty test season" /><NewSeason seasons={seasons} presets={tools.presets} from={seasonId} />
       </>);

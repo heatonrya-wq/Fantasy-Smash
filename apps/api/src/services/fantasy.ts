@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
-import { fantasyPlayoffWeeks, leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
+import { fantasyPlayoffWeeks, fitPlayoffs, leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
 import { processWaivers, tradeVetoed } from '../domain/voting.js';
 import { currentWeek } from './season.js';
 import { setting, sizesFor } from './settings.js';
@@ -79,7 +79,10 @@ export async function updateLeague(db: Db, userId: string, leagueId: string, inp
     where id = $1 returning *`, [leagueId, newName, visibility, maxTeams, draftAt || null, d.rosterSize, d.starters, d.tradeVeto, d.playoffTeams, d.regularWeeks, keep]);
 }
 
-export const ownRules = (l: any) => ({ rosterSize: l.roster_size, starters: l.starters, tradeVeto: l.trade_veto, playoffTeams: l.playoff_teams, regularWeeks: l.season_weeks - fantasyPlayoffWeeks(l.playoff_teams) });
+export const ownRules = (l: any) => {
+  const playoffTeams = fitPlayoffs(l.playoff_teams, l.season_weeks);
+  return { rosterSize: l.roster_size, starters: l.starters, tradeVeto: l.trade_veto, playoffTeams, regularWeeks: l.season_weeks - fantasyPlayoffWeeks(playoffTeams) };
+};
 
 /** Before the draft, owners can leave and the commissioner can remove anyone else. */
 export async function removeTeam(db: Db, userId: string, leagueId: string, teamId: string) {

@@ -53,6 +53,11 @@ test('league size defaults match the spec table', () => {
   assert.throws(() => leagueDefaults(13));
 });
 
+test('a very short season keeps at least one week before its fantasy playoffs', () => {
+  const t = (teams: number, weeks: number) => { const d = leagueDefaults(teams, weeks); return [d.playoffTeams, d.regularWeeks]; };
+  assert.deepEqual([t(12, 1), t(12, 2), t(8, 2), t(6, 1), t(12, 3), t(8, 3)], [[0, 1], [2, 1], [2, 1], [0, 1], [4, 1], [3, 1]]);
+});
+
 test('snake order reverses every round', () => {
   assert.deepEqual(snakeOrder(3, 3), [0, 1, 2, 2, 1, 0, 0, 1, 2]);
 });

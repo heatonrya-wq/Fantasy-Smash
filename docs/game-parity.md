@@ -66,3 +66,11 @@ How each game does it:
 - OBS was told twice at once to start the stream when the PC stalled, and crashed. `stream_guard.lua` now goes by the clock.
 - The highlight clips of games before an OBS crash are kept.
 - Tested with unit and API tests only; the next show is the first look at all of it.
+
+## Lessons from the 3DS test show (December 22, 2026)
+
+- Mushroom Royals beat Dream Land Legends 2–1. The last knockout stayed in the picture, and the reel (a title, curtains, three labelled clips) played without going back to the result. All three clips were from game 3, see below.
+- Updating the staging site during a show made its pages reload without their ticket, so the scoreboard went blank. The ticket is now kept for the tab. Still never push staging during a show.
+- Game 3 did not start for 8 minutes: at normal speed the last light pushes on the stage select did not move the cursor, so PictoChat 2 (a corner tile) was missed on every start. Pushes now get longer and harder while the cursor stays put. Checked in a battle on PictoChat 2: chosen on the first start.
+- The 3DS game sets some fighters' knockback multiplier (handicap, home and chemistry boosts) back to 1 during a battle. It happened in all three games, to fighters with stocks left too. The cause is not known; it is not a knockout or an item pickup. The runner now sets it again within a sample and writes `handicapsPutBack` ([frame, player, value]) in the trace. In the check battle it was needed once, held to the end, and no setting was wrong.
+- Restarting the show lost the clips of games 1 and 2, because the list was only in memory. It is now in `stream/clips.json`, with the match it belongs to. Unit tests only so far.

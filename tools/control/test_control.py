@@ -284,6 +284,25 @@ class Clips(unittest.TestCase):
         found.begin(1)
         self.assertEqual([found.best(), sending.clear_clips.call_count], [[], 2])
 
+    def test_a_restart_during_a_match_keeps_its_clips(self):
+        def play(found, game, match='a match'):
+            found.begin(game, match=match)
+            found.watch(game, {'done': False, 'events': [self.ko(spike=True)]})
+            found.flush()
+        before = stream.Stream('https://web.example', 'key', clips=True)
+        play(highlights.Highlights(before), 1)
+        saved = stream.RECORDINGS / f'{stream.CLIP} 2026-12-22 15-43-46.mp4'
+        saved.touch()
+        stream.jobs.write_json(stream.FOLDER / 'status.json', {'clips': f'1 {saved.as_posix()}'})
+        again = stream.Stream('https://web.example', 'key', clips=True)  # the program was started again
+        found = highlights.Highlights(again)
+        play(found, 2)
+        self.assertEqual([(clip['game'], clip['number']) for clip in found.clips], [(1, 1), (2, 2)])
+        play(found, 2, 'another match')
+        self.assertEqual([clip['number'] for clip in found.clips], [3])
+        found.begin(1, match='a third match')
+        self.assertEqual([found.clips, again.clip_list('another match'), again.collect_clips()], [[], [], {}])
+
     def test_the_page_is_told_who_did_what(self):
         sending = mock.Mock()
         sending.save_clip.return_value = 1
@@ -590,12 +609,37 @@ class Rehearsals(unittest.TestCase):
                 server.start_league({**form, 'stream': False, 'testSeason': 'real'})
             start.assert_not_called()
             server.start_league({**form, 'stream': False})
-            start.assert_called_once_with('tv', None, False, False, test_season='test')
-            server.start_league({**form, 'testYouTube': True})
-            start.assert_called_with('tv', None, True, False, test_season='test')
+            start.assert_called_once_with('tv', None, False, False, test_season='test', games_only=False, test_site=False)
+            server.start_league({**form, 'testYouTube': True, 'gamesOnly': True})
+            start.assert_called_with('tv', None, True, False, test_season='test', games_only=True, test_site=False)
+
+    def test_the_test_site_is_listed_beside_the_live_one_and_used_with_its_own_pairing(self):
+        live, here = {'api': 'https://live', 'token': 'l', 'web': 'w'}, {'api': 'http://127.0.0.1:3310', 'token': 'h', 'web': 'w'}
+        with mock.patch.object(server.testsite, 'on', return_value=True), mock.patch.object(server.connection, 'load', side_effect=lambda test=False: here if test else live), \
+                mock.patch.object(server.service.Api, 'post', autospec=True, side_effect=lambda api, *a, **k: [{'id': api.token, 'name': 'S'}]), \
+                mock.patch.object(server, 'refuse_if_busy'), mock.patch.object(server.jobs, 'start_league') as start:
+            self.assertEqual([(s['id'], s['name'], s.get('testSite')) for s in server.test_seasons()], [('h', 'S (test site)', True), ('l', 'S', None)])
+            for season, used in [('h', True), ('l', False)]:
+                server.start_league({'testSeason': season, 'screen': 'tv'})
+                self.assertIs(start.call_args.kwargs['test_site'], used)
+
+    def test_the_pairing_of_the_test_site_never_reaches_its_log(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(server.testsite, 'LOG', server.Path(folder) / 'log'), mock.patch.object(server.connection, 'save') as save:
+            ready = mock.Mock()
+            server.testsite.follow(mock.Mock(stdout=['PAIR {"token": "secret"}\n', 'api listening on 3310\n']), ready)
+            save.assert_called_once_with({'token': 'secret'}, test=True)
+            self.assertNotIn('secret', (server.Path(folder) / 'log').read_text(encoding='utf-8'))
+
+    def test_games_only_passes_every_countdown_by_itself(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(server.rehearsal, 'NEXT', server.Path(folder) / 'next'), \
+                mock.patch.object(server.service.Api, 'post', return_value={'ticket': 'private', 'kind': 'idle'}) as post:
+            api = league.Rehearsal({'api': 'https://api.example', 'token': 'pc'}, 'test', True)
+            for _ in range(2):
+                api.post('/runner/jobs/claim')
+                self.assertTrue(post.call_args.args[1]['skip'])
 
     def test_quick_match_capture_follows_game(self):
-        for game, exe in [('ssb64', 'EmuHawk.exe'), ('melee', 'Slippi_Dolphin_worker2.exe'), ('brawl', 'Dolphin.exe'), ('smash4', 'Cemu.exe')]:
+        for game, exe in [('ssb64', 'EmuHawk.exe'), ('melee', 'Slippi_Dolphin_worker2.exe'), ('brawl', 'Dolphin.exe'), ('project-m', 'Dolphin.exe'), ('smash4', 'Cemu.exe')]:
             scene = stream.scene(None, game=game)
             expected = 'Fantasy Smash:none:' + exe
             sources = {s['name']: s['settings'] for s in scene['sources']}

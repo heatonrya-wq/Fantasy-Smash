@@ -342,7 +342,7 @@ class LeagueRunner(service.Runner):
         if self.broadcast:
             self.broadcast.film(match)
         if self.broadcast and self.broadcast.highlights:
-            self.broadcast.highlights.begin(number, job['ports'])
+            self.broadcast.highlights.begin(number, job['ports'], job['set'].get('id'))
         self.between = False
         self.save(state='playing', match=match, since=time.time())
         return True
@@ -398,12 +398,12 @@ def main():
     save(pid=os.getpid(), created=jobs.created(os.getpid()))
     turn = scoreboard = popups = adapter = broadcast = rehearsal = None
     try:
-        link = connection.load()
+        link = connection.load(status.get('testSite') is True)
         turn = take_turn(TURN_SECONDS)
         if turn is None:
             raise GameFailed('Another run is still using the emulator')
         if status.get('testSeason'):
-            rehearsal = Rehearsal(link, status['testSeason'])
+            rehearsal = Rehearsal(link, status['testSeason'], status.get('gamesOnly') is True)
             rehearsal.lead = LEAD_SECONDS.get(rehearsal.game, 0) if status['screen'] != HIDDEN else 0
             link = {**link, 'web': {'site': link['web'], 'ticket': rehearsal.ticket}}
         screen = None

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { register } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 
@@ -15,7 +17,7 @@ const teams = [{ id: 'a', name: 'Arwing Aces' }, { id: 'm', name: 'Mushroom Crew
 const fighter = (id: string, name: string, teamId: string, level: number) => ({ id, name, character: name, characterId: id, slug: name.toLowerCase(), teamId, level, nickname: null, pictureUrl: null, played: id === 'fox' });
 
 test('the admin center has one menu and one season list', async () => {
-  const { ADMIN_PAGES, AdminFrame } = await import('../components/admin-frame'), { FighterList } = await import('../components/admin-forms');
+  const { ADMIN_PAGES } = await import('../lib/admin-pages'), { AdminFrame } = await import('../components/admin-frame'), { FighterList } = await import('../components/admin-forms');
   const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as never;
   const fighters = [fighter('falco', 'Falco', 'a', 8), fighter('fox', 'Fox', 'a', 6), fighter('mario', 'Mario', 'm', 7), fighter('luigi', 'Luigi', 'm', 7)] as never;
   const data = { fighters, characters: [{ id: 'falco', name: 'Falco' }, { id: 'fox', name: 'Fox' }], teams, limits: { level: [5, 9] } } as never;
@@ -29,4 +31,23 @@ test('the admin center has one menu and one season list', async () => {
   assert.equal(html.match(/>Edit</g)?.length, 4);
   assert.doesNotMatch(html, /Swap teams with/); // only after Edit
   assert.doesNotMatch(renderToStaticMarkup(<AppRouterContext.Provider value={router}><AdminFrame page="people" seasonId="s2" seasons={seasons}>x</AdminFrame></AppRouterContext.Provider>), /<span>Season<\/span>/);
+});
+
+// Next.js throws when a server page calls a function from a 'use client' file. That once broke every admin page, and types don't show it.
+test('server pages take only components from browser files', () => {
+  const app = fileURLToPath(new URL('../app', import.meta.url)), browser = (file: string) => /^\s*['"]use client['"]/.test(readFileSync(file, 'utf8'));
+  const wrong: string[] = [];
+  let checked = 0;
+  for (const name of readdirSync(app, { recursive: true, encoding: 'utf8' }).filter(f => /\.tsx?$/.test(f))) {
+    const file = join(app, name);
+    if (browser(file)) continue;
+    for (const [, names, from] of readFileSync(file, 'utf8').matchAll(/^import \{([^}]+)\} from '(\.[^']+)'/gm)) {
+      const base = resolve(dirname(file), from!), target = [`${base}.tsx`, `${base}.ts`].find(f => existsSync(f));
+      if (!target || !browser(target)) continue;
+      checked++;
+      for (const n of names!.split(',').map(x => x.trim()).filter(Boolean)) if (!/^(type |[A-Z][a-z])/.test(n)) wrong.push(`${name}: ${n}`);
+    }
+  }
+  assert.ok(checked > 10);
+  assert.deepEqual(wrong, []);
 });
