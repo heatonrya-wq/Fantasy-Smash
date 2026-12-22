@@ -45,3 +45,10 @@ test('a long list folds the songs nobody voted for or heard', () => {
 });
 
 test('one song is nothing to vote on', () => assert.equal(renderToStaticMarkup(<Songs songs={songs(1)} />), ''));
+
+test('live totals of a long list show only the songs with votes', () => {
+  const w = ballot(101);
+  w.questions[0]!.options = w.questions[0]!.options.map((o, i) => ({ ...o, votes: i === 3 ? 2 : 0 }));
+  const html = renderToStaticMarkup(<Inbox windows={[w]} history={[]} cast={async () => null} />);
+  assert.equal(html.match(/class="vote-count"/g)?.length, 1);
+});

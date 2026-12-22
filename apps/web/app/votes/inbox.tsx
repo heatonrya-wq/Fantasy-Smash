@@ -53,6 +53,7 @@ function Ballot({ q, cast }: { q: Question; cast: Cast }) {
 
 function Tally({ rows, live = false }: { rows: {label: string; votes?: number; won?: boolean}[]; live?: boolean }) {
   const total = rows.reduce((n, r) => n + (r.votes ?? 0), 0);
+  if (rows.length > 6) rows = rows.filter(r => r.votes || r.won); // a stage can have 100 songs
   return <div className="vote-tally">
     <small className="label">{live ? 'Live' : 'Final'} · {total} weighted {total === 1 ? 'vote' : 'votes'}</small>
     {rows.map((r, i) => <div className="vote-count" key={i}>
