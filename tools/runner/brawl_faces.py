@@ -1,9 +1,9 @@
-"""Make the website's fighter faces (apps/web/public/faces/<slug>.png) from Brawl's own damage-display portraits.
+"""Make the website's fighter faces (apps/web/public/faces/brawl/<slug>.png) from Brawl's own damage-display portraits.
 
 Brawl keeps one portrait per fighter and costume on the disc as info/portrite/InfFace<number><costume>.brres: a 48 by 56
 CI8 texture with an RGB5A3 palette. DolphinTool (in the pinned Dolphin) copies that folder out of the disc image into a
 temporary folder; this decodes the default costume, centres it on a square and scales it up with whole pixels to at
-least 72 pixels, the size of the Melee faces. Fighters that already have a face (from Melee or Smash Remix) keep it.
+least 72 pixels, the size of the Melee faces. Fighters that already have a picture keep it.
 
     python brawl_faces.py IMAGE            write the faces of league fighters who have none
     python brawl_faces.py IMAGE SLUG ...   write these fighters' faces, replacing any there
@@ -19,7 +19,7 @@ from pathlib import Path
 
 from games import ROOT
 
-FACES = ROOT / 'apps/web/public/faces'
+FACES = ROOT / 'apps/web/public/faces/brawl'
 TOOL = ROOT / '.runner-local/dolphin-2609b/app/DolphinTool.exe'
 MIN_SIZE = 72
 PORTRAITS = {

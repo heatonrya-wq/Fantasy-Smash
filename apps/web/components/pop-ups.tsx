@@ -1,14 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { facePath } from '../lib/faces';
 import type { Live, LiveKnockout, LiveStats } from '../lib/types';
 import { points, signed, useLive, useNews, WIDE } from './live-feed';
 import './scoreboard.css';
 
 /** A fighter's head icon, ringed in the team's colour. Without a picture it is the name. */
-function Face({ name, slug, side }: { name: string; slug?: string; side: string }) {
-  const [missing, setMissing] = useState(!slug);
-  if (missing) return <b className={side}>{name}</b>;
-  return <img className={`face ${side}`} src={`/faces/${slug}.png`} alt={name} onError={() => setMissing(true)} />;
+function Face({ name, slug, game, side }: { name: string; slug?: string; game?: string; side: string }) {
+  const [missing, setMissing] = useState(false), src = slug && facePath(slug, game);
+  if (missing || !src) return <b className={side}>{name}</b>;
+  return <img className={`face ${side}`} src={src} alt={name} onError={() => setMissing(true)} />;
 }
 
 /** Where a pop-up peeks in from. One at a time in each place, so two knockouts together don't cover each other. */
@@ -48,7 +49,7 @@ export function PopUps({ first, keyed }: { first: Live; keyed: boolean }) {
 
   const teams = live.state === 'none' ? [] : [{ side: 'red', ...live.home }, { side: 'blue', ...live.away }];
   const who = (id: string | null) => {
-    for (const t of teams) for (const f of t.fighters) if (f.id === id) return { name: f.name, slug: f.slug, side: t.side };
+    for (const t of teams) for (const f of t.fighters) if (f.id === id) return { name: f.name, slug: f.slug, game: f.game, side: t.side };
     return { name: 'Fighter', side: '' };
   };
   // The corner and the end of a game share the left side, so those wait for each other.

@@ -19,7 +19,7 @@ from pathlib import Path
 import ssb64_adapter
 
 ROOT = Path(__file__).resolve().parents[2]
-FACES = ROOT / 'apps/web/public/faces'
+FACES = ROOT / 'apps/web/public/faces/smash-remix'
 CATALOG = ROOT / 'apps/api/src/seed/remixCatalog.ts'
 MIN_SIZE = 72
 

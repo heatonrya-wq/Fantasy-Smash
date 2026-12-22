@@ -35,7 +35,7 @@ function FighterRow({ f, data, hidden }: { f: EditorFighter; hidden: boolean; da
   const [open, setOpen] = useState(false);
   return (
     <li className="fighter" hidden={hidden}>
-      <span className="name"><Mark slug={f.slug} /><span><b>{f.name}</b><span className="small muted">{teams.get(f.teamId)}</span></span></span>
+      <span className="name"><Mark slug={f.slug} game={f.game} /><span><b>{f.name}</b><span className="small muted">{teams.get(f.teamId)}</span></span></span>
       <label className="lvl-pick">Level<select value={e.value.level} onChange={x => e.set({ level: Number(x.target.value) })}>{Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map(n => <option key={n}>{n}</option>)}</select></label>
       <button type="button" aria-expanded={open} aria-label={`${open ? 'Close' : 'Edit'} ${f.name}`} onClick={() => setOpen(!open)}>{open ? 'Close' : 'Edit'}</button>
       {open && (
