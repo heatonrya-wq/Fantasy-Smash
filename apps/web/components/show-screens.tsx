@@ -111,7 +111,7 @@ function Card({ live, side }: { live: On; side: Side }) {
       <h2>{team.name}</h2>
       <p><strong>{c.record}</strong><span>{c.place}</span></p>
       <div className="show-form">{c.form.length ? c.form.map((f, i) => <i key={i} className={f === 'W' ? 'won' : ''}>{f}</i>) : <small>No matches yet</small>}</div>
-      <small>{CHEMISTRY[c.chemistry]}</small>
+      {c.chemistry && <small>{CHEMISTRY[c.chemistry]}</small>}
     </section>
   );
 }

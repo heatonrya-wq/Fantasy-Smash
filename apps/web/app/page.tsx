@@ -36,11 +36,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         {results.length ? results.map(fixture) : <p>No matches played yet.</p>}
       </div>
       <div className="leaders">
-        <h2><Link href="/standings">Top teams <span>Standings →</span></Link></h2>
+        <h2><Link href="/standings">{season.config.singles ? 'Top fighters' : 'Top teams'} <span>Standings →</span></Link></h2>
         {rows.slice(0, 5).map((t, i) => <Link key={t.id} className="fixture" href={`/teams/${t.id}`}>
           <span>{i + 1}</span><Dot color={t.colors.primary} />{t.name}<strong>{t.wins}–{t.losses}</strong>
         </Link>)}
-        {!rows.length && <p>No teams yet.</p>}
+        {!rows.length && <p>{season.config.singles ? 'No fighters yet.' : 'No teams yet.'}</p>}
       </div>
     </section>
   </>);

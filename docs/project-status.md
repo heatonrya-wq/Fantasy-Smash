@@ -777,3 +777,13 @@ Smash Remix Season 1 kept its placeholder teams because a finished exhibition co
 - Pictures are kept in the database (migration `030_pictures.sql`), so they survive deploys and are in the backups. The server reads the file's own bytes to tell what it is, and refuses anything but PNG, JPEG, WebP and GIF. SVG is refused because it can carry a script.
 - The website serves them at `/pictures/<id>`. A picture's address never changes, so undoing a change brings the old picture back. Web addresses saved earlier keep working.
 - Test: `apps/api/test/pictures.e2e.test.ts`.
+
+## Seasons without teams, December 22, 2026
+
+- **Decision (Ryan):** an admin can make a season with no teams, where every fighter competes alone, one against one. Branch `singles` (API and website, no migration) and branch `singles-runner` (the match runner).
+- **In the form:** New season, "Change the teams or who is in", then "No teams: every fighter competes alone". It takes 12 to 96 fighters. The API refuses it, and the form greys it out, for any game that isn't in `SINGLES_GAMES` (`apps/api/src/domain/singles.ts`). **Add a game there only after its one-against-one battle has been played and checked.** The list starts empty.
+- **How it works:** the season's settings hold `singles: true`. Each fighter still has a row in `cpu_teams`, named after them with their own short name and color, so the schedule, standings, votes and home stages work as before. `services/singles.ts` renames the row when the fighter's character or nickname changes. Two fighters can trade places in the schedule until one of them has played.
+- **Stages and items:** each fighter has one home stage. Fighters share stages when a game has too few. If there are fewer items than fighters, nobody starts with one and all of them wait on waivers.
+- **Left out:** chemistry, team trades, blind swaps, stage bans and protects (there is only one home stage), and points that need a partner. A match stops once someone has won it.
+- **On the site:** a fighter's page takes the place of the team page. Tables, stories, stream cards and How to Play speak of fighters.
+- Tests: `apps/api/test/singles.e2e.test.ts` plays a whole season, and `season-shape.test.ts` and `guide.test.tsx` cover the website.

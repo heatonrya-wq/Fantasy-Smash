@@ -46,7 +46,7 @@ export const GLOSSARY = {
   tk: { word: 'Team kill (TK)', meaning: 'Knocking out your own partner', page: 'faq' },
   spike: { word: 'Spike or meteor', meaning: 'A hit that sends someone downwards', page: 'faq' },
   handicap: { word: 'Handicap', meaning: 'The game’s setting for sending opponents farther and flying less far. Home field and chemistry use small steps of it', page: 'faq' },
-  share: { word: 'Share', meaning: 'One vote in a doubles team, from owning one of its fighters', page: 'faq' },
+  share: { word: 'Share', meaning: 'One vote on a fighter’s matches, from owning that fighter or a teammate', page: 'faq' },
   shareholder: { word: 'Shareholder', meaning: 'Anyone who owns a fighter from that team, in any league', page: 'faq' },
   waivers: { word: 'Waivers', meaning: 'Where fighters or items without an owner wait to be claimed', page: 'faq' },
   commissioner: { word: 'Commissioner', meaning: 'The owner who created the league', page: 'faq' },

@@ -1,5 +1,6 @@
 // Read models for the public API. Secrets (RNG delay, unrevealed vote results) never leave here.
 
+import { isSingles } from '../domain/singles.js';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { fantasyStandingsRows, lineup, lockedFighters, roster, teamWeekPoints } from './fantasy.js';
 import { clinches, computeStandings, oddsForSet, teamChemistry } from './matches.js';
@@ -63,7 +64,7 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
   const music = await stageMusic(db, teamId, pool.map(s => s.id), w);
   const items = await many(db, `select i.id, i.name from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, w]);
   const rivals = await many(db, `select r.rival_team_id, t.name, r.declared_week from rivalries r join cpu_teams t on t.id = r.rival_team_id where r.cpu_team_id = $1 order by r.declared_week desc`, [teamId]);
-  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, rivals,
+  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: isSingles(season.config) ? undefined : chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, rivals,
     schedule: await schedule(db, t.season_id, undefined, teamId) };
 }
 
