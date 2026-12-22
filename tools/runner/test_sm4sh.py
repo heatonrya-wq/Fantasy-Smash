@@ -5,6 +5,7 @@ import unittest
 from types import SimpleNamespace
 
 import games
+import sm4sh_adapter
 import sm4sh_catalog as catalog
 import sm4sh_codes
 import sm4sh_setup
@@ -210,7 +211,7 @@ class Codes(unittest.TestCase):
 
     def test_pickups(self):
         adapter = Sm4shAdapter('none')
-        adapter.things, adapter.in_play, adapter.had = {}, {}, set()
+        adapter.things, adapter.in_play, adapter.had, adapter.last_taken, adapter.looked, adapter.balls = {}, {}, set(), {}, 90, {}
         play = {1: 23, 2: 21, 3: 47, 4: 12}  # Super Star, Super Mushroom, Beam Sword, Maxim Tomato
         taken, touched = [], {1: (2, 100), 2: (0, 40), 3: (1, 100), 4: (3, 99)}
         adapter.remember_things = lambda: dict(play)
@@ -221,6 +222,33 @@ class Codes(unittest.TestCase):
         taken.clear()
         play.clear()  # the star was touched just now; the mushroom only ran out; the tomato was counted already
         self.assertEqual(adapter.pickups(102), [(2, 24)])
+        taken.append((2, 23, 5))  # the star is worn a moment later: the same pickup
+        self.assertEqual(adapter.pickups(110), [])
+        self.assertEqual(adapter.pickups(300), [(2, 24)])
+        taken[:] = [(1, 47, 3)]  # a dropped sword picked up again counts again
+        self.assertEqual(adapter.pickups(310) + adapter.pickups(320), [(1, 48), (1, 48)])
+
+    def test_smash_ball_goes_to_who_breaks_it(self):
+        adapter = Sm4shAdapter('none')
+        adapter.things, adapter.in_play, adapter.had, adapter.last_taken, adapter.looked, adapter.balls = {}, {}, set(), {}, 0, {}
+        adapter.codes = SimpleNamespace(taken=lambda: [], touched=lambda thing: None)
+        pool, ball = 0x12000000, 0x40000003
+        words = {sm4sh_adapter.OBJECTS: 0x14000000, 0x14000000 + sm4sh_adapter.ITEM_POOL: pool, pool + sm4sh_adapter.MODULES: 1 << 24,
+                 (1 << 24) + sm4sh_adapter.DAMAGE_MODULE: 2 << 24, (2 << 24) + sm4sh_adapter.LAST_HIT: 3 << 24,
+                 0x14000000 + sm4sh_adapter.SHOTS: 4 << 24, (4 << 24) + sm4sh_adapter.SHOT_SIZE: 0x10010002,
+                 (4 << 24) + sm4sh_adapter.SHOT_SIZE + sm4sh_adapter.SHOT_OWNER: 0x30000}
+        damage = [0.0]
+        adapter.memory = SimpleNamespace(u32=lambda a: words.get(a, 0), f32=lambda a: damage[0])
+
+        def play(frame, total, by, there=True):
+            damage[0], words[(3 << 24) + sm4sh_adapter.HIT_BY] = total, by
+            adapter.remember_things = lambda: {ball: sm4sh_codes.SMASH_BALL} if there else {}
+            return adapter.pickups(frame)
+        self.assertEqual(play(10, 10.0, 0x10000) + play(70, 12.0, 0x10000) + play(200, 14.0, 0x10000), [])
+        self.assertEqual(play(300, 14.0, 0x10000, there=False), [])  # it flew away
+        play(400, 0.0, 0)
+        play(420, 30.0, 0x10010002)  # fighter 3's shot
+        self.assertEqual(play(430, 30.0, 0x10010002, there=False), [(3, 102)])
 
 
 class TinyPowerPc:
@@ -283,6 +311,10 @@ class TinyPowerPc:
                     if a[0] not in self.labels:
                         return int(a[0], 16), r
                     at = self.labels[a[0]]
+            elif name == 'bl':
+                assert int(a[0], 16) == sm4sh_codes.OBJECT_OF_ID
+                r.update({i: 0xBAD for i in (0, *range(4, 13))})  # what a call may change
+                r[3] = 0x16000000 if 0x16000008 in self.memory else 0
             elif name == 'blr':
                 return 'back', r
             elif name not in ('mflr', 'mtlr'):
@@ -293,23 +325,25 @@ class TinyPowerPc:
 class PackRuns(unittest.TestCase):
     ITEM, POOL, MODULE, ACCESSOR = 0x40010002, 0x12000000, 0x13000000, 0x13001000
 
-    def hit(self, kind, attacker, owners):
-        """Whether an item of this kind takes a hit from this attacker."""
-        settings = {'fighters': [{'team': t} for t in (0, 0, 1, 1)], 'item_owners': owners}
-        thing = self.POOL + sm4sh_codes.ITEM_SIZE
-        cpu = TinyPowerPc(sm4sh_codes.patch(settings), {
-            sm4sh_codes.OBJECTS: 0x14000000, 0x14000000 + sm4sh_codes.ITEM_POOL: self.POOL, thing: self.ITEM, thing + 4: kind,
-            self.MODULE + 4: self.ACCESSOR, self.ACCESSOR: self.ITEM})
-        given = {3: self.MODULE, 4: attacker, **{i: 0x1111 * i for i in (5, 6, 7, 8, 9, 10)}}
-        left, r = cpu.run('hit', given)
-        if left == 'back':
-            self.assertEqual((r[1], r[3]), (0x20000000, 0))
-            self.assertEqual(cpu.load(cpu.BLOCK + sm4sh_codes.REFUSED_HITS), 1)
-            return False
-        self.assertEqual(left, sm4sh_codes.HIT + 4)
-        self.assertEqual(r[1], 0x20000000 - 0xD0)
-        self.assertEqual({i: r[i] for i in given}, given)
-        return True
+    def hit(self, kind, attacker, owners, shot=None):
+        """Whether an item of this kind takes a hit from this attacker. `shot` is what the game says about a shot."""
+        pool, event, info = self.POOL, 0x15000000, 0x15001000
+        thing, other = pool + sm4sh_codes.ITEM_SIZE, pool + 2 * sm4sh_codes.ITEM_SIZE
+        answers = set()
+        for label, at, frame, place in (('hurt', 0x20, 0x58, sm4sh_codes.HURT), ('react', 0xC, 0x88, sm4sh_codes.REACT)):
+            cpu = TinyPowerPc(sm4sh_codes.patch({'fighters': [{'team': t} for t in (0, 0, 1, 1)], 'item_owners': owners}), {
+                sm4sh_codes.OBJECTS: 0x14000000, 0x14000000 + sm4sh_codes.ITEM_POOL: pool, thing: self.ITEM, thing + 4: kind,
+                other: 0x40020008, other + 4: 47, self.MODULE + 4: self.ACCESSOR, self.ACCESSOR: self.ITEM,
+                event + at: info, info + 0x18: attacker, **(shot or {})})
+            left, r = cpu.run(label, {3: self.MODULE, 4: event})
+            answers.add(left != 'back')
+            if left == 'back':
+                self.assertEqual(r[1], 0x20000000)
+                self.assertEqual(cpu.load(cpu.BLOCK + sm4sh_codes.REFUSED_HITS), int(label == 'hurt'))
+            else:
+                self.assertEqual((left, r[1], r[3], r[4]), (place + 4, 0x20000000 - frame, self.MODULE, event))
+        self.assertEqual(len(answers), 1)
+        return answers.pop()
 
     def meets(self, kind, fighter, area, owners):
         """Whether this fighter's area of this kind may meet an item of this kind, whichever of the two comes first."""
@@ -339,7 +373,13 @@ class PackRuns(unittest.TestCase):
         self.assertEqual([self.hit(ball, i << 16, owners) for i in range(4)], [True, True, False, False])
         self.assertEqual([self.hit(ball, i << 16, {str(ball + 1): 1}) for i in range(4)], [False, False, True, True])
         self.assertTrue(all(self.hit(ball, i << 16, {}) for i in range(4)))
-        self.assertFalse(self.hit(ball, 0x40020008, owners))  # another item belongs to nobody here
+        self.assertFalse(self.hit(ball, 0x40020008, owners))  # hit by a Beam Sword that belongs to nobody
+        self.assertTrue(self.hit(ball, 0x40020008, {**owners, '48': 0}))
+        self.assertFalse(self.hit(ball, 0x40020008, {**owners, '48': 1}))
+        for fighter in range(4):  # a shot: its fighter's index, or without one its fighter's object ID
+            self.assertEqual(self.hit(ball, 0x10220000, owners, {0x16000008: fighter}), fighter < 2)
+            self.assertEqual(self.hit(ball, 0x10220000, owners, {0x16000008: 0xFFFFFFFF, 0x16000060: fighter << 16}), fighter < 2)
+        self.assertFalse(self.hit(ball, 0x10220000, owners, {}))  # a shot the game no longer has
         self.assertTrue(all(self.hit(ball - 1, i << 16, owners) for i in range(4)))
 
 

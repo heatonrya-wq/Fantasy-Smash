@@ -10,9 +10,10 @@ module checksum 0x776abb2b, which Cemu checks before it patches) with Ultimate's
   body. With the other team's item the reach never touches, and neither does the body when the item is one that works on
   touch (USED_ON_TOUCH). A mine's trigger (0x19), a bumper or a peel still works on everyone, and hits are not areas.
 - take: ItemModule's "have this item", which every way of getting an item in hand ends in. It refuses the other team's.
-- hit: DamageModule's "take this hit". A Smash Ball is won by whoever breaks it, so one that belongs to a team ignores the
+- hurt, react: DamageModule's two listeners for a hit, one adds the damage and one keeps who did it. A Smash Ball is won by whoever breaks it, so one that belongs to a team ignores the
   other team's hits, their shots included.
 - taken: the same function's successful end, noted in a ring the runner reads.
+- worn: the same for "attach this item", which is how fighters come to wear one.
 
 Item kinds in the battle count from 0, one less than the item switch's IDs (sm4sh_catalog.ITEMS).
 """
@@ -27,7 +28,8 @@ PACK = 'FantasySmash'
 ANYONE = 0xFF
 KINDS = 312
 MAGIC = 0x46534F57  # FSOW
-CONTACT, TAKE, TAKEN, HIT = 0x02986A14, 0x029D079C, 0x029D0B0C, 0x029AC1D8
+CONTACT, TAKE, TAKEN, WORN = 0x02986A14, 0x029D079C, 0x029D0B0C, 0x029D38BC
+HURT, REACT = 0x029AD6CC, 0x029AD8B0
 OBJECT_OF_ID = 0x0297B658  # r4 an object ID; returns the object: of a shot, +8 its fighter's index or -1, +0x60 its fighter's object ID
 OBJECTS = 0x102C06B0  # the battle object manager
 ITEM_POOL, ITEM_SIZE = 0x88, 0x3B68  # in it: the items' array; each has its ID at +0 and its kind at +4
@@ -242,29 +244,37 @@ li r0, 0{_note(TAKEN_COUNT, TAKEN_RING, 'r12', 'r7', 'r11', 'r0')}
 li r3, 1
 b {TAKEN + 4:#x}
 
-# DamageModule: r3 the module, r4 the attacker's object ID
+# ItemModule, once an item is attached: r29 the module, r30 the item, r31 its kind
+worn:
+lis r8, block@ha
+addi r8, r8, block@l
+lwz r11, 0(r30)
+lwz r12, 4(r29)
+lwz r12, 0(r12)
+li r0, 0{_note(TAKEN_COUNT, TAKEN_RING, 'r12', 'r31', 'r11', 'r0')}
+cmplwi r31, 0x12
+b {WORN + 4:#x}
+
+# DamageModule: r3 the module, r4 what happened
+hurt:
+li r10, 0
+lwz r9, 0x20(r4)
+b hit
+react:
+li r10, 1
+lwz r9, 0xc(r4)
+# r9 the hit: +0x18 the attacker's object ID
 hit:
 lwz r11, 4(r3)
 lwz r11, 0(r11)
 rlwinm r12, r11, 4, 28, 31
 cmplwi r12, 4
 bne hit_go
-stw r8, -0x24(r1)
 lis r8, block@ha
 addi r8, r8, block@l
 lbz r12, {OWNERS + SMASH_BALL:#x}(r8)
 cmplwi r12, {ANYONE:#x}
-beq hit_restore
-stwu r1, -0x40(r1)
-mflr r0
-stw r0, 0x44(r1)
-stw r3, 8(r1)
-stw r4, 0xc(r1)
-stw r5, 0x10(r1)
-stw r6, 0x14(r1)
-stw r7, 0x18(r1)
-stw r9, 0x20(r1)
-stw r10, 0x24(r1)
+beq hit_go
 rlwinm r12, r11, 16, 20, 31
 mulli r12, r12, {ITEM_SIZE:#x}
 lis r7, {OBJECTS >> 16:#x}
@@ -273,62 +283,84 @@ lwz r7, {ITEM_POOL:#x}(r7)
 add r12, r12, r7
 lwz r12, 4(r12)
 cmplwi r12, {SMASH_BALL}
-bne hit_allowed
-rlwinm r12, r4, 4, 28, 31
+bne hit_go
+lwz r9, 0x18(r9)
+rlwinm r12, r9, 4, 28, 31
 cmplwi r12, 0
 beq hit_fighter
+cmplwi r12, 4
+beq hit_item
 cmplwi r12, 1
 bne hit_refused
+stwu r1, -0x20(r1)
+mflr r0
+stw r0, 0x24(r1)
+stw r3, 8(r1)
+stw r4, 0xc(r1)
+stw r10, 0x10(r1)
+or r4, r9, r9
 bl {OBJECT_OF_ID:#x}
-cmplwi r3, 0
+or r11, r3, r3
+lwz r0, 0x24(r1)
+mtlr r0
+lwz r3, 8(r1)
+lwz r4, 0xc(r1)
+lwz r10, 0x10(r1)
+addi r1, r1, 0x20
+cmplwi r11, 0
 beq hit_refused
-lwz r4, 8(r3)
-cmpwi r4, 0
-rlwinm r4, r4, 16, 0, 15
+lwz r9, 8(r11)
+cmpwi r9, 0
+rlwinm r9, r9, 16, 0, 15
 bge hit_fighter
-lwz r4, 0x60(r3)
+lwz r9, 0x60(r11)
 hit_fighter:
-rlwinm r12, r4, 16, 29, 31
 lis r8, block@ha
 addi r8, r8, block@l
+rlwinm r12, r9, 16, 29, 31
 add r12, r12, r8
 lbz r12, {TEAMS:#x}(r12)
+b hit_team
+# an item another item hit: the team that owns that one
+hit_item:
+rlwinm r12, r9, 16, 20, 31
+mulli r12, r12, {ITEM_SIZE:#x}
+add r12, r12, r7
+lwz r12, 4(r12)
+cmplwi r12, {KINDS}
+bge hit_refused
+add r12, r12, r8
+lbz r12, {OWNERS:#x}(r12)
+cmplwi r12, {ANYONE:#x}
+beq hit_refused
+rlwinm r12, r12, 0, 31, 31
+hit_team:
 lbz r11, {OWNERS + SMASH_BALL:#x}(r8)
 rlwinm r11, r11, 0, 31, 31
 cmplw r11, r12
-beq hit_allowed
+beq hit_go
 hit_refused:
+cmplwi r10, 0
+bne hit_ignored
 lis r8, block@ha
 addi r8, r8, block@l
 lwz r9, {REFUSED_HITS:#x}(r8)
 addi r9, r9, 1
 stw r9, {REFUSED_HITS:#x}(r8)
-lwz r0, 0x44(r1)
-mtlr r0
-addi r1, r1, 0x40
-li r3, 0
+hit_ignored:
 blr
-hit_allowed:
-lwz r0, 0x44(r1)
-mtlr r0
-lwz r3, 8(r1)
-lwz r4, 0xc(r1)
-lwz r5, 0x10(r1)
-lwz r6, 0x14(r1)
-lwz r7, 0x18(r1)
-lwz r9, 0x20(r1)
-lwz r10, 0x24(r1)
-lwz r8, 0x1c(r1)
-addi r1, r1, 0x40
-b hit_go
-hit_restore:
-lwz r8, -0x24(r1)
 hit_go:
-stwu r1, -0xd0(r1)
-b {HIT + 4:#x}
+cmplwi r10, 0
+bne react_go
+stwu r1, -0x58(r1)
+b {HURT + 4:#x}
+react_go:
+stwu r1, -0x88(r1)
+b {REACT + 4:#x}
 """
     return (f'[FantasySmash]\nmoduleMatches = {MODULE:#x}\n.origin = codecave\nblock:\n{rows}\n{code}\n'
-            f'{CONTACT:#x} = b contact\n{TAKE:#x} = b take\n{TAKEN:#x} = b taken\n{HIT:#x} = b hit\n')
+            f'{CONTACT:#x} = b contact\n{TAKE:#x} = b take\n{TAKEN:#x} = b taken\n{WORN:#x} = b worn\n'
+            f'{HURT:#x} = b hurt\n{REACT:#x} = b react\n')
 
 
 def rules(vsync=0):
