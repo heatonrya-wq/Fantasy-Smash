@@ -7,15 +7,16 @@ import { ids, only, openSeason, record, undoers, whole, type Change, type Editor
 import { checkDraftTime, checkSize, checkVisibility, cleanName, joinLeague, lineup, lockedFighters, ownRules, roster, setLineup } from './fantasy.js';
 import { recalculateLeague } from './results.js';
 import { currentWeek } from './season.js';
+import { movesView } from './stepIn.js';
 import { checkLeagueSizes } from './settings.js';
 
-async function open(db: Db, leagueId: string) {
+export async function open(db: Db, leagueId: string) {
   const { season_id } = await one(db, 'select season_id from leagues where id = $1', [leagueId]);
   const season = await openSeason(db, season_id);
   return { season, l: await one(db, 'select l.*, $2::int season_weeks from leagues l where l.id = $1 for update', [leagueId, season.regular_weeks]) };
 }
-const clock = (season: any, by: Editor): Date => season.test_now ?? by.now;
-const userBy = async (db: Db, handle: unknown) => {
+export const clock = (season: any, by: Editor): Date => season.test_now ?? by.now;
+export const userBy = async (db: Db, handle: unknown) => {
   const u = typeof handle === 'string' ? await maybe(db, `select id, handle from users where lower(handle) = lower($1) and status = 'active'`, [handle.trim().replace(/^@/, '')]) : null;
   if (!u) throw new HttpError(400, 'unknown_user');
   return u;
@@ -114,11 +115,11 @@ export async function removeFantasyTeam(db: Db, by: Editor, teamId: string): Pro
 
 // Rosters and lineups -------------------------------------------------------------------
 
-const rostersOf = async (db: Db, leagueId: string): Promise<Record<string, string[]>> => Object.fromEntries((await many(db, `select t.id, coalesce(json_agg(r.fighter_id order by r.fighter_id) filter (where r.id is not null), '[]') fighters
+export const rostersOf = async (db: Db, leagueId: string): Promise<Record<string, string[]>> => Object.fromEntries((await many(db, `select t.id, coalesce(json_agg(r.fighter_id order by r.fighter_id) filter (where r.id is not null), '[]') fighters
   from fantasy_teams t left join roster_entries r on r.fantasy_team_id = t.id and r.released_at is null where t.league_id = $1 group by t.id`, [leagueId])).map(r => [r.id, r.fighters]));
 
 /** Fighters of these weeks that have played, so their points already count for the team that had them. */
-async function playedSoFar(db: Db, season: any, now: Date) {
+export async function playedSoFar(db: Db, season: any, now: Date) {
   const out = new Set<string>();
   for (const w of await many(db, 'select week_number from season_weeks where season_id = $1 and starts_at <= $2 and finalized_at is null', [season.id, now])) for (const f of await lockedFighters(db, season.id, w.week_number, now)) out.add(f);
   return out;
@@ -239,12 +240,13 @@ undoers['league.matchup'] = async (db, by, c, still) => {
 export async function leagueEditor(db: Db, leagueId: string, now: Date, week?: number) {
   const l = await withCommissioner(db, await one(db, 'select * from leagues where id = $1', [leagueId])), season = await one(db, 'select * from seasons where id = $1', [l.season_id]);
   const shown = week ?? (await currentWeek(db, season.id, season.test_now ?? now)).week_number, drafted = !['forming', 'drafting'].includes(l.status);
-  const rosters = await rostersOf(db, leagueId), draft = await maybe(db, 'select status, current_pick "currentPick" from drafts where league_id = $1', [leagueId]), teams = [];
+  const rosters = await rostersOf(db, leagueId), draft = await maybe(db, 'select status, current_pick "currentPick", pick_seconds "pickSeconds" from drafts where league_id = $1', [leagueId]), teams = [];
   for (const t of await many(db, 'select t.*, u.handle from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 order by t.draft_slot nulls last, t.joined_at', [leagueId])) {
-    teams.push({ id: t.id, ...teamFields(t), roster: rosters[t.id], lineup: drafted ? await weekLineup(db, t.id, shown) : { starters: [], bench: [] } });
+    teams.push({ id: t.id, ...teamFields(t), roster: rosters[t.id], lineup: drafted ? await weekLineup(db, t.id, shown) : { starters: [], bench: [] },
+      adjustment: (await maybe(db, 'select points::float from fantasy_adjustments where fantasy_team_id = $1 and week_number = $2', [t.id, shown]))?.points ?? 0 });
   }
   return {
-    id: l.id, status: l.status, week: shown, settings: settingsOf(l), teams,
+    id: l.id, status: l.status, week: shown, settings: settingsOf(l), teams, inviteCode: l.invite_code, ...await movesView(db, leagueId),
     draft: draft && { ...draft, picks: await many(db, 'select id, pick_number "number", round, fantasy_team_id "teamId", fighter_id "fighterId" from draft_picks where league_id = $1 order by pick_number', [leagueId]) },
     matchups: await many(db, 'select id, kind, home_team_id "homeTeamId", away_team_id "awayTeamId", home_points::float "homePoints", away_points::float "awayPoints" from fantasy_matchups where league_id = $1 and week_number = $2 order by id', [leagueId, shown]),
   };

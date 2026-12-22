@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { FACES } from '../lib/faces';
 import { etDay, etTime, played, setLabel, statusLabel } from '../lib/format';
-import { marks } from '../lib/marks';
 import type { ScheduledSet, Standing } from '../lib/types';
 
 export type TeamMap = Map<string, Standing>;
@@ -11,7 +11,7 @@ export const Dot = ({ color }: { color?: string }) => <span className="dot" styl
 export const Level = ({ n }: { n: number }) => <span className="lvl" title={`CPU level ${n}`}>L{n}</span>;
 
 export function Mark({ slug, size = 's' }: { slug: string; size?: 's' | 'l' }) {
-  return marks[slug] ? <svg className={`mark ${size}`} viewBox="0 0 100 100" aria-hidden="true"><path fillRule="evenodd" d={marks[slug]} /></svg> : null;
+  return FACES.has(slug) ? <img className={`mark ${size}`} src={`/faces/${slug}.png`} alt="" loading="lazy" /> : null;
 }
 
 export const FighterLink = ({ f, level = true }: { f: { id: string; name: string; slug: string; level: number }; level?: boolean }) => (

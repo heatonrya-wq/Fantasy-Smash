@@ -44,6 +44,7 @@ PLAYERS = 4
 BOOT_SECONDS = 180
 START_SECONDS = 120
 LOAD_SECONDS = 75
+ENDING_SECONDS = 4  # the final blast and "GAME!" or "TIME!", before the results screen
 STARTS = 3  # setup goes through the game's menus, so a failed start closes the game and tries again
 STALL_SECONDS = 60
 FIGHT_FRAMES = 0x1042F53C  # frames since GO; it stops at the time limit
@@ -92,6 +93,8 @@ def configure(watched, fullscreen):
     put('check_update', 'false')
     put('fullscreen', 'true' if watched and fullscreen else 'false')
     put('open_pad', 'false')
+    for notice in ('ControllerProfiles', 'ControllerBattery', 'ShaderCompiling', 'FriendService'):  # they would be on the stream
+        put(f'Graphic/Notification/{notice}', 'false')
     put('Audio/api', '3')  # Cubeb: the only one whose default speakers can be named in the settings. No name means no sound at all
     put('Audio/TVDevice', 'default' if watched else '')
     put('Audio/TVVolume', '50' if watched else '0')
@@ -120,6 +123,16 @@ def zone_of(path, bounds):
     x, y, _ = path[-1]  # caught just short of the line: the nearest one
     return min((x - left, ('side', 'left')), (right - x, ('side', 'right')), (y - bottom, ('bottom', None)), (top - y, ('top', None)),
                key=lambda pair: pair[0])[1]
+
+
+def see_out(frame, alive, seconds=ENDING_SECONDS):
+    """Keep the game in the picture through its last knockout and "GAME!", then take it away. The last stock is gone the
+    moment the blast starts. Without a frame nobody is watching."""
+    if frame:
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and alive():
+            time.sleep(0.05)
+        frame.over()
 
 
 def shared_stocks(rows, before, teams):
@@ -463,9 +476,9 @@ class Sm4shAdapter(GameAdapter):
                     raise GameFailed('Smash 4 stopped changing')
                 reason = 'stocks' if len(alive) <= 1 else 'time' if limit and frame >= limit else None
                 if reason:
-                    if self.frame:
-                        self.frame.over()
-                    self._tell(self.trace.end(last, reason, pickups=pickups, knockbackResets=resets))
+                    end = self.trace.end(last, reason, pickups=pickups, knockbackResets=resets)  # written first: the result is safe
+                    see_out(self.frame, self._alive)
+                    self._tell(end)
                     return
                 time.sleep(SAMPLE_SECONDS)
         except Exception as error:  # noqa: BLE001 - reported by wait_for_end

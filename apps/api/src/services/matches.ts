@@ -86,7 +86,7 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
     [[s.home_team_id, s.away_team_id], week]);
   const items: string[] = own.itemIds ?? owned.map(r => r.item_id);
   // Items every match of the season has, such as Brawl's Smash Ball. Nobody owns them. The home fans can vote the Smash Ball off.
-  const always = (cfg.alwaysItems ?? []).filter(slug => slug !== 'smash-ball' || smashBall);
+  const always = (cfg.alwaysItems ?? []).filter(slug => slug !== 'smash-ball' || (setting(cfg, 'smashBalls') && smashBall));
   if (always.length) {
     const rows = await many(db, 'select id from items where game_id = $1 and slug = any($2)', [s.game_id, always]);
     for (const a of rows) if (!items.includes(a.id)) items.push(a.id);
