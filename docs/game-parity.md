@@ -7,7 +7,7 @@ Ryan asked for the "only the owning team can use an item" rule in every game, an
 | Only the owning team can pick up an item | yes | yes | yes | yes | no | no | no |
 | Home boost and the handicap part of chemistry | yes | yes | yes | yes | no | no | yes |
 | Match time limit (site says 8 minutes) | yes | yes | yes | yes | not set | not set | yes |
-| Spike knockouts (+1) | yes | built, none seen | built, none seen | built, none seen | no | no | no |
+| Spike knockouts (+1) | yes | yes | built, none seen | built, none seen | no | no | no |
 | Item knockouts (+1) | yes | yes | yes | yes | no | no | yes |
 | How a knockout happened (star, screen, side, bottom) | yes | yes | yes | yes | no | no | no |
 | Voted item frequency | yes | yes | yes | yes | yes | no, on or off only | yes |
@@ -33,7 +33,7 @@ Development battles on this PC, level 9 fighters. "Owned" gave each team half of
 
 | Game | Owned items | Free items | Clock | 9 v 1 | Knockouts |
 |---|---|---|---|---|---|
-| Smash 64 | 19 of 19 pickups by the owners | Both teams took all four kinds | 3:00 battle ended on time | 6-0 in 37 s | Item knockouts, and how each one happened |
+| Smash 64 | 19 of 19 pickups by the owners | Both teams took all four kinds | 3:00 battle ended on time | 6-0 in 37 s | Item knockouts, how each one happened, and a spike in a 20-stock 9 v 1 battle |
 | Remix | 23 of 23 by the owners | Not run | Ended on time | 6-0 in 35 s | Star, side, bottom, one item knockout |
 | Brawl | 7 of 7, then 15 of 15 by the owners, both teams | Both teams took the same kinds | Ended on time | 6-0 | Star, screen, side, top, bottom, 4 item knockouts |
 | Melee | Already done | Already done | 1:00 battle ended on time | Already done | Already done |
