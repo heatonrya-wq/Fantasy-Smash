@@ -7,6 +7,7 @@ import * as fantasy from './fantasy.js';
 import { clock, open, playedSoFar, rostersOf, setRosters, userBy } from './leagues.js';
 import { recalculateLeague } from './results.js';
 import { closeWindow, liveTally, resultOf } from './votes.js';
+import { wipe } from './wipe.js';
 
 const MINUTE = 60_000;
 
@@ -206,6 +207,49 @@ export async function runDraft(db: Db, by: Editor, leagueId: string, input: any)
   throw new HttpError(400, 'bad_setting');
 }
 
+// Seasons ---------------------------------------------------------------------------------
+
+/** Hides an open season again, until its first week starts. Its leagues stay and come back when it opens. */
+export async function hideSeason(db: Db, by: Editor, seasonId: string): Promise<Change> {
+  const season = await openSeason(db, seasonId);
+  if (season.phase !== 'drafting') throw new HttpError(409, 'season_has_started');
+  await db.query(`update seasons set phase = 'setup' where id = $1`, [season.id]);
+  return record(db, by, season.id, 'season.hide', 'seasons', season.id, { phase: 'drafting' }, { phase: 'setup' });
+}
+
+const notPlaying = async (db: Db, seasonId: string) => {
+  if (await maybe(db, `select 1 from sets where season_id = $1 and status = 'live'`, [seasonId])) throw new HttpError(409, 'match_is_live');
+};
+
+/** Ends a season before it is played out. It is also paused, so nothing left on the schedule starts. */
+export async function endSeason(db: Db, by: Editor, seasonId: string): Promise<Change> {
+  const season = await openSeason(db, seasonId), leagues = await many(db, `select id, status from leagues where season_id = $1 and status <> 'complete'`, [season.id]);
+  if (season.phase === 'complete') throw new HttpError(409, 'season_over');
+  await notPlaying(db, season.id);
+  await db.query(`update seasons set phase = 'complete', paused_at = coalesce(paused_at, $2) where id = $1`, [season.id, clock(season, by)]);
+  await db.query(`update leagues set status = 'complete' where season_id = $1`, [season.id]);
+  return record(db, by, season.id, 'season.end', 'seasons', season.id, { phase: season.phase, leagues: Object.fromEntries(leagues.map(l => [l.id, l.status])) }, { phase: 'complete' });
+}
+
+/** Takes back an early end. The season stays paused, so its matches can be moved before it continues. */
+export async function reopenSeason(db: Db, by: Editor, seasonId: string): Promise<Change> {
+  const season = await openSeason(db, seasonId), last = await maybe(db, `select action, before from audit_log where season_id = $1 and action in ('season.end','season.reopen') order by id desc limit 1`, [season.id]);
+  if (season.phase !== 'complete' || last?.action !== 'season.end') throw new HttpError(409, 'season_played_out');
+  await db.query('update seasons set phase = $2 where id = $1', [season.id, last.before.phase]);
+  for (const [id, status] of Object.entries(last.before.leagues)) await db.query('update leagues set status = $2 where id::text = $1', [id, status]);
+  return record(db, by, season.id, 'season.reopen', 'seasons', season.id, { phase: 'complete' }, { phase: last.before.phase });
+}
+
+/** Gone for good, with its teams, matches, votes and fantasy leagues. `name` has to match, so nobody deletes the wrong one. */
+export async function deleteSeason(db: Db, by: Editor, seasonId: string, name: unknown): Promise<Change> {
+  const season = await openSeason(db, seasonId);
+  if (name !== season.name) throw new HttpError(409, 'wrong_season_name');
+  await notPlaying(db, season.id);
+  if (!season.test_now && !await maybe(db, `select 1 from seasons where id <> $1 and test_now is null and phase <> 'setup'`, [season.id])) throw new HttpError(409, 'only_season');
+  await wipe(db, 'seasons', season.id);
+  return record(db, by, null, 'season.delete', 'seasons', season.id, { name: season.name }, {});
+}
+
 // Leagues and their chat -------------------------------------------------------------------
 
 export async function makeLeague(db: Db, by: Editor, seasonId: string, input: any): Promise<Change> {
@@ -219,13 +263,7 @@ export async function makeLeague(db: Db, by: Editor, seasonId: string, input: an
 export async function deleteLeague(db: Db, by: Editor, leagueId: string, name: unknown): Promise<Change> {
   const { season, l } = await open(db, leagueId);
   if (name !== l.name) throw new HttpError(409, 'wrong_name');
-  const teams = '(select id from fantasy_teams where league_id = $1)', trades = '(select id from owner_trades where league_id = $1)';
-  for (const table of ['lineup_slots', 'draft_queues']) await db.query(`delete from ${table} where fantasy_team_id in ${teams}`, [l.id]);
-  for (const table of ['owner_trade_vetoes', 'owner_trade_items']) await db.query(`delete from ${table} where trade_id in ${trades}`, [l.id]);
-  for (const table of ['owner_trades', 'waiver_claims', 'roster_entries', 'draft_picks', 'drafts', 'fantasy_matchups', 'fantasy_standings', 'league_messages', 'awards', 'fantasy_teams'])
-    await db.query(`delete from ${table} where league_id = $1`, [l.id]);
-  await db.query(`delete from notifications where data->>'leagueId' = $1::text`, [l.id]); // they would link to nothing
-  await db.query('delete from leagues where id = $1', [l.id]);
+  await wipe(db, 'leagues', l.id);
   return record(db, by, season.id, 'league.delete', 'leagues', l.id, { name: l.name }, {});
 }
 

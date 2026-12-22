@@ -33,7 +33,7 @@ export async function openGameDayWindows(db: Db, setId: string, now: Date) {
   const on = (key: string) => (homePool.length < 2 && ['stageProtect', 'stageBan'].includes(key) ? false : setting(s.config, `votes.${key}`));
   const out = [];
   for (const [teamId, side] of [[s.home_team_id, 'home'], [s.away_team_id, 'away']] as const) {
-    const smashBall = side === 'home' && (s.config.alwaysItems ?? []).includes('smash-ball');
+    const smashBall = side === 'home' && (s.config.alwaysItems ?? []).includes('smash-ball') && setting(s.config, 'smashBalls') && on('smashBall');
     if (side === 'home' ? !on('stageProtect') && !on('itemFrequency') && !smashBall : !on('stageBan')) continue;
     const w = await one(db, `insert into vote_windows (season_id, cpu_team_id, set_id, cadence, opens_at, closes_at, status) values ($1,$2,$3,'game_day',$4,$5,'open') returning *`,
       [s.season_id, teamId, setId, now, closes]);

@@ -621,6 +621,10 @@ export function buildApp(opts: AppOptions) {
   change('post', '/admin/leagues/:id/draft', (c, by, at, b) => stepIn.runDraft(c, by, at.id, b));
   change('post', '/admin/seasons/:id/leagues', (c, by, at, b) => stepIn.makeLeague(c, by, at.id, b));
   change('post', '/admin/leagues/:id/delete', (c, by, at, b) => stepIn.deleteLeague(c, by, at.id, b.name));
+  change('post', '/admin/seasons/:id/hide', (c, by, at) => stepIn.hideSeason(c, by, at.id));
+  change('post', '/admin/seasons/:id/end', (c, by, at) => stepIn.endSeason(c, by, at.id));
+  change('post', '/admin/seasons/:id/reopen', (c, by, at) => stepIn.reopenSeason(c, by, at.id));
+  change('post', '/admin/seasons/:id/delete', (c, by, at, b) => stepIn.deleteSeason(c, by, at.id, b.name));
   change('post', '/admin/leagues/:id/invite', (c, by, at) => stepIn.newInvite(c, by, at.id));
   change('post', '/admin/leagues/:id/messages', (c, by, at, b) => stepIn.tellLeague(c, by, at.id, b.body));
   change('delete', '/admin/messages/:id', (c, by, at) => stepIn.deleteMessage(c, by, at.id));

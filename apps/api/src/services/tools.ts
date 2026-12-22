@@ -497,7 +497,7 @@ export async function openToAll(db: Db, by: Editor, seasonId: string): Promise<C
 // People and the announcement -------------------------------------------------------------
 
 export async function findUsers(db: Db, search: string) {
-  return many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
+  return many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
     and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_admin desc, created_at desc limit 50`, [search.trim().slice(0, 40)]);
 }
 
@@ -532,7 +532,7 @@ export async function announce(db: Db, by: Editor, input: any): Promise<Change> 
 
 /** Changes to people and the site, which belong to no season. */
 export const siteChanges = (db: Db) => many(db, `select a.id, a.action, a.before, a.after, a.at, u.handle "by", t.handle target from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.entity_id and a.entity = 'users'
-  where a.season_id is null and a.action in ('user.edit','site.announcement') order by a.id desc limit 50`);
+  where a.season_id is null and a.action in ('user.edit','site.announcement','season.delete') order by a.id desc limit 50`);
 
 // What the admin pages show --------------------------------------------------------------------
 

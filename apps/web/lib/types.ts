@@ -174,7 +174,7 @@ export interface GuideView {
   trades: Array<{ id: string; status: 'proposed' | 'accepted'; leagueId: string; league: string; from: string; to: string; toYou: boolean; canVeto: boolean; vetoes: number; vetoDeadline: string | null }>;
   owners: Array<{ id: string; name: string; style: string; teams: Array<{ id: string; league: string; leagueId: string }> }>; styles: Array<{ id: string; label: string }>;
 }
-export interface UserRow { id: string; handle: string; displayName: string; status: 'active' | 'suspended'; isAdmin: boolean; createdAt: string }
+export interface UserRow { id: string; handle: string; displayName: string; status: 'active' | 'suspended'; isAdmin: boolean; muted: boolean; createdAt: string }
 export interface SiteChange { id: number; action: string; target: string | null; before: any; after: any; at: string; by: string | null }
 
 /** Fantasy leagues as admins edit them (apps/api/src/services/leagues.ts). */
@@ -182,10 +182,19 @@ export interface AdminLeagueRow { id: string; name: string; visibility: string; 
 export interface LeagueSettings {
   name: string; visibility: 'public' | 'private'; maxTeams: number; draftAt: string | null; rosterSize: number; starters: number; playoffTeams: number; tradeVeto: boolean; tradeDeadlineWeek: number; commissioner: string;
 }
-export interface LeagueTeam { id: string; name: string; owner: string; waiverPriority: number; roster: string[]; lineup: { starters: string[]; bench: string[] } }
+export interface LeagueTeam { id: string; name: string; owner: string; waiverPriority: number; roster: string[]; lineup: { starters: string[]; bench: string[] }; adjustment: number }
+/** A vote whose result can still change something (apps/api/src/services/stepIn.ts). */
+export interface AdminVote {
+  id: string; team: string; setId: string | null; week: number | null; status: 'scheduled' | 'open' | 'closed'; opensAt: string; closesAt: string; latest: string; locked: boolean;
+  questions: Array<{ id: string; prompt: string; type: string; count: number; voters: number; options: Array<{ id: string; label: string; votes: number }>; decided: string[] | null; winners: string[] | null }>;
+}
 export interface LeagueEditor {
+  inviteCode: string | null;
+  trades: Array<{ id: string; status: string; fromId: string; toId: string; at: string; vetoUntil: string | null; vetoes: number; items: Array<{ teamId: string; fighterId: string }> }>;
+  claims: Array<{ id: string; teamId: string; add: string; drop: string | null; at: string }>;
+  messages: Array<{ id: string; kind: string; body: string; at: string; handle: string | null; userId: string | null; muted: boolean | null }>;
   id: string; status: LeagueStatus; week: number; settings: LeagueSettings; teams: LeagueTeam[];
-  draft: { status: string; currentPick: number; picks: Array<{ id: string; number: number; round: number; teamId: string; fighterId: string | null }> } | null;
+  draft: { status: string; currentPick: number; pickSeconds: number; picks: Array<{ id: string; number: number; round: number; teamId: string; fighterId: string | null }> } | null;
   matchups: Array<{ id: string; kind: string; homeTeamId: string; awayTeamId: string; homePoints: number | null; awayPoints: number | null }>;
 }
 
