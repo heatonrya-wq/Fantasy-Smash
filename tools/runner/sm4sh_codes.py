@@ -15,6 +15,15 @@ module checksum 0x776abb2b, which Cemu checks before it patches) with Ultimate's
 - taken: the same function's successful end, noted in a ring the runner reads.
 - worn: the same for "attach this item", which is how fighters come to wear one.
 
+Only when the match has teams' Pokémon or Assist Trophies (settings['summons']), a second block and its code follow:
+
+- queue: the game picks a character about once a second, loads it ahead (one assist, three Pokémon) and puts it in the next
+  trophy or ball to appear. It picks among the two teams' own instead.
+- open: the ball or trophy hands its character and its last holder over to be made. The character becomes a random one of the
+  holder's team's. opened: what came of it, noted in a ring.
+- pin: the end of loading a battle's items. All the teams' picks are loaded there and kept, in the ordinary items' group of
+  files, because only two assists and four Pokémon have a group of their own and the game loads ahead only while one is free.
+
 Item kinds in the battle count from 0, one less than the item switch's IDs (sm4sh_catalog.ITEMS).
 """
 
@@ -55,6 +64,21 @@ ON_TOUCH = 0x80  # in the owners table, beside the team
 GRAB_REACH, RUN_INTO = 4, 5
 SMASH_BALL = 101
 FRAMES = 0x1042F53C  # frames since GO
+
+QUEUE_ASSIST, QUEUE_BALL, QUEUE_MASTER, QUEUED = 0x026A4650, 0x026A4790, 0x026A47BC, 0x026A47C0
+OPEN, OPENED, PIN = 0x02DA035C, 0x02DA03AC, 0x02DC192C
+LOAD_AHEAD, KEEP_LOADED, AFTER_ITEMS, RANDOM = 0x02DE70B8, 0x02DE7884, 0x02DC1660, 0x02DEF034  # the last: 0 to r3, r3 included
+TROPHY, BALL, MASTER_BALL = 0, 6, 7  # in-battle kinds
+CAME_OUT = 3  # the game's answer when the character was made
+
+# The second block
+SUMMON_MAGIC = 0x46535355  # FSSU
+OPENED_COUNT, KEPT, OPENED_RING = 0x04, 0x08, 0x20  # the ring: (last holder's object ID, the game's answer << 16 | ball or trophy, character, frame)
+LISTS, LIST = 0x220, 64  # for each of SUMMON_KINDS: team 0's, team 1's and both teams' picks, each a count and up to 15 kinds
+SUMMON_KINDS = {'pokemon': POKEMON, 'assist': ASSISTS}
+BOTH = 2 * LIST
+PICKS = LISTS + 6 * LIST  # every pick once: a count and up to 31 kinds
+SUMMON_BLOCK = PICKS + 128
 
 
 def item_of(kind):
@@ -97,6 +121,29 @@ def wrong_owners(read, settings):
     if read['teams'] != asked['teams']:
         wrong.append(f"team-only items: asked teams {asked['teams']}, got {read['teams']}")
     return wrong
+
+
+def summon_lists(settings):
+    """[team 0's, team 1's, both teams' picks] for each of SUMMON_KINDS, as in-battle kinds."""
+    lists = []
+    for name, kinds in SUMMON_KINDS.items():
+        teams = {int(team): sorted({int(pick) for pick in picks}) for team, picks in ((settings.get('summons') or {}).get(name) or {}).items()}
+        both = sorted({pick for picks in teams.values() for pick in picks})
+        if not set(teams) <= {0, 1} or not set(both) <= set(kinds) or len(both) > 15:
+            raise ValueError(f"Not Smash 4's {name}: {teams}")
+        lists += [teams.get(0, []), teams.get(1, []), both]
+    return lists
+
+
+def summon_block(settings):
+    lists = summon_lists(settings)
+    picks = lists[2] + lists[5]
+    block = bytearray(SUMMON_BLOCK)
+    struct.pack_into('>I', block, 0, SUMMON_MAGIC)
+    for i, picked in enumerate(lists):
+        struct.pack_into(f'>{len(picked) + 1}I', block, LISTS + LIST * i, len(picked), *picked)
+    struct.pack_into(f'>{len(picks) + 1}I', block, PICKS, len(picks), *picks)
+    return bytes(block)
 
 
 def _check(label, item, fighter, passed):
@@ -143,14 +190,178 @@ stw {item}, {ring + 8:#x}(r9)
 stw {area}, {ring + 12:#x}(r9)"""
 
 
+def _rows(block):
+    words = struct.unpack(f'>{len(block) // 4}I', block)
+    return '\n'.join('.int ' + ', '.join(f'{w:#010x}' for w in words[i:i + 8]) for i in range(0, len(words), 8))
+
+
+def _summons(settings):
+    """The second block and its code."""
+    return f"""summons:
+{_rows(summon_block(settings))}
+
+# a ball or trophy opens: r30 it, r26 its last holder's object ID; the character goes in r11
+open:
+lwz r11, 0x3ab0(r30)
+lwz r9, 4(r30)
+li r10, {LISTS:#x}
+cmplwi r9, {BALL}
+beq open_one
+cmplwi r9, {MASTER_BALL}
+beq open_one
+li r10, {LISTS + 3 * LIST:#x}
+cmplwi r9, {TROPHY}
+bne open_go
+open_one:
+lis r8, summons@ha
+addi r8, r8, summons@l
+add r10, r10, r8
+lwz r9, {BOTH:#x}(r10)
+cmplwi r9, 0
+beq open_go
+stwu r1, -0x10(r1)
+stw r10, 8(r1)
+rlwinm r9, r26, 16, 16, 31
+cmplwi r9, 8
+bge open_nobody
+lis r8, block@ha
+addi r8, r8, block@l
+add r9, r9, r8
+lbz r9, {TEAMS:#x}(r9)
+cmplwi r9, 2
+blt open_team
+open_nobody:
+li r3, 1
+bl {RANDOM:#x}
+or r9, r3, r3
+open_team:
+lwz r10, 8(r1)
+rlwinm r9, r9, 6, 0, 25
+add r3, r9, r10
+bl choose
+cmplwi r3, 0
+bne open_chosen
+lwz r3, 8(r1)
+addi r3, r3, {BOTH:#x}
+bl choose
+open_chosen:
+or r11, r3, r3
+addi r1, r1, 0x10
+open_go:
+lwz r0, 0(r30)
+b {OPEN + 4:#x}
+
+# one of a list, each as likely: r3 the list; 0 when it is empty. Changes r0, r3 and r6 to r12
+choose:
+mflr r0
+stwu r1, -0x10(r1)
+stw r0, 0x14(r1)
+stw r3, 8(r1)
+lwz r3, 0(r3)
+cmplwi r3, 0
+beq choose_end
+addi r3, r3, -1
+bl {RANDOM:#x}
+lwz r9, 8(r1)
+rlwinm r3, r3, 2, 0, 29
+add r3, r3, r9
+lwz r3, 4(r3)
+choose_end:
+lwz r0, 0x14(r1)
+mtlr r0
+addi r1, r1, 0x10
+blr
+
+# just after: r3 the game's answer
+opened:
+lwz r7, 4(r30)
+cmplwi r7, {TROPHY}
+beq opened_note
+cmplwi r7, {BALL}
+beq opened_note
+cmplwi r7, {MASTER_BALL}
+bne opened_go
+opened_note:
+lis r8, summons@ha
+addi r8, r8, summons@l
+rlwinm r6, r3, 16, 0, 15
+or r7, r7, r6
+lwz r11, 0x5c(r1)
+lis r12, {(FRAMES + 0x8000) >> 16:#x}
+lwz r12, {FRAMES - ((FRAMES + 0x8000) & ~0xFFFF)}(r12){_note(OPENED_COUNT, OPENED_RING, 'r26', 'r7', 'r11', 'r12')}
+opened_go:
+lwz r8, 4(r30)
+b {OPENED + 4:#x}
+
+# loading a character ahead: r3 the loader, r4 0 for an assist or 1, r5 the ball or trophy, r6 the character. r24 to r31 are done with, but r29
+queue_pokemon:
+li r30, {LISTS + BOTH:#x}
+b queue
+queue_assist:
+li r30, {LISTS + 3 * LIST + BOTH:#x}
+queue:
+or r28, r3, r3
+or r27, r4, r4
+or r26, r5, r5
+or r31, r6, r6
+lis r8, summons@ha
+addi r8, r8, summons@l
+add r3, r8, r30
+bl choose
+cmplwi r3, 0
+beq queue_go
+or r31, r3, r3
+queue_go:
+or r3, r28, r28
+or r4, r27, r27
+or r5, r26, r26
+or r6, r31, r31
+bl {LOAD_AHEAD:#x}
+b {QUEUED:#x}
+
+# r27 to r31 are done with
+pin:
+lis r31, summons@ha
+addi r31, r31, summons@l
+lwz r30, {PICKS:#x}(r31)
+addi r29, r31, {PICKS + 4:#x}
+pin_next:
+cmplwi r30, 0
+beq pin_end
+lis r3, 0x102e
+lwz r3, 0x62e4(r3)
+lwz r4, 0(r29)
+lwz r9, 0(r3)
+lwz r9, 4(r9)
+mulli r10, r4, 0x28
+add r9, r9, r10
+lwz r10, 0x10(r9)
+cmplwi r10, 0
+bne pin_load
+lis r10, 0x102c
+lwz r10, 0x29a8(r10)
+lwz r10, 0x38(r10)
+stw r10, 0x10(r9)
+pin_load:
+bl {KEEP_LOADED:#x}
+lwz r9, {KEPT:#x}(r31)
+add r9, r9, r3
+stw r9, {KEPT:#x}(r31)
+addi r29, r29, 4
+addi r30, r30, -1
+b pin_next
+pin_end:
+bl {AFTER_ITEMS:#x}
+b {PIN + 4:#x}
+"""
+
+
 def patch(settings):
     """The patch file: the block, then the code."""
     block = bytearray(BLOCK)
     struct.pack_into('>I', block, 0, MAGIC)
     block[TEAMS:TEAMS + 8] = teams_table(settings)
     block[OWNERS:OWNERS + KINDS] = owners_table(settings)
-    words = struct.unpack(f'>{len(block) // 4}I', block)
-    rows = '\n'.join('.int ' + ', '.join(f'{w:#010x}' for w in words[i:i + 8]) for i in range(0, len(words), 8))
     code = f"""
 # AreaModule: r3 the module, r4 its area, r5 the other area; +8 of an area is its owner's object ID, +0x18 its kind. r0 is the fighter's
 contact:
@@ -358,9 +569,14 @@ react_go:
 stwu r1, -0x88(r1)
 b {REACT + 4:#x}
 """
-    return (f'[FantasySmash]\nmoduleMatches = {MODULE:#x}\n.origin = codecave\nblock:\n{rows}\n{code}\n'
+    jumps = ''
+    if settings.get('summons'):
+        code += _summons(settings)
+        jumps = (f'{QUEUE_ASSIST:#x} = b queue_assist\n{QUEUE_BALL:#x} = b queue_pokemon\n{QUEUE_MASTER:#x} = b queue_pokemon\n'
+                 f'{OPEN:#x} = b open\n{OPENED:#x} = b opened\n{PIN:#x} = b pin\n')
+    return (f'[FantasySmash]\nmoduleMatches = {MODULE:#x}\n.origin = codecave\nblock:\n{_rows(block)}\n{code}\n'
             f'{CONTACT:#x} = b contact\n{TAKE:#x} = b take\n{TAKEN:#x} = b taken\n{WORN:#x} = b worn\n'
-            f'{HURT:#x} = b hurt\n{REACT:#x} = b react\n')
+            f'{HURT:#x} = b hurt\n{REACT:#x} = b react\n' + jumps)
 
 
 def rules(vsync=0):
@@ -382,16 +598,44 @@ class Codes:
 
     def __init__(self, memory):
         self.m, self.block, self.seen = memory, None, 0
+        self.summons, self.opened_seen = None, 0
 
-    def find(self):
-        """The block's address, from the jump at the first place, or None when the patch isn't in."""
-        word = self.m.u32(CONTACT)
+    def _before(self, place, size, magic):
+        """The address of the block in front of the code that this place jumps to, or None when the patch isn't in."""
+        word = self.m.u32(place)
         if word >> 26 != 18:
             return None
         offset = word & 0x03FFFFFC
-        at = CONTACT + (offset - 0x04000000 if offset & 0x02000000 else offset) - BLOCK
-        self.block = at if self.m.u32(at) == MAGIC else None
+        at = place + (offset - 0x04000000 if offset & 0x02000000 else offset) - size
+        return at if self.m.u32(at) == magic else None
+
+    def find(self):
+        """The block's address, or None when the patch isn't in."""
+        self.block = self._before(CONTACT, BLOCK, MAGIC)
+        self.summons = self._before(OPEN, SUMMON_BLOCK, SUMMON_MAGIC)
         return self.block
+
+    def wrong_summons(self, settings):
+        """What the game has of the teams' Pokémon and Assist Trophies that wasn't asked for, in words."""
+        if not settings.get('summons'):
+            return [] if self.summons is None else ['another match\'s Pokémon and Assist Trophies are in the game']
+        if self.summons is None:
+            return ["the teams' Pokémon and Assist Trophies are not in the game"]
+        if self.m.read(self.summons + LISTS, SUMMON_BLOCK - LISTS) != summon_block(settings)[LISTS:]:
+            return ["the game has other Pokémon or Assist Trophies than asked for"]
+        asked, kept = self.m.u32(self.summons + PICKS), self.m.u32(self.summons + KEPT)
+        return [] if kept == asked else [f'the game loaded {kept} of {asked} Pokémon and Assist Trophies']
+
+    def opened(self):
+        """The balls and trophies opened since the last call: (frame, fighter index or None, 'pokemon' or 'assist', in-battle
+        kind, whether it came out)."""
+        if self.summons is None:
+            return []
+        total = self.m.u32(self.summons + OPENED_COUNT)
+        found = [struct.unpack('>4I', self.m.read(self.summons + OPENED_RING + 16 * (i % RING), 16)) for i in range(max(self.opened_seen, total - RING), total)]
+        self.opened_seen = total
+        return [(frame, holder >> 16 if holder >> 16 < 4 else None, 'assist' if what & 0xFFFF == TROPHY else 'pokemon', kind, what >> 16 == CAME_OUT)
+                for holder, what, kind, frame in found]
 
     def read_back(self):
         """(teams, owners) as the patch has them, for verify."""
