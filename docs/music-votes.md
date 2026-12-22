@@ -25,11 +25,17 @@ Fans vote on which song plays on their team's home stages. Approved by Ryan on D
 
 | Game | Stages with a choice | How the song is set | Checked |
 | --- | --- | --- | --- |
-| Melee | 11 of 29 | Gecko code at `Ground_801C24F8`: always the main or always the other song | Unit test. Live check still to do |
+| Melee | 11 of 29 | Gecko code at `Ground_801C24F8`: always the main or always the other song | December 22, 2026, live: both songs on Battlefield (81, 38) and on Temple (75, 1), seen in the file name the game plays (`cur_hps_file`, 0x803BB380). Matches record the song that was set, not a read-back |
 | Smash Remix | 47 of 47 (161 songs) | The stage's rows in Remix's two song tables, with Random Music and Salty Runback Preserves Song off. The pick is read back from `BGM.current_track` (0x8048984C) | December 22, 2026: 353 on Ganon's Tower, 122 on Mute City DL, 25 on Final Destination DL and 9 on Hyrule Castle DL, each asked for and read back in a full match |
-| Brawl | 40 of 41 (Hanenbow has one) | The song word beside the battle settings (gmMeleeInitData + 0x54): the stage's My Music group in the top byte, then the song. Read back from the sound system | Unit tests. Live check running |
-| Ultimate, Smash 4 Wii U, Smash 4 3DS | Not listed yet | | |
+| Brawl | 40 of 41 (Hanenbow has one) | The song word beside the battle settings (gmMeleeInitData + 0x54): the stage's My Music group in the top byte, then the song. Read back from the sound system | December 22, 2026, live: 10022 on Mario Circuit and 10075 on Halberd, asked for and read back. With no vote Mario Circuit played 10021, one of its own |
+| Ultimate | 115 of 115 (967 songs) | The plugin's `song` command (`ultimate/plugin/src/music.rs`) puts the song in the battle's stage info (low 40 bits at +0x28). Read back when the game plays it | Unit tests. Not yet run live |
+| Smash 4 Wii U | 40 of 40 (381 songs) | Before the stage select, the runner leaves odds only on the voted song in the game's My Music table (`sm4sh_music.py`). Read back from the name of the sound bank it plays (0x10E1115C) | Unit tests, and the read-back seen live. Setting a song not yet confirmed. Not in `STAGE_SONGS` yet |
+| Smash 4 3DS | 28 of 28 (56 songs) | The same table | Unit tests. Not yet run live. Not in `STAGE_SONGS` yet |
 
 Song lists come from each game's own data. Melee's titles are from general knowledge; its IDs are from the disc. Remix's titles are from its source, Brawl's from the disc's title file.
+
+Ultimate gives stages of one series a shared playlist. A song counts as a stage's own when the game itself gives it odds on that stage, so some mixed Nintendo stages have about 100. Songs with the same title are told apart by the game's own mark (original, remix, new remix) and then by arranger.
+
+Ultimate has the same problem Brawl had: the menus draw a song for the random stage they pick, before the runner swaps the stage. The runner now always names one of the stage's own, by the game's odds when there is no vote.
 
 Brawl used to play one of Battlefield's songs on every stage: the game draws the song before the runner sets the stage. The runner now draws one of the stage's own, by the game's own odds, when there is no vote.

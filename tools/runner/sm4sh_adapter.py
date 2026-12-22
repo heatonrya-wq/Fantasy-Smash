@@ -19,7 +19,9 @@ import numpy as np
 import cemu_pad
 import match_trace as trace
 import sm4sh_catalog as catalog
+import sm4sh_music
 import sm4sh_setup
+import sm4sh_songs
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
 from cemu_memory import CemuMemory
@@ -35,6 +37,7 @@ LOAD_SECONDS = 75
 STARTS = 3  # setup goes through the game's menus, so a failed start closes the game and tries again
 STALL_SECONDS = 60
 SAMPLE_SECONDS = 1 / 30
+PLAYING = 0x10E1115C  # the name of the sound bank with the music the game plays, like snd_bgm_D01_MR_MainTheme
 ENTRY_MARK, ENTRY_MARK_AT = 0x02D3D0F0, 0x14
 ENTRY_SIZE, ENTRY_STRIDE = 0x860, 0x15C0
 DAMAGE, FALLS, STOCKS, TAKEN, RECEIVED = 0xB0, 0xBC, 0xC0, 0xC4, 0x834
@@ -171,6 +174,8 @@ class Sm4shAdapter(GameAdapter):
         setup.set_rules(settings)
         setup.find_hand()  # the hand comes back somewhere else after the Rules screen
         setup.choose(settings)  # written again: the Rules screen redraws the character select
+        if settings.get('song'):
+            self._set_song(settings)
         setup.start_stage_select(settings)
         slots = setup.battle_slots()
         if self.frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
@@ -187,7 +192,17 @@ class Sm4shAdapter(GameAdapter):
             raise GameFailed('Smash 4 started with the wrong items: ' + '; '.join(wrong))
         read.update({'items_left_out': sm4sh_setup.left_out(read, settings), 'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
                      'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team']} for s in slots]})
+        read['song'] = self._song(settings['stage'])
         return read
+
+    def _set_song(self, settings):
+        regions = sm4sh_setup.scan(self.memory, 0x10000000, 0x50000000).items()
+        sm4sh_music.set_song(self.memory.read, self.memory.write, sm4sh_music.find(regions), sm4sh_songs.SONGS[settings['stage']], settings['song'])
+
+    def _song(self, stage):
+        """The stage's song the game is playing, from the name of the sound bank it loaded. None when it is not one of them."""
+        bank = self.memory.read(PLAYING, 0x40).split(b'\0')[0].decode('ascii', 'replace').removeprefix('snd_bgm_')
+        return next((song for song, _, _ in sm4sh_songs.SONGS[stage][1] if sm4sh_songs.BANKS[song] == bank), None)
 
     def _entries(self, stocks):
         """The four fighters' entries in player order, once the battle has them all with full stocks. Most fighters'
@@ -280,6 +295,10 @@ class Sm4shAdapter(GameAdapter):
 
     def extract_stats(self, recording):
         return trace.read(recording)[1]
+
+    def played_song(self, recording, settings):
+        song = trace.read(recording)[0]['read'].get('song')
+        return str(song) if song and settings.get('song') else None
 
     def verify(self, recording, settings):
         start, _ = trace.read(recording)

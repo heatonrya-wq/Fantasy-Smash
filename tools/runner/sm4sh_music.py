@@ -26,6 +26,18 @@ def rows(data):
     return found
 
 
+def find(regions):
+    """Where the table may be: every address holding MAGIC, in (address, bytes) pairs of memory."""
+    found = []
+    for start, data in regions:
+        data = bytes(data)
+        at = data.find(MAGIC)
+        while at >= 0:
+            found.append(start + at)
+            at = data.find(MAGIC, at + 1)
+    return found
+
+
 def size(read, at):
     """How many bytes the table at this address takes."""
     count, = struct.unpack('<I', read(at + 8, 4))

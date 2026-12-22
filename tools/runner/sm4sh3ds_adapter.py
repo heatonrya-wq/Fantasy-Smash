@@ -18,6 +18,8 @@ import azahar
 import match_trace as trace
 import sm4sh3ds_catalog as catalog
 import sm4sh3ds_setup as setup_
+import sm4sh3ds_songs
+import sm4sh_music
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
 from games import sha256
@@ -112,6 +114,8 @@ class Sm4sh3dsAdapter(GameAdapter):
         setup.choose(settings)
         setup.set_rules(settings)
         slots = setup.blocks()
+        if settings.get('song'):
+            self._set_song(settings)
         self.rpc.press('START', seconds=0.15, gap=2.5)
         if self.frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
             self.frame.near()
@@ -126,6 +130,10 @@ class Sm4sh3dsAdapter(GameAdapter):
         kinds = [struct.unpack('<i', self.rpc.read(self.objects[k] + KIND, 4))[0] for k in range(PLAYERS)]
         read['fighters'] = [{'character': kind, 'level': s['level'], 'team': s['team']} for kind, s in zip(kinds, slots)]
         return read
+
+    def _set_song(self, settings):
+        regions = ((low, setup_.scan(self.rpc, low, high)) for low, high in (setup_.HEAP, setup_.LINEAR))
+        sm4sh_music.set_song(self.rpc.read, self.rpc.write, sm4sh_music.find(regions), sm4sh3ds_songs.SONGS[settings['stage']], settings['song'])
 
     def _objects(self, stocks):
         """The four fighters' stats objects in player order, once the battle has them all with full stocks."""
