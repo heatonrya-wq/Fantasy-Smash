@@ -26,7 +26,7 @@ test('every game has themed teams that use each fighter once', { timeout: 300_00
       assert.ok(list.every(t => /^[A-Z0-9]{2,4}$/.test(t.shortName) && t.name.length <= 40), game);
     }
 
-    for (const game of ['melee', 'smash-remix', 'brawl', 'smash4', 'smash4-3ds', 'ultimate']) {
+    for (const game of ['melee', 'smash-remix', 'brawl', 'project-m', 'smash4', 'smash4-3ds', 'ultimate']) {
       const big = game === 'ultimate';
       const season = await tx(db.pool, c => createSeason(c, { gameId: game, number: 1, name: game, startsOn: '2027-01-06', config: big ? ultimateConfig() : game === 'melee' ? {} : { alwaysItems: ['smash-ball'] } }));
       const file = scheduleFile();
