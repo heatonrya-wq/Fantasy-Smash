@@ -4,7 +4,7 @@ const FEATURES: Record<string, { what: string; games: string[] }> = {
   teamItems: { what: 'Only the team that owns an item can pick it up', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate'] },
   boosts: { what: 'The home boost, and the small and full chemistry boosts', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate'] },
   timer: { what: 'The time limit on each game', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate'] },
-  spikes: { what: 'Points for spike and meteor knockouts', games: ['melee', 'ssb64', 'ultimate'] },
+  spikes: { what: 'Points for spike and meteor knockouts', games: ['melee', 'ssb64', 'smash-remix', 'ultimate'] },
   itemKos: { what: 'Points for item knockouts', games: ['melee', 'ssb64', 'smash-remix', 'brawl', 'ultimate'] },
   costumes: { what: 'Red costumes for the home team and blue for the visitors', games: ['melee', 'ssb64', 'brawl', 'ultimate'] },
 };
