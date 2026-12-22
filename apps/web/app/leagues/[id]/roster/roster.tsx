@@ -1,6 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import type { FighterRow } from '../../../../lib/types';
+import { Why, Word } from '../../../../components/tip';
 import { FighterLink, Section } from '../../../../components/ui';
 import { etDay, etTime, pts } from '../../../../lib/format';
 
@@ -80,7 +81,7 @@ export function Roster({ board: b, fighters, size, open, submit }: {
   }
   return <>
     <div className="card move-row"><strong>{me.name}</strong><span>Week {b.week}</span>
-      <span>{me.roster.length}/{size} rostered</span><span>Waiver priority #{order} of {b.teams.length}</span></div>
+      <span>{me.roster.length}/{size} rostered</span><span><Word k="waiverOrder">Waiver priority</Word> #{order} of {b.teams.length}</span></div>
     <nav className="seg" aria-label="Roster management">{tabs.map(t => {
       const count = t === 'Waivers' ? pending.length : t === 'Trades' ? active.length : 0;
       return <button key={t} className={tab === t ? 'on' : ''} aria-pressed={t === tab} disabled={busy}
@@ -99,15 +100,15 @@ export function Roster({ board: b, fighters, size, open, submit }: {
         const claimed = pending.some(c => c.add_fighter_id === f.id);
         return <article className="card" key={f.id}>
           <div className="move-row"><FighterLink f={f} /><span>{pts(f.season_points)} pts</span>
-            {open && <button disabled={busy || claimed} aria-expanded={add === f.id} onClick={() => {
+            {open && <Why reason={!busy && claimed && `You already claimed ${f.name}. Cancel it under Waivers to change it.`}><button disabled={busy || claimed} aria-expanded={add === f.id} onClick={() => {
               setAdd(add === f.id ? '' : f.id); setDrop(''); setNotice('');
-            }}>{claimed ? 'Pending' : add === f.id ? 'Close' : 'Claim'}</button>}</div>
+            }}>{claimed ? 'Pending' : add === f.id ? 'Close' : 'Claim'}</button></Why>}</div>
           {open && !claimed && selected?.id === f.id && <div className="move-row claim">
             <label>Drop <select value={drop} onChange={e => setDrop(e.target.value)}>
               <option value="">{full ? 'Choose a fighter' : 'Nobody'}</option>
               {me.roster.map(id => <option key={id} value={id}>{fighter(id)}</option>)}</select></label>
-            <button className="btn" disabled={busy || (full && !drop) || (!!drop && !me.roster.includes(drop))}
-              onClick={() => act({action:'claim',add,drop:drop || null},'Claim submitted for '+f.name+'.')}>Submit claim</button>
+            <Why reason={!busy && full && !drop && 'Your roster is full. Choose who to drop first.'}><button className="btn" disabled={busy || (full && !drop) || (!!drop && !me.roster.includes(drop))}
+              onClick={() => act({action:'claim',add,drop:drop || null},'Claim submitted for '+f.name+'.')}>Submit claim</button></Why>
           </div>}
         </article>;
       })}
@@ -134,12 +135,12 @@ export function Roster({ board: b, fighters, size, open, submit }: {
           <strong className="pill">{t.status === 'proposed' ? incoming ? 'Incoming' : 'Sent' : review ? 'Under review' : 'Awaiting settlement'}</strong>
           <p>{tradeText(t)}</p>
           {t.status === 'proposed' ? <div className="move-row">
-            {incoming && <><button disabled={busy || !canTrade} className="btn" onClick={() => act({action:'accept',id:t.id},'Trade accepted.')}>Accept</button>
+            {incoming && <><Why reason={!busy && !canTrade && (open ? `Trading closed after week ${b.deadline}.` : 'Roster changes are closed.')}><button disabled={busy || !canTrade} className="btn" onClick={() => act({action:'accept',id:t.id},'Trade accepted.')}>Accept</button></Why>
               <button disabled={busy} onClick={() => act({action:'reject',id:t.id},'Offer rejected.')}>Reject</button></>}
             {outgoing && <button disabled={busy} onClick={() => act({action:'cancel',id:t.id},'Offer withdrawn.')}>Withdraw offer</button>}
           </div> : review ? <div className="move-row">
             <span>Review ends {date(t.veto_deadline!)} · {t.vetoes} of {Math.floor((b.teams.length-2)/2)+1} vetoes needed</span>
-            {!incoming && !outgoing && <button disabled={busy || t.voted} onClick={() => act({action:'veto',id:t.id},'Veto recorded.')}>{t.voted ? 'Veto recorded' : 'Veto'}</button>}
+            {!incoming && !outgoing && <Why reason={!busy && t.voted && 'You already vetoed this trade.'}><button disabled={busy || t.voted} onClick={() => act({action:'veto',id:t.id},'Veto recorded.')}>{t.voted ? 'Veto recorded' : 'Veto'}</button></Why>}
           </div> : <p className="small muted">Locked fighters move after the week closes.</p>}
         </article>;
       })}
@@ -151,9 +152,9 @@ export function Roster({ board: b, fighters, size, open, submit }: {
           {others.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         <div className="swap">{picks('You send',me.roster,give,setGive)}{picks('You receive',other.roster,get,setGet)}</div>
         <div className="move-row"><span>Select the same number on each side.</span>
-          <button className="btn" disabled={busy || !give.length || give.length !== get.length ||
+          <Why reason={!busy && (!give.length ? 'Choose who you send first.' : give.length !== get.length && `Choose the same number on each side. You send ${give.length} and receive ${get.length}.`)}><button className="btn" disabled={busy || !give.length || give.length !== get.length ||
             give.some(id => !me.roster.includes(id)) || get.some(id => !other.roster.includes(id))}
-            onClick={() => act({action:'offer',toTeamId:partner,give,get},'Offer sent to '+other.name+'.')}>Send offer</button></div>
+            onClick={() => act({action:'offer',toTeamId:partner,give,get},'Offer sent to '+other.name+'.')}>Send offer</button></Why></div>
       </>}
     </>}
     {tab === 'History' && <>

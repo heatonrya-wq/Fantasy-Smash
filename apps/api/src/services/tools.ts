@@ -1,22 +1,27 @@
 // Admin tools for a whole season: settings, the calendar, divisions, every team at once, presets, new seasons, pausing,
 // people and the announcement. Single fighters, teams and matches are in admin.ts.
 
+import { entryLimits, isSingles, SINGLES_GAMES } from '../domain/singles.js';
+import { nameEntries } from './singles.js';
+import { isPictureUrl } from './pictures.js';
 import { randomInt } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { bracketShape } from '../domain/cpuLeague.js';
-import { leagueDefaults } from '../domain/leagueRules.js';
+import { fantasyPlayoffWeeks, leagueDefaults, roundRobin } from '../domain/leagueRules.js';
 import { rng } from '../domain/odds.js';
-import { datedGame, makeSchedule, SLOT_TIME } from '../domain/schedule.js';
+import { datedGame, makeSchedule, placeWeek, SLOT_TIME, slotMinutes } from '../domain/schedule.js';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import { GAMES } from '../seed/catalog.js';
-import { gameConfig, TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISION_TEAMS, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS } from '../seed/teams.js';
+import { gameConfig, TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS } from '../seed/teams.js';
 import * as edit from './admin.js';
 import { editWeek, ids, openSeason, record, undoers, whole, type Change, type Editor } from './admin.js';
-import { rulesetFor, teamChemistry } from './matches.js';
+import { rulesetFor, TEAM_SIZES, teamChemistry } from './matches.js';
+import { refundPredictions } from './predictions.js';
 import { setScoring } from './results.js';
 import { createSeason, currentWeek, DEFAULT_CONFIG, insertWeeks, setupSeason, type SeasonConfig } from './season.js';
-import { allSettings, checkSettings, SETTINGS, sizesFor, withSettings } from './settings.js';
+import { allSettings, checkSettings, cutFor, SETTINGS, sizesFor, TABLE_SETTINGS, withSettings } from './settings.js';
+import { hasLocked, setSummons, summonsView } from './summonAdmin.js';
+import { canHold, holdable, kindsOn, readRules, type SummonRules } from './summons.js';
 import { themeTeams } from './teamThemes.js';
 
 const text = (v: unknown, max: number, code: string) => {
@@ -38,8 +43,9 @@ export async function setSettings(db: Db, by: Editor, seasonId: string, input: u
   const old = allSettings(season.config), changed = Object.keys(change).filter(k => old[k] !== change[k]);
   if (!changed.length) return { id: null };
   const next = edit.only(change, changed), config = withSettings(season.config, next);
+  if (changed.some(k => k.startsWith('lineup.'))) await edit.checkTurns(db, seasonId, config);
   await db.query('update seasons set config = $2 where id = $1', [seasonId, config]);
-  if (changed.includes('wildcardsPerConference')) {
+  if (changed.some(k => TABLE_SETTINGS.includes(k))) {
     if (['playoffs', 'complete'].includes(season.phase)) throw new HttpError(409, 'divisions_final');
     await checkDivisions(db, seasonId);
     await edit.fitPlayoffs(db, seasonId);
@@ -88,11 +94,12 @@ export async function divisionsOf(db: Db, seasonId: string): Promise<Conference[
 
 /** The playoffs need a winner from every division and enough other teams for the wildcards. */
 async function checkDivisions(db: Db, seasonId: string) {
-  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
-  for (const c of await divisionsOf(db, seasonId)) {
-    const teams = c.divisions.flatMap(d => d.teamIds).length;
-    if (c.divisions.some(d => !d.teamIds.length) || teams < c.divisions.length + config.wildcardsPerConference) throw new HttpError(409, 'division_too_small', c.name);
+  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]), cut = cutFor(config), conferences = await divisionsOf(db, seasonId);
+  for (const c of conferences) {
+    const teams = c.divisions.flatMap(d => d.teamIds).length, needed = cut.from === 'divisions' ? c.divisions.length + cut.wildcards : cut.from === 'conferences' ? cut.perConference : 0;
+    if (c.divisions.some(d => !d.teamIds.length) || teams < needed) throw new HttpError(409, 'division_too_small', c.name);
   }
+  if (cut.from === 'season' && conferences.flatMap(c => c.divisions.flatMap(d => d.teamIds)).length < cut.teams) throw new HttpError(409, 'division_too_small');
 }
 
 /** Replaces the whole layout: names, how many there are, and which teams are in each. `restoring` brings back deleted ones under their old IDs. */
@@ -142,9 +149,10 @@ export async function setFighterLook(db: Db, by: Editor, id: string, change: any
   const old: any = look(f), next: any = { ...old };
   for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = typeof change[k] === 'string' ? change[k].trim() || null : change[k];
   if (next.nickname !== null && (typeof next.nickname !== 'string' || next.nickname.length > 40)) throw new HttpError(400, 'bad_nickname');
-  if (next.pictureUrl !== null && (typeof next.pictureUrl !== 'string' || next.pictureUrl.length > 1000 || !/^https:\/\/[^\s"'<>]+$/.test(next.pictureUrl))) throw new HttpError(400, 'bad_picture');
+  if (next.pictureUrl !== null && !isPictureUrl(next.pictureUrl)) throw new HttpError(400, 'bad_picture');
   if (next.nickname && await maybe(db, `select 1 from fighters f join characters c on c.id = f.character_id where f.season_id = $1 and f.id <> $2 and lower($3) in (lower(c.name), lower(f.nickname))`, [f.season_id, id, next.nickname])) throw new HttpError(409, 'nickname_taken');
   await db.query('update fighters set nickname = $2, picture_url = $3 where id = $1', [id, next.nickname, next.pictureUrl]);
+  await nameEntries(db, f.season_id);
   const changed = Object.keys(old).filter(k => old[k] !== next[k]);
   return record(db, by, f.season_id, 'fighter.look', 'fighters', id, edit.only(old, changed), edit.only(next, changed));
 }
@@ -195,9 +203,16 @@ export async function shuffleLevels(db: Db, by: Editor, seasonId: string, input:
   const lo = input.from ?? season.config.levelRange[0], hi = input.to ?? season.config.levelRange[1];
   if (!whole(lo, [game.level_min, game.level_max]) || !whole(hi, [game.level_min, game.level_max]) || lo > hi) throw new HttpError(400, 'bad_level');
   if (!['reroll', 'balance'].includes(input.how)) throw new HttpError(400, 'bad_setting');
-  const pairs = await many(db, `select t.id, json_agg(m.fighter_id order by m.fighter_id) pair from cpu_teams t join cpu_team_memberships m on m.cpu_team_id = t.id and m.to_week is null where t.season_id = $1 group by t.id order by t.id`, [seasonId]);
+  const pairs = await many(db, `select t.id, json_agg(m.fighter_id order by m.fighter_id) team from cpu_teams t join cpu_team_memberships m on m.cpu_team_id = t.id and m.to_week is null where t.season_id = $1 group by t.id order by t.id`, [seasonId]);
   const roll = () => lo + Math.floor(rand() * (hi - lo + 1)), levels: Record<string, number> = {};
-  for (const { pair } of pairs) { const a = roll(); levels[pair[0]] = a; levels[pair[1]] = input.how === 'balance' ? lo + hi - a : roll(); }
+  for (const { team } of pairs) {
+    for (let i = 0; i < team.length; i += 2) {
+      const a = roll(), alone = i + 1 === team.length;
+      // Two at a time add up to the same everywhere. In a team of three or five, the last one is in the middle.
+      levels[team[i]] = alone && input.how === 'balance' ? Math.floor((lo + hi) / 2) : a;
+      if (!alone) levels[team[i + 1]] = input.how === 'balance' ? lo + hi - a : roll();
+    }
+  }
   return setLevels(db, by, seasonId, levels);
 }
 
@@ -216,10 +231,10 @@ export async function setLevels(db: Db, by: Editor, seasonId: string, input: unk
 }
 undoers['season.levels'] = async (db, by, c, still) => { still(await levelsOf(db, c.entity_id)); return setLevels(db, by, c.entity_id, c.before); };
 
-const ownersOf = async (db: Db, season: any): Promise<Record<string, string | null>> => Object.fromEntries((await many(db, `select i.id, o.cpu_team_id from items i left join item_ownerships o on o.item_id = i.id and o.season_id = $1 and o.to_week is null
-  where i.game_id = $2 and i.internal_id is not null order by i.id`, [season.id, season.game_id])).map(r => [r.id, r.cpu_team_id]));
+const ownersOf = async (db: Db, season: any): Promise<Record<string, string | null>> => Object.fromEntries((await many(db, `select i.id, i.kind, i.slug, o.cpu_team_id from items i left join item_ownerships o on o.item_id = i.id and o.season_id = $1 and o.to_week is null
+  where i.game_id = $2 and i.internal_id is not null order by i.id`, [season.id, season.game_id])).filter(r => canHold(season.config, r as any)).map(r => [r.id, r.cpu_team_id]));
 
-/** Which team has each item, by item. null is nobody. */
+/** Which team has each item, Pokémon and Assist Trophy, by its ID. null is nobody. */
 export async function setOwners(db: Db, by: Editor, seasonId: string, input: unknown): Promise<Change> {
   const season = await openSeason(db, seasonId), old = await ownersOf(db, season), week = await editWeek(db, seasonId);
   const teams = new Set((await many(db, 'select id from cpu_teams where season_id = $1', [seasonId])).map(t => t.id));
@@ -228,6 +243,7 @@ export async function setOwners(db: Db, by: Editor, seasonId: string, input: unk
     return old[item] !== team;
   }));
   await edit.moveItems(db, seasonId, Object.entries(next).map(([item, to]) => ({ item, from: old[item]!, to })), week);
+  await edit.checkHolders(db, seasonId);
   return record(db, by, seasonId, 'season.items', 'seasons', seasonId, edit.only(old, Object.keys(next)), next);
 }
 undoers['season.items'] = async (db, by, c, still) => {
@@ -235,7 +251,19 @@ undoers['season.items'] = async (db, by, c, still) => {
   return setOwners(db, by, c.entity_id, c.before);
 };
 
-/** The fighters of each team: two, or three in a trio season. Every fighter moves by swapping, so nobody is left without a team. */
+const orderOf = async (db: Db, teamId: string): Promise<string[]> => (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null order by position nulls last, from_week, fighter_id', [teamId])).map(m => m.fighter_id);
+
+/** A team's order decides who plays which game when more than two take turns. Matches that have locked keep theirs. */
+async function setOrder(db: Db, by: Editor, teamId: string, fighterIds: string[]): Promise<Change> {
+  const { season } = await edit.teamOf(db, teamId), old = await orderOf(db, teamId);
+  if (isDeepStrictEqual(old, fighterIds)) return { id: null };
+  if (!isDeepStrictEqual([...old].sort(), [...fighterIds].sort())) throw new HttpError(400, 'bad_fighter');
+  for (const [i, f] of fighterIds.entries()) await db.query('update cpu_team_memberships set position = $3 where cpu_team_id = $1 and fighter_id = $2 and to_week is null', [teamId, f, i + 1]);
+  return record(db, by, season.id, 'team.order', 'cpu_teams', teamId, { fighterIds: old }, { fighterIds });
+}
+undoers['team.order'] = async (db, by, c, still) => { still({ fighterIds: await orderOf(db, c.entity_id) }); return setOrder(db, by, c.entity_id, c.before.fighterIds); };
+
+/** The fighters of each team, in the team's order. Every team has the same number. Every fighter moves by swapping, so nobody is left without a team. */
 async function setPairs(db: Db, by: Editor, seasonId: string, input: unknown) {
   const pairs = map(input, 'bad_fighter'), wanted = pairs.flatMap(([, p]) => p);
   const { size } = await one(db, `select coalesce(max(n), 2)::int size from (select count(*) n from cpu_team_memberships m join cpu_teams t on t.id = m.cpu_team_id
@@ -251,6 +279,7 @@ async function setPairs(db: Db, by: Editor, seasonId: string, input: unknown) {
   }
   // A later swap took a fighter that a team in the list wanted to keep.
   for (const [team, pair] of pairs) if (!isDeepStrictEqual((await on(team)).sort(), [...pair].sort())) throw new HttpError(400, 'fighter_used_twice');
+  if (size > 2) for (const [team, pair] of pairs) await setOrder(db, by, team, pair as string[]);
 }
 
 /** Saves changes to many teams at once, all or none. */
@@ -305,8 +334,92 @@ function scheduleFor(teams: number, c: Calendar) {
 /** Ultimate's 32 teams use ring offsets 1 to 12, as approved (docs/season-options.md). Other sizes take any offset. */
 const gapsFor = (teams: number) => (teams === 32 ? Array.from({ length: 12 }, (_, i) => i + 1) : undefined);
 
+/** Takes matches that haven't been played off the schedule for good. Predictions on them are paid back. */
+async function dropSets(db: Db, sets: string[]) {
+  for (const id of sets) await refundPredictions(db, id);
+  await db.query('delete from vote_eligibility where window_id in (select id from vote_windows where set_id = any($1))', [sets]);
+  await db.query('delete from vote_options where question_id in (select q.id from vote_questions q join vote_windows w on w.id = q.window_id where w.set_id = any($1))', [sets]);
+  await db.query('delete from vote_questions where window_id in (select id from vote_windows where set_id = any($1))', [sets]);
+  for (const table of ['vote_windows', 'runner_jobs', 'set_locked_settings']) await db.query(`delete from ${table} where set_id = any($1)`, [sets]);
+  await db.query('delete from sets where id = any($1)', [sets]);
+}
+
+/** Leagues that have drafted keep their matchups. A longer season adds some, and a shorter one moves their playoffs up. */
+async function refitLeagues(db: Db, seasonId: string, weeks: number, playing: number) {
+  for (const l of await many(db, `select * from leagues where season_id = $1 and status not in ('forming','cancelled')`, [seasonId])) {
+    const last = weeks - fantasyPlayoffWeeks(l.playoff_teams);
+    if (['playoffs', 'complete'].includes(l.status)) throw new HttpError(409, 'fantasy_playoffs_started', l.name);
+    if (last < Math.max(1, playing)) throw new HttpError(409, 'too_short_for_leagues', l.name);
+    await db.query('update leagues set regular_weeks = $2 where id = $1', [l.id, last]);
+    if (l.status !== 'active') continue; // its draft makes the matchups when it ends
+    await db.query('delete from fantasy_matchups where league_id = $1 and week_number > $2', [l.id, last]);
+    const teams = (await many(db, 'select id from fantasy_teams where league_id = $1 order by draft_slot', [l.id])).map(t => t.id);
+    for (const [w, pairs] of roundRobin(teams, last).entries()) {
+      if (w + 1 <= l.regular_weeks) continue;
+      for (const [h, a] of pairs) await db.query(`insert into fantasy_matchups (league_id, week_number, kind, home_team_id, away_team_id) values ($1,$2,'regular',$3,$4)`, [l.id, w + 1, h, a]);
+    }
+  }
+}
+
+/** The first week a calendar change can touch once the season is on: one that hasn't begun, with no match voting or locked. */
+export async function openWeek(db: Db, season: any, now: Date): Promise<number> {
+  return (await one(db, `select coalesce(max(w.week_number) filter (where w.starts_at <= $2 or exists (select 1 from sets s where s.week_id = w.id and s.status not in ('scheduled','void'))), 0)::int + 1 week from season_weeks w where w.season_id = $1`,
+    [season.id, season.test_now ?? now])).week;
+}
+
 /**
- * Changes when a season is played, until its first match locks. Moving only the start date keeps the schedule and moves it along.
+ * Changes the weeks that haven't begun. New days and times move their matches, which keep their teams, votes and predictions.
+ * More or fewer weeks add or drop matches at the end. A different number of matches a week makes new ones.
+ */
+async function replan(db: Db, by: Editor, season: any, old: Calendar, next: Calendar) {
+  const from = await openWeek(db, season, by.now), playing = from - 1;
+  if (next.startsOn !== old.startsOn || ['playoffs', 'complete'].includes(season.phase)) throw new HttpError(409, 'season_has_started');
+  if (playing > old.regularWeeks) throw new HttpError(409, 'season_has_started');
+  if (next.regularWeeks < playing) throw new HttpError(409, 'weeks_already_played', `week ${playing}`);
+  const teams: string[] = (await many(db, 'select id from cpu_teams where season_id = $1 order by name', [season.id])).map(t => t.id), at = new Map(teams.map((t, i) => [t, i]));
+  const setsFrom = (week: number, only: string) => many(db, `select s.id, s.home_team_id, s.away_team_id, s.status, w.week_number week from sets s join season_weeks w on w.id = s.week_id
+    where s.season_id = $1 and s.kind = 'regular' and w.week_number >= $2 ${only} order by s.scheduled_at, s.id`, [season.id, week]);
+  const fresh = next.matchesPerWeek !== old.matchesPerWeek, waiting = `and s.status = 'scheduled'`;
+  await dropSets(db, (await setsFrom(next.regularWeeks + 1, '')).map(s => s.id));
+  if (fresh) await dropSets(db, (await setsFrom(from, waiting)).map(s => s.id));
+  if (next.regularWeeks !== old.regularWeeks) {
+    await db.query('delete from season_weeks where season_id = $1 and week_number > $2', [season.id, next.regularWeeks + season.playoff_rounds]);
+    await insertWeeks(db, season.id, old.startsOn, next.regularWeeks, season.playoff_rounds);
+    await db.query(`update season_weeks set phase = case when week_number <= $2 then 'regular' else 'playoffs' end where season_id = $1`, [season.id, next.regularWeeks]);
+    await refitLeagues(db, season.id, next.regularWeeks, Math.min(playing, old.regularWeeks));
+  }
+  const moment = `($2::date + $3::time) at time zone 'America/New_York'`, rand = rng(randomInt(2 ** 31));
+  if (!fresh && (!isDeepStrictEqual(old.matchDays, next.matchDays) || !isDeepStrictEqual(old.slotTimesEt, next.slotTimesEt))) {
+    // A match in primetime stays in the slot an admin gave it.
+    const left = await setsFrom(from, `${waiting} and not exists (select 1 from season_weeks p where p.headline_set = s.id and p.primetime_at = s.scheduled_at)`), nights = new Set<string>();
+    for (const week of new Set(left.map(s => s.week as number))) {
+      const sets = left.filter(s => s.week === week), placed = placeWeek(sets.map(s => [at.get(s.home_team_id)!, at.get(s.away_team_id)!]), week, next.matchDays, next.slotTimesEt, nights, rand);
+      if (!placed) throw new HttpError(400, 'schedule_does_not_fit', `${sets.length} matches in week ${week}`);
+      for (const g of placed) { const d = datedGame(next.startsOn, g, next.slotTimesEt); await db.query(`update sets set scheduled_at = ${moment} where id = $1`, [sets[g.from]!.id, d.date, d.time_et]); }
+    }
+  }
+  const first = fresh ? from : Math.max(from, old.regularWeeks + 1), count = next.regularWeeks - first + 1;
+  if (count > 0) {
+    // Of many schedules, the one where the fewest teams meet more often than the others.
+    const met = new Map<string, number>(), key = (a: string, b: string) => [a, b].sort().join();
+    for (const s of await setsFrom(1, `and s.status <> 'void'`)) { const k = key(s.home_team_id, s.away_team_id); met.set(k, (met.get(k) ?? 0) + 1); }
+    let games: ReturnType<typeof scheduleFor> = [], fewest = Infinity;
+    for (let i = 0; i < 30; i++) {
+      const tried = scheduleFor(teams.length, { ...next, regularWeeks: count }), n = new Map(met);
+      for (const g of tried) { const k = key(teams[g.home]!, teams[g.away]!); n.set(k, (n.get(k) ?? 0) + 1); }
+      const repeats = [...n.values()].reduce((sum, x) => sum + x * x, 0);
+      if (repeats < fewest) { fewest = repeats; games = tried; }
+    }
+    for (const g of games) {
+      const week = g.week + first - 1, d = datedGame(next.startsOn, { week, day: g.day, slot: g.slot }, next.slotTimesEt);
+      await db.query(`insert into sets (season_id, scheduled_at, week_id, kind, home_team_id, away_team_id, best_of, status)
+        values ($1, ${moment}, (select id from season_weeks where season_id = $1 and week_number = $4), 'regular', $5, $6, $7, 'scheduled')`, [season.id, d.date, d.time_et, week, teams[g.home], teams[g.away], season.config.bestOfRegular]);
+    }
+  }
+}
+
+/**
+ * Changes when a season is played. Once it has begun, only the weeks ahead change (see replan). Before that, moving only the start date keeps the schedule and moves it along.
  * Anything else makes a new schedule.
  */
 export async function setCalendar(db: Db, by: Editor, seasonId: string, input: any): Promise<Change> {
@@ -315,28 +428,27 @@ export async function setCalendar(db: Db, by: Editor, seasonId: string, input: a
   next.startsOn = weekStart(next.startsOn);
   const changed = Object.keys(old).filter(k => !isDeepStrictEqual((old as any)[k], (next as any)[k]));
   if (!changed.length) return { id: null };
-  if (!['setup', 'drafting'].includes(season.phase) || await maybe(db, `select 1 from sets where season_id = $1 and status not in ('scheduled','void')`, [seasonId])) throw new HttpError(409, 'season_has_started');
+  const save = () => db.query('update seasons set starts_on = $2, regular_weeks = $3, config = config || $4::jsonb where id = $1',
+    [seasonId, next.startsOn, next.regularWeeks, { matchDays: next.matchDays, slotTimesEt: next.slotTimesEt, matchesPerWeek: next.matchesPerWeek }]);
+  if (!['setup', 'drafting'].includes(season.phase) || await maybe(db, `select 1 from sets where season_id = $1 and status not in ('scheduled','void')`, [seasonId])) {
+    await replan(db, by, season, old, next);
+    await save();
+    return record(db, by, seasonId, 'season.calendar', 'seasons', seasonId, edit.only(old, changed), edit.only(next, changed));
+  }
   const start = await opens(db, next.startsOn);
   if (+start <= +(season.test_now ?? by.now)) throw new HttpError(400, 'start_in_past');
-  if (next.regularWeeks !== old.regularWeeks && await maybe(db, `select 1 from leagues where season_id = $1 and status <> 'forming'`, [seasonId])) throw new HttpError(409, 'leagues_have_drafted');
   if (await maybe(db, `select 1 from leagues where season_id = $1 and status = 'forming' and draft_at >= $2`, [seasonId, start])) throw new HttpError(409, 'draft_after_start');
-  await db.query('update seasons set starts_on = $2, regular_weeks = $3, config = config || $4::jsonb where id = $1',
-    [seasonId, next.startsOn, next.regularWeeks, { matchDays: next.matchDays, slotTimesEt: next.slotTimesEt, matchesPerWeek: next.matchesPerWeek }]);
+  await save();
   if (isDeepStrictEqual(changed, ['startsOn'])) {
     const days = Math.round((+new Date(next.startsOn) - +new Date(old.startsOn)) / 86_400_000);
     // In New York time, so 7 PM stays 7 PM when the clocks change.
     const move = (column: string) => `${column} = ((${column} at time zone 'America/New_York') + make_interval(days => $2)) at time zone 'America/New_York'`;
-    await db.query(`update season_weeks set ${move('starts_at')}, ${move('ends_at')} where season_id = $1`, [seasonId, days]);
+    await db.query(`update season_weeks set ${move('starts_at')}, ${move('ends_at')}, ${move('primetime_at')}, ${move('primetime_from')} where season_id = $1`, [seasonId, days]);
     await db.query(`update sets set ${move('scheduled_at')} where season_id = $1`, [seasonId, days]);
   } else {
     if (await maybe(db, 'select 1 from predictions p join sets s on s.id = p.set_id where s.season_id = $1', [seasonId])) throw new HttpError(409, 'season_has_picks');
     const teams = (await many(db, 'select id from cpu_teams where season_id = $1 order by name', [seasonId])).map(t => t.id), games = scheduleFor(teams.length, next);
-    const old = '(select id from sets where season_id = $1)';
-    await db.query(`delete from vote_eligibility where window_id in (select id from vote_windows where set_id in ${old})`, [seasonId]);
-    await db.query(`delete from vote_options where question_id in (select q.id from vote_questions q join vote_windows w on w.id = q.window_id where w.set_id in ${old})`, [seasonId]);
-    await db.query(`delete from vote_questions where window_id in (select id from vote_windows where set_id in ${old})`, [seasonId]);
-    for (const table of ['vote_windows', 'runner_jobs', 'set_locked_settings']) await db.query(`delete from ${table} where set_id in ${old}`, [seasonId]);
-    await db.query('delete from sets where season_id = $1', [seasonId]);
+    await dropSets(db, (await many(db, 'select id from sets where season_id = $1', [seasonId])).map(s => s.id));
     await db.query('delete from season_weeks where season_id = $1', [seasonId]);
     await insertWeeks(db, seasonId, next.startsOn, next.regularWeeks, season.playoff_rounds);
     for (const g of games) {
@@ -345,6 +457,7 @@ export async function setCalendar(db: Db, by: Editor, seasonId: string, input: a
         [seasonId, g.week, teams[g.home], teams[g.away], season.config.bestOfRegular, g.date, g.time_et]);
     }
     await refreshLeagues(db, seasonId);
+    if (next.regularWeeks !== old.regularWeeks) await refitLeagues(db, seasonId, next.regularWeeks, 0);
     await db.query(`update leagues set regular_weeks = $2 - (case playoff_teams when 0 then 0 when 2 then 1 else 2 end) where season_id = $1 and status = 'forming' and custom_rules`, [seasonId, next.regularWeeks]);
   }
   return record(db, by, seasonId, 'season.calendar', 'seasons', seasonId, edit.only(old, changed), edit.only(next, changed));
@@ -362,6 +475,7 @@ undoers['season.name'] = async (db, by, c, still) => { still(await one(db, 'sele
 interface SavedTeam {
   name: string; shortName: string; color: string | null; logoUrl: string | null; conference: string; division: string;
   fighters: Array<{ slug: string; level: number; nickname: string | null; pictureUrl: string | null }>; stages: Array<{ slug: string; partner: string | null }>; items: string[];
+  summons?: string[]; // Pokémon and Assist Trophies, in seasons where teams have their own
 }
 interface Saved { settings: SeasonConfig; teams: SavedTeam[] }
 
@@ -369,11 +483,30 @@ interface Saved { settings: SeasonConfig; teams: SavedTeam[] }
 async function snapshot(db: Db, seasonId: string): Promise<Saved> {
   const season = await one(db, 'select * from seasons where id = $1', [seasonId]);
   const teams = await many(db, `select t.name, t.short_name "shortName", t.colors->>'primary' color, t.logo_url "logoUrl", d.name division, c.name conference,
-      (select json_agg(json_build_object('slug', ch.slug, 'level', f.level, 'nickname', f.nickname, 'pictureUrl', f.picture_url) order by ch.slug) from cpu_team_memberships m join fighters f on f.id = m.fighter_id join characters ch on ch.id = f.character_id where m.cpu_team_id = t.id and m.to_week is null) fighters,
+      (select json_agg(json_build_object('slug', ch.slug, 'level', f.level, 'nickname', f.nickname, 'pictureUrl', f.picture_url) order by m.position nulls last, m.from_week, m.fighter_id) from cpu_team_memberships m join fighters f on f.id = m.fighter_id join characters ch on ch.id = f.character_id where m.cpu_team_id = t.id and m.to_week is null) fighters,
       (select coalesce(json_agg(json_build_object('slug', s.slug, 'partner', ch.slug) order by s.slug), '[]') from home_stage_pool_entries p join stages s on s.id = p.stage_id left join fighters f on f.id = p.source_fighter_id left join characters ch on ch.id = f.character_id where p.cpu_team_id = t.id and p.to_week is null) stages,
-      (select coalesce(json_agg(i.slug order by i.slug), '[]') from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.to_week is null) items
+      (select coalesce(json_agg(i.slug order by i.slug), '[]') from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.to_week is null and i.kind = 'item') items,
+      (select coalesce(json_agg(i.slug order by i.slug), '[]') from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.to_week is null and i.kind <> 'item') summons
     from cpu_teams t join divisions d on d.id = t.division_id join conferences c on c.id = d.conference_id where t.season_id = $1 order by c.name, d.name, t.name`, [seasonId]);
   return { settings: { ...season.config, regularWeeks: season.regular_weeks }, teams };
+}
+
+/** Who gets what from a saved season. Its Poké Balls and the like are nobody's here if teams have their own Pokémon, so those teams get another item. */
+async function savedOwners(db: Db, season: any, saved: SavedTeam[], id: (s: SavedTeam) => string, find: (m: Map<string, string>, slug: string) => string) {
+  const items = new Map((await many(db, `select slug, id, kind from items where game_id = $1 and kind = 'item' and internal_id is not null`, [season.game_id])).map(i => [i.slug as string, i.id as string]));
+  const owners: Record<string, string | null> = {}, ownable = await holdable(db, season.game_id, season.config, ['item']), open = new Set(ownable.map(i => i.slug));
+  for (const i of ownable) owners[i.id] = null;
+  for (const s of saved) for (const slug of s.items) { const item = find(items, slug); if (open.has(slug)) owners[item] = id(s); }
+  const spare = ownable.filter(i => !owners[i.id] && !(season.config.alwaysItems ?? []).includes(i.slug));
+  for (const s of saved) for (const slug of s.items) if (!open.has(slug) && spare.length) owners[spare.splice(randomInt(spare.length), 1)[0]!.id] = id(s);
+  // Pokémon and Assist Trophies stay as dealt unless the saved ones all work here.
+  for (const kind of kindsOn(season.config)) {
+    const all = await holdable(db, season.game_id, season.config, [kind]), had = saved.map(s => (s.summons ?? []).filter(x => all.some(i => i.slug === x)));
+    if (had.some(h => !h.length) || saved.some(s => (s.summons ?? []).some(x => x.startsWith(`${kind}-`) && !all.some(i => i.slug === x)))) continue;
+    for (const i of all) owners[i.id] = null;
+    for (const [n, s] of saved.entries()) for (const x of had[n]!) owners[all.find(i => i.slug === x)!.id] = id(s);
+  }
+  return owners;
 }
 
 /** Sets a season's teams up as saved, through the same checks and history as editing them by hand. */
@@ -385,7 +518,7 @@ async function applyTeams(db: Db, by: Editor, seasonId: string, saved: SavedTeam
   const teamId = new Map(saved.map(s => [s, (now.find(t => t.name === s.name) ?? left.shift()!).id as string])), id = (s: SavedTeam) => teamId.get(s)!;
   const bySlug = async (sql: string, of: string) => new Map<string, string>((await many(db, sql, [of])).map(r => [r.slug, r.id]));
   const fighters = await bySlug('select c.slug, f.id from fighters f join characters c on c.id = f.character_id where f.season_id = $1', seasonId);
-  const stages = await bySlug('select slug, id from stages where game_id = $1', season.game_id), items = await bySlug('select slug, id from items where game_id = $1 and internal_id is not null', season.game_id);
+  const stages = await bySlug('select slug, id from stages where game_id = $1', season.game_id);
   const find = (m: Map<string, string>, slug: string) => m.get(slug) ?? (() => { throw new HttpError(409, 'preset_does_not_fit', slug); })();
   const conferences: Conference[] = [...new Set(saved.map(s => s.conference))].map(c => ({ name: c, divisions: [...new Set(saved.filter(s => s.conference === c).map(s => s.division))].map(d => ({ name: d, teamIds: saved.filter(s => s.conference === c && s.division === d).map(id) })) }));
   const shape = (cs: Conference[]) => JSON.stringify(cs.map(c => [c.name, c.divisions.map(d => [d.name, [...d.teamIds].sort()].flat()).sort()].flat(2)).sort());
@@ -395,7 +528,7 @@ async function applyTeams(db: Db, by: Editor, seasonId: string, saved: SavedTeam
     pairs: Object.fromEntries(saved.map(s => [id(s), s.fighters.map(f => find(fighters, f.slug))])),
     levels: Object.fromEntries(saved.flatMap(s => s.fighters.map(f => [find(fighters, f.slug), f.level]))),
     stages: Object.fromEntries(saved.map(s => [id(s), s.stages.map(x => find(stages, x.slug))])),
-    owners: { ...Object.fromEntries([...items.values()].map(i => [i, null])), ...Object.fromEntries(saved.flatMap(s => s.items.map(i => [find(items, i), id(s)]))) },
+    owners: await savedOwners(db, season, saved, id, find),
   });
   for (const s of saved) {
     await setPartners(db, by, id(s), Object.fromEntries(s.stages.map(x => [find(stages, x.slug), x.partner && s.fighters.some(f => f.slug === x.partner) ? find(fighters, x.partner) : null])));
@@ -405,6 +538,7 @@ async function applyTeams(db: Db, by: Editor, seasonId: string, saved: SavedTeam
   const current = new Map((await many(db, 'select id, nickname from fighters where season_id = $1', [seasonId])).map(f => [f.id, f.nickname]));
   for (const f of looks) if (current.get(f.id) && current.get(f.id) !== f.nickname) await setFighterLook(db, by, f.id, { nickname: null });
   for (const { id: f, ...l } of looks) await setFighterLook(db, by, f, l);
+  await nameEntries(db, seasonId);
 }
 
 const presets = (db: Db, gameId: string) => many(db, 'select id, name, created_at "createdAt" from presets where game_id = $1 order by name', [gameId]);
@@ -420,6 +554,8 @@ export const deletePreset = (db: Db, id: string) => one(db, 'delete from presets
 export async function loadPreset(db: Db, by: Editor, seasonId: string, presetId: unknown, parts: any) {
   const season = await openSeason(db, seasonId), p = await one(db, 'select * from presets where id = $1 and game_id = $2', [presetId, season.game_id]);
   if (!parts.settings && !parts.teams) throw new HttpError(400, 'nothing_to_change');
+  // Which Pokémon and Assist Trophies there are can't change once a match has locked, so those rules then stay as they are.
+  if (parts.settings && p.settings.summons && !await hasLocked(db, seasonId)) await setSummons(db, by, seasonId, p.settings.summons, true);
   if (parts.teams) await applyTeams(db, by, seasonId, p.teams);
   if (parts.settings) {
     await edit.setRules(db, by, seasonId, edit.rulesOf(p.settings));
@@ -430,8 +566,73 @@ export async function loadPreset(db: Db, by: Editor, seasonId: string, presetId:
   return { ok: true };
 }
 
+/** Leagues of up to 12 owners each need someone to draft. */
+const FEWEST_FIGHTERS = 12;
+
+/** The usual number of teams and fighters a team. Melee's teams are pairs, and so are the original Smash 64's 12 fighters. Every other game's are trios. */
+const usualSize = (gameId: string) => (['melee', 'ssb64'].includes(gameId) ? 2 : 3);
+
+type Place = Pick<SavedTeam, 'name' | 'shortName' | 'color' | 'conference' | 'division'>;
+/** Names, colors and divisions for any number of teams: two conferences from six teams on, with about four teams to a division. */
+export function layoutFor(teams: number, names = teams === TEAMS.length ? TEAMS : ULTIMATE_TEAMS): Place[] {
+  const conferences = teams < 6 ? ['A'] : ['A', 'B'], first = conferences.length === 1 ? teams : Math.ceil(teams / 2);
+  return conferences.flatMap((letter, c) => {
+    const size = c ? teams - first : first, start = c ? first : 0, divisions = Math.min(4, Math.max(1, Math.round((conferences.length === 1 ? teams : Math.floor(teams / 2)) / 4))); // as many in both
+    return Array.from({ length: size }, (_, i): Place => {
+      const n = start + i, big = size % divisions, each = Math.floor(size / divisions); // the first divisions take the teams left over
+      const d = i < big * (each + 1) ? Math.floor(i / (each + 1)) : big + Math.floor((i - big * (each + 1)) / each);
+      const own = names[n] ?? { name: `Team ${n + 1}`, shortName: `T${n + 1}`, color: ['#6479a3', '#a36464', '#64a37a', '#a38f64'][n % 4]! };
+      return { ...own, conference: ULTIMATE_CONFERENCES[letter as 'A' | 'B'], division: ULTIMATE_DIVISIONS[`${letter}${d + 1}` as keyof typeof ULTIMATE_DIVISIONS] };
+    });
+  });
+}
+
+/** Adds match times, half an hour apart, until a week has room for every match. */
+function fitTimes(teams: number, c: Calendar): Calendar {
+  const matchesPerWeek = Math.min(c.matchesPerWeek, 2 * Math.floor((teams - 1) / 2)), times = [...c.slotTimesEt].sort();
+  const time = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  while (times.length < 20 && times.length * c.matchDays.length < teams * matchesPerWeek / 2) {
+    const later = slotMinutes(times.at(-1)!) + 30, earlier = slotMinutes(times[0]!) - 30;
+    if (later < 28 * 60) times.push(time(later)); else if (earlier >= 0) times.unshift(time(earlier)); else break;
+  }
+  return { ...c, matchesPerWeek, slotTimesEt: times };
+}
+
+/** Settings that fit a season of another size: rosters the fighters go round for, and no more playoff places than there are teams. */
+function fitSettings(config: SeasonConfig, layout: Place[], fighters: number): SeasonConfig {
+  const conferences = [...new Set(layout.map(t => t.conference))].map(c => layout.filter(t => t.conference === c));
+  const cut = cutFor(config), change: Record<string, unknown> = {
+    wildcardsPerConference: Math.min(cut.wildcards, ...conferences.map(c => c.length - new Set(c.map(t => t.division)).size)),
+    'playoffs.perConference': Math.min(cut.perConference, ...conferences.map(c => c.length)), 'playoffs.teams': Math.min(cut.teams, layout.length),
+  };
+  for (let n = 2; n <= 12; n++) {
+    const now = sizesFor(config, n), rosterSize = Math.min(now.rosterSize, Math.max(1, Math.floor((fighters - 2) / n)));
+    if (rosterSize === now.rosterSize) continue;
+    change[`fantasy.sizes.${n}.rosterSize`] = rosterSize;
+    change[`fantasy.sizes.${n}.starters`] = Math.min(rosterSize, Math.max(1, Math.round(rosterSize * now.starters / now.rosterSize)));
+  }
+  return { ...withSettings(config, change), fighterCount: fighters };
+}
+
+/** What a new season can be made of: every game's characters, stages and items, and how each season and preset is set up now. */
+export async function seasonShapes(db: Db) {
+  const games = await many(db, `select g.id, (select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name) order by c.name), '[]') from characters c where c.game_id = g.id and c.cpu_allowed) characters,
+      (select count(*)::int from stages s where s.game_id = g.id) stages, (select count(*)::int from items i where i.game_id = g.id and i.kind = 'item') items from games g where g.id = any($1)`, [GAMES.map(g => g.id)]);
+  const seasons = await many(db, `select s.id, s.game_id "gameId", s.regular_weeks "regularWeeks", (select count(*)::int from cpu_teams t where t.season_id = s.id) teams, (select coalesce(json_agg(f.character_id), '[]') from fighters f where f.season_id = s.id) "characterIds" from seasons s`);
+  const saved = await many(db, `select p.id, p.game_id "gameId", (p.settings->>'regularWeeks')::int "regularWeeks", jsonb_array_length(p.teams) teams,
+      (select coalesce(json_agg(c.id), '[]') from characters c where c.game_id = p.game_id and c.slug in (select f->>'slug' from jsonb_array_elements(p.teams) t, jsonb_array_elements(t->'fighters') f)) "characterIds" from presets p`);
+  const shape = (r: any) => ({ gameId: r.gameId, regularWeeks: r.regularWeeks ?? 12, teams: r.teams, size: r.teams ? r.characterIds.length / r.teams : 0, characterIds: r.characterIds as string[] });
+  return {
+    limits: { teams: entryLimits(2), singles: entryLimits(1), size: [2, TEAM_SIZES[1]], fighters: FEWEST_FIGHTERS },
+    games: Object.fromEntries(games.map(g => [g.id, { characters: g.characters, singles: SINGLES_GAMES.has(g.id), stages: g.stages, items: g.items - ((gameConfig(g.id) as any).alwaysItems?.length ?? 0) }])),
+    sources: Object.fromEntries([...seasons.map(r => [`season:${r.id}`, shape(r)]), ...saved.map(r => [`preset:${r.id}`, shape(r)]),
+      ...games.map(g => [`none:${g.id}`, shape({ gameId: g.id, teams: Math.floor(g.characters.length / usualSize(g.id)), characterIds: g.characters.map((c: any) => c.id) })])]),
+  };
+}
+
 /**
- * Makes a season from another season or a preset, or from scratch. It stays hidden from everyone else until an admin opens it.
+ * Makes a season from another season or a preset, or from scratch. An admin can choose the number of teams, how many fighters
+ * each has and which characters are in. If more are chosen than there is room for, some sit out at random. It stays hidden from everyone else until an admin opens it.
  * A test season is ready at once and has its own clock.
  */
 export async function newSeason(db: Db, by: Editor, input: any) {
@@ -444,23 +645,34 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   if (!source && (!GAMES.some(g => g.id === gameId) || (gameId === 'ssb64' && !test))) throw new HttpError(400, 'bad_game', 'this game has no season of its own');
   const fresh = { ...DEFAULT_CONFIG, ...gameConfig(gameId) };
   const { regularWeeks: weeks, ...config } = (source?.settings ?? { ...fresh, regularWeeks: 12 }) as SeasonConfig;
+  // Every new season has the teams' own Pokémon and Assist Trophies, in games that are ready, unless what it copies turned them off.
+  config.summons ??= (gameConfig(gameId) as { summons?: SummonRules }).summons;
   // A test starts next week, so there is still time to draft.
   const startsOn = weekStart(input.startsOn ?? (test ? shift(by.now.toISOString().slice(0, 10), 7) : undefined));
   if (+await opens(db, startsOn) <= +by.now) throw new HttpError(400, 'start_in_past');
   const calendar = checkCalendar({ ...calendarOf({ starts_on: startsOn, regular_weeks: weeks ?? 12, config }), ...(input.regularWeeks !== undefined ? { regularWeeks: input.regularWeeks } : {}) });
   // Test seasons count from 1001, so real ones stay in order.
   const { number } = await one(db, 'select coalesce(max(number), $2)::int + 1 number from seasons where game_id = $1 and (number > 1000) = $3', [gameId, test ? 1000 : 0, test]);
-  // Melee's teams are pairs, and so are the original Smash 64's 12 fighters. Every other game's are trios.
-  const size = source?.teams[0]?.fighters.length ?? (['melee', 'ssb64'].includes(gameId) ? 2 : 3);
-  const { teams } = await one(db, 'select (count(*) / $2)::int teams from characters where game_id = $1 and cpu_allowed', [gameId, size]);
-  const ultimate = () => ULTIMATE_TEAMS.map((t, i) => {
-    const key = Object.keys(ULTIMATE_DIVISION_TEAMS).find(k => ULTIMATE_DIVISION_TEAMS[k]!.includes(i))!;
-    return { ...t, conference: ULTIMATE_CONFERENCES[key[0] as 'A' | 'B'], division: ULTIMATE_DIVISIONS[key as keyof typeof ULTIMATE_DIVISIONS] };
-  });
-  const layout: Array<Pick<SavedTeam, 'name' | 'shortName' | 'color' | 'conference' | 'division'>> = source?.teams ?? (gameId === 'ultimate' ? ultimate() : null)
-    ?? (gameId === 'ssb64' ? TEAMS.slice(0, teams).map((t, i) => ({ ...t, conference: i < 3 ? 'Sky Conference' : 'Ground Conference', division: i < 3 ? 'Gale Division' : 'Tide Division' })) : null)
-    ?? TEAMS.map((t, i) => ({ ...t, conference: i < 7 ? 'Sky Conference' : 'Ground Conference', division: i < 4 ? 'Gale Division' : i < 7 ? 'Ember Division' : i < 10 ? 'Tide Division' : 'Stone Division' }));
-  if (layout.length !== teams) throw new HttpError(409, 'preset_does_not_fit');
+  const shaped = [input.teams, input.teamSize, input.characterIds].some(v => v !== undefined && v !== null);
+  const all = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [gameId]), had = source && new Set(source.teams.flatMap(t => t.fighters.map(f => f.slug)));
+  if (input.characterIds && (!ids(input.characterIds) || !input.characterIds.every((c: string) => all.some(x => x.id === c)))) throw new HttpError(400, 'bad_character');
+  const pool = all.filter(c => (input.characterIds ? input.characterIds.includes(c.id) : !had || shaped || had.has(c.slug)));
+  const size: number = input.teamSize ?? source?.teams[0]?.fighters.length ?? usualSize(gameId);
+  if (!whole(size, TEAM_SIZES)) throw new HttpError(400, 'bad_team_size');
+  if (size === 1 && !SINGLES_GAMES.has(gameId)) throw new HttpError(409, 'singles_not_ready');
+  const teams: number = input.teams ?? (input.teamSize || input.characterIds ? Math.floor(pool.length / size) : source?.teams.length ?? Math.floor(pool.length / size));
+  if (shaped) {
+    if (!whole(teams, entryLimits(size))) throw new HttpError(400, size === 1 ? 'bad_fighter_count' : 'bad_team_count');
+    if (teams * size > pool.length) throw new HttpError(400, 'too_few_characters', `${teams * size} needed, ${pool.length} chosen`);
+    if (teams * size < FEWEST_FIGHTERS) throw new HttpError(400, 'season_too_small');
+    if (size > edit.fightersInMatch(config, gameId)) throw new HttpError(409, 'match_too_short', `${size} fighters`);
+  } else if (teams * size !== pool.length) throw new HttpError(409, 'preset_does_not_fit');
+  if (input.summons !== undefined) config.summons = readRules(gameId, teams, config.summons && readRules(gameId, teams, config.summons, {}, true), input.summons);
+  const mix = rng(randomInt(2 ** 31)), fighters = pool.map(c => ({ id: c.id as string, slug: c.slug as string, at: mix() })).sort((a, b) => a.at - b.at).slice(0, teams * size);
+  // A copy keeps its teams only if they are the same size and their fighters are all in.
+  const same = !!source && source.teams.length === teams && size === source.teams[0]!.fighters.length && fighters.every(f => had!.has(f.slug));
+  const layout: Place[] = source?.teams.length === teams ? source.teams : layoutFor(teams), plan = shaped ? fitTimes(teams, calendar) : calendar, settings: any = shaped ? fitSettings(config as SeasonConfig, layout, teams * size) : { ...config };
+  if (size === 1) settings.singles = true; else delete settings.singles;
   // Divisions are keyed by a letter for the conference and a number for the division, as in the schedule files.
   const conferenceNames: Record<string, string> = {}, divisionNames: Record<string, string> = {}, divisions: Record<string, number[]> = {};
   for (const [i, c] of [...new Set(layout.map(t => t.conference))].entries()) {
@@ -471,13 +683,14 @@ export async function newSeason(db: Db, by: Editor, input: any) {
       divisions[`${letter}${j + 1}`] = layout.flatMap((t, n) => (t.conference === c && t.division === d ? [n] : []));
     }
   }
-  const { rounds } = bracketShape(Object.keys(divisions).length + Object.keys(conferenceNames).length * config.wildcardsPerConference);
-  const season = await createSeason(db, { gameId, number, name, startsOn, regularWeeks: calendar.regularWeeks, playoffRounds: rounds, scoringRulesetId: config.scoringRulesetId,
-    config: { ...config, matchDays: calendar.matchDays, slotTimesEt: calendar.slotTimesEt, matchesPerWeek: calendar.matchesPerWeek } });
-  await setupSeason(db, season.id, { divisions, sets: scheduleFor(teams, calendar) }, layout.map(t => ({ name: t.name, shortName: t.shortName, color: t.color ?? '#6479a3' })), { seed: randomInt(2 ** 31), conferenceNames, divisionNames });
-  if (source && input.keepTeams !== false) {
-    await applyTeams(db, by, season.id, source.teams);
-  } else await themeTeams(db, by, season.id);
+  const season = await createSeason(db, { gameId, number, name, startsOn, regularWeeks: plan.regularWeeks, scoringRulesetId: config.scoringRulesetId,
+    config: { ...settings, matchDays: plan.matchDays, slotTimesEt: plan.slotTimesEt, matchesPerWeek: plan.matchesPerWeek } });
+  await setupSeason(db, season.id, { divisions, sets: scheduleFor(teams, plan) }, layout.map(t => ({ name: t.name, shortName: t.shortName, color: t.color ?? '#6479a3' })), { seed: randomInt(2 ** 31), conferenceNames, divisionNames, size, characterIds: fighters.map(f => f.id) });
+  await edit.fitPlayoffs(db, season.id);
+  if (same && input.keepTeams !== false) {
+    await applyTeams(db, by, season.id, source!.teams);
+  } else if (size === 1) await nameEntries(db, season.id, true);
+  else await themeTeams(db, by, season.id);
   await db.query('delete from audit_log where season_id = $1', [season.id]); // setting it up isn't a change anyone made
   if (test) await db.query('update seasons set test_now = $2 where id = $1', [season.id, by.now]);
   else await db.query(`update seasons set phase = 'setup' where id = $1`, [season.id]);
@@ -547,8 +760,9 @@ export async function toolsView(db: Db, seasonId: string, now: Date) {
   }
   const values = allSettings(season.config);
   return {
-    settings: Object.entries(SETTINGS).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
-    calendar: calendarOf(season), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners,
+    // Settings about teammates mean nothing when every fighter is alone.
+    settings: Object.entries(SETTINGS).filter(([key]) => !isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key)).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
+    calendar: calendarOf(season), openWeek: await openWeek(db, season, now), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners, summons: await summonsView(db, season),
     scoring: { weights: { ...V1_WEIGHTS, ...rs.weights }, setWinBonus: rs.set_win_bonus ?? V1_SET_WIN_BONUS }, presets: await presets(db, season.game_id),
   };
 }

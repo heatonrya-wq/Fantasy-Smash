@@ -99,6 +99,7 @@ export async function jobSettings(db: Db, setId: string) {
   const songs = new Map((await many(db, 'select id, internal_id, name from stage_songs where id = any($1)', [Object.values<any>(ls.songs).flatMap(x => Object.values(x))]))
     .map(x => [x.id, { id: x.id as string, internalId: x.internal_id as string, name: x.name as string }]));
   const items = await many(db, `select id, slug, internal_id from items where id = any($1)`, [ls.item_ids]);
+  const summons = new Map((await many(db, 'select id, kind, internal_id, slug, name from items where id = any($1)', [ls.summons.map((s: any) => s.id)])).map(({ id, ...i }) => [id, i]));
   const played = await many(db, 'select game_number from match_games where set_id = $1 order by game_number', [setId]);
   const ports = await portAssignment(db, setId, played.length + 1); // the next game's lineup
   const host = hostOf(s.kind, played.length + 1); // of the next game
@@ -106,7 +107,7 @@ export async function jobSettings(db: Db, setId: string) {
   return {
     game: s.game_id as string, // which emulator plays it
     set: { id: s.id, kind: s.kind, scheduledAt: s.scheduled_at, startsAt: await startsAt(db, s as any), bestOf: s.best_of, score: [s.home_games_won, s.away_games_won], gamesPlayed: played.map(p => p.game_number),
-      playAll: playsAllGames(s.kind, ls.home_fighters, ls.away_fighters) },
+      playAll: playsAllGames(s.kind, ls.home_fighters, ls.away_fighters, ls.lineup) },
     rules: { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack, itemFrequency: ls.item_frequency },
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;
@@ -116,7 +117,9 @@ export async function jobSettings(db: Db, setId: string) {
     })),
     stagePoolByGame: ls.stage_pool.games,
     songsByGame: Object.fromEntries(Object.entries<any>(ls.songs).map(([g, by]) => [g, Object.fromEntries(Object.entries<string>(by).map(([stage, id]) => [stage, songs.get(id)!]))])) as Record<string, Record<string, { id: string; internalId: string; name: string }>>,
-    stages, items: items.map(i => ({ ...i, owner: ls.item_owners[i.id] ?? null })), rngDelayFrames: ls.rng_delay_frames,
+    stages, items: items.map(i => ({ ...i, owner: ls.item_owners[i.id] ?? null })),
+    // What comes out of Poké Balls and Assist Trophies, by team. Nobody's are for when a team's own can't appear. Left out in a season without them.
+    ...(ls.summons.length ? { summons: ls.summons.map((s: any) => ({ ...summons.get(s.id)!, owner: s.owner })) } : {}), rngDelayFrames: ls.rng_delay_frames,
   };
 }
 

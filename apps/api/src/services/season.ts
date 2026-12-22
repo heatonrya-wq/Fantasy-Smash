@@ -4,6 +4,7 @@ import type { ChemistryParams } from '../domain/cpuLeague.js';
 import type pg from 'pg';
 import { HttpError, many, one, type Db } from '../db.js';
 import { rng } from '../domain/odds.js';
+import { deal, holdable, kindsOn, outOfPool, readRules, type SummonRules } from './summons.js';
 
 export interface SeasonConfig {
   levelRange: [number, number];
@@ -24,6 +25,7 @@ export interface SeasonConfig {
   matchDays?: number[]; // 0 is Monday
   matchesPerWeek?: number; // for each team
   alwaysItems?: string[]; // item slugs in every match, never owned by a team (Brawl's Smash Ball)
+  summons?: SummonRules; // teams' own Pokémon and Assist Trophies (summons.ts). Without it, Poké Balls and Assist Trophies are team items
   [key: string]: unknown; // everything in settings.ts
 }
 
@@ -69,25 +71,29 @@ export interface ScheduleFile {
 /**
  * Full Melee-style setup from the solver's schedule file: conferences/divisions from the division keys
  * (first letter = conference), random fighter levels and pairs, home stages (as many for every team as go round, none shared),
- * two items per team with unassigned items on waivers, then every regular-season set.
+ * two items per team with unassigned items on waivers, each team's own Pokémon and Assist Trophies if the season has them, then every
+ * regular-season set.
  */
 export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFile, teams: TeamSpec[], opts: {
   seed: number; conferenceNames?: Record<string, string>; divisionNames?: Record<string, string>;
+  size?: number; characterIds?: string[]; // a season an admin shaped: how many fighters a team has, and who is in
 }) {
   const season = await one(db, 'select * from seasons where id = $1', [seasonId]);
   const cfg: SeasonConfig = season.config;
   const rand = rng(opts.seed);
   const shuffle = <T>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
-  const chars = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [season.game_id]);
+  const chars = (await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [season.game_id])).filter(c => !opts.characterIds || opts.characterIds.includes(c.id));
   const teamCount = Object.values(schedule.divisions).flat().length;
-  // Clubs are pairs (Melee: 26 fighters) or trios that rotate their pairs (Smash Remix: 39 fighters).
+  // Teams are pairs (Melee: 26 fighters), or bigger and take turns (Smash Remix: 39 fighters in trios).
   const size = chars.length / teamCount;
-  if (size !== 2 && size !== 3) throw new HttpError(400, 'roster_mismatch', `${chars.length} characters for ${teamCount} clubs of two or three`);
+  if (opts.size ? size !== opts.size : size !== 2 && size !== 3) throw new HttpError(400, 'roster_mismatch', `${chars.length} characters for ${teamCount} teams of ${opts.size ?? 'two or three'}`);
   if (teams.length !== teamCount) throw new HttpError(400, 'team_specs', `need ${teamCount} team specs`);
 
-  const itemsPerTeam = 2;
-  const catalogItems = await many(db, 'select id from items where game_id = $1 and slug <> all($2) order by slug', [season.game_id, cfg.alwaysItems ?? []]);
+  const summons = cfg.summons && readRules(season.game_id, teamCount, cfg.summons, {}, true);
+  const catalogItems = await many(db, `select id from items where game_id = $1 and kind = 'item' and slug <> all($2) order by slug`, [season.game_id, [...(cfg.alwaysItems ?? []), ...outOfPool({ summons })]]);
+  // Two each. A season with many teams gives everyone fewer, so it stays fair.
+  const itemsPerTeam = opts.size ? Math.min(2, Math.max(size === 1 ? 0 : 1, Math.floor(catalogItems.length / teamCount))) : 2; // fighters on their own can go without
   if (catalogItems.length < teamCount * itemsPerTeam) {
     throw new HttpError(400, 'too_few_items', `need ${teamCount * itemsPerTeam} distinct items`);
   }
@@ -116,7 +122,7 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   const stages = shuffle(await many(db, 'select id from stages where game_id = $1', [season.game_id]));
   const items = shuffle(catalogItems);
   // Themed teams get stages that suit them afterwards (teamThemes.ts).
-  const perTeam = Math.min(size, Math.floor(stages.length / teamCount));
+  const perTeam = size === 1 ? 1 : Math.min(size, 3, Math.floor(stages.length / teamCount)); // fighters on their own share stages when there are too few
   if (!perTeam) throw new HttpError(400, 'too_few_stages', `need ${teamCount} stages`);
 
   const teamIds: string[] = [];
@@ -130,12 +136,19 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
       await db.query(`insert into cpu_team_memberships (cpu_team_id, fighter_id, from_week, joined_via) values ($1,$2,1,'initial')`, [t.id, f.id]);
     }
     for (let k = 0; k < perTeam; k++) {
-      await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`, [t.id, stages[perTeam * i + k].id, pair[k].id]);
+      await db.query(`insert into home_stage_pool_entries (cpu_team_id, stage_id, source_fighter_id, from_week) values ($1,$2,$3,1)`, [t.id, stages[(perTeam * i + k) % stages.length].id, pair[k].id]);
     }
   }
   for (let k = 0; k < teamCount * itemsPerTeam; k++) {
     await db.query(`insert into item_ownerships (season_id, item_id, cpu_team_id, from_week) values ($1,$2,$3,1)`,
       [seasonId, items[k].id, teamIds[k % teamCount]]);
+  }
+  if (summons) {
+    for (const kind of kindsOn({ summons })) {
+      const all = shuffle((await holdable(db, season.game_id, { summons }, [kind])).map(i => i.id as string));
+      for (const d of deal(all, teamIds, summons[kind]!.each!)) await db.query('insert into item_ownerships (season_id, item_id, cpu_team_id, from_week) values ($1,$2,$3,1)', [seasonId, d.item, d.team]);
+    }
+    await db.query('update seasons set config = config || $2::jsonb where id = $1', [seasonId, { summons }]);
   }
 
   const weeks = new Map((await many(db, 'select id, week_number from season_weeks where season_id = $1', [seasonId])).map(w => [w.week_number, w.id]));

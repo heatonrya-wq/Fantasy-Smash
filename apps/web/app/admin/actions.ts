@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
-import { getGuide, getRun, send, VIEW_COOKIE } from '../../lib/api';
+import { getGuide, getRun, send, sendPicture, VIEW_COOKIE } from '../../lib/api';
 import type { EditorRules, GuideView, RunView } from '../../lib/types';
 
 // The API checks that the caller is an admin and that the game can run the result. These pass the change on and say what happened.
@@ -16,9 +16,11 @@ const REFUSED: Record<string, string> = {
   bad_level: 'Levels run from 1 to 9.', bad_character: 'Choose a character from the list.', bad_fighter: 'Choose a fighter from the list.', same_team: 'Those two are already partners.',
   character_has_played: 'One of these two fighters has already played this season. Swap their teams and levels instead, so past results stay right.',
   bad_team_name: 'Team names use 1 to 40 characters.', team_name_taken: 'Another team has that name or short name.', bad_short_name: 'Short names use 2 to 4 letters or numbers.',
+  not_a_picture: 'Choose a PNG, JPEG, WebP or GIF picture.', picture_too_big: 'That picture is too big. Choose one under 900 KB.',
   bad_color: 'Choose a color.', bad_logo: 'The logo must be a web address that starts with https://.', bad_division: 'Choose a division from the list.',
   divisions_final: 'The playoffs have started, so divisions can’t change.', division_too_small: 'That would leave too few teams there to fill the playoffs.',
-  bad_stages: 'Choose at least one stage, each only once.', bad_items: 'Choose each item only once.',
+  bad_stages: 'Choose at least one stage, each only once.', bad_items: 'Choose each item only once.', bad_summons: 'One of those Pokémon or Assist Trophy settings isn’t possible.', bad_match_summons: 'Give both teams at least one, each only once.',
+  too_few_summons: 'There aren’t enough for every team to get that many.', team_needs_summon: 'Every team keeps at least one. Swap two instead.', no_summons: 'This game doesn’t have these yet.',
   bad_rule: 'One of those values is out of range.', bad_chemistry: 'Use whole numbers from 0 to 50. Full chemistry can’t come before half.',
   match_started: 'That match has started, so it keeps its settings.', match_cancelled: 'That match was cancelled.', not_locked: 'That match isn’t locked.', not_played_yet: 'That match hasn’t been played.',
   bad_time: 'Choose a time.', time_too_soon: 'Choose a later time. Settings lock just before a match starts.', outside_season: 'That’s outside the season.',
@@ -32,7 +34,10 @@ const REFUSED: Record<string, string> = {
   bad_chemistry_matches: 'Use a whole number from 0 to 100.', bad_partner: 'Choose one of this team’s fighters.', fighter_used_twice: 'A fighter can only be on one team. Reload the page and try again.',
   bad_weeks: 'Use 1 to 30 weeks.', bad_days: 'Choose at least one day.', bad_times: 'Give every match time a different time.', bad_matches_per_week: 'Choose an even number of matches a week.',
   schedule_does_not_fit: 'Those days and times don’t have room for every match. Add days or times, or play fewer matches a week.', bad_date: 'Choose a date.', start_in_past: 'That week has already started.',
-  season_has_started: 'The season has started, so this can’t change.', season_has_picks: 'People have already made predictions on these matches, so the schedule can’t be rebuilt.', leagues_have_drafted: 'A fantasy league has already drafted, so the number of weeks can’t change.',
+  season_has_started: 'The season has started, so this can’t change.', season_has_picks: 'People have already made predictions on these matches, so the schedule can’t be rebuilt.',
+  weeks_already_played: 'Some of those weeks have already begun, so the season can’t be that short.', too_short_for_leagues: 'A fantasy league would have no room for its playoffs. Keep more weeks.', fantasy_playoffs_started: 'A fantasy league is in its playoffs, so the number of weeks can’t change.',
+  bad_team_count: 'A season has 4 to 48 teams.', bad_team_size: 'Teams have 2 to 6 fighters.', bad_fighter_count: 'A season without teams has 12 to 96 fighters.', singles_not_ready: 'This game’s matches can’t be one against one yet.', no_teams: 'One of these two has already played, so they can’t trade places.', named_after_fighter: 'In a season without teams, each entry is named after its fighter. Give the fighter a nickname instead.', too_few_characters: 'There aren’t enough characters for those teams.', season_too_small: 'A season needs at least 12 fighters, so leagues can draft.',
+  match_too_short: 'Regular matches have too few games for everyone on a team to play. Play more games, or let only the first two play.', too_few_stages: 'There aren’t enough stages for that many teams.', too_few_items: 'There aren’t enough items for that many teams.',
   draft_after_start: 'A fantasy draft is set for after that date. Move the draft first.', bad_season_name: 'Season names use 1 to 40 characters.', bad_preset_name: 'Preset names use 1 to 40 characters.', preset_does_not_fit: 'That preset doesn’t fit this season’s teams or fighters.',
   nothing_to_change: 'Choose what to load.', season_not_ready: 'Finish setting the season up first.', not_yourself: 'You can’t remove or suspend yourself. Ask another admin.', bad_announcement: 'Announcements use up to 300 characters.',
   match_is_live: 'That match is being played. Wait until it finishes.', bad_result: 'Those results don’t fit this match.', bad_score: 'That score isn’t possible: a team would have more wins than it needs to take the match.', bad_stat: 'One of those stats isn’t possible.',
@@ -44,6 +49,7 @@ const REFUSED: Record<string, string> = {
   pick_not_made: 'That pick hasn’t been made.', roster_has_changed: 'One of those teams has changed its roster since the draft. Edit the rosters instead.',
   bad_split: 'Use whole numbers of shares from 0 to 99.', window_closed: 'That vote has closed.', real_votes_stay: 'That’s fewer shares than real people have already voted there. Their votes stay.', not_enough_voters: 'There aren’t enough test owners to split the vote that many ways.',
   unknown_owner: 'That owner isn’t in this season.', match_over: 'That match is over.', not_possible_now: 'The rules don’t allow that right now. The team may have no one to trade or claim, the trade deadline may have passed, or the vote may be closed.', not_guided: 'That only works in a guided test season.', bad_league_size: 'Leagues have 2 to 12 owners, and you can have up to 6 leagues.',
+  primetime_needs_match: 'Choose which match gets its own time.', special_same_week: 'Choose a time in this week.', slot_not_clear: 'Another match is within an hour of that time. Choose a time with an hour free on each side.',
   bad_headliner: 'Choose a match in this week and a title up to 80 characters.',
   vote_applied: 'That vote’s result has already been used, so it can’t change any more.', bad_vote_choice: 'Choose from this vote’s options, and no more than it allows.', bad_vote_end: 'Choose a time after now and before the latest time shown.',
   trade_not_accepted: 'The other owner hasn’t accepted that trade.', trade_is_over: 'That trade is already over.', trade_not_completed: 'That trade hasn’t gone through.', claim_is_over: 'That claim has already been settled.', no_claims: 'No claims are waiting.',
@@ -59,6 +65,14 @@ async function change(...args: Parameters<typeof send>): Promise<Result> {
   return error ? { error: REFUSED[code ?? ''] ?? error } : { ok: true, ...(typeof data?.id === 'string' ? { id: data.id } : {}) };
 }
 
+/** Stores a picture and gives its address. Nothing shows it until the form is saved. */
+export async function uploadPicture(form: FormData): Promise<{ url?: string; error?: string }> {
+  const file = form.get('picture');
+  if (!(file instanceof File) || !file.size) return { error: REFUSED.not_a_picture };
+  const { data, error, code } = await sendPicture(await file.arrayBuffer());
+  return data ? { url: data.url } : { error: REFUSED[code ?? ''] ?? error };
+}
+
 export async function saveFighter(fighter: string, edit: { level?: number; characterId?: string; swapWith?: string; nickname?: string; pictureUrl?: string }): Promise<Result> {
   const { swapWith, ...rest } = edit;
   if (Object.keys(rest).length) {
@@ -67,7 +81,7 @@ export async function saveFighter(fighter: string, edit: { level?: number; chara
   }
   return change('POST', `/admin/fighters/${id(fighter)}/swap`, { with: swapWith });
 }
-export const saveHeadliner = async (season: string, week: number, value: { setId: string | null; title: string; holiday: boolean }) =>
+export const saveHeadliner = async (season: string, week: number, value: { setId: string | null; title: string; holiday: boolean; primetimeAt?: string | null }) =>
   change('PATCH', `/admin/seasons/${id(season)}/weeks/${id(String(week))}/headliner`, value);
 export const saveTeam = async (team: string, edit: object) => change('PATCH', `/admin/cpu-teams/${id(team)}`, edit);
 export const saveRules = async (season: string, edit: Partial<EditorRules>) => change('PATCH', `/admin/seasons/${id(season)}/rules`, edit);
@@ -82,6 +96,7 @@ export const undoChange = async (entry: number) => change('POST', `/admin/change
 const season = (s: string) => `/admin/seasons/${id(s)}`;
 export const saveSettings = async (s: string, edit: object) => change('PATCH', `${season(s)}/settings`, edit);
 export const saveTeams = async (s: string, edit: object) => change('PATCH', `${season(s)}/teams`, edit);
+export const saveSummons = async (s: string, edit: object) => change('PATCH', `${season(s)}/summons`, edit);
 export const saveCalendar = async (s: string, edit: object) => change('PATCH', `${season(s)}/calendar`, edit);
 export const saveScoring = async (s: string, edit: object) => change('PATCH', `${season(s)}/scoring`, edit);
 export const saveDivisions = async (s: string, conferences: object[]) => change('PUT', `${season(s)}/divisions`, { conferences });
@@ -90,8 +105,9 @@ export const renameSeason = async (s: string, name: string) => change('PATCH', s
 export const openSeason = async (s: string) => change('POST', `${season(s)}/open`);
 export const seasonStep = async (s: string, step: 'hide' | 'end' | 'reopen') => change('POST', `${season(s)}/${step}`);
 export async function deleteSeason(s: string, name: string): Promise<Result> {
-  const r = await change('POST', `${season(s)}/delete`, { name });
-  if (r.ok) (await cookies()).delete(VIEW_COOKIE); // it may have been the one this admin was looking at
+  const r = await change('POST', `${season(s)}/delete`, { name: name.trim() }, 60_000); // a big test season takes a while
+  const jar = await cookies();
+  if (r.ok && jar.get(VIEW_COOKIE)?.value === s) jar.delete(VIEW_COOKIE); // this admin was looking at it
   return r;
 }
 export const pauseSeason = async (s: string, paused: boolean) => change('POST', `${season(s)}/pause`, { paused });

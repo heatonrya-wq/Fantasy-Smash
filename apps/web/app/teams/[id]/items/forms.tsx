@@ -17,25 +17,39 @@ function Ballot({ q, submit }: { q: ItemBoard['questions'][number]; submit: Subm
   </form>;
 }
 
-export function ItemForms({ team, board, submit }: { team: string; board: ItemBoard; submit: Submit }) {
+const WORDS = {
+  item: { title: 'Propose an exchange', own: 'Choose your item', none: 'Two assigned items are required to propose an exchange.' },
+  pokemon: { title: 'Propose a Pokémon swap', own: 'Choose your Pokémon', none: 'This team has no Pokémon to swap.' },
+  assist: { title: 'Propose an Assist Trophy swap', own: 'Choose your Assist Trophy', none: 'This team has no Assist Trophy to swap.' },
+};
+type Kind = keyof typeof WORDS;
+
+/** One form for each kind, because each is only swapped for its own kind. */
+function Propose({ team, board, submit, kind }: { team: string; board: ItemBoard; submit: Submit; kind: Kind }) {
   const [message, propose, pending] = useActionState(submit, '');
-  const mine = board.items.filter(i => i.owner === team);
+  const items = board.items.filter(i => (i.kind ?? 'item') === kind), mine = items.filter(i => i.owner === team), words = WORDS[kind];
   return <>
-    <h2>Propose an exchange</h2>
-    {mine.length === 2 ? <form className="card profile" action={propose}>
+    <h2>{words.title}</h2>
+    {(kind === 'item' ? mine.length === 2 : mine.length > 0) ? <form className="card profile" action={propose}>
       <label>Give up<select required name="give" defaultValue="">
-        <option value="" disabled>Choose your item</option>
+        <option value="" disabled>{words.own}</option>
         {mine.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
       </select></label>
       <label>Receive<select name="get" required defaultValue="">
         <option value="" disabled>Choose a replacement</option>
-        <optgroup label="Waivers">{board.items.filter(i => !i.owner).map(i => <option value={i.id} key={i.id}>{i.name}</option>)}</optgroup>
-        <optgroup label="Trade with another team">{board.items.filter(i => i.owner && i.owner !== team).map(i =>
+        <optgroup label="Waivers">{items.filter(i => !i.owner).map(i => <option value={i.id} key={i.id}>{i.name}</option>)}</optgroup>
+        <optgroup label="Trade with another team">{items.filter(i => i.owner && i.owner !== team).map(i =>
           <option value={i.id} key={i.id}>{i.name} · {i.team}</option>)}</optgroup>
       </select></label>
       <button className="btn" disabled={pending}>{pending ? 'Submitting…' : 'Put to a vote'}</button>
       <span role="status">{message}</span>
-    </form> : <p>Two assigned items are required to propose an exchange.</p>}
+    </form> : <p>{words.none}</p>}
+  </>;
+}
+
+export function ItemForms({ team, board, submit }: { team: string; board: ItemBoard; submit: Submit }) {
+  return <>
+    {(Object.keys(WORDS) as Kind[]).filter(kind => kind === 'item' || board.items.some(i => i.kind === kind)).map(kind => <Propose key={kind} team={team} board={board} submit={submit} kind={kind} />)}
     <h2>Open ballots</h2>
     {board.questions.length ? <div className="grid">{board.questions.map(q => <Ballot key={q.id} q={q} submit={submit} />)}</div>
       : <p className="muted">No proposals this week yet.</p>}

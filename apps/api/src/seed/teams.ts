@@ -1,3 +1,5 @@
+import { defaultSummons } from '../services/summons.js';
+
 // Placeholder names for the 13 CPU teams. services/teamThemes.ts replaces them with the names in themes.ts.
 export const TEAMS = [
   ['Sky Comets', 'SKY', '#e8202a'], ['Thunder Gulls', 'THG', '#f5a300'], ['Riptide', 'RIP', '#0091d5'], ['Lava Lords', 'LAV', '#d4451c'],
@@ -45,8 +47,9 @@ const START: Record<string, string[]> = {
 };
 /** What a new season of a game changes in the standard settings. */
 export function gameConfig(gameId: string) {
-  if (gameId === 'ultimate') return ultimateConfig();
-  return { ...(START[gameId] ? { slotTimesEt: START[gameId] } : {}), ...(['brawl', 'project-m', 'smash4', 'smash4-3ds'].includes(gameId) ? { alwaysItems: ['smash-ball'] } : {}) };
+  const summons = defaultSummons(gameId), own = summons ? { summons } : {}; // teams' own Pokémon and Assist Trophies, in games that are ready
+  if (gameId === 'ultimate') return { ...ultimateConfig(), ...own };
+  return { ...own, ...(START[gameId] ? { slotTimesEt: START[gameId] } : {}), ...(['brawl', 'project-m', 'smash4', 'smash4-3ds'].includes(gameId) ? { alwaysItems: ['smash-ball'] } : {}) };
 }
 
 /** Ultimate's settings: trios on the night slots, the eight division winners in the playoffs, the Smash Ball, and fantasy sizes for 96 fighters. */

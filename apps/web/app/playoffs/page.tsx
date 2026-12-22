@@ -13,13 +13,13 @@ export default async function Playoffs() {
   const started = rows.some(r => r.wins + r.losses > 0);
   const seeds = official.length
     ? official.map(s => [s.cpu_team_id!, s.seed!] as const)
-    : started ? [...projectedSeeds(rows, season.config.wildcardsPerConference)] : [];
-  const rounds = season.playoff_rounds, plays = firstRound(new Set(rows.map(r => r.division)).size + new Set(rows.map(r => r.conference)).size * season.config.wildcardsPerConference);
+    : started ? [...projectedSeeds(rows, season.config)] : [];
+  const rounds = season.playoff_rounds, plays = firstRound(official.length || projectedSeeds(rows, season.config).size);
   const setOf = (round: number) => slots.filter(s => s.round === round && s.set_id).map(s => sets.find(x => x.id === s.set_id)).filter(s => s !== undefined);
   const champion = setOf(rounds)[0]?.winner_team_id;
   return (
     <div className="page">
-      <PageHead title="Playoffs"><span className="small muted">{plays.teams} teams · {season.config.bestOfPlayoff === 1 ? 'one game each' : `best of ${season.config.bestOfPlayoff}`}</span></PageHead>
+      <PageHead title="Playoffs"><span className="small muted">{plays.teams} {season.config.singles ? 'fighters' : 'teams'} · {season.config.bestOfPlayoff === 1 ? 'one game each' : `best of ${season.config.bestOfPlayoff}`}</span></PageHead>
       {champion && <div className="champ">League champion<strong>{teams.get(champion)?.name}</strong></div>}
       {official.length > 0 && (
         <div className="bracket" style={{ ['--rounds' as string]: rounds }}>
@@ -34,7 +34,7 @@ export default async function Playoffs() {
       <Section title={official.length ? 'Seeds' : 'If the season ended today'} />
       {seeds.length ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>Seed</th><th>Team</th><th className="n">W–L</th><th>First round</th></tr></thead>
+          <thead><tr><th>Seed</th><th>{season.config.singles ? 'Fighter' : 'Team'}</th><th className="n">W–L</th><th>First round</th></tr></thead>
           <tbody>{seeds.map(([id, seed]) => {
             const t = teams.get(id)!;
             return <tr key={id}><td><b>{seed}</b></td><td><TeamLink t={t} /></td><td className="n">{t.wins}–{t.losses}</td><td>{plays.opponent(seed) ? `Plays seed ${plays.opponent(seed)}` : 'Bye'}</td></tr>;

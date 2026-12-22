@@ -187,6 +187,16 @@ class Codes(unittest.TestCase):
         both = n64_codes.match_codes({'item_owners': {'7': 0}, 'summons': {'pokemon': {'0': [32], '1': [33]}}})
         self.assertEqual((len(both[1]), len(both[0])), (5, len(n64_codes.item_codes({'7': 0})[0]) + len(n64_codes.pokemon_codes({0: [32], 1: [33]})[0])))
 
+    def test_remix_chansey_lays_no_eggs_unless_they_are_listed(self):
+        from ssb64_adapter import RemixAdapter, Ssb64Adapter
+        remix, plain = RemixAdapter('x'), Ssb64Adapter('x')
+        self.assertEqual(remix.changes({'items': [19]}), (n64_codes.NO_EGGS,))
+        self.assertEqual((remix.changes({'items': [3, 19]}), plain.changes({'items': [19]})), ((), ()))
+        settings = {'fighters': [], 'stage': 0, 'stocks': 1, 'items': [19], 'item_frequency': 'high'}
+        line = f'change {0x8018124C} {0x31CF0008} {0x51E00039} {0x31CF0000} {0x51E00039}'
+        self.assertIn(line, request_lines(settings, 'o', False, extra=remix.changes(settings)).splitlines())
+        self.assertNotIn(line, request_lines(settings, 'o', False).splitlines())
+
     def test_handicaps_use_the_leagues_table(self):
         import struct
         numbers, rows = n64_codes.handicap_changes([{'handicap': 9}, {'handicap': 5}, {}, {'handicap': 5.1875}])

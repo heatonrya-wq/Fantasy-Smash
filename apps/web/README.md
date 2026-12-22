@@ -24,6 +24,10 @@ node --experimental-detect-module --env-file=apps/web/.env.local --import tsx ap
 
 Signed-in owners get an account page (handle, display name, picture). They can create a league, join one by invite link or code, queue and draft fighters, and set their lineup. Commissioners can change settings, remove teams and start the draft. Without keys every page works as it does for a visitor.
 
+## Deleting a season
+
+Admin center, All seasons (`/admin/seasons`, `components/season-list.tsx`) lists every season from `GET /admin/seasons`. Clicking one opens its delete step in place: copy the name, paste it, delete. The request carries the clicked season's id, and the API checks the name against that id. It refuses while one of the season's matches is being played, while its automatic run is on, or when it is the only season open to everyone. The list shows that reason before anyone tries.
+
 ## ChatGPT Sites build
 
 Use Node 22.19 or later to install dependencies and build the Worker. The existing Next.js commands above still serve the regular development build.
@@ -91,13 +95,26 @@ They expect simulated data, because they check the "Simulated result" label. Run
 - Simulated results are labelled on set pages and in the header.
 - Times are Eastern.
 
+## Hover cards
+
+`components/tip.tsx` shows a small card when someone points at something, focuses it with the keyboard or taps it on a phone (tapping a link still opens its page). Escape, scrolling or clicking elsewhere closes it.
+
+- **CPU team names** (`TeamLink`, set cards): record, division place, both fighters with level, the level they play at during a chemistry penalty and season points, then chemistry, home stages, items and rivals.
+- **Fantasy team names** (`FantasyLink`, league page): owner, record, points for, starters with their CPU team, and the bench.
+- **Fighter names** (`FighterLink`): CPU level, team, season points, last match and matches won.
+- These three load from `app/tips/[kind]/[id]/route.ts` the first time a card opens, built by `lib/tips.ts` from the API's existing team, fantasy team and fighter routes. Private leagues answer 404 the same way their pages do.
+- **Points** on set pages and fantasy team pages: what each point was for, the average, the bonus and the total. The API sends each fighter's saved per-game breakdown (`pointDetails` in `apps/api/src/services/queries.ts`, ported from the unmerged point-breakdown branch).
+- **Rule words** (`Word`): meanings from `lib/terms.ts` with a link to the How to Play page. The guide's word table is built from the same list, so the two can't drift.
+- **Locked controls** (`Why`): a disabled lineup box or roster button says why, such as a fighter who has already played this week or a full roster.
+- **Admin center**: team and fighter names in lists and pickers open the same cards; setting labels open a rule word (`settingTerm` in `lib/terms.ts` maps setting keys to words, and settings with no word stay plain); disabled buttons say why, such as nothing changed yet, a missing date or name, or a stage that is a team’s only home stage. Rule words avoid fixed numbers, because team size, items, playoff places and weeks vary by season.
+
 ## League pages
 
 They show public leagues only: standings, weekly matchups, the draft board and each team's roster. Private leagues need sign-in (B.7) and show as not found. The seed creates only a private league, so its league list is empty; to see the pages, set `leagues.visibility` to `public` in a local test database.
 
 ## Admin pages
 
-`/admin` edits everything about the league: fighters, teams, rules, votes, points, schedule, results, the season’s calendar and divisions, fantasy leagues, people and the announcement. It also shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Teams can have any number of items and one or more home stages. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
+`/admin` edits everything about the league: fighters, teams, rules, votes, points, schedule, results, the season’s calendar and divisions, fantasy leagues, people and the announcement. It also shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Teams can have any number of items and one or more home stages. In games that have them, Setup and calendar also turns teams' own Pokémon and Assist Trophies on or off, sets how many each team gets, leaves some out and deals them again, until the season's first match locks. One team, All teams and each match's rules can change them after that. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
 
 Most season settings come from one list, `apps/api/src/services/settings.ts`. Adding a setting there makes the API check it and the page show it.
 

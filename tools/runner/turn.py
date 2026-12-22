@@ -10,12 +10,14 @@ fails or is stopped. Everything the command started is closed with it, except Do
 cut short. Run it in the background and keep working while it waits. Any branch can use the main checkout's copy of this file.
 
 --light is for website and API tests, Smash 64, Remix and 3DS battles. A light job takes whichever comes first: the heavy turn, or
-the light lane once the processor has been under 60% for 10 seconds and 3 GB of memory is free.
+the light lane once the processor has been under 70% for 10 seconds and 2 GB of memory is free.
 Short jobs go first: the line is sorted by when a job joined plus its --minutes, so a long one is passed for a while but never forever.
 
 One session coordinates the line (AGENTS.md says which). It sees process ids in --status and uses --go ID to let a job go next, and
 --hold ID to keep one back until its --go. A job of more than 10 minutes waits for that go-ahead, or 30 minutes at most, so nothing
 stops if no one coordinates. Split long test sets instead. A job also waits, 5 minutes at most, until enough memory is free.
+
+--what "New Donk song, Ultimate" says in plain words what the job is, for the queue page Ryan watches (tools/control/queue_page.py).
 
 League, Quick and practice matches and balance games never wait for it: they have their own lock (background.take_turn), and a
 job only starts once no such run holds that one. Do not wrap those in this.
@@ -46,7 +48,7 @@ PROCESS_TERMINATE = 1
 LOCK = 'FantasySmashHeavyWork'
 TOOK = (win32event.WAIT_OBJECT_0, win32event.WAIT_ABANDONED)
 TOO_LONG = 124
-BUSY, FREE_GB, WATCHED = 60, 3, 10  # a light job starts beside a heavy one below this processor use, over this many seconds
+BUSY, FREE_GB, WATCHED = 70, 2, 10  # a light job starts beside a heavy one below this processor use, over this many seconds
 LONG, LONG_WAIT = 10, 30 * 60  # a job of more minutes than this needs the coordinator's go-ahead, or this many seconds in line
 MEMORY, LIGHT_MEMORY, MEMORY_WAIT = 3, 1, 5 * 60  # GB free before a heavy or a light job takes the heavy turn, and the longest wait for it
 
@@ -97,13 +99,29 @@ def line_of(lock):
     return Path(tempfile.gettempdir()) / f'{lock}.line'
 
 
-def join(lock, who, minutes):
+def join(lock, who, minutes, what=''):
     """A place in line: a file Windows removes when this program ends, however it ends. Its name sorts by when it joined plus how
-    long it may run."""
+    long it may run. Inside it, what the job is."""
     line_of(lock).mkdir(exist_ok=True)
     name = f'{time.time() + minutes * 60:014.2f} {os.getpid()} {re.sub("[^A-Za-z0-9._-]", "-", who)} {minutes:g} min'
-    return name, win32file.CreateFile(str(line_of(lock) / name), win32con.GENERIC_WRITE, win32con.FILE_SHARE_READ | win32con.FILE_SHARE_DELETE,
-                                      None, win32con.CREATE_NEW, win32con.FILE_FLAG_DELETE_ON_CLOSE, None)
+    place = win32file.CreateFile(str(line_of(lock) / name), win32con.GENERIC_WRITE, win32con.FILE_SHARE_READ | win32con.FILE_SHARE_DELETE,
+                                 None, win32con.CREATE_NEW, win32con.FILE_FLAG_DELETE_ON_CLOSE, None)
+    if what:
+        win32file.WriteFile(place, what.encode('utf8'))
+    return name, place
+
+
+def what_of(lock, entry):
+    """What a waiting job said it is. Opened so that its owner can still remove it."""
+    try:
+        file = win32file.CreateFile(str(line_of(lock) / entry), win32con.GENERIC_READ, win32con.FILE_SHARE_READ | win32con.FILE_SHARE_WRITE | win32con.FILE_SHARE_DELETE,
+                                    None, win32con.OPEN_EXISTING, 0, None)
+    except pywintypes.error:
+        return ''
+    try:
+        return win32file.ReadFile(file, 1000)[1].decode('utf8', 'replace')
+    finally:
+        file.Close()
 
 
 def waiting(lock):
@@ -173,6 +191,37 @@ def status(lock=LOCK):
     return '\n'.join(lines)
 
 
+def running(lock):
+    """The job that has this lane, or None. The lane itself is touched only if a note was left behind."""
+    try:
+        text, since = note(lock).read_text(encoding='utf8'), note(lock).stat().st_mtime
+    except OSError:
+        return None
+    handle = win32event.CreateMutex(None, False, lock)
+    if win32event.WaitForSingleObject(handle, 0) in TOOK:
+        win32event.ReleaseMutex(handle)
+        return None
+    try:
+        more = json.loads(note(lock).with_suffix('.json').read_text(encoding='utf8'))
+    except (OSError, ValueError):
+        more = {}
+    if more.pop('note', None) != text:  # left by another job
+        more = {}
+    who, _, command = text.partition(': ')
+    return {'who': re.split(' since |, waiting', who)[0], 'what': '', 'minutes': None, **more, 'command': command, 'since': since, 'match': 'waiting for a match' in text}
+
+
+def snapshot(lock=LOCK):
+    """What --status says, as data."""
+    words, line, light = order(lock), ready(lock, lock), {entry.split()[1] for entry in waiting(lock + 'Light')}
+    rows = []
+    for entry in line + [e for e in waiting(lock) if e not in line]:
+        _, pid, who, minutes, _ = entry.split(' ')
+        rows.append({'id': pid, 'who': who, 'what': what_of(lock, entry), 'minutes': float(minutes), 'joined': float(entry.split()[0]) - float(minutes) * 60,
+                     'light': pid in light, 'why': 'hold' if words.get(pid) == 'hold' else 'go' if needs_go(entry, words) else ''})
+    return {'heavy': running(lock), 'light': running(lock + 'Light'), 'waiting': rows}
+
+
 class Room:
     """Whether the PC has room for a light job beside a heavy one."""
 
@@ -197,11 +246,11 @@ class Room:
         return used < self.busy and free_gb() >= self.free
 
 
-def take(lock, who, minutes, light, room, memory):
+def take(lock, who, minutes, light, room, memory, what=''):
     """Wait in line. Returns the lane taken, as its name and its handle."""
     lanes = [lock, lock + 'Light'] if light else [lock]
     handles = {name: win32event.CreateMutex(None, False, name) for name in lanes}
-    places = {name: join(name, who, minutes) for name in lanes}
+    places = {name: join(name, who, minutes, what) for name in lanes}
     told, short_since = False, None
     try:
         while True:
@@ -232,13 +281,15 @@ def wait_for_match():
     win32event.ReleaseMutex(turn)
 
 
-def run(command, who, minutes, lock, job, light, room, memory):
+def run(command, who, minutes, lock, job, light, room, memory, what=''):
     started = time.monotonic()
-    lock, handle = take(lock, who, minutes, light, room, memory)
+    lock, handle = take(lock, who, minutes, light, room, memory, what)
     try:
         note(lock).write_text(f'{who}, waiting for a match to finish', encoding='utf8')
         wait_for_match()
-        note(lock).write_text(f'{who} since {time.strftime("%H:%M:%S")}: {" ".join(command)[:200]}', encoding='utf8')
+        text = f'{who} since {time.strftime("%H:%M:%S")}: {" ".join(command)[:200]}'
+        note(lock).with_suffix('.json').write_text(json.dumps({'note': text, 'who': who, 'what': what, 'minutes': minutes}), encoding='utf8')
+        note(lock).write_text(text, encoding='utf8')
         print(f'turn: {who} starts{" in the light lane" if lock.endswith("Light") else ""} after {time.monotonic() - started:.0f} s', flush=True)
         process = subprocess.Popen([shutil.which(command[0]) or command[0], *command[1:]], creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS)
         try:
@@ -249,12 +300,14 @@ def run(command, who, minutes, lock, job, light, room, memory):
     finally:
         close_the_rest(job)  # before the turn is given back
         note(lock).unlink(missing_ok=True)
+        note(lock).with_suffix('.json').unlink(missing_ok=True)
         win32event.ReleaseMutex(handle)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--who', default='an agent', help='your branch, shown to the ones waiting')
+    parser.add_argument('--what', default='', help='what the job is, in a few plain words, for the queue page')
     parser.add_argument('--minutes', type=float, default=10, help='longest the command may run. Shorter goes sooner')
     parser.add_argument('--light', action='store_true', help='website and API tests, Smash 64, Remix, 3DS: may run beside a heavy job')
     parser.add_argument('--status', action='store_true', help='say who has the turn and who waits')
@@ -281,7 +334,7 @@ def main():
     job = close_with_me()
     try:
         return run(command, args.who, args.minutes, args.lock, job, args.light, Room(*args.room),
-                   (LIGHT_MEMORY if args.light else MEMORY) if args.memory is None else args.memory)
+                   (LIGHT_MEMORY if args.light else MEMORY) if args.memory is None else args.memory, args.what)
     except OSError as error:
         print(f'turn: could not start {command[0]}: {error}', file=sys.stderr)
         return 1

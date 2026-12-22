@@ -2,6 +2,7 @@ import { resolveItems } from './itemVotes.js';
 // Shareholder voting: windows, eligibility snapshots, ballots, tallies and applying results
 // (stage bans/protects, item frequency, blind swaps, CPU trades, rivals).
 
+import { isSingles } from '../domain/singles.js';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { blindSwap, pickWinners, tally } from '../domain/voting.js';
 
@@ -56,8 +57,8 @@ export async function openGameDayWindows(db: Db, setId: string, now: Date) {
 /** Weekly window per team: blind swap entry, rival declaration and the songs of home stages that have more than one. CPU trade approvals are added when proposed. */
 export async function openWeeklyWindows(db: Db, seasonId: string, week: number, opens: Date, closes: Date) {
   const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
-  const swaps = setting(config, 'votes.blindSwap'), rivals = setting(config, 'votes.rivals'), music = setting(config, 'votes.music');
-  if (!swaps && !rivals && !music && !setting(config, 'votes.trades')) return [];
+  const swaps = !isSingles(config) && setting(config, 'votes.blindSwap'), rivals = setting(config, 'votes.rivals'), music = setting(config, 'votes.music');
+  if (!swaps && !rivals && !music && (isSingles(config) || !setting(config, 'votes.trades'))) return [];
   const teams = await many(db, `select t.id, t.division_id from cpu_teams t where t.season_id = $1 and not exists (select 1 from vote_windows w where w.cpu_team_id = t.id and w.cadence = 'weekly' and w.opens_at > $2 and w.opens_at < $3)`,
     [seasonId, new Date(+closes - 7 * 86_400_000), closes]);
   if (!teams.length) return [];
@@ -190,7 +191,7 @@ export async function proposeCpuTrade(db: Db, userId: string, input: {
   const { seasonId, fromTeamId, toTeamId, give, get, week } = input;
   if (!toTeamId || !give || !get || fromTeamId === toTeamId || give === get) throw new HttpError(400, 'bad_trade');
   const { config } = await one(db, 'select config from seasons where id=$1', [seasonId]);
-  if (!setting(config, 'votes.trades')) throw new HttpError(409, 'trades_off');
+  if (isSingles(config) || !setting(config, 'votes.trades')) throw new HttpError(409, 'trades_off');
   // Lock in stable order so reciprocal proposals cannot create duplicate ballots.
   const ws = await many(db, `select id,cpu_team_id from vote_windows where season_id=$1 and cadence='weekly'
     and status='open' and cpu_team_id=any($2) and opens_at<=$3 and closes_at>$3 order by id for update`,

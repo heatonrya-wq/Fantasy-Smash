@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { computeStandings } from './matches.js';
+import { canHold } from './summons.js';
 
-async function catalog(db: Db, season: string) {
-  return many(db, `select i.id, i.name, o.cpu_team_id owner, t.name team, o.id ownership, o.from_week
+/** Everything teams can exchange: items, and Pokémon and Assist Trophies in a season where teams have their own. */
+export async function exchangeable(db: Db, season: string) {
+  const rows = await many(db, `select i.id, i.name, i.slug, i.kind, s.config, o.cpu_team_id owner, t.name team, o.id ownership, o.from_week
     from seasons s join items i on i.game_id = s.game_id
     left join item_ownerships o on o.item_id = i.id and o.season_id = s.id and o.to_week is null
     left join cpu_teams t on t.id = o.cpu_team_id where s.id = $1 order by i.name`, [season]);
+  return rows.filter(i => canHold(i.config, i as any));
 }
 
 async function windows(db: Db, team: string, user: string, now: Date, lock = false) {
@@ -23,7 +26,7 @@ async function windows(db: Db, team: string, user: string, now: Date, lock = fal
 export async function itemBoard(db: Db, team: string, user: string, now: Date) {
   const { season_id } = await one(db, 'select season_id from cpu_teams where id = $1', [team]);
   const w = (await windows(db, team, user, now)).find(x => x.team === team);
-  const items = await catalog(db, season_id);
+  const items = await exchangeable(db, season_id);
   const questions = w?.shares ? await many(db, `select q.id, q.prompt, b.option_id choice,
     (select json_agg(json_build_object('id',id,'label',label) order by position) from vote_options where question_id=q.id) options
     from vote_questions q left join ballots b on b.question_id=q.id and b.user_id=$2
@@ -32,7 +35,7 @@ export async function itemBoard(db: Db, team: string, user: string, now: Date) {
     from vote_questions q join vote_windows w on w.id=q.window_id
     where w.cpu_team_id=$1 and q.type='item_roster' and w.status='applied'
     order by w.opens_at desc, q.prompt limit 12`, [team]);
-  return { items: items.map(({ id, name, owner, team }) => ({ id, name, owner, team })),
+  return { items: items.map(({ id, name, kind, owner, team }) => ({ id, name, kind, owner, team })),
     shares: w?.shares ?? 0, closes: w?.closes_at ?? null, questions, history };
 }
 
@@ -43,9 +46,10 @@ export async function proposeItems(db: Db, team: string, user: string, give: str
   const a = ws.find(x => x.team === team);
   if (!a) throw new HttpError(409, 'window_closed');
   if (!a.shares) throw new HttpError(403, 'not_a_shareholder');
-  const items = await catalog(db, a.season_id);
+  const items = await exchangeable(db, a.season_id);
   const from = items.find(i => i.id === give), to = items.find(i => i.id === get);
   if (!from || from.owner !== team || !to || to.owner === team) throw new HttpError(400, 'invalid_item_pair');
+  if (from.kind !== to.kind) throw new HttpError(400, 'different_kind'); // a Pokémon for a Pokémon
   const b = ws.find(x => x.team === to.owner);
   if (to.owner && !b) throw new HttpError(409, 'window_closed');
   if (await maybe(db, `select id from vote_questions where type='item_roster' and window_id=$1
@@ -86,12 +90,12 @@ export async function resolveItems(db: Db, season: string, week: number, questio
   await db.query('select id from seasons where id=$1 for update', [season]);
   const owned = await many(db, `select * from item_ownerships where season_id=$1 and to_week is null
     order by item_id for update`, [season]);
-  const moved = new Set<string>();
+  const moved = new Set<string>(), possible = new Set((await exchangeable(db, season)).map(i => i.id));
   for (const { q, p, other } of plans) {
     const team = q.cpu_team_id;
     const source = owned.find(i => i.item_id === p.give), target = owned.find(i => i.item_id === p.get);
     const current = source?.id === p.source && source.cpu_team_id === team && source.from_week <= week &&
-      (p.other ? target?.id === p.target && target.cpu_team_id === p.other && target.from_week <= week : !target);
+      possible.has(p.get) && (p.other ? target?.id === p.target && target.cpu_team_id === p.other && target.from_week <= week : !target);
     let outcome = 'rejected';
     if (approvals(q) && (!p.other || (other?.cpu_team_id === p.other && approvals(other)))) {
       if (!current) outcome = 'roster changed';

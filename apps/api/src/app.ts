@@ -14,6 +14,8 @@ import * as rehearsal from './services/rehearsal.js';
 import * as testing from './services/testSeason.js';
 import * as runs from './services/testRuns.js';
 import * as tools from './services/tools.js';
+import { setSummons } from './services/summonAdmin.js';
+import { picture, savePicture } from './services/pictures.js';
 import * as fantasy from './services/fantasy.js';
 import { pastVotes, voteCount } from './services/voteInbox.js';
 import { pushConfig, subscribe } from './services/votePush.js';
@@ -216,7 +218,7 @@ export function buildApp(opts: AppOptions) {
   // Catalog & season --------------------------------------------------------
   app.get('/v1/games', async () => many(pool, 'select id, name, level_min, level_max from games order by id'));
   for (const kind of ['characters', 'stages', 'items'] as const) {
-    app.get(`/v1/games/:game/${kind}`, async req => many(pool, `select * from ${kind} where game_id = $1 order by name`, [p(req).game]));
+    app.get(`/v1/games/:game/${kind}`, async req => many(pool, `select * from ${kind} where game_id = $1 ${kind === 'items' ? `and kind = 'item'` : ''} order by name`, [p(req).game]));
   }
   // Test seasons and ones still being set up are for admins.
   app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','project-m','smash4','smash4-3ds','ultimate'], game_id), number desc`,
@@ -506,6 +508,7 @@ export function buildApp(opts: AppOptions) {
     if (!hasAdminToken(req)) throw new HttpError(403, 'admin_token_required');
     return one(pool, 'update users set is_admin = $2 where lower(handle) = lower($1) returning handle, is_admin', [p(req).handle, body(req).isAdmin !== false]);
   });
+  app.get('/admin/seasons', async req => { await admin(req); return stepIn.seasonList(pool); });
   app.post('/admin/seasons', async req => { await admin(req); return tx(pool, c => createSeason(c, body(req))); });
   app.post('/admin/seasons/:id/setup', async req => { await admin(req); const b = body(req); return tx(pool, c => setupSeason(c, p(req).id, b.schedule, b.teams, b.options ?? { seed: Date.now() })); });
   app.get('/admin/runners/connection', async req => {
@@ -542,7 +545,7 @@ export function buildApp(opts: AppOptions) {
     return { now: clock().toISOString() };
   });
   // Editing the league
-  app.get('/admin/seasons/:id/editor', async req => { await admin(req); return edit.editorView(pool, p(req).id); });
+  app.get('/admin/seasons/:id/editor', async req => { await admin(req); return edit.editorView(pool, p(req).id, clock()); });
   app.get('/admin/seasons/:id/changes', async req => { await admin(req); return edit.changes(pool, p(req).id); });
   app.post('/admin/changes/:id/undo', async req => { const by = await admin(req); return tx(pool, c => edit.undo(c, by, p(req).id)); });
   app.patch('/admin/seasons/:id/weeks/:week/headliner', async req => {
@@ -559,13 +562,19 @@ export function buildApp(opts: AppOptions) {
       return { ok: true };
     });
   });
+  app.post('/admin/pictures', async req => { const by = await admin(req); return savePicture(pool, by, req.body); });
+  app.get('/v1/pictures/:id', async (req, reply) => {
+    const { type, bytes } = await picture(pool, p(req).id);
+    return reply.header('content-type', type).header('x-content-type-options', 'nosniff').header('cache-control', 'public, max-age=31536000, immutable').send(bytes);
+  });
   app.post('/admin/fighters/:id/swap', async req => { const by = await admin(req); return tx(pool, c => edit.swapTeams(c, by, p(req).id, body(req).with)); });
   app.patch('/admin/cpu-teams/:id', async req => {
-    const by = await admin(req), { stageIds, itemIds, partners, chemistryMatches, ...b } = body(req);
+    const by = await admin(req), { stageIds, itemIds, summonIds, partners, chemistryMatches, ...b } = body(req);
     return tx(pool, async c => {
       await edit.editTeam(c, by, p(req).id, b);
       if (stageIds !== undefined) await edit.setStages(c, by, p(req).id, stageIds);
       if (itemIds !== undefined) await edit.setItems(c, by, p(req).id, itemIds);
+      if (summonIds !== undefined) await edit.setItems(c, by, p(req).id, summonIds, undefined, 'summons');
       if (partners !== undefined) await tools.setPartners(c, by, p(req).id, partners);
       if (chemistryMatches !== undefined) await tools.setChemistry(c, by, p(req).id, chemistryMatches);
       return { ok: true };
@@ -583,12 +592,13 @@ export function buildApp(opts: AppOptions) {
 
   // The whole season
   app.get('/admin/seasons/:id/tools', async req => { const by = await admin(req); return tools.toolsView(pool, p(req).id, by.now); });
+  app.get('/admin/seasons/shapes', async req => { await admin(req); return tools.seasonShapes(pool); });
   app.post('/admin/seasons/new', async req => { const by = await admin(req); return tx(pool, c => tools.newSeason(c, by, body(req))); });
   app.patch('/admin/seasons/:id', async req => { const by = await admin(req); return tx(pool, c => tools.renameSeason(c, by, p(req).id, body(req).name)); });
   app.post('/admin/seasons/:id/open', async req => { const by = await admin(req); return tx(pool, c => tools.openToAll(c, by, p(req).id)); });
   app.post('/admin/seasons/:id/pause', async req => { const by = await admin(req); return tx(pool, c => tools.setPaused(c, by, p(req).id, body(req).paused)); });
   app.post('/admin/seasons/:id/levels', async req => { const by = await admin(req); return tx(pool, c => tools.shuffleLevels(c, by, p(req).id, body(req))); });
-  for (const [path, save] of [['settings', tools.setSettings], ['calendar', tools.setCalendar], ['teams', tools.editTeams]] as const) {
+  for (const [path, save] of [['settings', tools.setSettings], ['calendar', tools.setCalendar], ['teams', tools.editTeams], ['summons', setSummons]] as const) {
     app.patch(`/admin/seasons/:id/${path}`, async req => { const by = await admin(req); return tx<unknown>(pool, c => save(c, by, p(req).id, body(req))); });
   }
   app.put('/admin/seasons/:id/divisions', async req => { const by = await admin(req); return tx(pool, c => tools.setDivisions(c, by, p(req).id, body(req).conferences)); });

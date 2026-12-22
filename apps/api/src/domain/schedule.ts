@@ -37,34 +37,47 @@ export function makeSchedule(teams: number, weeks: number, perWeek: number, days
   const matches = (teams * perWeek) / 2;
   if (perWeek % 2 || perWeek / 2 > allGaps.length || matches > days.length * count) return null;
   const shuffle = <T>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [b[i], b[j]] = [b[j]!, b[i]!]; } return b; };
-  const name = shuffle(Array.from({ length: teams }, (_, i) => i)), order = shuffle(allGaps);
-  const late = (slot: number) => !!times && slotMinutes(times[slot]!) >= 24 * 60;
+  let name = shuffle(Array.from({ length: teams }, (_, i) => i)), order = shuffle(allGaps);
   const out: Game[] = [], played = new Set<string>(); // team:night for every week so far, so a Sunday night spanning two weeks counts once
   let next = 0;
   for (let week = 1; week <= weeks; week++) {
     const pairs: Array<[number, number]> = [];
     for (let k = 0; k < perWeek / 2; k++, next++) {
+      // With an even number of teams, nobody meets the team across the ring, so the ring changes after every return match.
+      if (next && teams % 2 === 0 && next % (2 * order.length) === 0 && k === 0) name = shuffle(name);
       const gap = order[next % order.length]!, turned = Math.floor(next / order.length) % 2 === 1;
       for (let i = 0; i < teams; i++) pairs.push(turned ? [name[(i + gap) % teams]!, name[i]!] : [name[i]!, name[(i + gap) % teams]!]);
     }
-    // Fill the early slots of every night first, so matches spread across the week.
-    const places = Array.from({ length: count }, (_, slot) => days.map(day => ({ day, slot }))).flat().slice(0, matches);
-    const night = (p: { day: number; slot: number }) => (p.day === 6 && late(p.slot) ? `${week - 1}:6` : `${week}:${p.day}`);
-    let best: Game[] = [], clashes = Infinity;
-    for (let attempt = 0; attempt < 60 && clashes > 0; attempt++) {
-      const left = shuffle(pairs), busy = new Set(played), week_: Game[] = [];
-      let bad = 0;
-      for (const p of places) {
-        const n = night(p), free = left.findIndex(([h, a]) => !busy.has(`${h}:${n}`) && !busy.has(`${a}:${n}`));
-        if (free < 0) bad++;
-        const [home, away] = left.splice(Math.max(0, free), 1)[0]!;
-        busy.add(`${home}:${n}`).add(`${away}:${n}`);
-        week_.push({ week, ...p, home, away });
-      }
-      if (bad < clashes) { clashes = bad; best = week_; }
-    }
-    for (const g of best) played.add(`${g.home}:${night(g)}`).add(`${g.away}:${night(g)}`);
-    out.push(...best);
+    out.push(...placeWeek(pairs, week, days, slots, played, rand)!);
   }
   return out;
+}
+
+/**
+ * Gives one week's matches a night and a slot. Null if they don't fit. `played` remembers team:night across weeks. The matches come
+ * back in the order of their slots, and `from` says which of `pairs` each one is.
+ */
+export function placeWeek(pairs: Array<[number, number]>, week: number, days: number[], slots: number | string[], played: Set<string>, rand: () => number): Array<Game & { from: number }> | null {
+  const times = typeof slots === 'number' ? null : slots, count = times ? times.length : slots as number;
+  if (pairs.length > days.length * count) return null;
+  const shuffle = <T>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [b[i], b[j]] = [b[j]!, b[i]!]; } return b; };
+  const late = (slot: number) => !!times && slotMinutes(times[slot]!) >= 24 * 60;
+  // Fill the early slots of every night first, so matches spread across the week.
+  const places = Array.from({ length: count }, (_, slot) => days.map(day => ({ day, slot }))).flat().slice(0, pairs.length);
+  const night = (p: { day: number; slot: number }) => (p.day === 6 && late(p.slot) ? `${week - 1}:6` : `${week}:${p.day}`);
+  let best: Array<Game & { from: number }> = [], clashes = Infinity;
+  for (let attempt = 0; attempt < 60 && clashes > 0; attempt++) {
+    const left = shuffle(pairs.map((p, from) => [...p, from] as const)), busy = new Set(played), week_: typeof best = [];
+    let bad = 0;
+    for (const p of places) {
+      const n = night(p), free = left.findIndex(([h, a]) => !busy.has(`${h}:${n}`) && !busy.has(`${a}:${n}`));
+      if (free < 0) bad++;
+      const [home, away, from] = left.splice(Math.max(0, free), 1)[0]!;
+      busy.add(`${home}:${n}`).add(`${away}:${n}`);
+      week_.push({ week, ...p, home, away, from });
+    }
+    if (bad < clashes) { clashes = bad; best = week_; }
+  }
+  for (const g of best) played.add(`${g.home}:${night(g)}`).add(`${g.away}:${night(g)}`);
+  return best;
 }

@@ -3,7 +3,7 @@ import { gameHandicap, hostOf } from '../src/services/matches.js';
 import assert from 'node:assert/strict';
 import { gamePoints, setPoints, type StatLine } from '../src/domain/scoring.js';
 import { leagueDefaults, snakeOrder, roundRobin, fantasyPlayoffPlan, rankFantasy } from '../src/domain/leagueRules.js';
-import { standings, playoffSeeds, overallSeedOrder, earlyClinches, chemistry, playoffHomeIsHigherSeed } from '../src/domain/cpuLeague.js';
+import { bracketOrder, fixedPairs, standings, playoffSeeds, overallSeedOrder, earlyClinches, chemistry, playoffHomeIsHigherSeed } from '../src/domain/cpuLeague.js';
 import { pickWinners, tally, blindSwap, processWaivers, tradeVetoed, predictionPayout } from '../src/domain/voting.js';
 
 const base: StatLine = {
@@ -193,7 +193,30 @@ test('the home handicap follows the host of each game', () => {
   assert.deepEqual([gameHandicap(5, true, 1), gameHandicap(5, false, 1), gameHandicap(9, true, 1), gameHandicap(5, true, 0.25)], [6, 5, 9, 5.25]);
 });
 
-test('early clinches are never wrong, however the season ends', () => {
+test('the playoffs can take the best of each conference or of the season, seeded by record', () => {
+  const teams = ['a1', 'a1', 'a2', 'a2', 'b1', 'b1', 'b2', 'b2'].map((division, i) => ({ id: `t${i}`, division, conference: division[0]! }));
+  const wins = [5, 4, 3, 0, 6, 2, 1, 0], results = teams.flatMap((t, i) => Array.from({ length: wins[i]! }, () => ({ home: t.id, away: 't7', homeGames: 2, awayGames: 0, week: 1 })));
+  const rows = standings(teams, results), order = (how: any) => { const cut = { from: 'divisions', wildcards: 1, perConference: 3, teams: 5, seeding: 'winners', ...how }; return overallSeedOrder(rows, playoffSeeds(rows, cut), cut).join(' '); };
+  assert.equal(order({}), 't4 t0 t2 t6 t1 t5'); // division winners, then wildcards
+  assert.equal(order({ seeding: 'record' }), 't4 t0 t1 t2 t5 t6');
+  assert.equal(order({ from: 'conferences', seeding: 'record' }), 't4 t0 t1 t2 t5 t6');
+  assert.equal(order({ from: 'season', seeding: 'record' }), 't4 t0 t1 t2 t5');
+  assert.equal(order({ from: 'season' }), 't4 t0 t2 t1 t5'); // the winners who got in go first
+});
+
+test('tiebreakers follow the season’s order, and a fixed bracket keeps its parts', () => {
+  const teams = ['x', 'y', 'z'].map(id => ({ id, division: 'd', conference: 'c' }));
+  const results = [{ home: 'x', away: 'y', homeGames: 2, awayGames: 1, week: 1 }, { home: 'y', away: 'z', homeGames: 2, awayGames: 0, week: 1 }];
+  assert.deepEqual(standings(teams, results).map(r => r.id), ['x', 'y', 'z']);
+  assert.deepEqual(standings(teams, results, 'won,h2h,diff').map(r => r.id), ['y', 'x', 'z']);
+  assert.deepEqual(bracketOrder(8), [1, 8, 4, 5, 2, 7, 3, 6]);
+  assert.deepEqual(fixedPairs([1, 2, 3, 4, 5, 6], 8, 1), [[4, 5], [3, 6]]); // 1 and 2 rest
+  assert.deepEqual(fixedPairs([1, 2, 5, 6], 8, 2), [[1, 5], [2, 6]]); // reseeding would send 6 to 1
+  assert.deepEqual(fixedPairs([5, 2], 8, 3), [[2, 5]]);
+});
+
+for (const how of [undefined, { from: 'divisions', seeding: 'record' }, { from: 'conferences', seeding: 'winners' }, { from: 'conferences', seeding: 'record' }, { from: 'season', seeding: 'winners' }, { from: 'season', seeding: 'record' }] as const) test(`early clinches are never wrong, however the season ends: ${how ? `${how.from}, ${how.seeding}` : 'the usual way'}`, () => {
+  const cut = how ? { wildcards: 1, perConference: 3, teams: 6, ...how } : 1;
   let seed = 7;
   const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const teams = [4, 3, 3, 3].flatMap((size, d) => Array.from({ length: size }, (_, i) => ({ id: `${d}${i}`, division: `d${d}`, conference: `c${d >> 1}` })));
@@ -202,8 +225,8 @@ test('early clinches are never wrong, however the season ends', () => {
       const homeWins = favorite && [g.home, g.away].includes(favorite) ? g.home === favorite : unlucky && [g.home, g.away].includes(unlucky) ? g.away === unlucky : rand() < 0.5;
       return { ...g, homeGames: homeWins ? 2 : 0, awayGames: homeWins ? 0 : 2 };
     })]);
-    const seeds = playoffSeeds(rows);
-    return { order: overallSeedOrder(rows, seeds), seeds };
+    const seeds = playoffSeeds(rows, cut);
+    return { order: overallSeedOrder(rows, seeds, cut), seeds };
   };
   const seen: Record<string, number> = {};
   for (let season = 0; season < 40; season++) {
@@ -212,7 +235,7 @@ test('early clinches are never wrong, however the season ends', () => {
     for (const played of [100, 125, 145, 153]) {
       const known = games.slice(0, played).map(g => { const w = rand() < 0.5 + (strength.get(g.home)! - strength.get(g.away)!) * 0.8; return { ...g, homeGames: w ? 2 : 1, awayGames: w ? 1 : 2 }; });
       const left = games.slice(played);
-      const found = earlyClinches(standings(teams, known), new Map(teams.map(t => [t.id, left.filter(g => [g.home, g.away].includes(t.id)).length])));
+      const found = earlyClinches(standings(teams, known), new Map(teams.map(t => [t.id, left.filter(g => [g.home, g.away].includes(t.id)).length])), cut);
       for (const [id, clinch] of found) {
         seen[clinch] = (seen[clinch] ?? 0) + 1;
         for (let ending = 0; ending < 12; ending++) {
@@ -221,10 +244,11 @@ test('early clinches are never wrong, however the season ends', () => {
           if (clinch === 'eliminated') assert.equal(place, 0);
           else assert.ok(place > 0, `${clinch} but missed the playoffs`);
           if (clinch === 'bye') assert.ok(place <= 2);
-          if (clinch === 'division' || clinch === 'bye') assert.equal(seeds.find(x => x.teamId === id)!.via, 'division');
+          // By record alone, a team can rest in the first round without winning its division.
+          if (clinch === 'division' || clinch === 'bye' && how?.seeding !== 'record') assert.equal(seeds.find(x => x.teamId === id)!.via, 'division');
         }
       }
     }
   }
-  for (const kind of ['bye', 'division', 'playoff', 'eliminated']) assert.ok(seen[kind]! > 5, `${kind} was seen ${seen[kind]} times`);
+  for (const kind of ['bye', 'playoff', 'eliminated']) assert.ok(seen[kind]! > 5, `${kind} was seen ${seen[kind]} times`);
 });

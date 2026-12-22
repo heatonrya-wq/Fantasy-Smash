@@ -64,6 +64,15 @@ export function gamePoints(s: StatLine, w: Weights = V1_WEIGHTS) {
   return { total: r2(Object.values(b).reduce((a, v) => a + v, 0)), breakdown: b };
 }
 
+/** How many of each scored thing happened in one game, under the same keys as `gamePoints`' breakdown. Damage is in percent. */
+export function scoredCounts(s: StatLine): Record<string, number> {
+  return {
+    game_win: s.game_win ? 1 : 0, kos: s.kos, ko_assists: s.ko_assists, stocks_lost: s.stocks_lost, sds: s.sds, team_kills: s.team_kills,
+    stocks_remaining: s.stocks_remaining, damage_dealt: Number(s.damage_dealt), damage_to_partner: Number(s.damage_to_partner),
+    spike_kos: s.spike_kos, item_kos: s.item_kos, shutout: 1, comeback: 1, last_standing: 1,
+  };
+}
+
 /** Points for one fighter in one set: average of game points, plus the bonus if their team won the set. */
 export function setPoints(games: StatLine[], wonSet: boolean, w: Weights = V1_WEIGHTS, bonus = V1_SET_WIN_BONUS) {
   if (!games.length) throw new Error('a set needs at least one game');
