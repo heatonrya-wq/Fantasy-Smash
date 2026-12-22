@@ -342,7 +342,7 @@ class LeagueRunner(service.Runner):
         if self.broadcast:
             self.broadcast.film(match)
         if self.broadcast and self.broadcast.highlights:
-            self.broadcast.highlights.begin(number, job['ports'])
+            self.broadcast.highlights.begin(number, job['ports'], job['set'].get('id'))
         self.between = False
         self.save(state='playing', match=match, since=time.time())
         return True

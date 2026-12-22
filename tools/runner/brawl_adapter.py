@@ -99,8 +99,9 @@ def item_switch(items):
     return bytes(switch)
 
 
-def configure(ini, fast, watched, fullscreen):
-    """Dolphin's own settings for one match: a hidden balance run must never leave the next watched match fast or blank."""
+def configure(ini, fast, watched, fullscreen, more=None):
+    """Dolphin's own settings for one match: a hidden balance run must never leave the next watched match fast or blank.
+    more adds settings by section, for a game that needs its own (Project M's SD card)."""
     config = configparser.ConfigParser()
     config.optionxform = str
     Path(ini).parent.mkdir(parents=True, exist_ok=True)  # a fresh install has no settings yet
@@ -113,6 +114,10 @@ def configure(ini, fast, watched, fullscreen):
                             'DSP': {'Backend': 'Cubeb' if watched else 'No Audio Output'},
                             'Display': {'Fullscreen': str(bool(watched and fullscreen)), 'RenderToMain': 'False',
                                         'RenderWindowWidth': str(width), 'RenderWindowHeight': str(height)}}.items():
+        if not config.has_section(section):
+            config.add_section(section)
+        config[section].update(values)
+    for section, values in (more or {}).items():
         if not config.has_section(section):
             config.add_section(section)
         config[section].update(values)
@@ -444,6 +449,9 @@ def to_sample(rows, before, details=None):
 class BrawlAdapter(GameAdapter):
     game_id = 'brawl'
     game = BRAWL
+    user = DOLPHIN / 'User'  # Dolphin's settings and the console's save
+    memory_game = Game
+    start_seconds = START_SECONDS
 
     def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
         self.image, self.worker, self.fast, self.window, self.frame = Path(image), worker, speed == 0, window, frame
@@ -466,12 +474,12 @@ class BrawlAdapter(GameAdapter):
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if len(settings['fighters']) != PLAYERS:
-            raise GameFailed('Brawl matches need four fighters')
+            raise GameFailed(f'{self.game.name} matches need four fighters')
         unknown = set(settings.get('items') or []) - set(self.game.items)
         if unknown:
-            raise GameFailed(f'Not Brawl items: {sorted(unknown)}')
-        configure(DOLPHIN / 'User' / 'Config' / 'Dolphin.ini', self.fast, self.window, self.fullscreen)
-        self.process = BackgroundProcess([DOLPHIN / 'Dolphin.exe', '-b', '-e', self.image], window=self.window, folder=DOLPHIN)
+            raise GameFailed(f'Not {self.game.name} items: {sorted(unknown)}')
+        configure(self.user / 'Config' / 'Dolphin.ini', self.fast, self.window, self.fullscreen, self.more_settings())
+        self.process = BackgroundProcess([DOLPHIN / 'Dolphin.exe', '-b', *self.start_command()], window=self.window, folder=DOLPHIN)
         if self.frame:  # out of sight while it boots; placed when the battle starts
             self.frame.hold(self.process.pid)
         self.settings, self.folder = settings, folder
@@ -488,6 +496,12 @@ class BrawlAdapter(GameAdapter):
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
 
+    def more_settings(self):
+        return None
+
+    def start_command(self):
+        return ['-e', self.image]
+
     def _wait(self, deadline, what, check):
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
@@ -496,12 +510,12 @@ class BrawlAdapter(GameAdapter):
             if result:
                 return result
             time.sleep(0.01)
-        raise GameFailed(f'Brawl did not reach {what}')
+        raise GameFailed(f'{self.game.name} did not reach {what}')
 
     def _start(self, settings):
-        deadline = time.monotonic() + START_SECONDS
+        deadline = time.monotonic() + self.start_seconds
         self.memory = self._wait(deadline, 'its memory', self._open)
-        game = Game(self.memory)
+        game = self.memory_game(self.memory)
         self._wait(deadline, 'its scene list', game.ready)
         game.swap_names('sqTitle', 'sqVsMelee')  # boot asks for the title; it gets VS mode
         try:
@@ -583,7 +597,7 @@ class BrawlAdapter(GameAdapter):
         try:
             while True:
                 if self.process.poll() is not None:
-                    raise GameFailed('Brawl closed before the battle ended')
+                    raise GameFailed(f'{self.game.name} closed before the battle ended')
                 if self.live.scene() != melee:
                     if self.frame:
                         self.frame.over()
@@ -595,7 +609,7 @@ class BrawlAdapter(GameAdapter):
                 if frame != last or before is None:
                     quiet = time.monotonic()
                 elif time.monotonic() - quiet > STALL_SECONDS:
-                    raise GameFailed('Brawl stopped responding')
+                    raise GameFailed(f'{self.game.name} stopped responding')
                 now = self.live.forms(entries)
                 for slot, (was, kind) in enumerate(zip(forms, now)):
                     if kind != was and {was, kind} & LOCKED_KINDS:

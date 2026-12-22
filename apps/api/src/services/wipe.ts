@@ -9,9 +9,10 @@ const NEVER = ['users', 'runners', 'presets', 'site_settings', 'games', 'charact
 interface Link { child: string; column: string; parent: string; key: string; columns: number }
 
 export async function wipe(db: Db, table: 'seasons' | 'leagues', id: string) {
+  // A link the database empties by itself (on delete set null), such as a week's headline match, doesn't make a row belong to the other.
   const links = await many<Link>(db, `select c.conrelid::regclass::text child, a.attname "column", c.confrelid::regclass::text parent, k.attname key, array_length(c.conkey, 1) columns
     from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1] join pg_attribute k on k.attrelid = c.confrelid and k.attnum = c.confkey[1]
-    where c.contype = 'f' and c.connamespace = current_schema()::regnamespace and c.conrelid <> c.confrelid`);
+    where c.contype = 'f' and c.connamespace = current_schema()::regnamespace and c.conrelid <> c.confrelid and c.confdeltype <> 'n'`);
   // Everything below the table, each one after all of its own parents.
   const below = new Set([table as string]);
   for (const t of below) for (const l of links) if (l.parent === t && !KEEP.includes(l.child)) below.add(l.child);

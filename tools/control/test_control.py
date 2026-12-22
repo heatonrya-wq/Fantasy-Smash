@@ -284,6 +284,25 @@ class Clips(unittest.TestCase):
         found.begin(1)
         self.assertEqual([found.best(), sending.clear_clips.call_count], [[], 2])
 
+    def test_a_restart_during_a_match_keeps_its_clips(self):
+        def play(found, game, match='a match'):
+            found.begin(game, match=match)
+            found.watch(game, {'done': False, 'events': [self.ko(spike=True)]})
+            found.flush()
+        before = stream.Stream('https://web.example', 'key', clips=True)
+        play(highlights.Highlights(before), 1)
+        saved = stream.RECORDINGS / f'{stream.CLIP} 2026-12-22 15-43-46.mp4'
+        saved.touch()
+        stream.jobs.write_json(stream.FOLDER / 'status.json', {'clips': f'1 {saved.as_posix()}'})
+        again = stream.Stream('https://web.example', 'key', clips=True)  # the program was started again
+        found = highlights.Highlights(again)
+        play(found, 2)
+        self.assertEqual([(clip['game'], clip['number']) for clip in found.clips], [(1, 1), (2, 2)])
+        play(found, 2, 'another match')
+        self.assertEqual([clip['number'] for clip in found.clips], [3])
+        found.begin(1, match='a third match')
+        self.assertEqual([found.clips, again.clip_list('another match'), again.collect_clips()], [[], [], {}])
+
     def test_the_page_is_told_who_did_what(self):
         sending = mock.Mock()
         sending.save_clip.return_value = 1
@@ -620,7 +639,7 @@ class Rehearsals(unittest.TestCase):
                 self.assertTrue(post.call_args.args[1]['skip'])
 
     def test_quick_match_capture_follows_game(self):
-        for game, exe in [('ssb64', 'EmuHawk.exe'), ('melee', 'Slippi_Dolphin_worker2.exe'), ('brawl', 'Dolphin.exe'), ('smash4', 'Cemu.exe')]:
+        for game, exe in [('ssb64', 'EmuHawk.exe'), ('melee', 'Slippi_Dolphin_worker2.exe'), ('brawl', 'Dolphin.exe'), ('project-m', 'Dolphin.exe'), ('smash4', 'Cemu.exe')]:
             scene = stream.scene(None, game=game)
             expected = 'Fantasy Smash:none:' + exe
             sources = {s['name']: s['settings'] for s in scene['sources']}

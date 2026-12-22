@@ -72,6 +72,8 @@ The installer now includes BizHawk 2.11.1, unpacked from `.runner-local/bizhawk/
 
 The installer also includes Dolphin 2609b for Brawl, unpacked with 7-Zip from `.runner-local/dolphin-2609b/download/dolphin-2609b-x64.7z` (SHA-256 926EB7594D885B4FBA8FD9807058D90618EFAB4B3D75D1EF297022BA14925133, the copy in `D:\Fantasy Smash Games\emulators\_downloads`). Its Dolphin.exe is the build the Brawl adapter pins. It runs portable (`portable.txt`), so its settings stay in the app folder, and the adapter creates them on a fresh install. Building needs 7-Zip in Program Files. The Brawl disc image is never included.
 
+Project M runs in that same Dolphin from the Brawl disc image. Its release files are not included: unpack `projectm_homebrew3.6-mf.zip` once with `tools/runner/projectm_files.py`, and the app lists the game.
+
 ## Version 0.4.1 (December 21, 2026)
 
 Installed over 0.4.0 on Ryan's PC (the 0.4.0 install had waited for the overnight balance run, stopped at Ryan's request). 0.4.0's first Remix match failed because a fresh BizHawk has no `config.ini`; the adapter now creates it. League matches play Melee, Smash 64 and Smash Remix, switching emulators per match. Checks on the installed copy: `desktop.py --check` passed, the game list is Melee, Smash 64 and Smash Remix, and a visible Remix Quick match (Marth and Mewtwo against Peach and Lucas on Battlefield, Beam Sword and Poison Mushroom) finished with no setting or item problems. The desktop icon opens the installed app again. Installer: `.runner-local/releases/local-0.4.1/FantasySmashSetup.exe`.
