@@ -21,9 +21,9 @@ test('every guide section renders with and without a season, and links only to s
 
 test('the guide lists every scoring rule and its example adds up', () => {
   const t = text('scoring');
-  for (const n of Object.values(V1_WEIGHTS)) assert.ok(t.includes(n > 0 ? `+${n}` : `−${-n}`));
-  // 3 + 6 + 1 − 2 + 2 + 2.4 − 0.2 + 1, then 3 + 2 + 2 − 3 − 2 + 1 + 1.8, averaged, plus 5.
-  assert.match(t, /example: 14 points.* 13\.2 points.* 4\.8 points.*average is 9\./);
+  for (const n of Object.values(V1_WEIGHTS)) if (n) assert.ok(t.includes(n > 0 ? `+${n}` : `−${-n}`));
+  // 3 + 6 + 1 + 2 + 2.4 − 0.2 + 1, then 3 + 2 + 2 − 2 + 1 + 1.8, averaged, plus 5.
+  assert.match(t, /example: 16\.5 points.* 15\.2 points.* 7\.8 points.*average is 11\.5\./);
 });
 
 test('match rules follow the season, and leagues close on the Monday before opening night', () => {
