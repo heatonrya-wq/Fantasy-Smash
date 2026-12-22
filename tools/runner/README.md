@@ -30,7 +30,7 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `transform_soak.py` | Plays many Zelda and Sheik matches and checks for transformations |
 | `brawl_adapter.py` | Brawl (RSBE01 rev 2) in Dolphin 2609b: boots straight to a configured VS battle, locks Zelda/Sheik and Samus/Zero Suit Samus forms, traces stocks, damage and KO credit from memory. See docs/multi-game-plan.md, G.2 |
 | `brawl_codes.py`, `brawl_items.py` | Brawl's team-only items: the small patch written into the running game, and the item kind behind each item switch |
-| `n64_codes.py`, `ssb64/match.lua` | Smash 64 and Remix: team-only items and handicaps as changes to the running game, and the BizHawk script that sets up and follows a battle |
+| `n64_codes.py`, `ssb64/match.lua` | Smash 64 and Remix: team-only items, a team's own Pokémon and handicaps as changes to the running game, and the BizHawk script that sets up and follows a battle |
 | `brawl_faces.py` | Makes the website's Brawl fighter pictures, from the disc's damage-display portraits |
 | `export_brawl_catalog.py` | Writes the website's Brawl catalog (`apps/api/src/seed/brawlCatalog.ts`) from `games.py` |
 | `projectm_adapter.py`, `projectm_files.py` | Project M 3.6+mf on the Brawl disc in Dolphin 2609b, started without its launcher and otherwise played by the Brawl adapter. Unpack the release once with `projectm_files.py PATH_TO_ZIP`. See docs/multi-game-plan.md, G.7 |
@@ -97,6 +97,8 @@ The menus only start a two-player game. Gecko codes do the rest:
 - **Block Transform** points Zelda and Sheik's down-B at their neutral-B, so they use that move more often than usual.
 
 Item bit numbers in `match_codes.py` are the game's internal item IDs. Chansey, from a Poké Ball, lays eggs even when the egg item is off.
+
+A match may give each team its own Pokémon and Assist Trophies: `"summons": {"pokemon": {"0": [186], "1": [161, 190]}}`, by team, in the game's own numbers (`POKEMON` in `match_codes.py` for Melee, `n64_codes.py` for Smash 64 and Remix). A Poké Ball then releases one of the opener's team's, each as likely as the others. Poké Balls must be among the items and belong to nobody. Without `summons`, the game draws as it always did. The check after a match fails it if another team's came out. See docs/pokemon-assists-plan.md for every game.
 
 Replays contain the seed, so do not publish one before its game has been shown. Keep game files, emulators and replays in the ignored local folders.
 

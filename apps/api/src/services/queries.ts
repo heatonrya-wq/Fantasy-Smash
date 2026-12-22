@@ -7,6 +7,7 @@ import { clinches, computeStandings, oddsForSet, teamChemistry } from './matches
 import { stageMusic } from './music.js';
 export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
+import { picksOf } from './summons.js';
 import { billings, FEATURED } from './specials.js';
 import { scoredCounts } from '../domain/scoring.js';
 
@@ -16,7 +17,7 @@ export async function seasonSummary(db: Db, seasonId: string, now: Date) {
   // How the season is made up, for the guide. Stages and items are what each team started with.
   const shape = await one(db, `select count(*)::int teams, coalesce(max(n), 0)::int size, coalesce(round(avg(stages)), 0)::int stages, coalesce(round(avg(items)), 0)::int items from (select
       (select count(*) from cpu_team_memberships m where m.cpu_team_id = t.id and m.to_week is null) n, (select count(*) from home_stage_pool_entries p where p.cpu_team_id = t.id and p.from_week = 1) stages,
-      (select count(*) from item_ownerships o where o.cpu_team_id = t.id and o.from_week = 1) items from cpu_teams t where t.season_id = $1) x`, [seasonId]);
+      (select count(*) from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.from_week = 1 and i.kind = 'item') items from cpu_teams t where t.season_id = $1) x`, [seasonId]);
   const divisions = await many(db, `select d.conference_id c, (select count(*)::int from cpu_teams t where t.division_id = d.id) n from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]);
   return { ...s, currentWeek: w.week_number, shape: shape.teams ? { ...shape, conferences: [...new Set(divisions.map(d => d.c))].map(c => divisions.filter(d => d.c === c).map(d => d.n)) } : null };
 }
@@ -57,9 +58,11 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
   const pool = await many(db, `select s.id, s.name, s.has_hazards, p.source_fighter_id from home_stage_pool_entries p join stages s on s.id = p.stage_id
     where p.cpu_team_id = $1 and p.from_week <= $2 and (p.to_week is null or p.to_week >= $2)`, [teamId, w]);
   const music = await stageMusic(db, teamId, pool.map(s => s.id), w);
-  const items = await many(db, `select i.id, i.name from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, w]);
+  const held = await many(db, `select i.id, i.name, i.kind from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, w]);
+  const items = held.filter(i => i.kind === 'item').map(({ id, name }) => ({ id, name }));
+  const summons = held.filter(i => i.kind !== 'item').sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name)); // Pokémon first
   const rivals = await many(db, `select r.rival_team_id, t.name, r.declared_week from rivalries r join cpu_teams t on t.id = r.rival_team_id where r.cpu_team_id = $1 order by r.declared_week desc`, [teamId]);
-  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: isSingles(season.config) ? undefined : chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, rivals,
+  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: isSingles(season.config) ? undefined : chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, summons, rivals,
     schedule: await schedule(db, t.season_id, undefined, teamId) };
 }
 
@@ -98,13 +101,13 @@ export async function pointDetails(db: Db, setIds: string[], fighterIds: string[
 export async function setDetail(db: Db, setId: string) {
   const s = await one(db, `select s.*, n.playoff_rounds, h.name home_name, a.name away_name, w.week_number week from sets s join seasons n on n.id = s.season_id join cpu_teams h on h.id = s.home_team_id
     join cpu_teams a on a.id = s.away_team_id left join season_weeks w on w.id = s.week_id where s.id = $1`, [setId]);
-  const ls = await maybe(db, 'select locked_at, stage_pool, item_ids, item_frequency, fighter_mods, home_fighters, away_fighters from set_locked_settings where set_id = $1', [setId]);
+  const ls = await maybe(db, 'select locked_at, stage_pool, item_ids, item_frequency, fighter_mods, home_fighters, away_fighters, summons from set_locked_settings where set_id = $1', [setId]);
   const games = await many(db, `select g.id, g.game_number, g.stage_id, st.name stage, so.name song, g.winner_team_id, g.duration_frames, g.end_reason from match_games g
     join stages st on st.id = g.stage_id left join stage_songs so on so.id = g.song_id where g.set_id = $1 order by g.game_number`, [setId]);
   const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1) order by array_position($2::uuid[], l.fighter_id), l.fighter_id`, [games.map(g => g.id), [...(ls?.away_fighters ?? []), ...(ls?.home_fighters ?? [])]]);
   const events = await many(db, `select * from stock_events where game_id = any($1) order by death_frame`, [games.map(g => g.id)]);
   const points = await pointDetails(db, [setId]);
-  return { ...s, headliner: s.kind === 'exhibition' ? null : (await billings(db, s.season_id, [setId])).get(setId) ?? null, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls, games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
+  return { ...s, headliner: s.kind === 'exhibition' ? null : (await billings(db, s.season_id, [setId])).get(setId) ?? null, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls && { ...ls, summons: undefined }, summons: await picksOf(db, s as any, s.week ?? 1, ls?.summons), games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
 }
 
 /** The league, or 403 if it is private and the user is neither a member nor the commissioner. */

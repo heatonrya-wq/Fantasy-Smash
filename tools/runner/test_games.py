@@ -80,6 +80,17 @@ class Traces(unittest.TestCase):
         self.assertEqual(trace.wrong_pickups(end, match), ["fighter 4 picked up the other team's item 7 at frame 30"])
         self.assertEqual(trace.wrong_pickups(None, match), [])
 
+    def test_summons_belong_to_the_team_that_opened_them(self):
+        import service
+        job = {'summons': [{'kind': 'pokemon', 'internal_id': 5, 'owner': 'home'}, {'kind': 'pokemon', 'internal_id': 6, 'owner': 'away'},
+                           {'kind': 'pokemon', 'internal_id': 7, 'owner': None}]}
+        settings = {'fighters': [{'team': team} for team in (0, 0, 1, 1)], **service.summons(job)}
+        self.assertEqual(settings['summons'], {'pokemon': {'0': [5], '1': [6]}})
+        came = lambda *summons: trace.wrong_summons({'summons': [list(one) for one in summons]}, settings)
+        self.assertEqual(came((1, 0, 'pokemon', 5), (2, 3, 'pokemon', 6), (3, 0, 'pokemon', 7), (4, None, 'pokemon', 6), (5, 0, 'assist', 9)), [])
+        self.assertEqual(came((8, 1, 'pokemon', 6)), ['pokemon 6 came out for fighter 2 at frame 8, but is not one of theirs'])
+        self.assertEqual(service.summons({}), {})
+
     def test_settings_the_game_did_not_use(self):
         start = {'read': {'stage': 2, 'fighters': [{'character': 0, 'level': 3}]}}
         self.assertEqual(trace.mismatches(start, settings()), ['stage: asked 1, got 2', 'fighter 1 level: asked 9, got 3'])

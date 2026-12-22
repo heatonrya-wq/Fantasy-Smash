@@ -100,7 +100,7 @@ export async function describe(db: Db, seasonId: string, run: Run, before: Seen,
   // Matches
   const sets = changed('set');
   if (sets.length) {
-    const rows = new Map((await many(db, `select s.*, h.name home, a.name away, l.stage_pool, l.item_frequency, l.item_ids, l.home_handicap, l.fighter_mods, l.home_fighters, l.away_fighters, l.lineup from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id left join set_locked_settings l on l.set_id = s.id where s.id = any($1)`, [sets.map(s => s.id)])).map(s => [s.id, s]));
+    const rows = new Map((await many(db, `select s.*, h.name home, a.name away, l.stage_pool, l.item_frequency, l.item_owners, l.home_handicap, l.fighter_mods, l.home_fighters, l.away_fighters, l.lineup from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id left join set_locked_settings l on l.set_id = s.id where s.id = any($1)`, [sets.map(s => s.id)])).map(s => [s.id, s]));
     const stages = new Map((await many(db, 'select id, name from stages')).map(s => [s.id, s.name]));
     for (const c of sets) {
       const s = rows.get(c.id)!, href = `/sets/${s.id}`, [was, games, ...at] = (c.was ?? 'new 0').split(' ');
@@ -109,7 +109,7 @@ export async function describe(db: Db, seasonId: string, run: Run, before: Seen,
       if (then.join(' ') !== at.join(' ') && s.status !== 'complete') add('match', `${s.away} at ${s.home} was moved`, 'An admin gave it another time.', href, true);
       if (['scheduled', 'voting'].includes(was!) && !['scheduled', 'voting', 'void', 'postponed'].includes(s.status)) {
         const form = Object.values<any>(s.fighter_mods).map(f => f.chemistry), chem = list([form.includes('full') && 'a pair with full chemistry', form.includes('half') && 'a pair with half chemistry', form.includes('penalty') && 'a new pair playing below its level'].filter(Boolean) as string[]);
-        add('lock', `${s.away} at ${s.home} is locked in`, `Game 1 is on ${list((s.stage_pool.games['1'] as string[]).map(x => stages.get(x)!))}${s.stage_pool.games['1'].length > 1 ? ', drawn at random' : ''}. Items: ${s.item_frequency.replace('_', ' ')}, from ${n(s.item_ids.length, 'item')} the two teams own. The home side gets ${s.home_handicap} of a handicap step extra.${chem ? ` There is ${chem}.` : ''}`, href);
+        add('lock', `${s.away} at ${s.home} is locked in`, `Game 1 is on ${list((s.stage_pool.games['1'] as string[]).map(x => stages.get(x)!))}${s.stage_pool.games['1'].length > 1 ? ', drawn at random' : ''}. Items: ${s.item_frequency.replace('_', ' ')}, from ${n(Object.keys(s.item_owners).length, 'item')} the two teams own. The home side gets ${s.home_handicap} of a handicap step extra.${chem ? ` There is ${chem}.` : ''}`, href);
       }
       const total = s.home_games_won + s.away_games_won;
       if (total > +games!) {
