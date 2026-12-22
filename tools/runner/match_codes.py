@@ -42,6 +42,10 @@ TRANSFORM_BLOCK = (
     (0x803C174C, 0x8013A928, 'Zelda ground down-B'), (0x803C153C, 0x8013A9A4, 'Zelda air down-B'),
 )
 
+# Computer players get a washed-out version of their team's color. Give their damage display the full one (gm_80160854), and
+# their marker the bright P1 to P4 picture a person would get instead of the faded CP (un_802FC9B4).
+TEAM_COLORS = ((0x8016089C, 0x38000000, 'Red'), (0x801608B8, 0x38000001, 'Blue'), (0x802FC9FC, 0x60000000, 'Markers'))
+
 # Each character's red, blue and green costume, from the table Team Battle's character select uses (lbl_803D51A0 in doldecomp/melee)
 TEAM_COSTUMES = (
     (2, 5, 4), (2, 3, 4), (1, 2, 3), (1, 2, 3), (3, 2, 4), (1, 2, 0), (1, 2, 0), (3, 2, 0), (0, 3, 4), (1, 0, 2),
@@ -212,6 +216,7 @@ def gecko_codes(match):
         ('Fantasy Smash: Match Setup', hook(0x8016E744, ops)),
         ('Fantasy Smash: Preload Fighters', hook(0x80266BB4, preload_ops(match)) + hook(0x8025BBBC, preload_ops(match))),
     ]
+    codes.append(('Fantasy Smash: Team Colors', [f'04{address & 0xFFFFFF:06X} {value:08X} #{note}' for address, value, note in TEAM_COLORS]))
     if match.item_owners:
         codes.append(('Fantasy Smash: Team Items',
                       [line for address, function, fighter in ITEM_CHECKS for line in hook(address, item_check_ops(match, function, fighter))]))

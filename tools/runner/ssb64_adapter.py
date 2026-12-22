@@ -42,6 +42,7 @@ def configure(config, fast, watched, fullscreen, bare=False):
     data['LastWrittenFrom'], data['LastWrittenFromDetailed'] = BIZHAWK_VERSION, f'Version {BIZHAWK_VERSION}'
     data['ClockThrottle'] = not fast
     data['Unthrottled'] = False
+    data['FirstBoot'] = data['DisplayMessages'] = False  # its welcome line and other notes would be drawn over the game
     data['StartFullscreen'] = bool(watched and fullscreen)
     # bare: the game sits inside the scoreboard and on the stream, so no menu, status bar, title bar or border is seen.
     data['DispChromeMenuWindowed'] = data['DispChromeStatusBarWindowed'] = data['DispChromeCaptionWindowed'] = not bare
