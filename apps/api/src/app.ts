@@ -1,3 +1,4 @@
+import { fighterCards } from './services/fighterCards.js';
 import { itemBoard, proposeItems } from './services/itemVotes.js';
 // HTTP API: public /v1, runner /runner, admin /admin. Tests and local demos can use dev auth instead of signing in.
 
@@ -234,6 +235,13 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/seasons/:id/team-sheets', async req => teamSheets(pool, p(req).id, await timeOf('season', p(req).id), qs(req).team ?? null));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));
   app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
+  // Hover cards and the draft room: a fighter's team, partners, home stages, items and totals. One query for the season, or for one fighter.
+  app.get('/v1/seasons/:id/fighter-cards', async req => fighterCards(pool, p(req).id, await weekOf(p(req).id)));
+  app.get('/v1/fighters/:id/card', async req => {
+    const f = await one(pool, 'select season_id from fighters where id = $1', [p(req).id]);
+    const [card] = await fighterCards(pool, f.season_id, await weekOf(f.season_id), [p(req).id]);
+    return card;
+  });
   // Read-only, short-lived browser source. No runner credentials or video links in OBS.
   app.get('/v1/rehearsal', async (req, reply) => {
     const key = req.headers['x-show-ticket'];
