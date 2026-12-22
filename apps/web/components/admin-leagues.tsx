@@ -4,13 +4,15 @@ import * as act from '../app/admin/actions';
 import type { LeagueEditor, LeagueTeam } from '../lib/types';
 import { Options, Status, useEdit, type Option } from './admin-forms';
 import { LocalTime } from './local-time';
+import { LinkTip, unsaved, Why, Word } from './tip';
+import type { ReactNode } from 'react';
 
 const blank = (n: number) => (Number.isNaN(n) ? '' : n);
 const byName = (a: Option, b: Option) => a.name.localeCompare(b.name);
 
 export function LeagueSettingsForm({ league }: { league: LeagueEditor }) {
   const e = useEdit(league.settings), v = e.value, forming = league.status === 'forming';
-  const num = (label: string, key: 'maxTeams' | 'rosterSize' | 'starters' | 'tradeDeadlineWeek', min: number, max: number, note?: string) => (
+  const num = (label: ReactNode, key: 'maxTeams' | 'rosterSize' | 'starters' | 'tradeDeadlineWeek', min: number, max: number, note?: string) => (
     <label>{label}<input type="number" required min={min} max={max} value={blank(v[key])} onChange={x => e.set({ [key]: x.target.valueAsNumber })} />{note && <span className="small muted">{note}</span>}</label>
   );
   return (
@@ -18,17 +20,17 @@ export function LeagueSettingsForm({ league }: { league: LeagueEditor }) {
       <label>Name<input required maxLength={40} value={v.name} onChange={x => e.set({ name: x.target.value })} /></label>
       <label>Who can see it<select value={v.visibility} onChange={x => e.set({ visibility: x.target.value as 'public' | 'private' })}><option value="public">Everyone</option><option value="private">Only its members</option></select></label>
       <label>Commissioner’s handle<input required maxLength={20} value={v.commissioner} onChange={x => e.set({ commissioner: x.target.value })} /></label>
-      <fieldset disabled={!forming}><legend>Before the draft</legend>
+      <fieldset disabled={!forming} title={forming ? undefined : 'The draft has started, so these can’t change.'}><legend>Before the draft</legend>
         {!forming && <span className="small muted">The draft has started, so these can’t change.</span>}
         {num('Teams', 'maxTeams', 2, 12)}
         <LocalTime label="Draft (your time zone)" value={v.draftAt ?? ''} onChange={draftAt => e.set({ draftAt: draftAt || null })} />
-        {num('Fighters on each roster', 'rosterSize', 1, 13)}
-        <label>Playoff teams<select value={v.playoffTeams} onChange={x => e.set({ playoffTeams: Number(x.target.value) })}><option value={0}>No playoffs</option>{[2, 3, 4].map(n => <option key={n}>{n}</option>)}</select></label>
+        {num(<Word k="rosterSize">Fighters on each roster</Word>, 'rosterSize', 1, 13)}
+        <label><Word k="fantasyPlayoffs">Playoff teams</Word><select value={v.playoffTeams} onChange={x => e.set({ playoffTeams: Number(x.target.value) })}><option value={0}>No playoffs</option>{[2, 3, 4].map(n => <option key={n}>{n}</option>)}</select></label>
       </fieldset>
-      {num('Starters', 'starters', 1, 13)}
-      <label className="check"><input type="checkbox" checked={v.tradeVeto} onChange={x => e.set({ tradeVeto: x.target.checked })} /> Other owners can veto trades</label>
-      {num('Last week for trades', 'tradeDeadlineWeek', 0, 30, '0 turns trades off.')}
-      <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save league'}</button>
+      {num(<Word k="starter">Starters</Word>, 'starters', 1, 13)}
+      <label className="check"><input type="checkbox" checked={v.tradeVeto} onChange={x => e.set({ tradeVeto: x.target.checked })} /> Other owners can <Word k="veto">veto</Word> trades</label>
+      {num(<Word k="tradeDeadline">Last week for trades</Word>, 'tradeDeadlineWeek', 0, 30, '0 turns trades off.')}
+      <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save league'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -38,10 +40,10 @@ function TeamLine({ t, count, forming }: { t: LeagueTeam; count: number; forming
   const e = useEdit({ name: t.name, owner: t.owner, waiverPriority: t.waiverPriority }), v = e.value;
   return (
     <tr>
-      <td><input aria-label={`Name of ${t.name}`} maxLength={40} value={v.name} onChange={x => e.set({ name: x.target.value })} /></td>
+      <td><div className="small"><LinkTip kind="fantasy" id={t.id}>{t.name}</LinkTip></div><input aria-label={`Name of ${t.name}`} maxLength={40} value={v.name} onChange={x => e.set({ name: x.target.value })} /></td>
       <td><input aria-label={`Owner of ${t.name}`} maxLength={20} value={v.owner} onChange={x => e.set({ owner: x.target.value })} /></td>
       <td><select aria-label={`Waiver place of ${t.name}`} value={v.waiverPriority} onChange={x => e.set({ waiverPriority: Number(x.target.value) })}>{Array.from({ length: count }, (_, i) => <option key={i}>{i + 1}</option>)}</select></td>
-      <td><span className="acts"><button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveLeagueTeam(t.id, e.changes))}>Save</button>
+      <td><span className="acts"><Why reason={unsaved(e)}><button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveLeagueTeam(t.id, e.changes))}>Save</button></Why>
         {forming && <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Remove ${t.name} from the league? This can’t be undone.`)) e.run(() => act.removeLeagueTeam(t.id)); }}>Remove</button>}</span><Status state={e.state} /></td>
     </tr>
   );
@@ -50,7 +52,7 @@ function TeamLine({ t, count, forming }: { t: LeagueTeam; count: number; forming
 export function LeagueTeams({ league }: { league: LeagueEditor }) {
   const e = useEdit({ name: '', owner: '' }), v = e.value, forming = league.status === 'forming';
   return (<>
-    <div className="table-wrap"><table className="bulk"><thead><tr><th>Team</th><th>Owner’s handle</th><th>Waivers</th><th aria-label="Actions" /></tr></thead>
+    <div className="table-wrap"><table className="bulk"><thead><tr><th>Team</th><th>Owner’s handle</th><th><Word k="waiverOrder">Waivers</Word></th><th aria-label="Actions" /></tr></thead>
       <tbody>{league.teams.map(t => <TeamLine key={t.id} t={t} count={league.teams.length} forming={forming} />)}</tbody></table></div>
     {forming && league.teams.length < league.settings.maxTeams && (
       <form className="row actions" onSubmit={x => { x.preventDefault(); e.run(() => act.addLeagueTeam(league.id, v)); }}>
@@ -70,9 +72,9 @@ export function Rosters({ league, fighters }: { league: LeagueEditor; fighters: 
   const over = league.teams.filter(t => roster(owners, t.id).length > size), changed = league.teams.filter(t => String(roster(saved, t.id)) !== String(roster(owners, t.id)));
   return (
     <form onSubmit={x => { x.preventDefault(); e.run(() => act.saveRosters(league.id, Object.fromEntries(changed.map(t => [t.id, roster(owners, t.id)])))); }}>
-      <div className="pick-grid">{[...fighters].sort(byName).map(f => <label key={f.id}>{f.name}<select value={owners[f.id]} onChange={x => e.set({ owners: { ...owners, [f.id]: x.target.value } })}><option value="">Free agent</option><Options list={league.teams} /></select></label>)}</div>
+      <div className="pick-grid">{[...fighters].sort(byName).map(f => <label key={f.id}><LinkTip kind="fighter" id={f.id}>{f.name}</LinkTip><select value={owners[f.id]} onChange={x => e.set({ owners: { ...owners, [f.id]: x.target.value } })}><option value="">Free agent</option><Options list={league.teams} /></select></label>)}</div>
       <p className="small muted">{league.teams.map(t => `${t.name} ${roster(owners, t.id).length} of ${size}`).join(' · ')}</p>
-      <div className="row actions"><button className="on" disabled={e.busy || !e.changed || over.length > 0}>{e.busy ? 'Saving…' : 'Save rosters'}</button>{over.length > 0 && <span className="bad">{over[0]!.name} has too many fighters.</span>}<Status state={e.state} /></div>
+      <div className="row actions"><Why reason={unsaved(e)}><button className="on" disabled={e.busy || !e.changed || over.length > 0}>{e.busy ? 'Saving…' : 'Save rosters'}</button></Why>{over.length > 0 && <span className="bad">{over[0]!.name} has too many fighters.</span>}<Status state={e.state} /></div>
     </form>
   );
 }
@@ -81,9 +83,9 @@ export function LineupCard({ t, week, starters, names }: { t: LeagueTeam; week: 
   const e = useEdit({ starters: [...t.lineup.starters].sort() }), on = e.value.starters, all = [...t.lineup.starters, ...t.lineup.bench].map(id => ({ id, name: names[id] ?? 'Unknown' })).sort(byName);
   return (
     <form className="card" onSubmit={x => { x.preventDefault(); e.run(() => act.saveLineup(t.id, week, on)); }}>
-      <b>{t.name}</b> <span className="small muted">{on.length} of {starters} starting</span>
-      {all.map(f => <p key={f.id}><label className="check"><input type="checkbox" checked={on.includes(f.id)} disabled={!on.includes(f.id) && on.length >= starters} onChange={() => e.set({ starters: on.includes(f.id) ? on.filter(x => x !== f.id) : [...on, f.id].sort() })} /> {f.name}</label></p>)}
-      <span className="acts"><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save lineup'}</button></span> <Status state={e.state} />
+      <LinkTip kind="fantasy" id={t.id}><b>{t.name}</b></LinkTip> <span className="small muted">{on.length} of {starters} <Word k="starter">starting</Word></span>
+      {all.map(f => <p key={f.id}><label className="check"><Why reason={!on.includes(f.id) && on.length >= starters && `${starters} are already starting. Untick one first.`}><input type="checkbox" checked={on.includes(f.id)} disabled={!on.includes(f.id) && on.length >= starters} onChange={() => e.set({ starters: on.includes(f.id) ? on.filter(x => x !== f.id) : [...on, f.id].sort() })} /></Why> <LinkTip kind="fighter" id={f.id}>{f.name}</LinkTip></label></p>)}
+      <span className="acts"><Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save lineup'}</button></Why></span> <Status state={e.state} />
     </form>
   );
 }
@@ -92,7 +94,7 @@ export function MatchupLine({ m, teams }: { m: LeagueEditor['matchups'][number];
   const e = useEdit({ awayTeamId: m.awayTeamId, homeTeamId: m.homeTeamId }), v = e.value;
   const side = (key: 'awayTeamId' | 'homeTeamId', label: string) => <td><select aria-label={label} value={v[key]} onChange={x => e.set({ [key]: x.target.value })}><Options list={teams} /></select></td>;
   return <tr>{side('awayTeamId', 'First team')}{side('homeTeamId', 'Second team')}<td className="n">{m.homePoints === null ? '–' : `${m.awayPoints!.toFixed(1)}–${m.homePoints.toFixed(1)}`}</td>
-    <td className="n"><Status state={e.state} /> <button type="button" className="on" disabled={e.busy || !e.changed || v.awayTeamId === v.homeTeamId} onClick={() => e.run(() => act.saveMatchup(m.id, e.changes))}>Save</button></td></tr>;
+    <td className="n"><Status state={e.state} /> <Why reason={!e.busy && v.awayTeamId === v.homeTeamId ? 'A team can’t play itself.' : unsaved(e)}><button type="button" className="on" disabled={e.busy || !e.changed || v.awayTeamId === v.homeTeamId} onClick={() => e.run(() => act.saveMatchup(m.id, e.changes))}>Save</button></Why></td></tr>;
 }
 
 export function DraftEditor({ league, fighters }: { league: LeagueEditor; fighters: Option[] }) {
@@ -105,7 +107,7 @@ export function DraftEditor({ league, fighters }: { league: LeagueEditor; fighte
         <label>Change a pick<select value={pick} onChange={x => { setPick(x.target.value); setTo(made.find(p => p.id === x.target.value)?.fighterId ?? ''); }}><option value="">Choose a pick</option>
           {made.map(p => <option key={p.id} value={p.id}>{`${p.number}. ${team.get(p.teamId)}: ${name.get(p.fighterId!)}`}</option>)}</select></label>
         {pick && <label>Give them<select value={to} onChange={x => setTo(x.target.value)}><Options list={[...fighters].sort(byName)} /></select><span className="small muted">If someone else picked this fighter, the two picks trade.</span></label>}
-        <button type="button" disabled={e.busy || !pick || to === made.find(p => p.id === pick)?.fighterId} onClick={() => e.run(() => act.savePick(pick, to))}>Save pick</button>
+        <Why reason={!e.busy && (!pick ? 'Choose a pick first.' : to === made.find(p => p.id === pick)?.fighterId && 'Choose a different fighter first.')}><button type="button" disabled={e.busy || !pick || to === made.find(p => p.id === pick)?.fighterId} onClick={() => e.run(() => act.savePick(pick, to))}>Save pick</button></Why>
       </>)}
       <Status state={e.state} done="Done." />
     </div>
