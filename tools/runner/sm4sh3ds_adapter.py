@@ -129,12 +129,23 @@ class Sm4sh3dsAdapter(GameAdapter):
             raise GameFailed('Smash 4 for 3DS started with the wrong items: ' + '; '.join(wrong))
         kinds = [struct.unpack('<i', self.rpc.read(self.objects[k] + KIND, 4))[0] for k in range(PLAYERS)]
         read['fighters'] = [{'character': kind, 'level': s['level'], 'team': s['team']} for kind, s in zip(kinds, slots)]
+        read['song'] = self._song(settings['stage'])
         return read
 
     def _set_song(self, settings):
         low, high = setup_.HEAP
         sm4sh_music.set_song(self.rpc.read, self.rpc.write, [(low, setup_.scan(self.rpc, low, high))],
                              sm4sh3ds_songs, settings['stage'], settings['song'], sm4sh_music.N3DS)
+
+    def _song(self, stage):
+        """The stage's song whose sound bank the game has open. None unless it is exactly one of them."""
+        heap = setup_.scan(self.rpc, *setup_.HEAP).tobytes()
+        songs = {song for song, _, _ in sm4sh3ds_songs.SONGS[stage][1] if b'/snd_bgm_' + sm4sh3ds_songs.BANKS[song].encode() + b'.nus3bank' in heap}
+        return songs.pop() if len(songs) == 1 else None
+
+    def played_song(self, recording, settings):
+        song = trace.read(recording)[0]['read'].get('song')
+        return str(song) if song and settings.get('song') else None
 
     def _objects(self, stocks):
         """The four fighters' stats objects in player order, once the battle has them all with full stocks."""

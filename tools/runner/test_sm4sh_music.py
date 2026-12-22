@@ -56,6 +56,7 @@ class Lists(unittest.TestCase):
             for places, own in module.SONGS.values():
                 self.assertEqual(len({s[0] for s in own}), len(own))
                 self.assertEqual(len({s[1] for s in own}), len(own))
+                self.assertEqual(len({module.BANKS[s[0]] for s in own}), len(own))
                 for place in places:
                     self.assertLessEqual({s[0] for s in own}, {song for song, _ in module.ROWS[place]})
 
