@@ -38,7 +38,7 @@ Development battles on this PC, level 9 fighters. "Owned" gave each team half of
 | Brawl | 7 of 7, then 15 of 15 by the owners, both teams | Both teams took the same kinds | Ended on time | 6-0 | Star, screen, side, top, bottom, 4 item knockouts |
 | Melee | Already done | Already done | 1:00 battle ended on time | Already done | Already done |
 | Ultimate | 52 of 52 by the owners | Not run | Already done | Already done | Side, bottom, top, star, 2 spikes, 6 item knockouts |
-| Smash 4 | 8 of 8 by the owners, 3,632 reaches refused. An earlier recording had another test's owners in the game; a battle now refuses to start then | 11 pickups, 6 and 5 by the two teams | 3:00 battle ended on time | Being checked | Side, top, bottom, 1 spike, 3 item knockouts (forced: the test script sets damage and drops fighters) |
+| Smash 4 | 8 of 8 by the owners, 3,632 reaches refused. An earlier recording had another test's owners in the game, most likely from a test pack left in that copy of Cemu (deleted before it was read); a battle now refuses to start then | 11 pickups, 6 and 5 by the two teams | 3:00 battle ended on time | Being checked | Side, top, bottom, 1 spike, 3 item knockouts (forced: the test script sets damage and drops fighters) |
 | 3DS | 21 of 21, then 32 of 32 by the owners | 25 pickups, 11 and 14 by the two teams | 8:00 and 1:30 battles ended on time | 6-0 in 69 s | Side, top, bottom, star, 1 spike, 4 and 6 item knockouts |
 
 How each game does it:
