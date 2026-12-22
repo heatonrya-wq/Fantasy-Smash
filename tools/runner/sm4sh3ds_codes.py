@@ -249,7 +249,7 @@ def program():
     c.put(0x03100020)  # tst r0, #0x20
     c.jump(0x65DDFC)
 
-    c.label('chase')  # r4 = something the computer player could go for, r5 + 8 = its fighter
+    c.label('chase')  # r4 = something the computer player could go for, r5 + 8 -> its player number
     c.ldr(1, 4, 10, byte=True)
     c.cmpi(1, 4)  # an item
     c.jump('fine', 'ne')
@@ -257,6 +257,7 @@ def program():
     c.ldr(1, 4, 4)
     c.ldr(0, 5, 8)
     c.ldr(0, 0)
+    c.put(0x01A00800)  # lsl r0, r0, #16: the player's fighter's object ID
     c.call('refused')
     c.cmpi(0, 0)
     c.pop(0, 1)

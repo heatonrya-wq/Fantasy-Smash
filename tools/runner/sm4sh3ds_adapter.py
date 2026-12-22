@@ -121,6 +121,7 @@ class Sm4sh3dsAdapter(GameAdapter):
         setup.ready()
         setup.choose(settings)
         setup.set_rules(settings)
+        setup.dress(settings)
         slots = setup.blocks()
         costumes = setup_.costumes(settings['fighters'])
         self.rpc.press('START', seconds=0.15, gap=2.5)
@@ -130,7 +131,8 @@ class Sm4sh3dsAdapter(GameAdapter):
         if self.frame:  # in the picture while it loads, so the countdown is seen
             self.frame.show()
         self.objects = setup.wait(LOAD_SECONDS, 'the battle', lambda: self._objects(settings['stocks']), every=0.5)
-        self.entries = setup.entries()
+        self.entries = setup.entries()  # their fighters come a moment later, and what each player was given is settled by then
+        setup.wait(LOAD_SECONDS, 'the fighters', lambda: all(self.rpc.u32(entry + FIGHTERS + 8) for entry in self.entries), every=0.05)
         self._add_to_battle(setup, settings)
         read = setup.read_battle()
         on = int.from_bytes(bytes.fromhex(read.pop('item_kinds')), 'little')

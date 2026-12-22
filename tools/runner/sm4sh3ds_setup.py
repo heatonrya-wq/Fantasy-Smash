@@ -34,10 +34,10 @@ TEAMS, RULE, STOCKS, TEAM_ATTACK, MINUTES, ITEMS_ON, ITEM_BITS = 0x04, 0x07, 0x0
 MENU_ITEMS = 0xCA75C8  # the saved rules' item frequency, then the switch at +4: the battle takes its items from here
 COSTUME = 12  # in a player's CSS block
 MELEE = 0xC95CD0  # what the battle was started with: +0x0A Team Attack (0x80), +0x44 teams, +0x4C time in frames, +0x50 stocks, +0x58 item frequency, +0x5C items by kind
-PLAYERS, PLAYER_STRIDE, PLAYER_COSTUME = 0xC96C70, 0x3B4, 7  # and each player
+PLAYERS, PLAYER_STRIDE, PLAYER_COSTUME = 0xC96C70, 0x3B4, 8  # and each player
 FIGHTER_MANAGER = 0xC6B554  # -> +0x24 the four fighters' entries, which are the stats objects
 KNOCKBACK = 0x5AC  # in an entry: what the knockback the fighter takes is multiplied by
-CLOCK, ELAPSED, LEFT, LIMIT = 0xC2EB08, 0x254, 0x258, 0x25C  # -> the rule's clock, in frames
+CLOCK, LEFT, GONE_BY = 0xC2EB08, 0x258, 0x25C  # -> the rule's clock: frames left and frames gone by
 ITEM_NAMES = 0xC6B5D4  # -> +0x14 the item switch's table: +8 how many, +0xC the rows, each 0x3C with its item kind at +0x34
 FREQUENCIES = {'off': 0, 'very_low': 1, 'low': 1, 'medium': 2, 'on': 2, 'high': 3, 'very_high': 3}
 STAGE = 0xCAA63C  # the battle's stage ID, set when it loads
@@ -189,8 +189,13 @@ class Setup:
             self.r.write(base + 6, bytes([ui]))
             self.r.write(base + 9, bytes([fighter['team']]))
             self.r.write(base + 11, bytes([ui]))
-            self.r.write(base + COSTUME, bytes([costumes(settings['fighters'])[slot]]))
             self.r.write(base + 10, bytes([CSS_CPU]))
+
+    def dress(self, settings):
+        """Each team's color. Last, since the character select puts a fighter it has just been given back in its first costume."""
+        self.pause(0.5)
+        for slot, costume in enumerate(costumes(settings['fighters'])):
+            self.r.write(CSS + CSS_STRIDE * slot + COSTUME, bytes([costume]))
 
     def set_rules(self, settings):
         items = settings.get('items') or []
@@ -308,12 +313,22 @@ class Setup:
         kinds = [struct.unpack_from('<h', raw, 0x3C * k + 0x34)[0] for k in range(count)]
         return {kind: catalog.cell_bit(cell) for cell, kind in enumerate(kinds) if cell < len(catalog.CELLS) and catalog.CELLS[cell] and kind >= 0}
 
+    def clock_is_set(self):
+        """The clock is made a moment after the fighters: it is ready once it adds up to the rules' time."""
+        asked = self.r.u32(MELEE + 0x4C)
+        return asked and self.r.u32(CLOCK) >= HEAP[0] and self.clock_total() == asked
+
+    def clock_total(self):
+        return sum(struct.unpack('<2I', self.r.read(self.r.u32(CLOCK) + LEFT, 8)))
+
     def set_clock(self, minutes):
         """The rules only take whole minutes, so the battle's own clock gets the exact time before the match starts."""
         frames = round(minutes * 3600)
-        self.wait(30, 'the clock', lambda: self.r.u32(MELEE + 0x4C) and HEAP[0] <= self.r.u32(CLOCK) and self.r.u32(self.r.u32(CLOCK) + LIMIT), every=0.05)
+        self.wait(30, 'the clock', self.clock_is_set, every=0.05)
+        self.r.write(MELEE + 0x4C, struct.pack('<I', frames))
         clock = self.r.u32(CLOCK)
-        self.r.write(clock + LEFT, struct.pack('<2I', frames, frames))
+        self.r.write(clock + LEFT, struct.pack('<I', frames - self.r.u32(clock + GONE_BY)))
+        self.pause(0.2)  # read_battle looks at whether it stayed
 
     def time_left(self):
         return self.r.u32(self.r.u32(CLOCK) + LEFT)
@@ -321,8 +336,8 @@ class Setup:
     def read_battle(self):
         rules = self.r.read(RULES, 0x34)
         battle = self.r.read(MELEE, 0x74)
-        limit = self.r.u32(self.r.u32(CLOCK) + LIMIT) if struct.unpack_from('<I', battle, 0x4C)[0] else 0
+        limit = self.clock_total() if struct.unpack_from('<I', battle, 0x4C)[0] else 0
         return {'rule': rules[RULE], 'teams': battle[0x44], 'stocks': struct.unpack_from('<I', battle, 0x50)[0],
-                'team_attack': bool(battle[0x0A] & 0x80), 'minutes': round(limit / 3600, 4),
+                'team_attack': bool(battle[0x0A] & 0x80), 'minutes': round(limit / 3600, 3),
                 'items_on': battle[0x58], 'item_switch': rules[ITEM_BITS:ITEM_BITS + 12].hex(), 'item_kinds': battle[0x5C:0x74].hex(),
                 'stage': self.r.u8(STAGE)}
