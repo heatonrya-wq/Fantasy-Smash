@@ -184,7 +184,7 @@ class Sm4shAdapter(GameAdapter):
         wrong = sm4sh_setup.wrong_items(read, settings)
         if wrong:
             raise GameFailed('Smash 4 started with the wrong items: ' + '; '.join(wrong))
-        read.update({'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
+        read.update({'items_left_out': sm4sh_setup.left_out(read, settings), 'stage': self.memory.u32(sm4sh_setup.STAGE_HOVER),
                      'fighters': [{'character': s['character'], 'level': s['level'], 'team': s['team']} for s in slots]})
         return read
 

@@ -111,6 +111,8 @@ class Items(unittest.TestCase):
         self.assertEqual(check(good, [102, 48, 112]), [])
         self.assertEqual(check(good, [102, 48, 112], 0), ['item frequency: asked 1, got 0'])
         self.assertEqual(check(good, [102, 48]), ['items on but not asked for: Special Flag'])
+        self.assertEqual(check(good, [102, 48, 112, 1]), [])  # the game keeps some items off some stages
+        self.assertEqual(sm4sh_setup.left_out({'item_switch': good}, {'items': [102, 48, 112, 1]}), [1])
         inverted = '7ff2dabf644d6d95dfec6363fffbbfdfff7fffffffffffdb'
         wrong = check(inverted, [102])
         self.assertIn('items asked for but off: Smash Ball', wrong)
