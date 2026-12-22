@@ -76,7 +76,7 @@ test('every week of the schedule lists exactly its sets', async () => {
   const sets = await q('select s.id, w.week_number from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1', [season.id]);
   for (let w = 1; w <= season.regular_weeks + season.playoff_rounds; w++) {
     const p = await page(`/schedule?week=${w}`);
-    const shown = [...p.html.matchAll(/href="\/sets\/([^"]+)"/g)].map(m => m[1]).sort();
+    const shown = [...new Set([...p.html.matchAll(/href="\/sets\/([^"]+)"/g)].map(m => m[1]))].sort(); // the headliner is linked twice
     assert.deepEqual(shown, sets.filter(s => s.week_number === w).map(s => s.id).sort(), `week ${w}`);
   }
 });

@@ -228,6 +228,10 @@ test('all teams at once, divisions, the calendar, presets and new seasons', { ti
     assert.equal((await edit('GET', `/seasons/${two.id}/editor`)).season.phase, 'drafting');
     const blank = await edit('POST', '/seasons/new', { name: 'S3', startsOn: '2027-09-01', fromPreset: preset.id, keepTeams: false, regularWeeks: 4 });
     assert.equal((await many(db.pool, 'select id from sets where season_id = $1', [blank.id])).length, 4 * 26);
+    // The original Smash 64 only gets a test season: its 12 fighters in 6 pairs.
+    await refuse('POST', '/seasons/new', { name: 'N64', gameId: 'ssb64', startsOn: '2027-09-01' }, 'bad_game');
+    const n64 = await edit('GET', `/seasons/${(await edit('POST', '/seasons/new', { name: 'N64', gameId: 'ssb64', test: true, regularWeeks: 4 })).id}/editor`);
+    assert.deepEqual([n64.teams.length, n64.fighters.length, new Set(n64.teams.map((t: any) => t.divisionId)).size], [6, 12, 2]);
     assert.deepEqual(await look(), saved);
 
     // Once a match has locked, the calendar is fixed.

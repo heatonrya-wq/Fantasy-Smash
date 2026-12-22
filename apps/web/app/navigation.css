@@ -1,5 +1,5 @@
 /* Shared website and installed app */
-body:not(:has(.live, .scoreboard, .show, .overlay)) {
+body:not(:has(.live, .scoreboard, .show, .overlay, .reel)) {
   background: radial-gradient(ellipse at top right, #10264a, transparent 60%) fixed, #080e1d;
   font-family: "Segoe UI", system-ui, sans-serif;
   --line: #32425e;
