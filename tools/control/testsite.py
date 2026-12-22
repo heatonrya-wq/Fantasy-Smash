@@ -39,7 +39,7 @@ def open_site():
     global process
     if not on():
         if not process or process.poll() is not None:
-            process = subprocess.Popen([shutil.which('node'), '--import', 'tsx', 'src/sim/testSite.ts'], cwd=jobs.ROOT / 'apps' / 'api', env={**os.environ, 'TEST_SITE_PAIR': '1'},
+            process = subprocess.Popen([shutil.which('node'), '--experimental-detect-module', '--import', 'tsx', 'src/sim/testSite.ts'], cwd=jobs.ROOT / 'apps' / 'api', env={**os.environ, 'TEST_SITE_PAIR': '1'},
                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', creationflags=jobs.NO_WINDOW)
             ready = threading.Event()
             threading.Thread(target=follow, args=(process, ready), daemon=True).start()

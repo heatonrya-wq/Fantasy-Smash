@@ -22,7 +22,7 @@ export function launch(seasonId: string) {
   const here = dirname(fileURLToPath(import.meta.url)), api = join(here, '../..'), logs = join(api, '../../.runner-local/test-runs');
   mkdirSync(logs, { recursive: true });
   const out = openSync(join(logs, `${seasonId}.log`), 'a');
-  spawn(process.execPath, ['--import', 'tsx', 'src/sim/bigRun.ts', seasonId], { cwd: api, detached: true, windowsHide: true, stdio: ['ignore', out, out] }).unref();
+  spawn(process.execPath, ['--experimental-detect-module', '--import', 'tsx', 'src/sim/bigRun.ts', seasonId], { cwd: api, detached: true, windowsHide: true, stdio: ['ignore', out, out] }).unref();
   closeSync(out);
 }
 

@@ -28,7 +28,7 @@ await migrate(pool);
 const start = new Date(Date.now() + 14 * 86400_000);
 while (start.getUTCDay() !== 3) start.setUTCDate(start.getUTCDate() + 1);
 for (const game of GAMES) if (!await maybe(pool, 'select 1 from seasons where game_id = $1', [game]))
-  execFileSync(process.execPath, ['--import', 'tsx', 'src/seed/index.ts', '--game', game, '--number', '2', '--start', start.toISOString().slice(0, 10)], { cwd: API, stdio: 'inherit', env: { ...process.env, DATABASE_URL } });
+  execFileSync(process.execPath, ['--experimental-detect-module', '--import', 'tsx', 'src/seed/index.ts', '--game', game, '--number', '2', '--start', start.toISOString().slice(0, 10)], { cwd: API, stdio: 'inherit', env: { ...process.env, DATABASE_URL } });
 
 // A new key for the match PC each time. The app that started this reads it from the line below and keeps it encrypted.
 const runner = await registerRunner(pool, { name: 'This PC', gameId: 'melee', host: 'local', runtimeBuild: 'test-site', gameImageSha256: 'local' });
@@ -45,7 +45,7 @@ const run = (cwd: string, args: string[], env: Record<string, string>) => {
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => end(0));
 // Closing the match PC app closes the test site. A run that is on has its own process and goes on.
 if (process.env.TEST_SITE_PAIR) process.stdin.resume().on('end', () => end(0));
-run(API, [`--env-file=${KEYS}`, '--import', 'tsx', 'src/server.ts'], { DATABASE_URL, PORT: String(API_PORT), HOST: '127.0.0.1', WORKER: '0', TEST_RUNS: '1', WEB_ORIGINS: SITE, DEV_AUTH: '' });
+run(API, [`--env-file=${KEYS}`, '--experimental-detect-module', '--import', 'tsx', 'src/server.ts'], { DATABASE_URL, PORT: String(API_PORT), HOST: '127.0.0.1', WORKER: '0', TEST_RUNS: '1', WEB_ORIGINS: SITE, DEV_AUTH: '' });
 run(WEB, [join(ROOT, 'node_modules/next/dist/bin/next'), existsSync(join(WEB, '.next/BUILD_ID')) ? 'start' : 'dev', '-H', 'localhost', '-p', String(WEB_PORT)], { API_URL: `http://127.0.0.1:${API_PORT}` });
 console.log(`TEST SITE ${SITE}/admin/test`);
 
