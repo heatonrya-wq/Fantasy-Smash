@@ -685,3 +685,11 @@ Render release f91be8b from d7c901f was pushed and verified on December 20, 2026
 ## Smash 64 G.1 partial validation, December 20, 2026
 
 The source command center now supports Smash 64 quick matches, balance runs and separate results. The installed desktop release is unchanged. See [G.1 evidence](multi-game-plan.md#g1-progress-december-20-2026-step-still-open) for the 20 unattended adapter games, 135 verified stock losses and two additional balance-worker games with items on and off. All 107 tests across the runner, audit, control, desktop, session and balance suites passed. The hidden desktop verified the US game file. A source startup check now compiles TypeScript without starting the live reader. A visible match and video comparison remain open before moving on to G.2.
+
+## Highlight reel, December 21, 2026
+
+- **Decision (Ryan):** highlights must be clearly labelled, have graphics introducing them, and never return to the final score between clips.
+- **Built:** a title, a frame naming who knocked out whom, the damage, the game and the stage, a curtain between clips, and the final score once at the end. The page is `/live/highlights` (`apps/web/components/reel.tsx`); `tools/control/stream_guard.lua` plays the clips under it.
+- **Checked:** a full Melee test-season show was recorded on December 21 with the real game (best of 3, ended 2-0). Three clips played in one 32-second reel. Frames taken every tenth of a second across the change from clip 2 to clip 3 never showed the final score. The labels matched the clips checked at full size. A broken clip file was skipped in an earlier OBS test. That show had already passed its opening and pregame, so those two screens are not in its recording.
+- **Not checked yet:** stopping the reel early, and game speed measured while the clips are being saved.
+- **Smash 64 test season:** Admin, New season, can now make a private test season for the original Smash 64: 12 fighters in 6 pairs. A real season for it is still refused.
