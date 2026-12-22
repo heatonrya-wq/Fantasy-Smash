@@ -191,7 +191,7 @@ class Setup:
             b = self._floats()
             self._nudge((0.0, 1.0))
             c = self._floats()
-            with np.errstate(invalid='ignore'):
+            with np.errstate(invalid='ignore', over='ignore'):
                 x0, y0, x1, y1, x2, y2 = a[:-1], a[1:], b[:-1], b[1:], c[:-1], c[1:]
                 ok = ((x0 > -20) & (x0 < 420) & (y0 > -20) & (y0 < 260) & (x1 - x0 > 20) & (abs(y1 - y0) < 2)
                       & (y1 - y2 > 10) & (abs(x2 - x1) < 2))
