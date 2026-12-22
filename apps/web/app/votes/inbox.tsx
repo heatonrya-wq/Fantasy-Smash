@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { FighterTrade, type FighterChoice, type Propose } from './trade';
 import { useEffect, useState, useTransition } from 'react';
 import { etDay, etTime } from '../../lib/format';
+import { SUMMONS } from '../../lib/summons';
+import type { SummonKind } from '../../lib/types';
 
 type Question = {
-  id: string; type: string; prompt: string; myOptionId: string | null;
+  id: string; type: string; kind?: SummonKind | null; prompt: string; myOptionId: string | null;
   options: { id: string; label: string; votes?: number }[];
 };
 export type VotingWindow = {
@@ -15,14 +17,14 @@ export type VotingWindow = {
   cadence: 'weekly' | 'game_day'; set_id: string | null; closes_at: string; questions: Question[];
 };
 export type Decision = {
-  id: string; team_name: string; season_name: string; prompt: string; closes_at: string;
+  id: string; type?: string; team_name: string; season_name: string; prompt: string; closes_at: string;
   tally: { label: string; votes: number; won: boolean }[];
   choice: string | null; winner: string | null; outcome: string | null; votes: number; tied: boolean;
 };
 type Cast = (question: string, option: string) => Promise<string | null>;
 const names: Record<string, string> = {
   stage_ban: 'Stage ban', stage_protect: 'Stage protection', item_frequency: 'Item frequency', smash_ball: 'Smash Balls',
-  blind_swap_entry: 'Blind swap', rival: 'Rival', cpu_trade_approve: 'Fighter trade', item_roster: 'Exchange',
+  blind_swap_entry: 'Blind swap', rival: 'Rival', cpu_trade_approve: 'Fighter trade', item_roster: 'Item exchange', stage_music: 'Stage song',
 };
 const deadline = (date: string) => <time dateTime={date}>{etDay(date)} · {etTime(date)}</time>;
 
@@ -30,16 +32,20 @@ function Ballot({ q, cast }: { q: Question; cast: Cast }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const choice = q.options.find(o => o.id === q.myOptionId);
+  const vote = (option: string) => start(async () => {
+    setError(null);
+    try { setError(await cast(q.id, option)); }
+    catch { setError('Unable to save. Refresh to check your vote.'); }
+  });
   return <fieldset className="ballot" disabled={pending}>
-    <legend>{names[q.type] ?? 'Vote'}</legend>
+    <legend>{q.kind ? `${SUMMONS[q.kind].one} swap` : names[q.type] ?? 'Vote'}</legend>
     <b>{q.prompt}</b>
-    <div className="row actions">{q.options.map(o =>
+    {q.type === 'stage_music' && q.options.length > 6 ? <select aria-label={q.prompt} value={q.myOptionId ?? ''} onChange={e => vote(e.target.value)}>
+      <option value="" disabled>Choose a song</option>{q.options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
+    : <div className="row actions">{q.options.map(o =>
       <button key={o.id} type="button" aria-pressed={o.id === q.myOptionId}
-        onClick={() => start(async () => {
-          setError(null);
-          try { setError(await cast(q.id, o.id)); }
-          catch { setError('Unable to save. Refresh to check your vote.'); }
-        })}>{o.id === q.myOptionId && '✓ '}{o.label}</button>)}</div>
+        onClick={() => vote(o.id)}>{o.id === q.myOptionId && '✓ '}{o.label}</button>)}</div>}
+    {q.type === 'stage_music' && <small className="muted">Each song plays as often as its share of the votes. Your vote stays every week until you change it.</small>}
     {q.options.some(o => o.votes !== undefined) && <Tally rows={q.options} live />}
     <small role="status" className={error ? 'vote-error' : 'muted'}>
       {pending ? 'Saving…' : error ?? (choice ? `Saved · ${choice.label}` : 'Choose an option to vote')}
@@ -49,6 +55,7 @@ function Ballot({ q, cast }: { q: Question; cast: Cast }) {
 
 function Tally({ rows, live = false }: { rows: {label: string; votes?: number; won?: boolean}[]; live?: boolean }) {
   const total = rows.reduce((n, r) => n + (r.votes ?? 0), 0);
+  if (rows.length > 6) rows = rows.filter(r => r.votes || r.won); // a stage can have 100 songs
   return <div className="vote-tally">
     <small className="label">{live ? 'Live' : 'Final'} · {total} weighted {total === 1 ? 'vote' : 'votes'}</small>
     {rows.map((r, i) => <div className="vote-count" key={i}>
@@ -92,7 +99,7 @@ function WindowCard({ w, cast, propose }: { w: VotingWindow; cast: Cast; propose
       <div className="grid">{w.questions.map(q => <Ballot key={q.id} q={q} cast={cast} />)}</div>
       {w.cadence === 'weekly' ? <>
         {propose && w.trade_roster && <FighterTrade team={w.cpu_team_id} roster={w.trade_roster} propose={propose} />}
-        {w.trade_roster && <Link href={`/teams/${w.cpu_team_id}/items`}>Propose an exchange ›</Link>}
+        {w.trade_roster && <Link href={`/teams/${w.cpu_team_id}/items`}>Propose an item exchange ›</Link>}
       </> : w.set_id && <Link href={`/sets/${w.set_id}`}>View match ›</Link>}
     </>}
   </section>;
@@ -120,7 +127,7 @@ export function Inbox({ windows, history, cast, propose }: { windows: VotingWind
       <article className="card" key={h.id}>
         <small className="label">{h.season_name} · {h.team_name}</small>
         <p><b>{h.prompt}</b></p>
-        <p>Selected <strong>{h.tally.filter(o => o.won).map(o => o.label).join(', ') || h.winner || 'No votes'}</strong>{h.tied && ' · tied, so picked at random'}{h.outcome && ` · ${h.outcome}`}</p>
+        <p>{h.type === 'stage_music' ? 'Most votes' : 'Selected'} <strong>{h.tally.filter(o => o.won).map(o => o.label).join(', ') || h.winner || 'No votes'}</strong>{h.type === 'stage_music' ? ' · every song with votes can play' : h.tied && ' · tied, so picked at random'}{h.outcome && ` · ${h.outcome}`}</p>
         <p className="muted">Your vote · {h.choice ?? 'Abstained'}</p>
         <Tally rows={h.tally} />
         <small>{deadline(h.closes_at)}</small>

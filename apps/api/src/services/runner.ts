@@ -96,6 +96,8 @@ export async function jobSettings(db: Db, setId: string) {
   const fighters: any[] = ls.characters ? Object.entries<any>(ls.characters).map(([id, c]) => ({ id, slug: c.slug, internal_id: c.internalId })) : await many(db, `select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)`,
     [[...ls.home_fighters, ...ls.away_fighters]]);
   const stages = await many(db, `select id, slug, internal_id from stages where id = any($1)`, [Object.values(ls.stage_pool.games).flat()]);
+  const songs = new Map((await many(db, 'select id, internal_id, name from stage_songs where id = any($1)', [Object.values<any>(ls.songs).flatMap(x => Object.values(x))]))
+    .map(x => [x.id, { id: x.id as string, internalId: x.internal_id as string, name: x.name as string }]));
   const items = await many(db, `select id, slug, internal_id from items where id = any($1)`, [ls.item_ids]);
   const summons = new Map((await many(db, 'select id, kind, internal_id, slug, name from items where id = any($1)', [ls.summons.map((s: any) => s.id)])).map(({ id, ...i }) => [id, i]));
   const played = await many(db, 'select game_number from match_games where set_id = $1 order by game_number', [setId]);
@@ -114,6 +116,7 @@ export async function jobSettings(db: Db, setId: string) {
         handicap: gameHandicap(ls.fighter_mods[f].handicap, team === host, ls.home_handicap) }];
     })),
     stagePoolByGame: ls.stage_pool.games,
+    songsByGame: Object.fromEntries(Object.entries<any>(ls.songs).map(([g, by]) => [g, Object.fromEntries(Object.entries<string>(by).map(([stage, id]) => [stage, songs.get(id)!]))])) as Record<string, Record<string, { id: string; internalId: string; name: string }>>,
     stages, items: items.map(i => ({ ...i, owner: ls.item_owners[i.id] ?? null })),
     // What comes out of Poké Balls and Assist Trophies, by team. Nobody's are for when a team's own can't appear. Left out in a season without them.
     ...(ls.summons.length ? { summons: ls.summons.map((s: any) => ({ ...summons.get(s.id)!, owner: s.owner })) } : {}), rngDelayFrames: ls.rng_delay_frames,
@@ -136,7 +139,7 @@ export async function logEvent(db: Db, runner: any, jobId: string, type: string,
   await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, type, data]);
 }
 
-export async function completeGameFromReplay(db: Db, runner: any, jobId: string, gameNumber: number, stageId: string, replay: Buffer, now: Date) {
+export async function completeGameFromReplay(db: Db, runner: any, jobId: string, gameNumber: number, stageId: string, replay: Buffer, now: Date, songId?: string) {
   const job = await one(db, 'select * from runner_jobs where id = $1 for update', [jobId]);
   if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
   if (runner.pc_priority != null && job.kind === 'league_set' && !await testJob(db,jobId) && !await pcs.owns(db,runner,now))
@@ -148,7 +151,7 @@ export async function completeGameFromReplay(db: Db, runner: any, jobId: string,
   const gameEnd = await gameClock(db,jobId,now,parsed.durationFrames);
   const sha = createHash('sha256').update(replay).digest('hex');
   const r = await ingestGame(db, job.set_id, {
-    gameNumber, stageId, durationFrames: parsed.durationFrames, endReason: parsed.endReason === 'time' ? 'time' : 'stocks',
+    gameNumber, stageId, songId, durationFrames: parsed.durationFrames, endReason: parsed.endReason === 'time' ? 'time' : 'stocks',
     lines, events, source: 'slp', replayKey: `replays/${job.set_id}/${gameNumber}.slp`, replaySha256: sha, parserVersion: 'fs-1',
   }, gameEnd);
   await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, 'replay_uploaded', { gameNumber, sha }]);
@@ -158,7 +161,7 @@ export async function completeGameFromReplay(db: Db, runner: any, jobId: string,
 
 /** A game read from emulator memory (Smash 64, Smash Remix): the runner's match trace, already turned into stat lines and knockouts
  * in the replay parser's shape (tools/runner/match_trace.py). Player i played on port i + 1 of this game's lineup. */
-export async function completeGameFromTrace(db: Db, runner: any, jobId: string, gameNumber: number, stageId: string, stats: any, now: Date) {
+export async function completeGameFromTrace(db: Db, runner: any, jobId: string, gameNumber: number, stageId: string, stats: any, now: Date, songId?: string) {
   const job = await one(db, 'select * from runner_jobs where id = $1 for update', [jobId]);
   if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');
   if (runner.pc_priority != null && job.kind === 'league_set' && !await testJob(db,jobId) && !await pcs.owns(db,runner,now))
@@ -172,7 +175,7 @@ export async function completeGameFromTrace(db: Db, runner: any, jobId: string, 
   };
   const { lines, events } = mapParsed(parsed, await portAssignment(db, job.set_id, gameNumber));
   const r = await ingestGame(db, job.set_id, {
-    gameNumber, stageId, durationFrames: stats.durationFrames, endReason: stats.endReason === 'time' ? 'time' : 'stocks',
+    gameNumber, stageId, songId, durationFrames: stats.durationFrames, endReason: stats.endReason === 'time' ? 'time' : 'stocks',
     lines, events, source: 'memory', parserVersion: 'trace-1',
   }, await gameClock(db,jobId,now,stats.durationFrames));
   await db.query('insert into runner_events (job_id, at, type, data) values ($1,$2,$3,$4)', [jobId, now, 'trace_uploaded', { gameNumber }]);
@@ -181,7 +184,7 @@ export async function completeGameFromTrace(db: Db, runner: any, jobId: string, 
 }
 
 export async function completeGameFromLines(db: Db, runner: any, jobId: string, input: {
-  gameNumber: number; stageId: string; durationFrames: number; endReason: 'stocks' | 'time'; lines: IngestLine[]; events: IngestEvent[]; source?: 'mock' | 'manual';
+  gameNumber: number; stageId: string; songId?: string; durationFrames: number; endReason: 'stocks' | 'time'; lines: IngestLine[]; events: IngestEvent[]; source?: 'mock' | 'manual';
 }, now: Date) {
   const job = await one(db, 'select * from runner_jobs where id = $1 for update', [jobId]);
   if (job.runner_id !== runner.id) throw new HttpError(403, 'not_your_job');

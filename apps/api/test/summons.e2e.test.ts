@@ -3,7 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
+import { seedCatalog } from '../src/seed/catalog.js';
+import { SUMMONS as brawl } from '../src/seed/summons/brawl.js';
 import { OPENED_BY, SUMMONS } from '../src/seed/summons/index.js';
+import { SUMMONS as melee } from '../src/seed/summons/melee.js';
+import { SUMMONS as remix } from '../src/seed/summons/smash-remix.js';
+import { SUMMONS as ssb64 } from '../src/seed/summons/ssb64.js';
 import { applyWeekly, closeWindow, openWeeklyWindows } from '../src/services/votes.js';
 import { league } from './league.js';
 
@@ -12,7 +17,33 @@ const OUT = [...OPENED_BY.pokemon, ...OPENED_BY.assist, 'master-ball'];
 const owned = (L: League, season: string) => many(L.db.pool, `select o.cpu_team_id team, i.id, i.slug, i.kind from item_ownerships o join items i on i.id = o.item_id where o.season_id = $1 and o.to_week is null order by i.slug`, [season]);
 const counts = (rows: any[], teams: string[]) => [...new Set(teams.map(t => rows.filter(r => r.team === t).length))];
 
+// The site offers a game only once its battles are proven, so these tests bring their own lists.
+const LISTS = { melee, ssb64, 'smash-remix': remix, brawl };
+const offer = (lists: Partial<typeof LISTS>) => { for (const game of Object.keys(SUMMONS)) delete SUMMONS[game]; Object.assign(SUMMONS, lists); };
+
+test('a game without a list has none of it, and adding its list is enough', async () => {
+  offer({});
+  const L = await league();
+  try {
+    const made = async (name: string) => { const { id } = await L.edit('POST', '/seasons/new', { name, gameId: 'melee', test: true }); return { id, config: (await one(L.db.pool, 'select config from seasons where id = $1', [id])).config, have: await owned(L, id) }; };
+    const old = await made('Before');
+    assert.ok(!('summons' in old.config));
+    assert.ok(old.have.every(o => o.kind === 'item'));
+    assert.equal((await L.edit('GET', `/seasons/${old.id}/tools`)).summons, null);
+    await L.refuse('PATCH', `/seasons/${old.id}/summons`, { pokemon: { on: true } }, 'no_summons');
+    assert.equal((await one(L.db.pool, `select count(*)::int n from items where kind <> 'item'`)).n, 0);
+
+    offer({ melee });
+    await seedCatalog(L.db.pool);
+    await seedCatalog(L.db.pool);
+    assert.equal((await one(L.db.pool, `select count(*)::int n from items where kind <> 'item'`)).n, melee.length);
+    assert.deepEqual(await owned(L, old.id), old.have, 'a season already made stays as it was');
+    assert.equal((await made('After')).config.summons.pokemon.on, true);
+  } finally { await L.close(); }
+});
+
 test('every game with a list deals each team its own, none twice, and the balls belong to nobody', async () => {
+  offer(LISTS);
   const L = await league();
   try {
     for (const [gameId, list] of Object.entries(SUMMONS)) {
@@ -39,6 +70,7 @@ test('every game with a list deals each team its own, none twice, and the balls 
 });
 
 test('a season without them works as before', async () => {
+  offer(LISTS);
   const L = await league();
   try {
     const have = await owned(L, L.season.id);
@@ -59,6 +91,7 @@ test('a season without them works as before', async () => {
 });
 
 test('an admin turns them on, moves them, deals again and leaves some out until the first match locks', async () => {
+  offer(LISTS);
   const L = await league(), pool = L.db.pool, S = L.season.id;
   try {
     const teams = (await many(pool, 'select id from cpu_teams where season_id = $1 order by name', [S])).map(t => t.id as string);
@@ -139,6 +172,7 @@ test('an admin turns them on, moves them, deals again and leaves some out until 
 });
 
 test('the lock and the runner’s job name each team’s own, and the rest as nobody’s', async () => {
+  offer(LISTS);
   const L = await league(), pool = L.db.pool, S = L.season.id;
   try {
     await L.edit('PATCH', `/seasons/${S}/summons`, { pokemon: { on: true } });
@@ -148,8 +182,8 @@ test('the lock and the runner’s job name each team’s own, and the rest as no
     const job = await L.play(0), side = (owner: string | null) => job.summons.filter((s: any) => s.owner === owner).map((s: any) => s.slug).sort();
     assert.deepEqual([side('home'), side('away')], [of(set.home_team_id), of(set.away_team_id)]);
     // Everything nobody in the league has, and nothing of the other teams'.
-    assert.deepEqual(side(null), SUMMONS.melee!.map(s => s[2]).filter(s => !have.some(o => o.slug === s)).sort());
-    const listed = new Map(SUMMONS.melee!.map(s => [s[2], s]));
+    assert.deepEqual(side(null), melee.map(s => s[2]).filter(s => !have.some(o => o.slug === s)).sort());
+    const listed = new Map(melee.map(s => [s[2], s]));
     for (const s of job.summons) {
       assert.deepEqual(Object.keys(s).sort(), ['internal_id', 'kind', 'name', 'owner', 'slug']);
       assert.deepEqual([s.internal_id, s.kind, s.slug, s.name], listed.get(s.slug));
@@ -168,6 +202,7 @@ test('the lock and the runner’s job name each team’s own, and the rest as no
 });
 
 test('weekly votes swap a Pokémon for a Pokémon, with another team or from waivers', async () => {
+  offer(LISTS);
   const L = await league(), pool = L.db.pool, S = L.season.id;
   try {
     await L.edit('PATCH', `/seasons/${S}/summons`, { pokemon: { on: true } });

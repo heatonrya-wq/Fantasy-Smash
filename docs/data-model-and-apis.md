@@ -33,7 +33,7 @@ Everything the system stores, grouped by domain. Each item maps to a table in th
 | Rosters and lineups | Roster entries with acquisition source and dates (exclusive per league); weekly lineups with per-fighter lock times |
 | Fantasy competition | Weekly head-to-head matchups and scores; fantasy standings per week; fantasy playoff bracket |
 | Transactions | Waiver claims (add, drop, priority, status); owner trades, traded fighters and veto votes |
-| Voting | Vote windows (team, set, type, open/close times); questions (stage ban, stage protect, item roster, item frequency, trade approval, force trade, rival, identity, walkout music); options; ballots with weight; eligibility snapshot of each user’s shares at open; applied results |
+| Voting | Vote windows (team, set, type, open/close times); questions (stage ban, stage protect, item roster, item frequency, trade approval, force trade, rival, identity, walkout music, stage song); options; ballots with weight; eligibility snapshot of each user’s shares at open; applied results |
 | CPU trades | Proposed trades between CPU teams with linked approval votes, status and effective week; weekly blind swap rounds (force trades) with each entering team’s fighter, its entry vote and the team it was shuffled to |
 | Predictions | Free prediction points ledger and balances per season; picks per set or exhibition; settlement |
 | Exhibitions | Exhibition sets and chat-vote polls (characters, stage, items) with results |
@@ -882,7 +882,7 @@ Machine-authenticated with each runner’s API token. The runner pulls work; the
 | --- | --- |
 | `POST /runner/heartbeat` | Status, versions, current job |
 | `POST /runner/jobs/claim` | Claim the next due job (league set first, else exhibition or simulation) |
-| `GET /runner/jobs/{id}/settings` | Locked settings, including the secret RNG delay; only after lock |
+| `GET /runner/jobs/{id}/settings` | Locked settings, including the secret RNG delay; only after lock. `songsByGame` has the song drawn for each game and stage (docs/music-votes.md) |
 | `POST /runner/jobs/{id}/events` | State changes for the event log and live updates: `game_started` (with the stage), `game_failed`, `wrong_settings` |
 | `POST /runner/practice`, `/runner/practice/drop` | Start a practice match between two league teams with their real settings (it never counts), or end it early |
 | `POST /runner/games/{id}/replay-upload` | Get a signed upload URL for the `.slp` |

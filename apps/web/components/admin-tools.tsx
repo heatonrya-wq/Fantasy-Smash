@@ -261,7 +261,7 @@ export function NewSeason({ seasons, presets, from }: { seasons: SeasonListing[]
         <button disabled={e.busy || !v.name.trim() || !v.startsOn || v.source === 'none:ssb64'}>{e.busy ? 'Creating…' : 'Create season'}</button>
         <button type="button" disabled={e.busy} onClick={() => e.run(() => create(true))}>Create test season</button>
       </div>
-      <span className="small muted">A new season stays hidden until you open it. In games that have them, teams are also dealt their own Pokémon and Assist Trophies, which you can change here before the first match. A test season has its own clock and made-up results, and only admins see it.</span>
+      <span className="small muted">A new season stays hidden until you open it. A test season has its own clock and made-up results, and only admins see it.</span>
       <Status state={e.state} done="Created." />
     </form>
   );

@@ -9,6 +9,7 @@ import { slotPlace } from '../domain/schedule.js';
 import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
 import { matchSummons, openers, outOfPool } from './summons.js';
+import { drawSong, songVotes } from './music.js';
 import { matchLength, matchRules, setting } from './settings.js';
 
 export async function teamFighters(db: Db, teamId: string, week: number) {
@@ -73,6 +74,15 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const awayPool = usable(await pool(s.away_team_id));
   const games: Record<string, string[]> = {};
   for (let g = 1; g <= s.best_of; g++) games[g] = own.stages?.[g] ? [own.stages[g]] : hostOf(s.kind, g) === 'away' ? awayPool : homePool;
+  // The song for each stage a game could be on, drawn from its host's fans' votes. Without votes the game picks.
+  const songs: Record<string, Record<string, string>> = {};
+  if (setting(cfg, 'votes.music')) {
+    const votes = { home: await songVotes(db, s.home_team_id, week), away: await songVotes(db, s.away_team_id, week) };
+    for (const [g, stages] of Object.entries(games)) {
+      const drawn = stages.flatMap(stage => { const v = votes[hostOf(s.kind, +g)].get(stage); return v ? [[stage, drawSong(v)]] : []; });
+      if (drawn.length) songs[g] = Object.fromEntries(drawn);
+    }
+  }
   const held = await many(db, `select item_id, cpu_team_id, (select kind from items i where i.id = item_id) kind from item_ownerships where cpu_team_id = any($1) and from_week <= $2 and (to_week is null or to_week >= $2)`,
     [[s.home_team_id, s.away_team_id], week]);
   const owned = held.filter(r => r.kind === 'item'), outside = outOfPool(cfg);
@@ -96,9 +106,9 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
     [Object.keys(mods)])).map(f => [f.id, { slug: f.slug, internalId: f.internal_id }]));
   const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters,
-    item_owners, home_handicap, rules, characters, summons) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *`,
+    item_owners, home_handicap, rules, characters, songs, summons) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *`,
     [setId, now, { games }, JSON.stringify(items), frequency, mods, randomInt(0, 600),
-      JSON.stringify(home.map(f => f.fighterId)), JSON.stringify(away.map(f => f.fighterId)), itemOwners, rules.homeHandicap, { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack }, characters, JSON.stringify(summons)]);
+      JSON.stringify(home.map(f => f.fighterId)), JSON.stringify(away.map(f => f.fighterId)), itemOwners, rules.homeHandicap, { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack }, characters, songs, JSON.stringify(summons)]);
   await db.query(`update sets set status = 'locked' where id = $1`, [setId]);
   await db.query(`update vote_windows set status = 'applied' where set_id = $1 and status = 'closed'`, [setId]);
   return row;
@@ -143,7 +153,7 @@ export async function portAssignment(db: Db, setId: string, gameNumber: number) 
 
 /** Record one finished game. Completes the set (and scores it) once a side reaches the needed wins. */
 export async function ingestGame(db: Db, setId: string, input: {
-  gameNumber: number; stageId: string; durationFrames: number; endReason: 'stocks' | 'time' | 'crash';
+  gameNumber: number; stageId: string; songId?: string | null; durationFrames: number; endReason: 'stocks' | 'time' | 'crash';
   lines: IngestLine[]; events: IngestEvent[]; source: 'slp' | 'memory' | 'mock' | 'manual'; replayKey?: string; replaySha256?: string; parserVersion?: string;
 }, now: Date) {
   const s = await setWithWeek(db, setId);
@@ -159,10 +169,12 @@ export async function ingestGame(db: Db, setId: string, input: {
   if (!allowed.includes(input.stageId)) throw new HttpError(400, 'stage_not_in_pool');
   const existing = await maybe(db, 'select id from match_games where set_id = $1 and game_number = $2', [setId, input.gameNumber]);
   if (existing) throw new HttpError(409, 'duplicate_game');
+  // Only the song that was drawn for this game is recorded, and only when the match PC says it set it.
+  const song = input.songId && ls.songs[input.gameNumber]?.[input.stageId] === input.songId ? input.songId : null;
   const winnerTeam = homeWon ? s.home_team_id : s.away_team_id;
-  const g = await one(db, `insert into match_games (set_id, game_number, stage_id, status, started_at, ended_at, duration_frames, end_reason, winner_team_id, replay_key, replay_sha256, parser_version)
-    values ($1,$2,$3,'complete',$4,$4,$5,$6,$7,$8,$9,$10) returning id`,
-    [setId, input.gameNumber, input.stageId, now, input.durationFrames, input.endReason, winnerTeam, input.replayKey ?? null, input.replaySha256 ?? null, input.parserVersion ?? null]);
+  const g = await one(db, `insert into match_games (set_id, game_number, stage_id, status, started_at, ended_at, duration_frames, end_reason, winner_team_id, replay_key, replay_sha256, parser_version, song_id)
+    values ($1,$2,$3,'complete',$4,$4,$5,$6,$7,$8,$9,$10,$11) returning id`,
+    [setId, input.gameNumber, input.stageId, now, input.durationFrames, input.endReason, winnerTeam, input.replayKey ?? null, input.replaySha256 ?? null, input.parserVersion ?? null, song]);
   const mods = ls.fighter_mods, host = hostOf(s.kind, input.gameNumber);
   for (const [i, f] of [...homeF, ...awayF].entries()) {
     await db.query(`insert into game_participants (game_id, fighter_id, cpu_team_id, port, effective_level, handicap) values ($1,$2,$3,$4,$5,$6)`,

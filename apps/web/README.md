@@ -137,7 +137,7 @@ Live countdowns start from the API clock. Test clocks stay fixed until the admin
 
 The API applies migration `010_vote_alerts.sql` on startup. Use a single full worker (`WORKER=1`) for regular weekly and game-day scheduling. The inbox and in-app notifications work without external push credentials. For optional browser delivery, configure the API environment with a matching VAPID key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) and a contact URI (`VAPID_SUBJECT`). Keep the private key on the API server. Serve `/vote-alerts.js` over HTTPS. On a supported device, select Enable vote alerts and grant permission. Turn them off on shared devices before signing out. Delivery supports FCM, Mozilla and Apple Web Push endpoints. Test seasons skip outbound alerts.
 
-Run `node --import tsx --test test/votes.test.tsx` from apps/web to check rendering. The API tests in `apps/api/test/vote-inbox.e2e.test.ts` use a temporary database and a simulated push transport.
+Run `node --import tsx --test test/votes.test.tsx test/songs.test.tsx` from apps/web to check rendering, including the song vote (docs/music-votes.md). The API tests in `apps/api/test/vote-inbox.e2e.test.ts` use a temporary database and a simulated push transport.
 
 ## Android installation
 

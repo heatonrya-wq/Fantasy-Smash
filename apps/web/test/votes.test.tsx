@@ -18,7 +18,7 @@ test('all ballot types, weight, selected choice, filter and deadline render acro
   const game: VotingWindow = { ...weekly, id: 'two', cpu_team_id: 'b', team_name: 'Knights', cadence: 'game_day', set_id: 'match',
     questions: ['stage_ban','stage_protect','item_frequency'].map(type => ({...weekly.questions[0]!,type,id:type})) };
   const html = renderToStaticMarkup(<Inbox windows={[weekly,game]} history={[]} propose={async()=>null} cast={async()=>null} />);
-  for (const expected of ['Stage ban','Stage protection','Item frequency','Fighter trade','Exchange','Rival','Blind swap',
+  for (const expected of ['Stage ban','Stage protection','Item frequency','Fighter trade','Item exchange','Rival','Blind swap',
     'Comets','Knights','Filter by team','2 shares','1 of 7 saved','Saved · Keep','aria-pressed="true"','3:00 PM ET','Test clock · 13:00 left','Propose a fighter trade','Fox · Level 7',
     '/teams/a/items','/sets/match']) assert.ok(html.includes(expected),expected);
 });

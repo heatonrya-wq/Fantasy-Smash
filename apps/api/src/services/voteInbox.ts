@@ -21,7 +21,7 @@ export async function openWindowsForUser(db: Db, user: string, now: Date) {
        where ow.season_id=w.season_id and ow.cadence='weekly' and ow.status='open'
          and ow.opens_at<=clock.instant and ow.closes_at>clock.instant)
     end as trade_roster,
-    (select coalesce(json_agg(json_build_object('id',q.id,'type',q.type,'prompt',q.prompt,
+    (select coalesce(json_agg(json_build_object('id',q.id,'type',q.type,'kind',(select i.kind from items i where q.type='item_roster' and i.id::text=q.params->>'give' and i.kind<>'item'),'prompt',q.prompt,
       'myOptionId',b.option_id,'options',(select json_agg(json_strip_nulls(json_build_object(
         'id',o.id,'label',o.label,'votes',case when w.cadence='game_day' and s.config #>> '{votes,liveGameDayTallies}'='true'
           then (select coalesce(sum(v.weight),0) from ballots v where v.question_id=q.id and v.option_id=o.id)
@@ -40,7 +40,7 @@ export async function voteCount(db: Db, user: string, now: Date) {
 
 export async function pastVotes(db: Db, user: string, now: Date) {
   // Return this team's winning choice only. A blind swap's incoming fighter stays private.
-  return many(db,`select q.id, q.prompt, w.team_name, w.season_name, w.closes_at, o.label choice,
+  return many(db,`select q.id, q.type, q.prompt, w.team_name, w.season_name, w.closes_at, o.label choice,
       q.result->>'label' winner, coalesce(q.result->>'outcome',trade.status) outcome, q.result->'votes' votes, q.result ? 'tied' tied,
       (select json_agg(json_build_object('label',op.label,'votes',coalesce((q.result->'totals'->>op.id::text)::int,0),
         'won',op.id::text=q.result->>'optionId' or coalesce(q.result->'values','[]') @> jsonb_build_array(op.value))

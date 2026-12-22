@@ -13,12 +13,17 @@ cut short. Run it in the background and keep working while it waits. Any branch 
 the light lane once the processor has been under 60% for 10 seconds and 3 GB of memory is free.
 Short jobs go first: the line is sorted by when a job joined plus its --minutes, so a long one is passed for a while but never forever.
 
+One session coordinates the line (AGENTS.md says which). It sees process ids in --status and uses --go ID to let a job go next, and
+--hold ID to keep one back until its --go. A job of more than 10 minutes waits for that go-ahead, or 30 minutes at most, so nothing
+stops if no one coordinates. Split long test sets instead. A job also waits, 5 minutes at most, until enough memory is free.
+
 League, Quick and practice matches and balance games never wait for it: they have their own lock (background.take_turn), and a
 job only starts once no such run holds that one. Do not wrap those in this.
 """
 
 import argparse
 import ctypes
+import json
 import os
 import re
 import shutil
@@ -42,6 +47,8 @@ LOCK = 'FantasySmashHeavyWork'
 TOOK = (win32event.WAIT_OBJECT_0, win32event.WAIT_ABANDONED)
 TOO_LONG = 124
 BUSY, FREE_GB, WATCHED = 60, 3, 10  # a light job starts beside a heavy one below this processor use, over this many seconds
+LONG, LONG_WAIT = 10, 30 * 60  # a job of more minutes than this needs the coordinator's go-ahead, or this many seconds in line
+MEMORY, LIGHT_MEMORY, MEMORY_WAIT = 3, 1, 5 * 60  # GB free before a heavy or a light job takes the heavy turn, and the longest wait for it
 
 
 def close_with_me():
@@ -106,6 +113,46 @@ def waiting(lock):
         return []
 
 
+def order(lock):
+    """What the coordinator said: 'go' or 'hold' for a waiting job's process id."""
+    try:
+        return json.loads(line_of(lock).with_suffix('.order').read_text(encoding='utf8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def tell(lock, pid, word):
+    here = {entry.split()[1] for entry in waiting(lock)}
+    if pid not in here:
+        raise ValueError(f'{pid} is not waiting')
+    words = {**{p: w for p, w in order(lock).items() if p in here and p != pid}, pid: word}
+    target = line_of(lock).with_suffix('.order')
+    fresh = target.with_suffix('.new')
+    fresh.write_text(json.dumps(words), encoding='utf8')
+    os.replace(fresh, target)
+
+
+def minutes_of(entry):
+    return float(entry.split()[-2])
+
+
+def needs_go(entry, words):
+    """A long job without a go-ahead that has not waited long enough to start by itself."""
+    joined = float(entry.split()[0]) - minutes_of(entry) * 60
+    return minutes_of(entry) > LONG and words.get(entry.split()[1]) != 'go' and time.time() - joined < LONG_WAIT
+
+
+def ready(lock, main):
+    """The ones that may start, in order: those with a go-ahead first. `main` is the lock the coordinator's words belong to."""
+    words = order(main)
+    line = [entry for entry in waiting(lock) if words.get(entry.split()[1]) != 'hold' and not needs_go(entry, words)]
+    return sorted(line, key=lambda entry: words.get(entry.split()[1]) != 'go')
+
+
+def free_gb():
+    return win32api.GlobalMemoryStatusEx()['AvailPhys'] / 2 ** 30
+
+
 def status(lock=LOCK):
     lines = []
     for lane, name in (('heavy', lock), ('light', lock + 'Light')):
@@ -116,9 +163,13 @@ def status(lock=LOCK):
         else:
             lines.append(f'{lane}: taken by {holder(name)}')
     light = {entry.split()[1] for entry in waiting(lock + 'Light')}
-    for entry in waiting(lock):
+    words = order(lock)
+    line = ready(lock, lock)
+    for entry in line + [e for e in waiting(lock) if e not in line]:
         _, pid, who = entry.split(' ', 2)
-        lines.append(f'waiting: {who}{", light" if pid in light else ""}')
+        why = ', held' if words.get(pid) == 'hold' else ', needs a go-ahead' if needs_go(entry, words) else ''
+        lines.append(f'waiting: {who}{", light" if pid in light else ""}{why} (id {pid})')
+    lines.append(f'memory: {free_gb():.1f} GB free')
     return '\n'.join(lines)
 
 
@@ -143,19 +194,23 @@ class Room:
         if now - since < self.watched or total == total_then:
             return False
         used = 100 * (1 - (idle - idle_then) / (total - total_then))
-        return used < self.busy and win32api.GlobalMemoryStatusEx()['AvailPhys'] >= self.free * 2 ** 30
+        return used < self.busy and free_gb() >= self.free
 
 
-def take(lock, who, minutes, light, room):
+def take(lock, who, minutes, light, room, memory):
     """Wait in line. Returns the lane taken, as its name and its handle."""
     lanes = [lock, lock + 'Light'] if light else [lock]
     handles = {name: win32event.CreateMutex(None, False, name) for name in lanes}
     places = {name: join(name, who, minutes) for name in lanes}
-    told = False
+    told, short_since = False, None
     try:
         while True:
             for name in lanes:
-                first = waiting(name)[:1] == [places[name][0]]
+                first = ready(name, lock)[:1] == [places[name][0]]
+                if first and name == lock and free_gb() < memory:
+                    short_since = short_since or time.monotonic()
+                    if time.monotonic() - short_since < MEMORY_WAIT:
+                        continue
                 if first and (name == lock or room.there()) and win32event.WaitForSingleObject(handles[name], 0) in TOOK:
                     return name, handles[name]
             if not told:
@@ -177,9 +232,9 @@ def wait_for_match():
     win32event.ReleaseMutex(turn)
 
 
-def run(command, who, minutes, lock, job, light, room):
+def run(command, who, minutes, lock, job, light, room, memory):
     started = time.monotonic()
-    lock, handle = take(lock, who, minutes, light, room)
+    lock, handle = take(lock, who, minutes, light, room, memory)
     try:
         note(lock).write_text(f'{who}, waiting for a match to finish', encoding='utf8')
         wait_for_match()
@@ -200,9 +255,12 @@ def run(command, who, minutes, lock, job, light, room):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--who', default='an agent', help='your branch, shown to the ones waiting')
-    parser.add_argument('--minutes', type=float, default=20, help='longest the command may run. Shorter goes sooner')
+    parser.add_argument('--minutes', type=float, default=10, help='longest the command may run. Shorter goes sooner')
     parser.add_argument('--light', action='store_true', help='website and API tests, Smash 64, Remix, 3DS: may run beside a heavy job')
     parser.add_argument('--status', action='store_true', help='say who has the turn and who waits')
+    parser.add_argument('--go', metavar='ID', help='coordinator: let this waiting job go next')
+    parser.add_argument('--hold', metavar='ID', help='coordinator: keep this waiting job back until its --go')
+    parser.add_argument('--memory', type=float, help=argparse.SUPPRESS)
     parser.add_argument('--lock', default=LOCK, help=argparse.SUPPRESS)
     parser.add_argument('--room', type=float, nargs=3, default=(BUSY, FREE_GB, WATCHED), help=argparse.SUPPRESS)
     parser.add_argument('command', nargs=argparse.REMAINDER)
@@ -210,12 +268,20 @@ def main():
     if args.status:
         print(status(args.lock))
         return 0
+    if args.go or args.hold:
+        try:
+            tell(args.lock, args.go or args.hold, 'go' if args.go else 'hold')
+        except ValueError as error:
+            parser.error(str(error))
+        print(status(args.lock))
+        return 0
     command = args.command[1:] if args.command[:1] == ['--'] else args.command
     if not command:
         parser.error('no command to run')
     job = close_with_me()
     try:
-        return run(command, args.who, args.minutes, args.lock, job, args.light, Room(*args.room))
+        return run(command, args.who, args.minutes, args.lock, job, args.light, Room(*args.room),
+                   (LIGHT_MEMORY if args.light else MEMORY) if args.memory is None else args.memory)
     except OSError as error:
         print(f'turn: could not start {command[0]}: {error}', file=sys.stderr)
         return 1

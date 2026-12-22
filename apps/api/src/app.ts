@@ -468,14 +468,14 @@ export function buildApp(opts: AppOptions) {
     const r = await runnerOf(req);
     const stageId = (req.headers['x-stage-id'] as string) ?? '';
     if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'send the .slp as application/octet-stream');
-    const result = await tx(pool, c => runner.completeGameFromReplay(c, r, p(req).id, +p(req).n, stageId, req.body as Buffer, clock()));
+    const result = await tx(pool, c => runner.completeGameFromReplay(c, r, p(req).id, +p(req).n, stageId, req.body as Buffer, clock(), req.headers['x-song-id'] as string | undefined));
     (await feedFor(p(req).id)).recorded(p(req).id, result.setComplete);
     return result;
   });
   // Emulator-memory games (Smash 64, Smash Remix) send their trace's stats instead of a replay file.
   app.post('/runner/jobs/:id/games/:n/trace', async req => {
     const r = await runnerOf(req);
-    const result = await tx(pool, c => runner.completeGameFromTrace(c, r, p(req).id, +p(req).n, body(req).stageId ?? '', body(req).stats, clock()));
+    const result = await tx(pool, c => runner.completeGameFromTrace(c, r, p(req).id, +p(req).n, body(req).stageId ?? '', body(req).stats, clock(), body(req).songId));
     (await feedFor(p(req).id)).recorded(p(req).id, result.setComplete);
     return result;
   });
