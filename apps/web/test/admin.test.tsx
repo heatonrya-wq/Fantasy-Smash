@@ -17,12 +17,12 @@ const fighter = (id: string, name: string, teamId: string, level: number) => ({ 
 test('the admin center has one menu and one season list', async () => {
   const { ADMIN_PAGES, AdminFrame } = await import('../components/admin-frame'), { FighterList } = await import('../components/admin-forms');
   const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as never;
-  const data = { characters: [{ id: 'falco', name: 'Falco' }, { id: 'fox', name: 'Fox' }], teams, limits: { level: [5, 9] } } as never;
   const fighters = [fighter('falco', 'Falco', 'a', 8), fighter('fox', 'Fox', 'a', 6), fighter('mario', 'Mario', 'm', 7), fighter('luigi', 'Luigi', 'm', 7)] as never;
+  const data = { fighters, characters: [{ id: 'falco', name: 'Falco' }, { id: 'fox', name: 'Fox' }], teams, limits: { level: [5, 9] } } as never;
   const html = renderToStaticMarkup(<AppRouterContext.Provider value={router}><AdminFrame page="" seasonId="s2" seasons={seasons}><FighterList fighters={fighters} data={data} /></AdminFrame></AppRouterContext.Provider>);
   if (process.env.PREVIEW) writeFileSync(process.env.PREVIEW, html);
   const menu = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
-  assert.equal(menu.match(/<a /g)?.length, ADMIN_PAGES.flatMap(([, pages]) => pages).length);
+  assert.equal(menu.match(/<a /g)?.length, ADMIN_PAGES.reduce((n, [, pages]) => n + pages.length, 0));
   assert.match(menu, /aria-current="page"[^>]*>Fighters</);
   assert.match(html, /<optgroup label="Hidden"><option value="\/admin\?season=new">Season 3</);
   assert.match(html, /<optgroup label="Test seasons"><option value="\/admin\?season=t1">/);
