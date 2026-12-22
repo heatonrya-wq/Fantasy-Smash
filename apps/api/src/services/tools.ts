@@ -17,6 +17,8 @@ import { rulesetFor, teamChemistry } from './matches.js';
 import { setScoring } from './results.js';
 import { createSeason, currentWeek, DEFAULT_CONFIG, insertWeeks, setupSeason, type SeasonConfig } from './season.js';
 import { allSettings, checkSettings, SETTINGS, sizesFor, withSettings } from './settings.js';
+import { hasLocked, setSummons, summonsView } from './summonAdmin.js';
+import { canHold, holdable, kindsOn, readRules, type SummonRules } from './summons.js';
 import { themeTeams } from './teamThemes.js';
 
 const text = (v: unknown, max: number, code: string) => {
@@ -216,10 +218,10 @@ export async function setLevels(db: Db, by: Editor, seasonId: string, input: unk
 }
 undoers['season.levels'] = async (db, by, c, still) => { still(await levelsOf(db, c.entity_id)); return setLevels(db, by, c.entity_id, c.before); };
 
-const ownersOf = async (db: Db, season: any): Promise<Record<string, string | null>> => Object.fromEntries((await many(db, `select i.id, o.cpu_team_id from items i left join item_ownerships o on o.item_id = i.id and o.season_id = $1 and o.to_week is null
-  where i.game_id = $2 and i.internal_id is not null order by i.id`, [season.id, season.game_id])).map(r => [r.id, r.cpu_team_id]));
+const ownersOf = async (db: Db, season: any): Promise<Record<string, string | null>> => Object.fromEntries((await many(db, `select i.id, i.kind, i.slug, o.cpu_team_id from items i left join item_ownerships o on o.item_id = i.id and o.season_id = $1 and o.to_week is null
+  where i.game_id = $2 and i.internal_id is not null order by i.id`, [season.id, season.game_id])).filter(r => canHold(season.config, r as any)).map(r => [r.id, r.cpu_team_id]));
 
-/** Which team has each item, by item. null is nobody. */
+/** Which team has each item, Pokémon and Assist Trophy, by its ID. null is nobody. */
 export async function setOwners(db: Db, by: Editor, seasonId: string, input: unknown): Promise<Change> {
   const season = await openSeason(db, seasonId), old = await ownersOf(db, season), week = await editWeek(db, seasonId);
   const teams = new Set((await many(db, 'select id from cpu_teams where season_id = $1', [seasonId])).map(t => t.id));
@@ -228,6 +230,7 @@ export async function setOwners(db: Db, by: Editor, seasonId: string, input: unk
     return old[item] !== team;
   }));
   await edit.moveItems(db, seasonId, Object.entries(next).map(([item, to]) => ({ item, from: old[item]!, to })), week);
+  await edit.checkHolders(db, seasonId);
   return record(db, by, seasonId, 'season.items', 'seasons', seasonId, edit.only(old, Object.keys(next)), next);
 }
 undoers['season.items'] = async (db, by, c, still) => {
@@ -362,6 +365,7 @@ undoers['season.name'] = async (db, by, c, still) => { still(await one(db, 'sele
 interface SavedTeam {
   name: string; shortName: string; color: string | null; logoUrl: string | null; conference: string; division: string;
   fighters: Array<{ slug: string; level: number; nickname: string | null; pictureUrl: string | null }>; stages: Array<{ slug: string; partner: string | null }>; items: string[];
+  summons?: string[]; // Pokémon and Assist Trophies, in seasons where teams have their own
 }
 interface Saved { settings: SeasonConfig; teams: SavedTeam[] }
 
@@ -371,9 +375,28 @@ async function snapshot(db: Db, seasonId: string): Promise<Saved> {
   const teams = await many(db, `select t.name, t.short_name "shortName", t.colors->>'primary' color, t.logo_url "logoUrl", d.name division, c.name conference,
       (select json_agg(json_build_object('slug', ch.slug, 'level', f.level, 'nickname', f.nickname, 'pictureUrl', f.picture_url) order by ch.slug) from cpu_team_memberships m join fighters f on f.id = m.fighter_id join characters ch on ch.id = f.character_id where m.cpu_team_id = t.id and m.to_week is null) fighters,
       (select coalesce(json_agg(json_build_object('slug', s.slug, 'partner', ch.slug) order by s.slug), '[]') from home_stage_pool_entries p join stages s on s.id = p.stage_id left join fighters f on f.id = p.source_fighter_id left join characters ch on ch.id = f.character_id where p.cpu_team_id = t.id and p.to_week is null) stages,
-      (select coalesce(json_agg(i.slug order by i.slug), '[]') from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.to_week is null) items
+      (select coalesce(json_agg(i.slug order by i.slug), '[]') from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.to_week is null and i.kind = 'item') items,
+      (select coalesce(json_agg(i.slug order by i.slug), '[]') from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.to_week is null and i.kind <> 'item') summons
     from cpu_teams t join divisions d on d.id = t.division_id join conferences c on c.id = d.conference_id where t.season_id = $1 order by c.name, d.name, t.name`, [seasonId]);
   return { settings: { ...season.config, regularWeeks: season.regular_weeks }, teams };
+}
+
+/** Who gets what from a saved season. Its Poké Balls and the like are nobody's here if teams have their own Pokémon, so those teams get another item. */
+async function savedOwners(db: Db, season: any, saved: SavedTeam[], id: (s: SavedTeam) => string, find: (m: Map<string, string>, slug: string) => string) {
+  const items = new Map((await many(db, `select slug, id, kind from items where game_id = $1 and kind = 'item' and internal_id is not null`, [season.game_id])).map(i => [i.slug as string, i.id as string]));
+  const owners: Record<string, string | null> = {}, ownable = await holdable(db, season.game_id, season.config, ['item']), open = new Set(ownable.map(i => i.slug));
+  for (const i of ownable) owners[i.id] = null;
+  for (const s of saved) for (const slug of s.items) { const item = find(items, slug); if (open.has(slug)) owners[item] = id(s); }
+  const spare = ownable.filter(i => !owners[i.id] && !(season.config.alwaysItems ?? []).includes(i.slug));
+  for (const s of saved) for (const slug of s.items) if (!open.has(slug) && spare.length) owners[spare.splice(randomInt(spare.length), 1)[0]!.id] = id(s);
+  // Pokémon and Assist Trophies stay as dealt unless the saved ones all work here.
+  for (const kind of kindsOn(season.config)) {
+    const all = await holdable(db, season.game_id, season.config, [kind]), had = saved.map(s => (s.summons ?? []).filter(x => all.some(i => i.slug === x)));
+    if (had.some(h => !h.length) || saved.some(s => (s.summons ?? []).some(x => x.startsWith(`${kind}-`) && !all.some(i => i.slug === x)))) continue;
+    for (const i of all) owners[i.id] = null;
+    for (const [n, s] of saved.entries()) for (const x of had[n]!) owners[all.find(i => i.slug === x)!.id] = id(s);
+  }
+  return owners;
 }
 
 /** Sets a season's teams up as saved, through the same checks and history as editing them by hand. */
@@ -385,7 +408,7 @@ async function applyTeams(db: Db, by: Editor, seasonId: string, saved: SavedTeam
   const teamId = new Map(saved.map(s => [s, (now.find(t => t.name === s.name) ?? left.shift()!).id as string])), id = (s: SavedTeam) => teamId.get(s)!;
   const bySlug = async (sql: string, of: string) => new Map<string, string>((await many(db, sql, [of])).map(r => [r.slug, r.id]));
   const fighters = await bySlug('select c.slug, f.id from fighters f join characters c on c.id = f.character_id where f.season_id = $1', seasonId);
-  const stages = await bySlug('select slug, id from stages where game_id = $1', season.game_id), items = await bySlug('select slug, id from items where game_id = $1 and internal_id is not null', season.game_id);
+  const stages = await bySlug('select slug, id from stages where game_id = $1', season.game_id);
   const find = (m: Map<string, string>, slug: string) => m.get(slug) ?? (() => { throw new HttpError(409, 'preset_does_not_fit', slug); })();
   const conferences: Conference[] = [...new Set(saved.map(s => s.conference))].map(c => ({ name: c, divisions: [...new Set(saved.filter(s => s.conference === c).map(s => s.division))].map(d => ({ name: d, teamIds: saved.filter(s => s.conference === c && s.division === d).map(id) })) }));
   const shape = (cs: Conference[]) => JSON.stringify(cs.map(c => [c.name, c.divisions.map(d => [d.name, [...d.teamIds].sort()].flat()).sort()].flat(2)).sort());
@@ -395,7 +418,7 @@ async function applyTeams(db: Db, by: Editor, seasonId: string, saved: SavedTeam
     pairs: Object.fromEntries(saved.map(s => [id(s), s.fighters.map(f => find(fighters, f.slug))])),
     levels: Object.fromEntries(saved.flatMap(s => s.fighters.map(f => [find(fighters, f.slug), f.level]))),
     stages: Object.fromEntries(saved.map(s => [id(s), s.stages.map(x => find(stages, x.slug))])),
-    owners: { ...Object.fromEntries([...items.values()].map(i => [i, null])), ...Object.fromEntries(saved.flatMap(s => s.items.map(i => [find(items, i), id(s)]))) },
+    owners: await savedOwners(db, season, saved, id, find),
   });
   for (const s of saved) {
     await setPartners(db, by, id(s), Object.fromEntries(s.stages.map(x => [find(stages, x.slug), x.partner && s.fighters.some(f => f.slug === x.partner) ? find(fighters, x.partner) : null])));
@@ -420,6 +443,8 @@ export const deletePreset = (db: Db, id: string) => one(db, 'delete from presets
 export async function loadPreset(db: Db, by: Editor, seasonId: string, presetId: unknown, parts: any) {
   const season = await openSeason(db, seasonId), p = await one(db, 'select * from presets where id = $1 and game_id = $2', [presetId, season.game_id]);
   if (!parts.settings && !parts.teams) throw new HttpError(400, 'nothing_to_change');
+  // Which Pokémon and Assist Trophies there are can't change once a match has locked, so those rules then stay as they are.
+  if (parts.settings && p.settings.summons && !await hasLocked(db, seasonId)) await setSummons(db, by, seasonId, p.settings.summons, true);
   if (parts.teams) await applyTeams(db, by, seasonId, p.teams);
   if (parts.settings) {
     await edit.setRules(db, by, seasonId, edit.rulesOf(p.settings));
@@ -444,6 +469,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   if (!source && (!GAMES.some(g => g.id === gameId) || (gameId === 'ssb64' && !test))) throw new HttpError(400, 'bad_game', 'this game has no season of its own');
   const fresh = { ...DEFAULT_CONFIG, ...gameConfig(gameId) };
   const { regularWeeks: weeks, ...config } = (source?.settings ?? { ...fresh, regularWeeks: 12 }) as SeasonConfig;
+  // Every new season has the teams' own Pokémon and Assist Trophies, in games that are ready, unless what it copies turned them off.
+  config.summons ??= (gameConfig(gameId) as { summons?: SummonRules }).summons;
   // A test starts next week, so there is still time to draft.
   const startsOn = weekStart(input.startsOn ?? (test ? shift(by.now.toISOString().slice(0, 10), 7) : undefined));
   if (+await opens(db, startsOn) <= +by.now) throw new HttpError(400, 'start_in_past');
@@ -460,6 +487,7 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   const layout: Array<Pick<SavedTeam, 'name' | 'shortName' | 'color' | 'conference' | 'division'>> = source?.teams ?? (gameId === 'ultimate' ? ultimate() : null)
     ?? (gameId === 'ssb64' ? TEAMS.slice(0, teams).map((t, i) => ({ ...t, conference: i < 3 ? 'Sky Conference' : 'Ground Conference', division: i < 3 ? 'Gale Division' : 'Tide Division' })) : null)
     ?? TEAMS.map((t, i) => ({ ...t, conference: i < 7 ? 'Sky Conference' : 'Ground Conference', division: i < 4 ? 'Gale Division' : i < 7 ? 'Ember Division' : i < 10 ? 'Tide Division' : 'Stone Division' }));
+  if (input.summons !== undefined) config.summons = readRules(gameId, teams, config.summons && readRules(gameId, teams, config.summons, {}, true), input.summons);
   if (layout.length !== teams) throw new HttpError(409, 'preset_does_not_fit');
   // Divisions are keyed by a letter for the conference and a number for the division, as in the schedule files.
   const conferenceNames: Record<string, string> = {}, divisionNames: Record<string, string> = {}, divisions: Record<string, number[]> = {};
@@ -548,7 +576,7 @@ export async function toolsView(db: Db, seasonId: string, now: Date) {
   const values = allSettings(season.config);
   return {
     settings: Object.entries(SETTINGS).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
-    calendar: calendarOf(season), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners,
+    calendar: calendarOf(season), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners, summons: await summonsView(db, season),
     scoring: { weights: { ...V1_WEIGHTS, ...rs.weights }, setWinBonus: rs.set_win_bonus ?? V1_SET_WIN_BONUS }, presets: await presets(db, season.game_id),
   };
 }

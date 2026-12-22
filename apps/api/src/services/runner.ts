@@ -97,6 +97,7 @@ export async function jobSettings(db: Db, setId: string) {
     [[...ls.home_fighters, ...ls.away_fighters]]);
   const stages = await many(db, `select id, slug, internal_id from stages where id = any($1)`, [Object.values(ls.stage_pool.games).flat()]);
   const items = await many(db, `select id, slug, internal_id from items where id = any($1)`, [ls.item_ids]);
+  const summons = new Map((await many(db, 'select id, kind, internal_id, slug, name from items where id = any($1)', [ls.summons.map((s: any) => s.id)])).map(({ id, ...i }) => [id, i]));
   const played = await many(db, 'select game_number from match_games where set_id = $1 order by game_number', [setId]);
   const ports = await portAssignment(db, setId, played.length + 1); // the next game's lineup
   const host = hostOf(s.kind, played.length + 1); // of the next game
@@ -113,7 +114,9 @@ export async function jobSettings(db: Db, setId: string) {
         handicap: gameHandicap(ls.fighter_mods[f].handicap, team === host, ls.home_handicap) }];
     })),
     stagePoolByGame: ls.stage_pool.games,
-    stages, items: items.map(i => ({ ...i, owner: ls.item_owners[i.id] ?? null })), rngDelayFrames: ls.rng_delay_frames,
+    stages, items: items.map(i => ({ ...i, owner: ls.item_owners[i.id] ?? null })),
+    // What comes out of Poké Balls and Assist Trophies, by team. Nobody's are for when a team's own can't appear. Left out in a season without them.
+    ...(ls.summons.length ? { summons: ls.summons.map((s: any) => ({ ...summons.get(s.id)!, owner: s.owner })) } : {}), rngDelayFrames: ls.rng_delay_frames,
   };
 }
 

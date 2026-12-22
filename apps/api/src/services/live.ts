@@ -6,6 +6,7 @@ import type { LiveStats } from './liveStats.js';
 import { lockSettings, playsAllGames, rulesetFor } from './matches.js';
 import { jobSettings } from './runner.js';
 import { details, gameOn, showAt, SHOWN, type Screen } from './show.js';
+import { summonNames } from './summons.js';
 import { keepStories, type NewStories } from './storylines.js';
 
 const FINAL_SECONDS = 180; // how long a finished practice match stays up
@@ -40,7 +41,7 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
   // The stage stays secret until the game is on.
   const started = await gameOn(db, testSeason), current = started?.setId === s.id && started?.game === games.length + 1 ? started : null;
   const stage = current?.stageId ? await maybe(db, 'select name from stages where id::text = $1', [current.stageId]) : null;
-  const locked = await maybe(db, 'select home_fighters, away_fighters, fighter_mods, characters, item_ids, item_owners from set_locked_settings where set_id = $1', [s.id]);
+  const locked = await maybe(db, 'select home_fighters, away_fighters, fighter_mods, characters, item_ids, item_owners, summons from set_locked_settings where set_id = $1', [s.id]);
 
   const points = await matchPoints(db, s);
   const side = async (which: 'home' | 'away') => {
@@ -48,8 +49,10 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
     const ids: string[] = locked ? locked[`${which}_fighters`] : (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null', [t.id])).map(m => m.fighter_id);
     const known = await many(db, `select f.id, f.level, coalesce(to_jsonb(f)->>'nickname', c.name) name, c.slug, c.game_id game from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [ids]);
     const items = locked ? await many(db, 'select name from items where id = any($1) order by name', [Object.keys(locked.item_owners).filter(i => locked.item_owners[i] === which)]) : [];
+    const summons = locked ? (await summonNames(db, locked.summons)).filter(x => x.owner === which) : await many(db, `select i.kind, i.name from item_ownerships o join items i on i.id = o.item_id
+      where o.cpu_team_id = $1 and i.kind <> 'item' and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2) order by i.kind desc, i.name`, [t.id, s.week_number ?? 1]);
     return {
-      id: t.id, name: t.name, shortName: t.short_name, color: t.colors.primary ?? null, games: s[`${which}_games_won`] as number, items: items.map(i => i.name as string),
+      id: t.id, name: t.name, shortName: t.short_name, color: t.colors.primary ?? null, games: s[`${which}_games_won`] as number, items: items.map(i => i.name as string), summons: summons.map(x => ({ kind: x.kind as string, name: x.name as string })),
       fighters: ids.map(id => { const f = known.find(k => k.id === id)!; return { id, points: points.get(id) ?? null, name: f.name as string, slug: f.slug as string, game: f.game as string, level: (locked?.fighter_mods[id].effectiveLevel ?? f.level) as number }; }),
     };
   };

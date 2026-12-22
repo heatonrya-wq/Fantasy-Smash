@@ -6,11 +6,13 @@ import { createPool } from './db.js';
 import { webKey } from './limits.js';
 import { migrate } from './migrate.js';
 import { tickDrafts } from './services/fantasy.js';
+import { seedSummons } from './services/summons.js';
 import { databaseIsLocal, launch } from './services/testRuns.js';
 import { tick } from './services/tick.js';
 
 const pool = createPool();
 await migrate(pool);
+await seedSummons(pool);
 const { CLERK_SECRET_KEY, CLERK_JWT_KEY, WEB_ORIGINS = '', DEV_AUTH } = process.env;
 if (CLERK_SECRET_KEY && DEV_AUTH === '1') throw new Error('DEV_AUTH lets anyone act as any user. Turn it off where real sign-in is on.');
 const auth = CLERK_SECRET_KEY

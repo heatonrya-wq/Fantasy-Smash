@@ -9,6 +9,7 @@ import { computeStandings, lockSettings } from './matches.js';
 import { refundPredictions } from './predictions.js';
 import { insertWeeks, type SeasonConfig } from './season.js';
 import { matchLength } from './settings.js';
+import { holdable, kindsOn, SUMMON_KINDS } from './summons.js';
 
 /** Who is making the change. Scripts using the admin token have no user. */
 export interface Editor { id: string | null; now: Date }
@@ -203,20 +204,34 @@ export async function moveItems(db: Db, seasonId: string, moves: ItemMove[], wee
   }
 }
 
-/** Sets a team's items, as many as wanted. A team that loses one gets one that was given up, while there are any. `undoing` puts back exactly what a change moved. */
-export async function setItems(db: Db, by: Editor, id: string, itemIds: unknown, undoing?: ItemMove[]) {
+/** Every team keeps at least one of each kind that is on, so its Poké Balls and Assist Trophies always open to something of its own. */
+export async function checkHolders(db: Db, seasonId: string) {
+  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
+  for (const kind of kindsOn(config)) {
+    const without = await maybe(db, `select t.name from cpu_teams t where t.season_id = $1 and not exists (select 1 from item_ownerships o join items i on i.id = o.item_id
+      where o.cpu_team_id = t.id and o.to_week is null and i.kind = $2) order by t.name limit 1`, [seasonId, kind]);
+    if (without) throw new HttpError(409, 'team_needs_summon', without.name);
+  }
+}
+
+/**
+ * Sets a team's items, as many as wanted. A team that loses one gets one that was given up, while there are any. `undoing` puts back exactly what a change moved.
+ * `what` is 'summons' for its Pokémon and Assist Trophies, where a Pokémon only ever replaces a Pokémon.
+ */
+export async function setItems(db: Db, by: Editor, id: string, itemIds: unknown, undoing?: ItemMove[], what: 'items' | 'summons' = 'items') {
   const { season } = await teamOf(db, id);
   const week = await editWeek(db, season.id);
   if (!ids(itemIds)) throw new HttpError(400, 'bad_items');
-  const ok = await many(db, 'select id from items where id = any($1) and game_id = $2 and internal_id is not null', [itemIds, season.game_id]);
-  if (ok.length !== itemIds.length) throw new HttpError(400, 'bad_items');
-  const owners = await many(db, 'select item_id, cpu_team_id from item_ownerships where season_id = $1 and to_week is null order by item_id', [season.id]);
+  const kinds = what === 'items' ? ['item'] : SUMMON_KINDS, kind = new Map((await holdable(db, season.game_id, season.config, kinds)).map(i => [i.id as string, i.kind as string]));
+  if (!itemIds.every(i => kind.has(i))) throw new HttpError(400, 'bad_items');
+  const owners = await many(db, 'select o.item_id, o.cpu_team_id from item_ownerships o join items i on i.id = o.item_id where o.season_id = $1 and o.to_week is null and i.kind = any($2) order by o.item_id', [season.id, kinds]);
   const now: string[] = owners.filter(r => r.cpu_team_id === id).map(r => r.item_id);
   const taken: ItemMove[] = itemIds.filter(x => !now.includes(x)).map(item => ({ item, from: owners.find(r => r.item_id === item)?.cpu_team_id ?? null, to: id }));
-  const losers = taken.flatMap(m => m.from ?? []);
-  const moves = undoing?.map(m => ({ item: m.item, from: m.to, to: m.from })) ?? [...taken, ...now.filter(x => !itemIds.includes(x)).map((item, i) => ({ item, from: id, to: losers[i] ?? null }))];
+  const losers = kinds.map(k => ({ k, teams: taken.flatMap(m => (kind.get(m.item) === k && m.from) || []) }));
+  const moves = undoing?.map(m => ({ item: m.item, from: m.to, to: m.from })) ?? [...taken, ...now.filter(x => !itemIds.includes(x)).map(item => ({ item, from: id, to: losers.find(l => l.k === kind.get(item))?.teams.shift() ?? null }))];
   await moveItems(db, season.id, moves, week);
-  return record(db, by, season.id, 'team.items', 'cpu_teams', id, { itemIds: now, ...(moves.length ? { moves } : {}) }, { itemIds: [...itemIds].sort() });
+  if (what === 'summons') await checkHolders(db, season.id);
+  return record(db, by, season.id, `team.${what}`, 'cpu_teams', id, { itemIds: now, ...(moves.length ? { moves } : {}) }, { itemIds: [...itemIds].sort() });
 }
 
 // Game rules --------------------------------------------------------------------
@@ -319,8 +334,17 @@ async function cleanOverrides(db: Db, season: any, kind: string, input: unknown)
     else if (k === 'itemFrequencyDefault') { if (!RULE_LIMITS.itemFrequency.includes(v as any)) bad(k); }
     else if (k === 'bestOf') { if (!RULE_LIMITS.bestOf.includes(v as any)) bad(k); }
     else if (k === 'itemIds') {
-      if (!ids(v) || (await many(db, 'select id from items where id::text = any($1) and game_id = $2 and internal_id is not null', [v, season.game_id])).length !== v.length) throw new HttpError(400, 'bad_items');
+      const items = ids(v) ? await many(db, `select id from items where id::text = any($1) and game_id = $2 and internal_id is not null and kind = 'item'`, [v, season.game_id]) : [];
+      if (!ids(v) || items.length !== v.length) throw new HttpError(400, 'bad_items');
       o.itemIds = [...v].sort();
+    } else if (k === 'summons') {
+      // { pokemon: { home: [ids], away: [ids] }, assist: ... }. A kind that isn't there follows what the teams have.
+      const given = Object.entries(typeof v === 'object' && !Array.isArray(v) ? v as Record<string, any> : { '': v }).filter(([, x]) => x);
+      for (const [kind, sides] of given) {
+        const could = new Set(kindsOn(season.config).includes(kind as any) ? (await holdable(db, season.game_id, season.config, [kind])).map(i => i.id) : []);
+        if (![sides.home, sides.away].every(x => ids(x) && x.length && x.every(i => could.has(i))) || !ids([...sides.home, ...sides.away])) throw new HttpError(400, 'bad_match_summons');
+      }
+      if (given.length) o.summons = Object.fromEntries(given.map(([kind, x]) => [kind, { home: [...x.home].sort(), away: [...x.away].sort() }])); else delete o.summons;
     } else if (k === 'stages') {
       const length = matchLength(season.config, { kind, overrides: o }), stages = Object.entries(v as object).filter(([, id]) => id), used = [...new Set(stages.map(([, id]) => id))];
       if (stages.some(([g]) => !whole(Number(g), [1, length]))) throw new HttpError(400, 'bad_game_number');
@@ -430,7 +454,7 @@ export async function relockSet(db: Db, by: Editor, id: string) {
 
 // History and undo --------------------------------------------------------------
 
-const UNDOABLE = ['fighter.level', 'fighter.character', 'fighter.swap', 'team.edit', 'team.stages', 'team.items', 'season.rules', 'set.edit', 'set.add', 'set.cancel'];
+const UNDOABLE = ['fighter.level', 'fighter.character', 'fighter.swap', 'team.edit', 'team.stages', 'team.items', 'team.summons', 'season.rules', 'set.edit', 'set.add', 'set.cancel'];
 
 /** How to undo the changes made in other files, by action. Each one refuses with `still` if the value has changed again since. */
 export const undoers: Record<string, (db: Db, by: Editor, change: any, still: (current: object) => void) => Promise<Change>> = {};
@@ -473,8 +497,9 @@ export async function undo(db: Db, by: Editor, changeId: unknown) {
       still({ stageIds: await rows('select stage_id id from home_stage_pool_entries where cpu_team_id = $1 and to_week is null order by stage_id') });
       done = await setStages(db, by, id, c.before.stageIds); break;
     case 'team.items':
-      still({ itemIds: await rows('select item_id id from item_ownerships where cpu_team_id = $1 and to_week is null order by item_id') });
-      done = await setItems(db, by, id, c.before.itemIds, c.before.moves); break;
+    case 'team.summons':
+      still({ itemIds: await rows(`select o.item_id id from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.to_week is null and (i.kind = 'item') = ${c.action === 'team.items'} order by o.item_id`) });
+      done = await setItems(db, by, id, c.before.itemIds, c.before.moves, c.action === 'team.items' ? 'items' : 'summons'); break;
     case 'season.rules':
       still(rulesOf((await one(db, 'select config from seasons where id = $1', [id])).config));
       done = await setRules(db, by, id, c.before); break;
@@ -507,13 +532,14 @@ export async function editorView(db: Db, seasonId: string) {
   const catalog = async (table: string, where = '') => many(db, `select id, name, slug from ${table} where game_id = $1 ${where} order by name`, [season.game_id]);
   const teams = await many(db, `select t.id, t.name, t.short_name "shortName", t.colors->>'primary' color, t.logo_url "logoUrl", t.division_id "divisionId",
       (select coalesce(json_agg(stage_id), '[]') from home_stage_pool_entries p where p.cpu_team_id = t.id and p.to_week is null) "stageIds",
-      (select coalesce(json_agg(item_id), '[]') from item_ownerships o where o.cpu_team_id = t.id and o.to_week is null) "itemIds"
+      (select coalesce(json_agg(item_id), '[]') from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.to_week is null and i.kind = 'item') "itemIds",
+      (select coalesce(json_agg(item_id order by i.kind desc, i.name), '[]') from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.to_week is null and i.kind <> 'item') "summonIds"
     from cpu_teams t where t.season_id = $1 order by t.name`, [seasonId]);
   return {
     season: { id: season.id, name: season.name, number: season.number, phase: season.phase, paused: !!season.paused_at, testNow: season.test_now },
     rules: rulesOf(season.config), limits: { ...RULE_LIMITS, level: [game.level_min, game.level_max], homeStages: 1 },
     lockMinutes: season.config.gameDayVote.closesMinutesBefore,
-    characters: await catalog('characters', 'and cpu_allowed'), stages: await catalog('stages', 'and internal_id is not null'), items: await catalog('items', 'and internal_id is not null'),
+    characters: await catalog('characters', 'and cpu_allowed'), stages: await catalog('stages', 'and internal_id is not null'), items: (await holdable(db, season.game_id, season.config, ['item'])).sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name, slug }) => ({ id, name, slug })),
     divisions: await many(db, `select d.id, d.name, c.name conference from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]),
     weeks: await many(db, `select week_number number, phase, starts_at "startsAt", ends_at "endsAt", finalized_at is not null final from season_weeks where season_id = $1 order by week_number`, [seasonId]),
     teams,

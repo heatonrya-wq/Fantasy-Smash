@@ -89,12 +89,13 @@ async function changes(db: Db, f: Facts, teamId: string, rival: string): Promise
       if (until.length) add({ key: `partners:${[m.fighter_id, o.fighter_id].sort().join(':')}`, kind: 'Old partners', score: 97, text: `${who} and ${f.fighter(o.fighter_id)} were partners until week ${Math.max(...until)}. Tonight they’re on opposite sides.` });
     }
   }
-  for (const o of await many(db, `select o.*, i.name from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week > 1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, f.week])) {
+  for (const o of await many(db, `select o.*, i.name, i.kind from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week > 1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, f.week])) {
     const s = since(f, teamId, o.from_week);
     const q = s && await maybe(db, `select q.id, q.params, g.name gave from vote_questions q join vote_windows w on w.id = q.window_id join items g on g.id::text = q.params->>'give'
       where w.cpu_team_id = $1 and q.type = 'item_roster' and q.result->>'outcome' = 'completed' and q.params->>'get' = $2 and (q.params->>'week')::int = $3`, [teamId, o.item_id, o.from_week - 1]);
     if (!s || !q) continue;
-    const what = q.params.other ? `${name} traded the ${q.gave} to ${f.team(q.params.other)} for the ${o.name}.` : `${name} gave up the ${q.gave} and picked up the ${o.name} from waivers.`;
+    const the = o.kind === 'item' ? 'the ' : ''; // the Hammer, but Snorlax
+    const what = q.params.other ? `${name} traded ${the}${q.gave} to ${f.team(q.params.other)} for ${the}${o.name}.` : `${name} gave up ${the}${q.gave} and picked up ${the}${o.name} from waivers.`;
     add({ key: `item:${q.params.proposal}`, kind: 'Item swap', score: s.score - 2, text: `${what}${await voteShare(db, q.id)}${s.first ? ' It’s in play for the first time tonight.' : s.text}` });
   }
   const lastWeek = await one(db, 'select starts_at from season_weeks where season_id = $1 and week_number = $2', [f.season.id, Math.max(1, f.week - 1)]);

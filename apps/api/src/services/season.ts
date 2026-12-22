@@ -4,6 +4,7 @@ import type { ChemistryParams } from '../domain/cpuLeague.js';
 import type pg from 'pg';
 import { HttpError, many, one, type Db } from '../db.js';
 import { rng } from '../domain/odds.js';
+import { deal, holdable, kindsOn, outOfPool, readRules, type SummonRules } from './summons.js';
 
 export interface SeasonConfig {
   levelRange: [number, number];
@@ -24,6 +25,7 @@ export interface SeasonConfig {
   matchDays?: number[]; // 0 is Monday
   matchesPerWeek?: number; // for each team
   alwaysItems?: string[]; // item slugs in every match, never owned by a team (Brawl's Smash Ball)
+  summons?: SummonRules; // teams' own Pokémon and Assist Trophies (summons.ts). Without it, Poké Balls and Assist Trophies are team items
   [key: string]: unknown; // everything in settings.ts
 }
 
@@ -69,7 +71,8 @@ export interface ScheduleFile {
 /**
  * Full Melee-style setup from the solver's schedule file: conferences/divisions from the division keys
  * (first letter = conference), random fighter levels and pairs, home stages (as many for every team as go round, none shared),
- * two items per team with unassigned items on waivers, then every regular-season set.
+ * two items per team with unassigned items on waivers, each team's own Pokémon and Assist Trophies if the season has them, then every
+ * regular-season set.
  */
 export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFile, teams: TeamSpec[], opts: {
   seed: number; conferenceNames?: Record<string, string>; divisionNames?: Record<string, string>;
@@ -87,7 +90,8 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   if (teams.length !== teamCount) throw new HttpError(400, 'team_specs', `need ${teamCount} team specs`);
 
   const itemsPerTeam = 2;
-  const catalogItems = await many(db, 'select id from items where game_id = $1 and slug <> all($2) order by slug', [season.game_id, cfg.alwaysItems ?? []]);
+  const summons = cfg.summons && readRules(season.game_id, teamCount, cfg.summons, {}, true);
+  const catalogItems = await many(db, `select id from items where game_id = $1 and kind = 'item' and slug <> all($2) order by slug`, [season.game_id, [...(cfg.alwaysItems ?? []), ...outOfPool({ summons })]]);
   if (catalogItems.length < teamCount * itemsPerTeam) {
     throw new HttpError(400, 'too_few_items', `need ${teamCount * itemsPerTeam} distinct items`);
   }
@@ -136,6 +140,13 @@ export async function setupSeason(db: Db, seasonId: string, schedule: ScheduleFi
   for (let k = 0; k < teamCount * itemsPerTeam; k++) {
     await db.query(`insert into item_ownerships (season_id, item_id, cpu_team_id, from_week) values ($1,$2,$3,1)`,
       [seasonId, items[k].id, teamIds[k % teamCount]]);
+  }
+  if (summons) {
+    for (const kind of kindsOn({ summons })) {
+      const all = shuffle((await holdable(db, season.game_id, { summons }, [kind])).map(i => i.id as string));
+      for (const d of deal(all, teamIds, summons[kind]!.each!)) await db.query('insert into item_ownerships (season_id, item_id, cpu_team_id, from_week) values ($1,$2,$3,1)', [seasonId, d.item, d.team]);
+    }
+    await db.query('update seasons set config = config || $2::jsonb where id = $1', [seasonId, { summons }]);
   }
 
   const weeks = new Map((await many(db, 'select id, week_number from season_weeks where season_id = $1', [seasonId])).map(w => [w.week_number, w.id]));
