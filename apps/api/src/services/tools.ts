@@ -2,6 +2,7 @@
 // people and the announcement. Single fighters, teams and matches are in admin.ts.
 
 import { entryLimits, isSingles, SINGLES_GAMES } from '../domain/singles.js';
+import { TOGETHER } from '../domain/teamSize.js';
 import { nameEntries } from './singles.js';
 import { isPictureUrl } from './pictures.js';
 import { randomInt } from 'node:crypto';
@@ -623,6 +624,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   // A test starts next week, so there is still time to draft.
   const startsOn = weekStart(input.startsOn ?? (test ? shift(by.now.toISOString().slice(0, 10), 7) : undefined));
   if (+await opens(db, startsOn) <= +by.now) throw new HttpError(400, 'start_in_past');
+  const rules = config as any;
+  if (TOGETHER.has(gameId) || rules.lineup) rules.lineup = { ...rules.lineup, together: TOGETHER.has(gameId) };
   const calendar = checkCalendar({ ...calendarOf({ starts_on: startsOn, regular_weeks: weeks ?? 12, config }), ...(input.regularWeeks !== undefined ? { regularWeeks: input.regularWeeks } : {}) });
   // Test seasons count from 1001, so real ones stay in order.
   const { number } = await one(db, 'select coalesce(max(number), $2)::int + 1 number from seasons where game_id = $1 and (number > 1000) = $3', [gameId, test ? 1000 : 0, test]);
@@ -733,7 +736,7 @@ export async function toolsView(db: Db, seasonId: string, now: Date) {
   const values = allSettings(season.config);
   return {
     // Settings about teammates mean nothing when every fighter is alone.
-    settings: Object.entries(SETTINGS).filter(([key]) => !isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key)).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
+    settings: Object.entries(SETTINGS).filter(([key]) => (key !== 'lineup.together' || TOGETHER.has(season.game_id)) && (!isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key))).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
     calendar: calendarOf(season), openWeek: await openWeek(db, season, now), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners,
     scoring: { weights: { ...V1_WEIGHTS, ...rs.weights }, setWinBonus: rs.set_win_bonus ?? V1_SET_WIN_BONUS }, presets: await presets(db, season.game_id),
   };

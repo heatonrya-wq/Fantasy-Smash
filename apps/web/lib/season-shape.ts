@@ -24,8 +24,8 @@ export function shapeNotes(shapes: SeasonShapes, gameId: string, teams: number, 
   if (items < teams) stops.push(`This game has ${items} items, and every team needs one.`);
   else if (items < 2 * teams) notes.push('There aren’t enough items for two each, so each team gets one.');
   notes.push('If a week has more matches than times, the site adds later times.');
-  const many = fightersAtOnce(gameId), word = ['', '', 'two', 'three', 'four'];
-  if (size > many) notes.push(`Each game is ${word[many]} against ${word[many]}, so teammates take turns. Everyone plays equally often.`);
-  else if (size > 2) notes.push(`Each game is ${word[size]} against ${word[size]}: the whole team plays.`);
+  const many = fightersAtOnce(gameId), word = ['', 'One', 'Two', 'Three', 'Four'];
+  if (size > many) notes.push(`Teams of ${size}: each game is ${many} against ${many}, so ${size - many === 1 ? 'one sits' : `${word[size - many]!.toLowerCase()} sit`} out each game. They take turns, and everyone plays equally often.`);
+  else if (size > 2) notes.push(`Each game is ${size} against ${size}. Everyone plays, and nobody takes turns.`);
   return { stops, notes };
 }
