@@ -185,7 +185,7 @@ class Codes(unittest.TestCase):
 class Details(unittest.TestCase):
     def test_hit_and_knockout(self):
         sample = [{'hitBy': 2}, {'hitBy': 2}, {'hitBy': None}, {'hitBy': None, 'koBy': 0}]
-        gone = [None, None, None, 2]
+        gone = [None, None, None, (2, 999)]
         got = Sm4sh3dsAdapter._details(sample, 1000, [(990, True, True), (900, True, True), (990, True, True), None], gone, [0] * 4)
         self.assertEqual(got[0], {'hitBy': 2, 'item': True, 'down': True})
         self.assertEqual(got[1], {'hitBy': 2})  # that launch was long ago
@@ -194,8 +194,8 @@ class Details(unittest.TestCase):
         self.assertEqual(gone, [None] * 4)
 
     def test_over_the_top(self):
-        for depth, zone in ((3, 'top'), (-400, 'star'), (90, 'screen')):
-            got = Sm4sh3dsAdapter._details([{'hitBy': None, 'koBy': 1}], 1000, [None], [0], [depth])
+        for frame, depth, zone in ((998, 0, 'top'), (870, -347, 'star'), (857, 0, 'screen')):
+            got = Sm4sh3dsAdapter._details([{'hitBy': None, 'koBy': 1}], 1000, [None], [(0, frame)], [depth])
             self.assertEqual((got[0]['zone'], got[0]['edge']), (zone, None))
 
 
