@@ -102,6 +102,10 @@ pub fn clear() {
 
 pub fn command(verb: &str, args: &[&str]) {
     let number = |i: usize| args.get(i).and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
+    if verb == "params" {
+        ASKED.store(0xff, Relaxed);
+        return;
+    }
     let port = number(0) as usize;
     if !(1..=8).contains(&port) {
         return;
@@ -277,12 +281,26 @@ pub unsafe fn report(manager: usize, count: i32) {
     emit(format!("{{\"t\":\"spirits\",\"fighters\":[{}]}}", out.join(",")));
 }
 
+/// Entries whose strengths were asked for with `params`, for checks: a fighter's own numbers after its spirit's effects.
+static ASKED: AtomicU32 = AtomicU32::new(0);
+const PARAMS: [&str; 14] = ["run_speed_max", "dash_speed", "walk_speed_max", "jump_y", "jump_initial_y", "jump_initial_speed_y", "mini_jump_y", "jump_aerial_y",
+                            "weight", "damage_mul_attack_attr_fire", "damage_mul_attack_attr_water", "damage_mul_attack_attr_elec", "attack_power_mul_region_sword", "attack_power_mul_region_punch"];
+
+unsafe fn tell_params(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
+    if boma.is_null() || ASKED.fetch_and(!(1 << entry), Relaxed) & 1 << entry == 0 {
+        return;
+    }
+    let values: Vec<String> = PARAMS.iter().map(|name| format!("\"{name}\":{:.4}", WorkModule::get_param_float(boma, smash::hash40(name), 0))).collect();
+    emit(format!("{{\"t\":\"params\",\"e\":{entry},{}}}", values.join(",")));
+}
+
 static WAITS: [AtomicBool; 8] = [const { AtomicBool::new(true) }; 8]; // for the battle to begin
 
 /// Gives the entry its starting percent on the frame the battle begins, and each time it comes back with no damage.
 /// Not before it begins: the entrance puts the damage back to 0 for some fighters (seen December 23, 2026). A spirit that
 /// starts its fighter with damage has done so by then, and this comes on top, as it does on every later stock.
 pub unsafe fn start_percent(entry: usize, stocks: i64, boma: *mut app::BattleObjectModuleAccessor, go: bool) {
+    tell_params(entry, boma);
     if !go {
         WAITS[entry].store(true, Relaxed);
         return;
