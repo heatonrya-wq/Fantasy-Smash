@@ -288,7 +288,7 @@ def fair(result):
 # Builds of our mod (the first 12 characters of the hash) proven in a battle to give main traits their `personal_` effects. Every
 # build before wrote them where the game skips them (found December 23, 2026). One that isn't here counts as without them, so a
 # new build has to be added when it is loaded.
-PERSONAL_WORKS = ()
+PERSONAL_WORKS = ('0f9731e6979b',)
 NEVER_WORKS = ('personal_default_damage_up', 'personal_dark_slayer', 'personal_light_slayer')  # with any build (docs/ultimate-spirits.md)
 
 

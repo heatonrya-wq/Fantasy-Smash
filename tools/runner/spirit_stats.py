@@ -30,13 +30,12 @@ APART = ' (main trait)'
 
 
 def effect_of(number):
-    """A trait's effect in the model. The game has strengths of their own for main traits' "personal" effects, so one that shares its
-    name with an ordinary effect is priced apart from it."""
+    """A trait's effect in the model. Of the seven "personal" effects that share a name with an ordinary one, only Jump ↑ has another
+    strength in the game's file (1.1 on every jump value; the ordinary one up to 1.4), so only it is priced apart."""
     name = spirit_runs.effect_of(number)
-    return name + APART if name in SHARED and spirits.SPIRITS[number]['effect'].startswith('personal_') else name
+    return name + APART if spirits.SPIRITS[number]['effect'] == 'personal_jump_up_small' else name
 
 
-SHARED = {spirit_runs.effect_of(n) for n in spirits.OFFERED if not (spirits.SPIRITS[n]['effect'] or '').startswith('personal_')}
 EFFECTS = sorted({effect_of(number) for number in spirits.OFFERED} - {None})
 FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage']
 FIGHTERS = list(catalog.FIGHTERS)

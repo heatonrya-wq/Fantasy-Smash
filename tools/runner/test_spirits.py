@@ -295,11 +295,11 @@ class StatsTest(unittest.TestCase):
         self.assertGreater(np.mean(right), 0.1)
         self.assertLess(abs(np.mean(blind)), np.mean(right) / 2)  # without it, the two halves cancel out
 
-    def test_personal_effects_are_priced_apart_from_ordinary_ones_of_the_same_name(self):
+    def test_only_the_weaker_jump_is_priced_apart_from_the_ordinary_one(self):
         jumps = {spirits.SPIRITS[n]['effect']: spirit_stats.effect_of(n) for n in spirits.OFFERED if spirit_runs.effect_of(n) == 'Jump ↑'}
         self.assertEqual(jumps, {'jump_up': 'Jump ↑', 'personal_jump_up_small': 'Jump ↑ (main trait)'})
-        self.assertEqual(sum(e.endswith(spirit_stats.APART) for e in spirit_stats.EFFECTS), 7)
-        self.assertTrue(spirit_stats.dependent(('effect', 'PSI Attack ↑ (main trait)'), ('fighter', 0)))
+        self.assertEqual(sum(e.endswith(spirit_stats.APART) for e in spirit_stats.EFFECTS), 1)
+        self.assertEqual({spirit_stats.effect_of(n) for n in spirits.OFFERED if spirit_runs.effect_of(n) == 'Strong Throw'}, {'Strong Throw'})
 
     def test_a_main_effect_the_mod_left_out_is_not_priced(self):
         games = [g['match'] for g in spirit_runs.make_plan(400, 8)['matches']]
