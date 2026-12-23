@@ -25,6 +25,7 @@ import nightly
 import spirit_data
 import spirit_runs
 import numpy as np
+import spirit_points
 import spirit_stats
 import ultimate_catalog as catalog
 import pythoncom
@@ -96,7 +97,7 @@ def works(number):
 
 def deck(number):
     """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
-    return 'Not on offer now' if number not in spirit_runs.spirits.OFFERED else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
+    return 'Not on offer now' if number not in spirit_runs.offered() else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
 
 
 class Counts:
@@ -108,7 +109,7 @@ class Counts:
         self.fit = np.zeros((len(FIT),) * 2), np.zeros(len(FIT))  # least squares: red's lead in stocks, from the rest of FIT
         self.whole = {'Stages': {}}
         # Everything there is to deal is on the page from the start, at 0.
-        for kind, names in {'Traits': sorted(spirit_runs.spirits.OFFERED), 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
+        for kind, names in {'Traits': sorted(spirit_runs.offered()), 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
                             'CPU level': spirit_runs.CPU_LEVELS, 'Starting percent': (0, *spirit_runs.PERCENTS),
                             'Launched further': sorted({*spirit_runs.LAUNCHED}), 'Stocks': sorted({spirit_runs.STOCKS - n for n in spirit_runs.FEWER}), 'Number of traits': range(spirit_runs.EXTRAS + 2),
                             'Trait level': [f'{low} to {min(99, low + 9)}' for low in range(1, 100, 10)],
@@ -137,9 +138,9 @@ class Counts:
         for i, (f, line) in enumerate(zip(match['fighters'], lines)):
             ids = [f['spirit']['id'], *spirit_runs.as_dealt(f['spirit']['supports'])] if f['spirit'] else []
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
-            skipped = spirit_runs.main_effect_skipped(f['spirit'], result) == 'then'  # no row: it would not show what the trait does. The match and its report keep it
+            skipped = spirit_runs.main_effect_skipped(f['spirit'], result, match) == 'then'  # no row: it would not show what the trait does. The match and its report keep it
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), *zip(PAID, given[i]), ('Number of traits', len(ids)),
-                               *(('Traits', (n, 'negative') if place and n in {**spirit_runs.ONCE, **spirit_runs.NEGATIVE} else n) for place, n in enumerate(ids) if place or not skipped), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
+                               *(('Traits', (n, 'negative') if place and n in {**spirit_runs.ONCE, **spirit_runs.NEGATIVE} else n) for place, n in enumerate(ids) if (not spirit_runs.about_final_smashes(n) or match.get('final_smash_meter') if place else not skipped)), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
                 row = self.rows[kind].setdefault(name, sums())
                 for key, value in (('count', 1), ('won', result['winner'] == f['team']), ('dealt', line['damage_dealt']), ('taken', line['damage_taken']), ('kos', line['kos']),
                                    ('falls', line['stocks_lost']), ('place', place[i]), *more[i].items(),
@@ -161,7 +162,7 @@ class Counts:
             return None
         return round((row['lead'] - sum(worth[k + 1] * row[key] for k, key in enumerate(FIT[1:]))) / row['count'], 2)
 
-    def tables(self):
+    def tables(self, points=None):
         """Each table: its columns, then its rows as plain values. A team's items, Pokémon and Assist Trophy count for each of its three fighters."""
         out = {}
         worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
@@ -169,11 +170,12 @@ class Counts:
             named = [(spirit_runs.extra_trait(n[0]), 'Negative', spirit_runs.effect_of(n[0])) if isinstance(n, tuple) and n[1] == 'negative'
                      else (spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) if works(n) else 'Attack and defense only')
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]
-            out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
-                         'more': list(MORE),
-                         'rows': [[*name, r['count'], *self.shown(r), self.unexpected(r, kind, worth), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
+            own = [points_shown((points or {}).get(spirit_points.ON_SITE.get(n[0], n[0]) if isinstance(n, tuple) else n)) for n in rows] if kind == 'Traits' else [[] for _ in rows]
+            out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Fighters', *(POINTS if kind == 'Traits' else ()), 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
+                         'more': [9, *range(11, 16), *MORE] if kind == 'Traits' else list(MORE),  # its points come first, and it stays a table on a computer
+                         'rows': [[*name, r['count'], *mine, *self.shown(r), self.unexpected(r, kind, worth), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
                                    *(value(r) for value in MORE.values())]
-                                  for name, r in zip(named, rows.values())]}
+                                  for name, r, mine in zip(named, rows.values(), own)]}
         for kind, rows in self.whole.items():
             out[kind] = {'columns': [ONE.get(kind, kind), 'Matches', 'Red won %', 'Could be', 'Seconds of play', 'Stocks lost', 'By the clock %'],
                          'rows': [[name, r['count'], *self.shown(r), *((round(r['seconds'] / r['count']), round(r['falls'] / r['count'], 1), round(100 * r['clock'] / r['count'])) if r['count'] else (None,) * 3)] for name, r in rows.items()]}
@@ -194,6 +196,23 @@ def paid(match):
 def ahead(match):
     """The same, red's less blue's."""
     return [sum((1 if f['team'] == 0 else -1) * own[k] for f, own in zip(match['fighters'], paid(match))) for k in range(len(PAID))]
+
+
+POINTS = ('Points now', 'Began at', 'Could be', 'How sure')
+
+
+def points_shown(row):
+    """POINTS of a trait or payment, from spirit_points: whole numbers, never below 0."""
+    if not row:
+        return [None] * len(POINTS)
+    low, high = (max(0, round(row['exact'] + k * row['error'])) for k in (-1.96, 1.96))
+    return [row['points'], max(0, round(row['start'])), f'{low} to {high}', f"{row['known']:.0%} measured" + (f", seems to {row['mark'][:-1]}" if row['mark'] else '')]
+
+
+def balance_text(found):
+    """The one line about whether the points balance."""
+    line = f'{spirit_points.A_STOCK} points are one stock at the end of a match.'
+    return line if not found else line + ' Teams that the points put one stock ahead ended {:.1f} ahead ({:.1f} to {:.1f}). 1 means the points balance.'.format(*found)
 
 
 PLAIN = ('Won %', 'Damage dealt', 'Damage taken', 'Falls', 'Stocks over expected')
@@ -218,36 +237,37 @@ def with_and_without(games):
     return out
 
 
-def downsides(games):
+def downsides(games, points=None):
     """The table of what a fighter can give up: priced before anything else (Ryan, December 23, 2026). It shows whatever there is from
     the first match on, and says when that is very rough (Ryan, the same day: "show data even with just one test")."""
     games = [(spirit_runs.as_played(m, x), x) for m, x in games if spirit_runs.fair(x)]
     plain, text = with_and_without(games), lambda low, high, digits: f'{low:.{digits}f} to {high:.{digits}f}'  # noqa: E731
+    of = {name: key for key, name in [(n, n) for n in (*spirit_points.PAYMENTS, *spirit_points.STEPS)] + [(spirit_points.ON_SITE.get(n, n), name) for n, name in spirit_runs.NEGATIVE.items()]}
     rows, found = [], spirit_stats.given_up(games, rough=True)[0]
     if not any(r['name'].startswith('CPU level') for r in found):  # no price yet: the steps have a row and plain numbers all the same
         found += [{'name': name, 'count': sum(f['level'] == int(name[-1]) for m, _ in games for f in m['fighters']), 'could': None, 'win': None, 'stocks': None, 'levels': None, 'group': None}
                   for name in plain if name.startswith('CPU level')]
     for r in found:
-        win, levels = r['win'], r['levels']
+        win = r['win']
         name, sure = r['group'] or (None, 0)
         rough = win and (len(games) < spirit_stats.GIVE_UP_AT or r['count'] < spirit_stats.THIN)
         won, damage, taken, falls, over = (plain[r['name']][k:k + 2] for k in range(0, 2 * len(PLAIN), 2))
-        rows.append([r['name'], r['count'], *((round(r['stocks'][0], 2), text(*r['stocks'][1:], 2)) if win else (None, None)),
-                     'no price yet' if not win else 'very rough' if rough else name and (f'{name}, {sure:.0%} sure' if sure >= spirit_stats.SURE else 'not clear yet'), *won, *over,
-                     *((round(spirit_stats.A_LEVEL * levels[0], 1), text(spirit_stats.A_LEVEL * levels[1], spirit_stats.A_LEVEL * levels[2], 1)) if levels else (None, None)),
+        rows.append([r['name'], r['count'], *points_shown((points or {}).get(of.get(r['name']))), *won, *over, *((round(r['stocks'][0], 2), text(*r['stocks'][1:], 2)) if win else (None, None)),
+                     'no price yet' if not win else 'very rough' if rough else name and (f'{name}, {sure:.0%} sure' if sure >= spirit_stats.SURE else 'not clear yet'),
                      *((round(win[0], 1), text(win[1], win[2], 1)) if win else (None, None)), *damage, *taken, *falls, r['could']])
     # The payments, then the steps from level 9 down, then the negative traits by name.
     steps, traits = [r for r in rows if r[0].startswith('CPU level')], sorted((r for r in rows if r[0] in spirit_runs.NEGATIVE.values()), key=lambda r: r[0])
     rows = [r for r in rows if r not in steps and r not in traits] + steps + traits
-    columns = ['Given up', 'Fighters', 'Costs in stocks', 'Could be', 'How sure', 'Won %', 'without it', 'Stocks over expected', 'without it',
-               'Worth in points', 'Could be', 'Win % it changes', 'Could be', 'Damage dealt', 'without it', 'Damage taken', 'without it', 'Falls', 'without it', 'When it could matter']
-    return {'columns': columns, 'more': list(range(9, len(columns))), 'ordered': True, 'rows': rows}
+    columns = ['Given up', 'Fighters', *POINTS, 'Won %', 'without it', 'Stocks over expected', 'without it',
+               'Costs in stocks', 'Could be', 'Price group', 'Win % it changes', 'Could be', 'Damage dealt', 'without it', 'Damage taken', 'without it', 'Falls', 'without it', 'When it could matter']
+    return {'columns': columns, 'more': list(range(10, len(columns))), 'ordered': True, 'rows': rows}
 
 
 class Page:
     def __init__(self, root=None):
         self.root, self.lock, self.network = Path(root or tests.ROOT), threading.Lock(), None
         self.games, self.counts, self.tables, self.places, self.plans, self.report, self.reported, self.priced, self.costs = {}, Counts(), {}, {}, {}, None, 0, -9, None
+        self.known, self.points, self.balance = {}, None, None  # each match as the model sees it: (its row, the lead)
 
     def load(self):
         """Adds the matches that ended since the last look. Everything is worked out here, once a match."""
@@ -265,12 +285,26 @@ class Page:
                     self.counts.add(match, result)
                     new = True
         if new:
-            self.tables, count = self.counts.tables(), len(self.games)
+            count = len(self.games)
             if count - self.priced >= (1 if count < 500 else 5):
-                self.costs, self.priced = downsides(list(self.games.values())), count
-            self.tables = {'Downsides': self.costs, **self.tables}
+                self.weigh()
+                self.costs, self.priced = downsides(list(self.games.values()), self.points), count
+            self.tables = {'Downsides': self.costs, **self.counts.tables(self.points)}
             if sum(spirit_runs.fair(r) for _, r in self.games.values()) >= spirit_stats.ENOUGH and count - self.reported >= 25:  # the whole model takes a moment
                 self.report, self.reported = spirit_stats.report(list(self.games.values())), count
+
+    def weigh(self):
+        """Balances the points again and writes them to points.json, in the shape of the site's own file. The site doesn't read it."""
+        for key, (match, result) in self.games.items():
+            if key not in self.known and spirit_runs.fair(result):
+                played = spirit_runs.as_played(match, result)
+                self.known[key] = spirit_points.row(played, result), spirit_stats.lead(result), played
+        if not self.known:
+            return
+        x, margin = (np.array([row[k] for row in self.known.values()], float) for k in (0, 1))
+        often = spirit_points.often_matters([(m, None) for _, _, m in self.known.values()])
+        self.points, self.balance = spirit_points.points(x, margin, often), spirit_points.balance(x, margin, often)
+        tests.jobs.write_json(self.root / 'points.json', spirit_points.as_file(self.points, len(margin)))
 
     def plan(self, name):
         if name not in self.plans:
@@ -291,7 +325,7 @@ class Page:
             if seen != count:
                 newest = [{**setup(m), 'id': f'{folder}/{number}', 'winner': r['winner'], 'left': r['stocksLeft'], 'play': round((r.get('frames') or 0) / 60), 'clock': r['reason'] == 'time', 'odd': r.get('unlisted'), 'at': r.get('at')}
                           for (folder, number), (m, r) in list(self.games.items())[:-NEWEST - 1:-1]]
-                data |= {'newest': newest, 'tables': self.tables, 'report': self.report}
+                data |= {'newest': newest, 'tables': self.tables, 'report': self.report, 'balance': balance_text(self.balance)}
             return data
 
     def match(self, name):
@@ -319,7 +353,7 @@ td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;fo
 .cards td:first-child{width:100%;font-weight:600}.cards td:not(:first-child)::before{content:attr(data-name) " ";color:var(--soft);font-size:13px}.sheet.cards thead{display:none}
 </style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span>Matches <b id="count"></b></span><span>Last 24 hours <b id="today"></b></span><span>An hour <b id="rate"></b></span><span>Not counted <b id="lost"></b></span><button id="switch" hidden></button></header><p id="network" class="soft"></p>
 <p id="error" class="warn"></p><p id="unpriced" class="soft"></p><p id="reversed" class="soft"></p><h2>Playing now</h2><div class="card" id="now"></div>
-<h2>Findings</h2><div id="tabs"></div><div class="pick"><button id="more" hidden>More columns</button></div><p id="even" class="soft"></p><div class="tall" id="found"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pick"><button id="all" hidden></button></div><pre id="report"></pre>
+<h2>Findings</h2><div id="tabs"></div><div class="pick"><button id="more" hidden>More columns</button></div><p id="balance" class="soft"></p><p id="even" class="soft"></p><div class="tall" id="found"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pick"><button id="all" hidden></button></div><pre id="report"></pre>
 <h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main>
 <script>
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},put=(id,rows)=>$(id).replaceChildren(...rows)
@@ -337,7 +371,7 @@ function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{con
  put('head',[tr(...t.columns.map((c,i)=>{if(!shows(i))return '';const h=el('th',t.columns.indexOf(c)<i?'again':''),b=el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':''));b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:['Place','Falls'].includes(c)||!t.rows.some(r=>typeof r[i]=='number')?1:-1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
  const by=(a,b)=>a==null||b==null?0:typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
  const range=(rows)=>{const c=rows.map(r=>r[first]);const team=['Items','Pokémon','Assist Trophies'].includes(kind)?3:1;return Math.min(...c)/team+' to '+Math.max(...c)/team+(team>1?' times for a team':' times')}
- $('even').textContent=kind=='Traits'?'Each main trait came up '+range(t.rows.filter(r=>r[1]=='Main'))+', each extra one '+range(t.rows.filter(r=>r[1]=='Extra'))+'.':'Each came up '+range(t.rows)+'.'
+ $('balance').hidden=!t.columns.includes('Points now');$('even').textContent=kind=='Traits'?'Each main trait came up '+range(t.rows.filter(r=>r[1]=='Main'))+', each extra one '+range(t.rows.filter(r=>r[1]=='Extra'))+'.':'Each came up '+range(t.rows)+'.'
  const sorted=s[0]<0?t.rows:[...t.rows].sort((a,b)=>(a[s[0]]==null)-(b[s[0]]==null)||s[1]*by(a[s[0]],b[s[0]])||by(a[0],b[0]))
  const a=$('all');a.hidden=sorted.length<=FEW;a.textContent=whole[kind]?'Show fewer':'Show all '+sorted.length
  put('rows',(whole[kind]?sorted:sorted.slice(0,FEW)).map(r=>tr(...r.map((x,i)=>{if(!shows(i))return '';const d=el('td','',x??'–');d.dataset.name=t.columns[i];return d}))));fit($('found'))}
@@ -353,7 +387,7 @@ async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',si
  $('reversed').textContent=d.reversed?(d.reversed==1?'1 match was':d.reversed+' matches were')+' played with type advantages the wrong way round. The report counts them the way they were played.':''
  const b=$('switch');b.hidden=!d.mine;b.disabled=false;$('network').textContent=d.network?'On your phone: '+d.network:'';b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
  if(d.now)put('now',[el('div','',d.now.stage+' · '+time(Math.max(0,(d.clock??now)-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
- if(d.newest){seen=d.count;tables=d.tables;table();$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
+ if(d.newest){$('balance').textContent=d.balance;seen=d.count;tables=d.tables;table();$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
 }catch(e){$('doing').textContent=e===0?'The page could not read the data':'This page is no longer running'}}
 $('switch').onclick=async()=>{const b=$('switch');b.disabled=true;b.textContent=on?'Stopping':'Starting';await fetch('/switch',{method:'POST',headers:{'Content-Type':'application/json','X-Trait-Tests':'1'},body:JSON.stringify({on:!on})}).catch(()=>0);load()}
 $('all').onclick=()=>{whole[kind]=!whole[kind];table()}

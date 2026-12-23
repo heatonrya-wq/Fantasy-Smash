@@ -107,6 +107,8 @@ class UltimateAdapter(GameAdapter):
                                             seconds=START_SECONDS, frame=self.frame, more=self.stay > 1)
                 self.order = read.pop('order')
                 read['rules'] = rules.problems(settings)
+                if settings.get('final_smash_meter'):  # and from the battle itself, not only the save
+                    read['rules'] += rules.battle_problems(self.link, settings)
                 break
             except Exception:
                 again = eden.crashed(started) and attempt + 1 < BOOT_TRIES
