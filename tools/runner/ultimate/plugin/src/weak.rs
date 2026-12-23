@@ -447,6 +447,13 @@ static SIZES: [AtomicI32; 8] = [const { AtomicI32::new(-1000) }; 8];
 
 static METERS: Mutex<[(f32, f32, u32, bool); 8]> = Mutex::new([(0.0, 0.0, 0, false); 8]);
 
+/// What a hit of this frame loses again on the next, in hundredths of a percent, 0 or below: damage we take back shows a frame late,
+/// and who did it would be credited with all of it.
+static LESS: [AtomicI32; 8] = [const { AtomicI32::new(0) }; 8];
+pub fn less(entry: usize) -> f32 {
+    LESS[entry].load(Relaxed) as f32 / 100.0
+}
+
 /// What each fighter really has, once a battle.
 pub fn report(count: usize) {
     let Ok(weak) = WEAK.lock() else { return };
@@ -485,6 +492,7 @@ unsafe fn asleep(status: i32) -> bool {
 
 /// One frame of one fighter, after the game's own. True when the damage it took now is nobody's.
 pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModuleAccessor, go: bool) -> bool {
+    LESS[entry].store(0, Relaxed);
     meter(entry, boma);
     size(entry, boma);
     let (Ok(all), Ok(mut state)) = (WEAK.lock(), STATE.lock()) else { return false };
@@ -553,7 +561,8 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
                 }
             }
         }
-        s.owe(all_more, 0.0);
+        s.owe(all_more.max(0.0), 0.0);
+        LESS[entry].store((all_more.min(0.0) * 100.0) as i32, Relaxed);
         if weak.heals > 0.0 && (0..8).contains(&by) && by as usize != entry {
             let id = app::Fighter::get_id_from_entry_id(by);
             let other = if id == 0x50000000 { std::ptr::null_mut() } else { app::sv_battle_object::module_accessor(id) };

@@ -777,7 +777,7 @@ unsafe fn sample() {
                 spirits::start_percent(entry as usize, stocks, boma, go);
                 nobodys = weak::frame(entry as usize, stocks, boma, go);
                 if kind != NANA {
-                    damage = DamageModule::damage(boma, 0);
+                    damage = (DamageModule::damage(boma, 0) + weak::less(entry as usize)).max(0.0);
                 }
             }
         }
