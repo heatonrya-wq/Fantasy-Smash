@@ -1,5 +1,7 @@
 """Ultimate's side of the runner without the emulator: the plugin's frame lines turned into samples, the fighter
 hashes the plugin forces, how fighters are seated by team color, and the check of what the game read back."""
+import json
+import re
 import struct
 import tempfile
 import unittest
@@ -135,6 +137,11 @@ class Rules(unittest.TestCase):
             self.assertEqual(path.with_name('system_data.before-league.bin').read_bytes(), old)
             self.assertEqual(rules.problems(self.SETTINGS, Path(folder)), [])
             self.assertTrue(rules.problems({**self.SETTINGS, 'items': []}, Path(folder)))
+
+    def test_the_final_smash_meter_is_on_only_when_asked(self):
+        off, on = rules.record(self.SETTINGS), rules.record({**self.SETTINGS, 'final_smash_meter': True})
+        self.assertEqual([(i, a, b) for i, (a, b) in enumerate(zip(off, on)) if a != b], [(rules.METER - rules.RULES_AT, 0, 1)])
+        self.assertEqual(off[:len(rules.RULES)][rules.METER - rules.RULES_AT], 0)  # league matches stay as they are
 
     def test_switch_holds_only_listed_items(self):
         bits = int.from_bytes(rules.switch({104, 66}), 'little')
@@ -540,9 +547,19 @@ class Summons(unittest.TestCase):
         self.assertEqual(len(match_trace.wrong_summons({'summons': came}, self.SETTINGS)), 1)
 
 
+    def test_a_team_without_any_cannot_have_the_balls(self):
+        settings = {**self.SETTINGS, 'item_owners': {'66': 0}, 'summons': {'pokemon': {'0': [], '1': [293]}, 'assist': {'0': [180], '1': []}}}
+        owners = {'66': 0, '6': 1, '7': 1, '0': 0}
+        self.assertEqual(setup.owners(settings), owners)
+        self.assertEqual(setup.owners(self.SETTINGS), {})  # teams with their own share the balls
+        self.assertEqual(setup.summon_lists(settings)['pokemon'], [[], [293], [281]])
+        came = [[10, 0, 'pokemon', 281], [20, 2, 'pokemon', 281], [30, 0, 'assist', 180], [40, 2, 'assist', 166]]
+        self.assertEqual(len(match_trace.wrong_summons({'summons': came}, settings)), 2)  # fighters 1 and 3, who have none: not even a spare
+
+
 class ChangeRulesTest(unittest.TestCase):
     """Another match in the same launch: its rules go into the running game, without searching the memory."""
-    BEFORE, AFTER = {'stocks': 4, 'items': [0, 6]}, {'stocks': 3, 'minutes': 5, 'items': [104]}
+    BEFORE, AFTER = {'stocks': 4, 'items': [0, 6]}, {'stocks': 3, 'minutes': 5, 'items': [104], 'final_smash_meter': True}
 
     def link(self, held):
         class Link:
@@ -784,8 +801,26 @@ class Unlisted(unittest.TestCase):
 
     def test_a_trace_from_before_says_nothing(self):
         self.assertEqual(setup.unlisted(None, {'items': [], 'fighters': []}), [])
-        cooked = lambda items, **more: len(setup.unlisted({'appeared': [12], **more}, {'items': items, 'fighters': []}))
-        self.assertEqual([cooked([0], summons=[[9, 1, 'assist', 239]]), cooked([0], summons=[[9, 1, 'assist', 240]]), cooked([0]), cooked([29])], [0, 1, 0, 1], 'Chef Kawasaki makes food')
+        self.assertEqual(len(setup.unlisted({'appeared': [12], 'summons': [[9, 1, 'assist', 239]]}, {'items': [0], 'fighters': []})), 1, 'food from Chef Kawasaki too')
+
+    def test_trophies_that_leave_items(self):
+        """The same table as the site's, and one comes out only with all it can leave on the list."""
+        site = (Path(__file__).parents[2] / 'apps/api/src/seed/summons/index.ts').read_text(encoding='utf8')
+        names = json.loads((Path(__file__).parent / 'ultimate_summons.json').read_text(encoding='utf8'))
+        slug = lambda name: name.lower().replace(' ', '-')
+        there = {who: set(re.findall(r"'([a-z-]+)'", what)) for who, what in re.findall(r"'assist-([a-z-]+)': \[([^]]*)\]", site)}
+        self.assertEqual({slug(names[str(n)]['name']): {slug(catalog.ITEMS[i]) for i in items} for n, items in catalog.BRINGS.items()}, there)
+        self.assertEqual([catalog.can_come(244, items) for items in ([12], [10, 11, 12], [])], [False, True, False])
+        self.assertTrue(catalog.can_come(240, []))
+
+    def test_nobodys_trophies(self):
+        """Without teams' own, only those that leave nothing off the list can come out, for either team."""
+        lists = setup.summon_lists({'items': [0, 12], 'seed': 5})
+        both = lists['assist'][0] + lists['assist'][1]
+        self.assertEqual((len(both), len(set(both))), (len(setup.ASSISTS) - 3, len(both)))
+        self.assertTrue(set(both).isdisjoint({242, 244, 247}) and 239 in both)
+        self.assertEqual((lists, setup.summon_lists({'items': [12]})), (setup.summon_lists({'items': [0, 12], 'seed': 5}), {}))
+        self.assertEqual(setup.summon_lists({'items': [0, *(i for all_of in catalog.BRINGS.values() for i in all_of)]}), {})
 
 
 if __name__ == '__main__':

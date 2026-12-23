@@ -5,8 +5,8 @@ import points from './traitPoints.json' with { type: 'json' };
 
 /** A negative trait: another trait's effect in the game (`does`), or one of our own that the match PC's mod gives (tools/runner/ultimate_weaknesses.json, docs/negative-traits.md). */
 export interface Negative { id: number; trait: string; effect: string; does?: { spirit?: number; spirits?: number[] };
-  /** Only on offer in a season where it can hurt: any item appears, one of these items is on the list (the game's numbers), or teammates can hit each other. */
-  needs?: 'item' | 'mates' | 'final' | number[];
+  /** Only on offer in a season where it can hurt: any item appears, one of these items is on the list (the game's numbers), teammates can hit each other, Final Smashes are on, or they come from the meter. */
+  needs?: 'item' | 'mates' | 'final' | 'meter' | number[];
   /** The site does it: the match PC never hears of it. */
   outside?: true }
 /** What a fighter gives up for points besides negative traits: CPU levels, percent at the start of every stock, how much further it is launched (in percent), and stocks. */
@@ -25,6 +25,11 @@ export const POINTS: Points & { limit: number } = { ...points, limit: limitOf(po
 /** Whether the trait tests have given the prices. Until then only owners see them, marked as test prices. */
 export const FINAL: boolean = points.final;
 export const NEGATIVES = new Map<number, Negative>((points.negative as Negative[]).map(n => [n.id, n]));
+/** A positive extra trait that is several of the game's effects at once. The match PC only hears of those. */
+export interface Bundle { id: number; trait: string; effect: string; does: { spirits: number[] } }
+export const BUNDLES = new Map<number, Bundle>((points.bundles as Bundle[]).map(b => [b.id, b]));
+/** Extra traits that went into others on December 23, 2026 ("before" in the file). Seasons that ran then keep them, and have no bundles. */
+export const BEFORE = new Set<number>(points.before);
 /** Negative traits nobody can choose or be dealt: "off" in the file. All six since December 23, 2026: the match PC's mod gave them to the game where it skips them (docs/ultimate-spirits.md). Take a number out of "off" to bring its trait back. */
 export const isOff = (id: number) => (points.off as number[]).includes(id);
 /** The negative traits the match PC's mod has to give. */

@@ -24,6 +24,8 @@ The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5)
   one is no team battle: the plugin and the trace already know whose side each fighter is on.
 """
 
+import json
+import random
 import struct
 import time
 import zlib
@@ -255,6 +257,22 @@ def knockback_taken(fighters):
     return ratios
 
 
+ASSISTS = sorted(int(number) for number, one in json.loads(Path(__file__).with_name('ultimate_summons.json').read_text(encoding='utf8')).items()
+                 if number != '_' and one['kind'] == 'assist')
+
+
+def owners(settings):
+    """item kind -> the only team that can use it. A team whose list of Pokémon or Assist Trophies is empty (the control of the trait tests)
+    gets none: the balls or trophies belong to the other team, so its fighters can't pick one up, and CPUs don't go for one."""
+    out = {str(item): team for item, team in (settings.get('item_owners') or {}).items()}
+    for kind, balls in (('assist', (0,)), ('pokemon', (6, 7))):
+        picks = {int(team): numbers for team, numbers in ((settings.get('summons') or {}).get(kind) or {}).items()}
+        for team, numbers in picks.items():
+            if not numbers and picks.get(1 - team):
+                out.update({str(ball): 1 - team for ball in balls})
+    return out
+
+
 def summon_lists(settings):
     """'assist' and 'pokemon' -> team 0's, team 1's and the unowned item kinds, for the kinds the match gives teams."""
     spare = settings.get('summons_spare') or {}
@@ -262,6 +280,12 @@ def summon_lists(settings):
     for kind, picks in (settings.get('summons') or {}).items():
         picks = {int(team): numbers for team, numbers in picks.items()}
         lists[kind] = [sorted(numbers or []) for numbers in (picks.get(0), picks.get(1), spare.get(kind))]
+    items = settings.get('items') or []
+    if 'assist' not in lists and 0 in items and not all(catalog.can_come(number, items) for number in catalog.BRINGS):
+        # Nobody owns any here, but some would leave items off the list. The mod draws from a list for each team, so each gets half of the rest.
+        fine = [number for number in ASSISTS if catalog.can_come(number, items)]
+        random.Random(settings.get('seed') or 0).shuffle(fine)
+        lists['assist'] = [sorted(fine[::2]), sorted(fine[1::2]), []]
     return lists
 
 
@@ -391,7 +415,7 @@ def start(link, settings, alive, seconds, frame=None, more=False):
             link.send('level', port + 1, fighter['level'])
             link.send('team', port + 1, fighter['team'])
             ultimate_spirits.send(link, port + 1, fighter, settings.get('seed') or 0)
-        for item, team in (settings.get('item_owners') or {}).items():
+        for item, team in owners(settings).items():
             link.send('owner', item, team)
         for kind, lists in summon_lists(settings).items():
             for name, numbers in zip(('0', '1', 'spare'), lists):
@@ -511,9 +535,6 @@ def unlisted(end, settings):
             fine.update(kinds)
     for item in list(fine):
         fine.update(catalog.LEAVES.get(item, ()))
-    came = (end or {}).get('summons')  # only recorded in a match that says who comes out
-    if any(row[3] == catalog.COOKS for row in came) if came is not None else 0 in fine:
-        fine.add(catalog.FOOD)
     switched = {kind for kind in catalog.SWITCH if kind is not None} | set(catalog.CONTAINERS)
     return [f"item {kind} ({catalog.ITEMS.get(kind, 'not a league item')}) appeared but was not on the list"
             for kind in (end or {}).get('appeared', []) if kind in switched and kind not in fine]
@@ -541,9 +562,9 @@ def mismatches(start_record, settings):
             own = asked.get('stocks') or most
             if 'stocks' in got and got['stocks'] != own and read['stocks'] == most:
                 wrong.append(f"fighter {i + 1} stocks: asked {own}, the game has {got['stocks']}")
-    owners = {str(item): team for item, team in (settings.get('item_owners') or {}).items()}
-    if read.get('itemOwners', {}) != owners:
-        wrong.append(f"team-only items: asked {owners}, the game has {read.get('itemOwners', {})}")
+    owned = owners(settings)
+    if read.get('itemOwners', {}) != owned:
+        wrong.append(f"team-only items: asked {owned}, the game has {read.get('itemOwners', {})}")
     if read.get('summons', {}) != {kind: lists for kind, lists in summon_lists(settings).items() if any(lists)}:
         wrong.append(f"teams' Pokémon and Assist Trophies: asked {summon_lists(settings)}, the game has {read.get('summons', {})}")
     for i, (asked, got, ratio) in enumerate(zip(settings['fighters'], read.get('fighters') or [], knockback_taken(settings['fighters']))):
@@ -553,7 +574,7 @@ def mismatches(start_record, settings):
                     wrong.append(f'fighter {i + 1}: {problem}')
         if 'costume' in got and got['costume'] != costume(asked):
             wrong.append(f"fighter {i + 1} costume: asked {costume(asked)}, got {got['costume']}")
-        if owners and got.get('itemTeam') != asked['team']:
+        if owned and got.get('itemTeam') != asked['team']:
             wrong.append(f"fighter {i + 1} takes team {got.get('itemTeam')}'s items, asked {asked['team']}")
         if got.get('knockback') is not None and abs(got['knockback'] - ratio) > 0.001:
             wrong.append(f"fighter {i + 1} knockback taken: asked {ratio:.3f}, got {got['knockback']}")

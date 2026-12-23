@@ -9,6 +9,7 @@ Each team is dealt its own Pokémon and Assist Trophies. When a fighter opens a 
 Ryan decided:
 
 - They are assigned at random, not drafted. An admin can change them.
+- **Ultimate, December 23, 2026 (Ryan):** its 32 standard teams get items, Pokémon and Assist Trophies that suit them instead: `THINGS` in `apps/api/src/seed/themes.ts`. New Ultimate seasons deal by it. Test Ultimate gets it once, when the API starts, as one change an admin can undo under Changes. It stops for good once a match locks or the change was made (`giveThings` in `services/teamThemes.ts`). "Deal again" is still random. No team has one of the four Assist Trophies that leave items, or Sandbag.
 - Legendaries come out of ordinary Poké Balls. They are dealt from the same pool as every other Pokémon, with no separate Master Ball picks.
 
 Approved with the plan:
@@ -245,3 +246,7 @@ Hidden, at full speed, with only Poké Balls (and Assist Trophies) on at the hig
 - [BrawlHeaders](https://github.com/Sammi-Husky/BrawlHeaders): `it_manager.h`, `it_create.h`, `gm_global_mode_melee.h`; [doldecomp/brawl](https://github.com/doldecomp/brawl): `sora_melee` symbols
 - [skyline-smash](https://github.com/ultimate-research/skyline-smash): `src/lua_const.rs`
 - SmashWiki: [Poké Ball](https://www.ssbwiki.com/Poke_Ball), [Assist Trophy](https://www.ssbwiki.com/Assist_Trophy), [Master Ball](https://www.ssbwiki.com/Master_Ball)
+
+## Trophies that leave items (December 23, 2026)
+
+Nothing off a match's item list appears (Ryan). Four of Ultimate's Assist Trophies leave items: Chef Kawasaki (Food; seen in a battle), Shovel Knight (Food, Maxim Tomato, Heart Container), Rodin (one of six weapons) and Rathalos (Smart Bomb, Bob-omb). One comes out only when everything it can leave is on the match's list; a team without another gets one of nobody's for that match. The table is `BRINGS` in `apps/api/src/seed/summons/index.ts` and `ultimate_catalog.py`. From SmashWiki's trophy table, read in full; no Pokémon of Ultimate was found to leave an item. In a match where no team owns trophies, the runner deals the allowed ones to the two sides, half each. The other games haven't been looked through (docs/game-parity.md).

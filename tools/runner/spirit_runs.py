@@ -10,7 +10,7 @@ import os
 import random
 import shutil
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import batch
@@ -25,23 +25,40 @@ TEAM, STOCKS = 3, 4
 WITHOUT = 0.1  # share of fighters with no spirit
 EXTRAS = 5  # most extra traits (support spirits) on one fighter: what the plugin takes
 CPU_LEVELS = range(1, 10)
-LEVEL_OFTEN = {level: 4 for level in range(5, 10)}  # the league's. An owner can pay down to 1: those come up on one fighter in six
+LOW, LOWS = 5, 3  # an owner can pay down to level 1. At most three of a match's six fighters are below 5, so every match has some that play well
 PERCENTS = (10, 20, 30, 40, 50, 60)  # half the fighters start at 0. It comes back with every stock, so more would hardly be a stock
 # What a fighter can give up besides a CPU level and a starting percent (docs/manager-mode.md, Payments): how much further, in percent, it
-# is launched, and stocks fewer. Most fighters go without. Dealt since December 23, 2026.
-LAUNCHED = (0, 0, 0, 0, 20, 40, 60)
-FEWER = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3)
+# is launched, and stocks fewer. Dealt since December 23, 2026. Half of each match's fighters have one, so there is always one without to
+# compare with, and it is the least tested one that comes up.
+LAUNCHED = (20, 40, 60)
+FEWER = (1, 2, 3)
+# Whose attacks are magic, PSI or aura, for a tenth of their damage or more, by the game's own move scripts (the source is in ultimate_attacks.py;
+# Final Smashes and items left out). Pyra, Mythra and Joker have a little magic. Mewtwo's attacks are none of the three.
+POWERS = {'Magic Attack ↑': ('Zelda', 'Hero', 'Rosalina & Luma', 'Sephiroth', 'Robin', 'Palutena', 'Sora', 'Peach', 'Daisy'), 'PSI Attack ↑': ('Ness', 'Lucas'), 'Aura Attack ↑': ('Lucario',)}
 # Only some fighters can use these effects at all, so they are only tested on those fighters. An owner would put them
 # there too. From general knowledge of the game, not from its data: check before a price is final.
 FITS = {'Sword Attack ↑': SWORDS, 'Weapon Attack ↑': SWORDS, 'Weapon Attack & Move Speed ↑': SWORDS, 'Weapon Attack & Move Speed ↑↑': SWORDS,
-        'PSI Attack ↑': ('Ness', 'Lucas', 'Mewtwo'), 'Aura Attack ↑': ('Lucario',)}
+        **POWERS, 'Weird Powers': tuple(name for names in POWERS.values() for name in names)}
 BROUGHT = 2  # traits on one fighter that bring an item: of three, one fighter got only the first two (docs/ultimate-spirits.md)
 ENOUGH, GROUPS_AT, PRICES_AT = 300, 750, 1500  # matches before a report says anything, sorts effects, and prices them
 ITEMS_EACH = 2  # a team's own, as in an Ultimate season
-ALWAYS = (0, 6, 104)  # Assist Trophy, Poké Ball and Smash Ball are in every match and belong to nobody
-POOL = tuple(i for i in catalog.ITEMS if i not in (*ALWAYS, 7))  # no Master Ball while teams have their own Pokémon
+ALWAYS = (0, 6)  # Assist Trophy and Poké Ball are in every match and belong to nobody
+SMASH_BALL = 104  # in every match until December 23, 2026. Since then Final Smashes come from the meter (`final_smash_meter`)
+POOL = tuple(i for i in catalog.ITEMS if i not in (*ALWAYS, 7, SMASH_BALL))  # no Master Ball while teams have their own Pokémon
 SUMMON_NAMES = {int(n): s for n, s in json.loads(Path(__file__).with_name('ultimate_summons.json').read_text(encoding='utf8')).items() if n != '_'}
 SUMMONS = {kind: tuple(n for n, s in SUMMON_NAMES.items() if s['kind'] == kind) for kind in ('pokemon', 'assist')}
+# The controls (Ryan, December 23, 2026: "can we also have a control for each?"): one more entry in each of these decks, dealt like all others.
+# "No item" takes the place of one of a team's two. Only one team in a match has the same one: on both sides it would say nothing.
+NONE = 'none'
+CONTROLS = {'item': 'No item', 'pokemon': 'No Pokémon', 'assist': 'No Assist Trophy'}
+
+
+def controls(match):
+    """kind -> the teams that were dealt none of it."""
+    owned = Counter(match['item_owners'].values())
+    return {'item': [team for team in (0, 1) if owned[team] < ITEMS_EACH], **{kind: [int(team) for team, numbers in match['summons'][kind].items() if not numbers] for kind in SUMMONS}}
+
+
 # Which items make a general item effect matter. From general knowledge, not from the game's data.
 BATTERING = {50, 54, 55, 58, 60, 62, 63, 64}
 SHOOTING = {27, 29, 31, 33, 35, 39, 41, 43}
@@ -54,11 +71,35 @@ NAME_NEEDS = {'Battering Items Power ↑': BATTERING, 'Battering Items ↑': BAT
 # 2026: "they should be added to the existing positive batch. all of them"). Named as in apps/api/src/domain/traitPoints.json.
 # NEW: those of our own mod (ultimate_spirits.WEAKNESSES), only once a battle has shown them. To add some: load the build of the mod
 # that has them, add its hash to PERSONAL_WORKS and their numbers here, and call new_round.
-NEW = ()
+NEW = (*range(10101, 10109), *range(10201, 10207), 10211, *range(10214, 10217), *range(10301, 10311), 10312, *range(10314, 10318), *range(10401, 10403), *range(10404, 10407), *range(10601, 10614), *range(10621, 10630))
 NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 10011: 'Bad With Elements', **{n: spirits.WEAKNESSES[n]['name'] for n in NEW}}
+# What a fighter can't attack with any more. Traits are dealt without regard to each other, except that a fighter keeps one way to attack:
+# without any, its match would say nothing about the others in it. The site's own rule is stricter (traitPairs.json).
+ATTACKS = {'tilt', 'smash', 'air', 'special', 'grab'}
+NO_USE = {10601: {'special'}, 10602: ATTACKS - {'special'}, 10604: {'air'}, 10607: {'air'}, 10608: {'smash'}, 10611: {'tilt'}, 10613: {'grab'}}
 # One trait on the site, several for the game: a match holds the game's numbers, a deck and a page the site's.
-SETS = {10011: (112, 94, 65)}
+SETS = {10011: (112, 94, 65), 11001: (448, 157, 295), 11002: (197, 102, 432), 11003: (118, 434, 626), 11004: (317, 473, 623), 11005: (85, 720, 777, 732)}
+# Positive traits that are a set (Ryan, December 23, 2026). The game's own effects, so each part of an earlier match still counts for the whole.
+BUNDLES = {11001: 'Walking Weather', 11002: 'Weatherproof', 11003: 'Weird Powers', 11004: 'Total Skeptic', 11005: 'Something Special'}
+# Extra traits that went into a stronger one that same day. Not dealt any more. Matches that have them count, each as itself: another strength is another trait.
+MERGED = (757, 755, 945, 154, 553, 424, 133, 491, 452, 465)
 ONCE = {112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}  # dealt one by one in rounds 6 to 8
+
+
+# Traits about the Final Smash Meter, which do something only since the matches have it. The site doesn't offer them. A number is
+# added here once a battle has shown that its effect works.
+METER = (342, 573, 1360)  # December 23, 2026: jamming (main and extra) and the critical fast meter. 501 and 787, the plain fast one, didn't show
+
+
+def offered():
+    """The good traits in the matches: those the site offers, and METER."""
+    return spirits.OFFERED | set(METER)
+
+
+# A trait whose numbers began again: the deck from which it counts (`deck` in a match's plan; 1 where there is none). Older matches
+# keep counting for everything else in them. Bad With Elements: Ryan, December 23, 2026 ("set to 0"), after rounds that dealt its parts alone.
+DECK = 2
+AGAIN = {10011: 2}
 
 
 def as_dealt(supports):
@@ -73,7 +114,7 @@ def as_dealt(supports):
 def needs():
     """Effect -> the items of which its team must have one. Not in it: effects that need nothing or something every match has, and traits that bring their item."""
     out = {}
-    for number in sorted(spirits.OFFERED | set(NEGATIVE) & set(spirits.SPIRITS)):
+    for number in sorted(offered() | set(NEGATIVE) & set(spirits.SPIRITS)):
         effect, need = effect_of(number), spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['needs']
         if effect and need == 'items':
             out[effect] = NAME_NEEDS.get(effect, BATTERING | SHOOTING | THROWN)
@@ -84,12 +125,14 @@ def needs():
 
 def trait(number):
     """What Ryan sees for a spirit: its trait's name and ID, never the spirit character's name (Ryan, December 23, 2026)."""
+    if number not in spirits.SPIRITS:  # from newer code than this
+        return f'Unknown ({number})'
     return f"{spirits.SPIRITS[number].get('trait') or effect_of(number) or 'Attack and defense only'} ({number})"
 
 
 def extra_trait(number):
     """The name of an extra trait. The spirit of a negative one can also be a main trait, with another name."""
-    names = {**ONCE, **NEGATIVE}
+    names = {**ONCE, **NEGATIVE, **BUNDLES}
     return f'{names[number]} ({number})' if number in names else trait(number)
 
 
@@ -100,11 +143,11 @@ def effect_of(number):
     """The name of a spirit's effect, or None if it has none or it can't do anything in our matches. A negative trait of our own mod
     has a number no spirit has: its effect is its name."""
     if number not in spirits.SPIRITS:
-        return NEGATIVE.get(number)
-    return spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['name'] if spirits.works(number) else None
+        return NEGATIVE.get(number) or BUNDLES.get(number)
+    return spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['name'] if spirits.works(number, meter=True) else None
 
 
-NEEDS = needs()
+NEEDS = needs()  # until December 23, 2026, 14:50, a trait came only with the items it is about, and those in FITS mostly to such fighters: the check of a plan still has to know
 
 
 def item_of(number):
@@ -144,9 +187,8 @@ class Planner:
         self.rng = random.Random(seed)
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', 'launched', 'fewer', *SUMMONS)}
-        self.even['cpu level'].often = LEVEL_OFTEN
-        self.main = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'primary']
-        self.extra = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(NEGATIVE)
+        self.main = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'primary']
+        self.extra = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(BUNDLES) + sorted(NEGATIVE)
         for match in history:
             self.count(match)
 
@@ -162,61 +204,39 @@ class Planner:
             seen['percent'][PERCENTS.index(f['start_percent']) if f['start_percent'] else some('percent', range(len(PERCENTS), 2 * len(PERCENTS)))] += 1
             if 'launched' in f:  # matches from before these three were dealt say nothing about them
                 seen['cpu level'][f['level']] += 1
-                for name, values, got in (('launched', LAUNCHED, f['launched']), ('fewer', FEWER, match['stocks'] - f.get('stocks', match['stocks']))):
-                    seen[name][some(name, [i for i, value in enumerate(values) if value == got])] += 1
+                seen['launched'][f['launched']] += 1
+                seen['fewer'][match['stocks'] - f.get('stocks', match['stocks'])] += 1
             seen['plain'][some('plain', range(1, self.plain)) if f['spirit'] else 0] += 1
             if f['spirit']:
                 if f['spirit'].get('no_main_effect') != 'then':  # those still need their full number of matches
                     seen['main'][f['spirit']['id']] += 1
                 seen['spirit level'][f['spirit']['level']] += 1
-                extras = as_dealt(f['spirit']['supports'])
+                extras, out = as_dealt(f['spirit']['supports']), f['spirit'].get('left_out', ())
                 seen['extras'][len(extras)] += 1
-                seen['extra'].update(extras)
+                seen['extra'].update(n for n in extras if n not in out and not set(SETS.get(n, ())) & set(out))
         seen['item'].update(int(i) for i in match['item_owners'])
         for kind in SUMMONS:
             seen[kind].update(n for numbers in match['summons'][kind].values() for n in numbers)
+        for kind, teams in controls(match).items():
+            seen[kind][NONE] += len(teams)
 
     def traits(self, rows):
-        """Deals the traits to one match's fighters. Returns {item: team} for the items that traits need from their team.
-        No effect comes up twice in a match. A trait that brings its own item needs none from the team: as in a season, the item
-        only has to be in the season. Nobody owns that item then, so what it is worth is part of that trait and of nothing else."""
-        used, owners, brought = set(), {}, set()
-        carried = Counter()
-        fits = {}
-        for i, row in enumerate(rows):  # an effect for one to three fighters goes to them two times in three: always would hide whether it's the fighter or the effect
-            name = catalog.FIGHTERS[row['character']]
-            fits[i] = {e for e, names in FITS.items() if name in names and (len(names) > 5 or self.rng.random() < 2 / 3)}
-
-        def choices(effect, team):
-            """The items that would do for this effect: one its team has already, else any that is free."""
-            need = NEEDS[effect]
-            mine = [i for i, t in owners.items() if t == team]
-            return sorted(need & set(mine)) or (sorted(need - set(owners) - brought) if len(mine) < ITEMS_EACH else [])
+        """Deals the traits to one match's fighters. Any trait goes to any fighter, whatever its team has (Ryan, December 23, 2026: "traits
+        should be completely independent from anything else"). No effect comes up twice in a match: on both teams it would cancel
+        out. A trait that gives an item gives it on top of the team's own, and the item may be one that a team owns."""
+        used, carried, gone = set(), Counter(), defaultdict(set)
 
         def works(number, i):
-            effect = effect_of(number)
-            if number in SETS:
-                return not used & set(map(effect_of, SETS[number]))
-            if effect in used or (effect in FITS and effect not in fits[i]):
-                return False
-            if effect in FITS and number in self.main and any(self.even['extra'].seen[n] < self.even['main'].seen[number] for n in self.extra if effect_of(n) == effect):
-                return False  # main traits are dealt first, and would leave none of the few fighters to an extra one with the same effect
-            if item_of(number) is not None:
-                return carried[i] < BROUGHT and item_of(number) not in owners
-            return effect not in NEEDS or bool(choices(effect, rows[i]['team']))
+            return not used & effects(number) and not (item_of(number) is not None and carried[i] >= BROUGHT) and not ATTACKS <= gone[i] | NO_USE.get(number, set())
+
+        def effects(number):
+            return {effect_of(n) for n in SETS.get(number, (number,))} - {None}
 
         def deal(deck, options, i):
             number = self.even[deck].take([n for n in options if works(n, i)])
-            effect = effect_of(number)
-            if effect:
-                used.update(map(effect_of, SETS.get(number, (number,))))
-            if item_of(number) is not None:
-                carried[i] += 1
-                brought.add(item_of(number))
-            elif effect in NEEDS:
-                options = choices(effect, rows[i]['team'])
-                if options[0] not in owners:
-                    owners[self.even['item'].take(options)] = rows[i]['team']
+            used.update(effects(number))
+            carried[i] += item_of(number) is not None
+            gone[i] |= NO_USE.get(number, set())
             return number
 
         order = [i for i in self.rng.sample(range(len(rows)), len(rows)) if self.even['plain'].take(range(self.plain))]  # so neither side gets the first choice
@@ -228,37 +248,44 @@ class Planner:
                 if turn < wanted[i]:
                     number = deal('extra', self.extra, i)
                     rows[i]['spirit']['supports'] += SETS.get(number, (number,))
-        return owners, brought
 
     def match(self):
         fighters = []
         while len(fighters) < 2 * TEAM:
             fighters.append(self.even['fighter'].take([c for c in catalog.FIGHTERS if c not in fighters]))
         self.rng.shuffle(fighters)
+        some = lambda: self.rng.sample(range(2 * TEAM), TEAM)  # noqa: E731 - half of the fighters
+        launched, fewer, levels = {i: self.even['launched'].take(LAUNCHED) for i in some()}, {i: self.even['fewer'].take(FEWER) for i in some()}, {}
+        for i in self.rng.sample(range(2 * TEAM), 2 * TEAM):  # so no team gets the low levels
+            levels[i] = self.even['cpu level'].take([n for n in CPU_LEVELS if n >= LOW or sum(level < LOW for level in levels.values()) < LOWS])
         rows = []
         for i, character in enumerate(fighters):
             percent = self.even['percent'].take(range(2 * len(PERCENTS)))
-            rows.append({'character': character, 'team': i // TEAM, 'level': self.even['cpu level'].take(CPU_LEVELS), 'handicap': 5,
+            rows.append({'character': character, 'team': i // TEAM, 'level': levels[i], 'handicap': 5,
                          'start_percent': PERCENTS[percent] if percent < len(PERCENTS) else 0, 'spirit': None,
-                         'launched': LAUNCHED[self.even['launched'].take(range(len(LAUNCHED)))]})
-            if fewer := FEWER[self.even['fewer'].take(range(len(FEWER)))]:
-                rows[-1]['stocks'] = STOCKS - fewer
-        owners, brought = self.traits(rows)
+                         'launched': launched.get(i, 0)})
+            if fewer.get(i):
+                rows[-1]['stocks'] = STOCKS - fewer[i]
+        self.traits(rows)
         for row in rows:
             if row['spirit']:
                 row['spirit']['level'] = self.even['spirit level'].take(range(1, 100))
         # Dealt as an Ultimate season deals them (apps/api/src/services/season.ts): two items, one Pokémon and one Assist Trophy
-        # character for each team, none shared. Everyone gets the Smash Ball, Poké Balls and Assist Trophies.
+        # character for each team, none shared. Everyone gets Poké Balls and Assist Trophies.
+        owners = {}
         for team in self.rng.sample((0, 1), 2):
-            while list(owners.values()).count(team) < ITEMS_EACH:
-                owners[self.even['item'].take([i for i in POOL if i not in owners and i not in brought])] = team
-        picks = {kind: self.even[kind].pair(numbers) for kind, numbers in SUMMONS.items()}
+            for _ in range(ITEMS_EACH):
+                owners[self.even['item'].take([i for i in (*POOL, NONE) if i not in owners])] = team
+        owners.pop(NONE, None)
+        items = sorted([*owners, *ALWAYS])  # a trophy that leaves items comes only when they are all on this list
+        summons = {kind: [n for n in numbers if catalog.can_come(n, items)] for kind, numbers in SUMMONS.items()}
+        picks = {kind: self.even[kind].pair([*numbers, NONE]) for kind, numbers in summons.items()}
         stage = self.even['stage'].take(dict(catalog.STAGES))
-        return {'fighters': rows, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
-                'stocks': STOCKS, 'minutes': 8, 'team_attack': True, 'items': sorted([*owners, *ALWAYS]), 'season_items': sorted([*POOL, *ALWAYS]),
+        return {'deck': DECK, 'fighters': rows, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
+                'stocks': STOCKS, 'minutes': 8, 'team_attack': True, 'final_smash_meter': True, 'items': items, 'season_items': sorted([*POOL, *ALWAYS]),
                 'item_owners': {str(i): owners[i] for i in sorted(owners)},
-                'summons': {kind: {'0': [a], '1': [b]} for kind, (a, b) in picks.items()},
-                'summons_spare': {kind: [n for n in numbers if n not in picks[kind]] for kind, numbers in SUMMONS.items()},
+                'summons': {kind: {'0': [a] * (a != NONE), '1': [b] * (b != NONE)} for kind, (a, b) in picks.items()},
+                'summons_spare': {kind: [n for n in numbers if n not in picks[kind]] for kind, numbers in summons.items()},
                 'item_frequency': 'medium', 'seed': self.rng.getrandbits(32)}
 
 
@@ -334,13 +361,20 @@ def fair(result):
 # Builds of our mod (the first 12 characters of the hash) proven in a battle to give main traits their `personal_` effects. Every
 # build before wrote them where the game skips them (found December 23, 2026). One that isn't here counts as without them, so a
 # new build has to be added when it is loaded.
-PERSONAL_WORKS = ('0f9731e6979b',)
+PERSONAL_WORKS = ('0f9731e6979b', '5834587ec666', 'f1654df693ff', '1a9438abb072')
 NEVER_WORKS = ('personal_default_damage_up', 'personal_dark_slayer', 'personal_light_slayer')  # with any build (docs/ultimate-spirits.md)
 
 
-def main_effect_skipped(spirit, result):
+def about_final_smashes(number):
+    return number in spirits.SPIRITS and spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['needs'] == 'smash-ball'
+
+
+def main_effect_skipped(spirit, result, match):
     """Whether a fighter's main trait gave only its attack, defense and type in that match: 'never' if it can't do more in any,
-    'then' if a build that works would have, or None."""
+    'then' if a build that works would have, or None. Traits about Final Smashes begin again with the meter, whose Final Smashes are
+    weaker and come more often: with Smash Balls they count as 'then'."""
+    if spirit and about_final_smashes(spirit['id']) and not match.get('final_smash_meter'):
+        return 'then'
     effect = (spirits.SPIRITS[spirit['id']]['effect'] or '') if spirit else ''
     plugin = (result.get('build') or {}).get('plugin')  # none: not from the game, a test's
     if plugin is None or not effect.startswith('personal_'):
@@ -349,10 +383,18 @@ def main_effect_skipped(spirit, result):
 
 
 def as_played(match, result):
-    """The match as the game played it: a main trait's effect that the mod's build left out is marked, for the statistics."""
-    if not any(main_effect_skipped(f.get('spirit'), result) for f in match['fighters']):
+    """The match as the game played it: a main trait's effect that the mod's build left out is marked, for the statistics,
+    and so are the extra traits about Final Smashes from when those came from Smash Balls, and those that began again (`left_out`)."""
+    def marks(spirit):
+        out = {'no_main_effect': why} if (why := main_effect_skipped(spirit, result, match)) else {}
+        before = {n for number, deck in AGAIN.items() if match.get('deck', 1) < deck for n in (number, *SETS.get(number, ()))}
+        if spirit and (old := [n for n in spirit['supports'] if n in before or about_final_smashes(n) and not match.get('final_smash_meter')]):
+            out['left_out'] = old
+        return out
+    more = [marks(f.get('spirit')) for f in match['fighters']]
+    if not any(more):
         return match
-    return {**match, 'fighters': [{**f, 'spirit': {**f['spirit'], 'no_main_effect': why}} if (why := main_effect_skipped(f.get('spirit'), result)) else f for f in match['fighters']]}
+    return {**match, 'fighters': [{**f, 'spirit': {**f['spirit'], **new}} if new else f for f, new in zip(match['fighters'], more)]}
 
 
 def play(adapter, match, folder):

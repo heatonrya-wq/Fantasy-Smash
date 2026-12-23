@@ -3,7 +3,8 @@
 The menus open on that ruleset (ultimate_setup.py), so nothing has to be changed on screen. The save keeps its rulesets in
 save_data/system_data.bin, uncompressed and without a checksum (found December 21, 2026: the game loads an edited file and
 shows the new settings), 0x88 bytes apart from RECORDS:
-  +0x10 the rules in RULES: +0x14 u16 seconds on the clock, +0x16 u8 stocks, +0x1D u8 team attack
+  +0x10 the rules in RULES: +0x14 u16 seconds on the clock, +0x16 u8 stocks, +0x1D u8 team attack,
+        +0x1F u8 final smash meter (the game's own word for it: rule_charge_final, read at 0x17406b8 of its code)
   +0x28 u32 item frequency, +0x2C 28 bytes of item switch, one bit an item (bit i is byte i // 8, 1 << i % 8), in
   ultimate_catalog.SWITCH's order. Bits past its end are always 1.
   +0x48, +0x4C u32: counters from when it was made and last used; the largest is the one used last.
@@ -20,10 +21,10 @@ import ultimate_eden
 from adapter import GameFailed
 
 RECORDS, STRIDE, COUNT = 0x3B8, 0x88, 32
-SECONDS, STOCKS, TEAM_ATTACK, FREQUENCY, SWITCH, USED = 0x14, 0x16, 0x1D, 0x28, 0x2C, 0x4C
+SECONDS, STOCKS, TEAM_ATTACK, METER, FREQUENCY, SWITCH, USED = 0x14, 0x16, 0x1D, 0x1F, 0x28, 0x2C, 0x4C
 SWITCH_BYTES = 28
 RULES_AT = 0x10
-# A stock ruleset set up by hand for the league: no spirits, no final smash meter, handicap off.
+# A stock ruleset set up by hand for the league: no spirits, handicap off. The final smash meter is on only when a match asks.
 RULES = bytes.fromhex('00010000e00104050000020000010a000001010000010001')
 # The game has four frequencies; the league's outer two become the nearest.
 FREQUENCIES = {'off': 0, 'very_low': 1, 'low': 1, 'medium': 2, 'high': 3, 'very_high': 3}
@@ -63,6 +64,7 @@ def record(settings):
     data = bytearray(RULES)
     struct.pack_into('<HB', data, SECONDS - RULES_AT, settings.get('minutes', MINUTES) * 60, settings['stocks'])
     data[TEAM_ATTACK - RULES_AT] = int(settings.get('team_attack', True))
+    data[METER - RULES_AT] = int(bool(settings.get('final_smash_meter')))
     return bytes(data) + struct.pack('<I', FREQUENCIES[settings.get('item_frequency', 'off')] if items else 0) + switch(items)
 
 

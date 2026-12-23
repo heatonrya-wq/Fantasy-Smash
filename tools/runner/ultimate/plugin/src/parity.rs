@@ -49,7 +49,7 @@ static OWNERS: Mutex<Vec<(i32, i32)>> = Mutex::new(Vec::new());
 static GIFTS: Mutex<Vec<(i32, i32)>> = Mutex::new(Vec::new());
 static GIVEN: Mutex<Vec<(u32, i32)>> = Mutex::new(Vec::new());
 /// The module accessor of the fighter taking an item right now, or 0.
-static CPU_SKIPS: AtomicU32 = AtomicU32::new(0);
+static CPU_SKIPS: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 static TAKING: AtomicUsize = AtomicUsize::new(0);
 /// The last refusal reported for each entry, as kind and frame.
 static REFUSED: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
@@ -280,30 +280,48 @@ unsafe fn on_item_marker(out: usize, _owned: bool, _item: usize) {
 
 // ---------- what CPUs go for ----------
 
-/// A CPU never wants the other team's item. Reports the first one passed over and every 600th: `{"t":"cpuskip",..}`.
+/// A CPU never wants an item it can't have: the other team's, one the other team was given, or one its weakness leaves alone. It goes on
+/// as if the item weren't there. Reports the first one passed over by each fighter and every 600th: `{"t":"cpuskip",..}`.
 #[skyline::hook(offset = CPU_WANTS, inline)]
 unsafe fn on_cpu_wants(ctx: &mut InlineCtx) {
-    let kind = *((ctx.registers[22].x() as usize + 4) as *const i32);
-    let fighter = **(ctx.registers[26].x() as *const *const usize);
-    if fighter == 0 {
+    let item = ctx.registers[22].x() as usize;
+    let kind = *((item + 4) as *const i32);
+    let entry = *((ctx.registers[19].x() as usize + 0x160) as *const i32); // the computer player's own number
+    if !(0..8).contains(&entry) {
         return;
     }
-    let id = *((fighter + 8) as *const u32);
-    for entry in 0..8 {
-        if TEAMS[entry as usize].load(Relaxed) == FREE || app::Fighter::get_id_from_entry_id(entry) != id {
-            continue;
-        }
-        if refuses(entry, kind) {
-            ctx.registers[24].set_w(-200i32 as u32);
-            ctx.registers[25].set_w(0);
-            let times = CPU_SKIPS.fetch_add(1, Relaxed);
-            if times % 600 == 0 {
-                emit(format!("{{\"t\":\"cpuskip\",\"n\":{},\"e\":{entry},\"kind\":{kind},\"times\":{}}}", FRAME.load(Relaxed), times + 1));
-            }
+    if crate::weak::leaves(entry as usize, kind) || refuses(entry, kind) || given_to_others(entry, item, kind) {
+        ctx.registers[24].set_w(-200i32 as u32);
+        ctx.registers[25].set_w(0);
+        let times = CPU_SKIPS[entry as usize].fetch_add(1, Relaxed);
+        if times % 600 == 0 {
+            emit(format!("{{\"t\":\"cpuskip\",\"n\":{},\"e\":{entry},\"kind\":{kind},\"times\":{}}}", FRAME.load(Relaxed), times + 1));
         }
         return;
+    }
+    let more = crate::weak::hoards(entry as usize);
+    let (one, two) = (ctx.registers[24].w() as i32, ctx.registers[25].w() as i32);
+    if more > 0 && one + two > 0 {
+        ctx.registers[24].set_w((one + more).min(100 - two) as u32); // the best so far is kept in a signed byte
     }
 }
+
+/// Whether this one item in the CPUs' list was given to somebody of the other team. Its number has to be somewhere in the first
+/// words of the list's entry: until a battle has shown where, the first entry of such a kind is written down.
+unsafe fn given_to_others(entry: i32, item: usize, kind: i32) -> bool {
+    if !GIFTS.lock().map(|g| g.iter().any(|(_, k)| *k == kind)).unwrap_or(false) {
+        return false;
+    }
+    let words: Vec<u32> = (0..6).map(|i| *((item + i * 4) as *const u32)).collect();
+    let Ok(given) = GIVEN.lock() else { return false };
+    let found = given.iter().find(|(id, _)| words.contains(id));
+    if !GIVEN_SEEN.swap(true, Relaxed) {
+        emit(format!("{{\"t\":\"cpugift\",\"kind\":{kind},\"found\":{},\"words\":{words:?},\"given\":{:?}}}", found.is_some(), given.iter().map(|g| g.0).collect::<Vec<_>>()));
+    }
+    let team = TEAMS[entry as usize].load(Relaxed);
+    found.map(|(_, owner)| team != FREE && *owner != team).unwrap_or(false)
+}
+static GIVEN_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 // ---------- each frame ----------
 

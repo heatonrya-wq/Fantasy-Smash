@@ -1,15 +1,15 @@
 // Ultimate's spirits in a manager season (docs/manager-mode.md, step M.8). Only rules here, no database.
 
 import { SPIRITS, type Spirit } from './spiritCatalog.js';
-import { cleanPay, GAME_LIMIT, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
+import { BEFORE, BUNDLES, cleanPay, GAME_LIMIT, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 
 export { SPIRITS, type Spirit };
-export { FINAL, GAME_LIMIT, IN_GAME, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
+export { BEFORE, BUNDLES, FINAL, GAME_LIMIT, IN_GAME, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 export const MAX_LEVEL = 99;
 
 /** The name people see. */
-export const traitName = (id: number) => SPIRITS.get(id)?.trait ?? NEGATIVES.get(id)?.trait;
-export const isExtra = (id: number) => NEGATIVES.has(id) || SPIRITS.get(id)?.role === 'support';
+export const traitName = (id: number) => SPIRITS.get(id)?.trait ?? NEGATIVES.get(id)?.trait ?? BUNDLES.get(id)?.trait;
+export const isExtra = (id: number) => NEGATIVES.has(id) || BUNDLES.has(id) || SPIRITS.get(id)?.role === 'support';
 export const bringsItem = (id: number) => typeof SPIRITS.get(id)?.needs === 'number';
 /** The points a fighter has left. */
 export const balance = (main: number, extras: number[], p: Points = POINTS, pay?: Pay) => [main, ...extras].reduce((n, id) => n - priceOf(id, p), p.startPoints + paid(pay, p.pay));
@@ -31,7 +31,7 @@ export function carried<T extends { main?: string | number | null; extras?: numb
 /** What a fighter holds, for the match PC: the game's own effects, and what it gives up. A lowered CPU level is in the match's own levels already. */
 export function forMatch(held: { supports: number[]; pay?: Pay }, stocks: number) {
   const { extras, pay = {} } = carried({ extras: held.supports, pay: held.pay });
-  return { supports: extras.flatMap(x => { const { does, outside } = NEGATIVES.get(x) ?? {}; return outside ? [] : does?.spirits ?? does?.spirit ?? x; }), ...(pay.percent ? { startPercent: pay.percent } : {}), ...(pay.launched ? { launched: pay.launched } : {}),
+  return { supports: extras.flatMap(x => { const { does, outside }: Partial<Negative> = NEGATIVES.get(x) ?? BUNDLES.get(x) ?? {}; return outside ? [] : does?.spirits ?? does?.spirit ?? x; }), ...(pay.percent ? { startPercent: pay.percent } : {}), ...(pay.launched ? { launched: pay.launched } : {}),
     ...(pay.stocks && stocks > 1 ? { stocks: Math.max(1, stocks - pay.stocks) } : {}) };
 }
 
@@ -57,10 +57,11 @@ export function levelAt(id: number, xp: number) {
 const SMASH_BALL = 104;
 /** What a season's matches are like, for the negative traits that need something to hurt. */
 export interface Matches { /** The items that appear, by the game's numbers. */ appear: Set<number>; teamAttack: boolean; /** Final Smashes come from a meter, without a ball. */ meter?: boolean }
-const canHurt = ({ needs }: Negative, { appear, teamAttack, meter }: Matches) => !needs || (needs === 'mates' ? teamAttack : needs === 'final' ? !!meter || appear.has(SMASH_BALL) : needs === 'item' ? [...appear].some(n => n !== SMASH_BALL) : needs.some(n => appear.has(n)));
-/** Those a season has. One that brings an item needs that item on the season's list, and a negative trait has to be able to hurt. */
-export const usableSpirits = (itemNumbers: Set<number>, matches: Matches = { appear: itemNumbers, teamAttack: true }) => new Set([
-  ...[...SPIRITS.values()].filter(s => s.offered && (typeof s.needs !== 'number' || itemNumbers.has(s.needs))).map(s => s.id),
+const canHurt = ({ needs }: Negative, { appear, teamAttack, meter }: Matches) => !needs || (needs === 'mates' ? teamAttack : needs === 'meter' ? !!meter : needs === 'final' ? !!meter || appear.has(SMASH_BALL) : needs === 'item' ? [...appear].some(n => n !== SMASH_BALL) : needs.some(n => appear.has(n)));
+/** Those a season has. `old`: it ran before the bundles. One that brings an item needs that item on the season's list, and a negative trait has to be able to hurt. */
+export const usableSpirits = (itemNumbers: Set<number>, matches: Matches = { appear: itemNumbers, teamAttack: true }, old = false) => new Set([
+  ...(old ? [] : BUNDLES.keys()),
+  ...[...SPIRITS.values()].filter(s => (s.offered || (old && BEFORE.has(s.id))) && (typeof s.needs !== 'number' || itemNumbers.has(s.needs))).map(s => s.id),
   ...[...NEGATIVES.values()].filter(n => !isOff(n.id) && canHurt(n, matches)).map(n => n.id)]);
 
 // The two the site does itself (docs/negative-traits.md).

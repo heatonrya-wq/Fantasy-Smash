@@ -119,7 +119,7 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
     for (const a of rows) if (!items.includes(a.id)) items.push(a.id);
   }
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
-  const summons = await matchSummons(db, { id: s.season_id, game_id: s.game_id, config: cfg }, held.map(r => ({ id: r.item_id, kind: r.kind, owner: r.cpu_team_id === s.home_team_id ? 'home' : 'away' })), own.summons, week, n => randomInt(0, n), plan?.owned);
+  const summons = await matchSummons(db, { id: s.season_id, game_id: s.game_id, config: cfg }, held.map(r => ({ id: r.item_id, kind: r.kind, owner: r.cpu_team_id === s.home_team_id ? 'home' : 'away' })), own.summons, week, n => randomInt(0, n), plan?.owned, items);
   // A match can leave chemistry out, and give a fighter a level or handicap of its own. The home boost comes on top, and CPU levels its owner gave up for points come off.
   const hurt = plan ? await injured(db, s.season_id, [...home, ...away].map(f => f.fighterId)) : {};
   const mods = Object.fromEntries([...home, ...away].map(f => {

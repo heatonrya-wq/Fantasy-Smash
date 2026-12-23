@@ -4,11 +4,13 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 | File in tools/runner | What it does |
 | --- | --- |
-| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 267 on offer are tested (143 main, 124 extra), with 149 effects that can act in our matches |
+| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 246 on offer are tested (143 main, 103 extra), with 149 effects that can act in our matches |
 | ultimate_groups.py, ultimate_groups.json | The kinds of fighters the report compares. export_ultimate_groups.py reads weight and speed from the game |
 | spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
 | ../control/spirit_tests.py | The switch and the program that plays on and on |
 | spirit_stats.py | The report with prices, and the check on made-up matches |
+| spirit_finals.py | What each Final Smash did, worked out from the kept recordings |
+| spirit_points.py | The points that balance themselves, written to points.json in the data folder |
 | ../control/trait_page.py | The page to watch it on: http://localhost:3471 |
 | test_spirits.py, ../control/test_spirit_tests.py | Tests, no emulator |
 
@@ -18,18 +20,20 @@ Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at 
 
 **Everything is dealt like a shuffled deck** (Ryan, December 23, 2026: "We go through all of them once, then again, then again"). Each kind of thing has its own deck. Everything in it comes up once before anything comes up a second time. Which things meet in a match stays random. The counts go on from round to round and start from the matches that were really played.
 
+Counted on December 23, 2026 after 122 matches, no deck is more than one apart, except: traits that began again (Bad With Elements, those about Final Smashes, main traits whose effect was missing), newer ones (the bundles, our own negative traits), and the four Mind Readers, which only Ness and Lucas can use. Meters and levels count from when they were first dealt. `test_a_run_can_stop_anywhere_and_still_be_even` fails when a deck stops drawing from its least tested.
+
 | What | Values | Dealt to each |
 | --- | --- | --- |
 | Fighter | 96, all different in a match | fighter |
 | Side and player slot | 1 to 6 | fighter, shuffled |
-| CPU level | 5 to 9, and 1 to 4 for one fighter in six, because an owner can pay down to 1. Below 5 since December 23, 2026, 11:20 | fighter |
+| CPU level | 1 to 9, the least tested first, and at most three of six fighters below 5. An owner can pay down to 1. Until December 23, 2026, 14:20, levels 1 to 4 came to one fighter in six, so they are catching up: half of all fighters until they are level | fighter |
 | Starting percent | Half at 0, the rest 10, 20, 30, 40, 50 or 60. It comes back after every KO, so it counts on all four stocks | fighter |
-| Launched further | Four in seven not at all, the rest 20, 40 or 60%. Since December 23, 2026, 11:07 | fighter |
-| Fewer stocks | Two in three start with all 4, one in six with 3, one in twelve each with 2 and 1. Since the same time | fighter |
+| Launched further | Three of the six not at all, the others 20, 40 or 60%, the least tested first | fighter |
+| Fewer stocks | Three of the six start with all 4, the others with 3, 2 or 1, the least tested first | fighter |
 | No trait at all | 1 in 10. The zero point: what having any trait is worth | fighter |
 | Main trait | 143 | fighter |
 | Number of extra traits | None to five | fighter |
-| Extra traits | 124 good ones and every negative one a battle has proved, all in one deck and equally often. Not tied to the main trait: there are no slots (Ryan, December 23, 2026). Rounds 6 to 8 had the first six negative ones, three times as often | fighter |
+| Extra traits | 103 good ones (124 until round 10) and every negative one a battle has proved, all in one deck and equally often. Not tied to the main trait: there are no slots (Ryan, December 23, 2026). Rounds 6 to 8 had the first six negative ones, three times as often | fighter |
 | Trait level | 1 to 99, its own for each fighter with traits | fighter |
 | Stage | All in the catalog, in their normal form | match |
 | Song | The one of the stage's songs heard least | match |
@@ -57,23 +61,23 @@ When a trait can't go to a fighter, it stays in front for the next place that fi
 
 CPU levels, starting percents and the number of extra traits are exactly even at those points, and trait levels to within one. Songs are not: a stage with few songs repeats them sooner, 0 to 3 times after 500 matches.
 
-What can't be even, with its count after 500 matches:
-
-- **Four main traits and one extra with PSI Attack, about 10 each.** Only Ness, Lucas and Mewtwo can use them.
-- **The extra trait with Aura Attack, 15 to 17.** Only Lucario can use it. These fighters get such a trait two times in three when they have traits at all, so the fighter and the trait can be told apart.
-- **Food about 125, Metal Box and Super Mushroom about 55 each.** Traits for eating and for transformations need them. The other items share what is left evenly.
+Everything else is even too.
 
 ### Not fully independent
 
+**Any trait goes to any fighter, whatever its team has** (Ryan, December 23, 2026: "traits should be completely independent from anything else"). Since round 12 a trait brings no item to its team and waits for no fighter, so a trait for swords is also tried by those without one, and one for food without food. Before that they mostly met those who can use them. A trait that gives an item still gives it, on top of the team's two. The other team may own that kind: the given one still belongs to its fighter's team, in the mod and in the check of the match.
+
+A trait for magic, PSI or aura says something only on the twelve fighters with a tenth or more of their damage in it (Zelda, Hero, Rosalina & Luma, Sephiroth, Robin, Palutena, Sora, Peach, Daisy; Ness, Lucas; Lucario; from the move scripts, December 23, 2026). Its price is for them, and takes about eight times as many matches as another's.
+
 | What goes together | Why | What it could blur, and what is done about it |
 | --- | --- | --- |
-| The 11 effects that need an item their team owns, and that item | The effect does nothing without it | The effect with its item. Checked below before every round |
-| Traits that bring their own item, and that item | As in a season, it only has to be in the season. Neither team owns it in that match | Nothing: what the item is worth is part of the trait |
-| Effects only some fighters can use (sword, PSI, aura) and those fighters | Same | The effect with the fighter. For PSI and aura see above |
 | Effects that share a fighter | No effect comes twice in a match | Little: the partners differ every time |
 | Spirit, attack, defense, effects | They come on one spirit | What any spirit is worth, against its attack and defense. Fighters without a spirit and the 99 levels keep them apart |
 
 Which items count as battering, shooting or throwing items, food and so on is from general knowledge.
+
+- **A bundle's parts always come together** (ultimate-spirits.md, Bundles), so the report, the points and the check before a round price them as one. Nothing played before is lost: a match with a single part says what that part is worth, and the bundle is worth the sum of its parts. A match with one part is not a match with the bundle: the page counts only fighters who had all of it.
+- **Bad With Elements began again** (Ryan, December 23, 2026: "set to 0"). Nothing before `deck` 2 counts for its row, its price or its place in the deck (`AGAIN` in spirit_runs.py). The matches still count for everything else in them. The small weakness that eleven main traits have is learned apart from it.
 
 ### The check before every round
 
@@ -90,7 +94,7 @@ A match counts only when the settings read back from the battle are right. One t
 
 ## The page
 
-http://localhost:3471. Phones and other devices on the home network can look at it too, at the address the page shows on this PC (Ryan, December 23, 2026). They can look only: the switch works on this PC alone. It answers there only while Windows calls the network Private and `network` is on in switch.json. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026):
+http://localhost:3471. Phones and other devices on the home network can look at it too, at the address the page shows on this PC (Ryan, December 23, 2026). They can look only: the switch works on this PC alone. It answers there only while Windows calls the network Private and `network` is on in switch.json. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026): Items, Pokémon and Assist Trophies are counted in teams, with what the team did together, and stages in matches. Teammates share one result, so every "could be" counts them as one. The page starts itself again when its files change, but only after the new code has read all the matches without an error. An unknown extra trait shows as "Unknown (number)", a match the page can't read is left out and mentioned, and a page with an error says so.
 
 - **Tables** for traits, fighters, items, Pokémon, Assist Trophies, CPU level, starting percent, number of traits, trait level and stages. Each has how often it came up, wins with their range, damage, knockouts, falls and place. Any column sorts, and a refresh keeps the order.
 - **These are plain averages.** They don't take out who else was in the match. The prices in the report do, from 750 matches in groups and from 1,500 one by one.
@@ -120,6 +124,16 @@ It has the same switch as the command center, and starts the tests again if they
 - **Type advantages were the wrong way round** until the runner sent grab and shield in the game's own numbers (found December 23, 2026). Those matches still count: each result has the type the game held, and the report tells an old match by that (`types_turned` in `ultimate_spirits.py`) and turns the sign of its type advantage. Nothing else in the model changes. The plain win rates on the page are not corrected: types are dealt at random, so on average it cancels out there. `tools/runner/type_check.py` measures the bonus in the recordings. matches.csv says which way a match was played in `type advantages`, and the page counts them.
 
 - **Main traits' "personal" effects were left out by the mod** (found December 23, 2026): 73 of the 147 main traits gave only their attack, defense and type, because our mod wrote the effect where the game skips it. Extra traits were not touched. The builds proven to give the effects are in `PERSONAL_WORKS` in `spirit_runs.py`; for a match with any other build the statistics leave the effect out (`as_played`), and everything else in it counts. The next round deals those main traits more often, until each has its full number of matches with its effect. The page leaves them out of the Traits table, where a trait counts only with its effect and stays at 0 until then. Everything else on the page counts those matches. fighters.csv says it in `main trait's effect`. Add a new build to that list when it is loaded, or its matches count as without the effects. Three effects do nothing with any build (`NEVER_WORKS`). When the fixed mod is loaded, the round ends there (`new_round` in `spirit_tests.py`): the next one is planned from what was really played. Seven personal effects share their name with an ordinary one. Six are equally strong in the game's file and are priced together. The personal Jump ↑ is weaker (×1.1 on every jump value, the ordinary one up to ×1.4) and is priced apart. A match is recorded with the mod its launch was started with.
+- **Final Smashes come from the meter, not from Smash Balls** (Ryan, December 23, 2026: "turn off smash balls and turn on FS meter"). `final_smash_meter` is a match setting; league matches don't have it.
+  - Each match keeps which way it was played (`Final Smashes from` in matches.csv) and, with a mod that reports it, each fighter's Final Smashes.
+  - Older matches count for everything but the traits about Final Smashes (1028, 1449, 247, 451), which begin again: Final Smashes from the meter are weaker and come more often.
+  - The older ones count in full, because both teams always play by the same rule. The report compares what each payment costs with the meter and with Smash Balls from 100 matches of both. Only if one clearly changed should older matches count for less.
+  - Traits about the meter are added to `METER` in `spirit_runs.py` once a battle has shown them.
+  - **Three battles in one launch showed it** (December 23, 2026, 3 stocks, level 9): no Smash Ball, every bar filled on screen, also in the second and third match. Final Smashes: 4 in 124 s, 1 in 217 s with two jammers, 4 in 182 s. A CPU uses a full meter after 1 to 13 seconds. One lost it unused.
+  - The bars were measured in pictures and lined up with the recording. A meter fills by about 0.25% for each 1% taken and 0.09% for each 1% dealt.
+  - **Works:** Critical Fast Final Smash Meter (1360, all 4 of the first match, by a fighter at 100% and more). Jam FS Charge (342, 573): with two of them, the bars of everyone else filled at 30 to 40% of the normal rate, **partners included**. That cost shows in the team's result, and the model counts jamming only for the fighter who has it, so its points carry it. The Double Final Smash (1028) had a second one ready 9 seconds after the first.
+  - **Not shown:** Fast Final Smash Meter (501, 787): 1.35 and 1.4 times the normal rate, but a fighter without it had 1.3 in the same match. It stays out until a battle with the mod that reads the meter (f1654df693ff) shows it. Not shown either: the chance of a double one (247, 451) and Final Smash ↑ (1449), which were in the deck before.
+- **A trophy that leaves items comes only when they are all on the match's list** (Chef Kawasaki, Shovel Knight, Rodin, Rathalos; `can_come` in `ultimate_catalog.py`). Only Chef Kawasaki ever fits here, when the match has food.
 - **The payments are priced first** (Ryan, December 23, 2026). Rounds 6 to 8 dealt all ten old downsides: the six negative traits (Lead Shoes, Slowpoke, Lightweight, Flammable, Afraid of Water, Bad Wiring), a CPU level, a starting percent, being launched further, and a stock fewer. The six came up three times as often as other extra traits in those rounds. CPU level is on every fighter and a starting percent on half of them, so those can't usefully come up more. The page has a tab of their own, **Downsides**. It shows whatever there is from the first match (Ryan, December 23, 2026: "show data even with just one test"): wins, damage, falls and stocks over expected for fighters with a downside and without it, and from about 20 matches what it costs in stocks at the end of a match, marked "very rough" until 100 matches count and the downside has come up 30 times. The report's list begins there. "Stocks over expected" leaves in what the downside itself is worth.
   - They get a calculation of their own with few unknowns: the ten, the main trait's power and the fighters. Everything else is dealt independently of them, so leaving it out makes none of them cheaper or dearer.
   - What a downside costs is given in stocks a team ends with fewer: that hangs on no other measured number (87 matches: 10% costs 0.34 stocks, 0.21 to 0.47, while a CPU level was hardly clear of nothing). Points at 5 a level stand under "More columns" once a level is clear. The prices on the site are to be set on the stocks, not on the level (the coordinator, December 23, 2026). Levels under 5 are counted apart, because a level there need not be worth the same. The report also says whether a further step (percent beyond 30, launched beyond 20%, a second stock) costs more than the first.
@@ -173,6 +187,59 @@ Not known: which other stages do the same. The fix leaves the victory screen alo
 One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage, effects, and each team's items, Pokémon and Assist Trophy. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the list is partly luck, so the strongest get a last check (step 5). The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
 
 Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line.
+
+### Points that balance themselves
+
+A trait may be worth more than a stock (10 points): nothing here has a highest price. A test price above 9 is taken as less sure, by a third of itself.
+
+Ryan, December 23, 2026: "Can there be a mechanism that auto balances positive and negative points in the tracker as we go?" (`spirit_points.py`)
+
+- **One scale:** 10 points are one stock at the end of a match, for good traits, negative traits and payments alike. A good trait costs what it gains and a negative one gives what it costs, so 4 and 4 cancel out.
+- **It starts at the site's test price** (`traitPoints.json`) and moves toward what the matches say as they get surer. The start is treated as a guess that is usually 3 points off. A trait that has hardly come up stays where it began.
+- **Traits that are no longer dealt** have no row (Ryan, December 23, 2026: "delete not dealt ones"). Their matches still count, the files keep everything, and an opened match still names them. Dealt again, a trait has its row back.
+- **The Values tab** has every trait and payment with one decimal, what the last match changed, and what changed since the page was opened. It opens on what moved most. A value may cross 0. Once all of what it could be lies beyond 0, the trait changes sides there (Ryan, December 23, 2026: "anything can become positive or negative if the results bear it out"). Until then it stays where it is, with "may help" or "may hurt". A way to pay never costs. `points.json` has the turned ones with the other sign; the site needs a rule for them before it takes the prices over. A main trait at 0 is worth as much as the one that began weakest.
+  - The word stands with every number: "Gives 14.5" (red, it hurts the fighter) or "Costs 5.2" (green, it helps), because a bare 14.4 beside "Gives" was read as a good trait. "may help" or "may hurt" marks a value on the other side of 0 that is not certain. Points now sorts from the most helpful to the most harmful. Won % says of how many fighters. Last match is the change of the points shown, green when it is good for the fighter.
+- **Table or list** on the page depends on the window and the columns, never on the rows shown. `check_sorting.js` checks every column of every tab.
+- **It learns from more than who won** (Ryan, the same day: "the calculation should use more granular stuff like damage"). A match's result says how the two teams differ. What the three partners did apart from each other says how the traits among them differ, so nothing counts twice (`did` and `inside` in spirit_points.py). What a fighter did is the stocks its opponents lost, shared out by damage, less its partners' stocks lost to its damage, less its own, plus 0.8 for each tenth of the match it stayed in longer.
+  - For each effect this may be off by 2.5 points from what it does for the team, so with few matches it leans on what fighters did, and as they add up the results have the last word.
+  - Traits that work through others learn from results alone (`THROUGH_OTHERS`): Punching Bag, Public Enemy, Delicious, Drama Queen, Hasn't Showered, Gift Wrapped, Bad Trainer and the jammed meter. In made-up matches such traits came out wrong and too sure otherwise.
+  - 107 real matches, each foretold from others: a typical miss of 28.7 points against 30.5 from results alone, better by three times its error, and 95 of 100 fell in the range given for 95. Damage taken and knockouts instead of damage made it worse.
+- A main trait's points are its difference from the average main trait, because every fighter with traits has one.
+- **The balance line** on the page: how far ahead teams really ended for each stock the points put them ahead. 1 means the points balance. Each match is judged by prices from other matches only.
+- After 89 real matches: 10% gives 4 points (began at 1), a CPU level 1 (5), launched 20% further 4 (1), a stock 9 (10). Balance 0.8 (0.5 to 1.0). One match moved the price that moved most by 0.3 points in the middle case and by 1.4 at most. Most traits were still under 20% measured.
+- **Main traits begin at what they should be worth** (Ryan, December 23, 2026), 0 to 15 points and half of them above 10, and move with the matches from there. The game multiplies damage dealt by 1 + 0.4 for every 1,000 attack and divides damage taken by 1 + 0.6 for every 1,000 defense ([SmashWiki](https://www.ssbwiki.com/Spirit), [Smashboards](https://smashboards.com/threads/quantifying-the-effects-of-spirits.465379)). 105 of our matches agree: an average main trait deals 2.0 times the damage, 2.1 by the formula. Each 2.7-fold step begins at 10 points, at trait level 50, and the effect comes on top (`OF_MAINS` in spirit_points.py for those no extra trait has). Every fighter has a main trait, so only the difference costs: the weakest, Friendly Tinderbox, is 0.
+- In made-up matches with known worths, the payments came within 0.4 points on average after 1,000 matches. Extra traits were off by 1.8 where the start was off by 2.5, because each comes up so rarely.
+- **Traits that need an item or a kind of fighter** (`SOMETIMES` in spirit_points.py). Until round 11 such a trait always came with its item and mostly to fighters who could use it. Dealt freely, an eating trait has food in 3 of 100 matches, a battering or shooting trait its item in 21, Weird Powers a fighter with such attacks in 13. So the matches say what the trait is worth where it works, and its value is that times how often it works. Without this, old matches would show Weird Powers at 7.8 points instead of 0.3, and Eats for Two at 0.8 instead of 0.0.
+  - Before the site takes such a price over: an owner chooses freely and will give the trait to a fighter who can use it. For them it is worth the full value, not the average.
+- **How many matches it takes** (worked out on December 23, 2026 from the luck seen in 117 matches and 6,000 planned ones). The usual 95% range, in points either way:
+
+  | Matches | Extra and negative traits | Main traits |
+  |---|---|---|
+  | 110 | 5.1 | 6.4 |
+  | 1,000 | 3.4 | 3.9 |
+  | 2,000 | 2.8 | 3.1 |
+  | 3,000 | 2.5 | 2.7 |
+  | 4,000 | 2.3 | 2.4 |
+
+  At 2,000 matches 83% of the negative and 43% of the main traits are within 3 points; at 3,000 all and 87%. An earlier answer (2.8 and 3.1 at 3,000) planned only 1,000 matches, which leaves traits mixed up with each other and looks too slow. Plan at least 3,000 for such a question.
+- **More traits a fighter, or fewer stocks given up?** Not worth changing on what we know. Up to 8 extra traits instead of 5 would take 56 hours instead of 90 for the extra and negative traits and 102 instead of 115 for the main ones, but only if traits never got in each other's way. The gain is gone when each trait more adds about 50 (extra) or 10 (main) to the squared miss of a match, today about 590. The matches so far say -4, give or take 59, so they can't tell. Fewer fighters with fewer stocks makes matches longer: 104 hours instead of 90.
+- **Controls** (Ryan, December 23, 2026: "can we also have a control for each?"). "No item", "No Pokémon" and "No Assist Trophy" are one more entry in their decks, dealt like all others, so they came first until they had as many teams as the rest. "No item" takes the place of one of a team's two. Only one team in a match has the same control.
+  - A team without Pokémon (or trophies) can't have the balls: they belong to the other team, by the rule for team items. Its fighters can't pick one up, and CPUs don't go for one. No change to the mod. A match in which something comes out for that team doesn't count.
+  - As many balls appear as always, so the other team opens more of them. That is part of what the control measures. With one item fewer on the list, the others appear a little more often.
+  - Traits had their controls already: one fighter in ten has no trait at all ("No main trait"), and one in six of the others has a main trait only ("No extra trait").
+  - "Against none" on the page: how many stocks better a team ends with it than with the control, from the model, once both came up three times.
+- **No fighter is left without an attack:** One-Trick Pony never comes with Nothing Special (`NO_USE` in spirit_runs.py). Otherwise the 25 traits added in round 13 are dealt as freely as all others.
+- **It changes nothing by itself:** not what is dealt, not the site's prices. `points.json` has the shape of the site's file, for whoever takes the prices over.
+- Slow Starter, Out of Breath, Panics and Sore Loser weaken a fighter's own hits only, not its shots or items. Their price is for the average fighter, so they cost a shooter less.
+
+## Final Smashes
+
+Ryan, December 23, 2026: "can it start recording final smash stats too". `spirit_finals.py` works them out for every match with the meter, from round 10 on.
+
+- **On the page:** under More columns, Final Smashes, damage and knockouts of each, what partners took, and how often the meter filled. An opened match has whom each one hit, when the meter was full and how long the fighter waited. The list of knockouts says which came from one. Matches with Smash Balls (rounds 1 to 9) don't count here.
+- **Its damage is close, not exact.** The mod logs when a Final Smash starts, not when it ends, so everything the fighter dealt in the next 6.5 seconds counts. The longest one seen landed its hits after 6.1 seconds. A later mod can log `{"t":"final","n":..,"e":..,"on":0}`, which is used as soon as it is there.
+- **The meter is seen every 10 seconds**, so "full" can be up to 10 seconds late.
+- Sudden death has no part in it: a recording ends before.
 
 ## Speed
 
@@ -285,4 +352,4 @@ How many matches that takes, on made-up matches with known differences (December
 - The game has no level 0: a new spirit plays as level 1.
 - How attack and defense grow between level 1 and 99 is far from a straight line: level 25 has 11% of the growth, level 50 has 29%, level 75 has 59% (first battle, December 22, 2026). The report uses the game's curve once the catalog holds it. The figures above were made with a straight line; that changes what a spirit's power is worth, hardly the effects.
 - **Prices for what a fighter gives up** (asked by the session that builds trait payments, December 23, 2026; list in docs/loopholes.md on trait-payments). We measure all CPU levels, starting percent, being launched 20% to 60% further (`launched`) and one to three stocks fewer. Still unknown: pairs that could pay for nothing (percent with healing or low-health traits, a low CPU level with traits that need no skill), and all of it for weak, strong, light and heavy fighters apart. None of that is planned into the matches yet.
-- 22 effects can never act in our matches (floor hazards, stamina, the Final Smash meter), so they are not tested and those spirits are worth only their attack, defense and type.
+- 22 effects can never act in our matches (floor hazards, stamina), so they are not tested and those spirits are worth only their attack, defense and type.
