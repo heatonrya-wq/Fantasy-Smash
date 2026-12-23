@@ -99,6 +99,7 @@ def beginning(prices, pay, often=None):
     wide[EFFECT], guess[EFFECT] = SPREAD, USUAL
     guess[[4, 5]], wide[[4, 5]] = POWER
     wide[3], wide[6] = ANY, SPREAD
+    wide[GROUP['none']] = A_STOCK  # a team without an item, a Pokémon or a trophy: a stock either way
     for effect, points in OF_MAINS.items():
         if ('effect', effect) in COLUMN:
             guess[COLUMN['effect', effect]] = points
@@ -216,7 +217,7 @@ class Balance:
         guess, wide = beginning(self.prices, self.pay, often)
         self.guess, first = guess[KEEP], wide[KEEP] ** 2
         self.first, size = first, first.copy()
-        pulled = [[PLACE[c] for c in range(GROUP[part].start, GROUP[part].stop)] for part in GROUP if part not in ('effect', 'growth')]
+        pulled = [[PLACE[c] for c in range(GROUP[part].start, GROUP[part].stop)] for part in GROUP if part not in ('effect', 'growth', 'none')]
         for group in pulled:  # fighters, items, Pokémon, Assist Trophies: how much they differ is learned from the matches
             size[group] = 9.0
         x, y = np.asarray(x, float).reshape(-1, SIZE)[:, KEEP], A_STOCK * np.asarray(margin, float)
@@ -262,25 +263,45 @@ def weights_of(number, often=None):
     return w
 
 
-def main_weights(often=None):
-    """A main trait's columns, against the average main trait at the same level: everybody has one, so only the difference costs."""
+def main_columns(often=None):
+    """A main trait's columns, against having none."""
     level, all_of = spirit_stats.MIDDLE, {}
     for number in spirit_stats.MAIN:
         w = weights_of(number)
         for effect in spirit_stats.ultimate_attacks.WEAK_TO:  # its own weakness counts as in an average match too
             w[COLUMN['effect', effect + spirit_stats.APART]] *= (often or {}).get(effect, 1)
         w[4], w[5] = spirit_stats.power(number, level)
+        w[3] = 1
         all_of[number] = w
+    return all_of
+
+
+def main_weights(often=None):
+    """The same against the average main trait at the same level: everybody has one, so only the difference costs."""
+    all_of = main_columns(often)
     average = np.mean(list(all_of.values()), 0)
     return {number: w - average for number, w in all_of.items()}
 
 
-def points(x, margin, often=None, start=None, fine=None):
+def against_none(found, often=None):
+    """{(kind, which): (stocks a team ends better with it than with none of the kind, standard error)}. kind: item, pokemon, assist or trait,
+    and a trait by its number in the matches."""
+    one, rows = np.eye(SIZE), {('trait', number): w for number, w in main_columns(often).items()}
+    for kind in spirit_runs.CONTROLS:
+        rows.update({(kind, which): one[COLUMN[kind, which]] - one[COLUMN['none', kind]] for which in spirit_stats.PARTS[kind]})
+    for number in ({*spirit_runs.offered(), *spirit_runs.BUNDLES} - {*spirit_stats.MAIN}):
+        rows['trait', number] = weights_of(number, often)
+    for number in spirit_runs.NEGATIVE:  # apart, because the spirit of one can also be a main trait
+        rows['trait', (number, 'negative')] = weights_of(number, often)
+    return {key: tuple(v / A_STOCK for v in found.worth(w)[:2]) for key, w in rows.items()}
+
+
+def points(x, margin, often=None, start=None, fine=None, found=None):
     """{key: {'kind', 'start', 'exact', 'points', 'error', 'known' (0 to 1), 'mark'}}, key: a trait's number on the site or a payment's name.
     points: what it costs, or for a negative trait and a payment what it gives. Below 0 only once it has turned: all of what it could be
     lies beyond 0, so a negative trait costs and a good one gives (Ryan, December 23, 2026: "anything can become positive or negative if the
     results bear it out"). A payment never turns. mark: 'helps' or 'hurts' once it is likely (five to one) that it does the opposite of what it is for."""
-    found, out = Balance(x, margin, start, often, fine), {}
+    found, out = found or Balance(x, margin, start, often, fine), {}
 
     def add(key, kind, began, exact, error, known):
         gives = kind in ('negative', 'payment')

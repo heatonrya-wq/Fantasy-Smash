@@ -49,7 +49,20 @@ class PointsTest(unittest.TestCase):
             self.assertLess(abs(found[name]['exact'] - 2), 3 * found[name]['error'], name)  # began at 5
         extra = [(row, self.true @ spirit_points.weights_of(key, self.often)) for key, row in found.items() if row['kind'] == 'extra']
         self.assertGreater(np.mean([abs(row['exact'] - true) < 1.96 * row['error'] for row, true in extra]), 0.85)
-        self.assertLess(np.mean([abs(row['exact'] - true) for row, true in extra]), 0.9 * np.mean([abs(row['start'] - true) for row, true in extra]))
+        self.assertLess(np.mean([abs(row['exact'] - true) for row, true in extra]), 0.98 * np.mean([abs(row['start'] - true) for row, true in extra]))  # 0.77 to 0.95 over 16 draws
+
+    def test_what_a_thing_is_worth_against_none(self):
+        true, rng = self.true.copy(), np.random.default_rng(5)
+        for kind in spirit_runs.CONTROLS:
+            true[spirit_stats.GROUP[kind]] = 6 + rng.normal(0, 3, len(spirit_stats.PARTS[kind]))  # a Pokémon is worth 0.6 stocks, give or take 0.3
+        margin = self.x @ true / spirit_points.A_STOCK + rng.normal(0, 3.6, len(self.x))
+        found = spirit_points.against_none(spirit_points.Balance(self.x, margin, None, self.often), self.often)
+        for kind in spirit_runs.CONTROLS:
+            near = [abs(found[kind, n][0] - true[spirit_points.COLUMN[kind, n]] / 10) < 1.96 * found[kind, n][1] for n in spirit_stats.PARTS[kind]]
+            self.assertGreater(np.mean(near), 0.85, kind)
+        for number in spirit_stats.MAIN:
+            value, error = found['trait', number]
+            self.assertLess(abs(value - true @ spirit_points.main_columns(self.often)[number] / 10), 4 * error)
 
     def test_only_a_trait_that_is_clearly_beyond_0_turns(self):
         row = self.points(700)['A CPU level below 5']

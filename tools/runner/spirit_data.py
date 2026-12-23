@@ -111,8 +111,9 @@ def tables(folder, match, result):
     item = lambda n: catalog.ITEMS.get(n, str(n))
     fighters, lines = match['fighters'], result.get('lines') or [{} for _ in match['fighters']]
     side = lambda team: ', '.join(name(f) for f in fighters if f['team'] == team)
-    owned = lambda team: ', '.join(item(int(i)) for i, owner in match['item_owners'].items() if owner == team)
-    pick = lambda kind, team: ', '.join(spirit_runs.SUMMON_NAMES[n]['name'] for n in match['summons'][kind][str(team)])
+    none = lambda kind, team: [spirit_runs.CONTROLS[kind]] * (team in spirit_runs.controls(match)[kind])
+    owned = lambda team: ', '.join([item(int(i)) for i, owner in match['item_owners'].items() if owner == team] + none('item', team))
+    pick = lambda kind, team: ', '.join([spirit_runs.SUMMON_NAMES[n]['name'] for n in match['summons'][kind][str(team)]] + none(kind, team))
     date = time.strftime('%Y-%m-%d %H:%M', time.localtime(result['at'])) if result.get('at') else ''
     key = {'round': int(Path(folder).name[6:]), 'match': result['id'], 'date': date}
     left, build = result['stocksLeft'], result.get('build') or {}

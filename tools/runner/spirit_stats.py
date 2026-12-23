@@ -51,10 +51,10 @@ FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spiri
 BELOW = 5  # CPU levels under this are counted apart: a level there need not be worth the same
 OF_MAIN = FIXED[3:7]  # what comes with a main spirit
 FIGHTERS = list(catalog.FIGHTERS)
-PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS}
+PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS, 'none': tuple(spirit_runs.CONTROLS)}
 COLUMN = {name: i for i, name in enumerate(FIXED + [(part, one) for part, ones in PARTS.items() for one in ones])}
 GROUP = {part: slice(COLUMN[part, ones[0]], COLUMN[part, ones[-1]] + 1) for part, ones in PARTS.items()}
-PULLED = [group for part, group in GROUP.items() if part != 'effect']
+PULLED = [group for part, group in GROUP.items() if part not in ('effect', 'none')]
 DOWN = sorted({effect_of(n) for number in spirit_runs.NEGATIVE for n in GAME_HAS[number]})  # the effects of the negative traits
 # The columns the prices of the downsides come from: FIXED first, then the negative traits and the fighters. Everything else is dealt
 # independently of them, so leaving it out makes no downside cheaper or dearer, and leaves far less to learn from few matches.
@@ -132,6 +132,8 @@ def row(match, result=None):
         for team, side in (('0', 1), ('1', -1)):
             for number in teams[team]:
                 x[COLUMN[kind, number]] += side
+    for kind, teams in spirit_runs.controls(match).items():
+        x[COLUMN['none', kind]] = teams.count(0) - teams.count(1)
     x[6] = sum(((a, b) in BEATS) - ((b, a) in BEATS) for a in types[0] for b in types[1])
     if result and spirits.types_turned(match, result.get('read')):
         x[6] = -x[6]

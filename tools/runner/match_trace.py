@@ -183,6 +183,7 @@ def wrong_summons(end, settings):
 
     settings['summons'] is {'pokemon': {'0': [numbers], '1': [numbers]}, 'assist': the same}; a kind that isn't there is not
     checked. settings['summons_spare'] ({'pokemon': [numbers], ..}) may come out for either team, when a team's own can't appear.
+    A team with an empty list gets none, not even one of those.
     The end record's summons are [frame, fighter's index or None, kind, number]; nobody's may be either team's.
     """
     wrong, spare = [], settings.get('summons_spare') or {}
@@ -192,7 +193,7 @@ def wrong_summons(end, settings):
             continue
         team = None if fighter is None else settings['fighters'][fighter]['team']
         mine = [pick for picks in teams.values() for pick in picks] if team is None else teams.get(team, [])
-        if number not in mine and number not in spare.get(kind, []):
+        if number not in mine and (number not in spare.get(kind, []) or team is not None and not teams.get(team, True)):
             wrong.append(f"{kind} {number} came out for {'nobody' if fighter is None else f'fighter {fighter + 1}'} at frame {frame}, but is not one of theirs")
     return wrong
 

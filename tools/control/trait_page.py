@@ -113,8 +113,16 @@ GONE = 'Not on offer now'
 
 
 def deck(number):
+    if number in WITHOUT:
+        return 'Control'
     """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
     return 'Extra' if number in spirit_runs.BUNDLES else GONE if number not in spirit_runs.offered() else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
+
+
+TABLE = {'item': 'Items', 'pokemon': 'Pokémon', 'assist': 'Assist Trophies'}
+# The controls of the traits were always dealt: one fighter in ten has no trait at all, and one in six of the others a main trait only.
+WITHOUT = {'No main trait': 'No extra ones either', 'No extra trait': 'A main trait only'}
+SOME = 3  # teams or fighters that a row and its control need before the page says what the one is worth against the other
 
 
 class Counts:
@@ -132,6 +140,8 @@ class Counts:
                             'Trait level': [f'{low} to {min(99, low + 9)}' for low in range(1, 100, 10)],
                             **{title: [spirit_runs.SUMMON_NAMES[n]['name'] for n in spirit_runs.SUMMONS[kind]] for kind, title in (('pokemon', 'Pokémon'), ('assist', 'Assist Trophies'))}}.items():
             self.rows[kind] = {name: sums() for name in names}
+        for kind, name in [*((TABLE[kind], name) for kind, name in spirit_runs.CONTROLS.items()), *(('Traits', name) for name in WITHOUT)]:
+            self.rows[kind][name] = sums()
         self.whole['Stages'] = {name: self.none() for name in STAGES.values()}
 
     @staticmethod
@@ -149,6 +159,9 @@ class Counts:
         self.fit[1][:] += known * lead
         for item, team in match['item_owners'].items():
             own.setdefault(team, []).append(('Items', catalog.ITEMS.get(int(item), item)))
+        for kind, teams in spirit_runs.controls(match).items():
+            for team in teams:
+                own.setdefault(team, []).append((TABLE[kind], spirit_runs.CONTROLS[kind]))
         for kind, title in (('pokemon', 'Pokémon'), ('assist', 'Assist Trophies')):
             for team, numbers in match['summons'][kind].items():
                 own.setdefault(int(team), []).extend((title, spirit_runs.SUMMON_NAMES[n]['name']) for n in numbers)
@@ -163,7 +176,7 @@ class Counts:
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
             skipped = spirit_runs.main_effect_skipped(f['spirit'], result, match) == 'then'  # no row: it would not show what the trait does. The match and its report keep it
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), *zip(PAID, given[i]), ('Number of traits', len(ids)),
-                               *(('Traits', n) for n in [*([] if skipped else ids[:1]), *traits]), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else [])]:
+                               *(('Traits', n) for n in [*([] if skipped else ids[:1]), *traits, *(['No main trait'] if not ids else ['No extra trait'] if len(ids) == 1 else [])]), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else [])]:
                 row = self.rows[kind].setdefault(name, sums())
                 shared[kind, name].add(f['team'])
                 for key, value in mine[i].items():
@@ -195,25 +208,36 @@ class Counts:
             return None
         return round((row['lead'] - sum(worth[k + 1] * row[key] for k, key in enumerate(FIT[1:]))) / row['count'], 2)
 
-    def tables(self, points=None):
+    def tables(self, against=None):
         """Each table: its columns, then its rows as plain values. A team's items, Pokémon and Assist Trophy count once for the team, with what its three fighters did together."""
         out = {}
         worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
         for kind, rows in self.rows.items():
             if kind == 'Traits':  # one that is no longer dealt has no row (Ryan, December 23, 2026: "delete not dealt ones"). Dealt again, its row is back with all it had
-                rows = {n: r for n, r in rows.items() if isinstance(n, tuple) or deck(n) != GONE}
-            named = [(spirit_runs.extra_trait(n[0]), 'Negative', spirit_runs.spirits.WEAKNESSES[n[0]]['effect'] if n[0] in spirit_runs.spirits.WEAKNESSES else spirit_runs.effect_of(n[0])) if isinstance(n, tuple) and n[1] == 'negative'
+                rows = {n: r for n, r in rows.items() if isinstance(n, (tuple, str)) or deck(n) != GONE}
+            named = [(n, 'Control', WITHOUT[n]) if n in WITHOUT else (spirit_runs.extra_trait(n[0]), 'Negative', spirit_runs.spirits.WEAKNESSES[n[0]]['effect'] if n[0] in spirit_runs.spirits.WEAKNESSES else spirit_runs.effect_of(n[0])) if isinstance(n, tuple) and n[1] == 'negative'
                      else (spirit_runs.extra_trait(n) if n in spirit_runs.BUNDLES else spirit_runs.trait(n), deck(n), EFFECTS.get(n) or spirit_runs.effect_of(n) if works(n) else 'Attack and defense only')
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]
-            out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Teams' if kind in OF_A_TEAM else 'Fighters', 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
-                         'more': [5, *range(7, 12), *MORE] if kind == 'Traits' else list(MORE),  # so it stays a table on a computer
-                         'rows': [[*name, r['count'], *self.shown(r), self.unexpected(r, kind, worth), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
+            compared = kind == 'Traits' or kind in OF_A_TEAM
+            out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Teams' if kind in OF_A_TEAM else 'Fighters', 'Won %', 'Could be', 'Stocks over expected', *(['Against none', 'Against none, could be'] if compared else []), 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
+                         'more': [5, *range(9, 14), *MORE] if kind == 'Traits' else ['Knockouts', 'Falls', 'Place', *MORE] if compared else list(MORE),  # so it stays a table on a computer
+                         'rows': [[*name, r['count'], *self.shown(r), self.unexpected(r, kind, worth), *(self.compared(kind, n, rows, against or {}) if compared else ()), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
                                    *(value(r) for value in MORE.values())]
-                                  for name, r in zip(named, rows.values())]}
+                                  for name, (n, r) in zip(named, rows.items())]}
         for kind, rows in self.whole.items():
             out[kind] = {'columns': [ONE.get(kind, kind), 'Matches', 'Red won %', 'Could be', 'Seconds of play', 'Stocks lost', 'By the clock %'],
                          'rows': [[name, r['count'], *self.shown(r), *((round(r['seconds'] / r['count']), round(r['falls'] / r['count'], 1), round(100 * r['clock'] / r['count'])) if r['count'] else (None,) * 3)] for name, r in rows.items()]}
         return out
+
+    @staticmethod
+    def compared(kind, name, rows, against):
+        """(stocks its team ends better than with none of the kind, 'low to high') from the model, once both came up a few times."""
+        none = 'No extra trait' if isinstance(name, tuple) or kind == 'Traits' and deck(name) == 'Extra' else 'No main trait' if kind == 'Traits' else spirit_runs.CONTROLS[next(k for k, title in TABLE.items() if title == kind)]
+        found = against.get((kind, name))
+        if not found or min(rows[name]['count'], rows[none]['count']) < SOME:
+            return None, None
+        value, error = found
+        return round(value, 2) + 0.0, f'{value - 1.96 * error:.1f} to {value + 1.96 * error:.1f}'
 
     def shown(self, row):
         if not row['count']:
@@ -323,7 +347,7 @@ class Page:
         self.games, self.counts, self.tables, self.places, self.plans, self.report, self.reported, self.priced, self.costs = {}, Counts(), {}, {}, {}, None, 0, -9, None
         self.keep_points = True
         self.unread = set()  # matches this code can't read
-        self.known, self.points, self.before, self.balance = {}, None, None, None  # each match as the model sees it: (its row, the lead, itself, what partners did apart)
+        self.known, self.points, self.before, self.balance, self.against = {}, None, None, None, {}  # each match as the model sees it: (its row, the lead, itself, what partners did apart)
 
     def log(self, text):
         with (self.root / 'page.log').open('a', encoding='utf8') as log:
@@ -355,7 +379,7 @@ class Page:
             if count - self.priced >= (1 if count < 500 else 5):
                 self.weigh()
                 self.costs, self.priced = downsides(list(self.games.values())), count
-            self.tables = {**self.worths(), 'Downsides': self.costs, **self.counts.tables()}
+            self.tables = {**self.worths(), 'Downsides': self.costs, **self.counts.tables(self.against)}
             if sum(spirit_runs.fair(r) for _, r in self.games.values()) >= spirit_stats.ENOUGH and count - self.reported >= 25:  # the whole model takes a moment
                 self.report, self.reported = spirit_stats.report(list(self.games.values())), count
 
@@ -371,7 +395,10 @@ class Page:
         often, fine = spirit_points.often_matters([(row[2], None) for row in self.known.values()]), [row[3] for row in self.known.values()]
         # What the newest match changed is seen against the points without it. After a start of the page those have to be worked out.
         self.before = self.points if self.points and self.weighed == len(margin) - 1 else spirit_points.points(x[:-1], margin[:-1], often, fine=fine[:-1])
-        self.points, self.balance, self.weighed = spirit_points.points(x, margin, often, fine=fine), spirit_points.balance(x, margin, often, fine=fine), len(margin)
+        found = spirit_points.Balance(x, margin, None, often, fine)
+        named = {'item': catalog.ITEMS.get, 'pokemon': lambda n: spirit_runs.SUMMON_NAMES[n]['name'], 'assist': lambda n: spirit_runs.SUMMON_NAMES[n]['name'], 'trait': lambda n: n}
+        self.against = {(TABLE.get(kind, 'Traits'), named[kind](which)): v for (kind, which), v in spirit_points.against_none(found, often).items()}
+        self.points, self.balance, self.weighed = spirit_points.points(x, margin, often, fine=fine, found=found), spirit_points.balance(x, margin, often, fine=fine), len(margin)
         if self.keep_points:
             tests.jobs.write_json(self.root / 'points.json', spirit_points.as_file(self.points, len(margin)))
 

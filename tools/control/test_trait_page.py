@@ -166,6 +166,25 @@ class TraitPageTest(unittest.TestCase):
         paid = trait_page.values({'Starting at 10%': row(-3.0, 'payment')}, None, {})['rows'][0]
         self.assertEqual([paid[1], paid[2], paid[7]], [0, 'Gives 0.0 to 0.0', '50% measured, may help'])  # a way to pay never costs
 
+    def test_a_control_has_a_row_and_the_others_are_held_against_it(self):
+        match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
+        team = {'spirit': None}, {'spirit': {'id': next(iter(spirit_stats.MAIN)), 'level': 1, 'supports': []}}
+        match['fighters'] = [{**f, **team[i % 2]} for i, f in enumerate(match['fighters'])]
+        own = spirit_runs.SUMMONS['pokemon'][0]
+        match['summons']['pokemon'], match['item_owners'] = {'0': [own], '1': []}, {'12': 0, '27': 0, '29': 1}
+        counts, name = trait_page.Counts(), spirit_runs.SUMMON_NAMES[own]['name']
+        against = {('Pokémon', name): (0.5, 0.1), ('Traits', next(iter(spirit_stats.MAIN))): (1.0, 0.5)}
+        for times in range(1, trait_page.SOME + 1):
+            counts.add(match, {**self.result, 'frames': 6000})
+            tables = counts.tables(against)
+            rows = {kind: {r[0]: dict(zip(t['columns'], r)) for r in t['rows']} for kind, t in tables.items()}
+            self.assertEqual((rows['Pokémon']['No Pokémon']['Teams'], rows['Items']['No item']['Teams'], rows['Assist Trophies']['No Assist Trophy']['Teams']), (times, times, 0))
+            self.assertEqual((rows['Traits']['No main trait']['Fighters'], rows['Traits']['No extra trait']['Fighters']), (3 * times, 3 * times))
+            self.assertEqual(rows['Pokémon'][name]['Against none'], 0.5 if times == trait_page.SOME else None)
+        self.assertEqual(rows['Pokémon'][name]['Against none, could be'], '0.3 to 0.7')
+        self.assertIsNone(rows['Pokémon']['No Pokémon']['Against none'])
+        self.assertTrue(all(len(r) == len(t['columns']) for t in tables.values() for r in t['rows']))
+
     def test_a_trait_no_longer_dealt_has_no_row_until_it_is_again(self):
         match, old = spirit_runs.make_plan(1, 1)['matches'][0]['match'], 787
         self.assertEqual(trait_page.deck(old), trait_page.GONE)
