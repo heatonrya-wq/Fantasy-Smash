@@ -156,17 +156,25 @@ class TraitPageTest(unittest.TestCase):
         self.assertEqual(sorted((r[1], r[3]) for r in rows), [('Main', 1), ('Negative', 1)])
         self.assertIn('Lightweight (28)', trait_page.setup(match)['fighters'][1]['traits'])
 
-    def test_a_main_trait_whose_effect_was_missing_has_a_row_of_its_own(self):
+    def test_a_main_trait_counts_only_with_its_effect(self):
         skipped = lambda m: [f['spirit']['id'] for f in m['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD)]  # noqa: E731
         match = next(g['match'] for g in spirit_runs.make_plan(50, 1)['matches'] if skipped(g['match']))
         counts = trait_page.Counts()
         patch = mock.patch.object(spirit_runs, 'PERSONAL_WORKS', ('abcdef012345',))
         patch.start()
         self.addCleanup(patch.stop)
-        for build in (self.OLD, {'build': {'plugin': 'abcdef0123456789'}}):
-            counts.add(match, {**self.result, **build})
-        rows = [r for r in counts.tables()['Traits']['rows'] if r[0] == spirit_runs.trait(skipped(match)[0])]
-        self.assertEqual(sorted((r[1], r[3]) for r in rows), [('Main', 1), ('Main, effect missing', 1)])
+        number = next(n for g in spirit_runs.make_plan(50, 1)['matches'] for f in g['match']['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD) == 'then' for n in [f['spirit']['id']])
+        match = next(g['match'] for g in spirit_runs.make_plan(50, 1)['matches'] if number in skipped(g['match']))
+        row = lambda: [(r[1], r[3]) for r in counts.tables()['Traits']['rows'] if r[0] == spirit_runs.trait(number)]  # noqa: E731
+        counts.add(match, {**self.result, **self.OLD})
+        self.assertEqual(row(), [('Main', 0)])  # it stays on the page
+        self.assertEqual(sum(r[1] for r in counts.tables()['Fighters']['rows']), 6)  # and the match counts for everything else
+        counts.add(match, {**self.result, 'build': {'plugin': 'abcdef0123456789'}})
+        self.assertEqual(row(), [('Main', 1)])
+        never = json.loads(json.dumps(match))
+        never['fighters'][0]['spirit'] = {'id': 1106, 'level': 5, 'supports': []}  # does nothing more in any match, so it has nothing to wait for
+        counts.add(never, {**self.result, **self.OLD})
+        self.assertIn(('Main', 'Attack and defense only', 1), [(r[1], r[2], r[3]) for r in counts.tables()['Traits']['rows'] if r[0] == spirit_runs.trait(1106)])
 
     def test_stocks_over_expected(self):
         counts, games = trait_page.Counts(), [g['match'] for g in spirit_runs.make_plan(400, 1)['matches']]

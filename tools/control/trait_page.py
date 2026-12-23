@@ -89,6 +89,11 @@ def places(lines, stocks):
     return {i: place + 1 for place, i in enumerate(order)}
 
 
+def works(number):
+    """Whether a trait can do more in our matches than give attack and defense."""
+    return bool(spirit_runs.effect_of(number)) and spirit_runs.spirits.SPIRITS[number]['effect'] not in spirit_runs.NEVER_WORKS
+
+
 def deck(number):
     """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
     return 'Not on offer now' if number not in spirit_runs.spirits.OFFERED else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
@@ -132,9 +137,9 @@ class Counts:
         for i, (f, line) in enumerate(zip(match['fighters'], lines)):
             ids = [f['spirit']['id'], *spirit_runs.as_dealt(f['spirit']['supports'])] if f['spirit'] else []
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
-            skipped = spirit_runs.main_effect_skipped(f['spirit'], result)  # a row of its own: with its effect the count begins again
+            skipped = spirit_runs.main_effect_skipped(f['spirit'], result) == 'then'  # no row: it would not show what the trait does. The match and its report keep it
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), *zip(PAID, given[i]), ('Number of traits', len(ids)),
-                               *(('Traits', (n, 'skipped') if skipped and place == 0 else (n, 'negative') if place and n in {**spirit_runs.ONCE, **spirit_runs.NEGATIVE} else n) for place, n in enumerate(ids)), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
+                               *(('Traits', (n, 'negative') if place and n in {**spirit_runs.ONCE, **spirit_runs.NEGATIVE} else n) for place, n in enumerate(ids) if place or not skipped), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
                 row = self.rows[kind].setdefault(name, sums())
                 for key, value in (('count', 1), ('won', result['winner'] == f['team']), ('dealt', line['damage_dealt']), ('taken', line['damage_taken']), ('kos', line['kos']),
                                    ('falls', line['stocks_lost']), ('place', place[i]), *more[i].items(),
@@ -162,7 +167,7 @@ class Counts:
         worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
         for kind, rows in self.rows.items():
             named = [(spirit_runs.extra_trait(n[0]), 'Negative', spirit_runs.effect_of(n[0])) if isinstance(n, tuple) and n[1] == 'negative'
-                     else (spirit_runs.trait(n[0]), 'Main, effect missing', 'Attack and defense only') if isinstance(n, tuple) else (spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) or 'Attack and defense only')
+                     else (spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) if works(n) else 'Attack and defense only')
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]
             out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
                          'more': list(MORE),
@@ -272,7 +277,7 @@ class Page:
             now = {**setup(self.plan(playing[0])[playing[1]]), 'since': state.get('since')} if playing else None
             thrown = self.root / 'thrown-away.jsonl'
             lost = [json.loads(line) for line in thrown.read_text(encoding='utf8').splitlines() if line.strip()] if thrown.exists() else []
-            data = {'version': VERSION, 'clock': time.time(), 'on': switch['on'], 'lost': len(lost), 'reasons': [{'at': row.get('at'), 'why': row.get('why')} for row in lost[:-11:-1]], 'error': switch.get('error'), 'doing': state.get('doing') if switch['on'] else 'Off', 'count': count, 'unpriced': sum(not spirit_runs.fair(r) for _, r in self.games.values()), 'reversed': sum(spirit_runs.spirits.types_turned(m, r.get('read')) for m, r in self.games.values()), 'skipped': sum(any(spirit_runs.main_effect_skipped(f.get('spirit'), r) for f in m['fighters']) for m, r in self.games.values()), 'rate': state.get('rate'), 'now': now,
+            data = {'version': VERSION, 'clock': time.time(), 'on': switch['on'], 'lost': len(lost), 'reasons': [{'at': row.get('at'), 'why': row.get('why')} for row in lost[:-11:-1]], 'error': switch.get('error'), 'doing': state.get('doing') if switch['on'] else 'Off', 'count': count, 'unpriced': sum(not spirit_runs.fair(r) for _, r in self.games.values()), 'reversed': sum(spirit_runs.spirits.types_turned(m, r.get('read')) for m, r in self.games.values()), 'rate': state.get('rate'), 'now': now,
                     'today': sum(time.time() - (r.get('at') or 0) < 24 * 3600 for _, r in self.games.values())}
             if seen != count:
                 newest = [{**setup(m), 'id': f'{folder}/{number}', 'winner': r['winner'], 'left': r['stocksLeft'], 'play': round((r.get('frames') or 0) / 60), 'clock': r['reason'] == 'time', 'odd': r.get('unlisted'), 'at': r.get('at')}
@@ -302,7 +307,7 @@ button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{ou
 .scroll{overflow-x:auto}.tall{max-height:62vh;overflow-y:auto}.tall th{position:sticky;top:0;background:#10131a}.tall td:nth-child(n+3){white-space:nowrap}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:4px 14px 6px 0;white-space:nowrap}th button{background:none;border:0;padding:0;color:inherit;font-weight:600}th[aria-sort] button{color:#eef1f7}
 td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;font-size:13px}
 </style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span>Matches <b id="count"></b></span><span>Last 24 hours <b id="today"></b></span><span>An hour <b id="rate"></b></span><span>Not counted <b id="lost"></b></span><button id="switch" hidden></button></header><p id="network" class="soft"></p>
-<p id="error" class="warn"></p><p id="unpriced" class="soft"></p><p id="reversed" class="soft"></p><p id="skipped" class="soft"></p><h2>Playing now</h2><div class="card" id="now"></div>
+<p id="error" class="warn"></p><p id="unpriced" class="soft"></p><p id="reversed" class="soft"></p><h2>Playing now</h2><div class="card" id="now"></div>
 <h2>Findings</h2><div id="tabs"></div><div class="pick"><button id="more" hidden>More columns</button></div><p id="even" class="soft"></p><div class="scroll tall"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><pre id="report"></pre>
 <h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main>
 <script>
@@ -332,7 +337,6 @@ async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',si
  $('doing').textContent=d.doing||'';$('count').textContent=d.count.toLocaleString('en');$('today').textContent=d.today;$('rate').textContent=d.rate??'–';$('lost').textContent=d.lost;put('reasons',d.reasons.length?d.reasons.map(r=>tr(el('td','soft',typeof r.at=='number'?new Date(r.at*1000).toLocaleString():r.at),el('td','',r.why))):[tr(el('td','soft','None'))]);$('error').textContent=d.on?'':d.error||''
  $('unpriced').textContent=d.unpriced?d.unpriced+(d.unpriced==1?' match does':' matches do')+' not count toward prices, because some fighters began at the wrong percent.':''
  $('reversed').textContent=d.reversed?(d.reversed==1?'1 match was':d.reversed+' matches were')+' played with type advantages the wrong way round. The report counts them the way they were played.':''
- $('skipped').textContent=d.skipped?'In '+d.skipped+(d.skipped==1?' match':' matches')+' some main traits gave only their attack, defense and type, because the mod left their effect out. Below, they have rows of their own, marked “effect missing”.':''
  const b=$('switch');b.hidden=!d.mine;b.disabled=false;$('network').textContent=d.network?'On your phone: '+d.network:'';b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
  if(d.now)put('now',[el('div','',d.now.stage+' · '+time(Math.max(0,(d.clock??now)-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
  if(d.newest){seen=d.count;tables=d.tables;table();$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
