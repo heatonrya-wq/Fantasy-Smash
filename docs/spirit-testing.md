@@ -171,7 +171,7 @@ Ultimate uses only about 2.5 of the 6 cores and a third of the graphics card, so
 
 The same night Ryan restarted the PC, with a page file on the SSD, and the game files moved there. After that a start took 90 to 92 seconds (156 the first time), battles ran at 84 and 97 frames a second, and 2 to 3 GB stayed free.
 
-Seconds from the start of a match's setup to its battle, December 23, 2026: 97 and 104 with the old menus, 87 and 86 with the faster ones, and 24 to 26 for another match in the same launch. In a test of six short fights the emulator grew from 9.9 to 10.3 GB and free memory fell from 1.1 to 0.5 GB, with no slower starts.
+Seconds from the start of a match's setup to its battle, December 23, 2026: 97 and 104 with the old menus, 87 and 86 with the faster ones, and 24 to 26 for another match in the same launch. In the trait run itself, matches 2 to 4 of the first longer launch took 25, 29 and 31, all as dealt, while the emulator grew from 8.4 to 9.5 GB. In a test of six short fights the emulator grew from 9.9 to 10.3 GB and free memory fell from 1.1 to 0.5 GB, with no slower starts.
 
 **Never search the whole memory of a running game** (the plugin's `scan` over everything). From then on Ultimate drew about 5 frames a second until it was closed: a slow victory screen, and menus too slow for the runner's steps. The likely reason is that Eden then copies graphics memory back every frame. That is not proven.
 
