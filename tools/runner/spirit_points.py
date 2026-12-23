@@ -69,6 +69,8 @@ def beginning(prices, pay, often=None):
                 continue
             guess[column] = prices.get(number, 0) / len(parts) / max(0.1, (often or {}).get(spirit_stats.effect_of(n), 1))
             wide[column] = max(SPREAD, abs(prices.get(number, 0)) / 3) / math.sqrt(len(parts))  # a dear one is guessed less closely. Parts together are as unsure as one trait
+    for effect in spirit_stats.ultimate_attacks.WEAK_TO:  # a main trait's own weakness is the same, and learned apart
+        guess[COLUMN['effect', effect + spirit_stats.APART]] = guess[COLUMN['effect', effect]]
     for name, (_, column, sign) in PAYMENTS.items():
         guess[column], wide[column] = -sign * pay[name], SPREAD
     return guess, wide

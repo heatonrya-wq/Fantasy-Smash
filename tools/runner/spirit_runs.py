@@ -79,6 +79,12 @@ def offered():
     return spirits.OFFERED | set(METER)
 
 
+# A trait whose numbers began again: the deck from which it counts (`deck` in a match's plan; 1 where there is none). Older matches
+# keep counting for everything else in them. Bad With Elements: Ryan, December 23, 2026 ("set to 0"), after rounds that dealt its parts alone.
+DECK = 2
+AGAIN = {10011: 2}
+
+
 def as_dealt(supports):
     """A fighter's extra traits as they were dealt: a whole set is one trait."""
     out = list(supports)
@@ -102,6 +108,8 @@ def needs():
 
 def trait(number):
     """What Ryan sees for a spirit: its trait's name and ID, never the spirit character's name (Ryan, December 23, 2026)."""
+    if number not in spirits.SPIRITS:  # from newer code than this
+        return f'Unknown ({number})'
     return f"{spirits.SPIRITS[number].get('trait') or effect_of(number) or 'Attack and defense only'} ({number})"
 
 
@@ -187,9 +195,9 @@ class Planner:
                 if f['spirit'].get('no_main_effect') != 'then':  # those still need their full number of matches
                     seen['main'][f['spirit']['id']] += 1
                 seen['spirit level'][f['spirit']['level']] += 1
-                extras = as_dealt(f['spirit']['supports'])
+                extras, out = as_dealt(f['spirit']['supports']), f['spirit'].get('left_out', ())
                 seen['extras'][len(extras)] += 1
-                seen['extra'].update(n for n in extras if n not in f['spirit'].get('left_out', ()))
+                seen['extra'].update(n for n in extras if n not in out and not set(SETS.get(n, ())) & set(out))
         seen['item'].update(int(i) for i in match['item_owners'])
         for kind in SUMMONS:
             seen[kind].update(n for numbers in match['summons'][kind].values() for n in numbers)
@@ -274,7 +282,7 @@ class Planner:
         summons = {kind: [n for n in numbers if catalog.can_come(n, items)] for kind, numbers in SUMMONS.items()}
         picks = {kind: self.even[kind].pair(numbers) for kind, numbers in summons.items()}
         stage = self.even['stage'].take(dict(catalog.STAGES))
-        return {'fighters': rows, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
+        return {'deck': DECK, 'fighters': rows, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
                 'stocks': STOCKS, 'minutes': 8, 'team_attack': True, 'final_smash_meter': True, 'items': items, 'season_items': sorted([*POOL, *ALWAYS]),
                 'item_owners': {str(i): owners[i] for i in sorted(owners)},
                 'summons': {kind: {'0': [a], '1': [b]} for kind, (a, b) in picks.items()},
@@ -377,10 +385,11 @@ def main_effect_skipped(spirit, result, match):
 
 def as_played(match, result):
     """The match as the game played it: a main trait's effect that the mod's build left out is marked, for the statistics,
-    and so are the extra traits about Final Smashes from when those came from Smash Balls (`left_out`)."""
+    and so are the extra traits about Final Smashes from when those came from Smash Balls, and those that began again (`left_out`)."""
     def marks(spirit):
         out = {'no_main_effect': why} if (why := main_effect_skipped(spirit, result, match)) else {}
-        if spirit and not match.get('final_smash_meter') and (old := [n for n in spirit['supports'] if about_final_smashes(n)]):
+        before = {n for number, deck in AGAIN.items() if match.get('deck', 1) < deck for n in (number, *SETS.get(number, ()))}
+        if spirit and (old := [n for n in spirit['supports'] if n in before or about_final_smashes(n) and not match.get('final_smash_meter')]):
             out['left_out'] = old
         return out
     more = [marks(f.get('spirit')) for f in match['fighters']]

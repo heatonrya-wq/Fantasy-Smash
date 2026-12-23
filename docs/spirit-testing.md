@@ -76,7 +76,8 @@ What can't be even, with its count after 500 matches:
 
 Which items count as battering, shooting or throwing items, food and so on is from general knowledge.
 
-- **A bundle's parts always come together** (ultimate-spirits.md, Bundles), so the report, the points and the check before a round price them as one. Nothing played before is lost: a match with a single part says what that part is worth, and the bundle is worth the sum of its parts. The page's plain averages count a fighter with one element or one kind of resistance as having the whole bundle, but one special move of four is shown apart, as "Not on offer now". So are the ten traits that went into others.
+- **A bundle's parts always come together** (ultimate-spirits.md, Bundles), so the report, the points and the check before a round price them as one. Nothing played before is lost: a match with a single part says what that part is worth, and the bundle is worth the sum of its parts. A match with one part is not a match with the bundle: the page counts only fighters who had all of it.
+- **Bad With Elements began again** (Ryan, December 23, 2026: "set to 0"). Nothing before `deck` 2 counts for its row, its price or its place in the deck (`AGAIN` in spirit_runs.py). The matches still count for everything else in them. The small weakness that eleven main traits have is learned apart from it.
 
 ### The check before every round
 
@@ -93,7 +94,7 @@ A match counts only when the settings read back from the battle are right. One t
 
 ## The page
 
-http://localhost:3471. Phones and other devices on the home network can look at it too, at the address the page shows on this PC (Ryan, December 23, 2026). They can look only: the switch works on this PC alone. It answers there only while Windows calls the network Private and `network` is on in switch.json. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026):
+http://localhost:3471. Phones and other devices on the home network can look at it too, at the address the page shows on this PC (Ryan, December 23, 2026). They can look only: the switch works on this PC alone. It answers there only while Windows calls the network Private and `network` is on in switch.json. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026): Items, Pokémon and Assist Trophies are counted in teams, with what the team did together, and stages in matches. Teammates share one result, so every "could be" counts them as one. The page starts itself again when its files change, but only after the new code has read all the matches without an error. An unknown extra trait shows as "Unknown (number)", a match the page can't read is left out and mentioned, and a page with an error says so.
 
 - **Tables** for traits, fighters, items, Pokémon, Assist Trophies, CPU level, starting percent, number of traits, trait level and stages. Each has how often it came up, wins with their range, damage, knockouts, falls and place. Any column sorts, and a refresh keeps the order.
 - **These are plain averages.** They don't take out who else was in the match. The prices in the report do, from 750 matches in groups and from 1,500 one by one.

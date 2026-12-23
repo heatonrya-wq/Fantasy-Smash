@@ -156,9 +156,59 @@ class TraitPageTest(unittest.TestCase):
             f['spirit'] = {**spirit, 'supports': [[112], [112, 94, 65], [94, 65], [], [], []][i]}
         counts = trait_page.Counts()
         counts.add(match, {**self.result, 'frames': 6000})
+        counts.add({k: v for k, v in match.items() if k != 'deck'}, {**self.result, 'frames': 6000})  # from before it began again
         rows = {r[0]: r for r in counts.tables()['Traits']['rows'] if r[1] == 'Negative'}
-        self.assertEqual(rows['Bad With Elements (10011)'][3], 3)  # each fighter once
+        self.assertEqual(rows['Bad With Elements (10011)'][3], 1)  # the fighter with all three
         self.assertEqual(len(rows), len(spirit_runs.NEGATIVE))  # the others are there from the start, and no row for one element
+
+    def test_what_a_team_has_counts_once(self):
+        match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
+        counts = trait_page.Counts()
+        counts.add(match, {**self.result, 'frames': 6000})
+        tables = counts.tables()
+        for kind in trait_page.OF_A_TEAM:
+            self.assertEqual(tables[kind]['columns'][1], 'Teams')
+            self.assertEqual({r[1] for r in tables[kind]['rows']}, {0, 1})
+        dealt = tables['Pokémon']['columns'].index('Damage dealt')
+        self.assertEqual({r[dealt] for r in tables['Pokémon']['rows'] if r[1]}, {sum(line['damage_dealt'] for f, line in zip(match['fighters'], self.result['lines']) if f['team'] == t) for t in (0, 1)})
+        three = trait_page.Counts()  # three teammates at one trait level: three fighters, one result
+        for f in match['fighters']:
+            f['level'] = 9
+        three.add(match, self.result)
+        row = next(r for r in three.tables()['CPU level']['rows'] if r[0] == 9)
+        self.assertEqual((row[1], row[3]), (6, '9 to 91'))
+
+    def test_a_number_it_does_not_know_or_a_broken_match_does_not_take_the_page_away(self):
+        path = self.root / 'round-1' / 'plan.json'
+        plan = json.loads(path.read_text())
+        plan['matches'][0]['match']['fighters'][0]['spirit'] = {'id': next(iter(spirit_stats.MAIN)), 'level': 5, 'supports': [91235]}
+        path.write_text(json.dumps(plan))
+        data = trait_page.Page(self.root).get()
+        self.assertEqual((data['count'], data['unread']), (1, 0))
+        self.assertIn('Unknown (91235)', data['newest'][0]['fighters'][0]['traits'])
+        with mock.patch.object(trait_page.Counts, 'add', side_effect=KeyError(5)):
+            data = trait_page.Page(self.root).get()
+        self.assertEqual((data['count'], data['unread']), (0, 1))
+
+    def test_an_error_is_told(self):
+        with mock.patch.object(trait_page.Page, 'get', side_effect=KeyError(10314)), self.assertRaises(urllib.error.HTTPError) as failed:
+            self.ask('/data?-1')
+        self.assertIn('10314', json.loads(failed.exception.read())['failed'])
+
+    def test_new_code_is_taken_only_when_it_works(self):
+        page, did = trait_page.Page(self.root), []
+        new = lambda **more: trait_page.Renewal(page, lambda: did.append('stop'), lambda: did.append('again'), **more)  # noqa: E731
+        with mock.patch.object(trait_page, 'SETTLES', 0), mock.patch.object(trait_page.time, 'sleep'), mock.patch.object(trait_page.tests.jobs, 'start') as start:
+            self.assertFalse(new().look())  # nothing changed
+            with mock.patch.object(trait_page.Renewal, 'trial', return_value='KeyError'):
+                self.assertFalse(new(made={}).look())
+            self.assertEqual((did, start.called), ([], False))
+            with mock.patch.object(trait_page.Renewal, 'trial', return_value=None):
+                with mock.patch.object(trait_page, 'answers', return_value=False):
+                    self.assertFalse(new(made={}).look())  # tried, and the old page came back
+                self.assertEqual(did, ['stop', 'again'])
+                with mock.patch.object(trait_page, 'answers', return_value=True):
+                    self.assertTrue(new(made={}).look())
 
     def test_with_and_without_a_downside(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
