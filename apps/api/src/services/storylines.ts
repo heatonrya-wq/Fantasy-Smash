@@ -3,7 +3,7 @@
 
 import { isSingles } from '../domain/singles.js';
 import { many, maybe, one, type Db } from '../db.js';
-import { bracketShape, earlyClinches, overallSeedOrder, playoffSeeds, standings as rank, type Row, type SetResult, type TeamInfo } from '../domain/cpuLeague.js';
+import { hasChemistry, bracketShape, earlyClinches, overallSeedOrder, playoffSeeds, standings as rank, type Row, type SetResult, type TeamInfo } from '../domain/cpuLeague.js';
 import { cutFor, setting } from './settings.js';
 import { gamePoints, V1_WEIGHTS } from '../domain/scoring.js';
 import { rulesetFor, seasonResults, teamChemistry } from './matches.js';
@@ -200,7 +200,7 @@ async function stakes(db: Db, f: Facts, set: any): Promise<Candidate[]> {
 
 async function chemistryLines(db: Db, f: Facts, teamId: string): Promise<Candidate[]> {
   const p = f.season.config.chemistry, c = (await teamChemistry(db, teamId, f.week, f.season.config))[0], pair = f.now(teamId);
-  if (!c || f.singles) return [];
+  if (!c || f.singles || !hasChemistry(p)) return [];
   const formed = Math.max(...pair.map(m => m.from_week)), fresh = pair.some(m => m.from_week === formed && m.joined_via !== 'initial');
   const built = c.setsTogether - (fresh ? p.penaltySets : 0), names = listed(pair.map(m => f.fighter(m.fighter_id)));
   const line = (score: number, text: string): Candidate[] => [{ key: `chemistry:${teamId}:${c.state}`, kind: 'Chemistry', team: teamId, score, text }];

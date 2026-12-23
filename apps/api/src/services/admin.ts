@@ -4,6 +4,7 @@
 
 import { seasonAtOnce } from '../domain/teamSize.js';
 import { isSingles } from '../domain/singles.js';
+import { isManager, refuseManager, refuseSameOwner } from './managerSeason.js';
 import { nameEntries } from './singles.js';
 import { isPictureUrl } from './pictures.js';
 import { isDeepStrictEqual } from 'node:util';
@@ -137,6 +138,7 @@ export async function putOnTeam(db: Db, fighterId: string, teamId: string, week:
 /** Two fighters trade teams, so every team always has exactly two. `restore` puts back how each had joined. */
 export async function swapTeams(db: Db, by: Editor, id: string, withId: unknown, restore?: [string, string]) {
   const { season } = await fighterOf(db, id);
+  refuseManager(season);
   const week = await editWeek(db, season.id);
   const other = typeof withId === 'string' ? await maybe(db, 'select id from fighters where id = $1 and season_id = $2', [withId, season.id]) : null;
   if (!other) throw new HttpError(400, 'bad_fighter');
@@ -186,6 +188,7 @@ export async function editTeam(db: Db, by: Editor, id: string, change: any, toge
   }
   const moving = next.divisionId !== old.divisionId;
   if (moving) {
+    if (isManager(season)) throw new HttpError(409, 'divisions_fixed');
     if (['playoffs', 'complete'].includes(season.phase)) throw new HttpError(409, 'divisions_final');
     if (typeof next.divisionId !== 'string' || !await maybe(db, 'select 1 from divisions d join conferences c on c.id = d.conference_id where d.id = $1 and c.season_id = $2', [next.divisionId, season.id])) {
       throw new HttpError(400, 'bad_division');
@@ -212,6 +215,7 @@ export async function endRow(db: Db, table: 'home_stage_pool_entries' | 'item_ow
 
 export async function setStages(db: Db, by: Editor, id: string, stageIds: unknown) {
   const { season } = await teamOf(db, id);
+  refuseManager(season);
   const week = await editWeek(db, season.id);
   // A team always has somewhere to host. Beyond that, any number of stages works.
   if (!ids(stageIds) || !stageIds.length) throw new HttpError(400, 'bad_stages');
@@ -255,6 +259,7 @@ export async function checkHolders(db: Db, seasonId: string) {
  */
 export async function setItems(db: Db, by: Editor, id: string, itemIds: unknown, undoing?: ItemMove[], what: 'items' | 'summons' = 'items') {
   const { season } = await teamOf(db, id);
+  refuseManager(season);
   const week = await editWeek(db, season.id);
   if (!ids(itemIds)) throw new HttpError(400, 'bad_items');
   const kinds = what === 'items' ? ['item'] : SUMMON_KINDS, kind = new Map((await holdable(db, season.game_id, season.config, kinds)).map(i => [i.id as string, i.kind as string]));
@@ -362,6 +367,7 @@ async function weekAt(db: Db, season: any, value: unknown, now: Date, stay?: { w
 async function checkTeams(db: Db, season: any, setId: string | null, home: unknown, away: unknown, at: Date) {
   if (typeof home !== 'string' || typeof away !== 'string' || home === away) throw new HttpError(400, 'bad_teams');
   if ((await many(db, 'select id from cpu_teams where season_id = $1 and id = any($2)', [season.id, [home, away]])).length !== 2) throw new HttpError(400, 'bad_teams');
+  await refuseSameOwner(db, season, setId, home, away);
   if (await maybe(db, `select 1 from sets where season_id = $1 and scheduled_at = $2 and status <> 'void' and ($3::uuid is null or id <> $3) and (home_team_id = any($4) or away_team_id = any($4))`,
     [season.id, at, setId, [home, away]])) throw new HttpError(409, 'team_busy');
 }

@@ -87,12 +87,12 @@ export async function seedSummons(db: Db) {
  * Nobody's are the ones no team in the season has. A team left with none gets one of those, so its balls always open to something.
  */
 export async function matchSummons(db: Db, season: { id: string; game_id: string; config: WithSummons }, picks: Array<{ id: string; kind: string; owner: 'home' | 'away' }>,
-  own: Partial<Record<SummonKind, { home: string[]; away: string[] }>> | undefined, week: number, random: (below: number) => number) {
+  own: Partial<Record<SummonKind, { home: string[]; away: string[] }>> | undefined, week: number, random: (below: number) => number, owned: string[] = []) {
   const out: Array<{ id: string; owner: 'home' | 'away' | null }> = [];
   for (const kind of kindsOn(season.config)) {
     const chosen = own?.[kind];
     const held = chosen ? (['home', 'away'] as const).flatMap(owner => chosen[owner].map(id => ({ id, owner }))) : picks.filter(p => p.kind === kind).map(({ id, owner }) => ({ id, owner }));
-    const taken = new Set((await many(db, `select item_id from item_ownerships where season_id = $1 and from_week <= $2 and (to_week is null or to_week >= $2)`, [season.id, week])).map(r => r.item_id));
+    const taken = new Set((await many(db, `select item_id from item_ownerships where season_id = $1 and from_week <= $2 and (to_week is null or to_week >= $2)`, [season.id, week])).map(r => r.item_id).concat(owned));
     const spare = (await holdable(db, season.game_id, season.config, [kind])).map(i => i.id as string).filter(id => !taken.has(id) && !held.some(h => h.id === id));
     for (const owner of ['home', 'away'] as const) {
       if (!held.some(h => h.owner === owner) && spare.length) held.push({ id: spare.splice(random(spare.length), 1)[0]!, owner });
@@ -106,7 +106,7 @@ export async function matchSummons(db: Db, season: { id: string; game_id: string
 export async function picksOf(db: Db, s: { season_id: string; home_team_id: string; away_team_id: string; overrides?: any }, week: number, locked: Array<{ id: string; owner: string | null }> | null | undefined) {
   if (locked) return summonNames(db, locked);
   const [season] = await many(db, 'select config from seasons where id = $1', [s.season_id]), on = kindsOn(season!.config);
-  if (!on.length) return [];
+  if (!on.length || (season!.config as any).manager) return []; // an owner's are hidden until the match locks
   const held = await many(db, `select i.id, i.kind, o.cpu_team_id from item_ownerships o join items i on i.id = o.item_id
     where o.cpu_team_id = any($1) and i.kind = any($2) and o.from_week <= $3 and (o.to_week is null or o.to_week >= $3)`, [[s.home_team_id, s.away_team_id], on, week]);
   return summonNames(db, on.flatMap(kind => {

@@ -19,6 +19,13 @@ import * as tools from './services/tools.js';
 import { setSummons } from './services/summonAdmin.js';
 import { picture, savePicture } from './services/pictures.js';
 import * as fantasy from './services/fantasy.js';
+import { MANAGER_GUIDE } from './domain/managerGuide.js';
+import { computerTrades } from './services/managerComputers.js';
+import * as managerKeys from './services/managerKeys.js';
+import { ownerRecords } from './services/managerSeason.js';
+import * as managerTrades from './services/managerTrades.js';
+import * as managerView from './services/managerView.js';
+import { PlanError } from './services/managerWeek.js';
 import { pastVotes, voteCount } from './services/voteInbox.js';
 import { pushConfig, subscribe } from './services/votePush.js';
 import * as votes from './services/votes.js';
@@ -66,6 +73,7 @@ export function buildApp(opts: AppOptions) {
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_r, body, done) => done(null, body));
 
   app.setErrorHandler((err: any, _req, reply) => {
+    if (err instanceof PlanError) return reply.status(400).send({ error: 'bad_week_plan', problems: err.problems });
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message, ...(err instanceof RuleError ? { said: true } : {}) });
     if (err.code === '23505') return reply.status(409).send({ error: 'conflict', message: err.detail });
     if (err.code === '22P02' || err.code === '23503') return reply.status(400).send({ error: 'bad_reference', message: err.message });
@@ -236,6 +244,7 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/look', async () => look(pool));
   app.get('/v1/announcement', async () => ({ announcement: await tools.announcement(pool, clock()) }));
   app.get('/v1/seasons/:id', async req => q.seasonSummary(pool, p(req).id, await timeOf('season', p(req).id)));
+  app.get('/v1/seasons/:id/owners', async req => { const { regular_weeks: n } = await one(pool, 'select regular_weeks from seasons where id = $1', [p(req).id]); return ownerRecords(pool, p(req).id, n); });
   app.get('/v1/seasons/:id/standings', async req => q.cpuStandings(pool, p(req).id, await timeOf('season', p(req).id)));
   app.get('/v1/seasons/:id/practice', async req => q.practiceMatches(pool, p(req).id));
   app.get('/v1/seasons/:id/schedule', async req => q.schedule(pool, p(req).id, qs(req).week ? +qs(req).week : undefined, qs(req).team));
@@ -344,6 +353,51 @@ export function buildApp(opts: AppOptions) {
     const u = await user(req);
     return tx(pool, c => fantasy.setDraftQueue(c, u.id, p(req).id, body(req).fighterIds));
   });
+  app.put('/v1/fantasy-teams/:id/auto-pick', async req => {
+    const u = await user(req), t = await one(pool, 'select league_id from fantasy_teams where id = $1', [p(req).id]), now = await timeOf('league', t.league_id);
+    return tx(pool, c => fantasy.setAutoPick(c, u.id, p(req).id, body(req).on, now));
+  });
+  // Owners of manager seasons -----------------------------------------------------------
+  // A person signs in and names their owner. A key is one owner's, and opens only these addresses.
+  const keyring = managerKeys.keyring();
+  const ownerOf = async (req: FastifyRequest, keys = true): Promise<string> => {
+    if (req.url.includes('fsk_')) throw new HttpError(400, 'key_in_address', 'send the key in the Authorization header, and make a new one: addresses get saved');
+    const key = /^Bearer (fsk_.*)$/.exec(req.headers.authorization ?? '')?.[1];
+    if (key && keys) return keyring(pool, key);
+    if (key) throw new HttpError(403, 'sign_in_required');
+    const u = await user(req), id = String(qs(req).owner ?? '');
+    // An admin in an owner's place sees what is hidden, so the league is told. Keys stay the owner's own.
+    if (qs(req).stepIn === '1' && keys) {
+      const by = await admin(req);
+      if (!allows(u.admin_parts, 'season')) throw new HttpError(403, 'not_your_part');
+      return tx(pool, c => managerView.stepInFor(c, by, id, req.method !== 'GET'));
+    }
+    const t = await maybe(pool, 'select t.id from fantasy_teams t join leagues l on l.id = t.league_id where t.id::text = $1 and t.user_id = $2 and l.manager', [id, u.id]);
+    if (!t) throw new HttpError(403, 'not_your_team');
+    return t.id;
+  };
+  const asOwner = async <T>(req: FastifyRequest, f: (owner: string, now: Date) => Promise<T>) => { const owner = await ownerOf(req); return f(owner, await timeOf('fantasyTeam', owner)); };
+  app.get('/v1/manager/guide', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(MANAGER_GUIDE));
+  app.get('/v1/manager/week', async req => asOwner(req, (o, now) => managerView.weekView(pool, o, qs(req).week === undefined ? null : Number(qs(req).week), now)));
+  app.put('/v1/manager/week', async req => asOwner(req, (o, now) => managerView.saveWeek(pool, o, body(req), now)));
+  app.post('/v1/manager/trades', async req => asOwner(req, async (o, now) => {
+    const offer = await tx(pool, c => managerTrades.offerTrade(c, o, body(req), now)), { league_id: l } = await one(pool, 'select league_id from fantasy_teams where id = $1', [o]);
+    await computerTrades(pool, l, now);
+    return one(pool, 'select id, status from manager_trades where id = $1', [offer.id]);
+  }));
+  for (const action of ['accept', 'reject', 'cancel'] as const) app.post(`/v1/manager/trades/:id/${action}`, async req => asOwner(req, (o, now) => tx(pool, c => managerTrades.answerTrade(c, o, p(req).id, action, now))));
+  app.put('/v1/manager/claims', async req => asOwner(req, (o, now) => tx(pool, c => managerTrades.setClaims(c, o, Array.isArray(req.body) ? req.body : body(req).claims, now))));
+  app.get('/v1/manager/draft', async req => asOwner(req, (o, now) => managerView.draftView(pool, o, now)));
+  app.put('/v1/manager/draft/list', async req => asOwner(req, (o, now) => tx(pool, c => managerView.saveDraft(c, o, body(req), now))));
+  app.post('/v1/manager/draft/picks', async req => asOwner(req, (o, now) => tx(pool, c => managerView.pickNow(c, o, body(req).fighter, now))));
+  app.get('/v1/manager/keys', async req => managerKeys.keysOf(pool, await ownerOf(req, false)));
+  app.post('/v1/manager/keys', async req => { const o = await ownerOf(req, false); return tx(pool, c => managerKeys.makeKey(c, o, body(req).name)); });
+  app.delete('/v1/manager/keys/:id', async req => { const o = await ownerOf(req, false); return managerKeys.revokeKey(pool, o, p(req).id); });
+  app.post('/admin/manager-trades/:id/undo', async req => {
+    const by = await admin(req), t = await one(pool, 'select from_id from manager_trades where id::text = $1', [p(req).id]), now = await timeOf('fantasyTeam', t.from_id);
+    return tx(pool, c => managerTrades.undoTrade(c, by, p(req).id, now));
+  });
+
   app.get('/v1/fantasy-teams/:id/draft-queue', async req => fantasy.draftQueue(pool, (await user(req)).id, p(req).id));
   app.get('/v1/fantasy-teams/:id', async req => {
     const t = await one(pool, 'select league_id from fantasy_teams where id = $1', [p(req).id]);

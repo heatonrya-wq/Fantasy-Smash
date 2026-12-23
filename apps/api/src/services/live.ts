@@ -46,9 +46,11 @@ async function onScreen(db: Db, now: Date, statsOf: (setId: string) => LiveStats
 
   const points = await matchPoints(db, s);
   const picks = await picksOf(db, s as any, s.week_number ?? 1, locked?.summons);
+  // A manager season's lineups are known when the match locks. Until then nothing is shown, not even last week's.
+  const hidden = !locked && !!await maybe(db, `select 1 from seasons where id = $1 and mode = 'manager'`, [s.season_id]);
   const side = async (which: 'home' | 'away') => {
     const t = await one(db, 'select id, name, short_name, colors from cpu_teams where id = $1', [s[`${which}_team_id`]]);
-    const ids: string[] = locked ? locked[`${which}_fighters`] : (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null order by position nulls last, from_week, fighter_id', [t.id])).map(m => m.fighter_id);
+    const ids: string[] = locked ? locked[`${which}_fighters`] : hidden ? [] : (await many(db, 'select fighter_id from cpu_team_memberships where cpu_team_id = $1 and to_week is null order by position nulls last, from_week, fighter_id', [t.id])).map(m => m.fighter_id);
     const known = await many(db, `select f.id, f.level, coalesce(to_jsonb(f)->>'nickname', c.name) name, c.slug, c.game_id game from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [ids]);
     const items = locked ? await many(db, 'select name from items where id = any($1) order by name', [Object.keys(locked.item_owners).filter(i => locked.item_owners[i] === which)]) : [];
     const pair = gameLineup(ids, s.status === 'complete' ? Math.max(1, games.length) : games.length + 1, locked?.lineup);

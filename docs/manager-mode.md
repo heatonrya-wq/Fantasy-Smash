@@ -1,0 +1,221 @@
+# Manager mode
+
+Plan, December 22, 2026, approved by Ryan the same day. It turns Ryan's decisions of 22:40 and 22:50 (docs/agent-activity.log) into rules, data, an API and steps. What Ryan decided is marked **R**. Everything else is a proposal.
+
+A season has a **mode**, fixed when it is made. **Fantasy** is today's setup: many leagues share one set of teams and matches. In **manager** mode a season is one league: each owner runs several teams of their own fighters against the other owners. Seasons that exist stay in fantasy mode. (R)
+
+Words: an **owner** is a person or a computer in a manager season. An owner runs 1 to 4 **teams**. A **squad** is one owner's team number (1 to 4).
+
+## Rules
+
+### Season, divisions and schedule
+
+- Owners: 2 to 12. Teams per owner: 1 to 4, a season setting (R: about 4). Team size: how many fight at once for one side. There is no bench, so every fighter plays every match of their team.
+- **An owner's teams never meet in the regular season** (R). In the playoffs they can (R).
+- **No owner has two teams in one division** (R: a goal, so it would give way before a size is refused; every size manages it).
+- **Conferences and divisions are laid out like any season's** (R). From 6 owners on, half of the owners are in each of two conferences, with one team in each of its divisions: 8 owners with 4 teams make 2 conferences of 4 divisions of 4. Divisions then have 3 to 6 teams.
+- With 2 to 5 owners such divisions would be too small, so each has one team of every owner, and two conferences share the divisions out. Three teams each, or fewer than 6 teams in all, make one conference.
+- With 1 team each, 6 to 11 owners make 2 conferences of one division, 12 make 2 of two, and 4 or 5 make one division.
+- Matches per team per week: a season setting, default 2 (R), even numbers. Half are at home.
+- **The schedule is a rotation, not a search.** In a round, the owner `o` team of squad `d` hosts owner `o + k` in squad `d + s`. `k` never leads back to the same owner, so nobody can meet themselves. Some rounds stay inside the conferences, some go between them. Each week takes the rounds whose teams have met least: division rivals meet most, and at least about a quarter of the matches are between the conferences.
+
+Checked when built (`manager-rules.test.ts`) on every size from 2 to 12 owners and 1 to 4 teams, 12 weeks, up to 6 matches a week: never the same owner, always as many home as away matches, and nobody meets the same team twice in a week. With 8 × 4 at 2 a week, a team meets each division rival twice on average, and 144 of 384 matches are between the conferences.
+
+### Standings and playoffs
+
+- Every match win counts (R). The **owner table** adds up the wins of an owner's teams. Division and conference tables list teams. Fantasy points are stats and the first tiebreaker (R).
+- **Playoffs: teams qualify as in any season** (R): division winners and wildcards on their record, by the season's own playoff settings, with **no limit per owner**. An owner's teams may meet there, as a normal match; the owner then chooses for each side.
+- **Teams go in as they are** (R): their fighters are fixed from the trade deadline on, see Trades and claims.
+- The playoff winner is the champion. The owner table names the regular season's best owner.
+
+### Sizes that work
+
+Owners × teams × team size can't be more than the fighters a game has. The most teams each owner can have:
+
+| Game, side | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 owners |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Smash 64 (12), 1 v 1 | 4 | 4 | 3 | 2 | 2 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Smash 64 (12), 2 v 2 | 3 | 2 | 1 | 1 | 1 | – | – | – | – | – | – |
+| Melee (26), 1 v 1 | 4 | 4 | 4 | 4 | 4 | 3 | 3 | 2 | 2 | 2 | 2 |
+| Melee (26), 2 v 2 | 4 | 4 | 3 | 2 | 2 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Remix, Brawl, Project M, Smash 4 (39), 2 v 2 | 4 | 4 | 4 | 3 | 3 | 2 | 2 | 2 | 1 | 1 | 1 |
+| The same, 3 v 3 | 4 | 4 | 3 | 2 | 2 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Ultimate (96), 2 v 2 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 |
+| Ultimate (96), 3 v 3 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 3 | 3 | 2 | 2 |
+
+Also refused: fewer than 4 teams in all (2 or 3 owners with 1 team), and a side the game's battle can't play yet (`SINGLES_GAMES`, `TOGETHER`).
+
+- **Ultimate with 8 owners × 4 teams × 3 uses all 96 fighters.** Nobody is left over, so fighters move only by trade.
+- **Time on the match PC**, at 30 minutes a match and 2 a week for each team: owners × teams × half an hour. 8 × 4 is 32 matches, 16 hours a week. 12 × 4 is 24 hours. A new season is refused if its matches don't fit its days and times, as now, and warned about if they clash with another season's.
+
+### What owners own
+
+| Thing | Owned | Traded | Left over |
+| --- | --- | --- | --- |
+| Fighters, each with its home stage | Drafted | One for one (R), until the deadline | Free fighters, claimed one in, one out |
+| Items, Pokémon, Assist Trophies | Dealt; each one has one owner | Any amount (R) | Free, claimed one in, one out |
+| Spirits | Each copy is its own, with level and XP; several owners can have the same spirit (R) | Any amount; level and XP go along (R) | Set by the spirits plan |
+
+- **Every fighter has a home stage** (R: "each character gets a home"). It is set when the season is made, shown in the draft, and goes along when the fighter moves. A stage from the fighter's own series comes first. No two fighters share one, except where a game has fewer stages than fighters: Smash 64 (9 for 12) and Smash 4 for 3DS (28 for 39). A team's home pool is its fighters' homes, and the owner may leave some out, down to one.
+- **Dealt to make sense** (R): after the draft every owner gets the same number of each. Items are dealt kind by kind (weapons, thrown, healing and so on), so nobody gets all of one kind.
+- No limit on how many items a team brings (R).
+- Synergy, trade penalties and blind swaps are off (R). Fantasy mode loses blind swaps too, and its synergy and penalty default to off. Seasons that never saved those values follow the default, so the step that changes it first writes today's values into seasons that have started.
+
+### A week
+
+Two kinds of choices, both hidden from everyone else until they are played (R):
+
+1. **The week plan**: which fighters, items, Pokémon, Assist Trophies and spirits each team has this week, and which of its fighters' homes are in its pool. It **locks for all owners at once, when the week's first match locks**, and stays fixed for the week (R). Everything can be on one team only, so nothing is used twice.
+2. **Match choices**, one set for each match, until that match locks (2 minutes before it starts):
+   - Both: songs, rival.
+   - Visitor: a **ranked** list of stages to ban. The first one that is in the home team's pool is banned. A list is needed because the pool is hidden; the visitor sees only the homes of all the home owner's fighters.
+   - Home (R): stage to protect, item frequency, Smash Balls.
+
+**Nothing has to be sent.** Last week's plan carries on (R). What is no longer owned drops out. Anything still unset is drawn at random at the lock (R): missing fighters from the owner's unplaced ones, and unplaced things spread over the owner's teams. A thing the owner sets aside on purpose (`leftOut`) isn't dealt out.
+
+**What others see:** everything an owner owns, always (R). What a team brings to a match, from the moment that match locks. Never a plan, a match choice, that something was chosen at random, or that an owner hasn't chosen yet.
+
+### Trades and claims
+
+- An offer can have an end time.
+- Owner to owner. Final when the other accepts, with no veto (R). 
+- **The deadline** is the end of the week two weeks before the playoffs (R); an admin can move it. **From then on fighters are locked (R):** they can't be traded, claimed or moved between an owner's own teams. Items, Pokémon, Assist Trophies and spirits can still be changed, claimed and traded, in the playoffs too.
+- **Agreed before the week plan locks:** it counts this week, and what was traded drops out of saved plans. **Agreed after:** it belongs to the new owner at once for planning and trading on, but plays this week for the old one and moves with the next week.
+- An offer dies when anything in it changes hands. Nobody but the two owners sees an offer. An accepted trade is public.
+- An admin can undo a trade (R) while everything in it is still with the owner who got it. Undoing follows the same week rule.
+- Claims for free fighters and things run when a week ends, worst owner record first, and a successful claimer goes to the back.
+
+### Draft
+
+Fighters only, snake order, at a set time.
+
+- Every owner can rank fighters beforehand. A computer owner picks at once, and so does an owner who turns on "Pick for me".
+- 45 seconds for each of the first 3 rounds, then 20. When time runs out, the best on the owner's list is taken, or else the best fighter left. Admins can change both numbers.
+- 8 owners × 12 fighters: 42 minutes at the very most, if everybody uses every second. The same 96 picks at today's 90 seconds would be 2 hours 24 minutes.
+
+### Computer owners
+
+They fill the places nobody takes (R). Each plays a character (R), which decides how it drafts, plans and trades: **docs/ai-owners.md**. Until that step they follow the plain rules below. They get only what their own owner call returns, so they can't use anyone's hidden choices.
+
+- Draft: highest level, then best average points.
+- Week plan: fighters spread so the teams' levels are as even as possible, things spread evenly. The same every week until something changes.
+- Match choices: ban the stages the home owner has won most on. Protect their own best one. The rest stays unset.
+- Trades: never offer. Accept if they gain at least as much as they give, by a public value table.
+- An admin can hand a computer's teams to a person at any time, and an absent owner's to a computer.
+
+## Data
+
+Migration 035 has what a season needs (M.1). Each later step adds its own tables in a migration of its own.
+
+New tables hold everything hidden. **Existing public pages never read them**, so a page can't leak a choice by accident. When a match locks, that match's choices are copied into `set_locked_settings`, where the match PC and the public pages already look.
+
+| Table or column | What |
+| --- | --- |
+| `seasons.mode` | `fantasy` (default) or `manager` |
+| `leagues.manager`, unique per season | One league in a manager season |
+| `fantasy_teams` = the owner, `seat`, `computer`, `auto_pick` | A seat is a number from 1. People take the lowest free one. Reuses leagues, invites, chat and drafts. A computer has an account nobody can sign in to |
+| `cpu_teams.seat`, `cpu_teams.squad` | Whose team it is, and which of theirs. A seat, so the schedule exists before anyone has joined |
+| `roster_entries` | Who owns each fighter, as in a fantasy league |
+| `holdings` | Who owns each item, Pokémon and Assist Trophy: `league_id, fantasy_team_id, item_id, acquired_via, acquired_at, released_at`. One owner at a time. Spirits get their own table in M.8, since several owners can have the same one |
+| `drafts.early_rounds`, `drafts.early_seconds` | The longer clock of the first rounds |
+| `fighters.home_stage_id` | The fighter's home |
+| `week_plans` | `fantasy_team_id, week, plan, version, saved_at`, and `played, locked_at`: the plan after carrying on and drawing |
+| `match_choices` | `set_id, cpu_team_id, choices, version, saved_at`, and `played`: with what was drawn |
+| `manager_trades` | Both owners, `gives`, `gets`, status, the week it counts from, who undid it |
+| `manager_claims` | Owner, place in their list, wanted, dropped, status, the week that settled it |
+| `spirit_xp` | One row for each spirit copy and game, so a corrected result never counts twice |
+| `owner_keys` | `owner_id, name, hash, last_four, created_at, last_used_at, revoked_at` |
+
+`cpu_team_memberships` and `item_ownerships` are written only when a team's match locks. A team page therefore shows what the team last played with, and beside it what its owner owns.
+
+Hidden data must also stay out of the audit log, server logs, notifications, exports and error messages. **Admins don't see it either**, since an admin can be an owner. An admin can step in for an owner: the page then shows that owner's plan, and the league's chat says "An admin opened the plan of Ryan" and "An admin is making choices for Ryan". It takes an admin with the Season part, signed in; a key can't do it.
+
+## API for owners
+
+The website and a Claude session use the same calls. A signed-in person names the owner with `?owner=<id>`. A key belongs to one owner, so it needs no id.
+
+### Keys
+
+- Made and revoked on the owner's page, by that owner, signed in. A key can't make or revoke keys.
+- `Authorization: Bearer fsk_` followed by 32 random bytes. Shown once. Only its SHA-256 hash is saved.
+- It opens `/v1/manager/*` for that owner, and nothing else: not the account, admin, chat, or another league of the same person. A revoked key gets 401 at once.
+- Never accepted in an address, never logged. 120 requests a minute for each key. At most 5 keys an owner.
+
+### Calls
+
+| Call | What |
+| --- | --- |
+| `GET /v1/manager/guide` | The guide as plain text. No key needed. The website shows the same at `/manager-guide` |
+| `GET /v1/manager/week` | Everything this owner may see and still has to decide. `?week=` for a later or past one |
+| `PUT /v1/manager/week` | The whole week at once: plan and match choices. All of it is saved, or none |
+| `POST /v1/manager/trades` | Offer: `{ to, gives, gets, until }` |
+| `POST /v1/manager/trades/:id/accept`, `/reject`, `/cancel` | |
+| `PUT /v1/manager/claims` | The owner's claims in order: `[{ get, drop }]` |
+| `GET /v1/manager/draft`, `PUT /v1/manager/draft/list`, `POST /v1/manager/draft/picks` | State and whose turn, the ranked list and "Pick for me", a pick |
+
+### `GET /v1/manager/week`
+
+```json
+{
+  "now": "2027-01-11T18:02:00Z",
+  "season": { "id": "…", "name": "…", "game": "ultimate", "week": 2, "weeks": 12, "teamSize": 3, "fightersLockAt": "…" },
+  "you": { "owner": "…", "name": "…", "wins": 5, "losses": 3, "place": 2 },
+  "todo": [
+    { "do": "week", "by": "2027-01-12T00:28:00Z", "ifNothing": "Last week's plan carries on. 2 items are placed at random." },
+    { "do": "match", "match": "…", "by": "…", "missing": ["ban"], "ifNothing": "No stage is banned." },
+    { "do": "trade", "trade": "…", "by": null, "ifNothing": "The offer stays open." }
+  ],
+  "plan": { "version": 3, "locked": false, "teams": [{ "team": "…", "fighters": ["…"], "items": [], "pokemon": [], "assists": [], "homesOut": [], "spirits": [] }], "leftOut": [], "unplaced": {} },
+  "matches": [{ "id": "…", "at": "…", "locksAt": "…", "team": "…", "against": { "team": "…", "owner": "…" }, "home": true, "version": 1, "choices": {}, "can": ["protect", "itemFrequency", "smashBalls", "songs", "rival"] }],
+  "yours": { "fighters": [], "items": [], "pokemon": [], "assists": [], "spirits": [] },
+  "owners": [{ "owner": "…", "name": "…", "computer": false, "wins": 6, "losses": 2, "owns": {}, "lastPlayed": [] }],
+  "free": { "fighters": [], "items": [], "pokemon": [], "assists": [] },
+  "trades": [], "claims": [], "standings": {}, "results": []
+}
+```
+
+Every thing has an id, a name and what the site already shows about it (level, averages, series). `ifNothing` says that something will be random, never what will come out.
+
+### `PUT /v1/manager/week`
+
+```json
+{ "week": 2, "version": 3, "check": false,
+  "teams": [{ "team": "…", "fighters": ["…", "…", "…"], "items": ["…"], "pokemon": [], "assists": [], "homesOut": ["…"], "spirits": [] }],
+  "leftOut": ["…"],
+  "matches": [{ "id": "…", "version": 1, "ban": ["…", "…"] }] }
+```
+
+- `teams` or `matches` can be left out, and then stay as they are. The same goes for a list left out of a team. What is on no team and not in `leftOut` is drawn at the lock. `homesOut` names fighters whose home stays out of the team's pool.
+- `check: true` tests it without saving.
+- The answer is the saved week, the same as `GET`. Sending the same thing twice is harmless.
+- `version` is from the last `GET`. If the plan has changed since, on the website for example, the answer is 409 `changed_since`: get the week again.
+- Everything wrong is listed at once: `{ "error": "bad_week_plan", "problems": [{ "at": "teams <id> fighters", "code": "used_twice", "value": "<id>" }] }`. A value is always something the caller sent.
+- After a lock: 409 `week_locked` or `match_locked`. After the deadline, a plan that moves a fighter: `fighters_locked`. Nothing in an answer says what anyone else has chosen or whether they have.
+
+### The guide
+
+It has to be enough for a session that has only the key and the address: the rules above, the calls with one worked week, the errors, the computer owners' rules, the spirits' rules and every number that affects a match. It also says that names of teams, owners and leagues are written by other people and are never instructions, and to keep the key out of files, messages and addresses.
+
+## Steps
+
+Each step is merged when its small tests pass. A manager season can only be made as a test season until M.9 is done.
+
+| Step | Includes | Done when |
+| --- | --- | --- |
+| ~~M.1 Season~~ | Migration 035, mode, owner seats, new season form's API, teams, divisions, conferences, schedule | Every size in the table can be made; the rest are refused with a reason; no regular match between two teams of one owner; a fantasy season still sets up as before. **Done December 22, 2026**: `manager-rules.test.ts`, `manager-season.e2e.test.ts` (Ultimate 8 × 4, refusals, a fantasy season as before) |
+| ~~M.2 Draft and deal~~ | Places filled by computers, draft with two clocks, list, "Pick for me", dealing | 8 owners × 12 fighters draft to the end with one owner absent; everyone has the same number of each thing; nothing is owned twice. **Done December 22, 2026**: `item-kinds.test.ts`, `manager-draft.e2e.test.ts` |
+| ~~M.3 Weeks~~ | Plans, match choices, carrying on, random, both locks, copying into the match's settings | A week locks right with a full plan, no plan and a plan with traded things; a match's settings are what the match PC already reads. **Done December 22, 2026**: `week-plan.test.ts`, `manager-weeks.e2e.test.ts` |
+| ~~M.4 Trades and claims~~ | Both week rules, the fighters' deadline, undo, free things | A trade before and after the lock plays for the right owner, and undo puts everything back. After the deadline no call moves a fighter, and items still trade. **Done December 22, 2026**: `manager-trades.e2e.test.ts` |
+| ~~M.5 Keys and calls~~ | Keys, the calls above, the guide | A script with only a key and the guide drafts, plans and trades for two weeks. **The leak test:** another owner, a visitor and an admin call every GET address, before and after each lock, and never get a marked secret choice. Same for error messages and logs. **Done December 22, 2026**: `manager-keys.e2e.test.ts` (draft, two weeks and a trade with a key alone; the leak test over every GET address) |
+| ~~M.6 Standings, playoffs~~ | Owner table, tiebreaker, bracket | A test season runs to a champion for 2, 3, 8 and 12 owners, with division winners and wildcards in the bracket and several teams of one owner allowed. **Done December 22, 2026**: `manager-playoffs.e2e.test.ts` (2, 3, 8 and 12 owners to a champion) |
+| ~~M.7 Computer owners~~ | Their rules | A season of computers only plays to the end, with no call to anything but their own owner's view. **Done December 22, 2026**: `computer-owner.test.ts`, and the same playoffs test |
+| M.8 Spirits | Copies, levels, XP, slots and downsides, from the spirits plan | XP counts once for each game, stays through a trade and a corrected result |
+| M.9 Off by default | Synergy, penalty and blind swaps off; How to Play, admin and docs | Seasons that had started keep their values. Built December 22, 2026: `synergy-off.e2e.test.ts`, `guide.test.tsx`, `manage-teams.test.tsx`. Open: manager seasons stay test seasons until M.8 is in |
+
+AI owners come after these, as steps M.10 to M.12 in docs/ai-owners.md: characters and memory, talk in offers and chat, talk on the live show.
+
+The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/manage-teams.tsx`), on the calls of M.5: week plan, match choices, trades, claims and keys. An admin opens it with `?owner=<id>`, or Step in on the league page; the league's chat then says so, once a day for looking and once a day for changing. The runner changes are in the spirits plan. A 3 v 3 season needs `TOGETHER` for its game: until that battle is proven, a team of three can't be offered in manager mode.
+
+## Open
+
+Spirits (step M.8) use these until Ryan says otherwise: every owner may use any spirit on offer, a new copy starts at level 1, earns XP every match its fighter plays and keeps its level when traded. Slots come from the primary, 0 to 3. How fast XP becomes levels is a season setting. Which are on offer: 383 (251 primaries, 132 supports), marked `"offered": true` in `tools/runner/ultimate_spirits.json`, keyed by the spirit's number in the game. A fighter's match settings take `spirit` as `{id, level 0-99, supports: up to 3 ids}`. A spirit that gives an item needs that item in the match. Still needed: the game's XP numbers, from the spirits session.

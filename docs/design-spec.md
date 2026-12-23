@@ -105,6 +105,8 @@ Chemistry is the trade-off on every CPU trade: a better fighter now versus weeks
 
 ### Chemistry (strengths set December 20, 2026; see balance-testing.md)
 
+Off unless a season turns it on, since December 22, 2026 (Ryan). Seasons that had started keep it. The numbers below are what those use.
+
 - Every pair starts the season neutral and builds chemistry by playing together.
 - After 2 weeks (4 sets), half chemistry: an eighth of a handicap step.
 - After 4 weeks (8 sets), full chemistry: a quarter of a handicap step in all, worth about half a CPU level.
@@ -158,6 +160,8 @@ Fantasy owners are shareholders in the CPU teams their fighters play on and vote
 - **Team identity:** name, colours, costumes, walkout music.
 
 ### Blind swaps (force trades)
+
+Off unless a season turns them on, since December 22, 2026 (Ryan).
 
 A force trade is always a blind “fuck it” moment: you know who you’re dumping, never who you’re getting.
 

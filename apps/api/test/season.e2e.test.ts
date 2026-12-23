@@ -8,7 +8,7 @@ import { buildApp } from '../src/app.js';
 import { many, one } from '../src/db.js';
 import { rng } from '../src/domain/odds.js';
 import { mockGame } from '../src/sim/mockGame.js';
-import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
+import { freshDb, scheduleFile, TEAM_SPECS, withSynergy } from './helpers.js';
 
 test('a full season runs end to end through the API', { timeout: 900_000 }, async () => {
   const db = await freshDb();
@@ -35,6 +35,7 @@ test('a full season runs end to end through the API', { timeout: 900_000 }, asyn
     const season = await ok('POST', '/admin/seasons', { admin: true, body: { gameId: 'melee', number: 1, name: 'Season 1', startsOn: '2026-11-18' } });
     const setup = await ok('POST', `/admin/seasons/${season.id}/setup`, { admin: true, body: { schedule: scheduleFile(), teams: TEAM_SPECS, options: { seed: 7 } } });
     assert.deepEqual(setup, { fighters: 26, teams: 13, sets: 156 });
+    await withSynergy(db.pool, season.id);
     const fighters = await ok('GET', `/v1/seasons/${season.id}/fighters`);
     assert.equal(fighters.length, 26);
     assert.ok(fighters.every((f: any) => f.level >= 5 && f.level <= 9));

@@ -1,6 +1,7 @@
 // The match-night show: which screen is on, worked out from the schedule and the match being played. Nothing about the order is
 // stored, so it is right again after a restart, a match that runs long or one that is cancelled.
 
+import { hasChemistry } from '../domain/cpuLeague.js';
 import { isSingles } from '../domain/singles.js';
 import { many, maybe, one, type Db } from '../db.js';
 import { gamePoints, V1_WEIGHTS } from '../domain/scoring.js';
@@ -125,7 +126,7 @@ async function cards(db: Db, set: any) {
   const card = async (id: string) => {
     const r = rows.find(x => x.id === id)!, chem = (await teamChemistry(db, id, set.week_number, season.config))[0];
     const form = await many(db, `select winner_team_id = $1 won from sets where $1 in (home_team_id, away_team_id) and status = 'complete' and kind <> 'exhibition' and id <> $2 order by scheduled_at desc limit 5`, [id, set.id]);
-    return { record: `${r.wins}–${r.losses}`, place: r.wins + r.losses ? `${PLACE(r.divisionRank!)} in ${r.division}` : r.division, form: form.reverse().map(f => f.won ? 'W' : 'L'), chemistry: isSingles(season.config) ? null : chem?.state ?? 'neutral' };
+    return { record: `${r.wins}–${r.losses}`, place: r.wins + r.losses ? `${PLACE(r.divisionRank!)} in ${r.division}` : r.division, form: form.reverse().map(f => f.won ? 'W' : 'L'), chemistry: isSingles(season.config) || !hasChemistry(season.config.chemistry) ? null : chem?.state ?? 'neutral' };
   };
   return { home: await card(set.home_team_id), away: await card(set.away_team_id) };
 }

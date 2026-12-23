@@ -1,4 +1,5 @@
 // Shapes returned by the public read API (apps/api/src/app.ts and services/queries.ts). Only fields the pages use.
+import type { ChemistryParams } from '../../api/src/domain/cpuLeague';
 
 export type Phase = 'setup' | 'drafting' | 'regular' | 'playoffs' | 'complete';
 export type SetStatus = 'scheduled' | 'voting' | 'locked' | 'live' | 'complete' | 'postponed' | 'void';
@@ -8,7 +9,7 @@ export interface SeasonListing { id: string; game_id: string; number: number; na
 export interface SeasonRow extends SeasonListing { singles?: boolean; teams?: number; matches?: number; votes?: number; leagues?: number; /** Why it can't be deleted now. */ blocked?: string | null }
 export interface Season extends SeasonListing {
   regular_weeks: number; playoff_rounds: number; currentWeek: number; paused: boolean; test_now: string | null;
-  config: { bestOfPlayoff: number; wildcardsPerConference: number; /** Every fighter competes alone, without teams. */ singles?: boolean; summons?: Partial<Record<SummonKind, { on: boolean; each: number | null }>> };
+  config: { bestOfPlayoff: number; wildcardsPerConference: number; chemistry?: Partial<ChemistryParams>; votes?: { blindSwap?: boolean }; /** A manager season's owners, and teams for each. */ manager?: { owners: number; squads: number }; /** Every fighter competes alone, without teams. */ singles?: boolean; summons?: Partial<Record<SummonKind, { on: boolean; each: number | null }>> };
   /** How the season is made up. Conferences list how many teams each division has. */
   shape?: { teams: number; size: number; stages: number; items: number; conferences: number[][] } | null;
 }
@@ -91,7 +92,7 @@ export type LeagueStatus = 'forming' | 'drafting' | 'active' | 'playoffs' | 'com
 export interface League {
   id: string; season_id: string; name: string; visibility: 'public' | 'private'; max_teams: number; roster_size: number; starters: number;
   playoff_teams: number; regular_weeks: number; status: LeagueStatus; currentWeek: number; draft_at: string | null;
-  commissioner_id: string; invite_code?: string;
+  commissioner_id: string; invite_code?: string; /** The one league of a manager season. */ manager?: boolean;
   teams: Array<{ id: string; name: string; handle: string }>;
   standings: Array<{ id: string; wins: number; losses: number; ties: number; pointsFor: number; pointsAgainst: number }>;
 }
@@ -214,7 +215,7 @@ export interface SeasonShapes {
   playing?: PlayingSeason[];
   /** Every game's presets, for when there is no season to read them from. Missing from an older API. */
   presets?: Array<{ id: string; name: string }>;
-  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] } & Partial<CopiedRules>>;
+  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[]; /** Fighters a side in one game. */ atOnce?: number; /** The owners and teams of a manager season. */ manager?: { owners: number; squads: number; size: number } | null } & Partial<CopiedRules>>;
 }
 /** `rosters` are the fantasy roster sizes of leagues with 2 to 12 owners. */
 export interface CopiedRules { matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number; turns: import('../../api/src/domain/seasonRules').Turns; rosters: number[] }
