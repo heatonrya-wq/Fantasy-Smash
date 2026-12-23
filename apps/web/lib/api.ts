@@ -9,7 +9,7 @@ import type { Look } from '../../api/src/domain/look';
 import { openSeasons } from './season-choice';
 import type { Announcement } from './types';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterCard, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TeamSheet, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterCard, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Stage, StageMine, Standing, Team, TeamSheet, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -53,6 +53,11 @@ export const currentSeason = cache(async (): Promise<Season | null> => {
   const s = (chosen && (await viewer())?.isAdmin && list.find(x => x.id === chosen)) || open.find(x => x.id === picked) || open[0];
   return s ? need<Season>(`/v1/seasons/${s.id}`) : null;
 });
+/** Whether a season is a manager season, where owners choose and nobody votes. */
+export const isManaged = cache(async (season: string): Promise<boolean> => {
+  const now = await currentSeason();
+  return !!(now?.id === season ? now : (await get(`/v1/seasons/${id(season)}`)) as Season | null)?.config.manager;
+});
 /** Without a season, Home says so. */
 export const requireSeason = async () => (await currentSeason()) ?? redirect('/');
 
@@ -90,7 +95,10 @@ export async function getVideo(): Promise<{ id: string | null } | { why: 'sign-i
   throw new Error(`API ${r.status} for /v1/live/video`);
 }
 export const getItems = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/items`);
-export const getStages = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/stages`);
+export const getStages = (game: string) => need<Array<{ id: string; slug: string; name: string }>>(`/v1/games/${id(game)}/stages`);
+/** Nothing for a visitor. */
+export const getStageMine = async (stage: string, season: string) => (await viewer() ? need<StageMine>(`/v1/seasons/${id(season)}/stages/${id(stage)}/mine`) : null);
+export const getStage = (stage: string, season: string) => need<Stage>(`/v1/seasons/${id(season)}/stages/${id(stage)}`);
 
 export const getLeagues = (season: string) => need<LeagueListing[]>(`/v1/leagues?season=${id(season)}`);
 export const getLeague = (league: string) => need<League>(`/v1/leagues/${id(league)}`);
@@ -149,6 +157,20 @@ export const viewer = cache(async (): Promise<Me | null> => {
 /** An address of the owner calls of a manager season. `stepIn` is an admin in that owner's place. */
 export const ownerPath = (as: { owner: string; stepIn: boolean }, path: string) => `/v1/manager/${path}?owner=${id(as.owner)}${as.stepIn ? '&stepIn=1' : ''}`;
 export const getOwnerWeek = (as: { owner: string; stepIn: boolean }, week?: number) => need<OwnerWeek>(ownerPath(as, 'week') + (week ? `&week=${week}` : ''));
+/** The week with the owner's next open matches. The API's own choice is the next week that can still be planned, and the week before it can have matches to choose for. */
+export async function getMatchWeek(as: { owner: string; stepIn: boolean }) {
+  const next = await getOwnerWeek(as), now = next.season.week > 1 ? await getOwnerWeek(as, next.season.week - 1) : null;
+  return now?.matches.some(m => !m.locked) ? now : next;
+}
+/** The signed-in person's place among a manager season's owners. */
+export const myOwner = async (season: string) => (await viewer().catch(() => null))?.teams.find(t => t.manager && t.season_id === season) ?? null;
+/** The same, when this CPU team is one of theirs. */
+export async function ownerOf(season: string, team: string) {
+  const mine = await myOwner(season);
+  return mine && (await getOwners(season)).find(o => o.id === mine.id)?.teams.includes(team) ? mine : null;
+}
+/** Where an owner plans the week. */
+export const managePath = (league: string) => `/leagues/${id(league)}/manage`;
 export const getTraits = (as: { owner: string; stepIn: boolean }) => need<TraitList>(ownerPath(as, 'traits'));
 export const getOwnerKeys = (as: { owner: string; stepIn: boolean }) => need<OwnerKey[]>(ownerPath(as, 'keys'));
 export const getOwners = (season: string) => need<OwnerRecord[]>(`/v1/seasons/${id(season)}/owners`);

@@ -80,7 +80,7 @@ export const SUMMONS: Summon[] = [
   [202, 'assist', 'assist-skull-kid', "Skull Kid"],
   [203, 'assist', 'assist-ashley', "Ashley"],
   [204, 'assist', 'assist-chain-chomp', "Chain Chomp"],
-  [206, 'assist', 'assist-infantry-tanks', "Infantry & Tanks"],
+  [206, 'assist', 'assist-infantry-tanks', "Ghosts"],
   [208, 'assist', 'assist-dr-kawashima', "Dr. Kawashima"],
   [210, 'assist', 'assist-riki', "Riki"],
   [211, 'assist', 'assist-color-tv-game-15', "Color TV-Game 15"],

@@ -9,7 +9,7 @@ import { claudePart, characterOf, saveNotebook } from './aiOwners.js';
 import * as fantasy from './fantasy.js';
 import { ownerRecords } from './managerSeason.js';
 import { claimsOf, freeThings, tradesOf } from './managerTrades.js';
-import { copyCards } from './spirits.js';
+import { copyCards, typesPlayed } from './spirits.js';
 import { sayAhead } from './aiTalk.js';
 import { choicesOf, fightersLockAt, openWeekOf, ownedBy, planOf, PlanError, saveChoices, savePlan, sayOf, teamsOf, weekLocksAt, type Problem } from './managerWeek.js';
 import { songsOf } from './music.js';
@@ -34,7 +34,7 @@ async function catalog(db: Db, l: any) {
 const s = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 export async function weekView(db: Db, ownerId: string, asked: number | null, now: Date) {
-  const l = await leagueOf(db, ownerId), cards = await copyCards(db, l.id), last = l.season_weeks + l.playoff_rounds, drafted = !['forming', 'drafting'].includes(l.status);
+  const l = await leagueOf(db, ownerId), cards = await copyCards(db, l.id, ownerId), last = l.season_weeks + l.playoff_rounds, drafted = !['forming', 'drafting'].includes(l.status);
   if (asked !== null && (!Number.isInteger(asked) || asked < 1 || asked > last)) throw new HttpError(400, 'bad_week');
   const open = await openWeekOf(db, l.id, now), week = asked ?? open ?? last, name = await catalog(db, l), owned = await ownedBy(db, ownerId), mine = await teamsOf(db, ownerId);
   const records = await ownerRecords(db, l.sid, l.season_weeks), size: number = l.config.managerSize;
@@ -69,10 +69,11 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
   // Where each owner's teams have won and lost games, for bans and protected stages.
   const stages = await many(db, `select c.seat, g.stage_id stage, count(*) filter (where g.winner_team_id = c.id)::int won, count(*) filter (where g.winner_team_id <> c.id)::int lost from match_games g join sets s on s.id = g.set_id
     join cpu_teams c on c.id in (s.home_team_id, s.away_team_id) where s.season_id = $1 and s.kind <> 'exhibition' and s.status = 'complete' and g.status = 'complete' group by 1, 2 order by won desc, stage`, [l.sid]);
-  const owners = [];
+  const owners = [], played = owned.spirits ? await typesPlayed(db, l.sid) : null;
   for (const [i, r] of records.entries()) {
     const t = r;
     owners.push({ owner: t.id, name: t.name, computer: t.computer, place: i + 1, wins: r.wins, losses: r.losses, points: r.points, gamesWon: r.gamesWon, gamesLost: r.gamesLost, owns: { ...name(await ownedBy(db, t.id)), ...(owned.spirits ? { traits: cards.get(t.id) ?? [] } : {}) }, stages: stages.filter(x => x.seat === t.seat).map(({ stage, won, lost }) => ({ stage, won, lost })),
+      ...(played ? { typesPlayed: played.get(t.seat) ?? [] } : {}),
       teams: teams.filter(x => x.owner === t.id).map(x => ({ team: x.id, name: x.name, division: x.division, lastPlayed: shown.filter(m => m.team === x.id).map(m => m.id) })) });
   }
   const cast = new Map((await many(db, 'select fantasy_team_id id, character from ai_owners where league_id = $1', [l.id])).map(a => [a.id, characterOf(a.character)]));

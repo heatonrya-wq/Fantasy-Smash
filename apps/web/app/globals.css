@@ -111,6 +111,36 @@ main{display:block}
 .name .dot{flex:none;margin-right:0}
 .mark.s{width:24px;height:24px;margin:0;flex:none}
 .mark.l{width:92px;height:92px;margin:0 0 0 auto;flex:none}
+.render{display:block;object-fit:contain;max-width:100%}
+.render.m{width:130px;height:130px;margin:0 auto}
+.render.l{width:240px;height:240px;margin:0 auto}
+.teamhead .render{margin:-6px 0 -6px auto;flex:0 1 auto;min-width:0;filter:drop-shadow(0 6px 8px #0008)}
+.bodies{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.bodies>p{margin:0;text-align:center}
+.versus .bodies{gap:4px;flex-wrap:nowrap}.versus>:last-child .bodies{justify-content:flex-end}.versus .bodies .render{margin:0;flex:0 1 auto;min-width:0}
+.thing{width:28px;height:28px;object-fit:contain;flex:none;vertical-align:middle}
+.thing-name{white-space:nowrap}
+.things{list-style:none;display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;padding:0}
+.things li{width:92px;display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;font-size:13px}
+.things img{width:80px;height:80px;object-fit:contain}
+.tip-host.thing-tip button.tip-btn{display:grid;justify-items:center;gap:4px;border:0;font-size:13px;text-align:center}
+.tip-host.thing-tip button.tip-btn:hover{border:0}
+.thing-tip b{border-bottom:1px dotted currentColor}
+.stage-s{display:block;width:100%;max-width:160px;height:auto;aspect-ratio:2;object-fit:cover}
+.stage-name{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}.stage-name .stage-s,.stage-of .stage-s{width:56px;flex:none;border:1px solid var(--line)}a.stage-name{color:inherit;text-decoration:none}a.stage-name:hover{text-decoration:underline}
+.stage-names{display:flex;flex-wrap:wrap;gap:8px 16px;margin:6px 0}.stage-of{display:block;width:max-content;margin:8px 0}.stage-of .stage-s{width:120px}
+h2:has(.stage-name){display:flex;align-items:center;gap:8px}h2 .stage-name .stage-s{width:72px}.stage-songs{margin-top:22px}.stage-mine{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}.stage-mine p{margin:4px 0 10px}.song-pick{list-style:none;margin:0;padding:0;columns:3 280px;column-gap:18px}.song-pick li{break-inside:avoid;margin-bottom:6px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:14px}.song-pick button{text-align:left}.song-pick button[aria-pressed=true]{background:linear-gradient(#fff794,#ffbd23);color:#0c0c13;opacity:1}.song-list li>*{margin-left:8px}.stage-songs details{margin:0}button .stage-name .stage-s{width:40px}
+.stage-groups{--w:156px;display:flex;flex-wrap:wrap;gap:22px 12px;margin-top:18px}.stage-groups section{width:calc(var(--n)*(var(--w) + 12px) - 12px);max-width:100%}
+.stage-groups h2{font-size:15px;margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage-groups ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,var(--w));gap:12px}
+.stage-groups a{display:grid;gap:6px;font-size:14px;color:#fff;text-decoration:none}.stage-groups a:hover b{text-decoration:underline}
+.stage-groups .stage-s{max-width:none;border:1px solid var(--line)}
+.card.stage-head{display:grid;grid-template-columns:minmax(0,512px) minmax(0,1fr);gap:22px;align-items:center;padding:0;margin-bottom:10px}
+.stage-head>img{display:block;width:100%;height:100%;object-fit:cover}.stage-head h1{margin:4px 0 8px}.stage-head div{padding:14px 18px 14px 0}.stage-head>div:first-child{grid-column:1/-1;padding-left:18px}
+@media(max-width:760px){.card.stage-head{grid-template-columns:minmax(0,1fr);gap:0;padding:0}.stage-head div,.stage-head>div:first-child{padding:12px}.stage-groups{--w:calc(50vw - 18px)}}
+.stage-homes{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:6px}.stage-head .stage-homes,.stage-head .stage-homes div{padding:0}.stage-homes>div{display:flex;align-items:center;gap:12px}
+.stage-homes .render.m{width:84px;height:84px;margin:0}.stage-homes .mark.l{margin:0;width:60px;height:60px}.stage-homes .name{font-size:17px}.stage-homes .small{font-size:14px}
+.stage-games .side .mark{margin-left:4px}.stage-games .side b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stage-games .side strong{padding-left:10px}
+.draft-facts .render{width:auto;height:190px;margin-top:12px}
 .teamhead{display:flex;align-items:center;gap:16px;background:var(--team,#27406f)}
 .teamhead h1{margin:6px 0 10px}
 .teamhead .row{flex-wrap:wrap}
@@ -157,7 +187,7 @@ summary{cursor:pointer;padding:12px 2px;font-weight:bold;color:var(--gold)}
 .skip:focus{left:10px;top:10px;background:#fff;color:#000;padding:10px;z-index:9}
 @media(max-width:760px){
 .bracket{grid-template-columns:1fr}
-.mark.l{width:60px;height:60px}
+.mark.l{width:60px;height:60px}.render.l{width:150px;height:150px}.versus .render.m{width:72px;height:72px}
 .card{padding:12px}
 .versus{gap:8px}
 /* Keep the numbers on screen: short team names, and no level badge where the page already shows it. */
@@ -226,7 +256,8 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .profile .check{display:flex;align-items:center;gap:10px}
 .profile input[type=color]{padding:3px;height:42px;width:80px}
 .teamhead h1 img{vertical-align:middle;margin-right:12px;object-fit:contain}
-.profile .slot{display:flex;flex-wrap:wrap;gap:8px}
+.profile .slot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.with-thing{display:flex;align-items:center;gap:8px;min-height:28px}
 .profile .slot select{flex:1;min-width:0}
 .bulk input:not([type=checkbox]):not([type=color]),.bulk select,.pick-grid select,.actions input,.actions select,.sec select{background:var(--field,#0a1128);color:#fff;border:1px solid #485785;padding:7px;font:14px Arial;width:100%;min-width:64px}
 .actions input,.actions select,.sec select{width:auto}
@@ -242,7 +273,6 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .parts{display:grid;grid-template-columns:repeat(2,max-content);gap:4px 16px;border:0;padding:0;margin:6px 0 0;font-size:14px}.parts legend{padding:0 0 4px;color:#adbfe5}.parts label{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .news{margin:0;padding:10px 16px;background:var(--gold-lo);color:#0c0c13;font-weight:bold;text-align:center}
 .testbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:10px 16px;background:#3b1463;border-bottom:2px solid #a56bff}
-.portrait{object-fit:contain;border-radius:8px}
 .profile,.profile fieldset,.profile label{grid-template-columns:minmax(0,1fr)}
 .profile label select{width:100%;min-width:0}
 .admin .bulk .pairline select{min-width:0;max-width:none}
@@ -425,6 +455,8 @@ tr.log-game td:first-child{padding-left:22px}
 .log-toggle:focus-visible{outline:3px solid #fff887}
 @media(max-width:760px){.col-wide{display:none}}
 .owned{list-style:none;margin:0;padding:0}.owned li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.owned li>span:first-child{flex:1 1 200px}
-.holder{flex:1 1 100%}.holder label{display:grid;gap:4px;margin:8px 0;max-width:420px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.two-sides{display:grid;grid-template-columns:1fr 1fr;gap:14px}.secret{overflow-wrap:anywhere;user-select:all}
+.holder{flex:1 1 100%}.points-left{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:8px 0;padding:8px 0;background:var(--pop,#0b1631);border-bottom:1px solid var(--line)}.points-left b{font-size:28px;line-height:1.2}.payments{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:end}.holder label{display:grid;gap:4px;margin:8px 0;max-width:420px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.two-sides{display:grid;grid-template-columns:1fr 1fr;gap:14px}.secret{overflow-wrap:anywhere;user-select:all}
 .manage form.card label:not(.check),.manage div.card label:not(.check){display:grid;gap:4px;margin:8px 0;max-width:340px}.manage .check{display:flex;gap:8px;align-items:center;padding:4px 0}
-@media(max-width:620px){.two-sides{grid-template-columns:1fr}}
+@media(max-width:620px){.two-sides,.payments{grid-template-columns:1fr}}
+/* The type of a main trait: shape, word and colour. */
+.type-sign{white-space:nowrap;font-weight:bold}.type-sign svg{width:.9em;height:.9em;margin-right:4px;vertical-align:-.08em}.type-sign.attack{color:#ff9a94}.type-sign.shield{color:#8cc4ff}.type-sign.grab{color:#7fe3a4}.type-sign.neutral{color:var(--light)}.type-sign.extra{color:var(--light)}.type-sign.negative{color:#ffb86b}.held{margin:0 0 14px}.held p{margin:2px 0}.types-played{list-style:none;margin:2px 0 8px;padding:0}.trait-pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 4px 4px 10px;border:1px solid var(--line)}.holder .chip>button{padding:2px 8px}

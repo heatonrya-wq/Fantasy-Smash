@@ -1,0 +1,242 @@
+# Spirit testing (Ultimate)
+
+How we learn what each spirit effect and each spirit level is worth, so that every spirit gets a downside that matches it (Ryan, December 22, 2026). The first real match was played on December 23, 2026: every setting held. Ryan's answer on precision and hours, passed on by the coordinator: as exact as possible, and day and night with an easy way to turn it off. So there is one run without an end, behind a switch. The old nightly runs stay off.
+
+| File in tools/runner | What it does |
+| --- | --- |
+| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 271 on offer are tested (147 main, 124 extra), with 150 effects that can act in our matches |
+| ultimate_groups.py, ultimate_groups.json | The kinds of fighters the report compares. export_ultimate_groups.py reads weight and speed from the game |
+| spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
+| ../control/spirit_tests.py | The switch and the program that plays on and on |
+| spirit_stats.py | The report with prices, and the check on made-up matches |
+| ../control/trait_page.py | The page to watch it on: http://localhost:3471 |
+| test_spirits.py, ../control/test_spirit_tests.py | Tests, no emulator |
+
+## What each match gets
+
+Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at medium (the default of an Ultimate season). The same for every match. What differs is drawn at random:
+
+**Everything is dealt like a shuffled deck** (Ryan, December 23, 2026: "We go through all of them once, then again, then again"). Each kind of thing has its own deck. Everything in it comes up once before anything comes up a second time. Which things meet in a match stays random. The counts go on from round to round and start from the matches that were really played.
+
+| What | Values | Dealt to each |
+| --- | --- | --- |
+| Fighter | 96, all different in a match | fighter |
+| Side and player slot | 1 to 6 | fighter, shuffled |
+| CPU level | 5 to 9 | fighter |
+| Starting percent | Half at 0, the rest 10, 20, 30, 40, 50 or 60. It comes back after every KO, so it counts on all four stocks | fighter |
+| No trait at all | 1 in 10. The zero point: what having any trait is worth | fighter |
+| Main trait | 147 | fighter |
+| Number of extra traits | None to five | fighter |
+| Extra traits | 124. Not tied to the main trait: there are no slots (Ryan, December 23, 2026) | fighter |
+| Trait level | 1 to 99, its own for each fighter with traits | fighter |
+| Stage | All in the catalog, in their normal form | match |
+| Song | The one of the stage's songs heard least | match |
+| Team items | Two for each team out of 72, never the same. Only that team can take them | team |
+| Pokémon, Assist Trophy | One of 55 and one of 59 for each team | team |
+
+When a trait can't go to a fighter, it stays in front for the next place that fits. These rules get in its way:
+
+- No effect comes twice in a match: on both teams it would cancel out.
+- A fighter has two traits at most that bring an item. One with three got only the first two.
+- Some traits work only with an item the team owns, and a team owns two.
+- Some traits work only on some fighters (next table).
+
+**How even it is**, as the lowest and highest count (a plan from nothing; the running one carries on from the matches played):
+
+| After this many matches | 30 | 60 | 150 | 500 |
+| --- | --- | --- | --- | --- |
+| Main traits | 1 to 2 | 2 to 3 | 5 to 6 | 18 to 19 |
+| Extra traits | 3 to 4 | 6 to 7 | 16 to 17 | 55 to 56 |
+| Fighters | 1 to 2 | 3 to 4 | 9 to 10 | 31 to 32 |
+| Stages | 0 to 1 | 0 to 1 | 1 to 2 | 4 to 5 |
+| Items | 1 to 2 | 3 to 4 | 7 to 8 | 25 to 26 |
+| Pokémon | 1 to 2 | 2 to 3 | 5 to 6 | 18 to 19 |
+| Assist Trophies | 1 to 2 | 2 to 3 | 5 to 6 | 16 to 17 |
+
+CPU levels, starting percents and the number of extra traits are exactly even at those points, and trait levels to within one. Songs are not: a stage with few songs repeats them sooner, 0 to 3 times after 500 matches.
+
+What can't be even, with its count after 500 matches:
+
+- **Four main traits and one extra with PSI Attack, about 10 each.** Only Ness, Lucas and Mewtwo can use them.
+- **The extra trait with Aura Attack, 15 to 17.** Only Lucario can use it. These fighters get such a trait two times in three when they have traits at all, so the fighter and the trait can be told apart.
+- **Food about 125, Metal Box and Super Mushroom about 55 each.** Traits for eating and for transformations need them. The other items share what is left evenly.
+
+### Not fully independent
+
+| What goes together | Why | What it could blur, and what is done about it |
+| --- | --- | --- |
+| The 11 effects that need an item their team owns, and that item | The effect does nothing without it | The effect with its item. Checked below before every round |
+| Traits that bring their own item, and that item | As in a season, it only has to be in the season. Neither team owns it in that match | Nothing: what the item is worth is part of the trait |
+| Effects only some fighters can use (sword, PSI, aura) and those fighters | Same | The effect with the fighter. For PSI and aura see above |
+| Effects that share a fighter | No effect comes twice in a match | Little: the partners differ every time |
+| Spirit, attack, defense, effects | They come on one spirit | What any spirit is worth, against its attack and defense. Fighters without a spirit and the 99 levels keep them apart |
+
+Which items count as battering, shooting or throwing items, food and so on is from general knowledge.
+
+### The check before every round
+
+Before a round of 500 starts, the plan so far and the new round are checked, and the run turns itself off and says why if either fails:
+
+1. Every pair of variables, about 200,000 of them, against what chance explains, set so that a good plan is stopped once in a thousand times. The pairs in the table above are left out here.
+2. For those: how much wider each effect's range is than if it stood alone. Over twice as wide fails.
+
+The second look found a fault in the first plan with team items: once an item was on a team, all effects that need it went to that team, so nothing could tell them apart, however many matches were played.
+
+A match counts only when the settings read back from the battle are right. One that fails three times is written down and passed over.
+
+**Spirits are called traits wherever people see them**, as in Project Zomboid (Ryan, December 23, 2026): in the command center, the report and the tables. A trait is shown by its name and ID, never by the spirit character's name. Until the catalog has a trait's name, its effect stands in. The code and this page still say spirit.
+
+## The page
+
+http://localhost:3471. Phones and other devices on the home network can look at it too, at the address the page shows on this PC (Ryan, December 23, 2026). They can look only: the switch works on this PC alone. It answers there only while Windows calls the network Private and `network` is on in switch.json. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026):
+
+- **Tables** for traits, fighters, items, Pokémon, Assist Trophies, CPU level, starting percent, number of traits, trait level and stages. Each has how often it came up, wins with their range, damage, knockouts, falls and place. Any column sorts, and a refresh keeps the order.
+- **These are plain averages.** They don't take out who else was in the match. The prices in the report do, from 750 matches in groups and from 1,500 one by one.
+- **Place** is our own order, since the game gives none in team battles: stocks left, then knockouts less falls, then damage dealt. A team's item, Pokémon or Assist Trophy counts for all three of its fighters.
+- **Stocks over expected** says how much better or worse a fighter's team ended than both teams' CPU levels and starting percents led to expect. It starts at 50 matches and corrects for nothing else.
+- **More columns** adds assists, self-destructs, partners knocked out and damage to them, healing, items, spikes, first knockout and first to fall, damage a minute in play, seconds a stock, knockouts a fall, the percent of falls and knockouts, the sides fallen off, last standing, shutouts and comebacks. The choice is remembered. A fighter can fall more often than it has stocks: one who is out takes a partner's spare.
+- **Needs new recording by the mod, not built:** what each knockout was made with (the move), how long each item was held and used, damage by items apart from the fighter's own, time on the ledge and in shield, distance moved.
+- **Every match opens** to its setup, each fighter's stats and every knockout.
+- **Not counted** is how many matches failed or were closed, with when and why.
+
+It has the same switch as the command center, and starts the tests again if they die while they are on.
+
+## The switch
+
+"Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Live page** opens the page above. **Files** opens the folder with the data. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 750, prices from 1,500. **Show the matches** (on unless you turn it off) plays them in a window, without taking the keyboard or mouse. Off plays them hidden. Either way they run as fast as the PC can, about a quarter over normal speed on December 23, 2026. **At normal speed** (off unless you turn it on) slows the matches in the window to the game's own speed. Both count from the next match. **Open the data** opens the folder with everything.
+
+- **Off is at once.** The match under way is closed with its emulator and thrown away. It stays off, also after a restart.
+- **On lasts.** It plays at low priority on four of the six cores, and goes on when the command center is closed. The page starts it again within 20 seconds if it dies, and it starts the page again within a minute, between matches. After a restart of the PC the shortcut "Fantasy Smash Trait Tests" in Ryan's Startup folder opens the page, which goes on with the tests three minutes after sign-in, if they were on. A match that was cut off is played again. The PC does not go to sleep while it is on.
+- **It gives way.** When a league, Quick or practice match, show or rehearsal starts, it closes its own match within a second and goes on when that is over. For development jobs it holds the shared turn one match at a time, and only when nobody who may start is in line.
+- **It waits** while less than 3 GB of memory or 5 GB on C or D is free.
+- **It pauses** for 15 minutes and says why after the same failure three times in a row, any six in a row, or three unexpected stops without a match in between. A match that takes over 30 minutes counts as a failure.
+- Everything is in `D:/Fantasy Smash Games/Trait tests`: the switch, the plans, one line for each match, the report and `log.txt`, which has a line for every start and stop, with the reason.
+
+- **Several matches in one launch** (December 23, 2026): up to 5, and up to 20 once 20 have followed another without a fault. Before each battle everything dealt is read back and compared: fighters, teams, levels, traits, items, Pokémon, Assist Trophies, rules and stage, then the percents and the song as the battle begins. Any difference means a fresh start, and that match doesn't count. After two failed starts in a row every match gets a launch of its own again. A launch also ends when the game slows down by 30%, or less than 1 GB is free. matches.csv has the fight of its launch, the seconds to the battle and the emulator's memory.
+- **Matches from before the starting percent was right** (U18 in game-modifications.md) stay on the page and in the data, but set no prices. matches.csv says so in `counts toward prices`, and has the mod's version in `plugin`. If the percents are wrong in two matches in a row, the run goes on, marks such matches the same way and writes it in its log (`percents_wrong` in switch.json).
+
+## The data
+
+Everything the runner reads is kept in `D:/Fantasy Smash Games/Trait tests`:
+
+| File | What is in it |
+| --- | --- |
+| matches.csv | One row for each match: setup, result, length, how it ended, what came out of the balls, versions, date |
+| fighters.csv | One row for each fighter in each match: setup, spirits with attack, defense and effects, every stat, healing, items taken, damage to each other player |
+| knockouts.csv | One row for each knockout: who, by whom, when, at what percent, which side, whether an item did it |
+| round-N/plan.json, results.jsonl | The full settings and the full result |
+| round-N/raw | For each match, the plugin's own log and the match trace, compressed: percent and stocks over time |
+| thrown-away.jsonl | Matches that failed or were closed for a match people watch, with the reason |
+
+The three tables are updated after every match. One that is open in Excel catches up after the next match. The report adds results by fighter, partner, stage, spirit level, CPU level, item, Pokémon and Assist Trophy, each with its number of matches and its range.
+
+A match takes about 0.18 MB (the first real one, December 23, 2026: 0.11 for the plugin's log, 0.05 for the trace, 0.02 for the plan, result and tables). So 3,000 matches take about 0.5 GB and 10,000 about 1.8 GB. Nothing has to be left out.
+
+The runner can't read these today:
+
+- Which move or which item did a hit or a knockout. It knows who did it and whether an item was involved.
+- What a Pokémon or Assist Trophy did. Its hits count for the fighter who called it.
+- Where the fighters were, shields, dodges and combos.
+- Healing apart from what else lowers the percent. The figure is every drop in percent within a stock.
+
+## Why the game crashed after a battle
+
+Found and proven on December 23, 2026. The change to the mod is U16 in game-modifications.md.
+
+1. The battle ends and the result is recorded, so no result was ever lost to it.
+2. Under a second later the game loads its victory screen, which is a stage of its own, number 310.
+3. Our mod put the match's stage in place of every stage that loads, this one too.
+4. Coliseum builds itself from a list that only a battle fills. On the victory screen the list is empty. Coliseum asks for an entry in it (`0x284d490`), and the game's own library answers with an error, "vector out of range". Nothing catches it, so the game stops.
+5. That is why it came after some fights only: it depended on the stage, not on traits. A fight without any traits crashed at the same place.
+
+Not known: which other stages do the same. The fix leaves the victory screen alone, so it no longer matters.
+
+## How a price is worked out
+
+One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage, effects, and each team's items, Pokémon and Assist Trophy. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the list is partly luck, so the strongest get a last check (step 5). The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
+
+Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line.
+
+## Speed
+
+Measured on the match PC with nothing beside it, December 23, 2026. One battle a row, so differences of a few frames mean nothing.
+
+| Tried | Frames a second (60 is normal) | Start-up | Kept |
+| --- | --- | --- | --- |
+| As it was, no speed limit | 79 | 106 s | yes |
+| Smallest picture | 75 | 123 s | no: no gain, and blurry |
+| No vsync (another game ran beside it for part of the test) | 67 against 69 | 212 s, 128 s | no: no gain |
+
+Ultimate uses only about 2.5 of the 6 cores and a third of the graphics card, so one thread of the emulator is the likely limit. It also takes about 9 GB of the 16 GB of memory. In these tests less than 1 GB stayed free, and the PC read 400 to 1,500 pages a second back from the page file on D, a hard disk.
+
+The same night Ryan restarted the PC, with a page file on the SSD, and the game files moved there. After that a start took 90 to 92 seconds (156 the first time), battles ran at 84 and 97 frames a second, and 2 to 3 GB stayed free.
+
+Seconds from the start of a match's setup to its battle, December 23, 2026: 97 and 104 with the old menus, 87 and 86 with the faster ones, and 24 to 26 for another match in the same launch. In the trait run itself, matches 2 to 4 of the first longer launch took 25, 29 and 31, all as dealt, while the emulator grew from 8.4 to 9.5 GB. In a test of six short fights the emulator grew from 9.9 to 10.3 GB and free memory fell from 1.1 to 0.5 GB, with no slower starts.
+
+**Never search the whole memory of a running game** (the plugin's `scan` over everything). From then on Ultimate drew about 5 frames a second until it was closed: a slow victory screen, and menus too slow for the runner's steps. The likely reason is that Eden then copies graphics memory back every frame. That is not proven.
+
+## How many matches
+
+Checked on made-up matches where the right answers are known (`spirit_stats.py check`, December 23, 2026, the plan above, two made-up worlds a row):
+
+| Matches | Hours at 11 an hour | 95% of prices are right to within | Traits worth 2 levels or more shown to be good or bad |
+| --- | --- | --- | --- |
+| 750 | 68 (3 days) | 2.5 CPU levels | 57% |
+| 1,500 | 136 (6 days) | 1.5 | 90% |
+| 3,000 | 273 (11 days) | 1.1 | 95% |
+| 6,000 | 545 (23 days) | 0.8 | 100% |
+
+11 an hour is the first two matches, 309 and 333 seconds from start to finish, with nothing else in line. Other sessions' jobs take turns with the run, so for now it is less.
+
+**1,500 matches is the smallest run worth pricing from**, in steps of about two levels; 3,000 allows steps of about one. From 750 the report sorts traits into strong, ordinary and weak. The right answer was inside the stated range 94% to 97% of the time, where 95% is the aim. For the strongest traits it was 86% to 95%, so their ranges may be a little too narrow. With two made-up worlds a row, and 21 such traits in all, these shares are rough.
+
+Dealing everything evenly halved the matches needed. With the plan before it, prices were right to within 3.1, 2.1, 1.6 and 1.1 levels in the same four rows.
+
+Since December 23, 2026 every fighter has a trait level of its own; before, a match had one for everyone. In three made-up worlds the prices were equally exact (right to within 1.84 CPU levels against 1.89 at 1,500 matches). What going from level 1 to 99 is worth is known much better: to within 0.9 CPU levels against 1.5 at 1,500 matches, and 1.5 against 2.5 at 750.
+
+What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. If a level is worth more, the prices come out sharper.
+
+What was compared, on the plan before teams had their own items:
+
+- Several effects on one fighter do save matches. With 3,000 matches, prices were right to within 1.2 levels with up to three supports, 1.5 with one, 1.8 with none (an earlier version of the sums, so only the order counts).
+- One fighter in ten without a spirit did as well as one in four (1.2 against 1.3, same earlier version).
+- Counting the stocks the winner had left, not only who won, is worth about 40% more matches (1.4 levels against 1.7).
+- A second round aimed at the effects that looked strongest gained nothing over the same number of even matches (1.4 both ways), so it was dropped.
+
+## Kinds of fighters
+
+The report also says when an effect is worth clearly more to one kind of fighter than to another. This is for information, and to spot a spirit that breaks one kind of fighter: **a price is the same for everyone.** The kinds were fixed before the first match:
+
+| Kind | Split | Where from |
+| --- | --- | --- |
+| Weight | light, middle, heavy: 31, 33 and 32 fighters | The game's own numbers |
+| Ground speed | slow, middle, fast: 29, 35 and 32 | The game's own top running speed |
+| Weapon | armed 31 (24 with swords, 7 with another weapon), bare-handed 65 | **General knowledge**, to be checked |
+| Projectile | without 20, with 76 | **General knowledge**, to be checked |
+
+Middle fighters count halfway between the two ends. Up to 616 pairs of effect and kind are compared, so a difference must be large to count: all of them together have a 5% chance of one false alarm. Every range shown allows for that. A pair is compared once the effect came up 30 times on both ends. The report always says how large a difference must be to stand out at that point.
+
+How many matches that takes, on made-up matches with known differences (December 23, 2026):
+
+| Matches | A difference must be about | Real differences found | False alarms |
+| --- | --- | --- | --- |
+| 6,000 | 4.8 CPU levels | 23% of those of 4 levels | none |
+| 12,000 | 3.2 | 65% of those of 4 levels | none |
+| 24,000 | 2.3 | 40% of those of 2 levels | none |
+
+**A difference of 2 CPU levels needs about 30,000 matches to have an even chance of showing, and about 45,000 to be found four times in five** (both worked out from the 24,000 row, not run). Before that, only very large differences show.
+
+## Order of work
+
+1. The `spirits-ultimate` branch makes spirits, starting percent and 3 against 3 work in the game, and reads them back. Spirits work for CPU fighters: in two battles an average hit on a fighter without a spirit did 12.8% from a level 99 spirit, 8.5% from level 1 and 3.8% without one (that session's figures, December 22, 2026).
+2. Time ten matches. That turns matches into hours.
+3. Turn the switch on. Groups come at 750 matches and first prices at 1,500. They get better after that for as long as it runs.
+4. Later, after the planned testing (Ryan, December 23, 2026): a run with several main spirits on one fighter. This run has one main trait and up to five extra traits.
+5. Before a price goes live: play the strongest spirits with their downsides on. They should win about half.
+
+## Open
+
+- The game has no level 0: a new spirit plays as level 1.
+- How attack and defense grow between level 1 and 99 is far from a straight line: level 25 has 11% of the growth, level 50 has 29%, level 75 has 59% (first battle, December 22, 2026). The report uses the game's curve once the catalog holds it. The figures above were made with a straight line; that changes what a spirit's power is worth, hardly the effects.
+- **Prices for what a fighter gives up** (asked by the session that builds trait payments, December 23, 2026; list in docs/loopholes.md on trait-payments). We measure CPU levels 5 to 9 and starting percent. Still unknown: levels 1 to 4, whether every step is worth the same, being launched 20% to 60% further in steps of 20 (`launched`), one stock fewer, pairs that could pay for nothing (percent with healing or low-health traits, a low CPU level with traits that need no skill), and all of it for weak, strong, light and heavy fighters apart. None of it is planned into the matches yet.
+- 22 effects can never act in our matches (floor hazards, stamina, the Final Smash meter), so they are not tested and those spirits are worth only their attack, defense and type.

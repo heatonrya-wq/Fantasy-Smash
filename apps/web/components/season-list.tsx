@@ -34,7 +34,7 @@ function DeleteStep({ s, twin, busy, error, onDelete }: { s: SeasonRow; twin: bo
         <label>Paste the name here<input ref={box} value={name} autoComplete="off" spellCheck={false} onChange={x => setName(x.target.value)} /></label>
       </>}
       <div className="row actions">
-        <Why reason={!busy && !blocked && !right && (name.trim() ? 'That isn’t this season’s name.' : 'Paste the season’s name first.')}><button disabled={busy || !right || !!blocked}>{busy ? 'Deleting…' : 'Delete this season'}</button></Why>
+        <Why reason={!busy && !blocked && !right && name.trim() && 'That isn’t this season’s name.'}><button disabled={busy || !right || !!blocked}>{busy ? 'Deleting…' : 'Delete this season'}</button></Why>
         <span role="status" className="bad">{error}</span>
       </div>
     </form>

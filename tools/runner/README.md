@@ -56,6 +56,8 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `ultimate_rules.py` | Writes each match's stocks, time, item list and item frequency into the runner's Ultimate save before Eden starts |
 | `ultimate_costumes.py` | The red and the blue costume of every Ultimate fighter. Mii builds keep their own |
 | `ultimate_faces.py` | Makes the website's Ultimate fighter pictures from the player's own Ultimate files, no emulator needed |
+| `ultimate_pictures.py` | Makes the website's large pictures of Ultimate's fighters, items, Pokémon and Assist Trophies from the same files (docs/ultimate-pictures.md) |
+| `mii_shot_pictures.py` | Cuts the ten costumed Miis out of Nintendo's screenshots for it |
 | `ultimate/plugin/src/parity.rs` | The plugin's team-only items, pickup reports, how each knockout happened and downward hits |
 | `ultimate_pc.py` | Gets another PC ready: copies the player's own keys, firmware and save from an Eden there, and moves the ten league Miis in one file |
 | `ultimate/plugin/build.sh` | Builds the plugin in Docker (cargo-skyline); first-time setup is in its header |

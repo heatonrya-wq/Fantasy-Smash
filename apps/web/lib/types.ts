@@ -1,10 +1,12 @@
 // Shapes returned by the public read API (apps/api/src/app.ts and services/queries.ts). Only fields the pages use.
 import type { ChemistryParams } from '../../api/src/domain/cpuLeague';
+import type { Pay } from '../../api/src/domain/traitPoints';
+import type { Matchup as TypeMatchup, TraitType } from '../../api/src/domain/traitTypes';
 
 export type Phase = 'setup' | 'drafting' | 'regular' | 'playoffs' | 'complete';
 export type SetStatus = 'scheduled' | 'voting' | 'locked' | 'live' | 'complete' | 'postponed' | 'void';
 
-export interface SeasonListing { id: string; game_id: string; number: number; name: string; phase: Phase; starts_on: string; test?: boolean; /** Missing from an older API. */ paused?: boolean }
+export interface SeasonListing { id: string; game_id: string; number: number; name: string; phase: Phase; starts_on: string; test?: boolean; /** Missing from an older API. */ paused?: boolean; mode?: 'fantasy' | 'manager' }
 /** A season in the admin's list, with what goes with it when it is deleted. The counts and `blocked` are missing while the API is on an older version. */
 export interface SeasonRow extends SeasonListing { singles?: boolean; teams?: number; matches?: number; votes?: number; leagues?: number; /** Why it can't be deleted now. */ blocked?: string | null }
 export interface Season extends SeasonListing {
@@ -53,7 +55,7 @@ export interface Chemistry { state: 'penalty' | 'neutral' | 'half' | 'full'; eff
 
 export interface Team {
   id: string; season_id: string; name: string; short_name: string; colors: { primary?: string }; division: string; conference: string; week: number;
-  fighters: Array<{ id: string; level: number; name: string; slug: string; game?: string; chemistry?: Chemistry }>;
+  fighters: Array<{ id: string; level: number; name: string; slug: string; game?: string; /** From newer APIs. */ picture_url?: string | null; chemistry?: Chemistry }>;
   homePool: Array<{ id: string; name: string; has_hazards: boolean; source_fighter_id: string | null; songs?: Array<{ id: string; name: string; chance: number | null; played: number }> }>;
   items: Array<{ id: string; name: string }>; summons?: Array<{ id: string; name: string; kind: SummonKind }>;
   rivals: Array<{ rival_team_id: string; name: string; declared_week: number }>;
@@ -68,6 +70,22 @@ export interface LogGame {
 export interface LogEntry {
   set_id: string; week: number; points: number; avg_game_points: number; set_win_bonus: number;
   games: LogGame[] | null;
+}
+export type StageSong = { id: string; name: string; chance: number | null; played: number };
+/** GET /v1/seasons/:id/stages/:stage */
+interface StageFighter { id: string; name: string; slug: string; game?: string }
+export interface Stage {
+  id: string; slug: string; name: string; game_id: string; /** A manager season: owners pick songs, and nobody votes. */ manager: boolean; songs: Array<{ id: string; name: string }>; homes: Array<{ team_id: string | null; /** Whose home it is. Null when the fighter who brought it has left the team. */ fighter: StageFighter & { level: number; picture_url: string | null } | null; songs: StageSong[] }>;
+  games: Array<Pick<ScheduledSet, 'week' | 'kind' | 'playoff_round' | 'playoff_rounds' | 'scheduled_at' | 'home_team_id' | 'away_team_id'> & { id: string; set_id: string; game_number: number; winner_team_id: string; song_id: string | null; home: Array<StageFighter & { stocks: number }>; away: Array<StageFighter & { stocks: number }> }>;
+}
+/** What the person looking may choose for a stage's songs. Only for them. */
+export interface StageMine {
+  owner?: string; /** Their fighters without a game here coming up. */ idle?: string[]; votes?: StageVote[]; picks?: StagePick[];
+}
+export interface StageVote { id: string; team_id: string; closes_at: string; myOptionId: string | null; options: Array<{ id: string; song: string }> }
+export interface StagePick {
+  week: number; fighters: Array<{ id: string; name: string }>; song: string | null; locked: boolean;
+  matches: Array<{ id: string; team: string; version: number; songs: Record<string, string>; at: string; against: string; locksAt: string; locked: boolean }>;
 }
 /** What hover cards and the draft room know about a fighter (GET /v1/seasons/:id/fighter-cards, /v1/fighters/:id/card). Shared: add fields, never rename. */
 export interface FighterCard extends StatTotals {
@@ -85,7 +103,7 @@ export interface Fighter {
 
 export interface Me {
   id: string; handle: string; displayName: string; avatarUrl: string | null; isAdmin: boolean; adminParts?: string[] | null; isOwner?: boolean; emailVerified: boolean;
-  teams: Array<{ id: string; name: string; league_id: string; league_name: string }>;
+  teams: Array<{ id: string; name: string; league_id: string; league_name: string; season_id?: string; /** They run teams in a manager season. */ manager?: boolean }>;
 }
 export interface LeagueListing { id: string; name: string; max_teams: number; status: LeagueStatus; teams: number }
 export type LeagueStatus = 'forming' | 'drafting' | 'active' | 'playoffs' | 'complete';
@@ -127,8 +145,8 @@ export interface StockEvent {
 }
 export interface SetDetail extends ScheduledSet {
   season_id: string;
-  odds: { home: number; away: number } | null; summons?: Array<{ id: string; name: string; kind: SummonKind; owner: 'home' | 'away' }>;
-  settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; /** What each fighter holds, in a manager season. */ traits?: Record<string, { name: string; level: number; extras: string[] }>; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
+  summons?: Array<{ id: string; name: string; kind: SummonKind; owner: 'home' | 'away' }>;
+  settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; /** What each fighter holds, in a manager season. */ traits?: Record<string, { id: number; name: string; type: TraitType; level: number; extras: string[]; extraIds: number[]; /** Given up for points. */ pay?: Pay }>; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
   games: Array<{ id: string; game_number: number; stage: string; song?: string | null; winner_team_id: string; duration_frames: number | null; end_reason: string | null; lines: StatLine[]; events: StockEvent[] }>;
   points: MatchPoints[];
 }
@@ -149,7 +167,7 @@ export interface LiveVideo { delay: number; since: string; id?: string }
 export interface ShowTeam { id: string; name: string; shortName: string; color: string | null }
 export interface ShowMatch { id: string; scheduledAt: string; status: SetStatus; kind: ScheduledSet['kind']; homeGames: number; awayGames: number; home: ShowTeam; away: ShowTeam; winner: 'home' | 'away' | null; special?: string | null }
 export interface ShowFighter { id: string; name: string; slug: string; game?: string; side: 'home' | 'away'; points: number; kos: number; falls: number; team?: string; color?: string | null }
-interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chemistry: 'penalty' | 'neutral' | 'half' | 'full' | null }
+interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chemistry: 'penalty' | 'neutral' | 'half' | 'full' | null; /** Once the match has locked, in a season with traits. */ types?: TypeMatchup[] }
 /** Which screen of the match-night show is on, and what it needs (apps/api/src/services/show.ts). */
 export interface LiveShow {
   screen: 'opening' | 'pregame' | 'game' | 'break' | 'postgame' | 'wrapup'; until: string | null; stories: Array<{ kind: string; text: string }>;

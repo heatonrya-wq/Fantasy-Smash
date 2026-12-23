@@ -42,6 +42,15 @@ def reason(rows_at_end, order, fighters):
     return 'time' if len(left) > 1 else 'stocks'
 
 
+def level(rows_at_end, order, fighters):
+    """Both teams have as many stocks left: the game goes on to sudden death."""
+    left = {}
+    for i, entry in enumerate(order):
+        row = (rows_at_end or {}).get(entry)
+        left[fighters[i]['team']] = left.get(fighters[i]['team'], 0) + (max(int(row[STOCKS]), 0) if row else 0)
+    return len(left) > 1 and len(set(left.values())) == 1
+
+
 def to_sample(now, before, players, order=None):
     """One trace sample, in the settings' fighter order. now and before are rows() dictionaries (before is None at
     first); players is how many fighters the match has; order[i] is fighter i's entry (default: entry i)."""

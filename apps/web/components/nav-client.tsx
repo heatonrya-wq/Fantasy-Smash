@@ -5,11 +5,11 @@ import { useEffect } from 'react';
 
 const PARENT: Record<string, string> = { teams: '/standings', sets: '/schedule', 'fantasy-teams': '/leagues' };
 
-export function ClientTabs({ showVotes, pending, unread = 0, live = false, spirits = false }: { live?: boolean; spirits?: boolean; unread?: number; showVotes: boolean; pending: number }) {
+export function ClientTabs({ showVotes, managed = false, manageHref = null, pending, unread = 0, live = false, spirits = false }: { managed?: boolean; manageHref?: string | null; live?: boolean; spirits?: boolean; unread?: number; showVotes: boolean; pending: number }) {
   const path = usePathname();
   const top = path.split('/')[1] ?? '';
-  const active = PARENT[top] ?? `/${top}`;
-  return <Menu active={active} live={live} pending={pending} unread={unread} showVotes={showVotes} spirits={spirits} />;
+  const active = path === manageHref ? path : PARENT[top] ?? `/${top}`;
+  return <Menu active={active} live={live} pending={pending} unread={unread} showVotes={showVotes} managed={managed} manageHref={manageHref} spirits={spirits} />;
 }
 
 /** Re-reads the page's data every 8 seconds in chat or 30 seconds elsewhere while the tab is visible. */

@@ -42,14 +42,14 @@ export default async function LeaguePage({ params, searchParams }: Props) {
   const drafting = mine && (forming || onClock) ? mine : null;
   const [queue, cpuTeams] = drafting ? await Promise.all([getDraftQueue(drafting.id), getStandings(l.season_id)]) : [[], []];
   const taken = Object.fromEntries((draft?.picks ?? []).filter(p => p.fighter_id).map(p => [p.fighter_id, { id: p.fantasy_team_id, name: p.team_name }]));
-  const pool = fighters.map(f => ({ id: f.id, name: f.name, slug: f.slug, game: f.game, level: f.level, teamId: f.cpu_team_id, points: perGame(f, 'points') }));
+  const pool = fighters.map(f => ({ id: f.id, name: f.name, slug: f.slug, game: f.game, picture_url: f.picture_url, level: f.level, teamId: f.cpu_team_id, points: perGame(f, 'points') }));
   // One place on the page before and during the draft, so what is open in it stays when the draft starts. CSS puts it last until then.
   const room = drafting && <DraftRoom leagueId={l.id} teamId={drafting.id} seasonId={l.season_id} myTurn={onClock?.fantasy_team_id === drafting.id} fighters={pool}
     teams={Object.fromEntries(cpuTeams.map(t => [t.id, t.name]))} taken={taken} queue={queue} />;
   return (
     <div className="page">
       <Link className="back" href="/leagues">‹ Leagues</Link>
-      <PageHead title={l.name}>{mine && drafted && <Link className="pill" href={`/leagues/${l.id}/${l.manager ? 'manage' : 'roster'}`}>{l.manager ? 'Manage teams' : 'Manage roster'}</Link>}<Link className="pill" href={`/leagues/${l.id}/chat`}>League chat</Link><span className="small muted">{LEAGUE_STATUS[l.status]} · {l.teams.length} teams · {l.roster_size} rostered, {l.starters} starting</span></PageHead>
+      <PageHead title={l.name}>{mine && drafted && <Link className="pill" href={`/leagues/${l.id}/${l.manager ? 'manage' : 'roster'}`}>{l.manager ? 'Manage teams' : 'Manage roster'}</Link>}<Link className="pill" href={`/leagues/${l.id}/chat`}>League chat</Link><span className="small muted">{LEAGUE_STATUS[l.status]} · {l.manager ? `${l.teams.length} owners · ${l.roster_size} fighters each` : `${l.teams.length} teams · ${l.roster_size} rostered, ${l.starters} starting`}</span></PageHead>
       {forming && <p className="notice">{l.draft_at ? `Draft: ${etDay(l.draft_at)}, ${etTime(l.draft_at)}` : 'No draft time yet.'}</p>}
       {forming && commissioner && (<>
         {l.invite_code && <Invite code={l.invite_code} />}

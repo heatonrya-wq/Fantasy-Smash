@@ -295,6 +295,13 @@ class ServiceTests(unittest.TestCase):
         match = Match.from_dict(adapter.played[0])
         self.assertEqual((match.items, match.item_owners), (['bob-omb'], {'bob-omb': 1}))
 
+    def test_what_a_fighter_gave_up_reaches_the_game(self):
+        job = FakeApi().post('/claim')
+        job['ports']['2'].update({'startPercent': 30, 'launched': 20, 'stocks': 2})
+        first, second = service.game_settings(job, 1)[0]['fighters'][:2]
+        self.assertEqual([second[k] for k in ('start_percent', 'launched', 'stocks')], [30, 20, 2])
+        self.assertFalse({'start_percent', 'launched', 'stocks'} & set(first))
+
     def test_the_drawn_song_is_played_and_reported(self):
         class Songs(FakeApi):
             def __init__(self):

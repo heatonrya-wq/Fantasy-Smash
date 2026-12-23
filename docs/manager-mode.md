@@ -73,7 +73,9 @@ Two kinds of choices, both hidden from everyone else until they are played (R):
 
 **Nothing has to be sent.** Last week's plan carries on (R). What is no longer owned drops out. Anything still unset is drawn at random at the lock (R): missing fighters from the owner's unplaced ones, and unplaced things spread over the owner's teams. A thing the owner sets aside on purpose (`leftOut`) isn't dealt out.
 
-**What others see:** everything an owner owns, always (R). What a team brings to a match, from the moment that match locks. Never a plan, a match choice, that something was chosen at random, or that an owner hasn't chosen yet.
+**No page speaks of votes here** (Ryan, December 23, 2026): owners choose, nobody votes. In a manager season the menus have My Teams in place of My Votes, `/votes`, a team's `/items` and the fantasy team and roster pages lead to the owner's page, and an owner makes a match's choices on the match page too. `useManaged()` (`apps/web/components/managed.tsx`) and `isManaged()` say which kind of season a page is in; `apps/web/test/manager-words.test.tsx` fails when a page says "vote".
+
+**What others see:** everything an owner owns (R), except a new main trait until its first match locks. What a team brings to a match, from the moment that match locks. Never a plan, a match choice, that something was chosen at random, or that an owner hasn't chosen yet.
 
 ### Trades and claims
 
@@ -224,19 +226,35 @@ The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/
 **Points (Ryan, December 23, 2026), like Project Zomboid:** no limit on extra traits, good ones are paid for with negative ones, and a main trait has no room or slots. At most three of a fighter's traits bring an item; we count the main one too. **Prepared on December 23, 2026, not final:**
 
 - `apps/api/src/domain/traitPoints.json` is the one file with every price, the negative traits and the limits. A price below 0 gives points. `startPoints` is what a fighter begins with. The points left can't be below 0.
-- **The prices are placeholders** (`"final": false`): an extra trait costs its old slots, a main trait nothing. The trait tests' numbers replace them, a whole number for every id; then set `final` to true. Until then the Traits page and How to Play show no prices, and owners see them marked "test price" (`testPrices` in the calls). A main trait can have a price as well.
-- `"limit": 3` is today's limit, negative traits included. Set it to `null` for no limit, once the prices are real and the mod gives a big stack. The match PC's own limit is `MAX_SUPPORTS` in `tools/runner/ultimate_spirits.py`.
-- Nine negative traits. Lead Shoes, Slowpoke, Lightweight, Flammable, Afraid of Water and Bad Wiring are the game's own weaknesses. In the game only primaries have them, so the match PC takes that primary's effect in an extra place; **no battle has shown that yet**. Bruised and Battered set `start_percent` (they add up), and Short-Lived sets `stocks`; a season or playoffs with one stock doesn't have it.
-- A lower CPU level is no negative trait yet: a level 1 fighter would get the points for nothing.
-- At random a fighter gets up to two negative traits, then good ones until the points are spent. Computer owners get theirs this way.
+- **The prices are placeholders** (`"final": false`): an extra trait costs twice its old slots, a main trait nothing. The trait tests' numbers replace them, a whole number for every id; then set `final` to true. Until then the Traits page and How to Play show no prices, and owners see "test prices" beside the points left (`testPrices` in the calls). A main trait can have a price as well.
+- `"limit": 3` is today's limit, negative traits included, payments (below) not. Set it to `null` for no limit, once the prices are real and the mod gives a big stack. The match PC's own limit is `MAX_SUPPORTS` in `tools/runner/ultimate_spirits.py`.
+- Six negative traits. Lead Shoes, Slowpoke, Lightweight, Flammable, Afraid of Water and Bad Wiring are the game's own weaknesses. In the game only primaries have them, so the match PC takes that primary's effect in an extra place; **no battle has shown that yet**.
+- **Payments (Ryan, December 23, 2026: "you can also pay with other negative things like levels or percent"):** what a fighter gives up for points besides negative traits. `pay` in `traitPoints.json` has the step, the most and the points of a step for each; all are placeholders until measured. The scale is finer since then: trait prices are twice their old slots, so a level (5) can be worth five times 10% (1), a made-up number from the simulated matches that check the statistics of the trait tests, not a measurement. Being launched further and a stock have **no measurement at all** and are set low on purpose; a stock pays clearly more than 60%, since it is a whole life.
+
+| `pay` in a plan | What it does in the match | Most | Points now |
+| --- | --- | --- | --- |
+| `levels` | The CPU level is lower (`effectiveLevel` in the locked match) | Down to level 1, so a level 1 fighter has none to give | 5 a level |
+| `percent` | Damage at the start of every stock | 60, as far as the trait tests measure | 1 for each 10 |
+| `launched` | Knockback taken is that much higher, on top of the handicap (`ultimate_setup.py`, `knockback_taken`) | 60 | 1 for each 20 |
+| `stocks` | Fewer stocks. A partner's spare stock can still be taken | One stays, counted from the season's or playoffs' stocks, whichever is less | 10 a stock |
+
+- **A payment is hidden until its match locks**, like a new trait. AI owners' lines are refused when they hint at one in words (`WEAKER` in `domain/aiLines.ts`).
+- **No Comeback points for the side that gave up more stocks** (`behindByPay`), live and in the results. Shutout has no such hole: giving up your own stocks doesn't make it easier to lose none. Games already played keep their points.
+- They count for the week's matches only. The fighter's own level stays the same for rosters, trades and computers' prices.
+- Percent, `launched` and `stocks` are set by the match PC. No battle has shown a lowered level, a percent and `launched` together yet. **Until the next app build,** `launched` does nothing in a match and a percent is often missing on the first stock, so an owner gets those points for free.
+- Bruised (30%), Battered (60%) and Short-Lived (a stock) were negative traits for some hours. `carried` in `domain/spirits.ts` turns them into payments wherever an old plan or locked match is read. 30% pays a little less than Bruised did; a choice that no longer fits follows the next rule. Only test seasons have any.
+- When a level, price or limit changes and a choice no longer fits, the fighter keeps its main trait and the rest is drawn again.
+- **Not built:** a lower main trait level (a trait with little attack and defense loses almost nothing), no picking up items and no Final Smash (both need mod code, and cost nothing in a match with few items or no Smash Balls), and giving up a team's item, Pokémon, ban or protected stage (a team would give up its worst, and a ban often does nothing: loophole 8).
+- At random a fighter gives up to two things, a negative trait or a step or two of a payment, more if its main trait costs more, and then gets good traits until the points are spent. It never gives up a stock, and takes back what it turns out not to need, so fewer than 5 points stay unused. Computer owners get theirs this way. AI owners choose with the same calls as everyone.
 - A saved choice that no longer fits after a price change keeps its main trait and draws the extra ones again.
 
 Spirits (step M.8) use these until Ryan says otherwise. The rules are in `domain/spirits.ts`, the database side in `services/spirits.ts`:
 
 - Every owner may use any of the 271 spirits on offer (147 primaries, 124 supports; docs/ultimate-spirits.md). One that brings an item needs that item on the season's list.
 - Only primaries have levels in the game, so only primaries are copies that an owner has and trades. Supports belong to nobody. A copy begins at level 1 when a week locks with it.
-- The API checks the points and limits above; `pickProblem` says what is wrong: `no_points`, `too_many_traits` or `too_many_items`.
+- **A new copy is hidden from everyone else until its first match locks** (December 23, 2026), because the week locks for all owners at once and the list would show what is still to come. Its owner sees it marked `unseen`, and so does an admin who steps in. It can't be traded until then (`not_shown_yet`), and asking for one gives the same error as asking for something that isn't there. AI owners can't name it in a line either, nor the extra traits of a team that hasn't played its locked week. `unseenCopies` in `services/spirits.ts` decides, from the locked matches.
+- The API checks the points and limits above; `pickProblem` says what is wrong: `no_points`, `too_many_traits`, `too_many_items` or `bad_payment`.
 - Spirits go with the fighter, not the team. An unset fighter gets one at random, the owner's own copies first. `null` means none.
 - XP comes for every finished match the fighter plays, 250 unless the season sets another number (`spirits.xp`); `spirits.on` turns spirits off. How much a level takes is the game's own: `xp * (r^(L-1) - 1) / (r^98 - 1)`, with r 1.03 for class 1, 1.035 for class 2 and 1.04 for classes 3 and 4. At 250, a class 4 spirit such as Claus is level 50 after 18 matches and 99 after 134.
 - In a trade with an AI owner a copy is worth its level × 0.5.
-- The match PC gets `spirit` as `{id, level, supports}` for each fighter, and `season_items` for the items spirits may bring (`tools/runner/service.py`).
+- The match PC gets `spirit` as `{id, level, supports}` for each fighter, its lowered `effectiveLevel`, `startPercent`, `launched` and `stocks`, and `season_items` for the items spirits may bring (`tools/runner/service.py`).

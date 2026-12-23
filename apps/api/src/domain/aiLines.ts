@@ -41,7 +41,10 @@ const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerC
 const names = (text: string, name: string) => !!plain(name) && ` ${plain(text)} `.includes(` ${plain(name)} `);
 
 /** What a line may not give away: the things, stages and spirits in what the owner has hidden, and which fighter is on which team. */
-export interface Hidden { things: string[]; fighters: string[]; teams: string[] }
+export interface Hidden { things: string[]; fighters: string[]; teams: string[]; /** Fighters who give something up for points in a match nobody has seen yet. */ paying?: string[] }
+/** Words for a fighter that plays weaker, starts hurt or has a stock fewer. Only looked for while an owner has such a secret, and in a line about their own side. */
+const WEAKER = /\b(hurt\w*|injur\w*|wound\w*|bruis\w*|batter\w*|damag\w*|percent\w*|stocks?|life|lives|level\w*|weak\w*|slow\w*|handicap\w*|fragile|launch\w*|fly|flies|flying|limp\w*|sick|tired|hold(s|ing)? back|held back|half (strength|asleep|speed)|not at (its|their|his|her|my|our) best|gave up|giv(e|es|ing) up|sacrific\w*)\b/i;
+const OURS = /\b(i|i'm|we|we're|my|mine|our|ours|us)\b/i;
 export type Refusal = 'too_long' | 'not_plain' | 'has_link' | 'not_allowed' | 'has_number' | 'bad_slot' | 'gives_away';
 /** Why a Claude owner's line can't be used, or null. `open` names what the offer it comes with shows anyway. */
 export function lineProblem(text: unknown, place: keyof typeof LONGEST, hidden: Hidden, slots: Slots, open: string[] = []): Refusal | null {
@@ -55,5 +58,6 @@ export function lineProblem(text: unknown, place: keyof typeof LONGEST, hidden: 
   if (NUMBER.test(open.reduce((t, n) => t.split(n).join(' '), words))) return 'has_number';
   const secret = (n: string) => !open.some(o => plain(o) === plain(n)) && names(text, n);
   if (hidden.things.some(secret) || (hidden.fighters.some(n => names(text, n)) && (used.includes('team') || hidden.teams.some(n => names(text, n))))) return 'gives_away';
+  if (hidden.paying?.length && WEAKER.test(words) && (used.includes('team') || OURS.test(words.replace(/’/g, "'")) || [...hidden.teams, ...hidden.paying].some(n => names(text, n)))) return 'gives_away';
   return null;
 }

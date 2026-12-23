@@ -1,0 +1,26 @@
+// What traits cost, from traitPoints.json, for the API and the website. The website's build can't follow an import of a value from
+// another .ts file here by its .js name, so this file has none (types are fine).
+
+import points from './traitPoints.json' with { type: 'json' };
+
+/** A negative trait: another trait's effect in the game. */
+export interface Negative { id: number; trait: string; effect: string; does: { spirit: number } }
+/** What a fighter gives up for points besides negative traits: CPU levels, percent at the start of every stock, how much further it is launched (in percent), and stocks. */
+export const PAYMENTS = ['levels', 'percent', 'launched', 'stocks'] as const;
+export type Payment = (typeof PAYMENTS)[number];
+export type Pay = Partial<Record<Payment, number>>;
+/** The points for each step. `max` is left out where the fighter's own level or the season's stocks set it. */
+export type PayPrices = Record<Payment, { step: number; max?: number; gives: number }>;
+/** Every price, and the limits, in one file: traitPoints.json. A price below 0 gives points. `limit` null: as many extra traits as the points allow. */
+export interface Points { limit: number | null; itemTraits: number; startPoints: number; pay: PayPrices; prices: Record<string, number> }
+export const POINTS: Points = points;
+/** Whether the trait tests have given the prices. Until then only owners see them, marked as test prices. */
+export const FINAL: boolean = points.final;
+export const NEGATIVES = new Map<number, Negative>((points.negative as Negative[]).map(n => [n.id, n]));
+export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
+/** The most of each a fighter can give up. One level and one stock always stay. */
+export const mostPay = (level: number, stocks: number, p: PayPrices = POINTS.pay): Record<Payment, number> => ({ levels: Math.max(0, level - 1), percent: p.percent.max!, launched: p.launched.max!, stocks: Math.max(0, stocks - 1) });
+/** The points it gives. */
+export const paid = (pay: Pay | undefined, p: PayPrices = POINTS.pay) => PAYMENTS.reduce((n, k) => n + (pay?.[k] ?? 0) / p[k].step * p[k].gives, 0);
+/** Only what is really given up. */
+export const cleanPay = (pay: Pay): Pay => Object.fromEntries(PAYMENTS.flatMap(k => (pay[k] ? [[k, pay[k]]] : [])));

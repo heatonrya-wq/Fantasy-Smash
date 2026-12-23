@@ -51,6 +51,10 @@ test('song votes set the odds from the next week, carry over, and are recorded w
       await ok('PUT', `/v1/vote-questions/${first.id}/ballot`, handle, { optionId: options[option]!.id });
       fans.push(me.id);
     }
+    // The stage's own page offers a shareholder the same ballot, and others nothing.
+    const mine = (who: string) => ok('GET', `/v1/seasons/${season.id}/stages/${battlefield}/mine`, who), [ballot, ...rest] = (await mine('ann')).votes;
+    assert.deepEqual([ballot.id, ballot.team_id, ballot.myOptionId, ballot.options.map((o: any) => o.song), rest.length], [first.id, team, options[0]!.id, songs.map(s => s.id), 0]);
+    assert.deepEqual(await mine('cat'), { votes: [] });
     assert.equal((await songVotes(pool, team, 1)).size, 0, 'nothing changes in the week of the vote');
     await tx(pool, c => closeWindow(c, first.window_id));
     assert.deepEqual([...(await songVotes(pool, team, 2)).get(battlefield)!.values()].sort(), [1, 3]);

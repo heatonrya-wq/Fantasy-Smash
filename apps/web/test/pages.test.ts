@@ -111,11 +111,11 @@ test('team pages load with their fighters and full schedule', async () => {
   }
 });
 
-test('an upcoming set shows odds and stages without results', async t => {
+test('an upcoming set shows its stages, without results or win chances', async t => {
   const [s] = await q(`select id from sets where season_id = $1 and status = 'scheduled' order by scheduled_at limit 1`, [season.id]);
   if (!s) return t.skip('every set has been played');
   const p = await page(`/sets/${s.id}`);
-  assert.ok(p.text.includes('Estimated win chance') && p.text.includes('Possible stages'));
+  assert.ok(p.text.includes('Possible stages') && !/win chance/i.test(p.text));
   assert.ok(!p.text.includes('Simulated result') && !p.text.includes('Fantasy points'));
 });
 

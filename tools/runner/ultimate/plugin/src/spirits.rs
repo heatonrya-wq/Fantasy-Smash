@@ -223,10 +223,24 @@ pub unsafe fn report(manager: usize, count: i32) {
     emit(format!("{{\"t\":\"spirits\",\"fighters\":[{}]}}", out.join(",")));
 }
 
-/// Gives the entry its starting percent at the start and each time it comes back with no damage.
-pub unsafe fn start_percent(entry: usize, stocks: i64, boma: *mut app::BattleObjectModuleAccessor) {
+static WAITS: [AtomicBool; 8] = [const { AtomicBool::new(true) }; 8]; // for the battle to begin
+
+/// Gives the entry its starting percent on the frame the battle begins, and each time it comes back with no damage.
+/// Not before it begins: the entrance puts the damage back to 0 for some fighters (seen December 23, 2026). A spirit that
+/// starts its fighter with damage has done so by then, and this comes on top, as it does on every later stock.
+pub unsafe fn start_percent(entry: usize, stocks: i64, boma: *mut app::BattleObjectModuleAccessor, go: bool) {
+    if !go {
+        WAITS[entry].store(true, Relaxed);
+        return;
+    }
     let start = f32::from_bits(START[entry].load(Relaxed));
     if start <= 0.0 || boma.is_null() {
+        return;
+    }
+    if WAITS[entry].swap(false, Relaxed) {
+        STOCKS[entry].store(stocks, Relaxed);
+        DUE[entry].store(false, Relaxed);
+        DamageModule::add_damage(boma, start, 0);
         return;
     }
     if STOCKS[entry].swap(stocks, Relaxed) != stocks {

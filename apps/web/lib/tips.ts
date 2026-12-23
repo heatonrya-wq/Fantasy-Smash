@@ -3,8 +3,8 @@
 import { CHEMISTRY } from './format';
 import type { FantasyTeam, Fighter, FighterCard, FighterRow, SummonKind, League, Standing, Team } from './types';
 
-export type TipKind = 'team' | 'fantasy' | 'fighter';
-export const TIP_KINDS: TipKind[] = ['team', 'fantasy', 'fighter'];
+export type TipKind = 'team' | 'fantasy' | 'fighter' | 'trait';
+export const TIP_KINDS: TipKind[] = ['team', 'fantasy', 'fighter', 'trait'];
 
 export interface TeamTipData {
   name: string; color: string | null; division: string; record: string; rank: number | null;
@@ -17,7 +17,7 @@ export interface FantasyTipData {
   bench: FantasyTipData['starters'];
 }
 export interface FighterTipData {
-  name: string; character: string; level: number; team: { name: string; color: string | null; place?: string | null } | null;
+  name: string; character: string; slug?: string; game?: string; picture_url?: string | null; level: number; team: { name: string; color: string | null; place?: string | null } | null;
   seasonPoints: number; last: { week: number; points: number } | null; record: string;
   /** From the shared fighter card; an older API leaves these out. */
   perGame?: number | null; partners?: Array<{ name: string; slug: string; game?: string; level: number }>; stages?: string[]; items?: string[]; summons?: Array<{ kind: SummonKind; name: string }>;
@@ -52,7 +52,7 @@ export function fighterTip(f: Fighter, standings: Standing[]): FighterTipData {
   const team = standings.find(s => s.id === f.cpu_team_id), last = f.log.at(-1);
   const won = f.log.filter(x => x.set_win_bonus > 0).length;
   return {
-    name: f.name, character: f.character, level: f.level, team: team ? { name: team.name, color: team.colors.primary ?? null } : null,
+    name: f.name, character: f.character, slug: f.slug, game: f.game, picture_url: f.picture_url, level: f.level, team: team ? { name: team.name, color: team.colors.primary ?? null } : null,
     seasonPoints: f.seasonPoints, last: last ? { week: last.week, points: last.points } : null, record: winLoss(won, f.log.length - won),
   };
 }
@@ -61,7 +61,7 @@ export function fighterTip(f: Fighter, standings: Standing[]): FighterTipData {
 export function fighterCardTip(c: FighterCard): FighterTipData {
   const games = c.games ?? 0;
   return {
-    name: c.name, character: c.character, level: c.level,
+    name: c.name, character: c.character, slug: c.slug, game: c.game, picture_url: c.picture_url, level: c.level,
     team: c.team ? { name: c.team.name, color: c.team.color, place: [c.team.conference, c.team.division].filter(Boolean).join(' · ') || null } : null,
     seasonPoints: c.season_points, last: null, record: games ? `${c.games_won ?? 0} of ${games} games` : 'No games yet',
     perGame: games ? c.season_points / games : null, partners: c.partners.map(({ name, slug, game, level }) => ({ name, slug, game, level })),

@@ -6,7 +6,8 @@ import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { rng } from '../domain/odds.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned, type Owned, type Plan, type Problem, type TeamPlan } from '../domain/weekPlan.js';
-import { copiesFor, heldIn, ownedSpirits, type Held } from './spirits.js';
+import { copiesFor, heldIn, ownedSpirits, unseenCopies, type Held } from './spirits.js';
+import { carried } from '../domain/spirits.js';
 import { computerWeeks } from './managerComputers.js';
 import { songsOf } from './music.js';
 import { setting } from './settings.js';
@@ -71,7 +72,7 @@ async function fixedTeams(db: Db, ownerId: string, season: any, week: number): P
 /** An owner's plan for a week as it stands: what carries on, without what they no longer own. Only for that owner. */
 export async function planOf(db: Db, ownerId: string, week: number) {
   const { league_id } = await one(db, 'select league_id from fantasy_teams where id = $1', [ownerId]), season = await seasonOf(db, league_id), b = await basis(db, ownerId, week);
-  if (b.played) return { version: b.version, locked: true, plan: b.played };
+  if (b.played) return { version: b.version, locked: true, plan: b.played.traits ? { ...b.played, traits: b.played.traits.map(carried) } : b.played };
   const fixed = await fixedTeams(db, ownerId, season, week), teams = await teamsOf(db, ownerId);
   const plan: Plan | null = fixed ? { traits: b.plan?.traits, leftOut: b.plan?.leftOut ?? [], teams: Object.fromEntries(teams.map(t => [t, { ...(b.plan?.teams[t] ?? emptyTeam()), fighters: fixed[t] ?? [] }])) } : b.plan;
   return { version: b.version, locked: false, plan: stillOwned(plan, teams, await ownedBy(db, ownerId), sizeOf(season)) };
@@ -90,7 +91,7 @@ export async function savePlan(db: Db, ownerId: string, week: number, version: u
   // A team that isn't sent keeps what it has, and so does a part of a team.
   if (!input || typeof input !== 'object' || (input.teams !== undefined && (typeof input.teams !== 'object' || !input.teams || Array.isArray(input.teams)))) throw new HttpError(400, 'bad_plan');
   // A fighter that isn't sent keeps its traits. One sent without any gets them at random.
-  const sent = input.traits, traits = !Array.isArray(sent) ? sent ?? was.plan.traits : [...(was.plan.traits ?? []).filter(p => !sent.some(x => x?.fighter === p.fighter)), ...sent.filter(x => !x || typeof x !== 'object' || x.main !== undefined || x.extras !== undefined || Object.keys(x).length !== 1)];
+  const sent = input.traits, traits = !Array.isArray(sent) ? sent ?? was.plan.traits : [...(was.plan.traits ?? []).filter(p => !sent.some(x => x?.fighter === p.fighter)), ...sent.filter(x => !x || typeof x !== 'object' || x.main !== undefined || x.extras !== undefined || x.pay !== undefined || Object.keys(x).length !== 1)];
   const next = { ...(traits === undefined ? {} : { traits }), leftOut: input.leftOut ?? was.plan.leftOut, teams: { ...was.plan.teams, ...Object.fromEntries(Object.entries<any>(input.teams ?? {}).map(([t, p]) => {
     const merged = { ...(was.plan.teams[t] ?? emptyTeam()), ...p };
     // A fighter who leaves takes their home along, unless the owner says what stays out.
@@ -126,8 +127,13 @@ export async function secretsOf(db: Db, ownerId: string, now: Date) {
   const plan = week === null || !owned.fighters.length ? null : (await planOf(db, ownerId, week)).plan;
   const open = await many(db, `select m.choices from match_choices m join sets s on s.id = m.set_id where m.cpu_team_id = any($1) and s.status in ('scheduled','voting')`, [teams]);
   const homes = await many(db, 'select home_stage_id id from fighters where id = any($1) and home_stage_id is not null', [owned.fighters]);
-  const spirits = (plan?.traits ?? []).flatMap(p => [...(typeof p.main === 'string' ? [owned.spirits!.copies[p.main]!] : p.main ? [p.main] : []), ...(p.extras ?? [])]);
-  return { things: [...owned.items, ...owned.pokemon, ...owned.assists], fighters: owned.fighters, spirits, stages: [...new Set([...homes.map(h => h.id as string), ...open.flatMap(o => [...(o.choices?.ban ?? []), ...(o.choices?.protect ? [o.choices.protect] : [])])])] };
+  // A locked week's traits too, until each team's first match shows them. A new plan for the next week doesn't have them any more.
+  const coming = owned.spirits ? await maybe(db, `select p.played, array(select c.id from cpu_teams c join sets s on c.id in (s.home_team_id, s.away_team_id) join season_weeks w on w.id = s.week_id join set_locked_settings k on k.set_id = s.id
+    where c.id = any($2) and w.week_number = p.week) shown from week_plans p where p.fantasy_team_id = $1 and p.played is not null order by p.week desc limit 1`, [ownerId, teams]) : null;
+  const waiting = coming ? teams.filter(t => !coming.shown.includes(t)).flatMap(t => coming.played.teams[t]?.fighters ?? []) : [], unseen = owned.spirits ? await unseenCopies(db, league_id) : new Set<string>();
+  const spirits = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).filter((p: any) => waiting.includes(p.fighter)), ...Object.keys(owned.spirits?.copies ?? {}).filter(c => unseen.has(c)).map(main => ({ main, extras: [] }))].flatMap((p: { main?: string | number | null; extras?: number[] }) => [...(typeof p.main === 'string' ? [owned.spirits!.copies[p.main] ?? []].flat() : p.main ? [p.main] : []), ...(p.extras ?? [])]);
+  const paying = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).map(carried).filter((p: any) => waiting.includes(p.fighter))].filter(p => Object.values(p.pay ?? {}).some(Boolean)).map(p => p.fighter as string);
+  return { things: [...owned.items, ...owned.pokemon, ...owned.assists], fighters: owned.fighters, spirits, paying: [...new Set(paying)], stages: [...new Set([...homes.map(h => h.id as string), ...open.flatMap(o => [...(o.choices?.ban ?? []), ...(o.choices?.protect ? [o.choices.protect] : [])])])] };
 }
 
 // Match choices --------------------------------------------------------------------
@@ -180,6 +186,41 @@ export async function saveChoices(db: Db, ownerId: string, setId: string, versio
   await db.query(`insert into match_choices (set_id, cpu_team_id, choices, version, saved_at) values ($1,$2,$3,1,$4)
     on conflict (set_id, cpu_team_id) do update set choices = excluded.choices, version = match_choices.version + 1, saved_at = excluded.saved_at, played = null`, [setId, teamId, next, now]);
   return choicesOf(db, setId, teamId);
+}
+export interface SongPick {
+  week: number; fighters: Array<{ id: string; name: string }>; song: string | null; locked: boolean;
+  matches: Array<{ id: string; team: string; version: number; songs: Record<string, string>; at: Date; against: string; locksAt: Date; locked: boolean }>;
+}
+/** For the owner's own stage page: their fighters whose home it is, each with the next match its team hosts and the song picked there. Saved like any
+ *  other choice of the week. A fighter who isn't placed yet can be drawn onto any of the owner's teams, so its song goes to each one's next home match. */
+export async function songPicks(db: Db, ownerId: string, stageId: string, now: Date) {
+  const { league_id } = await one(db, 'select league_id from fantasy_teams where id = $1', [ownerId]), season = await seasonOf(db, league_id), mine = await teamsOf(db, ownerId), picks: SongPick[] = [];
+  if (!(await songsOf(db, [stageId])).size) return { picks, idle: [] };
+  const left = await many(db, `select f.id, coalesce(f.nickname, c.name) name from roster_entries r join fighters f on f.id = r.fighter_id join characters c on c.id = f.character_id
+    where r.fantasy_team_id = $1 and r.released_at is null and f.home_stage_id = $2 order by name`, [ownerId, stageId]) as SongPick['fighters'];
+  const sets = await many(db, `select s.id, s.status, s.kind, s.scheduled_at, s.home_team_id, s.away_team_id, w.week_number week, h.name home, a.name away from sets s join season_weeks w on w.id = s.week_id
+    join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id where s.season_id = $1 and s.kind <> 'exhibition' and s.status not in ('complete','void','postponed')
+      and (s.home_team_id = any($2) or s.kind = 'playoff' and s.away_team_id = any($2)) order by s.scheduled_at, s.id`, [season.id, mine]);
+  for (const week of new Set(sets.map(s => s.week as number))) {
+    if (!left.length) break;
+    const { plan } = await planOf(db, ownerId, week), hosts = new Map<string, any>();
+    for (const s of sets.filter(s => s.week === week)) for (const t of [s.home_team_id, ...(s.kind === 'playoff' ? [s.away_team_id] : [])]) if (mine.includes(t) && !hosts.has(t)) hosts.set(t, s);
+    const groups = new Map<string, typeof left>();
+    for (const f of left) {
+      const team = mine.find(t => plan.teams[t]?.fighters.includes(f.id));
+      if (team ? hosts.has(team) && !plan.teams[team]!.homesOut.includes(f.id) : hosts.size && !plan.leftOut.includes(f.id)) groups.set(team ?? '', [...(groups.get(team ?? '') ?? []), f]);
+    }
+    for (const [team, fighters] of groups) {
+      const matches: SongPick['matches'] = [];
+      for (const [t, s] of team ? [[team, hosts.get(team)] as const] : hosts) {
+        const c = await choicesOf(db, s.id, t), locksAt = new Date(+s.scheduled_at - setting(season.config, 'gameDayVote.closesMinutesBefore') * MINUTE);
+        matches.push({ id: s.id as string, team: t, version: c.version, songs: c.choices.songs ?? {}, at: s.scheduled_at as Date, against: (t === s.home_team_id ? s.away : s.home) as string, locksAt, locked: !['scheduled', 'voting'].includes(s.status) || now >= locksAt });
+      }
+      picks.push({ week, fighters, song: matches.every(m => m.songs[stageId] === matches[0]!.songs[stageId]) ? matches[0]!.songs[stageId] ?? null : null, locked: matches.some(m => m.locked), matches });
+      for (const f of fighters) left.splice(left.indexOf(f), 1);
+    }
+  }
+  return { picks, idle: left.map(f => f.name as string) };
 }
 /** What a Claude owner wants to say on the show around a match, written ahead. Hidden like the choices, and refused as late. `lines` replaces what was there. */
 export async function saveSay(db: Db, ownerId: string, setId: string, lines: Record<string, string>, now: Date, team?: unknown) {

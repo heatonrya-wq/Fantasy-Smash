@@ -3,11 +3,14 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { pickFighter, saveQueue, type Result } from '../app/leagues/actions';
 import type { DraftFacts } from '../lib/draft-facts';
 import { CHEMISTRY, pts } from '../lib/format';
+import { Render } from './art';
+import { StageNames } from './stages';
+import { ThingTips } from './things';
 import { ColHead, Word } from './tip';
 import { Level, Mark } from './ui';
 
 /** `points` is per game this season, null before they have played. */
-export interface DraftFighter { id: string; name: string; slug: string; game?: string; level: number; teamId: string | null; points: number | null }
+export interface DraftFighter { id: string; name: string; slug: string; game?: string; level: number; picture_url?: string | null; teamId: string | null; points: number | null }
 type Sort = 'name' | 'level' | 'points';
 
 /** Every fighter's stages, items, matches and the rest. Loaded beside the page and kept, and again only if fighters change teams or levels. */
@@ -123,6 +126,7 @@ export function DraftRoom({ leagueId, teamId, seasonId, myTurn, fighters, teams,
         </table>{!shown.length && <p className="muted">No fighters found.</p>}</div>
         {open && <aside ref={panel} tabIndex={-1} className={`draft-facts${sheet ? ' up' : ''}`} aria-label={open.name} onKeyDown={e => { if (e.key === 'Escape') close(); }}>
           <div className="draft-head"><Mark slug={open.slug} game={open.game} /><h3>{open.name}</h3>{acts(open)}<button type="button" className="draft-close" onClick={close} aria-label="Close">✕</button></div>
+          <Render f={open} size="l" />
           <Details f={open} facts={facts} team={alone ? undefined : teams[open.teamId ?? '']} mates={partners(open)} taken={taken} mine={teamId} view={view} />
         </aside>}
       </div>
@@ -142,13 +146,13 @@ function Details({ f, facts, team, mates, taken, mine, view }: { f: DraftFighter
       {mates.length > 0 && <><dt>{mates.length === 1 ? 'Partner' : 'Partners'}</dt><dd>{mates.map(m => <div key={m.id} className="draft-mate"><button type="button" className="draft-name" onClick={() => view(m.id)}><Mark slug={m.slug} game={m.game} /><b>{m.name}</b><Level n={m.level} /></button>
         {taken[m.id] ? taken[m.id]!.id === mine ? <span className="pill yours">Yours</span> : <small className="muted">{taken[m.id]!.name}</small> : <small className="muted">Available</small>}</div>)}</dd></>}
       {s?.chemistry && (s.chemistry.setsTogether > 0 || s.chemistry.state === 'penalty') && <><dt><Word k="chemistry" /></dt><dd>{CHEMISTRY[s.chemistry.state]}</dd></>}
-      {own?.plays && own.plays !== 'all' && <><dt><Word k="whoPlays" /></dt><dd>{own.plays === 'out' ? 'Never plays' : 'Takes turns'}</dd></>}
+      {own?.plays && own.plays !== 'all' && <><dt>Who plays</dt><dd>{own.plays === 'out' ? 'Never plays' : 'Takes turns'}</dd></>}
       {f.points !== null && <><dt>Points per game</dt><dd><b>{pts(f.points)}</b>{own && ` in ${games(own.games)}`}</dd></>}
       {own?.last && <><dt>{own.last.season}, per game</dt><dd><b>{pts(own.last.points)}</b> points in {games(own.last.games)}</dd></>}
       {own && own.stats.length > 0 && <><dt>Per game</dt><dd>{own.stats.map(([label, v]) => <span key={label} className="draft-stat">{label} <b>{v}</b></span>)}</dd></>}
-      {t && t.stages.length > 0 && <><dt><Word k="homeStages" /></dt><dd>{list(t.stages)}</dd></>}
-      {t && t.items.length > 0 && <><dt><Word k="teamItems" /></dt><dd>{list(t.items)}</dd></>}
-      {t?.summons.map(k => <div key={k.label} className="draft-pair"><dt>{k.label}</dt><dd>{list(k.names)}</dd></div>)}
+      {t && t.stages.length > 0 && <><dt><Word k="homeStages" /></dt><dd><StageNames names={t.stages} game={f.game} link={false} /></dd></>}
+      {t && t.items.length > 0 && <><dt><Word k="teamItems" /></dt><dd><ThingTips kind="item" names={t.items} game={f.game} /></dd></>}
+      {t?.summons.map(k => <div key={k.label} className="draft-pair"><dt>{k.label}</dt><dd><ThingTips kind={k.kind} names={k.names} game={f.game} /></dd></div>)}
       {s && s.sets > 0 && <><dt>Matches</dt><dd>{s.sets}, {s.homeSets} at home</dd></>}
       {s && s.next.length > 0 && <><dt>First matches</dt><dd>{s.next.map(n => <div key={n.id}>Week {n.week} {n.home ? 'vs' : 'at'} {n.opponent}</div>)}</dd></>}
     </dl>

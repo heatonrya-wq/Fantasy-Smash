@@ -37,7 +37,7 @@ export const SETTINGS: Record<string, Setting> = {
   'chemistry.penaltyLevels': { group: 'Chemistry', label: 'Levels a new pair loses', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.penaltyLevels },
   'chemistry.halfHandicap': { group: 'Chemistry', label: 'Handicap for half chemistry', type: 'number', min: 0, max: 8, step: 0.0625, value: CHEMISTRY_EFFECTS.halfHandicap },
   'chemistry.fullHandicap': { group: 'Chemistry', label: 'Handicap for full chemistry', type: 'number', min: 0, max: 8, step: 0.0625, value: CHEMISTRY_EFFECTS.fullHandicap },
-  'chemistry.fullLevels': { group: 'Chemistry', label: 'Levels full chemistry adds', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.fullLevels, note: 'A level 9 can’t go higher, so each level it misses becomes a step of handicap.' },
+  'chemistry.fullLevels': { group: 'Chemistry', label: 'Levels full chemistry adds', type: 'number', min: 0, max: 8, value: CHEMISTRY_EFFECTS.fullLevels },
 
   'votes.liveGameDayTallies': { group: 'Voting', label: 'Show live game-day totals to eligible voters', type: 'switch', value: false },
   'votes.stageBan': { group: 'Voting', label: 'Visitors ban a stage', type: 'switch', value: true },
@@ -98,6 +98,11 @@ export const SETTINGS: Record<string, Setting> = {
     [`fantasy.sizes.${n}.playoffTeams`, { group: 'League sizes', label: `${n} teams: playoff teams`, type: 'choice', options: [[0, 'None'], [2, '2'], [3, '3'], [4, '4']], value: playoffTeams }],
   ] as Array<[string, Setting]>)),
 };
+
+/** Settings about votes. In a manager season the owners choose and nobody votes. */
+const VOTES = /^(votes|weeklyVote)\.|^gameDayVote\.opens|^show\.votes$/;
+export const managerSetting = (key: string, s: Setting): Setting | null => (VOTES.test(key) ? null
+  : key === 'gameDayVote.closesMinutesBefore' ? { ...s, group: 'Matches', label: 'Matches lock (minutes before)' } : s);
 
 const read = (config: any, key: string) => key.split('.').reduce((o, k) => o?.[k], config);
 

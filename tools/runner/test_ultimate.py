@@ -94,6 +94,11 @@ class Handicap(unittest.TestCase):
         self.assertLess(home, 1)
         self.assertGreater(away, 1)
 
+    def test_a_fighter_can_give_up_being_launched_normally(self):
+        fighters = self.fighters(5, 5, 5, 5)
+        fighters[1]['launched'] = 20
+        self.assertEqual(setup.knockback_taken(fighters), [1, 1.2, 1, 1])
+
 
 class Rules(unittest.TestCase):
     SETTINGS = {'fighters': [], 'stocks': 3, 'minutes': 6, 'items': [104, 66], 'item_frequency': 'high', 'team_attack': True}
@@ -409,6 +414,84 @@ class Parity(unittest.TestCase):
 
 
 
+class SuddenDeathTest(unittest.TestCase):
+    """The count ends when the game's clock does."""
+    FIGHTERS = Parity.FIGHTERS
+
+    def follow(self, lines):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder:
+            adapter = UltimateAdapter('none')
+            adapter.settings, adapter.order, adapter.frame = {'fighters': self.FIGHTERS, 'stage': 98}, [0, 1, 2, 3], None
+            adapter.pickups, adapter.refused, adapter.summons, adapter.appeared, adapter.gifts = [], [], [], set(), set()
+            adapter.process = mock.Mock(**{'poll.return_value': None})
+            adapter.link = mock.Mock(song=None, streams=set(), **{'poll.side_effect': [lines]})
+            recording = Path(folder) / 'Game.trace.jsonl'
+            adapter.trace = match_trace.TraceWriter(recording, 'ultimate', adapter.settings, {}, 60, measures=('item', 'zone', 'spike'))
+            adapter._follow()
+            self.assertIsNone(adapter.error)
+            return match_trace.read(recording)[1], match_trace.end_record(recording)
+
+    @staticmethod
+    def line(n, go, *fighters):
+        return {'t': 'f', 'n': n, 'go': go, 'p': [row(e, stocks=s, damage=d, dead=k, beat=b) for e, (s, d, k, b) in enumerate(fighters)]}
+
+    def battle(self, *last):
+        return [self.line(100, False, *[(1, 0, 0, 0)] * 4), self.line(200, True, *[(1, 0, 0, 0)] * 4),
+                self.line(3799, True, (1, 40, 0, 0), (1, 10, 0, 0), (1, 30, 0, 0), (1, 5, 0, 0)), *last]
+
+    AFTER = [{'t': 'pickup', 'n': 3900, 'e': 0, 'kind': 6}, {'t': 'result', 'n': 4500}]
+
+    def test_the_percents_are_read_a_moment_after_the_start(self):
+        from unittest import mock
+        start = [self.line(100, False, *[(1, 0, 0, 0)] * 4), self.line(200, True, *[(1, 0, 0, 0)] * 4)]
+        late = [self.line(260, True, (1, 12, 0, 0), *[(1, 0, 0, 0)] * 3), {'t': 'result', 'n': 4500}]
+        with mock.patch.object(UltimateAdapter, '_check_beginning') as check:
+            self.follow(start + [self.line(201, True, (1, 30, 0, 0), *[(1, 0, 0, 0)] * 3)] + late)
+            self.follow(start + late)  # nothing changed at the start, and the hit at 260 is no starting percent
+        self.assertEqual([call.args[0][0][4] for call in check.call_args_list], [30, 0])
+
+    def test_a_match_that_began_wrong_is_played_to_its_end_and_told(self):
+        """No live show ends for it: the runner sends what verify finds to the admin."""
+        from unittest import mock
+        import ultimate_setup
+        lines = self.battle() + [{'t': 'result', 'n': 4500}]
+        with mock.patch('ultimate_spirits.wrong_beginning', side_effect=lambda f, p: 'begins at 0%, asked 40%'), mock.patch('builtins.print'):
+            _, end = self.follow(lines)
+        self.assertEqual(len(end['began_wrong']), 4)
+        with mock.patch.object(match_trace, 'read', return_value=({}, None)), mock.patch.object(match_trace, 'end_record', return_value=end), \
+                mock.patch.object(ultimate_setup, 'mismatches', return_value=[]), mock.patch.object(ultimate_setup, 'unlisted', return_value=[]):
+            told = UltimateAdapter('none').verify('x', {'fighters': self.FIGHTERS})
+        self.assertEqual(told[0], 'as the battle began, fighter 1 begins at 0%, asked 40%')
+        self.assertEqual(len(told), 4)
+
+    def test_nothing_after_a_tie_counts(self):
+        stats, end = self.follow(self.battle(
+            self.line(3800, False, (1, 40, 0, 0), (1, 10, 0, 0), (1, 30, 0, 0), (1, 5, 0, 0)),
+            self.line(3830, False, (1, 40, 0, 0), (1, 90, 0, 0), (1, 30, 0, 0), (1, 5, 0, 0)),
+            self.line(4000, True, *[(1, 300, 0, 0)] * 4),
+            self.line(4100, True, (1, 300, 0, 0), (1, 300, 0, 0), (0, 300, 1, 0), (0, 300, 1, 0)), *self.AFTER))
+        self.assertEqual((stats['endReason'], stats['winnerTeam'], stats['durationFrames']), ('time', 1, 3700))
+        self.assertEqual([line['damage_taken'] for line in stats['lines']], [40, 10, 30, 5])
+        self.assertEqual([line['stocks_lost'] for line in stats['lines']], [0] * 4)
+        self.assertEqual((stats['events'], end.get('pickups') or []), ([], []))
+
+    def test_a_real_300_percent_does_not_end_it(self):
+        stats, _ = self.follow(self.battle(
+            self.line(3810, True, *[(1, 300, 0, 0)] * 4),
+            self.line(3820, False, (1, 300, 0, 1), (1, 300, 0, 0), (0, 300, 1, 0), (1, 300, 0, 0)), *self.AFTER))
+        self.assertEqual((stats['endReason'], stats['winnerTeam'], stats['lines'][0]['damage_taken']), ('time', 0, 300))
+        self.assertEqual((stats['lines'][0]['kos'], len(stats['events'])), (1, 1))  # the knockout on the last line counts
+
+    def test_the_last_knockout_counts_and_later_hits_do_not(self):
+        stats, _ = self.follow(self.battle(
+            self.line(3805, True, (1, 40, 0, 0), (1, 10, 0, 0), (1, 30, 0, 0), (0, 5, 1, 0)),
+            self.line(3810, False, (1, 40, 0, 1), (1, 10, 0, 0), (0, 30, 1, 0), (0, 5, 1, 0)),
+            self.line(3840, False, (1, 60, 0, 1), (1, 10, 0, 0), (0, 30, 1, 0), (0, 5, 1, 0)), *self.AFTER))
+        self.assertEqual((stats['endReason'], stats['winnerTeam'], stats['lines'][0]['damage_taken']), ('stocks', 0, 40))
+        self.assertEqual([line['stocks_lost'] for line in stats['lines']], [0, 0, 1, 1])
+
+
 class Summons(unittest.TestCase):
     """Teams' own Pokémon and Assist Trophies."""
     SETTINGS = {**Seating.SETTINGS, 'summons': {'pokemon': {'0': [287], '1': [293, 288]}, 'assist': {'0': [180], '1': [200]}},
@@ -436,6 +519,198 @@ class Summons(unittest.TestCase):
     def test_someone_elses_pick_is_wrong(self):
         came = [[10, 0, 'pokemon', 287], [20, 2, 'pokemon', 281], [30, None, 'assist', 200], [40, 1, 'assist', 200]]
         self.assertEqual(len(match_trace.wrong_summons({'summons': came}, self.SETTINGS)), 1)
+
+
+class ChangeRulesTest(unittest.TestCase):
+    """Another match in the same launch: its rules go into the running game, without searching the memory."""
+    BEFORE, AFTER = {'stocks': 4, 'items': [0, 6]}, {'stocks': 3, 'minutes': 5, 'items': [104]}
+
+    def link(self, held):
+        class Link:
+            def peek(self, at, length):
+                return held.get(at, b'')[:length] or None
+
+            def send(self, verb, at, data):
+                assert verb == 'poke', verb
+                held[at] = bytes.fromhex(data)
+        return Link()
+
+    def test_the_menus_get_the_new_rules(self):
+        old, new, size = rules.record(self.BEFORE), rules.record(self.AFTER), len(rules.RULES)
+        held = {rules.MENU: old, rules.BATTLE: old[:size] + bytes(rules.BETWEEN) + old[size:]}
+        rules.change(self.link(held), self.BEFORE, self.AFTER)
+        self.assertEqual(held[rules.MENU], new)
+        self.assertEqual((held[rules.BATTLE], held['t+530a9a0']), (new[:size], new[size:]))  # what lies between stays the game's
+
+    def test_moved_rules_ask_for_a_fresh_start(self):
+        with self.assertRaises(rules.GameFailed):
+            rules.change(self.link({rules.MENU: bytes(60)}), self.BEFORE, self.AFTER)
+
+    def test_a_fresh_start_only_when_the_game_still_runs(self):
+        from ultimate_adapter import UltimateAdapter
+        from unittest import mock
+        for ended, crashed in ((None, False), (None, True), (1, False)):
+            adapter = UltimateAdapter('game.xci', stay=5)
+            adapter.process, adapter.settings, adapter.booted = mock.Mock(**{'poll.return_value': ended}), self.AFTER, 0
+            adapter.link = mock.Mock(position=0, partial=b'', **{'peek.return_value': None})
+            with mock.patch('ultimate_adapter.eden.crashed', return_value=crashed), mock.patch('builtins.print'), \
+                    mock.patch('ultimate_setup.wait_scene', side_effect=lambda link, names, alive, *a, **k: names[0] if alive() else self.fail_match()):
+                if ended is None:
+                    self.assertFalse(adapter._again(self.BEFORE))
+                else:
+                    with self.assertRaises(rules.GameFailed):
+                        adapter._again(self.BEFORE)
+            self.assertIsNone(adapter.process)
+
+    def test_a_battle_begins_as_asked(self):
+        import ultimate_spirits
+        from ultimate_adapter import UltimateAdapter
+        from unittest import mock
+        effect = next(e for e, v in ultimate_spirits.EFFECTS.items() if (v['name'] or '').startswith('Trade-Off'))
+        trade = next(n for n, s in ultimate_spirits.SPIRITS.items() if s['effect'] == effect)
+        wrong = ultimate_spirits.wrong_beginning
+        self.assertIsNone(wrong({'start_percent': 40}, 40.0))
+        self.assertIsNone(wrong({}, 0.0))
+        self.assertIn('asked 40%', wrong({'start_percent': 40}, 0.0))
+        self.assertIsNone(wrong({'start_percent': 10, 'spirit': {'id': trade}}, 40.0))
+        self.assertIsNotNone(wrong({'start_percent': 10, 'spirit': {'id': trade}}, 30.0))
+        adapter = UltimateAdapter('game.xci')
+        adapter.settings, adapter.order = {'fighters': [{'start_percent': 20}, {}], 'stage': 0}, [1, 0]
+        adapter.link = mock.Mock(song=7, streams=set())
+        row = lambda percent: [0, 0, 0, 4, percent]  # noqa: E731
+        right, wrong_way = {0: row(0.0), 1: row(20.0)}, {0: row(20.0), 1: row(0.0)}
+        for song, rows, problems in ((7, right, 0), (7, wrong_way, 2), (8, right, 1), (8, wrong_way, 3), (None, right, 0)):
+            with mock.patch('ultimate_songs.playing', return_value=song), mock.patch('builtins.print'):
+                adapter.ends_match = ()  # a league, Quick or practice match plays on, marked
+                adapter._check_beginning(rows)
+                self.assertEqual(len(adapter.began_wrong), problems)
+                for ends in (('percents', 'song'), ('song',)):
+                    adapter.ends_match = ends
+                    if 'song' in ends and song == 8 or 'percents' in ends and rows is wrong_way:
+                        with self.assertRaises(rules.GameFailed):
+                            adapter._check_beginning(rows)
+                    else:
+                        adapter._check_beginning(rows)
+        adapter._check_beginning(right)
+        self.assertEqual(adapter.began, [20.0, 0.0])
+
+    def test_a_busy_pc_gets_more_time(self):
+        import ultimate_setup
+        from unittest import mock
+
+        def wait(answers, step=0.1, opens=None):
+            """Seconds until it gives up, or None if the scene came. answers: how long a press takes to be answered."""
+            clock, due = [100.0], []
+
+            class Link:
+                def press(self, *a):
+                    due.append((clock[0] + answers, len(due)))
+                    return len(due) - 1
+
+                def poll(self):
+                    ready = [{'t': 'ack', 'id': n} for at, n in due if clock[0] - step < at <= clock[0]]
+                    return ready + ([{'t': 'scene', 'to': 'X'}] if opens and clock[0] >= 100 + opens else [])
+            sleep = lambda s: clock.__setitem__(0, clock[0] + step)  # noqa: E731
+            with mock.patch.object(ultimate_setup.time, 'monotonic', lambda: clock[0]), mock.patch.object(ultimate_setup.time, 'sleep', sleep):
+                try:
+                    ultimate_setup.wait_scene(Link(), ('X',), lambda: True, 60, press=1)
+                except rules.GameFailed:
+                    return clock[0] - 100
+        self.assertAlmostEqual(wait(0.05), 60, delta=1)  # as always
+        self.assertAlmostEqual(wait(1e9), 120, delta=1)  # never answers: twice as long at most
+        self.assertIsNone(wait(4.5, opens=85))  # answers slowly
+        self.assertIsNone(wait(0.05, step=2, opens=100))  # the runner itself stands still
+
+    def test_the_cards_are_read_when_they_are_there(self):
+        import struct
+        import ultimate_setup
+        table = struct.pack('<16Q', *(v for i in range(8) for v in (1, 0x20000 + i)))
+        answers = iter([None, struct.pack('<Q', 1), struct.pack('<Q', 0x30000), table])  # not readable, half made, ready
+        link = type('Link', (), {'css': 0x10000, 'peek': lambda self, at, length: next(answers)})()
+        self.assertEqual(ultimate_setup.cards(link), [0x20000 + i for i in range(8)])
+        link.css = None
+        with self.assertRaises(rules.GameFailed):
+            ultimate_setup.cards(link)
+
+    def test_the_players_records(self):
+        import struct
+        import ultimate_setup
+        held = {}
+        for base, step in ultimate_setup.RECORDS:
+            for port in range(8):
+                held[f't+{int(base[2:], 16) + port * step:x}'] = struct.pack('<I', port + 1)
+        link = self.link(held)
+        type(link).poke = lambda self, at, data: held.__setitem__(at, data)
+        self.assertTrue(ultimate_setup.write_records(link, [9, 8, 7, 6, 5, 4], [0, 0, 0, 1, 1, 1]))
+        random = 0xC100000000000000 | ultimate_setup.hash40(ultimate_setup.RANDOM)
+        self.assertEqual(struct.unpack('<4I2Q2B', held['t+5308ec8'.replace('ec8', 'eb8')]), (5, 3, 1, 1, random, random, 0, 5))  # player 5, as the game had it
+        self.assertEqual(struct.unpack('<3I', held['t+5309248']), (7, 0, 3))
+        held['t+5309638'] = bytes(4)
+        written = dict(held)
+        self.assertFalse(ultimate_setup.write_records(link, [1], None))
+        self.assertEqual(held, written)
+
+    def test_an_address_belongs_to_one_visit(self):
+        import tempfile
+        import ultimate_link
+        with tempfile.TemporaryDirectory() as folder:
+            link = ultimate_link.Link(folder)
+            link.out.write_text('{"t":"scene","to":"CharaSelectScene"}\n{"t":"css","addr":"0x5000"}\n')
+            link.poll()
+            self.assertEqual((link.scene, link.css), ('CharaSelectScene', 0x5000))
+            with link.out.open('a') as out:
+                out.write('{"t":"scene","to":"StageSelectScene"}\n{"t":"scene","to":"CharaSelectScene"}\n')
+            link.poll()
+            self.assertIsNone(link.css)
+
+    @staticmethod
+    def fail_match():
+        raise rules.GameFailed('Eden closed during match setup')
+
+    def test_player_two_leaves_its_card(self):
+        import ultimate_setup
+        mii, pyra = min(ultimate_setup.catalog.MII_BUILDS), min(ultimate_setup.SHARED_ENTRY)
+        order = lambda *ids, more=True: ultimate_setup.ports_for(  # noqa: E731
+            {'fighters': [{'character': c, 'team': i // 3} for i, c in enumerate(ids)]}, [0, 0, 0, 1, 1, 1], more)
+        self.assertEqual(order(0, mii, 2, 3, 4, 5), [1, 0, 2, 3, 4, 5])
+        self.assertEqual(order(mii, pyra, 2, 3, mii, 5), [0, 2, 1, 3, 4, 5])
+        self.assertEqual(order(mii, 1, pyra, 3, 4, 5), [0, 1, 2, 3, 4, 5])
+        self.assertEqual(order(0, mii, 2, 3, 4, 5, more=False), [0, 1, 2, 3, 4, 5])
+        self.assertEqual(order(mii, mii, pyra, 3, 4, 5), [0, 1, 2, 3, 4, 5])  # nobody else: the next match gets a fresh start
+
+    def test_the_battle_must_have_the_rules(self):
+        # read from a running game on December 23, 2026
+        seen = bytes.fromhex('00010000e00102050000020000010a0000010100000100010000000001000000000000ff000000000000000002000000')
+        new = rules.record(self.AFTER)
+        size = len(rules.RULES)
+        self.assertEqual(seen[size + rules.BETWEEN:], bytes([2, 0, 0, 0]))
+        held = {rules.BATTLE: new[:size] + bytes(rules.BETWEEN) + new[size:]}
+        self.assertEqual(rules.battle_problems(self.link(held), self.AFTER), [])
+        self.assertEqual(len(rules.battle_problems(self.link(held), self.BEFORE)), 1)
+
+
+class Unlisted(unittest.TestCase):
+    """Nothing off the item list appears."""
+
+    def wrong(self, appeared, items, characters=(0, 1), gifts=()):
+        settings = {'items': items, 'fighters': [{'character': character, 'team': i} for i, character in enumerate(characters)]}
+        return setup.unlisted({'appeared': appeared, 'gifts': list(gifts)}, settings)
+
+    def test_an_item_off_the_list_is_wrong(self):
+        self.assertEqual(self.wrong([12, 8], [8]), ['item 12 (Food) appeared but was not on the list'])
+        self.assertEqual(len(self.wrong([1], [8])), 1)  # a barrel
+
+    def test_shots_and_characters_are_not_items_of_the_list(self):
+        self.assertEqual(self.wrong([27, 28, 120, 247, 311], [27]), [])
+
+    def test_what_traits_moves_and_listed_items_make_is_fine(self):
+        self.assertEqual(self.wrong([50], [], gifts=[50]), [])
+        self.assertEqual(self.wrong([66, 70], [], characters=(0x0D, 1)), [])
+        self.assertEqual(len(self.wrong([66, 70], [])), 2)
+        self.assertEqual(self.wrong([41, 65], [41]), [])
+
+    def test_a_trace_from_before_says_nothing(self):
+        self.assertEqual(setup.unlisted(None, {'items': [], 'fighters': []}), [])
 
 
 if __name__ == '__main__':
