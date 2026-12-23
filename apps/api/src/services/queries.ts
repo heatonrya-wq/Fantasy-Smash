@@ -6,6 +6,8 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { fantasyStandingsRows, lineup, lockedFighters, roster, teamWeekPoints } from './fantasy.js';
 import { clinches, computeStandings, oddsForSet, teamChemistry } from './matches.js';
 import { stageMusic } from './music.js';
+import { songPicks } from './managerWeek.js';
+import { stageVotes } from './voteInbox.js';
 export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
 import { shownSpirits } from './spirits.js';
@@ -41,6 +43,47 @@ export async function schedule(db: Db, seasonId: string, week?: number, teamId?:
     from sets s left join featured f on f.id=s.id join seasons n on n.id = s.season_id join season_weeks w on w.id = s.week_id join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id
     where s.season_id = $1 and ($2::int is null or w.week_number = $2) and ($3::uuid is null or $3 in (s.home_team_id, s.away_team_id))
     order by s.scheduled_at`, [seasonId, week ?? null, teamId ?? null]);
+}
+
+/** A stage's page: who has it as a home stage this week, its songs, and the games played on it this season. */
+/** A stage's page in a season. `stage` is its slug or its ID: pages often know only a stage's name, and the slug comes from it. */
+export async function stagePage(db: Db, seasonId: string, stage: string, now: Date) {
+  const { mode, game_id } = await one(db, 'select mode, game_id from seasons where id = $1', [seasonId]);
+  const s = await one(db, 'select id, slug, name, game_id from stages where game_id = $1 and (slug = $2 or id::text = $2)', [game_id, stage]), stageId = s.id as string;
+  const w = (await currentWeek(db, seasonId, now)).week_number;
+  // In a manager season the stage is the fighter's own. In a fantasy season the team holds it, for the fighter who brought it;
+  // when that fighter has left, it is the team's alone. A team's secret choice to leave a home out is not shown here.
+  const face = `f.id, coalesce(f.nickname, c.name) name, c.slug, c.game_id game, f.level, f.picture_url`;
+  const homes = await many(db, mode === 'manager'
+    ? `select m.cpu_team_id team_id, ${face} from fighters f join characters c on c.id = f.character_id
+        left join cpu_team_memberships m on m.fighter_id = f.id and m.from_week <= $3 and (m.to_week is null or m.to_week >= $3)
+        where f.season_id = $1 and f.home_stage_id = $2 order by name`
+    : `select distinct t.id team_id, t.name team, ${face} from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id
+        left join cpu_team_memberships m on m.cpu_team_id = t.id and m.fighter_id = p.source_fighter_id and m.from_week <= $3 and (m.to_week is null or m.to_week >= $3)
+        left join fighters f on f.id = m.fighter_id left join characters c on c.id = f.character_id
+        where t.season_id = $1 and p.stage_id = $2 and p.from_week <= $3 and (p.to_week is null or p.to_week >= $3) order by team, name`, [seasonId, stageId, w]);
+  // Only games of finished matches: the stage of a game being played stays secret until everyone has seen it start.
+  const games = await many(db, `select g.id, g.set_id, g.game_number, g.winner_team_id, g.song_id, w.week_number week, s.kind, s.playoff_round, n.playoff_rounds, s.scheduled_at, s.home_team_id, s.away_team_id,
+      (select json_agg(json_build_object('id', f.id, 'name', coalesce(f.nickname, c.name), 'slug', c.slug, 'game', c.game_id, 'home', coalesce(ls.home_fighters ? f.id::text, false), 'stocks', l.stocks_remaining) order by coalesce(f.nickname, c.name))
+        from game_stat_lines l join fighters f on f.id = l.fighter_id join characters c on c.id = f.character_id where l.game_id = g.id) fighters
+    from match_games g join sets s on s.id = g.set_id join seasons n on n.id = s.season_id join season_weeks w on w.id = s.week_id left join set_locked_settings ls on ls.set_id = s.id
+    where s.season_id = $1 and g.stage_id = $2 and s.kind <> 'exhibition' and s.status = 'complete' and g.winner_team_id is not null order by s.scheduled_at desc, s.id, g.game_number desc`, [seasonId, stageId]);
+  return {
+    ...s, manager: mode === 'manager', songs: await many(db, 'select id, name from stage_songs where stage_id = $1 order by position', [stageId]),
+    homes: await Promise.all(homes.map(async ({ team_id, team: _, ...f }) => ({ team_id, fighter: f.id ? f : null, songs: mode !== 'manager' && team_id ? (await stageMusic(db, team_id, [stageId], w)).get(stageId) ?? [] : [] }))),
+    games: games.map(({ fighters, ...g }) => {
+      const side = (home: boolean) => (fighters ?? []).filter((f: any) => f.home === home).map(({ home: _, ...f }: any) => f);
+      return { ...g, home: side(true), away: side(false) };
+    }),
+  };
+}
+
+/** What the person looking may choose for a stage's songs: an owner's own picks in a manager season, or else their open votes. Nobody else's. */
+export async function stageMine(db: Db, seasonId: string, stage: string, userId: string, now: Date, clock: Date) {
+  const { mode, game_id } = await one(db, 'select mode, game_id from seasons where id = $1', [seasonId]), { id } = await one(db, 'select id from stages where game_id = $1 and (slug = $2 or id::text = $2)', [game_id, stage]);
+  if (mode !== 'manager') return { votes: await stageVotes(db, userId, seasonId, id, clock) };
+  const owner = await maybe(db, 'select t.id from fantasy_teams t join leagues l on l.id = t.league_id where l.season_id = $1 and l.manager and t.user_id = $2', [seasonId, userId]);
+  return owner ? { owner: owner.id, ...await songPicks(db, owner.id, id, now) } : {};
 }
 
 /** Practice matches have no week, so the schedule leaves them out. Same shape, newest first. */

@@ -7,11 +7,11 @@ import { getLeague, getOwnerKeys, getOwnerWeek, getTraits } from '../../../../li
 import { signedIn } from '../../../../lib/signed-in';
 
 export const metadata: Metadata = { title: 'Manage teams' };
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ week?: string; owner?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ week?: string; owner?: string; tab?: string }> };
 
 /** An owner's page in a manager season. `?owner=` is an admin in someone else's place. */
 export default async function Manage({ params, searchParams }: Props) {
-  const { id } = await params, { week, owner } = await searchParams;
+  const { id } = await params, { week, owner, tab } = await searchParams;
   const me = await signedIn(`/leagues/${encodeURIComponent(id)}/manage`), l = await getLeague(id), mine = l.teams.find(t => me.teams.some(x => x.id === t.id));
   const stepIn = !!owner && owner !== mine?.id && me.isAdmin, seat = stepIn ? l.teams.find(t => t.id === owner) : mine;
   if (!l.manager || !seat) notFound();
@@ -23,6 +23,6 @@ export default async function Manage({ params, searchParams }: Props) {
     {stepIn && <p className="notice">You are in {w.you.name}’s place. The league’s chat says so.</p>}
     <nav className="seg weeks" aria-label="Week"><span className="muted">Week</span>
       {Array.from({ length: last }, (_, i) => i + 1).map(n => <Link key={n} href={`/leagues/${l.id}/manage?week=${n}${stepIn ? `&owner=${seat.id}` : ''}`} aria-label={`Week ${n}`} aria-current={n === w.season.week ? 'page' : undefined}>{n}</Link>)}</nav>
-    <ManageTeams key={`${w.season.week}`} w={w} as={as} keys={keys} traits={traits} />
+    <ManageTeams key={`${w.season.week} ${tab}`} start={tab === 'matches' ? 'matches' : 'plan'} w={w} as={as} keys={keys} traits={traits} />
   </div>;
 }

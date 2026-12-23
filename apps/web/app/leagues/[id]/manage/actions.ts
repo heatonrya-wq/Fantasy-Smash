@@ -14,7 +14,7 @@ const SAID: Record<string, string> = {
 };
 async function change(...args: Parameters<typeof send>): Promise<Done> {
   const { error, code } = await send(...args);
-  revalidatePath('/leagues', 'layout');
+  revalidatePath('/', 'layout'); // the match page has the choices too
   return error ? { error: SAID[code ?? ''] ?? error } : { ok: true };
 }
 const id = encodeURIComponent;

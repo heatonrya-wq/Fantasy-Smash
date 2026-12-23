@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { guideRules, type GuideSection } from '../../../components/guide';
 import { guideFor } from '../../../components/guide-manager';
 import { GuideNav } from '../../../components/guide-nav';
@@ -18,6 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function About({ params }: Props) {
   const { rules, guide } = await load(), i = find(guide, (await params).section), section = guide[i], href = (n: number) => (n ? `/about/${guide[n]!.id}` : '/about');
+  if (!section && rules.season?.config.manager && (await params).section?.join() === 'voting') redirect('/about/your-week');
   if (!section) notFound();
   return <div className="page guide">
     <div className="guide-layout">

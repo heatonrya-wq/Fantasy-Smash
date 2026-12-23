@@ -3,15 +3,18 @@
 import Link from 'next/link';
 import { FighterTrade, type FighterChoice, type Propose } from './trade';
 import { useEffect, useState, useTransition } from 'react';
+import { StageImage, StageName } from '../../components/stages';
 import { etDay, etTime } from '../../lib/format';
+import { stagePath, stageSlug } from '../../lib/stages';
 import { SUMMONS } from '../../lib/summons';
 import type { SummonKind } from '../../lib/types';
 
 type Question = {
-  id: string; type: string; kind?: SummonKind | null; prompt: string; myOptionId: string | null;
+  id: string; type: string; kind?: SummonKind | null; prompt: string; /** A song vote's stage. */ stage?: string | null; myOptionId: string | null;
   options: { id: string; label: string; votes?: number }[];
 };
 export type VotingWindow = {
+  game_id?: string;
   id: string; cpu_team_id: string; team_name: string; season_name: string; shares: number;
   server_now?: string; test_clock?: boolean; trade_roster?: FighterChoice[] | null;
   cadence: 'weekly' | 'game_day'; set_id: string | null; closes_at: string; questions: Question[];
@@ -28,7 +31,7 @@ const names: Record<string, string> = {
 };
 const deadline = (date: string) => <time dateTime={date}>{etDay(date)} · {etTime(date)}</time>;
 
-function Ballot({ q, cast }: { q: Question; cast: Cast }) {
+function Ballot({ q, game, cast }: { q: Question; game?: string; cast: Cast }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const choice = q.options.find(o => o.id === q.myOptionId);
@@ -39,12 +42,12 @@ function Ballot({ q, cast }: { q: Question; cast: Cast }) {
   });
   return <fieldset className="ballot" disabled={pending}>
     <legend>{q.kind ? `${SUMMONS[q.kind].one} swap` : names[q.type] ?? 'Vote'}</legend>
-    <b>{q.prompt}</b>
+    <b>{q.prompt}</b>{q.stage && game && stagePath(stageSlug(q.stage), game) && <Link className="stage-of" href={`/stages/${stageSlug(q.stage)}`} aria-label={q.stage}><StageImage slug={stageSlug(q.stage)} game={game} /></Link>}
     {q.type === 'stage_music' && q.options.length > 6 ? <select aria-label={q.prompt} value={q.myOptionId ?? ''} onChange={e => vote(e.target.value)}>
       <option value="" disabled>Choose a song</option>{q.options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
     : <div className="row actions">{q.options.map(o =>
       <button key={o.id} type="button" aria-pressed={o.id === q.myOptionId}
-        onClick={() => vote(o.id)}>{o.id === q.myOptionId && '✓ '}{o.label}</button>)}</div>}
+        onClick={() => vote(o.id)}>{o.id === q.myOptionId && '✓ '}{q.type === 'stage_ban' || q.type === 'stage_protect' ? <StageName name={o.label} game={game} link={false} /> : o.label}</button>)}</div>}
     {q.type === 'stage_music' && <small className="muted">Your vote stays every week until you change it.</small>}
     {q.options.some(o => o.votes !== undefined) && <Tally rows={q.options} live />}
     <small role="status" className={error ? 'vote-error' : 'muted'}>
@@ -96,7 +99,7 @@ function WindowCard({ w, cast, propose }: { w: VotingWindow; cast: Cast; propose
       </div>
     </div>
     {closed ? <p>Voting closed.</p> : <>
-      <div className="grid">{w.questions.map(q => <Ballot key={q.id} q={q} cast={cast} />)}</div>
+      <div className="grid">{w.questions.map(q => <Ballot key={q.id} q={q} game={w.game_id} cast={cast} />)}</div>
       {w.cadence === 'weekly' ? <>
         {propose && w.trade_roster && <FighterTrade team={w.cpu_team_id} roster={w.trade_roster} propose={propose} />}
         {w.trade_roster && <Link href={`/teams/${w.cpu_team_id}/items`}>Propose an item exchange ›</Link>}

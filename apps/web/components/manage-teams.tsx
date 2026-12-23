@@ -9,6 +9,7 @@ import { LocalTime } from './local-time';
 import { TraitName, TraitText } from './trait-card';
 import { TraitRivals } from './trait-rivals';
 import { TypeSign } from './trait-type';
+import { StageName } from './stages';
 import { Traits } from './traits';
 import { Why } from './tip';
 
@@ -19,8 +20,8 @@ const TABS = { plan: 'Week plan', matches: 'Matches', trades: 'Trades', claims: 
 type Tab = keyof typeof TABS;
 
 /** Everything an owner decides in a manager season. */
-export function ManageTeams({ w, as, keys, traits }: { w: OwnerWeek; as: As; keys: OwnerKey[]; traits?: TraitList }) {
-  const [tab, setTab] = useState<Tab>('plan'), open = w.trades.filter(t => t.status === 'offered' && t.to === w.you.owner).length, tabs = (Object.keys(TABS) as Tab[]).filter(t => t !== 'keys' || !as.stepIn);
+export function ManageTeams({ w, as, keys, traits, start = 'plan' }: { start?: Tab; w: OwnerWeek; as: As; keys: OwnerKey[]; traits?: TraitList }) {
+  const [tab, setTab] = useState<Tab>(start), open = w.trades.filter(t => t.status === 'offered' && t.to === w.you.owner).length, tabs = (Object.keys(TABS) as Tab[]).filter(t => t !== 'keys' || !as.stepIn);
   return <div className="manage">
     <div className="seg" role="group" aria-label="What to manage">{tabs.map(t => <button key={t} type="button" aria-pressed={t === tab} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{TABS[t]}{t === 'trades' && open > 0 && ` (${open})`}</button>)}</div>
     {tab === 'plan' && (w.plan ? <Plan key={w.plan.version} w={w} as={as} list={traits} /> : <p className="notice">There is no plan for this week.</p>)}
@@ -41,7 +42,7 @@ function Plan({ w, as, list }: { w: OwnerWeek; as: As; list?: TraitList }) {
       <tbody>{plan.teams.map(t => <tr key={t.team}><td>{t.name}</td>{KINDS.filter(k => w.yours[k].length).map(k => <td key={k} className="n">{w.yours[k].filter(x => at[x.id] === t.team).length}{k === 'fighters' && ` of ${w.season.teamSize}`}</td>)}</tr>)}</tbody></table></div>
     {KINDS.filter(k => w.yours[k].length).map(k => <section key={k}><h2>{KIND_NAMES[k]}</h2><ul className="owned">{w.yours[k].map(x => <li key={x.id}>
       <span><b>{x.name}</b>{x.level && <span className="small muted"> level {x.level}{x.averagePoints != null && `, ${x.averagePoints} points a match`}</span>}</span>
-      {x.home && <label className="check small"><input type="checkbox" disabled={closed} checked={!homesOut.includes(x.id)} onChange={c => e.set({ homesOut: c.target.checked ? homesOut.filter(f => f !== x.id) : [...homesOut, x.id] })} /> Use {x.home.name}</label>}
+      {x.home && <label className="check small"><input type="checkbox" disabled={closed} checked={!homesOut.includes(x.id)} onChange={c => e.set({ homesOut: c.target.checked ? homesOut.filter(f => f !== x.id) : [...homesOut, x.id] })} /> Use <StageName name={x.home.name} game={w.season.game} link={false} /></label>}
       <select aria-label={`Team for ${x.name}`} disabled={k === 'fighters' ? fixed : closed} value={at[x.id]} onChange={c => put(x.id, c.target.value)}><option value="">At random</option>{plan.teams.map(t => <option key={t.team} value={t.team}>{t.name}</option>)}{(k !== 'fighters' || at[x.id] === OUT) && <option value={OUT}>Left out</option>}</select></li>)}</ul></section>)}
     {list?.on && !closed && <TraitRivals w={w} />}
     {list?.on && plan.traits && <Traits fighters={w.yours.fighters} list={list} copies={w.yours.traits ?? []} value={e.value.traits} closed={closed} onChange={next => e.set({ traits: next })} />}
@@ -61,11 +62,11 @@ function Match({ m, w, as }: { m: OwnerMatch; w: OwnerWeek; as: As }) {
     <p><b>{name}</b> {m.home ? 'against' : 'at'} <b>{m.against.name}</b></p>
     <p className="small muted">{when(m.at)}{closed ? ' · locked' : ` · locks ${etTime(m.locksAt)}`}</p>
     <fieldset disabled={closed || e.busy}>
-      {can('ban') && theirs.length > 0 && <div><span className="small">Ban, most wanted first</span><div className="chips">{[...ban.map(id => theirs.find(s => s.id === id)!), ...theirs.filter(s => !ban.includes(s.id))].map(s => { const n = ban.indexOf(s.id); return <button key={s.id} type="button" aria-pressed={n >= 0} className={n >= 0 ? 'on' : ''} onClick={() => pick('ban', n >= 0 ? ban.filter(x => x !== s.id) : [...ban, s.id])}>{n >= 0 && `${n + 1}. `}{s.name}</button>; })}</div></div>}
+      {can('ban') && theirs.length > 0 && <div><span className="small">Ban, most wanted first</span><div className="chips">{[...ban.map(id => theirs.find(s => s.id === id)!), ...theirs.filter(s => !ban.includes(s.id))].map(s => { const n = ban.indexOf(s.id); return <button key={s.id} type="button" aria-pressed={n >= 0} className={n >= 0 ? 'on' : ''} onClick={() => pick('ban', n >= 0 ? ban.filter(x => x !== s.id) : [...ban, s.id])}>{n >= 0 && `${n + 1}. `}<StageName name={s.name} game={w.season.game} link={false} /></button>; })}</div></div>}
       {can('protect') && <label>Protect<select value={v.protect ?? ''} onChange={x => pick('protect', x.target.value)}><option value="">At random</option>{ours.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
       {can('itemFrequency') && <label>Items appear<select value={v.itemFrequency ?? ''} onChange={x => pick('itemFrequency', x.target.value)}><option value="">At random</option>{[['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>}
       {can('smashBalls') && <label>Smash Balls<select value={v.smashBalls === undefined || v.smashBalls === null ? '' : String(v.smashBalls)} onChange={x => pick('smashBalls', x.target.value === '' ? '' : x.target.value === 'true')}><option value="">At random</option><option value="true">On</option><option value="false">Off</option></select></label>}
-      {can('songs') && songs.length > 0 && <details><summary>Songs</summary>{songs.map(s => <label key={s.id}>{s.name}<select value={v.songs?.[s.id] ?? ''} onChange={x => { const { [s.id]: _, ...rest } = v.songs ?? {}; pick('songs', x.target.value ? { ...rest, [s.id]: x.target.value } : rest); }}><option value="">The game picks</option>{s.songs.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>)}</details>}
+      {can('songs') && songs.length > 0 && <details><summary>Songs</summary>{songs.map(s => <label key={s.id}><StageName name={s.name} game={w.season.game} link={false} /><select value={v.songs?.[s.id] ?? ''} onChange={x => { const { [s.id]: _, ...rest } = v.songs ?? {}; pick('songs', x.target.value ? { ...rest, [s.id]: x.target.value } : rest); }}><option value="">The game picks</option>{s.songs.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>)}</details>}
       {can('rival') && <label>Rival<select value={v.rival ?? ''} onChange={x => pick('rival', x.target.value)}><option value="">Nobody</option>{w.owners.filter(o => o.owner !== w.you.owner).map(o => <optgroup key={o.owner} label={o.name}>{o.teams.map(t => <option key={t.team} value={t.team}>{t.name}</option>)}</optgroup>)}</select></label>}
     </fieldset>
     {!closed && <p className="row actions"><Why reason={!e.busy && !e.changed && 'Nothing has changed.'}><button className="on" disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save'}</button></Why><Status state={e.state} /></p>}
@@ -137,3 +138,5 @@ function Keys({ keys, as }: { keys: OwnerKey[]; as: As }) {
   </div>;
 }
 export const PARTS = { Matches, Trades, Claims };
+/** An owner's choices for one match, on that match's page. */
+export const MatchChoices = Matches;

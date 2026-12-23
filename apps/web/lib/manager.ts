@@ -15,7 +15,7 @@ export type Choice = keyof Choices;
 export interface OwnerMatch { id: string; at: string; locksAt: string; locked: boolean; status: string; team: string; home: boolean; against: { team: string; name: string; owner: string }; version: number; choices: Choices; can: Choice[] }
 export interface OwnerTrade { id: string; from: string; to: string; gives: string[]; gets: string[]; status: string; until: string | null; fromWeek: number | null; /** What the AI in it said. */ said?: Array<{ by: string; text: string }> }
 export interface OwnerWeek {
-  season: { id: string; name: string; status: string; week: number; openWeek: number | null; weeks: number; playoffRounds: number; teamSize: number; fightersLockAt: string | null };
+  season: { id: string; name: string; game?: string; status: string; week: number; openWeek: number | null; weeks: number; playoffRounds: number; teamSize: number; fightersLockAt: string | null };
   now: string; you: { owner: string; name: string; wins: number; losses: number; place: number | null; teams: string[] };
   todo: Array<{ do: 'week' | 'match' | 'trade'; by: string | null; match?: string; trade?: string; ifNothing: string }>;
   plan: { version: number; locked: boolean; locksAt: string | null; teams: PlanTeam[]; leftOut: string[]; traits?: TraitPick[]; unplaced: Record<Kind, string[]> } | null;

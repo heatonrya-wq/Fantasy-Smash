@@ -60,8 +60,8 @@ test('main traits in what an AI owner says are marked, and nothing else is', () 
   assert.match(said, /role="img" aria-label="grab"/);
 });
 
-test('the menus have Traits only when the season’s game does', () => {
+test('the menus have Stages and Traits only when the season’s game does', () => {
   const both = (spirits: boolean) => renderToStaticMarkup(<PathnameContext.Provider value="/"><Menu spirits={spirits} /><MobileNav teamHref={null} live={false} showVotes={false} pending={0} unread={0} spirits={spirits} /></PathnameContext.Provider>);
-  assert.equal(both(true).match(/href="\/traits"/g)?.length, 2);
-  assert.doesNotMatch(both(false), /\/traits/);
+  assert.equal(both(true).match(/href="\/(traits|stages)"/g)?.length, 4);
+  assert.doesNotMatch(both(false), /\/(traits|stages)/);
 });
