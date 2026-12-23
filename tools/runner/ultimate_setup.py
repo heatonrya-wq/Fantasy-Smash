@@ -240,14 +240,14 @@ def check_levels(link, levels):
 def knockback_taken(fighters):
     """What each fighter's knockback taken is multiplied by for its handicap and its opponents', on Melee's handicap table
     with 5 as neutral. It is all put on the fighter being hit, so projectiles and items count too. Opponents with different
-    handicaps count as their average."""
+    handicaps count as their average. `launched` is how much further, in percent, a fighter gave up to be launched."""
     neutral = knockback_ratios(5)
     dealt = [knockback_ratios(f.get('handicap', 5))[0] / neutral[0] for f in fighters]
     taken = [knockback_ratios(f.get('handicap', 5))[1] / neutral[1] for f in fighters]
     ratios = []
     for i, fighter in enumerate(fighters):
         against = [dealt[j] for j, other in enumerate(fighters) if other['team'] != fighter['team']]
-        ratios.append(taken[i] * (sum(against) / len(against) if against else 1))
+        ratios.append(taken[i] * (sum(against) / len(against) if against else 1) * (1 + (fighter.get('launched') or 0) / 100))
     return ratios
 
 

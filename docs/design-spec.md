@@ -226,7 +226,7 @@ Points are counted per game and averaged across the set, so a 2–0 sweep and a 
 | Spike or meteor KO | +1 |
 | Item KO | +1 |
 | Shutout (team wins without losing a stock) | +2 |
-| Comeback (team wins from its last stock vs 2+ opponent stocks) | +2 |
+| Comeback (team wins from its last stock vs 2+ opponent stocks; not for a side that gave up more stocks than the other for trait points) | +2 |
 | Last fighter standing | +1 |
 
 A strong Lvl 9 game is about 11 points; a strong week with two set wins about 30. A fighter that SDs repeatedly can score negative. Highlight bonuses are deliberately small because they are mostly luck.
