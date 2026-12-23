@@ -13,7 +13,7 @@ export default function Traits() {
     <div className="page">
       <PageHead title="Traits"><span className="small muted">Super Smash Bros. Ultimate</span></PageHead>
       <ul>
-        <li>A fighter has one main trait and {POINTS.limit === null ? 'any number of' : `up to ${POINTS.limit}`} extra ones.</li>
+        <li>A fighter has one main trait and up to {POINTS.limit} extra ones, none of them twice.</li>
         <li>{ANY_NEGATIVE ? 'Good traits cost points. Negative traits give points, but hurt the fighter.' : 'Traits cost points.'}{!FINAL && ' Prices come once the tests have measured them.'}</li>
         <li>A lower CPU level, fewer stocks, a higher starting percent or being launched further {ANY_NEGATIVE && 'also '}gives points.</li>
         <li>At most {POINTS.itemTraits} of a fighter’s traits can bring an item.</li>
