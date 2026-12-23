@@ -253,6 +253,7 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/seasons/:id/schedule', async req => q.schedule(pool, p(req).id, qs(req).week ? +qs(req).week : undefined, qs(req).team));
   app.get('/v1/seasons/:id/bracket', async req => many(pool, `select b.*, t.name team_name from playoff_bracket_slots b left join cpu_teams t on t.id = b.cpu_team_id where b.season_id = $1 order by round, slot`, [p(req).id]));
   app.get('/v1/seasons/:id/fighters', async req => q.fighters(pool, p(req).id));
+  app.get('/v1/seasons/:id/stages/:stage/mine', async req => q.stageMine(pool, p(req).id, p(req).stage, (await user(req)).id, await timeOf('season', p(req).id), clock()));
   app.get('/v1/seasons/:id/stages/:stage', async req => q.stagePage(pool, p(req).id, p(req).stage, await timeOf('season', p(req).id)));
   app.get('/v1/seasons/:id/team-sheets', async req => teamSheets(pool, p(req).id, await timeOf('season', p(req).id)));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));

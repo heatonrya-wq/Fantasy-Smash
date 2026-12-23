@@ -46,3 +46,25 @@ test('songs: a count only once one has played, and folded songs stay folded', ()
   assert.match(html, /^<details[^>]*><summary>2 songs/);
   assert.deepEqual([html.match(/played/g)?.length, /played 1 time</.test(html), /votes/.test(html)], [1, true, false]);
 });
+
+const teams = new Map([['a', { id: 'a', name: 'Team A', colors: {} }], ['b', { id: 'b', name: 'Team B', colors: {} }]]) as any;
+const song = (id: string, chance: number | null = null) => ({ id, name: `Song ${id}`, chance, played: 0 }), fox = { id: 'f', name: 'Fox', slug: 'fox', game: 'ultimate', level: 5, picture_url: null };
+const game = { id: 'g', set_id: 'm', game_number: 2, winner_team_id: 'a', song_id: '2', week: 1, kind: 'regular', playoff_round: null, playoff_rounds: null, scheduled_at: '2027-01-05T01:00:00Z', home_team_id: 'a', away_team_id: 'b', home: [{ ...fox, stocks: 1 }], away: [] };
+const stage = (manager: boolean, songs: any[] = []) => ({ id: 's', slug: 'venom', name: 'Venom', game_id: 'ultimate', manager, songs: [song('1'), song('2')], homes: [{ team_id: 'a', fighter: fox, songs }], games: [game] }) as any;
+const pick = (locked: boolean) => ({ week: 2, fighters: [{ id: 'f', name: 'Fox' }], song: '1', locked, matches: [{ id: 'n', team: 'a', version: 1, songs: { s: '1' }, at: '2027-01-06T01:00:00Z', against: 'Team B', locksAt: '2027-01-06T00:45:00Z', locked }] });
+
+test('a manager season never says vote: the owner picks, and others read the songs and where they played', async () => {
+  const { StageView } = await import('../components/stage-view'), show = (mine: any) => renderToStaticMarkup(<StageView stage={stage(true)} teams={teams} mine={mine} />);
+  const owner = show({ owner: 'o', picks: [pick(false)], idle: [] }), other = show({}), late = show({ owner: 'o', picks: [pick(true)], idle: [] });
+  for (const html of [owner, other, late]) assert.doesNotMatch(html, /vote/i);
+  assert.match(owner, /aria-pressed="true">✓ Song 1/); assert.match(owner, /The game picks/); assert.match(owner, /against Team B · locks 7:45/);
+  assert.match(late, /locked/); assert.equal(late.match(/disabled=""/g)?.length, 3);
+  assert.doesNotMatch(other, /<button|✓/); assert.match(other, /Song 2.*href="\/sets\/m">Week 1, game 2</);
+});
+
+test('in a fantasy season a shareholder votes on the page, with the shares of the votes beside the songs', async () => {
+  const { StageView } = await import('../components/stage-view'), s = stage(false, [song('1', 0.25), song('2', 0.75)]);
+  const html = renderToStaticMarkup(<StageView stage={s} teams={teams} mine={{ votes: [{ id: 'q', team_id: 'a', closes_at: '2027-01-10T20:00:00Z', myOptionId: 'y', options: [{ id: 'x', song: '1' }, { id: 'y', song: '2' }] }] }} />);
+  assert.match(html, /Your vote/); assert.match(html, /✓ Song 2.*75%.*Song 1.*25%/); assert.doesNotMatch(html, /<details/);
+  assert.match(renderToStaticMarkup(<StageView stage={s} teams={teams} />), /<details[^>]*><summary>2 songs.*75%/);
+});

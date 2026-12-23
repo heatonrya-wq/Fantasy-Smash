@@ -32,6 +32,15 @@ export async function openWindowsForUser(db: Db, user: string, now: Date) {
     ${active} order by w.closes_at,t.name`, [user,now]);
 }
 
+/** The open votes on one stage's song that this person may cast, for the stage's own page. */
+export async function stageVotes(db: Db, user: string, seasonId: string, stageId: string, now: Date) {
+  return many(db,`select q.id, w.cpu_team_id team_id, w.closes_at, b.option_id "myOptionId",
+      (select json_agg(json_build_object('id',o.id,'song',o.value->>'songId') order by o.position) from vote_options o where o.question_id=q.id) options
+    from (select w.id, w.cpu_team_id, w.season_id, w.closes_at, t.name team ${active}) w join vote_questions q on q.window_id=w.id
+    left join ballots b on b.question_id=q.id and b.user_id=$1
+    where w.season_id=$3 and q.type='stage_music' and q.params->>'stageId'=$4 order by w.team`, [user,now,seasonId,stageId]);
+}
+
 export async function voteCount(db: Db, user: string, now: Date) {
   return one(db,`select count(*) pending from vote_questions q join (
     select w.id ${active}) current_windows on q.window_id=current_windows.id

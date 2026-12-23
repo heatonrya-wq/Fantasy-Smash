@@ -69,12 +69,21 @@ export interface LogEntry {
   set_id: string; week: number; points: number; avg_game_points: number; set_win_bonus: number;
   games: LogGame[] | null;
 }
-type StageSong = { id: string; name: string; chance: number | null; played: number };
+export type StageSong = { id: string; name: string; chance: number | null; played: number };
 /** GET /v1/seasons/:id/stages/:stage */
 interface StageFighter { id: string; name: string; slug: string; game?: string }
 export interface Stage {
-  id: string; slug: string; name: string; game_id: string; songs: Array<{ id: string; name: string }>; homes: Array<{ team_id: string | null; /** Whose home it is. Null when the fighter who brought it has left the team. */ fighter: StageFighter & { level: number; picture_url: string | null } | null; songs: StageSong[] }>;
-  games: Array<Pick<ScheduledSet, 'week' | 'kind' | 'playoff_round' | 'playoff_rounds' | 'scheduled_at' | 'home_team_id' | 'away_team_id'> & { id: string; set_id: string; game_number: number; winner_team_id: string; home: Array<StageFighter & { stocks: number }>; away: Array<StageFighter & { stocks: number }> }>;
+  id: string; slug: string; name: string; game_id: string; /** A manager season: owners pick songs, and nobody votes. */ manager: boolean; songs: Array<{ id: string; name: string }>; homes: Array<{ team_id: string | null; /** Whose home it is. Null when the fighter who brought it has left the team. */ fighter: StageFighter & { level: number; picture_url: string | null } | null; songs: StageSong[] }>;
+  games: Array<Pick<ScheduledSet, 'week' | 'kind' | 'playoff_round' | 'playoff_rounds' | 'scheduled_at' | 'home_team_id' | 'away_team_id'> & { id: string; set_id: string; game_number: number; winner_team_id: string; song_id: string | null; home: Array<StageFighter & { stocks: number }>; away: Array<StageFighter & { stocks: number }> }>;
+}
+/** What the person looking may choose for a stage's songs. Only for them. */
+export interface StageMine {
+  owner?: string; /** Their fighters without a game here coming up. */ idle?: string[]; votes?: StageVote[]; picks?: StagePick[];
+}
+export interface StageVote { id: string; team_id: string; closes_at: string; myOptionId: string | null; options: Array<{ id: string; song: string }> }
+export interface StagePick {
+  week: number; fighters: Array<{ id: string; name: string }>; song: string | null; locked: boolean;
+  matches: Array<{ id: string; team: string; version: number; songs: Record<string, string>; at: string; against: string; locksAt: string; locked: boolean }>;
 }
 /** What hover cards and the draft room know about a fighter (GET /v1/seasons/:id/fighter-cards, /v1/fighters/:id/card). Shared: add fields, never rename. */
 export interface FighterCard extends StatTotals {
