@@ -167,7 +167,7 @@ class SpiritTests(unittest.TestCase):
         with mock.patch.object(st, 'switch', lambda: {'on': worker.played < 4}):
             worker.step()  # until it is switched off
         self.assertEqual((len(launched), worker.played, launched[0].process), (1, 4, None))
-        room[0] = 0.5
+        room[0] = st.ROOM - 0.1
         st.jobs.write_json(st.switch_file(), {'on': True})
         worker.step()  # too little memory to keep it open
         self.assertEqual((len(launched), worker.played), (2, 5))

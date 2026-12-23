@@ -484,6 +484,8 @@ def unlisted(end, settings):
     """Items that appeared but aren't on the match's list. Items without a switch (shots, fighters' own) don't count."""
     asked = {catalog.fighter_kind(fighter['character']) for fighter in settings['fighters']}
     fine = set(settings.get('items') or []) | set((end or {}).get('gifts', []))
+    for fighter in settings['fighters']:  # what a spirit brings: the mod says so before the battle's log is followed
+        fine.update(ultimate_spirits.gifts(fighter))
     for character, kinds in catalog.MOVES_MAKE.items():
         if character in asked:
             fine.update(kinds)
