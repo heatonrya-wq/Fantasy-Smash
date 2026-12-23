@@ -60,7 +60,7 @@ CPU levels, starting percents and the number of extra traits are exactly even at
 
 What can't be even, with its count after 500 matches:
 
-- **Four main traits and one extra with PSI Attack, about 10 each.** Only Ness, Lucas and Mewtwo can use them.
+- **Four main traits with PSI Attack, about 10 each.** Only Ness and Lucas can use them.
 - **Weird Powers goes to twelve fighters only:** those with a tenth or more of their damage in magic (Zelda, Hero, Rosalina & Luma, Sephiroth, Robin, Palutena, Sora, Peach, Daisy), PSI (Ness, Lucas) or aura (Lucario), read from the game's move scripts on December 23, 2026. It can lag up to three matches behind and ends even. Main traits with magic or PSI go to those fighters too. Until round 10 magic went to anyone and PSI also to Mewtwo, whose attacks are none of the three. Such a trait did nothing there, so the model gives it no weight in those matches.
 - **Food about 125, Metal Box and Super Mushroom about 55 each.** Traits for eating and for transformations need them. The other items share what is left evenly.
 
