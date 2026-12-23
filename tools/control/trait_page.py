@@ -6,6 +6,7 @@
 For this PC only. It changes one thing: the switch, on or off. While the switch is on it also starts the worker again if that died.
 """
 
+import datetime
 import hashlib
 import json
 import sys
@@ -17,10 +18,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import spirit_tests as tests  # puts tools/runner on the path
+import nightly
 import spirit_data
 import spirit_runs
 import spirit_stats
 import ultimate_catalog as catalog
+import win32gui
+import win32process
 
 PORT = 3471
 NEWEST = 25
@@ -275,7 +279,19 @@ def serve(page, port=PORT):
     return Server(('127.0.0.1', port), Handler)
 
 
+SETTLED = 180  # seconds after someone signs in to Windows before a match may start: everything else starts then too
+
+
+def signed_in():
+    """Seconds since the desktop came up, 0 if it is not there yet. Windows' own uptime goes on through a normal shutdown."""
+    window = win32gui.GetShellWindow()
+    began = nightly.created(win32process.GetWindowThreadProcessId(window)[1]) if window else None
+    return time.time() - datetime.datetime.fromisoformat(began).timestamp() if began else 0
+
+
 def keep_running():
+    while signed_in() < SETTLED:
+        time.sleep(5)
     while True:
         try:
             tests.tend()
