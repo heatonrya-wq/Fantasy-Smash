@@ -6,7 +6,7 @@
 //!
 //! How the game does it (13.0.5, read from its code on December 22, 2026). As a battle loads, the menus' choices are copied
 //! into one block for each player (PLAYERS). The byte SPIRITS_ON then says whether anybody has a spirit at all, and the
-//! fighters are given what their block says. This writes the blocks and that byte just after the game wrote them, so
+//! fighters are given what their block says. This writes the blocks and that byte just before the game reads them, so
 //! nothing has to be owned in the save. The game's own code does everything after that.
 //!
 //! Reports `{"t":"spirits","fighters":[[entry,level,attack,defense,type,on,[kinds]],..]}` with what the fighters really
@@ -21,8 +21,10 @@ use smash::lib::lua_const::*;
 
 use crate::{emit, readable, text_base};
 
-/// Inline, just after the game wrote SPIRITS_ON.
-const PLAYERS_READY: usize = 0x33034f0;
+/// Inline, at the start of what loads a battle's files, and of the two functions that create its fighters. Each reads the blocks.
+const PRELOAD: usize = 0x14d91a0;
+const CREATE: usize = 0x14e58f0;
+const CREATE_ONE: usize = 0x156f9c0;
 const SPIRITS_ON: usize = 0x52c51d8;
 const PLAYERS: usize = 0x52c5730;
 const PLAYER_SIZE: usize = 0x260;
@@ -34,7 +36,7 @@ const DEFENSE: usize = 0x1c4;
 const TWEAKS: usize = 0x210; // six floats
 const TYPE: usize = 0x228;
 const EFFECTS: [usize; 4] = [0x22e, 0x232, 0x234, 0x236];
-/// In the fighter's own information, at +0xf8 of its entry, which is at +0x20 + 8 x entry of the fighter manager.
+/// In the fighter's own information, at +0xf8 of its entry, which is at +0x20 + 8 x entry of what the fighter manager points at.
 const OWN_TYPE: usize = 0x3ad;
 const OWN_EFFECTS: usize = 0x3e0; // 59 of 0x18 bytes, the kind first
 const OWN_ATTACK: usize = 0x990;
@@ -110,8 +112,22 @@ pub fn begin() {
     REPORTED.store(false, Relaxed);
 }
 
-#[skyline::hook(offset = PLAYERS_READY, inline)]
-unsafe fn on_players_ready(_ctx: &mut InlineCtx) {
+#[skyline::hook(offset = PRELOAD, inline)]
+unsafe fn on_preload(_ctx: &mut InlineCtx) {
+    apply("preload");
+}
+
+#[skyline::hook(offset = CREATE, inline)]
+unsafe fn on_create(_ctx: &mut InlineCtx) {
+    apply("create");
+}
+
+#[skyline::hook(offset = CREATE_ONE, inline)]
+unsafe fn on_create_one(_ctx: &mut InlineCtx) {
+    apply("create one");
+}
+
+unsafe fn apply(at: &str) {
     let Ok(spirits) = SPIRITS.lock() else { return };
     if !spirits.iter().any(|s| s.on) {
         return;
@@ -132,6 +148,7 @@ unsafe fn on_players_ready(_ctx: &mut InlineCtx) {
         }
     }
     *((base + SPIRITS_ON) as *mut u8) = 1;
+    emit(format!("{{\"t\":\"spirits set\",\"at\":\"{at}\"}}"));
 }
 
 /// Reads back what every fighter holds. Call once a battle frame, with the fighter manager.
@@ -140,8 +157,12 @@ pub unsafe fn report(manager: usize, count: i32) {
         return;
     }
     let mut out = Vec::new();
+    let entries = *(manager as *const usize); // the manager only points at the entries
+    if !readable(entries, 0x60) {
+        return;
+    }
     for entry in 0..count as usize {
-        let at = manager + 0x20 + entry * 8;
+        let at = entries + 0x20 + entry * 8;
         if !readable(at, 8) {
             continue;
         }
@@ -180,5 +201,5 @@ pub unsafe fn start_percent(entry: usize, stocks: i64, boma: *mut app::BattleObj
 }
 
 pub fn install() {
-    skyline::install_hooks!(on_players_ready);
+    skyline::install_hooks!(on_preload, on_create, on_create_one);
 }
