@@ -49,7 +49,7 @@ def effects_of(spirit):
     return [e for e in map(spirit_runs.effect_of, [spirit['id'], *spirit['supports']]) if ('effect', e) in COLUMN]
 
 
-def row(match):
+def row(match, result=None):
     """What sets the teams apart, as team 0 minus team 1."""
     x = np.zeros(len(COLUMN))
     x[0] = 1
@@ -76,6 +76,8 @@ def row(match):
             for number in teams[team]:
                 x[COLUMN[kind, number]] += side
     x[6] = sum(((a, b) in BEATS) - ((b, a) in BEATS) for a in types[0] for b in types[1])
+    if result and spirits.types_turned(match, result.get('read')):
+        x[6] = -x[6]
     return x
 
 
@@ -216,7 +218,7 @@ def spirit_weights(number, level):
 
 def values(games):
     """(columns, fit) for the matches played, from the stocks the winner had left."""
-    x = np.array([row(m) for m, _ in games])
+    x = np.array([row(m, r) for m, r in games])
     return x, fit_margin(x, np.array([lead(r) for _, r in games], float))
 
 
