@@ -70,6 +70,29 @@ class PointsTest(unittest.TestCase):
         self.assertTrue(low < 1 < high and 0.8 < best < 1.2, (best, low, high))
         self.assertIsNone(spirit_points.balance(self.x[:20], self.margin[:20]))
 
+    def test_what_partners_did_makes_it_closer(self):
+        """Made-up fighters whose own numbers differ as their worth does, with luck of their own."""
+        rng, few = np.random.default_rng(5), 100
+        fine = []
+        for match in self.games[:few]:
+            own = np.array([spirit_points.alone(match, f) for f in match['fighters']])
+            fine.append((np.concatenate([spirit_points.TEAM_OF @ own[t:t + 3] for t in (0, 3)]), np.concatenate([spirit_points.TEAM_OF @ (own[t:t + 3] @ self.true / 10 + rng.normal(0, 1.5, 3)) for t in (0, 3)])))
+        self.assertTrue(np.allclose(sum(spirit_points.alone(match, f) * (1 if f['team'] == 0 else -1) for f in match['fighters'])[spirit_points.EFFECT], self.x[few - 1][spirit_points.EFFECT]))
+        misses = []
+        for given in (None, fine, [None] * few):
+            found = spirit_points.Balance(self.x[:few], self.margin[:few], None, self.often, given)
+            misses.append(float(np.mean((self.x[few:][:, spirit_points.KEEP] @ (found.values - self.true[spirit_points.KEEP])) ** 2)) ** 0.5)
+        self.assertLess(misses[1], 0.9 * misses[0])
+        self.assertEqual(misses[0], misses[2])
+
+    def test_what_a_fighter_did(self):
+        match = {'stocks': 4, 'fighters': [{'team': t} for t in (0, 0, 0, 1, 1, 1)]}
+        hurt = np.zeros((6, 6))
+        hurt[0, 3], hurt[1, 3], hurt[2, 1], hurt[1, 1] = 75, 25, 40, 60  # the first two on the fourth, the third on its partner, the second on itself
+        lines = [{'stocks_lost': n, 'stocks_remaining': 4 - n} for n in (0, 1, 0, 4, 0, 0)]
+        got = spirit_points.did(match, {'hurt': hurt.tolist(), 'lines': lines, 'frames': 1000, 'events': [{'victim': 3, 'frame': n} for n in (100, 200, 300, 500)] + [{'victim': 1, 'frame': 50}]}) - spirit_points.ALIVE
+        self.assertEqual(got.round(2).tolist(), [3, 0, -1, -8, 0, 0])  # the fourth lost its last stock halfway: 4 stocks and half of ALIVE
+
     def test_the_file_has_the_shape_of_the_sites(self):
         site = json.loads(spirit_points.FILE.read_text(encoding='utf8'))
         found = self.points(100)

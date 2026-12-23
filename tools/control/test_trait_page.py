@@ -52,7 +52,7 @@ class TraitPageTest(unittest.TestCase):
     def test_it_shows_the_run(self):
         data = json.loads(self.ask('/data'))
         self.assertEqual((data['count'], data['rate'], data['newest'][0]['left'], len(data['now']['fighters'])), (1, 12.5, [0, 2], 6))
-        self.assertEqual(len(data['tables']), 13)
+        self.assertEqual(len(data['tables']), 14)
         for kind, table in data['tables'].items():
             self.assertTrue(table['rows'], kind)
             self.assertTrue(all(len(row) == len(table['columns']) for row in table['rows']), kind)
@@ -123,14 +123,14 @@ class TraitPageTest(unittest.TestCase):
         self.assertEqual([len(t['rows']) for t in (one, table)], [9 + len(spirit_runs.NEGATIVE)] * 2)
         self.assertTrue(all(len(r) == len(t['columns']) for t in (one, early, table) for r in t['rows']))
         dealt = table['columns'].index('Damage dealt')
-        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[10] is None for r in one['rows']))  # plain numbers from the first match
-        self.assertTrue(all(r[10] is not None and r[12] == 'very rough' for r in early['rows'] if r[1]))
+        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[6] is None for r in one['rows']))  # plain numbers from the first match
+        self.assertTrue(all(r[6] is not None and r[8] == 'very rough' for r in early['rows'] if r[1]))
         self.assertEqual([r[0] for r in one['rows']], [r[0] for r in table['rows']])  # no row comes or goes
         names = [r[0] for r in table['rows']]
         self.assertEqual(names[5:9], ['CPU level 9 to 8', 'CPU level 8 to 7', 'CPU level 7 to 6', 'CPU level 6 to 5'])
         self.assertEqual(names[9:], sorted(spirit_runs.NEGATIVE.values()))
-        self.assertAlmostEqual(sum(r[10] for r in table['rows'][5:9]), 4 * table['rows'][0][10], delta=1)  # four steps from 9 to 5, from a calculation of their own: 0.3 apart over eight tries, give or take 0.3
-        self.assertTrue(all((r[12] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
+        self.assertAlmostEqual(sum(r[6] for r in table['rows'][5:9]), 4 * table['rows'][0][6], delta=1)  # four steps from 9 to 5, from a calculation of their own: 0.3 apart over eight tries, give or take 0.3
+        self.assertTrue(all((r[8] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
         json.dumps([one, early, table], allow_nan=False)
 
     def test_the_points_are_on_the_page_and_in_a_file(self):
@@ -140,14 +140,24 @@ class TraitPageTest(unittest.TestCase):
         kept = json.loads((self.root / 'points.json').read_text(encoding='utf8'))
         self.assertEqual(kept['matches'], fair)
         self.assertIn('10 points are one stock', data['balance'])
-        down, traits = data['tables']['Downsides'], data['tables']['Traits']
-        self.assertEqual((down['columns'][2:6], traits['columns'][4:8]), (list(trait_page.POINTS),) * 2)
-        shown = {r[0]: r[2:6] for r in down['rows']}
-        self.assertEqual(shown['Starting at 10%'][:2], [kept['pay']['percent']['gives'], 1])
-        self.assertTrue(all(points[0] is not None for points in shown.values()))  # the steps of a CPU level too
-        self.assertEqual(shown['Lead Shoes'][0], -kept['prices']['10001'])
-        self.assertTrue(all(r[4] is not None and r[4] >= 0 for r in traits['rows'] if r[1] != 'Not on offer now'))
+        self.assertEqual(next(iter(data['tables'])), 'Values')
+        table = data['tables']['Values']
+        shown = {r[0]: dict(zip(table['columns'], r)) for r in table['rows']}
+        self.assertEqual(len(shown), len(page.points))
+        self.assertEqual((shown['Starting at 10%']['Costs or gives'], shown['Starting at 10%']['Began at']), ('Gives', 1))
+        self.assertAlmostEqual(shown['Lead Shoes (204)']['Points now'], page.points[10001]['exact'], delta=0.051)
+        self.assertEqual({r['Costs or gives'] for n, r in shown.items() if n.startswith(('CPU level', 'Bad With Elements'))}, {'Gives'})
+        self.assertTrue(any('Last match' in r and r['Last match'] for r in shown.values()))  # what the only match changed
         json.dumps(data, allow_nan=False)
+
+    def test_a_value_crosses_0_and_then_changes_sides(self):
+        row = lambda exact, kind: {'kind': kind, 'start': 2.0, 'exact': exact, 'points': 0, 'error': 1.0, 'known': 0.5, 'mark': None}  # noqa: E731
+        points = {10001: row(-1.5, 'negative'), 10002: row(-3.0, 'negative'), 82: row(-3.0, 'extra'), 113: row(-0.5, 'extra'), next(iter(spirit_stats.MAIN)): row(-3.0, 'main')}
+        got = [r[1:4] + r[5:8] for r in trait_page.values(points, {**points, 82: row(-2.5, 'extra')}, {})['rows']]
+        self.assertEqual(got[0], ['Gives', -1.5, 0.0, 2.0, '-3.5 to 0.5', '50% measured, seems to help'])
+        self.assertEqual(got[1], ['Costs', 3.0, 0.0, -2.0, '1.0 to 5.0', '50% measured, changed sides'])
+        self.assertEqual(got[2], ['Gives', 3.0, 0.5, -2.0, '1.0 to 5.0', '50% measured, changed sides'])
+        self.assertEqual([got[3][-1], got[4][0], got[4][-1]], ['50% measured', 'Costs', '50% measured'])  # a main trait below 0 is only weaker than the one that began weakest
 
     def test_the_three_elements_are_one_row(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']

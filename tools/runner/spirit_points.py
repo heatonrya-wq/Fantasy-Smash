@@ -172,7 +172,7 @@ class Inside:
 
 class Balance:
     """The points after some matches. x: their rows (row), margin: stocks the winner had left. fine: what the fighters of each team did apart
-    from each other (inside), as (rows, stocks), or None to learn from the results alone."""
+    from each other (inside), one for each match, or None to learn from the results alone."""
 
     def __init__(self, x, margin, start=None, often=None, fine=None, rounds=60):
         self.prices, self.pay = start or today()
@@ -185,10 +185,10 @@ class Balance:
         x, y = np.asarray(x, float).reshape(-1, SIZE)[:, KEEP], A_STOCK * np.asarray(margin, float)
         left = y - x @ self.guess
         gram, aim, noise, inner = x.T @ x, x.T @ left, max(float(np.mean(left ** 2)), 1.0) if len(y) else 1600.0, None
-        if fine is not None and len(y) >= FINE_FROM:
-            rows = np.asarray(fine[0], float).reshape(-1, SIZE)[:, KEEP]
-            rest = A_STOCK * np.asarray(fine[1], float).reshape(-1) - rows @ self.guess
-            inner = Inside(rows, rest)
+        fine = [match for match in fine or () if match]
+        if len(fine) >= FINE_FROM:
+            rows = np.concatenate([match[0] for match in fine])[:, KEEP]
+            inner = Inside(rows, A_STOCK * np.concatenate([match[1] for match in fine]) - rows @ self.guess)
         for _ in range(rounds):
             information, target = gram / noise, aim / noise
             if inner:
@@ -281,7 +281,7 @@ def balance(x, margin, often=None, start=None, fine=None):
     ahead, rest = np.zeros(len(margin)), np.zeros(len(margin))
     for fold in range(FOLDS):
         out = np.arange(len(margin)) % FOLDS == fold
-        found = Balance(x[~out], margin[~out], start, often, fine and tuple(np.asarray(part)[~out] for part in fine))
+        found = Balance(x[~out], margin[~out], start, often, fine and [match for match, left in zip(fine, out) if not left])
         said = x[out][:, KEEP] * found.values / A_STOCK
         ahead[out] = said[:, ours].sum(1)
         rest[out] = margin[out] - (said.sum(1) - ahead[out])
