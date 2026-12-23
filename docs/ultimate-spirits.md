@@ -4,9 +4,9 @@ Started December 22, 2026, on branch `spirits-ultimate`. Everything here was rea
 
 ## Seen in battles, December 22
 
-Two 3v3 battles of six level 9 CPU Marios, one hidden and one in a window with sound.
+Three 3v3 battles of six level 9 CPU Marios, two hidden and one in a window with sound. The last one, hidden, ended with nothing wrong in the runner's checks.
 
-- **CPUs keep the spirits we set.** All six held exactly the attack, defense and effects asked for, in both.
+- **CPUs keep the spirits we set.** All six held exactly the attack, defense and effects asked for, in all three.
 - **Damage follows the level.** Average hit on a fighter without a spirit, in the hidden battle: 12.8% from a level 99 Claus and 8.5% from a level 1 Claus, against 3.8% for both fighters in a battle without spirits. Different moves are mixed in these averages, so they are not exact factors.
 - **Autoheal works.** The two fighters with it healed 93% and 99% in the hidden battle. Nobody else healed.
 - **An item from a spirit** (Beam Sword) came, and only its own team could pick it up: 5 pickups, 2 tries by the other team refused. It came as the battle loaded.
@@ -68,7 +68,7 @@ Nothing is built for either yet.
 | Slower, lighter, lower jump | The game's own effects: speed x0.9; jump x0.9; weight x0.8, which also makes the fighter faster on the ground (x1.4) |
 | Weak to fire | The game's own effect: x1.2 damage from fire. Water and electricity have one too |
 | Items hit less hard | The game's own effect: x0.9 |
-| One stock fewer | A fighter's `stocks` setting. The plugin lowers the count in the player's block before the fighter is created. **Seen:** a fighter began with 2 of 3. That version also changed its costume; the fix has not run yet |
+| One stock fewer | A fighter's `stocks` setting. The plugin lowers the count in the player's block before the fighter is created. **Seen:** a fighter began with 2 of 3 and kept its costume |
 
 ## Items from spirits
 
