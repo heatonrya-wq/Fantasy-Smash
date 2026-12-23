@@ -15,6 +15,7 @@ import ultimate_catalog as catalog
 import ultimate_eden as eden
 import ultimate_rules as rules
 import ultimate_songs
+import ultimate_spirits
 import ultimate_trace
 from adapter import GameAdapter, GameFailed
 from background import BackgroundProcess
@@ -62,6 +63,7 @@ class UltimateAdapter(GameAdapter):
         unknown = set(settings.get('items') or []) - set(catalog.ITEMS)
         if unknown:
             raise GameFailed(f'Not Ultimate items: {sorted(unknown)}')
+        ultimate_spirits.check(settings)
         needs = ultimate_pc.missing()
         if needs:
             raise GameFailed(f"Ultimate still needs {', '.join(needs)} on this PC (tools/runner/ultimate_pc.py)")

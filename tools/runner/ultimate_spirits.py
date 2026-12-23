@@ -1,0 +1,98 @@
+"""Ultimate's spirits: what each one is (ultimate_spirits.json, read from the game's own files) and what a fighter gets.
+
+A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 3 ids}, and `start_percent`. An id is
+the number the game shows in its spirit list. The game has no level 0, so 0 plays as 1.
+
+An effect's `needs` says what it takes to matter in our matches: None (always), an item's number, 'items', 'food', 'hammer',
+'transformation', 'assist', 'smash-ball' or 'water', or something our matches never have ('hazard', 'stamina',
+'final-smash-meter', 'unlisted-item').
+"""
+
+import json
+from pathlib import Path
+
+from adapter import GameFailed
+
+DATA = json.loads(Path(__file__).with_name('ultimate_spirits.json').read_text(encoding='utf8'))
+SPIRITS = {int(number): spirit for number, spirit in DATA['spirits'].items()}
+EFFECTS = DATA['effects']
+GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
+MAX_SUPPORTS = 3
+NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
+
+
+def works(spirit_id):
+    """Whether the spirit's effect can do anything in our matches. A primary's attack, defense and type always count."""
+    effect = EFFECTS[SPIRITS[spirit_id]['effect']]
+    return effect['kind'] != 0 and effect['needs'] not in NEVER
+
+
+def stats(spirit_id, level):
+    """(attack, defense) of a primary spirit at a level."""
+    spirit, level = SPIRITS[spirit_id], min(max(level, 1), 99)
+    share = GROWTH[level - 1] if GROWTH else (level - 1) / 98
+    return tuple(int(low + (high - low) * share) for low, high in (spirit['attack'], spirit['defense']))
+
+
+def problems(settings):
+    """What is wrong with the spirits asked for."""
+    wrong, listed = [], set(settings.get('items') or [])
+    for i, fighter in enumerate(settings['fighters']):
+        who, spirit = f'fighter {i + 1}', fighter.get('spirit')
+        if not 0 <= (fighter.get('start_percent') or 0) <= 300:
+            wrong.append(f'{who} starts with 0 to 300 percent')
+        if not spirit:
+            continue
+        supports = spirit.get('supports') or []
+        if SPIRITS.get(spirit['id'], {}).get('role') != 'primary':
+            wrong.append(f"{who}: {spirit['id']} is no primary spirit")
+            continue
+        if not 0 <= spirit['level'] <= 99:
+            wrong.append(f'{who}: a spirit is level 0 to 99')
+        if len(supports) > MAX_SUPPORTS:
+            wrong.append(f'{who}: a fighter holds up to {MAX_SUPPORTS} support spirits')
+        for number in supports:
+            if SPIRITS.get(number, {}).get('role') != 'support':
+                wrong.append(f'{who}: {number} is no support spirit')
+        for number in [spirit['id'], *supports]:
+            effect = EFFECTS.get(SPIRITS.get(number, {}).get('effect'), {})
+            if isinstance(effect.get('needs'), int) and effect['needs'] not in listed:
+                wrong.append(f"{who}: {SPIRITS[number]['name']} brings an item that is not on the list")
+    return wrong
+
+
+def held(fighter):
+    """What the plugin is told for a fighter: level, attack, defense, type and four effects (0 for none), or None."""
+    spirit = fighter.get('spirit')
+    if not spirit:
+        return None
+    ids = [spirit['id'], *(spirit.get('supports') or [])]
+    kinds = [EFFECTS[SPIRITS[number]['effect']]['kind'] for number in ids]
+    return [max(1, spirit['level']), *stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
+            *kinds, *[0] * (MAX_SUPPORTS + 1 - len(kinds))]
+
+
+def send(link, port, fighter):
+    if fighter.get('spirit'):
+        link.send('spirit', port, *held(fighter))
+    if fighter.get('start_percent'):
+        link.send('start', port, fighter['start_percent'])
+
+
+def mismatch(fighter, row):
+    """Compares what the game says a fighter holds ([entry, level, attack, defense, type, on, [effects]]) with what was asked."""
+    want = held(fighter)
+    if want is None:
+        return f'has spirit effects {row[6]}' if row and (row[5] or row[6]) else None
+    if not row:
+        return "the game didn't say what spirits it holds"
+    level, attack, defense, kind, on, effects = row[1:7]
+    if not on or [level, attack, defense, kind] != want[:4] or sorted(effects) != sorted(k for k in want[4:] if k):
+        return f'asked spirits {want}, the game has {row[1:7]}'
+    return None
+
+
+def check(settings):
+    wrong = problems(settings)
+    if wrong:
+        raise GameFailed('; '.join(wrong))

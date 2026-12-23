@@ -18,6 +18,7 @@ The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5)
 - Team-only items: the plugin holds each port's team (`team`) and each owned item's team (`owner`), and reports what it
   holds as the battle loads.
 - Teams' own Pokémon and Assist Trophies: `summon` lists each team's and the unowned ones (plugin/src/summons.rs).
+- Spirits and a starting percent: the plugin gives each fighter its own (ultimate_spirits.py, plugin/src/spirits.rs).
 - Team battle: the banner at the top toggles it; the default teams are red for P1 and P2, blue for P3 and P4, which is
   the runner's order (fighter i is on team i // 2). With six or eight, the runner writes each card's team too. One against
   one is no team battle: the plugin and the trace already know whose side each fighter is on.
@@ -33,6 +34,7 @@ import ultimate_catalog as catalog
 import ultimate_eden
 import ultimate_link as ul
 import ultimate_songs
+import ultimate_spirits
 from adapter import GameFailed
 from ultimate_costumes import costume
 from match_codes import knockback_ratios
@@ -308,6 +310,7 @@ def start(link, settings, alive, seconds, frame=None):
         link.send('force', port + 1, key, costume(fighter), *card)
         link.send('level', port + 1, fighter['level'])
         link.send('team', port + 1, fighter['team'])
+        ultimate_spirits.send(link, port + 1, fighter)
     for item, team in (settings.get('item_owners') or {}).items():
         link.send('owner', item, team)
     for kind, lists in summon_lists(settings).items():
@@ -347,13 +350,15 @@ def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30
     number when Team Attack is on."""
     end = time.monotonic() + seconds
     last = lambda what: next((event for event in reversed(link.events) if event.get('t') == what), {})  # noqa: E731
-    held, picks = last('owners'), last('summons')
+    held, picks, spirits = last('owners'), last('summons'), {}
     while time.monotonic() < end and alive():
         for event in link.poll():
             if event.get('t') == 'owners':
                 held = event
             if event.get('t') == 'summons':
                 picks = event
+            if event.get('t') == 'spirits':
+                spirits = {row[0]: row for row in event['fighters']}
             if event.get('t') == 'f' and all(row[1] >= 0 for row in event['p']):
                 rows = {row[0]: row for row in event['p']}
                 stage = catalog.STAGE_IDS.index(event['stage']) if event['stage'] in catalog.STAGE_IDS else -1
@@ -361,7 +366,7 @@ def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30
                         'itemOwners': {str(item): team for item, team in held.get('owners', [])},
                         'summons': {kind: picks[kind] for kind in ('assist', 'pokemon') if any(picks.get(kind) or [])},
                         'fighters': [{'character': rows[entry][1], 'cpu': bool(rows[entry][8]), 'team': teams[entry],
-                                      'costume': rows[entry][COSTUME], 'itemTeam': held.get('teams', {entry: None})[entry],
+                                      'spirits': spirits.get(entry), 'costume': rows[entry][COSTUME], 'itemTeam': held.get('teams', {entry: None})[entry],
                                       'knockback': held.get('knockback', {entry: None})[entry]}
                                      for entry in order if entry in rows]}
         time.sleep(0.05)
@@ -388,6 +393,10 @@ def mismatches(start_record, settings):
     if read.get('summons', {}) != {kind: lists for kind, lists in summon_lists(settings).items() if any(lists)}:
         wrong.append(f"teams' Pokémon and Assist Trophies: asked {summon_lists(settings)}, the game has {read.get('summons', {})}")
     for i, (asked, got, ratio) in enumerate(zip(settings['fighters'], read.get('fighters') or [], knockback_taken(settings['fighters']))):
+        if settings.get('spirits') or got.get('spirits'):
+            problem = ultimate_spirits.mismatch(asked, got.get('spirits'))
+            if problem:
+                wrong.append(f'fighter {i + 1}: {problem}')
         if 'costume' in got and got['costume'] != costume(asked):
             wrong.append(f"fighter {i + 1} costume: asked {costume(asked)}, got {got['costume']}")
         if owners and got.get('itemTeam') != asked['team']:
