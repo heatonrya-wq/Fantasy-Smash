@@ -48,12 +48,33 @@ class TraitPageTest(unittest.TestCase):
             self.assertTrue(all(len(row) == len(table['columns']) for row in table['rows']), kind)
         fighters = {row[0]: row[1:] for row in data['tables']['Fighters']['rows']}
         last = fighters[data['newest'][0]['fighters'][5]['name']]
-        self.assertEqual((last[0], last[1], last[3:]), (1, 100, [105.0, 50.0, 5.0, 2.0, 1.0]))  # won, and first of six
+        self.assertEqual((last[0], last[1], last[3:9]), (1, 100, [None, 105.0, 50.0, 5.0, 2.0, 1.0]))  # won, and first of six
         self.assertNotIn('tables', json.loads(self.ask('/data?1')))
         spirit_runs.keep(self.root / 'round-1', {**self.result, 'id': 2})
         self.assertEqual(json.loads(self.ask('/data?1'))['count'], 2)
         self.assertEqual(len(json.loads(self.ask('/match?round-1/2'))['fighters']), 6)
         self.assertNotIn('spirit', self.ask('/').decode().lower())
+
+    def test_the_further_columns(self):
+        match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
+        event = lambda frame, victim, killer, percent, zone='left', **more: {'frame': frame, 'victim': victim, 'killer': killer, 'percent': percent, 'blastZone': zone, 'teamKill': False, 'sd': False, **more}  # noqa: E731
+        result = {**self.result, 'frames': 6000, 'pickups': [[9, 5, 6]], 'events': [event(600, 0, 1, 40, 'top', teamKill=True), event(1200, 0, 5, 100), event(1800, 0, 5, 60)]}
+        first, *_, last = trait_page.extras(match, result)
+        self.assertEqual([first[k] for k in ('alive', 'out_at', 'outs', 'top', 'side', 'first_fall', 'first_ko')], [30, 200, 3, 1, 2, True, False])
+        self.assertEqual([last[k] for k in ('alive', 'takes_at', 'takes', 'items', 'first_ko', 'healed')], [100, 160, 2, 1, True, 0])
+
+    def test_stocks_over_expected(self):
+        counts, games = trait_page.Counts(), [g['match'] for g in spirit_runs.make_plan(400, 1)['matches']]
+        better = 7  # this fighter is worth two stocks to its team, a CPU level half a stock
+        for m in games:
+            lead = sum((1 if f['team'] == 0 else -1) * (f['level'] / 2 + 2 * (f['character'] == better)) for f in m['fighters'])
+            lead = lead or 0.5
+            counts.add(m, {**self.result, 'winner': int(lead < 0), 'stocksLeft': [max(lead, 0), max(-lead, 0)]})
+        table = counts.tables()['Fighters']
+        at = table['columns'].index('Stocks over expected')
+        got = {row[0]: row[at] for row in table['rows'] if row[1]}
+        self.assertAlmostEqual(got.pop(trait_page.catalog.FIGHTERS[better]), 2, delta=0.8)
+        self.assertLess(abs(sum(got.values()) / len(got)), 0.3)
 
     def test_only_its_own_button_turns_it_off(self):
         with mock.patch.object(st, 'tend'):
