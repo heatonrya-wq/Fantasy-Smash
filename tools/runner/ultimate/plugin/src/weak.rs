@@ -706,9 +706,18 @@ unsafe fn habit(entry: usize, status: i32, boma: *mut app::BattleObjectModuleAcc
 }
 static HABITS: Mutex<[(f32, u32, u32, i32); 8]> = Mutex::new([(0.0, 0, 0, -1); 8]);
 
+/// On the ground and in no attack, dodge or hit.
+unsafe fn at_ease(status: i32) -> bool {
+    [*FIGHTER_STATUS_KIND_WAIT, *FIGHTER_STATUS_KIND_WALK, *FIGHTER_STATUS_KIND_WALK_BRAKE, *FIGHTER_STATUS_KIND_DASH, *FIGHTER_STATUS_KIND_RUN, *FIGHTER_STATUS_KIND_RUN_BRAKE,
+     *FIGHTER_STATUS_KIND_TURN, *FIGHTER_STATUS_KIND_TURN_DASH, *FIGHTER_STATUS_KIND_TURN_RUN, *FIGHTER_STATUS_KIND_TURN_RUN_BRAKE, *FIGHTER_STATUS_KIND_SQUAT, *FIGHTER_STATUS_KIND_SQUAT_WAIT,
+     *FIGHTER_STATUS_KIND_SQUAT_RV, *FIGHTER_STATUS_KIND_LANDING, *FIGHTER_STATUS_KIND_LANDING_LIGHT].contains(&status)
+}
+
 /// Runs from the nearest opponent within reach, as long as there is floor to run on. The game's own kind that keeps away (7) hardly does at level 9.
 unsafe fn flee(entry: usize, reach: f32, s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
     let (x, y) = (PostureModule::pos_x(boma), PostureModule::pos_y(boma));
+    // Once it runs, it runs until it is well clear. Stopping at the edge of its reach, it came straight back (24 times in two minutes, December 23, 2026).
+    let reach = if s.fleeing > 0 { reach * 2.5 } else { reach };
     let near = nearest(entry, boma).filter(|(dx, dy)| dx.abs() < reach && dy.abs() < reach);
     let Some((dx, _)) = near else {
         if s.fleeing > 0 {
@@ -718,8 +727,7 @@ unsafe fn flee(entry: usize, reach: f32, s: &mut State, status: i32, boma: *mut 
         return;
     };
     let away = if dx > 0.0 { -1.0 } else { 1.0 };
-    let still = [*FIGHTER_STATUS_KIND_WAIT, *FIGHTER_STATUS_KIND_WALK, *FIGHTER_STATUS_KIND_DASH, *FIGHTER_STATUS_KIND_RUN, *FIGHTER_STATUS_KIND_TURN].contains(&status);
-    if !still || StatusModule::situation_kind(boma) != *SITUATION_KIND_GROUND {
+    if !at_ease(status) || StatusModule::situation_kind(boma) != *SITUATION_KIND_GROUND {
         return;
     }
     let floor = GroundModule::ray_check(boma, &smash::phx::Vector2f { x: x + away * 14.0, y: y + 6.0 }, &smash::phx::Vector2f { x: 0.0, y: -16.0 }, true);
@@ -730,7 +738,7 @@ unsafe fn flee(entry: usize, reach: f32, s: &mut State, status: i32, boma: *mut 
         did(entry, "flee", &format!(",\"from\":{dx:.1}"));
     }
     s.fleeing += 1;
-    let running = [*FIGHTER_STATUS_KIND_DASH, *FIGHTER_STATUS_KIND_RUN].contains(&status) && PostureModule::lr(boma) == away;
+    let running = [*FIGHTER_STATUS_KIND_DASH, *FIGHTER_STATUS_KIND_TURN_DASH, *FIGHTER_STATUS_KIND_RUN].contains(&status) && PostureModule::lr(boma) == away;
     if !running {
         PostureModule::set_lr(boma, away);
         PostureModule::update_rot_y_lr(boma);
@@ -754,7 +762,7 @@ unsafe fn show(entry: usize, (seed, least, most): (u32, u32, u32), s: &mut State
     }
     if s.show_in > 0 {
         s.show_in -= 1;
-    } else if [*FIGHTER_STATUS_KIND_WAIT, *FIGHTER_STATUS_KIND_WALK, *FIGHTER_STATUS_KIND_DASH, *FIGHTER_STATUS_KIND_RUN].contains(&status) && StatusModule::situation_kind(boma) == *SITUATION_KIND_GROUND {
+    } else if at_ease(status) && StatusModule::situation_kind(boma) == *SITUATION_KIND_GROUND {
         StatusModule::change_status_request(boma, *FIGHTER_STATUS_KIND_APPEAL, false);
         s.show_in = next(&mut s.show_random, least, most);
         did(entry, "taunt", &format!(",\"next\":{}", s.show_in));

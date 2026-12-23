@@ -119,9 +119,21 @@ A match with a negative trait that the asking match PC doesn't list stays in lin
 - Easily Distracted: level 1 for 4 seconds, 5 times, and back. It did 1.1% a second meanwhile, 3.3% otherwise. Hothead: every shield was stopped as it began. Grudge: its target changed 26 times, and 10 of its 15 hits on opponents landed on the one it was after.
 - Coward (10401) and Hoarder (10404) did nothing: the game took the other kind of computer, but Coward did the most damage of all six and Hoarder took no more items than others. **Why:** the code that weighs items (`0x2df5b4`, `0x2e0db4`) treats kind 11 as special only while the level is 30 of 100 or less (about level 3), in every mode, and kind 7 is asked about in a single place. Ryan wants both, so the mod does them itself: Coward is turned and sent running from an opponent within 35 units while there is floor ahead, and Hoarder's computer adds 60 to how much it wants any item, where the game's own numbers go to about 8. Not seen in a battle yet.
 - **Failed and changed, to be seen again:** All Thumbs still picked up five items, and Poké-phobic took the same balls 50 times and let go each time. Both now refuse the item before the fighter bends down. Show-Off, with the game's own taunting computer, taunted 5 times in two minutes, so the mod now starts the taunt.
-- Not shown: Cracks Under Pressure and Lost Without You (nobody came that far), Easy Target from throws and Final Smashes (from items it did half again, 17 times), Pacifist with the meter.
+- Not shown: Cracks Under Pressure and Lost Without You (nobody came that far), Easy Target from throws and Final Smashes (from items it did half again, 17 times), Pacifist with the meter. All four shown in the battle below.
 - The meter is not the fighter's FLOAT_CHARGE_FINAL_GAUGE, which stays 0 all battle (seen December 23, 2026). It is in the player's record: `[[FighterManager] + 0x20 + entry*8] + 0xf8`, then +0x1a4, 0 to 100. Every Final Smash, from a ball, the meter or being far behind, is given by the function at 0x65acd0; the mod refuses Pacifist's there and holds its meter at 0. Not yet seen in a battle.
 - Nothing of the first match was left in the second.
+
+**December 23, 2026, 13:21: three matches in one launch, meter on, items on high, level 9, mod f1654df693ff.**
+
+- All Thumbs took nothing in 130 seconds and was stopped twice as it reached (5 items before). Poké-phobic never touched a ball or trophy (50 times before). A computer player passes over what it can't have.
+- Pacifist: its meter was put back to 0 each time and never passed 5 of 100. The other five ended between 48 and 100, and one used its Final Smash. No full meter means the refusal itself never had to act.
+- Cracks Under Pressure: three quarters of a plain Mario's damage (11.0 for 14.7, 5.5 for 7.4) and a quarter more taken (20 for 16), from the start with one stock. Lost Without You the same once its teammate was out (8.3 for 11.0), off again for the 22 frames the teammate came back on a shared stock.
+- Easy Target: half again from a throw once, a Final Smash 9 times and items 19 times.
+- Tiny: 0.67 and the only one. Every fighter's size is in the log now: all began all three matches at 1.0. Sizes change for moments in the game itself, such as a knockout into the sky.
+- Hoarder took 8.3 items a minute; the rest took 0 to 4.8. Good so far; the long battle decides.
+- **Coward not yet:** it ran 24 times, but mostly for 2 to 4 frames, since it stopped at the edge of its reach and came straight back. Average distance 45, the same as others. It now runs until 2.5 times its reach.
+- **Show-Off** taunted 5 times in 130 seconds, about every 25, because it waited to stand or run. It may now also taunt as it lands, turns, brakes or crouches.
+- The third match, with no traits, had none of it.
 
 Not shown yet: whether Slippery Shoes and Flimsy Shield make a computer play worse. Their numbers change; the trait tests say what they cost.
 
