@@ -199,6 +199,13 @@ class UltimateAdapter(GameAdapter):
             self.close()
             raise
 
+    def plugin_log(self, path):
+        """Copies the plugin's own lines about the last match."""
+        with self.link.out.open('rb') as log:
+            log.seek(self.log_from)
+            Path(path).write_bytes(log.read())
+        return path
+
     def finished_recording(self, folder):
         return trace.finished(folder)
 

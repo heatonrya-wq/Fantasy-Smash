@@ -100,6 +100,30 @@ class SpiritTests(unittest.TestCase):
         self.wanted = lambda: None
         self.assertEqual(spirit_runs.next_match(st.ROOT)[1]['id'], 0)  # played again
 
+    def test_many_matches_in_one_launch(self):
+        launched = []
+
+        class Open(Stub):
+            def __init__(self, does):
+                super().__init__(does)
+                launched.append(self)
+                self.process = mock.Mock()
+
+            def close(self):
+                self.process = None
+        worker, room = self.worker(), [5]
+        worker.make_adapter, worker.room = lambda show: Open(lambda n: 'ok' if n != 7 else 'crash'), lambda: room[0]
+        with mock.patch.object(st, 'switch', lambda: {'on': worker.played < 4}):
+            worker.step()  # until it is switched off
+        self.assertEqual((len(launched), worker.played, launched[0].process), (1, 4, None))
+        room[0] = 0.5
+        st.jobs.write_json(st.switch_file(), {'on': True})
+        worker.step()  # too little memory to keep it open
+        self.assertEqual((len(launched), worker.played), (2, 5))
+        room[0] = 5
+        worker.step()  # one more, then a failure: closed
+        self.assertEqual((len(launched), worker.played, len(worker.failures), launched[2].process), (3, 6, 1, None))
+
     def test_says_what_to_expect(self):
         st.jobs.write_json(st.switch_file(), {'on': True})
         self.assertIn('expect about 6 an hour   /   first prices in about 21 days', st.describe())

@@ -33,6 +33,8 @@ SAME, ANY = 3, 6  # failures in a row, the same one or any, before it switches i
 MEMORY_GB, DISK_GB = 3, 5  # free before a match starts
 LONGEST = 30 * 60  # seconds a match may take before it counts as stuck
 SMALL = {'resolution_setup': '0'}  # these matches need no sharp picture (Ryan, December 23, 2026). Every other match sets its own
+ROOM = 1  # GB of memory that must stay free to keep the game open for another match
+STAY = 0  # matches in one launch; 0 and 1 are one
 USUAL = 6  # matches an hour, until this PC has timed its own (December 23, 2026: 581 seconds for the first one)
 WHAT = 'Trait tests, Ultimate'
 
@@ -149,6 +151,10 @@ class HeavyTurn:
         turn.note(self.lock).write_text(text, encoding='utf8')
         return True
 
+    def wanted(self):
+        """Whether someone who may start is in line."""
+        return bool(turn.ready(self.lock, self.lock))
+
     def __exit__(self, *_):
         if self.handle:
             turn.note(self.lock).unlink(missing_ok=True)
@@ -184,7 +190,8 @@ class Guard:
 
 
 class Worker:
-    def __init__(self, make_adapter, wanted=match_wanted, short=short_of, heavy=HeavyTurn, sleep=time.sleep):
+    def __init__(self, make_adapter, wanted=match_wanted, short=short_of, heavy=HeavyTurn, sleep=time.sleep, room=turn.free_gb):
+        self.room = room
         self.make_adapter, self.wanted, self.short, self.heavy, self.sleep = make_adapter, wanted, short, heavy, sleep
         self.failures, self.tries, self.build = [], 0, {}
         games = [(folder, plan[number]['match'], result) for folder in spirit_runs.rounds(ROOT) for plan in [spirit_runs.planned(folder)]
@@ -204,20 +211,36 @@ class Worker:
         if waits:
             self.say(waits)
             return self.sleep(5)
-        with self.heavy() as mine:
+        self.turn = self.heavy()
+        with self.turn as mine:
             if not mine:
                 self.say('Waiting for development work')
                 return self.sleep(2)
-            return self.one()
+            return self.launch()
 
-    def one(self):
+    def launch(self):
+        """Plays matches in one launch of the game, up to the adapter's `stay`: starting it takes minutes. It is closed sooner after
+        any failure, when someone else needs the turn or the PC, and when matches are to be shown or hidden from now on."""
+        show = shown()
+        adapter = self.make_adapter(show)
+        try:
+            while True:
+                count = self.played
+                error = self.one(adapter, show)
+                if error or self.played == count or not getattr(adapter, 'process', None) or getattr(self.turn, 'wanted', bool)():
+                    return error
+                if not switch()['on'] or shown() != show or self.wanted() or self.room() < ROOM:
+                    return None
+        finally:
+            adapter.close()
+
+    def one(self, adapter, show):
         try:
             folder, game = spirit_runs.next_match(ROOT)
         except ValueError as error:  # the plan is not random enough
             return str(error)
-        show = shown()
         self.say('Playing')
-        adapter, started = self.make_adapter(show), time.monotonic()
+        started = time.monotonic()
         try:
             with Guard(adapter, self.wanted) as guard:
                 try:
@@ -232,11 +255,8 @@ class Worker:
             return self.say(guard.reason)
         except (batch.GameFailed, OSError) as error:
             return self.failed(folder, game, str(error))
-        finally:
-            adapter.close()
         seconds = round(time.monotonic() - started, 1)
-        log = getattr(getattr(adapter, 'link', None), 'out', None)
-        size = spirit_data.keep_raw(folder, game['id'], {'jsonl': log, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
+        size = spirit_data.keep_raw(folder, game['id'], {'jsonl': adapter.plugin_log(ROOT / 'match' / 'plugin.jsonl') if hasattr(adapter, 'plugin_log') else None, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
         row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': self.build, 'bytes': size, 'shown': show}
         spirit_runs.keep(folder, row)
         if row['winner'] in (0, 1):
@@ -273,7 +293,7 @@ def main():
     import ultimate_eden
     image = switch()['image']
     code = b''.join((Path(spirit_runs.__file__).with_name(name)).read_bytes() for name in ('spirit_runs.py', 'ultimate_spirits.json'))
-    worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show else 0, graphics=show, window=show, tune=SMALL))
+    worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show else 0, graphics=show, window=show, tune=SMALL, stay=STAY))
     worker.build = {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
                     'plan': hashlib.sha256(code).hexdigest()[:16]}
     while switch()['on']:
