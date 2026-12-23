@@ -113,7 +113,7 @@ class SpiritTests(unittest.TestCase):
         make = worker.make_adapter
         worker.make_adapter = lambda show: made.append(make(show)) or made[-1]
         self.assertIsNone(worker.step())  # the run goes on
-        self.assertFalse(made[0].strict_percents)
+        self.assertEqual(made[0].ends_match, ('song',))
 
     def test_which_matches_count_toward_prices(self):
         build = {'plugin': 'a11a'}
