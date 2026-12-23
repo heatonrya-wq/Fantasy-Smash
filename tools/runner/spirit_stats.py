@@ -26,7 +26,7 @@ import ultimate_catalog as catalog
 import ultimate_groups
 import ultimate_spirits as spirits
 
-MAIN = [number for number, s in spirits.SPIRITS.items() if s['role'] == 'primary' and number in spirits.OFFERED]
+MAIN = [number for number, s in spirits.SPIRITS.items() if s['role'] == 'primary' and number in spirit_runs.offered()]
 APART = ' (main trait)'
 
 
@@ -38,7 +38,7 @@ def effect_of(number):
 
 
 GAME_HAS = {number: spirit_runs.SETS.get(number, (number,)) for number in spirit_runs.NEGATIVE}  # a negative trait -> what a fighter with it holds
-EFFECTS = sorted({effect_of(number) for number in [*spirits.OFFERED, *spirit_runs.ONCE, *(n for held in GAME_HAS.values() for n in held)]} - {None})
+EFFECTS = sorted({effect_of(number) for number in [*spirit_runs.offered(), *spirit_runs.ONCE, *(n for held in GAME_HAS.values() for n in held)]} - {None})
 FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage', 'launched further (per 20%)', 'a stock fewer', 'a level below 5']
 BELOW = 5  # CPU levels under this are counted apart: a level there need not be worth the same
 OF_MAIN = FIXED[3:7]  # what comes with a main spirit
@@ -65,7 +65,7 @@ def grown(level):
 
 def effects_of(spirit):
     """Its effects in the model. An early match may have one that is not tested any more."""
-    return [e for e in map(effect_of, [*[spirit['id']] * (not spirit.get('no_main_effect')), *spirit['supports']]) if ('effect', e) in COLUMN]
+    return [e for e in map(effect_of, [*[spirit['id']] * (not spirit.get('no_main_effect')), *(n for n in spirit['supports'] if n not in spirit.get('left_out', ()))]) if ('effect', e) in COLUMN]
 
 
 def matters(match, fighter, effect):
@@ -474,6 +474,23 @@ def given_up(games, rough=False):
     return out, steps
 
 
+PAYMENTS = {'A CPU level': (1, -1), 'Starting at 10%': (2, 1), 'Launched 20% further': (7, 1), 'A stock fewer': (8, 1)}  # its column, and the way that costs
+
+
+def with_the_meter(games):
+    """How many stocks more each payment costs with the Final Smash Meter than it did with Smash Balls: [(name, (best, low, high))].
+    Both teams always play by the same rule, so the older matches favor nobody. Only if something is worth clearly more or less
+    since then should they count for less. Empty until there are enough of both kinds."""
+    meter = np.array([bool(m.get('final_smash_meter')) for m, _ in games])
+    if min(meter.sum(), (~meter).sum()) < GIVE_UP_AT:
+        return []
+    margin, x = np.array([lead(r) for _, r in games], float), np.array([row(m, r) for m, r in games])
+    dealt = [(name, column, sign) for name, (column, sign) in PAYMENTS.items() if x[meter, column].any() and x[~meter, column].any()]
+    prices = few_prices(x, margin, np.array([x[:, column] * meter for _, column, _ in dealt]).T)
+    unit = np.eye(len(FEW) + len(dealt))
+    return [(name, prices.costs(sign * unit[len(FEW) + k])) for k, (name, _, sign) in enumerate(dealt)]
+
+
 def given_up_text(games):
     rows, steps = given_up(games)
     lines = ['', 'WHAT A FIGHTER CAN GIVE UP: win chance it changes, stocks it costs, how many CPU levels that is, and in points at ' + f'{A_LEVEL} a level',
@@ -493,6 +510,9 @@ def given_up_text(games):
     lines.append('Groups for negative traits: ' + ', '.join(f'{name} from {low:g} stocks' if low > 0 else f'{name} under {PRICE_GROUPS[1][1]:g}' for name, low in PRICE_GROUPS) + '. One price for a whole group.')
     if steps:
         lines += ['Does a further step cost more than the first? How many stocks more each one costs:', *('{:<40}{:+.2f} ({:+.2f} to {:+.2f}){}'.format(name, *v, '' if v[1] * v[2] > 0 else ' ?') for name, v in steps)]
+    if changed := with_the_meter(games):
+        lines += ['How many stocks more it costs with the Final Smash Meter than it did with Smash Balls ("?": it may be the same):',
+                  *('{:<40}{:+.2f} ({:+.2f} to {:+.2f}){}'.format(name, *v, '' if v[1] * v[2] > 0 else ' ?') for name, v in changed)]
     return lines
 
 
