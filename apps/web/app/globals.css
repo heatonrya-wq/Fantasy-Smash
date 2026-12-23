@@ -133,7 +133,9 @@ main{display:block}
 .card.stage-head{display:grid;grid-template-columns:minmax(0,512px) minmax(0,1fr);gap:22px;align-items:center;padding:0;margin-bottom:10px}
 .stage-head img{display:block;width:100%;height:auto}.stage-head h1{margin:4px 0 8px}.stage-head div{padding:14px 18px 14px 0}
 @media(max-width:760px){.card.stage-head{grid-template-columns:minmax(0,1fr);gap:0;padding:0}.stage-head div{padding:12px}.stage-groups{--w:calc(50vw - 18px)}}
-.stage-games td>a{display:block}
+.stage-homes{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:14px}.stage-head .stage-homes div{padding:0}.stage-homes>div{display:flex;align-items:center;gap:12px}
+.stage-homes .render.m{width:84px;height:84px;margin:0}.stage-homes .mark.l{margin:0;width:60px;height:60px}.stage-homes .name{font-size:17px}.stage-homes .small{font-size:14px}
+.stage-games .side .mark{margin-left:4px}.stage-games .side b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stage-games .side strong{padding-left:10px}
 .draft-facts .render{width:auto;height:190px;margin-top:12px}
 .teamhead{display:flex;align-items:center;gap:16px;background:var(--team,#27406f)}
 .teamhead h1{margin:6px 0 10px}
