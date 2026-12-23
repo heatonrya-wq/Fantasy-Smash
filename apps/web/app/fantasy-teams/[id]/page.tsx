@@ -1,11 +1,12 @@
 import { saveLineup } from '../../leagues/actions';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { LineupForm } from '../../../components/lineup-form';
 import { LivePoints, LiveScores } from '../../../components/live-scores';
 import { ColHead, Tip, WeekPointsCard, Word } from '../../../components/tip';
 import { FighterLink, PageHead } from '../../../components/ui';
-import { getFantasyTeam, getFighters, getLeague, viewer } from '../../../lib/api';
+import { getFantasyTeam, getFighters, getLeague, managePath, viewer } from '../../../lib/api';
 import { pts } from '../../../lib/format';
 
 type Props = { params: Promise<{ id: string }> };
@@ -19,6 +20,7 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
 
 export default async function FantasyTeamPage({ params }: Props) {
   const { team, league } = await load((await params).id);
+  if (league.manager) redirect((await viewer())?.id === team.user_id ? managePath(league.id) : `/leagues/${league.id}`);
   const byId = new Map((await getFighters(team.season_id)).map(f => [f.id, f]));
   const roster = [...team.roster].sort((a, b) => Number(b.starter) - Number(a.starter));
   const mine = roster.length > 0 && (league.status === 'active' || league.status === 'playoffs') && (await viewer())?.id === team.user_id;

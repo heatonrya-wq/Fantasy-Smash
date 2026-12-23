@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { PageHead } from '../../../../components/ui';
-import { getFighters, getLeague, need, send } from '../../../../lib/api';
+import { getFighters, getLeague, managePath, need, send } from '../../../../lib/api';
 import { signedIn } from '../../../../lib/signed-in';
 import { Roster, type Board, type Change } from './roster';
 import './roster.css';
@@ -12,6 +13,7 @@ export default async function Manage({ params }: { params: Promise<{ id: string 
   const { id } = await params;
   await signedIn('/leagues/' + encodeURIComponent(id) + '/roster');
   const l = await getLeague(id);
+  if (l.manager) redirect(managePath(l.id));
   const path = '/leagues/' + l.id;
   const [board, fighters] = await Promise.all([
     need<Board>('/v1' + path + '/transactions'), getFighters(l.season_id),

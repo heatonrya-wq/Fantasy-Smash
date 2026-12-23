@@ -1,19 +1,22 @@
 import Link from 'next/link';
 import { Things, ThingTips } from '../../../../components/things';
 import { Section } from '../../../../components/ui';
-import { getItemBoard, getTeam, send } from '../../../../lib/api';
+import { getItemBoard, getTeam, isManaged, managePath, ownerOf, send } from '../../../../lib/api';
 import type { ThingKind } from '../../../../lib/art';
 import { SUMMON_KINDS, SUMMONS } from '../../../../lib/summons';
 import { signedIn } from '../../../../lib/signed-in';
 import { etDay, etTime } from '../../../../lib/format';
 import { ItemForms } from './forms';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 
 export default async function ItemVotes({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const path = `/teams/${encodeURIComponent(id)}`;
   await signedIn(path + '/items');
-  const [team, board] = await Promise.all([getTeam(id), getItemBoard(id)]);
+  const team = await getTeam(id);
+  if (await isManaged(team.season_id)) { const own = await ownerOf(team.season_id, team.id); redirect(own ? managePath(own.league_id) : path); } // owners choose, nobody votes
+  const board = await getItemBoard(id);
   const extra = SUMMON_KINDS.filter(kind => board.items.some(i => i.kind === kind)), more = extra.length > 0;
   const game = team.fighters[0]?.game;
   const kinds: Array<{ name: string; label: string; kind: ThingKind; list: typeof board.items }> = [{ kind: 'item', name: 'items', label: 'Items', list: board.items.filter(i => (i.kind ?? 'item') === 'item') }, ...extra.map(kind => ({ kind, name: SUMMONS[kind].many, label: SUMMONS[kind].many, list: board.items.filter(i => i.kind === kind) }))];

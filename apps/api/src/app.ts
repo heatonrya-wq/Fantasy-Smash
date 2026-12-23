@@ -172,7 +172,7 @@ export function buildApp(opts: AppOptions) {
   // Account ---------------------------------------------------------------
   app.get('/v1/me', async req => {
     const u = await user(req);
-    const teams = await many(pool, `select t.id, t.name, l.id league_id, l.name league_name from fantasy_teams t join leagues l on l.id = t.league_id where t.user_id = $1`, [u.id]);
+    const teams = await many(pool, `select t.id, t.name, l.id league_id, l.name league_name, l.season_id, l.manager from fantasy_teams t join leagues l on l.id = t.league_id where t.user_id = $1`, [u.id]);
     return { id: u.id, handle: u.handle, displayName: u.display_name, avatarUrl: u.avatar_url, isAdmin: u.is_admin, adminParts: u.is_admin ? u.admin_parts : null, isOwner: u.is_owner, emailVerified: u.email_verified, phoneVerified: u.phone_verified, teams };
   });
   app.patch('/v1/me', async req => {
@@ -242,7 +242,7 @@ export function buildApp(opts: AppOptions) {
     app.get(`/v1/games/:game/${kind}`, async req => many(pool, `select * from ${kind} where game_id = $1 ${kind === 'items' ? `and kind = 'item'` : ''} order by name`, [p(req).game]));
   }
   // Test seasons and ones still being set up are for admins.
-  app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test, paused_at is not null paused from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','project-m','smash4','smash4-3ds','ultimate'], game_id), number desc`,
+  app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test, paused_at is not null paused, mode from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','project-m','smash4','smash4-3ds','ultimate'], game_id), number desc`,
     [hasAdminToken(req) || !!(await user(req, false).catch(() => null))?.is_admin]));
   app.get('/v1/look', async () => look(pool));
   app.get('/v1/announcement', async () => ({ announcement: await tools.announcement(pool, clock()) }));

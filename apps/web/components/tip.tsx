@@ -8,6 +8,7 @@ import type { ThingKind } from '../lib/art';
 import { Render, ThingLine } from './art';
 import { facePath } from '../lib/faces';
 import { byKind } from '../lib/summons';
+import { useManaged } from './managed';
 import { pts } from '../lib/format';
 import { explain, num, sentence, signed, type Explained } from '../lib/points';
 import { sentence as meaning, term, type GlossaryKey, type TermKey } from '../lib/terms';
@@ -156,7 +157,7 @@ export function LinkTip({ kind, id, children }: { kind: TipKind; id: string; chi
 
 /** A word the site uses, with its meaning and a link to the part of How to Play that explains it. */
 export function Word({ k, children }: { k: TermKey | GlossaryKey; children?: ReactNode }) {
-  const t = term(k);
+  const t = term(k, useManaged());
   return <Tip button card={<><p className="tip-def"><b>{t.word}</b>{meaning(t)}</p><Link className="tip-more" href={`/about/${t.page}`}>How to Play ›</Link></>}>{children ?? t.word}</Tip>;
 }
 

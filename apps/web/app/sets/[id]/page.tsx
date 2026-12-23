@@ -4,8 +4,9 @@ import { Render } from '../../../components/art';
 import { Things } from '../../../components/things';
 import { ColHead, LinkTip, MatchPointsCard, Tip, Word } from '../../../components/tip';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
-import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
+import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getOwnerWeek, getTeam, isManaged, isMock, myOwner } from '../../../lib/api';
 import { clock, etDay, etTime, played, pts, setLabel, specialName, statusLabel } from '../../../lib/format';
+import { MatchChoices } from '../../../components/manage-teams';
 import { byKind } from '../../../lib/summons';
 import type { StockEvent } from '../../../lib/types';
 
@@ -20,6 +21,9 @@ export default async function SetPage({ params }: Props) {
   const [fighters, rows, home, away, season] = await Promise.all([
     getFighters(s.season_id), getStandings(s.season_id), getTeam(s.home_team_id), getTeam(s.away_team_id), currentSeason(),
   ]);
+  // An owner makes their choices for the match here too. Nobody else sees them, or that there are any.
+  const own = !played(s) && s.kind !== 'exhibition' && s.status !== 'void' && await isManaged(s.season_id) ? await myOwner(s.season_id) : null, as = own && { owner: own.id, stepIn: false };
+  const mine = as && s.week ? await getOwnerWeek(as, s.week).catch(() => null) : null, choices = mine?.plan ? mine.matches.filter(m => m.id === s.id) : [];
   const teams = teamMap(rows);
   const byId = new Map(fighters.map(f => [f.id, f]));
   // Locked settings record who actually played. Before that, show the current pairs.
@@ -68,6 +72,9 @@ export default async function SetPage({ params }: Props) {
         </div>
         {isMock(s) && <p style={{ textAlign: 'center', marginBottom: 0 }}><span className="pill mock">Simulated result</span></p>}
       </div>
+
+      {choices.length > 0 && <><Section title="Your choices"><Link className="small" href={`/leagues/${own!.league_id}/manage?week=${s.week}`}>Week plan ›</Link></Section>
+        <MatchChoices w={{ ...mine!, matches: choices }} as={as!} /></>}
 
       {!played(s) && s.status !== 'void' && (<>
         <Section title="Before the set" />
