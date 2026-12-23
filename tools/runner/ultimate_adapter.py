@@ -24,6 +24,7 @@ from games import ROOT, sha256
 
 FPS = 60
 START_SECONDS = 420  # on a busy PC the menus alone passed 240 (December 22, 2026)
+BEGINNING = 3  # frames
 STALL_SECONDS = 60
 BOOT_TRIES = 3
 
@@ -151,6 +152,7 @@ class UltimateAdapter(GameAdapter):
         fighter_of = {entry: i for i, entry in enumerate(self.order)}
         before, first, last, quiet = None, None, 0, time.monotonic()
         going = over = False
+        beginning = None  # the battle's first frame, and the players' rows a moment after it
         try:
             while True:
                 if self.process.poll() is not None:
@@ -172,8 +174,13 @@ class UltimateAdapter(GameAdapter):
                         # The game's "go" is on from the start until time runs out or the last knockout, which is on this same
                         # line. Hits still land for two seconds after it, and sudden death gives everyone 300%: none of it counts.
                         over = going and not event.get('go')
-                        if event.get('go') and not going:
-                            self._check_beginning(now)
+                        # The percents show a frame after the battle begins. A line comes only when something changed, so what
+                        # counts is the newest one of the first frames, before anybody can be hit.
+                        if beginning and event['n'] > beginning[0] + BEGINNING:
+                            self._check_beginning(beginning[1])
+                            beginning = None
+                        elif event.get('go') and (beginning or not going):
+                            beginning = beginning[0] if beginning else event['n'], now
                         going = going or bool(event.get('go'))
                     elif kind == 'item':
                         self.appeared.add(event['kind'])
@@ -206,10 +213,10 @@ class UltimateAdapter(GameAdapter):
                 self.done = True
                 self.changed.notify_all()
 
-    strict_percents, began_wrong = True, ()  # a wrong starting percent ends the match; those it was played with
+    strict_percents, began, began_wrong = True, None, ()  # a wrong starting percent ends the match; those it was played with
 
     def _check_beginning(self, now):
-        """The frame the battle begins: the last things that can be read of what was asked, the percents and the song."""
+        """As the battle begins: the last things that can be read of what was asked, the percents and the song."""
         self.began = [round(now[entry][ultimate_trace.DAMAGE], 1) if entry in now else None for entry in self.order]
         wrong = [f'fighter {i + 1} {problem}' for i, (fighter, percent) in enumerate(zip(self.settings['fighters'], self.began))
                  if percent is not None and percent >= 0 and (problem := ultimate_spirits.wrong_beginning(fighter, percent))]

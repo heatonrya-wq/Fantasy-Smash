@@ -437,6 +437,15 @@ class SuddenDeathTest(unittest.TestCase):
 
     AFTER = [{'t': 'pickup', 'n': 3900, 'e': 0, 'kind': 6}, {'t': 'result', 'n': 4500}]
 
+    def test_the_percents_are_read_a_moment_after_the_start(self):
+        from unittest import mock
+        start = [self.line(100, False, *[(1, 0, 0, 0)] * 4), self.line(200, True, *[(1, 0, 0, 0)] * 4)]
+        late = [self.line(260, True, (1, 12, 0, 0), *[(1, 0, 0, 0)] * 3), {'t': 'result', 'n': 4500}]
+        with mock.patch.object(UltimateAdapter, '_check_beginning') as check:
+            self.follow(start + [self.line(201, True, (1, 30, 0, 0), *[(1, 0, 0, 0)] * 3)] + late)
+            self.follow(start + late)  # nothing changed at the start, and the hit at 260 is no starting percent
+        self.assertEqual([call.args[0][0][4] for call in check.call_args_list], [30, 0])
+
     def test_nothing_after_a_tie_counts(self):
         stats, end = self.follow(self.battle(
             self.line(3800, False, (1, 40, 0, 0), (1, 10, 0, 0), (1, 30, 0, 0), (1, 5, 0, 0)),

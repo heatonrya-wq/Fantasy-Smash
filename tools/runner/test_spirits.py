@@ -208,7 +208,7 @@ class StatsTest(unittest.TestCase):
         margin = spirit_stats.play(games, spirit_stats.truth(np.random.default_rng(1)), np.random.default_rng(1))
         rows = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks', 'seconds': 300}) for m, d in zip(games, margin)]
         text = spirit_stats.report(rows)
-        self.assertEqual(text, '30 matches played. The first report comes at 300')
+        self.assertEqual(text, '30 matches count toward prices. The first report comes at 300')
 
 
 if __name__ == '__main__':
