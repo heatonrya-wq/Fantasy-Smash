@@ -1,6 +1,6 @@
 """Ultimate's spirits: what each one is (ultimate_spirits.json, read from the game's own files) and what a fighter gets.
 
-A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 3 ids}, and `start_percent`. `stocks` is
+A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 5 ids}, and `start_percent`. `stocks` is
 set only for a fighter that begins with fewer stocks than the match gives. An id is
 the number the game shows in its spirit list. The game has no level 0, so 0 plays as 1.
 
@@ -20,9 +20,8 @@ OFFERED = {number for number, spirit in SPIRITS.items() if spirit.get('offered')
 EFFECTS = DATA['effects']
 GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
 XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
-MAX_SUPPORTS = 3  # what a match may ask for. The plugin has room for PLACES, until a battle has shown that all of them hold
-PLACES = 5
-MAX_BROUGHT = 3  # supports that bring an item: one in the fourth or fifth place brought none (December 23, 2026)
+MAX_SUPPORTS = 5  # what the plugin has room for. A season's own limit is in the API
+MAX_BROUGHT = 3  # supports that bring an item: one in the fifth place brought none (December 23, 2026)
 NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
 
 
@@ -91,7 +90,7 @@ def held(fighter):
     ids = [spirit['id'], *sorted(spirit.get('supports') or [], key=lambda number: not brings(number))]  # the order changes nothing else
     kinds = [EFFECTS[SPIRITS[number]['effect']]['kind'] for number in ids]
     return [*stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
-            *kinds, *[0] * (PLACES + 1 - len(kinds))]
+            *kinds, *[0] * (MAX_SUPPORTS + 1 - len(kinds))]
 
 
 def gifts(fighter):

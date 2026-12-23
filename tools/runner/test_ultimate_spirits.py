@@ -77,7 +77,7 @@ class Settings(unittest.TestCase):
         check(self.fighter([flower]), items=[], season_items=[27])
         with self.assertRaises(GameFailed):
             check(self.fighter([flower]), items=[27], season_items=[])
-        for bad in (self.fighter([jump] * 4), self.fighter([first('primary')]), self.fighter(level=100), self.fighter([flower]),
+        for bad in (self.fighter([jump] * 6), self.fighter([first('primary')]), self.fighter(level=100), self.fighter([flower]),
                     self.fighter(start_percent=-1)):
             with self.assertRaises(GameFailed):
                 check(bad)
@@ -107,7 +107,7 @@ class Settings(unittest.TestCase):
         row = [0, *held[:3], 0, [kind for kind in held[3:] if kind]]
         self.assertIsNone(spirits.mismatch(self.fighter(five), row))
         self.assertIsNotNone(spirits.mismatch(self.fighter(five), [*row[:5], row[5][:-1]]))  # the fifth missing
-        self.assertTrue(any('up to 3' in wrong for wrong in spirits.problems({'fighters': [self.fighter(five)], 'items': []})))  # not for a match yet
+        self.assertEqual(spirits.problems({'fighters': [self.fighter(five)], 'items': []}), [])
 
     def test_what_the_game_holds_is_compared(self):
         fighter = self.fighter([first('support', 'jump_plus')])
