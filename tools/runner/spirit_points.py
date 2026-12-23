@@ -86,10 +86,95 @@ def beginning(prices, pay, often=None):
     return guess, wide
 
 
-class Balance:
-    """The points after some matches. x: their rows (row), margin: stocks the winner had left."""
+FINE_FROM = 20  # matches
+APART = 2.5  # points by which doing better than the partners and helping the team to win usually differ, for an effect or a payment ..
+APART_FIGHTER = 1.5  # .. and for a character
+# What these do shows in what others do, so their fighter's own numbers say nothing of what they are worth: they are learned from results alone.
+THROUGH_OTHERS = ('Punching Bag', 'Public Enemy', 'Delicious', 'Drama Queen', 'Hasn\u2019t Showered', "Hasn't Showered", 'Jam FS Charge')
+TEAM_OF = np.array([[1, -1, 0], [1, 1, -2]], float) / np.sqrt([[2], [6]])  # what sets three partners apart, in two numbers
 
-    def __init__(self, x, margin, start=None, often=None, rounds=60):
+
+def did(match, result):
+    """What each fighter did, in stocks: those its opponents lost, shared out by who did the damage, less the ones its partners lost to its own
+    damage, less its own (one it gave up before the match is lost too), and a little for the time it stayed in."""
+    fighters, hurt, lines = match['fighters'], np.array(result['hurt'], float), result['lines']
+    lost, out, length = np.array([line['stocks_lost'] for line in lines], float), np.zeros(len(fighters)), max(1, result['frames'])
+    for j, f in enumerate(fighters):
+        by = np.where(np.arange(len(fighters)) == j, 0, hurt[:, j])
+        if lost[j] and by.sum():
+            out += lost[j] * by / by.sum() * [1 if other['team'] != f['team'] else -1 for other in fighters]
+        falls = [e['frame'] for e in result['events'] if e['victim'] == j]
+        out[j] += ALIVE * (min(1, falls[-1] / length) if falls and not lines[j]['stocks_remaining'] else 1) - lost[j] - (match['stocks'] - f.get('stocks', match['stocks']))
+    return out
+
+
+ALIVE = 8  # stocks for a whole match: staying in a tenth of it longer than the partners counts as 0.8 (tested on 104 matches)
+
+
+def inside(match, result):
+    """((4, SIZE) rows, 4 numbers in stocks): what sets the three fighters of each team apart, and what they did apart from each other. A
+    match's result says how the teams differ and this how partners do, so nothing is counted twice. None for a match without the numbers."""
+    if not result.get('hurt') or not result.get('lines') or not result.get('frames'):
+        return None
+    own = np.array([alone(match, f, result) for f in match['fighters']])
+    done, rows, stocks = did(match, result), [], []
+    for team in (0, 1):
+        three = [i for i, f in enumerate(match['fighters']) if f['team'] == team]
+        if len(three) != 3:
+            return None
+        rows.append(TEAM_OF @ own[three])
+        stocks.append(TEAM_OF @ done[three])
+    return np.concatenate(rows), np.concatenate(stocks)
+
+
+def alone(match, fighter, result=None):
+    """One fighter's own part of a match's row, as if it were on red's side."""
+    x = np.zeros(SIZE)
+    spirit_stats.add_fighter(x, match, fighter, 1)
+    if fighter.get('spirit'):
+        kind = lambda f: spirits.SPIRITS[f['spirit']['id']]['type']  # noqa: E731
+        met = [(kind(fighter), kind(f)) for f in match['fighters'] if f['team'] != fighter['team'] and f.get('spirit')]
+        x[6] = sum((pair in spirit_stats.BEATS) - (pair[::-1] in spirit_stats.BEATS) for pair in met) / 2
+        if result and spirits.types_turned(match, result.get('read')):
+            x[6] = -x[6]
+    x[len(COLUMN):] = [fighter['level'] >= level for level in range(9, spirit_stats.BELOW, -1)]
+    return x
+
+
+class Inside:
+    """What the differences between partners say about the points. Doing better than one's partners is worth as much to the team, give or take
+    APART for each effect: so as matches add up, the results have the last word."""
+
+    def __init__(self, rows, stocks):
+        rest = [i for i, c in enumerate(KEEP) if c < len(spirit_stats.FIXED) or EFFECT.start <= c < EFFECT.stop or c >= len(COLUMN)]
+        fighters = [PLACE[c] for c in range(GROUP['fighter'].start, GROUP['fighter'].stop)]
+        self.free = np.array(rest + fighters)
+        others = {PLACE[COLUMN['effect', e]] for e in THROUGH_OTHERS if ('effect', e) in COLUMN}
+        wide = np.array([1e3 if i in others else APART for i in rest] + [APART_FIGHTER] * len(fighters)) ** 2
+        self.tight, self.count, self.total = np.diag(1 / wide), len(stocks), float(stocks @ stocks)
+        self.gram, self.aim = rows.T @ rows, rows.T @ stocks
+        self.part, self.noise = self.gram[:, self.free], max(1.0, float(np.mean(stocks ** 2)))
+
+    def says(self):
+        self.inverse = np.linalg.inv(self.gram[np.ix_(self.free, self.free)] / self.noise + self.tight)
+        held = self.part @ self.inverse / self.noise ** 2
+        return self.gram / self.noise - held @ self.part.T, self.aim / self.noise - held @ self.aim[self.free]
+
+    def settle(self, moved, used):
+        """How much luck there is in what partners do, from what these points leave unexplained."""
+        own = self.inverse @ (self.aim[self.free] - self.part.T @ moved) / self.noise
+        whole = moved.copy()
+        whole[self.free] += own
+        left = self.total - 2 * float(whole @ self.aim) + float(whole @ self.gram @ whole)
+        used += len(self.free) - float(np.sum(np.diag(self.inverse) * np.diag(self.tight)))
+        self.noise = max(1.0, left / max(self.count - used, self.count / 4))
+
+
+class Balance:
+    """The points after some matches. x: their rows (row), margin: stocks the winner had left. fine: what the fighters of each team did apart
+    from each other (inside), as (rows, stocks), or None to learn from the results alone."""
+
+    def __init__(self, x, margin, start=None, often=None, fine=None, rounds=60):
         self.prices, self.pay = start or today()
         guess, wide = beginning(self.prices, self.pay, often)
         self.guess, first = guess[KEEP], wide[KEEP] ** 2
@@ -99,19 +184,29 @@ class Balance:
             size[group] = 9.0
         x, y = np.asarray(x, float).reshape(-1, SIZE)[:, KEEP], A_STOCK * np.asarray(margin, float)
         left = y - x @ self.guess
-        information, target, noise = x.T @ x, x.T @ left, max(float(np.mean(left ** 2)), 1.0) if len(y) else 1600.0
+        gram, aim, noise, inner = x.T @ x, x.T @ left, max(float(np.mean(left ** 2)), 1.0) if len(y) else 1600.0, None
+        if fine is not None and len(y) >= FINE_FROM:
+            rows = np.asarray(fine[0], float).reshape(-1, SIZE)[:, KEEP]
+            rest = A_STOCK * np.asarray(fine[1], float).reshape(-1) - rows @ self.guess
+            inner = Inside(rows, rest)
         for _ in range(rounds):
-            self.unsure = np.linalg.inv(information / noise + np.diag(1 / size))
-            moved = self.unsure @ target / noise
+            information, target = gram / noise, aim / noise
+            if inner:
+                more, further = inner.says()
+                information, target = information + more, target + further
+            self.unsure = np.linalg.inv(information + np.diag(1 / size))
+            moved = self.unsure @ target
             if len(y) < 20:
                 break
-            used = len(size) - float(np.sum(np.diag(self.unsure) / size))
+            used = float(np.sum(self.unsure * gram)) / noise
             before, noise = noise, float(np.sum((left - x @ moved) ** 2)) / max(len(y) - used, len(y) / 4)
+            if inner:
+                inner.settle(moved, float(np.sum(self.unsure * more)))
             for group in pulled:
                 size[group] = min(400.0, max(0.25, float(np.mean(moved[group] ** 2 + np.diag(self.unsure)[group]))))
             if abs(math.log(noise / before)) < 1e-3:
                 break
-        self.values, self.count = self.guess + moved, len(y)
+        self.values, self.count, self.noise = self.guess + moved, len(y), noise
 
     def worth(self, weights):
         """(points it is worth, standard error, how much of the first doubt is gone: 0 to 1)."""
@@ -143,11 +238,11 @@ def main_weights(often=None):
     return {number: w - average for number, w in all_of.items()}
 
 
-def points(x, margin, often=None, start=None):
+def points(x, margin, often=None, start=None, fine=None):
     """{key: {'kind', 'start', 'exact', 'points', 'error', 'known' (0 to 1), 'mark'}}, key: a trait's number on the site or a payment's name.
     points: what it costs, or for a negative trait and a payment what it gives. It is never below 0:
     no price pays for an advantage. mark: 'helps' or 'hurts' once it is likely (five to one) that it does the opposite of what it is for."""
-    found, out = Balance(x, margin, start, often), {}
+    found, out = Balance(x, margin, start, often, fine), {}
 
     def add(key, kind, began, exact, error, known):
         gives = kind in ('negative', 'payment')
@@ -176,7 +271,7 @@ def points(x, margin, often=None, start=None):
     return out
 
 
-def balance(x, margin, often=None, start=None):
+def balance(x, margin, often=None, start=None, fine=None):
     """Whether the prices balance: (best, low, high) stocks a team really ends ahead for each stock its points say. 1 is right. Each
     match is judged by prices from the other matches only: prices that helped to make themselves would always look right."""
     x, margin = np.asarray(x, float), np.asarray(margin, float)
@@ -186,7 +281,7 @@ def balance(x, margin, often=None, start=None):
     ahead, rest = np.zeros(len(margin)), np.zeros(len(margin))
     for fold in range(FOLDS):
         out = np.arange(len(margin)) % FOLDS == fold
-        found = Balance(x[~out], margin[~out], start, often)
+        found = Balance(x[~out], margin[~out], start, often, fine and tuple(np.asarray(part)[~out] for part in fine))
         said = x[out][:, KEEP] * found.values / A_STOCK
         ahead[out] = said[:, ours].sum(1)
         rest[out] = margin[out] - (said.sum(1) - ahead[out])

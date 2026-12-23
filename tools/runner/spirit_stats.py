@@ -97,30 +97,35 @@ def matters(match, fighter, effect):
     return ultimate_attacks.chance(match, fighter, kind, brought) / ultimate_attacks.usual(kind)
 
 
+def add_fighter(x, match, f, side):
+    """Adds one fighter to a match's row: side 1 for red, -1 for blue."""
+    x[1] += side * max(f['level'], BELOW)
+    x[9] += side * max(0, BELOW - f['level'])
+    x[2] += side * f.get('start_percent', 0) / 10
+    x[COLUMN['fighter', f['character']]] += side
+    spirit = f.get('spirit')
+    if spirit:
+        attack, defense = power(spirit['id'], spirit['level'])
+        x[3] += side
+        x[4] += side * attack
+        x[5] += side * defense
+        for e in effects_of(spirit):
+            size = side * matters(match, f, e)
+            x[COLUMN['effect', e]] += size
+            x[COLUMN['growth', e]] += size * grown(spirit['level'])
+    x[7] += side * f.get('launched', 0) / 20
+    x[8] += side * (match['stocks'] - f.get('stocks', match['stocks']))
+
+
 def row(match, result=None):
     """What sets the teams apart, as team 0 minus team 1."""
     x = np.zeros(len(COLUMN))
     x[0] = 1
     types = [[], []]
     for f in match['fighters']:
-        side = 1 if f['team'] == 0 else -1
-        x[1] += side * max(f['level'], BELOW)
-        x[9] += side * max(0, BELOW - f['level'])
-        x[2] += side * f.get('start_percent', 0) / 10
-        x[COLUMN['fighter', f['character']]] += side
-        spirit = f.get('spirit')
-        if spirit:
-            attack, defense = power(spirit['id'], spirit['level'])
-            x[3] += side
-            x[4] += side * attack
-            x[5] += side * defense
-            types[f['team']].append(spirits.SPIRITS[spirit['id']]['type'])
-            for e in effects_of(spirit):
-                size = side * matters(match, f, e)
-                x[COLUMN['effect', e]] += size
-                x[COLUMN['growth', e]] += size * grown(spirit['level'])
-        x[7] += side * f.get('launched', 0) / 20
-        x[8] += side * (match['stocks'] - f.get('stocks', match['stocks']))
+        add_fighter(x, match, f, 1 if f['team'] == 0 else -1)
+        if f.get('spirit'):
+            types[f['team']].append(spirits.SPIRITS[f['spirit']['id']]['type'])
     for item, team in match['item_owners'].items():
         x[COLUMN['item', int(item)]] += 1 if team == 0 else -1
     for kind, teams in match['summons'].items():
