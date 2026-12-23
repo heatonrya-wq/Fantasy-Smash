@@ -29,6 +29,10 @@ STALL_SECONDS = 60
 BOOT_TRIES = 3
 
 
+# What the game builds a battle's fighters from, a block for each port (plugin/src/spirits.rs), and where it holds how strong its CPU is
+PLAYERS, PLAYER_SIZE, STRENGTH = 0x52c5730, 0x260, 0x79
+
+
 class UltimateAdapter(GameAdapter):
     game_id = 'ultimate'
 
@@ -44,7 +48,9 @@ class UltimateAdapter(GameAdapter):
         self.appeared = set()  # every item kind seen in the battle, fighters' own items included
         self.gifts = set()  # the kinds that traits gave
         self.pickups, self.refused = [], []  # [frame, fighter, item], taken and stopped (team-only items)
+        self.weak = []  # [frame, fighter, what, more] a weakness of ours did: 'sleep', 'woke', 'drop', 'poison', 'mates'
         self.summons = []  # [frame, fighter or None, 'pokemon' or 'assist', item kind] that came out of a ball or trophy
+        self.meters, self.finals = {}, []  # fighter: [its Final Smash meter at its highest, Final Smashes started], and [frame, fighter] for each one
 
     def launch(self):
         exe = eden.EDEN / 'eden.exe'
@@ -78,7 +84,8 @@ class UltimateAdapter(GameAdapter):
         self.missed, self.began, self.began_wrong = None, None, []  # why another match in the same launch did not start; every fighter's percent as the battle began
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
-        self.pickups, self.refused, self.summons = [], [], []
+        self.pickups, self.refused, self.summons, self.weak = [], [], [], []
+        self.meters, self.finals = {}, []
         self.numbers = {}
         if again and self._again(last):
             self.start_seconds = round(time.monotonic() - asked, 1)
@@ -141,7 +148,19 @@ class UltimateAdapter(GameAdapter):
         self._record(read)
         return True
 
+    def _strengths(self, read):
+        """Adds how strong each CPU is to what was read, for `mismatches`. A strength that can't be read is left out: that alone may
+        not stop a match."""
+        try:
+            for entry, fighter in zip(self.order, read['fighters']):
+                if got := self.link.peek(f't+{PLAYERS + entry * PLAYER_SIZE + STRENGTH:x}', 1):
+                    fighter['strength'] = got[0]
+        except Exception as error:
+            print(f'The CPU strengths could not be read, the match goes on: {error!r}', flush=True)
+
     def _record(self, read):
+        if self.ask_numbers:  # before the log is followed: a read waits for its answer in the same log
+            self._strengths(read)
         self.played += 1
         self.fight = self.played  # of this launch
         self.trace = trace.TraceWriter(self.folder / 'Game.trace.jsonl', self.game_id, self.settings, read, FPS, measures=('item', 'zone', 'spike'))
@@ -190,6 +209,16 @@ class UltimateAdapter(GameAdapter):
                         self.appeared.add(event['kind'])
                     elif kind == 'params' and event['e'] in fighter_of:
                         self.numbers[fighter_of[event['e']]] = {name: value for name, value in event.items() if name not in ('t', 'e')}
+                    elif kind == 'weak' and event['e'] in fighter_of:
+                        more = {name: value for name, value in event.items() if name not in ('t', 'n', 'e', 'what')}
+                        if 'to' in more:
+                            more['to'] = fighter_of.get(more['to'])
+                        self.weak.append([max(0, event['n'] - first) if first is not None else 0, fighter_of[event['e']], event['what'], more])
+                    elif kind == 'meter' and event['e'] in fighter_of:
+                        fighter = fighter_of[event['e']]
+                        if event['finals'] > self.meters.get(fighter, [0, 0])[1]:
+                            self.finals.append([max(0, event['n'] - first) if first is not None else 0, fighter])
+                        self.meters[fighter] = [event['most'], event['finals']]
                     elif kind == 'gift':
                         self.gifts.add(event['kind'])
                     elif kind in ('pickup', 'refused') and event['e'] in fighter_of:
@@ -208,6 +237,7 @@ class UltimateAdapter(GameAdapter):
                                                   began=self.began, began_wrong=self.began_wrong, appeared=sorted(self.appeared), gifts=sorted(self.gifts),
                                                   song=ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams),
                                                   **({'numbers': [self.numbers.get(i) for i in range(len(self.order))]} if self.numbers else {}),
+                                                  **({'weak': self.weak} if self.weak else {}), **({'meters': self.meters, 'finals': self.finals} if self.meters else {}),
                                                   **({'summons': self.summons} if self.settings.get('summons') else {})))
                         return
                 if not fresh and time.monotonic() - quiet > STALL_SECONDS:

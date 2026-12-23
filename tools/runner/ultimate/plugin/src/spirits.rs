@@ -29,7 +29,7 @@ use skyline::hooks::InlineCtx;
 use smash::app::{self, lua_bind::*};
 use smash::lib::lua_const::*;
 
-use crate::{emit, readable, text_base};
+use crate::{emit, readable, text_base, weak};
 
 /// Inline, at the start of what loads a battle's files, and of the two functions that create its fighters. Each reads the blocks.
 const PRELOAD: usize = 0x14d91a0;
@@ -103,6 +103,9 @@ pub fn clear() {
 pub fn command(verb: &str, args: &[&str]) {
     let number = |i: usize| args.get(i).and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
     if verb == "params" {
+        if let Ok(mut more) = MORE_PARAMS.lock() {
+            *more = args.iter().take(60).map(|x| x.to_string()).collect();
+        }
         ASKED.store(0xff, Relaxed);
         return;
     }
@@ -198,6 +201,7 @@ unsafe fn on_fill(ctx: &mut InlineCtx) {
     if own == 0 || past % PLAYER_SIZE != 0 || past / PLAYER_SIZE >= 8 {
         return;
     }
+    weak::filled(past / PLAYER_SIZE, own);
     let Ok(spirits) = SPIRITS.lock() else { return };
     for (n, kind) in spirits[past / PLAYER_SIZE].effects.iter().enumerate().skip(EFFECTS.len()) {
         let place = own + OWN_EFFECTS + n * PLACE;
@@ -249,17 +253,18 @@ unsafe fn on_strengths(ctx: &mut InlineCtx) {
             apply(sums, *rates.at, *rates.at.add(1));
         }
     }
+    weak::apply(own, sums, apply);
 }
 
-/// Reads back what every fighter holds. Call once a battle frame, with the fighter manager.
-pub unsafe fn report(manager: usize, count: i32) {
+/// Reads back what every fighter holds, once a battle: true when it did. Call once a battle frame, with the fighter manager.
+pub unsafe fn report(manager: usize, count: i32) -> bool {
     if REPORTED.swap(true, Relaxed) {
-        return;
+        return false;
     }
     let mut out = Vec::new();
     let entries = *(manager as *const usize); // the manager only points at the entries
     if !readable(entries, 0x60) {
-        return;
+        return false;
     }
     for entry in 0..count as usize {
         let at = entries + 0x20 + entry * 8;
@@ -279,10 +284,13 @@ pub unsafe fn report(manager: usize, count: i32) {
                          *((own + OWN_POWERS + DEFENSE * 4) as *const f32), *((own + OWN_TYPE) as *const u8), *((own + OWN_AMIIBO) as *const u8), kinds.join(",")));
     }
     emit(format!("{{\"t\":\"spirits\",\"fighters\":[{}]}}", out.join(",")));
+    true
 }
 
 /// Entries whose strengths were asked for with `params`, for checks: a fighter's own numbers after its spirit's effects.
 static ASKED: AtomicU32 = AtomicU32::new(0);
+/// More of them, named in the command.
+static MORE_PARAMS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 const PARAMS: [&str; 14] = ["run_speed_max", "dash_speed", "walk_speed_max", "jump_y", "jump_initial_y", "jump_initial_speed_y", "mini_jump_y", "jump_aerial_y",
                             "weight", "damage_mul_attack_attr_fire", "damage_mul_attack_attr_water", "damage_mul_attack_attr_elec", "attack_power_mul_region_sword", "attack_power_mul_region_punch"];
 
@@ -290,7 +298,11 @@ unsafe fn tell_params(entry: usize, boma: *mut app::BattleObjectModuleAccessor) 
     if boma.is_null() || ASKED.fetch_and(!(1 << entry), Relaxed) & 1 << entry == 0 {
         return;
     }
-    let values: Vec<String> = PARAMS.iter().map(|name| format!("\"{name}\":{:.4}", WorkModule::get_param_float(boma, smash::hash40(name), 0))).collect();
+    let more = MORE_PARAMS.lock().map(|m| m.clone()).unwrap_or_default();
+    let mut values: Vec<String> = PARAMS.iter().copied().chain(more.iter().map(|x| x.as_str()))
+        .map(|name| format!("\"{name}\":{:.4}", WorkModule::get_param_float(boma, smash::hash40(name), 0))).collect();
+    values.push(format!("\"jumps\":{},\"shield\":{:.2}", WorkModule::get_int(boma, *FIGHTER_INSTANCE_WORK_ID_INT_JUMP_COUNT_MAX),
+                        WorkModule::get_float(boma, *FIGHTER_INSTANCE_WORK_ID_FLOAT_GUARD_SHIELD_MAX)));
     emit(format!("{{\"t\":\"params\",\"e\":{entry},{}}}", values.join(",")));
 }
 
