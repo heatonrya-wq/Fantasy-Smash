@@ -449,7 +449,9 @@ class SuddenDeathTest(unittest.TestCase):
         with mock.patch.object(UltimateAdapter, '_check_beginning') as check:
             self.follow(start + [self.line(201, True, (1, 30, 0, 0), *[(1, 0, 0, 0)] * 3)] + late)
             self.follow(start + late)  # nothing changed at the start, and the hit at 260 is no starting percent
-        self.assertEqual([call.args[0][0][4] for call in check.call_args_list], [30, 0])
+            self.follow(start + [self.line(201, True, (1, 120, 0, 0), *[(1, 0, 0, 0)] * 3), self.line(202, True, (1, 70, 0, 0), *[(1, 0, 0, 0)] * 3)] + late)
+        # the last one: seen on December 23, 2026, a fighter with 58 traits got 50% back a frame after it began
+        self.assertEqual([call.args[0][0][4] for call in check.call_args_list], [30, 0, 120])
 
     def test_a_match_that_began_wrong_is_played_to_its_end_and_told(self):
         """No live show ends for it: the runner sends what verify finds to the admin."""

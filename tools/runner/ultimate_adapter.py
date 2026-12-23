@@ -175,12 +175,15 @@ class UltimateAdapter(GameAdapter):
                         # line. Hits still land for two seconds after it, and sudden death gives everyone 300%: none of it counts.
                         over = going and not event.get('go')
                         # The percents show a frame after the battle begins. A line comes only when something changed, so what
-                        # counts is the newest one of the first frames, before anybody can be hit.
+                        # counts is each fighter's highest one of the first frames, before anybody can be hit: a trait can heal
+                        # it a frame after it began.
                         if beginning and event['n'] > beginning[0] + BEGINNING:
                             self._check_beginning(beginning[1])
                             beginning = None
                         elif event.get('go') and (beginning or not going):
-                            beginning = beginning[0] if beginning else event['n'], now
+                            was = beginning[1] if beginning else {}
+                            beginning = beginning[0] if beginning else event['n'], {
+                                e: max(was.get(e, row), row, key=lambda r: r[ultimate_trace.DAMAGE]) for e, row in now.items()}
                         going = going or bool(event.get('go'))
                     elif kind == 'item':
                         self.appeared.add(event['kind'])
