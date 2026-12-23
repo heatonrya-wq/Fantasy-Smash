@@ -56,7 +56,7 @@ Also refused: fewer than 4 teams in all (2 or 3 owners with 1 team), and a side 
 | Items, Pokémon, Assist Trophies | Dealt; each one has one owner | Any amount (R) | Free, claimed one in, one out |
 | Spirits | Each copy is its own, with level and XP; several owners can have the same spirit (R) | Any amount; level and XP go along (R) | Never: anyone can begin a new copy |
 
-- **Every fighter has a home stage** (R: "each character gets a home"). It is set when the season is made, shown in the draft, and goes along when the fighter moves. A stage from the fighter's own series comes first. No two fighters share one, except where a game has fewer stages than fighters: Smash 64 (9 for 12) and Smash 4 for 3DS (28 for 39). A team's home pool is its fighters' homes, and the owner may leave some out, down to one.
+- **Every fighter has a home stage** (R: "each character gets a home"). It is set when the season is made, shown in the draft, and goes along when the fighter moves. A stage from the fighter's own series comes first. No two fighters share one, except where a game has fewer stages than fighters: Smash 64 (9 for 12) and Smash 4 for 3DS (28 for 39). A team's home pool is its fighters' homes, and the owner may leave some out. **At least two different stages always stay in play** (Ryan, December 23, 2026): a plan that leaves fewer is refused, a ban that would leave fewer does nothing, and a team whose fighters have only one home between them keeps that one. So with teams of one or two fighters there is nothing to ban or protect, and those choices aren't offered.
 - **Dealt to make sense** (R): after the draft every owner gets the same number of each. Items are dealt kind by kind (weapons, thrown, healing and so on), so nobody gets all of one kind.
 - No limit on how many items a team brings (R).
 - Synergy, trade penalties and blind swaps are off (R). Fantasy mode loses blind swaps too, and its synergy and penalty default to off. Seasons that never saved those values follow the default, so the step that changes it first writes today's values into seasons that have started.
@@ -68,7 +68,7 @@ Two kinds of choices, both hidden from everyone else until they are played (R):
 1. **The week plan**: which fighters, items, Pokémon, Assist Trophies and spirits each team has this week, and which of its fighters' homes are in its pool. It **locks for all owners at once, when the week's first match locks**, and stays fixed for the week (R). Everything can be on one team only, so nothing is used twice.
 2. **Match choices**, one set for each match, until that match locks (2 minutes before it starts):
    - Both: songs, rival.
-   - Visitor: a **ranked** list of stages to ban. The first one that is in the home team's pool is banned. A list is needed because the pool is hidden; the visitor sees only the homes of all the home owner's fighters.
+   - Visitor: a **ranked** list of stages to ban. The first one that is in the home team's pool is banned, unless that pool has only two stages. A list is needed because the pool is hidden; the visitor sees only the homes of all the home owner's fighters.
    - Home (R): stage to protect, item frequency, Smash Balls.
 
 **Nothing has to be sent.** Last week's plan carries on (R). What is no longer owned drops out. Anything still unset is drawn at random at the lock (R): missing fighters from the owner's unplaced ones, and unplaced things spread over the owner's teams. A thing the owner sets aside on purpose (`leftOut`) isn't dealt out.
@@ -84,8 +84,17 @@ Two kinds of choices, both hidden from everyone else until they are played (R):
 - **The deadline** is the end of the week two weeks before the playoffs (R); an admin can move it. **From then on fighters are locked (R):** they can't be traded, claimed or moved between an owner's own teams. Items, Pokémon, Assist Trophies and spirits can still be changed, claimed and traded, in the playoffs too.
 - **Agreed before the week plan locks:** it counts this week, and what was traded drops out of saved plans. **Agreed after:** it belongs to the new owner at once for planning and trading on, but plays this week for the old one and moves with the next week.
 - An offer dies when anything in it changes hands. Nobody but the two owners sees an offer. An accepted trade is public.
-- An admin can undo a trade (R) while everything in it is still with the owner who got it. Undoing follows the same week rule.
+- **An owner who is out can't trade** (Ryan, December 23, 2026): neither offer nor accept, and nobody can trade with them. Out means that no team of theirs can win the title any more: each lost in the playoffs, missed them, or is already certain to miss them. Open offers with them end. Teams still in trade as before. `ownersOut` in `services/managerSeason.ts`.
+- **An admin can undo any trade** (R; Ryan, December 23, 2026: also fighters after the deadline, and trades of owners who are out). The Undo button is on the league's page in the admin center.
+  - Weeks that have locked, and their results, stay as they were played. The undo counts from the first week still open.
+  - If something in it was traded on, the later trade has to be undone first. If something was given up in a claim or moved by an admin, the trade can't be undone, since whoever gave it up got something else for it. The page says which thing.
+  - A trait keeps the XP it got. After the deadline, returned fighters take each other's places in the teams.
+  - The record: who undid it, when, from which week, in the change list and in the league's chat.
 - Claims for free fighters and things run when a week ends, worst owner record first, and a successful claimer goes to the back.
+
+### Joining
+
+Whoever joins only asks. An admin with the season part lets them in or turns them down, on the league's page in the admin center, which also shows how old the account is (Ryan, December 23, 2026: one person with two seats runs two drafts). They get the answer in their inbox. Someone turned down can't ask again, but an admin can still add them by handle. An admin who joins needs nobody's word. Requests end when the draft starts.
 
 ### Draft
 
@@ -123,7 +132,8 @@ New tables hold everything hidden. **Existing public pages never read them**, so
 | `fighters.home_stage_id` | The fighter's home |
 | `week_plans` | `fantasy_team_id, week, plan, version, saved_at`, and `played, locked_at`: the plan after carrying on and drawing |
 | `match_choices` | `set_id, cpu_team_id, choices, version, saved_at`, and `played`: with what was drawn |
-| `manager_trades` | Both owners, `gives`, `gets`, status, the week it counts from, who undid it |
+| `league_asks` | Who asked to join, their team's name, and what an admin answered |
+| `manager_trades` | Both owners, `gives`, `gets`, status, the week it counts from, who undid it, when, and the first week without it |
 | `manager_claims` | Owner, place in their list, wanted, dropped, status, the week that settled it |
 | `spirit_copies`, `spirit_xp` | An owner's copies of primary spirits, and one row for each copy and match. Only finished matches add up, so nothing counts twice and a cancelled match takes its XP back |
 | `owner_keys` | `owner_id, name, hash, last_four, created_at, last_used_at, revoked_at` |
@@ -193,7 +203,7 @@ Every thing has an id, a name and what the site already shows about it (level, a
 - The answer is the saved week, the same as `GET`. Sending the same thing twice is harmless.
 - `version` is from the last `GET`. If the plan has changed since, on the website for example, the answer is 409 `changed_since`: get the week again.
 - Everything wrong is listed at once: `{ "error": "bad_week_plan", "problems": [{ "at": "teams <id> fighters", "code": "used_twice", "value": "<id>" }] }`. A value is always something the caller sent.
-- After a lock: 409 `week_locked` or `match_locked`. After the deadline, a plan that moves a fighter: `fighters_locked`. Nothing in an answer says what anyone else has chosen or whether they have.
+- After a lock: 409 `week_locked` or `match_locked`. After the deadline, a plan that moves a fighter: `fighters_locked`. A trade with an owner who is out: `out_of_playoffs`. Nothing in an answer says what anyone else has chosen or whether they have.
 
 ### The guide
 
@@ -258,5 +268,5 @@ Spirits (step M.8) use these until Ryan says otherwise. The rules are in `domain
 - The API checks the points and limits above; `pickProblem` says what is wrong: `no_points`, `too_many_traits`, `too_many_items` or `bad_payment`.
 - Spirits go with the fighter, not the team. An unset fighter gets one at random, the owner's own copies first. `null` means none.
 - XP comes for every finished match the fighter plays, 250 unless the season sets another number (`spirits.xp`); `spirits.on` turns spirits off. How much a level takes is the game's own: `xp * (r^(L-1) - 1) / (r^98 - 1)`, with r 1.03 for class 1, 1.035 for class 2 and 1.04 for classes 3 and 4. At 250, a class 4 spirit such as Claus is level 50 after 18 matches and 99 after 134.
-- In a trade with an AI owner a copy is worth its level × 0.5.
+- In a trade with an AI owner a copy they give is worth its level × 0.5, and one they get is worth nothing (Ryan, December 23, 2026): anyone can make copies for free, so nobody can buy with them.
 - The match PC gets `spirit` as `{id, level, supports}` for each fighter, its lowered `effectiveLevel`, `startPercent`, `launched` and `stocks`, and `season_items` for the items spirits may bring (`tools/runner/service.py`).

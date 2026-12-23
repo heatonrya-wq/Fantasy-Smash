@@ -1,13 +1,13 @@
 // Trades and claims between the owners of a manager season (docs/manager-mode.md, step M.4).
 // A change counts from the first week that hasn't locked: a locked week already has its lineups written down.
 
-import { HttpError, many, maybe, one, type Db } from '../db.js';
+import { HttpError, many, maybe, one, RuleError, type Db } from '../db.js';
 import { processWaivers } from '../domain/voting.js';
 import { record, type Editor } from './admin.js';
 import { checkFloor } from './aiOwners.js';
-import { sayInTrade } from './aiTalk.js';
+import { namesOf, sayInTrade } from './aiTalk.js';
 import { holdable } from './summons.js';
-import { ownerRecords } from './managerSeason.js';
+import { ownerRecords, ownersOut } from './managerSeason.js';
 import { fightersLockAt, openWeekOf, ownedBy } from './managerWeek.js';
 import { unseenCopies } from './spirits.js';
 
@@ -17,6 +17,11 @@ const leagueOf = (db: Db, leagueId: string) => one(db, `select l.*, s.id sid, s.
 const ownerRow = (db: Db, ownerId: string) => one(db, 'select * from fantasy_teams where id = $1', [ownerId]);
 const everything = async (db: Db, ownerId: string) => { const o = await ownedBy(db, ownerId); return { fighters: new Set(o.fighters), all: new Set([...o.fighters, ...o.items, ...o.pokemon, ...o.assists, ...Object.keys(o.spirits?.copies ?? {})]) }; };
 const running = (l: any) => { if (!['active', 'playoffs'].includes(l.status)) throw new HttpError(409, 'rosters_closed'); };
+/** Whoever is out of the playoffs has nothing left to play for, and could hand everything to a friend. */
+async function bothIn(db: Db, l: any, ...owners: string[]) {
+  const out = await ownersOut(db, l.sid);
+  if (owners.some(o => out.has(o))) throw new HttpError(409, 'out_of_playoffs');
+}
 const deadline = async (db: Db, l: any) => fightersLockAt(db, { id: l.sid, deadline: l.trade_deadline_week });
 
 /** Moves fighters and things. A null owner is the free pool. Every open offer with one of them dies. */
@@ -43,6 +48,7 @@ export async function offerTrade(db: Db, ownerId: string, input: any, now: Date)
   running(l);
   const to = typeof input?.to === 'string' ? await maybe(db, 'select id from fantasy_teams where id::text = $1 and league_id = $2', [input.to, l.id]) : null;
   if (!to || to.id === me.id) throw new HttpError(400, 'bad_counterparty');
+  await bothIn(db, l, me.id, to.id);
   const gives = input.gives ?? [], gets = input.gets ?? [];
   if (!ids(gives) || !ids(gets) || !(gives.length + gets.length)) throw new HttpError(400, 'empty_trade');
   const until = input.until == null ? null : new Date(input.until);
@@ -78,6 +84,7 @@ export async function answerTrade(db: Db, ownerId: string, tradeId: string, acti
     return { id: t.id, status };
   }
   running(l);
+  await bothIn(db, l, t.from_id, t.to_id);
   const { fighters } = await everything(db, t.from_id), other = await everything(db, t.to_id);
   await fightersMayMove(db, l, t.gives.filter((x: string) => fighters.has(x)).length, t.gets.filter((x: string) => other.fighters.has(x)).length, now);
   await checkFloor(db, [t.from_id, t.to_id], t.from_id, t.gives, t.gets, now);
@@ -89,30 +96,57 @@ export async function answerTrade(db: Db, ownerId: string, tradeId: string, acti
   return { id: t.id, status: 'accepted', fromWeek: week };
 }
 
-/** An admin takes an accepted trade back while everything in it is still with whoever got it. */
-export async function undoTrade(db: Db, by: Editor, tradeId: string, now: Date) {
-  const t = await maybe(db, 'select * from manager_trades where id::text = $1', [tradeId]);
-  if (!t) throw new HttpError(404, 'not_found');
-  const l = await leagueOf(db, t.league_id);
-  running(l);
-  if ((await one(db, 'select status from manager_trades where id = $1', [t.id])).status !== 'accepted') throw new HttpError(409, 'cannot_undo');
-  const a = await everything(db, t.from_id), b = await everything(db, t.to_id);
-  if (!t.gives.every((x: string) => b.all.has(x)) || !t.gets.every((x: string) => a.all.has(x))) throw new HttpError(409, 'changed_hands');
-  await fightersMayMove(db, l, t.gives.filter((x: string) => b.fighters.has(x)).length, t.gets.filter((x: string) => a.fighters.has(x)).length, now);
-  await move(db, l.id, t.gives, t.to_id, t.from_id, 'admin', now);
-  await move(db, l.id, t.gets, t.from_id, t.to_id, 'admin', now);
-  await db.query(`update manager_trades set status = 'undone', undone_by = $2 where id = $1`, [t.id, by.id]);
-  return record(db, by, l.sid, 'trade.undo', 'manager_trades', t.id, { status: 'accepted' }, { status: 'undone' });
+/** Why a trade can't be undone as things stand, for the admin, or null. What was traded on goes back in turn, the newest trade first. */
+async function undoStop(db: Db, t: any): Promise<string | null> {
+  const a = await everything(db, t.from_id), b = await everything(db, t.to_id), name = await namesOf(db, [...t.gives, ...t.gets]), called = (x: string) => name.get(x) ?? 'Something in it';
+  const later = await many(db, `select gives, gets, answered_at > $3 after from manager_trades where league_id = $1 and id <> $2 and status = 'accepted' and answered_at >= $3 and (gives ?| $4::text[] or gets ?| $4::text[]) order by answered_at desc`, [t.league_id, t.id, t.answered_at, [...t.gives, ...t.gets]]);
+  const moved = (x: string) => later.some(o => o.gives.includes(x) || o.gets.includes(x));
+  const passed = [...t.gives, ...t.gets].find((x: string) => later.some(o => o.after && (o.gives.includes(x) || o.gets.includes(x))));
+  if (passed) return `${called(passed)} was traded again after this. Undo the later trade first`;
+  for (const [list, who, has] of [[t.gives, t.to_id, b], [t.gets, t.from_id, a]] as const) for (const x of list) if (!has.all.has(x)) {
+    if (moved(x)) return `${called(x)} was traded again after this. Undo the later trade first`;
+    // Whoever gave it up got something else for it, so taking it back would leave somebody with too much.
+    return `${called(x)} was ${await maybe(db, `select 1 from manager_claims where fantasy_team_id = $1 and drop_id::text = $2 and status = 'won'`, [who, x]) ? 'given up in a claim' : 'moved by an admin'} after this, so the trade can’t be undone`;
+  }
+  return null;
 }
 
-/** A league's trades: every accepted one, and the reader's own offers. */
-export async function tradesOf(db: Db, leagueId: string, ownerId: string | null, now: Date) {
+/** An admin takes an accepted trade back, also after the fighters' deadline and for owners who are out. Weeks that have locked stay as they are, so what was won
+ *  with it stays won; it counts from the first week still open. A trait keeps the XP it got. The league's chat says so. */
+export async function undoTrade(db: Db, by: Editor, tradeId: string, now: Date) {
+  const found = await maybe(db, 'select league_id from manager_trades where id::text = $1', [tradeId]);
+  if (!found) throw new HttpError(404, 'not_found');
+  const l = await leagueOf(db, found.league_id), t = await one(db, 'select * from manager_trades where id::text = $1', [tradeId]);
+  running(l);
+  if (t.status !== 'accepted') throw new HttpError(409, 'cannot_undo');
+  const stop = await undoStop(db, t);
+  if (stop) throw new RuleError(409, 'changed_hands', stop);
+  const week = await openWeekOf(db, l.id, now), [from, to] = [(await ownerRow(db, t.from_id)).name, (await ownerRow(db, t.to_id)).name];
+  await move(db, l.id, t.gives, t.to_id, t.from_id, 'admin', now);
+  await move(db, l.id, t.gets, t.from_id, t.to_id, 'admin', now);
+  await db.query(`update manager_trades set status = 'undone', undone_by = $2, undone_at = $3, undone_from_week = $4 where id = $1`, [t.id, by.id, now, week]);
+  await db.query(`insert into league_messages (league_id, kind, body, created_at) values ($1,'announcement',$2,clock_timestamp())`, [l.id, `An admin undid the trade between ${from} and ${to}.${week ? ` It counts from week ${week}.` : ''}`]);
+  return record(db, by, l.sid, 'trade.undo', 'manager_trades', t.id, { status: 'accepted' }, { status: 'undone', from, to, week });
+}
+
+/** A league's trades that went through, newest first, for the admin center. `stop` says why one can't be undone now. */
+export async function tradesForAdmin(db: Db, leagueId: string) {
+  const l = await one(db, 'select status from leagues where id = $1', [leagueId]), rows = await many(db, `select t.*, a.name "from", b.name "to", u.handle by from manager_trades t join fantasy_teams a on a.id = t.from_id join fantasy_teams b on b.id = t.to_id left join users u on u.id = t.undone_by
+    where t.league_id = $1 and t.status in ('accepted','undone') order by t.answered_at desc, t.offered_at desc limit 60`, [leagueId]), out = [];
+  const name = await namesOf(db, rows.flatMap(t => [...t.gives, ...t.gets]));
+  for (const t of rows) out.push({ id: t.id as string, from: t.from as string, to: t.to as string, gives: t.gives.map((x: string) => name.get(x) ?? 'something'), gets: t.gets.map((x: string) => name.get(x) ?? 'something'), at: t.answered_at as Date, fromWeek: t.from_week as number | null,
+    undone: t.status === 'undone' ? { at: t.undone_at as Date | null, by: t.by as string | null, fromWeek: t.undone_from_week as number | null } : null, stop: t.status === 'undone' ? null : !['active', 'playoffs'].includes(l.status) ? 'The season is over.' : await undoStop(db, t).then(s => s && `${s}.`) });
+  return out;
+}
+
+/** A league's trades: every accepted one, and the reader's own offers. An offer ends when one of its owners is out of the playoffs. */
+export async function tradesOf(db: Db, leagueId: string, ownerId: string | null, now: Date, out: Set<string> = new Set()) {
   const rows = await many(db, `select id, from_id, to_id, gives, gets, status, offered_at, until, answered_at, from_week from manager_trades
     where league_id = $1 and (status in ('accepted','undone') or $2::uuid in (from_id, to_id)) order by offered_at desc, id`, [leagueId, ownerId]);
   // What was said with an offer is for its two owners, also after it became a trade.
   const said = ownerId ? await many(db, `select x.trade_id, x.fantasy_team_id by, x.body text from ai_lines x join manager_trades t on t.id = x.trade_id where x.league_id = $1 and $2 in (t.from_id, t.to_id) and x.hidden_at is null order by x.said_at, x.occasion = 'refused'`, [leagueId, ownerId]) : [];
-  return rows.map(t => ({ said: said.filter(x => x.trade_id === t.id).map(({ by, text }) => ({ by, text })), id: t.id, from: t.from_id, to: t.to_id, gives: t.gives, gets: t.gets, status: t.status === 'offered' && t.until && now >= t.until ? 'dead' : t.status,
-    offeredAt: t.offered_at, until: t.until, answeredAt: t.answered_at, fromWeek: t.from_week }));
+  return rows.map(t => ({ said: said.filter(x => x.trade_id === t.id).map(({ by, text }) => ({ by, text })), id: t.id, from: t.from_id, to: t.to_id, gives: t.gives, gets: t.gets, status: t.status === 'offered' && ((t.until && now >= t.until) || out.has(t.from_id) || out.has(t.to_id)) ? 'dead' : t.status,
+    offeredAt: t.offered_at, until: t.until, answeredAt: t.answered_at, fromWeek: t.from_week, undoneFromWeek: t.undone_from_week }));
 }
 
 // Claims ---------------------------------------------------------------------------

@@ -198,7 +198,7 @@ const REFUSED: Record<string, string> = {
   email_not_verified: 'Verify your email address first.', account_suspended: 'This account is suspended.',
   bad_name: 'League names use 1 to 40 characters.', bad_team_name: 'Team names use 1 to 40 characters.', bad_league_size: 'Leagues have 2 to 12 teams.',
   bad_draft_time: 'The draft must be set for before the season starts.', draft_in_past: 'That draft time has passed.', season_started: 'This season has started, so new leagues are closed.',
-  league_closed: 'This league has already started drafting.', league_full: 'This league is full.', invite_required: 'That invite code isn’t right.',
+  league_closed: 'This league has already started drafting.', league_full: 'This league is full.', already_asked: 'You already asked. An admin hasn’t answered yet.', not_let_in: 'An admin didn’t let you into this league.', invite_required: 'That invite code isn’t right.',
   not_found: 'That invite code isn’t right.', conflict: 'You already have a team in this league.', too_many_teams: 'More teams than that have already joined.',
   commissioner_only: 'Only the commissioner can do that.', draft_started: 'The draft has started, so this can’t change.', already_started: 'The draft has already started.',
   need_two_teams: 'The draft needs at least two teams.', not_your_pick: 'It isn’t your pick.', pick_time_expired: 'Time ran out, so this pick is being made for you.',

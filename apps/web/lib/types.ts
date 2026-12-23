@@ -104,6 +104,7 @@ export interface Fighter {
 export interface Me {
   id: string; handle: string; displayName: string; avatarUrl: string | null; isAdmin: boolean; adminParts?: string[] | null; isOwner?: boolean; emailVerified: boolean;
   teams: Array<{ id: string; name: string; league_id: string; league_name: string; season_id?: string; /** They run teams in a manager season. */ manager?: boolean }>;
+  /** Leagues they asked to join and no admin has answered. */ asking?: Array<{ league: string; team: string }>;
 }
 export interface LeagueListing { id: string; name: string; max_teams: number; status: LeagueStatus; teams: number }
 export type LeagueStatus = 'forming' | 'drafting' | 'active' | 'playoffs' | 'complete';
@@ -287,6 +288,10 @@ export interface LeagueEditor {
   /** AI owners and what they said. A line without a body belongs to an offer that is still open. */
   talk: { owners: Array<{ id: string; name: string; kind: 'computer' | 'claude'; character: string; silenced: boolean }>; characters: Array<{ id: string; name: string }>; lines: Array<{ id: string; by: string; place: 'offer' | 'chat' | 'show'; at: string; body: string | null }> };
   inviteCode: string | null;
+  /** People who want to join a manager season. */
+  asks: Array<{ id: string; teamName: string; at: string; handle: string; accountSince: string }>;
+  /** Trades between the owners of a manager season. `stop`: why this one can't be undone now. */
+  managerTrades: Array<{ id: string; from: string; to: string; gives: string[]; gets: string[]; at: string; fromWeek: number | null; undone: { at: string | null; by: string | null; fromWeek: number | null } | null; stop: string | null }> | null;
   trades: Array<{ id: string; status: string; fromId: string; toId: string; at: string; vetoUntil: string | null; vetoes: number; items: Array<{ teamId: string; fighterId: string }> }>;
   claims: Array<{ id: string; teamId: string; add: string; drop: string | null; at: string }>;
   messages: Array<{ id: string; kind: string; body: string; at: string; handle: string | null; userId: string | null; muted: boolean | null }>;

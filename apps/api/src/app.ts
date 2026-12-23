@@ -173,7 +173,8 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/me', async req => {
     const u = await user(req);
     const teams = await many(pool, `select t.id, t.name, l.id league_id, l.name league_name, l.season_id, l.manager from fantasy_teams t join leagues l on l.id = t.league_id where t.user_id = $1`, [u.id]);
-    return { id: u.id, handle: u.handle, displayName: u.display_name, avatarUrl: u.avatar_url, isAdmin: u.is_admin, adminParts: u.is_admin ? u.admin_parts : null, isOwner: u.is_owner, emailVerified: u.email_verified, phoneVerified: u.phone_verified, teams };
+    return { id: u.id, handle: u.handle, displayName: u.display_name, avatarUrl: u.avatar_url, isAdmin: u.is_admin, adminParts: u.is_admin ? u.admin_parts : null, isOwner: u.is_owner, emailVerified: u.email_verified, phoneVerified: u.phone_verified, teams,
+      asking: await many(pool, `select l.name league, a.team_name team from league_asks a join leagues l on l.id = a.league_id where a.user_id = $1 and a.status = 'waiting' and l.status = 'forming' order by a.asked_at`, [u.id]) };
   });
   app.patch('/v1/me', async req => {
     const u = await user(req);
@@ -334,14 +335,15 @@ export function buildApp(opts: AppOptions) {
     const u = await user(req);
     return tx(pool, c => fantasy.removeTeam(c, u.id, p(req).id, p(req).teamId));
   });
+  const letsIn = (u: any) => u.is_admin && allows(u.admin_parts, 'season');
   app.post('/v1/leagues/:id/join', async req => {
     const u = await user(req);
-    return tx(pool, c => fantasy.joinLeague(c, u.id, p(req).id, body(req).teamName, body(req).inviteCode));
+    return tx(pool, c => fantasy.askToJoin(c, u.id, p(req).id, body(req).teamName, body(req).inviteCode, letsIn(u)));
   });
   app.post('/v1/leagues/join-by-code', async req => {
     const u = await user(req);
     const l = await one(pool, 'select id from leagues where invite_code = $1', [body(req).inviteCode]);
-    return tx(pool, c => fantasy.joinLeague(c, u.id, l.id, body(req).teamName, body(req).inviteCode));
+    return tx(pool, c => fantasy.askToJoin(c, u.id, l.id, body(req).teamName, body(req).inviteCode, letsIn(u)));
   });
   app.get('/v1/leagues/:id/draft', async req => { await league(req, p(req).id); return fantasy.draftState(pool, p(req).id, await timeOf('league', p(req).id)); });
   app.post('/v1/leagues/:id/draft/start', async req => {
@@ -763,6 +765,7 @@ export function buildApp(opts: AppOptions) {
   change('post', '/admin/seasons/:id/reopen', (c, by, at) => stepIn.reopenSeason(c, by, at.id));
   change('post', '/admin/seasons/:id/delete', (c, by, at, b) => stepIn.deleteSeason(c, by, at.id, b.name));
   change('post', '/admin/leagues/:id/invite', (c, by, at) => stepIn.newInvite(c, by, at.id));
+  change('post', '/admin/league-asks/:id', (c, by, at, b) => leagues.answerAsk(c, by, at.id, b.letIn));
   change('post', '/admin/leagues/:id/messages', (c, by, at, b) => stepIn.tellLeague(c, by, at.id, b.body));
   change('delete', '/admin/ai-lines/:id', (c, by, at) => hideLine(c, by, at.id));
   change('delete', '/admin/messages/:id', (c, by, at) => stepIn.deleteMessage(c, by, at.id));

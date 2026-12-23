@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { ids, only, openSeason, record, undoers, whole, type Change, type Editor } from './admin.js';
 import { checkDraftTime, checkSize, checkVisibility, cleanName, CLOCK, joinLeague, lineup, lockedFighters, ownRules, pickForAbsent, roster, setLineup } from './fantasy.js';
+import { tradesForAdmin } from './managerTrades.js';
 import { recalculateLeague } from './results.js';
 import { currentWeek, fightersIn } from './season.js';
 import { movesView } from './stepIn.js';
@@ -100,8 +101,24 @@ export async function addFantasyTeam(db: Db, by: Editor, leagueId: string, input
   if (l.status !== 'forming') throw new HttpError(409, 'draft_started');
   if (await maybe(db, 'select 1 from fantasy_teams where league_id = $1 and user_id = $2', [leagueId, u.id])) throw new HttpError(409, 'owner_has_team');
   const t = await joinLeague(db, u.id, leagueId, input.name, l.invite_code);
+  await db.query(`update league_asks set status = 'in', answered_at = now(), answered_by = $3 where league_id = $1 and user_id = $2`, [leagueId, u.id, by.id]);
   return record(db, by, season.id, 'league.team_add', 'fantasy_teams', t.id, {}, { name: t.name, owner: u.handle });
 }
+
+/** An admin lets someone into a manager season's league, or doesn't. Whoever is refused can't ask again, but an admin can still add them by handle. */
+export async function answerAsk(db: Db, by: Editor, askId: string, letIn: unknown): Promise<Change> {
+  if (typeof letIn !== 'boolean') throw new HttpError(400, 'bad_choice');
+  const { league_id } = await one(db, 'select league_id from league_asks where id::text = $1', [askId]), { season, l } = await open(db, league_id);
+  const a = await one(db, 'select a.*, u.handle from league_asks a join users u on u.id = a.user_id where a.id::text = $1', [askId]);
+  if (a.status !== 'waiting') throw new HttpError(409, 'ask_settled');
+  if (l.status !== 'forming') throw new HttpError(409, 'draft_started');
+  if (letIn) await joinLeague(db, a.user_id, l.id, a.team_name, l.invite_code);
+  await db.query('update league_asks set status = $2, answered_at = now(), answered_by = $3 where id = $1', [a.id, letIn ? 'in' : 'refused', by.id]);
+  await db.query(`insert into notifications (user_id, kind, data) values ($1,'join_answer',$2)`, [a.user_id, { ...(letIn ? { leagueId: l.id } : {}), leagueName: l.name, body: letIn ? 'You’re in.' : 'An admin didn’t let you in.' }]);
+  return record(db, by, season.id, 'league.ask', 'league_asks', a.id, {}, { name: a.team_name, owner: a.handle, letIn });
+}
+const asksOf = (db: Db, leagueId: string) => many(db, `select a.id, a.team_name "teamName", a.asked_at "at", u.handle, u.created_at "accountSince" from league_asks a join users u on u.id = a.user_id
+  where a.league_id = $1 and a.status = 'waiting' order by a.asked_at, a.id`, [leagueId]);
 
 export async function removeFantasyTeam(db: Db, by: Editor, teamId: string): Promise<Change> {
   const t = await teamRow(db, teamId), { season, l } = await open(db, t.league_id);
@@ -252,7 +269,7 @@ export async function leagueEditor(db: Db, leagueId: string, now: Date, week?: n
       adjustment: (await maybe(db, 'select points::float from fantasy_adjustments where fantasy_team_id = $1 and week_number = $2', [t.id, shown]))?.points ?? 0 });
   }
   return {
-    id: l.id, status: l.status, week: shown, settings: settingsOf(l), teams, inviteCode: l.invite_code, ...await movesView(db, leagueId),
+    id: l.id, status: l.status, week: shown, settings: settingsOf(l), teams, inviteCode: l.invite_code, asks: l.status === 'forming' ? await asksOf(db, leagueId) : [], managerTrades: l.manager ? await tradesForAdmin(db, leagueId) : null, ...await movesView(db, leagueId),
     draft: draft && { ...draft, picks: await many(db, 'select id, pick_number "number", round, fantasy_team_id "teamId", fighter_id "fighterId" from draft_picks where league_id = $1 order by pick_number', [leagueId]) },
     matchups: await many(db, 'select id, kind, home_team_id "homeTeamId", away_team_id "awayTeamId", home_points::float "homePoints", away_points::float "awayPoints" from fantasy_matchups where league_id = $1 and week_number = $2 order by id', [leagueId, shown]),
   };

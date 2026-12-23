@@ -20,8 +20,8 @@ test('a key drafts, plans and trades for two weeks, and nobody else learns a cho
   await probe.close();
   assert.ok(routes.length > 60 && routes.includes('/v1/manager/week'), `${routes.length} addresses`);
   try {
-    const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name: 'M', gameId: 'melee', owners: 3, squads: 2, teamSize: 2, regularWeeks: 4, startsOn: '2027-09-01', test: true });
-    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), join = async (who: string) => (await ok('POST', `/v1/leagues/${l.id}/join`, who, { teamName: who, inviteCode: l.invite_code })).id;
+    const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name: 'M', gameId: 'melee', owners: 3, squads: 2, teamSize: 3, regularWeeks: 4, startsOn: '2027-09-01', test: true });
+    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), join = async (who: string) => (await L.join(l.id, who, { teamName: who, inviteCode: l.invite_code })).id;
     const ann = await join('ann'), bob = await join('bob');
 
     // Keys.
@@ -48,15 +48,15 @@ test('a key drafts, plans and trades for two weeks, and nobody else learns a cho
     const want = d.free.at(-1).id;
     await get('PUT', '/draft/list', { fighters: [want] });
     for (let n = 0; d.status === 'live'; n++) { assert.ok(n < 10 && d.yourTurn); d = await get('POST', '/draft/picks', { fighter: d.free.find((f: any) => f.id === want)?.id ?? d.free[0].id }); }
-    assert.ok(d.yours.length === 4 && d.yours.some((f: any) => f.id === want));
+    assert.ok(d.yours.length === 6 && d.yours.some((f: any) => f.id === want));
 
     // Marked choices: things only ann's plan says. Everyone owns them openly, so what must not show is where they are.
     const w = await get('GET', '/week'), [A, B] = w.you.teams, F = w.yours.fighters.map((f: any) => f.id), I = w.yours.items.map((x: any) => x.id);
-    assert.deepEqual([w.season.week, w.plan.version, w.todo[0].do, w.owners.length, w.free.fighters.length], [1, 0, 'week', 3, 14]);
+    assert.deepEqual([w.season.week, w.plan.version, w.todo[0].do, w.owners.length, w.free.fighters.length], [1, 0, 'week', 3, 8]);
     const home = w.matches.find((m: any) => m.home), away = w.matches.find((m: any) => !m.home), foe = w.owners.find((o: any) => o.owner === away.against.owner), ban = foe.owns.fighters.map((f: any) => f.home.id).reverse();
     const bad = await mine('PUT', '/week', { week: 1, version: 0, teams: [{ team: A, fighters: [F[0], F[0]], items: [foe.owns.items[0].id] }], matches: [{ id: away.id, version: 0, itemFrequency: 'low' }] });
     assert.deepEqual([bad.s, bad.b.error, bad.b.problems.map((x: any) => x.code)], [400, 'bad_week_plan', ['used_twice', 'not_yours', 'bad_choice']]);
-    const plan = { week: 1, version: 0, teams: [{ team: A, fighters: [F[0], F[3]], items: I.slice(0, 3), homesOut: [F[3]] }, { team: B, fighters: [F[1], F[2]] }], leftOut: [I[3]],
+    const plan = { week: 1, version: 0, teams: [{ team: A, fighters: [F[0], F[3], F[4]], items: I.slice(0, 3), homesOut: [F[3]] }, { team: B, fighters: [F[1], F[2], F[5]] }], leftOut: [I[3]],
       matches: [{ id: away.id, version: 0, ban }, ...(home ? [{ id: home.id, version: 0, itemFrequency: 'high', protect: w.yours.fighters[0].home.id }] : [])] };
     assert.equal((await get('PUT', '/week', { ...plan, check: true })).saved, false);
     assert.equal((await get('GET', '/week')).plan.version, 0);
@@ -84,7 +84,7 @@ test('a key drafts, plans and trades for two weeks, and nobody else learns a cho
     const differs = (a: Map<string, string>, b: Map<string, string>) => [...a].filter(([k, v]) => b.get(k) !== v).map(([k]) => k);
     const one1 = await seen(), noise = new Set(differs(one1, await seen())); // answers that change by themselves
     assert.ok(noise.size < 12, [...noise].join());
-    await get('PUT', '/week', { week: 1, version: 1, teams: [{ team: A, fighters: [F[1], F[2]], items: [], homesOut: [] }, { team: B, fighters: [F[0], F[3]], items: I.slice(0, 2) }], leftOut: I.slice(2),
+    await get('PUT', '/week', { week: 1, version: 1, teams: [{ team: A, fighters: [F[1], F[2], F[5]], items: [], homesOut: [] }, { team: B, fighters: [F[0], F[3], F[4]], items: I.slice(0, 2) }], leftOut: I.slice(2),
       matches: [{ id: away.id, version: 1, ban: [ban.at(-1)], rival: foe.teams[0].team }] });
     assert.deepEqual(differs(one1, await seen()).filter(k => !noise.has(k)), [], 'before the lock');
     for (const secret of ['week_plans', 'match_choices']) assert.ok([...one1.values()].every(v => !v.includes(secret)));
@@ -119,7 +119,7 @@ test('a key drafts, plans and trades for two weeks, and nobody else learns a cho
     const second = await get('GET', '/week');
     assert.equal(second.season.week, 2);
     assert.ok(second.yours.fighters.some((f: any) => f.id === other.owns.fighters[0].id) && second.results.length > 0);
-    const place = second.plan.teams.find((t: any) => t.fighters.length < 2);
+    const place = second.plan.teams.find((t: any) => t.fighters.length < 3);
     await get('PUT', '/week', { week: 2, version: second.plan.version, teams: [{ team: place.team, fighters: [...place.fighters, other.owns.fighters[0].id] }] });
     while (!(await edit('POST', `/seasons/${id}/test/jump`, { to: 'week' })).done);
     const done = await get('GET', '/week?week=2');

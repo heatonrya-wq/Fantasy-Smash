@@ -30,6 +30,14 @@ export async function league(launchRun?: (seasonId: string) => void) {
   const rand = rng(5);
   const edit = (method: string, url: string, b?: any) => ok(method, `/admin${url}`, 'boss', b);
   const refuse = async (method: string, url: string, b: any, code: string) => assert.equal((await call(method, `/admin${url}`, 'boss', b)).b.error, code, `${method} ${url} ${JSON.stringify(b)}`);
+  /** Joins a league as someone does on the site. In a manager season an admin lets them in. Returns their team. */
+  const join = async (leagueId: string, who: string, input: { teamName: string; inviteCode: string }) => {
+    const r = await ok('POST', `/v1/leagues/${leagueId}/join`, who, input);
+    if (!r.waiting) return r;
+    const { asks } = await edit('GET', `/leagues/${leagueId}`);
+    await edit('POST', `/league-asks/${asks.find((a: any) => a.handle === who).id}`, { letIn: true });
+    return one(db.pool, 'select t.* from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 and u.handle = $2', [leagueId, who]);
+  };
   const view = () => edit('GET', `/seasons/${season.id}/editor`);
   const lastChange = async () => (await edit('GET', `/seasons/${season.id}/changes`))[0];
   const tickAt = async (t: number | Date) => { now = new Date(t); await ok('POST', '/admin/tick', null, {}, token); };
@@ -47,6 +55,6 @@ export async function league(launchRun?: (seasonId: string) => void) {
     }
     return job;
   };
-  return { db, season, call, ok, edit, refuse, view, lastChange, tickAt, lockAt, play, set, run, token, setNow: (d: Date) => { now = d; }, at: () => now,
+  return { db, season, call, ok, join, edit, refuse, view, lastChange, tickAt, lockAt, play, set, run, token, setNow: (d: Date) => { now = d; }, at: () => now,
     restart: async () => { await app.close(); app = open(); }, listen: (port = 0) => app.listen({ port, host: '127.0.0.1' }), close: async () => { await app.close(); await db.drop(); } };
 }
