@@ -195,6 +195,9 @@ pub fn begin() {
     if let Ok(mut all) = METERS.lock() {
         *all = [(0.0, 0.0, 0, false); 8];
     }
+    if let Ok(mut all) = HABITS.lock() {
+        *all = [(0.0, 0, 0, -1); 8];
+    }
     for scale in &SIZES {
         scale.store(-1000, Relaxed);
     }
@@ -368,6 +371,7 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     s.damage = damage;
     s.clock += 1;
     s.alive += 1;
+    habit(entry, status, boma);
     always(entry, weak, s, stocks, damage, boma);
     if weak.mind > 0 || weak.grudge > 0 || weak.daze.3 > 0 {
         think(entry, weak, s);
@@ -631,14 +635,41 @@ unsafe fn always(entry: usize, weak: &Weak, s: &mut State, stocks: i64, damage: 
     DamageModule::set_damage_mul_2nd(boma, taken);
 }
 
-/// Runs from the nearest opponent within reach, as long as there is floor to run on. The game's own kind that keeps away (7) hardly does at level 9.
-unsafe fn flee(entry: usize, reach: f32, s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
+/// Where the nearest opponent is, from here.
+unsafe fn nearest(entry: usize, boma: *mut app::BattleObjectModuleAccessor) -> Option<(f32, f32)> {
     let (x, y) = (PostureModule::pos_x(boma), PostureModule::pos_y(boma));
-    let near = (0..8).filter(|&e| e != entry && STOCKS[e].load(Relaxed) > 0 && !mates(entry).any(|m| m == e)).filter_map(|e| {
+    (0..8).filter(|&e| e != entry && STOCKS[e].load(Relaxed) > 0 && !mates(entry).any(|m| m == e)).filter_map(|e| {
         let id = app::Fighter::get_id_from_entry_id(e as i32);
         let other = if id == 0x50000000 { std::ptr::null_mut() } else { app::sv_battle_object::module_accessor(id) };
         if other.is_null() { None } else { Some((PostureModule::pos_x(other) - x, PostureModule::pos_y(other) - y)) }
-    }).filter(|(dx, dy)| dx.abs() < reach && dy.abs() < reach).min_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
+    }).min_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))
+}
+
+/// How every fighter plays, for telling a computer player with a weakness from one without: `{"t":"habit","e":entry,"frames":..,"near":the
+/// average distance to the nearest opponent,"attacks":started}` for every ten seconds it was in.
+unsafe fn habit(entry: usize, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
+    let Ok(mut all) = HABITS.lock() else { return };
+    let (sum, frames, attacks, before) = &mut all[entry];
+    let attack = [*FIGHTER_STATUS_KIND_ATTACK, *FIGHTER_STATUS_KIND_ATTACK_DASH, *FIGHTER_STATUS_KIND_ATTACK_S3, *FIGHTER_STATUS_KIND_ATTACK_HI3, *FIGHTER_STATUS_KIND_ATTACK_LW3,
+                  *FIGHTER_STATUS_KIND_ATTACK_S4_START, *FIGHTER_STATUS_KIND_ATTACK_HI4_START, *FIGHTER_STATUS_KIND_ATTACK_LW4_START, *FIGHTER_STATUS_KIND_ATTACK_AIR, *FIGHTER_STATUS_KIND_CATCH,
+                  *FIGHTER_STATUS_KIND_SPECIAL_N, *FIGHTER_STATUS_KIND_SPECIAL_S, *FIGHTER_STATUS_KIND_SPECIAL_HI, *FIGHTER_STATUS_KIND_SPECIAL_LW].contains(&status);
+    *attacks += (attack && *before != status) as u32;
+    *before = status;
+    if let Some((dx, dy)) = nearest(entry, boma) {
+        *sum += dx.hypot(dy);
+        *frames += 1;
+    }
+    if *frames >= 600 {
+        emit(format!("{{\"t\":\"habit\",\"n\":{},\"e\":{entry},\"frames\":{frames},\"near\":{:.1},\"attacks\":{attacks}}}", FRAME.load(Relaxed), *sum / *frames as f32));
+        (*sum, *frames, *attacks) = (0.0, 0, 0);
+    }
+}
+static HABITS: Mutex<[(f32, u32, u32, i32); 8]> = Mutex::new([(0.0, 0, 0, -1); 8]);
+
+/// Runs from the nearest opponent within reach, as long as there is floor to run on. The game's own kind that keeps away (7) hardly does at level 9.
+unsafe fn flee(entry: usize, reach: f32, s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
+    let (x, y) = (PostureModule::pos_x(boma), PostureModule::pos_y(boma));
+    let near = nearest(entry, boma).filter(|(dx, dy)| dx.abs() < reach && dy.abs() < reach);
     let Some((dx, _)) = near else {
         if s.fleeing > 0 {
             did(entry, "fled", &format!(",\"frames\":{}", s.fleeing));
