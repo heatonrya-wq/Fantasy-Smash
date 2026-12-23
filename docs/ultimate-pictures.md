@@ -65,4 +65,4 @@ Not confirmed in our own matches:
 - **Timer and Lightning:** the sentences say what happens to the other team. SmashWiki doesn't say whether teammates are spared in a team battle.
 - **Chef Kawasaki, Rodin and Shovel Knight** can also drop food or an item. The sentences leave that out, because only listed items may appear in our matches.
 
-Item kind 17 was called "Team Healer" on the site, the older games' name. It is now "Healing Field", Ultimate's own. Its slug is still `team-healer`, so seasons that use it keep it.
+Item kind 17 was called "Team Healer" on the site, the older games' name. It is now "Healing Field", Ultimate's own. Its slug is still `team-healer`, so seasons that use it keep it. Migration `045_healing_field.sql` renames it in existing databases. It ran without error on a fresh database on December 23, 2026, and a season was created after it.
