@@ -55,7 +55,7 @@ NAME_NEEDS = {'Battering Items Power ↑': BATTERING, 'Battering Items ↑': BAT
 # 2026: "they should be added to the existing positive batch. all of them"). Named as in apps/api/src/domain/traitPoints.json.
 # NEW: those of our own mod (ultimate_spirits.WEAKNESSES), only once a battle has shown them. To add some: load the build of the mod
 # that has them, add its hash to PERSONAL_WORKS and their numbers here, and call new_round.
-NEW = (*range(10101, 10109), *range(10201, 10207), 10211, 10214, 10215, *range(10301, 10305), 10306, 10308, 10309, 10316, 10317, 10402, 10405)
+NEW = (*range(10101, 10109), *range(10201, 10207), 10211, *range(10214, 10217), *range(10301, 10311), 10312, *range(10314, 10318), 10402, 10405)
 NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 10011: 'Bad With Elements', **{n: spirits.WEAKNESSES[n]['name'] for n in NEW}}
 # One trait on the site, several for the game: a match holds the game's numbers, a deck and a page the site's.
 SETS = {10011: (112, 94, 65)}
@@ -347,7 +347,7 @@ def fair(result):
 # Builds of our mod (the first 12 characters of the hash) proven in a battle to give main traits their `personal_` effects. Every
 # build before wrote them where the game skips them (found December 23, 2026). One that isn't here counts as without them, so a
 # new build has to be added when it is loaded.
-PERSONAL_WORKS = ('0f9731e6979b', '5834587ec666')
+PERSONAL_WORKS = ('0f9731e6979b', '5834587ec666', 'f1654df693ff')
 NEVER_WORKS = ('personal_default_damage_up', 'personal_dark_slayer', 'personal_light_slayer')  # with any build (docs/ultimate-spirits.md)
 
 
