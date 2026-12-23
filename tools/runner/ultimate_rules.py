@@ -86,6 +86,37 @@ def write(settings, eden=ultimate_eden.EDEN):
         os.replace(fresh, path)
 
 
+# Where the running game keeps the rules, counted from the start of its code, on version 13.0.5 (found December 23, 2026 by
+# searching all its memory after a battle). MENU has the ruleset the menus use, as in the save. BATTLE has those of the match,
+# with BETWEEN more bytes before the item frequency. Never search the whole memory in a launch that plays on: from then on Eden
+# draws only about 5 frames a second until it is closed.
+MENU, BATTLE, BETWEEN = 't+530559c', 't+530a974', 20
+
+
+def change(link, before, after):
+    """Changes the rules inside the running game, for another match in the same launch."""
+    old, new = record(before), record(after)
+    if link.peek(MENU, len(old)) != old:
+        raise GameFailed("The last match's rules are not where Ultimate keeps them")
+    link.send('poke', MENU, new.hex())
+    if link.peek(MENU, len(new)) != new:
+        raise GameFailed("Ultimate did not take the new match's rules")
+    # The battle's copy is filled as the stage select opens, which is before this: a start that never goes back there would
+    # play by the last match's rules (seen December 23, 2026).
+    size = len(RULES)
+    if battle_problems(link, before):
+        raise GameFailed("The last battle's rules are not where Ultimate keeps them")
+    link.send('poke', BATTLE, new[:size].hex())
+    link.send('poke', f't+{int(BATTLE[2:], 16) + size + BETWEEN:x}', new[size:].hex())
+
+
+def battle_problems(link, settings):
+    """Rules the running battle does not have."""
+    rules, size = record(settings), len(RULES)
+    found = link.peek(BATTLE, len(rules) + BETWEEN) or b''
+    return [] if found[:size] + found[size + BETWEEN:] == rules else ["the battle's rules are not the match's"]
+
+
 def problems(settings, eden=ultimate_eden.EDEN):
     """Rules the save no longer has once the battle is on: another ruleset was picked, or the game changed this one."""
     rules, wrong = record(settings), []

@@ -25,6 +25,7 @@ import library
 import overnight
 import matchnight
 import play
+import spirit_tests
 import stream
 import games
 import ultimate_eden
@@ -208,6 +209,15 @@ class Center:
         self.run = button(balance, 'Start', self.simulate)
         button(balance, 'Stop', self.stop_balance)
         self.count = label(balance, '', '#b6caf0')
+        spirits = row()
+        label(spirits, 'TRAIT TESTS')
+        self.spirits = button(spirits, 'Turn on', self.switch_spirits)
+        self.show_spirits = toggle(spirits, 'Show the matches', spirit_tests.shown(), lambda: self.guard(lambda: spirit_tests.show_matches(self.show_spirits.get())))
+        self.normal_spirits = toggle(spirits, 'At normal speed', spirit_tests.normal_speed(), lambda: self.guard(lambda: spirit_tests.play_at_normal_speed(self.normal_spirits.get())))
+        button(spirits, 'Report', self.report_spirits)
+        button(spirits, 'Live page', lambda: jobs.start(Path(spirit_tests.__file__).with_name('trait_page.py')))
+        button(spirits, 'Files', lambda: self.open_folder(spirit_tests.ROOT))
+        self.spirits_line = label(row(), '', '#b6caf0')
         views = row()
         button(views, 'Recent matches', lambda: library.show(window, 'Recent matches', self.game.id))
         button(views, 'Results', lambda: library.show(window, 'Fighters', self.game.id))
@@ -323,6 +333,23 @@ class Center:
             jobs.start_balance(self.until.get(), self.game.id, self.image)
             self.run.config(state='disabled')
 
+    def switch_spirits(self):
+        if spirit_tests.switch()['on']:
+            return spirit_tests.turn_off()
+        image = read_disc().get('ultimate', {}).get('path')
+        if not image or not Path(image).is_file():
+            raise ValueError('Choose the Ultimate game file first.')
+        spirit_tests.turn_on(image)
+
+    def report_spirits(self):
+        def write():
+            import spirit_stats
+            path = spirit_tests.ROOT / 'report.txt'
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(spirit_stats.report(spirit_stats.spirit_runs.played(spirit_tests.ROOT)), encoding='utf8')
+            os.startfile(path)
+        threading.Thread(target=write, daemon=True).start()
+
     def schedule(self):
         enabled = overnight.schedule()
         if not enabled and not self.ready:
@@ -354,6 +381,9 @@ class Center:
             if path and game.id == 'melee':
                 os.environ['FS_LOCAL_DISC'] = str(path)  # league matches and balance games play Melee
         try:
+            spirit_tests.tend()
+            self.spirits.config(text='Turn off' if spirit_tests.switch()['on'] else 'Turn on')
+            self.spirits_line.config(text=spirit_tests.describe()[:110])
             game = jobs.watching() or {}
             playing = jobs.is_watching() or jobs.league_on()
             info = jobs.balance_status(self.game.id)

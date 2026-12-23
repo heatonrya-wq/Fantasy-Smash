@@ -90,6 +90,15 @@ def may_start(end, now=datetime.datetime.now, memory=free_memory_mb, sleep=time.
     return False
 
 
+def stay_out_of_the_way():
+    """Two cores at low priority for this program and the emulators it starts, and no sleep until it ends."""
+    process = win32api.GetCurrentProcess()
+    cores = win32process.GetProcessAffinityMask(process)[1].bit_length()
+    win32process.SetProcessAffinityMask(process, 0b11 << max(0, cores - 2))  # the emulator inherits this
+    win32process.SetPriorityClass(process, win32process.BELOW_NORMAL_PRIORITY_CLASS)
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # stay awake until this program ends
+
+
 def report_folders():
     """Every batch with results so far."""
     nights = sorted(NIGHTS.iterdir()) if NIGHTS.exists() else []
@@ -129,11 +138,7 @@ def main():
     name = folder_name(end) if args.game == 'melee' else f'{end:%Y-%m-%d}'
     RUNNING.write_text(json.dumps({'pid': os.getpid(), 'created': created(os.getpid()), 'until': f'{end:%H:%M}', 'folder': name,
                                    'game': args.game, 'image': str(args.image) if args.image else None}))
-    process = win32api.GetCurrentProcess()
-    cores = win32process.GetProcessAffinityMask(process)[1].bit_length()
-    win32process.SetProcessAffinityMask(process, 0b11 << max(0, cores - 2))  # the emulator inherits this
-    win32process.SetPriorityClass(process, win32process.BELOW_NORMAL_PRIORITY_CLASS)
-    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # stay awake until this program ends
+    stay_out_of_the_way()
     folder = balance_root(args.game) / name
     if args.game != 'melee':
         game = games.get(args.game)

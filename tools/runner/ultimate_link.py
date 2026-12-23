@@ -29,6 +29,8 @@ class Link:
         self.out, self.cmd = self.folder / 'out.jsonl', self.folder / 'cmd.txt'
         self.position, self.partial, self.events = 0, b'', []
         self.next_id = 1
+        self.trips = None  # how often the last start went back to the stage select for its cards
+        self.scene = None  # the screen the game opened last
         self.css = None  # the character select's address, while it is open
         self.song, self.streams = None, set()  # the song put in the battle's info, and the files the game has opened to stream since
         try:  # lines from an earlier session would read as this one's (the plugin only clears the file when the game boots)
@@ -84,7 +86,11 @@ class Link:
                 continue
         self.events.extend(fresh)
         for event in fresh:
-            if event.get('t') == 'song':
+            if event.get('t') == 'scene':
+                self.scene, self.css = event.get('to'), None  # each visit has an address of its own
+            elif event.get('t') == 'css':
+                self.css = int(event['addr'], 16)
+            elif event.get('t') == 'song':
                 self.song, self.streams = event['set'], set()
             elif event.get('t') == 'stream':
                 self.streams.add(event['hash'])
@@ -110,6 +116,12 @@ class Link:
 
     def stick(self, x, y, frames):
         return self.send('stick', f'{x:.3f}', f'{y:.3f}', frames)
+
+    def frames(self, count):
+        """Waits until the presses sent so far are done and this many more frames were drawn. The menus run on frames, and an
+        emulator without a speed limit draws several times 60 a second."""
+        command_id = self.send('wait', count)
+        self.wait(lambda e: e.get('t') == 'waited' and e.get('id') == command_id, 5 + count / 30)
 
     def peek(self, address, length=0x40, seconds=5):
         """Bytes at address ("t+hex" for the game's code, or a number). None if it wasn't readable."""

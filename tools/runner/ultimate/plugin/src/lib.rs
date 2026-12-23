@@ -7,6 +7,7 @@
 //!   (only when something changed), `{"t":"ack","id":n}`, `{"t":"peek","id":n,"addr":a,"hex":...}`, `{"t":"pad",...}`, `{"t":"force",...}`, `{"t":"log","msg":...}`.
 //! - `sd:/fantasy/cmd.txt`, written by the runner, one command a line: `<id> <verb> <args..>`. Lines are run once, in id order:
 //!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
+//!   `wait <frames>` sends `{"t":"waited","id":n}` that many frames after the presses before it are done;
 //!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume> [card ui_chara]`
 //!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `song <ui_bgm_id hex>` plays that song in the battle (music.rs); `knockback <port> <ratio>` scales the knockback that fighter takes; `team <port> <0|1>` and `owner <item kind> <0|1>` make items one team's (parity.rs); `summon <assist|pokemon> <0|1|spare> <item kind>..` gives teams their own Pokémon and Assist Trophies (summons.rs); `spirit`, `tweak` and `start` give a fighter spirits, stat changes and a starting percent (spirits.rs); `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
 //!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
@@ -26,6 +27,7 @@ use smash::app::{self, lua_bind::*};
 mod music;
 mod parity;
 mod spirits;
+mod throws;
 mod summons;
 
 const DIR: &str = "sd:/fantasy";
@@ -106,6 +108,7 @@ struct Press {
     mask: u32,
     stick: Option<(f32, f32)>,
     frames: u32,
+    tell: u64, // a `wait`: the command to answer when it is over, or 0
 }
 
 struct Pad {
@@ -130,6 +133,9 @@ static LEVEL: Mutex<[u8; 8]> = Mutex::new([0; 8]);
 /// The stage every battle loads, or NO_STAGE for the one picked in the menus.
 const NO_STAGE: u32 = u32::MAX;
 static STAGE: AtomicU32 = AtomicU32::new(NO_STAGE);
+/// The victory screen's own stage. It is loaded in the battle's scene, and with the match's stage in its place Coliseum
+/// crashed the game: that stage reads a list there that only a battle fills (0x284d490, December 23, 2026).
+const RESULTS_STAGE: u16 = 310;
 /// Per entry: what the knockback the fighter takes is multiplied by, as f32 bits (0 leaves the game's).
 static KNOCKBACK: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 /// Per entry: who landed the last hit on it (entry, or -1 for nobody's), whether it was an item, and the frame.
@@ -186,12 +192,14 @@ fn readable(addr: usize, len: usize) -> bool {
 
 fn run_command(id: u64, verb: &str, args: &[&str]) {
     match verb {
-        "press" | "stick" => {
-            let press = if verb == "press" {
-                Press { mask: u32::from_str_radix(args.first().unwrap_or(&"0").trim_start_matches("0x"), 16).unwrap_or(0), stick: None,
+        "press" | "stick" | "wait" => {
+            let press = if verb == "wait" {
+                Press { mask: 0, stick: None, tell: id, frames: args.first().and_then(|x| x.parse().ok()).unwrap_or(1) }
+            } else if verb == "press" {
+                Press { mask: u32::from_str_radix(args.first().unwrap_or(&"0").trim_start_matches("0x"), 16).unwrap_or(0), stick: None, tell: 0,
                         frames: args.get(1).and_then(|x| x.parse().ok()).unwrap_or(2) }
             } else {
-                Press { mask: 0, stick: Some((args.first().and_then(|x| x.parse().ok()).unwrap_or(0.0), args.get(1).and_then(|x| x.parse().ok()).unwrap_or(0.0))),
+                Press { mask: 0, tell: 0, stick: Some((args.first().and_then(|x| x.parse().ok()).unwrap_or(0.0), args.get(1).and_then(|x| x.parse().ok()).unwrap_or(0.0))),
                         frames: args.get(2).and_then(|x| x.parse().ok()).unwrap_or(2) }
             };
             if let Ok(mut pad) = PAD.lock() {
@@ -476,6 +484,9 @@ unsafe fn on_controller_update(ctrl: *mut Controller, a1: u64, a2: u64, a3: u64)
             if pad.left > 0 {
                 pad.left -= 1;
             } else {
+                if let Some(Press { tell: id @ 1.., .. }) = pad.active {
+                    emit(format!("{{\"t\":\"waited\",\"id\":{id}}}"));
+                }
                 pad.active = None;
                 pad.gap = 4; // let go, so the next press is a new press
             }
@@ -583,10 +594,12 @@ unsafe fn set_stage(info: *mut u16, at: &str) {
     }
     let (had, asked) = (*info, STAGE.load(Relaxed));
     let raw = hex_at(info as usize, 0x40);
-    if asked != NO_STAGE {
+    if asked != NO_STAGE && had != RESULTS_STAGE {
         *info = asked as u16;
     }
-    music::in_stage_info(info);
+    if had != RESULTS_STAGE {
+        music::in_stage_info(info);
+    }
     emit(format!("{{\"t\":\"stage\",\"at\":\"{at}\",\"had\":{had},\"set\":{},\"raw\":\"{raw}\"}}", *info));
 }
 
@@ -756,7 +769,7 @@ unsafe fn sample() {
                     DamageModule::set_reaction_mul_4th(boma, ratio);
                 }
                 loaded += 1;
-                spirits::start_percent(entry as usize, stocks, boma);
+                spirits::start_percent(entry as usize, stocks, boma, go);
                 if kind != NANA {
                     damage = DamageModule::damage(boma, 0);
                 }
@@ -830,6 +843,7 @@ pub fn main() {
         parity::install();
         summons::install();
         spirits::install();
+        throws::install();
     } else {
         log(format!("game {version} is not {GAME_VERSION}: no hooks"));
     }
