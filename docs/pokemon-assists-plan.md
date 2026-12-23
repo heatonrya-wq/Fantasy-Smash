@@ -114,7 +114,7 @@ Still untested in Brawl:
 - 11 Pokémon and 6 Assist Trophies opened, all from the opener's own team's.
 - 15 owned items picked up, none by the other team. The fighters' hands, read directly, never held the other team's item. An earlier battle's readings said otherwise, but they came from an unreliable field.
 - It ran on 611d09c. Main has since changed `sm4sh_adapter.py`, `sm4sh_setup.py` and one line of `sm4sh_codes.py`; no battle has run on that version.
-- The patch notes who opened something only for four fighters, so bigger matches need more work here.
+- The patch and the runner know up to eight fighters (tested without the game). A 3v3 or 4v4 battle has not run: the runner can't start one yet, which branch `eight-player` works on. Until then no season puts more than two a side in a game (`TOGETHER` in `teamSize.ts` is empty).
 
 Still untested in Smash 4 (Wii U):
 
