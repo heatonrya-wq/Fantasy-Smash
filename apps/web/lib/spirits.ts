@@ -1,4 +1,4 @@
-import { FINAL, NEGATIVES, priceOf } from '../../api/src/domain/spirits';
+import { FINAL, NEGATIVES, priceOf } from '../../api/src/domain/traitPoints';
 import { effectText, SPIRIT_TYPES, type Spirit } from '../../api/src/domain/spiritCatalog';
 
 export interface SpiritRow {

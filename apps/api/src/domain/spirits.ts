@@ -1,24 +1,16 @@
 // Ultimate's spirits in a manager season (docs/manager-mode.md, step M.8). Only rules here, no database.
 
 import { SPIRITS, type Spirit } from './spiritCatalog.js';
-import points from './traitPoints.json' with { type: 'json' };
+import { NEGATIVES, POINTS, priceOf, type Points } from './traitPoints.js';
 
 export { SPIRITS, type Spirit };
+export { FINAL, NEGATIVES, POINTS, priceOf, type Negative, type Points } from './traitPoints.js';
 export const MAX_LEVEL = 99;
 
-/** A negative trait: another trait's effect in the game (`spirit`), or something the match gives the fighter. */
-export interface Negative { id: number; trait: string; effect: string; does: { spirit?: number; startPercent?: number; stocks?: number } }
-/** Every price, and the limits, in one file: traitPoints.json. A price below 0 gives points. `limit` null: as many extra traits as the points allow. */
-export interface Points { limit: number | null; itemTraits: number; startPoints: number; prices: Record<string, number> }
-export const POINTS: Points = points;
-/** Whether the trait tests have given the prices. Until then only owners see them, marked as test prices. */
-export const FINAL: boolean = points.final;
-export const NEGATIVES = new Map<number, Negative>((points.negative as Negative[]).map(n => [n.id, n]));
 /** The name people see. */
 export const traitName = (id: number) => SPIRITS.get(id)?.trait ?? NEGATIVES.get(id)?.trait;
 export const isExtra = (id: number) => NEGATIVES.has(id) || SPIRITS.get(id)?.role === 'support';
 export const bringsItem = (id: number) => typeof SPIRITS.get(id)?.needs === 'number';
-export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
 /** The points a fighter has left. */
 export const balance = (main: number, extras: number[], p: Points = POINTS) => [main, ...extras].reduce((n, id) => n - priceOf(id, p), p.startPoints);
 /** What a fighter's extra traits are for the match PC: the game's own effects, and what the match gives. */
