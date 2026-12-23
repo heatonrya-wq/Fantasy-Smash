@@ -17,6 +17,7 @@ The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5)
 - Costumes: each team's fighters wear red or blue (ultimate_costumes.py); named Mii builds keep their own.
 - Team-only items: the plugin holds each port's team (`team`) and each owned item's team (`owner`), and reports what it
   holds as the battle loads.
+- Teams' own Pokémon and Assist Trophies: `summon` lists each team's and the unowned ones (plugin/src/summons.rs).
 - Team battle: the banner at the top toggles it; the default teams are red for P1 and P2, blue for P3 and P4, which is
   the runner's order (fighter i is on team i // 2).
 """
@@ -196,6 +197,16 @@ def knockback_taken(fighters):
     return ratios
 
 
+def summon_lists(settings):
+    """'assist' and 'pokemon' -> team 0's, team 1's and the unowned item kinds, for the kinds the match gives teams."""
+    spare = settings.get('summons_spare') or {}
+    lists = {}
+    for kind, picks in (settings.get('summons') or {}).items():
+        picks = {int(team): numbers for team, numbers in picks.items()}
+        lists[kind] = [sorted(numbers or []) for numbers in (picks.get(0), picks.get(1), spare.get(kind))]
+    return lists
+
+
 def card_teams(link):
     """Each port's team in team battle (0 red, 1 blue), as the character select shows them."""
     return [struct.unpack('<I', link.peek(card + CARD + 0x0C, 4))[0] for card in cards(link)[:4]]
@@ -293,6 +304,9 @@ def start(link, settings, alive, seconds, frame=None):
         link.send('team', port + 1, fighter['team'])
     for item, team in (settings.get('item_owners') or {}).items():
         link.send('owner', item, team)
+    for kind, lists in summon_lists(settings).items():
+        for name, numbers in zip(('0', '1', 'spare'), lists):
+            link.send('summon', kind, name, *numbers)
     for ratio, port in zip(knockback_taken(settings['fighters']), order):
         link.send('knockback', port + 1, f'{ratio:.4f}')
     if settings.get('stage') is not None:
@@ -326,16 +340,20 @@ def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30
     Teams are the card colors at the last look before the start: in battle, TeamModule gives each fighter its own
     number when Team Attack is on."""
     end = time.monotonic() + seconds
-    held = next((event for event in reversed(link.events) if event.get('t') == 'owners'), {})
+    last = lambda what: next((event for event in reversed(link.events) if event.get('t') == what), {})  # noqa: E731
+    held, picks = last('owners'), last('summons')
     while time.monotonic() < end and alive():
         for event in link.poll():
             if event.get('t') == 'owners':
                 held = event
+            if event.get('t') == 'summons':
+                picks = event
             if event.get('t') == 'f' and all(row[1] >= 0 for row in event['p']):
                 rows = {row[0]: row for row in event['p']}
                 stage = catalog.STAGE_IDS.index(event['stage']) if event['stage'] in catalog.STAGE_IDS else -1
                 return {'stage': stage, 'order': order, 'stocks': max(row[3] for row in event['p']),
                         'itemOwners': {str(item): team for item, team in held.get('owners', [])},
+                        'summons': {kind: picks[kind] for kind in ('assist', 'pokemon') if any(picks.get(kind) or [])},
                         'fighters': [{'character': rows[entry][1], 'cpu': bool(rows[entry][8]), 'team': teams[entry],
                                       'costume': rows[entry][COSTUME], 'itemTeam': held.get('teams', {entry: None})[entry],
                                       'knockback': held.get('knockback', {entry: None})[entry]}
@@ -361,6 +379,8 @@ def mismatches(start_record, settings):
     owners = {str(item): team for item, team in (settings.get('item_owners') or {}).items()}
     if read.get('itemOwners', {}) != owners:
         wrong.append(f"team-only items: asked {owners}, the game has {read.get('itemOwners', {})}")
+    if read.get('summons', {}) != {kind: lists for kind, lists in summon_lists(settings).items() if any(lists)}:
+        wrong.append(f"teams' Pokémon and Assist Trophies: asked {summon_lists(settings)}, the game has {read.get('summons', {})}")
     for i, (asked, got, ratio) in enumerate(zip(settings['fighters'], read.get('fighters') or [], knockback_taken(settings['fighters']))):
         if 'costume' in got and got['costume'] != costume(asked):
             wrong.append(f"fighter {i + 1} costume: asked {costume(asked)}, got {got['costume']}")
