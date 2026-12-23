@@ -4,17 +4,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
+import { TOGETHER } from '../src/domain/teamSize.js';
 import { ownersOut } from '../src/services/managerSeason.js';
 import { answerTrade, freeThings, offerTrade, setClaims, tradesForAdmin, undoTrade } from '../src/services/managerTrades.js';
 import { ownedBy, planOf, savePlan, teamsOf } from '../src/services/managerWeek.js';
 import { league } from './league.js';
+
+TOGETHER.set('melee', 3); // so a team has a home to leave out and one to ban
 
 const base = { mode: 'manager', name: 'M', gameId: 'melee', regularWeeks: 4, startsOn: '2027-09-01', test: true };
 
 test('an admin lets people into a manager season', { timeout: 300_000 }, async () => {
   const L = await league(), { db, edit, ok, call, refuse } = L, pool = db.pool;
   try {
-    const { id } = await edit('POST', '/seasons/new', { ...base, owners: 3, squads: 1, teamSize: 2 }), l = await one(pool, 'select * from leagues where season_id = $1', [id]);
+    const { id } = await edit('POST', '/seasons/new', { ...base, owners: 3, squads: 2, teamSize: 2 }), l = await one(pool, 'select * from leagues where season_id = $1', [id]);
     const ask = (who: string, inviteCode = l.invite_code) => call('POST', '/v1/leagues/join-by-code', who, { teamName: `${who}s`, inviteCode }), seats = () => many(pool, 'select u.handle, t.name from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 order by t.seat', [l.id]);
     const asks = async () => (await edit('GET', `/leagues/${l.id}`)).asks as Array<{ id: string; handle: string; teamName: string }>, inbox = async (who: string) => (await ok('GET', '/v1/me/notifications', who)).map((n: any) => [n.kind, n.data.body]);
 

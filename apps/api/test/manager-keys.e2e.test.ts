@@ -2,9 +2,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { TOGETHER } from '../src/domain/teamSize.js';
 import { buildApp } from '../src/app.js';
 import { many, one } from '../src/db.js';
 import { league } from './league.js';
+
+TOGETHER.set('melee', 3); // so there are homes to leave out, ban and protect
 
 test('a key drafts, plans and trades for two weeks, and nobody else learns a choice before it is played', { timeout: 420_000 }, async () => {
   const L = await league(), { db, edit, ok, call } = L, pool = db.pool;
