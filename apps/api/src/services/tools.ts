@@ -1,6 +1,7 @@
 // Admin tools for a whole season: settings, the calendar, divisions, every team at once, presets, new seasons, pausing,
 // people and the announcement. Single fighters, teams and matches are in admin.ts.
 
+import { ADMIN_PARTS } from '../domain/adminParts.js';
 import { entryLimits, isSingles, SINGLES_GAMES } from '../domain/singles.js';
 import { fightersAtOnce, TOGETHER } from '../domain/teamSize.js';
 import { calendarIssues, fitRoster, mondayOf, mostPerWeek, playInMatch, SEASON_LIMITS, shapeIssues, startIssues, timesIssues, type Issue } from '../domain/seasonRules.js';
@@ -722,22 +723,34 @@ const PEOPLE = 50;
 /** One page of people, and whether there are more after it. */
 export async function findUsers(db: Db, search: string, page = 1) {
   const from = Number.isInteger(page) && page > 1 && page < 10_000 ? (page - 1) * PEOPLE : 0;
-  const found = await many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
-    and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_admin desc, created_at desc, id limit ${PEOPLE + 1} offset $2`, [search.trim().slice(0, 40), from]);
+  const found = await many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", admin_parts "adminParts", is_owner "isOwner", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
+    and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_owner desc, is_admin desc, created_at desc, id limit ${PEOPLE + 1} offset $2`, [search.trim().slice(0, 40), from]);
   return { users: found.slice(0, PEOPLE), more: found.length > PEOPLE };
 }
 
 export async function editUser(db: Db, by: Editor, id: string, change: any): Promise<Change> {
   const u = await one(db, `select * from users where id = $1 for update`, [id]);
-  const old: any = { handle: u.handle, displayName: u.display_name, status: u.status, isAdmin: u.is_admin, muted: u.muted }, next: any = { ...old };
+  const old: any = { handle: u.handle, displayName: u.display_name, status: u.status, isAdmin: u.is_admin, adminParts: u.admin_parts, isOwner: u.is_owner, muted: u.muted }, next: any = { ...old };
   for (const k of Object.keys(old)) if (change[k] !== undefined) next[k] = typeof change[k] === 'string' ? change[k].trim() : change[k];
   if (typeof next.handle !== 'string' || !/^[A-Za-z0-9_]{3,20}$/.test(next.handle)) throw new HttpError(400, 'bad_handle');
   if (typeof next.displayName !== 'string' || !next.displayName || next.displayName.length > 40) throw new HttpError(400, 'bad_display_name');
-  if (!['active', 'suspended'].includes(next.status) || typeof next.isAdmin !== 'boolean' || typeof next.muted !== 'boolean') throw new HttpError(400, 'bad_setting');
-  if (id === by.id && (!next.isAdmin || next.status !== 'active')) throw new HttpError(409, 'not_yourself');
+  if (!['active', 'suspended'].includes(next.status) || typeof next.isAdmin !== 'boolean' || typeof next.isOwner !== 'boolean' || typeof next.muted !== 'boolean') throw new HttpError(400, 'bad_setting');
+  if (next.isOwner && !old.isOwner) Object.assign(next, { isAdmin: true, adminParts: null }); // an owner can do everything
+  if (!next.isAdmin) next.adminParts = null;
+  if (next.adminParts !== null) {
+    if (!ids(next.adminParts) || !next.adminParts.length || next.adminParts.some((x: string) => !(ADMIN_PARTS as readonly string[]).includes(x))) throw new HttpError(400, 'bad_setting');
+    next.adminParts = next.adminParts.length === ADMIN_PARTS.length ? null : [...next.adminParts].sort();
+  }
+  // Scripts with the admin token have no account and can do everything.
+  const me = by.id ? await one(db, 'select admin_parts, is_owner from users where id = $1', [by.id]) : { admin_parts: null, is_owner: true };
+  if (old.isOwner && id !== by.id && by.id) throw new HttpError(409, 'owner_only');
+  if (next.isOwner !== old.isOwner && (!me.is_owner || !next.isOwner || next.status !== 'active')) throw new HttpError(409, 'owner_only');
+  if (me.admin_parts && id !== by.id && (old.isAdmin || next.isAdmin)) throw new HttpError(403, 'full_admin_only');
+  if (id === by.id && (!next.isAdmin || next.status !== 'active' || !isDeepStrictEqual(old.adminParts, next.adminParts))) throw new HttpError(409, 'not_yourself');
   if (await maybe(db, 'select 1 from users where lower(handle) = lower($1) and id <> $2', [next.handle, id])) throw new HttpError(409, 'handle_taken');
-  await db.query('update users set handle = $2, display_name = $3, status = $4, is_admin = $5, muted = $6 where id = $1', [id, next.handle, next.displayName, next.status, next.isAdmin, next.muted]);
-  const changed = Object.keys(old).filter(k => old[k] !== next[k]);
+  if (next.isOwner && !old.isOwner) await db.query('update users set is_owner = false where is_owner');
+  await db.query('update users set handle = $2, display_name = $3, status = $4, is_admin = $5, muted = $6, admin_parts = $7, is_owner = $8 where id = $1', [id, next.handle, next.displayName, next.status, next.isAdmin, next.muted, next.adminParts, next.isOwner]);
+  const changed = Object.keys(old).filter(k => !isDeepStrictEqual(old[k], next[k]));
   return record(db, by, null, 'user.edit', 'users', id, edit.only(old, changed), edit.only(next, changed));
 }
 

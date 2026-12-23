@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { ConnectPc, Priority } from '../../../components/connect-pc';
 import { KeepFresh, LiveVideo, PcControls, PcName, Retry } from '../../../components/pc-controls';
 import { AdminFrame } from '../../../components/admin-frame';
+import { canOpen } from '../../../lib/admin-pages';
 import { Section } from '../../../components/ui';
 import { getRunner, getSeasons, getStandings, currentSeason } from '../../../lib/api';
 import { etDay, etTime } from '../../../lib/format';
@@ -19,7 +20,7 @@ const when = (at: string) => `${etDay(at)}, ${etTime(at)}`;
 
 export default async function RunnerPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await signedIn('/admin/runner');
-  if (!me.isAdmin) notFound();
+  if (!me.isAdmin || !canOpen(me.adminParts, 'runner')) notFound();
   const [r, seasons, current, query] = await Promise.all([getRunner(), getSeasons(), currentSeason(), searchParams]);
   // Practice matches use the newest open season of each game, as the app on the PC does.
   const open = seasons.filter((s, i) => !s.test && !['setup', 'complete'].includes(s.phase) && seasons.findIndex(x => x.game_id === s.game_id && !x.test && !['setup', 'complete'].includes(x.phase)) === i);
@@ -27,7 +28,7 @@ export default async function RunnerPage({ searchParams }: { searchParams: Promi
   const tests = seasons.filter(s => s.test && !['setup', 'complete'].includes(s.phase)).map(s => ({ id: s.id, name: s.name }));
   const match = (m: { set_id: string; home: string; away: string; kind: string }) => <Link href={`/sets/${m.set_id}`}>{m.away} at {m.home}{m.kind === 'exhibition' && ' (practice)'}</Link>;
   return (
-    <AdminFrame page="runner" seasonId={seasons.find(s => s.id === query.season)?.id ?? current?.id ?? seasons[0]?.id ?? ''} seasons={[]}>
+    <AdminFrame parts={me.adminParts} page="runner" seasonId={seasons.find(s => s.id === query.season)?.id ?? current?.id ?? seasons[0]?.id ?? ''} seasons={[]}>
       <KeepFresh />
       {r.computers?.map(pc => <div className="card" key={pc.id}>
         <b>{pc.name}</b> <span className="pill">{pc.role}</span>

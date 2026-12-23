@@ -83,7 +83,7 @@ export interface Fighter {
 }
 
 export interface Me {
-  id: string; handle: string; displayName: string; avatarUrl: string | null; isAdmin: boolean; emailVerified: boolean;
+  id: string; handle: string; displayName: string; avatarUrl: string | null; isAdmin: boolean; adminParts?: string[] | null; isOwner?: boolean; emailVerified: boolean;
   teams: Array<{ id: string; name: string; league_id: string; league_name: string }>;
 }
 export interface LeagueListing { id: string; name: string; max_teams: number; status: LeagueStatus; teams: number }
@@ -249,7 +249,7 @@ export interface GuideView {
   trades: Array<{ id: string; status: 'proposed' | 'accepted'; leagueId: string; league: string; from: string; to: string; toYou: boolean; canVeto: boolean; vetoes: number; vetoDeadline: string | null }>;
   owners: Array<{ id: string; name: string; style: string; teams: Array<{ id: string; league: string; leagueId: string }> }>; styles: Array<{ id: string; label: string }>;
 }
-export interface UserRow { id: string; handle: string; displayName: string; status: 'active' | 'suspended'; isAdmin: boolean; muted: boolean; createdAt: string }
+export interface UserRow { id: string; handle: string; displayName: string; status: 'active' | 'suspended'; isAdmin: boolean; adminParts?: string[] | null; isOwner?: boolean; muted: boolean; createdAt: string }
 export interface SiteChange { id: number; action: string; target: string | null; before: any; after: any; at: string; by: string | null }
 
 /** Fantasy leagues as admins edit them (apps/api/src/services/leagues.ts). */

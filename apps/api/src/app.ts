@@ -1,3 +1,4 @@
+import { allows, partOf, partOfAction } from './domain/adminParts.js';
 import { fighterCards } from './services/fighterCards.js';
 import { itemBoard, proposeItems } from './services/itemVotes.js';
 // HTTP API: public /v1, runner /runner, admin /admin. Tests and local demos can use dev auth instead of signing in.
@@ -122,6 +123,11 @@ export function buildApp(opts: AppOptions) {
     if (hasAdminToken(req)) return { id: null, now: clock() };
     const u = await user(req, false);
     if (!u?.is_admin) throw new HttpError(403, 'admin_only');
+    if (u.admin_parts) {
+      const path = req.routeOptions.url ?? ''; // as it is written here, so an odd spelling of the address changes nothing
+      const part = path === '/admin/changes/:id/undo' ? partOfAction((await maybe(pool, 'select action from audit_log where id::text = $1', [p(req).id]))?.action ?? '') : partOf(req.method, path);
+      if (!allows(u.admin_parts, part)) throw new HttpError(403, 'not_your_part');
+    }
     return { id: u.id, now: clock() };
   };
   const runnerOf = async (req: FastifyRequest) => ({
@@ -155,7 +161,7 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/me', async req => {
     const u = await user(req);
     const teams = await many(pool, `select t.id, t.name, l.id league_id, l.name league_name from fantasy_teams t join leagues l on l.id = t.league_id where t.user_id = $1`, [u.id]);
-    return { id: u.id, handle: u.handle, displayName: u.display_name, avatarUrl: u.avatar_url, isAdmin: u.is_admin, emailVerified: u.email_verified, phoneVerified: u.phone_verified, teams };
+    return { id: u.id, handle: u.handle, displayName: u.display_name, avatarUrl: u.avatar_url, isAdmin: u.is_admin, adminParts: u.is_admin ? u.admin_parts : null, isOwner: u.is_owner, emailVerified: u.email_verified, phoneVerified: u.phone_verified, teams };
   });
   app.patch('/v1/me', async req => {
     const u = await user(req);
@@ -518,7 +524,7 @@ export function buildApp(opts: AppOptions) {
   // Makes the first admin. After that, admins add others from the website.
   app.post('/admin/users/:handle/admin', async req => {
     if (!hasAdminToken(req)) throw new HttpError(403, 'admin_token_required');
-    return one(pool, 'update users set is_admin = $2 where lower(handle) = lower($1) returning handle, is_admin', [p(req).handle, body(req).isAdmin !== false]);
+    return one(pool, 'update users set is_admin = $2, admin_parts = null, is_owner = is_owner or ($2 and not exists (select 1 from users where is_owner)) where lower(handle) = lower($1) returning handle, is_admin', [p(req).handle, body(req).isAdmin !== false]);
   });
   app.get('/admin/seasons', async req => { await admin(req); return stepIn.seasonList(pool); });
   app.post('/admin/seasons', async req => { await admin(req); return tx(pool, c => createSeason(c, body(req))); });

@@ -11,7 +11,8 @@ export type JumpTo = 'next' | 'wait' | 'season' | 'show' | 'week' | 'playoffs' |
 const id = encodeURIComponent;
 
 const REFUSED: Record<string, string> = {
-  admin_only: 'Only admins can do that.', not_found: 'That’s no longer there. Reload the page.', conflict: 'That clashes with another change. Reload the page.',
+  admin_only: 'Only admins can do that.', not_your_part: 'You can’t change this part of the site.', full_admin_only: 'Only an admin who can change everything can do that.', owner_only: 'Only the owner can do that.',
+  roster_too_big: 'A team has more fighters than that.', not_found: 'That’s no longer there. Reload the page.', conflict: 'That clashes with another change. Reload the page.',
   season_over: 'This season is over.', week_final: 'That week is final, so its matches can’t change here.',
   bad_level: 'Levels run from 1 to 9.', bad_character: 'Choose a character from the list.', bad_fighter: 'Choose a fighter from the list.', same_team: 'Those two are already partners.',
   character_has_played: 'One of these two fighters has already played this season. Swap their teams and levels instead.',

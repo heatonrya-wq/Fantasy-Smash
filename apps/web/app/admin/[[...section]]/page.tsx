@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { LinkTip } from '../../../components/tip';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
 import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
@@ -14,7 +14,7 @@ import { AdminFrame, Picker } from '../../../components/admin-frame';
 import { SeasonList } from '../../../components/season-list';
 import { Section } from '../../../components/ui';
 import { findUsers, getAdminLeagues, getSavedAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getLook, getRun, getSchedule, getSeasonRows, getSeasons, getSet, getShapes, getTest, getTools, getVotes, currentSeason } from '../../../lib/api';
-import { isAdminPage } from '../../../lib/admin-pages';
+import { canOpen, isAdminPage, pagesFor } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
 import { SUMMONS } from '../../../lib/summons';
@@ -30,20 +30,21 @@ export default async function Admin({ params, searchParams }: Props) {
   const section = (await params).section?.join('/') ?? '';
   const me = await signedIn(`/admin${section && `/${section}`}`);
   if (!me.isAdmin || section === 'runner' || !isAdminPage(section)) notFound();
+  if (!canOpen(me.adminParts, section)) redirect(`/admin/${pagesFor(me.adminParts)[0]![1][0]![0]}`);
   const query = await searchParams, one = (k: string) => (typeof query[k] === 'string' ? query[k] : undefined);
   if (section === 'seasons') { // on its own, so it opens whatever happened to the other seasons
     const [rows, shown] = [await getSeasonRows(), await currentSeason()], on = rows.find(s => s.id === one('season')) ?? rows.find(s => s.id === shown?.id) ?? rows[0];
-    return <AdminFrame page={section} seasonId={on?.id ?? ''} seasons={[]}><SeasonList seasons={rows} shown={shown?.id ?? null} open={one('delete') ?? null} />{!rows.length && await firstSeason()}</AdminFrame>;
+    return <AdminFrame parts={me.adminParts} page={section} seasonId={on?.id ?? ''} seasons={[]}><SeasonList seasons={rows} shown={shown?.id ?? null} open={one('delete') ?? null} />{!rows.length && await firstSeason()}</AdminFrame>;
   }
   // Every season can be hidden, a test or deleted, and an admin still has to get in.
   const current = await currentSeason(), seasons = await getSeasons();
   const seasonId = seasons.find(s => s.id === one('season'))?.id ?? current?.id ?? seasons[0]?.id ?? '';
-  const frame = (body: ReactNode) => <AdminFrame page={section} seasonId={seasonId} seasons={seasons.map(({ id, name, phase, test }) => ({ id, name, phase, test: Boolean(test) }))}>{body}</AdminFrame>;
+  const frame = (body: ReactNode) => <AdminFrame parts={me.adminParts} page={section} seasonId={seasonId} seasons={seasons.map(({ id, name, phase, test }) => ({ id, name, phase, test: Boolean(test) }))}>{body}</AdminFrame>;
   // These two are about the whole site.
   if (section === 'look') return frame(<LookForm look={await getLook()} />);
   if (section === 'people') {
     const q = one('q') ?? '', page = Math.max(1, Math.trunc(Number(one('page') ?? 1)) || 1), { users, more, changes } = await findUsers(q, page);
-    return frame(<><AnnouncementForm now={await getSavedAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} page={page} more={!!more} seasonId={seasonId} /></>);
+    return frame(<><AnnouncementForm now={await getSavedAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} parts={me.adminParts} owner={me.isOwner} query={q} page={page} more={!!more} seasonId={seasonId} /></>);
   }
   if (!seasonId) return frame(<><p className="notice">There are no seasons.</p>{await firstSeason()}</>);
   const to = (s: string, more = '') => `/admin${s && `/${s}`}?season=${seasonId}${more}`;

@@ -44,7 +44,8 @@ export async function editLeague(db: Db, by: Editor, leagueId: string, change: a
   checkSize(next.maxTeams);
   const changed = Object.keys(old).filter(k => old[k] !== next[k]), has = (...keys: string[]) => keys.some(k => changed.includes(k));
   if (!changed.length) return { id: null };
-  if (has('maxTeams', 'draftAt', 'rosterSize', 'playoffTeams') && l.status !== 'forming') throw new HttpError(409, 'draft_started');
+  if (has('maxTeams', 'draftAt', 'playoffTeams') && l.status !== 'forming' || has('rosterSize') && l.status === 'drafting') throw new HttpError(409, 'draft_started');
+  if (has('rosterSize') && l.status !== 'forming' && Object.values(await rostersOf(db, leagueId)).some(r => r.length > next.rosterSize)) throw new HttpError(409, 'roster_too_big');
   if (typeof next.tradeVeto !== 'boolean' || !whole(next.tradeDeadlineWeek, [0, 30]) || !whole(next.rosterSize, [1, 13]) || !whole(next.starters, [1, 13]) || ![0, 2, 3, 4].includes(next.playoffTeams)) throw new HttpError(400, 'bad_setting');
   if (has('draftAt') && next.draftAt) await checkDraftTime(db, season.id, next.draftAt, clock(season, by));
   if (has('maxTeams', 'rosterSize', 'starters', 'playoffTeams')) checkLeagueSizes(next.maxTeams, next.rosterSize, next.starters, next.playoffTeams, await fightersIn(db, season.id), old as any);
