@@ -109,9 +109,12 @@ def works(number):
     return number in spirit_runs.BUNDLES or number in spirit_runs.spirits.SPIRITS and bool(spirit_runs.effect_of(number)) and spirit_runs.spirits.SPIRITS[number]['effect'] not in spirit_runs.NEVER_WORKS
 
 
+GONE = 'Not on offer now'
+
+
 def deck(number):
     """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
-    return 'Extra' if number in spirit_runs.BUNDLES else 'Not on offer now' if number not in spirit_runs.offered() else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
+    return 'Extra' if number in spirit_runs.BUNDLES else GONE if number not in spirit_runs.offered() else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
 
 
 class Counts:
@@ -197,6 +200,8 @@ class Counts:
         out = {}
         worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
         for kind, rows in self.rows.items():
+            if kind == 'Traits':  # one that is no longer dealt has no row (Ryan, December 23, 2026: "delete not dealt ones"). Dealt again, its row is back with all it had
+                rows = {n: r for n, r in rows.items() if isinstance(n, tuple) or deck(n) != GONE}
             named = [(spirit_runs.extra_trait(n[0]), 'Negative', spirit_runs.spirits.WEAKNESSES[n[0]]['effect'] if n[0] in spirit_runs.spirits.WEAKNESSES else spirit_runs.effect_of(n[0])) if isinstance(n, tuple) and n[1] == 'negative'
                      else (spirit_runs.extra_trait(n) if n in spirit_runs.BUNDLES else spirit_runs.trait(n), deck(n), EFFECTS.get(n) or spirit_runs.effect_of(n) if works(n) else 'Attack and defense only')
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]

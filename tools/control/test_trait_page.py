@@ -4,6 +4,7 @@ import json
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -164,6 +165,19 @@ class TraitPageTest(unittest.TestCase):
         self.assertEqual([r[0] in table['negative'] for r in table['rows']], [True, False, True, False, True])
         paid = trait_page.values({'Starting at 10%': row(-3.0, 'payment')}, None, {})['rows'][0]
         self.assertEqual([paid[1], paid[2], paid[7]], [0, 'Gives 0.0 to 0.0', '50% measured, may help'])  # a way to pay never costs
+
+    def test_a_trait_no_longer_dealt_has_no_row_until_it_is_again(self):
+        match, old = spirit_runs.make_plan(1, 1)['matches'][0]['match'], 787
+        self.assertEqual(trait_page.deck(old), trait_page.GONE)
+        for f in match['fighters']:
+            f['spirit'] = {'id': old, 'level': 1, 'supports': []}
+        counts = trait_page.Counts()
+        counts.add(match, {**self.result, 'frames': 6000})
+        rows = lambda: {r[0]: r for r in counts.tables()['Traits']['rows']}  # noqa: E731
+        self.assertNotIn(spirit_runs.trait(old), rows())
+        self.assertEqual(sum(r[1] for r in counts.tables()['Fighters']['rows']), 6)  # the match still counts everywhere else
+        with unittest.mock.patch.object(spirit_runs, 'offered', return_value=spirit_runs.offered() | {old}):
+            self.assertEqual(rows()[spirit_runs.trait(old)][3], 6)
 
     def test_the_three_elements_are_one_row(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
