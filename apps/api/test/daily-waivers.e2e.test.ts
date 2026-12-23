@@ -35,7 +35,7 @@ test('claims can run every day: who has played waits, and a new fighter takes th
     const owner = owners.find(o => lines[o]!.starters.some((f: string) => !locked.has(f)) && lines[o]!.bench.length)!, drop = lines[owner]!.starters.find((f: string) => !locked.has(f))!;
     const other = owners.find(o => o !== owner && lines[o]!.starters.some((f: string) => locked.has(f)))!, played = lines[other]!.starters.find((f: string) => locked.has(f))!;
     await ok('POST', `${base}/waiver-claims`, owner, { add, drop });
-    await ok('POST', `${base}/waiver-claims`, other, { add: free.find((f: string) => !locked.has(f) && f !== add), drop: played });
+    await ok('POST', `${base}/waiver-claims`, other, { add: free.find((f: string) => f !== add), drop: played });
 
     const due = +await claimsDue(pool, morning, 10) + 24 * HOUR + 60_000;
     await pool.query(`update sets set scheduled_at = $2::timestamptz + interval '1 day' where season_id = $1 and scheduled_at > $3 and scheduled_at < $2::timestamptz + interval '1 day'`, [season.id, new Date(due), morning]);
