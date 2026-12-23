@@ -120,14 +120,18 @@ class TraitPageTest(unittest.TestCase):
         line = {'damage_dealt': 100, 'damage_taken': 90, 'stocks_lost': 3}
         played = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks', 'lines': [line] * 6}) for m, d in zip(games, margin)]
         one, early, table = (trait_page.downsides(played[:n]) for n in (1, 40, 150))
-        self.assertEqual([len(t['rows']) for t in (one, table)], [5 + len(spirit_runs.NEGATIVE), 9 + len(spirit_runs.NEGATIVE)])
+        self.assertEqual([len(t['rows']) for t in (one, table)], [9 + len(spirit_runs.NEGATIVE)] * 2)
         self.assertTrue(all(len(r) == len(t['columns']) for t in (one, early, table) for r in t['rows']))
         dealt = table['columns'].index('Damage dealt')
-        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[3] is None for r in one['rows']))  # plain numbers from the first match
-        self.assertTrue(all(r[3] is not None and r[7] == 'very rough' for r in early['rows'] if r[1]))
-        self.assertAlmostEqual(sum(r[5] for r in table['rows'][1:5]), 4 * spirit_stats.A_LEVEL, delta=0.3)  # four steps from 9 to 5
-        self.assertTrue(all((r[7] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
-        self.assertEqual(table['rows'][0][5:8], [5.0, '5.0 to 5.0', None])  # a level is the scale
+        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[2] is None for r in one['rows']))  # plain numbers from the first match
+        self.assertTrue(all(r[9] is not None and r[4] == ('no price yet' if r[2] is None else 'very rough') for r in early['rows'] if r[1]))
+        self.assertEqual([r[0] for r in one['rows']], [r[0] for r in table['rows']])  # no row comes or goes
+        names = [r[0] for r in table['rows']]
+        self.assertEqual(names[5:9], ['CPU level 9 to 8', 'CPU level 8 to 7', 'CPU level 7 to 6', 'CPU level 6 to 5'])
+        self.assertEqual(names[9:], sorted(spirit_runs.NEGATIVE.values()))
+        self.assertAlmostEqual(sum(r[2] for r in table['rows'][5:9]), 4 * spirit_stats.A_LEVEL, delta=0.3)  # four steps from 9 to 5
+        self.assertTrue(all((r[4] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
+        self.assertEqual(table['rows'][0][2:5], [5.0, '5.0 to 5.0', None])  # a level is the scale
         json.dumps([one, early, table], allow_nan=False)
 
     def test_with_and_without_a_downside(self):
