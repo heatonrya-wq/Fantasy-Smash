@@ -46,7 +46,7 @@ One sign for each type (`apps/web/components/trait-type.tsx`): a sword, a shield
 
 **The numbers are off.** The site says "harder" and "weaker" until battle 12488 has shown that the bonus is on in our matches. Then set `SHOW_NUMBERS` in `traitTypes.ts`, and it says "30% harder" and "15% weaker".
 
-**Scouting:** `owners[].typesPlayed` in the owner's view counts main traits by type and week, from locked matches only, each fighter once a week. `types-played.tsx` shows it. `trait-rivals.tsx` puts it in the week plan, with the types the opponents own. **Still to do:** the card beside the chosen trait in the traits form, once `trait-payments` is on main.
+**Scouting:** `owners[].typesPlayed` in the owner's view counts main traits by type and week, from locked matches only, each fighter once a week. `types-played.tsx` shows it. `trait-rivals.tsx` puts it in the week plan, with the types the opponents own. In the traits form, each chosen trait is a name that opens its card, under the list for the main trait and with its own × for the others.
 
 
 - **Traits page:** in the table, and in the rule about who hits whom harder. "Show" already filters by type.

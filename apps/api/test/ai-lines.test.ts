@@ -44,6 +44,12 @@ test('no line comes again while another fits, and one is used only when it is tr
   }
 });
 
+test('what a fighter gives up stays secret in words too, until a match has shown it', () => {
+  const at = (paying: string[]): Hidden => ({ things: [], fighters: ['Fox', 'Zelda'], teams: ['Fire Cast'], paying }), why = (t: string, paying = ['Fox']) => lineProblem(t, 'chat', at(paying), { opponent: 'Ann', team: 'Fire Cast' });
+  for (const t of ['Fox starts hurt this time.', 'My team is weaker than it looks.', 'We’re holding back, {opponent}.', 'Watch {team} play at a lower level.', 'I gave up a stock for this.', 'Fire Cast begins bruised.']) { assert.equal(why(t), 'gives_away', t); assert.equal(why(t, []), null, t); }
+  for (const t of ['Your side looks weak, {opponent}.', 'Fox had a good night.', 'We will win this.']) assert.equal(why(t), null, t);
+});
+
 test('a planted secret, a wrong number, a link and a rude word are all refused', () => {
   const hidden: Hidden = { things: ['Home-Run Bat', 'Pokémon Stadium'], fighters: ['Fox', 'Zelda'], teams: ['Fire Cast'] }, slots = { opponent: 'Ann', team: 'Fire Cast', score: '3–1' };
   const why = (t: unknown, open: string[] = []) => lineProblem(t, 'chat', hidden, slots, open);

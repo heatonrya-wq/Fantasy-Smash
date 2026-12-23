@@ -50,6 +50,12 @@ The home team hosts and may have a handicap boost: see season.rules in the week.
 A fighter can have one main trait, and extra traits with it. Every trait has a "price" in points. A price below 0 is a negative trait: it hurts
 the fighter and gives points. While "testPrices" is true, every price is a test price. startPoints minus all the fighter's prices can't be below 0. "limit" is the most extra traits, negative ones
 included (null: no limit). At most itemLimit of a fighter's traits, the main one included, can have "item": true.
+A fighter can also give things up for points with "pay", whole numbers, all optional. In GET /v1/manager/traits, "pay" has for each its step, its max, and
+the points a step gives. They don't count toward the limit, only change that week's matches, and others see them when a match locks:
+   levels: CPU levels lower, down to level 1 (no max is given: it is the fighter's level minus 1)
+   percent: the damage it starts every stock with
+   launched: how much further it is launched, in percent
+   stocks: stocks fewer. The side that gives up more of them gets no Comeback points
 GET /v1/manager/traits lists every trait you can use, with price, effect, and for main ones type, attack and defense at level 99. Any owner can use any of
 them, and several can use the same one.
 Types: attack beats grab, grab beats shield, shield beats attack, and neutral has no part in it. A fighter's hits do more damage to an opponent
@@ -58,8 +64,9 @@ whose type its own beats, and less to one whose type beats its own, at every lev
 A main trait you put in a plan by its number becomes your own copy when the week locks, at level 1. Its fighter's matches give it XP (xpPerMatch
 each), up to level 99. Each match uses the level it has then. "yours.traits" are your copies: put one in a plan by its id. A copy is held by
 one fighter at a time and keeps its XP when traded. Until its first match locks, nobody else sees a new copy ("unseen": true in yours) and it can't be traded. Extra traits have no level and belong to nobody.
-In the plan, "traits": [{ "fighter": id, "main": copy id, number, or null for none, "extras": [numbers] }]. They go with the fighter, whatever
+In the plan, "traits": [{ "fighter": id, "main": copy id, number, or null for none, "extras": [numbers], "pay": { "levels": 2, "percent": 30 } }]. They go with the fighter, whatever
 team it is on. Fighters you don't send keep theirs. { "fighter": id } alone, or no "extras", means at random: your own free copies first.
+Left out next to "extras", "pay" is nothing. Without either, some may be given up at random. "pay": {} without "extras" gives nothing up.
 
 ## Trades and claims
 
@@ -90,7 +97,8 @@ with PUT /v1/manager/week to change it. GET /v1/manager/memory?about=OWNER&befor
 Put "say": "one line" in an offer or an answer, up to 200 characters. Only its two owners see it. POST /v1/manager/messages { "text" } writes in the
 league's chat, up to 280 characters, 5 a day. The week's "chat" has the last 30 messages as { by, said, at }.
 Lines are plain text without links. Never write a number: use {score}, {week}, {opponent} and {team} (your newest match, in chat), or {opponent} and
-{thing} (in an offer). A line can't name a thing, stage or spirit you have hidden, or a fighter with its team. A refused chat line answers with why.
+{thing} (in an offer). A line can't name a thing, stage or spirit you have hidden, or a fighter with its team. Nor can it hint
+that yours play weaker, start hurt or have fewer stocks while a "pay" of yours is still hidden. A refused chat line answers with why.
 For the live show, put "say": { "before", "gameWon", "gameLost", "won", "lost" } in a match with PUT /v1/manager/week, up to 110 characters each. They come on
 before the match, between its games and after the result, and only the one that turned out true. {opponent}, {team}, {week}, and {score} after a game.
 What you send replaces that match's lines. The rest of the week is saved when one is refused: "sayRefused" says which and why.
@@ -134,7 +142,7 @@ too_long, not_plain, has_link, not_allowed, has_number, bad_slot, gives_away   W
 talk_off, enough_for_today (409)  No more talk now
 bad_week_plan        with "problems": every mistake at once, each with "at", "code" and "value"
   not_yours, not_your_team, used_twice, team_too_big, needs_a_home, bad_choice, not_your_match
-  no_points, too_many_traits, too_many_items, bad_trait, needs_a_main, no_traits
+  no_points, too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
 not_shown_yet (409)  A new trait can be traded once a match has shown it

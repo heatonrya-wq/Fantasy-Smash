@@ -35,13 +35,13 @@ export default async function TeamPage({ params }: Props) {
       </div>
       <br />
       <div className="grid">
-        <div className="card"><small className="label">Fighters</small><div className={t.fighters.some(f => renderPath(f)) ? 'bodies' : undefined}>{t.fighters.map(f => <p key={f.id}><Render f={f} /><FighterLink f={f} mark={!renderPath(f)} /></p>)}</div></div>
+        {t.fighters.length > 0 && <div className="card"><small className="label">Fighters</small><div className={t.fighters.some(f => renderPath(f)) ? 'bodies' : undefined}>{t.fighters.map(f => <p key={f.id}><Render f={f} /><FighterLink f={f} mark={!renderPath(f)} /></p>)}</div></div>}
         {chem && <div className="card"><small className="label"><Word k="chemistry" /></small><p><b>{CHEMISTRY[chem.state]}</b></p>
           {t.fighters.map(f => f.chemistry && f.chemistry.effectiveLevel !== f.level && <p key={f.id} className="muted">{f.name} plays at level {f.chemistry.effectiveLevel}</p>)}</div>}
-        <div className="card"><small className="label"><Word k="homeStages" /></small>{t.homePool.map(s => <div key={s.id}><p><b><StageName name={s.name} game={t.fighters[0]?.game} /></b>{s.has_hazards && <span className="muted"> · hazards</span>}</p><Songs songs={s.songs ?? []} /></div>)}</div>
+        {t.homePool.length > 0 && <div className="card"><small className="label"><Word k="homeStages" /></small>{t.homePool.map(s => <div key={s.id}><p><b><StageName name={s.name} game={t.fighters[0]?.game} /></b>{s.has_hazards && <span className="muted"> · hazards</span>}</p><Songs songs={s.songs ?? []} /></div>)}</div>}
         {byKind(t.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small><Things kind={k.kind} names={k.names} game={t.fighters[0]?.game} /></div>)}
-        <div className="card"><small className="label"><Word k="teamItems" /></small><Things kind="item" names={t.items.map(i => i.name)} game={t.fighters[0]?.game} />
-          {AUTH_ON && !managed && <Link href={`/teams/${t.id}/items`}>{t.summons?.length ? 'Swap votes' : 'Item votes'} &amp; waivers ›</Link>}</div>
+        {(t.items.length > 0 || !managed) && <div className="card"><small className="label"><Word k="teamItems" /></small><Things kind="item" names={t.items.map(i => i.name)} game={t.fighters[0]?.game} />
+          {AUTH_ON && !managed && <Link href={`/teams/${t.id}/items`}>{t.summons?.length ? 'Swap votes' : 'Item votes'} &amp; waivers ›</Link>}</div>}
         {t.rivals.length > 0 && <div className="card"><small className="label"><Word k="rival">Rivals</Word></small>{t.rivals.map(x => <p key={x.rival_team_id + x.declared_week}><Link href={`/teams/${x.rival_team_id}`}>{x.name}</Link> <span className="muted">since week {x.declared_week}</span></p>)}</div>}
       </div>
       {upcoming.length > 0 && <><Section title="Upcoming" /><div className="grid">{upcoming.map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}</div></>}

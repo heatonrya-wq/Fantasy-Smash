@@ -201,7 +201,8 @@ test('all teams at once, divisions, the calendar, presets and new seasons', { ti
     await edit('PATCH', `${S}/calendar`, { regularWeeks: 8, matchDays: [0, 5, 6], slotTimesEt: ['20:00', '18:30', '21:15', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'], matchesPerWeek: 4 });
     const fresh = await times();
     assert.equal(fresh.length, 8 * 26);
-    assert.equal(fresh.map(m => m.at).sort()[0], '2027-03-01 12:00');
+    // The season started on Wednesday, March 3, the day of its first match. Mondays now have matches, so the first week with none before that day is the next one.
+    assert.equal(fresh.map(m => m.at).sort()[0], '2027-03-08 12:00');
     assert.ok(fresh.every(m => [0, 1, 6].includes(new Date(`${m.at.slice(0, 10)}T00:00:00Z`).getUTCDay())));
     assert.equal((await L.view()).weeks.length, 11);
 

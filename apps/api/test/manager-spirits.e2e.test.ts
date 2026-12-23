@@ -26,12 +26,13 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     const view = async (o: string) => weekView(pool, o, null, await clock()) as Promise<any>, save = async (o: string, x: object) => saveWeek(pool, o, x, await clock()), refuses = (p: Promise<unknown>, code: string) => assert.rejects(p, (e: any) => { assert.equal(e.code, code); return true; });
 
     // Ann picks a new spirit with supports for one fighter, and none for another.
-    const list = await spiritList(pool, ann), primary = list.main.find(p => !p.item)!, support = list.extra.find(s => s.price > 0 && !s.item)!, hurt = list.extra.find(s => s.name === 'Battered')!;
+    const list = await spiritList(pool, ann), primary = list.main.find(p => !p.item)!, support = list.extra.find(s => s.price > 0 && !s.item)!, hurt = list.extra.find(s => s.price < 0)!;
     assert.ok(list.on && list.xpPerMatch === 250);
-    const w1 = await view(ann), [f1, f2, f3, f4] = w1.yours.fighters.map((f: any) => f.id), [A, B] = await teamsOf(pool, ann), teams = [{ team: A, fighters: [f1, f2] }, { team: B, fighters: [f3, f4] }];
+    const w1 = await view(ann), [f1, f2, f3, f4] = w1.yours.fighters.map((f: any) => f.id), own = w1.yours.fighters[0].level as number, pay = { levels: Math.min(2, own - 1), percent: 30, launched: 20, stocks: 1 }, [A, B] = await teamsOf(pool, ann), teams = [{ team: A, fighters: [f1, f2] }, { team: B, fighters: [f3, f4] }];
     assert.deepEqual([w1.plan.traits, w1.yours.traits], [[], []]);
     await refuses(save(ann, { week: 1, version: 0, traits: [{ fighter: f1, main: primary.id, extras: [support.id] }] }), 'no_points');
-    await save(ann, { week: 1, version: 0, teams, traits: [{ fighter: f1, main: primary.id, extras: [support.id, hurt.id] }, { fighter: f2, main: null }] });
+    await refuses(save(ann, { week: 1, version: 0, traits: [{ fighter: f1, main: primary.id, pay: { levels: own } }] }), 'bad_payment');
+    await save(ann, { week: 1, version: 0, teams, traits: [{ fighter: f1, main: primary.id, extras: [support.id, hurt.id], pay }, { fighter: f2, main: null }] });
     assert.equal((await one(pool, 'select count(*)::int n from spirit_copies')).n, 0, 'a copy begins when it is played');
     assert.equal((await view(bob)).owners.find((o: any) => o.owner === ann).owns.traits.length, 0, 'and nobody sees it before');
 
@@ -47,8 +48,10 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
       const first = async (t: string) => (await one(c, `select s.id from sets s join season_weeks w on w.id = s.week_id where $1 in (s.home_team_id, s.away_team_id) and w.week_number = 1 order by s.scheduled_at, s.id limit 1`, [t])).id;
       await lockSettings(c, await first(B!), at);
       assert.equal((await secret()).length, 3, 'her other team’s match shows nothing of this one');
+      assert.deepEqual((await secretsOf(c, ann, at)).paying.includes(f1), true, 'nor that a fighter of this one gives something up');
       await lockSettings(c, await first(A!), at);
       assert.deepEqual(await secret(), [], 'once shown, no secret');
+      assert.equal((await secretsOf(c, ann, at)).paying.includes(f1), false);
       throw undo;
     }), (e: any) => { if (e !== undo) throw e; return true; });
 
@@ -67,7 +70,7 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     assert.ok(played.length >= 2);
     assert.ok(rows.every(r => [...r.h, ...r.a].every((f: string) => f === f2 || r.spirits[f]?.level >= 1)), 'everyone else got one, computers too');
     assert.ok(rows.every(r => !r.spirits[f2]));
-    assert.deepEqual(played[0]!.spirits[f1], { copy: mine.id, id: primary.id, level: 1, supports: [support.id, hurt.id] });
+    assert.deepEqual(played[0]!.spirits[f1], { copy: mine.id, id: primary.id, level: 1, supports: [support.id, hurt.id], pay });
     assert.equal(played[1]!.spirits[f1].level, levelAt(primary.id, 250), 'the next match has the new level');
     assert.equal(mine.unseen, undefined);
     assert.ok((await view(bob)).owners.find((o: any) => o.owner === ann).owns.traits.some((s: any) => s.id === mine.id), 'once played, everyone sees it');
@@ -84,10 +87,12 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     assert.equal(Object.values(scouted[0].types as Record<string, number>).reduce((n, x) => n + x, 0), held.length);
     assert.ok(scouted[0].types[primary.type!] >= 1);
     assert.deepEqual([mine.xp, mine.level], [250 * played.length, levelAt(primary.id, 250 * played.length)]);
-    assert.deepEqual(w2.plan.traits.find((p: any) => p.fighter === f1), { fighter: f1, main: mine.id, extras: [support.id, hurt.id] }, 'it carries on');
+    assert.deepEqual(w2.plan.traits.find((p: any) => p.fighter === f1), { fighter: f1, main: mine.id, extras: [support.id, hurt.id], pay }, 'it carries on');
     const job: any = await jobSettings(pool, played[0]!.id), port: any = Object.values(job.ports).find((p: any) => p.fighterId === f1);
-    assert.deepEqual([port.startPercent, port.spirit, job.seasonItems.length > 0], [60, { id: primary.id, level: 1, supports: [support.id] }, true]);
+    assert.deepEqual([port.startPercent, port.launched, port.stocks, port.effectiveLevel, port.spirit.supports.length, job.seasonItems.length > 0], [30, 20, job.rules.stocks - 1, own - pay.levels, 2, true]);
+    assert.equal((await one(pool, 'select level from fighters where id = $1', [f1])).level, own, 'the fighter keeps its own level');
     assert.equal((await ok('GET', `/v1/sets/${played[0]!.id}`, null)).settings.traits[f1].name, SPIRITS.get(primary.id)!.trait);
+    assert.deepEqual((await ok('GET', `/v1/sets/${played[0]!.id}`, null)).settings.traits[f1].pay, pay);
 
     // Scored again it gives nothing twice; cancelled, it takes its XP back.
     const xp = async (o: string) => (await view(o)).yours.traits.find((s: any) => s.id === mine.id)?.xp;

@@ -1,6 +1,6 @@
 // An owner's plan for a week: what each of their teams has (docs/manager-mode.md, A week). Only rules here, no database.
 
-import { drawSpirits, pickProblem, type OwnedSpirits, type Pick } from './spirits.js';
+import { carried, drawSpirits, pickProblem, type OwnedSpirits, type Pick } from './spirits.js';
 
 export const THINGS = ['items', 'pokemon', 'assists'] as const;
 export type Thing = (typeof THINGS)[number];
@@ -24,8 +24,8 @@ export function stillOwned(plan: Plan | null, teams: string[], owned: Owned, siz
   out.leftOut = (plan?.leftOut ?? []).filter(id => all.has(id) && !used.has(id));
   if (owned.spirits) {
     const copies = new Set<string>();
-    // Extra traits that no longer fit, because a price or limit changed, are drawn again. The main one stays.
-    out.traits = (plan?.traits ?? []).map(p => (p.extras && pickProblem(p, owned.spirits!) && p.main ? { fighter: p.fighter, main: p.main } : p)).filter(p => owned.fighters.includes(p.fighter) && !pickProblem(p, owned.spirits!) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
+    // Extra traits and payments that no longer fit, because a price, a limit or the fighter's level changed, are drawn again. The main one stays.
+    out.traits = (plan?.traits ?? []).map(carried).map(p => ((p.extras || p.pay) && pickProblem(p, owned.spirits!) && p.main ? { fighter: p.fighter, main: p.main } : p)).filter(p => owned.fighters.includes(p.fighter) && !pickProblem(p, owned.spirits!) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
   }
   return out;
 }
@@ -71,7 +71,7 @@ export function planProblems(input: unknown, teams: string[], owned: Owned, size
   const things = [...owned.items, ...owned.pokemon, ...owned.assists];
   for (const x of p.leftOut) { if (!things.includes(x)) out.push({ at: 'leftOut', code: 'not_yours', value: x }); else take('leftOut', x); }
   if (p.traits !== undefined) {
-    if (!Array.isArray(p.traits) || p.traits.some(x => !x || typeof x !== 'object' || typeof x.fighter !== 'string' || Object.keys(x).some(k => !['fighter', 'main', 'extras'].includes(k)))) return [...out, { at: 'traits', code: 'bad_plan' }];
+    if (!Array.isArray(p.traits) || p.traits.some(x => !x || typeof x !== 'object' || typeof x.fighter !== 'string' || Object.keys(x).some(k => !['fighter', 'main', 'extras', 'pay'].includes(k)))) return [...out, { at: 'traits', code: 'bad_plan' }];
     if (p.traits.length && !owned.spirits) return [...out, { at: 'traits', code: 'no_traits' }];
     for (const x of p.traits) {
       const at = `traits ${x.fighter}`, code = owned.fighters.includes(x.fighter) ? pickProblem(x, owned.spirits!) : 'not_yours';

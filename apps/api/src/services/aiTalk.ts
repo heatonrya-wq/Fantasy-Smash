@@ -70,9 +70,9 @@ export async function sayUnanswered(db: Db, leagueId: string, now: Date) {
 // A Claude owner's own words --------------------------------------------------------------
 
 async function hiddenOf(db: Db, a: any, now: Date): Promise<Hidden> {
-  const { things, stages, fighters, spirits } = await secretsOf(db, a.id, now), name = await namesOf(db, [...things, ...fighters]);
+  const { things, stages, fighters, spirits, paying } = await secretsOf(db, a.id, now), name = await namesOf(db, [...things, ...fighters, ...paying]);
   return { things: [...things.flatMap(x => name.get(x) ?? []), ...spirits.flatMap(x => traitName(x) ?? []), ...(await many(db, 'select name from stages where id = any($1)', [stages])).map(s => s.name)],
-    fighters: fighters.flatMap(x => name.get(x) ?? []), teams: (await many(db, 'select name from cpu_teams where season_id = $1 and seat = $2', [a.season, a.seat])).map(t => t.name) };
+    fighters: fighters.flatMap(x => name.get(x) ?? []), paying: paying.flatMap(x => name.get(x) ?? []), teams: (await many(db, 'select name from cpu_teams where season_id = $1 and seat = $2', [a.season, a.seat])).map(t => t.name) };
 }
 /** The slots for chat: the owner's newest match. */
 async function lastMatch(db: Db, a: any): Promise<Slots> {

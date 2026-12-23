@@ -1,7 +1,8 @@
 """One short battle, in a window with sound, with other sides than two: the proof a game needs before a season can offer one against one, or three or four a side.
 
-Usage: singles_check.py [--hidden] [--a-side <1, 3 or 4>] <folder> <game> <image> [<game> <image> ...]
-Each side owns an item and has its own handicap, and each fighter two stocks. Exits with 1 if anything asked for isn't what was played.
+Usage: singles_check.py [--hidden] [--payments] [--a-side <1, 3 or 4>] <folder> <game> <image> [<game> <image> ...]
+Each side owns an item and has its own handicap, and each fighter two stocks. With --payments (Ultimate, --a-side 2)
+the first fighter plays what an owner can give up for points: a lower level, a starting percent, launched further, a stock fewer. Exits with 1 if anything asked for isn't what was played.
 A game that passes can go in SINGLES_GAMES (apps/api/src/domain/singles.ts), or TOGETHER (teamSize.ts) for bigger sides.
 """
 
@@ -26,7 +27,7 @@ BATTLES = {
 }
 
 
-def check(game_id, image, folder, a_side=1, hidden=False):
+def check(game_id, image, folder, a_side=1, hidden=False, payments=False):
     battle, game = BATTLES[game_id], games.get(game_id)
     playing = battle['fighters'][:2 * a_side]
     if len(playing) < 2 * a_side:
@@ -34,6 +35,8 @@ def check(game_id, image, folder, a_side=1, hidden=False):
     settings = {'fighters': [{'character': c, 'level': (9, 7)[team], 'team': team, 'handicap': (5.25, 5)[team]} for team in (0, 1) for c in playing[team::2]],
                 'stage': battle['stage'], 'items': battle['items'], 'item_owners': battle['owners'], 'summons': battle['summons'],
                 'item_frequency': 'high', 'stocks': 2, 'minutes': 8 if hidden else 5, 'team_attack': True}
+    if payments:
+        settings['fighters'][0].update({'level': 6, 'start_percent': 30, 'launched': 50, 'stocks': 1})
     adapter, began = game.adapter(image, speed=0 if hidden else 1, graphics=not hidden, window=not hidden), time.time()
     try:
         adapter.launch()
@@ -66,13 +69,13 @@ def check(game_id, image, folder, a_side=1, hidden=False):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != '--hidden']
+    args = [a for a in sys.argv[1:] if a not in ('--hidden', '--payments')]
     a_side = int(args[1]) if args[0] == '--a-side' else 1
     folder, *chosen = args[2:] if args[0] == '--a-side' else args
     folder, passed = Path(folder), True
     for game_id, image in zip(chosen[::2], chosen[1::2]):
         try:
-            passed &= check(game_id, image, folder / f'{game_id}-{a_side}v{a_side}-{time.strftime("%H%M%S")}', a_side, '--hidden' in sys.argv)
+            passed &= check(game_id, image, folder / f'{game_id}-{a_side}v{a_side}-{time.strftime("%H%M%S")}', a_side, '--hidden' in sys.argv, '--payments' in sys.argv)
         except Exception as error:  # the next game is still worth checking
             print(game_id, 'FAILED', type(error).__name__, error, flush=True)
             passed = False

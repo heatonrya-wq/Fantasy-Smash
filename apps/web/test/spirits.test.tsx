@@ -14,7 +14,7 @@ import { traitTip } from '../lib/trait-tip';
 const rows = spiritRows(SPIRITS.values(), true);
 
 test('the page has every spirit on offer as a trait, with what each does in plain words', () => {
-  assert.deepEqual([rows.length, rows.filter(r => r.negative && r.price! < 0).length], [[...SPIRITS.values()].filter(s => s.offered).length + 9, 9]);
+  assert.deepEqual([rows.length, rows.filter(r => r.negative && r.price! < 0).length], [[...SPIRITS.values()].filter(s => s.offered).length + 6, 6]);
   for (const s of SPIRITS.values()) if (s.offered && s.effect) assert.doesNotMatch(effectText(s)!, /[↑↓]|Equipped/, `${s.name}: ${s.effect}`);
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
   assert.equal(effectText({ effect: 'Unira Equipped' }), 'Begins with a Unira');
@@ -31,7 +31,7 @@ test('the page has every spirit on offer as a trait, with what each does in plai
 
 test('prices that aren’t final stay off the page', () => {
   const early = spiritRows(SPIRITS.values(), false), html = renderToStaticMarkup(<SpiritTable rows={early} />);
-  assert.deepEqual([early.length, early.filter(r => r.negative).length, early.every(r => r.price === null)], [rows.length, 9, true]);
+  assert.deepEqual([early.length, early.filter(r => r.negative).length, early.every(r => r.price === null)], [rows.length, 6, true]);
   assert.match(html, />Lead Shoes<\/button><\/span><\/span><\/td><td><span class="type-sign negative"><svg.*?<\/svg>Negative<\/span><\/td><td class="n col-wide">–/);
   assert.doesNotMatch(html, /Points|Gives/);
 });

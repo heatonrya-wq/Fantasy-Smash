@@ -1,10 +1,10 @@
 // Ultimate's spirits in a manager season (docs/manager-mode.md, step M.8). Only rules here, no database.
 
 import { SPIRITS, type Spirit } from './spiritCatalog.js';
-import { NEGATIVES, POINTS, priceOf, type Points } from './traitPoints.js';
+import { cleanPay, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Pay, type Points } from './traitPoints.js';
 
 export { SPIRITS, type Spirit };
-export { FINAL, NEGATIVES, POINTS, priceOf, type Negative, type Points } from './traitPoints.js';
+export { FINAL, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 export const MAX_LEVEL = 99;
 
 /** The name people see. */
@@ -12,12 +12,28 @@ export const traitName = (id: number) => SPIRITS.get(id)?.trait ?? NEGATIVES.get
 export const isExtra = (id: number) => NEGATIVES.has(id) || SPIRITS.get(id)?.role === 'support';
 export const bringsItem = (id: number) => typeof SPIRITS.get(id)?.needs === 'number';
 /** The points a fighter has left. */
-export const balance = (main: number, extras: number[], p: Points = POINTS) => [main, ...extras].reduce((n, id) => n - priceOf(id, p), p.startPoints);
-/** What a fighter's extra traits are for the match PC: the game's own effects, and what the match gives. */
-export function forMatch(extras: number[], stocks: number) {
-  const negative = extras.flatMap(x => NEGATIVES.get(x)?.does ?? []), sum = (k: 'startPercent' | 'stocks') => negative.reduce((n, d) => n + (d[k] ?? 0), 0);
-  return { supports: extras.flatMap(x => (NEGATIVES.has(x) ? NEGATIVES.get(x)!.does.spirit ?? [] : x)),
-    ...(sum('startPercent') ? { startPercent: sum('startPercent') } : {}), ...(sum('stocks') && stocks > 1 ? { stocks: Math.max(1, stocks - sum('stocks')) } : {}) };
+export const balance = (main: number, extras: number[], p: Points = POINTS, pay?: Pay) => [main, ...extras].reduce((n, id) => n - priceOf(id, p), p.startPoints + paid(pay, p.pay));
+
+/** Negative traits of before December 23, 2026 that are payments now: Bruised, Battered and Short-Lived. Saved plans and locked matches can still have them. */
+const WERE: Record<number, Pay> = { 10007: { percent: 30 }, 10008: { percent: 60 }, 10009: { stocks: 1 } };
+/** The same extra traits with those as payments. */
+export function carried<T extends { extras?: number[]; pay?: Pay }>(p: T): T {
+  if (!p.extras?.some(x => WERE[x])) return p;
+  const pay = { ...p.pay };
+  for (const x of p.extras) for (const [k, n] of Object.entries(WERE[x] ?? {}) as Array<[keyof Pay, number]>) pay[k] = Math.min((pay[k] ?? 0) + n, POINTS.pay[k].max ?? Infinity);
+  return { ...p, extras: p.extras.filter(x => !WERE[x]), pay };
+}
+/** What a fighter holds, for the match PC: the game's own effects, and what it gives up. A lowered CPU level is in the match's own levels already. */
+export function forMatch(held: { supports: number[]; pay?: Pay }, stocks: number) {
+  const { extras, pay = {} } = carried({ extras: held.supports, pay: held.pay });
+  return { supports: extras.map(x => NEGATIVES.get(x)?.does.spirit ?? x), ...(pay.percent ? { startPercent: pay.percent } : {}), ...(pay.launched ? { launched: pay.launched } : {}),
+    ...(pay.stocks && stocks > 1 ? { stocks: Math.max(1, stocks - pay.stocks) } : {}) };
+}
+
+/** The fighters of the side that began with fewer stocks because it gave more up for points. Being behind in stocks is no comeback for them. */
+export function behindByPay(home: string[], away: string[], held: Record<string, { supports: number[]; pay?: Pay }>, stocks: number): string[] {
+  const gave = (side: string[]) => side.reduce((n, f) => n + (held[f] ? stocks - (forMatch(held[f]!, stocks).stocks ?? stocks) : 0), 0), h = gave(home), a = gave(away);
+  return h > a ? home : a > h ? away : [];
 }
 
 /** How much more XP each level takes than the one before, by class: the game's own numbers. */
@@ -33,47 +49,61 @@ export function levelAt(id: number, xp: number) {
   return level;
 }
 
-/** Those a season has. One that brings an item needs that item on the season's list, and one that takes a stock needs a second stock. */
-export const usableSpirits = (itemNumbers: Set<number>, stocks = 3) => new Set([
+/** Those a season has. One that brings an item needs that item on the season's list. */
+export const usableSpirits = (itemNumbers: Set<number>) => new Set([
   ...[...SPIRITS.values()].filter(s => s.offered && (typeof s.needs !== 'number' || itemNumbers.has(s.needs))).map(s => s.id),
-  ...[...NEGATIVES.values()].filter(n => stocks > (n.does.stocks ?? 0)).map(n => n.id)]);
+  ...NEGATIVES.keys()]);
 
-/** What a fighter holds, in the words people and Claude owners see: a main trait and extra traits. `main`: a copy's id, a trait's number for a new copy, or null for none. Left out, it is drawn, and so are `extras`. */
-export interface Pick { fighter: string; main?: string | number | null; extras?: number[] }
-/** An owner's copies by id, with each one's spirit, and what the season has. */
-export interface OwnedSpirits { copies: Record<string, number>; usable: Set<number> }
+/** What a fighter holds, in the words people and Claude owners see: a main trait and extra traits. `main`: a copy's id, a trait's number for a new copy, or null for none. Left out, it is drawn, and so are `extras`. `pay`: what it gives up for points, drawn along with the extras when both are left out. */
+export interface Pick { fighter: string; main?: string | number | null; extras?: number[]; pay?: Pay }
+/** An owner's copies by id, with each one's spirit, the CPU level of each of their fighters, and what the season has. `stocks`: the fewest a match of it has. */
+export interface OwnedSpirits { copies: Record<string, number>; levels: Record<string, number>; usable: Set<number>; stocks: number }
 const numberOf = (p: Pick, o: OwnedSpirits) => (typeof p.main === 'string' ? (Object.hasOwn(o.copies, p.main) ? o.copies[p.main] : undefined) : p.main ?? undefined);
 
-/** The points a fighter could have at most before it buys anything: the negative traits that give the most. */
-const mostPoints = (o: OwnedSpirits, p: Points) => [...o.usable].filter(isExtra).map(id => -priceOf(id, p)).filter(n => n > 0).sort((a, b) => b - a).slice(0, p.limit ?? undefined).reduce((a, b) => a + b, p.startPoints);
+/** What a fighter gives up without being asked never includes a stock. */
+const unasked = (fighter: string, o: OwnedSpirits, p: Points) => ({ ...mostOf(fighter, o, p), stocks: 0 });
+const mostOf = (fighter: string, o: OwnedSpirits, p: Points) => mostPay(o.levels[fighter] ?? 1, o.stocks, p.pay);
+/** The points a fighter could have at most before it buys anything: what it gives up, or all it can without a stock, and the negative traits that give the most. */
+const mostPoints = (fighter: string, o: OwnedSpirits, p: Points, pay: Pay = unasked(fighter, o, p)) => paid(pay, p.pay) + [...o.usable].filter(isExtra).map(id => -priceOf(id, p)).filter(n => n > 0).sort((a, b) => b - a).slice(0, p.limit ?? undefined).reduce((a, b) => a + b, p.startPoints);
 
 /** Why a fighter can't hold this, or null. */
 export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS): string | null {
-  const { main: spirit, extras } = p;
+  const { main: spirit, extras, pay } = p;
   if (extras !== undefined && (!Array.isArray(extras) || !extras.every(Number.isInteger))) return 'bad_trait';
-  if (spirit === undefined || spirit === null) return extras?.length ? 'needs_a_main' : null;
+  if (pay !== undefined) {
+    const most = mostOf(p.fighter, o, points);
+    if (!pay || typeof pay !== 'object' || Array.isArray(pay) || Object.keys(pay).some(k => !(PAYMENTS as readonly string[]).includes(k))) return 'bad_payment';
+    if (PAYMENTS.some(k => pay[k] !== undefined && (!Number.isInteger(pay[k]) || pay[k]! < 0 || pay[k]! > most[k] || pay[k]! % points.pay[k].step !== 0))) return 'bad_payment';
+  }
+  if (spirit === undefined || spirit === null) return extras?.length || (pay && paid(pay, points.pay)) ? 'needs_a_main' : null;
   if (typeof spirit !== 'string' && !Number.isInteger(spirit)) return 'bad_trait';
   const id = numberOf(p, o);
   if (typeof spirit === 'string' && id === undefined) return 'not_yours';
   const s = SPIRITS.get(id!);
   if (!s || s.role !== 'primary' || !o.usable.has(s.id)) return 'bad_trait';
-  if (!extras) return priceOf(s.id, points) > mostPoints(o, points) ? 'no_points' : null;
+  if (!extras) return priceOf(s.id, points) > mostPoints(p.fighter, o, points, pay) ? 'no_points' : null;
   if (new Set(extras).size !== extras.length) return 'used_twice';
   if (!extras.every(x => o.usable.has(x) && isExtra(x))) return 'bad_trait';
   if (points.limit !== null && extras.length > points.limit) return 'too_many_traits';
   if ([s.id, ...extras].filter(bringsItem).length > points.itemTraits) return 'too_many_items';
-  return balance(s.id, extras, points) < 0 ? 'no_points' : null;
+  return balance(s.id, extras, points, pay) < 0 ? 'no_points' : null;
 }
 
-/** Extra traits at random: up to two negative ones, or as many as the main trait's price takes, and then what the points buy. */
-function drawExtras(main: number, o: OwnedSpirits, points: Points, rand: () => number): number[] {
-  const any = (list: number[]) => list[Math.floor(rand() * list.length)], all = [...o.usable].filter(isExtra), held: number[] = [], want = Math.floor(rand() * 3);
-  const free = () => all.filter(x => !held.includes(x)), room = () => points.limit === null || held.length < points.limit, left = () => balance(main, held, points);
-  while (room() && (left() < 0 || held.length < want)) {
+/** Extra traits at random: up to two things that give points, negative traits or a step or two of a payment, or as many as the main trait's price takes, and then what the points buy. A `chosen` payment stays as it is. What turns out not to be needed isn't given up. */
+function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: OwnedSpirits, points: Points, rand: () => number): { extras: number[]; pay?: Pay } {
+  const any = <T>(list: T[]) => list[Math.floor(rand() * list.length)], all = [...o.usable].filter(isExtra), held: number[] = [], want = Math.floor(rand() * 3), pay: Pay = { ...chosen }, most = unasked(fighter, o, points);
+  const free = () => all.filter(x => !held.includes(x)), room = () => points.limit === null || held.length < points.limit, left = () => balance(main, held, points, pay);
+  const more = (k: keyof Pay) => { pay[k] = (pay[k] ?? 0) + points.pay[k].step; }, canGive = () => (chosen ? [] : PAYMENTS.filter(k => points.pay[k].gives > 0 && (pay[k] ?? 0) + points.pay[k].step <= most[k]));
+  for (let k; left() < 0 && (k = any(canGive()));) more(k);
+  while (room() && left() < 0) {
     const giving = free().filter(x => priceOf(x, points) < 0), most = Math.min(...giving.map(x => priceOf(x, points)));
-    const x = any(left() < 0 ? giving.filter(g => priceOf(g, points) === most) : giving);
+    const x = any(giving.filter(g => priceOf(g, points) === most));
     if (x === undefined) break;
     held.push(x);
+  }
+  for (let i = held.length; i < want; i++) {
+    const giving = room() ? free().filter(x => priceOf(x, points) < 0) : [], k = rand() < 0.5 ? any(canGive()) : undefined, x = any(giving);
+    if (k) { more(k); if (rand() < 0.5 && canGive().includes(k)) more(k); } else if (x !== undefined) held.push(x);
   }
   while (room()) {
     const items = [main, ...held].filter(bringsItem).length;
@@ -81,15 +111,16 @@ function drawExtras(main: number, o: OwnedSpirits, points: Points, rand: () => n
     if (x === undefined) break;
     held.push(x);
   }
-  return held;
+  for (const x of held.filter(h => priceOf(h, points) < 0)) if (left() >= -priceOf(x, points)) held.splice(held.indexOf(x), 1);
+  if (!chosen) for (const k of PAYMENTS) while (pay[k] && left() >= points.pay[k].gives) pay[k]! -= points.pay[k].step;
+  return { extras: held, ...(paid(pay, points.pay) ? { pay: cleanPay(pay) } : {}) };
 }
 
 /** Settles what every one of these fighters holds: what was picked, then the owner's own copies, then new ones, all at random. */
 export function drawSpirits(picks: Pick[], fighters: string[], o: OwnedSpirits, rand: () => number, points: Points = POINTS): Pick[] {
   const any = <T>(list: T[]) => list[Math.floor(rand() * list.length)], used = new Set(picks.flatMap(p => (typeof p.main === 'string' ? [p.main] : [])));
-  const most = mostPoints(o, points), can = (id: number) => o.usable.has(id) && priceOf(id, points) <= most, mains = [...o.usable].filter(id => SPIRITS.get(id)?.role === 'primary' && can(id));
   return fighters.map(fighter => {
-    const p = picks.find(x => x.fighter === fighter) ?? { fighter };
+    const p = picks.find(x => x.fighter === fighter) ?? { fighter }, most = mostPoints(fighter, o, points), can = (id: number) => o.usable.has(id) && priceOf(id, points) <= most, mains = [...o.usable].filter(id => SPIRITS.get(id)?.role === 'primary' && can(id));
     let { main: spirit } = p;
     if (spirit === null) return { fighter, main: spirit };
     if (spirit === undefined) {
@@ -97,6 +128,7 @@ export function drawSpirits(picks: Pick[], fighters: string[], o: OwnedSpirits, 
       if (spirit === undefined) return { fighter, main: null };
       if (typeof spirit === 'string') used.add(spirit);
     }
-    return { fighter, main: spirit, extras: p.extras ?? drawExtras(numberOf({ fighter, main: spirit }, o)!, o, points, rand) };
+    if (p.extras) return { fighter, main: spirit, extras: p.extras, ...(p.pay && paid(p.pay, points.pay) ? { pay: cleanPay(p.pay) } : {}) };
+    return { fighter, main: spirit, ...drawExtras(fighter, numberOf({ fighter, main: spirit }, o)!, p.pay, o, points, rand) };
   });
 }
