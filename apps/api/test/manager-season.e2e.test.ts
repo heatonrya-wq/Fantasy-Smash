@@ -10,7 +10,7 @@ test('a manager season is set up for its owners', { timeout: 300_000 }, async ()
   const L = await league(), { db, edit, refuse, ok, call } = L, pool = db.pool, base = { mode: 'manager', startsOn: '2027-09-01', test: true }, had = [...TOGETHER];
   try {
     await refuse('POST', '/seasons/new', { ...base, name: 'Real', test: false, gameId: 'ultimate', owners: 4, squads: 2, teamSize: 2 }, 'manager_tests_only');
-    await refuse('POST', '/seasons/new', { ...base, name: 'Trios', gameId: 'ultimate', owners: 8, squads: 4, teamSize: 3 }, 'bad_team_size');
+    await refuse('POST', '/seasons/new', { ...base, name: 'Fours', gameId: 'ultimate', owners: 4, squads: 2, teamSize: 4 }, 'bad_team_size');
     await refuse('POST', '/seasons/new', { ...base, name: 'Big', gameId: 'melee', owners: 8, squads: 4, teamSize: 2 }, 'too_few_characters');
     TOGETHER.set('ultimate', 3);
     for (const [gameId, owners, squads, teamSize, regularWeeks] of [['ultimate', 8, 4, 3, 3], ['melee', 5, 2, 2, 4], ['melee', 7, 1, 2, 4], ['smash-remix', 3, 3, 2, 4], ['ssb64', 2, 2, 1, 4]] as const) {
