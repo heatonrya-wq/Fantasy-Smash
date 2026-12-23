@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 import type { Look } from '../../api/src/domain/look';
 import type { Announcement } from './types';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { FighterCard, AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -64,6 +64,8 @@ export const getBracket = (season: string) => need<BracketSlot[]>(`/v1/seasons/$
 export const getFighters = (season: string) => need<FighterRow[]>(`/v1/seasons/${id(season)}/fighters`);
 export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`);
 export const getFighter = (fighter: string) => need<Fighter>(`/v1/fighters/${id(fighter)}`);
+/** A fighter's hover card in one query. Null from an older API without it. */
+export const getFighterCard = async (fighter: string): Promise<FighterCard | null> => { const r = await call(`/v1/fighters/${id(fighter)}/card`); return r.ok ? r.json() : null; };
 export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
 export const getLive = async () => {
   // An admin looking at a test season sees its stream, which they can step through.

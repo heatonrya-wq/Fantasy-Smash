@@ -61,6 +61,13 @@ export interface LogEntry {
   set_id: string; week: number; points: number; avg_game_points: number; set_win_bonus: number;
   games: LogGame[] | null;
 }
+/** What hover cards and the draft room know about a fighter (GET /v1/seasons/:id/fighter-cards, /v1/fighters/:id/card). Shared: add fields, never rename. */
+export interface FighterCard extends StatTotals {
+  id: string; name: string; character: string; slug: string; game?: string; level: number; picture_url: string | null; season_points: number;
+  team: { id: string; name: string; short_name: string; color: string | null; conference: string | null; division: string | null } | null;
+  partners: Array<{ id: string; name: string; slug: string; game?: string; level: number }>;
+  /** The whole team's: home games draw from all of them. fighter_id: the teammate who brought it, or null. */ home_stages: Array<{ id: string; name: string; fighter_id?: string | null }>; items: Array<{ id: string; name: string }>; summons: Array<{ id: string; name: string; kind: SummonKind }>;
+}
 export interface Foe { id: string; name: string; times: number }
 export interface Fighter {
   id: string; season_id: string; level: number; name: string; character: string; picture_url: string | null; slug: string; game?: string; cpu_team_id: string | null; seasonPoints: number; projection: number | null;

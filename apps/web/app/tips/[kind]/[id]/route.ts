@@ -1,5 +1,5 @@
-import { getFantasyTeam, getFighter, getFighters, getLeague, getStandings, getTeam } from '../../../../lib/api';
-import { fantasyTip, fighterTip, teamTip, TIP_KINDS, type TipKind } from '../../../../lib/tips';
+import { getFantasyTeam, getFighter, getFighterCard, getFighters, getLeague, getStandings, getTeam } from '../../../../lib/api';
+import { fantasyTip, fighterCardTip, fighterTip, teamTip, TIP_KINDS, type TipKind } from '../../../../lib/tips';
 
 /** What a hover card shows, loaded the first time someone points at a name. Private leagues answer 404 like their pages. */
 export async function GET(_: Request, { params }: { params: Promise<{ kind: string; id: string }> }) {
@@ -16,8 +16,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ kind: stri
       const [league, fighters, rows] = await Promise.all([getLeague(t.league_id), getFighters(t.season_id), getStandings(t.season_id)]);
       data = fantasyTip(t, league, fighters, rows);
     } else {
-      const f = await getFighter(id);
-      data = fighterTip(f, await getStandings(f.season_id));
+      const card = await getFighterCard(id);
+      if (card) data = fighterCardTip(card);
+      else { const f = await getFighter(id); data = fighterTip(f, await getStandings(f.season_id)); } // an older API
     }
     // Private: fantasy teams in private leagues depend on who is asking.
     return Response.json(data, { headers: { 'cache-control': 'private, max-age=60' } });
