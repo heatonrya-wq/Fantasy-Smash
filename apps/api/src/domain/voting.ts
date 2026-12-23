@@ -89,10 +89,3 @@ export function processWaivers(
 export const vetoesNeeded = (leagueTeams: number, asked: number | null = null) => Math.min(leagueTeams - 2, asked ?? Math.floor((leagueTeams - 2) / 2) + 1);
 export const tradeVetoed = (leagueTeams: number, vetoes: number, vetoEnabled: boolean, asked: number | null = null) =>
   vetoEnabled && leagueTeams > 2 && vetoes >= vetoesNeeded(leagueTeams, asked);
-
-/** Prediction payout from the set's pre-set odds: winners get stake / p (rounded down), losers get nothing. */
-export function predictionPayout(stake: number, pickProbability: number, won: boolean) {
-  if (!won) return 0;
-  const p = Math.min(0.95, Math.max(0.05, pickProbability));
-  return Math.floor(stake / p);
-}

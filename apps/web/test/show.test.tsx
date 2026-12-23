@@ -31,7 +31,7 @@ test('the show has only what the admin chose', () => {
 test('before a match each fighter has its type and who it hits harder, once the API sends them', () => {
   const card = (types?: object[]) => ({ record: '3–1', place: '1st in East', form: ['W'], chemistry: null, types });
   const html = draw('types', live('pregame', { votes: null, cards: { away: card([{ fighter: 'Fox', type: 'attack', over: ['Kirby', 'Luigi'], under: [] }]), home: card([{ fighter: 'Kirby', type: 'grab', over: [], under: ['Fox'] }, { fighter: 'Luigi', type: 'grab', over: [], under: ['Fox'] }, { fighter: 'Mario', type: 'neutral', over: [], under: [] }]) } }));
-  assert.match(html, /Fox <span class="type-sign attack"><svg.*?<\/svg>Attack<\/span> <b>Hits Kirby and Luigi harder<\/b>/);
+  assert.match(html, /Fox <span class="type-sign attack"><svg.*?<\/svg>Attack<\/span> <b>Hits Kirby and Luigi 30% harder<\/b>/);
   assert.equal(html.match(/Hits/g)!.length, 3);
   assert.doesNotMatch(draw('no-types', live('pregame', { votes: null, cards: { away: card(), home: card() } })), /type-sign/);
 });

@@ -46,7 +46,7 @@ function api(managed: boolean, owner: boolean, singles = false, secret = false) 
   };
   // A stage page: the owner's pick or the shareholder's ballot goes to the person looking, and to nobody else.
   const venue = { id: 'h-f1', slug: 'battlefield', name: 'Battlefield' }, tunes = [{ id: 'g1', name: 'Main Theme' }, { id: 'g2', name: 'Menu' }];
-  answers['/v1/games/melee/stages'] = [venue];
+  answers['/v1/games/melee/items'] = []; answers['/v1/games/melee/stages'] = [venue];
   answers['/v1/seasons/s/stages/h-f1'] = { ...venue, game_id: 'melee', manager: managed, songs: tunes, homes: [{ team_id: 'a', fighter: fighters[0], songs: managed ? [] : tunes.map((t, i) => ({ ...t, chance: i, played: 0 })) }], games: [] };
   answers['/v1/seasons/s/stages/h-f1/mine'] = !owner ? {} : managed ? { owner: 'o', idle: ['Luigi'], picks: [{ week: 2, fighters: [{ id: 'f1', name: 'Mario' }], song: 'g2', locked: false, matches: [{ id: 'm', team: 'a', version: 0, songs: { 'h-f1': 'g2' }, at, against: 'Sky Comets', locksAt: '2027-01-06T00:00:00Z', locked: false }] }] }
     : { votes: [{ id: 'q', team_id: 'a', closes_at: at, myOptionId: null, options: [{ id: 'x', song: 'g1' }, { id: 'y', song: 'g2' }] }] };
@@ -146,7 +146,7 @@ test('a fantasy season still has its votes', async () => {
 
 test('what a team brings is left out until it is known, without empty boxes', async () => {
   api(true, false, false, true);
-  assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /undefined|CPU level|Possible stages|>Items</);
+  assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /undefined|CPU level|Possible stages|Before the set|>Items</);
   assert.doesNotMatch(await open('../app/teams/[id]/page', { id: 'c' }), /undefined|>Fighters<|Home stages|Team items/);
   api(true, false);
   assert.match(await open('../app/sets/[id]/page', { id: 'm' }), /Possible stages/); assert.match(await open('../app/teams/[id]/page', { id: 'c' }), /Home stages/);
@@ -158,4 +158,17 @@ test('rule words and the admin pages follow the season', async () => {
   assert.equal(term('level', true), TERMS.level); assert.equal(term('sd', true), GLOSSARY.sd);
   const pages = (managed: boolean) => menuFor(null, managed).flatMap(([, list]) => list.map(([p]) => p));
   assert.ok(pages(false).includes('votes')); assert.ok(!pages(true).includes('votes')); assert.equal(pages(true).length, pages(false).length - 1);
+});
+
+test('a finished match shows the level each fighter played at', async () => {
+  const was = { ...set }, point = (fighter_id: string) => ({ fighter_id, set_id: 'm', avg_game_points: 5, set_win_bonus: 0, total: 5 }), pay = { levels: 2 };
+  const line = (fighter_id: string) => ({ fighter_id, kos: 1, ko_assists: 0, sds: 0, team_kills: 0, stocks_remaining: 1, damage_dealt: 90 });
+  Object.assign(set, { status: 'complete', home_games_won: 2, winner_team_id: 'a', points: ['f1', 'f3'].map(point), games: [{ id: 'g', game_number: 1, stage: 'Battlefield', winner_team_id: 'a', duration_frames: 60, end_reason: null, lines: ['f1', 'f3'].map(line), events: [] }],
+    settings: { item_frequency: 'medium', item_ids: [], home_fighters: ['f1', 'f2'], away_fighters: ['f3', 'f4'], traits: { f1: { id: 1, name: 'Giant', type: 'attack', level: 3, extras: [], pay } }, fighter_mods: { f1: { level: 5, effectiveLevel: 5 }, f3: { level: 7, effectiveLevel: 7 } } } });
+  try {
+    api(true, false);
+    const html = await open('../app/sets/[id]/page', { id: 'm' });
+    const levels = [...html.matchAll(/<tr><td>.*?<\/td>/g)].map(m => m[0].replace(/<[^>]+>/g, '').trim());
+    assert.deepEqual(levels, ['MarioL5', 'PeachL7', 'PeachL7', 'MarioL5'], 'the points, then the game with the visitors first');
+  } finally { Object.assign(set, was); }
 });

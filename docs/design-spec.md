@@ -273,7 +273,7 @@ For owners whose fighters do well in the fighter playoffs, after the fantasy sea
 
 ### Predictions
 
-Viewers predict every match, league sets and exhibitions, with free prediction points that have no cash value. There is a season leaderboard with badges.
+Removed: the site has no predictions, odds or projections (Ryan, December 2026).
 
 ### Social
 
@@ -289,7 +289,6 @@ The stream runs 24/7 with no host. League sets are scheduled events; exhibitions
 | Sets per day | 2 on Wednesday and Thursday, 3 on Friday, Saturday and Sunday (13 per week) |
 | Start time | First match 7:00 PM ET; matches at 7:00, 7:30 and 8:00 PM (changed from 45 minutes apart on December 19, 2026; built in step 1.13) |
 | Between blocks and off-days | Nonstop exhibition matches with no fantasy impact; chat votes set characters, stage and items |
-| Predictions | Free prediction points on every match |
 
 **For now (December 19, 2026):** the stream runs on match nights only, for friends. The format of a night is under "The match-night show" in docs/implementation-plan.md. The block below is the plan for the public channel.
 

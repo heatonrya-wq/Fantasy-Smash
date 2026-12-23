@@ -6,7 +6,6 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { bracketShape, chemistry, earlyClinches, fixedPairs, roundPairs, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../domain/scoring.js';
 import { behindByPay } from '../domain/spirits.js';
-import { setOdds } from '../domain/odds.js';
 import { slotPlace } from '../domain/schedule.js';
 import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
@@ -372,18 +371,4 @@ export async function createPlayoffRound(db: Db, seasonId: string, round: number
   }
   await db.query(`update seasons set phase = 'playoffs' where id = $1`, [seasonId]);
   return pairs;
-}
-
-export async function oddsForSet(db: Db, setId: string) {
-  const s = await setWithWeek(db, setId);
-  const ls = await maybe(db, 'select fighter_mods, home_fighters, away_fighters from set_locked_settings where set_id = $1', [setId]);
-  if (ls) {
-    const levels = (side: string[]) => side.map(f => ls.fighter_mods[f].effectiveLevel);
-    return setOdds(levels(ls.home_fighters), levels(ls.away_fighters), s.best_of);
-  }
-  const week = s.week_number ?? 1;
-  const h = await teamChemistry(db, s.home_team_id, week, s.config);
-  const a = await teamChemistry(db, s.away_team_id, week, s.config);
-  if (!h.length || !a.length) return { home: 0.5, away: 0.5 }; // a manager season's lineups aren't known yet
-  return setOdds(h.map(f => f.effectiveLevel), a.map(f => f.effectiveLevel), s.best_of);
 }

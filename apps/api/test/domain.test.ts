@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { gamePoints, setPoints, type StatLine } from '../src/domain/scoring.js';
 import { leagueDefaults, snakeOrder, roundRobin, fantasyPlayoffPlan, rankFantasy } from '../src/domain/leagueRules.js';
 import { hasChemistry, USUAL_CHEMISTRY, bracketOrder, fixedPairs, standings, playoffSeeds, overallSeedOrder, earlyClinches, chemistry, playoffHomeIsHigherSeed } from '../src/domain/cpuLeague.js';
-import { pickWinners, tally, blindSwap, processWaivers, tradeVetoed, predictionPayout } from '../src/domain/voting.js';
+import { pickWinners, tally, blindSwap, processWaivers, tradeVetoed } from '../src/domain/voting.js';
 
 const base: StatLine = {
   kos: 0, ko_assists: 0, stocks_lost: 0, sds: 0, team_kills: 0, stocks_remaining: 0, damage_dealt: 0,
@@ -180,7 +180,7 @@ test('rolling waivers: winner moves to the back', () => {
   assert.ok(rosters.get('t1')!.has('x') && fa.has('a'));
 });
 
-test('trade veto majority and prediction payouts', () => {
+test('trade veto majority', () => {
   assert.equal(tradeVetoed(6, 3, true), true);
   assert.equal(tradeVetoed(6, 2, true), false);
   assert.equal(tradeVetoed(3, 1, false), false);
@@ -188,9 +188,6 @@ test('trade veto majority and prediction payouts', () => {
   assert.equal(tradeVetoed(8, 3, true, 4), false);
   assert.equal(tradeVetoed(4, 2, true, 5), true, 'never more than the owners there are');
   assert.equal(tradeVetoed(2, 0, true, 1), false);
-  assert.equal(predictionPayout(100, 0.5, true), 200);
-  assert.equal(predictionPayout(100, 0.5, false), 0);
-  assert.equal(predictionPayout(100, 0.99, true), 105);
 });
 
 test('the home handicap follows the host of each game', () => {

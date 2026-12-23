@@ -78,9 +78,9 @@ class SpiritTests(unittest.TestCase):
         self.assertEqual(st.stay(), 5)
         for _ in range(20):
             st.followed()
-        self.assertEqual(st.stay(), 20)
+        self.assertEqual(st.stay(), 10)
         st.followed('left over')
-        self.assertEqual(st.stay(), 20)  # once is no pattern
+        self.assertEqual(st.stay(), 10)  # once is no pattern
         st.followed()
         st.followed('left over')
         st.followed('left over')

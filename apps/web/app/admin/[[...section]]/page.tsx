@@ -18,7 +18,7 @@ import { canOpen, isAdminPage, pagesFor } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
 import { SUMMONS } from '../../../lib/summons';
-import { clockOf, lengthsFor, settingValues } from '../../../lib/season-checks';
+import { chemistryOn, clockOf, lengthsFor, settingValues } from '../../../lib/season-checks';
 import { signedIn } from '../../../lib/signed-in';
 
 export const metadata = { title: 'Admin' };
@@ -169,7 +169,7 @@ export default async function Admin({ params, searchParams }: Props) {
           <details key={s.id} className="card match">
             <summary><b><LinkTip kind="team" id={s.away_team_id}>{s.away_name}</LinkTip> at <LinkTip kind="team" id={s.home_team_id}>{s.home_name}</LinkTip></b> <span className="muted">{etDay(s.scheduled_at)}, {etTime(s.scheduled_at)}</span> <span className="pill">{statusLabel(s.status)}</span></summary>
             <MatchEditor s={s} teams={data.teams} final={week.final} clock={clock} sets={sets} />
-            {['scheduled', 'voting', 'locked'].includes(s.status) && <MatchRulesForm s={s} data={{ stages: data.stages, items: data.items, limits: data.limits, teams: data.teams, fighters: data.fighters.filter(f => f.teamId === s.home_team_id || f.teamId === s.away_team_id), summons: tools.summons }} lengths={lengths} items={(s.kind === 'playoff' && playoffItems) || data.rules.itemFrequencyDefault} handicaps={{ base: own(s.kind, 'baseHandicap') ?? data.rules.baseHandicap, home: own(s.kind, 'homeHandicap') ?? data.rules.homeHandicap }} />}
+            {['scheduled', 'voting', 'locked'].includes(s.status) && <MatchRulesForm s={s} chemistry={chemistryOn(settingValues(tools))} data={{ stages: data.stages, items: data.items, limits: data.limits, teams: data.teams, fighters: data.fighters.filter(f => f.teamId === s.home_team_id || f.teamId === s.away_team_id), summons: tools.summons }} lengths={lengths} items={(s.kind === 'playoff' && playoffItems) || data.rules.itemFrequencyDefault} handicaps={{ base: own(s.kind, 'baseHandicap') ?? data.rules.baseHandicap, home: own(s.kind, 'homeHandicap') ?? data.rules.homeHandicap }} />}
             {!['live', 'void'].includes(s.status) && s.kind !== 'exhibition' && <p><Link href={to('schedule', `&result=${s.id}`)}>{s.status === 'complete' ? 'Correct the result' : 'Enter a result without playing'}</Link></p>}
           </details>
         )) : <p className="notice">No matches this week yet.</p>}
