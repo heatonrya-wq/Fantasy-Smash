@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime.js';
 import { effectText, SPIRITS } from '../../api/src/domain/spiritCatalog';
-import { isOff, NEGATIVES, priceOf } from '../../api/src/domain/traitPoints';
+import { BUNDLES, isOff, NEGATIVES, priceOf } from '../../api/src/domain/traitPoints';
 import { Menu } from '../components/menu';
 import { MobileNav } from '../components/mobile-nav';
 import { TraitTabs } from '../components/spirit-table';
@@ -15,7 +15,7 @@ import { traitTip } from '../lib/trait-tip';
 const all = spiritRows(SPIRITS.values()), rows = all.filter(r => !r.negative), bad = all.filter(r => r.negative);
 
 test('the page has every spirit on offer as a trait, with what each does in plain words', () => {
-  assert.deepEqual(rows.length, [...SPIRITS.values()].filter(s => s.offered).length);
+  assert.deepEqual(rows.length, [...SPIRITS.values()].filter(s => s.offered).length + BUNDLES.size);
   for (const s of SPIRITS.values()) if (s.offered && s.effect) assert.doesNotMatch(effectText(s) ?? '', /[↑↓]|Equipped/, `${s.name}: ${s.effect}`);
   assert.deepEqual([1105, 1106].map(id => [effectText(SPIRITS.get(id)!), rows.find(r => r.id === id)!.effect]), [[null, null], [null, null]], 'an effect that can’t happen here is not promised');
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');

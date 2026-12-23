@@ -8,6 +8,7 @@ import points from '../src/domain/traitPoints.json' with { type: 'json' };
 import { emptyTeam, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
 points.off.length = 0; // off for now, tested as if they weren't
+for (const s of SPIRITS.values()) if (s.offered && s.role === 'primary') (points.prices as Record<string, number>)[s.id] = 0; // what a main trait costs has a test of its own (main-prices.test.ts)
 const GLASS = 10101, SLOW = 10002, main = [...SPIRITS.values()].find(s => s.offered && s.role === 'primary' && !s.effect)!.id, quick = [...SPIRITS.values()].find(s => s.offered && s.role === 'primary' && s.effect === 'Speed ↑')!.id;
 const o = (more: Partial<OwnedSpirits> = {}): OwnedSpirits => ({ copies: {}, levels: { a: 9, b: 9, c: 9 }, stocks: 3, usable: new Set([main, quick, ...NEGATIVES.keys()]), week: { more: true, left: 5, full: [] }, ...more });
 const has = (fighter: string, extras: number[] | undefined, m: number | null = main): Pick => ({ fighter, main: m, ...(extras ? { extras } : {}) });

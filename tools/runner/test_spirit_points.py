@@ -32,6 +32,10 @@ class PointsTest(unittest.TestCase):
             self.assertAlmostEqual(row['exact'], row['start'], places=6, msg=key)
             self.assertAlmostEqual(row['known'], 0, places=6)
         self.assertEqual({name: first[name]['start'] for name in pay}, pay)
+        mains = {key: row['points'] for key, row in first.items() if row['kind'] == 'main'}
+        self.assertEqual(mains, {key: row['points'] for key, row in spirit_points.points(self.x[:0], self.margin[:0]).items() if row['kind'] == 'main'})  # whatever has been played
+        self.assertEqual(min(mains.values()), 0)
+        self.assertGreater(max(mains.values()), 10)
         self.assertEqual({row['kind'] for row in first.values()}, {'payment', 'negative', 'main', 'extra'})
         self.assertLessEqual({10001, 10002, 10003}, set(first))  # negative traits by the site's number: 28 is also a main trait
 

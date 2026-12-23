@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rng } from '../src/domain/odds.js';
-import { balance, behindByPay, bringsItem, carried, drawSpirits, FEW, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { balance, BEFORE, behindByPay, bringsItem, BUNDLES, carried, drawSpirits, FEW, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { joins } from '../src/domain/traitPairs.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
+for (const s of SPIRITS.values()) if (s.offered && s.role === 'primary') POINTS.prices[s.id] = 0; // what a main trait costs has a test of its own (main-prices.test.ts)
 // Every negative trait is off for now (traitPoints.json). The rules for them are tested as if they weren't.
 const onOffer = usableSpirits(new Set()), usable = new Set([...onOffer, ...NEGATIVES.keys()]), all = [...usable].map(id => SPIRITS.get(id)!), mains = all.filter(s => s?.role === 'primary').map(s => s.id), good = all.filter(s => s?.role === 'support').map(s => s.id);
 const mine: OwnedSpirits = { copies: { c1: mains[0]!, c2: mains[1]! }, usable, levels: { a: 5, b: 9, c: 1, d: 2, f: 3 }, stocks: 3 };
@@ -66,12 +67,23 @@ test('the limits: how many extra traits, how many that bring an item, and points
 
 test('the shared file has a price for every trait, and the only limit is the game’s', () => {
   const offered = [...SPIRITS.values()].filter(s => s.offered).map(s => s.id);
-  assert.deepEqual(Object.keys(POINTS.prices).map(Number).sort((a, b) => a - b), [...offered, ...NEGATIVES.keys()].sort((a, b) => a - b));
+  assert.deepEqual(Object.keys(POINTS.prices).map(Number).sort((a, b) => a - b), [...offered, ...BUNDLES.keys(), ...BEFORE, ...NEGATIVES.keys()].sort((a, b) => a - b));
   assert.ok(Object.values(POINTS.prices).every(Number.isInteger));
   for (const n of NEGATIVES.keys()) assert.ok(POINTS.prices[n]! <= 0 && !SPIRITS.has(n), `${n}`);
   assert.deepEqual([POINTS.limit, POINTS.itemTraits], [GAME_LIMIT, 3]);
-  const names = [...offered, ...NEGATIVES.keys()].map(id => traitName(id)!.toLowerCase());
+  const names = [...offered, ...BUNDLES.keys(), ...NEGATIVES.keys()].map(id => traitName(id)!.toLowerCase());
   assert.equal(new Set(names).size, names.length);
+});
+
+test('a bundle is several effects in the game, and a season that ran before has the old traits instead', () => {
+  const old = usableSpirits(new Set(), undefined, true), extras = (s: Set<number>) => [...s].filter(x => isExtra(x) && !NEGATIVES.has(x));
+  assert.ok([...BUNDLES.keys()].every(id => onOffer.has(id) && !old.has(id) && isExtra(id) && !SPIRITS.has(id)));
+  assert.ok([...BEFORE].every(id => !onOffer.has(id) && old.has(id) && traitName(id)), 'nothing on offer is in a bundle too, so no effect is bought twice');
+  assert.equal(extras(old).length - extras(onOffer).length, BEFORE.size - BUNDLES.size);
+  assert.deepEqual(forMatch({ supports: [11001, good[0]!] }, 3).supports, [448, 157, 295, good[0]]);
+  for (const b of BUNDLES.values()) assert.ok(b.does.spirits.every(id => BEFORE.has(id)), b.trait);
+  const sets = /^SETS = (.+)$/m.exec(readFileSync(new URL('../../../tools/runner/spirit_runs.py', import.meta.url), 'utf8'))![1]!;
+  for (const b of BUNDLES.values()) assert.ok(sets.includes(`${b.id}: (${b.does.spirits.join(', ')})`), `the trait tests deal the same ${b.trait}`);
 });
 
 test('a negative trait that is off can’t be chosen, and leaves a plan with its points', () => {

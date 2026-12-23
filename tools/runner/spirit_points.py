@@ -21,7 +21,13 @@ import ultimate_spirits as spirits
 FILE = Path(__file__).resolve().parents[2] / 'apps' / 'api' / 'src' / 'domain' / 'traitPoints.json'
 A_STOCK = 10  # points for one stock at the end of a match. Fixed, so no measured number is hidden in every price
 SPREAD = 3  # points a test price is usually off by. Larger: prices move sooner and jump more
-POWER = 0.7  # points 1,000 attack or defense may be worth: the strongest main trait has about 3,000 more of them than the weakest
+POWER = 10, 5  # points for each step of spirit_stats.power (2.7 times the damage dealt, or a 2.7th of it taken), and how far off that may be. From
+# the test prices of Glass Jaw and Noodle Arms, 27 to 30 for a step, and the first 105 matches, 7 for attack and 14 for defense
+ANY = 1.5  # points a main trait may be worth beyond its attack, defense and effect
+# Effects that only main traits have, and what they may be worth at first. A judgment, on the same scale as the extra traits' test prices.
+OF_MAINS = {'Speed ↑': 4, 'Speed ↓': -3, 'Weight ↑': 2, 'Weight ↑ ↑': 3, 'Lifesteal': 5, 'Critical-Health Healing': 4, 'Critical-Health Stats ↑': 4, 'Metal and Giant': 4,
+            'Mouthful of Curry': 3, 'Chance of Double Final Smash': 2, 'Hammer Duration ↑': 0, 'Battering Items Power ↑': 1, 'Shooting Items Power ↑': 1,
+            'Bane of Darkness': 0, 'Bane of Light': 0}
 USUAL = 2  # today's price of most extra traits, for an effect without a price of its own
 FOLDS = 5
 ON_SITE = {204: 10001, 140: 10002, 28: 10003, 112: 10004, 94: 10005, 65: 10006}  # the negative traits the site has under another number
@@ -46,7 +52,7 @@ def today(file=FILE):
     """({trait's own number: points}, {payment: points a step}) as the site has them: above 0 costs, a negative trait is below 0."""
     kept = json.loads(Path(file).read_text(encoding='utf8'))
     prices = {int(n): float(p) for n, p in kept['prices'].items()}
-    out = {n: prices.get(ON_SITE.get(n, n), 0.0) for n in {*spirit_runs.offered(), *spirit_runs.NEGATIVE, *spirit_runs.ONCE}}
+    out = {n: prices.get(ON_SITE.get(n, n), 0.0) for n in {*spirit_runs.offered(), *spirit_runs.NEGATIVE, *spirit_runs.ONCE, *spirit_runs.BUNDLES, *spirit_runs.MERGED}}
     return out, {name: float(kept['pay'][word]['gives']) for name, (word, _, _) in PAYMENTS.items()}
 
 
@@ -55,16 +61,26 @@ def beginning(prices, pay, often=None):
     guess, wide = np.zeros(SIZE), np.full(SIZE, 30.0)
     wide[list(STEPS.values())] = STEP_SPREAD
     wide[EFFECT], guess[EFFECT] = SPREAD, USUAL
-    wide[[4, 5]], wide[6] = POWER, SPREAD
+    guess[[4, 5]], wide[[4, 5]] = POWER
+    wide[3], wide[6] = ANY, SPREAD
+    for effect, points in OF_MAINS.items():
+        if ('effect', effect) in COLUMN:
+            guess[COLUMN['effect', effect]] = points
     for number in sorted(prices):
         effect = spirit_stats.effect_of(number)
         role = spirits.SPIRITS.get(number, {}).get('role')
-        if number in spirit_runs.offered() and role == 'support' and ('effect', effect) in COLUMN:
+        if (number in spirit_runs.offered() or number in spirit_runs.MERGED) and role == 'support' and ('effect', effect) in COLUMN:
             guess[COLUMN['effect', effect]] = prices[number]
-    for number in spirit_runs.NEGATIVE:
+    for number in spirit_stats.GAME_HAS:
         parts = [COLUMN['effect', spirit_stats.effect_of(n)] for n in spirit_stats.GAME_HAS[number]]
         for n, column in zip(spirit_stats.GAME_HAS[number], parts):  # a price is for an average match, a column for one in which it matters fully
+            if spirit_stats.effect_of(n) in spirit_stats.USES:  # its fighter uses this part and no other
+                guess[column], wide[column] = prices.get(number, 0), SPREAD
+                continue
             guess[column] = prices.get(number, 0) / len(parts) / max(0.1, (often or {}).get(spirit_stats.effect_of(n), 1))
+            wide[column] = max(SPREAD, abs(prices.get(number, 0)) / 3) / math.sqrt(len(parts))  # a dear one is guessed less closely. Parts together are as unsure as one trait
+    for effect in spirit_stats.ultimate_attacks.WEAK_TO:  # a main trait's own weakness is the same, and learned apart
+        guess[COLUMN['effect', effect + spirit_stats.APART]] = guess[COLUMN['effect', effect]]
     for name, (_, column, sign) in PAYMENTS.items():
         guess[column], wide[column] = -sign * pay[name], SPREAD
     return guess, wide
@@ -110,17 +126,18 @@ def weights_of(number, often=None):
     for n in spirit_stats.GAME_HAS.get(number, (number,)):
         effect = spirit_stats.effect_of(n)
         if ('effect', effect) in COLUMN:
-            w[COLUMN['effect', effect]] += (often or {}).get(effect, 1)
+            w[COLUMN['effect', effect]] += (often or {}).get(effect, spirit_stats.USES.get(effect, 1) if number in spirit_runs.BUNDLES else 1)
     return w
 
 
-def main_weights():
+def main_weights(often=None):
     """A main trait's columns, against the average main trait at the same level: everybody has one, so only the difference costs."""
     level, all_of = spirit_stats.MIDDLE, {}
     for number in spirit_stats.MAIN:
         w = weights_of(number)
-        attack, defense = spirits.stats(number, level)
-        w[4], w[5] = attack / 1000, defense / 1000
+        for effect in spirit_stats.ultimate_attacks.WEAK_TO:  # its own weakness counts as in an average match too
+            w[COLUMN['effect', effect + spirit_stats.APART]] *= (often or {}).get(effect, 1)
+        w[4], w[5] = spirit_stats.power(number, level)
         all_of[number] = w
     average = np.mean(list(all_of.values()), 0)
     return {number: w - average for number, w in all_of.items()}
@@ -147,10 +164,13 @@ def points(x, margin, often=None, start=None):
     for number in spirit_runs.NEGATIVE:
         value, error, known = found.worth(weights_of(number, often))
         add(ON_SITE.get(number, number), 'negative', -found.prices[number], -value, error, known)
-    for number, w in main_weights().items():
+    mains = main_weights(often)
+    began = {number: float(w[KEEP] @ found.guess) for number, w in mains.items()}
+    weakest = min(began.values())  # everybody has a main trait, so only the difference costs: the one that begins weakest is 0
+    for number, w in mains.items():
         value, error, known = found.worth(w)
-        add(number, 'main', found.prices[number], found.prices[number] + known * (value - found.prices[number]), error, known)
-    for number in sorted(spirit_runs.offered() - set(spirit_stats.MAIN)):
+        add(number, 'main', began[number] - weakest, value - weakest, error, known)
+    for number in sorted((spirit_runs.offered() | set(spirit_runs.BUNDLES)) - set(spirit_stats.MAIN)):
         value, error, known = found.worth(weights_of(number, often))
         add(number, 'extra', found.prices[number], value, error, known)
     return out
