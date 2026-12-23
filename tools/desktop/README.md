@@ -98,6 +98,12 @@ The installer is `.runner-local/releases/local-0.4.5/FantasySmashSetup.exe` (606
 
 Inno Setup 6.4.3 is now at `D:\Fantasy Smash Tools\inno\ISCC.exe`, a portable copy from the maintainers' GitHub release (`innosetup-6.4.3.exe`, signed by Pyrsys B.V., SHA-256 F3C42116542C4CC57263C5BA6C4FEABFC49FE771F2F98A79D2F7628B8762723B). On Ryan's PC, `.runner-local/releases`, `season-2`, `season-soak`, `batches`, `outage` and the recordings in Videos\Fantasy Smash are links to `D:\Fantasy Smash Data`, because C: was nearly full (Ryan, December 21, 2026). Stage builds on D: too, and not during a match.
 
+## Version 0.5.0 (December 22, 2026): voted songs, team Pokémon and YouTube lives
+
+Built from main 381a173 with the Ultimate plugin already in the root (SHA-256 120e70360f79e28610fbddb355d249e1a0c767d7a78f3c01d4e0f036e0b880c3), not rebuilt, so the app has exactly the plugin that passed its battle.
+
+The installer is `.runner-local/releases/local-0.5.0/FantasySmashSetup.exe` (652,560,120 bytes), SHA-256 990C84E3E94249EF94ACDEA85BD016AD3A197A47D6D4412B2B2D3FB2A130A9D6. Checked in the staged app: `FantasySmash.exe --check` passes, the packed plugin is the one above, `youtube.py`, `lives.py` and `league.py` are the same as main's, and League matches has the **Connect YouTube** button. Unverified: installing it, signing in to YouTube, and a match in any game played from this build. The Ultimate smoke test was stopped before its battle, because all tests were on hold.
+
 ## Which app to open (December 20, 2026)
 
 Ryan's desktop has one icon, **Fantasy Smash**. It runs this source app (`tools/desktop/desktop.py` with `.runner-venv`), which has Melee, Smash 64 and Smash Remix. The installed Fantasy Smash Local 0.3.1 is Melee only. Its two desktop icons were moved to the Recycle Bin, and its Start menu entry is kept until G.6 rebuilds the installer with every game.
@@ -109,7 +115,7 @@ Everything comes from main, in the project root (`$R`): only the root has `node_
 1. Check that the root is on main with nothing uncommitted, and note the commit.
 2. Raise `AppVersion` in `setup.iss` on a branch and merge it.
 3. `python tools/desktop/test_build_list.py`: every file the app's code imports is on the lists in `build.ps1`. Add a new runner, control or desktop file to its list there.
-4. Heavy turn, about 5 minutes: `sh tools/runner/ultimate/plugin/build.sh`, in the root. It needs Docker. Check that `target/aarch64-skyline-switch/release/libfantasy_smash.nro` is new.
+4. Heavy turn, about 5 minutes: `sh tools/runner/ultimate/plugin/build.sh`, in the root. Skip it when the root already has the plugin that passed its battle: a rebuild can give a different file. It needs Docker. Check that `target/aarch64-skyline-switch/release/libfantasy_smash.nro` is new.
 5. Heavy turn, about 10 minutes: `powershell -ExecutionPolicy Bypass -File tools/desktop/build.ps1 -Assets "$R" -Compiler "D:/Fantasy Smash Tools/inno/ISCC.exe" -Stage "D:/FantasyBuild-<version>"`. Use a new, empty stage folder: files already in one are kept. It runs `desktop.py --check` and refuses game files, keys and saved state.
 6. Copy `FantasySmashSetup.exe` to `.runner-local/releases/local-<version>/`, and record its size and SHA-256 here.
 7. Tell Ryan it is ready. After it is installed, play one practice match of each game from it.

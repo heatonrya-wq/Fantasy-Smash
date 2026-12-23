@@ -306,7 +306,8 @@ class Runner:
                     stop.wait(poll_seconds)
         finally:
             stop.set()
-            self.adapter.close()
+            if self.adapter is not None:  # opening another game failed, and the last one was already closed
+                self.adapter.close()
 
 
 def main():
