@@ -19,7 +19,12 @@ test('a manager season is set up for its owners', { timeout: 300_000 }, async ()
       assert.equal(season.mode, 'manager');
       const teams = await many(pool, 'select * from cpu_teams where season_id = $1', [id]);
       assert.equal(teams.length, owners * squads, at);
-      if (squads > 1) assert.ok((await many(pool, 'select count(*)::int n, count(distinct seat)::int seats from cpu_teams where season_id = $1 group by division_id', [id])).every(d => d.n === owners && d.seats === owners), at);
+      const divisions = await many(pool, 'select d.conference_id c, count(*)::int n, count(distinct t.seat)::int seats from cpu_teams t join divisions d on d.id = t.division_id where t.season_id = $1 group by d.id, d.conference_id', [id]);
+      assert.ok(divisions.every(d => d.n === d.seats), `${at}: no owner has two teams in a division`);
+      if (gameId === 'ultimate') {
+        assert.deepEqual([divisions.length, new Set(divisions.map(d => d.c)).size, ...new Set(divisions.map(d => d.n))], [8, 2, 4], at);
+        assert.deepEqual((await many(pool, 'select count(distinct t.seat)::int seats from cpu_teams t join divisions d on d.id = t.division_id where t.season_id = $1 group by d.conference_id', [id])).map(c => c.seats), [4, 4]);
+      }
       const sets = await many(pool, 'select h.seat hs, a.seat vs from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id where s.season_id = $1', [id]);
       assert.equal(sets.length, owners * squads * season.config.matchesPerWeek / 2 * regularWeeks, at);
       assert.ok(sets.every(s => s.hs !== s.vs), at);
