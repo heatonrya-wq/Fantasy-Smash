@@ -93,6 +93,9 @@ http://localhost:3471, on this PC only. It shows the match being played, and eve
 - **Tables** for traits, fighters, items, Pokémon, Assist Trophies, CPU level, starting percent, number of traits, trait level and stages. Each has how often it came up, wins with their range, damage, knockouts, falls and place. Any column sorts, and a refresh keeps the order.
 - **These are plain averages.** They don't take out who else was in the match. The prices in the report do, from 750 matches in groups and from 1,500 one by one.
 - **Place** is our own order, since the game gives none in team battles: stocks left, then knockouts less falls, then damage dealt. A team's item, Pokémon or Assist Trophy counts for all three of its fighters.
+- **Stocks over expected** says how much better or worse a fighter's team ended than both teams' CPU levels and starting percents led to expect. It starts at 50 matches and corrects for nothing else.
+- **More columns** adds assists, self-destructs, partners knocked out and damage to them, healing, items, spikes, first knockout and first to fall, damage a minute in play, seconds a stock, knockouts a fall, the percent of falls and knockouts, the sides fallen off, last standing, shutouts and comebacks. The choice is remembered. A fighter can fall more often than it has stocks: one who is out takes a partner's spare.
+- **Needs new recording by the mod, not built:** what each knockout was made with (the move), how long each item was held and used, damage by items apart from the fighter's own, time on the ledge and in shield, distance moved.
 - **Every match opens** to its setup, each fighter's stats and every knockout.
 - **Not counted** is how many matches failed or were closed, with when and why.
 
@@ -103,10 +106,10 @@ It has the same switch as the command center, and starts the tests again if they
 "Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Live page** opens the page above. **Files** opens the folder with the data. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 750, prices from 1,500. **Show the matches** (on unless you turn it off) plays them in a window, without taking the keyboard or mouse. Off plays them hidden. Either way they run as fast as the PC can, about a quarter over normal speed on December 23, 2026. **At normal speed** (off unless you turn it on) slows the matches in the window to the game's own speed. Both count from the next match. **Open the data** opens the folder with everything.
 
 - **Off is at once.** The match under way is closed with its emulator and thrown away. It stays off, also after a restart.
-- **On lasts.** It plays at low priority on four of the six cores, and goes on when the command center is closed. After a restart of the PC, or if it dies, it goes on when the command center opens, so tick "Open at sign-in" there. The PC does not go to sleep while it is on.
+- **On lasts.** It plays at low priority on four of the six cores, and goes on when the command center is closed. The page starts it again within 20 seconds if it dies, and it starts the page again within a minute, between matches. After a restart of the PC the shortcut "Fantasy Smash Trait Tests" in Ryan's Startup folder opens the page, which goes on with the tests three minutes after sign-in, if they were on. A match that was cut off is played again. The PC does not go to sleep while it is on.
 - **It gives way.** When a league, Quick or practice match, show or rehearsal starts, it closes its own match within a second and goes on when that is over. For development jobs it holds the shared turn one match at a time, and only when nobody who may start is in line.
 - **It waits** while less than 3 GB of memory or 5 GB on C or D is free.
-- **It turns itself off** and says why after the same failure three times in a row, any six in a row, or three unexpected stops without a match in between. A match that takes over 30 minutes counts as a failure.
+- **It pauses** for 15 minutes and says why after the same failure three times in a row, any six in a row, or three unexpected stops without a match in between. A match that takes over 30 minutes counts as a failure.
 - Everything is in `D:/Fantasy Smash Games/Trait tests`: the switch, the plans, one line for each match, the report and `log.txt`, which has a line for every start and stop, with the reason.
 
 ## The data
@@ -132,6 +135,18 @@ The runner can't read these today:
 - What a Pokémon or Assist Trophy did. Its hits count for the fighter who called it.
 - Where the fighters were, shields, dodges and combos.
 - Healing apart from what else lowers the percent. The figure is every drop in percent within a stock.
+
+## Why the game crashed after a battle
+
+Found and proven on December 23, 2026. The change to the mod is U16 in game-modifications.md.
+
+1. The battle ends and the result is recorded, so no result was ever lost to it.
+2. Under a second later the game loads its victory screen, which is a stage of its own, number 310.
+3. Our mod put the match's stage in place of every stage that loads, this one too.
+4. Coliseum builds itself from a list that only a battle fills. On the victory screen the list is empty. Coliseum asks for an entry in it (`0x284d490`), and the game's own library answers with an error, "vector out of range". Nothing catches it, so the game stops.
+5. That is why it came after some fights only: it depended on the stage, not on traits. A fight without any traits crashed at the same place.
+
+Not known: which other stages do the same. The fix leaves the victory screen alone, so it no longer matters.
 
 ## How a price is worked out
 

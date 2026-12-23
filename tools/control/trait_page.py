@@ -300,9 +300,10 @@ def serve(page, port=PORT):
             return self.reply(HTML, 'text/html; charset=utf-8') if self.path == '/' else self.send_error(404)
 
         def do_POST(self):
+            sent = self.rfile.read(min(100, int(self.headers.get('Content-Length', 0))))  # always read: Windows cuts the connection over what is left
             if not self.here() or self.headers.get('X-Trait-Tests') != '1' or self.path != '/switch':
                 return self.send_error(403)
-            wanted = json.loads(self.rfile.read(min(100, int(self.headers.get('Content-Length', 0)))))['on']
+            wanted = json.loads(sent)['on']
             if wanted is False:
                 tests.turn_off()
             elif wanted is True and tests.switch().get('image'):
