@@ -22,6 +22,9 @@ GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is 
 XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
 MAX_SUPPORTS = 5  # what the plugin has room for. A season's own limit is in the API
 MAX_BROUGHT = 3  # supports that bring an item: one in the fifth place brought none (December 23, 2026)
+# A spirit's type is 1 attack, 2 shield, 3 grab in the menus and the site, but a battle counts 1 attack, 2 grab, 3 shield. The game
+# turns one into the other as it fills a fighter's block (0x17889f4). Without that, who beats whom is the wrong way round.
+BATTLE_TYPE = (0, 1, 3, 2)
 WEAK = {f'personal_{what}_down' for what in ('jump', 'speed', 'weight', 'fire_resist', 'water_resist', 'thunder_resist')}
 NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
 
@@ -95,7 +98,7 @@ def held(fighter):
         return None
     ids = [spirit['id'], *sorted(spirit.get('supports') or [], key=lambda number: not brings(number))]  # the order changes nothing else
     kinds = [EFFECTS[SPIRITS[number]['effect']]['kind'] for number in ids]
-    return [*stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
+    return [*stats(spirit['id'], spirit['level']), BATTLE_TYPE[SPIRITS[spirit['id']]['type']],
             *kinds, *[0] * (MAX_SUPPORTS + 1 - len(kinds))]
 
 
@@ -139,6 +142,15 @@ def mismatch(fighter, row):
     if amiibo or [attack, defense, kind] != want[:3] or sorted(effects) != sorted(k for k in want[3:] if k):
         return f'asked spirits {want}, the game has {row[1:]}'
     return None
+
+
+def types_turned(settings, read):
+    """Whether a match was played with who beats whom the wrong way round: until December 23, 2026 fighters got the menus' numbers."""
+    for fighter, got in zip(settings['fighters'], (read or {}).get('fighters') or []):
+        kind = SPIRITS[fighter['spirit']['id']]['type'] if fighter.get('spirit') else 0
+        if kind != BATTLE_TYPE[kind]:
+            return bool(got.get('spirits')) and got['spirits'][3] == kind
+    return False
 
 
 def check(settings):

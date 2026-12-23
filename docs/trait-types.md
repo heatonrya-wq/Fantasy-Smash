@@ -14,7 +14,11 @@ Every main trait in Ultimate has a type: attack, shield, grab or neutral. Ryan a
 | Neutral? | Always 1: nothing gained or lost, against anyone | Same: any type other than 1 to 3 gives 1 |
 | Shots and other weapons? | They take their owner's type | `0x893650` copies it |
 
-**Not proven yet.** Nothing of this was measured in one of our matches. The game has one switch that turns the triangle round and one that doubles the 1.3 (`0x6c6a38`, `0x6c6a10`). The waiting battle with stacks of 12 and 58 traits reads both, and whether the bonus is on at all. Not checked: thrown items, Assist Trophies, Final Smashes, and hits on a teammate with team attack on.
+**Measured on December 23, 2026: the bonus is on, and it ran backwards.** `tools/runner/type_check.py` compares single attacks that hit two fighters on one frame. In the first 28 recorded trait matches the sizes were the game's own, but every pair was the wrong way round: attack hit shield x1.31 and grab x0.85, shield hit grab x1.30 and attack x0.85, grab hit attack x1.30 and shield x0.85.
+
+**Why:** the menus count attack 1, shield 2, grab 3. A battle counts attack 1, grab 2, shield 3. The game turns one into the other as it fills a fighter's block (`0x17889f4`), and we gave it the menus' numbers. `ultimate_spirits.py` now does the same (`BATTLE_TYPE`), so matches follow real Smash and the site. The game's reverse switch (`0x6c6a38`) has nothing to do with it.
+
+**Proven the same day on the first 10 matches with the fix:** attack hits grab x1.30, shield hits attack x1.32, grab hits shield x1.31, shield hits grab x0.85, grab hits attack x0.85 (8 to 48 double hits each). Attack on shield had only 5 double hits, from 0.85 to 1.78 with other traits in play, so that pair is not measured by itself yet. It follows from the same rule in the game. The trait tests' report counts the type advantage of the older matches the other way round, which it sees from the number the game held. Not checked: thrown items, Assist Trophies, Final Smashes.
 
 ### How the 147 main traits are spread
 
@@ -44,7 +48,7 @@ One sign for each type (`apps/web/components/trait-type.tsx`): a sword, a shield
 
 **One card for a trait** (`trait-card.tsx`), by pointer, keyboard or tap: name, type, level where a copy has one, what it does, what it hits harder and weaker, and points once prices are final. It loads from `/tips/trait/<number>`, which only knows what the Traits page shows. It says nothing about who owns a trait, so it can't give away a hidden one. An option in a dropdown can't hold a card.
 
-**The numbers are off.** The site says "harder" and "weaker" until battle 12488 has shown that the bonus is on in our matches. Then set `SHOW_NUMBERS` in `traitTypes.ts`, and it says "30% harder" and "15% weaker".
+**The numbers are on** (`SHOW_NUMBERS` in `traitTypes.ts`): the site says "30% harder" and "15% weaker".
 
 **Scouting:** `owners[].typesPlayed` in the owner's view counts main traits by type and week, from locked matches only, each fighter once a week. `types-played.tsx` shows it. `trait-rivals.tsx` puts it in the week plan, with the types the opponents own. In the traits form, each chosen trait is a name that opens its card, under the list for the main trait and with its own × for the others.
 

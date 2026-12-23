@@ -94,6 +94,16 @@ class Handicap(unittest.TestCase):
         self.assertLess(home, 1)
         self.assertGreater(away, 1)
 
+    def test_the_payments_battle_sees_percents_and_stocks_that_are_not_as_asked(self):
+        from singles_check import paid_wrong
+        asked = [{'start_percent': 30, 'stocks': 1}, {'start_percent': 60}]
+        row = lambda a, p, b, q: {'kind': 'sample', 'fighters': [{'stocks': a, 'percent': p}, {'stocks': b, 'percent': q}]}  # noqa: E731
+        good = [row(1, 0, 2, 0), row(1, 30, 2, 60), row(1, 30, 2, 131), row(1, 30, 1, 131), row(1, 30, 1, 0), row(1, 30, 1, 60), row(1, 30, 1, 71)]
+        self.assertEqual(paid_wrong([*good, {'kind': 'end', 'began': [30, 60]}], asked), [])
+        self.assertIn('begins at 0%', paid_wrong([*good, {'kind': 'end', 'began': [0, 60]}], asked)[0])
+        self.assertIn('comes back at 12%', paid_wrong([*good[:5], row(1, 30, 1, 12), {'kind': 'end', 'began': [30, 60]}], asked)[0])
+        self.assertIn('begins with 2 stocks', paid_wrong([row(2, 0, 2, 0), {'kind': 'end', 'began': [30, 60]}], asked)[0])
+
     def test_a_fighter_can_give_up_being_launched_normally(self):
         fighters = self.fighters(5, 5, 5, 5)
         fighters[1]['launched'] = 20
