@@ -25,7 +25,7 @@ function Holder({ fighter, list, copies, value, closed, onChange }: Props & { fi
     {open && !closed && <div className="holder">
       <label>Main trait<select value={main === null ? 'none' : String(main ?? '')} onChange={x => choose(x.target.value)}><option value="">At random</option><option value="none">None</option>
         {copies.length > 0 && <optgroup label="Yours">{copies.map(c => <option key={c.id} value={c.id} disabled={taken.has(c.id)}>{c.name}, level {c.level} · {c.type}</option>)}</optgroup>}
-        <optgroup label="New, from level 1">{list.main.filter(x => !x.old).map(x => <option key={x.id} value={x.id}>{x.name} · {x.type}{x.effect && ` · ${x.effect}`}{x.price !== 0 && ` · ${priceText(x.price)}`}</option>)}</optgroup></select></label>
+        <optgroup label="New, from level 1">{list.main.map(x => <option key={x.id} value={x.id}>{x.name} · {x.type}{x.effect && ` · ${x.effect}`}{x.price !== 0 && ` · ${priceText(x.price)}`}</option>)}</optgroup></select></label>
       {primary && <p className="small"><TraitName id={primary.id} name={primary.name} type={primary.type} level={copies.find(c => c.id === main)?.level} price={primary.price} /> <span className="muted">At level 99: attack {primary.attack}, defense {primary.defense}.</span></p>}
       {primary && <>
         <label>Extra traits<select value={extras ? 'own' : ''} onChange={x => set({ fighter: fighter.id, main, ...(x.target.value ? { extras: [] } : {}) })}><option value="">At random</option><option value="own">My choice</option></select></label>

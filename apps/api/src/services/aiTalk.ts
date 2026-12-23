@@ -6,7 +6,7 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { CHARACTERS } from '../domain/aiCharacters.js';
 import { fill, lineProblem, LONGEST, pickLine, type Hidden, type Occasion, type Slots } from '../domain/aiLines.js';
 import { rng } from '../domain/odds.js';
-import { SPIRITS, traitName } from '../domain/spirits.js';
+import { nowIs, SPIRITS, traitName } from '../domain/spirits.js';
 import { record, type Change, type Editor } from './admin.js';
 import { saveSay, sayOf, secretsOf } from './managerWeek.js';
 import { setting } from './settings.js';
@@ -52,7 +52,7 @@ async function say(db: Db, ownerId: string, place: Place, on: Occasion, slots: S
 async function namesOf(db: Db, ids: string[]): Promise<Map<string, string>> {
   const rows = await many(db, `select f.id::text, coalesce(f.nickname, c.name) name from fighters f join characters c on c.id = f.character_id where f.id::text = any($1)
     union all select id::text, name from items where id::text = any($1) union all select id::text, spirit::text from spirit_copies where id::text = any($1)`, [ids]);
-  return new Map(rows.map(r => [r.id, SPIRITS.get(Number(r.name))?.trait ?? r.name]));
+  return new Map(rows.map(r => [r.id, SPIRITS.get(nowIs(Number(r.name)))?.trait ?? r.name]));
 }
 const ownerName = async (db: Db, id: string): Promise<string> => (await one(db, 'select name from fantasy_teams where id = $1', [id])).name;
 

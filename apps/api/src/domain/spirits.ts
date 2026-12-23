@@ -16,8 +16,13 @@ export const balance = (main: number, extras: number[], p: Points = POINTS, pay?
 
 /** Negative traits of before December 23, 2026 that are payments now: Bruised, Battered and Short-Lived. Saved plans and locked matches can still have them. */
 const WERE: Record<number, Pay> = { 10007: { percent: 30 }, 10008: { percent: 60 }, 10009: { stocks: 1 } };
-/** The same extra traits with those as payments. */
-export function carried<T extends { extras?: number[]; pay?: Pay }>(p: T): T {
+/** Main traits that left the list on December 23, 2026, because their effect does nothing, and the one of the same type without an effect that owners have instead.
+ *  A copy keeps its number in the database, its XP and the old one's steps between levels, so nobody loses a level. */
+const INSTEAD: Record<number, number> = { 287: 1081, 505: 750, 570: 994, 1104: 301 };
+export const nowIs = (id: number) => INSTEAD[id] ?? id;
+/** The same choice with those as payments, and with what a main trait is now. */
+export function carried<T extends { main?: string | number | null; extras?: number[]; pay?: Pay }>(p: T): T {
+  if (typeof p.main === 'number' && nowIs(p.main) !== p.main) p = { ...p, main: nowIs(p.main) };
   if (!p.extras?.some(x => WERE[x])) return p;
   const pay = { ...p.pay };
   for (const x of p.extras) for (const [k, n] of Object.entries(WERE[x] ?? {}) as Array<[keyof Pay, number]>) pay[k] = Math.min((pay[k] ?? 0) + n, POINTS.pay[k].max ?? Infinity);
@@ -56,8 +61,6 @@ export const usableSpirits = (itemNumbers: Set<number>) => new Set([
 
 /** What a fighter holds, in the words people and Claude owners see: a main trait and extra traits. `main`: a copy's id, a trait's number for a new copy, or null for none. Left out, it is drawn, and so are `extras`. `pay`: what it gives up for points, drawn along with the extras when both are left out. */
 export interface Pick { fighter: string; main?: string | number | null; extras?: number[]; pay?: Pay }
-/** Whether a main trait left the list after somebody could have begun one. Owners keep the copies they have, and nobody begins a new one. */
-export const retired = (id: number) => { const s = SPIRITS.get(id); return s?.role === 'primary' && !!s.trait && !s.offered && !bringsItem(id); };
 /** An owner's copies by id, with each one's spirit, the CPU level of each of their fighters, and what the season has. `stocks`: the fewest a match of it has. */
 export interface OwnedSpirits { copies: Record<string, number>; levels: Record<string, number>; usable: Set<number>; stocks: number }
 const numberOf = (p: Pick, o: OwnedSpirits) => (typeof p.main === 'string' ? (Object.hasOwn(o.copies, p.main) ? o.copies[p.main] : undefined) : p.main ?? undefined);
@@ -82,7 +85,7 @@ export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS): 
   const id = numberOf(p, o);
   if (typeof spirit === 'string' && id === undefined) return 'not_yours';
   const s = SPIRITS.get(id!);
-  if (!s || s.role !== 'primary' || !(o.usable.has(s.id) || (typeof spirit === 'string' && retired(s.id)))) return 'bad_trait';
+  if (!s || s.role !== 'primary' || !o.usable.has(s.id)) return 'bad_trait';
   if (!extras) return priceOf(s.id, points) > mostPoints(p.fighter, o, points, pay) ? 'no_points' : null;
   if (new Set(extras).size !== extras.length) return 'used_twice';
   if (!extras.every(x => o.usable.has(x) && isExtra(x))) return 'bad_trait';

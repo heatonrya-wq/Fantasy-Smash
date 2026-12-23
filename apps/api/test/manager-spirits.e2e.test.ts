@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
-import { levelAt, SPIRITS } from '../src/domain/spirits.js';
+import { levelAt, SPIRITS, xpNeeded } from '../src/domain/spirits.js';
 import { lockSettings, scoreSet } from '../src/services/matches.js';
 import { lockWeek, secretsOf, teamsOf } from '../src/services/managerWeek.js';
 import { answerTrade, offerTrade } from '../src/services/managerTrades.js';
@@ -11,7 +11,7 @@ import { saveWeek, saveWeekIn, weekView } from '../src/services/managerView.js';
 import { setDetail } from '../src/services/queries.js';
 import { jobSettings } from '../src/services/runner.js';
 import { details } from '../src/services/show.js';
-import { spiritList } from '../src/services/spirits.js';
+import { copyCards, heldIn, spiritList } from '../src/services/spirits.js';
 import { league } from './league.js';
 
 test('a spirit earns XP once a match, keeps it through a trade, and loses what a cancelled match gave', { timeout: 300_000 }, async () => {
@@ -52,6 +52,19 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
       await lockSettings(c, await first(A!), at);
       assert.deepEqual(await secret(), [], 'once shown, no secret');
       assert.equal((await secretsOf(c, ann, at)).paying.includes(f1), false);
+      throw undo;
+    }), (e: any) => { if (e !== undo) throw e; return true; });
+
+    // A copy of a main trait that left the list is the one without an effect now, with the level it had, and can be played.
+    await assert.rejects(tx(pool, async c => {
+      const at = await clock(), old = (await one(c, 'insert into spirit_copies (league_id, fantasy_team_id, spirit, created_at) values ($1,$2,505,$3) returning id', [l.id, ann, at])).id as string;
+      const done = (await one(c, `update sets set status = 'complete' where id = (select s.id from sets s where s.season_id = $1 order by s.scheduled_at, s.id limit 1) returning id`, [id])).id;
+      await c.query('insert into spirit_xp (copy_id, set_id, xp) values ($1,$2,$3)', [old, done, xpNeeded(505, 50)]);
+      const card = (await copyCards(c, l.id, ann)).get(ann)!.find(x => x.id === old)!;
+      assert.deepEqual([card.trait, card.name, card.type, card.level], [750, 'Grabby Purist', 'grab', 50]);
+      const held = (await heldIn(c, [{ fighter: f1, main: old, extras: [] }], [f1]))[f1]!;
+      assert.deepEqual([held.id, held.level], [750, 50]);
+      await saveWeekIn(c, ann, { week: 1, version: 1, traits: [{ fighter: f1, main: old, extras: [] }] }, at);
       throw undo;
     }), (e: any) => { if (e !== undo) throw e; return true; });
 

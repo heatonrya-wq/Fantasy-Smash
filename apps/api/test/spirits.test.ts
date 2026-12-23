@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from '../src/domain/odds.js';
-import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, isExtra, levelAt, NEGATIVES, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, isExtra, levelAt, NEGATIVES, nowIs, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
 const usable = usableSpirits(new Set()), all = [...usable].map(id => SPIRITS.get(id)!), mains = all.filter(s => s?.role === 'primary').map(s => s.id), good = all.filter(s => s?.role === 'support').map(s => s.id);
@@ -27,10 +27,14 @@ test('only what is on offer, fits and is theirs', () => {
     ['no_points', 'no_points', 'used_twice', 'bad_trait', 'not_yours', 'not_yours', 'bad_trait', 'bad_trait', 'needs_a_main', 'bad_trait', 'bad_trait']);
 });
 
-test('a main trait that left the list stays playable for who has it, and nobody begins a new one', () => {
-  const gone = [287, 505, 570, 1104], has = { ...mine, copies: { ...mine.copies, old: 1104 } }, why = (main: string | number) => pickProblem({ fighter: 'f', main, extras: [] }, has, set());
-  for (const id of gone) assert.deepEqual([SPIRITS.get(id)!.offered, SPIRITS.get(id)!.idle, !!traitName(id), usable.has(id), why(id)], [undefined, true, true, false, 'bad_trait']);
-  assert.equal(why('old'), null);
+test('a main trait that left the list is the one without an effect now, for whoever has it or had planned it', () => {
+  for (const id of [287, 505, 570, 1104]) {
+    const was = SPIRITS.get(id)!, is = SPIRITS.get(nowIs(id))!;
+    assert.deepEqual([was.offered, was.idle, usable.has(id), usable.has(is.id), is.type, is.effect], [undefined, true, false, true, was.type, undefined]);
+    assert.ok(is.attack! + is.defense! > was.attack! + was.defense! && is.trait!.endsWith('Purist'));
+    assert.deepEqual(carried({ fighter: 'f', main: id, extras: [] }), { fighter: 'f', main: is.id, extras: [] });
+  }
+  assert.equal(nowIs(mains[0]!), mains[0]);
 });
 
 test('the limits: how many extra traits, how many that bring an item, and points that are never below zero', () => {
