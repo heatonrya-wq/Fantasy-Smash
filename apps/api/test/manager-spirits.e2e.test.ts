@@ -82,7 +82,7 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     assert.ok(shownTypes.every((t: any) => t.fighter && Array.isArray(t.over)));
     // What Bob sees of Ann: the types in her locked matches, each fighter once a week, and nothing of the week that is still open.
     const scouted = (await view(bob)).owners.find((o: any) => o.owner === ann).typesPlayed, annTeams = await teamsOf(pool, ann);
-    const held = await many(pool, `select distinct x.key, x.value->>'id' id from set_locked_settings l join sets s on s.id = l.set_id join cpu_teams c on c.id in (s.home_team_id, s.away_team_id), jsonb_each(l.spirits) x where c.id = any($1) and x.key = any((case when c.id = s.home_team_id then l.home_fighters else l.away_fighters end)::text[])`, [annTeams]);
+    const held = await many(pool, `select distinct x.key, x.value->>'id' id from set_locked_settings l join sets s on s.id = l.set_id join cpu_teams c on c.id in (s.home_team_id, s.away_team_id), jsonb_each(l.spirits) x where c.id = any($1) and (case when c.id = s.home_team_id then l.home_fighters else l.away_fighters end) ? x.key`, [annTeams]);
     assert.deepEqual(scouted.map((w: any) => w.week), [1]);
     assert.equal(Object.values(scouted[0].types as Record<string, number>).reduce((n, x) => n + x, 0), held.length);
     assert.ok(scouted[0].types[primary.type!] >= 1);

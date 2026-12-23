@@ -70,7 +70,7 @@ export async function typesPlayed(db: Db, seasonId: string): Promise<Map<number,
   const out = new Map<number, Array<{ week: number; types: Partial<Record<TraitType, number>> }>>();
   for (const r of await many(db, `select distinct c.seat, w.week_number week, x.key fighter, (x.value->>'id')::int id from set_locked_settings l join sets s on s.id = l.set_id and s.kind <> 'exhibition' and s.status <> 'void'
     join season_weeks w on w.id = s.week_id join cpu_teams c on c.id in (s.home_team_id, s.away_team_id) cross join lateral jsonb_each(l.spirits) x
-    where s.season_id = $1 and x.key = any((case when c.id = s.home_team_id then l.home_fighters else l.away_fighters end)::text[]) order by week desc`, [seasonId])) {
+    where s.season_id = $1 and (case when c.id = s.home_team_id then l.home_fighters else l.away_fighters end) ? x.key order by week desc`, [seasonId])) {
     const weeks = out.get(r.seat) ?? [], type = typeOf(r.id);
     if (weeks.at(-1)?.week !== r.week) weeks.push({ week: r.week, types: {} });
     const { types } = weeks.at(-1)!;
