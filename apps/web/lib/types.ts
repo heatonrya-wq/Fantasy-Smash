@@ -9,7 +9,7 @@ export interface SeasonListing { id: string; game_id: string; number: number; na
 export interface SeasonRow extends SeasonListing { singles?: boolean; teams?: number; matches?: number; votes?: number; leagues?: number; /** Why it can't be deleted now. */ blocked?: string | null }
 export interface Season extends SeasonListing {
   regular_weeks: number; playoff_rounds: number; currentWeek: number; paused: boolean; test_now: string | null;
-  config: { bestOfPlayoff: number; wildcardsPerConference: number; chemistry?: Partial<ChemistryParams>; votes?: { blindSwap?: boolean }; /** Every fighter competes alone, without teams. */ singles?: boolean; summons?: Partial<Record<SummonKind, { on: boolean; each: number | null }>> };
+  config: { bestOfPlayoff: number; wildcardsPerConference: number; chemistry?: Partial<ChemistryParams>; votes?: { blindSwap?: boolean }; /** A manager season's owners, teams for each and playoff places. */ manager?: { owners: number; squads: number; places: number }; /** Every fighter competes alone, without teams. */ singles?: boolean; summons?: Partial<Record<SummonKind, { on: boolean; each: number | null }>> };
   /** How the season is made up. Conferences list how many teams each division has. */
   shape?: { teams: number; size: number; stages: number; items: number; conferences: number[][] } | null;
 }

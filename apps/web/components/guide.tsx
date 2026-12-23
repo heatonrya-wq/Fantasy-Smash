@@ -16,37 +16,37 @@ const RULES = {
   stocks: 4, timerMinutes: 8, teamAttack: true, bestOfRegular: 3, bestOfPlayoff: 5, levelRange: [5, 9], slotTimesEt: ['19:00', '19:30', '20:00'],
   gameDayVote: { opensMinutesBefore: 15, closesMinutesBefore: 2 }, itemFrequencyDefault: 'medium',
 };
-const Table = ({ head, rows }: { head: string[]; rows: ReactNode[][] }) => (
+export const Table = ({ head, rows }: { head: string[]; rows: ReactNode[][] }) => (
   <div className="table-wrap guide-table" tabIndex={0} role="region" aria-label={head.join(', ')}><table>
     <thead><tr>{head.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody>
   </table></div>
 );
-const Note = ({ title, children }: { title: string; children: ReactNode }) => <div className="guide-callout"><b>{title}</b>{children}</div>;
-const Ask = ({ q, children }: { q: string; children: ReactNode }) => <details><summary>{q}</summary><p>{children}</p></details>;
-const To = ({ s, children }: { s: string; children: ReactNode }) => <Link href={`/about/${s}`}>{children}</Link>;
+export const Note = ({ title, children }: { title: string; children: ReactNode }) => <div className="guide-callout"><b>{title}</b>{children}</div>;
+export const Ask = ({ q, children }: { q: string; children: ReactNode }) => <details><summary>{q}</summary><p>{children}</p></details>;
+export const To = ({ s, children }: { s: string; children: ReactNode }) => <Link href={`/about/${s}`}>{children}</Link>;
 
-interface Game { name: string; fighters: string; teams: number; size: number; stages: number; nights: Array<[string, number]>; extra?: ReactNode }
+interface Game { name: string; fighters: string; teams: number; size: number; stages: number; nights: Array<[string, number]>; extra?: (r: GuideRules) => ReactNode }
 const NIGHTS: Game['nights'] = [['Wednesday and Thursday', 2], ['Friday to Sunday', 3]];
 const TRIOS = { teams: 13, size: 3, stages: 3, nights: NIGHTS } as const;
-const SMASH_BALLS = 'Any team can use Smash Balls. The home team’s fans can vote to turn them off before each match.';
+const smashBalls = (r: GuideRules) => `Any team can use Smash Balls. The home team${r.season?.config.manager ? '’s owner can' : '’s fans can vote to'} turn them off before each match.`;
 /** What differs between games' seasons. The guide describes the season you are looking at. */
 const GAMES: Record<string, Game> = {
   melee: { name: 'Melee', fighters: '26 fighters, one of each Melee character. Zelda and Sheik are separate, and Ice Climbers count as one fighter', teams: 13, size: 2, stages: 2, nights: NIGHTS },
   ssb64: { name: 'Smash 64', fighters: '12 fighters, one of each Smash 64 character', teams: 6, size: 2, stages: 1, nights: NIGHTS },
   'smash-remix': { name: 'Smash Remix', fighters: '39 fighters', ...TRIOS },
-  brawl: { name: 'Brawl', fighters: '39 fighters', ...TRIOS, extra: <Note title="Brawl: Smash Balls, unless the home fans say no"><p>{SMASH_BALLS} Fighters keep their own form all match. Each of Pokémon Trainer’s three Pokémon is a fighter of its own.</p></Note> },
-  'project-m': { name: 'Project M', fighters: '39 of its 41 fighters: Toon Link and Zero Suit Samus sit out', ...TRIOS, extra: <Note title="Project M"><p>This is version 3.6. {SMASH_BALLS} Fighters keep their own form all match.</p></Note> },
-  smash4: { name: 'Smash 4 for Wii U', fighters: '39 fighters', ...TRIOS, extra: <Note title="Smash 4: Smash Balls, unless the home fans say no"><p>{SMASH_BALLS} Stages are always in their normal form.</p></Note> },
-  'smash4-3ds': { name: 'Smash 4 for 3DS', fighters: '39 fighters, the same ones as in the Wii U seasons', ...TRIOS, stages: 2, extra: <Note title="Smash 4 for 3DS"><p>{SMASH_BALLS}</p></Note> },
-  ultimate: { name: 'Ultimate', fighters: '96 fighters', teams: 32, size: 3, stages: 3, nights: [['Every night', 4], ['Four nights a week', 5]], extra: <Note title="Ultimate: Smash Balls and Mii Fighters"><p>{SMASH_BALLS}</p>
+  brawl: { name: 'Brawl', fighters: '39 fighters', ...TRIOS, extra: r => <Note title="Brawl: Smash Balls, unless the home side says no"><p>{smashBalls(r)} Fighters keep their own form all match. Each of Pokémon Trainer’s three Pokémon is a fighter of its own.</p></Note> },
+  'project-m': { name: 'Project M', fighters: '39 of its 41 fighters: Toon Link and Zero Suit Samus sit out', ...TRIOS, extra: r => <Note title="Project M"><p>This is version 3.6. {smashBalls(r)} Fighters keep their own form all match.</p></Note> },
+  smash4: { name: 'Smash 4 for Wii U', fighters: '39 fighters', ...TRIOS, extra: r => <Note title="Smash 4: Smash Balls, unless the home side says no"><p>{smashBalls(r)} Stages are always in their normal form.</p></Note> },
+  'smash4-3ds': { name: 'Smash 4 for 3DS', fighters: '39 fighters, the same ones as in the Wii U seasons', ...TRIOS, stages: 2, extra: r => <Note title="Smash 4 for 3DS"><p>{smashBalls(r)}</p></Note> },
+  ultimate: { name: 'Ultimate', fighters: '96 fighters', teams: 32, size: 3, stages: 3, nights: [['Every night', 4], ['Four nights a week', 5]], extra: r => <Note title="Ultimate: Smash Balls and Mii Fighters"><p>{smashBalls(r)}</p>
     <p>Each Mii build is a fighter of its own: Knuckles, Bomberman and Shantae (Mii Brawler), Arthur, Dante and Dragonborn (Mii Swordfighter), and X, Sans, Cuphead and Doom Slayer (Mii Gunner). So are Pokémon Trainer’s three Pokémon, Pyra and Mythra.</p></Note> },
 };
-interface Own { matchDays?: number[]; matchesPerWeek?: number; lineup?: { together?: boolean; who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { waivers?: string; waiverHour?: number; waiverOrder?: string; tradeDeadlineWeek?: number; vetoHours?: number; vetoes?: number | null; sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
+interface Own { matchDays?: number[]; managerDraft?: { earlyRounds?: number; earlySeconds?: number; laterSeconds?: number }; matchesPerWeek?: number; lineup?: { together?: boolean; who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { waivers?: string; waiverHour?: number; waiverOrder?: string; tradeDeadlineWeek?: number; vetoHours?: number; vetoes?: number | null; sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
 export type GuideRules = typeof RULES & Own & { season: Season | null; game: Game; gameId: string; weeks: number; perWeek: number; days: number[]; items: number; conferences: number[][] };
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const USUAL: Record<string, number[][]> = { ultimate: [[4, 4, 4, 4], [4, 4, 4, 4]], ssb64: [[3], [3]] };
-const and = (words: string[]) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
+export const and = (words: string[]) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
 export const guideRules = (season: Season | null): GuideRules => {
   const gameId = season && GAMES[season.game_id] ? season.game_id : 'melee';
   const usual = GAMES[gameId]!, own = (season?.config ?? {}) as Own & { slotTimesEt?: string[] }, shape = season?.shape;
@@ -67,7 +67,7 @@ const clock = (time: string) => { const [h, m] = time.split(':'); return `${+h! 
 /** The first few match times of a night, or all of them. */
 const times = (r: GuideRules, count = r.slotTimesEt.length) => r.slotTimesEt.slice(0, count).map(clock).join(', ').replace(/, ([^,]*)$/, ' and $1').replace(/ PM(?=.* PM)/g, '').replace(/ AM(?=.* AM)/g, '') + ' ET';
 const daily = (r: GuideRules) => r.fantasy?.waivers === 'day' && `${clock(`${r.fantasy.waiverHour ?? 10}:00`)} ET`;
-const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+export const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /** Teams' own Pokémon and Assist Trophies, in seasons that have them. */
 function Summons({ r }: { r: GuideRules }) {
@@ -270,7 +270,7 @@ export const GUIDE: GuideSection[] = [
       {missingFeatures(r.gameId).length > 0 && <Note title={`Not in ${r.game.name} yet`}><ul>{missingFeatures(r.gameId).map(what => <li key={what}>{what}</li>)}</ul></Note>}
       {r.game.size > atOnce(r) && !turns(r) && <Note title={`Teams of ${inWords(r.game.size)}`}><p>Each game is {against(r)}, and each team’s first {inWords(atOnce(r))} fighters play every game. The others don’t play or score points unless the team’s order changes.</p></Note>}
       {turns(r) && <Note title={`Teams of ${inWords(r.game.size)}`}><p>Each game is {against(r)}, so teammates take turns, and over the season everyone plays equally often. {playsAll(r) ? <>A regular match always plays all {inWords(r.bestOfRegular)} games{r.game.size === 3 && r.bestOfRegular === 3 && ', so every fighter plays two of them'}, and the team that wins more games wins the match. </> : 'A match stops once a team has won enough games. '}Playoff matches stop once a team has won. A fighter’s match points are the average of the games they played.</p></Note>}
-      {r.game.extra}
+      {r.game.extra?.(r)}
       <h3>The schedule</h3>
       <p>The regular season is {r.weeks} weeks. Each {side(r)} plays {often(r)} a week: {r.weeks * r.perWeek} matches, half at home and half away. That makes {r.game.teams * r.perWeek / 2 * r.weeks} matches.</p>
       <h3>Conferences and divisions</h3>
@@ -279,7 +279,7 @@ export const GUIDE: GuideSection[] = [
         return `There ${r.conferences.length === 1 ? 'is one conference' : `are ${inWords(r.conferences.length)} conferences`} with ${all.length === 1 ? 'one division' : `${inWords(all.length)} divisions in all`}. ${few === many ? `Each division has ${inWords(few)} ${side(r)}s` : `Divisions have ${inWords(few)} to ${inWords(many)} ${side(r)}s`}.`;
       })()}</p>
       <h3>How {side(r)}s are ranked</h3>
-      <ol><li>Matches won</li>{(r.standings?.tiebreak ?? TIEBREAKS[0]!).split(',').map(k => <li key={k}>{TIES[k]}</li>)}</ol>
+      <ol><li>Matches won</li>{r.season?.config.manager && <li>Fantasy points</li>}{(r.standings?.tiebreak ?? TIEBREAKS[0]!).split(',').map(k => <li key={k}>{TIES[k]}</li>)}</ol>
     </>,
   },
   {
@@ -389,20 +389,20 @@ export const GUIDE: GuideSection[] = [
     body: r => <>
       <Table head={['Part of the show', 'What you see']} rows={[
         ['Opening, 10 minutes before', 'A countdown, tonight’s matches and the standings.'],
-        ['Before each match', `${alone(r) ? 'Fighters, levels' : chemistryOn(r) ? 'Teams, levels, chemistry' : 'Teams, levels'}, recent form and stories. The last call for votes, then what won.`],
+        ['Before each match', `${alone(r) ? 'Fighters, levels' : chemistryOn(r) ? 'Teams, levels, chemistry' : 'Teams, levels'}, recent form and stories.${r.season?.config.manager ? '' : ' The last call for votes, then what won.'}`],
         ['Each game', 'Stocks, damage and fantasy points as they happen, with pop-ups for knockouts and bonuses.'],
         ['Between games', 'About a minute: the score and the best fighter so far.'],
         ['After each match', 'The winner, top scorers and what changed in the standings.'],
         ['End of the night', 'All results, the night’s best fighters and what comes next.'],
       ]} />
       <p>Matches are set for {times(r)}. {r.gameId === 'ultimate' ? 'Some nights don’t have the last one.' : 'Wednesday and Thursday have only the first two.'} A match can start late if the one before it runs long.</p>
-      <h3>Primetime and holiday specials</h3><p>Some weeks one match gets a title and may move to a time of its own. It counts like any other. If it moves after voting has opened, those votes start again.</p>
+      <h3>Primetime and holiday specials</h3><p>Some weeks one match gets a title and may move to a time of its own. It counts like any other.{!r.season?.config.manager && ' If it moves after voting has opened, those votes start again.'}</p>
       <h3>Live video</h3><p>The video on <Link href="/live">Live</Link> is for signed-in members of a league. Live scores are for everyone.</p>
       <h3>On your phone</h3>
       <ul>
         <li><b>Add it to your home screen.</b> On Android, open More and choose Install Fantasy Smash, or use Chrome’s menu. On an iPhone, use Safari’s Share menu and Add to Home Screen.</li>
         <li><b>League alerts.</b> Turn them on in your <Link href="/notifications">Inbox</Link>.</li>
-        <li><b>Vote alerts.</b> Turn them on in <Link href="/votes">My Votes</Link>.</li>
+        {!r.season?.config.manager && <li><b>Vote alerts.</b> Turn them on in <Link href="/votes">My Votes</Link>.</li>}
       </ul>
     </>,
   },

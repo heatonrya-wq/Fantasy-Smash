@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GUIDE, guideRules } from '../components/guide';
+import { guideFor } from '../components/guide-manager';
 import { V1_WEIGHTS } from '../../api/src/domain/scoring';
 import type { Season } from '../lib/types';
 
@@ -16,6 +17,19 @@ test('every guide section renders with and without a season, and links only to s
     const page = html(id, when);
     assert.doesNotMatch(page, /undefined|NaN|\[object/, id);
     for (const [, to] of page.matchAll(/href="\/about\/([^"]+)"/g)) assert.ok(ids.has(to!), `${id} links to ${to}`);
+  }
+});
+
+test('a manager season has its own guide, without votes', () => {
+  const r = guideRules({ ...season({ manager: { owners: 8, squads: 4, places: 6 }, fantasy: { tradeDeadlineWeek: 10 } }), game_id: 'ultimate', regular_weeks: 12, shape: { teams: 32, size: 3, stages: 3, items: 2, conferences: [[8, 8], [8, 8]] } } as unknown as Season);
+  const pages = guideFor(r), ids = new Set(pages.map(s => s.id));
+  assert.equal(guideFor(guideRules(null)), GUIDE); assert.ok(!ids.has('voting'));
+  for (const s of pages) {
+    const page = renderToStaticMarkup(<>{s.body(r)}</>), words = page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.doesNotMatch(words, /undefined|NaN|\[object|vote|shareholder|doubles/i, s.id);
+    for (const [, to] of page.matchAll(/href="\/about\/([^"]+)"/g)) assert.ok(ids.has(to!), `${s.id} links to ${to}`);
+    if (s.id === 'fighter-league') assert.match(words, /four divisions has one team of every owner, in two conferences/);
+    if (s.id === 'playoffs') assert.match(words, /Six teams get in/);
   }
 });
 
