@@ -213,6 +213,27 @@ class StatsTest(unittest.TestCase):
         self.assertIn('KINDS OF FIGHTERS', text)
         self.assertTrue(all(e in text for e in spirit_stats.EFFECTS))
 
+    def test_matches_with_types_the_wrong_way_round_count_as_they_were_played(self):
+        """Half the matches as before the fix, half after. In both, the game has its own rule for the numbers it was sent."""
+        rng = np.random.default_rng(3)
+        games = [g['match'] for g in spirit_runs.make_plan(1000, 8)['matches']]
+        own = lambda f: spirits.SPIRITS[f['spirit']['id']]['type'] if f['spirit'] else 0  # noqa: E731
+        read = lambda types: {'read': {'fighters': [{'spirits': [i, 1, 1, t]} for i, t in enumerate(types)]}}  # noqa: E731
+        results = [read([own(f) if n < 500 else spirits.BATTLE_TYPE[own(f)] for f in m['fighters']]) for n, m in enumerate(games)]
+        x = np.array([spirit_stats.row(m, r) for m, r in zip(games, results)])
+        plain = np.array([spirit_stats.row(m) for m in games])
+        self.assertTrue((x[:500, 6] == -plain[:500, 6]).all() and (x[500:, 6] == plain[500:, 6]).all() and abs(plain[:, 6]).sum() > 500)
+        self.assertTrue((np.delete(x, 6, 1) == np.delete(plain, 6, 1)).all())  # nothing else changes
+        self.assertEqual([spirits.types_turned(m, r['read']) for m, r in zip(games, results)][::999], [True, False])
+        beta = spirit_stats.truth(rng)
+        beta[6] = 0.3
+        fit = lambda x: spirit_stats.Prices(*spirit_stats.fit_margin(x, margin)).beta  # noqa: E731
+        chance = 1 / (1 + np.exp(-(x @ beta)))
+        margin = np.where(rng.random(len(x)) < chance, 3.0, -3.0)
+        right, blind = fit(x), fit(plain)
+        self.assertGreater(right[6], 0.1)
+        self.assertLess(abs(blind[6]), right[6] / 2)  # without it, the two halves cancel out
+
     def test_the_report_says_nothing_from_a_few_matches(self):
         games = [g['match'] for g in spirit_runs.make_plan(30, 5)['matches']]
         margin = spirit_stats.play(games, spirit_stats.truth(np.random.default_rng(1)), np.random.default_rng(1))
