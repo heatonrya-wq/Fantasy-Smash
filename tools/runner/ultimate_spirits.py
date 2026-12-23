@@ -125,7 +125,7 @@ def wrong_beginning(fighter, percent):
     which comes on top of its own."""
     spirit, own = fighter.get('spirit') or {}, fighter.get('start_percent') or 0
     names = [EFFECTS[SPIRITS[number]['effect']]['name'] or '' for number in [spirit['id'], *(spirit.get('supports') or [])]] if spirit else []
-    hurt = sum(name.startswith('Trade-Off') or name.startswith('Initial Damage') for name in names)
+    hurt = sum(name.startswith('Trade-Off') for name in names)
     if any(abs(percent - own - 30 * n) < 0.2 for n in range(hurt + 1)):
         return None
     return f'begins at {percent:g}%, asked {own}%' + (' and 30% from a trait' if hurt else '')
