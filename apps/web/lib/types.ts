@@ -125,7 +125,7 @@ interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chem
 export interface LiveShow {
   screen: 'opening' | 'pregame' | 'game' | 'break' | 'postgame' | 'wrapup'; until: string | null; stories: Array<{ kind: string; text: string }>;
   tonight?: ShowMatch[]; next?: ShowMatch[]; standings?: Array<{ conference: string; teams: Array<ShowTeam & { wins: number; losses: number }> }>;
-  cards?: Record<'home' | 'away', ShowCard>; fighters?: ShowFighter[];
+  message?: string | null; cards?: Record<'home' | 'away', ShowCard> | null; fighters?: ShowFighter[];
   votes?: { closesAt: string | null; open: Array<{ side: 'home' | 'away'; question: string }>; results: Array<{ side: 'home' | 'away'; question: string; won: string[] }> } | null;
   moves?: Array<{ side: 'home' | 'away'; record: string; place: string; change: number; news: string | null }>;
 }
@@ -163,7 +163,7 @@ export interface LeagueChange { id: number; action: string; entityId: string; be
 
 /** Season-wide admin tools (apps/api/src/services/tools.ts). */
 export type SavedSetting = { key: string; label: string; group: string; note?: string; value: unknown; optional?: boolean } & (
-  | { type: 'number'; min: number; max: number; step?: number; options?: undefined } | { type: 'switch'; options?: undefined } | { type: 'choice'; options: Array<[string | number, string]> });
+  | { type: 'number'; min: number; max: number; step?: number; options?: undefined } | { type: 'switch'; options?: undefined } | { type: 'text'; max: number; options?: undefined } | { type: 'choice'; options: Array<[string | number, string]> });
 export interface Tools {
   settings: SavedSetting[]; levelRange: [number, number]; presets: Array<{ id: string; name: string }>;
   calendar: { startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number };

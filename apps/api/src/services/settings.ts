@@ -7,6 +7,7 @@ import { CHEMISTRY_EFFECTS, CUT, cutFor, TIEBREAKS } from '../domain/cpuLeague.j
 export type Setting = { label: string; group: string; note?: string; value: unknown } & (
   | { type: 'number'; min: number; max: number; step?: number; optional?: boolean }
   | { type: 'switch'; optional?: boolean }
+  | { type: 'text'; max: number; optional: true }
   | { type: 'choice'; options: Array<[string | number, string]>; optional?: boolean });
 
 const FREQUENCY: Array<[string, string]> = [['off', 'Off'], ['very_low', 'Very low'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['very_high', 'Very high']];
@@ -64,6 +65,14 @@ export const SETTINGS: Record<string, Setting> = {
   'show.postgame': { group: 'Show', label: 'After a match (seconds)', type: 'number', min: 15, max: 1200, value: 150 },
   'show.between': { group: 'Show', label: 'Shortest pregame when a night runs late (seconds)', type: 'number', min: 10, max: 900, value: 60 },
   'show.wrapup': { group: 'Show', label: 'End of the night (seconds)', type: 'number', min: 0, max: 1800, value: 180 },
+  'show.message': { group: 'Show', label: 'Message on screen', type: 'text', max: 120, optional: true, value: null, note: 'During the opening, between games and at the end of the night.' },
+  'show.cards': { group: 'Show', label: 'Records and form before a match', type: 'switch', value: true },
+  'show.votes': { group: 'Show', label: 'Votes before a match', type: 'switch', value: true },
+  'show.standings': { group: 'Show', label: 'Standings at the start and end of the night', type: 'switch', value: true },
+  'show.storiesPregame': { group: 'Show', label: 'Storylines before a match', type: 'number', min: 0, max: 3, value: 3 },
+  'show.storiesGame': { group: 'Show', label: 'Storylines between games', type: 'number', min: 0, max: 2, value: 1 },
+  'show.storiesWrapup': { group: 'Show', label: 'Storylines at the end of the night', type: 'number', min: 0, max: 2, value: 1 },
+  'show.topFighters': { group: 'Show', label: 'Best fighters at the end of the night', type: 'number', min: 0, max: 5, value: 3 },
 
   'fantasy.pickSeconds': { group: 'Fantasy', label: 'Seconds for each draft pick', type: 'number', min: 10, max: 86400, value: 90, note: 'Reaches drafts that haven’t started.' },
   'fantasy.waiverOrder': { group: 'Fantasy', label: 'Waiver order', type: 'choice', options: [['rolling', 'Rolling: a winning claim goes to the back'], ['standings', 'Worst record first, every week']], value: 'rolling' },
@@ -109,7 +118,7 @@ export function checkSettings(config: any, change: Record<string, unknown>) {
     const s = Object.hasOwn(SETTINGS, key) ? SETTINGS[key]! : refuse(key);
     if (v === null && s.optional) continue;
     const ok = s.type === 'number' ? typeof v === 'number' && v >= s.min && v <= s.max && Number.isInteger(v / (s.step ?? 1))
-      : s.type === 'switch' ? typeof v === 'boolean' : s.options.some(([o]) => o === v);
+      : s.type === 'switch' ? typeof v === 'boolean' : s.type === 'text' ? typeof v === 'string' && v.trim() !== '' && v.length <= s.max : s.options.some(([o]) => o === v);
     if (!ok) refuse(key);
   }
   const next = allSettings(withSettings(config, change));
