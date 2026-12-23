@@ -80,7 +80,7 @@ test('a match night gets one live, which follows the schedule', { timeout: 300_0
     assert.deepEqual((await show()).busy, true);
     await ask([{ ...made(on.live, 'bbbbbbbbbbb'), state: 'live' }]);
     await ok('POST', '/runner/video', null, { videoId: null }, run);
-    setNow(new Date(+t0 - 1 * MINUTE));
+    setNow(new Date(+t0 + 1 * MINUTE));
     const [end] = await ask();
     assert.deepEqual([end.do, end.video], ['end', 'bbbbbbbbbbb']);
     await ask([{ id: end.id, state: 'ended' }]);

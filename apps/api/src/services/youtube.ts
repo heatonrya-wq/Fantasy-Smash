@@ -149,8 +149,8 @@ export async function forShow(db: Db, runner: any, input: any, now: Date) {
   const live = input?.kind === 'test' ? await testLive(db, input.season, now) : input?.kind === 'practice' ? await practiceLive(db, runner, now) : input?.kind === 'night' ? await nightLive(db, now) : null;
   if (!live) throw new HttpError(409, 'no_show');
   if (live.state === 'wanted' && live.claimed_until > now) return { busy: true };
-  await db.query(`update youtube_lives set claimed_by = $2, claimed_until = $3, state = case when state = 'ending' then 'live' else state end, ending_at = null where id = $1`, [live.id, runner.id, new Date(+now + CLAIM)]);
-  return { busy: false, live: task(live) };
+  const mine = await one(db, `update youtube_lives set claimed_by = $2, claimed_until = $3, state = case when state = 'ending' then 'live' else state end, ending_at = null where id = $1 returning *`, [live.id, runner.id, new Date(+now + CLAIM)]);
+  return { busy: false, live: task(mine) };
 }
 
 async function nightLive(db: Db, now: Date) {
