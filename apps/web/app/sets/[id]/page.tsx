@@ -75,7 +75,7 @@ export default async function SetPage({ params }: Props) {
       </div>
 
       {choices.length > 0 && <><Section title="Your choices"><Link className="small" href={`/leagues/${own!.league_id}/manage?week=${s.week}`}>Week plan ›</Link></Section>
-        <MatchChoices w={{ ...mine!, matches: choices }} as={as!} /></>}
+        <div className="manage"><MatchChoices w={{ ...mine!, matches: choices }} as={as!} /></div></>}
 
       {!played(s) && s.status !== 'void' && (<>
         <Section title="Before the set" />
