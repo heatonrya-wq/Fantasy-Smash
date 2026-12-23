@@ -80,15 +80,17 @@ The item also comes when it is switched off for the match. **Seen on December 23
 
 ## Spirits on offer
 
-Ryan wants no two spirits that do the same thing (December 22, 2026). The catalog keeps all 1,291, so an old number still reads, and `"offered": true` marks the 288 to choose from.
+Ryan wants no two spirits that do the same thing (December 22, 2026). The catalog keeps all 1,291, so an old number still reads, and `"offered": true` marks the 271 to choose from.
 
-- **Supports, 132.** One for each effect that can work in our matches. In a battle the game gets only the effect, so which character gives it changes nothing. Each pick is the best known character that fits. Any of them can be swapped for another with the same effect.
-- **Primaries, 156.** Of those with the same type and effect, only the one with the highest attack plus defense at level 99. An effect that can never work in our matches counts as no effect. Jump ↑ and Magic Attack ↑ come in two strengths, which count as two effects.
-- **Slots mean nothing here** (Ryan, December 23, 2026: "room means nothing in fantasy smash. They just have negatives."). Any extra traits go with any main trait, and negative traits pay for the good ones. The list had 251 primaries while slots counted. The 95 that differed only in strength left it; 45 of them beat the one kept in attack or in defense alone. They keep their trait name, for a season that has one.
+- **Supports, 124.** One for each effect that can work in our matches. In a battle the game gets only the effect, so which character gives it changes nothing. Each pick is the best known character that fits. Any of them can be swapped for another with the same effect.
+- **Primaries, 147.** Of those with the same type and effect, only the one with the highest attack plus defense at level 99. An effect that can never work in our matches counts as no effect.
+- **Slots mean nothing here** (Ryan, December 23, 2026: "room means nothing in fantasy smash. They just have negatives."). Any extra traits go with any main trait, and negative traits pay for the good ones. The list had 251 primaries while slots counted. The 95 that differed only in strength left it; 45 of them beat the one kept in attack or in defense alone.
+- **Two strengths of one effect count as the same.** That took 9 more primaries and 8 supports off the list, such as Autoheal beside Great Autoheal and ↑ beside ↑ ↑. Of the supports the stronger effect stayed. Of the primaries the higher attack plus defense stayed, even where the other has the stronger effect: Calm Mage, Quiet Slugger and Steady Jumper.
+- **What left the list** keeps its trait name, for a season that has one.
 
 ### Trait names
 
-People never see the word spirit, primary or support, or a spirit character's name (Ryan, December 23, 2026). On screen a spirit is a **trait** with a name we made up: a primary is a main trait, a support an extra trait. The names are `trait` in the catalog, one for each of the 288, and no two are the same. The tables below have them all.
+People never see the word spirit, primary or support, or a spirit character's name (Ryan, December 23, 2026). On screen a spirit is a **trait** with a name we made up: a primary is a main trait, a support an extra trait. The names are `trait` in the catalog, one for each of the 271, and no two are the same. The tables below have them all.
 
 - **Extra traits** are named after their effect, one by one.
 - **Main traits** are two words. The first gives the type, and each type has four words for it. The second gives the effect, and Purist has none that works.
@@ -100,7 +102,7 @@ People never see the word spirit, primary or support, or a spirit character's na
 | Shield | Ironclad, Stubborn, Steady, Careful |
 | Grab | Ruthless, Grabby, Crafty, Playful |
 
-Which of the four a trait has means nothing. It once told the slots, and nobody's trait was renamed when those went. The two strengths of one effect have other second words where they need them: Mage and Sorcerer, Jumper and Leaper.
+Which of the four a trait has means nothing. It once told the slots, and nobody's trait was renamed when those went.
 
 Downsides become negative traits in the same list once they are measured.
 
@@ -115,7 +117,6 @@ Downsides become negative traits in the same list once they are measured.
 | 967 | Helper Hater | Pyra | Assist Killer |
 | 626 | Strong Aura | Merric | Aura Attack ↑ |
 | 623 | Auraproof | Wrys | Aura Resist ↑ |
-| 868 | Always Healing | Roll | Autoheal |
 | 404 | Got My Own Back | General Pepper | Back Shield Equipped |
 | 143 | Armed and Fruity | Swanky Kong | Banana Gun Equipped |
 | 117 | Big Swinger | Flies & Hand | Battering Items ↑ |
@@ -127,17 +128,13 @@ Downsides become negative traits in the same list once they are measured.
 | 856 | Good Brakes | Frillard | Braking Ability ↑ |
 | 214 | All Ears | Postman | Bunny Hood Equipped |
 | 122 | Unburiable | Polterpup | Bury Immunity |
-| 1094 | Lucky Encore | Smash Ball | Chance of Double Final Smash |
 | 1465 | Metal Comeback | Pneuma | Critical Healing & Metal |
-| 132 | Lucky Hitter | Mario (Mario Tennis Aces) | Critical Hit ↑ |
 | 968 | Luckier Hitter | Mythra | Critical Hit ↑ ↑ |
 | 582 | Not Dead Yet | Hinawa | Critical Immunity |
 | 1420 | Grows When Hurt | Max Brass | Critical Super Giant |
 | 553 | Cornered Animal | Pyukumuku | Critical-Health Attack ↑ |
 | 424 | Hard to Finish | Metapod | Critical-Health Defense ↑ |
-| 29 | Second Wind | Peach (Wedding) | Critical-Health Healing |
 | 1388 | Back From the Brink | Sothis | Critical-Health Healing ↑ ↑ |
-| 467 | Good in a Crisis | Togepi | Critical-Health Stats ↑ |
 | 250 | Great in a Crisis | Aryll | Critical-Health Stats ↑ ↑ |
 | 82 | Running Tackle | Barrel Train | Dash Attack ↑ |
 | 555 | Grim Gardener | Mimikyu | Death's Scythe Equipped |
@@ -186,7 +183,6 @@ Downsides become negative traits in the same list once they are measured.
 | 118 | Spellcaster | Wanda | Magic Attack ↑ |
 | 317 | Magic Skeptic | Hongo | Magic Resist ↑ |
 | 391 | Can Opener | Great Fox | Metal Killer |
-| 435 | Spicy Breath | Arcanine | Mouthful of Curry |
 | 1438 | Extra Spicy Breath | Ender Dragon | Mouthful of Curry ↑ ↑ |
 | 1123 | Quick Feet | Excitebike | Move Speed ↑ |
 | 743 | Odd Little Friend | Pyoro | Mr. Saturn Equipped |
@@ -211,7 +207,6 @@ Downsides become negative traits in the same list once they are measured.
 | 465 | Something Special | Mew | Special-Move Power ↑ |
 | 707 | Long Shot | Centurion | Staff Equipped |
 | 128 | Star Swinger | MC Ballyhoo & Big Top | Star Rod Equipped |
-| 18 | Comfort Eater | Super Mushroom | Stats ↑ after Eating |
 | 378 | Eats for Two | Chef Kawasaki | Stats ↑ ↑ after Eating |
 | 895 | Pocket Submarine | Dive Man | Steel Diver Equipped |
 | 78 | Strong Arm | Cappy | Strong Throw |
@@ -236,7 +231,6 @@ Downsides become negative traits in the same list once they are measured.
 | 777 | Up and Coming | Tails | Up Special ↑ |
 | 157 | Cold Front | Ellie | Water & Ice Attack ↑ |
 | 102 | Waterproof | Huey | Water/Freezing Resist ↑ |
-| 676 | Quick Blade | Azura | Weapon Attack & Move Speed ↑ |
 | 1507 | Quicker Blade | Roxas | Weapon Attack & Move Speed ↑↑ |
 | 133 | Weapon Expert | Luigi (Mario Tennis Aces) | Weapon Attack ↑ |
 | 52 | Cutproof | Thwomp | Weapon Resist ↑ |
@@ -257,7 +251,6 @@ Downsides become negative traits in the same list once they are measured.
 | 1434 | Calm Sugar Cube | Enderman | Neutral | Water Weakness | 5548 + 3856 |
 | 191 | Calm Heavyweight | Ganon | Neutral | Weight ↑ | 5301 + 3534 |
 | 638 | Friendly Turtle | Alm & Celica | Neutral | Back Shield Equipped | 4413 + 3836 |
-| 361 | Friendly Batter | Bandana Waddle Dee | Neutral | Battering Items ↑ | 5424 + 3692 |
 | 742 | Friendly Underdog | 5-Volt (Angry) | Neutral | Critical-Health Attack ↑ | 5216 + 3477 |
 | 106 | Friendly Electrician | Fawful | Neutral | Electric Attack ↑ | 3185 + 2606 |
 | 1487 | Friendly Firestarter | Razewing Ratha | Neutral | Fire Attack ↑ | 5963 + 2616 |
@@ -273,11 +266,9 @@ Downsides become negative traits in the same list once they are measured.
 | 829 | Friendly Magnet | Tom Nook (Nookington's) | Neutral | Item Gravitation | 2157 + 5546 |
 | 953 | Friendly Jumper | Mecha-Fiora | Neutral | Jump ↑ | 4404 + 5171 |
 | 1044 | Friendly Tin Can | Octobot King | Neutral | Made of Metal | 4144 + 4963 |
-| 203 | Friendly Mage | Twinrova | Neutral | Magic Attack ↑ | 4350 + 3936 |
 | 1100 | Friendly Mind Reader | Tabuu | Neutral | PSI Attack ↑ | 5883 + 3683 |
 | 832 | Friendly Fast Starter | K.K. Slider | Neutral | Running Start | 3903 + 4676 |
 | 513 | Friendly Wrecker | Giratina (Origin Forme) | Neutral | Shield Damage ↑ | 5736 + 4789 |
-| 708 | Friendly Gunslinger | Three Sacred Treasures | Neutral | Shooting Items Power ↑ | 3877 + 3652 |
 | 917 | Friendly Crack Shot | Star Force Mega Man | Neutral | Shooting Items ↑ | 4663 + 4053 |
 | 178 | Friendly Fencer | Link (The Legend of Zelda) | Neutral | Sword Attack ↑ | 4802 + 4707 |
 | 234 | Friendly Duelist | Link (A Link Between Worlds) | Neutral | Weapon Attack ↑ | 4347 + 3933 |
@@ -293,7 +284,6 @@ Downsides become negative traits in the same list once they are measured.
 | 66 | Fierce Wrestler | King Bob-omb | Attack | Strong Throw | 3590 + 3248 |
 | 208 | Fierce Fencer | Fierce Deity Link | Attack | Sword Attack ↑ | 7252 + 3258 |
 | 665 | Bold Tank | Black Knight | Attack | Armor Knight | 5820 + 4667 |
-| 1194 | Bold Lucky Charm | Wandering Samurai (Rhythm Heaven Fever) | Attack | Critical Hit ↑ | 5652 + 3179 |
 | 646 | Bold High Roller | Lyn (Blade Lord) | Attack | Critical Hit ↑ ↑ | 6005 + 4530 |
 | 1011 | Bold Dodger | Cutie J | Attack | Easier Dodging | 6166 + 5467 |
 | 242 | Bold Electrician | Urbosa | Attack | Electric Attack ↑ | 4046 + 2586 |
@@ -349,7 +339,6 @@ Downsides become negative traits in the same list once they are measured.
 | 1081 | Careful Purist | Dark Emperor | Shield | - | 6406 + 4183 |
 | 1460 | Careful Survivor | Rex (Master Driver) | Shield | Critical-Health Stats ↑ | 5436 + 5773 |
 | 287 | Careful Casualty | Mecha Ridley | Shield | Initial Damage 30% | 3176 + 2598 |
-| 688 | Careful Leaper | Tsubasa Oribe (Carnage Form) | Shield | Jump ↑ | 3822 + 4487 |
 | 1512 | Careful Mage | Aqua | Shield | Magic Attack ↑ | 2931 + 5565 |
 | 572 | Careful Mind Reader | Paula | Shield | PSI Attack ↑ | 3392 + 6164 |
 | 698 | Careful Wrestler | Octopus | Shield | Strong Throw | 4374 + 5135 |
@@ -363,10 +352,8 @@ Downsides become negative traits in the same list once they are measured.
 | 750 | Grabby Purist | Liquid Snake | Grab | - | 5322 + 5765 |
 | 207 | Grabby Tinderbox | Deku Link | Grab | Fire Weakness | 4328 + 3687 |
 | 124 | Grabby Kicker | Waluigi (Super Mario Strikers) | Grab | Foot Attack ↑ | 3271 + 2959 |
-| 1467 | Grabby Quarterback | Arthur | Grab | Item Throw ↑ | 6866 + 2670 |
 | 906 | Grabby Bulwark | Full Armor X | Grab | Super Armor | 3918 + 3206 |
 | 446 | Grabby Sugar Cube | Cubone | Grab | Water Weakness | 2601 + 3115 |
-| 1258 | Grabby Heavyweight | Mallo | Grab | Weight ↑ | 4117 + 3578 |
 | 90 | Grabby Featherweight | Biddybuggy | Grab | Weight ↓ | 3548 + 4515 |
 | 1054 | Crafty Acrobat | Maria Renard (Symphony of the Night) | Grab | Additional Midair Jump | 5362 + 4387 |
 | 451 | Crafty Gambler | Mega Kangaskhan | Grab | Chance of Double Final Smash | 5003 + 3852 |
@@ -374,7 +361,6 @@ Downsides become negative traits in the same list once they are measured.
 | 402 | Crafty Survivor | Andross (True Form) | Grab | Critical-Health Stats ↑ | 5101 + 5988 |
 | 715 | Crafty Dodger | Amazon Pandora | Grab | Easier Dodging | 5552 + 4188 |
 | 54 | Crafty Colossus | Petey Piranha | Grab | Giant | 4862 + 3978 |
-| 1078 | Crafty Jumper | Kid Dracula | Grab | Jump ↑ | 3196 + 4068 |
 | 206 | Crafty Vampire | Skull Kid & Majora's Mask | Grab | Lifesteal | 3990 + 5985 |
 | 759 | Crafty Scrapper | Big Boss | Grab | Metal Killer | 6190 + 5380 |
 | 763 | Crafty Marksman | Revolver Ocelot (Metal Gear Solid V) | Grab | Shooting Attack ↑ | 4769 + 4062 |
@@ -394,7 +380,6 @@ Downsides become negative traits in the same list once they are measured.
 | 281 | Playful Groundhog | Queen Metroid | Grab | Jump ↓ | 5645 + 4906 |
 | 1161 | Playful Paper Plane | Ray Mk III | Grab | Lightweight | 4752 + 3512 |
 | 348 | Playful Mage | Marx (True Form) | Grab | Magic Attack ↑ | 6333 + 4135 |
-| 1340 | Playful Sorcerer | Mumbo Jumbo | Grab | Magic Attack ↑ | 4578 + 3671 |
 | 981 | Playful Bruiser | Chun-Li | Grab | Physical Attack ↑ | 4184 + 4533 |
 | 1309 | Playful Fencer | Morgana | Grab | Sword Attack ↑ | 4490 + 3825 |
 | 146 | Playful Pitcher | Dixie Kong & Kiddy Kong | Grab | Thrown Items ↑ | 5531 + 5004 |
