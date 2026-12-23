@@ -126,21 +126,34 @@ def mii_record(fighter_id, records):
 
 
 def wait_scene(link, names, alive, seconds, press=None, every=0.7):
-    """Waits for one of the scenes, pressing `press` every `every` seconds meanwhile. Returns the scene."""
-    end = time.monotonic() + seconds
-    pressed = 0.0
-    while time.monotonic() < end:
+    """Waits for one of the scenes, pressing `press` every `every` seconds meanwhile. Returns the scene.
+    On a busy PC the game or the runner falls behind (December 23, 2026: 13 presses in a minute instead of 80). Time in which
+    the last press is unanswered, or the runner itself stood still, doesn't count, up to twice the wait."""
+    began = looked = time.monotonic()
+    used, sent, open_press = 0.0, 0.0, None
+    pressed, waiting = 0.0, None
+    while used < seconds and looked - began < 2 * seconds:
         if not alive():
             raise GameFailed('Eden closed during match setup')
         for event in link.poll():
+            if event.get('t') == 'waited' and event.get('id') == waiting:
+                pressed = 0.0
+            if event.get('t') == 'ack' and event.get('id') == open_press:
+                open_press = None
             if event.get('t') == 'scene' and event.get('to') in names:
                 return event['to']
-            if event.get('t') == 'css':
-                link.css = int(event['addr'], 16)
         if press is not None and time.monotonic() - pressed >= every:
-            link.press(press, 3)
+            command = link.press(press, 3)
             pressed = time.monotonic()
-        time.sleep(0.1)
+            if open_press is None:
+                open_press, sent = command, pressed
+            if FAST:
+                waiting, pressed = link.send('wait', round(every * 60)), pressed + 5
+        time.sleep(0.02 if FAST else 0.1)
+        now = time.monotonic()
+        if open_press is None or now - sent < 1:
+            used += min(now - looked, 0.5)
+        looked = now
     raise GameFailed(f'Ultimate never reached {" or ".join(names)}')
 
 
@@ -148,11 +161,20 @@ def u64(data, offset):
     return struct.unpack_from('<Q', data, offset)[0]
 
 
-def cards(link):
-    """The eight player cards' addresses."""
-    table = u64(link.peek(link.css + CSS_CARDS, 8), 0)
-    pairs = link.peek(table, 0x80)
-    return [u64(pairs, i * 16 + 8) for i in range(8)]
+def cards(link, seconds=5):
+    """The eight player cards' addresses. The table fills in while the screen opens, so it waits a moment for it."""
+    if link.css is None:
+        raise GameFailed('The character select is not open, so its cards cannot be read')
+    deadline = time.monotonic() + seconds
+    while True:
+        table = link.peek(link.css + CSS_CARDS, 8)
+        pairs = link.peek(u64(table, 0), 0x80) if table and u64(table, 0) > 0x10000 else None
+        found = [u64(pairs, i * 16 + 8) for i in range(8)] if pairs and len(pairs) == 0x80 else []
+        if found and min(found) > 0x10000:
+            return found
+        if time.monotonic() > deadline:
+            raise GameFailed("The character select's cards could not be read")
+        time.sleep(0.1)
 
 
 def write_cards(link, levels, teams=None):
@@ -165,6 +187,33 @@ def write_cards(link, levels, teams=None):
         if teams:
             link.poke(card + CARD + 0x0C, struct.pack('<I', teams[port - 1]))
     link.poke(link.css + CSS_PLAYERS, struct.pack('<I', len(levels)))  # kept when the character select closes
+
+
+# The game's own records of the players, both kept from one visit to the next: (player 1's, bytes from one to the next).
+# Each is as on a card from CARD on. Opening the character select fills the cards from them, and a Mii fighter, Pyra or
+# Mythra stays in them after a battle whatever a card says after that (read and tried on December 23, 2026).
+RECORDS = (('t+5308798', 0x1C8), ('t+5309638', 0x240))
+NOBODY = 0xC1FFFF0000000000
+
+
+def write_records(link, levels, teams):
+    """The same as write_cards, before the character select opens: it then picks the forced fighters on that visit.
+    Returns whether the records were where they should be; nothing is written otherwise."""
+    random, places = 0xC100000000000000 | hash40(RANDOM), []
+    for base, step in RECORDS:
+        for port in range(8):
+            at = f't+{int(base[2:], 16) + port * step:x}'
+            # The second is still empty (-1) before the first visit of a launch.
+            if port in (0, 7) and link.peek(at, 4) not in (struct.pack('<I', port + 1), *([b'\xff' * 4] if base == RECORDS[1][0] else [])):
+                return False
+            places.append((port, at))
+    for port, at in places:
+        if port < len(levels):
+            link.poke(at, struct.pack('<4I2Q2B', port + 1, 3, 1, teams[port] if teams else 0, random, random, 0, levels[port]))
+        else:
+            link.poke(at, struct.pack('<3I', port + 1, 0, 3))
+            link.poke(f't+{int(at[2:], 16) + 0x10:x}', struct.pack('<2Q', NOBODY, NOBODY))
+    return True
 
 
 def card_problems(link, settings, order, miis):
@@ -217,21 +266,49 @@ def card_teams(link, count=4):
     return [struct.unpack('<I', link.peek(card + CARD + 0x0C, 4))[0] for card in cards(link)[:count]]
 
 
-def ports_for(settings, teams):
-    """order[i]: the port index (from 0) fighter i plays from, so each fighter's team matches its card's color."""
+KEPT = 1  # P2's port index: the character select brings this CPU back from the game's own record, whatever its card says
+
+
+def stays(fighter):
+    """Whether this fighter stays on its card after a battle. The others are a Random card's pick and leave it Random."""
+    return fighter['character'] in SHARED_ENTRY or fighter['character'] in catalog.MII_BUILDS
+
+
+def ports_for(settings, teams, more=False):
+    """order[i]: the port index (from 0) fighter i plays from, so each fighter's team matches its card's color. When more
+    matches follow in this launch, P2 is a fighter that leaves its card, if its team has one: the next match's P2 could not
+    come otherwise (seen December 23, 2026)."""
     free = {team: [port for port, t in enumerate(teams) if t == team] for team in (0, 1)}
     order = []
     for fighter in settings['fighters']:
         if not free.get(fighter['team']):
             raise GameFailed(f'Ultimate teams on the cards are {teams}; the match needs ' + str([f['team'] for f in settings['fighters']]))
         order.append(free[fighter['team']].pop(0))
+    fighters = settings['fighters']
+    if more and KEPT in order and stays(fighters[order.index(KEPT)]):
+        i = order.index(KEPT)
+        for j, other in enumerate(fighters):
+            if other['team'] == fighters[i]['team'] and not stays(other):
+                order[i], order[j] = order[j], order[i]
+                break
     return order
+
+
+FAST = False  # menus timed by the game's frames, and the fighters picked on the first visit. Off until tested
+
+
+def pause(link, seconds, held=0):
+    """Lets the menus go on for this long at normal speed, after `held` frames of a stick or button sent just before."""
+    if FAST:
+        link.frames(round(seconds * 60))
+    else:
+        time.sleep(held / 60 + seconds)
 
 
 def home(link):
     """Pushes the cursor into the top left corner (the Back button)."""
     link.stick(-1, 1, 150)
-    time.sleep(150 / 60 + 0.4)
+    pause(link, 0.4, 150)
 
 
 def team_battle(link, on=True):
@@ -242,23 +319,23 @@ def team_battle(link, on=True):
             raise GameFailed('Could not read the character select')
         if bool(flag[0]) == on:
             return
-        time.sleep(1.5)
+        pause(link, 1.5)
         home(link)
         link.stick(1, 0, 38)
-        time.sleep(38 / 60 + 0.6)
+        pause(link, 0.6, 38)
         link.press(ul.A, 3)
-        time.sleep(2.5)
+        pause(link, 2.5)
     if bool(link.peek(link.css + CSS_TEAMS, 1)[0]) != on:
         raise GameFailed(f"Team battle did not turn {'on' if on else 'off'}")
 
 
-def back_and_return(link, alive):
-    """Back to stage select through the Back button, then Random stage back to the character select."""
+def back_and_return(link, alive, ready=lambda: None):
+    """Back to stage select through the Back button, then Random stage back to the character select. ready: done in between."""
     home(link)
     link.press(ul.A, 3)
     wait_scene(link, ('StageSelectScene',), alive, 30)
-    time.sleep(1.5)
-    link.css = None
+    pause(link, 1.5)
+    ready()
     wait_scene(link, ('CharaSelectScene',), alive, 30, press=ul.A, every=1.5)  # Random stage
     find_css(link)
 
@@ -267,16 +344,15 @@ def find_css(link, seconds=20):
     """The plugin reports the character select's address once per visit, when it first checks who is ready."""
     deadline = time.monotonic() + seconds
     while link.css is None and time.monotonic() < deadline:
-        for event in link.poll():
-            if event.get('t') == 'css':
-                link.css = int(event['addr'], 16)
+        link.poll()
         time.sleep(0.1)
     if link.css is None:
         raise GameFailed('The plugin never saw the character select')
 
 
-def start(link, settings, alive, seconds, frame=None):
-    """Boot to a running battle. Returns what the game reports using (for the trace's start record)."""
+def start(link, settings, alive, seconds, frame=None, more=False):
+    """Boot, or the last match's results, to a running battle. Returns what the game reports using (for the trace's start
+    record). more: other matches follow in this launch."""
     miis, playing = {}, len(settings['fighters'])
     alone, sides = playing == 2, [fighter['team'] for fighter in settings['fighters']]
     wanted = sides if playing > 4 else None
@@ -285,59 +361,84 @@ def start(link, settings, alive, seconds, frame=None):
         miis = {f['character']: mii_record(f['character'], records) for f in settings['fighters'] if f['character'] in catalog.MII_BUILDS}
     end = time.monotonic() + seconds
     left = lambda: max(5, end - time.monotonic())  # noqa: E731
-    link.css = None
+    known = FAST and (alone or bool(wanted))  # which port gets which team, before the cards are there
+    seats = lambda: sides if alone else card_teams(link, playing)  # noqa: E731 - alone, the cards show no team
+    levels, order, primed = [0] * playing, None, False
+
+    def tell():
+        """Everything the plugin has to know about this match."""
+        for fighter, port in zip(settings['fighters'], order):
+            levels[port] = fighter['level']
+            key = format(chara_hash(catalog.fighter_kind(fighter['character'])), 'x')
+            card = [key] if fighter['character'] in SHARED_ENTRY else []
+            if fighter['character'] in miis:
+                card = [key, miis[fighter['character']].hex()]
+            link.send('force', port + 1, key, costume(fighter), *card)
+            link.send('level', port + 1, fighter['level'])
+            link.send('team', port + 1, fighter['team'])
+            ultimate_spirits.send(link, port + 1, fighter)
+        for item, team in (settings.get('item_owners') or {}).items():
+            link.send('owner', item, team)
+        for kind, lists in summon_lists(settings).items():
+            for name, numbers in zip(('0', '1', 'spare'), lists):
+                link.send('summon', kind, name, *numbers)
+        for ratio, port in zip(knockback_taken(settings['fighters']), order):
+            link.send('knockback', port + 1, f'{ratio:.4f}')
+        if settings.get('stage') is not None:
+            link.send('stage', catalog.STAGE_IDS[settings['stage']])
+            # The menus draw a song for the stage they picked at random, so the runner always says which of this stage's to play.
+            link.send('song', format(stage_songs.pick(ultimate_songs.SONGS[settings['stage']], settings), 'x'))
+
+    def ready():
+        """On the stage select, before the character select opens."""
+        nonlocal primed
+        primed = known and write_records(link, levels, wanted)
+
     link.send('unforce')
-    # Until the seats are known every card is a Mario: a Random card that lands on a Mii takes the Mii as the card's own
-    # fighter too and stays it, so later passes would never pick again for that card (seen December 21, 2026).
-    for port in range(1, playing + 1):
-        link.send('force', port, format(hash40('ui_chara_mario'), 'x'), 0)
-    if wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A) == 'StageSelectScene':
-        time.sleep(1.5)
+    if known:
+        order = ports_for(settings, sides, more)
+        tell()
+    else:
+        # Until the seats are known every card is a Mario: a Random card that lands on a Mii takes the Mii as the card's own
+        # fighter too and stays it, so later passes would never pick again for that card (seen December 21, 2026).
+        for port in range(1, playing + 1):
+            link.send('force', port, format(hash40('ui_chara_mario'), 'x'), 0)
+    if link.scene == 'CharaSelectScene':  # already here: out and in again, so the cards let go of what they had
+        find_css(link)
+        back_and_return(link, alive, ready)
+    elif (link.scene if link.scene == 'StageSelectScene' else wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A)) == 'StageSelectScene':
+        pause(link, 1.5)
+        ready()
         wait_scene(link, ('CharaSelectScene',), alive, left(), press=ul.A, every=1.5)  # Random stage
     find_css(link)
-    write_cards(link, [fighter['level'] for fighter in settings['fighters']], wanted)
-    back_and_return(link, alive)  # the CPU cards
-    team_battle(link, not alone)
-    seats = lambda: sides if alone else card_teams(link, playing)  # noqa: E731 - alone, the cards show no team
-    order = ports_for(settings, seats())
-    levels = [0] * playing
-    for fighter, port in zip(settings['fighters'], order):
-        levels[port] = fighter['level']
-        key = format(chara_hash(catalog.fighter_kind(fighter['character'])), 'x')
-        card = [key] if fighter['character'] in SHARED_ENTRY else []
-        if fighter['character'] in miis:
-            card = [key, miis[fighter['character']].hex()]
-        link.send('force', port + 1, key, costume(fighter), *card)
-        link.send('level', port + 1, fighter['level'])
-        link.send('team', port + 1, fighter['team'])
-        ultimate_spirits.send(link, port + 1, fighter)
-    for item, team in (settings.get('item_owners') or {}).items():
-        link.send('owner', item, team)
-    for kind, lists in summon_lists(settings).items():
-        for name, numbers in zip(('0', '1', 'spare'), lists):
-            link.send('summon', kind, name, *numbers)
-    for ratio, port in zip(knockback_taken(settings['fighters']), order):
-        link.send('knockback', port + 1, f'{ratio:.4f}')
-    if settings.get('stage') is not None:
-        link.send('stage', catalog.STAGE_IDS[settings['stage']])
-        # The menus draw a song for the stage they picked at random, so the runner always says which of this stage's to play.
-        link.send('song', format(stage_songs.pick(ultimate_songs.SONGS[settings['stage']], settings), 'x'))
-    for attempt in range(3):
-        write_cards(link, levels, wanted)
-        back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
+    if not known:
+        write_cards(link, [fighter['level'] for fighter in settings['fighters']], wanted)
+        back_and_return(link, alive)  # the CPU cards
+        team_battle(link, not alone)
+        order = ports_for(settings, seats(), more)
+        tell()
+    wrong, link.trips = None, 0
+    for attempt in range(4 if primed else 3):
+        before = wrong
+        if attempt or not primed:
+            write_cards(link, levels, wanted)
+            back_and_return(link, alive, ready)  # the cards pick their (forced) fighters as the character select opens
+            link.trips += 1
         team_battle(link, not alone)
         wrong = card_problems(link, settings, order, miis)
-        if not wrong:
+        if known and order != ports_for(settings, seats(), more):
+            wrong.append('teams')
+        if not wrong or attempt and wrong == before:  # the same cards wrong twice: another pass costs 12 seconds and changes nothing
             break
-    else:
+    if wrong:
         raise GameFailed('Ultimate cards are wrong: ' + '; '.join(wrong))
     check_levels(link, levels)
     teams = seats()
-    if order != ports_for(settings, teams):
+    if order != ports_for(settings, teams, more):
         raise GameFailed('Ultimate changed the teams on the cards')
     if frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
         frame.near()
-    time.sleep(2)
+    pause(link, 2)
     wait_scene(link, ('IngameCallSequenceScene', 'MeleeScene'), alive, 60, press=ul.PLUS)
     if frame:  # in the picture from the versus screen on, so the countdown is seen
         frame.show()
@@ -383,6 +484,8 @@ def unlisted(end, settings):
     """Items that appeared but aren't on the match's list. Items without a switch (shots, fighters' own) don't count."""
     asked = {catalog.fighter_kind(fighter['character']) for fighter in settings['fighters']}
     fine = set(settings.get('items') or []) | set((end or {}).get('gifts', []))
+    for fighter in settings['fighters']:  # what a spirit brings: the mod says so before the battle's log is followed
+        fine.update(ultimate_spirits.gifts(fighter))
     for character, kinds in catalog.MOVES_MAKE.items():
         if character in asked:
             fine.update(kinds)

@@ -1,0 +1,439 @@
+"""The trait tests page: the match under way, the newest results and plain averages from the first match on (Ryan, December 23, 2026).
+
+  .runner-venv/Scripts/pythonw.exe tools/control/trait_page.py               opens http://localhost:3471, starting the page if needed
+  .runner-venv/Scripts/pythonw.exe tools/control/trait_page.py --no-browser  only starts it
+
+For this PC only. It changes one thing: the switch, on or off. While the switch is on it also starts the worker again if that died.
+"""
+
+import ctypes
+import datetime
+import hashlib
+import ipaddress
+import json
+import socket
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import spirit_tests as tests  # puts tools/runner on the path
+import nightly
+import spirit_data
+import spirit_runs
+import numpy as np
+import spirit_stats
+import ultimate_catalog as catalog
+import pythoncom
+import win32com.client
+import win32process
+
+PORT = 3471
+NEWEST = 25
+ONE = {'Traits': 'Trait', 'Fighters': 'Fighter', 'Items': 'Item', 'Assist Trophies': 'Assist Trophy', 'Stages': 'Stage'}
+STAGES = dict(catalog.STAGES)
+
+
+def setup(match):
+    """A planned match as the page shows it."""
+    fighters = [{'name': catalog.FIGHTERS[f['character']], 'team': f['team'], 'cpu': f['level'], 'level': f['spirit'] and f['spirit']['level'], 'start': f['start_percent'],
+                 'traits': [spirit_runs.trait(n) for n in ([f['spirit']['id'], *f['spirit']['supports']] if f['spirit'] else [])]} for f in match['fighters']]
+    return {'stage': STAGES[match['stage']], 'fighters': fighters}
+
+
+def sums():
+    return dict.fromkeys(('count', 'won', 'dealt', 'taken', 'kos', 'falls', 'place', *EXTRA, *FIT), 0)
+
+
+EXTRA = ('assists', 'sds', 'partner_kos', 'partner_damage', 'healed', 'spikes', 'item_kos', 'last', 'shutouts', 'comebacks', 'items', 'alive',
+         'out_at', 'outs', 'takes_at', 'takes', 'side', 'top', 'bottom', 'first_ko', 'first_fall')
+FIT = ('lead', 'ahead_cpu', 'ahead_percent')  # its team less the other: stocks left, CPU levels, starting percents
+FIT_AT = 50  # matches before the page says what a match was expected to end like
+over = lambda a, b, digits=0, times=1: lambda r: round(times * r[a] / r[b], digits) if r[b] else None  # noqa: E731
+each = lambda key, digits=2: over(key, 'count', digits)  # noqa: E731
+percent = lambda key, of='count': over(key, of, 0, 100)  # noqa: E731
+MORE = {'Damage a minute': over('dealt', 'alive', 0, 60), 'Seconds a stock': over('alive', 'falls'), 'Knockouts a fall': over('kos', 'falls', 2),
+        'Falls at %': over('out_at', 'outs'), 'Knocks out at %': over('takes_at', 'takes'), 'Assists': each('assists'), 'First knockout %': percent('first_ko'),
+        'First to fall %': percent('first_fall'), 'Self-destructs': each('sds'), 'Partners knocked out': each('partner_kos'), 'Damage to partners': each('partner_damage', 1),
+        'Healed': each('healed', 1), 'Items taken': each('items', 1), 'Item knockouts': each('item_kos'), 'Spikes': each('spikes'), 'Falls at the sides %': percent('side', 'outs'),
+        'Falls at the top %': percent('top', 'outs'), 'Falls at the bottom %': percent('bottom', 'outs'), 'Last standing %': percent('last'), 'Shutouts %': percent('shutouts'), 'Comebacks %': percent('comebacks')}
+
+
+def extras(match, result):
+    """What the further columns add up, for each fighter."""
+    lines, events, length = result['lines'], result.get('events') or [], (result.get('frames') or 0) / 60
+    healed, out = result.get('healed') or [0] * len(lines), []
+    knocked = [e for e in events if e['killer'] is not None and not e['teamKill'] and not e['sd']]
+    for i, line in enumerate(lines):
+        fell, took = [e for e in events if e['victim'] == i], [e for e in knocked if e['killer'] == i]
+        out.append({**{key: line.get(name) or 0 for key, name in (('assists', 'ko_assists'), ('sds', 'sds'), ('partner_kos', 'team_kills'), ('partner_damage', 'damage_to_partner'),
+                    ('spikes', 'spike_kos'), ('item_kos', 'item_kos'), ('last', 'last_standing'), ('shutouts', 'shutout'), ('comebacks', 'comeback'))},
+                    'healed': healed[i], 'items': sum(who == i for _, who, _ in result.get('pickups') or []),
+                    # The short wait for a partner's stock counts as time in play.
+                    'alive': fell[-1]['frame'] / 60 if fell and not line['stocks_remaining'] else length,
+                    'out_at': sum(e['percent'] for e in fell), 'outs': len(fell), 'takes_at': sum(e['percent'] for e in took), 'takes': len(took),
+                    'side': sum(e['blastZone'] in ('left', 'right', 'side') for e in fell), 'top': sum(e['blastZone'] in ('top', 'star') for e in fell), 'bottom': sum(e['blastZone'] == 'bottom' for e in fell),
+                    'first_ko': bool(knocked) and knocked[0]['killer'] == i, 'first_fall': bool(events) and events[0]['victim'] == i})
+    return out
+
+
+def places(lines):
+    """Each fighter's place in the match, 1 to 6: by stocks left, then knockouts less falls, then damage dealt."""
+    key = lambda i: (lines[i]['stocks_remaining'], lines[i]['kos'] - lines[i]['stocks_lost'], lines[i]['damage_dealt'])  # noqa: E731
+    order = sorted(range(len(lines)), key=key, reverse=True)
+    return {i: place + 1 for place, i in enumerate(order)}
+
+
+def deck(number):
+    """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
+    return 'Not on offer now' if number not in spirit_runs.spirits.OFFERED else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
+
+
+class Counts:
+    """Plain averages for everything that was drawn. Nothing else about the match is taken out. One match is added at a time."""
+    KINDS = ('Traits', 'Fighters', 'Items', 'Pokémon', 'Assist Trophies', 'CPU level', 'Starting percent', 'Number of traits', 'Trait level')
+
+    def __init__(self):
+        self.rows = {kind: {} for kind in self.KINDS}
+        self.fit = np.zeros((3, 3)), np.zeros(3)  # least squares: red's lead in stocks, from the CPU levels and starting percents
+        self.whole = {'Stages': {}}
+        # Everything there is to deal is on the page from the start, at 0.
+        for kind, names in {'Traits': sorted(spirit_runs.spirits.OFFERED), 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
+                            'CPU level': spirit_runs.CPU_LEVELS, 'Starting percent': (0, *spirit_runs.PERCENTS), 'Number of traits': range(spirit_runs.EXTRAS + 2),
+                            'Trait level': [f'{low} to {min(99, low + 9)}' for low in range(1, 100, 10)],
+                            **{title: [spirit_runs.SUMMON_NAMES[n]['name'] for n in spirit_runs.SUMMONS[kind]] for kind, title in (('pokemon', 'Pokémon'), ('assist', 'Assist Trophies'))}}.items():
+            self.rows[kind] = {name: sums() for name in names}
+        self.whole['Stages'] = {name: self.none() for name in STAGES.values()}
+
+    @staticmethod
+    def none():
+        return {'count': 0, 'won': 0, 'seconds': 0, 'falls': 0, 'clock': 0}
+
+    def add(self, match, result):
+        lines, own = result['lines'], {}
+        place, more = places(lines), extras(match, result)
+        ahead = [sum((1 if f['team'] == 0 else -1) * f[key] for f in match['fighters']) for key in ('level', 'start_percent')]
+        lead = spirit_stats.lead(result)
+        known = np.array([1, *ahead], float)
+        self.fit[0][:] += np.outer(known, known)
+        self.fit[1][:] += known * lead
+        for item, team in match['item_owners'].items():
+            own.setdefault(team, []).append(('Items', catalog.ITEMS.get(int(item), item)))
+        for kind, title in (('pokemon', 'Pokémon'), ('assist', 'Assist Trophies')):
+            for team, numbers in match['summons'][kind].items():
+                own.setdefault(int(team), []).extend((title, spirit_runs.SUMMON_NAMES[n]['name']) for n in numbers)
+        for i, (f, line) in enumerate(zip(match['fighters'], lines)):
+            ids = [f['spirit']['id'], *f['spirit']['supports']] if f['spirit'] else []
+            low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
+            for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), ('CPU level', f['level']), ('Starting percent', f['start_percent']), ('Number of traits', len(ids)),
+                               *(('Traits', n) for n in ids), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
+                row = self.rows[kind].setdefault(name, sums())
+                for key, value in (('count', 1), ('won', result['winner'] == f['team']), ('dealt', line['damage_dealt']), ('taken', line['damage_taken']), ('kos', line['kos']),
+                                   ('falls', line['stocks_lost']), ('place', place[i]), *more[i].items(),
+                                   *((key, value if f['team'] == 0 else -value) for key, value in zip(FIT, (lead, *ahead)))):
+                    row[key] += value
+        for kind, name in (('Stages', STAGES[match['stage']]),):
+            row = self.whole[kind].setdefault(name, self.none())
+            for key, value in (('count', 1), ('won', result['winner'] == 0), ('seconds', (result.get('frames') or 0) / 60), ('falls', sum(line['stocks_lost'] for line in lines)), ('clock', result['reason'] == 'time')):
+                row[key] += value
+
+    @staticmethod
+    def share(row):
+        rate = spirit_runs.batch.wilson(int(row['won']), row['count'])
+        return [round(rate[k]) for k in ('points', 'low', 'high')]
+
+    def unexpected(self, row, kind, worth):
+        """Stocks its team won by beyond what the CPU levels and starting percents of both teams led to expect."""
+        if worth is None or not row['count'] or kind in ('CPU level', 'Starting percent'):
+            return None
+        return round((row['lead'] - worth[1] * row['ahead_cpu'] - worth[2] * row['ahead_percent']) / row['count'], 2)
+
+    def tables(self):
+        """Each table: its columns, then its rows as plain values. A team's items, Pokémon and Assist Trophy count for each of its three fighters."""
+        out = {}
+        worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
+        for kind, rows in self.rows.items():
+            named = [(spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) or 'Attack and defense only') for n in rows] if kind == 'Traits' else [(n,) for n in rows]
+            out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
+                         'more': list(MORE),
+                         'rows': [[*name, r['count'], *self.shown(r), self.unexpected(r, kind, worth), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
+                                   *(value(r) for value in MORE.values())]
+                                  for name, r in zip(named, rows.values())]}
+        for kind, rows in self.whole.items():
+            out[kind] = {'columns': [ONE.get(kind, kind), 'Matches', 'Red won %', 'Could be', 'Seconds of play', 'Stocks lost', 'By the clock %'],
+                         'rows': [[name, r['count'], *self.shown(r), *((round(r['seconds'] / r['count']), round(r['falls'] / r['count'], 1), round(100 * r['clock'] / r['count'])) if r['count'] else (None,) * 3)] for name, r in rows.items()]}
+        return out
+
+    def shown(self, row):
+        if not row['count']:
+            return None, None
+        points, low, high = self.share(row)
+        return points, f'{low} to {high}'
+
+
+class Page:
+    def __init__(self, root=None):
+        self.root, self.lock, self.network = Path(root or tests.ROOT), threading.Lock(), None
+        self.games, self.counts, self.tables, self.places, self.plans, self.report, self.reported = {}, Counts(), {}, {}, {}, None, 0
+
+    def load(self):
+        """Adds the matches that ended since the last look. Everything is worked out here, once a match."""
+        new = False
+        for folder in spirit_runs.rounds(self.root):
+            path = folder / 'results.jsonl'
+            size = path.stat().st_size if path.exists() else 0
+            if size == self.places.get(folder.name, 0):
+                continue
+            self.places[folder.name] = size
+            for number, result in sorted(spirit_runs.results(folder).items()):
+                if result.get('winner') in (0, 1) and (folder.name, number) not in self.games:
+                    match = self.plan(folder.name)[number]
+                    self.games[folder.name, number] = (match, result)
+                    self.counts.add(match, result)
+                    new = True
+        if new:
+            self.tables, count = self.counts.tables(), len(self.games)
+            if sum(spirit_runs.fair(r) for _, r in self.games.values()) >= spirit_stats.ENOUGH and count - self.reported >= 25:  # the whole model takes a moment
+                self.report, self.reported = spirit_stats.report(list(self.games.values())), count
+
+    def plan(self, name):
+        if name not in self.plans:
+            self.plans[name] = {g['id']: g['match'] for g in spirit_runs.planned(self.root / name)}
+        return self.plans[name]
+
+    def get(self, seen=-1):
+        """The page's data. seen: how many matches it already shows; the tables and the list come only when there are more."""
+        with self.lock:
+            self.load()
+            switch, state, count = tests.switch(), tests.state(), len(self.games)
+            playing = switch['on'] and state.get('doing') == 'Playing' and state.get('game')
+            now = {**setup(self.plan(playing[0])[playing[1]]), 'since': state.get('since')} if playing else None
+            thrown = self.root / 'thrown-away.jsonl'
+            lost = [json.loads(line) for line in thrown.read_text(encoding='utf8').splitlines() if line.strip()] if thrown.exists() else []
+            data = {'version': VERSION, 'clock': time.time(), 'on': switch['on'], 'lost': len(lost), 'reasons': [{'at': row.get('at'), 'why': row.get('why')} for row in lost[:-11:-1]], 'error': switch.get('error'), 'doing': state.get('doing') if switch['on'] else 'Off', 'count': count, 'unpriced': sum(not spirit_runs.fair(r) for _, r in self.games.values()), 'rate': state.get('rate'), 'now': now,
+                    'today': sum(time.time() - (r.get('at') or 0) < 24 * 3600 for _, r in self.games.values())}
+            if seen != count:
+                newest = [{**setup(m), 'id': f'{folder}/{number}', 'winner': r['winner'], 'left': r['stocksLeft'], 'play': round((r.get('frames') or 0) / 60), 'clock': r['reason'] == 'time', 'odd': r.get('unlisted'), 'at': r.get('at')}
+                          for (folder, number), (m, r) in list(self.games.items())[:-NEWEST - 1:-1]]
+                data |= {'newest': newest, 'tables': self.tables, 'report': self.report}
+            return data
+
+    def match(self, name):
+        """Everything kept about one match, as in the spreadsheets."""
+        folder, _, number = name.partition('/')
+        match, result = self.games[folder, int(number)]
+        return spirit_data.tables(self.root / folder, match, result)
+
+
+HTML = '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Trait tests</title><link rel="icon" href="/icon.ico">
+<style>
+:root{color-scheme:dark;--line:#2a3040;--soft:#98a2b6;--go:#5ad19a;--wait:#f0b757;--red:#ff8d8d;--blue:#8db8ff}
+*{box-sizing:border-box}body{margin:0;background:#10131a;color:#eef1f7;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:24px}h1{font-size:22px;margin:0}h2{font-size:17px;font-weight:600;margin:32px 0 10px}h3{font-size:14px;color:var(--soft);margin:14px 0 4px}p{margin:10px 0}
+header{display:flex;gap:24px;align-items:center;flex-wrap:wrap}header span{color:var(--soft)}header b{color:#eef1f7;font-variant-numeric:tabular-nums}
+button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#switch{font-weight:600;color:#10131a;background:var(--wait);border:0;border-radius:8px;padding:8px 16px;margin-left:auto}#switch.start{background:var(--go)}#switch:disabled{opacity:.6;cursor:default}
+.card,details{background:#181d28;border:1px solid var(--line);border-radius:10px;padding:12px 16px}details{margin-bottom:8px}summary{cursor:pointer}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}@media(max-width:700px){.teams{grid-template-columns:1fr}main{padding:16px 12px}header{gap:6px 18px}h1{width:100%}#switch{margin-left:0}#tabs button,.pick button{padding:9px 12px}}
+.f{margin-bottom:8px}small,.soft{color:var(--soft);font-size:13px}.red{color:var(--red)}.blue{color:var(--blue)}.warn{color:var(--wait)}
+#tabs,.pick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}#tabs button,.pick button{background:none;color:var(--soft);border:1px solid var(--line);border-radius:8px;padding:5px 12px}#tabs button[aria-pressed=true],.pick button[aria-pressed=true]{color:#eef1f7;background:#262d3d}
+.scroll{overflow-x:auto}.tall{max-height:62vh;overflow-y:auto}.tall th{position:sticky;top:0;background:#10131a}.tall td:nth-child(n+3){white-space:nowrap}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:4px 14px 6px 0;white-space:nowrap}th button{background:none;border:0;padding:0;color:inherit;font-weight:600}th[aria-sort] button{color:#eef1f7}
+td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;font-size:13px}
+</style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span>Matches <b id="count"></b></span><span>Last 24 hours <b id="today"></b></span><span>An hour <b id="rate"></b></span><span>Not counted <b id="lost"></b></span><button id="switch" hidden></button></header><p id="network" class="soft"></p>
+<p id="error" class="warn"></p><p id="unpriced" class="soft"></p><h2>Playing now</h2><div class="card" id="now"></div>
+<h2>Findings</h2><div id="tabs"></div><div class="pick"><button id="more" hidden>More columns</button></div><p id="even" class="soft"></p><div class="scroll tall"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><pre id="report"></pre>
+<h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main>
+<script>
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},put=(id,rows)=>$(id).replaceChildren(...rows)
+const time=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s',tr=(...c)=>{const r=el('tr');r.append(...c);return r}
+const team=(m,t)=>{const d=el('div');for(const f of m.fighters.filter(f=>f.team==t)){const b=el('div','f');b.append(el('div',t?'blue':'red',f.name),el('small','',(f.traits.join(', ')||'No traits')+(f.level?' · trait level '+f.level:'')+' · CPU '+f.cpu+(f.start?' · starts at '+f.start+'%':'')));d.append(b)}return d}
+const teams=m=>{const t=el('div','teams');t.append(team(m,0),team(m,1));return t}
+let on=null,seen=-1,tables={},{kind='Traits',sorts={},y=0}=JSON.parse(sessionStorage.kept||'{}'),more=localStorage.more=='1',cards=new Map(),version=null
+delete sessionStorage.kept
+function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{const b=el('button','',k);b.setAttribute('aria-pressed',k==kind);b.onclick=()=>{kind=k;table()};return b}))
+ const m=$('more');m.hidden=!t?.more;m.setAttribute('aria-pressed',more);const shows=c=>more||!t.more?.includes(c)
+ if(!t)return
+ const first=t.columns.findIndex(c=>c=='Fighters'||c=='Matches'),s=sorts[kind]??=[first,-1]
+ if(!shows(t.columns[s[0]])){s[0]=first;s[1]=-1}
+ put('head',[tr(...t.columns.map((c,i)=>{if(!shows(c))return '';const h=el('th'),b=el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':''));b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:['Place','Falls'].includes(c)||!t.rows.some(r=>typeof r[i]=='number')?1:-1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
+ const by=(a,b)=>a==null||b==null?0:typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
+ const range=(rows)=>{const c=rows.map(r=>r[first]);const team=['Items','Pokémon','Assist Trophies'].includes(kind)?3:1;return Math.min(...c)/team+' to '+Math.max(...c)/team+(team>1?' times for a team':' times')}
+ $('even').textContent=kind=='Traits'?'Each main trait came up '+range(t.rows.filter(r=>r[1]=='Main'))+', each extra one '+range(t.rows.filter(r=>r[1]=='Extra'))+'.':'Each came up '+range(t.rows)+'.'
+ put('rows',[...t.rows].sort((a,b)=>(a[s[0]]==null)-(b[s[0]]==null)||s[1]*by(a[s[0]],b[s[0]])||by(a[0],b[0])).map(r=>tr(...r.map((x,i)=>shows(t.columns[i])?el('td','',x??'–'):''))))}
+const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','scroll');h.append(tr(...keys.map(k=>el('th','',k))));b.append(...rows.map(r=>tr(...keys.map(k=>el('td','',r[k])))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
+const facts=m=>{const d=el('div'),t=el('table'),b=el('tbody');for(const[k,v]of Object.entries(m))if(!['round','match','date'].includes(k)&&v!=null&&v!=='')b.append(tr(el('td','soft',k),el('td','',v)));t.append(b);d.append(el('h3','','The match'),t);return d}
+function card(m){const d=el('details'),s=el('summary'),box=el('div'),names=t=>m.fighters.filter(f=>f.team==t).map(f=>f.name).join(', ')
+ s.append(el('span','red',names(0)),' against ',el('span','blue',names(1)),el('div','soft',(m.winner?'Blue':'Red')+' won, '+m.left[m.winner]+' to '+m.left[1-m.winner]+' stocks left'+(m.clock?', by the clock':'')+(m.odd?' · '+m.odd.join(', '):'')+' · '+m.stage+' · '+time(m.play)+' of play'+(m.at?' · '+new Date(m.at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')))
+ d.append(s,teams(m),box);d.ontoggle=async()=>{if(!d.open||box.childElementCount)return;const r=await fetch('/match?'+m.id).catch(()=>0);if(!r.ok){box.textContent='Could not read this match';return}const x=await r.json();box.replaceChildren(facts(x.matches[0]),sheet('Fighters',x.fighters),sheet('Knockouts',x.knockouts))};return d}
+async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw 0;const d=await r.json(),now=Date.now()/1000;on=d.on
+ if(version&&version!=d.version){sessionStorage.kept=JSON.stringify({kind,sorts,y:scrollY});return location.reload()}version=d.version
+ $('doing').textContent=d.doing||'';$('count').textContent=d.count.toLocaleString('en');$('today').textContent=d.today;$('rate').textContent=d.rate??'–';$('lost').textContent=d.lost;put('reasons',d.reasons.length?d.reasons.map(r=>tr(el('td','soft',typeof r.at=='number'?new Date(r.at*1000).toLocaleString():r.at),el('td','',r.why))):[tr(el('td','soft','None'))]);$('error').textContent=d.on?'':d.error||''
+ $('unpriced').textContent=d.unpriced?d.unpriced+(d.unpriced==1?' match does':' matches do')+' not count toward prices, because some fighters began at the wrong percent.':''
+ const b=$('switch');b.hidden=!d.mine;b.disabled=false;$('network').textContent=d.network?'On your phone: '+d.network:'';b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
+ if(d.now)put('now',[el('div','',d.now.stage+' · '+time(Math.max(0,(d.clock??now)-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
+ if(d.newest){seen=d.count;tables=d.tables;table();$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
+}catch(e){$('doing').textContent=e===0?'The page could not read the data':'This page is no longer running'}}
+$('switch').onclick=async()=>{const b=$('switch');b.disabled=true;b.textContent=on?'Stopping':'Starting';await fetch('/switch',{method:'POST',headers:{'Content-Type':'application/json','X-Trait-Tests':'1'},body:JSON.stringify({on:!on})}).catch(()=>0);load()}
+$('more').onclick=()=>{more=!more;localStorage.more=more?'1':'0';table()}
+load();setInterval(load,4000)
+</script></html>'''.encode()
+
+
+VERSION = hashlib.sha256(HTML).hexdigest()[:12]  # an open page loads itself again when this changes
+
+
+def serve(page, port=PORT, home=None):
+    """home: this PC's address on a home network, with the network's size (ipaddress.ip_interface). Other devices on that
+    network may look at the page there. The switch works only on this PC, through localhost."""
+    names = ('localhost', '127.0.0.1') if home is None else (str(home.ip), socket.gethostname().lower(), socket.gethostname().lower() + '.local')
+
+    class Handler(BaseHTTPRequestHandler):
+        timeout = 30  # a device that leaves in the middle of a request doesn't hold on to it
+
+        def here(self):
+            """No other site may use the page, through a name of its own or from a page of its own, and nobody from outside the network."""
+            client = ipaddress.ip_address(self.client_address[0])
+            hosts = [f'{name}:{self.server.server_port}' for name in names]
+            return (client.is_loopback if home is None else client in home.network) and (self.headers.get('Host') or '').lower() in hosts \
+                and (self.headers.get('Origin') or f'http://{hosts[0]}').lower() in [f'http://{host}' for host in hosts]
+
+        def do_GET(self):
+            if not self.here():
+                return self.send_error(403)
+            path, _, what = self.path.partition('?')
+            if path == '/data':
+                more = {'mine': True, 'network': page.network} if home is None else {'mine': False}
+                return self.reply(json.dumps({**page.get(int(what or -1)), **more}).encode(), 'application/json')
+            if path == '/match':
+                return self.reply(json.dumps(page.match(what)).encode(), 'application/json')
+            if self.path == '/icon.ico':
+                return self.reply(Path(__file__).with_name('icon.ico').read_bytes(), 'image/x-icon')
+            return self.reply(HTML, 'text/html; charset=utf-8') if self.path == '/' else self.send_error(404)
+
+        def do_POST(self):
+            sent = self.rfile.read(min(100, int(self.headers.get('Content-Length', 0))))  # always read: Windows cuts the connection over what is left
+            if home is not None or not self.here() or self.headers.get('X-Trait-Tests') != '1' or self.path != '/switch':
+                return self.send_error(403)
+            wanted = json.loads(sent)['on']
+            if wanted is False:
+                tests.turn_off()
+            elif wanted is True and tests.switch().get('image'):
+                tests.turn_on(tests.switch()['image'])
+            self.reply(b'{}', 'application/json')
+
+        def reply(self, body, kind):
+            self.send_response(200)
+            for name, value in (('Content-Type', kind), ('Content-Length', len(body)), ('Cache-Control', 'no-store'), ('X-Frame-Options', 'DENY')):
+                self.send_header(name, str(value))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    class Server(ThreadingHTTPServer):
+        allow_reuse_address = False  # on Windows it would let a second copy listen too
+
+        def handle_error(self, request, address):
+            if not isinstance(sys.exc_info()[1], ConnectionError):  # a closed tab is no error
+                with (page.root / 'page.log').open('a', encoding='utf8') as log:
+                    import traceback
+                    log.write(f'{time.strftime("%d %H:%M:%S")} {traceback.format_exc()}\n')
+
+    return Server(('127.0.0.1' if home is None else str(home.ip), port), Handler)
+
+
+def home_address():
+    """This PC's address on a network that Windows calls Private, or None. Read each time: the router may give another."""
+    pythoncom.CoInitialize()
+    try:
+        return private_address()
+    finally:
+        pythoncom.CoUninitialize()
+
+
+def private_address():  # on its own, so that Windows' objects are let go before CoUninitialize
+    windows = win32com.client.GetObject('winmgmts:root/StandardCimv2')
+    private = [row.InterfaceIndex for row in windows.ExecQuery('SELECT * FROM MSFT_NetConnectionProfile') if row.NetworkCategory == 1]
+    for row in windows.ExecQuery('SELECT * FROM MSFT_NetIPAddress WHERE AddressFamily = 2'):
+        address = ipaddress.ip_interface(f'{row.IPAddress}/{row.PrefixLength}')
+        if row.InterfaceIndex in private and any(address.ip in ipaddress.ip_network(n) for n in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')):
+            return address
+    return None
+
+
+class Network:
+    """The page on the home network: opened when the network is there, closed when it goes or is no longer Private."""
+
+    def __init__(self, page, port=PORT):
+        self.page, self.port, self.home, self.server = page, port, None, None
+
+    def look(self):
+        try:
+            home = home_address() if tests.switch().get('network') else None  # off until it is turned on in switch.json
+        except Exception:  # noqa: BLE001 - not known to be private counts as not private
+            home = None
+        if home == self.home and (self.server or not home):
+            return
+        if self.server:
+            self.server.shutdown()
+            self.server.server_close()
+        self.home, self.server, self.page.network = home, None, None
+        if home:
+            try:
+                self.server = serve(self.page, self.port, home)
+            except OSError:
+                return  # the address isn't ready yet: the next look tries again
+            threading.Thread(target=self.server.serve_forever, daemon=True).start()
+            self.page.network = f'http://{home.ip}:{self.server.server_port}'
+
+    def keep(self):
+        while True:
+            self.look()
+            time.sleep(15)
+
+
+SETTLED = 180  # seconds after someone signs in to Windows before a match may start: everything else starts then too
+
+
+def signed_in():
+    """Seconds since the desktop came up, 0 if it is not there yet. Windows' own uptime goes on through a normal shutdown."""
+    window = ctypes.windll.user32.GetShellWindow()
+    began = nightly.created(win32process.GetWindowThreadProcessId(window)[1]) if window else None
+    return time.time() - datetime.datetime.fromisoformat(began).timestamp() if began else 0
+
+
+def keep_running():
+    while signed_in() < SETTLED:
+        time.sleep(5)
+    while True:
+        try:
+            tests.tend()
+        except Exception:  # noqa: BLE001 - the drive may be away for a moment; it tries again
+            pass
+        time.sleep(20)
+
+
+def main():
+    address = f'http://localhost:{PORT}/'
+    page = Page()
+    try:
+        server = serve(page)
+    except OSError:
+        server = None  # it already runs
+        with urllib.request.urlopen(address, timeout=10) as reply:
+            if b'<title>Trait tests</title>' not in reply.read():
+                raise
+    if '--no-browser' not in sys.argv:
+        webbrowser.open(address)
+    if server:
+        threading.Thread(target=keep_running, daemon=True).start()
+        threading.Thread(target=Network(page).keep, daemon=True).start()
+        server.serve_forever()
+
+
+if __name__ == '__main__':
+    main()
