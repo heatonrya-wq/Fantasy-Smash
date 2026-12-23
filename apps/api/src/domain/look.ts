@@ -16,7 +16,7 @@ export const SITE_NAME = 'Fantasy Smash';
 export const SITE_DESCRIPTION = 'Standings, schedules, fighters and results for the CPU fighter league.';
 export const STANDARD_COLORS = { accent: '#ffda69', background: '#080e1d', panel: '#101c30' };
 export const MENU: Record<string, string> = {
-  '/': 'Home', '/live': 'Live', '/standings': 'Standings', '/schedule': 'Schedule', '/playoffs': 'Playoffs', '/fighters': 'Fighters', '/spirits': 'Spirits', '/leagues': 'Leagues',
+  '/': 'Home', '/live': 'Live', '/standings': 'Standings', '/schedule': 'Schedule', '/playoffs': 'Playoffs', '/fighters': 'Fighters', '/traits': 'Traits', '/leagues': 'Leagues',
   '/votes': 'My Votes', '/notifications': 'Inbox', '/about': 'How to Play',
 };
 /** People need these to get around, so they always show. */

@@ -54,7 +54,7 @@ export function MobileNav({ teamHref, live, showVotes, pending, unread, spirits 
   if (teamHref) all.push(['/standings']);
   if (live) all.push(['/schedule']);
   all.push(['/playoffs'], ['/fighters']);
-  if (spirits) all.push(['/spirits']);
+  if (spirits) all.push(['/traits']);
   if (showVotes) all.push(['/votes', pending], ['/notifications', unread]);
   all.push(['/about']);
   const extras = all.filter(([href]) => shows(href)).map(([href, count]) => [named(href), href, count] as const);

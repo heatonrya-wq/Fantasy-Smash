@@ -115,9 +115,9 @@ They expect simulated data, because they check the "Simulated result" label. Run
 - Totals come from `fighters()` in `apps/api/src/services/queries.ts`: one query over the season, counting only games in matches that scored the fighter. The pages divide by games played. All seven games' runners measure every stat shown (`tools/runner/match_trace.py` measures). The pages still open with an older API, showing dashes for what it doesn't send.
 - **Column headings**: short or unclear headings use `ColHead` from `components/tip.tsx`, a dotted underline whose card opens on hover, keyboard focus or tap. A sortable heading sorts and explains at once.
 
-## Spirits
+## Traits
 
-`/spirits` has Ultimate's spirits on offer, with search and filters. It needs no API: the list is `apps/api/src/domain/spiritCatalog.ts`, shared with the API. Its menu link shows only while an Ultimate season is chosen.
+`/traits` (once `/spirits`, which leads there) has Ultimate's spirits on offer under our own trait names; people never see the word spirit or a spirit character's name. It comes with search and filters. It needs no API: the list is `apps/api/src/domain/spiritCatalog.ts`, shared with the API. Its menu link shows only while an Ultimate season is chosen.
 
 ## League pages
 
