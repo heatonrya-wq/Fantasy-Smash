@@ -31,7 +31,9 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `brawl_adapter.py` | Brawl (RSBE01 rev 2) in Dolphin 2609b: boots straight to a configured VS battle, locks Zelda/Sheik and Samus/Zero Suit Samus forms, traces stocks, damage and KO credit from memory. See docs/multi-game-plan.md, G.2 |
 | `brawl_codes.py`, `brawl_items.py` | Brawl's team-only items: the small patch written into the running game, and the item kind behind each item switch |
 | `n64_codes.py`, `ssb64/match.lua` | Smash 64 and Remix: team-only items, a team's own Pokémon and handicaps as changes to the running game, and the BizHawk script that sets up and follows a battle |
-| `brawl_faces.py` | Makes the website's Brawl fighter pictures, from the disc's damage-display portraits |
+| `brawl_faces.py` | Makes the website's Brawl fighter pictures, from the disc's damage-display portraits, and the three Project M draws itself |
+| `stock_icon_faces.py` | Makes the website's Smash 64 fighter pictures and 10 of Remix's, from SmashWiki's copies of the stock icons (docs/fighter-icon-sources.md) |
+| `mii_costume_faces.py` | Makes the website's Cuphead and Doom Slayer pictures, from Ultimate's costume menu |
 | `export_brawl_catalog.py` | Writes the website's Brawl catalog (`apps/api/src/seed/brawlCatalog.ts`) from `games.py` |
 | `projectm_adapter.py`, `projectm_files.py` | Project M 3.6+mf on the Brawl disc in Dolphin 2609b, started without its launcher and otherwise played by the Brawl adapter. Unpack the release once with `projectm_files.py PATH_TO_ZIP`. See docs/multi-game-plan.md, G.7 |
 | `export_projectm_catalog.py`, `test_projectm.py` | Project M's website catalog, and its tests that need no emulator |
