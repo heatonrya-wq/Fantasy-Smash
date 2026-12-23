@@ -151,13 +151,15 @@ class TraitPageTest(unittest.TestCase):
         json.dumps(data, allow_nan=False)
 
     def test_a_value_crosses_0_and_then_changes_sides(self):
-        row = lambda exact, kind: {'kind': kind, 'start': 2.0, 'exact': exact, 'points': 0, 'error': 1.0, 'known': 0.5, 'mark': None}  # noqa: E731
+        row = lambda exact, kind: {'kind': kind, 'start': 2.0, 'exact': exact, 'points': 0, 'turned': kind != 'payment' and exact + 1.96 < 0, 'error': 1.0, 'known': 0.5, 'mark': None}  # noqa: E731
         points = {10001: row(-1.5, 'negative'), 10002: row(-3.0, 'negative'), 82: row(-3.0, 'extra'), 113: row(-0.5, 'extra'), next(iter(spirit_stats.MAIN)): row(-3.0, 'main')}
         got = [r[1:4] + r[5:8] for r in trait_page.values(points, {**points, 82: row(-2.5, 'extra')}, {})['rows']]
-        self.assertEqual(got[0], ['Gives', -1.5, 0.0, 2.0, '-3.5 to 0.5', '50% measured, seems to help'])
+        self.assertEqual(got[0], ['Gives', -1.5, 0.0, 2.0, '-3.5 to 0.5', '50% measured, may help'])
         self.assertEqual(got[1], ['Costs', 3.0, 0.0, -2.0, '1.0 to 5.0', '50% measured, changed sides'])
         self.assertEqual(got[2], ['Gives', 3.0, 0.5, -2.0, '1.0 to 5.0', '50% measured, changed sides'])
-        self.assertEqual([got[3][-1], got[4][0], got[4][-1]], ['50% measured', 'Costs', '50% measured'])  # a main trait below 0 is only weaker than the one that began weakest
+        self.assertEqual([got[3][-1], got[4][0], got[4][-1]], ['50% measured', 'Gives', '50% measured, changed sides'])  # a main trait too
+        paid = trait_page.values({'Starting at 10%': row(-3.0, 'payment')}, None, {})['rows'][0]
+        self.assertEqual([paid[1], paid[2], paid[7]], ['Gives', -3.0, '50% measured, may help'])  # a way to pay never costs
 
     def test_the_three_elements_are_one_row(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']

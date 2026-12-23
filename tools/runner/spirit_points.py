@@ -48,11 +48,17 @@ def row(match, result=None):
     return np.concatenate([spirit_stats.row(match, result), [sum(own(f, level) for f in match['fighters']) for level in range(9, spirit_stats.BELOW, -1)]])
 
 
+# First guesses for traits the site has at 0 or doesn't offer. 28 is Lightweight: launched further, but it falls out of combos sooner.
+# 573 slows the other team's Final Smash Meters. 1360 fills its own faster at high damage, when a Final Smash is not far away.
+FIRST = {28: -1.0, 573: 2.0, 1360: 2.0}
+
+
 def today(file=FILE):
     """({trait's own number: points}, {payment: points a step}) as the site has them: above 0 costs, a negative trait is below 0."""
     kept = json.loads(Path(file).read_text(encoding='utf8'))
     prices = {int(n): float(p) for n, p in kept['prices'].items()}
     out = {n: prices.get(ON_SITE.get(n, n), 0.0) for n in {*spirit_runs.offered(), *spirit_runs.NEGATIVE, *spirit_runs.ONCE, *spirit_runs.BUNDLES, *spirit_runs.MERGED}}
+    out.update({n: points for n, points in FIRST.items() if not out[n]})
     return out, {name: float(kept['pay'][word]['gives']) for name, (word, _, _) in PAYMENTS.items()}
 
 
@@ -240,14 +246,15 @@ def main_weights(often=None):
 
 def points(x, margin, often=None, start=None, fine=None):
     """{key: {'kind', 'start', 'exact', 'points', 'error', 'known' (0 to 1), 'mark'}}, key: a trait's number on the site or a payment's name.
-    points: what it costs, or for a negative trait and a payment what it gives. It is never below 0:
-    no price pays for an advantage. mark: 'helps' or 'hurts' once it is likely (five to one) that it does the opposite of what it is for."""
+    points: what it costs, or for a negative trait and a payment what it gives. Below 0 only once it has turned: all of what it could be
+    lies beyond 0, so a negative trait costs and a good one gives (Ryan, December 23, 2026: "anything can become positive or negative if the
+    results bear it out"). A payment never turns. mark: 'helps' or 'hurts' once it is likely (five to one) that it does the opposite of what it is for."""
     found, out = Balance(x, margin, start, often, fine), {}
 
     def add(key, kind, began, exact, error, known):
         gives = kind in ('negative', 'payment')
-        mark = ('helps' if gives else 'hurts') if exact < -error and kind != 'main' else None  # a main trait below 0 is only less good than the average one
-        out[key] = {'kind': kind, 'start': began, 'exact': exact, 'points': max(0, math.floor(exact + 0.5)), 'error': error, 'known': known, 'mark': mark}
+        mark, turned = ('helps' if gives else 'hurts') if exact < -error else None, kind != 'payment' and exact + 1.96 * error < 0
+        out[key] = {'kind': kind, 'start': began, 'exact': exact, 'turned': turned, 'points': math.floor(exact + 0.5) if turned else max(0, math.floor(exact + 0.5)), 'error': error, 'known': known, 'mark': mark}
 
     for name, (_, column, sign) in PAYMENTS.items():
         w = np.eye(SIZE)[column] * -sign

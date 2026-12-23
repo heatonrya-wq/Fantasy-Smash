@@ -41,6 +41,7 @@ PORT = 3471
 NEWEST = 25
 ONE = {'Traits': 'Trait', 'Fighters': 'Fighter', 'Items': 'Item', 'Assist Trophies': 'Assist Trophy', 'Stages': 'Stage'}
 STAGES = dict(catalog.STAGES)
+EFFECTS = {b['id']: b['effect'] for b in json.loads(spirit_points.FILE.read_text(encoding='utf8'))['bundles']}  # several of the game's in our own words
 
 
 def setup(match):
@@ -196,8 +197,8 @@ class Counts:
         out = {}
         worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
         for kind, rows in self.rows.items():
-            named = [(spirit_runs.extra_trait(n[0]), 'Negative', spirit_runs.effect_of(n[0])) if isinstance(n, tuple) and n[1] == 'negative'
-                     else (spirit_runs.extra_trait(n) if n in spirit_runs.BUNDLES else spirit_runs.trait(n), deck(n), ' + '.join(map(spirit_runs.effect_of, spirit_runs.SETS.get(n, (n,)))) if works(n) else 'Attack and defense only')
+            named = [(spirit_runs.extra_trait(n[0]), 'Negative', spirit_runs.spirits.WEAKNESSES[n[0]]['effect'] if n[0] in spirit_runs.spirits.WEAKNESSES else spirit_runs.effect_of(n[0])) if isinstance(n, tuple) and n[1] == 'negative'
+                     else (spirit_runs.extra_trait(n) if n in spirit_runs.BUNDLES else spirit_runs.trait(n), deck(n), EFFECTS.get(n) or spirit_runs.effect_of(n) if works(n) else 'Attack and defense only')
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]
             out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Teams' if kind in OF_A_TEAM else 'Fighters', 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
                          'more': [5, *range(7, 12), *MORE] if kind == 'Traits' else list(MORE),  # so it stays a table on a computer
@@ -226,23 +227,23 @@ def ahead(match):
     return [sum((1 if f['team'] == 0 else -1) * own[k] for f, own in zip(match['fighters'], paid(match))) for k in range(len(PAID))]
 
 
-VALUES = ('Trait', 'Costs or gives', 'Points now', 'Last match', 'Since you opened this', 'Began at', 'Could be', 'How sure', 'Fighters')
+VALUES = ('Trait', 'Costs or gives', 'Points now', 'Last match', 'Since opened', 'Began at', 'Could be', 'How sure', 'Fighters')
 
 
 def values(points, before, times):
     """The table of what every trait and payment is worth (Ryan, December 23, 2026). A value may cross 0. Once the whole of what it could
-    be lies beyond 0, the trait changes sides. before: the points without the newest match, times: {key: fighters who had it}."""
+    be lies beyond 0, the trait changes sides; a payment never does. before: the points without the newest match, times: {key: fighters who had it}."""
     rows = []
     for key, row in points.items():
         gives, sign = row['kind'] in ('negative', 'payment'), 1
-        if row['kind'] != 'main' and row['exact'] + 1.96 * row['error'] < 0:
+        if row['turned']:
             gives, sign = not gives, -1
         now, began, was = (sign * v for v in (row['exact'], row['start'], (before or {}).get(key, row)['exact']))
         name = key if isinstance(key, str) else spirit_runs.extra_trait(OUR_NUMBER.get(key, key)) if key in OUR_NUMBER or key in spirit_runs.BUNDLES else spirit_runs.trait(key)
-        text = '' if row['kind'] == 'main' or now >= -row['error'] else ', seems to help' if gives else ', seems to hurt'
+        text = '' if now >= -row['error'] else ', may help' if gives else ', may hurt'
         rows.append([name, 'Gives' if gives else 'Costs', *(round(v, 1) + 0.0 for v in (now,)), round(now - was, 2) + 0.0, None, round(began, 1) + 0.0,
                      f'{now - 1.96 * row["error"]:.1f} to {now + 1.96 * row["error"]:.1f}', f"{row['known']:.0%} measured{text}" + (', changed sides' if sign < 0 else ''), times.get(key, 0)])
-    return {'columns': list(VALUES), 'sides': True, 'moves': ['Last match', 'Since you opened this'], 'sort': VALUES.index('Last match'), 'rows': rows}
+    return {'columns': list(VALUES), 'sides': True, 'moves': ['Last match', 'Since opened'], 'sort': VALUES.index('Last match'), 'rows': rows}
 
 
 OUR_NUMBER = {spirit_points.ON_SITE.get(n, n): n for n in spirit_runs.NEGATIVE}  # a negative trait's number on the site -> in the matches
@@ -250,7 +251,7 @@ OUR_NUMBER = {spirit_points.ON_SITE.get(n, n): n for n in spirit_runs.NEGATIVE} 
 
 def balance_text(found):
     """The one line about whether the points balance."""
-    line = f'{spirit_points.A_STOCK} points are one stock at the end of a match.'
+    line = f'{spirit_points.A_STOCK} points are one stock at the end of a match. A main trait at 0 is worth as much as the one that began weakest.'
     return line if not found else line + ' Teams that the points put one stock ahead ended {:.1f} ahead ({:.1f} to {:.1f}). 1 means the points balance.'.format(*found)
 
 
@@ -409,7 +410,7 @@ button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{ou
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}@media(max-width:700px){.teams{grid-template-columns:1fr}main{padding:16px 12px}header{gap:6px 18px}h1{width:100%}#switch{margin-left:0}#tabs button,.pick button{padding:9px 12px}}
 .f{margin-bottom:8px}small,.soft{color:var(--soft);font-size:13px}.red{color:var(--red)}.blue{color:var(--blue)}.warn{color:var(--wait)}.up{color:var(--go)}.down{color:var(--red)}.fresh{animation:fresh 8s}@keyframes fresh{0%,60%{background:#2d3a52}}
 #tabs,.pick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}#tabs button,.pick button{background:none;color:var(--soft);border:1px solid var(--line);border-radius:8px;padding:5px 12px}#tabs button[aria-pressed=true],.pick button[aria-pressed=true]{color:#eef1f7;background:#262d3d}
-.tall th{position:sticky;top:0;background:#10131a}.tall td:nth-child(n+3){white-space:nowrap}.tall td.text{white-space:normal;min-width:11em}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:4px 14px 6px 0;white-space:nowrap}th button{background:none;border:0;padding:0;color:inherit;font-weight:600}th[aria-sort] button{color:#eef1f7}
+.tall th{position:sticky;top:0;background:#10131a}.tall td:not(.text){white-space:nowrap}.tall td.text{min-width:9em}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:4px 14px 6px 0;white-space:nowrap}th button{background:none;border:0;padding:0;color:inherit;font-weight:600}th[aria-sort] button{color:#eef1f7}
 td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;font-size:13px}
 .cards table,.cards tbody{display:block}.cards tr{display:flex;flex-wrap:wrap;gap:0 18px;padding:7px 0;border-top:1px solid var(--line)}.cards thead tr{border:0}.cards th{position:static;padding:4px 0}.cards thead tr::before{content:"Sort by";font-size:13px;color:var(--soft);padding:4px 0}.cards th.again{display:none}.cards td{border:0;padding:1px 0;white-space:normal!important}
 .cards td:first-child{width:100%;font-weight:600}.cards td:not(:first-child)::before{content:attr(data-name) " ";color:var(--soft);font-size:13px}.sheet.cards thead{display:none}
@@ -424,21 +425,28 @@ const team=(m,t)=>{const d=el('div');for(const f of m.fighters.filter(f=>f.team=
 const teams=m=>{const t=el('div','teams');t.append(team(m,0),team(m,1));return t}
 let on=null,seen=-1,tables={},{kind='Values',sorts={},y=0,side='All',first={}}=JSON.parse(sessionStorage.kept||'{}'),more=localStorage.more=='1',cards=new Map(),version=null,whole={},fresh=false
 const FEW=40,fit=w=>{w.classList.remove('cards');if(w.scrollWidth>w.clientWidth+1)w.classList.add('cards')} // no scroll bars in the page: a table that is too wide becomes a list
+const PHONE=600,ARROW=20,LONG=20,longest=(t,i)=>Math.max(...t.rows.map(r=>String(r[i]??'').length)),wraps=(t,i)=>i==0||longest(t,i)>LONG
+// Table or list, by the window and the columns alone: measured with every column's three longest texts, whatever rows are shown and however they are sorted.
+function layout(t,shows){const w=$('found');w.classList.remove('cards');let list=document.documentElement.clientWidth<=PHONE;if(!list){const top=t.columns.map((_,i)=>t.rows.map(r=>String(r[i]??'–')).sort((a,b)=>b.length-a.length))
+ put('head',[tr(...t.columns.map((c,i)=>{if(!shows(i))return '';const h=el('th');h.append(el('button','',c));return h}))]);put('rows',[0,1,2].map(k=>tr(...t.columns.map((_,i)=>shows(i)?el('td',wraps(t,i)?'text':'',(moves(t,i)?'+':'')+(top[i][k]??'')):''))))
+ w.style.width=w.clientWidth-ARROW+'px';list=w.scrollWidth>w.clientWidth+1;w.style.width=''}w.classList.toggle('cards',list)}
+const moves=(t,i)=>!!t.moves?.includes(t.columns[i])
 delete sessionStorage.kept
 function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{const b=el('button','',k);b.setAttribute('aria-pressed',k==kind);b.onclick=()=>{kind=k;table()};return b}))
  const m=$('more');m.hidden=!t?.more;m.setAttribute('aria-pressed',more);const shows=i=>more||!t.more?.some(m=>m===i||m===t.columns[i])
  if(!t)return
  put('sides',t.sides?['All','Positive','Negative'].map(k=>{const b=el('button','',k);b.setAttribute('aria-pressed',k==side);b.onclick=()=>{side=k;table()};return b}):[])
  const times=t.columns.findIndex(c=>c=='Fighters'||c=='Matches'||c=='Teams'),s=sorts[kind]??=t.ordered?[-1,1]:[t.sort??times,-1]
+ layout(t,shows)
  if(s[0]>=0&&!shows(s[0])){s[0]=t.ordered?-1:times;s[1]=-1}
  put('head',[tr(...t.columns.map((c,i)=>{if(!shows(i))return '';const h=el('th',t.columns.indexOf(c)<i?'again':''),b=el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':''));b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:['Place','Falls'].includes(c)||!t.rows.some(r=>typeof r[i]=='number')?1:-1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
  const by=(a,b)=>a==null||b==null?0:typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
  const range=(rows)=>{const c=rows.map(r=>r[times]);return Math.min(...c)+' to '+Math.max(...c)+' times'}
  $('balance').hidden=!t.columns.includes('Points now');$('even').textContent=t.sides?'':kind=='Traits'?'Each main trait came up '+range(t.rows.filter(r=>r[1]=='Main'))+', each extra one '+range(t.rows.filter(r=>r[1]=='Extra'))+'.':'Each came up '+range(t.rows)+'.'
- const mine=t.sides&&side!='All'?t.rows.filter(r=>(r[1]=='Costs')==(side=='Positive')):t.rows,moves=i=>t.moves?.includes(t.columns[i]),size=x=>moves(s[0])&&x!=null?Math.abs(x):x // the biggest move first, up or down
+ const mine=t.sides&&side!='All'?t.rows.filter(r=>(r[1]=='Costs')==(side=='Positive')):t.rows,size=x=>moves(t,s[0])&&x!=null?Math.abs(x):x // the biggest move first, up or down
  const sorted=s[0]<0?mine:[...mine].sort((a,b)=>(a[s[0]]==null)-(b[s[0]]==null)||s[1]*by(size(a[s[0]]),size(b[s[0]]))||by(a[0],b[0]))
  const a=$('all');a.hidden=sorted.length<=FEW;a.textContent=whole[kind]?'Show fewer':'Show all '+sorted.length
- put('rows',(whole[kind]?sorted:sorted.slice(0,FEW)).map(r=>tr(...r.map((x,i)=>{if(!shows(i))return '';const d=el('td',t.columns[i]=='Effect'?'text':moves(i)&&x?(x>0?'up':'down')+(fresh?' fresh':''):'',moves(i)&&x>0?'+'+x:x??'–');d.dataset.name=t.columns[i];return d}))));fit($('found'))}
+ put('rows',(whole[kind]?sorted:sorted.slice(0,FEW)).map(r=>tr(...r.map((x,i)=>{if(!shows(i))return '';const d=el('td',wraps(t,i)?'text':moves(t,i)&&x?(x>0?'up':'down')+(fresh?' fresh':''):'',moves(t,i)&&x>0?'+'+x:x??'–');d.dataset.name=t.columns[i];return d}))))}
 const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','sheet');h.append(tr(...keys.map(k=>el('th','',k))));b.append(...rows.map(r=>tr(...keys.map(k=>{const c=el('td','',r[k]);c.dataset.name=k;return c}))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
 const facts=m=>{const d=el('div'),t=el('table'),b=el('tbody');for(const[k,v]of Object.entries(m))if(!['round','match','date'].includes(k)&&v!=null&&v!=='')b.append(tr(el('td','soft',k),el('td','',v)));t.append(b);d.append(el('h3','','The match'),t);return d}
 function card(m){const d=el('details'),s=el('summary'),box=el('div'),names=t=>m.fighters.filter(f=>f.team==t).map(f=>f.name).join(', ')
@@ -455,7 +463,7 @@ async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',si
 }catch(e){const f=e&&e.failed;$('doing').textContent=f?e.doing||'':e===0?'':'This page is not running now';$('error').textContent=f||e===0?'The numbers below are standing still: this page has an error'+(f?' ('+f+')':'')+'. The trait matches go on without it.':'This page will be back when it runs again. The trait matches go on without it.'}}
 $('switch').onclick=async()=>{const b=$('switch');b.disabled=true;b.textContent=on?'Stopping':'Starting';await fetch('/switch',{method:'POST',headers:{'Content-Type':'application/json','X-Trait-Tests':'1'},body:JSON.stringify({on:!on})}).catch(()=>0);load()}
 $('all').onclick=()=>{whole[kind]=!whole[kind];table()}
-let width=innerWidth;addEventListener('resize',()=>{if(innerWidth==width)return;width=innerWidth;fit($('found'));document.querySelectorAll('.sheet').forEach(fit)})
+let width=innerWidth;addEventListener('resize',()=>{if(innerWidth==width)return;width=innerWidth;table();document.querySelectorAll('.sheet').forEach(fit)})
 $('more').onclick=()=>{more=!more;localStorage.more=more?'1':'0';table()}
 load();setInterval(load,4000)
 </script></html>'''.encode()

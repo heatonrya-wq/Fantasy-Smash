@@ -51,10 +51,12 @@ class PointsTest(unittest.TestCase):
         self.assertGreater(np.mean([abs(row['exact'] - true) < 1.96 * row['error'] for row, true in extra]), 0.85)
         self.assertLess(np.mean([abs(row['exact'] - true) for row, true in extra]), 0.9 * np.mean([abs(row['start'] - true) for row, true in extra]))
 
-    def test_nothing_pays_for_an_advantage(self):
+    def test_only_a_trait_that_is_clearly_beyond_0_turns(self):
         row = self.points(700)['A CPU level below 5']
         self.assertEqual((row['points'], row['mark']), (0, 'helps'))
-        self.assertTrue(all(row['points'] >= 0 for row in self.points(700).values()))
+        found = self.points(700)
+        self.assertTrue(all((row['points'] < 0) <= row['turned'] for row in found.values()))
+        self.assertFalse(any(row['turned'] for row in found.values() if row['kind'] == 'payment'))
 
     def test_one_match_moves_little(self):
         before, moves = self.points(300), []
