@@ -239,6 +239,7 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .tick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;margin:10px 0}
 .pick-grid label{display:grid;gap:4px;font-size:14px}
 .admin fieldset:disabled{opacity:.65}
+.parts{display:grid;grid-template-columns:repeat(2,max-content);gap:4px 16px;border:0;padding:0;margin:6px 0 0;font-size:14px}.parts legend{padding:0 0 4px;color:#adbfe5}.parts label{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .news{margin:0;padding:10px 16px;background:var(--gold-lo);color:#0c0c13;font-weight:bold;text-align:center}
 .testbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:10px 16px;background:#3b1463;border-bottom:2px solid #a56bff}
 .portrait{object-fit:contain;border-radius:8px}
