@@ -14,7 +14,7 @@ import { jobSettings } from './runner.js';
 import { gameOn, nightOf, plus, showAt, showTimes, startsAt } from './show.js';
 import { setting } from './settings.js';
 import { answer, BOT, deals, lineups, NEW_RUN, order, OWNERS, pick, proposeMove, setStyle, steerMatch, steerShares, steerVote, vetoes, vote, type Run } from './testOwners.js';
-import { currentWeek } from './season.js';
+import { currentWeek, seasonBegins } from './season.js';
 import { tick } from './tick.js';
 
 export interface SeasonEvent { at: Date; kind: 'draft' | 'pick' | 'season_start' | 'weekly_votes_open' | 'weekly_votes_close' | 'votes_open' | 'match' | 'trade' | 'week_end'
@@ -43,7 +43,7 @@ export async function upcoming(db: Db, seasonId: string): Promise<SeasonEvent[]>
     else add(d.pick_deadline, 'pick', `Time runs out for ${d.team} to pick in ${d.name}`);
   const weeks = await many(db, 'select * from season_weeks where season_id = $1 and finalized_at is null order by week_number', [seasonId]);
   const weekly = ['blindSwap', 'trades', 'rivals', 'music'].some(k => setting(s.config, `votes.${k}`));
-  if (s.phase === 'drafting' && weeks[0]) add(weeks[0].starts_at, 'season_start', 'The season starts');
+  if (s.phase === 'drafting' && weeks[0]) add(await seasonBegins(db, s), 'season_start', 'The season starts');
   for (const w of weeks.slice(0, 2)) {
     if (weekly && w.phase === 'regular') {
       const opens = new Date(+w.starts_at + setting(s.config, 'weeklyVote.opensHoursAfter') * HOUR), closes = new Date(+w.ends_at - setting(s.config, 'weeklyVote.closesHoursBefore') * HOUR);

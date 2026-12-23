@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { seasonAtOnce } from '../../api/src/domain/teamSize';
 import type { ReactNode } from 'react';
+import { mondayOf } from '../../api/src/domain/seasonRules';
 import { leagueDefaults } from '../../api/src/domain/leagueRules';
 import { bracketShape, cutFor, hasChemistry, overallSeedOrder, playoffSeeds, TIEBREAKS, type Row } from '../../api/src/domain/cpuLeague';
 import { gamePoints, setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../../api/src/domain/scoring';
@@ -60,7 +61,7 @@ export const guideRules = (season: Season | null): GuideRules => {
   };
 };
 
-const day = (date: string, back = 0) => new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) - back * 86_400_000)
+const day = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00Z`)
   .toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 /** "19:00" as 7:00 PM. Times from 24:00 are after midnight. */
 const clock = (time: string) => { const [h, m] = time.split(':'); return `${+h! % 12 || 12}:${m} ${+h! % 24 < 12 ? 'AM' : 'PM'}`; };
@@ -175,7 +176,7 @@ export const GUIDE: GuideSection[] = [
         <li><b>Vote</b> for the {alone(r) ? 'fighters' : 'teams'} you hold shares in. <To s="voting">Voting</To></li>
         <li><b>Watch the matches</b> live, {r.days.length === 7 ? 'every night' : r.days.join() === '2,3,4,5,6' ? 'Wednesday to Sunday' : `on ${and(r.days.map(d => DAY_NAMES[d]!))}`}. <To s="watching">Match nights</To></li>
       </ol>
-      {r.season?.phase === 'drafting' && <Note title={`${r.season.name} is next`}><p>The first match is on {day(r.season.starts_on)}. Create or join a league, and draft, before week 1 opens at midnight ET as {day(r.season.starts_on, 2)} begins.</p></Note>}
+      {r.season?.phase === 'drafting' && <Note title={`${r.season.name} is next`}><p>The first match is on {day(r.season.starts_on)}. Create or join a league, and draft, before week 1 opens at midnight ET as {day(mondayOf(r.season.starts_on.slice(0, 10))!)} begins.</p></Note>}
     </>,
   },
   {
@@ -186,7 +187,7 @@ export const GUIDE: GuideSection[] = [
         <li><b>Join or create a league.</b> On <Link href="/leagues">Leagues</Link>, open a public league or enter an invite code. You can play in several leagues. A league has 2 to 12 owners, and each fighter belongs to one of them.</li>
         <li><b>Name your team.</b> You can leave a league until its draft starts.</li>
       </ol>
-      <p>Leagues open before the season and close when week 1 begins{r.season?.phase === 'drafting' ? `, at midnight ET as ${day(r.season.starts_on, 2)} begins` : ''}. Nobody can join after their league’s draft starts.</p>
+      <p>Leagues open before the season and close when week 1 begins{r.season?.phase === 'drafting' ? `, at midnight ET as ${day(mondayOf(r.season.starts_on.slice(0, 10))!)} begins` : ''}. Nobody can join after their league’s draft starts.</p>
       <h3>How the draft works</h3>
       <ul>
         <li>It starts at the time the commissioner set, or when they press Start. The league needs at least two teams.</li>

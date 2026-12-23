@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { ADMIN_PAGES } from '../lib/admin-pages';
 import { useState, useTransition } from 'react';
 import * as act from '../app/admin/actions';
-import { calendarIssues, clashNote, lengthNote, mostPerWeek, newIssues, SEASON_LIMITS, startIssues, weeksNote } from '../../api/src/domain/seasonRules';
+import { calendarIssues, clashNote, firstMatchDate, firstMatchNote, fitTimes, lengthNote, mostPerWeek, newIssues, SEASON_LIMITS, startIssues, weeksNote } from '../../api/src/domain/seasonRules';
 import { divisionStops, movedStops, nameStops, nowIn, settingMost, settingNotes, settingStops, settingValues, sharedName } from '../lib/season-checks';
 import { shapeNotes } from '../lib/season-shape';
 import { MANAGER_LIMITS, managerCalendarIssues, managerIssues, managerMostPerWeek } from '../../api/src/domain/managerRules';
@@ -156,9 +156,10 @@ export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
     : onlyTimes ? `Give every match from week ${tools.openWeek} on a new day and time?` : `Change the schedule from week ${tools.openWeek} on? Matches that are taken off can’t be brought back.`;
   const rebuild = Object.keys(calendar).some(k => k !== 'startsOn'), n = data.teams.length, set = settingValues(tools), perWeek = SEASON_LIMITS.matchesPerWeek.filter(x => x <= mostPerWeek(n) || x === tools.calendar.matchesPerWeek);
   const played = Math.max(1, tools.openWeek - 1), moved = Object.keys(calendar).length > 0;
-  const stops = moved ? [...newIssues(calendarIssues(n, tools.calendar), calendarIssues(n, v)), ...(begun ? [] : startIssues(v.startsOn, nowIn(data.season)))].map(i => i.text) : [];
+  const first = begun ? tools.calendar.startsOn : firstMatchDate(v.startsOn, v, n * v.matchesPerWeek / 2) ?? v.startsOn;
+  const stops = moved ? [...newIssues(calendarIssues(n, tools.calendar), calendarIssues(n, v)), ...(begun ? [] : startIssues(first, nowIn(data.season), v.startsOn))].map(i => i.text) : [];
   if (moved && begun && v.regularWeeks < played) stops.push(`Week ${played} has already begun`);
-  const notes = moved && !stops.length ? [clashNote(v, tools.playing ?? []), weeksNote(v.regularWeeks), lengthNote(v.slotTimesEt, { bestOf: data.rules.bestOfRegular, timerMinutes: data.rules.timerMinutes, breakSeconds: set['show.break'], betweenSeconds: set['show.postgame'] + set['show.between'] })] : [];
+  const notes = moved && !stops.length ? [firstMatchNote(v.startsOn, first), clashNote({ ...v, startsOn: first }, tools.playing ?? []), weeksNote(v.regularWeeks), lengthNote(v.slotTimesEt, { bestOf: data.rules.bestOfRegular, timerMinutes: data.rules.timerMinutes, breakSeconds: set['show.break'], betweenSeconds: set['show.postgame'] + set['show.between'] })] : [];
   const save = async () => {
     if (name !== undefined) { const r = await act.renameSeason(data.season.id, name); if (r.error) return r; }
     return Object.keys(calendar).length ? act.saveCalendar(data.season.id, calendar) : { ok: true };
@@ -274,13 +275,16 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
   const start = (source: string) => { const s = shapes.sources[source]!; return { source, regularWeeks: s.regularWeeks, teams: s.teams, size: s.size, characterIds: s.characterIds, manager: !!s.manager, owners: s.manager?.owners ?? 8, squads: s.manager?.squads ?? 4, squadSize: s.manager?.size ?? Math.min(s.size || 2, s.atOnce ?? 2), perWeek: 2 }; };
   const e = useEdit({ name: '', startsOn: '', keepTeams: true, own: false, ...start(from ? `season:${from}` : 'none:melee') }), v = e.value, router = useRouter();
   const copied = shapes.sources[v.source]!, { gameId } = copied, alone = v.size === 1, canAlone = !!shapes.games[gameId]!.singles, characters = shapes.games[gameId]!.characters, shape = shapeNotes(shapes, gameId, v.teams, v.size, v.characterIds.length, copied), [least, most] = SEASON_LIMITS.weeks;
-  const dates = v.startsOn ? startIssues(v.startsOn, new Date()).map(i => i.text) : [], weeks = v.regularWeeks >= least && v.regularWeeks <= most ? [] : [`${least} to ${most} weeks`];
+  const entries = v.manager ? v.owners * v.squads : !v.own ? copied.teams : alone ? v.characterIds.length : v.teams;
+  const plan = fitTimes(entries, { matchDays: copied.matchDays ?? [], slotTimesEt: copied.slotTimesEt ?? [], matchesPerWeek: v.manager ? v.perWeek : copied.matchesPerWeek ?? 2, regularWeeks: v.regularWeeks }, v.manager ? managerMostPerWeek({ owners: v.owners, squads: v.squads }) : undefined);
+  const first = firstMatchDate(v.startsOn, plan, entries * plan.matchesPerWeek / 2) ?? v.startsOn;
+  const dates = v.startsOn ? startIssues(first, new Date(), v.startsOn).map(i => i.text) : [], weeks = v.regularWeeks >= least && v.regularWeeks <= most ? [] : [`${least} to ${most} weeks`];
   const grid = { owners: v.owners, squads: v.squads }, times = { matchDays: copied.matchDays ?? [], slotTimesEt: copied.slotTimesEt ?? [], matchesPerWeek: v.perWeek, regularWeeks: v.regularWeeks };
   const managed = v.manager ? managerIssues({ ...grid, size: v.squadSize, characters: v.characterIds.length, atOnce: copied.atOnce ?? 2, singlesReady: canAlone }) : [];
   if (v.manager && !managed.length) managed.push(...managerCalendarIssues(grid, times).filter(i => i.code === 'bad_matches_per_week'));
   const resize = (set: { owners?: number; squads?: number }) => { const g = { ...grid, ...set }; e.set({ ...set, perWeek: Math.min(v.perWeek, managerMostPerWeek(g) || 1) }); };
   const stops = [...dates, ...weeks, ...(v.manager ? managed.map(i => i.text) : v.own ? shape.stops : [])], blocked = stops.length > 0, testOnly = gameId === 'ssb64' || v.manager;
-  const clash = !blocked && v.startsOn && copied.matchDays && copied.slotTimesEt && clashNote({ startsOn: v.startsOn, regularWeeks: v.regularWeeks, matchDays: copied.matchDays, slotTimesEt: copied.slotTimesEt }, shapes.playing ?? []);
+  const clash = !blocked && v.startsOn && copied.matchDays && copied.slotTimesEt && clashNote({ ...plan, startsOn: first }, shapes.playing ?? []);
   const create = async (test: boolean) => {
     const [kind, id] = v.source.split(':');
     const r = await act.createSeason({ name: v.name || 'Test season', ...(v.startsOn ? { startsOn: v.startsOn } : {}), ...(kind === 'season' ? { fromSeason: id } : kind === 'preset' ? { fromPreset: id } : id ? { gameId: id } : {}), keepTeams: v.keepTeams, regularWeeks: v.regularWeeks,
@@ -303,7 +307,7 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
         </optgroup></select></label>
       {!v.manager && !v.source.startsWith('none') && <label className="check"><input type="checkbox" checked={v.keepTeams} onChange={x => e.set({ keepTeams: x.target.checked })} /> Keep its teams, levels, stages and items</label>}
       <label>Regular season weeks<input type="number" min={least} max={most} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
-      <Checks stops={[...dates, ...weeks]} notes={[clash, weeksNote(v.regularWeeks)]} />
+      <Checks stops={[...dates, ...weeks]} notes={[!blocked && v.startsOn && firstMatchNote(v.startsOn, first), clash, weeksNote(v.regularWeeks)]} />
       <Why reason={!!copied.manager && 'A copy of a manager season is one too.'}><label className="check"><input type="checkbox" disabled={!!copied.manager} checked={v.manager} onChange={x => e.set({ manager: x.target.checked })} /> Manager season: a few owners run every team</label></Why>
       {v.manager && <fieldset><legend>Owners and teams</legend>
         <PickNumber label="Owners" value={v.owners} from={range(MANAGER_LIMITS.owners)} onChange={owners => resize({ owners })} />
