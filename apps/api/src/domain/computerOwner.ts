@@ -4,7 +4,7 @@
 import { NEUTRAL, tooUneven, wants, type Character, type Feeling } from './aiCharacters.js';
 
 interface Fighter { id: string; level: number; averagePoints: number | null; home: { id: string } | null }
-type Things = { fighters: Fighter[]; items: Array<{ id: string }>; pokemon: Array<{ id: string }>; assists: Array<{ id: string }>; /** Copies of spirits, in a season that has them. */ spirits?: Array<{ id: string; level: number }> };
+type Things = { fighters: Fighter[]; items: Array<{ id: string }>; pokemon: Array<{ id: string }>; assists: Array<{ id: string }>; /** An owner's main traits, in a season that has them. */ traits?: Array<{ id: string; level: number }> };
 export interface OwnView {
   now: Date; season: { week: number; teamSize: number; fightersLockAt: Date | null };
   you: { owner: string; teams: string[] };
@@ -19,8 +19,8 @@ export interface OwnView {
 export interface Mind { character: Character; feelings: Map<string, Feeling>; rand: () => number; never?: Set<string>; /** What this week's trades have given and brought so far. */ traded?: { gives: number; gets: number } }
 
 /** What a thing is worth in a trade. The guide says the same, so everyone knows what a computer takes. */
-export const WORTH = { level: 10, thing: 5, /** For each level of a spirit. Anyone can begin a new one at level 1. */ spirit: 0.5 };
-const thing = (all: Things, id: string) => { const s = all.spirits?.find(x => x.id === id); return s ? s.level * WORTH.spirit : WORTH.thing; };
+export const WORTH = { level: 10, thing: 5, /** For each level of a main trait. Anyone can begin a new one at level 1. */ trait: 0.5 };
+const thing = (all: Things, id: string) => { const s = all.traits?.find(x => x.id === id); return s ? s.level * WORTH.trait : WORTH.thing; };
 const worth = (all: Things, ids: string[], points: boolean) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? f.level * WORTH.level + (points ? f.averagePoints! : 0) : thing(all, id)); }, 0);
 
 /** The same every week until something changes: teams as even as they get by level, and things dealt around. */

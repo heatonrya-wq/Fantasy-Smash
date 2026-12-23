@@ -134,6 +134,46 @@ class Games(unittest.TestCase):
         remix.launch.assert_called_once()
         self.assertIs(runner.adapter, remix)
 
+    def test_a_game_without_a_file_says_so(self):
+        melee = mock.Mock(game_id='melee')
+
+        def missing(game):
+            raise league.GameFailed('Choose the game file in the app first')
+        runner = league.LeagueRunner(mock.Mock(), melee, tempfile.mkdtemp(), lambda **changes: None, games=['melee'], make_adapter=missing)
+        runner.claim = mock.Mock(return_value=({'kind': 'exhibition', 'game': 'ultimate', 'job': {'id': 'j'}, 'set': {'id': 's', 'gamesPlayed': []}}, False))
+        with self.assertRaisesRegex(league.GameFailed, 'Choose the game file'):
+            runner.run()
+        melee.close.assert_called_once()
+
+    def test_a_practice_match_that_fails_is_not_left_on_the_site(self):
+        for ends, dropped in [('failed', True), ('finished', False)]:
+            with self.subTest(ends), tempfile.TemporaryDirectory() as folder:
+                folder = league.Path(folder)
+                (folder / 'league.json').write_text(json.dumps({'screen': league.HIDDEN, 'practice': ['a', 'b'], 'state': 'starting'}))
+                api = mock.Mock()
+                api.post.return_value = {'set': {'id': 's'}}
+
+                def run(runner, **options):
+                    if ends == 'failed':
+                        raise league.GameFailed('Choose the game file in the app first')
+                    runner.save(state='finished', score=[2, 0])
+                out = league.sys.stdout, league.sys.stderr
+                try:
+                    with mock.patch.object(league.jobs, 'FOLDER', folder), mock.patch.object(league.jobs, 'LEAGUE', folder / 'league.json'), \
+                            mock.patch.object(league.jobs, 'STOP_AFTER', folder / 'stop'), mock.patch.object(league.jobs, 'resume_balance'), \
+                            mock.patch.object(league, 'take_turn'), mock.patch.object(league, 'stay_awake'), mock.patch.object(league.time, 'sleep'), \
+                            mock.patch.object(league.connection, 'load', return_value={'api': 'https://api.example', 'web': 'w', 'token': 't'}), \
+                            mock.patch.object(league.service, 'Api', return_value=api), mock.patch.object(league, 'game_files', return_value={'melee': 'disc'}), \
+                            mock.patch.object(league, 'emulator', return_value=mock.Mock(game_id='melee')), mock.patch.object(league.LeagueRunner, 'run', run):
+                        league.main()
+                finally:
+                    log, (league.sys.stdout, league.sys.stderr) = league.sys.stdout, out
+                    log.close()
+                paths = [call.args[0] for call in api.post.call_args_list]
+                self.assertEqual(paths, ['/runner/practice/drop', '/runner/practice'] + ['/runner/practice/drop'] * dropped)
+                status = json.loads((folder / 'league.json').read_text())
+                self.assertEqual((status['state'], status.get('error')), (ends, 'Choose the game file in the app first' if dropped else None))
+
     def test_claims_say_which_games_this_pc_plays(self):
         runner = league.LeagueRunner(mock.Mock(), mock.Mock(game_id='melee'), tempfile.mkdtemp(), lambda **changes: None, games=['smash-remix'])
         runner.post = mock.Mock(return_value=({'kind': 'idle'}, False))

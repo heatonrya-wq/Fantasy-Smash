@@ -1,6 +1,6 @@
 // Ultimate's spirits, for the API and the website. No rules of a season here.
 // ultimateSpirits.json is written by tools/runner/site_spirits.py from the match runner's own list. It has every spirit there is, with `offered`
-// on those to choose from. How spirits work in the game: docs/ultimate-spirits.md.
+// on those to choose from. People only ever see the word "trait" and `trait`, our own name for it, never "spirit" or `name`. How spirits work in the game: docs/ultimate-spirits.md.
 import list from './ultimateSpirits.json' with { type: 'json' };
 
 export interface Spirit {
@@ -8,7 +8,7 @@ export interface Spirit {
   /** A primary's room for supports. */ slots?: number; /** The slots a support takes. */ cost?: number;
   /** A primary's XP at level 99. */ xp?: number; /** 0 neutral, 1 attack, 2 shield, 3 grab. */ type?: number;
   /** At level 1. */ attack1?: number; defense1?: number; /** At level 99. */ attack?: number; defense?: number;
-  effect?: string; /** An item's number, or what else its effect takes. */ needs?: number | string; /** Its effect does nothing in our matches. */ idle?: boolean; offered?: boolean;
+  effect?: string; /** An item's number, or what else its effect takes. */ needs?: number | string; /** Its effect does nothing in our matches. */ idle?: boolean; offered?: boolean; /** The name people see. Every spirit on offer has its own. */ trait?: string;
 }
 export const SPIRITS = new Map<number, Spirit>((list as Spirit[]).map(s => [s.id, s]));
 export const SPIRIT_TYPES = ['Neutral', 'Attack', 'Shield', 'Grab'];
@@ -65,7 +65,7 @@ const WORDS: Record<string, string> = {
   'Foot Attack ↑': 'Stronger kicks',
   'Giant': 'Begins as a giant',
   'Giant Killer': 'Hits giant enemies harder',
-  'Great Autoheal': 'Heals all the time, faster than Autoheal',
+  'Great Autoheal': 'Heals all the time, and faster',
   'Hammer Duration ↑': 'Hammers last longer',
   'Healing Shield': 'Heals when its shield is hit',
   'Hyper Smash Attacks': 'Smash attacks charge faster and hit harder',

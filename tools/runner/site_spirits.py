@@ -23,7 +23,7 @@ def row(number, spirit):
     if effect['name'] and not spirits.works(number):
         out['idle'] = True
     if spirit.get('offered'):
-        out['offered'] = True
+        out.update(offered=True, trait=spirit['trait'])
     return out
 
 

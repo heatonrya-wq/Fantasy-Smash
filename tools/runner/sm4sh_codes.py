@@ -634,7 +634,7 @@ class Codes:
         total = self.m.u32(self.summons + OPENED_COUNT)
         found = [struct.unpack('>4I', self.m.read(self.summons + OPENED_RING + 16 * (i % RING), 16)) for i in range(max(self.opened_seen, total - RING), total)]
         self.opened_seen = total
-        return [(frame, holder >> 16 if holder >> 16 < 4 else None, 'assist' if what & 0xFFFF == TROPHY else 'pokemon', kind, what >> 16 == CAME_OUT)
+        return [(frame, holder >> 16 if holder >> 16 < 8 else None, 'assist' if what & 0xFFFF == TROPHY else 'pokemon', kind, what >> 16 == CAME_OUT)
                 for holder, what, kind, frame in found]
 
     def read_back(self):
