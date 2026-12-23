@@ -24,7 +24,8 @@ export function stillOwned(plan: Plan | null, teams: string[], owned: Owned, siz
   out.leftOut = (plan?.leftOut ?? []).filter(id => all.has(id) && !used.has(id));
   if (owned.spirits) {
     const copies = new Set<string>();
-    out.traits = (plan?.traits ?? []).filter(p => owned.fighters.includes(p.fighter) && !pickProblem(p, owned.spirits!) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
+    // Extra traits that no longer fit, because a price or limit changed, are drawn again. The main one stays.
+    out.traits = (plan?.traits ?? []).map(p => (p.extras && pickProblem(p, owned.spirits!) && p.main ? { fighter: p.fighter, main: p.main } : p)).filter(p => owned.fighters.includes(p.fighter) && !pickProblem(p, owned.spirits!) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
   }
   return out;
 }

@@ -6,7 +6,7 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { CHARACTERS } from '../domain/aiCharacters.js';
 import { fill, lineProblem, LONGEST, pickLine, type Hidden, type Occasion, type Slots } from '../domain/aiLines.js';
 import { rng } from '../domain/odds.js';
-import { SPIRITS } from '../domain/spirits.js';
+import { SPIRITS, traitName } from '../domain/spirits.js';
 import { record, type Change, type Editor } from './admin.js';
 import { saveSay, sayOf, secretsOf } from './managerWeek.js';
 import { setting } from './settings.js';
@@ -71,7 +71,7 @@ export async function sayUnanswered(db: Db, leagueId: string, now: Date) {
 
 async function hiddenOf(db: Db, a: any, now: Date): Promise<Hidden> {
   const { things, stages, fighters, spirits } = await secretsOf(db, a.id, now), name = await namesOf(db, [...things, ...fighters]);
-  return { things: [...things.flatMap(x => name.get(x) ?? []), ...spirits.flatMap(x => SPIRITS.get(x)?.trait ?? []), ...(await many(db, 'select name from stages where id = any($1)', [stages])).map(s => s.name)],
+  return { things: [...things.flatMap(x => name.get(x) ?? []), ...spirits.flatMap(x => traitName(x) ?? []), ...(await many(db, 'select name from stages where id = any($1)', [stages])).map(s => s.name)],
     fighters: fighters.flatMap(x => name.get(x) ?? []), teams: (await many(db, 'select name from cpu_teams where season_id = $1 and seat = $2', [a.season, a.seat])).map(t => t.name) };
 }
 /** The slots for chat: the owner's newest match. */
