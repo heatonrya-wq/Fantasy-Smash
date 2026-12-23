@@ -534,6 +534,30 @@ class ChangeRulesTest(unittest.TestCase):
                         adapter._again(self.BEFORE)
             self.assertIsNone(adapter.process)
 
+    def test_a_battle_begins_as_asked(self):
+        import ultimate_spirits
+        from ultimate_adapter import UltimateAdapter
+        from unittest import mock
+        effect = next(e for e, v in ultimate_spirits.EFFECTS.items() if (v['name'] or '').startswith('Trade-Off'))
+        trade = next(n for n, s in ultimate_spirits.SPIRITS.items() if s['effect'] == effect)
+        wrong = ultimate_spirits.wrong_beginning
+        self.assertIsNone(wrong({'start_percent': 40}, 40.0))
+        self.assertIsNone(wrong({}, 0.0))
+        self.assertIn('asked 40%', wrong({'start_percent': 40}, 0.0))
+        self.assertIsNone(wrong({'start_percent': 10, 'spirit': {'id': trade}}, 40.0))
+        self.assertIsNotNone(wrong({'start_percent': 10, 'spirit': {'id': trade}}, 30.0))
+        adapter = UltimateAdapter('game.xci')
+        adapter.settings, adapter.order = {'fighters': [{'start_percent': 20}, {}], 'stage': 0}, [1, 0]
+        adapter.link = mock.Mock(song=7, streams=set())
+        row = lambda percent: [0, 0, 0, 4, percent]  # noqa: E731
+        with mock.patch('ultimate_songs.playing', return_value=7):
+            adapter._check_beginning({0: row(0.0), 1: row(20.0)})
+            self.assertEqual(adapter.began, [20.0, 0.0])
+            with self.assertRaises(rules.GameFailed):
+                adapter._check_beginning({0: row(20.0), 1: row(0.0)})
+        with mock.patch('ultimate_songs.playing', return_value=8), self.assertRaises(rules.GameFailed):
+            adapter._check_beginning({0: row(0.0), 1: row(20.0)})
+
     def test_a_busy_pc_gets_more_time(self):
         import ultimate_setup
         from unittest import mock

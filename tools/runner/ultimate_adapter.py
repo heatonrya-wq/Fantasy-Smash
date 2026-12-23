@@ -74,6 +74,7 @@ class UltimateAdapter(GameAdapter):
         if needs:
             raise GameFailed(f"Ultimate still needs {', '.join(needs)} on this PC (tools/runner/ultimate_pc.py)")
         last, self.start_seconds, asked = self.settings if again else None, None, time.monotonic()
+        self.missed, self.began = None, None  # why another match in the same launch did not start; every fighter's percent as the battle began
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
         self.pickups, self.refused, self.summons = [], [], []
@@ -123,14 +124,16 @@ class UltimateAdapter(GameAdapter):
             # clears everything the last match sent, then presses A on to the character select
             read = ultimate_setup.start(self.link, self.settings, alive=alive, seconds=START_SECONDS, frame=self.frame, more=True)
             read['rules'] = rules.battle_problems(self.link, self.settings)  # the save still has the first match's
-            if read['rules']:
-                raise GameFailed('; '.join(read['rules']))  # a fresh start now, not after a match that can't count
+            wrong = ultimate_setup.mismatches({'read': read}, self.settings)
+            if wrong:  # something of the last match is left: a fresh start now, not after a match that can't count
+                raise GameFailed('; '.join(wrong))
         except Exception as error:
             fresh = isinstance(error, GameFailed) and (alive() or eden.crashed(self.booted))  # a crash is nobody closing it
             self.close()
             if not fresh:
                 raise
             print(f'Starting Ultimate again: {error}', flush=True)
+            self.missed = str(error)
             return False
         self.order = read.pop('order')
         self._record(read)
@@ -138,6 +141,7 @@ class UltimateAdapter(GameAdapter):
 
     def _record(self, read):
         self.played += 1
+        self.fight = self.played  # of this launch
         self.trace = trace.TraceWriter(self.folder / 'Game.trace.jsonl', self.game_id, self.settings, read, FPS, measures=('item', 'zone', 'spike'))
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
@@ -168,6 +172,8 @@ class UltimateAdapter(GameAdapter):
                         # The game's "go" is on from the start until time runs out or the last knockout, which is on this same
                         # line. Hits still land for two seconds after it, and sudden death gives everyone 300%: none of it counts.
                         over = going and not event.get('go')
+                        if event.get('go') and not going:
+                            self._check_beginning(now)
                         going = going or bool(event.get('go'))
                     elif kind == 'item':
                         self.appeared.add(event['kind'])
@@ -186,7 +192,7 @@ class UltimateAdapter(GameAdapter):
                             self.frame.over()
                         self._tell(self.trace.end(last, ultimate_trace.reason(before, self.order, self.settings['fighters']),
                                                   pickups=self.pickups, refused=self.refused,
-                                                  appeared=sorted(self.appeared), gifts=sorted(self.gifts),
+                                                  began=self.began, appeared=sorted(self.appeared), gifts=sorted(self.gifts),
                                                   song=ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams),
                                                   **({'summons': self.summons} if self.settings.get('summons') else {})))
                         return
@@ -199,6 +205,17 @@ class UltimateAdapter(GameAdapter):
             with self.changed:
                 self.done = True
                 self.changed.notify_all()
+
+    def _check_beginning(self, now):
+        """The frame the battle begins: the last things that can be read of what was asked, the percents and the song."""
+        self.began = [round(now[entry][ultimate_trace.DAMAGE], 1) if entry in now else None for entry in self.order]
+        wrong = [f'fighter {i + 1} {problem}' for i, (fighter, percent) in enumerate(zip(self.settings['fighters'], self.began))
+                 if percent is not None and percent >= 0 and (problem := ultimate_spirits.wrong_beginning(fighter, percent))]
+        playing = ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams) if self.settings.get('stage') is not None else None
+        if playing is not None and playing != self.link.song:
+            wrong.append(f'song: asked {self.link.song}, the game plays {playing}')
+        if wrong:
+            raise GameFailed('The battle did not begin as asked: ' + '; '.join(wrong))
 
     def _tell(self, state):
         with self.changed:

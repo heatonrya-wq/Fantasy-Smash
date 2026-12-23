@@ -28,6 +28,7 @@ import spirit_runs
 import turn
 import ultimate_setup
 import win32api
+import win32con
 import win32event
 import win32process
 
@@ -36,7 +37,8 @@ SAME, ANY = 3, 6  # failures in a row, the same one or any, before it switches i
 MEMORY_GB, DISK_GB = 3, 5  # free before a match starts
 LONGEST = 30 * 60  # seconds a match may take before it counts as stuck
 ROOM = 1  # GB of memory that must stay free to keep the game open for another match
-STAY = 0  # matches in one launch; 0 and 1 are one
+FEW, MANY, PROVEN = 5, 20, 20  # matches in one launch, and in one launch once this many have followed another without a fault
+SLOW = 0.7  # a launch ends when the game draws this much slower than in its first match
 USUAL = 6  # matches an hour, until this PC has timed its own (December 23, 2026: 581 seconds for the first one)
 CORES = 4  # Ultimate uses about 2.6 at low priority; the rest of the six stay free for Ryan (December 23, 2026)
 WHAT = 'Trait tests, Ultimate'
@@ -126,6 +128,28 @@ def tend():
         return turn_off(f'It stopped unexpectedly {SAME} times in a row. See log.txt')
     jobs.write_json(state_file(), {**now, 'pid': None, 'started': time.time(), 'crashes': now.get('crashes', 0) + 1, 'doing': 'Starting'})
     jobs.start(Path(__file__).resolve())
+
+
+def stay():
+    """How many matches one launch of the game may play."""
+    kept = switch()
+    if kept.get('old_menus') or kept.get('one_a_launch'):
+        return 1
+    return MANY if kept.get('followed', 0) >= PROVEN else FEW
+
+
+def followed(error=None):
+    """Notes how another match in the same launch went. After two in a row that failed to start, every match gets a launch of its own."""
+    kept = switch()
+    if not error:
+        kept |= {'followed': kept.get('followed', 0) + 1, 'missed': 0}
+    else:
+        kept |= {'missed': kept.get('missed', 0) + 1}
+        note(f'another match in the same launch did not start: {error}')
+        if kept['missed'] >= 2:
+            kept['one_a_launch'] = str(error)[:300]
+            note('one match a launch from now on')
+    jobs.write_json(switch_file(), kept)
 
 
 def keep_page():
@@ -232,11 +256,21 @@ class Guard:
         self.thread.join()
 
 
+def emulator_gb(adapter):
+    """How much memory the game's emulator has taken, or None."""
+    process = getattr(adapter, 'process', None)
+    try:
+        handle = win32api.OpenProcess(win32con.PROCESS_QUERY_LIMITED_INFORMATION, False, process.pid)
+        return round(win32process.GetProcessMemoryInfo(handle)['PagefileUsage'] / 2 ** 30, 2)
+    except Exception:  # noqa: BLE001 - it has ended, or this is a test
+        return None
+
+
 class Worker:
     def __init__(self, make_adapter, wanted=match_wanted, short=short_of, heavy=HeavyTurn, sleep=time.sleep, room=turn.free_gb):
         self.room, self.began = room, time.time()
         self.make_adapter, self.wanted, self.short, self.heavy, self.sleep = make_adapter, wanted, short, heavy, sleep
-        self.failures, self.tries, self.versions = [], 0, dict
+        self.failures, self.tries, self.versions, self.pace, self.slow = [], 0, dict, None, False
         games = [(folder, plan[number]['match'], result) for folder in spirit_runs.rounds(ROOT) for plan in [spirit_runs.planned(folder)]
                  for number, result in sorted(spirit_runs.results(folder).items()) if result.get('winner') in (0, 1)]
         self.played, self.recent = len(games), [r['seconds'] for _, _, r in games[-20:]]
@@ -266,13 +300,14 @@ class Worker:
         any failure, when someone else needs the turn or the PC, and when matches are to be shown another way from now on."""
         show, normal = shown(), normal_speed()
         adapter = self.make_adapter(show)
+        self.pace = None
         try:
             while True:
                 count = self.played
                 error = self.one(adapter, show)
                 if error or self.played == count or not getattr(adapter, 'process', None) or getattr(self.turn, 'wanted', bool)():
                     return error
-                if not switch()['on'] or switch().get('renew', 0) > self.began or (shown(), normal_speed()) != (show, normal) or self.wanted() or self.room() < ROOM:
+                if not switch()['on'] or switch().get('renew', 0) > self.began or (shown(), normal_speed()) != (show, normal) or self.wanted() or self.room() < ROOM or self.slow or stay() == 1:
                     return None
         finally:
             adapter.close()
@@ -283,8 +318,7 @@ class Worker:
         except ValueError as error:  # the plan is not random enough
             return str(error)
         self.say('Playing', game=[folder.name, game['id']], since=round(time.time()))
-        # The faster menus on every other match, to compare them with the old ones. One start they spoil turns them off.
-        fast = ultimate_setup.FAST = self.played % 2 == 1 and not switch().get('old_menus')
+        fast = ultimate_setup.FAST = not switch().get('old_menus')  # one start they spoil turns the faster menus off
         started, build = time.monotonic(), self.versions()
         try:
             with Guard(adapter, self.wanted) as guard:
@@ -300,6 +334,8 @@ class Worker:
             return self.say(guard.reason)
         except (batch.GameFailed, OSError) as error:
             adapter.close()  # which keeps the logs of this launch
+            if getattr(adapter, 'missed', None) or getattr(adapter, 'start_seconds', None) and getattr(adapter, 'fight', 1) > 1:
+                followed(adapter.missed or error)
             if fast and getattr(adapter, 'start_seconds', 0) is None:
                 jobs.write_json(switch_file(), {**switch(), 'old_menus': str(error)[:300]})
                 note(f'faster menus switched off: {error}')
@@ -308,9 +344,17 @@ class Worker:
             spirit_data.throw_away(ROOT, folder, game['id'], 'No winner: both teams lost their last stock at the same moment', ROOT / 'match')
             return None
         seconds = round(time.monotonic() - started, 1)
+        start, fight = getattr(adapter, 'start_seconds', None), getattr(adapter, 'fight', None)
+        if getattr(adapter, 'missed', None) or (fight or 1) > 1:
+            followed(getattr(adapter, 'missed', None))
+        pace = (row.get('frames') or 0) / max(1, seconds - (start or 0))
+        self.pace = self.pace or pace
+        self.slow = pace < SLOW * self.pace
+        if self.slow:
+            note(f'the game slowed down from {self.pace:.0f} to {pace:.0f} frames a second in fight {fight}: a fresh start')
         size = spirit_data.keep_raw(folder, game['id'], {'jsonl': adapter.plugin_log(ROOT / 'match' / 'plugin.jsonl') if hasattr(adapter, 'plugin_log') else None, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
         row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': build, 'bytes': size, 'shown': show,
-               'menus': 'fast' if fast else 'old', 'start': getattr(adapter, 'start_seconds', None), 'trips': getattr(getattr(adapter, 'link', None), 'trips', None)}
+               'menus': 'fast' if fast else 'old', 'start': start, 'fight': fight, 'emulator_gb': emulator_gb(adapter), 'trips': getattr(getattr(adapter, 'link', None), 'trips', None)}
         spirit_runs.keep(folder, row)
         self.tables.add(folder, game['match'], row)
         self.failures, self.tries, self.played = [], 0, self.played + 1
@@ -348,7 +392,7 @@ def main():
     import ultimate_eden
     image = switch()['image']
     code = b''.join((Path(spirit_runs.__file__).with_name(name)).read_bytes() for name in ('spirit_runs.py', 'ultimate_spirits.json'))
-    worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show and normal_speed() else 0, graphics=show, window=show, stay=STAY))
+    worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show and normal_speed() else 0, graphics=show, window=show, stay=stay()))
     print(f'{time.strftime("%d %H:%M:%S")} started', flush=True)
     worker.versions = lambda: {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
                                'plan': hashlib.sha256(code).hexdigest()[:16]}

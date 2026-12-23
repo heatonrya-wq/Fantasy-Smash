@@ -74,14 +74,35 @@ class SpiritTests(unittest.TestCase):
         self.assertEqual((st.state()['played'], len(spirit_runs.played(st.ROOT))), (3, 3))
         self.assertEqual(self.worker().played, 3)  # after a restart
 
-    def test_the_faster_menus_take_turns_and_a_spoiled_start_ends_them(self):
-        self.addCleanup(setattr, st.ultimate_setup, 'FAST', False)
-        worker, fast = self.worker(), []
-        for _ in range(4):
+    def test_matches_in_one_launch(self):
+        self.assertEqual(st.stay(), 5)
+        for _ in range(20):
+            st.followed()
+        self.assertEqual(st.stay(), 20)
+        st.followed('left over')
+        self.assertEqual(st.stay(), 20)  # once is no pattern
+        st.followed()
+        st.followed('left over')
+        st.followed('left over')
+        self.assertEqual((st.stay(), st.switch()['one_a_launch']), (1, 'left over'))
+        st.jobs.write_json(st.switch_file(), {**st.switch(), 'one_a_launch': None, 'old_menus': 'x'})
+        self.assertEqual(st.stay(), 1)
+
+    def test_a_match_notes_which_of_its_launch_it_was(self):
+        worker = self.worker()
+        for fight, missed, good, bad in ((1, None, 0, 0), (2, None, 1, 0), (1, 'left over', 1, 1), (2, None, 2, 0)):
+            with mock.patch.multiple(Stub, create=True, fight=fight, missed=missed, start_seconds=24.0):
+                worker.step()
+            self.assertEqual((st.switch().get('followed', 0), st.switch().get('missed', 0)), (good, bad))
+        rows = spirit_runs.results(spirit_runs.rounds(st.ROOT)[0]).values()
+        self.assertEqual([(r['fight'], r['start']) for r in rows], [(1, 24.0), (2, 24.0), (1, 24.0), (2, 24.0)])
+        worker = self.worker(lambda n: 'The battle did not begin as asked')
+        with mock.patch.multiple(Stub, create=True, fight=3, missed=None, start_seconds=24.0):
             worker.step()
-            fast.append(st.ultimate_setup.FAST)
-        self.assertEqual(fast, [False, True, False, True])
-        self.assertEqual([r['menus'] for r in spirit_runs.results(spirit_runs.rounds(st.ROOT)[0]).values()], ['old', 'fast', 'old', 'fast'])
+        self.assertEqual(st.switch()['missed'], 1)
+
+    def test_a_start_the_faster_menus_spoil_ends_them(self):
+        self.addCleanup(setattr, st.ultimate_setup, 'FAST', False)
         for started, off in ((9.0, False), (None, True)):  # a battle that failed later says nothing about the menus
             st.jobs.write_json(st.switch_file(), {**st.switch(), 'old_menus': None})
             worker = self.worker(lambda n: 'cards are wrong')

@@ -49,7 +49,7 @@ def from_trace(path):
                             hurt[new['hitBy']][i] += change
                 before = now
     return {'read': read, 'healed': [round(h, 1) for h in healed or []], 'hurt': [[round(d, 1) for d in row] for row in hurt or []],
-            **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song') if end.get(key) is not None}}
+            **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song', 'began') if end.get(key) is not None}}
 
 
 def keep_raw(folder, number, sources):
@@ -85,8 +85,8 @@ LINE = ('kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaini
 COLUMNS = {
     'matches': ['round', 'match', 'date', 'winner', 'stocks left red', 'stocks left blue', 'ended by', 'seconds of play', 'stage', 'song',
                 'red fighters', 'blue fighters', 'red items', 'blue items', 'red Pokémon', 'blue Pokémon', 'red Assist Trophy', 'blue Assist Trophy',
-                'came out', 'stocks', 'minutes', 'item frequency', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept'],
-    'fighters': ['round', 'match', 'date', 'player', 'team', 'fighter', 'partners', 'opponents', 'won', 'costume', 'CPU level', 'starts at %', 'main trait',
+                'came out', 'stocks', 'minutes', 'item frequency', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept', 'fight of its launch', 'seconds to the battle', 'emulator GB'],
+    'fighters': ['round', 'match', 'date', 'player', 'team', 'fighter', 'partners', 'opponents', 'won', 'costume', 'CPU level', 'starts at %', 'began at %', 'main trait',
                  'type', 'trait level', 'attack', 'defense', *(f'extra trait {n + 1}' for n in range(spirits.MAX_SUPPORTS)), 'effects', 'stage', 'team items', *LINE,
                  'healed', 'items taken', "kept from the other team's items", 'damage to each player'],
     'knockouts': ['round', 'match', 'date', 'second', 'who fell', 'their stock', 'at %', 'by', 'own team', 'self-destruct', 'helped by', 'side', 'edge', 'by an item', 'spike']}
@@ -113,7 +113,8 @@ def tables(folder, match, result):
              **{f'{TEAMS[t]} {what}': value(t) for t in (0, 1) for what, value in (('fighters', side), ('items', owned),
                 ('Pokémon', lambda t: pick('pokemon', t)), ('Assist Trophy', lambda t: pick('assist', t)))},
              'came out': ', '.join(out), 'stocks': match['stocks'], 'minutes': match['minutes'], 'item frequency': match['item_frequency'], 'plan seed': match['seed'],
-             'plugin': build.get('plugin'), 'emulator': build.get('emulator'), 'plan code': build.get('plan'), 'seconds to play it': result.get('seconds'), 'bytes kept': result.get('bytes')}
+             'plugin': build.get('plugin'), 'emulator': build.get('emulator'), 'plan code': build.get('plan'), 'seconds to play it': result.get('seconds'), 'bytes kept': result.get('bytes'),
+             'fight of its launch': result.get('fight'), 'seconds to the battle': result.get('start'), 'emulator GB': result.get('emulator_gb')}
     each = []
     for i, (f, line) in enumerate(zip(fighters, lines)):
         spirit, more = f['spirit'], {}
@@ -126,7 +127,7 @@ def tables(folder, match, result):
         read = (result.get('read') or {}).get('fighters') or []
         each.append({**key, 'player': i + 1, 'team': TEAMS[f['team']], 'fighter': name(f), 'partners': ', '.join(name(o) for o in fighters if o['team'] == f['team'] and o is not f),
                      'opponents': side(1 - f['team']), 'won': int(result['winner'] == f['team']), 'costume': read[i].get('costume') if i < len(read) else None,
-                     'CPU level': f['level'], 'starts at %': f['start_percent'], 'trait level': spirit['level'] if spirit else None, **more, 'stage': stage,
+                     'CPU level': f['level'], 'starts at %': f['start_percent'], 'began at %': (result.get('began') or [None] * 6)[i], 'trait level': spirit['level'] if spirit else None, **more, 'stage': stage,
                      'team items': owned(f['team']), **{k: line.get(k) for k in LINE}, 'healed': (result.get('healed') or [None] * 6)[i],
                      'items taken': took('pickups'), "kept from the other team's items": took('refused'),
                      'damage to each player': ' / '.join(map(str, result['hurt'][i])) if result.get('hurt') else None})

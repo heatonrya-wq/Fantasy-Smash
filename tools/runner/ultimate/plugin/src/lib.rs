@@ -769,7 +769,7 @@ unsafe fn sample() {
                     DamageModule::set_reaction_mul_4th(boma, ratio);
                 }
                 loaded += 1;
-                spirits::start_percent(entry as usize, stocks, boma);
+                spirits::start_percent(entry as usize, stocks, boma, go);
                 if kind != NANA {
                     damage = DamageModule::damage(boma, 0);
                 }
