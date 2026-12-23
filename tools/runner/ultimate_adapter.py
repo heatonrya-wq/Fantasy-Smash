@@ -50,6 +50,7 @@ class UltimateAdapter(GameAdapter):
         self.pickups, self.refused = [], []  # [frame, fighter, item], taken and stopped (team-only items)
         self.weak = []  # [frame, fighter, what, more] a weakness of ours did: 'sleep', 'woke', 'drop', 'poison', 'mates'
         self.summons = []  # [frame, fighter or None, 'pokemon' or 'assist', item kind] that came out of a ball or trophy
+        self.meters, self.finals = {}, []  # fighter: [its Final Smash meter at its highest, Final Smashes started], and [frame, fighter] for each one
 
     def launch(self):
         exe = eden.EDEN / 'eden.exe'
@@ -84,8 +85,7 @@ class UltimateAdapter(GameAdapter):
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
         self.pickups, self.refused, self.summons, self.weak = [], [], [], []
-        self.meters = {}  # fighter: [its Final Smash meter at its highest, Final Smashes started]
-        self.finals = []  # [frame, fighter] that started a Final Smash
+        self.meters, self.finals = {}, []
         self.numbers = {}
         if again and self._again(last):
             self.start_seconds = round(time.monotonic() - asked, 1)
