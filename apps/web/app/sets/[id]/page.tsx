@@ -43,7 +43,7 @@ export default async function SetPage({ params }: Props) {
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>
       <span className="pair">{alone ? `CPU level ${level(ids[0]!)}` : ids.map(f => `${name(f)} (L${level(f)})`).join(' & ')}</span>
-      <span className="lineup">{ids.map(id => byId.get(id)).map(f => f && <Render key={f.id} f={f} />)}</span></div>
+      <span className="bodies">{ids.map(id => byId.get(id)).map(f => f && <Render key={f.id} f={f} />)}</span></div>
   );
   const event = (e: StockEvent) => {
     const victim = <LinkTip kind="fighter" id={e.victim_fighter_id}><b>{name(e.victim_fighter_id)}</b></LinkTip>;

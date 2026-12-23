@@ -22,6 +22,6 @@ export function Things({ kind, names, game }: Of) {
 
 /** Names in a row, each with its small picture. For a hover card, use ThingLine: a card can't open another. */
 export function ThingTips({ kind, names, game, between = ' · ' }: Of & { between?: string }) {
-  return names.map((name, i) => <Fragment key={name}>{i > 0 && between}{thingPath(kind, name, game)
-    ? <span className="thing-name"><ThingIcon kind={kind} name={name} game={game} /> <Does kind={kind} name={name} game={game}>{name}</Does></span> : name}</Fragment>);
+  return names.map((name, i) => <Fragment key={name}>{i > 0 && ' '}{thingPath(kind, name, game)
+    ? <span className="thing-name"><ThingIcon kind={kind} name={name} game={game} /> <Does kind={kind} name={name} game={game}>{name}</Does>{i < names.length - 1 && between.trimEnd()}</span> : <>{name}{i < names.length - 1 && between.trimEnd()}</>}</Fragment>);
 }

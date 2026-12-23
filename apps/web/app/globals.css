@@ -115,14 +115,15 @@ main{display:block}
 .render.m{width:130px;height:130px;margin:0 auto}
 .render.l{width:240px;height:240px;margin:0 auto}
 .teamhead .render{margin:-6px 0 -6px auto;flex:0 1 auto;min-width:0;filter:drop-shadow(0 6px 8px #0008)}
-.lineup{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.lineup>p{margin:0;text-align:center}
-.versus .lineup{gap:4px}.versus>:last-child .lineup{justify-content:flex-end}.versus .lineup .render{margin:0}
+.bodies{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.bodies>p{margin:0;text-align:center}
+.versus .bodies{gap:4px;flex-wrap:nowrap}.versus>:last-child .bodies{justify-content:flex-end}.versus .bodies .render{margin:0;flex:0 1 auto;min-width:0}
 .thing{width:28px;height:28px;object-fit:contain;flex:none;vertical-align:middle}
 .thing-name{white-space:nowrap}
 .things{list-style:none;display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;padding:0}
 .things li{width:92px;display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;font-size:13px}
 .things img{width:80px;height:80px;object-fit:contain}
 .tip-host.thing-tip button.tip-btn{display:grid;justify-items:center;gap:4px;border:0;font-size:13px;text-align:center}
+.tip-host.thing-tip button.tip-btn:hover{border:0}
 .thing-tip b{border-bottom:1px dotted currentColor}
 .stage-s{display:block;width:100%;max-width:160px;height:auto;aspect-ratio:2;object-fit:cover}
 .stage-groups{--w:156px;display:flex;flex-wrap:wrap;gap:22px 12px;margin-top:18px}.stage-groups section{width:calc(var(--n)*(var(--w) + 12px) - 12px);max-width:100%}
@@ -252,7 +253,8 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .profile .check{display:flex;align-items:center;gap:10px}
 .profile input[type=color]{padding:3px;height:42px;width:80px}
 .teamhead h1 img{vertical-align:middle;margin-right:12px;object-fit:contain}
-.profile .slot{display:flex;flex-wrap:wrap;gap:8px}
+.profile .slot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.with-thing{display:flex;align-items:center;gap:8px;min-height:28px}
 .profile .slot select{flex:1;min-width:0}
 .bulk input:not([type=checkbox]):not([type=color]),.bulk select,.pick-grid select,.actions input,.actions select,.sec select{background:var(--field,#0a1128);color:#fff;border:1px solid #485785;padding:7px;font:14px Arial;width:100%;min-width:64px}
 .actions input,.actions select,.sec select{width:auto}

@@ -35,11 +35,11 @@ function Propose({ team, board, submit, kind, game }: { team: string; board: Ite
   return <>
     <h2>{words.title}</h2>
     {(kind === 'item' ? mine.length === 2 : mine.length > 0) ? <form className="card profile" action={propose}>
-      <label>Give up {icon(chosen.give)}<select required name="give" defaultValue="" onChange={e => setChosen({ ...chosen, give: e.target.value })}>
+      <label><span className="with-thing">Give up {icon(chosen.give)}</span><select required name="give" defaultValue="" onChange={e => setChosen({ ...chosen, give: e.target.value })}>
         <option value="" disabled>{words.own}</option>
         {mine.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
       </select></label>
-      <label>Receive {icon(chosen.get)}<select name="get" required defaultValue="" onChange={e => setChosen({ ...chosen, get: e.target.value })}>
+      <label><span className="with-thing">Receive {icon(chosen.get)}</span><select name="get" required defaultValue="" onChange={e => setChosen({ ...chosen, get: e.target.value })}>
         <option value="" disabled>Choose a replacement</option>
         <optgroup label="Waivers">{items.filter(i => !i.owner).map(i => <option value={i.id} key={i.id}>{i.name}</option>)}</optgroup>
         <optgroup label="Trade with another team">{items.filter(i => i.owner && i.owner !== team).map(i =>

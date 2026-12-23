@@ -33,7 +33,7 @@ export default async function TeamPage({ params }: Props) {
       </div>
       <br />
       <div className="grid">
-        <div className="card"><small className="label">Fighters</small><div className={t.fighters.some(f => renderPath(f)) ? 'lineup' : undefined}>{t.fighters.map(f => <p key={f.id}><Render f={f} /><FighterLink f={f} mark={!renderPath(f)} /></p>)}</div></div>
+        <div className="card"><small className="label">Fighters</small><div className={t.fighters.some(f => renderPath(f)) ? 'bodies' : undefined}>{t.fighters.map(f => <p key={f.id}><Render f={f} /><FighterLink f={f} mark={!renderPath(f)} /></p>)}</div></div>
         {chem && <div className="card"><small className="label"><Word k="chemistry" /></small><p><b>{CHEMISTRY[chem.state]}</b></p>
           {t.fighters.map(f => f.chemistry && f.chemistry.effectiveLevel !== f.level && <p key={f.id} className="muted">{f.name} plays at level {f.chemistry.effectiveLevel}</p>)}</div>}
         <div className="card"><small className="label"><Word k="homeStages" /></small>{t.homePool.map(s => <div key={s.id}><p><b>{s.name}</b>{s.has_hazards && <span className="muted"> · hazards</span>}</p><Songs songs={s.songs ?? []} /></div>)}</div>
