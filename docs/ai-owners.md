@@ -151,7 +151,7 @@ All eight stay (R).
 | Character | Name | On the site | pile | stars | risk | form | margin | keep | offers | forgive | talk |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | The Shark | Mr. Finley | Has a deal for you. It is a better deal for him. | 0.4 | 0.6 | 0.4 | 0.6 | 0.25 | 0.1 | 1 | 0.6 | 0.7 |
-| The Hoarder | Dottie Crumb | Keeps everything, counts it twice. | 0.2 | 0.3 | 0.2 | 0.3 | 0.3 | 1 | 0.1 | 0.2 | 0.5 |
+| The Hoarder | Dottie Crumb | Keeps everything, counts it twice. | 0.2 | 0.3 | 0.2 | 0.3 | 0.25 | 0.85 | 0.2 | 0.2 | 0.5 |
 | The Professor | Professor Quill | Trusts numbers. Does not trust you. | 0.5 | 0.5 | 0.3 | 1 | 0.05 | 0.3 | 0.5 | 1 | 0.5 |
 | The Gambler | Jinx | One team, one plan, no brakes. | 1 | 1 | 1 | 0.7 | 0 | 0.2 | 0.7 | 0.9 | 0.9 |
 | The Loyalist | Captain Barnaby Reef | Never leaves a fighter behind. | 0.3 | 0.2 | 0.3 | 0 | 0.15 | 0.8 | 0.2 | 0.3 | 0.6 |
@@ -159,7 +159,7 @@ All eight stay (R).
 | The Detective | Inspector Moth | Knows you're up to something. | 0.6 | 0.4 | 0.5 | 0.5 | 0.2 | 0.6 | 0.3 | 0.1 | 0.6 |
 | The Star | Vivienne Applause | Lost the match, won the evening. | 0.8 | 0.9 | 0.7 | 0.8 | 0.1 | 0.4 | 0.6 | 0.5 | 1 |
 
-These numbers are a first guess, to be tuned in seasons played by computers only. No character should win clearly more often than the others.
+Tuned December 23, 2026 in 200 seasons played by computers only (`test/ai-characters.test.ts`): each character closed between 225 (Dottie, still the hardest to trade with) and 614 trades (Jinx), and won between 19 and 35 seasons, where 25 is an even share and 50 the limit. What made the difference is that each has favourites: a fighter is worth up to one level more or less to a character, the same all season. Before, Mr. Finley, Dottie and Nana found nobody who wanted their trades. The limit on uneven trades still goes by the public values.
 
 Computers make their offers when a week is over. Special rules: the Shark asks only owners who lost in that week, and his offers last a day (three days for the others). Captain Reef never trades his first three picks. Everyone names the owner they have the biggest grudge against as their rival, which suits Inspector Moth most, since he hardly forgives. An offer can have an end time, which the Shark's "till midnight" needs.
 

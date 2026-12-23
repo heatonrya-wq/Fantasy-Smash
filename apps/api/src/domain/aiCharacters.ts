@@ -18,7 +18,7 @@ const make = (slug: string, title: string, name: string, about: string, [pile, s
 
 export const CHARACTERS: Character[] = [
   make('shark', 'The Shark', 'Mr. Finley', 'Has a deal for you. It is a better deal for him.', [0.4, 0.6, 0.4, 0.6, 0.25, 0.1, 1, 0.6, 0.7]),
-  make('hoarder', 'The Hoarder', 'Dottie Crumb', 'Keeps everything, counts it twice.', [0.2, 0.3, 0.2, 0.3, 0.3, 1, 0.1, 0.2, 0.5]),
+  make('hoarder', 'The Hoarder', 'Dottie Crumb', 'Keeps everything, counts it twice.', [0.2, 0.3, 0.2, 0.3, 0.25, 0.85, 0.2, 0.2, 0.5]),
   make('professor', 'The Professor', 'Professor Quill', 'Trusts numbers. Does not trust you.', [0.5, 0.5, 0.3, 1, 0.05, 0.3, 0.5, 1, 0.5]),
   make('gambler', 'The Gambler', 'Jinx', 'One team, one plan, no brakes.', [1, 1, 1, 0.7, 0, 0.2, 0.7, 0.9, 0.9]),
   make('loyalist', 'The Loyalist', 'Captain Barnaby Reef', 'Never leaves a fighter behind.', [0.3, 0.2, 0.3, 0, 0.15, 0.8, 0.2, 0.3, 0.6]),

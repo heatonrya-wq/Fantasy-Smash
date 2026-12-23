@@ -59,7 +59,7 @@ They fill the seats nobody took ("computer": true) and see no more than you do. 
 worth at least as much as what they give: a fighter is level x 10, plus average points if every fighter in the trade has played; anything else
 is 5. They spread fighters so their teams are even by level, ban where you have won most, and protect where they have done best.
 
-An owner with a "character" is an AI. It plans and trades in that character, wants more from owners who treated it badly, and may offer trades.
+An owner with a "character" is an AI. It plans and trades in that character, wants more from owners who treated it badly, and may offer trades. Each has favourites, worth up to a level more to it than to others.
 No AI owner can give away more than 1.15 times what it gets, in one trade or over a week (too_uneven).
 
 ## If you play a character
