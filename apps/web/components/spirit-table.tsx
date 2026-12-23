@@ -22,7 +22,7 @@ export function TraitTabs({ all, tab, find = '', children }: { all: SpiritRow[];
   const [here, there] = tab === 'negative' ? ['negative', 'positive'] : ['positive', 'negative'];
   return (
     <>
-      <nav className="seg weeks" aria-label="Traits">{(['positive', 'negative'] as const).map(t => <Link key={t} href={`/traits?tab=${t}`} aria-current={t === tab ? 'page' : undefined}>{t === 'positive' ? 'Positive' : 'Negative'}</Link>)}</nav>
+      <nav className="seg weeks" aria-label="Traits">{(['positive', 'negative'] as const).map(t => <Link key={t} href={`/traits?tab=${t}`} aria-current={t === tab ? 'page' : undefined}>{t === 'positive' ? 'Positive' : 'Negative'} ({all.filter(r => r.negative === (t === 'negative')).length})</Link>)}</nav>
       {children}
       <input className="search" type="search" placeholder="Find a trait or effect" aria-label="Find a trait or effect" value={query} onChange={e => setQuery(e.target.value)} />
       {!mine.length ? <p className="notice" role="status">No {here} traits found.{others.length > 0 && <> <Link href={`/traits?tab=${there}&find=${encodeURIComponent(query.trim())}`}>{others.length} {there}</Link></>}</p>
@@ -58,7 +58,7 @@ function PositiveTable({ rows }: { rows: SpiritRow[] }) {
         <thead><tr>{th('name', 'Trait', null)}{th('type', 'Type', null)}{th('price', 'Points', 'What it costs.', 'n')}
           {th('attack', 'Attack', 'At level 1 and level 99.', 'n col-wide')}{th('defense', 'Defense', 'At level 1 and level 99.', 'n col-wide')}{th('effect', 'Effect', null)}</tr></thead>
         <tbody>{list.map(r => (
-          <tr key={r.id}><td><TraitName id={r.id} name={r.name} />{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td><TypeSign type={r.type ? r.type.toLowerCase() as TraitType : 'extra'} /></td><td className="n">{r.price}</td>
+          <tr key={r.id}><td><TraitName id={r.id} name={r.name} />{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td><TypeSign type={r.type ? r.type.toLowerCase() as TraitType : 'extra'} /></td><td className="n">{r.price ? `Costs ${r.price}` : 0}</td>
             <td className="n col-wide">{range(r.attack)}</td><td className="n col-wide">{range(r.defense)}</td>
             <td>{r.effect ?? '–'}</td></tr>
         ))}</tbody>
@@ -71,9 +71,9 @@ function PositiveTable({ rows }: { rows: SpiritRow[] }) {
 function NegativeTable({ rows }: { rows: SpiritRow[] }) {
   return (
     <div className="table-wrap"><table>
-      <thead><tr><th>Trait</th><th className="n">Gives</th><th>Effect</th></tr></thead>
+      <thead><tr><th>Trait</th><th className="n">Points</th><th>Effect</th></tr></thead>
       <tbody>{[...rows].sort((a, b) => a.price - b.price || a.name.localeCompare(b.name)).map(r => (
-        <tr key={r.id}><td><TraitName id={r.id} name={r.name} type="negative" brief /></td><td className="n">{-r.price || 0}</td><td>{r.effect}{r.off && <> <span className="pill">Not in matches yet</span></>}</td></tr>
+        <tr key={r.id}><td><TraitName id={r.id} name={r.name} type="negative" brief /></td><td className="n">{r.price ? <span className="good">Gives {-r.price}</span> : 0}</td><td>{r.effect}{r.off && <> <span className="pill">Not in matches yet</span></>}</td></tr>
       ))}</tbody>
     </table></div>
   );

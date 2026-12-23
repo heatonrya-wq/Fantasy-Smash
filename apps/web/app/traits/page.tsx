@@ -23,16 +23,7 @@ export default async function Traits({ searchParams }: { searchParams: Promise<{
         <li>A trait that brings an item is only in seasons with that item.</li>
       </ul>
       <TraitTabs key={`${tab} ${find}`} all={spiritRows(SPIRITS.values())} tab={tab} find={find}>
-        {tab === 'negative' && <><h2>Other ways to get points</h2>
-        <div className="table-wrap"><table>
-          <thead><tr><th>What the fighter gives up</th><th className="n">Gives</th></tr></thead>
-          <tbody>
-            <tr><td>Each CPU level</td><td className="n">{levels.gives}</td></tr>
-            <tr><td>Each {percent.step}% it starts every stock with, up to {percent.max}%</td><td className="n">{percent.gives}</td></tr>
-            <tr><td>Each {launched.step}% it is launched further, up to {launched.max}%</td><td className="n">{launched.gives}</td></tr>
-            <tr><td>Each stock</td><td className="n">{stocks.gives}</td></tr>
-          </tbody>
-        </table></div><h2>Negative traits</h2></>}
+        {tab === 'negative' && <p>Also gives points: {levels.gives} for each CPU level less, {stocks.gives} for each stock less, {percent.gives} for each {percent.step}% it starts every stock with (up to {percent.max}%), {launched.gives} for each {launched.step}% it is launched further (up to {launched.max}%).</p>}
       </TraitTabs>
     </div>
   );
