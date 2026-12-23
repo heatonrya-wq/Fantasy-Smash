@@ -2,10 +2,13 @@
 
   .runner-venv/Scripts/pythonw.exe tools/control/queue_page.py        opens http://localhost:3470, starting the page if needed
   .runner-venv/Scripts/python.exe tools/control/queue_page.py --icon  puts "Fantasy Smash Queue" on the desktop
+  .runner-venv/Scripts/python.exe tools/control/queue_page.py --sign-in  starts the page, without opening it, whenever Ryan signs in to Windows
 
-Read only and for this PC only: the activity log is private. It ends by itself 10 minutes after the last look.
+Read only and for this PC only: the activity log is private. It runs until someone stops it, and does nothing while nobody looks.
+.runner-local/queue-page.log says when it started, why it stopped and what went wrong.
 """
 
+import faulthandler
 import json
 import os
 import re
@@ -13,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import urllib.request
 import webbrowser
 from datetime import datetime
@@ -26,7 +30,7 @@ import win32api
 
 import turn
 
-PORT, IDLE = 3470, 10 * 60
+PORT = 3470
 QUIET = 0x08000000  # git without a console window
 # The first words found in a branch name or a job's text name the feature or the game.
 FEATURES = (('summons', 'Teams’ own Pokémon'), ('pokemon', 'Teams’ own Pokémon'), ('marker', 'No CPU markers'), ('singles', '1 v 1'), ('big-teams', 'Bigger teams'),
@@ -60,6 +64,33 @@ def job(row):
     return {'label': label, 'more': ' · '.join(x for x in (game if game != label else '', kind) if x)}
 
 
+class Notes:
+    """The page's own log, since pythonw shows no errors. A program that is killed can't write why, so the next start says so."""
+
+    def __init__(self, path):
+        self.path, self.last = path, ''
+        path.parent.mkdir(exist_ok=True)
+
+    def add(self, text):
+        with self.path.open('a', encoding='utf8') as file:
+            file.write(f'{datetime.now().astimezone().isoformat(timespec="seconds")} | {os.getpid()} | {text.rstrip()}\n')
+
+    def started(self):
+        old = self.path.read_text(encoding='utf8', errors='replace').splitlines() if self.path.exists() else []
+        if len(old) > 500:
+            self.path.write_text('\n'.join(old[-200:]) + '\n', encoding='utf8')
+        if old and '| stopped' not in old[-1]:
+            self.add('the copy before this one ended without a reason: it was killed, it crashed or the PC went off')
+        self.add('started')
+
+    def error(self, where):
+        """The error being handled, once in a row, as an open page asks every 4 seconds."""
+        text = f'error {where}: {traceback.format_exc()}'
+        if text != self.last:
+            self.last = text
+            self.add(text)
+
+
 class Page:
     def __init__(self, root):
         self.root, self.log = root, root / 'docs' / 'agent-activity.log'
@@ -67,13 +98,11 @@ class Page:
         self.times, self.busy = turn.Room.times(), None
         self.line, self.limits = {}, {}  # who waited, and the limit of each job that began without a note of it
         self.read, self.sessions, self.features = None, [], []
-        self.looked = time.monotonic()
 
     def git(self, *args):
         return subprocess.run(['git', '-C', str(self.root), *args], capture_output=True, text=True, creationflags=QUIET)
 
     def get(self):
-        self.looked = time.monotonic()
         with self.lock:
             if not self.data or time.monotonic() - self.made > 2:
                 self.data, self.made = self.make(), time.monotonic()
@@ -186,23 +215,28 @@ function lane(l){const d=el('div','lane'),h=el('div','row');h.append(el('small',
  if(!l.label){d.append(el('strong','soft','Free'));return d}
  h.append(el('small','',span(l.seconds)+(l.minutes?' of '+l.minutes+' min':'')));d.append(el('strong','',l.label));if(l.match||l.more)d.append(el('small',l.match?'why':'',l.match?'Waiting for a match to end':l.more))
  if(l.minutes){const b=el('div','bar'),i=el('i');i.style.width=Math.min(100,l.seconds/l.minutes/.6)+'%';b.append(i);d.append(b)}return d}
-async function load(){try{const r=await fetch('/data',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json(),now=Date.now()/1000;$('off').textContent=''
+async function load(){try{const r=await fetch('/data',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!r.ok)throw 0;const d=await r.json(),now=Date.now()/1000;$('off').textContent=''
  $('free').textContent=d.free.toFixed(1)+' of '+Math.round(d.memory)+' GB';$('busy').textContent=d.busy==null?'–':d.busy+'%';put('lanes',d.lanes.map(lane));$('count').textContent=d.waiting.length
  put('waiting',d.waiting.map((w,i)=>{const s=el('td','tag'+(w.why?' why':' soft'),w.why=='hold'?'On hold':w.why=='go'?'Needs a go-ahead':w.light?'Light':'Heavy');return tr(el('td','soft',i+1),name(w),s,el('td','n','up to '+w.minutes+' min'),el('td','n','waited '+span(w.seconds)))}))
  put('sessions',d.sessions.map(s=>{const n=name(s),t=el('td');t.append(el('small','',s.text));return tr(n,el('td','tag '+s.state,s.state),t,el('td','n',span(now-s.at)))}))
  put('features',d.features.map(f=>tr(name(f),el('td','tag '+f.step.split(' ')[0],f.step),el('td','n',span(now-f.at)))))
-}catch{$('off').textContent='Not updating'}}
-load();setInterval(load,4000)
+}catch(e){$('off').textContent=e===0?'Error, see .runner-local/queue-page.log':'Stopped. Open Fantasy Smash Queue on the desktop.'}}
+load();setInterval(load,4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})
 </script></html>'''.encode()
 
 
-def serve(page):
+def serve(page, notes, port):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.headers.get('Host') not in (f'localhost:{PORT}', f'127.0.0.1:{PORT}'):  # no other site may read it through a name of its own
+            if self.headers.get('Host') not in (f'localhost:{self.server.server_port}', f'127.0.0.1:{self.server.server_port}'):  # no other site may read it through a name of its own
                 return self.send_error(403)
             if self.path == '/data':
-                return self.reply(json.dumps(page.get()).encode(), 'application/json')
+                try:
+                    body = json.dumps(page.get()).encode()
+                except Exception:
+                    notes.error('while reading the queue')
+                    return self.send_error(500)
+                return self.reply(body, 'application/json')
             if self.path == '/icon.ico':
                 return self.reply((HERE / 'icon.ico').read_bytes(), 'image/x-icon')
             return self.reply(HTML, 'text/html; charset=utf-8') if self.path == '/' else self.send_error(404)
@@ -220,14 +254,11 @@ def serve(page):
     class Server(ThreadingHTTPServer):
         allow_reuse_address = False  # on Windows it would let a second copy listen too
 
-    server = Server(('127.0.0.1', PORT), Handler)
+        def handle_error(self, request, address):
+            if not isinstance(sys.exc_info()[1], ConnectionError):  # a closed tab is no error
+                notes.error('while answering')
 
-    def rest():
-        while time.monotonic() - page.looked < IDLE:
-            time.sleep(15)
-        server.shutdown()
-    threading.Thread(target=rest, daemon=True).start()
-    return server
+    return Server(('127.0.0.1', port), Handler)
 
 
 def project():
@@ -236,28 +267,56 @@ def project():
     return Path(found.stdout.strip()).parent if found.returncode == 0 else HERE.parents[1]
 
 
-def icon(root):
+def shortcut(root, folder, extra=''):
+    """A shortcut to this page in one of Ryan's own Windows folders, "Desktop" or "Startup"."""
     import win32com.client
     shell = win32com.client.Dispatch('WScript.Shell')
-    link = shell.CreateShortcut(str(Path(shell.SpecialFolders('Desktop')) / 'Fantasy Smash Queue.lnk'))
-    link.TargetPath, link.Arguments = str(root / '.runner-venv/Scripts/pythonw.exe'), f'"{root / "tools/control/queue_page.py"}"'
+    link = shell.CreateShortcut(str(Path(shell.SpecialFolders(folder)) / 'Fantasy Smash Queue.lnk'))
+    link.TargetPath, link.Arguments = str(root / '.runner-venv/Scripts/pythonw.exe'), f'"{root / "tools/control/queue_page.py"}"{extra}'
     link.WorkingDirectory, link.IconLocation = str(root), f'{root / "tools/control/icon.ico"},0'
     link.Save()
+
+
+def answers(address):
+    try:
+        with urllib.request.urlopen(address, timeout=10) as reply:
+            return b'<title>Queue</title>' in reply.read()
+    except OSError:
+        return False
 
 
 def main():
     root = project()
     if '--icon' in sys.argv:
-        return icon(root)
-    address = f'http://localhost:{PORT}/'
+        return shortcut(root, 'Desktop')
+    if '--sign-in' in sys.argv:
+        return shortcut(root, 'Startup', ' --no-browser')
+    address, notes = f'http://localhost:{PORT}/', Notes(root / '.runner-local' / 'queue-page.log')
     try:
-        server = serve(Page(root))
-    except OSError:  # it already runs
+        server = serve(Page(root), notes, PORT)
+    except Exception:
         server = None
+        if not answers(address):  # otherwise it already runs
+            notes.error('at the start')
+            notes.add('stopped: it could not start')
+    if server:
+        notes.started()
     if '--no-browser' not in sys.argv:
         webbrowser.open(address)
-    if server:
-        server.serve_forever()
+    if not server:
+        return
+    with notes.path.open('a', encoding='utf8') as crashes:
+        faulthandler.enable(crashes)
+        reason = 'the server ended'
+        try:
+            server.serve_forever()
+        except BaseException as error:
+            notes.error('in the server')
+            reason = type(error).__name__
+            raise
+        finally:
+            notes.add(f'stopped: {reason}')
+            faulthandler.disable()
 
 
 if __name__ == '__main__':

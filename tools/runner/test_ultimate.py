@@ -391,5 +391,35 @@ class Parity(unittest.TestCase):
         self.assertEqual([rules.FREQUENCIES[f] for f in ('very_low', 'very_high')], [rules.FREQUENCIES['low'], rules.FREQUENCIES['high']])
 
 
+
+class Summons(unittest.TestCase):
+    """Teams' own Pokémon and Assist Trophies."""
+    SETTINGS = {**Seating.SETTINGS, 'summons': {'pokemon': {'0': [287], '1': [293, 288]}, 'assist': {'0': [180], '1': [200]}},
+                'summons_spare': {'pokemon': [281], 'assist': [166]}}
+    READ = {'pokemon': [[287], [288, 293], [281]], 'assist': [[180], [200], [166]]}
+
+    def read(self, **more):
+        return {'read': {'fighters': [{'character': f['character'], 'cpu': True, 'team': f['team']} for f in self.SETTINGS['fighters']], **more}}
+
+    def test_what_the_plugin_is_sent(self):
+        self.assertEqual(setup.summon_lists(self.SETTINGS), self.READ)
+        self.assertEqual(setup.summon_lists(Seating.SETTINGS), {})
+
+    def test_the_game_must_hold_the_picks(self):
+        self.assertEqual(setup.mismatches(self.read(summons=self.READ), self.SETTINGS), [])
+        self.assertEqual(len(setup.mismatches(self.read(), self.SETTINGS)), 1)
+        self.assertEqual(len(setup.mismatches(self.read(summons=self.READ), Seating.SETTINGS)), 1)  # left from another match
+
+    def test_the_master_ball_stays_off_with_teams_pokemon(self):
+        base = {'stocks': 3, 'items': [0, 6, 7], 'item_frequency': 'high'}
+        off, on = rules.record({**base, 'summons': self.SETTINGS['summons']}), rules.record({**base, 'items': [0, 6]})
+        self.assertEqual(off, on)
+        self.assertNotEqual(rules.record(base), on)
+
+    def test_someone_elses_pick_is_wrong(self):
+        came = [[10, 0, 'pokemon', 287], [20, 2, 'pokemon', 281], [30, None, 'assist', 200], [40, 1, 'assist', 200]]
+        self.assertEqual(len(match_trace.wrong_summons({'summons': came}, self.SETTINGS)), 1)
+
+
 if __name__ == '__main__':
     unittest.main()

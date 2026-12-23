@@ -8,7 +8,7 @@
 //! - `sd:/fantasy/cmd.txt`, written by the runner, one command a line: `<id> <verb> <args..>`. Lines are run once, in id order:
 //!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
 //!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume> [card ui_chara]`
-//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `song <ui_bgm_id hex>` plays that song in the battle (music.rs); `knockback <port> <ratio>` scales the knockback that fighter takes; `team <port> <0|1>` and `owner <item kind> <0|1>` make items one team's (parity.rs); `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
+//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `song <ui_bgm_id hex>` plays that song in the battle (music.rs); `knockback <port> <ratio>` scales the knockback that fighter takes; `team <port> <0|1>` and `owner <item kind> <0|1>` make items one team's (parity.rs); `summon <assist|pokemon> <0|1|spare> <item kind>..` gives teams their own Pokémon and Assist Trophies (summons.rs); `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
 //!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
 //!
 //! Stats use only functions the game exports by name (lua_bind), so they don't depend on this build. The fixed code offsets
@@ -25,6 +25,7 @@ use smash::app::{self, lua_bind::*};
 
 mod music;
 mod parity;
+mod summons;
 
 const DIR: &str = "sd:/fantasy";
 const OUT: &str = "sd:/fantasy/out.jsonl";
@@ -237,8 +238,10 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
                 if verb == "team" { parity::set_team(what as usize, team) } else { parity::set_owner(what, team) }
             }
         }
+        "summon" => summons::command(args),
         "unforce" => {
             parity::clear();
+            summons::clear();
             if let Ok(mut forced) = FORCED.lock() {
                 *forced = [None; 8];
             }
@@ -560,6 +563,7 @@ unsafe fn on_stage_info(ctx: &mut InlineCtx) {
 #[skyline::hook(offset = STAGE_INIT, inline)]
 unsafe fn on_stage_init(ctx: &mut InlineCtx) {
     parity::report();
+    summons::report();
     let (had, asked) = (ctx.registers[1].w(), STAGE.load(Relaxed));
     if asked != NO_STAGE {
         ctx.registers[1].set_w(asked);
@@ -627,6 +631,9 @@ unsafe fn on_hit(manager: u64, attacker: u32, receiver: u32, kind: u64, a4: u64,
         if (0..8).contains(&victim) {
             if let Ok(mut hits) = HITS.try_lock() {
                 hits[victim as usize] = (by, item, FRAME.load(Relaxed));
+            }
+            if item {
+                summons::note_hit(app::utility::get_kind(&mut *app::sv_battle_object::module_accessor(attacker)), by, victim);
             }
         }
     }
@@ -810,6 +817,7 @@ pub fn main() {
                                 on_stage_preload, on_stage_info, on_stage_init, on_next_pokemon, on_hit);
         music::install();
         parity::install();
+        summons::install();
     } else {
         log(format!("game {version} is not {GAME_VERSION}: no hooks"));
     }

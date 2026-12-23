@@ -106,6 +106,10 @@ STAGE_IDS = (
     0x15C, 0x15F, 0x163, 0x166, 0x169,
 )
 
+# What a Poké Ball, Master Ball or Assist Trophy brings out (its item kind -> the kind of summon).
+OPENS = {0: 'assist', 6: 'pokemon', 7: 'pokemon'}
+MASTER_BALL = 7
+
 # Item kind -> name, for the items in the VS item switch (no containers).
 ITEMS = {
     0: 'Assist Trophy', 6: 'Poké Ball', 7: 'Master Ball', 8: 'Sandbag', 10: 'Maxim Tomato', 11: 'Heart Container',
