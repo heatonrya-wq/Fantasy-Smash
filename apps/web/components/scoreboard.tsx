@@ -4,6 +4,7 @@ import { BrandName } from './look';
 import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react';
 import type { Live, LiveStats, LiveTeam } from '../lib/types';
 import { byKind } from '../lib/summons';
+import { ThingTips } from './things';
 import { hasFeature } from '../lib/game-features';
 import { points as shown, signed, useLive, useNews, WIDE, type Video } from './live-feed';
 import { ShowScreen, ShowSide, useClock } from './show-screens';
@@ -48,8 +49,8 @@ export function Scoreboard({ first, tv = false, rehearsal = false }: { first: Li
         {whole ? <ShowSide show={live.show!} /> : <>
         {set.special && <p className="live-special">{set.special}</p>}
         <p className="live-label"><Link href={`/sets/${set.id}`}>{label}</Link><span>{set.playsAll ? `${set.bestOf} games` : `Best of ${set.bestOf}`}</span></p>
-        <Side team={home} side="red" need={need} where="Home" costumes={hasFeature(set.gameId, 'costumes')} won={live.winner === 'home'} stats={current} gains={gains} />
-        <Side team={away} side="blue" need={need} where="Away" costumes={hasFeature(set.gameId, 'costumes')} won={live.winner === 'away'} stats={current} gains={gains} />
+        <Side game={set.gameId} team={home} side="red" need={need} where="Home" costumes={hasFeature(set.gameId, 'costumes')} won={live.winner === 'home'} stats={current} gains={gains} />
+        <Side game={set.gameId} team={away} side="blue" need={need} where="Away" costumes={hasFeature(set.gameId, 'costumes')} won={live.winner === 'away'} stats={current} gains={gains} />
         <ol className="live-games">
           {games.map(g => <li key={g.number}><b>Game {g.number}</b><span>{g.stage}</span><em className={g.winner === 'home' ? 'red' : 'blue'}>{live[g.winner].shortName}</em></li>)}
           {live.state === 'playing' && <li className="now"><b>Game {game.number}</b><span>{game.stage}</span><em>Live</em></li>}
@@ -85,8 +86,8 @@ function NoVideo({ video }: { video: Video }) {
 
 const Brand = () => <Link className="live-brand" href="/"><BrandName /></Link>;
 
-function Side({ team, side, need, where, won, stats, gains, costumes }: {
-  costumes: boolean; team: LiveTeam; side: 'red' | 'blue'; need: number; where: string; won: boolean; stats: LiveStats | null; gains: Record<string, { n: number; points: number }>;
+function Side({ game, team, side, need, where, won, stats, gains, costumes }: {
+  game: string; costumes: boolean; team: LiveTeam; side: 'red' | 'blue'; need: number; where: string; won: boolean; stats: LiveStats | null; gains: Record<string, { n: number; points: number }>;
 }) {
   return (
     <section className={`live-team ${side}${won ? ' won' : ''}`} style={{ '--team': team.color ?? '#fff' } as CSSProperties}>
@@ -104,8 +105,8 @@ function Side({ team, side, need, where, won, stats, gains, costumes }: {
           </div>
         );
       })}
-      {team.items.length > 0 && <small className="live-items">{team.items.join(' · ')}</small>}
-      {byKind(team.summons).map(k => <small className="live-items" key={k.kind}>{k.label}: {k.names.join(', ')}</small>)}
+      {team.items.length > 0 && <small className="live-items"><ThingTips kind="item" names={team.items} game={game} /></small>}
+      {byKind(team.summons).map(k => <small className="live-items" key={k.kind}>{k.label}: <ThingTips kind={k.kind} names={k.names} game={game} between=", " /></small>)}
     </section>
   );
 }

@@ -44,7 +44,7 @@ export const ULTIMATE_STAGES: Array<[number, string, string]> = [
 ];
 
 export const ULTIMATE_ITEMS: Array<[number, string, string]> = [
-{rows(items)},
+{rows(items, cat.ITEM_SLUGS)},
 ];
 
 /** Every Mii: [fighter ID, class FIGHTER_KIND, specials (neutral, side, up, down), costume]. */

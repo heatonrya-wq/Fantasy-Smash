@@ -96,7 +96,7 @@ export default async function Admin({ params, searchParams }: Props) {
         <SeasonSwitches season={data.season} startsOn={tools.calendar.startsOn} />
         <Section title="Name and calendar" /><SeasonForm key={seasonId} data={data} tools={tools} />
         <Section title="Divisions" /><DivisionsForm key={`d${seasonId}`} data={data} tools={tools} />
-        {tools.summons && <><Section title={tools.summons.kinds.map(k => SUMMONS[k.kind].many).join(' and ')} /><SummonsForm key={`p${seasonId}`} seasonId={seasonId} summons={tools.summons} /></>}
+        {tools.summons && <><Section title={tools.summons.kinds.map(k => SUMMONS[k.kind].many).join(' and ')} /><SummonsForm game={data.fighters[0]?.game} key={`p${seasonId}`} seasonId={seasonId} summons={tools.summons} /></>}
         <Section title="Presets" /><Presets seasonId={seasonId} presets={tools.presets} />
         <Section title="New season" />{await newSeason()}
       </>);

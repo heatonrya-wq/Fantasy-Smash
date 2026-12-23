@@ -16,8 +16,8 @@ export function Mark({ slug, game, size = 's' }: { slug: string; game?: string; 
   return src ? <img className={`mark ${size}`} src={src} alt="" loading="lazy" /> : null;
 }
 
-export const FighterLink = ({ f, level = true }: { f: { id: string; name: string; slug: string; game?: string; level: number }; level?: boolean }) => (
-  <span className="name"><Mark slug={f.slug} game={f.game} /><LinkTip kind="fighter" id={f.id}><Link href={`/fighters/${f.id}`}>{f.name}</Link></LinkTip>{level && <Level n={f.level} />}</span>
+export const FighterLink = ({ f, level = true, mark = true }: { f: { id: string; name: string; slug: string; game?: string; level: number }; level?: boolean; /** Off beside a bigger picture of them. */ mark?: boolean }) => (
+  <span className="name">{mark && <Mark slug={f.slug} game={f.game} />}<LinkTip kind="fighter" id={f.id}><Link href={`/fighters/${f.id}`}>{f.name}</Link></LinkTip>{level && <Level n={f.level} />}</span>
 );
 export const TeamLink = ({ t }: { t: { id: string; name: string; colors?: { primary?: string } } }) => (
   <span className="name"><Dot color={t.colors?.primary} /><LinkTip kind="team" id={t.id}><Link href={`/teams/${t.id}`}>{t.name}</Link></LinkTip></span>

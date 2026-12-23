@@ -1,14 +1,15 @@
 'use client';
 import * as act from '../app/admin/actions';
+import { ThingIcon } from './art';
 import { SUMMONS } from '../lib/summons';
 import type { SummonKind, Tools } from '../lib/types';
 import { Options, Status, useEdit, type Option } from './admin-forms';
 
 /** A team's Pokémon or Assist Trophies, each in its own box, with at least one. */
-export function SummonSlots({ kind, who, value, options, onChange }: { kind: SummonKind; who: string; value: string[]; options: Option[]; onChange: (ids: string[]) => void }) {
+export function SummonSlots({ kind, game, who, value, options, onChange }: { kind: SummonKind; game?: string; who: string; value: string[]; options: Option[]; onChange: (ids: string[]) => void }) {
   const spare = options.find(o => !value.includes(o.id) && !o.name.includes('(')) ?? options.find(o => !value.includes(o.id));
   return (<>
-    {value.map((v, i) => <div key={i} className="slot"><select aria-label={`${SUMMONS[kind].one} ${i + 1} of ${who}`} value={v} onChange={x => onChange(value.map((y, j) => (j === i ? x.target.value : y)))}><Options list={options} /></select>
+    {value.map((v, i) => <div key={i} className="slot"><ThingIcon kind={kind} name={options.find(o => o.id === v)?.name ?? ''} game={game} /><select aria-label={`${SUMMONS[kind].one} ${i + 1} of ${who}`} value={v} onChange={x => onChange(value.map((y, j) => (j === i ? x.target.value : y)))}><Options list={options} /></select>
       {value.length > 1 && <button type="button" aria-label={`Remove ${options.find(o => o.id === v)?.name}`} onClick={() => onChange(value.filter((_, j) => j !== i))}>Remove</button>}</div>)}
     {spare && <button type="button" onClick={() => onChange([...value, spare.id])}>Add {SUMMONS[kind].a}</button>}
   </>);
@@ -18,7 +19,7 @@ type Shown = NonNullable<Tools['summons']>;
 type Rule = Pick<Shown['kinds'][number], 'on' | 'each' | 'leftOut'>;
 
 /** Teams' own Pokémon and Assist Trophies: on or off, how many, which are left out, and dealing again. Open until the first match locks. */
-export function SummonsForm({ seasonId, summons }: { seasonId: string; summons: Shown }) {
+export function SummonsForm({ seasonId, summons, game }: { game?: string; seasonId: string; summons: Shown }) {
   const saved = Object.fromEntries(summons.kinds.map(k => [k.kind, { on: k.on, each: k.each, leftOut: k.leftOut }])) as Record<SummonKind, Rule>;
   const e = useEdit(saved), v = e.value, all = summons.kinds.map(k => SUMMONS[k.kind].many).join(' and ');
   const set = (kind: SummonKind, change: Partial<Rule>) => e.set({ [kind]: { ...v[kind], ...change } } as Partial<typeof saved>);
@@ -35,7 +36,7 @@ export function SummonsForm({ seasonId, summons }: { seasonId: string; summons: 
                 <span className="small muted">{most ? `Up to ${most} each.` : 'Too many are left out: there isn’t one for every team.'} A new number deals them all again.</span></label>
               <details><summary>Leave some out ({rule.leftOut.length})</summary>
                 <div className="pick-grid">{k.list.map(s => <label key={s.id} className="check"><input type="checkbox" checked={rule.leftOut.includes(s.slug)}
-                  onChange={x => set(k.kind, { leftOut: x.target.checked ? [...rule.leftOut, s.slug].sort() : rule.leftOut.filter(y => y !== s.slug) })} /> {s.name}</label>)}</div>
+                  onChange={x => set(k.kind, { leftOut: x.target.checked ? [...rule.leftOut, s.slug].sort() : rule.leftOut.filter(y => y !== s.slug) })} /> <ThingIcon kind={k.kind} name={s.name} game={game} /> {s.name}</label>)}</div>
                 <span className="small muted">A team that has one now gets another at random.</span></details>
             </>)}
           </fieldset>

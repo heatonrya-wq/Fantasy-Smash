@@ -11,6 +11,8 @@ import { MANAGER_LIMITS, managerCalendarIssues, managerIssues, managerMostPerWee
 import type { Announcement, Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
 import { etDay, etTime } from '../lib/format';
 import { Checks, Options, Status, useEdit, type Option } from './admin-forms';
+import type { ThingKind } from '../lib/art';
+import { ThingIcon } from './art';
 import { SUMMONS } from '../lib/summons';
 import { LocalTime } from './local-time';
 import { ColHead, LinkTip, Said, unsaved, Why, Word } from './tip';
@@ -62,7 +64,7 @@ export function SettingsForm({ data, tools, groups }: { data: Editor; tools: Too
 
 export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
   const ids = data.teams.map(t => t.id), team = (id: string) => data.teams.find(t => t.id === id)!;
-  const summons = (tools.summons?.kinds ?? []).filter(k => k.on).map(k => ({ title: SUMMONS[k.kind].one, list: k.list.filter(s => !k.leftOut.includes(s.slug)) }));
+  const summons = (tools.summons?.kinds ?? []).filter(k => k.on).map(k => ({ kind: k.kind as ThingKind, title: SUMMONS[k.kind].one, list: k.list.filter(s => !k.leftOut.includes(s.slug)) }));
   const owner = new Map(data.teams.flatMap(t => [...t.itemIds, ...(t.summonIds ?? [])].map(i => [i, t.id] as const)));
   const saved = {
     teams: each(ids, id => ({ name: team(id).name, shortName: team(id).shortName, color: team(id).color ?? '#6479a3', divisionId: team(id).divisionId })),
@@ -114,8 +116,8 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
         );
       })}</tbody>
     </table></div>
-    {[{ title: 'item', list: data.items as Option[] }, ...summons].map(({ title, list }) => <div key={title}><div className="sec"><h2>Who has each {title === 'item' ? <Word k="teamItems">item</Word> : title}</h2></div>
-    <div className="pick-grid">{list.map(i => <label key={i.id}>{i.name}<select value={v.owners[i.id] ?? ''} onChange={x => put('owners', i.id, x.target.value || null)}><option value="">Nobody</option>{ids.map(t => <option key={t} value={t}>{v.teams[t]!.name}</option>)}</select></label>)}</div></div>)}
+    {[{ kind: 'item' as ThingKind, title: 'item', list: data.items as Option[] }, ...summons].map(({ kind, title, list }) => <div key={title}><div className="sec"><h2>Who has each {title === 'item' ? <Word k="teamItems">item</Word> : title}</h2></div>
+    <div className="pick-grid">{list.map(i => <label key={i.id}><span className="thing-name"><ThingIcon kind={kind} name={i.name} game={data.fighters[0]?.game} /> {i.name}</span><select value={v.owners[i.id] ?? ''} onChange={x => put('owners', i.id, x.target.value || null)}><option value="">Nobody</option>{ids.map(t => <option key={t} value={t}>{v.teams[t]!.name}</option>)}</select></label>)}</div></div>)}
     <div className="sec"><h2><Word k="homeStages" /></h2></div>
     <ul className="home-stages">{ids.map(t => {
       const own = v.stages[t]!, who = v.teams[t]!.name;

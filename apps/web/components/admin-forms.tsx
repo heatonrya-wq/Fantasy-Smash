@@ -9,6 +9,7 @@ import type { Editor, EditorFighter, EditorRules, EditorTeam, ScheduledSet, Seas
 import { SUMMONS } from '../lib/summons';
 import { handicapIssues, lengthNote, newIssues, settingsIssues } from '../../api/src/domain/seasonRules';
 import { lengthsFor, matchNote, matchStops, movedStops, nameStops, settingValues, type Clock } from '../lib/season-checks';
+import { ThingIcon } from './art';
 import { SummonSlots } from './admin-summons';
 import { LocalTime } from './local-time';
 import { PictureField } from './picture-field';
@@ -78,7 +79,7 @@ export function FighterList({ fighters, data }: { fighters: EditorFighter[]; dat
 /** The kinds that are on, with what teams can have of each. */
 const summonOptions = (summons: Tools['summons']) => (summons?.kinds ?? []).filter(k => k.on).map(k => ({ kind: k.kind, options: k.list.filter(s => !k.leftOut.includes(s.slug)).map(({ id, name }): Option => ({ id, name })) }));
 
-export function TeamForm({ team, data, chemistry, partners, pair }: { team: EditorTeam; data: Pick<Editor, 'divisions' | 'stages' | 'items' | 'teams'> & { tools: Tools }; chemistry: { matches: number; state: string }; partners: Record<string, string | null>; pair: Option[] }) {
+export function TeamForm({ team, data, chemistry, partners, pair }: { team: EditorTeam; data: Pick<Editor, 'divisions' | 'stages' | 'items' | 'teams'> & { tools: Tools }; chemistry: { matches: number; state: string }; partners: Record<string, string | null>; pair: Array<Option & { game?: string }> }) {
   const { id, ...fields } = team;
   const e = useEdit({ ...fields, color: fields.color ?? '#6479a3', logoUrl: fields.logoUrl ?? '', chemistryMatches: chemistry.matches, partners });
   // A stage that was just removed has no partner to save, and a new one starts without one.
@@ -93,8 +94,9 @@ export function TeamForm({ team, data, chemistry, partners, pair }: { team: Edit
   const others = data.teams.filter(t => t.id !== id);
   const stops = [...(e.changes.name !== undefined || e.changes.shortName !== undefined ? nameStops(data.teams, [...others, v]) : []), ...(e.changes.divisionId ? movedStops(data.tools, Object.fromEntries([...others.map(t => [t.id, t.divisionId]), [id, v.divisionId]])) : [])];
   const slot = (key: 'stageIds' | 'itemIds', i: number, to: string) => e.set({ [key]: v[key].map((x, j) => (j === i ? to : x)) });
+  const game = pair[0]?.game;
   const list = (key: 'stageIds' | 'itemIds', what: string, options: Option[], least: number) => (<>
-    {v[key].map((s, i) => <div key={i} className="slot"><select aria-label={`${what} ${i + 1}`} value={s} onChange={x => slot(key, i, x.target.value)}><Options list={options.filter(o => o.id === s || !v[key].includes(o.id))} /></select>
+    {v[key].map((s, i) => <div key={i} className="slot">{key === 'itemIds' && <ThingIcon kind="item" name={options.find(o => o.id === s)?.name ?? ''} game={game} />}<select aria-label={`${what} ${i + 1}`} value={s} onChange={x => slot(key, i, x.target.value)}><Options list={options.filter(o => o.id === s || !v[key].includes(o.id))} /></select>
       {v[key].length > least && <button type="button" aria-label={`Remove ${options.find(o => o.id === s)?.name}`} onClick={() => e.set({ [key]: v[key].filter((_, j) => j !== i) })}>Remove</button>}</div>)}
     {spare[key] && <button type="button" onClick={() => e.set({ [key]: [...v[key], spare[key]!.id] })}>Add {what === 'Item' ? 'an item' : 'a stage'}</button>}
   </>);
@@ -111,7 +113,7 @@ export function TeamForm({ team, data, chemistry, partners, pair }: { team: Edit
       <fieldset><legend><Word k="teamItems">Items</Word> ({v.itemIds.length})</legend>{list('itemIds', 'Item', items, 0)}</fieldset>
       {summons.map(({ kind, options }) => {
         const own = v.summonIds.filter(x => options.some(o => o.id === x));
-        return <fieldset key={kind}><legend>{SUMMONS[kind].many} ({own.length})</legend><SummonSlots kind={kind} who={team.name} value={own} options={options} onChange={next => e.set({ summonIds: [...v.summonIds.filter(x => !own.includes(x)), ...next] })} /></fieldset>;
+        return <fieldset key={kind}><legend>{SUMMONS[kind].many} ({own.length})</legend><SummonSlots kind={kind} game={game} who={team.name} value={own} options={options} onChange={next => e.set({ summonIds: [...v.summonIds.filter(x => !own.includes(x)), ...next] })} /></fieldset>;
       })}
       <Checks stops={stops} />
       <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save team'}</button></Why>
@@ -267,7 +269,7 @@ export function MatchRulesForm({ s, data, lengths, items, handicaps }: { s: Sche
           <label>Handicap<input type="number" min={data.limits.baseHandicap[0]} max={data.limits.baseHandicap[1]} step={0.0625} placeholder="Usual" value={own(f.id).handicap ?? ''} onChange={x => mine(f.id, 'handicap', x.target.value)} /></label></div>)}</fieldset>
         <fieldset><legend>Stage for each game</legend>{Array.from({ length: games }, (_, i) => String(i + 1)).map(n => <label key={n}>Game {n}<select value={v.stages[n] ?? ''} onChange={x => e.set({ stages: { ...v.stages, [n]: x.target.value } })}><option value="">From the home stages</option><Options list={data.stages} /></select></label>)}</fieldset>
         <label className="check"><input type="checkbox" checked={v.itemIds !== null} onChange={x => e.set({ itemIds: x.target.checked ? [] : null })} /> Choose the items</label>
-        {v.itemIds && <fieldset><legend>Items ({v.itemIds.length})</legend>{data.items.map(i => <label key={i.id} className="check"><input type="checkbox" checked={v.itemIds!.includes(i.id)} onChange={x => e.set({ itemIds: x.target.checked ? [...v.itemIds!, i.id].sort() : v.itemIds!.filter(y => y !== i.id) })} /> {i.name}</label>)}</fieldset>}
+        {v.itemIds && <fieldset><legend>Items ({v.itemIds.length})</legend>{data.items.map(i => <label key={i.id} className="check"><input type="checkbox" checked={v.itemIds!.includes(i.id)} onChange={x => e.set({ itemIds: x.target.checked ? [...v.itemIds!, i.id].sort() : v.itemIds!.filter(y => y !== i.id) })} /> <ThingIcon kind="item" name={i.name} game={data.fighters[0]?.game} /> {i.name}</label>)}</fieldset>}
         <Checks stops={stops} notes={[e.changed && !!v.itemIds?.length && (v.itemFrequencyDefault ?? items) === 'off' && 'Items are off, so these won’t appear']} />
         {summonOptions(data.summons).map(({ kind, options }) => {
           const { many } = SUMMONS[kind], own = v.summons?.[kind];
@@ -276,7 +278,7 @@ export function MatchRulesForm({ s, data, lengths, items, handicaps }: { s: Sche
           return (<div key={kind}>
             <label className="check"><input type="checkbox" checked={!!own} onChange={x => put(x.target.checked ? { home: has(s.home_team_id), away: has(s.away_team_id) } : undefined)} /> Choose the {many}</label>
             {own && ([['away', s.away_name], ['home', s.home_name]] as const).map(([side, team]) => <fieldset key={side}><legend>{many} of {team}</legend>
-              <SummonSlots kind={kind} who={team} value={own[side]} options={options} onChange={next => put({ ...own, [side]: next })} /></fieldset>)}
+              <SummonSlots kind={kind} game={data.fighters[0]?.game} who={team} value={own[side]} options={options} onChange={next => put({ ...own, [side]: next })} /></fieldset>)}
           </div>);
         })}
         <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save rules'}</button></Why>
