@@ -6,7 +6,7 @@ import { effectText, SPIRITS } from '../../api/src/domain/spiritCatalog';
 import { isOff, NEGATIVES, priceOf } from '../../api/src/domain/traitPoints';
 import { Menu } from '../components/menu';
 import { MobileNav } from '../components/mobile-nav';
-import { NegativeTable, SpiritTable } from '../components/spirit-table';
+import { shown, SpiritTable } from '../components/spirit-table';
 import { TypesPlayed } from '../components/types-played';
 import { TraitCard, TraitText } from '../components/trait-card';
 import { spiritRows } from '../lib/spirits';
@@ -21,9 +21,8 @@ test('the page has every spirit on offer as a trait, with what each does in plai
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
   assert.equal(effectText({ effect: 'Unira Equipped' }), 'Begins with a Unira');
   const html = renderToStaticMarkup(<SpiritTable rows={rows} />);
-  assert.match(html, />Lone Lamplighter<\/button><\/span><\/span><span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
-  assert.match(html, />Spare Jump<\/button><\/span><\/span><\/td><td><span class="type-sign extra"><svg.*?<\/svg>Extra<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">–<\/td>/);
-  assert.doesNotMatch(html, /negative/i);
+  assert.match(html, />Lone Lamplighter<\/button><\/span><\/span><span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">[^<]+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
+  assert.match(html, />Spare Jump<\/button><\/span><\/span><\/td><td><span class="type-sign extra"><svg.*?<\/svg>Extra<\/span><\/td><td class="n">[^<]+<\/td><td class="n col-wide">–<\/td>/);
   assert.equal(new Set(all.map(r => r.name.toLowerCase())).size, all.length);
   // People see our own names only: never a spirit character's, nor the game's words for spirits.
   // Our Hothead is the word: it is no reference to Kirby's.
@@ -32,14 +31,18 @@ test('the page has every spirit on offer as a trait, with what each does in plai
   assert.doesNotMatch(html, /spirit|primar|support|Galeem|Ho-Oh/i);
 });
 
-test('every negative trait is on the page with its points, marked once while none is in matches and one by one after that', () => {
-  const html = (list: typeof bad) => renderToStaticMarkup(<NegativeTable rows={list} />), marks = (text: string) => text.match(/Not in matches yet/g)?.length ?? 0;
+test('good and negative traits are in one table, which says what each costs or gives and can show either', () => {
+  const html = (list: typeof all) => renderToStaticMarkup(<SpiritTable rows={list} />), text = (list: typeof all) => html(list).replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
   assert.equal(bad.length, NEGATIVES.size);
-  for (const r of bad) assert.ok(r.price <= 0 && r.effect && html(bad).includes(`>${r.name.replace(/'/g, '&#x27;')}<`), r.name);
-  assert.match(html(bad), /Glass Jaw.*?<td class="n">8<\/td><td>Takes 30% more damage<\/td>/);
-  assert.equal(marks(html(bad.map(r => ({ ...r, off: true as const })))), 1);
-  assert.equal(marks(html(bad.map((r, i) => ({ ...r, off: i < 3 ? true as const : undefined })))), 3);
-  assert.equal(marks(html(bad.map(r => ({ ...r, off: undefined })))), 0);
+  for (const r of bad) assert.ok(r.price <= 0 && r.effect && html(all).includes(`>${r.name.replace(/'/g, '&#x27;')}<`), r.name);
+  assert.ok(text(all).includes(`|All |${all.length}|Good |${rows.length}|Negative |${bad.length}|`));
+  assert.match(text(all.map(r => ({ ...r, off: undefined }))), /\|Glass Jaw\|Negative\|Gives 8\|–\|–\|Takes 30% more damage\|/);
+  assert.match(text(all), /\|Spare Jump\|Extra\|Costs \d+\|/);
+  assert.deepEqual(['', 'good', 'negative'].map(k => shown(all, k).length), [all.length, rows.length, bad.length]);
+  assert.ok(['main', 'extra', 'Attack'].every(k => shown(all, k).length && shown(all, k).every(r => !r.negative)));
+  assert.ok(['glass jaw', '30% more damage'].every(q => shown(all, '', q).some(r => r.name === 'Glass Jaw')));
+  assert.deepEqual(shown(all, 'good', 'glass jaw'), []);
+  assert.equal(text(all.map((r, i) => ({ ...r, off: i < 3 ? true as const : undefined }))).match(/Not in matches yet/g)?.length, 3);
   assert.doesNotMatch(html(bad), /spirit|primar|support/i);
 });
 
