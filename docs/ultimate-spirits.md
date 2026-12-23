@@ -20,13 +20,12 @@ The first try, on December 22, wrote them at `0x33034f0`, where the game itself 
 | In the player's block | What |
 |---|---|
 | `+18` | stocks to begin with (seen: 3 in a 3-stock battle) |
-| `+1ba` | has spirits |
-| `+1bd` | level, 1 to 99 (the game turns 0 into 1) |
-| `+1c2`, `+1c4` | attack, defense (0 to 10000) |
-| `+210` | six stat changes, not yet identified |
+| `+210` to `+224` | six powers as floats, -10000 to 10000. The third (`+218`) is attack and the sixth (`+224`) is defense, with the level already in them. The other four are not identified |
 | `+228` | type: 0 neutral, 1 attack, 2 shield, 3 grab |
 | `+22e` | the primary's effect |
-| `+232`, `+234`, `+236` | the three supports' effects |
+| `+232`, `+234`, `+236` | the three supports' effects. Nothing says which spirit gave one, so two supports with the same effect are the same in a battle, and no same-series bonus can apply to them |
+
+`+1ba` to `+1c4` look like the same thing (on, level, attack, defense), but they are an **amiibo's**. A fighter with them gets a different CPU level value (10 where a level 9 CPU has 9), so we never set them, and the read-back refuses a fighter that has them.
 
 At the first frame the plugin reads back what each fighter really holds, and a match whose fighters hold anything else than asked is refused.
 
@@ -37,7 +36,7 @@ Read from the running game on December 22: attack and defense grow slowly at fir
 ## More than one primary, more than three supports
 
 - **Supports.** The limit of three is in the menus and the player's block. The fighter itself has 59 places for effects, and the game applies all 59 (`0x6f3624`). The same effect counts up to five times. The Spirit Board's skill tree uses the places after the fourth. So more than three supports should work by writing further places.
-- **Primaries.** A fighter has one level, one attack, one defense and one type. Nothing in the game combines two primaries. We would have to choose a rule ourselves, such as adding their attack and defense (the game stops at 10000), keep one type, and put the other primaries' effects in the free places.
+- **Primaries.** A fighter has one attack, one defense and one type. Nothing in the game combines two primaries. We would have to choose a rule ourselves, such as adding their attack and defense (the game stops at 10000), keep one type, and put the other primaries' effects in the free places.
 
 Nothing is built for either yet.
 

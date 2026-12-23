@@ -65,13 +65,13 @@ def problems(settings):
 
 
 def held(fighter):
-    """What the plugin is told for a fighter: level, attack, defense, type and four effects (0 for none), or None."""
+    """What the plugin is told for a fighter: attack, defense, type and four effects (0 for none), or None."""
     spirit = fighter.get('spirit')
     if not spirit:
         return None
     ids = [spirit['id'], *(spirit.get('supports') or [])]
     kinds = [EFFECTS[SPIRITS[number]['effect']]['kind'] for number in ids]
-    return [max(1, spirit['level']), *stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
+    return [*stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
             *kinds, *[0] * (MAX_SUPPORTS + 1 - len(kinds))]
 
 
@@ -94,15 +94,15 @@ def send(link, port, fighter):
 
 
 def mismatch(fighter, row):
-    """Compares what the game says a fighter holds ([entry, level, attack, defense, type, on, [effects]]) with what was asked."""
+    """Compares what the game says a fighter holds ([entry, attack, defense, type, amiibo, [effects]]) with what was asked."""
     want = held(fighter)
     if want is None:
-        return f'has spirit effects {row[6]}' if row and (row[5] or row[6]) else None
+        return f'has spirits {row[1:]}' if row and any(row[1:]) else None
     if not row:
         return "the game didn't say what spirits it holds"
-    level, attack, defense, kind, on, effects = row[1:7]
-    if not on or [level, attack, defense, kind] != want[:4] or sorted(effects) != sorted(k for k in want[4:] if k):
-        return f'asked spirits {want}, the game has {row[1:7]}'
+    attack, defense, kind, amiibo, effects = row[1:6]
+    if amiibo or [attack, defense, kind] != want[:3] or sorted(effects) != sorted(k for k in want[3:] if k):
+        return f'asked spirits {want}, the game has {row[1:]}'
     return None
 
 

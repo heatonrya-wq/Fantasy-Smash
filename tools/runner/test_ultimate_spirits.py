@@ -53,13 +53,14 @@ class Settings(unittest.TestCase):
 
     def test_what_the_game_holds_is_compared(self):
         fighter = self.fighter([first('support', 'jump_plus')])
-        level, attack, defense, kind, *effects = spirits.held(fighter)
-        row = [0, level, attack, defense, kind, 1, [e for e in effects if e]]
+        attack, defense, kind, *effects = spirits.held(fighter)
+        row = [0, attack, defense, kind, 0, [e for e in effects if e]]
         self.assertIsNone(spirits.mismatch(fighter, row))
-        self.assertTrue(spirits.mismatch(fighter, [*row[:2], attack + 1, *row[3:]]))
+        self.assertTrue(spirits.mismatch(fighter, [0, attack + 1, *row[2:]]))
+        self.assertTrue(spirits.mismatch(fighter, [*row[:4], 1, row[5]]))  # an amiibo plays differently
         self.assertTrue(spirits.mismatch(fighter, None))
         self.assertTrue(spirits.mismatch({}, row))
-        self.assertIsNone(spirits.mismatch({}, [0, 1, 0, 0, 0, 0, []]))
+        self.assertIsNone(spirits.mismatch({}, [0, 0, 0, 0, 0, []]))
 
 
 class StartPercent(unittest.TestCase):

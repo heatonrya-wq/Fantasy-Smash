@@ -1,16 +1,17 @@
 //! Spirits on fighters in a normal battle, and the percent a fighter starts each stock with.
 //!
-//! The runner says what each port has: `spirit <port> <level> <attack> <defense> <type> <kind> <kind> <kind> <kind>`, the
-//! primary's effect first, then up to three supports' (0 for none; the numbers are the game's own, spirits.json), `tweak
-//! <port> <n> <value>` for the game's six stat changes (-10000 to 10000) `start <port> <percent>` and
-//! `stocks <port> <n>` for a fighter that begins with fewer stocks than the rules give.
+//! The runner says what each port has: `spirit <port> <attack> <defense> <type> <kind> <kind> <kind> <kind>`, the primary's
+//! effect first, then up to three supports' (0 for none; the numbers are the game's own, spirits.json). The spirit's level
+//! is already in its attack and defense. `tweak <port> <n> <value>` sets one of the game's six powers (-10000 to 10000; 2 is
+//! attack and 5 defense), `start <port> <percent>` the percent to start each stock with, and `stocks <port> <n>` is for a
+//! fighter that begins with fewer stocks than the rules give.
 //!
 //! How the game does it (13.0.5, read from its code on December 22, 2026). As a battle loads, the menus' choices are copied
 //! into one block for each player (PLAYERS). The byte SPIRITS_ON then says whether anybody has a spirit at all, and the
 //! fighters are given what their block says. This writes the blocks and that byte just before the game reads them, so
 //! nothing has to be owned in the save. The game's own code does everything after that.
 //!
-//! Reports `{"t":"spirits","fighters":[[entry,level,attack,defense,type,on,[kinds]],..]}` with what the fighters really
+//! Reports `{"t":"spirits","fighters":[[entry,attack,defense,type,amiibo,[kinds]],..]}` with what the fighters really
 //! hold, once, at the battle's first frame.
 
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering::Relaxed};
@@ -29,36 +30,29 @@ const CREATE_ONE: usize = 0x156f9c0;
 const SPIRITS_ON: usize = 0x52c51d8;
 const PLAYERS: usize = 0x52c5730;
 const PLAYER_SIZE: usize = 0x260;
-/// In a player's block.
+/// In a player's block. +0x1ba to +0x1c4 (on, level, attack, defense) are an amiibo's: they also change how the CPU plays.
 const STOCK_COUNT: usize = 0x18;
-const HAS: usize = 0x1ba;
-const LEVEL: usize = 0x1bd;
-const ATTACK: usize = 0x1c2;
-const DEFENSE: usize = 0x1c4;
-const TWEAKS: usize = 0x210; // six floats
+const POWERS: usize = 0x210; // six floats
+const ATTACK: usize = 2;
+const DEFENSE: usize = 5;
 const TYPE: usize = 0x228;
 const EFFECTS: [usize; 4] = [0x22e, 0x232, 0x234, 0x236];
 /// In the fighter's own information, at +0xf8 of its entry, which is at +0x20 + 8 x entry of what the fighter manager points at.
 const OWN_TYPE: usize = 0x3ad;
 const OWN_EFFECTS: usize = 0x3e0; // 59 of 0x18 bytes, the kind first
-const OWN_ATTACK: usize = 0x990;
-const OWN_DEFENSE: usize = 0x994;
-const OWN_ON: usize = 0x998;
-const OWN_LEVEL: usize = 0x99c;
+const OWN_AMIIBO: usize = 0x998;
+const OWN_POWERS: usize = 0x3fc0;
 const KINDS: i32 = 0x11d;
 
 #[derive(Clone, Copy)]
 struct Spirit {
     on: bool,
-    level: u8,
-    attack: i16,
-    defense: i16,
     attr: u8,
     effects: [i16; 4],
-    tweaks: [f32; 6],
+    powers: [f32; 6],
 }
 
-const NO_SPIRIT: Spirit = Spirit { on: false, level: 1, attack: 0, defense: 0, attr: 0, effects: [0; 4], tweaks: [0.0; 6] };
+const NO_SPIRIT: Spirit = Spirit { on: false, attr: 0, effects: [0; 4], powers: [0.0; 6] };
 
 static SPIRITS: Mutex<[Spirit; 8]> = Mutex::new([NO_SPIRIT; 8]);
 /// Whether spirits were written since the game started: they stay in the blocks until something overwrites them.
@@ -101,17 +95,16 @@ pub fn command(verb: &str, args: &[&str]) {
     let spirit = &mut spirits[port - 1];
     spirit.on = true;
     if verb == "tweak" {
-        if let Some(tweak) = spirit.tweaks.get_mut(number(1) as usize) {
-            *tweak = number(2).clamp(-10000.0, 10000.0);
+        if let Some(power) = spirit.powers.get_mut(number(1) as usize) {
+            *power = number(2).clamp(-10000.0, 10000.0);
         }
         return;
     }
-    spirit.level = number(1).clamp(1.0, 99.0) as u8;
-    spirit.attack = number(2).clamp(0.0, 10000.0) as i16;
-    spirit.defense = number(3).clamp(0.0, 10000.0) as i16;
-    spirit.attr = number(4).clamp(0.0, 3.0) as u8;
+    spirit.powers[ATTACK] = number(1).clamp(0.0, 10000.0);
+    spirit.powers[DEFENSE] = number(2).clamp(0.0, 10000.0);
+    spirit.attr = number(3).clamp(0.0, 3.0) as u8;
     for (i, effect) in spirit.effects.iter_mut().enumerate() {
-        let kind = number(5 + i) as i32;
+        let kind = number(4 + i) as i32;
         *effect = if (0..KINDS).contains(&kind) { kind as i16 } else { 0 };
     }
 }
@@ -158,16 +151,12 @@ unsafe fn apply(at: &str) {
     }
     for (i, spirit) in spirits.iter().enumerate() {
         let player = base + PLAYERS + i * PLAYER_SIZE;
-        *((player + HAS) as *mut u8) = spirit.on as u8;
-        *((player + LEVEL) as *mut u8) = spirit.level;
-        *((player + ATTACK) as *mut i16) = spirit.attack;
-        *((player + DEFENSE) as *mut i16) = spirit.defense;
         *((player + TYPE) as *mut u8) = spirit.attr;
         for (at, kind) in EFFECTS.iter().zip(spirit.effects) {
             *((player + at) as *mut i16) = kind;
         }
-        for (n, value) in spirit.tweaks.iter().enumerate() {
-            *((player + TWEAKS + n * 4) as *mut f32) = *value;
+        for (n, value) in spirit.powers.iter().enumerate() {
+            *((player + POWERS + n * 4) as *mut f32) = *value;
         }
     }
     *((base + SPIRITS_ON) as *mut u8) = any as u8;
@@ -194,12 +183,12 @@ pub unsafe fn report(manager: usize, count: i32) {
             continue;
         }
         let own = *((object + 0xf8) as *const usize);
-        if own == 0 || !readable(own, 0xa00) {
+        if own == 0 || !readable(own, OWN_POWERS + 0x18) {
             continue;
         }
         let kinds: Vec<String> = (0..59).map(|n| *((own + OWN_EFFECTS + n * 0x18) as *const u16)).filter(|k| *k != 0).map(|k| k.to_string()).collect();
-        out.push(format!("[{entry},{},{:.0},{:.0},{},{},[{}]]", *((own + OWN_LEVEL) as *const i32), *((own + OWN_ATTACK) as *const f32),
-                         *((own + OWN_DEFENSE) as *const f32), *((own + OWN_TYPE) as *const u8), *((own + OWN_ON) as *const u8), kinds.join(",")));
+        out.push(format!("[{entry},{:.0},{:.0},{},{},[{}]]", *((own + OWN_POWERS + ATTACK * 4) as *const f32),
+                         *((own + OWN_POWERS + DEFENSE * 4) as *const f32), *((own + OWN_TYPE) as *const u8), *((own + OWN_AMIIBO) as *const u8), kinds.join(",")));
     }
     emit(format!("{{\"t\":\"spirits\",\"fighters\":[{}]}}", out.join(",")));
 }
