@@ -30,10 +30,11 @@ BOOT_TRIES = 3
 class UltimateAdapter(GameAdapter):
     game_id = 'ultimate'
 
-    def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
+    def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, stay=0, tune=None, **_):
         import games
         self.game = games.get('ultimate')
-        self.speed = speed
+        self.speed, self.tune = speed, tune
+        self.stay, self.played = stay, 0  # play up to this many matches in one launch (0: one)
         self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
         self.process = self.thread = self.trace = self.link = self.order = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
@@ -55,7 +56,9 @@ class UltimateAdapter(GameAdapter):
         import ultimate_link
         import ultimate_pc
         import ultimate_setup
-        self.close()
+        again = self.process is not None and self.process.poll() is None and self.played < self.stay
+        if not again:
+            self.close()
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if len(settings['fighters']) not in (2, 4, 6, 8):
@@ -67,17 +70,22 @@ class UltimateAdapter(GameAdapter):
         needs = ultimate_pc.missing()
         if needs:
             raise GameFailed(f"Ultimate still needs {', '.join(needs)} on this PC (tools/runner/ultimate_pc.py)")
-        eden.install()
-        eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed)
-        rules.write(settings)
+        last = self.settings if again else None
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared = [], False, None, set()
         self.pickups, self.refused, self.summons = [], [], []
+        if again:
+            self._again(last)
+            return
+        eden.install()
+        eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed, tune=self.tune)
+        rules.write(settings)
         # The game sometimes crashes in its first seconds (a file read out of range, seen twice on December 21, 2026) and
         # starts fine the next time.
         for attempt in range(BOOT_TRIES):
             self.link = ultimate_link.Link(eden.sdmc())
-            started = time.time()
+            self.log_from = 0
+            started = self.booted = time.time()
             self.process = BackgroundProcess([eden.EDEN / 'eden.exe', '-g', self.image], window=self.window, folder=eden.EDEN)
             if self.frame:
                 self.frame.hold(self.process.pid)
@@ -92,7 +100,29 @@ class UltimateAdapter(GameAdapter):
                 self.close()
                 if not again:
                     raise
-        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'zone', 'spike'))
+        self._record(read)
+
+    def _again(self, last):
+        """Another match in the same launch, from the results screen of the last one."""
+        import ultimate_setup
+        self.link.poll()
+        self.log_from, self.link.events = self.link.position - len(self.link.partial), []
+        self.link.song, self.link.streams = None, set()  # nothing read for the last match counts for this one
+        alive = lambda: self.process.poll() is None and not eden.crashed(self.booted)  # noqa: E731
+        try:
+            rules.change(self.link, last, self.settings)
+            # clears everything the last match sent, then presses A from the results to the character select
+            read = ultimate_setup.start(self.link, self.settings, alive=alive, seconds=START_SECONDS, frame=self.frame)
+        except Exception:
+            self.close()
+            raise
+        self.order = read.pop('order')
+        read['rules'] = rules.problems(self.settings)
+        self._record(read)
+
+    def _record(self, read):
+        self.played += 1
+        self.trace = trace.TraceWriter(self.folder / 'Game.trace.jsonl', self.game_id, self.settings, read, FPS, measures=('item', 'zone', 'spike'))
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
 
@@ -162,9 +192,12 @@ class UltimateAdapter(GameAdapter):
             self.thread.join()
             if self.error:
                 raise self.error
+            if self.played >= self.stay:
+                self.close()
             return self.folder / 'Game.trace.jsonl'
-        finally:
+        except BaseException:
             self.close()
+            raise
 
     def finished_recording(self, folder):
         return trace.finished(folder)
@@ -186,6 +219,6 @@ class UltimateAdapter(GameAdapter):
         if self.process is not None:
             if self.frame:
                 self.frame.release()
-            process, self.process = self.process, None
+            process, self.process, self.played = self.process, None, 0
             process.kill_all()
             process.wait()

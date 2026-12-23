@@ -86,6 +86,27 @@ def write(settings, eden=ultimate_eden.EDEN):
         os.replace(fresh, path)
 
 
+def change(link, before, after):
+    """Changes the rules inside the running game, for another match in the same launch. Every copy of the last match's rules in
+    its memory gets the new ones. Returns how many there were."""
+    old, new = record(before), record(after)
+    if old == new:
+        return 0
+    asked = link.send('scan', '0', '8000000000', format(struct.unpack_from('<I', old, 4)[0], 'x'))  # the clock and the stocks
+    found = link.wait(lambda e: e.get('t') == 'scan' and e.get('id') == asked, 90)
+    if found is None:
+        raise GameFailed("Ultimate did not search its memory for the match's rules")
+    places = [int(at, 16) - 4 for at in found['hits']]
+    places = [at for at in places if link.peek(at, len(old)) == old]
+    if not places:
+        raise GameFailed("The last match's rules are not in Ultimate's memory")
+    for at in places:
+        link.send('poke', format(at, 'x'), new.hex())
+        if link.peek(at, len(new)) != new:
+            raise GameFailed("Ultimate did not take the new match's rules")
+    return len(places)
+
+
 def problems(settings, eden=ultimate_eden.EDEN):
     """Rules the save no longer has once the battle is on: another ruleset was picked, or the game changed this one."""
     rules, wrong = record(settings), []
