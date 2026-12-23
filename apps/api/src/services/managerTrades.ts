@@ -9,6 +9,7 @@ import { sayInTrade } from './aiTalk.js';
 import { holdable } from './summons.js';
 import { ownerRecords } from './managerSeason.js';
 import { fightersLockAt, openWeekOf, ownedBy } from './managerWeek.js';
+import { unseenCopies } from './spirits.js';
 
 const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 200 && v.every(x => typeof x === 'string') && new Set(v).size === v.length;
 /** Locks the league, so a trade, a plan and a week's lock never overlap. */
@@ -46,9 +47,12 @@ export async function offerTrade(db: Db, ownerId: string, input: any, now: Date)
   if (!ids(gives) || !ids(gets) || !(gives.length + gets.length)) throw new HttpError(400, 'empty_trade');
   const until = input.until == null ? null : new Date(input.until);
   if (until && !(+until > +now)) throw new HttpError(400, 'bad_until');
-  const mine = await everything(db, me.id), theirs = await everything(db, to.id);
-  const wrong = gives.find(x => !mine.all.has(x)) ?? gets.find(x => !theirs.all.has(x));
+  const mine = await everything(db, me.id), theirs = await everything(db, to.id), unseen = await unseenCopies(db, l.id);
+  // Another owner's trait that no match has shown reads the same as one that isn't there.
+  const wrong = gives.find(x => !mine.all.has(x)) ?? gets.find(x => !theirs.all.has(x) || unseen.has(x));
   if (wrong) throw new HttpError(400, 'not_on_roster', wrong);
+  // An offer would show it, and so would an accepted trade.
+  if (gives.some(x => unseen.has(x))) throw new HttpError(409, 'not_shown_yet');
   await fightersMayMove(db, l, gives.filter(x => mine.fighters.has(x)).length, gets.filter(x => theirs.fighters.has(x)).length, now);
   await checkFloor(db, [me.id], me.id, gives, gets, now);
   return one(db, `insert into manager_trades (league_id, from_id, to_id, gives, gets, status, offered_at, until) values ($1,$2,$3,$4,$5,'offered',$6,$7) returning id, status`,
