@@ -80,6 +80,7 @@ class UltimateAdapter(GameAdapter):
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
         self.pickups, self.refused, self.summons, self.weak = [], [], [], []
+        self.meters = {}  # fighter: [its Final Smash meter at its highest, Final Smashes started]
         self.numbers = {}
         if again and self._again(last):
             self.start_seconds = round(time.monotonic() - asked, 1)
@@ -196,6 +197,8 @@ class UltimateAdapter(GameAdapter):
                         if 'to' in more:
                             more['to'] = fighter_of.get(more['to'])
                         self.weak.append([max(0, event['n'] - first) if first is not None else 0, fighter_of[event['e']], event['what'], more])
+                    elif kind == 'meter' and event['e'] in fighter_of:
+                        self.meters[fighter_of[event['e']]] = [event['most'], event['finals']]
                     elif kind == 'gift':
                         self.gifts.add(event['kind'])
                     elif kind in ('pickup', 'refused') and event['e'] in fighter_of:
@@ -214,7 +217,7 @@ class UltimateAdapter(GameAdapter):
                                                   began=self.began, began_wrong=self.began_wrong, appeared=sorted(self.appeared), gifts=sorted(self.gifts),
                                                   song=ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams),
                                                   **({'numbers': [self.numbers.get(i) for i in range(len(self.order))]} if self.numbers else {}),
-                                                  **({'weak': self.weak} if self.weak else {}),
+                                                  **({'weak': self.weak} if self.weak else {}), **({'meters': self.meters} if self.meters else {}),
                                                   **({'summons': self.summons} if self.settings.get('summons') else {})))
                         return
                 if not fresh and time.monotonic() - quiet > STALL_SECONDS:

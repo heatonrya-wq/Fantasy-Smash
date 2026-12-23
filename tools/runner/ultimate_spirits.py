@@ -145,7 +145,7 @@ def our_commands(fighter, seed):
 def our_state(fighter):
     """How the plugin says the same back: how many strengths it worked in, and what else it does."""
     told = our_commands(fighter, 0)
-    return [sum(verb == 'rate' for verb, *_ in told), sorted(words[0] for verb, *words in told if verb == 'weak')]
+    return [sum(verb == 'rate' for verb, *_ in told), sorted({words[0] for verb, *words in told if verb == 'weak'})]
 
 
 def send(link, port, fighter, seed=0):
