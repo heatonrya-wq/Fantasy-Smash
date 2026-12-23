@@ -122,6 +122,8 @@ main{display:block}
 .things{list-style:none;display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;padding:0}
 .things li{width:92px;display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;font-size:13px}
 .things img{width:80px;height:80px;object-fit:contain}
+.tip-host.thing-tip button.tip-btn{display:grid;justify-items:center;gap:4px;border:0;font-size:13px;text-align:center}
+.thing-tip b{border-bottom:1px dotted currentColor}
 .draft-facts .render{width:auto;height:190px;margin-top:12px}
 .teamhead{display:flex;align-items:center;gap:16px;background:var(--team,#27406f)}
 .teamhead h1{margin:6px 0 10px}

@@ -40,3 +40,14 @@ The game has a costume only as headgear and outfit on a grey dummy. These are Ni
 ## Assist Trophy 206
 
 Our list called it "Infantry & Tanks". The game's name for item kind 206 is `ITEM_KIND_MONSTERS` (skyline-smash) and its menu picture is `item_0_assist_monsters`, the four ghosts from Pac-Man. The site now says "Ghosts". The slug is still `assist-infantry-tanks`, so seasons that use it keep it, and the API corrects the name when it starts.
+
+## What each one does
+
+`apps/web/lib/what-it-does.ts` has one plain sentence for every item, Pokémon and Assist Trophy character, in our own words. It shows in the site's hover card when a name or picture is pointed at, focused or tapped. The facts come from SmashWiki, read December 23, 2026: the Ultimate tables on [Item](https://www.ssbwiki.com/Item), [Poké Ball](https://www.ssbwiki.com/Pok%C3%A9_Ball) and [Assist Trophy](https://www.ssbwiki.com/Assist_Trophy), and the pages of those where the table was too short.
+
+Not confirmed in our own matches:
+
+- **Sandbag** drops other items on SmashWiki. Nobody has checked what falls out when only some items are on or items belong to teams.
+- **Timer and Lightning:** the sentences say what happens to the other team. SmashWiki doesn't say whether teammates are spared in a team battle.
+- **Chef Kawasaki, Rodin and Shovel Knight** can also drop food or an item. The sentences leave that out, because only listed items may appear in our matches.
+- **Team Healer** is called Healing Field in Ultimate (kind 17). The sentence describes the Healing Field, which is what appears.

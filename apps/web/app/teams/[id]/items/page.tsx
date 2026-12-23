@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Things, ThingLine } from '../../../../components/art';
+import { Things, ThingTips } from '../../../../components/things';
 import { Section } from '../../../../components/ui';
 import { getItemBoard, getTeam, send } from '../../../../lib/api';
 import type { ThingKind } from '../../../../lib/art';
@@ -19,7 +19,7 @@ export default async function ItemVotes({ params }: { params: Promise<{ id: stri
   const kinds: Array<{ name: string; label: string; kind: ThingKind; list: typeof board.items }> = [{ kind: 'item', name: 'items', label: 'Items', list: board.items.filter(i => (i.kind ?? 'item') === 'item') }, ...extra.map(kind => ({ kind, name: SUMMONS[kind].many, label: SUMMONS[kind].many, list: board.items.filter(i => i.kind === kind) }))];
   const names = (owner: string | null, none: string) => kinds.map(k => {
     const own = k.list.filter(i => i.owner === owner).map(i => i.name);
-    return <div key={k.name}>{more && <p><b>{k.label}</b></p>}{!own.length ? <p>{none.replace('items', k.name)}</p> : owner ? <Things kind={k.kind} names={own} game={game} /> : <p><ThingLine kind={k.kind} names={own} game={game} /></p>}</div>;
+    return <div key={k.name}>{more && <p><b>{k.label}</b></p>}{!own.length ? <p>{none.replace('items', k.name)}</p> : owner ? <Things kind={k.kind} names={own} game={game} /> : <p><ThingTips kind={k.kind} names={own} game={game} /></p>}</div>;
   });
 
   async function submit(_: string, data: FormData) {

@@ -4,7 +4,7 @@ import { BrandName } from './look';
 import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react';
 import type { Live, LiveStats, LiveTeam } from '../lib/types';
 import { byKind } from '../lib/summons';
-import { ThingLine } from './art';
+import { ThingTips } from './things';
 import { hasFeature } from '../lib/game-features';
 import { points as shown, signed, useLive, useNews, WIDE, type Video } from './live-feed';
 import { ShowScreen, ShowSide, useClock } from './show-screens';
@@ -105,8 +105,8 @@ function Side({ game, team, side, need, where, won, stats, gains, costumes }: {
           </div>
         );
       })}
-      {team.items.length > 0 && <small className="live-items"><ThingLine kind="item" names={team.items} game={game} /></small>}
-      {byKind(team.summons).map(k => <small className="live-items" key={k.kind}>{k.label}: <ThingLine kind={k.kind} names={k.names} game={game} between=", " /></small>)}
+      {team.items.length > 0 && <small className="live-items"><ThingTips kind="item" names={team.items} game={game} /></small>}
+      {byKind(team.summons).map(k => <small className="live-items" key={k.kind}>{k.label}: <ThingTips kind={k.kind} names={k.names} game={game} between=", " /></small>)}
     </section>
   );
 }

@@ -4,8 +4,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ULTIMATE_CHARACTERS, ULTIMATE_ITEMS } from '../../api/src/seed/ultimateCatalog';
 import { SUMMONS } from '../../api/src/seed/summons/ultimate';
-import { Render, ThingLine, Things } from '../components/art';
-import { renderPath, thingPath, type ThingKind } from '../lib/art';
+import { Render, ThingLine } from '../components/art';
+import { Things, ThingTips } from '../components/things';
+import { renderPath, thingPath, whatItDoes, type ThingKind } from '../lib/art';
+import { WHAT_IT_DOES } from '../lib/what-it-does';
 
 const file = (path: string) => new URL(`../public${path}`, import.meta.url);
 const good = (path: string | null) => !!path && existsSync(file(path)) && readFileSync(file(path)).subarray(8, 12).toString() === 'WEBP';
@@ -25,8 +27,19 @@ test('the admin’s own picture wins, and other games have none', () => {
   assert.equal(html({ name: 'Nobody', slug: 'nobody', game: 'melee' }), '');
 });
 
+const all: Array<[ThingKind, string, string[]]> = [['item', 'items', ULTIMATE_ITEMS.map(i => i[2])], ...(['pokemon', 'assist'] as const).map((kind): [ThingKind, string, string[]] => [kind, kind, SUMMONS.filter(s => s[1] === kind).map(s => s[3])])];
+
+test('every Ultimate item, Pokémon and Assist Trophy says what it does in one or two short sentences, and none is left over', () => {
+  for (const [kind, , names] of all) {
+    assert.deepEqual(names.filter(n => !whatItDoes(kind, n, 'ultimate')), [], kind);
+    assert.equal(Object.keys(WHAT_IT_DOES[kind]).length, names.length, kind);
+    for (const [name, line] of Object.entries(WHAT_IT_DOES[kind])) assert.ok(/^[A-Z].*[.]$/.test(line) && line.length <= 125 && !/[—\d']/.test(line), `${name}: ${line}`);
+  }
+  assert.equal(whatItDoes('item', 'Hammer', 'melee'), null);
+  assert.match(renderToStaticMarkup(<ThingTips kind="item" names={['Hammer']} game="ultimate" />), /<button[^>]*>Hammer<\/button>/);
+});
+
 test('every Ultimate item, Pokémon and Assist Trophy has a picture, large and small, and none is left over', () => {
-  const all: Array<[ThingKind, string, string[]]> = [['item', 'items', ULTIMATE_ITEMS.map(i => i[2])], ...(['pokemon', 'assist'] as const).map((kind): [ThingKind, string, string[]] => [kind, kind, SUMMONS.filter(s => s[1] === kind).map(s => s[3])])];
   for (const [kind, folder, names] of all) {
     assert.deepEqual(names.filter(n => !good(thingPath(kind, n, 'ultimate')) || !good(thingPath(kind, n, 'ultimate', true))), [], kind);
     assert.equal(readdirSync(file(`/art/ultimate/${folder}`)).length, names.length * 2, kind);

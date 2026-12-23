@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Render, Things } from '../../../components/art';
+import { Render } from '../../../components/art';
+import { Things } from '../../../components/things';
 import { Songs } from '../../../components/songs';
 import { AUTH_ON } from '../../../lib/auth';
 import { FighterLink, Mark, Section, SetCard, Stat, teamMap } from '../../../components/ui';
