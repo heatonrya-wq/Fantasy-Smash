@@ -43,8 +43,8 @@ class PlanTest(unittest.TestCase):
             for f in m['fighters']:
                 if f['spirit']:
                     self.assertIn(f['spirit']['level'], range(1, 100))
-                    self.assertIn(f['spirit']['id'], spirits.OFFERED)
-                    self.assertLessEqual(set(f['spirit']['supports']), spirits.OFFERED | set(spirit_runs.NEGATIVE) | set(spirit_runs.ONCE))
+                    self.assertIn(f['spirit']['id'], spirit_runs.offered())
+                    self.assertLessEqual(set(f['spirit']['supports']), spirit_runs.offered() | set(spirit_runs.NEGATIVE) | set(spirit_runs.ONCE))
                     self.assertLessEqual(len(spirit_runs.as_dealt(f['spirit']['supports'])), spirit_runs.EXTRAS)
                     carried += spirit_stats.effects_of(f['spirit'])
                     for e in spirit_stats.effects_of(f['spirit']):
@@ -176,7 +176,7 @@ class PlanTest(unittest.TestCase):
 
     @staticmethod
     def mains():
-        return [n for n in spirits.OFFERED if spirits.SPIRITS[n]['role'] == 'primary']
+        return [n for n in spirit_runs.offered() if spirits.SPIRITS[n]['role'] == 'primary']
 
     def test_a_percent_that_starts_again_is_not_healing(self):
         percents = [(4, 0), (4, 90), (4, 80), (3, 80), (3, 80), (3, 10), (3, 30), (2, 10), (2, 5)]  # healed 10 and 5
@@ -219,7 +219,7 @@ class PlanTest(unittest.TestCase):
                  'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], range(5, 10), 4), 'low level': (lambda m: [f['level'] for f in m['fighters']], range(1, 5), 1),
                  'percent': (lambda m: [f['start_percent'] for f in m['fighters'] if f['start_percent']], spirit_runs.PERCENTS, 1),
                  'item': (lambda m: map(int, m['item_owners']), set(spirit_runs.POOL) - needed, 1),
-                 **{kind: (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers], numbers, 1) for kind, numbers in spirit_runs.SUMMONS.items()}}
+                 **{kind: (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers if n not in catalog.BRINGS], [n for n in numbers if n not in catalog.BRINGS], 1) for kind, numbers in spirit_runs.SUMMONS.items()}}
         going_on = [g['match'] for g in spirit_runs.make_plan(200, 9, history=self.matches[:130])['matches']]  # another round, after matches already played
         for matches in (self.matches, self.matches[:130] + going_on):
             for name, (read, everything, most) in kinds.items():

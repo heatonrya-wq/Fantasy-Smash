@@ -297,7 +297,7 @@
 {"id":339,"name":"Whispy Woods","role":"primary","class":3,"slots":1,"xp":44964,"type":2,"attack1":1183,"attack":3565,"defense1":1813,"defense":5461,"effect":"Fire Weakness","offered":true,"trait":"Stubborn Tinderbox"},
 {"id":340,"name":"Kracko","role":"primary","class":2,"slots":3,"xp":23674,"type":3,"attack1":812,"attack":3285,"defense1":553,"defense":2236,"effect":"Electric Attack ↑"},
 {"id":341,"name":"Nightmare's Power Orb","role":"primary","class":2,"slots":2,"xp":46242,"type":3,"attack1":1003,"attack":4024,"defense1":711,"defense":2855},
-{"id":342,"name":"Nightmare Wizard","role":"primary","class":4,"slots":2,"xp":66666,"type":3,"attack1":2380,"attack":5950,"defense1":2027,"defense":5069,"effect":"Jam FS Charge","needs":"final-smash-meter","idle":true,"trait":"Crafty Purist"},
+{"id":342,"name":"Nightmare Wizard","role":"primary","class":4,"slots":2,"xp":66666,"type":3,"attack1":2380,"attack":5950,"defense1":2027,"defense":5069,"effect":"Jam FS Charge","needs":"final-smash-meter","idle":true,"trait":"Crafty Party Pooper"},
 {"id":343,"name":"Dark Matter","role":"primary","class":4,"slots":3,"xp":66714,"type":1,"attack1":2159,"attack":5398,"defense1":1876,"defense":4691,"trait":"Eager Purist"},
 {"id":344,"name":"Gryll","role":"primary","class":1,"slots":1,"xp":14635,"type":3,"attack1":527,"attack":2636,"defense1":431,"defense":2156},
 {"id":345,"name":"Dyna Blade","role":"primary","class":4,"slots":2,"xp":66394,"type":2,"attack1":2325,"attack":5813,"defense1":1902,"defense":4756,"effect":"Jump ↑","offered":true,"trait":"Steady Jumper"},

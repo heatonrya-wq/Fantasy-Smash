@@ -64,7 +64,7 @@ ONCE = {112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}  # dealt one 
 
 # Traits about the Final Smash Meter, which do something only since the matches have it. The site doesn't offer them. A number is
 # added here once a battle has shown that its effect works.
-METER = ()
+METER = (342, 573, 1360)  # December 23, 2026: jamming (main and extra) and the critical fast meter. 501 and 787, the plain fast one, didn't show
 
 
 def offered():
@@ -263,13 +263,15 @@ class Planner:
         for team in self.rng.sample((0, 1), 2):
             while list(owners.values()).count(team) < ITEMS_EACH:
                 owners[self.even['item'].take([i for i in POOL if i not in owners and i not in brought])] = team
-        picks = {kind: self.even[kind].pair(numbers) for kind, numbers in SUMMONS.items()}
+        items = sorted([*owners, *ALWAYS])  # a trophy that leaves items comes only when they are all on this list
+        summons = {kind: [n for n in numbers if catalog.can_come(n, items)] for kind, numbers in SUMMONS.items()}
+        picks = {kind: self.even[kind].pair(numbers) for kind, numbers in summons.items()}
         stage = self.even['stage'].take(dict(catalog.STAGES))
         return {'fighters': rows, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
-                'stocks': STOCKS, 'minutes': 8, 'team_attack': True, 'final_smash_meter': True, 'items': sorted([*owners, *ALWAYS]), 'season_items': sorted([*POOL, *ALWAYS]),
+                'stocks': STOCKS, 'minutes': 8, 'team_attack': True, 'final_smash_meter': True, 'items': items, 'season_items': sorted([*POOL, *ALWAYS]),
                 'item_owners': {str(i): owners[i] for i in sorted(owners)},
                 'summons': {kind: {'0': [a], '1': [b]} for kind, (a, b) in picks.items()},
-                'summons_spare': {kind: [n for n in numbers if n not in picks[kind]] for kind, numbers in SUMMONS.items()},
+                'summons_spare': {kind: [n for n in numbers if n not in picks[kind]] for kind, numbers in summons.items()},
                 'item_frequency': 'medium', 'seed': self.rng.getrandbits(32)}
 
 

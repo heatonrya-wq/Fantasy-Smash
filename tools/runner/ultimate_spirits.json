@@ -483,7 +483,7 @@
   "339": {"name": "Whispy Woods", "role": "primary", "class": 3, "effect": "personal_fire_resist_down", "type": 2, "slots": 1, "attack": [1183, 3565], "defense": [1813, 5461], "xp": 44964, "offered": true, "trait": "Stubborn Tinderbox"},
   "340": {"name": "Kracko", "role": "primary", "class": 2, "effect": "personal_thunder_offense_up", "type": 3, "slots": 3, "attack": [812, 3285], "defense": [553, 2236], "xp": 23674},
   "341": {"name": "Nightmare's Power Orb", "role": "primary", "class": 2, "effect": "none", "type": 3, "slots": 2, "attack": [1003, 4024], "defense": [711, 2855], "xp": 46242},
-  "342": {"name": "Nightmare Wizard", "role": "primary", "class": 4, "effect": "charge_final_jammer", "type": 3, "slots": 2, "attack": [2380, 5950], "defense": [2027, 5069], "xp": 66666, "trait": "Crafty Purist"},
+  "342": {"name": "Nightmare Wizard", "role": "primary", "class": 4, "effect": "charge_final_jammer", "type": 3, "slots": 2, "attack": [2380, 5950], "defense": [2027, 5069], "xp": 66666, "trait": "Crafty Party Pooper"},
   "343": {"name": "Dark Matter", "role": "primary", "class": 4, "effect": "none", "type": 1, "slots": 3, "attack": [2159, 5398], "defense": [1876, 4691], "xp": 66714, "trait": "Eager Purist"},
   "344": {"name": "Gryll", "role": "primary", "class": 1, "effect": "none", "type": 3, "slots": 1, "attack": [527, 2636], "defense": [431, 2156], "xp": 14635},
   "345": {"name": "Dyna Blade", "role": "primary", "class": 4, "effect": "personal_jump_up_small", "type": 2, "slots": 2, "attack": [2325, 5813], "defense": [1902, 4756], "xp": 66394, "offered": true, "trait": "Steady Jumper"},
