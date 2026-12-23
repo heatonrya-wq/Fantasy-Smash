@@ -1,6 +1,6 @@
 'use client';
 import type { ReactNode } from 'react';
-import { LinkTip, unsaved, Why, Word } from './tip';
+import { LinkTip, Why, Word } from './tip';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
 import { etDay, etTime } from '../lib/format';
@@ -116,7 +116,7 @@ export function TeamForm({ team, data, chemistry, partners, pair }: { team: Edit
         return <fieldset key={kind}><legend>{SUMMONS[kind].many} ({own.length})</legend><SummonSlots kind={kind} game={game} who={team.name} value={own} options={options} onChange={next => e.set({ summonIds: [...v.summonIds.filter(x => !own.includes(x)), ...next] })} /></fieldset>;
       })}
       <Checks stops={stops} />
-      <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save team'}</button></Why>
+      <Why reason={stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save team'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -144,16 +144,16 @@ export function RulesForm({ data, tools }: { data: Editor; tools: Tools }) {
       {num(<Word k="stock">Stocks</Word>, v.stocks, limits.stocks, stocks => e.set({ stocks }))}
       {num('Timer (minutes)', v.timerMinutes, limits.timerMinutes, timerMinutes => e.set({ timerMinutes }))}
       <label className="check"><input type="checkbox" checked={v.teamAttack} onChange={x => e.set({ teamAttack: x.target.checked })} /> Partners can hit each other <Word k="tk">(team kills)</Word></label>
-      <label><Word k="itemFrequency" /><select value={v.itemFrequencyDefault} onChange={x => e.set({ itemFrequencyDefault: x.target.value })}>{limits.itemFrequency.map(f => <option key={f} value={f}>{FREQUENCY[f]}</option>)}</select></label>
-      {best(<Word k="bestOf">Regular season matches</Word>, v.bestOfRegular, [...fair, rules.bestOfRegular], bestOfRegular => e.set({ bestOfRegular }))}
-      {best(<Word k="bestOf">Playoff matches</Word>, v.bestOfPlayoff, limits.bestOf, bestOfPlayoff => e.set({ bestOfPlayoff }))}
-      {num(<><Word k="handicap" /> (5 is even)</>, v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), undefined, 0.0625)}
+      <label>Items appear<select value={v.itemFrequencyDefault} onChange={x => e.set({ itemFrequencyDefault: x.target.value })}>{limits.itemFrequency.map(f => <option key={f} value={f}>{FREQUENCY[f]}</option>)}</select></label>
+      {best('Regular season matches', v.bestOfRegular, [...fair, rules.bestOfRegular], bestOfRegular => e.set({ bestOfRegular }))}
+      {best('Playoff matches', v.bestOfPlayoff, limits.bestOf, bestOfPlayoff => e.set({ bestOfPlayoff }))}
+      {num(<Word k="handicap">Handicap (5 is even)</Word>, v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), undefined, 0.0625)}
       {num(<Word k="homeBoost">Extra handicap at home</Word>, v.homeHandicap, limits.homeHandicap, homeHandicap => e.set({ homeHandicap }), 'At 1, the home team won about 81% of test games. At 0.1875, about 57%.', 0.0625)}
       {num(<Word k="chemistry">Matches together for half chemistry</Word>, v.chemistry.halfAtSets, limits.chemistrySets, halfAtSets => chem({ halfAtSets }))}
       {num(<Word k="chemistry">Matches together for full chemistry</Word>, v.chemistry.fullAtSets, limits.chemistrySets, fullAtSets => chem({ fullAtSets }))}
       {num(<Word k="chemistry">Matches a new pair plays a level lower</Word>, v.chemistry.penaltySets, limits.chemistrySets, penaltySets => chem({ penaltySets }))}
       <Checks stops={stops} notes={[long]} />
-      <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save rules'}</button></Why>
+      <Why reason={stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save rules'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -193,7 +193,7 @@ export function HeadlinerEditor({ season, week, sets, holidays, votes = true }: 
       <label className="check"><input type="checkbox" checked={e.value.holiday} onChange={x => e.set({holiday:x.target.checked})} /> Holiday special</label>
       {holidays && e.value.setId && <LocalTime label="Primetime start (your time zone, optional)" value={e.value.primetimeAt} onChange={primetimeAt => e.set({ primetimeAt })}>
         {votes && <span className="small muted">Votes on this match open again.</span>}</LocalTime>}
-      <div className="row actions"><Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save headliner'}</button></Why><Status state={e.state} /></div>
+      <div className="row actions"><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save headliner'}</button><Status state={e.state} /></div>
     </form>
     {ahead}
   </section>;
@@ -212,7 +212,7 @@ export function MatchEditor({ s, teams, final, clock, sets }: { s: ScheduledSet;
         <LocalTime label="Play it again at (your time zone)" value={again} onChange={setAgain} />
         <Checks stops={stops} notes={[matchNote(m, sets)]} />
         <div className="row actions">
-          <Why reason={!e.busy && (!again ? 'Choose when to play it again first.' : stops[0])}><button type="button" disabled={e.busy || !again || stops.length > 0} onClick={() => ask(`Replay ${title}? The first result stops counting.`, () => replayMatch(s.id, again))}>Replay match</button></Why>
+          <Why reason={!e.busy && stops[0]}><button type="button" disabled={e.busy || !again || stops.length > 0} onClick={() => ask(`Replay ${title}? The first result stops counting.`, () => replayMatch(s.id, again))}>Replay match</button></Why>
           {s.kind !== 'playoff' && <button type="button" disabled={e.busy} onClick={() => ask(`Cancel ${title}? Its result stops counting.`, () => cancelMatch(s.id))}>Cancel match</button>}
         </div>
         <Status state={e.state} />
@@ -227,7 +227,7 @@ export function MatchEditor({ s, teams, final, clock, sets }: { s: ScheduledSet;
       <TeamSelect label="Home" value={v.homeTeamId} teams={teams} set={homeTeamId => e.set({ homeTeamId })} />
       <Checks stops={stops} notes={[e.changed && matchNote(m, sets)]} />
       <div className="row actions">
-        <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || !v.scheduledAt || stops.length > 0}>{e.busy ? 'Saving…' : 'Save match'}</button></Why>
+        <Why reason={stops[0]}><button disabled={e.busy || !e.changed || !v.scheduledAt || stops.length > 0}>{e.busy ? 'Saving…' : 'Save match'}</button></Why>
         {s.status === 'locked' && <button type="button" disabled={e.busy} onClick={() => e.run(() => relockMatch(s.id))}>Use the latest settings</button>}
         {s.kind !== 'playoff' && <button type="button" disabled={e.busy} onClick={() => ask(`Cancel ${title}?`, () => cancelMatch(s.id))}>Cancel match</button>}
       </div>
@@ -281,7 +281,7 @@ export function MatchRulesForm({ s, data, lengths, items, handicaps }: { s: Sche
               <SummonSlots kind={kind} game={data.fighters[0]?.game} who={team} value={own[side]} options={options} onChange={next => put({ ...own, [side]: next })} /></fieldset>)}
           </div>);
         })}
-        <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save rules'}</button></Why>
+        <Why reason={stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save rules'}</button></Why>
         <Status state={e.state} />
       </form>
     </details>
@@ -298,7 +298,7 @@ export function AddMatch({ seasonId, teams, clock, sets }: { seasonId: string; t
         <TeamSelect label="Away" value={v.awayTeamId} teams={teams} set={awayTeamId => e.set({ awayTeamId })} />
         <TeamSelect label="Home" value={v.homeTeamId} teams={teams} set={homeTeamId => e.set({ homeTeamId })} />
         <Checks stops={stops} notes={[matchNote(m, sets)]} />
-        <Why reason={!e.busy && (!v.scheduledAt ? 'Choose when it starts first.' : stops[0])}><button disabled={e.busy || !v.scheduledAt || stops.length > 0}>{e.busy ? 'Adding…' : 'Add match'}</button></Why>
+        <Why reason={!e.busy && stops[0]}><button disabled={e.busy || !v.scheduledAt || stops.length > 0}>{e.busy ? 'Adding…' : 'Add match'}</button></Why>
         <Status state={e.state} done="Match added." />
       </form>
     </details>

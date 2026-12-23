@@ -12,7 +12,7 @@ export default async function Leagues() {
   const mine = me?.teams ?? [];
   return (
     <div className="page">
-      <PageHead title="Leagues"><span className="small muted">Public fantasy leagues</span></PageHead>
+      <PageHead title="Leagues" />
       {AUTH_ON && (
         <p className="row actions">
           {season.phase === 'drafting' && <Link className="btn" href="/leagues/new">Create a league</Link>}
@@ -27,7 +27,7 @@ export default async function Leagues() {
       )}
       {leagues.length ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>League</th><th className="n">Teams</th><th>Status</th></tr></thead>
+          <thead><tr><th>Public league</th><th className="n">Teams</th><th>Status</th></tr></thead>
           <tbody>{leagues.map(l => (
             <tr key={l.id}><td><Link href={`/leagues/${l.id}`}>{l.name}</Link></td><td className="n">{l.teams} of {l.max_teams}</td><td>{LEAGUE_STATUS[l.status]}</td></tr>
           ))}</tbody>

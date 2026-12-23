@@ -123,7 +123,7 @@ function StreamForm({ pc, on }: { pc: MatchPc; on: boolean }) {
 export function LiveVideo({ now }: { now: { id: string; delay: number } | null }) {
   const s = useSay();
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); s.run(() => saveVideo(String(f.get('link') ?? '').trim() || null, Number(f.get('delay'))), 'Saved.'); }}>
+    <form className="card row" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); s.run(() => saveVideo(String(f.get('link') ?? '').trim() || null, Number(f.get('delay'))), 'Saved.'); }}>
       <label>YouTube link <input name="link" defaultValue={now ? `https://youtu.be/${now.id}` : ''} placeholder="No video now" /></label>
       <label>Video delay (seconds) <input name="delay" type="number" min={0} max={120} required defaultValue={now?.delay ?? 15} /></label>
       <button className="btn" disabled={s.busy}>Save</button> {now && <button type="button" disabled={s.busy} onClick={() => s.run(() => saveVideo(null, 0), 'The video is off the live page.')}>Take it down</button>} {s.said}

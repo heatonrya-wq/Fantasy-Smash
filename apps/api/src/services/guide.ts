@@ -35,9 +35,9 @@ export function outcome(type: string, result: any, options: Array<{ id: string; 
   if (!result?.optionId) return { won: null, text: 'nobody voted', why: ({ stage_ban: 'With no votes, no stage is banned.', stage_protect: 'With no votes, no stage is protected.', item_frequency: 'With no votes, items appear as often as the season’s rules say.', smash_ball: 'With no votes, Smash Balls stay on.', blind_swap_entry: 'With no votes, both fighters stay put.', rival: 'With no votes, the team names no rival.', stage_music: 'With no votes, the game picks the song.' } as Record<string, string>)[type] ?? 'With no votes, the proposal fails.' };
   const score = options.map(o => ({ ...o, votes: Number(result.totals[o.id] ?? 0) })).sort((a, b) => b.votes - a.votes), top = result.totals[result.optionId], level = score.filter(o => o.votes === top).length;
   const split = score.filter(o => o.votes).map(o => `${o.label} ${Math.round(o.votes / result.votes * 100)}%`);
-  if (type === 'stage_music') return { won: result.label as string, text: split.join(', '), why: 'Each song plays as often as its share of the votes, from next week until the votes change.' };
+  if (type === 'stage_music') return { won: result.label as string, text: split.join(', '), why: undefined };
   const text = `${result.label} won with ${n(top, 'share')} of ${result.votes}`;
-  return { won: result.label as string, text, why: level > 1 ? `${level} choices tied on ${n(top, 'share')}, so one was picked at random.` : `The most shares win. ${score.filter(o => o.votes).map(o => `${o.label}: ${o.votes}`).join(', ')}.` };
+  return { won: result.label as string, text, why: level > 1 ? `${level} choices tied on ${n(top, 'share')}, so one was picked at random.` : `${score.filter(o => o.votes).map(o => `${o.label}: ${o.votes}`).join(', ')}.` };
 }
 
 /** Turns what changed since `before` into entries. */

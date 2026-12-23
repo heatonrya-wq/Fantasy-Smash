@@ -58,6 +58,8 @@ test('owners, an absent one and computers draft to the end, and everyone is deal
     for (const [team, who] of [[mine, 'ann'], [other, 'bob']] as const) await ok('PUT', `/v1/fantasy-teams/${team}/auto-pick`, who, { on: true });
     s = await ok('POST', `/v1/leagues/${small.l.id}/draft/start`, 'boss');
     assert.equal(s.status, 'complete', 'nobody left to wait for');
+    const last = (await many(pool, `select body from league_messages where league_id = $1 and body like 'Draft complete%'`, [big.l.id])).map(m => m.body);
+    assert.deepEqual(last, ['Draft complete. Plan your first week.'], 'owners have no lineup to set');
     assert.deepEqual((await many(pool, 'select fighter_id from draft_picks where fantasy_team_id = $1 order by pick_number limit 2', [mine])).map(x => x.fighter_id), wish);
     await dealt(small.l, 3);
     await edit('POST', `/leagues/${small.l.id}/draft`, { action: 'restart' });
