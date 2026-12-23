@@ -2,8 +2,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { rng } from '../src/domain/odds.js';
-import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, isExtra, isOff, levelAt, NEGATIVES, nowIs, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, GAME_LIMIT, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
 // Every negative trait is off for now (traitPoints.json). The rules for them are tested as if they weren't.
@@ -25,7 +26,7 @@ test('only what is on offer, fits and is theirs', () => {
   const why = (main: any, extras?: any) => pickProblem({ fighter: 'f', main, extras }, mine, set()), [one, two, three] = good as [number, number, number];
   assert.deepEqual([why('c1'), why(mains[2]), why(null), why(undefined), why('c1', [one, hurt, two])], [null, null, null, null, null]);
   assert.deepEqual([why('c2', [one]), why('c1', [one, two, three, hurt]), why('c1', [one, one]), why('c1', [mains[1]]), why('other'), why('constructor'), why(one), why(beamSword.id), why(null, [one]), why(1.5), why('c1', 'x')],
-    ['no_points', 'no_points', 'used_twice', 'bad_trait', 'not_yours', 'not_yours', 'bad_trait', 'bad_trait', 'needs_a_main', 'bad_trait', 'bad_trait']);
+    ['no_points', 'no_points', 'same_trait_twice', 'bad_trait', 'not_yours', 'not_yours', 'bad_trait', 'bad_trait', 'needs_a_main', 'bad_trait', 'bad_trait']);
 });
 
 test('a main trait that left the list is the one without an effect now, for whoever has it or had planned it', () => {
@@ -47,6 +48,14 @@ test('the limits: how many extra traits, how many that bring an item, and points
   if (itemMain) assert.equal(why(itemMain, [hurt, worse, ...givers.slice(0, 3)], set()), 'too_many_items', 'the main one counts');
   assert.equal(why(plain, [hurt, good[0]!, good[1]!, worse], set({ limit: 3 })), 'too_many_traits');
   assert.equal(why(plain, [...NEGATIVES.keys(), ...good.filter(g => !bringsItem(g)).slice(0, 12)], set()), null, 'without a limit only the points count');
+  const free = set({ limit: null, prices: {} }), many = good.filter(g => !bringsItem(g));
+  assert.deepEqual([GAME_LIMIT, limitOf(null), limitOf(99), limitOf(3)], [58, 58, 58, 3]);
+  assert.ok(many.length > GAME_LIMIT);
+  assert.deepEqual([why(plain, many.slice(0, 58), free), why(plain, many.slice(0, 59), free), why(plain, many.slice(0, 59), { ...free, limit: 99 })], [null, 'too_many_traits', 'too_many_traits'], 'never more than the game holds');
+  const runner = readFileSync(new URL('../../../tools/runner/ultimate_spirits.py', import.meta.url), 'utf8');
+  assert.equal(Number(/^MAX_SUPPORTS = (\d+)/m.exec(runner)![1]), GAME_LIMIT, 'the match PC has the same limit');
+  const cheap: Points = { ...free, startPoints: 1000, prices: Object.fromEntries(many.map(id => [id, 1])) };
+  assert.equal(drawSpirits([{ fighter: 'f', main: plain }], ['f'], o, Math.random, cheap)[0]!.extras!.length, GAME_LIMIT, 'the random draw stops there too');
   const dear = (price: number, more = {}) => { const p = set(more); return { ...p, prices: { ...p.prices, [plain]: price } }; };
   assert.deepEqual([why(plain, [], dear(2)), why(plain, [hurt], dear(2)), why(plain, undefined, dear(15)), why(plain, undefined, dear(14, { limit: 1 }))], ['no_points', null, null, 'no_points'], 'a main trait can cost points too');
 });
