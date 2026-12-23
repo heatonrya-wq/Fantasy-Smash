@@ -1,5 +1,6 @@
 // Read models for the public API. Secrets (RNG delay, unrevealed vote results) never leave here.
 
+import { hasChemistry } from '../domain/cpuLeague.js';
 import { isSingles } from '../domain/singles.js';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { fantasyStandingsRows, lineup, lockedFighters, roster, teamWeekPoints } from './fantasy.js';
@@ -63,7 +64,7 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
   const items = held.filter(i => i.kind === 'item').map(({ id, name }) => ({ id, name }));
   const summons = held.filter(i => i.kind !== 'item').sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name)); // Pokémon first
   const rivals = await many(db, `select r.rival_team_id, t.name, r.declared_week from rivalries r join cpu_teams t on t.id = r.rival_team_id where r.cpu_team_id = $1 order by r.declared_week desc`, [teamId]);
-  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: isSingles(season.config) ? undefined : chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, summons, rivals,
+  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: isSingles(season.config) || !hasChemistry(season.config.chemistry) ? undefined : chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, summons, rivals,
     schedule: await schedule(db, t.season_id, undefined, teamId) };
 }
 

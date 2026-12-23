@@ -146,10 +146,15 @@ export function playoffHomeIsHigherSeed(gameNumber: number) {
 
 // Chemistry -----------------------------------------------------------------
 
-/** The effects have defaults, because most seasons don't list their own. Full chemistry is meant to be worth about half a CPU level. */
-export const CHEMISTRY_EFFECTS = { penaltyLevels: 1, halfHandicap: 0.125, fullHandicap: 0.25, fullLevels: 0 };
+/** Off unless a season turns it on. */
+export const CHEMISTRY_EFFECTS = { penaltyLevels: 0, halfHandicap: 0, fullHandicap: 0, fullLevels: 0 };
+/** What seasons had when it was always on. Full chemistry is meant to be worth about half a CPU level. */
+export const USUAL_CHEMISTRY = { penaltyLevels: 1, halfHandicap: 0.125, fullHandicap: 0.25, fullLevels: 0 };
 export interface ChemistryParams { halfAtSets: number; fullAtSets: number; penaltySets: number; penaltyLevels?: number; halfHandicap?: number; fullHandicap?: number; fullLevels?: number }
 export const DEFAULT_CHEMISTRY: ChemistryParams = { halfAtSets: 4, fullAtSets: 8, penaltySets: 4 };
+
+/** Whether playing together does anything in a season. */
+export const hasChemistry = (p?: Partial<ChemistryParams>) => (Object.keys(CHEMISTRY_EFFECTS) as Array<keyof typeof CHEMISTRY_EFFECTS>).some(k => (p?.[k] ?? CHEMISTRY_EFFECTS[k]) > 0);
 
 export type ChemistryState = 'penalty' | 'neutral' | 'half' | 'full';
 
@@ -158,6 +163,7 @@ export type ChemistryState = 'penalty' | 'neutral' | 'half' | 'full';
  * newPair: the pair formed by a trade or blind swap (season-start pairs have no penalty).
  */
 export function chemistry(setsTogether: number, newPair: boolean, level: number, p: ChemistryParams = DEFAULT_CHEMISTRY) {
+  if (!hasChemistry(p)) return { state: 'neutral' as ChemistryState, levelMod: 0, handicapMod: 0, effectiveLevel: level };
   let state: ChemistryState;
   let building = setsTogether;
   if (newPair && setsTogether < p.penaltySets) state = 'penalty';

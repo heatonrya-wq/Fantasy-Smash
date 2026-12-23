@@ -45,7 +45,7 @@ export const SETTINGS: Record<string, Setting> = {
   'votes.stageProtect': { group: 'Voting', label: 'Home team protects a stage', type: 'switch', value: true },
   'votes.protects': { group: 'Voting', label: 'Stages protected', type: 'number', min: 1, max: 10, value: 1 },
   'votes.itemFrequency': { group: 'Voting', label: 'Home team picks how often items appear', type: 'switch', value: true },
-  'votes.blindSwap': { group: 'Voting', label: 'Blind swaps', type: 'switch', value: true },
+  'votes.blindSwap': { group: 'Voting', label: 'Blind swaps', type: 'switch', value: false },
   'votes.trades': { group: 'Voting', label: 'Trades between CPU teams', type: 'switch', value: true },
   'votes.rivals': { group: 'Voting', label: 'Rivals', type: 'switch', value: true },
   'votes.music': { group: 'Voting', label: 'Songs on home stages', type: 'switch', value: true },

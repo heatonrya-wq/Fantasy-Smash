@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { seasonAtOnce } from '../../api/src/domain/teamSize';
 import type { ReactNode } from 'react';
 import { leagueDefaults } from '../../api/src/domain/leagueRules';
-import { bracketShape, cutFor, overallSeedOrder, playoffSeeds, TIEBREAKS, type Row } from '../../api/src/domain/cpuLeague';
+import { bracketShape, cutFor, hasChemistry, overallSeedOrder, playoffSeeds, TIEBREAKS, type Row } from '../../api/src/domain/cpuLeague';
 import { gamePoints, setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../../api/src/domain/scoring';
 import { hasFeature, missingFeatures } from '../lib/game-features';
 import { SUMMONS, summonsOf } from '../lib/summons';
@@ -122,6 +122,9 @@ function finals(r: GuideRules) {
 }
 /** A season without teams: every fighter competes alone, one against one. */
 const alone = (r: GuideRules) => r.game.size === 1;
+/** Chemistry and blind swaps are only in seasons that turn them on. */
+const chemistryOn = (r: GuideRules) => hasChemistry(r.season?.config.chemistry);
+const blindSwaps = (r: GuideRules) => r.season?.config.votes?.blindSwap === true;
 /** How many of a team are in a game together. */
 const atOnce = (r: GuideRules) => Math.min(r.game.size, seasonAtOnce(r, r.gameId));
 const against = (r: GuideRules) => `${inWords(atOnce(r))} against ${inWords(atOnce(r))}`;
@@ -305,7 +308,7 @@ export const GUIDE: GuideSection[] = [
   },
   {
     id: 'chemistry', label: 'Levels & chemistry', tag: 'TEAMWORK', title: 'Fighter levels and team chemistry',
-    body: r => alone(r) ? <>
+    body: r => alone(r) || !chemistryOn(r) ? <>
       <h3>Levels</h3><p>A fighter’s CPU level runs from 1 to 9 and sets how well the computer plays. It doesn’t change during the season.</p>
       <h3>Chemistry</h3><p>There is none this season.</p>
     </> : <>
@@ -344,14 +347,14 @@ export const GUIDE: GuideSection[] = [
       <h3>Every week</h3>
       <p>Open Monday to Sunday during the regular season. Changes start the next week.</p>
       <Table head={['Vote', 'How it works']} rows={[
-        ...(alone(r) ? [] : [[<b>Team trade</b>, 'Any shareholder can suggest swapping one of their team’s fighters for one of another team’s. Both teams must approve it.'],
-        [<b>Blind swap</b>, 'Each team may throw in one fighter. If at least two teams do, the fighters are shuffled between those teams. Nobody gets their own back.']]),
+        ...(alone(r) ? [] : [[<b>Team trade</b>, 'Any shareholder can suggest swapping one of their team’s fighters for one of another team’s. Both teams must approve it.']]),
+        ...(alone(r) || !blindSwaps(r) ? [] : [[<b>Blind swap</b>, 'Each team may throw in one fighter. If at least two teams do, the fighters are shuffled between those teams. Nobody gets their own back.']]),
         [<b>Item swap</b>, `Suggest one of your ${side(r)}’s items for another ${side(r)}’s, which both sides must approve, or for one on waivers, which only your side votes on. If two ${side(r)}s want the same waiver item, the lower-ranked one gets it.`],
         ...summonsOf(r.season).map(o => [<b>{SUMMONS[o.kind].one} swap</b>, `Works like an item swap, but only for ${o.kind === 'pokemon' ? 'another Pokémon' : 'another Assist Trophy'}.`]),
         [<b>Stage songs</b>, 'Pick a song for each home stage. A song with 60% of the votes plays about 60% of the time. Your vote stays until you change it.'],
         [<b>Rival</b>, 'Name a rival from your own division. It doesn’t change the match.'],
       ]} />
-      {!alone(r) && <><p>A fighter can change teams once a week. Blind swaps go first, then the approved trade with the most votes in favor.</p>
+      {!alone(r) && <><p>A fighter can change teams once a week. {blindSwaps(r) ? 'Blind swaps go first, then the approved trade' : 'If two approved trades want the same fighter, the one'} with the most votes in favor{!blindSwaps(r) && ' goes through'}.</p>
       <Note title="Your fantasy roster doesn’t change"><p>If your Samus moves to another doubles team, she is still yours and scores for you there. Your share moves to her new team.</p></Note></>}
     </>,
   },
@@ -386,7 +389,7 @@ export const GUIDE: GuideSection[] = [
     body: r => <>
       <Table head={['Part of the show', 'What you see']} rows={[
         ['Opening, 10 minutes before', 'A countdown, tonight’s matches and the standings.'],
-        ['Before each match', `${alone(r) ? 'Fighters, levels' : 'Teams, levels, chemistry'}, recent form and stories. The last call for votes, then what won.`],
+        ['Before each match', `${alone(r) ? 'Fighters, levels' : chemistryOn(r) ? 'Teams, levels, chemistry' : 'Teams, levels'}, recent form and stories. The last call for votes, then what won.`],
         ['Each game', 'Stocks, damage and fantasy points as they happen, with pop-ups for knockouts and bonuses.'],
         ['Between games', 'About a minute: the score and the best fighter so far.'],
         ['After each match', 'The winner, top scorers and what changed in the standings.'],
