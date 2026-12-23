@@ -53,6 +53,7 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10402 | Hothead | Never shields | 2 | Computers shield little |
 | 10404 | Hoarder | The game's own computer that goes for items (CPU_ITEM) | 1 | May be good |
 | 10405 | Grudge | Goes after whoever hit it last for 10 seconds | 2 | It leaves easier targets alone |
+| 10406 | Show-Off | The game's own computer that taunts (CPU_APPEALER) for 4 seconds, every 8 to 15 | 3 | A quarter of the time open to a hit, but often far from anyone. Ryan, December 23, 2026 |
 | 10502 | Slow Learner | Its main trait gets half the XP of each match | 2 | Costs later weeks. Not for a main trait at the highest level, nor in the season's last week |
 | 10504 | Injury Prone | After a match its team lost without winning a game, it starts every stock of its next match at 30%, on top of a chosen starting percent | 2 | The injury stays when the trait goes or the fighter is traded. Not in the season's last week |
 

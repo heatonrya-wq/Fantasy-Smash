@@ -76,6 +76,8 @@
     "10404": {"key": "hoarder", "name": "Hoarder", "effect": "Goes for items first", "final": false,
       "does": [["mind", 11]]},
     "10405": {"key": "grudge", "name": "Grudge", "effect": "Goes after whoever hit it last for 10 seconds", "final": false,
-      "does": [["grudge", 600]]}
+      "does": [["grudge", 600]]},
+    "10406": {"key": "show-off", "name": "Show-Off", "effect": "Stops to taunt, every 8 to 15 seconds", "final": false,
+      "does": [["show", "seed", 480, 900, 240]]}
   }
 }

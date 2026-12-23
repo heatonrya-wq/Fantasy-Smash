@@ -21,6 +21,7 @@
 //! - `weak <port> size <factor>`: how big it is.
 //! - `weak <port> mind <type>`: the game's own kind of computer player (CPU_CHICKEN 7, CPU_ITEM 11).
 //! - `weak <port> grudge <frames>`: goes only for the opponent that hit it last, that long.
+//! - `weak <port> show <seed> <at least> <at most> <length>`: the game's own computer that taunts for `length`, every so many frames.
 //! - `weak <port> daze <seed> <at least> <at most> <length>`: a computer of level 1 for `length`, every so many frames.
 //! - `weak <port> bare`: never shields.
 //!
@@ -67,6 +68,7 @@ struct Weak {
     mind: i32,
     grudge: u32,
     daze: (u32, u32, u32, u32),
+    show: (u32, u32, u32, u32),
     bare: bool,
 }
 
@@ -74,7 +76,7 @@ const WHEN: [&str; 6] = ["start", "over", "last", "alone", "behind", "late"];
 
 const NONE: Weak = Weak { poison: (0.0, 0), sleep: (0, 0, 0, 0), drop: 0.0, jumps: 0, mates: 0.0, bag: 0.0, from: [0.0; 3], bleed: (0.0, 0.0, 0, 0),
     trip: (0, 0, 0), grief: 0.0, when: [(0.0, 0.0, 0.0); 6], hands: false, peace: false, balls: [-1; 4], size: 0.0,
-    mind: 0, grudge: 0, daze: (0, 0, 0, 0), bare: false };
+    mind: 0, grudge: 0, daze: (0, 0, 0, 0), show: (0, 0, 0, 0), bare: false };
 
 /// How it goes in this battle.
 #[derive(Clone, Copy)]
@@ -98,6 +100,11 @@ struct State {
     daze_in: u32,
     dazed: u32, // frames it stays that way
     rank: i32, // its own, to give back
+    show_random: u32,
+    show_in: u32,
+    showing: u32, // frames it goes on as the computer that taunts
+    before: (u8, u16), // the kind and switches it had, to give back
+    taunting: bool,
     owed: (f32, f32, u32), // damage we added that the game shows a frame later: with a hit, from its own weakness, and for how many more frames we expect it
 }
 
@@ -117,7 +124,7 @@ impl State {
 
 const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0,
     trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6],
-    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, owed: (0.0, 0.0, 0) };
+    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, show_random: 0, show_in: 0, showing: 0, before: (0, 0), taunting: false, owed: (0.0, 0.0, 0) };
 
 static WEAK: Mutex<[Weak; 8]> = Mutex::new([NONE; 8]);
 static STATE: Mutex<[State; 8]> = Mutex::new([FRESH; 8]);
@@ -227,6 +234,7 @@ pub fn command(verb: &str, args: &[&str]) {
         "mind" => weak.mind = whole(2).min(0x27) as i32,
         "grudge" => weak.grudge = whole(2),
         "daze" => weak.daze = (whole(2), whole(3).max(1), whole(4).max(whole(3)).max(1), whole(5)),
+        "show" => weak.show = (whole(2), whole(3).max(1), whole(4).max(whole(3)).max(1), whole(5)),
         "bare" => weak.bare = true,
         _ => crate::log(format!("unknown weakness {what}")),
     }
@@ -261,7 +269,7 @@ pub fn report(count: usize) {
                            (w.bag > 0.0, "bag"), (w.from.iter().any(|f| *f > 0.0), "from"), (w.bleed.3 > 0, "bleed"), (w.trip.2 > 0, "trip"),
                            (w.grief > 0.0, "grief"), (w.when.iter().any(|x| x.1 > 0.0), "when"), (w.hands, "hands"), (w.peace, "peace"),
                            (w.balls[0] >= 0, "balls"), (w.size > 0.0, "size"),
-                           (w.mind > 0, "mind"), (w.grudge > 0, "grudge"), (w.daze.3 > 0, "daze"), (w.bare, "bare")] {
+                           (w.mind > 0, "mind"), (w.grudge > 0, "grudge"), (w.daze.3 > 0, "daze"), (w.show.3 > 0, "show"), (w.bare, "bare")] {
             if on {
                 what.push(format!("\"{name}\""));
             }
@@ -311,8 +319,8 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     s.clock += 1;
     s.alive += 1;
     always(entry, weak, s, stocks, damage, boma);
-    if weak.mind > 0 || weak.grudge > 0 || weak.daze.3 > 0 {
-        think(entry, weak, s);
+    if weak.mind > 0 || weak.grudge > 0 || weak.daze.3 > 0 || weak.show.3 > 0 {
+        think(entry, weak, s, status);
     }
     let (by, item, at) = HITS.try_lock().map(|h| h[entry]).unwrap_or((-1, false, 0));
     let by = if at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES { by } else { -1 };
@@ -427,7 +435,10 @@ unsafe fn switches(kind: usize) -> Option<u16> {
     Some(row(kind).enumerate().map(|(i, b)| (b as u16) << i).sum())
 }
 
-unsafe fn think(entry: usize, weak: &Weak, s: &mut State) {
+/// The game's own computer that taunts.
+const TAUNTS: u8 = 0x1b;
+
+unsafe fn think(entry: usize, weak: &Weak, s: &mut State, status: i32) {
     let Some(ai) = mind(entry) else {
         if !s.mind_set {
             s.mind_set = true;
@@ -436,7 +447,39 @@ unsafe fn think(entry: usize, weak: &Weak, s: &mut State) {
         return;
     };
     let kind = (ai + AI_KIND) as *mut u8;
-    if weak.mind > 0 && *kind != weak.mind as u8 {
+    if weak.show.3 > 0 {
+        let at = (ai + AI_FLAGS) as *mut u16;
+        let taunting = status == *FIGHTER_STATUS_KIND_APPEAL;
+        if taunting && !s.taunting {
+            did(entry, "taunt", &format!(",\"showing\":{}", s.showing));
+        }
+        s.taunting = taunting;
+        if s.show_random == 0 {
+            s.show_random = (weak.show.0.rotate_left(19) ^ (entry as u32 + 1).wrapping_mul(0x27D4_EB2F)).max(1);
+            s.show_in = next(&mut s.show_random, weak.show.1, weak.show.2);
+        }
+        if s.showing > 0 {
+            s.showing -= 1;
+            if s.showing == 0 {
+                (*kind, *at) = s.before;
+                did(entry, "shown", &format!(",\"kind\":{},\"flags\":{}", *kind, *at));
+            } else if *kind != TAUNTS {
+                *kind = TAUNTS;
+            }
+        } else if s.show_in > 0 {
+            s.show_in -= 1;
+        } else {
+            s.before = (*kind, *at);
+            *kind = TAUNTS;
+            if let Some(flags) = switches(TAUNTS as usize) {
+                *at = flags;
+            }
+            s.showing = weak.show.3;
+            s.show_in = next(&mut s.show_random, weak.show.1, weak.show.2);
+            did(entry, "show", &format!(",\"from\":{},\"flags\":[{},{}]", s.before.0, s.before.1, *at));
+        }
+    }
+    if weak.mind > 0 && s.showing == 0 && *kind != weak.mind as u8 {
         let (before, flags) = (*kind, switches(weak.mind as usize));
         let at = (ai + AI_FLAGS) as *mut u16;
         let old = *at;
