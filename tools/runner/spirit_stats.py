@@ -178,10 +178,10 @@ class Prices:
         with np.errstate(divide='ignore', invalid='ignore'):
             return (sign * (self.beta @ weights) / self.beta[i], *np.percentile(sign * (self.draws @ weights) / self.draws[:, i], (2.5, 97.5)))
 
-    def ready(self, unit):
+    def ready(self, unit, errors=3):
         """A price needs its unit first: the unit's own effect has to be clear of zero."""
         i = COLUMN[unit]
-        return abs(self.beta[i]) > 3 * self.draws[:, i].std()
+        return abs(self.beta[i]) > errors * self.draws[:, i].std()
 
 
 THIN = 30  # times an effect must have been on both ends of a kind of fighter before the two are compared
@@ -373,6 +373,7 @@ def check_independence(matches, alarm=0.001):
     return wrong + [f'{names[c - 1]} can hardly be told from the rest: its range is {w:.1f} times as wide' for c, w in zip(free, wider) if w > WIDER]
 
 
+LEAST = len(FIXED) + len(DOWN) + 5  # fewer matches than unknowns give no number at all
 GIVE_UP_AT = 100  # matches before the page and the report say what a downside costs
 STEPS = {'Starting percent, each 10% beyond 30%': lambda f: max(0, f['start_percent'] - 30) / 10, 'Launched further, each 20% beyond 20%': lambda f: max(0, f.get('launched', 0) - 20) / 20,
          'Each stock beyond the first': lambda f: max(0, spirit_runs.STOCKS - f.get('stocks', spirit_runs.STOCKS) - 1)}
@@ -403,20 +404,35 @@ def few_prices(x, margin, more=None):
 BETWEEN = (6, 7, 8)
 
 
+def step_name(level):  # its last figure is the level of a fighter that gave it up
+    return f'CPU level {level} to {level - 1}'
+
+
 def level_steps(games, x, margin):
     """What each level from 9 down to 5 costs: [(name, (best, low, high) win chance, the same in average levels)]. Four steps of the
     average make the way from 9 to 5."""
     more = np.array([[sum(1 if f['team'] == 0 else -1 for f in m['fighters'] if f['level'] == level) for level in BETWEEN] for m, _ in games], float)
     prices, unit = few_prices(x, margin, more), np.eye(len(FEW) + len(BETWEEN))
     at = lambda level: level * unit[1] + (unit[len(FEW) + BETWEEN.index(level)] if level in BETWEEN else 0)  # noqa: E731
-    steps = [(f'  from level {level} to {level - 1}', at(level - 1) - at(level)) for level in range(9, BELOW, -1)]
+    steps = [(step_name(level), at(level - 1) - at(level)) for level in range(9, BELOW, -1)]
     return [(name, prices.value(w), tuple(-v for v in np.array(prices.per(w, 'CPU level'))[[0, 2, 1]])) for name, w in steps]
 
 
-def given_up(games):
+def gives_up(effects=()):
+    """name -> whether a fighter gave that up. None: it says nothing about it, in with or without."""
+    step = lambda level: lambda f: f['level'] == level - 1 if f['level'] in (level - 1, level) else None  # noqa: E731
+    out = {'A CPU level, 9 to 5': lambda f: f['level'] < 9, **{step_name(level): step(level) for level in range(9, BELOW, -1)}, 'A CPU level below 5': lambda f: f['level'] < BELOW,
+           'Starting at 10%': lambda f: f['start_percent'] > 0, 'Launched 20% further': lambda f: f['launched'] > 0 if 'launched' in f else None,
+           'A stock fewer': lambda f: 'stocks' in f if 'launched' in f else None}
+    for number, name in spirit_runs.NEGATIVE.items():
+        out[name] = lambda f, own=frozenset(effect_of(n) for n in GAME_HAS[number]): bool(f.get('spirit') and own & set(effects_of(f['spirit'])))
+    return out
+
+
+def given_up(games, rough=False):
     """What each downside costs a team, for the report and the page: they are priced first (Ryan, December 23, 2026).
     [{'name', 'count', 'could' (times a weakness could matter), 'win' and 'levels' (best, low, high) or None, 'group' (name,
-    how sure) for a negative trait}], a level first, and
+    how sure) for a negative trait}], a level first. rough: from the first match that gives any number at all, for the page. And
     whether a further step costs more than the first: [(name, (best, low, high) in CPU levels)]."""
     unit = np.eye(len(COLUMN))
     fighters = [(m, f) for m, _ in games for f in m['fighters']]
@@ -431,19 +447,19 @@ def given_up(games):
         weights = sum(effect_weights(e) * (np.mean([matters(m, f, e) for m, f in fighters]) if e in kinds else 1) for e in effects)
         rows.append((name, weights, len(have), sum(have) if kinds else None))
     out, steps = [{'name': name, 'count': n, 'could': could, 'win': None, 'levels': None, 'group': None} for name, _, n, could in rows], []
-    if len(games) < GIVE_UP_AT:
+    if len(games) < (LEAST if rough else GIVE_UP_AT):
         return out, steps
     margin, x = np.array([lead(r) for _, r in games], float), np.array([row(m, r) for m, r in games])
     prices = few_prices(x, margin)
-    ready = prices.ready('CPU level')
+    ready = prices.ready('CPU level', 2 if rough else 3)
     for one, (_, weights, n, _) in zip(out, rows):
-        if n >= THIN:
+        if n >= (1 if rough else THIN):
             one['win'] = prices.value(weights[FEW])
             one['levels'] = tuple(-v for v in np.array(prices.per(weights[FEW], 'CPU level'))[[0, 2, 1]]) if ready else None
             if ready and one['name'] in spirit_runs.NEGATIVE.values():
                 one['group'] = price_group(prices, weights[FEW])
     if ready:
-        out[1:1] = [{'name': name, 'count': sum(f['level'] in (int(name[13]), int(name[-1])) for _, f in fighters), 'could': None, 'win': win, 'levels': levels, 'group': None}
+        out[1:1] = [{'name': name, 'count': sum(f['level'] == int(name[-1]) for _, f in fighters), 'could': None, 'win': win, 'levels': levels, 'group': None}
                     for name, win, levels in level_steps(games, x, margin)]
         more = np.array([[sum((1 if f['team'] == 0 else -1) * step(f) for f in m['fighters']) for step in STEPS.values()] for m, _ in games])
         apart = few_prices(x, margin, more)

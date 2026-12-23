@@ -117,13 +117,28 @@ class TraitPageTest(unittest.TestCase):
         beta = spirit_stats.truth(np.random.default_rng(1))
         beta[1] = 0.6
         margin = spirit_stats.play(games, beta, np.random.default_rng(1))
-        played = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks'}) for m, d in zip(games, margin)]
-        early, table = trait_page.downsides(played[:20]), trait_page.downsides(played)
-        self.assertEqual((len(early['rows']), len(table['rows'])), (5 + len(spirit_runs.NEGATIVE), 9 + len(spirit_runs.NEGATIVE)))
+        line = {'damage_dealt': 100, 'damage_taken': 90, 'stocks_lost': 3}
+        played = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks', 'lines': [line] * 6}) for m, d in zip(games, margin)]
+        one, early, table = (trait_page.downsides(played[:n]) for n in (1, 40, 150))
+        self.assertEqual([len(t['rows']) for t in (one, table)], [5 + len(spirit_runs.NEGATIVE), 9 + len(spirit_runs.NEGATIVE)])
+        self.assertTrue(all(len(r) == len(t['columns']) for t in (one, early, table) for r in t['rows']))
+        dealt = table['columns'].index('Damage dealt')
+        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[3] is None for r in one['rows']))  # plain numbers from the first match
+        self.assertTrue(all(r[3] is not None and r[7] == 'very rough' for r in early['rows'] if r[1]))
         self.assertAlmostEqual(sum(r[5] for r in table['rows'][1:5]), 4 * spirit_stats.A_LEVEL, delta=0.3)  # four steps from 9 to 5
-        self.assertTrue(all(r[1] and r[3] is None for r in early['rows']))
-        self.assertTrue(all(len(r) == len(table['columns']) and all((value is not None) == (r[1] >= spirit_stats.THIN) for value in (r[3], *r[7:] * (i > 8))) for i, r in enumerate(table['rows'])))
-        self.assertEqual(table['rows'][0][5:], [5.0, '5.0 to 5.0', None])  # a level is the scale
+        self.assertTrue(all((r[7] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
+        self.assertEqual(table['rows'][0][5:8], [5.0, '5.0 to 5.0', None])  # a level is the scale
+        json.dumps([one, early, table], allow_nan=False)
+
+    def test_with_and_without_a_downside(self):
+        match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
+        for i, f in enumerate(match['fighters']):
+            f.update(level=9 - (i == 0), start_percent=0, launched=0, spirit=None)
+            f.pop('stocks', None)
+        lines = [{'damage_dealt': 10 * i, 'damage_taken': 5, 'stocks_lost': i} for i in range(6)]
+        rows = trait_page.with_and_without([(match, {'winner': 0, 'stocksLeft': [3, 0], 'lines': lines})])
+        self.assertEqual(rows['A CPU level, 9 to 5'], [100, 40, 0, 30, 5, 5, 0, 3, None, None])
+        self.assertEqual(rows['CPU level 8 to 7'], [None, 100, None, 0, None, 5, None, 0, None, None])  # a level 8, and no level 7
 
     def test_a_fighter_that_began_with_fewer_stocks_is_placed_by_what_it_lost(self):
         line = lambda left, lost: {'stocks_remaining': left, 'stocks_lost': lost, 'kos': 0, 'damage_dealt': 0}  # noqa: E731
