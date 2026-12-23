@@ -126,7 +126,7 @@ export async function secretsOf(db: Db, ownerId: string, now: Date) {
   const plan = week === null || !owned.fighters.length ? null : (await planOf(db, ownerId, week)).plan;
   const open = await many(db, `select m.choices from match_choices m join sets s on s.id = m.set_id where m.cpu_team_id = any($1) and s.status in ('scheduled','voting')`, [teams]);
   const homes = await many(db, 'select home_stage_id id from fighters where id = any($1) and home_stage_id is not null', [owned.fighters]);
-  const spirits = (plan?.spirits ?? []).flatMap(p => [...(typeof p.spirit === 'string' ? [owned.spirits!.copies[p.spirit]!] : p.spirit ? [p.spirit] : []), ...(p.supports ?? [])]);
+  const spirits = (plan?.traits ?? []).flatMap(p => [...(typeof p.main === 'string' ? [owned.spirits!.copies[p.main]!] : p.main ? [p.main] : []), ...(p.extras ?? [])]);
   return { things: [...owned.items, ...owned.pokemon, ...owned.assists], fighters: owned.fighters, spirits, stages: [...new Set([...homes.map(h => h.id as string), ...open.flatMap(o => [...(o.choices?.ban ?? []), ...(o.choices?.protect ? [o.choices.protect] : [])])])] };
 }
 
