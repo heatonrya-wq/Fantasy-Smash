@@ -98,11 +98,26 @@ struct State {
     daze_in: u32,
     dazed: u32, // frames it stays that way
     rank: i32, // its own, to give back
+    owed: (f32, f32, u32), // damage we added that the game shows a frame later: with a hit, from its own weakness, and for how many more frames we expect it
+}
+
+impl State {
+    /// The game shows added damage a frame later (seen December 23, 2026: each extra was taken for a new hit, and +50% became +100%).
+    fn owe(&mut self, hit: f32, own: f32) {
+        self.owed = (self.owed.0 + hit, self.owed.1 + own, 4);
+    }
+    /// How much of this frame's rise is ours: with a hit, and from its own weakness.
+    fn ours(&mut self, rose: f32) -> (f32, f32) {
+        let hit = self.owed.0.min(rose).max(0.0);
+        let own = self.owed.1.min(rose - hit).max(0.0);
+        self.owed = if self.owed.2 <= 1 { (0.0, 0.0, 0) } else { (self.owed.0 - hit, self.owed.1 - own, self.owed.2 - 1) };
+        (hit, own)
+    }
 }
 
 const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0,
     trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6],
-    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1 };
+    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, owed: (0.0, 0.0, 0) };
 
 static WEAK: Mutex<[Weak; 8]> = Mutex::new([NONE; 8]);
 static STATE: Mutex<[State; 8]> = Mutex::new([FRESH; 8]);
@@ -281,12 +296,17 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     if !go || out {
         s.damage = damage;
         (s.slept, s.alive, s.bleeding) = (0, 0, 0);
+        s.owed = (0.0, 0.0, 0);
         return false;
     }
     if weak.jumps > 0 && WorkModule::get_int(boma, *FIGHTER_INSTANCE_WORK_ID_INT_JUMP_COUNT_MAX) > weak.jumps {
         WorkModule::set_int(boma, weak.jumps, *FIGHTER_INSTANCE_WORK_ID_INT_JUMP_COUNT_MAX);
     }
     let rose = if s.damage < 0.0 { 0.0 } else { damage - s.damage };
+    let (extra, own) = s.ours(rose);
+    let rose = rose - extra - own;
+    let quiet = rose.abs() < 0.01 && extra + own < 0.01;
+    let nobodys = own > 0.0 && rose < 0.05 && extra < 0.05;
     s.damage = damage;
     s.clock += 1;
     s.alive += 1;
@@ -298,9 +318,11 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     let by = if at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES { by } else { -1 };
     if rose > 0.05 && by >= 0 {
         // Hits that do more to this one: the rest of the damage follows at once, as that hit's.
-        let add = |who: usize, what: &str, factor: f32, about: String| if factor > 0.0 {
+        let mut all_more = 0.0;
+        let mut add = |who: usize, what: &str, factor: f32, about: String| if factor > 0.0 {
             let more = rose * (factor - 1.0);
             DamageModule::add_damage(boma, more, 0);
+            all_more += more;
             did(who, what, &format!("{about},\"hit\":{rose:.2},\"more\":{more:.2}"));
         };
         if (0..8).contains(&by) && by as usize != entry {
@@ -319,7 +341,7 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
                 }
             }
         }
-        s.damage = DamageModule::damage(boma, 0);
+        s.owe(all_more, 0.0);
         if weak.grudge > 0 && (0..8).contains(&by) && by as usize != entry && !mates(entry).any(|e| e == by as usize) {
             if s.enemy != by || s.grudge == 0 {
                 did(entry, "grudge", &format!(",\"to\":{by}"));
@@ -342,34 +364,34 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     if weak.trip.2 > 0 {
         trip(entry, weak.trip, s, status, boma);
     }
-    if weak.bleed.3 > 0 && s.bleeding > 0 && s.clock % weak.bleed.2 == 0 && rose.abs() < 0.01 {
+    if weak.bleed.3 > 0 && s.bleeding > 0 && s.clock % weak.bleed.2 == 0 && quiet {
         s.bleeding -= 1;
         DamageModule::add_damage(boma, weak.bleed.1, 0);
-        s.damage = DamageModule::damage(boma, 0);
-        return true;
+        s.owe(0.0, weak.bleed.1);
+        return nobodys;
     }
-    if weak.grief > 0.0 && rose.abs() < 0.01 {
+    if weak.grief > 0.0 && quiet {
         let lost: i32 = mates(entry).map(|e| LOST[e].load(Relaxed)).sum();
         if lost > s.lost {
             s.lost += 1;
             DamageModule::add_damage(boma, weak.grief, 0);
-            s.damage = DamageModule::damage(boma, 0);
+            s.owe(0.0, weak.grief);
             did(entry, "grief", "");
-            return true;
+            return nobodys;
         }
     }
     if weak.poison.1 > 0 {
         s.poison_due |= s.clock % weak.poison.1 == 0;
         // Not on the frame of a hit, whose damage somebody is credited with.
-        if s.poison_due && rose.abs() < 0.01 {
+        if s.poison_due && quiet {
             s.poison_due = false;
             DamageModule::add_damage(boma, weak.poison.0, 0);
-            s.damage = DamageModule::damage(boma, 0);
+            s.owe(0.0, weak.poison.0);
             did(entry, "poison", "");
-            return true;
+            return nobodys;
         }
     }
-    false
+    nobodys
 }
 
 // The game's computer player of each fighter (FighterAI), from the names it keeps of its own functions (docs/negative-traits.md).
