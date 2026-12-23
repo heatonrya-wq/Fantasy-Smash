@@ -81,6 +81,15 @@ test('an Ultimate season: 32 trios, 384 matches after Brawl each night, the Smas
     const ids = (await many(db.pool, `select internal_id from characters where game_id = 'ultimate'`)).map(c => c.internal_id);
     assert.ok([1001, 1002, 1011, 1012, 1021, 1022, 1023, 0x48, 0x49, 0x4A].every(id => ids.includes(id)), 'all ten Miis are fighters');
 
+    // A negative trait goes only to a PC whose mod can give it. Until then the match waits.
+    const locked = (await one(db.pool, 'select spirits from set_locked_settings where set_id = $1', [first.id])).spirits;
+    const lock = (spirits: object) => db.pool.query('update set_locked_settings set spirits = $2 where set_id = $1', [first.id, JSON.stringify(spirits)]);
+    await lock({ [Object.values<any>(settings.ports)[0]!.fighterId]: { id: 1, level: 1, supports: [10001] } });
+    assert.equal((await tx(db.pool, c => claim(c, r, now))).kind, 'idle', 'a PC from before negative traits');
+    assert.equal((await tx(db.pool, c => claim(c, r, now, null, ['ultimate'], [10002]))).kind, 'idle', 'another trait');
+    assert.equal((await tx(db.pool, c => claim(c, r, now, null, ['ultimate'], [10001]))).job?.set_id, first.id);
+    await lock(locked);
+
     // Play the match: three games, pairs AB, BC, CA, all three even after a sweep. The result reaches the standings.
     const rand = rng(5);
     for (let n = 1; ; n++) {
