@@ -29,8 +29,17 @@ ON_SITE = {204: 10001, 140: 10002, 28: 10003, 112: 10004, 94: 10005, 65: 10006} 
 PAYMENTS = {'A CPU level, 9 to 5': ('levels', 1, -1), 'A CPU level below 5': ('levels', 9, 1), 'Starting at 10%': ('percent', 2, 1),
             'Launched 20% further': ('launched', 7, 1), 'A stock fewer': ('stocks', 8, 1)}
 COLUMN, GROUP, EFFECT = spirit_stats.COLUMN, spirit_stats.GROUP, spirit_stats.GROUP['effect']
-KEEP = [i for i in range(len(COLUMN)) if not GROUP['growth'].start <= i < GROUP['growth'].stop]  # a price is for an average trait level
+STEPS = {spirit_stats.step_name(level): len(COLUMN) + k for k, level in enumerate(range(9, spirit_stats.BELOW, -1))}  # how far a step from 9 to 5 is from the usual one
+SIZE = len(COLUMN) + len(STEPS)
+STEP_SPREAD = 1.5  # points the steps usually differ by
+KEEP = [i for i in range(SIZE) if not GROUP['growth'].start <= i < GROUP['growth'].stop]  # a price is for an average trait level
 PLACE = {column: i for i, column in enumerate(KEEP)}
+
+
+def row(match, result=None):
+    """A match for the points: spirit_stats.row, and then red's CPU level steps less blue's."""
+    own = lambda f, level: (1 if f['team'] == 0 else -1) * (f['level'] >= level)  # noqa: E731
+    return np.concatenate([spirit_stats.row(match, result), [sum(own(f, level) for f in match['fighters']) for level in range(9, spirit_stats.BELOW, -1)]])
 
 
 def today(file=FILE):
@@ -41,9 +50,10 @@ def today(file=FILE):
     return out, {name: float(kept['pay'][word]['gives']) for name, (word, _, _) in PAYMENTS.items()}
 
 
-def beginning(prices, pay):
+def beginning(prices, pay, often=None):
     """What each column is thought to be worth before any match, in points, and how far off that usually is."""
-    guess, wide = np.zeros(len(COLUMN)), np.full(len(COLUMN), 30.0)
+    guess, wide = np.zeros(SIZE), np.full(SIZE, 30.0)
+    wide[list(STEPS.values())] = STEP_SPREAD
     wide[EFFECT], guess[EFFECT] = SPREAD, USUAL
     wide[[4, 5]], wide[6] = POWER, SPREAD
     for number in sorted(prices):
@@ -53,24 +63,25 @@ def beginning(prices, pay):
             guess[COLUMN['effect', effect]] = prices[number]
     for number in spirit_runs.NEGATIVE:
         parts = [COLUMN['effect', spirit_stats.effect_of(n)] for n in spirit_stats.GAME_HAS[number]]
-        guess[parts] = prices.get(number, 0) / len(parts)
+        for n, column in zip(spirit_stats.GAME_HAS[number], parts):  # a price is for an average match, a column for one in which it matters fully
+            guess[column] = prices.get(number, 0) / len(parts) / max(0.1, (often or {}).get(spirit_stats.effect_of(n), 1))
     for name, (_, column, sign) in PAYMENTS.items():
         guess[column], wide[column] = -sign * pay[name], SPREAD
     return guess, wide
 
 
 class Balance:
-    """The points after some matches. x: their rows (spirit_stats.row), margin: stocks the winner had left."""
+    """The points after some matches. x: their rows (row), margin: stocks the winner had left."""
 
-    def __init__(self, x, margin, start=None, rounds=60):
+    def __init__(self, x, margin, start=None, often=None, rounds=60):
         self.prices, self.pay = start or today()
-        guess, wide = beginning(self.prices, self.pay)
+        guess, wide = beginning(self.prices, self.pay, often)
         self.guess, first = guess[KEEP], wide[KEEP] ** 2
         self.first, size = first, first.copy()
         pulled = [[PLACE[c] for c in range(GROUP[part].start, GROUP[part].stop)] for part in GROUP if part not in ('effect', 'growth')]
         for group in pulled:  # fighters, items, Pokémon, Assist Trophies: how much they differ is learned from the matches
             size[group] = 9.0
-        x, y = np.asarray(x, float).reshape(-1, len(COLUMN))[:, KEEP], A_STOCK * np.asarray(margin, float)
+        x, y = np.asarray(x, float).reshape(-1, SIZE)[:, KEEP], A_STOCK * np.asarray(margin, float)
         left = y - x @ self.guess
         information, target, noise = x.T @ x, x.T @ left, max(float(np.mean(left ** 2)), 1.0) if len(y) else 1600.0
         for _ in range(rounds):
@@ -95,7 +106,7 @@ class Balance:
 
 def weights_of(number, often=None):
     """The columns of a trait. often: {effect: how much it matters in an average match}, for those that only matter against some."""
-    w = np.zeros(len(COLUMN))
+    w = np.zeros(SIZE)
     for n in spirit_stats.GAME_HAS.get(number, (number,)):
         effect = spirit_stats.effect_of(n)
         if ('effect', effect) in COLUMN:
@@ -119,7 +130,7 @@ def points(x, margin, often=None, start=None):
     """{key: {'kind', 'start', 'exact', 'points', 'error', 'known' (0 to 1), 'mark'}}, key: a trait's number on the site or a payment's name.
     points: what it costs, or for a negative trait and a payment what it gives. It is never below 0:
     no price pays for an advantage. mark: 'helps' or 'hurts' once it is likely (five to one) that it does the opposite of what it is for."""
-    found, out = Balance(x, margin, start), {}
+    found, out = Balance(x, margin, start, often), {}
 
     def add(key, kind, began, exact, error, known):
         gives = kind in ('negative', 'payment')
@@ -127,8 +138,12 @@ def points(x, margin, often=None, start=None):
         out[key] = {'kind': kind, 'start': began, 'exact': exact, 'points': max(0, math.floor(exact + 0.5)), 'error': error, 'known': known, 'mark': mark}
 
     for name, (_, column, sign) in PAYMENTS.items():
-        value, error, known = found.worth(np.eye(len(COLUMN))[column] * -sign)
-        add(name, 'payment', found.pay[name], value, error, known)
+        w = np.eye(SIZE)[column] * -sign
+        if column == 1:  # an average step
+            w[list(STEPS.values())] = 1 / len(STEPS)
+        add(name, 'payment', found.pay[name], *found.worth(w))
+    for name, column in STEPS.items():
+        add(name, 'payment', found.pay['A CPU level, 9 to 5'], *found.worth(np.eye(SIZE)[1] + np.eye(SIZE)[column]))
     for number in spirit_runs.NEGATIVE:
         value, error, known = found.worth(weights_of(number, often))
         add(ON_SITE.get(number, number), 'negative', -found.prices[number], -value, error, known)
@@ -141,17 +156,17 @@ def points(x, margin, often=None, start=None):
     return out
 
 
-def balance(x, margin, start=None):
+def balance(x, margin, often=None, start=None):
     """Whether the prices balance: (best, low, high) stocks a team really ends ahead for each stock its points say. 1 is right. Each
     match is judged by prices from the other matches only: prices that helped to make themselves would always look right."""
     x, margin = np.asarray(x, float), np.asarray(margin, float)
     if len(margin) < 50:
         return None
-    ours = [PLACE[c] for c in [column for _, column, _ in PAYMENTS.values()] + [4, 5] + list(range(EFFECT.start, EFFECT.stop))]
+    ours = [PLACE[c] for c in [column for _, column, _ in PAYMENTS.values()] + [*STEPS.values()] + [4, 5] + list(range(EFFECT.start, EFFECT.stop))]
     ahead, rest = np.zeros(len(margin)), np.zeros(len(margin))
     for fold in range(FOLDS):
         out = np.arange(len(margin)) % FOLDS == fold
-        found = Balance(x[~out], margin[~out], start)
+        found = Balance(x[~out], margin[~out], start, often)
         said = x[out][:, KEEP] * found.values / A_STOCK
         ahead[out] = said[:, ours].sum(1)
         rest[out] = margin[out] - (said.sum(1) - ahead[out])

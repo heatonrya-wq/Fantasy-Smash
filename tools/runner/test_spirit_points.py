@@ -14,8 +14,8 @@ class PointsTest(unittest.TestCase):
     def setUpClass(cls):
         rng = np.random.default_rng(3)
         cls.games = [g['match'] for g in spirit_runs.make_plan(700, 3)['matches']]
-        cls.x = np.array([spirit_stats.row(m) for m in cls.games])
-        cls.true = np.zeros(len(spirit_stats.COLUMN))
+        cls.x = np.array([spirit_points.row(m) for m in cls.games])
+        cls.true = np.zeros(spirit_points.SIZE)
         cls.true[spirit_points.EFFECT] = rng.normal(2, 3, len(spirit_stats.EFFECTS))
         cls.true[spirit_stats.GROUP['fighter']] = rng.normal(0, 8, len(spirit_stats.FIGHTERS))
         cls.true[[1, 2, 7, 8, 9]] = [2, -3.4, -5.5, -8, 3]  # the last helps, though it is meant to cost
@@ -40,6 +40,8 @@ class PointsTest(unittest.TestCase):
         for name, (_, column, sign) in spirit_points.PAYMENTS.items():
             self.assertLess(abs(found[name]['exact'] + sign * self.true[column]), 3 * found[name]['error'], name)
         self.assertLess(abs(found['Starting at 10%']['exact'] - 3.4), 0.7)  # began at 1
+        for name in spirit_points.STEPS:
+            self.assertLess(abs(found[name]['exact'] - 2), 3 * found[name]['error'], name)  # began at 5
         extra = [(row, self.true @ spirit_points.weights_of(key, self.often)) for key, row in found.items() if row['kind'] == 'extra']
         self.assertGreater(np.mean([abs(row['exact'] - true) < 1.96 * row['error'] for row, true in extra]), 0.85)
         self.assertLess(np.mean([abs(row['exact'] - true) for row, true in extra]), 0.9 * np.mean([abs(row['start'] - true) for row, true in extra]))

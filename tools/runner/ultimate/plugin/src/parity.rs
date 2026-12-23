@@ -125,6 +125,9 @@ unsafe fn refuses_item(entry: i32, item: usize) -> bool {
     if item == 0 || !(0..8).contains(&entry) {
         return false;
     }
+    if crate::weak::leaves(entry as usize, kind_of(item)) {
+        return true;
+    }
     let (id, team) = (*((item + 8) as *const u32), TEAMS[entry as usize].load(Relaxed));
     let giver = GIVEN.lock().ok().and_then(|g| g.iter().find(|(i, _)| *i == id).map(|(_, t)| *t));
     match giver {

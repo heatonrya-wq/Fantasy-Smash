@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import ultimate_spirits
 from adapter import GameFailed, build_adapter
 
 HEARTBEAT_SECONDS = 30
@@ -196,7 +197,7 @@ class Runner:
                 raise GameFailed('Another runner took over this set')
 
     def claim(self):
-        return self.post('/runner/jobs/claim', body={'games': self.games})
+        return self.post('/runner/jobs/claim', body={'games': self.games, **({'traits': ultimate_spirits.NEGATIVES} if 'ultimate' in self.games else {})})
 
     def use_game(self, game):
         """Called with each claimed job's game, before anything is played. A runner for one game only checks it."""

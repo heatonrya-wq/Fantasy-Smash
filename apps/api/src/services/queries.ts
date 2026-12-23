@@ -10,7 +10,7 @@ import { songPicks } from './managerWeek.js';
 import { stageVotes } from './voteInbox.js';
 export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
-import { shownSpirits } from './spirits.js';
+import { injured, shownSpirits } from './spirits.js';
 import { picksOf } from './summons.js';
 import { billings, FEATURED } from './specials.js';
 import { scoredCounts } from '../domain/scoring.js';
@@ -151,7 +151,9 @@ export async function fighter(db: Db, fighterId: string) {
       join match_games g on g.id = e.game_id join fighter_set_points sp on sp.set_id = g.set_id and sp.fighter_id = $1 join fighters x on x.id = e.${theirs} join characters c on c.id = x.character_id
       where e.${mine} = $1 and not e.is_sd and not e.is_team_kill and e.killer_fighter_id is not null group by 1, 2 order by 3 desc, 2 limit 1`, [fighterId]);
   const [koMost, koBy] = await Promise.all([foe('killer_fighter_id', 'victim_fighter_id'), foe('victim_fighter_id', 'killer_fighter_id')]);
-  return { ...f, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, totals, koMost, koBy, projection: projection?.projected_pts ?? null };
+  const { phase } = await one(db, 'select phase from seasons where id = $1', [f.season_id]), injury = phase === 'complete' ? null : (await injured(db, f.season_id, [fighterId]))[fighterId]
+    ?? (await maybe(db, `select l.fighter_mods->$1->'injury' percent from sets s join set_locked_settings l on l.set_id = s.id where s.season_id = $2 and s.status in ('locked','live') and s.kind <> 'exhibition' and l.fighter_mods->$1 ? 'injury' limit 1`, [fighterId, f.season_id]))?.percent ?? null;
+  return { ...f, injury, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, totals, koMost, koBy, projection: projection?.projected_pts ?? null };
 }
 
 /**

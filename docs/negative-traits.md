@@ -1,0 +1,125 @@
+# Negative traits
+
+Ryan, December 23, 2026: "Let's get an agent working on all of these, then we'll get data on them. Also dole out points to the negative traits".
+
+The points are test prices, guesses on today's scale (a CPU level gives 5, 10% at the start of every stock 1, a stock 10, an extra trait costs mostly 2 to 6). Nothing here is measured. The trait tests' numbers replace them.
+
+**When one counts as working:** a battle showed it, by the fighter's own numbers next to the same fighter without it, or by the event itself in the log; and nothing of it is left in the next match of the launch. Only then `final` becomes true in `tools/runner/ultimate_weaknesses.json` and it can go on offer.
+
+**"Set"** means it hardly ever matters alone, because few fighters attack that way: it gives its points only together with others, as one trait against several kinds.
+
+| Id | Name | What it does | Points | Why |
+|---|---|---|---|---|
+| 10001 | Lead Shoes | Jumps less high | 2 | A tenth less jump: matters when coming back to the stage |
+| 10002 | Slowpoke | Moves slower | 3 | A tenth less speed all match, but computers fight close |
+| 10003 | Lightweight | Easier to launch, but faster | 0 | Read from the game: weight -20%, walking and running +40%. May be good |
+| 10011 | Bad With Elements | Takes 20% more damage from fire, water and electricity | 2 | The three below as one trait. Three traits would fill all three places of a fighter |
+| 10004 to 10006 | Flammable, Afraid of Water, Bad Wiring | One element each | 0, not offered | Alone they are free points: many matches have no such attack |
+| 10101 | Glass Jaw | Takes 30% more damage | 8 | Works on every hit: a stock ends about a quarter sooner |
+| 10102 | Noodle Arms | Does 20% less damage | 6 | Every hit, but its teammates still do theirs |
+| 10103 | Flimsy Shield | Smaller shield that breaks sooner | 2 | Computers shield little |
+| 10104 | No Double Jump | Can't jump in the air | 8 | Many falls it would have come back from |
+| 10105 | Food Poisoning | 1% every 3 seconds | 3 | About 15 to 20% a stock, and later than a starting percent |
+| 10106 | Narcoleptic | Sleeps 2.5 seconds, every 15 to 30 | 4 | About a tenth of the match, open to one free hit each time |
+| 10107 | Butterfingers | Drops its item when hit | 1 | Only while it holds one |
+| 10108 | Friendly Fire | 50% more damage to teammates | 5 | 31% of the damage and 29% of the knockouts in 83 trait matches were by a fighter's own team |
+| 10201 | Out of Shape | Runs slower | 3 | Like Slowpoke, more but only when running |
+| 10202 | Bad Knees | Longer landings | 3 | After almost every jump, a few frames each |
+| 10203 | Slippery Shoes | Slides | 1 | Awkward, rarely costs a stock |
+| 10204 | Brick | Falls faster | 1 | Worse coming back, but harder to juggle |
+| 10205 | Clumsy in the Air | Slower in the air | 3 | Coming back and air attacks |
+| 10206 | Weak Grip | Weaker throws | 1 | Few throws |
+| 10211 | Afraid of Blades | Takes 40% more damage from weapons | 3 | Swords, bats and hammers are the most common weapons |
+| 10214 | Superstitious | Takes 50% more damage from magic, PSI and aura | 2 | A set: alone, most matches have none |
+| 10215 | Handle With Care | Takes 50% more damage from explosions, energy shots and ice | 2 | A set |
+| 10216 | Easy Target | Takes 50% more damage from throws, items and Final Smashes | 3 | A set, but most matches have some of it. The game has no strength for these, so the mod adds the damage |
+| 10301 | Hemophiliac | Loses more health after a big hit | 3 | A few big hits a stock |
+| 10302 | Two Left Feet | Trips | 2 | Short, but in the middle of a fight |
+| 10303 | Slow Starter | Weak for 30 seconds of each stock | 4 | About half of a stock |
+| 10304 | Out of Breath | Slower as the match goes on | 3 | Nothing at first |
+| 10305 | Cracks Under Pressure | Weaker on its last stock | 3 | A third of its match, the one that decides |
+| 10306 | Panics | Weaker above 100% | 3 | The end of each stock |
+| 10307 | Lost Without You | Weaker once a teammate is out | 2 | Late, and only if one is |
+| 10308 | Sore Loser | Weaker while behind | 2 | Half the matches |
+| 10309 | Easily Distracted | Plays like level 1 for 4 seconds, every 12 to 25 | 4 | Like Narcoleptic, but it can still move |
+| 10310 | Tiny | Small | 2 | Lighter and shorter reach, but harder to hit |
+| 10312 | All Thumbs | Can't pick up items | 3 | Items decide a lot of matches |
+| 10314 | Poké-phobic | Can't open Poké Balls or Assist Trophies | 2 | Its teammates still can |
+| 10315 | Pacifist | No Final Smashes: no ball works, and its meter never fills | 4 | With the meter every fighter gets some, so it gives up more than with a ball that one fighter takes (2 before). Has to be seen with the meter on |
+| 10316 | Punching Bag | Teammates hit it harder | 3 | The same, but only what is done to it |
+| 10317 | Codependent | Hurt when a teammate loses a stock | 2 | Up to six times a match |
+| 10318 | Selfish | Can't take a teammate's spare stock | 1 | Only at the end |
+| 10402 | Hothead | Never shields | 2 | Computers shield little |
+| 10405 | Grudge | Goes after whoever hit it last for 10 seconds | 2 | It leaves easier targets alone |
+| 10406 | Show-Off | Stops to taunt every 8 to 15 seconds, when it next stands or moves on the ground | 3 | Open to a hit each time, but often far from anyone. Ryan, December 23, 2026 |
+| 10502 | Slow Learner | Its main trait gets half the XP of each match | 2 | Costs later weeks. Not for a main trait at the highest level, nor in the season's last week |
+| 10504 | Injury Prone | After a match its team lost without winning a game, it starts every stock of its next match at 30%, on top of a chosen starting percent | 2 | The injury stays when the trait goes or the fighter is traded. Not in the season's last week |
+
+Not built: weak to punches or kicks (the game doesn't say which attack is which, except for weapons), Food Allergy (needs a way to tell food from other healing), Afraid of Heights (the game has no computer that keeps off the edge, and one that won't leave the stage is hardly weaker), Selfish (first to see whether a computer ever takes a teammate's stock).
+
+What a fighter can give up instead of a trait, with today's prices. **Measured first**, together with the old six:
+
+| Payment | A step | Points today | My guess | Why |
+|---|---|---|---|---|
+| CPU level | 1 level | 5 | 2 | A rough look at 65 matches: a level hurts about as much as 10% at the start |
+| Percent at the start of every stock | 10%, 60% at most | 1 | 2 | The same look. A stock ends at 100 to 150%, so 10% is about a tenth of it |
+| Launched further | 20%, 60% at most | 1 | 3 | About the same as 20% less weight. Never dealt in a test yet |
+| A stock fewer | 1 stock | 10 | 12 | A third of three stocks. More than 60% at the start of each. Never dealt in a test yet |
+
+Today's prices stay on the site until the tests have measured them.
+
+A trait is only on offer where it can hurt (`needs` in `traitPoints.json`): Butterfingers, All Thumbs and Easy Target where items appear, Poké-phobic where Poké Balls or Assist Trophies do, Pacifist where Smash Balls do or the Final Smash meter is on, Friendly Fire and Punching Bag where teammates can hit each other.
+
+Left out because computers wouldn't notice them (Ryan, December 23, 2026): Slow Windup, Rude Awakening and Open Book. Any other that a battle shows does nothing to a computer goes too.
+
+The old ones get their prices first, payments included (Ryan, December 23, 2026). The new ones are built meanwhile and join the trait tests after that.
+
+A weakness worth more than 4 points is never dealt at random, only when its owner chose it, unless the main trait can't be paid otherwise.
+
+A match PC says which negative traits its mod can give when it asks for a match (`NEGATIVES` in `ultimate_spirits.py`). The site gives it no match with another one: that match waits for a PC that can.
+
+Numbers 10007 to 10009 were payments once and must never be used again.
+
+## The two the site does itself
+
+The mod never hears of 10502 and 10504, so any match PC can play them. `harmless` in `domain/spirits.ts` says when one can't hurt: it is then refused (`cant_hurt`), and one that carried on from an earlier week drops out with its points. They are never dealt at random. What they do is settled when a match locks and is stored with it (`injury` in `fighter_mods`).
+
+- **An injury waits.** If the fighter's next match had already locked when the loss came in, the first match that locks after it starts injured. It is used up once, and a cancelled match doesn't use it up.
+- **Homebody (10503) was dropped, its number stays unused.** In regular matches every game is on the home team's stage (`hostOf`), so two levels lower away was only the level payment under another name.
+
+## Why a match waits
+
+A match with a negative trait that the asking match PC doesn't list stays in line. The Match PC page for admins then says which traits need a newer app, next to the match.
+
+## How the mod gives them
+
+- **Strengths** (`rate`): the game multiplies about 230 named numbers of a fighter for its spirits. The mod hands it our own list with the same function, `0x77cc90`, in the same place as for the skipped "personal" effects (U14 in [game-modifications.md](game-modifications.md)). Any of those names works, so most weaknesses need a line in the table and no new build. A name the game doesn't know does nothing, so a battle has to show each.
+- **What happens in the match** (`weak`): sleep, damage over time, dropped items, jumps damage to teammates, and everything of batch 3, in `ultimate/plugin/src/weak.rs`. Anything random comes from the match's seed. Each event is a line in the log and in the match's record (`weak`), and damage a fighter takes from its own weakness is nobody's hit.
+- **How the computer thinks** (batch 4): the game keeps the names of its own computer functions, so no guessing was needed. `*(0x52b6fd8)` is its manager; the first thing in it is a list of one `FighterAI` for each fighter. In that: its own number at `0x160`, its kind at `0xc08` (the `CPU_` numbers of skyline-smash: 7 keeps away, 11 goes for items, 28 shields, 27 taunts), its level as 0 to 100 at `0xc0c` (level 1 is 0, level 9 is 100), eleven switches of its kind at `0xc12`, its target at `0xc50`. An amiibo's character is at `0x98c`, on when `0xc24` is. Changing the kind hardly changes how a fighter plays (Coward and Hoarder, above). The mod writes the kind, the level and the target from there, after checking that every field it uses looks right.
+- A mod that doesn't know them doesn't report them, and the match's check says so.
+
+## What the battles showed
+
+**December 23, 2026, two matches in one launch, six CPUs at level 9, mod 71d22c7a.** Each fighter's numbers next to one without the trait:
+
+- Glass Jaw: damage taken x1.30 (a fireball does 5.0 instead of 3.9). Noodle Arms: power x0.80 (3.1 instead of 3.9). Flimsy Shield: 30 instead of 50, a quarter smaller. No Double Jump: one jump instead of two.
+- Food Poisoning: 1% every 180 frames, 56 times. Narcoleptic: asleep 4 times for 152 frames. Butterfingers: a hit made it drop its item 4 times, and its hands were empty after.
+- Out of Shape: run and dash x0.75. Bad Knees: landing x1.6. Slippery Shoes: brake x0.35. Brick: falls x1.3. Clumsy in the Air: x0.65. Weak Grip: throws x0.60. Afraid of Blades x1.4, Superstitious and Handle With Care x1.5 (fireballs did 5.9 instead of 3.9).
+- The second match had nothing left of the first one's traits: usual shields, jumps and damage, and no event.
+- **Found and fixed:** Friendly Fire's extra damage shows one frame later and was taken for a new hit, so 50% became 100%. For the same reason some poison was credited to an opponent. Friendly Fire has to be seen again.
+
+**The same day, two matches in one launch and an empty one, six CPUs at level 9, mod 5834587e.**
+
+- Friendly Fire: every hit on a teammate does exactly half again (11.72, then 5.86), once, and nothing extra to opponents. Punching Bag the same from its teammates only. Food Poisoning: 1% 38 times, credited to nobody.
+- Hemophiliac: 5 times after a hit of 10% or more. Two Left Feet: 7 trips. Codependent: 15% each of the 3 times a teammate lost a stock. Tiny: size 0.67 on every stock.
+- Slow Starter: hits do three quarters (2.4 instead of 3.2) and take a quarter more (1.8 instead of 1.5). Panics: takes 5.1 instead of 3.9 from 100%, and stops at the next stock. Out of Breath: the same fireball takes 4.2, then 4.3, 4.4 and 4.5 as time passes. Sore Loser: on while its team was behind, off after.
+- **These four, and Cracks Under Pressure and Lost Without You, weaken the fighter's own hits, not its fireballs, other shots or items.** Those keep their usual damage.
+- Easily Distracted: level 1 for 4 seconds, 5 times, and back. It did 1.1% a second meanwhile, 3.3% otherwise. Hothead: every shield was stopped as it began. Grudge: its target changed 26 times, and 10 of its 15 hits on opponents landed on the one it was after.
+- **Dropped:** Coward (10401) and Hoarder (10404). The game took the other kind of computer, but the fighter played no differently: Coward did the most damage of all six, Hoarder took no more items than others. Their numbers stay unused.
+- **Failed and changed, to be seen again:** All Thumbs still picked up five items, and Poké-phobic took the same balls 50 times and let go each time. Both now refuse the item before the fighter bends down. Show-Off, with the game's own taunting computer, taunted 5 times in two minutes, so the mod now starts the taunt.
+- Not shown: Cracks Under Pressure and Lost Without You (nobody came that far), Easy Target from throws and Final Smashes (from items it did half again, 17 times), Pacifist with the meter.
+- Nothing of the first match was left in the second.
+
+Not shown yet: whether Slippery Shoes and Flimsy Shield make a computer play worse. Their numbers change; the trait tests say what they cost.
+
+Public work looked at on December 23, 2026: skyline-smash (names of the game's functions) and HewDraw Remix, whose code is AGPL and was only read. Neither changes these strengths for one fighter of a match.

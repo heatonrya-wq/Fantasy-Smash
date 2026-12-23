@@ -9,6 +9,7 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 | spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
 | ../control/spirit_tests.py | The switch and the program that plays on and on |
 | spirit_stats.py | The report with prices, and the check on made-up matches |
+| spirit_points.py | The points that balance themselves, written to points.json in the data folder |
 | ../control/trait_page.py | The page to watch it on: http://localhost:3471 |
 | test_spirits.py, ../control/test_spirit_tests.py | Tests, no emulator |
 
@@ -121,7 +122,7 @@ It has the same switch as the command center, and starts the tests again if they
 
 - **Main traits' "personal" effects were left out by the mod** (found December 23, 2026): 73 of the 147 main traits gave only their attack, defense and type, because our mod wrote the effect where the game skips it. Extra traits were not touched. The builds proven to give the effects are in `PERSONAL_WORKS` in `spirit_runs.py`; for a match with any other build the statistics leave the effect out (`as_played`), and everything else in it counts. The next round deals those main traits more often, until each has its full number of matches with its effect. The page leaves them out of the Traits table, where a trait counts only with its effect and stays at 0 until then. Everything else on the page counts those matches. fighters.csv says it in `main trait's effect`. Add a new build to that list when it is loaded, or its matches count as without the effects. Three effects do nothing with any build (`NEVER_WORKS`). When the fixed mod is loaded, the round ends there (`new_round` in `spirit_tests.py`): the next one is planned from what was really played. Seven personal effects share their name with an ordinary one. Six are equally strong in the game's file and are priced together. The personal Jump ↑ is weaker (×1.1 on every jump value, the ordinary one up to ×1.4) and is priced apart. A match is recorded with the mod its launch was started with.
 - **Final Smashes come from the meter, not from Smash Balls** (Ryan, December 23, 2026: "turn off smash balls and turn on FS meter"). `final_smash_meter` is a match setting; league matches don't have it.
-  - Each match keeps which way it was played (`Final Smashes from` in matches.csv), when each meter filled and every Final Smash.
+  - Each match keeps which way it was played (`Final Smashes from` in matches.csv) and, with a mod that reports it, each fighter's Final Smashes.
   - Older matches count for everything but the traits about Final Smashes (1028, 1449, 247, 451), which begin again: Final Smashes from the meter are weaker and come more often.
   - The older ones count in full, because both teams always play by the same rule. The report compares what each payment costs with the meter and with Smash Balls from 100 matches of both. Only if one clearly changed should older matches count for less.
   - Traits about the meter are added to `METER` in `spirit_runs.py` once a battle has shown them.
@@ -178,6 +179,20 @@ Not known: which other stages do the same. The fix leaves the victory screen alo
 One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage, effects, and each team's items, Pokémon and Assist Trophy. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the list is partly luck, so the strongest get a last check (step 5). The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
 
 Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line.
+
+### Points that balance themselves
+
+Ryan, December 23, 2026: "Can there be a mechanism that auto balances positive and negative points in the tracker as we go?" (`spirit_points.py`)
+
+- **One scale:** 10 points are one stock at the end of a match, for good traits, negative traits and payments alike. A good trait costs what it gains and a negative one gives what it costs, so 4 and 4 cancel out.
+- **It starts at the site's test price** (`traitPoints.json`) and moves toward what the matches say as they get surer. The start is treated as a guess that is usually 3 points off. A trait that has hardly come up stays where it began.
+- **Whole numbers on the page, exact ones in the file.** Nothing goes below 0, so no price pays for an advantage. A trait that seems to do the opposite of what it is for is marked.
+- A main trait's points are its difference from the average main trait, because every fighter with traits has one.
+- **The balance line** on the page: how far ahead teams really ended for each stock the points put them ahead. 1 means the points balance. Each match is judged by prices from other matches only.
+- After 89 real matches: 10% gives 4 points (began at 1), a CPU level 1 (5), launched 20% further 4 (1), a stock 9 (10). Balance 0.8 (0.5 to 1.0). One match moved the price that moved most by 0.3 points in the middle case and by 1.4 at most. Most traits were still under 20% measured.
+- In made-up matches with known worths, the payments came within 0.4 points on average after 1,000 matches. Extra traits were off by 1.8 where the start was off by 2.5, because each comes up so rarely.
+- **It changes nothing by itself:** not what is dealt, not the site's prices. `points.json` has the shape of the site's file, for whoever takes the prices over.
+- Slow Starter, Out of Breath, Panics and Sore Loser weaken a fighter's own hits only, not its shots or items. Their price is for the average fighter, so they cost a shooter less.
 
 ## Speed
 

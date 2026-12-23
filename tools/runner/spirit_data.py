@@ -49,7 +49,7 @@ def from_trace(path):
                             hurt[new['hitBy']][i] += change
                 before = now
     return {'read': read, 'healed': [round(h, 1) for h in healed or []], 'hurt': [[round(d, 1) for d in row] for row in hurt or []],
-            **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song', 'began', 'began_wrong', 'numbers', 'weak', 'finals') if end.get(key) is not None}}
+            **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song', 'began', 'began_wrong', 'numbers', 'weak', 'meters') if end.get(key) is not None}}
 
 
 def keep_raw(folder, number, sources):
@@ -85,10 +85,10 @@ LINE = ('kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaini
 COLUMNS = {
     'matches': ['round', 'match', 'date', 'winner', 'stocks left red', 'stocks left blue', 'ended by', 'seconds of play', 'stage', 'song',
                 'red fighters', 'blue fighters', 'red items', 'blue items', 'red Pokémon', 'blue Pokémon', 'red Assist Trophy', 'blue Assist Trophy',
-                'came out', 'stocks', 'minutes', 'item frequency', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept', 'fight of its launch', 'seconds to the battle', 'emulator GB', 'counts toward prices', 'type advantages'],
+                'came out', 'stocks', 'minutes', 'item frequency', 'Final Smashes from', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept', 'fight of its launch', 'seconds to the battle', 'emulator GB', 'counts toward prices', 'type advantages'],
     'fighters': ['round', 'match', 'date', 'player', 'team', 'fighter', 'partners', 'opponents', 'won', 'costume', 'CPU level', 'CPU strength', 'starts at %', 'began at %', 'launched further %', 'stocks', 'main trait',
                  "main trait's effect", 'type', 'trait level', 'attack', 'defense', *(f'extra trait {n + 1}' for n in range(spirits.MAX_SUPPORTS)), 'effects', 'stage', 'team items', *LINE,
-                 'healed', 'items taken', "kept from the other team's items", 'damage to each player'],
+                 'healed', 'items taken', "kept from the other team's items", 'Final Smashes', 'damage to each player'],
     'knockouts': ['round', 'match', 'date', 'second', 'who fell', 'their stock', 'at %', 'by', 'own team', 'self-destruct', 'helped by', 'side', 'edge', 'by an item', 'spike']}
 TEAMS = ('red', 'blue')
 
@@ -130,7 +130,7 @@ def tables(folder, match, result):
                      'opponents': side(1 - f['team']), 'won': int(result['winner'] == f['team']), 'costume': read[i].get('costume') if i < len(read) else None,
                      'CPU level': f['level'], 'CPU strength': read[i].get('strength') if i < len(read) else None, 'starts at %': f['start_percent'], 'began at %': (result.get('began') or [None] * 6)[i], 'launched further %': f.get('launched', 0), 'stocks': f.get('stocks', match['stocks']), 'trait level': spirit['level'] if spirit else None, **more, 'stage': stage,
                      'team items': owned(f['team']), **{k: line.get(k) for k in LINE}, 'healed': (result.get('healed') or [None] * 6)[i],
-                     'Final Smashes': sum(who == i and what == 'used' for _, who, what, _ in result['finals']) if 'finals' in result else None,
+                     'Final Smashes': result['meters'].get(str(i), [0, 0])[1] if 'meters' in result else None,
                      'items taken': took('pickups'), "kept from the other team's items": took('refused'),
                      'damage to each player': ' / '.join(map(str, result['hurt'][i])) if result.get('hurt') else None})
     who = lambda n: None if n is None else f'{n + 1} {name(fighters[n])}'

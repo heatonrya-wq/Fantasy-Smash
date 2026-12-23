@@ -390,7 +390,7 @@ def start(link, settings, alive, seconds, frame=None, more=False):
             link.send('force', port + 1, key, costume(fighter), *card)
             link.send('level', port + 1, fighter['level'])
             link.send('team', port + 1, fighter['team'])
-            ultimate_spirits.send(link, port + 1, fighter)
+            ultimate_spirits.send(link, port + 1, fighter, settings.get('seed') or 0)
         for item, team in (settings.get('item_owners') or {}).items():
             link.send('owner', item, team)
         for kind, lists in summon_lists(settings).items():
@@ -472,6 +472,7 @@ def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30
     end = time.monotonic() + seconds
     last = lambda what: next((event for event in reversed(link.events) if event.get('t') == what), {})  # noqa: E731
     held, picks, spirits, loaded = last('owners'), last('summons'), {}, None
+    weak = {}
     while time.monotonic() < end and alive():
         for event in link.poll():
             if event.get('t') == 'owners':
@@ -480,6 +481,8 @@ def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30
                 picks = event
             if event.get('t') == 'spirits':
                 spirits = {row[0]: row for row in event['fighters']}
+            elif event.get('t') == 'weak set':
+                weak = {row[0]: row for row in event['fighters']}
             if event.get('t') == 'f' and all(row[1] >= 0 for row in event['p']):
                 loaded = event['n'] if loaded is None else loaded
                 if event['n'] < loaded + SETTLED:
@@ -490,7 +493,7 @@ def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30
                         'itemOwners': {str(item): team for item, team in held.get('owners', [])},
                         'summons': {kind: picks[kind] for kind in ('assist', 'pokemon') if any(picks.get(kind) or [])},
                         'fighters': [{'character': rows[entry][1], 'stocks': rows[entry][3], 'cpu': bool(rows[entry][8]), 'team': teams[entry],
-                                      'spirits': spirits.get(entry), 'costume': rows[entry][COSTUME], 'itemTeam': held.get('teams', {entry: None})[entry],
+                                      'spirits': spirits.get(entry), 'weak': weak.get(entry), 'costume': rows[entry][COSTUME], 'itemTeam': held.get('teams', {entry: None})[entry],
                                       'knockback': held.get('knockback', {entry: None})[entry]}
                                      for entry in order if entry in rows]}
         time.sleep(0.05)
@@ -542,9 +545,9 @@ def mismatches(start_record, settings):
         wrong.append(f"teams' Pokémon and Assist Trophies: asked {summon_lists(settings)}, the game has {read.get('summons', {})}")
     for i, (asked, got, ratio) in enumerate(zip(settings['fighters'], read.get('fighters') or [], knockback_taken(settings['fighters']))):
         if settings.get('spirits') or got.get('spirits'):
-            problem = ultimate_spirits.mismatch(asked, got.get('spirits'))
-            if problem:
-                wrong.append(f'fighter {i + 1}: {problem}')
+            for problem in (ultimate_spirits.mismatch(asked, got.get('spirits')), ultimate_spirits.weak_mismatch(asked, got.get('weak'))):
+                if problem:
+                    wrong.append(f'fighter {i + 1}: {problem}')
         if 'costume' in got and got['costume'] != costume(asked):
             wrong.append(f"fighter {i + 1} costume: asked {costume(asked)}, got {got['costume']}")
         if owners and got.get('itemTeam') != asked['team']:

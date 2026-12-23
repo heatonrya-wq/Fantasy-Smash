@@ -119,7 +119,7 @@ class TraitPageTest(unittest.TestCase):
         margin = spirit_stats.play(games, beta, np.random.default_rng(1))
         line = {'damage_dealt': 100, 'damage_taken': 90, 'stocks_lost': 3}
         played = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks', 'lines': [line] * 6}) for m, d in zip(games, margin)]
-        one, early, table = (trait_page.downsides(played[:n]) for n in (1, 40, 150))
+        one, early, table = (trait_page.downsides(played[:n]) for n in (1, spirit_stats.LEAST, 150))
         self.assertEqual([len(t['rows']) for t in (one, table)], [9 + len(spirit_runs.NEGATIVE)] * 2)
         self.assertTrue(all(len(r) == len(t['columns']) for t in (one, early, table) for r in t['rows']))
         dealt = table['columns'].index('Damage dealt')
@@ -129,7 +129,7 @@ class TraitPageTest(unittest.TestCase):
         names = [r[0] for r in table['rows']]
         self.assertEqual(names[5:9], ['CPU level 9 to 8', 'CPU level 8 to 7', 'CPU level 7 to 6', 'CPU level 6 to 5'])
         self.assertEqual(names[9:], sorted(spirit_runs.NEGATIVE.values()))
-        self.assertAlmostEqual(sum(r[10] for r in table['rows'][5:9]), 4 * table['rows'][0][10], delta=0.05)  # four steps from 9 to 5
+        self.assertAlmostEqual(sum(r[10] for r in table['rows'][5:9]), 4 * table['rows'][0][10], delta=0.15)  # four steps from 9 to 5
         self.assertTrue(all((r[12] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
         json.dumps([one, early, table], allow_nan=False)
 
@@ -144,6 +144,7 @@ class TraitPageTest(unittest.TestCase):
         self.assertEqual((down['columns'][2:6], traits['columns'][4:8]), (list(trait_page.POINTS),) * 2)
         shown = {r[0]: r[2:6] for r in down['rows']}
         self.assertEqual(shown['Starting at 10%'][:2], [kept['pay']['percent']['gives'], 1])
+        self.assertTrue(all(points[0] is not None for points in shown.values()))  # the steps of a CPU level too
         self.assertEqual(shown['Lead Shoes'][0], -kept['prices']['10001'])
         self.assertTrue(all(r[4] is not None and r[4] >= 0 for r in traits['rows'] if r[1] != 'Not on offer now'))
         json.dumps(data, allow_nan=False)

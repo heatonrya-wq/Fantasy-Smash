@@ -172,7 +172,7 @@ class Counts:
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]
             own = [points_shown((points or {}).get(spirit_points.ON_SITE.get(n[0], n[0]) if isinstance(n, tuple) else n)) for n in rows] if kind == 'Traits' else [[] for _ in rows]
             out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Fighters', *(POINTS if kind == 'Traits' else ()), 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
-                         'more': list(MORE),
+                         'more': [9, *range(11, 16), *MORE] if kind == 'Traits' else list(MORE),  # its points come first, and it stays a table on a computer
                          'rows': [[*name, r['count'], *mine, *self.shown(r), self.unexpected(r, kind, worth), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
                                    *(value(r) for value in MORE.values())]
                                   for name, r, mine in zip(named, rows.values(), own)]}
@@ -242,7 +242,7 @@ def downsides(games, points=None):
     the first match on, and says when that is very rough (Ryan, the same day: "show data even with just one test")."""
     games = [(spirit_runs.as_played(m, x), x) for m, x in games if spirit_runs.fair(x)]
     plain, text = with_and_without(games), lambda low, high, digits: f'{low:.{digits}f} to {high:.{digits}f}'  # noqa: E731
-    of = {name: key for key, name in [(n, n) for n in spirit_points.PAYMENTS] + [(spirit_points.ON_SITE.get(n, n), name) for n, name in spirit_runs.NEGATIVE.items()]}
+    of = {name: key for key, name in [(n, n) for n in (*spirit_points.PAYMENTS, *spirit_points.STEPS)] + [(spirit_points.ON_SITE.get(n, n), name) for n, name in spirit_runs.NEGATIVE.items()]}
     rows, found = [], spirit_stats.given_up(games, rough=True)[0]
     if not any(r['name'].startswith('CPU level') for r in found):  # no price yet: the steps have a row and plain numbers all the same
         found += [{'name': name, 'count': sum(f['level'] == int(name[-1]) for m, _ in games for f in m['fighters']), 'could': None, 'win': None, 'stocks': None, 'levels': None, 'group': None}
@@ -298,12 +298,12 @@ class Page:
         for key, (match, result) in self.games.items():
             if key not in self.known and spirit_runs.fair(result):
                 played = spirit_runs.as_played(match, result)
-                self.known[key] = spirit_stats.row(played, result), spirit_stats.lead(result), played
+                self.known[key] = spirit_points.row(played, result), spirit_stats.lead(result), played
         if not self.known:
             return
         x, margin = (np.array([row[k] for row in self.known.values()], float) for k in (0, 1))
-        self.points = spirit_points.points(x, margin, spirit_points.often_matters([(m, None) for _, _, m in self.known.values()]))
-        self.balance = spirit_points.balance(x, margin)
+        often = spirit_points.often_matters([(m, None) for _, _, m in self.known.values()])
+        self.points, self.balance = spirit_points.points(x, margin, often), spirit_points.balance(x, margin, often)
         tests.jobs.write_json(self.root / 'points.json', spirit_points.as_file(self.points, len(margin)))
 
     def plan(self, name):

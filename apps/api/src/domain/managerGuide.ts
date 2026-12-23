@@ -142,7 +142,7 @@ too_long, not_plain, has_link, not_allowed, has_number, bad_slot, gives_away   W
 talk_off, enough_for_today (409)  No more talk now
 bad_week_plan        with "problems": every mistake at once, each with "at", "code" and "value"
   not_yours, not_your_team, used_twice, team_too_big, needs_a_home, bad_choice, not_your_match
-  no_points, same_trait_twice, too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
+  no_points, same_trait_twice, cant_hurt (a negative trait that can't hurt this week), too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
 not_shown_yet (409)  A new trait can be traded once a match has shown it

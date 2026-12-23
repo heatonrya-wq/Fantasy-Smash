@@ -82,6 +82,6 @@ export async function drive(pool: pg.Pool, runner: any, input: any, now: Date) {
     if (!set) throw new HttpError(409,'match_not_ready');
     await c.query('update test_broadcasts set ready_set=$1 where ticket=$2',[id,input.ticket]);
     await queueSetJob(c,id);
-    return { ...await claim(c,runner,now,id), startsIn };
+    return { ...await claim(c,runner,now,id,null,Array.isArray(input.traits) ? input.traits : []), startsIn };
   });
 }

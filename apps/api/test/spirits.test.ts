@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rng } from '../src/domain/odds.js';
-import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, GAME_LIMIT, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
 // Every negative trait is off for now (traitPoints.json). The rules for them are tested as if they weren't.
@@ -47,7 +47,7 @@ test('the limits: how many extra traits, how many that bring an item, and points
   assert.equal(why(plain, [hurt, worse, ...givers.slice(0, 4)], set()), 'too_many_items');
   if (itemMain) assert.equal(why(itemMain, [hurt, worse, ...givers.slice(0, 3)], set()), 'too_many_items', 'the main one counts');
   assert.equal(why(plain, [hurt, good[0]!, good[1]!, worse], set({ limit: 3 })), 'too_many_traits');
-  assert.equal(why(plain, [...NEGATIVES.keys(), ...good.filter(g => !bringsItem(g)).slice(0, 12)], set()), null, 'without a limit only the points count');
+  assert.equal(why(plain, [...IN_GAME, ...good.filter(g => !bringsItem(g)).slice(0, 12)], set()), null, 'without a limit only the points count');
   const free = set({ limit: null, prices: {} }), many = good.filter(g => !bringsItem(g));
   assert.deepEqual([GAME_LIMIT, limitOf(null), limitOf(99), limitOf(3)], [58, 58, 58, 3]);
   assert.ok(many.length > GAME_LIMIT);
@@ -64,7 +64,7 @@ test('the shared file has a price for every trait, and today’s limit is 3', ()
   const offered = [...SPIRITS.values()].filter(s => s.offered).map(s => s.id);
   assert.deepEqual(Object.keys(POINTS.prices).map(Number).sort((a, b) => a - b), [...offered, ...NEGATIVES.keys()].sort((a, b) => a - b));
   assert.ok(Object.values(POINTS.prices).every(Number.isInteger));
-  for (const n of NEGATIVES.keys()) assert.ok(POINTS.prices[n]! < 0 && !SPIRITS.has(n));
+  for (const n of NEGATIVES.keys()) assert.ok(POINTS.prices[n]! <= 0 && !SPIRITS.has(n), `${n}`);
   assert.deepEqual([POINTS.limit, POINTS.itemTraits], [3, 3]);
   const names = [...offered, ...NEGATIVES.keys()].map(id => traitName(id)!.toLowerCase());
   assert.equal(new Set(names).size, names.length);
@@ -167,4 +167,15 @@ test('in a week plan spirits stay with their fighter, and one that was traded dr
   const full = fillPlan(plan([{ fighter: 'b', main: 'c2', extras: [] }]), owned, 1, rng(1));
   assert.deepEqual([full.teams.B!.fighters, full.traits!.find(p => p.fighter === 'b')], [['b'], { fighter: 'b', main: 'c2', extras: [] }]);
   assert.equal(full.traits!.length, 2);
+});
+
+test('the traits the site does itself can only be taken where they can hurt', () => {
+  const main = [...SPIRITS.values()].find(s => s.role === 'primary' && s.offered && priceOf(s.id) === 0)!.id;
+  const o = (week: object): any => ({ copies: { c1: main }, levels: { f: 5 }, usable: new Set([main, 10502, 10504]), stocks: 3, week: { more: true, full: [], ...week } });
+  const wrong = (extra: number, week: object) => pickProblem({ fighter: 'f', main: 'c1', extras: [extra] }, o(week));
+  assert.equal(wrong(10502, {}), null);
+  assert.equal(wrong(10502, { more: false }), 'cant_hurt', 'no later match for the XP');
+  assert.equal(wrong(10502, { full: ['c1'] }), 'cant_hurt', 'nothing left to learn');
+  assert.equal(wrong(10504, {}), null);
+  assert.equal(wrong(10504, { more: false }), 'cant_hurt');
 });
