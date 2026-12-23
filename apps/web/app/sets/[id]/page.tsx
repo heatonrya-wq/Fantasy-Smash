@@ -31,7 +31,7 @@ export default async function SetPage({ params }: Props) {
   // Locked settings record who actually played. Before that, show the current pairs.
   const homeIds = s.settings?.home_fighters ?? home.fighters.map(f => f.id);
   const awayIds = s.settings?.away_fighters ?? away.fighters.map(f => f.id);
-  const order = [...awayIds, ...homeIds], alone = order.length === 2; // one against one
+  const order = [...awayIds, ...homeIds], alone = homeIds.length < 2 && awayIds.length < 2; // one against one
 
   const name = (id: string | null) => (id && byId.get(id)?.name) || 'Unknown';
   const color = (id: string) => teams.get(homeIds.includes(id) ? s.home_team_id : s.away_team_id)?.colors.primary;
@@ -48,7 +48,7 @@ export default async function SetPage({ params }: Props) {
 
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>
-      <span className="pair">{alone ? `CPU level ${level(ids[0]!)}` : ids.map(f => `${name(f)} (L${level(f)})`).join(' & ')}</span>
+      <span className="pair">{!ids.length ? null : alone ? `CPU level ${level(ids[0]!)}` : ids.map(f => `${name(f)} (L${level(f)})`).join(' & ')}</span>
       <span className="bodies">{ids.map(id => byId.get(id)).map(f => f && <Render key={f.id} f={f} />)}</span></div>
   );
   const event = (e: StockEvent) => {
@@ -76,16 +76,16 @@ export default async function SetPage({ params }: Props) {
       </div>
 
       {choices.length > 0 && <><Section title="Your choices"><Link className="small" href={`/leagues/${own!.league_id}/manage?week=${s.week}`}>Week plan ›</Link></Section>
-        <MatchChoices w={{ ...mine!, matches: choices }} as={as!} /></>}
+        <div className="manage"><MatchChoices w={{ ...mine!, matches: choices }} as={as!} /></div></>}
 
       {!played(s) && s.status !== 'void' && (<>
         <Section title="Before the set" />
         <div className="grid">
           {s.odds && <div className="card"><small className="label">Estimated win chance</small>
             <p>{away.name} <b>{Math.round(s.odds.away * 100)}%</b></p><p>{home.name} <b>{Math.round(s.odds.home * 100)}%</b></p></div>}
-          <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b><StageName name={x.name} game={game} /></b></p>)}{fixed.map(([n, id]) => <p key={n}>Game {n}: <b><StageName name={stages.find(x => x.id === id)?.name ?? ''} game={game} /></b></p>)}
-            {s.kind === 'playoff' && <p className="muted">{away.name} hosts games 2 and 4.</p>}</div>
-          <div className="card"><small className="label">Items</small><Things kind="item" names={items.map(i => i.name)} game={game} /></div>
+          {(home.homePool.length > 0 || fixed.length > 0 || s.kind === 'playoff') && <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b><StageName name={x.name} game={game} /></b></p>)}{fixed.map(([n, id]) => <p key={n}>Game {n}: <b><StageName name={stages.find(x => x.id === id)?.name ?? ''} game={game} /></b></p>)}
+            {s.kind === 'playoff' && <p className="muted">{away.name} hosts games 2 and 4.</p>}</div>}
+          {items.length > 0 && <div className="card"><small className="label">Items</small><Things kind="item" names={items.map(i => i.name)} game={game} /></div>}
           {summons}
         </div></>)}
 
