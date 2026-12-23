@@ -62,7 +62,7 @@ On December 20, 2026, the first nine finished G.1 batch matches (folders 0 throu
 | `ultimate_catalog.py`, `export_ultimate_catalog.py` | Ultimate's league catalog and the website copy of it |
 | `test_ultimate.py`, `test_ultimate_catalog.py` | Ultimate tests that need no emulator |
 | `test_runner.py` | Tests that need no emulator |
-| `singles_check.py` | One short hidden battle, one against one, per game: the proof a game needs before a season without teams can offer it |
+| `singles_check.py` | One short battle in a window, per game: one against one, or `--a-side 3` or `4`. The proof a game needs before a season can offer it. `--hidden` only when Ryan asks |
 | `smoke.py`, `inspect-replay.ts` | The original free-for-all diagnostic |
 | `matches/` | Example descriptions |
 
@@ -113,7 +113,8 @@ A season without teams plays one fighter against one. The match has two entries 
 - Smash 64 and Remix: the adapter and `ssb64/match.lua` follow the number of fighters.
 - Brawl and Project M: empty places are copied from the game's own fifth player record, which a battle never uses.
 - Smash 4 Wii U: only as many name plates are clicked as there are fighters.
-- Smash 4 3DS and Ultimate still need four fighters.
+- Ultimate takes one to four a side. Three a side has passed; one and four haven't been played yet.
+- Smash 4 3DS still needs four fighters.
 
 Run `singles_check.py <folder> <game> <image>` through `turn.py` to prove a game. Then add it to `SINGLES_GAMES` in `apps/api/src/domain/singles.ts`. Melee, Smash 64, Remix and Brawl passed on December 22, 2026, hidden at full speed. Wii U hasn't passed yet, and Project M waits until its fighters take damage in a normal match.
 

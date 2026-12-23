@@ -108,7 +108,7 @@ const PAGES: GuideSection[] = [
         <li>In the regular season every game is on one of the home team’s stages, drawn at random. It stays secret until the game loads.</li>
         <li>Home fighters send opponents a little farther and fly a little less far themselves.</li>
         <li>Only what the two teams brought appears in their match.</li>
-        <li><b>Only the team that brought an item can pick it up and use it.</b>{r.game.size > 1 && ' It can still hit anyone, partners included.'}</li>
+        <li><b>Only the team that brought an item can pick it up and use it.</b>{r.game.size > 1 && ' It can still hit anyone, teammates included.'}</li>
       </ul>
     </>,
   },
