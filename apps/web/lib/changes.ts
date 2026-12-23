@@ -88,6 +88,8 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
     case 'league.delete': return `League ${c.before.name} deleted`;
     case 'league.invite': return `${leagues.get(c.entityId) ?? 'A league'}: new invite code`;
     case 'league.ai': return `${c.after.kind === 'claude' ? 'Gave a computer’s teams to Claude' : 'Let the server run a computer’s teams'}`;
+    case 'league.ai_silence': return `${c.after.name} ${c.after.silenced ? 'silenced' : 'may talk again'}`;
+    case 'league.ai_line': return `A line by ${c.before.by} hidden`;
     case 'league.ai_key': return 'Made a key for a Claude owner';
     case 'league.look_in': return `Opened the plan of ${c.after.owner}`;
     case 'league.step_in': return `Made choices for ${c.after.owner}`;

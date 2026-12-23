@@ -265,6 +265,8 @@ export interface AdminVote {
   questions: Array<{ id: string; prompt: string; type: string; count: number; voters: number; options: Array<{ id: string; label: string; votes: number }>; decided: string[] | null; winners: string[] | null }>;
 }
 export interface LeagueEditor {
+  /** AI owners and what they said. A line without a body belongs to an offer that is still open. */
+  talk: { owners: Array<{ id: string; name: string; kind: 'computer' | 'claude'; character: string; silenced: boolean }>; characters: Array<{ id: string; name: string }>; lines: Array<{ id: string; by: string; place: 'offer' | 'chat' | 'show'; at: string; body: string | null }> };
   inviteCode: string | null;
   trades: Array<{ id: string; status: string; fromId: string; toId: string; at: string; vetoUntil: string | null; vetoes: number; items: Array<{ teamId: string; fighterId: string }> }>;
   claims: Array<{ id: string; teamId: string; add: string; drop: string | null; at: string }>;

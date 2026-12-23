@@ -12,7 +12,7 @@ export interface PlanTeam { team: string; name: string; fighters: string[]; item
 export interface Choices { ban?: string[]; protect?: string; itemFrequency?: string; smashBalls?: boolean; songs?: Record<string, string>; rival?: string }
 export type Choice = keyof Choices;
 export interface OwnerMatch { id: string; at: string; locksAt: string; locked: boolean; status: string; team: string; home: boolean; against: { team: string; name: string; owner: string }; version: number; choices: Choices; can: Choice[] }
-export interface OwnerTrade { id: string; from: string; to: string; gives: string[]; gets: string[]; status: string; until: string | null; fromWeek: number | null }
+export interface OwnerTrade { id: string; from: string; to: string; gives: string[]; gets: string[]; status: string; until: string | null; fromWeek: number | null; /** What the AI in it said. */ said?: Array<{ by: string; text: string }> }
 export interface OwnerWeek {
   season: { id: string; name: string; status: string; week: number; openWeek: number | null; weeks: number; playoffRounds: number; teamSize: number; fightersLockAt: string | null };
   now: string; you: { owner: string; name: string; wins: number; losses: number; place: number | null; teams: string[] };

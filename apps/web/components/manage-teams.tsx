@@ -73,15 +73,16 @@ function Trades({ w, as }: { w: OwnerWeek; as: As }) {
   const [busy, start] = useTransition(), [state, setState] = useState<Done>({}), names = new Map([...w.owners.flatMap(o => flat(o.owns)), ...flat(w.free)].map(x => [x.id, title(x)])), owner = new Map(w.owners.map(o => [o.owner, o.name]));
   const list = (ids: string[]) => ids.map(id => names.get(id) ?? 'something').join(', ') || 'nothing', act = (id: string, answer: 'accept' | 'reject' | 'cancel') => start(async () => setState(await answerTrade(as, id, answer)));
   const offers = w.trades.filter(t => t.status === 'offered'), past = w.trades.filter(t => t.status !== 'offered');
+  const said = (t: OwnerWeek['trades'][number]) => t.said?.map((s, i) => <p key={i}>“{s.text}” <span className="small muted">{owner.get(s.by)}, AI</span></p>);
   return <>
     {offers.map(t => { const mine = t.from === w.you.owner; return <div key={t.id} className="card">
-      <p>{mine ? <>You offered <b>{owner.get(t.to)}</b></> : <><b>{owner.get(t.from)}</b> offers you</>}: {list(t.gives)}</p><p>For: {list(t.gets)}</p>
+      <p>{mine ? <>You offered <b>{owner.get(t.to)}</b></> : <><b>{owner.get(t.from)}</b> offers you</>}: {list(t.gives)}</p><p>For: {list(t.gets)}</p>{said(t)}
       {t.until && <p className="small muted">Until {when(t.until)}</p>}
       <p className="row actions">{mine ? <button type="button" disabled={busy} onClick={() => act(t.id, 'cancel')}>Take back</button> : <><button type="button" className="on" disabled={busy} onClick={() => { if (confirm('Accept this trade? It is final.')) act(t.id, 'accept'); }}>Accept</button><button type="button" disabled={busy} onClick={() => act(t.id, 'reject')}>Turn down</button></>}</p>
     </div>; })}
     <Status state={state} done="Done." />
     <Offer w={w} as={as} />
-    {past.length > 0 && <details><summary>Past trades</summary><ul>{past.map(t => <li key={t.id}>{owner.get(t.from)} gave {list(t.gives)}. {owner.get(t.to)} gave {list(t.gets)}. {TRADE_STATUS[t.status] ?? t.status}{t.status === 'accepted' && t.fromWeek && `, from week ${t.fromWeek}`}.</li>)}</ul></details>}
+    {past.length > 0 && <details><summary>Past trades</summary><ul>{past.map(t => <li key={t.id}>{owner.get(t.from)} gave {list(t.gives)}. {owner.get(t.to)} gave {list(t.gets)}. {TRADE_STATUS[t.status] ?? t.status}{t.status === 'accepted' && t.fromWeek && `, from week ${t.fromWeek}`}.{said(t)}</li>)}</ul></details>}
   </>;
 }
 function Offer({ w, as }: { w: OwnerWeek; as: As }) {
