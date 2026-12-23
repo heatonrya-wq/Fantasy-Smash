@@ -1,7 +1,7 @@
 // Ultimate's spirits in a manager season (docs/manager-mode.md, step M.8). Only rules here, no database.
 
 import { SPIRITS, type Spirit } from './spiritCatalog.js';
-import { cleanPay, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
+import { cleanPay, GAME_LIMIT, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 
 export { SPIRITS, type Spirit };
 export { FINAL, GAME_LIMIT, IN_GAME, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
@@ -110,16 +110,18 @@ export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS): 
   if (new Set(extras).size !== extras.length) return 'same_trait_twice';
   if (!extras.every(x => o.usable.has(x) && isExtra(x))) return 'bad_trait';
   if (harmless(p, o).length) return 'cant_hurt';
-  if (extras.length > limitOf(points.limit)) return 'too_many_traits';
+  if (extras.length > limitOf(points.limit) || forMatch({ supports: extras }, 1).supports.length > GAME_LIMIT) return 'too_many_traits';
   if ([s.id, ...extras].filter(bringsItem).length > points.itemTraits) return 'too_many_items';
   return balance(s.id, extras, points, pay) < 0 ? 'no_points' : null;
 }
 
 /** A weakness worth more than this is only there when its owner chose it. */
 const MOST_AT_RANDOM = 4;
+/** Extra traits nobody chose are a few at most, unless the main trait's price takes more. */
+export const FEW = 3;
 /** Extra traits at random: up to two things that give points, negative traits or a step or two of a payment, or as many as the main trait's price takes, and then what the points buy. A `chosen` payment stays as it is. What turns out not to be needed isn't given up. */
 function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: OwnedSpirits, points: Points, rand: () => number): { extras: number[]; pay?: Pay } {
-  const any = <T>(list: T[]) => list[Math.floor(rand() * list.length)], all = [...o.usable].filter(byChance), held: number[] = [], want = Math.floor(rand() * 3), pay: Pay = { ...chosen }, most = unasked(fighter, o, points);
+  const any = <T>(list: T[]) => list[Math.floor(rand() * list.length)], all = [...o.usable].filter(byChance), held: number[] = [], few = Math.min(FEW, limitOf(points.limit)), want = Math.floor(rand() * 3), pay: Pay = { ...chosen }, most = unasked(fighter, o, points);
   const free = () => all.filter(x => !held.includes(x)), room = () => held.length < limitOf(points.limit), left = () => balance(main, held, points, pay);
   const more = (k: keyof Pay) => { pay[k] = (pay[k] ?? 0) + points.pay[k].step; }, canGive = () => (chosen ? [] : PAYMENTS.filter(k => points.pay[k].gives > 0 && (pay[k] ?? 0) + points.pay[k].step <= most[k]));
   for (let k; left() < 0 && (k = any(canGive()));) more(k);
@@ -133,7 +135,7 @@ function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: O
     const giving = room() ? free().filter(x => priceOf(x, points) < 0 && priceOf(x, points) >= -MOST_AT_RANDOM) : [], k = rand() < 0.5 ? any(canGive()) : undefined, x = any(giving);
     if (k) { more(k); if (rand() < 0.5 && canGive().includes(k)) more(k); } else if (x !== undefined) held.push(x);
   }
-  while (room()) {
+  while (held.length < few) {
     const items = [main, ...held].filter(bringsItem).length;
     const x = any(free().filter(g => priceOf(g, points) > 0 && priceOf(g, points) <= left() && (!bringsItem(g) || items < points.itemTraits)));
     if (x === undefined) break;

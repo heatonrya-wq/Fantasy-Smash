@@ -55,7 +55,7 @@
       "does": [["when", "alone", 0, 0.75, 1.25]]},
     "10308": {"key": "sore-loser", "name": "Sore Loser", "effect": "Weaker while its team has fewer stocks", "final": true,
       "does": [["when", "behind", 0, 0.75, 1.25]]},
-    "10310": {"key": "tiny", "name": "Tiny", "effect": "A third smaller", "final": true,
+    "10310": {"key": "tiny", "name": "Tiny", "effect": "A third smaller", "final": false,
       "does": [["size", 0.67]]},
     "10312": {"key": "all-thumbs", "name": "All Thumbs", "effect": "Can’t pick up items", "final": false,
       "does": [["hands"]]},
