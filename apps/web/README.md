@@ -101,7 +101,6 @@ They expect simulated data, because they check the "Simulated result" label. Run
 
 - **CPU team names** (`TeamLink`, set cards): record, division place, both fighters with level, the level they play at during a chemistry penalty and season points, then chemistry, home stages, items and rivals.
 - **Fantasy team names** (`FantasyLink`, league page): owner, record, points for, starters with their CPU team, and the bench.
-- **Spirits** (`/spirits`): Ultimate's spirits on offer, with search and filters. It needs no API: the list is `apps/api/src/domain/spiritCatalog.ts`, shared with the API. Its menu link shows only while an Ultimate season is chosen.
 - **Fighter names** (`FighterLink`, knockout lines on match pages, admin and the draft): CPU team with conference and division, level, partners with icon and level, home stages, the team's items and its own Pokémon and Assist Trophies, season points, points per game and games won. Built from the shared fighter card (`GET /v1/fighters/:id/card`, one query; `/v1/seasons/:id/fighter-cards` gives the whole season for the draft room, from `apps/api/src/services/fighterCards.ts`). With an older API the card falls back to the fighter page's data.
 - These three load from `app/tips/[kind]/[id]/route.ts` the first time a card opens, built by `lib/tips.ts` from the API's existing team, fantasy team and fighter routes. Private leagues answer 404 the same way their pages do.
 - **Points** on set pages and fantasy team pages: what each point was for, the average, the bonus and the total. The API sends each fighter's saved per-game breakdown (`pointDetails` in `apps/api/src/services/queries.ts`, ported from the unmerged point-breakdown branch).
@@ -115,6 +114,10 @@ They expect simulated data, because they check the "Simulated result" label. Run
 - **A fighter's page**: boxes give per-game averages, their rank in points, and who they knock out most and are knocked out most by. The game log (`components/game-log.tsx`) averages each match per game, and each match opens into its games with stage, result, the game's own points and the rest of its stat line. "Open all games" opens every match.
 - Totals come from `fighters()` in `apps/api/src/services/queries.ts`: one query over the season, counting only games in matches that scored the fighter. The pages divide by games played. All seven games' runners measure every stat shown (`tools/runner/match_trace.py` measures). The pages still open with an older API, showing dashes for what it doesn't send.
 - **Column headings**: short or unclear headings use `ColHead` from `components/tip.tsx`, a dotted underline whose card opens on hover, keyboard focus or tap. A sortable heading sorts and explains at once.
+
+## Spirits
+
+`/spirits` has Ultimate's spirits on offer, with search and filters. It needs no API: the list is `apps/api/src/domain/spiritCatalog.ts`, shared with the API. Its menu link shows only while an Ultimate season is chosen.
 
 ## League pages
 
