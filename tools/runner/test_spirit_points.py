@@ -87,6 +87,19 @@ class PointsTest(unittest.TestCase):
         self.assertLess(misses[1], 0.9 * misses[0])
         self.assertEqual(misses[0], misses[2])
 
+    def test_a_trait_about_an_item_is_worth_the_average_match(self):
+        eats, food = 'Stats ↑ ↑ after Eating', 12
+        self.assertAlmostEqual(spirit_points.SOMETIMES[eats], 2 / len(spirit_runs.POOL))
+        match = next(m for m in self.games if any(f['spirit'] and eats in spirit_stats.effects_of(f['spirit']) for f in m['fighters']))
+        f = next(f for f in match['fighters'] if f['spirit'] and eats in spirit_stats.effects_of(f['spirit']))
+        column = spirit_stats.COLUMN['effect', eats]
+        for owner, there in ((f['team'], 1), (1 - f['team'], 0)):
+            given = {**match, 'item_owners': {str(food): owner}}
+            self.assertEqual((abs(spirit_points.row(given)[column]), spirit_points.alone(given, f)[column]), (there, there))
+        found = self.points(0)
+        self.assertAlmostEqual(found[378]['exact'], spirit_points.today()[0][378] * spirit_points.SOMETIMES[eats])
+        self.assertLess(abs(np.mean([bool(spirit_runs.NEEDS['Shooting Items ↑'] & {int(i) for i, t in m['item_owners'].items() if t == 0}) for m in self.games]) - spirit_points.SOMETIMES['Shooting Items ↑']), 0.05)
+
     def test_what_a_fighter_did(self):
         match = {'stocks': 4, 'fighters': [{'team': t} for t in (0, 0, 0, 1, 1, 1)]}
         hurt = np.zeros((6, 6))

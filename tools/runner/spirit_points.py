@@ -16,6 +16,7 @@ import numpy as np
 
 import spirit_runs
 import spirit_stats
+import ultimate_catalog as catalog
 import ultimate_spirits as spirits
 
 FILE = Path(__file__).resolve().parents[2] / 'apps' / 'api' / 'src' / 'domain' / 'traitPoints.json'
@@ -42,10 +43,39 @@ KEEP = [i for i in range(SIZE) if not GROUP['growth'].start <= i < GROUP['growth
 PLACE = {column: i for i, column in enumerate(KEEP)}
 
 
+def works_in(effect):
+    """How often a trait that needs an item of its team or some kind of fighter can do anything, dealt as freely as all are since round 12."""
+    if effect in spirit_runs.NEEDS:
+        pool, fitting = len(spirit_runs.POOL), len(spirit_runs.NEEDS[effect] & set(spirit_runs.POOL))
+        return 1 - math.comb(pool - fitting, spirit_runs.ITEMS_EACH) / math.comb(pool, spirit_runs.ITEMS_EACH)
+    return len(spirit_runs.FITS[effect]) / len(spirit_stats.FIGHTERS)
+
+
+# The matches say what such a trait is worth where it works, and its value is that times how often it does: the average over all it is dealt
+# to. Until round 11 it always came with its item and mostly to such fighters, so a plain average would be much too high.
+SOMETIMES = {effect: works_in(effect) for effect in {*spirit_runs.NEEDS, *spirit_runs.FITS} if ('effect', effect) in COLUMN}
+
+
+def quiet(x, match, f, side):
+    """Takes out of a row what a fighter's traits can't do in this match, for those in SOMETIMES."""
+    spirit = f.get('spirit')
+    for effect in spirit_stats.effects_of(spirit) if spirit else ():
+        if effect not in SOMETIMES or effect in spirit_runs.POWERS:  # spirit_stats knows about those
+            continue
+        need = spirit_runs.NEEDS.get(effect)
+        if need & {int(i) for i, team in match['item_owners'].items() if team == f['team']} if need else catalog.FIGHTERS[f['character']] in spirit_runs.FITS[effect]:
+            continue
+        x[COLUMN['effect', effect]] -= side
+        x[COLUMN['growth', effect]] -= side * spirit_stats.grown(spirit['level'])
+
+
 def row(match, result=None):
     """A match for the points: spirit_stats.row, and then red's CPU level steps less blue's."""
     own = lambda f, level: (1 if f['team'] == 0 else -1) * (f['level'] >= level)  # noqa: E731
-    return np.concatenate([spirit_stats.row(match, result), [sum(own(f, level) for f in match['fighters']) for level in range(9, spirit_stats.BELOW, -1)]])
+    x = spirit_stats.row(match, result)
+    for f in match['fighters']:
+        quiet(x, match, f, 1 if f['team'] == 0 else -1)
+    return np.concatenate([x, [sum(own(f, level) for f in match['fighters']) for level in range(9, spirit_stats.BELOW, -1)]])
 
 
 # First guesses for traits the site has at 0 or doesn't offer. 28 is Lightweight: launched further, but it falls out of combos sooner.
@@ -137,6 +167,7 @@ def alone(match, fighter, result=None):
     """One fighter's own part of a match's row, as if it were on red's side."""
     x = np.zeros(SIZE)
     spirit_stats.add_fighter(x, match, fighter, 1)
+    quiet(x, match, fighter, 1)
     if fighter.get('spirit'):
         kind = lambda f: spirits.SPIRITS[f['spirit']['id']]['type']  # noqa: E731
         met = [(kind(fighter), kind(f)) for f in match['fighters'] if f['team'] != fighter['team'] and f.get('spirit')]
@@ -227,7 +258,7 @@ def weights_of(number, often=None):
     for n in spirit_stats.GAME_HAS.get(number, (number,)):
         effect = spirit_stats.effect_of(n)
         if ('effect', effect) in COLUMN:
-            w[COLUMN['effect', effect]] += (often or {}).get(effect, spirit_stats.USES.get(effect, 1) if number in spirit_runs.BUNDLES else 1)
+            w[COLUMN['effect', effect]] += SOMETIMES.get(effect, (often or {}).get(effect, 1))
     return w
 
 
@@ -273,8 +304,9 @@ def points(x, margin, often=None, start=None, fine=None):
         value, error, known = found.worth(w)
         add(number, 'main', began[number] - weakest, value - weakest, error, known)
     for number in sorted((spirit_runs.offered() | set(spirit_runs.BUNDLES)) - set(spirit_stats.MAIN)):
-        value, error, known = found.worth(weights_of(number, often))
-        add(number, 'extra', found.prices[number], value, error, known)
+        w = weights_of(number, often)
+        sometimes = any(spirit_stats.effect_of(n) in SOMETIMES for n in spirit_stats.GAME_HAS.get(number, (number,)))
+        add(number, 'extra', float(w[KEEP] @ found.guess) if sometimes else found.prices[number], *found.worth(w))  # the site's price is for a match in which it works
     return out
 
 
