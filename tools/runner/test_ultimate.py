@@ -438,5 +438,29 @@ class Summons(unittest.TestCase):
         self.assertEqual(len(match_trace.wrong_summons({'summons': came}, self.SETTINGS)), 1)
 
 
+class ChangeRulesTest(unittest.TestCase):
+    """Another match in the same launch: its rules go into the running game, without searching the memory."""
+    BEFORE, AFTER = {'stocks': 4, 'items': [0, 6]}, {'stocks': 3, 'minutes': 5, 'items': [104]}
+
+    def link(self, held):
+        class Link:
+            def peek(self, at, length):
+                return held.get(at, b'')[:length] or None
+
+            def send(self, verb, at, data):
+                assert verb == 'poke', verb
+                held[int(at, 16)] = bytes.fromhex(data)
+        return Link()
+
+    def test_every_known_copy_gets_the_new_rules(self):
+        held = {rules.PLACES[0]: rules.record(self.BEFORE), rules.PLACES[2]: rules.record(self.BEFORE), rules.PLACES[3]: bytes(60)}
+        self.assertEqual(rules.change(self.link(held), self.BEFORE, self.AFTER), 2)
+        self.assertEqual([held[rules.PLACES[i]] for i in (0, 2, 3)], [rules.record(self.AFTER)] * 2 + [bytes(60)])
+
+    def test_moved_rules_ask_for_a_fresh_start(self):
+        with self.assertRaises(rules.RulesMoved):
+            rules.change(self.link({rules.PLACES[1]: rules.record(self.BEFORE)}), self.BEFORE, self.AFTER)
+
+
 if __name__ == '__main__':
     unittest.main()

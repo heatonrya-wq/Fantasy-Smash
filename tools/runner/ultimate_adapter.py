@@ -75,8 +75,10 @@ class UltimateAdapter(GameAdapter):
         self.states, self.done, self.error, self.appeared = [], False, None, set()
         self.pickups, self.refused, self.summons = [], [], []
         if again:
-            self._again(last)
-            return
+            try:
+                return self._again(last)
+            except rules.RulesMoved:
+                pass  # closed: this match gets a fresh start
         eden.install()
         eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed, tune=self.tune)
         rules.write(settings)

@@ -86,24 +86,29 @@ def write(settings, eden=ultimate_eden.EDEN):
         os.replace(fresh, path)
 
 
+# Where the running game keeps the rules of the match, on version 13.0.5 (found December 23, 2026 by searching all its memory
+# after a battle): first the game's own data, then copies in its heap. Never search the whole memory in a launch that plays on:
+# from then on Eden draws only about 5 frames a second until it is closed.
+PLACES = (0x858B959C, 0x11C7BC7EC0, 0x11D1D8A758, 0x11D239AB18)
+
+
+class RulesMoved(GameFailed):
+    """The running game can't take another match's rules. A fresh start can."""
+
+
 def change(link, before, after):
-    """Changes the rules inside the running game, for another match in the same launch. Every copy of the last match's rules in
-    its memory gets the new ones. Returns how many there were."""
+    """Changes the rules inside the running game, for another match in the same launch. Every copy of the last match's rules at
+    PLACES gets the new ones. Returns how many there were."""
     old, new = record(before), record(after)
     if old == new:
         return 0
-    asked = link.send('scan', '0', '8000000000', format(struct.unpack_from('<I', old, 4)[0], 'x'))  # the clock and the stocks
-    found = link.wait(lambda e: e.get('t') == 'scan' and e.get('id') == asked, 90)
-    if found is None:
-        raise GameFailed("Ultimate did not search its memory for the match's rules")
-    places = [int(at, 16) - 4 for at in found['hits']]
-    places = [at for at in places if link.peek(at, len(old)) == old]
-    if not places:
-        raise GameFailed("The last match's rules are not in Ultimate's memory")
+    places = [at for at in PLACES if link.peek(at, len(old)) == old]
+    if PLACES[0] not in places:
+        raise RulesMoved("The last match's rules are not where Ultimate keeps them")
     for at in places:
         link.send('poke', format(at, 'x'), new.hex())
         if link.peek(at, len(new)) != new:
-            raise GameFailed("Ultimate did not take the new match's rules")
+            raise RulesMoved("Ultimate did not take the new match's rules")
     return len(places)
 
 
