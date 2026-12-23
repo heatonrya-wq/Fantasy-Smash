@@ -35,7 +35,11 @@ test('standings match results counted in the database', async () => {
     from cpu_teams t left join sets s on t.id in (s.home_team_id, s.away_team_id) and s.kind = 'regular' and s.status = 'complete'
     where t.season_id = $1 group by t.id`, [season.id]);
   assert.equal(teams.length, 13);
-  for (const t of teams) assert.deepEqual(rowFor(p, `/teams/${t.id}`).cells.slice(0, 3), [t.name, `${t.w}–${t.l}`, `${t.gw}–${t.gl}`]);
+  for (const t of teams) {
+    const cells = rowFor(p, `/teams/${t.id}`).cells;
+    assert.ok(cells[0]!.startsWith(t.name)); // a clinched or eliminated label can follow the name
+    assert.deepEqual(cells.slice(1, 3), [`${t.w}–${t.l}`, `${t.gw}–${t.gl}`]);
+  }
 });
 
 test('fighter list and fighter pages match stored points', async () => {

@@ -149,7 +149,7 @@ Found while building. None blocks these pages, and the API was not changed.
 - Two simulated seasons: one at week 5 with 56 of 156 sets played, and one complete with all 161 sets, including playoffs.
 - Standings, all 26 fighters' points, KOs and game logs, stat lines for 12 sets in each season, every week's schedule, all 13 team pages and the playoff bracket match the database.
 - The type check and production build pass.
-- Checked in a browser at 1280 x 850 and 375 x 812. No page scrolls sideways on a phone. Per-game stat tables scroll inside their own box.
+- Checked in a browser at 1280 x 850 and 375 x 812. No page scrolls sideways on a phone. On a phone, per-game stat tables show each fighter as a small block.
 - League pages were added later the same day. On both seasons, standings, every finished matchup, all six rosters and the draft board match the database.
 - Not tested with real runner results.
 
