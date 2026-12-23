@@ -94,6 +94,11 @@ class Handicap(unittest.TestCase):
         self.assertLess(home, 1)
         self.assertGreater(away, 1)
 
+    def test_a_fighter_can_give_up_being_launched_normally(self):
+        fighters = self.fighters(5, 5, 5, 5)
+        fighters[1]['launched'] = 20
+        self.assertEqual(setup.knockback_taken(fighters), [1, 1.2, 1, 1])
+
 
 class Rules(unittest.TestCase):
     SETTINGS = {'fighters': [], 'stocks': 3, 'minutes': 6, 'items': [104, 66], 'item_frequency': 'high', 'team_attack': True}

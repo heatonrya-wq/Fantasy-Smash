@@ -157,6 +157,11 @@ export const viewer = cache(async (): Promise<Me | null> => {
 /** An address of the owner calls of a manager season. `stepIn` is an admin in that owner's place. */
 export const ownerPath = (as: { owner: string; stepIn: boolean }, path: string) => `/v1/manager/${path}?owner=${id(as.owner)}${as.stepIn ? '&stepIn=1' : ''}`;
 export const getOwnerWeek = (as: { owner: string; stepIn: boolean }, week?: number) => need<OwnerWeek>(ownerPath(as, 'week') + (week ? `&week=${week}` : ''));
+/** The week with the owner's next open matches. The API's own choice is the next week that can still be planned, and the week before it can have matches to choose for. */
+export async function getMatchWeek(as: { owner: string; stepIn: boolean }) {
+  const next = await getOwnerWeek(as), now = next.season.week > 1 ? await getOwnerWeek(as, next.season.week - 1) : null;
+  return now?.matches.some(m => !m.locked) ? now : next;
+}
 /** The signed-in person's place among a manager season's owners. */
 export const myOwner = async (season: string) => (await viewer().catch(() => null))?.teams.find(t => t.manager && t.season_id === season) ?? null;
 /** The same, when this CPU team is one of theirs. */

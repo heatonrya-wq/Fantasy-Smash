@@ -3,6 +3,7 @@
 
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { gamePoints, V1_WEIGHTS, type StatLine, type Weights } from '../domain/scoring.js';
+import { behindByPay } from '../domain/spirits.js';
 import type { ParsedEvent, ParsedLine } from '../parser/slp.js';
 import { portAssignment, rulesetFor } from './matches.js';
 import type { SeasonConfig } from './season.js';
@@ -68,7 +69,7 @@ async function otherGames(db: Db, setId: string, game: number, weights: Weights)
 export function liveStats() {
   let latest: LiveStats | null = null;
   let heard = 0, overJob: string | null = null;
-  let known: { jobId: string; game: number; ports: Record<number, string>; weights: Weights; week: number | null } | null = null;
+  let known: { jobId: string; game: number; ports: Record<number, string>; /** Fighters who get no Comeback: their side gave up more stocks for points. */ behind: string[]; weights: Weights; week: number | null } | null = null;
   let finished: { key: string; totals: Map<string, number[]> } | null = null; // the match's other games
   const watchers = new Set<Watcher>();
   const tellAll: Watcher = (event, data) => { for (const tell of watchers) tell(event, data); };
@@ -94,9 +95,10 @@ export function liveStats() {
       if (known?.jobId !== jobId || known.game !== input.game) {
         const { config, game_id, week_number } = await one(db, 'select se.config, se.game_id, w.week_number from sets s join seasons se on se.id = s.season_id left join season_weeks w on w.id = s.week_id where s.id = $1', [job.set_id]);
         const rules = await rulesetFor(db, config as SeasonConfig, game_id);
-        known = { jobId, game: input.game, ports: await portAssignment(db, job.set_id, input.game), weights: { ...V1_WEIGHTS, ...rules.weights }, week: week_number ?? null };
+        const ls = await one(db, 'select home_fighters, away_fighters, spirits, rules from set_locked_settings where set_id = $1', [job.set_id]), ports = await portAssignment(db, job.set_id, input.game), plays = (side: string[]) => side.filter(f => Object.values(ports).includes(f));
+        known = { jobId, game: input.game, ports, behind: behindByPay(plays(ls.home_fighters), plays(ls.away_fighters), ls.spirits ?? {}, (ls.rules ?? config).stocks), weights: { ...V1_WEIGHTS, ...rules.weights }, week: week_number ?? null };
       }
-      const { ports, weights, week } = known!;
+      const { ports, weights, week, behind } = known!;
       const key = `${jobId} ${input.game}`;
       const others = finished?.key === key ? finished.totals : await otherGames(db, job.set_id, input.game, weights);
       finished = { key, totals: others };
@@ -106,8 +108,9 @@ export function liveStats() {
         setId: job.set_id, game: input.game, done: input.done === true, week, over: overJob === jobId,
         fighters: lines.map(l => {
           const line = { ...Object.fromEntries(COUNTS.map(k => [k, num(l[k])])), ...Object.fromEntries(FLAGS.map(k => [k, l[k] === true])) } as unknown as StatLine;
-          const { total, breakdown } = gamePoints(line, weights);
-          const id = fighterOf(l.playerIndex), all = [...(others.get(id) ?? []), total];
+          const id = fighterOf(l.playerIndex);
+          if (behind.includes(id)) line.comeback = false;
+          const { total, breakdown } = gamePoints(line, weights), all = [...(others.get(id) ?? []), total];
           return { id, points: total, matchPoints: Math.round(all.reduce((a, b) => a + b, 0) / all.length * 100) / 100, stocks: num(l.stocks ?? l.stocks_remaining), percent: Math.round(num(l.percent ?? 0)), breakdown };
         }),
         knockouts: events.map((e, i) => knockout(e, i + 1, fighterOf, weights)),
