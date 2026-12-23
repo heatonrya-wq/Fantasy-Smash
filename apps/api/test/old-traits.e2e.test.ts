@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { one } from '../src/db.js';
+import { many, one } from '../src/db.js';
 import { BEFORE, BUNDLES } from '../src/domain/spirits.js';
 import { spiritList } from '../src/services/spirits.js';
 import { league } from './league.js';
@@ -13,8 +13,12 @@ test('a season past setup keeps its old traits, one in setup gets the bundles', 
   try {
     const begin = async (name: string) => {
       const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name, gameId: 'ultimate', owners: 2, squads: 2, teamSize: 2, regularWeeks: 4, startsOn: '2027-09-01', test: true });
-      const l = await one(pool, 'select * from leagues where season_id = $1', [id]), owners: string[] = [];
-      for (const who of ['ann', 'bob']) owners.push((await ok('POST', `/v1/leagues/${l.id}/join`, who, { teamName: who, inviteCode: l.invite_code })).id);
+      const l = await one(pool, 'select * from leagues where season_id = $1', [id]);
+      for (const who of ['ann', 'bob']) { // asks to join, and the admin lets them in
+        await ok('POST', `/v1/leagues/${l.id}/join`, who, { teamName: who, inviteCode: l.invite_code });
+        await edit('POST', `/leagues/${l.id}/teams`, { name: who, owner: who });
+      }
+      const owners = (await many(pool, 'select id from fantasy_teams where league_id = $1 order by seat', [l.id])).map(t => t.id as string);
       return { id, league: l.id as string, owners };
     };
     const running = await begin('Running'), waiting = await begin('Waiting');
