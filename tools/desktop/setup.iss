@@ -1,7 +1,7 @@
 [Setup]
 AppId=FantasySmashLocal
 AppName=Fantasy Smash Local
-AppVersion=0.5.0
+AppVersion=0.6.0
 DefaultDirName={localappdata}\Programs\Fantasy Smash Local
 DisableDirPage=yes
 PrivilegesRequired=lowest
