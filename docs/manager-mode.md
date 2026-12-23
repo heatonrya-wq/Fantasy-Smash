@@ -73,7 +73,9 @@ Two kinds of choices, both hidden from everyone else until they are played (R):
 
 **Nothing has to be sent.** Last week's plan carries on (R). What is no longer owned drops out. Anything still unset is drawn at random at the lock (R): missing fighters from the owner's unplaced ones, and unplaced things spread over the owner's teams. A thing the owner sets aside on purpose (`leftOut`) isn't dealt out.
 
-**What others see:** everything an owner owns, always (R). What a team brings to a match, from the moment that match locks. Never a plan, a match choice, that something was chosen at random, or that an owner hasn't chosen yet.
+**No page speaks of votes here** (Ryan, December 23, 2026): owners choose, nobody votes. In a manager season the menus have My Teams in place of My Votes, `/votes`, a team's `/items` and the fantasy team and roster pages lead to the owner's page, and an owner makes a match's choices on the match page too. `useManaged()` (`apps/web/components/managed.tsx`) and `isManaged()` say which kind of season a page is in; `apps/web/test/manager-words.test.tsx` fails when a page says "vote".
+
+**What others see:** everything an owner owns (R), except a new main trait until its first match locks. What a team brings to a match, from the moment that match locks. Never a plan, a match choice, that something was chosen at random, or that an owner hasn't chosen yet.
 
 ### Trades and claims
 
@@ -235,6 +237,7 @@ Spirits (step M.8) use these until Ryan says otherwise. The rules are in `domain
 
 - Every owner may use any of the 271 spirits on offer (147 primaries, 124 supports; docs/ultimate-spirits.md). One that brings an item needs that item on the season's list.
 - Only primaries have levels in the game, so only primaries are copies that an owner has and trades. Supports belong to nobody. A copy begins at level 1 when a week locks with it.
+- **A new copy is hidden from everyone else until its first match locks** (December 23, 2026), because the week locks for all owners at once and the list would show what is still to come. Its owner sees it marked `unseen`, and so does an admin who steps in. It can't be traded until then (`not_shown_yet`), and asking for one gives the same error as asking for something that isn't there. AI owners can't name it in a line either, nor the extra traits of a team that hasn't played its locked week. `unseenCopies` in `services/spirits.ts` decides, from the locked matches.
 - The API checks the points and limits above; `pickProblem` says what is wrong: `no_points`, `too_many_traits` or `too_many_items`.
 - Spirits go with the fighter, not the team. An unset fighter gets one at random, the owner's own copies first. `null` means none.
 - XP comes for every finished match the fighter plays, 250 unless the season sets another number (`spirits.xp`); `spirits.on` turns spirits off. How much a level takes is the game's own: `xp * (r^(L-1) - 1) / (r^98 - 1)`, with r 1.03 for class 1, 1.035 for class 2 and 1.04 for classes 3 and 4. At 250, a class 4 spirit such as Claus is level 50 after 18 matches and 99 after 134.

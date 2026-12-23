@@ -31,6 +31,8 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/multi-game-plan.md for adding Smash 64, Brawl, Project M, Smash 4 (Wii U and 3DS) and Ultimate locally: shared framework, steps G.0 to G.7 and the files Ryan provides.
 - Read docs/music-votes.md for the vote on home-stage songs: its rules, how a song is drawn, and how each game is told what to play.
 - Read docs/fighter-icon-sources.md for where the fighter icons that were not read from the games came from.
+- Read docs/ultimate-pictures.md for the large pictures of Ultimate's fighters, items, Pokémon and Assist Trophies: sources, tools and where the site picks them.
+- Read docs/stage-pages.md for the stage pages (/stages): what they show, where the pictures and sentences came from, and how another game joins.
 - Read docs/game-modifications.md for everything we change in each base game and how: what it does in a match, the technique, the code and the proof. Update it when a change is added, changed or removed.
 - Read docs/game-parity.md for what each game still lacks compared with Melee, and what the site promises that a game does not do.
 - Read docs/pokemon-assists-plan.md for the proposed Pokémon and Assist Trophies dealt to teams: rules, each game's method, decisions and steps S.1 to S.8. All steps approved December 22, 2026.
@@ -38,6 +40,8 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Trait prices, negative traits and the limit on extra traits are all in apps/api/src/domain/traitPoints.json (docs/manager-mode.md, Points).
 - Read docs/ultimate-spirits.md for spirits in Ultimate: the catalog, how the plugin sets them, what the game allows (more supports, more primaries) and which downsides are possible.
 - Read docs/ai-owners.md for its AI owners: eight characters with voices, how computer and Claude owners decide, remember and talk, and steps M.10 to M.12.
+- Read docs/coordinator-guide.md if you coordinate the other sessions: handing over work, pictures, the line, merging, and talking to Ryan.
+- Read docs/loopholes.md for the ways players could game the league (December 23, 2026): the ten worst, the rest, what the trait tests should watch, and the decisions Ryan has to make.
 - Read docs/large-test-seasons.md for automatic test seasons with hundreds of leagues: the test site on the match PC, real matches by choice, the report and results.
 - Read docs/youtube-lives.md for the YouTube lives that make themselves: Ryan's one-time Google steps, where the sign-in is kept, and what the first real test must show.
 - Read docs/spirit-testing.md for the Ultimate spirit tests: what each match gets, how a spirit's downside is priced, how many matches it takes, the on/off switch in the command center for the run that has no end, and the page to watch it on (tools/control/trait_page.py, http://localhost:3471).

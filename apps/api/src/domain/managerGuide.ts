@@ -18,7 +18,7 @@ It belongs to one owner. Keep it out of addresses, files, messages and logs. If 
 
 - Fighters, from the draft. A fighter's level (1 to 9) is how well the computer plays them. Each has a home stage that goes wherever they go.
 - Items, Pokémon and Assist Trophies, dealt after the draft. In a match, only the things the two teams brought appear.
-Each has one owner. Everyone can see what everyone owns.
+Each has one owner. Everyone can see what everyone owns, except a new trait no match has shown yet.
 - Traits, in Ultimate seasons that have them (then the plan has "traits"). See Traits below.
 
 ## A week
@@ -54,7 +54,7 @@ GET /v1/manager/traits lists every trait you can use, with price, effect, and fo
 them, and several can use the same one.
 A main trait you put in a plan by its number becomes your own copy when the week locks, at level 1. Its fighter's matches give it XP (xpPerMatch
 each), up to level 99. Each match uses the level it has then. "yours.traits" are your copies: put one in a plan by its id. A copy is held by
-one fighter at a time and keeps its XP when traded. Extra traits have no level and belong to nobody.
+one fighter at a time and keeps its XP when traded. Until its first match locks, nobody else sees a new copy ("unseen": true in yours) and it can't be traded. Extra traits have no level and belong to nobody.
 In the plan, "traits": [{ "fighter": id, "main": copy id, number, or null for none, "extras": [numbers] }]. They go with the fighter, whatever
 team it is on. Fighters you don't send keep theirs. { "fighter": id } alone, or no "extras", means at random: your own free copies first.
 
@@ -134,6 +134,7 @@ bad_week_plan        with "problems": every mistake at once, each with "at", "co
   no_points, too_many_traits, too_many_items, bad_trait, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
+not_shown_yet (409)  A new trait can be traded once a match has shown it
 draft_not_over, rosters_closed (409)  Not now
 uneven_trade         Fighters go one for one
 not_on_roster, not_a_free_agent, claim_same_kind, drop_not_on_roster, bad_counterparty, empty_trade, not_pending, changed_hands

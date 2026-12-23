@@ -39,7 +39,9 @@ export default async function Admin({ params, searchParams }: Props) {
   // Every season can be hidden, a test or deleted, and an admin still has to get in.
   const current = await currentSeason(), seasons = await getSeasons();
   const seasonId = seasons.find(s => s.id === one('season'))?.id ?? current?.id ?? seasons[0]?.id ?? '';
-  const frame = (body: ReactNode) => <AdminFrame parts={me.adminParts} page={section} seasonId={seasonId} seasons={seasons.map(({ id, name, phase, test }) => ({ id, name, phase, test: Boolean(test) }))}>{body}</AdminFrame>;
+  const managed = seasons.find(s => s.id === seasonId)?.mode === 'manager';
+  if (managed && section === 'votes') redirect(`/admin/schedule?season=${seasonId}`);
+  const frame = (body: ReactNode) => <AdminFrame parts={me.adminParts} page={section} seasonId={seasonId} seasons={seasons.map(({ id, name, phase, test, mode }) => ({ id, name, phase, test: Boolean(test), managed: mode === 'manager' }))}>{body}</AdminFrame>;
   // These two are about the whole site.
   if (section === 'look') return frame(<LookForm look={await getLook()} />);
   if (section === 'people') {
@@ -81,7 +83,7 @@ export default async function Admin({ params, searchParams }: Props) {
     if (section === 'rules') {
       return (<>
         <RulesForm key={seasonId} data={data} tools={tools} />
-        <Section title="Playoffs, chemistry, voting and the show" /><SettingsForm key={`s${seasonId}`} data={data} tools={tools} groups={['Matches', 'Playoffs', 'Chemistry', 'Voting', 'Show']} />
+        <Section title={managed ? 'Matches, playoffs, chemistry and the show' : 'Playoffs, chemistry, voting and the show'} /><SettingsForm key={`s${seasonId}`} data={data} tools={tools} groups={['Matches', 'Playoffs', 'Chemistry', ...(managed ? [] : ['Voting']), 'Show']} />
         <Section title="Fantasy points" /><ScoringForm key={`p${seasonId}`} seasonId={seasonId} scoring={tools.scoring} />
       </>);
     }
@@ -96,7 +98,7 @@ export default async function Admin({ params, searchParams }: Props) {
         <SeasonSwitches season={data.season} startsOn={tools.calendar.startsOn} />
         <Section title="Name and calendar" /><SeasonForm key={seasonId} data={data} tools={tools} />
         <Section title="Divisions" /><DivisionsForm key={`d${seasonId}`} data={data} tools={tools} />
-        {tools.summons && <><Section title={tools.summons.kinds.map(k => SUMMONS[k.kind].many).join(' and ')} /><SummonsForm key={`p${seasonId}`} seasonId={seasonId} summons={tools.summons} /></>}
+        {tools.summons && <><Section title={tools.summons.kinds.map(k => SUMMONS[k.kind].many).join(' and ')} /><SummonsForm game={data.fighters[0]?.game} key={`p${seasonId}`} seasonId={seasonId} summons={tools.summons} /></>}
         <Section title="Presets" /><Presets seasonId={seasonId} presets={tools.presets} />
         <Section title="New season" />{await newSeason()}
       </>);
@@ -161,7 +163,7 @@ export default async function Admin({ params, searchParams }: Props) {
       const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number), clock = clockOf(data), lengths = lengthsFor({ data, tools }), values = settingValues(tools), playoffItems = values['playoffRules.itemFrequencyDefault'] as string | null, own = (kind: string, key: string): number | null => (kind === 'playoff' ? values[`playoffRules.${key}`] : null);
       return (<>
         <nav className="seg weeks" aria-label="Week">{data.weeks.map(w => <Link key={w.number} aria-current={w.number === week.number ? 'page' : undefined} href={to('schedule', `&week=${w.number}`)}>{label(w)}</Link>)}</nav>
-        <HeadlinerEditor key={seasonId + ':' + week.number} season={seasonId} week={week.number} sets={sets} holidays={data.holidays?.map(h => ({ ...h, href: to('schedule', `&week=${h.week}`) }))} />
+        <HeadlinerEditor key={seasonId + ':' + week.number} season={seasonId} votes={!managed} week={week.number} sets={sets} holidays={data.holidays?.map(h => ({ ...h, href: to('schedule', `&week=${h.week}`) }))} />
         <AddMatch seasonId={seasonId} teams={data.teams} clock={clock} sets={sets} />
         {sets.length ? sets.map(s => (
           <details key={s.id} className="card match">

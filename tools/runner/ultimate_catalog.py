@@ -113,7 +113,7 @@ MASTER_BALL = 7
 # Item kind -> name, for the items in the VS item switch (no containers).
 ITEMS = {
     0: 'Assist Trophy', 6: 'Poké Ball', 7: 'Master Ball', 8: 'Sandbag', 10: 'Maxim Tomato', 11: 'Heart Container',
-    12: 'Food', 13: 'Fairy Bottle', 17: 'Team Healer', 18: 'Superspicy Curry', 20: 'Metal Box', 21: 'Poison Mushroom',
+    12: 'Food', 13: 'Fairy Bottle', 17: 'Healing Field', 18: 'Superspicy Curry', 20: 'Metal Box', 21: 'Poison Mushroom',
     22: 'Super Mushroom', 23: 'Timer', 24: 'Super Star', 25: 'Lightning', 26: 'Warp Star', 27: 'Fire Flower',
     29: 'Ray Gun', 31: 'Super Scope', 33: 'Drill', 35: 'Steel Diver', 37: 'Gust Bellows', 39: 'Rage Blaster',
     41: 'Banana Gun', 43: 'Staff', 47: "Ramblin' Evil Mushroom", 50: 'Beam Sword', 51: 'Golden Hammer', 52: 'Hammer',
@@ -127,10 +127,13 @@ ITEMS = {
     112: 'Cucco', 114: 'Special Flag', 116: 'Bomber',
 }
 
+# Kept from when it was named after the older games' Team Healer, so seasons that use it still find it.
+ITEM_SLUGS = {17: 'team-healer'}
+
 # The item switch's own order: SWITCH[bit] is the item kind that bit turns on, None for containers (crates, barrels, capsules
 # and party balls). Read on December 21, 2026 by writing seven bit patterns into saved rulesets and reading the game's Items
 # screen. Five kinds have a switch but aren't league items, so they stay off: Healing Sprout (16), Hocotate Bomb (79),
-# Beastball (92), Blast Box (103) and Fake Smash Ball (115). Kind 17, Team Healer here, is called Healing Field in the game.
+# Beastball (92), Blast Box (103) and Fake Smash Ball (115).
 SWITCH = (
     104, 0, 6, 7, 105, 110, None, 103, 116, 115, 8, 12, 10, 11, 13, 16, 17, 22, 21, 26, 24, 20, 97, 23, 25, 108, 50,
     55, 58, 60, 52, 54, 51, 39, 63, 64, 31, 29, 27, 33, 37, 35, 47, 41, 43, 66, 75, 68, 76, 85, 78, 79, 69, 71, 74,

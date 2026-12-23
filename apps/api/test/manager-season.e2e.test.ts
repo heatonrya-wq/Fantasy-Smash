@@ -10,7 +10,7 @@ test('a manager season is set up for its owners', { timeout: 300_000 }, async ()
   const L = await league(), { db, edit, refuse, ok, call } = L, pool = db.pool, base = { mode: 'manager', startsOn: '2027-09-01', test: true }, had = [...TOGETHER];
   try {
     await refuse('POST', '/seasons/new', { ...base, name: 'Real', test: false, gameId: 'ultimate', owners: 4, squads: 2, teamSize: 2 }, 'manager_tests_only');
-    await refuse('POST', '/seasons/new', { ...base, name: 'Trios', gameId: 'ultimate', owners: 8, squads: 4, teamSize: 3 }, 'bad_team_size');
+    await refuse('POST', '/seasons/new', { ...base, name: 'Fours', gameId: 'ultimate', owners: 4, squads: 2, teamSize: 4 }, 'bad_team_size');
     await refuse('POST', '/seasons/new', { ...base, name: 'Big', gameId: 'melee', owners: 8, squads: 4, teamSize: 2 }, 'too_few_characters');
     TOGETHER.set('ultimate', 3);
     for (const [gameId, owners, squads, teamSize, regularWeeks] of [['ultimate', 8, 4, 3, 3], ['melee', 5, 2, 2, 4], ['melee', 7, 1, 2, 4], ['smash-remix', 3, 3, 2, 4], ['ssb64', 2, 2, 1, 4]] as const) {
@@ -43,6 +43,15 @@ test('a manager season is set up for its owners', { timeout: 300_000 }, async ()
     const seat = async (who: string) => (await one(pool, 'select t.seat from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 and u.handle = $2', [l.id, who]))?.seat;
     for (const who of ['ann', 'bob', 'cat']) await ok('POST', `/v1/leagues/${l.id}/join`, who, { teamName: `${who}s`, inviteCode: l.invite_code });
     assert.deepEqual([await seat('ann'), await seat('bob'), await seat('cat')], [1, 2, 3]);
+    // The website learns which team runs in which season, and an admin reads nothing about votes.
+    const me = (await ok('GET', '/v1/me', 'ann')).teams.find((t: any) => t.league_id === l.id);
+    assert.deepEqual([me.season_id, me.manager], [id, true]);
+    assert.equal((await ok('GET', '/v1/seasons', 'boss')).find((s: any) => s.id === id).mode, 'manager');
+    const shown = (await edit('GET', `${T}/tools`)).settings, said = shown.map((s: any) => `${s.group}: ${s.label}`).join('\n');
+    assert.doesNotMatch(said, /\bvot(e|es|ing)\b/i); assert.match(said, /Matches: Matches lock \(minutes before\)/);
+    await edit('PATCH', `${T}/settings`, { 'gameDayVote.closesMinutesBefore': 20 }); // later than votes would open, which doesn't matter here
+    await edit('PATCH', `${T}/settings`, { 'gameDayVote.closesMinutesBefore': 2 });
+    assert.doesNotMatch(JSON.stringify((await edit('GET', `${T}/test`)).upcoming), /vote/i);
     const bob = await one(pool, 'select t.id from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 and u.handle = $2', [l.id, 'bob']);
     await ok('DELETE', `/v1/leagues/${l.id}/teams/${bob.id}`, 'bob');
     await ok('POST', `/v1/leagues/${l.id}/join`, 'dan', { teamName: 'dans', inviteCode: l.invite_code });

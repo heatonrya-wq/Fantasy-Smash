@@ -8,13 +8,13 @@ export interface Done { ok?: boolean; error?: string }
 const SAID: Record<string, string> = {
   no_points: 'A fighter’s traits cost more points than it has.', too_many_traits: 'A fighter has too many extra traits.', too_many_items: 'Too many of a fighter’s traits bring an item.', bad_trait: 'That trait isn’t in this season.',
   changed_since: 'This was changed somewhere else. Reload the page to see it.', week_locked: 'This week has locked.', match_locked: 'This match has locked.', fighters_locked: 'Fighters are locked for the rest of the season.',
-  changed_hands: 'Something in it has changed hands.', uneven_trade: 'Trade the same number of fighters both ways.', empty_trade: 'Choose something to trade.', not_on_roster: 'Something in it has changed owners. Reload the page.',
+  changed_hands: 'Something in it has changed hands.', uneven_trade: 'Trade the same number of fighters both ways.', empty_trade: 'Choose something to trade.', not_shown_yet: 'A new trait can be traded after its first match locks.', not_on_roster: 'Something in it has changed owners. Reload the page.',
   bad_until: 'Choose a time that hasn’t passed.', not_a_free_agent: 'Somebody owns that now. Reload the page.', drop_not_on_roster: 'You no longer own what you would give up. Reload the page.', claim_same_kind: 'Give up something of the same kind.',
   not_pending: 'This offer is already settled.', rosters_closed: 'Trades and claims are closed.', bad_name: 'Names use 1 to 40 characters.', too_many_keys: 'You can have 5 keys. Revoke one first.', not_your_team: 'This isn’t your team.',
 };
 async function change(...args: Parameters<typeof send>): Promise<Done> {
   const { error, code } = await send(...args);
-  revalidatePath('/leagues', 'layout');
+  revalidatePath('/', 'layout'); // the match page has the choices too
   return error ? { error: SAID[code ?? ''] ?? error } : { ok: true };
 }
 const id = encodeURIComponent;

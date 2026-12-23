@@ -4,8 +4,12 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import type { ThingKind } from '../lib/art';
+import { Render, ThingLine } from './art';
+import { StageNames } from './stages';
 import { facePath } from '../lib/faces';
 import { byKind } from '../lib/summons';
+import { useManaged } from './managed';
 import { pts } from '../lib/format';
 import { explain, num, sentence, signed, type Explained } from '../lib/points';
 import { sentence as meaning, term, type GlossaryKey, type TermKey } from '../lib/terms';
@@ -109,8 +113,8 @@ export function TeamCard({ d }: { d: TeamTipData }) {
     <ul className="tip-list">{d.fighters.map(f => <li key={f.name}><span className="name"><Face slug={f.slug} game={f.game} />{f.name} <span className="lvl">L{f.level}</span>
       {f.playsAt !== null && <span className="muted small"> plays at L{f.playsAt}</span>}</span><span className="muted">{n(f.points)} pts</span></li>)}</ul>
     {d.chemistry && <><Label>Chemistry</Label><p>{d.chemistry}</p></>}
-    {d.stages.length > 0 && <><Label>Home stages</Label><p>{d.stages.join(' · ')}</p></>}
-    {d.items.length > 0 && <><Label>Team items</Label><p>{d.items.join(' · ')}</p></>}
+    {d.stages.length > 0 && <><Label>Home stages</Label><StageNames names={d.stages} game={d.fighters[0]?.game} link={false} /></>}
+    {d.items.length > 0 && <><Label>Team items</Label><p><ThingLine kind="item" names={d.items} game={d.fighters[0]?.game} /></p></>}
     {d.rivals.length > 0 && <><Label>Rivals</Label><p>{d.rivals.join(' · ')}</p></>}
   </>;
 }
@@ -128,15 +132,16 @@ export function FantasyCard({ d }: { d: FantasyTipData }) {
 }
 
 export function FighterCard({ d }: { d: FighterTipData }) {
-  const list = (label: string, names?: string[]) => names?.length ? <><Label>{label}</Label><p>{names.join(' · ')}</p></> : null;
+  const list = (label: string, names?: string[], kind?: ThingKind) => names?.length ? <><Label>{label}</Label><p>{kind ? <ThingLine kind={kind} names={names} game={d.game} /> : names.join(' · ')}</p></> : null;
   return <>
     <Head title={d.name} color={d.team?.color} sub={<>{d.character !== d.name ? `${d.character} · ` : ''}CPU level {d.level}{d.team ? ` · ${d.team.name}` : ' · no team'}</>} />
+    {d.slug && <Render f={{ ...d, slug: d.slug }} />}
     {d.team?.place && <p className="muted small">{d.team.place}</p>}
     {d.partners && d.partners.length > 0 && <><Label>{d.partners.length === 1 ? 'Partner' : 'Partners'}</Label>
       <ul className="tip-list">{d.partners.map(f => <li key={f.name}><span className="name"><Face slug={f.slug} game={f.game} />{f.name} <span className="lvl">L{f.level}</span></span></li>)}</ul></>}
-    {list('Home stages', d.stages)}
-    {list('Team items', d.items)}
-    {byKind(d.summons).map(k => <Fragment key={k.kind}>{list(k.label, k.names)}</Fragment>)}
+    {d.stages && d.stages.length > 0 && <><Label>Home stages</Label><StageNames names={d.stages} game={d.game} link={false} /></>}
+    {list('Team items', d.items, 'item')}
+    {byKind(d.summons).map(k => <Fragment key={k.kind}>{list(k.label, k.names, k.kind)}</Fragment>)}
     <ul className="tip-list">
       <li><span className="muted">This season</span><b>{n(d.seasonPoints)} pts</b></li>
       {d.perGame !== undefined && d.perGame !== null && <li><span className="muted">Per game</span><span>{n(d.perGame)} pts</span></li>}
@@ -153,7 +158,7 @@ export function LinkTip({ kind, id, children }: { kind: TipKind; id: string; chi
 
 /** A word the site uses, with its meaning and a link to the part of How to Play that explains it. */
 export function Word({ k, children }: { k: TermKey | GlossaryKey; children?: ReactNode }) {
-  const t = term(k);
+  const t = term(k, useManaged());
   return <Tip button card={<><p className="tip-def"><b>{t.word}</b>{meaning(t)}</p><Link className="tip-more" href={`/about/${t.page}`}>How to Play ›</Link></>}>{children ?? t.word}</Tip>;
 }
 

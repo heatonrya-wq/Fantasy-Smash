@@ -55,7 +55,16 @@ export const GLOSSARY = {
 } satisfies Record<string, Term>;
 export type GlossaryKey = keyof typeof GLOSSARY;
 
-export const term = (k: TermKey | GlossaryKey): Term => (TERMS as Record<string, Term>)[k] ?? (GLOSSARY as Record<string, Term>)[k]!;
+/** The words that mean something else in a manager season, where owners choose and nobody votes. */
+const MANAGED: Partial<Record<TermKey | GlossaryKey, Term>> = {
+  rival: { word: 'Rival', meaning: 'A team this team’s owner named. It changes nothing in the match.', page: 'your-week' },
+  bench: { word: 'Bench', meaning: 'Bench fighters don’t score.', page: 'your-week' },
+  stageVotes: { word: 'Stage bans and protects', meaning: 'Before each match the visitors’ owner bans a home stage and the home owner protects one.', page: 'your-week' },
+  matchVote: { word: 'Match lock', meaning: 'From then on, owners can’t change their choices for the match.', page: 'your-week' },
+  smashBalls: { word: 'Smash Balls', meaning: 'Any team can use them. The home team’s owner can turn them off.', page: 'your-week' },
+};
+
+export const term = (k: TermKey | GlossaryKey, managed = false): Term => (managed ? MANAGED[k] : undefined) ?? (TERMS as Record<string, Term>)[k] ?? (GLOSSARY as Record<string, Term>)[k]!;
 /** A glossary meaning as a sentence, for the hover card. */
 export const sentence = (t: Term) => (/[.!?]$/.test(t.meaning) ? t.meaning : `${t.meaning}.`);
 

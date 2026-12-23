@@ -1,6 +1,7 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
+import { ThingIcon } from '../../../../components/art';
 import type { ItemBoard } from '../../../../lib/api';
 
 type Submit = (previous: string, data: FormData) => Promise<string>;
@@ -25,17 +26,20 @@ const WORDS = {
 type Kind = keyof typeof WORDS;
 
 /** One form for each kind, because each is only swapped for its own kind. */
-function Propose({ team, board, submit, kind }: { team: string; board: ItemBoard; submit: Submit; kind: Kind }) {
+function Propose({ team, board, submit, kind, game }: { team: string; board: ItemBoard; submit: Submit; kind: Kind; game?: string }) {
   const [message, propose, pending] = useActionState(submit, '');
   const items = board.items.filter(i => (i.kind ?? 'item') === kind), mine = items.filter(i => i.owner === team), words = WORDS[kind];
+  // A list can't hold pictures, so the chosen one shows its own beside it.
+  const [chosen, setChosen] = useState({ give: '', get: '' });
+  const icon = (id: string) => { const name = items.find(i => i.id === id)?.name; return name && <ThingIcon kind={kind} name={name} game={game} />; };
   return <>
     <h2>{words.title}</h2>
     {(kind === 'item' ? mine.length === 2 : mine.length > 0) ? <form className="card profile" action={propose}>
-      <label>Give up<select required name="give" defaultValue="">
+      <label><span className="with-thing">Give up {icon(chosen.give)}</span><select required name="give" defaultValue="" onChange={e => setChosen({ ...chosen, give: e.target.value })}>
         <option value="" disabled>{words.own}</option>
         {mine.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
       </select></label>
-      <label>Receive<select name="get" required defaultValue="">
+      <label><span className="with-thing">Receive {icon(chosen.get)}</span><select name="get" required defaultValue="" onChange={e => setChosen({ ...chosen, get: e.target.value })}>
         <option value="" disabled>Choose a replacement</option>
         <optgroup label="Waivers">{items.filter(i => !i.owner).map(i => <option value={i.id} key={i.id}>{i.name}</option>)}</optgroup>
         <optgroup label="Trade with another team">{items.filter(i => i.owner && i.owner !== team).map(i =>
@@ -47,9 +51,9 @@ function Propose({ team, board, submit, kind }: { team: string; board: ItemBoard
   </>;
 }
 
-export function ItemForms({ team, board, submit }: { team: string; board: ItemBoard; submit: Submit }) {
+export function ItemForms({ team, board, submit, game }: { team: string; board: ItemBoard; submit: Submit; game?: string }) {
   return <>
-    {(Object.keys(WORDS) as Kind[]).filter(kind => kind === 'item' || board.items.some(i => i.kind === kind)).map(kind => <Propose key={kind} team={team} board={board} submit={submit} kind={kind} />)}
+    {(Object.keys(WORDS) as Kind[]).filter(kind => kind === 'item' || board.items.some(i => i.kind === kind)).map(kind => <Propose key={kind} team={team} board={board} submit={submit} kind={kind} game={game} />)}
     <h2>Open ballots</h2>
     {board.questions.length ? <div className="grid">{board.questions.map(q => <Ballot key={q.id} q={q} submit={submit} />)}</div>
       : <p className="muted">No proposals yet.</p>}

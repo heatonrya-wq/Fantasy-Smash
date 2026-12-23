@@ -228,7 +228,7 @@ export const ULTIMATE_ITEMS: Array<[number, string, string]> = [
   [11, "heart-container", "Heart Container"],
   [12, "food", "Food"],
   [13, "fairy-bottle", "Fairy Bottle"],
-  [17, "team-healer", "Team Healer"],
+  [17, "team-healer", "Healing Field"],
   [18, "superspicy-curry", "Superspicy Curry"],
   [20, "metal-box", "Metal Box"],
   [21, "poison-mushroom", "Poison Mushroom"],

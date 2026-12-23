@@ -1,7 +1,7 @@
 // Traits on an owner's page in a manager season (GET /v1/manager/traits, apps/api/src/services/spirits.ts).
 
 export type { Thing } from './manager';
-export interface TraitCopy { id: string; trait: number; name: string; level: number; xp: number; nextAt: number | null }
+export interface TraitCopy { id: string; trait: number; name: string; level: number; xp: number; nextAt: number | null; /** Only its owner sees it: no match has shown it yet, so it can’t be traded. */ unseen?: true }
 /** `main`: a copy's id, a trait's number for a new copy, null for none, or left out for one at random. */
 export interface TraitPick { fighter: string; main?: string | number | null; extras?: number[] }
 export interface TraitList {
