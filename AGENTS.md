@@ -34,6 +34,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/game-modifications.md for everything we change in each base game and how: what it does in a match, the technique, the code and the proof. Update it when a change is added, changed or removed.
 - Read docs/game-parity.md for what each game still lacks compared with Melee, and what the site promises that a game does not do.
 - Read docs/pokemon-assists-plan.md for the proposed Pokémon and Assist Trophies dealt to teams: rules, each game's method, decisions and steps S.1 to S.8. All steps approved December 22, 2026.
+- Read docs/ultimate-spirits.md for spirits in Ultimate: the catalog, how the plugin sets them, what the game allows (more supports, more primaries) and which downsides are possible.
 - Read docs/large-test-seasons.md for automatic test seasons with hundreds of leagues: the test site on the match PC, real matches by choice, the report and results.
 - Read docs/youtube-lives.md for the YouTube lives that make themselves: Ryan's one-time Google steps, where the sign-in is kept, and what the first real test must show.
 - Read docs/balance-testing.md for simulation speed, which match settings work in game, and how each setting's effect is measured.
