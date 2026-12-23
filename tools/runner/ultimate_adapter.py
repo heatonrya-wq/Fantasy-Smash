@@ -323,7 +323,7 @@ class UltimateAdapter(GameAdapter):
         start, _ = trace.read(recording)
         import ultimate_setup
         end = trace.end_record(recording)
-        return ultimate_setup.mismatches(start, settings) + trace.wrong_pickups(end, settings) + trace.wrong_summons(end, settings) \
+        return ultimate_setup.mismatches(start, settings) + trace.wrong_pickups(end, {**settings, 'item_owners': ultimate_setup.owners(settings)}, {(f['team'], item) for f in settings['fighters'] for item in ultimate_spirits.gifts(f)}) + trace.wrong_summons(end, settings) \
             + ultimate_setup.unlisted(end, settings) + [f'as the battle began, {problem}' for problem in (end or {}).get('began_wrong', [])]
 
     def _keep_evidence(self, code):

@@ -79,6 +79,7 @@ class Traces(unittest.TestCase):
         end = {'pickups': [[10, 0, 7], [20, 2, 9], [30, 3, 7], [40, 1, 50]]}
         self.assertEqual(trace.wrong_pickups(end, match), ["fighter 4 picked up the other team's item 7 at frame 30"])
         self.assertEqual(trace.wrong_pickups(None, match), [])
+        self.assertEqual(trace.wrong_pickups(end, match, {(1, 7)}), [])  # one of its own fighters brought it
 
     def test_summons_belong_to_the_team_that_opened_them(self):
         import service

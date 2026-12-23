@@ -79,6 +79,14 @@
     {"id": 10505, "trait": "Getting Old", "effect": "Starts each stock 3% higher every week, for the rest of the season", "outside": true},
     {"id": 10506, "trait": "Contagious", "effect": "Every week a teammate catches one of its other negative traits, for no points", "outside": true}
   ],
+  "bundles": [
+    {"id": 11001, "trait": "Walking Weather", "effect": "Stronger fire, ice, water and electric attacks", "does": {"spirits": [448, 157, 295]}},
+    {"id": 11002, "trait": "Weatherproof", "effect": "Takes less damage from fire, ice, water and electricity", "does": {"spirits": [197, 102, 432]}},
+    {"id": 11003, "trait": "Weird Powers", "effect": "Stronger magic, PSI and aura attacks", "does": {"spirits": [118, 434, 626]}},
+    {"id": 11004, "trait": "Total Skeptic", "effect": "Takes less damage from magic, PSI and aura", "does": {"spirits": [317, 473, 623]}},
+    {"id": 11005, "trait": "Something Special", "effect": "Stronger special moves", "does": {"spirits": [85, 720, 777, 732]}}
+  ],
+  "before": [448, 157, 295, 197, 102, 432, 118, 434, 626, 317, 473, 623, 465, 85, 720, 777, 732, 757, 755, 945, 154, 553, 424, 133, 491, 452],
   "payNote": "Placeholders. 10% as a fifth of a level is made up, not measured: a number from the simulated matches that check the trait tests' statistics. Launched and stocks: no measurement at all, set low on purpose. Trait prices: twice their old slots.",
   "pay": {
     "levels": {"step": 1, "gives": 5},
@@ -87,6 +95,7 @@
     "stocks": {"step": 1, "gives": 10}
   },
   "prices": {
+    "11001": 3, "11002": 4, "11003": 3, "11004": 4, "11005": 4,
     "10001": -2, "10002": -3, "10003": 0, "10004": 0, "10005": 0, "10006": 0, "10011": -2,
     "10101": -8, "10102": -6, "10103": -2, "10104": -8, "10105": -3, "10106": -4, "10107": -1, "10108": -5,
     "10201": -3, "10202": -3, "10203": -1, "10204": -1, "10205": -3, "10206": -1, "10211": -3, "10214": -2, "10215": -2, "10216": -3, "10301": -3, "10302": -2, "10303": -4, "10304": -3, "10305": -3, "10306": -3, "10307": -2, "10308": -2, "10310": -2, "10312": -3, "10314": -2, "10315": -2, "10316": -3, "10317": -2, "10309": -4, "10401": -4, "10402": -2, "10404": -2, "10405": -2, "10406": -3,
