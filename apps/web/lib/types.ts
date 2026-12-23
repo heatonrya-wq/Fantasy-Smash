@@ -96,6 +96,7 @@ export interface FighterCard extends StatTotals {
 }
 export interface Foe { id: string; name: string; times: number }
 export interface Fighter {
+  injury?: number | null;
   id: string; season_id: string; level: number; name: string; character: string; picture_url: string | null; slug: string; game?: string; cpu_team_id: string | null; seasonPoints: number; projection: number | null;
   log: LogEntry[]; career: { games: number; kos: number; sds: number; team_kills: number };
   totals?: StatTotals; koMost?: Foe | null; koBy?: Foe | null;
@@ -318,6 +319,6 @@ export interface RunnerView {
   youtube?: YoutubeView;
   computers?: MatchPc[]; video?: { id: string; delay: number } | null;
   status: 'none' | 'offline' | 'online' | 'busy'; lastSeen: string | null;
-  playing: (RunnerMatch & { home_games: number; away_games: number }) | null; waiting: RunnerMatch[];
+  playing: (RunnerMatch & { home_games: number; away_games: number }) | null; waiting: Array<RunnerMatch & { why?: string | null }>;
   problems: Array<RunnerMatch & { at: string; type: string; error: string | null; game: number | null }>;
 }

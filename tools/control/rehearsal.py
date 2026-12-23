@@ -25,7 +25,8 @@ class Rehearsal(service.Api):
             skip = self.games_only or NEXT.exists()
             NEXT.unlink(missing_ok=True)
             elapsed = 0 if self.last is None else now - self.last
-            answer = super().post('/runner/rehearsal/step', {'ticket': self.ticket, 'elapsed': elapsed, 'skip': skip, 'lead': self.lead}, **options)
+            answer = super().post('/runner/rehearsal/step', {'ticket': self.ticket, 'elapsed': elapsed, 'skip': skip, 'lead': self.lead,
+                                                                  **({'traits': body['traits']} if (body or {}).get('traits') else {})}, **options)
             self.last = now if answer['kind'] == 'idle' else None
             self.cue = answer if self.last is not None else {}
             return answer
