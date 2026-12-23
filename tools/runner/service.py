@@ -79,7 +79,7 @@ def game_settings(job, number):
         **summons(job),
         **({'spirits': True, 'season_items': job['seasonItems']} if 'seasonItems' in job else {}),
         'item_frequency': job['rules']['itemFrequency'], 'stocks': job['rules']['stocks'], 'minutes': job['rules']['timerMinutes'],
-        'team_attack': job['rules']['teamAttack'], 'delay_frames': job['rngDelayFrames'], 'seed': secrets.randbits(32),
+        'team_attack': job['rules']['teamAttack'], **({'final_smash_meter': True} if job['rules'].get('finalSmashMeter') else {}), 'delay_frames': job['rngDelayFrames'], 'seed': secrets.randbits(32),
         **({'song': song['internalId']} if song else {}),  # drawn from the fans' votes; without one the game picks
     }, stage['id']
 
@@ -197,7 +197,7 @@ class Runner:
                 raise GameFailed('Another runner took over this set')
 
     def claim(self):
-        return self.post('/runner/jobs/claim', body={'games': self.games, **({'traits': ultimate_spirits.NEGATIVES} if 'ultimate' in self.games else {})})
+        return self.post('/runner/jobs/claim', body={'games': self.games, **({'traits': ultimate_spirits.NEGATIVES, 'finalSmashMeter': True} if 'ultimate' in self.games else {})})
 
     def use_game(self, game):
         """Called with each claimed job's game, before anything is played. A runner for one game only checks it."""
