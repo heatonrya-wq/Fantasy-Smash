@@ -160,7 +160,8 @@ def fit_margin(x, margin, rounds=200, full=False, pulled=PULLED, few=False):
 class Prices:
     """Draws whole sets of plausible values, so a price's margin includes how unsure we are of a level and a percent too."""
 
-    def __init__(self, beta, covariance, draws=4000, seed=1):
+    def __init__(self, beta, covariance, draws=4000, seed=1, stocks=None):
+        self.stocks = stocks  # what one unit of the values is in stocks at the end of a match
         rng = np.random.default_rng(seed)
         self.beta = beta
         root = np.linalg.cholesky(covariance + 1e-12 * np.eye(len(beta)))
@@ -170,6 +171,10 @@ class Prices:
         """(best, low, high) win chance added to an even match, in points, for a team with this."""
         points = lambda v: 100 / (1 + np.exp(-v)) - 50
         return (points(self.beta @ weights), *np.percentile(points(self.draws @ weights), (2.5, 97.5)))
+
+    def costs(self, weights):
+        """(best, low, high) stocks a team ends with fewer. It hangs on no other measured number, so it can be told first."""
+        return tuple(float(-self.stocks * v) for v in (self.beta @ weights, *np.percentile(self.draws @ weights, (97.5, 2.5))))
 
     def per(self, weights, unit):
         """(best, low, high) of the same thing counted in CPU levels ('CPU level') or tens of percent."""
@@ -381,22 +386,24 @@ A_LEVEL = 5  # points an owner gets for a CPU level now (apps/api/src/domain/tra
 
 
 # A negative trait gets its group's price, not one of its own: the matches can't tell 2 points from 4 (December 23, 2026).
-# (name, the CPU levels it costs at least). Placeholders for where one ends: about as wide as what 1,000 matches can tell apart.
-PRICE_GROUPS = (('cheap', -math.inf), ('middling', 1), ('dear', 3))
+# (name, the stocks it costs at least). Placeholders for where one ends: about as wide as what 1,000 matches can tell apart. In stocks
+# and not in CPU levels, because a level's own worth is measured too and was hardly clear of nothing after 87 matches.
+PRICE_GROUPS = (('cheap', -math.inf), ('middling', 0.25), ('dear', 0.75))
 SURE = 0.8  # less than this and the report says it can't tell yet
 
 
 def price_group(prices, weights):
     """(the group a downside most likely belongs in, how sure that is), from the draws of plausible values."""
-    levels = -(prices.draws @ weights) / prices.draws[:, COLUMN['CPU level']]
-    shares = [(float(np.mean((levels >= low) & (levels < high))), name) for (name, low), high in zip(PRICE_GROUPS, [*(low for _, low in PRICE_GROUPS[1:]), math.inf])]
+    costs = -prices.stocks * (prices.draws @ weights)
+    shares = [(float(np.mean((costs >= low) & (costs < high))), name) for (name, low), high in zip(PRICE_GROUPS, [*(low for _, low in PRICE_GROUPS[1:]), math.inf])]
     share, name = max(shares)
     return name, share
 
 
 def few_prices(x, margin, more=None):
     """The prices of what a fighter can give up, from the FEW columns. more: further columns, after them."""
-    return Prices(*fit_margin(x[:, FEW] if more is None else np.hstack([x[:, FEW], more]), margin, pulled=FEW_PULLED, few=True))
+    beta, covariance, scale, _ = fit_margin(x[:, FEW] if more is None else np.hstack([x[:, FEW], more]), margin, pulled=FEW_PULLED, few=True, full=True)
+    return Prices(beta, covariance, stocks=margin.std() / scale)
 
 
 # A battle holds a CPU's level as a strength: 42, 48, 60, 75 and 100 for 5 to 9 (seen on December 23, 2026), so a level need not be worth
@@ -409,13 +416,13 @@ def step_name(level):  # its last figure is the level of a fighter that gave it 
 
 
 def level_steps(games, x, margin):
-    """What each level from 9 down to 5 costs: [(name, (best, low, high) win chance, the same in average levels)]. Four steps of the
+    """What each level from 9 down to 5 costs: [(name, (best, low, high) win chance, the same in stocks, in average levels)]. Four steps of the
     average make the way from 9 to 5."""
     more = np.array([[sum(1 if f['team'] == 0 else -1 for f in m['fighters'] if f['level'] == level) for level in BETWEEN] for m, _ in games], float)
     prices, unit = few_prices(x, margin, more), np.eye(len(FEW) + len(BETWEEN))
     at = lambda level: level * unit[1] + (unit[len(FEW) + BETWEEN.index(level)] if level in BETWEEN else 0)  # noqa: E731
     steps = [(step_name(level), at(level - 1) - at(level)) for level in range(9, BELOW, -1)]
-    return [(name, prices.value(w), tuple(-v for v in np.array(prices.per(w, 'CPU level'))[[0, 2, 1]])) for name, w in steps]
+    return [(name, prices.value(w), prices.costs(w), tuple(-v for v in np.array(prices.per(w, 'CPU level'))[[0, 2, 1]])) for name, w in steps]
 
 
 def gives_up(effects=()):
@@ -431,9 +438,9 @@ def gives_up(effects=()):
 
 def given_up(games, rough=False):
     """What each downside costs a team, for the report and the page: they are priced first (Ryan, December 23, 2026).
-    [{'name', 'count', 'could' (times a weakness could matter), 'win' and 'levels' (best, low, high) or None, 'group' (name,
+    [{'name', 'count', 'could' (times a weakness could matter), 'win', 'stocks' (what it costs) and 'levels' (best, low, high) or None, 'group' (name,
     how sure) for a negative trait}], a level first. rough: from the first match that gives any number at all, for the page. And
-    whether a further step costs more than the first: [(name, (best, low, high) in CPU levels)]."""
+    whether a further step costs more than the first: [(name, (best, low, high) in stocks)]."""
     unit = np.eye(len(COLUMN))
     fighters = [(m, f) for m, _ in games for f in m['fighters']]
     count = lambda has: sum(has(f) for _, f in fighters)  # noqa: E731
@@ -444,9 +451,9 @@ def given_up(games, rough=False):
         effects = [effect_of(n) for n in GAME_HAS[number]]
         have = [any(matters(m, f, e) > 0 for e in effects) for m, f in fighters if f.get('spirit') and set(effects) & set(effects_of(f['spirit']))]
         kinds = [e for e in effects if e in ultimate_attacks.WEAK_TO]  # worth what they are in an average match, most of which have no water
-        weights = sum(effect_weights(e) * (np.mean([matters(m, f, e) for m, f in fighters]) if e in kinds else 1) for e in effects)
+        weights = sum(effect_weights(e) * (np.mean([matters(m, f, e) for m, f in fighters] or [0]) if e in kinds else 1) for e in effects)
         rows.append((name, weights, len(have), sum(have) if kinds else None))
-    out, steps = [{'name': name, 'count': n, 'could': could, 'win': None, 'levels': None, 'group': None} for name, _, n, could in rows], []
+    out, steps = [{'name': name, 'count': n, 'could': could, 'win': None, 'stocks': None, 'levels': None, 'group': None} for name, _, n, could in rows], []
     if len(games) < (LEAST if rough else GIVE_UP_AT):
         return out, steps
     margin, x = np.array([lead(r) for _, r in games], float), np.array([row(m, r) for m, r in games])
@@ -454,40 +461,38 @@ def given_up(games, rough=False):
     ready = prices.ready('CPU level', 2 if rough else 3)
     for one, (_, weights, n, _) in zip(out, rows):
         if n >= (1 if rough else THIN):
-            one['win'] = prices.value(weights[FEW])
+            one['win'], one['stocks'] = prices.value(weights[FEW]), prices.costs(weights[FEW])
             one['levels'] = tuple(-v for v in np.array(prices.per(weights[FEW], 'CPU level'))[[0, 2, 1]]) if ready else None
-            if ready and one['name'] in spirit_runs.NEGATIVE.values():
+            if one['name'] in spirit_runs.NEGATIVE.values():
                 one['group'] = price_group(prices, weights[FEW])
-    if ready:
-        out[1:1] = [{'name': name, 'count': sum(f['level'] == int(name[-1]) for _, f in fighters), 'could': None, 'win': win, 'levels': levels, 'group': None}
-                    for name, win, levels in level_steps(games, x, margin)]
+    out[1:1] = [{'name': name, 'count': sum(f['level'] == int(name[-1]) for _, f in fighters), 'could': None, 'win': win, 'stocks': stocks, 'levels': levels if ready else None, 'group': None}
+                for name, win, stocks, levels in level_steps(games, x, margin)]
+    if not rough:
         more = np.array([[sum((1 if f['team'] == 0 else -1) * step(f) for f in m['fighters']) for step in STEPS.values()] for m, _ in games])
         apart = few_prices(x, margin, more)
-        for k, name in enumerate(STEPS):
-            if more[:, k].any():
-                steps.append((name, tuple(-v for v in np.array(apart.per(np.eye(len(FEW) + len(STEPS))[len(FEW) + k], 'CPU level'))[[0, 2, 1]])))
+        steps = [(name, apart.costs(np.eye(len(FEW) + len(STEPS))[len(FEW) + k])) for k, name in enumerate(STEPS) if more[:, k].any()]
     return out, steps
 
 
 def given_up_text(games):
     rows, steps = given_up(games)
-    lines = ['', 'WHAT A FIGHTER CAN GIVE UP: win chance it costs, how many CPU levels that is, and in points at ' + f'{A_LEVEL} a level',
+    lines = ['', 'WHAT A FIGHTER CAN GIVE UP: win chance it changes, stocks it costs, how many CPU levels that is, and in points at ' + f'{A_LEVEL} a level',
              'A stock fewer has the missing stock itself in it, and the partner\'s spare one it may take: it is what the team loses in win chance.']
     for r in rows:
         if not r['win']:
             lines.append(f"{r['name']:<28}not dealt yet" if not r['count'] else f"{r['name']:<28}{r['count']} times, no price yet")
             continue
         best, low, high = r['win']
-        text = f"{r['name']:<28}{best:+6.1f} ({low:+.1f} to {high:+.1f}){'  ' if low * high > 0 else ' ?'}"
+        text = f"{r['name']:<28}{best:+6.1f} ({low:+.1f} to {high:+.1f}){'  ' if low * high > 0 else ' ?'} {{:5.2f}} stocks ({{:.2f}} to {{:.2f}})".format(*r['stocks'])
         if r['levels']:
-            text += ' {:5.2f} levels ({:.2f} to {:.2f}), {:4.1f} points'.format(*r['levels'], A_LEVEL * r['levels'][0])
+            text += ', {:5.2f} levels ({:.2f} to {:.2f}), {:4.1f} points'.format(*r['levels'], A_LEVEL * r['levels'][0])
         if r['group']:
             name, sure = r['group']
             text += f', {name.upper()} ({sure:.0%} sure)' if sure >= SURE else f', group not clear yet (most likely {name}, {sure:.0%})'
         lines.append(text + f", {r['count']} times" + ('' if r['could'] is None else f", and somebody could attack that way in {r['could']}: the price is for an average match"))
-    lines.append('Groups for negative traits: ' + ', '.join(f'{name} from {A_LEVEL * low:g} points' if low > 0 else f'{name} under {A_LEVEL * PRICE_GROUPS[1][1]:g}' for name, low in PRICE_GROUPS) + '. One price for a whole group.')
+    lines.append('Groups for negative traits: ' + ', '.join(f'{name} from {low:g} stocks' if low > 0 else f'{name} under {PRICE_GROUPS[1][1]:g}' for name, low in PRICE_GROUPS) + '. One price for a whole group.')
     if steps:
-        lines += ['Does a further step cost more than the first? How many CPU levels more each one costs:', *('{:<40}{:+.2f} ({:+.2f} to {:+.2f}){}'.format(name, *v, '' if v[1] * v[2] > 0 else ' ?') for name, v in steps)]
+        lines += ['Does a further step cost more than the first? How many stocks more each one costs:', *('{:<40}{:+.2f} ({:+.2f} to {:+.2f}){}'.format(name, *v, '' if v[1] * v[2] > 0 else ' ?') for name, v in steps)]
     return lines
 
 
