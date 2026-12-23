@@ -21,7 +21,7 @@ export const TERMS = {
   teamTrade: { word: 'Team trades', meaning: 'Both teams’ shareholders must approve. It counts in every league.', page: 'voting' },
   smashBalls: { word: 'Smash Balls', meaning: 'Any team can use them. The home team can vote to turn them off.', page: 'stages-items' },
   wildcard: { word: 'Wildcard', meaning: 'A playoff place for the best record in a conference among teams that didn’t win their division.', page: 'playoffs' },
-  veto: { word: 'Veto', meaning: 'An accepted trade is blocked if more than half of the other owners object in time.', page: 'roster-moves' },
+  veto: { word: 'Veto', meaning: 'An accepted trade is blocked if enough of the other owners object in time, normally more than half.', page: 'roster-moves' },
   waiverOrder: { word: 'Waiver priority', meaning: 'If two owners claim the same fighter, the one higher in this order gets them and moves to the back.', page: 'roster-moves' },
 } satisfies Record<string, Term>;
 export type TermKey = keyof typeof TERMS;
@@ -56,7 +56,7 @@ export function settingTerm(key: string): TermKey | GlossaryKey | null {
     [/^votes\.music$/, 'homeStages'], [/smashBall/i, 'smashBalls'],
     [/^playoffs\.(seeding|bracket)$/, 'seed'], [/^wildcards/, 'wildcard'],
     [/^fantasy\.waiverOrder$/, 'waiverOrder'],
-    [/^fantasy\.vetoHours$/, 'veto'], [/\.starters$/, 'starter'], [/stocks$/i, 'stock'],
+    [/^fantasy\.veto(es|Hours)$/, 'veto'], [/^fantasy\.waiver(s|Hour)$/, 'waivers'], [/\.starters$/, 'starter'], [/stocks$/i, 'stock'],
   ];
   return rules.find(([re]) => re.test(key))?.[1] ?? null;
 }

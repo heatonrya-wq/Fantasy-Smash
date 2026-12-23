@@ -2,7 +2,7 @@
 
 Chosen by eye from the game's own costume pictures (chara_3, December 22, 2026), as the reddest and the bluest each
 fighter has. Some have neither: Squirtle's red is its orange shell, Donkey Kong's blue is purple, Jigglypuff's team shows
-in its headwear. The markers over the fighters show the team either way. Numbers count from 0, as the game's records do.
+in its headwear. No marker over a fighter shows its team any more, so this and the display do. Numbers count from 0, as the game's records do.
 Mii fighters aren't here: a costume is part of a named build, so they keep their own.
 """
 

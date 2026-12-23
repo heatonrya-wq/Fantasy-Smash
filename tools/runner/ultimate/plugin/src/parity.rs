@@ -6,6 +6,7 @@
 //!   `{"t":"owners","teams":[..],"owners":[[kind,team],..],"knockback":[..]}` as the battle loads,
 //!   `{"t":"pickup","n":frame,"e":entry,"kind":k,"how":"hand"|"use"|"attach"|"touch"}` for every item taken,
 //!   `{"t":"refused",...}` the same, once an item and entry, when a take was stopped.
+//! No marker ("CPU") or name is ever shown over a fighter, and no marker over an Assist Trophy's character.
 //! Fixed offsets are 13.0.5's, found by reading the game's code (December 22, 2026).
 
 use std::sync::atomic::{AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
@@ -33,6 +34,13 @@ const TOUCH_ITEM: usize = 0x663c70;
 /// best so far, which fits in a signed byte.
 const CPU_WANTS: usize = 0x2df014;
 
+/// (fighter, show, ..): puts the marker over a fighter on or off, and the same for its name.
+const SHOW_MARKER: usize = 0x62a960;
+const SHOW_NAME: usize = 0x62ac30;
+/// (out, has an owner, item): finds a free marker for an item, such as an Assist Trophy's character. `out` gets the display's
+/// list at +0 and the marker's number at +8, or 0 and -1 when there is none, which every caller allows for.
+const ITEM_MARKER: usize = 0x15b9df0;
+
 const FREE: i32 = -1;
 
 static TEAMS: [AtomicI32; 8] = [const { AtomicI32::new(FREE) }; 8];
@@ -49,6 +57,11 @@ pub fn set_team(port: usize, team: i32) {
     if (1..=8).contains(&port) {
         TEAMS[port - 1].store(team, Relaxed);
     }
+}
+
+/// The entry's team, or -1.
+pub fn team_of(entry: i32) -> i32 {
+    if (0..8).contains(&entry) { TEAMS[entry as usize].load(Relaxed) } else { FREE }
 }
 
 pub fn set_owner(kind: i32, team: i32) {
@@ -193,6 +206,24 @@ unsafe fn on_touch(fighter: usize, message: usize) {
     }
 }
 
+// ---------- no markers over fighters and Assist Trophies ----------
+
+#[skyline::hook(offset = SHOW_MARKER)]
+unsafe fn on_show_marker(fighter: usize, _show: bool, how: bool) {
+    call_original!(fighter, false, how)
+}
+
+#[skyline::hook(offset = SHOW_NAME)]
+unsafe fn on_show_name(fighter: usize, _show: bool, how: bool) {
+    call_original!(fighter, false, how)
+}
+
+#[skyline::hook(offset = ITEM_MARKER)]
+unsafe fn on_item_marker(out: usize, _owned: bool, _item: usize) {
+    *(out as *mut u64) = 0;
+    *((out + 8) as *mut i32) = -1;
+}
+
 // ---------- what CPUs go for ----------
 
 /// A CPU never wants the other team's item. Reports the first one passed over and every 600th: `{"t":"cpuskip",..}`.
@@ -242,5 +273,5 @@ pub unsafe fn row(entry: usize, boma: *mut app::BattleObjectModuleAccessor) -> S
 }
 
 pub fn install() {
-    skyline::install_hooks!(on_find_pickable, on_take, on_have, on_use, on_attach, on_touch, on_cpu_wants);
+    skyline::install_hooks!(on_find_pickable, on_take, on_have, on_use, on_attach, on_touch, on_cpu_wants, on_show_marker, on_show_name, on_item_marker);
 }

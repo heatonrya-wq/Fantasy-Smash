@@ -27,13 +27,13 @@ test('during a broadcast the dock links to live and the sheet keeps schedule and
   assert.match(sheet, /Inbox<b>4/);
 });
 
-test('standalone launch uses local icons with matching PNG dimensions', () => {
+test('standalone launch uses local icons with matching PNG dimensions', async () => {
   const root = new URL('../public/', import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL('manifest.webmanifest', root), 'utf8'));
+  const manifest = await (await import('../app/manifest')).default();
   assert.equal(manifest.start_url, '/');
   assert.equal(manifest.display, 'standalone');
-  assert.ok(manifest.icons.some((icon: {purpose?: string}) => icon.purpose === 'maskable'));
-  for (const icon of manifest.icons) {
+  assert.ok(manifest.icons!.some(icon => icon.purpose === 'maskable'));
+  for (const icon of manifest.icons!) {
     const png = readFileSync(new URL(icon.src.slice(1), root));
     assert.equal(png.toString('ascii', 1, 4), 'PNG');
     assert.equal(icon.sizes, `${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`);
@@ -79,12 +79,13 @@ import { runInNewContext } from 'node:vm';
 
 test('push notifications only navigate to known pages and contain no payload text', async () => {
   const handlers: Record<string, (event: any) => void> = {};
-  let shown: any, opened = '', work: Promise<void> | undefined;
+  let shown: any, title = '', online = true, opened = '', work: Promise<void> | undefined;
   const waitUntil = (promise: Promise<void>) => { work = promise; };
   runInNewContext(readFileSync(new URL('../public/mobile-alerts.js', import.meta.url), 'utf8'), {
+    fetch: async () => { if (!online) throw new Error('offline'); return { json: async () => ({ name: 'Brawl House' }) }; },
     self: {
       addEventListener: (key: string, handler: (event: any) => void) => { handlers[key] = handler; },
-      registration: { showNotification: async (_: string, options: unknown) => { shown = options; } },
+      registration: { showNotification: async (name: string, options: unknown) => { title = name; shown = options; } },
       clients: { openWindow: async (url: string) => { opened = url; } },
     },
   });
@@ -96,4 +97,9 @@ test('push notifications only navigate to known pages and contain no payload tex
     await work;
     assert.equal(opened, href);
   }
+  assert.equal(title, 'Brawl House');
+  online = false;
+  handlers.push({ data: { text: () => 'draft' }, waitUntil });
+  await work;
+  assert.equal(title, 'Fantasy Smash', 'an alert still shows when the name can’t be read');
 });

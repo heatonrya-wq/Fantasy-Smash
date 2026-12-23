@@ -24,11 +24,13 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read tools/runner/README.md for the automated Melee runner, its tests and how match setup works.
 - Read tools/desktop/README.md for the Windows installer, native command center, Match PC activation, packaging and smoke tests.
 - Read tools/control/README.md for the command center: the local page and icon Ryan uses to play matches and run balance games.
+- Read docs/season-rules.md for what season settings are refused or warned about, and the one shared file of rules the API and the admin forms use.
 - The queue page Ryan watches is tools/control/queue_page.py (http://localhost:3470, read only): jobs in line, the newest activity log line of each session, and finished work. Give a job a plain name for it with `--what "New Donk song, Ultimate"` in turn.py.
 - Read docs/interface-copy.md before writing any text people see on the site: no sentence stays unless it tells them something surprising about their own choices or data, or prevents a real mistake.
 - Read docs/season-options.md for proposed non-Melee club formats, schedules, platform choices and fantasy drafts.
 - Read docs/multi-game-plan.md for adding Smash 64, Brawl, Project M, Smash 4 (Wii U and 3DS) and Ultimate locally: shared framework, steps G.0 to G.7 and the files Ryan provides.
 - Read docs/music-votes.md for the vote on home-stage songs: its rules, how a song is drawn, and how each game is told what to play.
+- Read docs/fighter-icon-sources.md for where the fighter icons that were not read from the games came from.
 - Read docs/game-parity.md for what each game still lacks compared with Melee, and what the site promises that a game does not do.
 - Read docs/pokemon-assists-plan.md for the proposed Pokémon and Assist Trophies dealt to teams: rules, each game's method, decisions and steps S.1 to S.8. All steps approved December 22, 2026.
 - Read docs/large-test-seasons.md for automatic test seasons with hundreds of leagues: the test site on the match PC, real matches by choice, the report and results.

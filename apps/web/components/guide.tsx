@@ -40,7 +40,7 @@ const GAMES: Record<string, Game> = {
   'smash4-3ds': { name: 'Smash 4 for 3DS', ...TRIOS, stages: 2, smashBalls: true },
   ultimate: { name: 'Ultimate', teams: 32, size: 3, stages: 3, nights: [['Every night', 4], ['Four nights a week', 5]], smashBalls: true },
 };
-interface Own { matchDays?: number[]; matchesPerWeek?: number; lineup?: { together?: boolean; who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
+interface Own { matchDays?: number[]; matchesPerWeek?: number; lineup?: { together?: boolean; who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { waivers?: string; waiverHour?: number; waiverOrder?: string; tradeDeadlineWeek?: number; vetoHours?: number; vetoes?: number | null; sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
 export type GuideRules = typeof RULES & Own & { season: Season | null; game: Game; gameId: string; weeks: number; perWeek: number; days: number[]; items: number; conferences: number[][] };
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const USUAL: Record<string, number[][]> = { ultimate: [[4, 4, 4, 4], [4, 4, 4, 4]], ssb64: [[3], [3]] };
@@ -64,6 +64,7 @@ const day = (date: string, back = 0) => new Date(Date.parse(`${date.slice(0, 10)
 const clock = (time: string) => { const [h, m] = time.split(':'); return `${+h! % 12 || 12}:${m} ${+h! % 24 < 12 ? 'AM' : 'PM'}`; };
 /** The first few match times of a night, or all of them. */
 const times = (r: GuideRules, count = r.slotTimesEt.length) => r.slotTimesEt.slice(0, count).map(clock).join(', ').replace(/, ([^,]*)$/, ' and $1').replace(/ PM(?=.* PM)/g, '').replace(/ AM(?=.* AM)/g, '') + ' ET';
+const daily = (r: GuideRules) => r.fantasy?.waivers === 'day' && `${clock(`${r.fantasy.waiverHour ?? 10}:00`)} ET`;
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 /** Teams' own Pokémon and Assist Trophies, in seasons that have them. */
@@ -204,17 +205,17 @@ export const GUIDE: GuideSection[] = [
       <h3>Waivers: claiming a free fighter</h3>
       <ul>
         <li>Nobody sees your claims until one succeeds.</li>
-        <li>Claims run once a week, after Sunday’s last match.</li>
-        <li>If two owners want the same fighter, the one higher in the waiver order gets them and moves to the back. The order starts as the draft order reversed.</li>
+        <li>{daily(r) ? `Claims run every day at ${daily(r)}, and when the week ends. If either fighter has played this week, the claim waits until it ends.` : 'Claims run once a week, after Sunday’s last match.'}</li>
+        <li>{r.fantasy?.waiverOrder === 'standings' ? 'If two owners want the same fighter, the one with the worst record gets them.' : 'If two owners want the same fighter, the one higher in the waiver order gets them and moves to the back. The order starts as the draft order reversed.'}</li>
         <li>Your own claims are tried in the order you made them.</li>
       </ul>
       <h3>Trades with other owners</h3>
       <ul>
         <li>Offer any of your fighters for <b>the same number</b> of theirs.</li>
-        <li>After they accept, the other owners have 24 hours to object. The trade is blocked if more than half of them do. Leagues of two or three owners skip this.</li>
+        {r.fantasy?.vetoHours !== 0 && <li>After they accept, the other owners have {r.fantasy?.vetoHours ?? 24} hours to object. The trade is blocked if {r.fantasy?.vetoes ? inWords(r.fantasy.vetoes) : 'more than half'} of them do. Leagues of two or three owners skip this.</li>}
         <li>If a fighter in the trade has already played this week, the trade waits until the week is over.</li>
         <li>A new fighter takes the lineup place of the one you gave up.</li>
-        <li>The last week for trades is normally <b>week 8</b>. Waivers stay open until your league’s season ends.</li>
+        <li>The last week for trades is normally <b>week {r.fantasy?.tradeDeadlineWeek ?? 8}</b>. Waivers stay open until your league’s season ends.</li>
       </ul>
     </>,
   },

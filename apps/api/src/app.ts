@@ -1,3 +1,4 @@
+import { fighterCards } from './services/fighterCards.js';
 import { itemBoard, proposeItems } from './services/itemVotes.js';
 // HTTP API: public /v1, runner /runner, admin /admin. Tests and local demos can use dev auth instead of signing in.
 
@@ -5,7 +6,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import type { AuthProvider } from './auth.js';
-import { HttpError, many, maybe, one, tx, type Db } from './db.js';
+import { HttpError, many, maybe, one, RuleError, tx, type Db } from './db.js';
 import { limits } from './limits.js';
 import * as edit from './services/admin.js';
 import * as leagues from './services/leagues.js';
@@ -23,10 +24,12 @@ import * as votes from './services/votes.js';
 import * as stepIn from './services/stepIn.js';
 import * as pcs from './services/matchPcs.js';
 import { pcOrders, pcReports, removePc, renamePc, retryMatch, videoId } from './services/pcOrders.js';
+import { teamSheets } from './services/teamSheets.js';
 import * as q from './services/queries.js';
 import * as runner from './services/runner.js';
 import * as live from './services/live.js';
 import { liveStats } from './services/liveStats.js';
+import { look, setLook } from './services/look.js';
 import { videos } from './services/video.js';
 import { createSeason, setupSeason, currentWeek } from './services/season.js';
 import { tick } from './services/tick.js';
@@ -61,7 +64,7 @@ export function buildApp(opts: AppOptions) {
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_r, body, done) => done(null, body));
 
   app.setErrorHandler((err: any, _req, reply) => {
-    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
+    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message, ...(err instanceof RuleError ? { said: true } : {}) });
     if (err.code === '23505') return reply.status(409).send({ error: 'conflict', message: err.detail });
     if (err.code === '22P02' || err.code === '23503') return reply.status(400).send({ error: 'bad_reference', message: err.message });
     if (err.validation) return reply.status(400).send({ error: 'validation', message: err.message });
@@ -223,6 +226,7 @@ export function buildApp(opts: AppOptions) {
   // Test seasons and ones still being set up are for admins.
   app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','project-m','smash4','smash4-3ds','ultimate'], game_id), number desc`,
     [hasAdminToken(req) || !!(await user(req, false).catch(() => null))?.is_admin]));
+  app.get('/v1/look', async () => look(pool));
   app.get('/v1/announcement', async () => ({ announcement: await tools.announcement(pool, clock()) }));
   app.get('/v1/seasons/:id', async req => q.seasonSummary(pool, p(req).id, await timeOf('season', p(req).id)));
   app.get('/v1/seasons/:id/standings', async req => q.cpuStandings(pool, p(req).id, await timeOf('season', p(req).id)));
@@ -230,8 +234,16 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/seasons/:id/schedule', async req => q.schedule(pool, p(req).id, qs(req).week ? +qs(req).week : undefined, qs(req).team));
   app.get('/v1/seasons/:id/bracket', async req => many(pool, `select b.*, t.name team_name from playoff_bracket_slots b left join cpu_teams t on t.id = b.cpu_team_id where b.season_id = $1 order by round, slot`, [p(req).id]));
   app.get('/v1/seasons/:id/fighters', async req => q.fighters(pool, p(req).id));
+  app.get('/v1/seasons/:id/team-sheets', async req => teamSheets(pool, p(req).id, await timeOf('season', p(req).id)));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));
   app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
+  // Hover cards and the draft room: a fighter's team, partners, home stages, items and totals. One query for the season, or for one fighter.
+  app.get('/v1/seasons/:id/fighter-cards', async req => fighterCards(pool, p(req).id, await weekOf(p(req).id)));
+  app.get('/v1/fighters/:id/card', async req => {
+    const f = await one(pool, 'select season_id from fighters where id = $1', [p(req).id]);
+    const [card] = await fighterCards(pool, f.season_id, await weekOf(f.season_id), [p(req).id]);
+    return card;
+  });
   // Read-only, short-lived browser source. No runner credentials or video links in OBS.
   app.get('/v1/rehearsal', async (req, reply) => {
     const key = req.headers['x-show-ticket'];
@@ -286,12 +298,16 @@ export function buildApp(opts: AppOptions) {
     from leagues l join seasons s on s.id = l.season_id where l.visibility = 'public' and (l.season_id = $1 or ($1::uuid is null and s.test_now is null)) order by l.created_at desc limit 100`, [qs(req).season ?? null]));
   app.post('/v1/leagues', async req => {
     const u = await user(req);
-    return tx(pool, c => fantasy.createLeague(c, u.id, body(req)));
+    return tx(pool, async c => {
+      const b = body(req);
+      if (b.draftAt) await fantasy.checkDraftTime(c, b.seasonId, b.draftAt, await timeOf('season', b.seasonId));
+      return fantasy.createLeague(c, u.id, b);
+    });
   });
   app.get('/v1/leagues/:id', async req => q.leagueDetail(pool, p(req).id, (await user(req, false))?.id ?? null, await timeOf('league', p(req).id)));
   app.patch('/v1/leagues/:id', async req => {
     const u = await user(req);
-    return tx(pool, c => fantasy.updateLeague(c, u.id, p(req).id, body(req)));
+    return tx(pool, async c => fantasy.updateLeague(c, u.id, p(req).id, body(req), await timeOf('league', p(req).id)));
   });
   app.delete('/v1/leagues/:id/teams/:teamId', async req => {
     const u = await user(req);
@@ -342,8 +358,8 @@ export function buildApp(opts: AppOptions) {
     const u = await user(req);
     const team = await one(pool, 'select t.id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.league_id = $1 and t.user_id = $2', [p(req).id, u.id]);
     // Read before the transaction: one that waits for a second connection can lock up the whole server when ten arrive together.
-    const week = await weekOf(team.season_id);
-    return tx(pool, c => fantasy.claimWaiver(c, u.id, team.id, body(req).add, body(req).drop ?? null, week));
+    const week = await weekOf(team.season_id), now = await timeOf('league', p(req).id);
+    return tx(pool, c => fantasy.claimWaiver(c, u.id, team.id, body(req).add, body(req).drop ?? null, week, now));
   });
   app.delete('/v1/waiver-claims/:id', async req => {
     const u = await user(req);
@@ -657,8 +673,10 @@ export function buildApp(opts: AppOptions) {
   app.patch('/admin/matchups/:id', async req => { const by = await admin(req); return tx(pool, c => leagues.editMatchup(c, by, p(req).id, body(req))); });
 
   // People and the site
-  app.get('/admin/users', async req => { await admin(req); return { users: await tools.findUsers(pool, String(qs(req).q ?? '')), changes: await tools.siteChanges(pool) }; });
+  app.get('/admin/users', async req => { await admin(req); return { ...await tools.findUsers(pool, String(qs(req).q ?? ''), Number(qs(req).page ?? 1)), changes: await tools.siteChanges(pool) }; });
   app.patch('/admin/users/:id', async req => { const by = await admin(req); return tx(pool, c => tools.editUser(c, by, p(req).id, body(req))); });
+  app.put('/admin/look', async req => { const by = await admin(req); return tx(pool, c => setLook(c, by, body(req))); });
+  app.get('/admin/announcement', async req => { await admin(req); return tools.savedAnnouncement(pool); });
   app.put('/admin/announcement', async req => { const by = await admin(req); return tx(pool, c => tools.announce(c, by, body(req))); });
 
   return app;

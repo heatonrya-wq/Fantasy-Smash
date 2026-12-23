@@ -2,9 +2,11 @@
 import { cache } from 'react';
 import { createHmac } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import type { Look } from '../../api/src/domain/look';
+import type { Announcement } from './types';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterCard, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TeamSheet, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -53,15 +55,21 @@ export const currentSeason = cache(async (): Promise<Season | null> => {
   const s = (chosen && (await viewer())?.isAdmin && list.find(x => x.id === chosen)) || open.find(x => x.id === picked) || open[0];
   return s ? need<Season>(`/v1/seasons/${s.id}`) : null;
 });
-export const requireSeason = async () => (await currentSeason()) ?? notFound();
+/** Without a season, Home says so. */
+export const requireSeason = async () => (await currentSeason()) ?? redirect('/');
 
 export const getStandings = (season: string) => need<Standing[]>(`/v1/seasons/${id(season)}/standings`);
 export const getSchedule = (season: string) => need<ScheduledSet[]>(`/v1/seasons/${id(season)}/schedule`);
 export const getPractice = (season: string) => need<ScheduledSet[]>(`/v1/seasons/${id(season)}/practice`);
 export const getBracket = (season: string) => need<BracketSlot[]>(`/v1/seasons/${id(season)}/bracket`);
 export const getFighters = (season: string) => need<FighterRow[]>(`/v1/seasons/${id(season)}/fighters`);
+/** Null when the API is older than the website. */
+export const getFighterCards = async (season: string) => (await get(`/v1/seasons/${id(season)}/fighter-cards`)) as FighterCard[] | null;
+export const getTeamSheets = async (season: string) => (await get(`/v1/seasons/${id(season)}/team-sheets`)) as TeamSheet[] | null;
 export const getTeam = (team: string) => need<Team>(`/v1/cpu-teams/${id(team)}`);
 export const getFighter = (fighter: string) => need<Fighter>(`/v1/fighters/${id(fighter)}`);
+/** A fighter's hover card in one query. Null from an older API without it. */
+export const getFighterCard = async (fighter: string): Promise<FighterCard | null> => { const r = await call(`/v1/fighters/${id(fighter)}/card`); return r.ok ? r.json() : null; };
 export const getSet = (set: string) => need<SetDetail>(`/v1/sets/${id(set)}`);
 export const getLive = async () => {
   // An admin looking at a test season sees its stream, which they can step through.
@@ -109,9 +117,18 @@ export const getGuide = (season: string) => need<GuideView>(`/admin/seasons/${id
 export const getAdminLeagues = (season: string) => need<AdminLeagueRow[]>(`/admin/seasons/${id(season)}/leagues`);
 export const getVotes = (season: string) => need<{ now: string; windows: AdminVote[] }>(`/admin/seasons/${id(season)}/votes`);
 export const getLeagueEditor = (league: string, week?: number) => need<LeagueEditor>(`/admin/leagues/${id(league)}${week ? `?week=${week}` : ''}`);
-export const findUsers = (q: string) => need<{ users: UserRow[]; changes: SiteChange[] }>(`/admin/users?q=${id(q)}`);
+export const findUsers = (q: string, page = 1) => need<{ users: UserRow[]; more?: boolean; changes: SiteChange[] }>(`/admin/users?q=${id(q)}&page=${page}`);
 
-export const getAnnouncement = async () => ((await get('/v1/announcement')) as { announcement: { text: string; until: string | null } | null } | null)?.announcement ?? null;
+/** The site's name, logo, colors, menu and home page. Empty when nothing is set, or while the API can't answer. Asked without the session: the app's description is read outside of it. */
+export const getLook = cache(async (): Promise<Look> => {
+  try {
+    const r = await fetch(`${BASE}/v1/look`, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: await visitor() });
+    return r.ok ? await r.json() as Look : {};
+  } catch { return {}; }
+});
+export const getAnnouncement = async () => ((await get('/v1/announcement')) as { announcement: Partial<Announcement> & { text: string } | null } | null)?.announcement ?? null;
+/** For admins: the saved announcement, also before it shows. While the API is older than the site, the one showing now. */
+export const getSavedAnnouncement = async () => ((await get('/admin/announcement').catch(() => null)) ?? await getAnnouncement()) as Partial<Announcement> | null;
 export const getRunner = () => need<RunnerView>('/admin/runners/connection');
 
 /** The signed-in user, or why there isn't one. */
@@ -154,7 +171,7 @@ const REFUSED: Record<string, string> = {
   bad_display_name: 'Display names use 1 to 40 characters.', sign_in_required: 'Sign in first.', session_expired: 'Your session has ended. Sign in again.',
   email_not_verified: 'Verify your email address first.', account_suspended: 'This account is suspended.',
   bad_name: 'League names use 1 to 40 characters.', bad_team_name: 'Team names use 1 to 40 characters.', bad_league_size: 'Leagues have 2 to 12 teams.',
-  bad_draft_time: 'The draft must be set for before the season starts.', season_started: 'This season has started, so new leagues are closed.',
+  bad_draft_time: 'The draft must be set for before the season starts.', draft_in_past: 'That draft time has passed.', season_started: 'This season has started, so new leagues are closed.',
   league_closed: 'This league has already started drafting.', league_full: 'This league is full.', invite_required: 'That invite code isn’t right.',
   not_found: 'That invite code isn’t right.', conflict: 'You already have a team in this league.', too_many_teams: 'More teams than that have already joined.',
   commissioner_only: 'Only the commissioner can do that.', draft_started: 'The draft has started, so this can’t change.', already_started: 'The draft has already started.',
@@ -164,12 +181,13 @@ const REFUSED: Record<string, string> = {
 };
 
 /** Makes a change as the signed-in user. `error` is a message to show when it was refused. */
-export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown, timeout = TIMEOUT): Promise<{ data?: T; error?: string; code?: string }> {
+export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown, timeout = TIMEOUT): Promise<{ data?: T; error?: string; code?: string; said?: string }> {
   try {
     const r = await call(path, { method, signal: AbortSignal.timeout(timeout), ...(change === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) }) });
     const data = await r.json().catch(() => ({}));
     if (r.ok) return { data };
-    return { error: REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.', code: data.error };
+    const said = data.said ? `${data.message}.` : undefined; // the rule it breaks, with the numbers
+    return { error: said ?? REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.', code: data.error, ...(said ? { said } : {}) };
   } catch {
     return { error: 'The league server didn’t answer. Try again.' };
   }

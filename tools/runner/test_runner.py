@@ -70,6 +70,14 @@ class MatchTests(unittest.TestCase):
         self.assertEqual((words[0x20], words[0x24]), (0x4, 0x40))
         self.assertEqual(words[0x60 + 0x24], 0x13010101)  # CPU Sheik with one stock, in red
 
+    def test_one_against_one(self):
+        four = self.match()['fighters']
+        words = dict(setup_words(Match.from_dict(self.match(fighters=[{**four[0], 'team': 0}, {**four[1], 'team': 1}]))))
+        self.assertEqual([words[0x60 + 0x24 * i] >> 16 & 0xFF for i in range(4)], [1, 1, 3, 3])  # two CPUs and two empty places
+        for fighters in (four[:1], four[:3], [{**four[0], 'team': 0}, {**four[1], 'team': 0}]):
+            with self.assertRaises(ValueError):
+                Match.from_dict(self.match(fighters=fighters))
+
     def test_handicap_sets_the_knockback_ratios(self):
         fighters = [{**fighter, 'handicap': 6} for fighter in self.match()['fighters']]
         words = dict(setup_words(Match.from_dict(self.match(fighters=fighters))))

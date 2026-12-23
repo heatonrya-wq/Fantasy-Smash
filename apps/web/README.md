@@ -51,7 +51,7 @@ The staging API runs at https://fantasy-smash-api-staging.onrender.com on Render
 - `render.yaml` also defines the website, `fantasy-smash-web-staging`, built from `apps/web/Dockerfile`. Anyone with its address can open it. Sign-in needs `CLERK_SECRET_KEY` on both services and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` on the website, typed into Render by hand. Set the API's key first, and rebuild the website after adding its keys. Render makes up the API's `ADMIN_TOKEN`.
 - Free services sleep when idle, so the first page after a quiet spell can take a minute or more. The website waits up to 80 seconds for the API (`API_TIMEOUT_MS`).
 - The free database expires on January 18, 2027.
-- `WORKER=1` runs the whole league clock: drafts, votes, locking matches, match jobs and weekly results. The start script adds Season 2, starting January 6, 2027, and pauses Season 1 at every start. Season 1 is only a demo, and without the pause its old matches would all be handed to the PC that plays Melee.
+- `WORKER=1` runs the whole league clock: drafts, votes, locking matches, match jobs and weekly results. The start script adds Season 2, starting January 6, 2027, and pauses Season 1 at every start. A standard season an admin deleted is not made again. Season 1 is only a demo, and without the pause its old matches would all be handed to the PC that plays Melee.
 - The PC connects with a code from Admin → Match PC. See `tools/control/README.md`. While league matches are on, the PC asks the API for work every few seconds, which also keeps the free server awake.
 
 ### Hosted staging and permanent API
@@ -101,7 +101,7 @@ They expect simulated data, because they check the "Simulated result" label. Run
 
 - **CPU team names** (`TeamLink`, set cards): record, division place, both fighters with level, the level they play at during a chemistry penalty and season points, then chemistry, home stages, items and rivals.
 - **Fantasy team names** (`FantasyLink`, league page): owner, record, points for, starters with their CPU team, and the bench.
-- **Fighter names** (`FighterLink`): CPU level, team, season points, last match and matches won.
+- **Fighter names** (`FighterLink`, knockout lines on match pages, admin and the draft): CPU team with conference and division, level, partners with icon and level, home stages, the team's items and its own Pokémon and Assist Trophies, season points, points per game and games won. Built from the shared fighter card (`GET /v1/fighters/:id/card`, one query; `/v1/seasons/:id/fighter-cards` gives the whole season for the draft room, from `apps/api/src/services/fighterCards.ts`). With an older API the card falls back to the fighter page's data.
 - These three load from `app/tips/[kind]/[id]/route.ts` the first time a card opens, built by `lib/tips.ts` from the API's existing team, fantasy team and fighter routes. Private leagues answer 404 the same way their pages do.
 - **Points** on set pages and fantasy team pages: what each point was for, the average, the bonus and the total. The API sends each fighter's saved per-game breakdown (`pointDetails` in `apps/api/src/services/queries.ts`, ported from the unmerged point-breakdown branch).
 - **Rule words** (`Word`): meanings from `lib/terms.ts` with a link to the How to Play page. The guide's word table is built from the same list, so the two can't drift.
@@ -149,7 +149,7 @@ Found while building. None blocks these pages, and the API was not changed.
 - Two simulated seasons: one at week 5 with 56 of 156 sets played, and one complete with all 161 sets, including playoffs.
 - Standings, all 26 fighters' points, KOs and game logs, stat lines for 12 sets in each season, every week's schedule, all 13 team pages and the playoff bracket match the database.
 - The type check and production build pass.
-- Checked in a browser at 1280 x 850 and 375 x 812. No page scrolls sideways on a phone. Per-game stat tables scroll inside their own box.
+- Checked in a browser at 1280 x 850 and 375 x 812. No page scrolls sideways on a phone. On a phone, per-game stat tables show each fighter as a small block.
 - League pages were added later the same day. On both seasons, standings, every finished matchup, all six rosters and the draft board match the database.
 - Not tested with real runner results.
 

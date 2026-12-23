@@ -121,8 +121,8 @@ class Catalog(unittest.TestCase):
         faces = games.ROOT / 'apps/web/public/faces'
         game = games.get('project-m')
         for i in game.fighter_ids:
-            name = f'{export.slug(game.characters[i])}.png'  # Brawl's own pictures, and Melee's for Roy and Mewtwo (apps/web/lib/faces.ts)
-            self.assertTrue(any((faces / folder / name).is_file() for folder in ('brawl', 'melee')), game.characters[i])
+            name = f'{export.slug(game.characters[i])}.png'  # Project M's own pictures, then Brawl's (apps/web/lib/faces.ts)
+            self.assertTrue(any((faces / folder / name).is_file() for folder in ('project-m', 'brawl')), game.characters[i])
 
 
 if __name__ == '__main__':

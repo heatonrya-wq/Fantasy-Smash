@@ -1,16 +1,19 @@
 import Link from 'next/link';
+import { menuOf } from '../lib/look';
+import { useLook } from './look';
 
-const TABS = [['/', 'Home'], ['/standings', 'Standings'], ['/schedule', 'Schedule'], ['/playoffs', 'Playoffs'], ['/fighters', 'Fighters'], ['/leagues', 'Leagues']] as const;
+const TABS = ['/', '/standings', '/schedule', '/playoffs', '/fighters', '/leagues'];
 export function Menu({ active = '/', showVotes = false, pending = 0, unread = 0, live = false }: {
   active?: string; showVotes?: boolean; pending?: number; unread?: number; live?: boolean;
 }) {
+  const { label, shows } = menuOf(useLook());
   return (
     <nav id="tabs" aria-label="League navigation">
-      {live && <Link className="live-tab" href="/live" aria-current={active === '/live' ? 'page' : undefined}><i className="live-dot" aria-hidden="true" />Live</Link>}
-      {TABS.map(([href, label]) => <Link key={href} href={href} aria-current={href === active ? 'page' : undefined}>{label}</Link>)}
-      {showVotes && <Link href="/votes" aria-current={active === '/votes' ? 'page' : undefined}><span aria-live="polite">My Votes{pending > 0 ? ` (${pending})` : ''}</span></Link>}
-      {showVotes && <Link href="/notifications" aria-current={active === '/notifications' ? 'page' : undefined}><span aria-live="polite">Inbox{unread > 0 ? ` (${unread})` : ''}</span></Link>}
-      <Link href="/about" aria-current={active === '/about' ? 'page' : undefined}>How to Play</Link>
+      {live && <Link className="live-tab" href="/live" aria-current={active === '/live' ? 'page' : undefined}><i className="live-dot" aria-hidden="true" />{label('/live')}</Link>}
+      {TABS.filter(shows).map(href => <Link key={href} href={href} aria-current={href === active ? 'page' : undefined}>{label(href)}</Link>)}
+      {showVotes && shows('/votes') && <Link href="/votes" aria-current={active === '/votes' ? 'page' : undefined}><span aria-live="polite">{label('/votes')}{pending > 0 ? ` (${pending})` : ''}</span></Link>}
+      {showVotes && shows('/notifications') && <Link href="/notifications" aria-current={active === '/notifications' ? 'page' : undefined}><span aria-live="polite">{label('/notifications')}{unread > 0 ? ` (${unread})` : ''}</span></Link>}
+      {shows('/about') && <Link href="/about" aria-current={active === '/about' ? 'page' : undefined}>{label('/about')}</Link>}
     </nav>
   );
 }

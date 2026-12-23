@@ -27,7 +27,7 @@ const REFUSED: Record<string, string> = {
   regular_weeks_only: 'Choose a time in the regular season.', playoff_week_fixed: 'A playoff match has to stay in its own week.', same_week_only: 'The replay has to be in the same week.',
   bad_teams: 'Choose two different teams.', team_busy: 'One of those teams already has a match at that time.', not_in_bracket: 'Only teams in the bracket can play in the playoffs.',
   playoff_needs_winner: 'A playoff match needs a winner, so it can’t be cancelled. Replay it instead.',
-  bad_setting: 'One of those values is out of range.', bad_vote_times: 'Votes have to open before they close.',
+  bad_setting: 'One of those values is out of range.', draft_in_past: 'That draft time has passed.', bad_draft_time: 'The draft has to be before the season starts.', bad_vote_times: 'Votes have to open before they close.',
   too_many_fighters: 'Those rosters need more fighters than there are.', too_many_starters: 'There can’t be more starters than fighters on a roster.', too_many_playoff_teams: 'There can’t be more playoff teams than teams.',
   bad_game_number: 'This match doesn’t have that many games.', bad_divisions: 'Give every conference and division a name and at least one division.', bad_division_name: 'Names use 1 to 40 characters.', division_name_taken: 'Two of those have the same name.',
   teams_not_placed: 'Put every team in a division.', bad_nickname: 'Nicknames use up to 40 characters.', nickname_taken: 'Another fighter has that name.', bad_picture: 'The picture must be a web address that starts with https://.',
@@ -39,6 +39,7 @@ const REFUSED: Record<string, string> = {
   bad_team_count: 'A season has 4 to 48 teams.', bad_team_size: 'Teams have 2 to 6 fighters.', bad_fighter_count: 'A season without teams has 12 to 96 fighters.', singles_not_ready: 'This game’s matches can’t be one against one yet.', no_teams: 'One of these two has already played, so they can’t trade places.', named_after_fighter: 'This name follows its fighter. Give the fighter a nickname instead.', too_few_characters: 'There aren’t enough characters for those teams.', season_too_small: 'A season needs at least 12 fighters, so leagues can draft.',
   match_too_short: 'Regular matches have too few games for everyone on a team to play. Play more games, or let only the first two play.', too_few_stages: 'There aren’t enough stages for that many teams.', too_few_items: 'There aren’t enough items for that many teams.',
   draft_after_start: 'A fantasy draft is set for after that date. Move the draft first.', bad_season_name: 'Season names use 1 to 40 characters.', bad_preset_name: 'Preset names use 1 to 40 characters.', preset_does_not_fit: 'That preset doesn’t fit this season’s teams or fighters.',
+  bad_link: 'Use a page of this site, such as /schedule, or an address that starts with https://.', hard_to_read: 'Those colors would be hard to read. Choose others.', empty_home: 'Keep at least one part on the home page.',
   nothing_to_change: 'Choose what to load.', season_not_ready: 'Finish setting the season up first.', not_yourself: 'You can’t remove or suspend yourself. Ask another admin.', bad_announcement: 'Announcements use up to 300 characters.',
   match_is_live: 'That match is being played. Wait until it finishes.', bad_result: 'Those results don’t fit this match.', bad_score: 'That score isn’t possible: a team would have more wins than it needs to take the match.', bad_stat: 'One of those stats isn’t possible.',
   match_needs_winner: 'A match needs a winner.', match_was_played: 'That match has games, so it can’t go back to being unplayed. Replay it instead.', next_round_played: 'The next round has been played with the old result, so the winner can’t change.', bad_points: 'Points run from -100 to 100, with up to two decimals.',
@@ -60,9 +61,9 @@ const REFUSED: Record<string, string> = {
 };
 
 async function change(...args: Parameters<typeof send>): Promise<Result> {
-  const { error, code, data } = await send<{ id?: unknown }>(...args);
+  const { error, code, said, data } = await send<{ id?: unknown }>(...args);
   revalidatePath('/', 'layout');
-  return error ? { error: REFUSED[code ?? ''] ?? error } : { ok: true, ...(typeof data?.id === 'string' ? { id: data.id } : {}) };
+  return error ? { error: said ?? REFUSED[code ?? ''] ?? error } : { ok: true, ...(typeof data?.id === 'string' ? { id: data.id } : {}) };
 }
 
 /** Stores a picture and gives its address. Nothing shows it until the form is saved. */
@@ -187,4 +188,5 @@ export const deleteMessage = async (message: string) => change('DELETE', `/admin
 
 // People
 export const saveUser = async (user: string, edit: object) => change('PATCH', `/admin/users/${id(user)}`, edit);
+export const saveLook = async (edit: object) => change('PUT', '/admin/look', edit);
 export const saveAnnouncement = async (edit: object) => change('PUT', '/admin/announcement', edit);

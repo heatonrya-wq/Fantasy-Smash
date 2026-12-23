@@ -58,6 +58,8 @@ def switch(items):
 def record(settings):
     """The match's rules, from RULES_AT to the end of the item switch."""
     items = set(settings.get('items') or [])
+    if (settings.get('summons') or {}).get('pokemon'):
+        items.discard(catalog.MASTER_BALL)  # teams' legendaries come out of Poké Balls
     data = bytearray(RULES)
     struct.pack_into('<HB', data, SECONDS - RULES_AT, settings.get('minutes', MINUTES) * 60, settings['stocks'])
     data[TEAM_ATTACK - RULES_AT] = int(settings.get('team_attack', True))

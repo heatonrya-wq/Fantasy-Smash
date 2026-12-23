@@ -143,8 +143,9 @@ export async function waiversNow(db: Db, by: Editor, leagueId: string): Promise<
   if (!claims.length) throw new HttpError(409, 'no_claims');
   const played = await playedSoFar(db, season, now);
   if (claims.some(c => played.has(c.add_fighter_id) || played.has(c.drop_fighter_id))) throw new HttpError(409, 'fighter_has_played');
-  await fantasy.runWaivers(db, l.id, now);
-  return record(db, by, season.id, 'league.waivers', 'leagues', l.id, {}, { claims: claims.length });
+  const { processed } = await fantasy.runWaivers(db, l.id, now, {});
+  if (!processed) throw new HttpError(409, 'fighter_has_played');
+  return record(db, by, season.id, 'league.waivers', 'leagues', l.id, {}, { claims: processed });
 }
 
 /** Points on top of what a team's starters score in a week. Below zero takes points away. */
@@ -243,8 +244,7 @@ export async function reopenSeason(db: Db, by: Editor, seasonId: string): Promis
 /** Why season `s` can't be deleted now, or null. The list says it up front and deleting checks it again. */
 const DELETE_BLOCKED = `case
   when exists (select 1 from sets where season_id = s.id and status = 'live') then 'match_is_live'
-  when exists (select 1 from test_runs where season_id = s.id and status in ('running','waiting') and updated_at > now() - interval '30 seconds') then 'run_is_on'
-  when s.test_now is null and s.phase <> 'setup' and not exists (select 1 from seasons o where o.id <> s.id and o.test_now is null and o.phase <> 'setup') then 'only_season' end`;
+  when exists (select 1 from test_runs where season_id = s.id and status in ('running','waiting') and updated_at > now() - interval '30 seconds') then 'run_is_on' end`;
 
 /** Every season, hidden and test ones too, with what would go with it if it were deleted. */
 export const seasonList = (db: Db) => many(db, `select s.id, s.game_id, s.number, s.name, s.phase, s.starts_on, s.test_now is not null test, coalesce(s.config->'singles' = 'true', false) singles,
@@ -266,6 +266,7 @@ export async function deleteSeason(db: Db, by: Editor, seasonId: string, name: u
 
 export async function makeLeague(db: Db, by: Editor, seasonId: string, input: any): Promise<Change> {
   const owner = await userBy(db, input.commissioner), season = await openSeason(db, seasonId);
+  if (input.draftAt) await fantasy.checkDraftTime(db, season.id, input.draftAt, season.test_now ?? by.now);
   const l = await fantasy.createLeague(db, owner.id, { seasonId: season.id, name: input.name, visibility: input.visibility, maxTeams: input.maxTeams, draftAt: input.draftAt || undefined, teamName: input.teamName });
   await record(db, by, season.id, 'league.create', 'leagues', l.id, {}, { name: l.name, commissioner: owner.handle });
   return { id: l.id };

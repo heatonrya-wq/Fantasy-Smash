@@ -117,6 +117,24 @@ class FakeMemory:
         return struct.unpack('>I', self.read(address, 4))[0]
 
 
+class Assists(unittest.TestCase):
+    def helped(self, by, teams=(0, 0, 1, 1)):
+        """Who gets an assist when fighter 0 has hit the last fighter and then `by` gets the knockout (-1: nobody)."""
+        n, tracker = len(teams), trace.Tracker({'fighters': [{'character': i, 'team': team} for i, team in enumerate(teams)]})
+        last = lambda **now: [{'stocks': 2, 'percent': 0, 'hitBy': None}] * (n - 1) + [{'stocks': 2, 'percent': 0, 'hitBy': None, **now}]
+        tracker.add(1, last())
+        tracker.add(60, last(percent=20, hitBy=0))
+        tracker.add(90, last(stocks=1, percent=20, koBy=by))
+        return [line['ko_assists'] for line in tracker.lines]
+
+    def test_an_assist_needs_a_partners_knockout(self):
+        self.assertEqual(self.helped(1), [1, 0, 0, 0])
+        self.assertEqual(self.helped(0), [0] * 4)
+        self.assertEqual(self.helped(-1), [0] * 4)  # a self-destruct
+        self.assertEqual(self.helped(2), [0] * 4)  # knocked out by their own partner
+        self.assertEqual(self.helped(-1, (0, 1)), [0, 0])
+
+
 class Settings(unittest.TestCase):
     def setUp(self):
         self.m = FakeMemory()
@@ -141,6 +159,20 @@ class Settings(unittest.TestCase):
         self.assertEqual(self.m.u8(0x90180F29) & 0x03, 0x02)  # bits that are not the rule or the player count are kept
         self.assertEqual(self.m.u8(0x9017F362) & 0x07, 1)  # the rules menu's copy says stock too
         self.assertEqual(self.m.u8(0x9017F364), 2)
+
+    def test_one_against_one_leaves_the_other_places_empty(self):
+        players = 0x90180F20 + 0x98
+        for slot in range(7):
+            self.m.write(players + slot * 0x5C, bytes([0x3E, 3]) if slot > 3 else bytes([0x05, 1]))
+        settings = {'stage': 0x21, 'stocks': 2, 'fighters': [{'character': 0x2B, 'level': 9, 'team': 0}, {'character': 0x22, 'level': 7, 'team': 1}]}
+        game = Game(self.m)
+        game.write_settings(settings)
+        self.assertEqual(self.m.u8(0x90180F29) >> 2 & 7, 2)
+        self.assertEqual([self.m.read(players + slot * 0x5C, 2) for slot in (2, 3)], [bytes([0x3E, 3])] * 2)
+        self.assertEqual([f['character'] for f in game.read_settings()['fighters']], [0x2B, 0x22])
+        self.m.write(players + 4 * 0x5C, bytes([0x3E, 1]))
+        with self.assertRaises(Exception):
+            game.write_settings(settings)
 
 
 class Forms(unittest.TestCase):

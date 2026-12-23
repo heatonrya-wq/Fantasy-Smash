@@ -3,7 +3,10 @@ import { useState } from 'react';
 import * as act from '../app/admin/actions';
 import { etDay, etTime } from '../lib/format';
 import type { AdminVote, LeagueEditor, LeagueTeam } from '../lib/types';
-import { Options, Status, useEdit, type Option } from './admin-forms';
+import { draftIssues } from '../../api/src/domain/seasonRules';
+import { nowIn } from '../lib/season-checks';
+import { Checks, Options, Status, useEdit, type Option } from './admin-forms';
+import type { LeagueRoom } from './admin-leagues';
 import { LocalTime } from './local-time';
 import { LinkTip, Why, Word } from './tip';
 
@@ -128,8 +131,8 @@ export function DraftControls({ league, fighters }: { league: LeagueEditor; figh
 
 // Leagues and chat ------------------------------------------------------------------------
 
-export function NewLeague({ seasonId }: { seasonId: string }) {
-  const e = useEdit({ name: '', commissioner: '', teamName: '', visibility: 'public', maxTeams: 8, draftAt: '' }), v = e.value;
+export function NewLeague({ seasonId, room }: { seasonId: string; room: LeagueRoom }) {
+  const e = useEdit({ name: '', commissioner: '', teamName: '', visibility: 'public', maxTeams: 8, draftAt: '' }), v = e.value, stops = draftIssues(v.draftAt, room.opens, nowIn(room)).map(i => i.text);
   return (
     <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.makeLeague(seasonId, v)); }}>
       <label>League name<input required maxLength={40} value={v.name} onChange={x => e.set({ name: x.target.value })} /></label>
@@ -138,7 +141,8 @@ export function NewLeague({ seasonId }: { seasonId: string }) {
       <label>Who can see it<select value={v.visibility} onChange={x => e.set({ visibility: x.target.value })}><option value="public">Everyone</option><option value="private">Only its members</option></select></label>
       <label>Teams<input type="number" required min={2} max={12} value={Number.isNaN(v.maxTeams) ? '' : v.maxTeams} onChange={x => e.set({ maxTeams: x.target.valueAsNumber })} /></label>
       <LocalTime label="Draft (your time zone, optional)" value={v.draftAt} onChange={draftAt => e.set({ draftAt })} />
-      <button disabled={e.busy}>{e.busy ? 'Making…' : 'Make league'}</button><Status state={e.state} done="Made." />
+      <Checks stops={stops} />
+      <Why reason={!e.busy && stops[0]}><button disabled={e.busy || stops.length > 0}>{e.busy ? 'Making…' : 'Make league'}</button></Why><Status state={e.state} done="Made." />
     </form>
   );
 }

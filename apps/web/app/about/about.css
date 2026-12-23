@@ -28,14 +28,15 @@
 .guide-content details{border-bottom:1px solid var(--line);padding:16px 0}
 .guide-content summary{cursor:pointer;color:#fff;font-weight:bold}
 .guide-content details p{margin:14px 0 0}
+.guide-pick.picker{display:none}
 @media(max-width:760px){
 .guide{padding-top:8px}
 .guide-layout{grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
-.guide-nav{display:flex;overflow-x:auto;top:0;z-index:3;background:#070e22;box-shadow:0 5px 12px #01020c}
-.guide-nav a{flex:0 0 auto;font-size:14px;min-height:44px;display:flex;align-items:center;white-space:nowrap}
+.guide-nav{display:none}
+.guide-pick.picker{display:grid}
 .guide-content{padding:22px 16px}
 .guide-pair{grid-template-columns:1fr}
 .guide-next{flex-wrap:wrap}
 .guide-next a{padding:8px 0}
-.page .guide-table :is(td,th){font-size:14px;padding:10px 8px}
+.page .guide-table :is(td,th){font-size:14px;padding:10px 5px}
 }

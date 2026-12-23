@@ -4,7 +4,7 @@
 import type pg from 'pg';
 import { many, maybe, one, tx, type Db } from '../db.js';
 import { createPlayoffRound, lockSettings, snapshotStandings, teamChemistry } from './matches.js';
-import { completeTrade, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs, tickDrafts } from './fantasy.js';
+import { claimsDue, completeTrade, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs, tickDrafts } from './fantasy.js';
 import { applyWeekly, closeWindow, openGameDayWindows, openWeeklyWindows } from './votes.js';
 import { queueSetJob, requeueStale } from './runner.js';
 import { setting } from './settings.js';
@@ -57,6 +57,15 @@ export async function tick(pool: pg.Pool, now: Date, log: (m: string) => void = 
   // Owner trades whose veto window has passed.
   for (const t of await many(pool, `select o.id from owner_trades o join leagues l on l.id = o.league_id join seasons se on se.id = l.season_id where o.status = 'accepted' and o.veto_deadline <= $1 and ${mine(2)}`, [now, only])) {
     await tx(pool, c => completeTrade(c, t.id, now)).catch(e => log(`trade ${t.id}: ${e.message}`));
+  }
+  // Waiver claims that run every day.
+  for (const season of seasons.filter(s => setting(s.config, 'fantasy.waivers') === 'day')) {
+    const until = await claimsDue(pool, now, setting(season.config, 'fantasy.waiverHour'));
+    for (const l of await many(pool, `select distinct l.id from leagues l join waiver_claims c on c.league_id = l.id and c.status = 'pending' and c.created_at <= $2
+      where l.season_id = $1 and l.status in ('active','playoffs')`, [season.id, until])) {
+      const { processed } = await tx(pool, c => runWaivers(c, l.id, now, { until }));
+      if (processed) log(`ran ${processed} waiver claims in league ${l.id}`);
+    }
   }
   // Finalize weeks that have ended with every set played.
   for (const season of await many(pool, `select * from seasons se where phase in ('regular','playoffs') and paused_at is null and ${mine(1)}`, [only])) {

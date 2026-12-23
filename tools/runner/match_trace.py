@@ -80,9 +80,10 @@ class Tracker:
             helpers = recent
         last = recent[-1] if recent and recent[-1][1] == killer else None  # never borrow another attacker's hit
         item = bool(last and last[2])
-        assists = sorted({hit[1] for hit in helpers if frame - hit[0] <= ASSIST_WINDOW_SECONDS * self.fps and hit[1] != killer
-                          and self.teams[hit[1]] != self.teams[victim]})
         team_kill = killer is not None and self.teams[killer] == self.teams[victim]
+        # As in Melee (slp.ts): an assist needs a knockout, so a self-destruct or a partner's knockout gives none.
+        assists = [] if killer is None or team_kill else sorted({hit[1] for hit in helpers if frame - hit[0] <= ASSIST_WINDOW_SECONDS * self.fps and hit[1] != killer
+                          and self.teams[hit[1]] != self.teams[victim]})
         line['stocks_lost'] += 1
         if killer is None:
             line['sds'] += 1

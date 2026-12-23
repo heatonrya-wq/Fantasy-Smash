@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one } from '../src/db.js';
+import { tick } from '../src/services/tick.js';
 import { league } from './league.js';
 import { scheduleFile, TEAM_SPECS } from './helpers.js';
 
@@ -80,8 +81,6 @@ test('a season is hidden, ended, reopened and deleted, and the other one keeps e
     assert.equal((await one(L.db.pool, 'select count(*)::int n from audit_log')).n, history + 1); // the history stays
     assert.equal((await L.call('GET', `/v1/seasons/${s2.id}/standings`, 'boss')).s, 200);
     await L.db.pool.query(`update seasons set phase = 'drafting' where id = $1`, [s2.id]);
-    assert.equal((await listed(s2.id)).blocked, 'only_season');
-    await no(s2.id, 'delete', 'only_season', { name: 'S1' });
     // Nobody sees a season that is still being set up, so it can always go. A test season waits for its automatic run.
     const third = await L.ok('POST', '/admin/seasons', null, { gameId: 'melee', number: 3, name: 'S3', startsOn: '2027-01-06' }, L.token);
     await L.db.pool.query('insert into test_runs (season_id, plan, status) values ($1, $2, $3)', [third.id, {}, 'running']);
@@ -90,5 +89,14 @@ test('a season is hidden, ended, reopened and deleted, and the other one keeps e
     await act(third.id, 'delete', { name: 'S3' });
     await no(third.id, 'delete', 'not_found', { name: 'S3' });
     assert.deepEqual((await L.edit('GET', '/seasons')).map((s: any) => s.id), [s2.id]);
+    // The last open season can go too. The site keeps working, and an admin starts over from the standard settings.
+    assert.equal((await listed(s2.id)).blocked, null);
+    await act(s2.id, 'delete', { name: 'S1' });
+    assert.deepEqual((await L.call('GET', '/v1/seasons', 'guest')).b, []);
+    assert.equal((await L.call('GET', '/v1/live', 'guest')).s, 200);
+    await tick(L.db.pool, new Date());
+    assert.ok((await L.edit('GET', '/seasons/shapes')).sources['none:melee']);
+    const again = await L.edit('POST', '/seasons/new', { name: 'Fresh start', gameId: 'melee', startsOn: '2027-03-03' });
+    assert.equal((await listed(again.id)).name, 'Fresh start');
   } finally { await L.close(); }
 });
