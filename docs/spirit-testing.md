@@ -21,20 +21,38 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 ## How a price is worked out
 
-One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage and effects. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the first list is partly luck, so the strongest get a second round and a last check. The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
+One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage and effects. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the list is partly luck, so the strongest get a last check (step 5). The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
 
 Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line.
 
 ## How many matches
 
-@@TABLE@@
+Checked on made-up matches where the right answers are known (`spirit_stats.py check`, December 22, 2026, three to five made-up worlds a row):
+
+| Matches | Hours at 12 an hour (a guess) | 95% of prices are right to within | Effects worth 2 levels or more shown to be good or bad |
+| --- | --- | --- | --- |
+| 750 | 63 | 3.0 CPU levels | 45% |
+| 1,500 | 125 | 2.0 | 61% |
+| 3,000 | 250 | 1.4 | 90% |
+| 6,000 | 500 | about 1.0 (worked out from 3,000, not run) | nearly all |
+
+**3,000 matches is the smallest run worth pricing from**, and then in steps of about a level, not finer. After 1,500 the report can only sort spirits into strong, ordinary and weak. The stated ranges hold: the right answer was inside them 94% to 97% of the time.
+
+What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. If a level is worth more, the prices come out sharper. The hours are a guess too, until ten matches are timed.
+
+What was compared:
+
+- Several effects on one fighter do save matches. With 3,000 matches, prices were right to within 1.2 levels with up to three supports, 1.5 with one, 1.8 with none (an earlier version of the sums, so only the order counts).
+- One fighter in ten without a spirit did as well as one in four (1.2 against 1.3, same earlier version).
+- Counting the stocks the winner had left, not only who won, is worth about 40% more matches (1.4 levels against 1.7).
+- A second round aimed at the effects that looked strongest gained nothing over the same number of even matches (1.4 both ways), so it was dropped.
 
 ## Order of work
 
 1. The `spirits-ultimate` branch makes spirits, starting percent and 3 against 3 work in the game, and reads them back. It also settles whether starting percent returns after a KO, and whether spirits do anything for CPU fighters. If they don't, stop here.
 2. Time ten matches. That turns matches into hours.
-3. Ryan names hours. First round, then its report.
-4. Second round, mostly on the 35 effects that look strongest: `plan <new folder> --matches 1500 --seed 2 --after <first folder>`. The report takes both folders.
+3. Ryan names hours. `plan <folder> --matches 1500`, then `run`, then `report`.
+4. Another 1,500 in the same folder: `plan <folder> --matches 3000` keeps what was played. Then set prices.
 5. Before a price goes live: play the strongest spirits with their downsides on. They should win about half.
 
 ## Open

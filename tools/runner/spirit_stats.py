@@ -7,7 +7,8 @@ One model covers everything at once: the chance that a team wins depends on its 
 percents, how strong their main spirits are at the match's spirit level, and every effect they carry. What each fighter is
 worth, and how much an effect grows with the spirit level, is pulled toward zero by as much as the matches themselves say
 is right. What an effect is worth is not: made-up matches showed that the pull makes the strongest spirits a third too
-cheap and their ranges too narrow. The cost is that the top of the list is partly luck, so the strongest get a second round.
+cheap and their ranges too narrow. The cost is that the top of the list is partly luck, so the
+strongest spirits are played again with their downsides on before a price goes live.
 
 A price is a comparison: the starting percent or CPU levels, measured in the same matches, that cancel what a spirit adds.
 """
@@ -31,7 +32,6 @@ GROUPS = [slice(len(FIXED), len(FIXED) + len(FIGHTERS)), slice(len(FIXED) + len(
           slice(len(FIXED) + len(FIGHTERS) + len(EFFECTS), len(COLUMN))]
 ENOUGH = 300  # matches before a report says anything
 PULLED = (GROUPS[0], GROUPS[2])  # fighters, and growth with the spirit level
-STRONGEST = 35  # effects a second round is mostly about
 BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
 MIDDLE, HALF = 50, 49  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
 
@@ -174,11 +174,6 @@ def lead(result):
     return a - b or (0.5 if result['winner'] == 0 else -0.5)
 
 
-def strongest(games):
-    beta = values(games)[1][0]
-    return sorted(EFFECTS, key=lambda e: -abs(beta[COLUMN['effect', e]]))[:STRONGEST]
-
-
 def report(games):
     if len(games) < ENOUGH:
         return f'{len(games)} matches played. The first report comes at {ENOUGH}'
@@ -224,10 +219,10 @@ def truth(rng):
     return beta
 
 
-def play(matches, beta, rng, rough=0.25, scale=0.21, luck=None):
+def play(matches, beta, rng, rough=0.25, scale=0.21):
     """Plays the matches out knockout by knockout. The report's model is deliberately not quite how this works: every
     pairing of fighter, partner, stage and effect has its own luck (rough), and a team that is ahead gets further ahead."""
-    luck = {} if luck is None else luck  # pass the same one to carry on in the same world
+    luck = {}
     quirk = lambda *key: luck[key] if key in luck else luck.setdefault(key, rng.normal(0, rough))
     out = []
     for m in matches:
@@ -245,20 +240,14 @@ def play(matches, beta, rng, rough=0.25, scale=0.21, luck=None):
     return np.array(out, float)  # the stocks the winner had left, below zero when team 1 won
 
 
-def check(matches, worlds=4, stocks=True, second=0, **options):
-    """How far the prices are from the right answers, in CPU levels, over several made-up worlds.
-    second: a further round of this many matches on the effects that looked strongest after the first."""
+def check(matches, worlds=4, stocks=True, **options):
+    """How far the prices are from the right answers, in CPU levels, over several made-up worlds."""
     miss, inside, width, found, false, rate, percent, power, strong = [], [], [], [], [], [], [], [], []
     for world in range(worlds):
         rng = np.random.default_rng(world)
         games = [g['match'] for g in spirit_runs.make_plan(matches, world, **options)['matches']]
         beta = truth(rng)
-        x, margin = np.array([row(m) for m in games]), play(games, beta, rng, luck=(luck := {}))
-        if second:
-            first = fit_margin(x, margin)[0]
-            focus = sorted(EFFECTS, key=lambda e: -abs(first[COLUMN['effect', e]]))[:STRONGEST]
-            more = [g['match'] for g in spirit_runs.make_plan(second, 1000 + world, focus=focus, **options)['matches']]
-            x, margin = np.vstack([x, [row(m) for m in more]]), np.append(margin, play(more, beta, rng, luck=luck))
+        x, margin = np.array([row(m) for m in games]), play(games, beta, rng)
         prices = Prices(*(fit_margin(x, margin) if stocks else fit(x, margin > 0)), draws=1500)
         rate.append(100 / (1 + math.exp(-prices.beta[1])) - 50)
         percent.append(-prices.beta[2] / prices.beta[1] / 0.2)
@@ -275,7 +264,7 @@ def check(matches, worlds=4, stocks=True, second=0, **options):
                 strong.append((best / right, low <= right <= high, low * high > 0))
             (found if abs(right) >= 1 else false if right == 0 else []).append(low * high > 0)
     levels = 1.96 * float(np.sqrt(np.mean(np.square(miss))))
-    return {'matches': matches + second, 'margin': levels, 'strong price': 100 * np.mean([s[0] for s in strong]), 'strong inside': 100 * np.mean([s[1] for s in strong]),
+    return {'matches': matches, 'margin': levels, 'strong price': 100 * np.mean([s[0] for s in strong]), 'strong inside': 100 * np.mean([s[1] for s in strong]),
             'strong clear': 100 * np.mean([s[2] for s in strong]), 'half width': float(np.median(width)), 'inside': 100 * np.mean(inside),
             'strong found': 100 * np.mean(found), 'false alarms': 100 * np.mean(false), 'power': 1.96 * float(np.sqrt(np.mean(np.square(power)))), 'level points': float(np.mean(rate)), 'percent ratio': float(np.mean(percent))}
 
@@ -287,7 +276,6 @@ def main():
     checking = commands.add_parser('check')
     checking.add_argument('--matches', type=int, nargs='+', default=[1000, 3000])
     checking.add_argument('--worlds', type=int, default=4)
-    checking.add_argument('--second', type=int, default=0, help='Then this many more, mostly on what looked strongest')
     checking.add_argument('--wins-only', action='store_true')
     checking.add_argument('--supports', type=int, default=spirit_runs.SUPPORTS)
     checking.add_argument('--without', type=float, default=spirit_runs.WITHOUT)
@@ -296,8 +284,8 @@ def main():
         games = [g for folder in args.folders for g in spirit_runs.played(folder)]
         return print(report(games) if games else 'No matches played yet')
     for n in args.matches:
-        r = check(n, args.worlds, not args.wins_only, args.second, supports=args.supports, without=args.without)
-        print(f'{n}' + (f' + {args.second}' if args.second else '') + f' matches, up to {args.supports} supports, {args.without:.0%} without: 95% of prices within {r["margin"]:.2f} CPU levels; '
+        r = check(n, args.worlds, not args.wins_only, supports=args.supports, without=args.without)
+        print(f'{n} matches, up to {args.supports} supports, {args.without:.0%} without: 95% of prices within {r["margin"]:.2f} CPU levels; '
               f'right answer inside the stated range {r["inside"]:.0f}% of the time; {r["strong found"]:.0f}% of effects worth a level or more and {r["false alarms"]:.0f}% of those worth nothing are clear of zero; '
               f'power of a level 99 spirit within {r["power"]:.2f}; a level = {r["level points"]:.1f} points; percent price {r["percent ratio"]:.2f} of right; '
               f'effects worth 2 levels or more are priced at {r["strong price"]:.0f}% of right, inside the range {r["strong inside"]:.0f}%, clear of zero {r["strong clear"]:.0f}%', flush=True)

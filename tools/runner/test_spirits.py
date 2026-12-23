@@ -129,13 +129,6 @@ class StatsTest(unittest.TestCase):
             _, low, high = prices.per(spirit_stats.effect_weights('Perfect-Shield Reflect'), 'CPU level')
             self.assertTrue(low < 0 < high)
 
-    def test_a_second_round_is_mostly_about_what_it_was_told(self):
-        focus = ['Giant', 'Perfect-Shield Reflect']
-        seen = Counter(e for g in spirit_runs.make_plan(300, 5, focus=focus)['matches'] for f in g['match']['fighters'] if f['spirit']
-                       for e in spirit_stats.effects_of(f['spirit']))
-        self.assertGreater(min(seen[e] for e in focus), 4 * seen['Autoheal'])
-        self.assertEqual(set(seen), set(spirit_stats.EFFECTS))
-
     def test_a_clock_win_level_on_stocks_still_counts(self):
         self.assertEqual(spirit_stats.lead({'stocksLeft': [2, 2], 'winner': 1}), -0.5)
 

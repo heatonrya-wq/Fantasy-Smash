@@ -1,7 +1,6 @@
 """Spirit tests: Ultimate matches with random spirits, to learn what each effect and each spirit level is worth.
 
     python spirit_runs.py plan <folder> --matches 3000    writes the plan; nothing is launched
-    python spirit_runs.py plan <new folder> --matches 1500 --after <folder>    a second round, mostly on the effects that look strongest
     python spirit_runs.py run <folder> --until 06:00 --image <game>    plays from where it stopped; Ryan names the hours
     python spirit_stats.py report <folder>...             what the matches played so far say
 
@@ -28,7 +27,6 @@ WITHOUT = 0.1  # share of fighters with no spirit
 SUPPORTS = 3  # most support spirits on one fighter
 CPU_LEVELS = range(5, 10)  # the league's
 PERCENTS = (20, 40, 60, 80, 100, 120)  # half the fighters start at 0
-FOCUS = 5  # how many times as often a second round tests the effects it is about
 # Only some fighters can use these effects at all, so they are only tested on those fighters. An owner would put them
 # there too. From general knowledge of the game, not from its data: check before a price is final.
 SWORDS = ('Link', 'Young Link', 'Toon Link', 'Marth', 'Lucina', 'Roy', 'Chrom', 'Ike', 'Meta Knight', 'Pit', 'Dark Pit', 'Robin', 'Shulk',
@@ -47,24 +45,22 @@ def effect_of(number):
 class Least:
     """Hands out whatever has come up least so far, ties at random, so a run can stop anywhere and still be even."""
 
-    def __init__(self, rng, weights=None):
-        self.rng, self.seen, self.weights = rng, Counter(), weights or {}
+    def __init__(self, rng):
+        self.rng, self.seen = rng, Counter()
 
     def take(self, options):
         options = list(options)
-        share = {o: self.seen[o] / self.weights.get(o, 1) for o in options}
-        low = min(share.values())
-        chosen = self.rng.choice([o for o in options if share[o] == low])
+        low = min(self.seen[o] for o in options)
+        chosen = self.rng.choice([o for o in options if self.seen[o] == low])
         self.seen[chosen] += 1
         return chosen
 
 
 class Planner:
-    def __init__(self, seed, without=WITHOUT, supports=SUPPORTS, focus=()):
+    def __init__(self, seed, without=WITHOUT, supports=SUPPORTS):
         self.rng = random.Random(seed)
         self.without, self.supports = without, supports
-        self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'spirit level', 'cpu level', 'percent', 'plain')}
-        self.even['effect'] = Least(self.rng, {e: FOCUS for e in focus})
+        self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'spirit level', 'cpu level', 'percent', 'plain', 'effect')}
         self.on_main, self.on_support = {}, {}
         for number, s in sorted(spirits.SPIRITS.items()):
             main = s['role'] == 'primary'
@@ -119,19 +115,19 @@ class Planner:
 
 def make_plan(matches, seed, **options):
     planner = Planner(seed, **options)
-    return {'game': 'ultimate', 'seed': seed, 'focus': list(options.get('focus', ())), 'matches': [{'id': i, 'match': planner.match()} for i in range(matches)]}
+    return {'game': 'ultimate', 'seed': seed, 'matches': [{'id': i, 'match': planner.match()} for i in range(matches)]}
 
 
-def write_plan(folder, matches, seed, focus=()):
+def write_plan(folder, matches, seed):
     """A plan can only grow: the matches already in it stay as they are, because results point at them."""
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / 'plan.json'
     if path.exists():
         old = json.loads(path.read_text())
-        seed, focus = old['seed'], old['focus']
+        seed = old['seed']
         if matches < len(old['matches']):
             raise ValueError(f'The plan already has {len(old["matches"])} matches')
-    plan = make_plan(matches, seed, focus=focus)
+    plan = make_plan(matches, seed)
     if path.exists() and plan['matches'][:len(old['matches'])] != old['matches']:
         raise ValueError('The planner or the spirit list has changed since this plan was made. Use a new folder')
     temporary = path.with_suffix('.tmp')
@@ -200,18 +196,12 @@ def main():
     for command in (planning, running):
         command.add_argument('folder', type=Path)
     planning.add_argument('--matches', type=int, required=True)
-    planning.add_argument('--seed', type=int, default=1, help='Give each round its own')
-    planning.add_argument('--after', type=Path, nargs='+', default=[], help='Folders already played, to choose what this round is mostly about')
+    planning.add_argument('--seed', type=int, default=1)
     running.add_argument('--until', type=datetime.time.fromisoformat, required=True, help='When to stop, such as 06:00. Only hours Ryan has named')
     running.add_argument('--image', type=Path, required=True)
     args = parser.parse_args()
     if args.command == 'plan':
-        focus = []
-        if args.after:
-            import spirit_stats
-            focus = spirit_stats.strongest([g for folder in args.after for g in played(folder)])
-        plan = write_plan(args.folder, args.matches, args.seed, focus)
-        return print(f'{len(plan["matches"])} matches planned in {args.folder}' + (', mostly for ' + ', '.join(plan['focus']) if plan['focus'] else ''))
+        return print(f'{len(write_plan(args.folder, args.matches, args.seed)["matches"])} matches planned in {args.folder}')
     import nightly
     from background import take_turn
     from ultimate_adapter import UltimateAdapter
