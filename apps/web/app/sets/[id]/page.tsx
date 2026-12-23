@@ -35,7 +35,7 @@ export default async function SetPage({ params }: Props) {
     {([['away', away], ['home', home]] as const).map(([which, t]) => <p key={which}>{t.name}: <b>{s.summons!.filter(x => x.kind === k.kind && x.owner === which).map(x => x.name).join(', ')}</b></p>)}</div>);
 
   const spirits = Object.keys(s.settings?.spirits ?? {}).length > 0 && ([['away', away, awayIds], ['home', home, homeIds]] as const).map(([which, t, ids]) => <div key={which} className="card"><small className="label">{t.name}</small>
-    {ids.map(f => { const x = s.settings!.spirits![f]; return <p key={f}>{name(f)}: <b>{x ? [`${x.name}, level ${x.level}`, ...x.supports].join(' + ') : 'no spirit'}</b></p>; })}</div>);
+    {ids.map(f => { const x = s.settings!.spirits![f]; return <p key={f}>{name(f)}: <b>{x ? [`${x.name}, level ${x.level}`, ...x.supports].join(' + ') : 'no traits'}</b></p>; })}</div>);
 
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>
@@ -78,7 +78,7 @@ export default async function SetPage({ params }: Props) {
 
       {played(s) && summons.length > 0 && <><Section title="Pokémon and Assist Trophies" /><div className="grid">{summons}</div></>}
 
-      {spirits && <><Section title="Spirits" /><div className="grid">{spirits}</div></>}
+      {spirits && <><Section title="Traits" /><div className="grid">{spirits}</div></>}
 
       {done && (<>
         <Section title="Fantasy points" />
