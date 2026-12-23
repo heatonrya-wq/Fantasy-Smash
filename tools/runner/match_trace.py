@@ -39,7 +39,7 @@ class Tracker:
         self.lines = [{'playerIndex': i, 'port': i + 1, 'characterId': f['character'], 'teamId': f['team'], 'cpuLevel': f.get('level'),
                        **{key: 0 for key in LINE_KEYS}, 'last_standing': False, 'game_win': False, 'shutout': False, 'comeback': False}
                       for i, f in enumerate(settings['fighters'])]
-        self.state = [{'stocks': None, 'percent': 0.0, 'hits': []} for _ in self.lines]  # hits: (frame, attacker, item, downward) in order
+        self.state = [{'stocks': None, 'percent': 0.0, 'hits': [], 'start': f.get('start_percent') or 0} for f in settings['fighters']]  # hits: (frame, attacker, item, downward) in order
         self.events, self.frame, self.brink = [], 0, set()
 
     def add(self, frame, fighters):
@@ -61,6 +61,8 @@ class Tracker:
                 state['stocks'], state['percent'] = stocks, percent
                 continue
             gained = percent - state['percent']
+            if gained > 0 and state['percent'] == 0 and percent >= state['start']:  # a starting percent is not damage taken
+                gained -= state['start']
             if gained > 0:
                 line['damage_taken'] += gained
                 if by is not None and by != victim:

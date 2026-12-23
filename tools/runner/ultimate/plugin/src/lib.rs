@@ -8,7 +8,7 @@
 //! - `sd:/fantasy/cmd.txt`, written by the runner, one command a line: `<id> <verb> <args..>`. Lines are run once, in id order:
 //!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
 //!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume> [card ui_chara]`
-//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `song <ui_bgm_id hex>` plays that song in the battle (music.rs); `knockback <port> <ratio>` scales the knockback that fighter takes; `team <port> <0|1>` and `owner <item kind> <0|1>` make items one team's (parity.rs); `summon <assist|pokemon> <0|1|spare> <item kind>..` gives teams their own Pokémon and Assist Trophies (summons.rs); `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
+//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `song <ui_bgm_id hex>` plays that song in the battle (music.rs); `knockback <port> <ratio>` scales the knockback that fighter takes; `team <port> <0|1>` and `owner <item kind> <0|1>` make items one team's (parity.rs); `summon <assist|pokemon> <0|1|spare> <item kind>..` gives teams their own Pokémon and Assist Trophies (summons.rs); `spirit`, `tweak` and `start` give a fighter spirits, stat changes and a starting percent (spirits.rs); `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
 //!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
 //!
 //! Stats use only functions the game exports by name (lua_bind), so they don't depend on this build. The fixed code offsets
@@ -25,6 +25,7 @@ use smash::app::{self, lua_bind::*};
 
 mod music;
 mod parity;
+mod spirits;
 mod summons;
 
 const DIR: &str = "sd:/fantasy";
@@ -233,15 +234,18 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
                 KNOCKBACK[port - 1].store(ratio.to_bits(), Relaxed);
             }
         }
+        "gift" => parity::set_gift(args.first().and_then(|x| x.parse().ok()).unwrap_or(0), args.get(1).and_then(|x| x.parse().ok()).unwrap_or(-1)),
         "team" | "owner" => {
             if let (Some(what), Some(team)) = (args.first().and_then(|x| x.parse::<i32>().ok()), args.get(1).and_then(|x| x.parse().ok())) {
                 if verb == "team" { parity::set_team(what as usize, team) } else { parity::set_owner(what, team) }
             }
         }
         "summon" => summons::command(args),
+        "spirit" | "tweak" | "start" | "stocks" => spirits::command(verb, args),
         "unforce" => {
             parity::clear();
             summons::clear();
+            spirits::clear();
             if let Ok(mut forced) = FORCED.lock() {
                 *forced = [None; 8];
             }
@@ -564,6 +568,8 @@ unsafe fn on_stage_info(ctx: &mut InlineCtx) {
 unsafe fn on_stage_init(ctx: &mut InlineCtx) {
     parity::report();
     summons::report();
+    spirits::begin();
+    parity::begin();
     let (had, asked) = (ctx.registers[1].w(), STAGE.load(Relaxed));
     if asked != NO_STAGE {
         ctx.registers[1].set_w(asked);
@@ -718,7 +724,7 @@ unsafe fn sample() {
         return;
     }
     let go = FighterManager::is_ready_go(mgr);
-    let mut players = Vec::new();
+    let (mut players, mut loaded) = (Vec::new(), 0);
     for entry in 0..count {
         let info = FighterManager::get_fighter_information(mgr, app::FighterEntryID(entry)) as *mut app::FighterInformation;
         if info.is_null() || !readable(info as usize, 8) {
@@ -749,6 +755,8 @@ unsafe fn sample() {
                 if ratio > 0.0 {
                     DamageModule::set_reaction_mul_4th(boma, ratio);
                 }
+                loaded += 1;
+                spirits::start_percent(entry as usize, stocks, boma);
                 if kind != NANA {
                     damage = DamageModule::damage(boma, 0);
                 }
@@ -764,6 +772,9 @@ unsafe fn sample() {
         let fresh = at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES;
         let (by, item) = if fresh { (by, item as u8) } else { (-1, 0) };
         players.push(format!("[{entry},{kind},{color},{stocks},{damage:.1},{dead},{sds},{beat},{},{team},{by},{item},{}]", cpu as u8, parity::row(entry as usize, own)));
+    }
+    if loaded == count {
+        spirits::report(mgr as usize, count);
     }
     note_items();
     let stage = app::stage::get_stage_id();
@@ -818,6 +829,7 @@ pub fn main() {
         music::install();
         parity::install();
         summons::install();
+        spirits::install();
     } else {
         log(format!("game {version} is not {GAME_VERSION}: no hooks"));
     }

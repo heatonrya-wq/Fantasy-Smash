@@ -1,0 +1,113 @@
+import unittest
+
+import match_trace
+import ultimate_spirits as spirits
+from adapter import GameFailed
+
+
+def first(role, effect=None, **more):
+    return next(i for i, s in spirits.SPIRITS.items() if s['role'] == role and effect in (None, s['effect'])
+                and all(s[key] == value for key, value in more.items()))
+
+
+class Catalog(unittest.TestCase):
+    def test_every_spirit_has_what_a_battle_needs(self):
+        self.assertEqual(len(spirits.SPIRITS), 1291)
+        for spirit in spirits.SPIRITS.values():
+            self.assertIn(spirit['effect'], spirits.EFFECTS)
+            if spirit['role'] == 'primary':
+                self.assertLessEqual(spirit['attack'][0], spirit['attack'][1])
+                self.assertIn(spirit['type'], (0, 1, 2, 3))
+            else:
+                self.assertIn(spirit['cost'], (1, 2, 3))
+
+    def test_stats_grow_from_the_lowest_to_the_highest(self):
+        spirit = first('primary')
+        low, high = spirits.stats(spirit, 0), spirits.stats(spirit, 99)
+        self.assertEqual((*low, *high), tuple(spirits.SPIRITS[spirit][stat][end] for end in (0, 1) for stat in ('attack', 'defense')))
+        self.assertTrue(low[0] <= spirits.stats(spirit, 50)[0] <= high[0])
+
+
+class Xp(unittest.TestCase):
+    def test_every_level_takes_more_and_the_last_takes_the_total(self):
+        needed = [spirits.xp_needed(590, level) for level in range(1, 100)]
+        self.assertEqual((needed[0], needed[-1]), (0, spirits.SPIRITS[590]['xp']))
+        steps = [b - a for a, b in zip(needed, needed[1:])]
+        self.assertLess(steps[0], steps[49])
+        self.assertLess(steps[49], steps[-1])
+
+
+class SiteCopy(unittest.TestCase):
+    def test_the_website_has_the_same_spirits(self):
+        import site_spirits
+        self.assertEqual(site_spirits.TARGET.read_text(encoding='utf8'), site_spirits.text(), 'run tools/runner/site_spirits.py')
+
+
+class Offered(unittest.TestCase):
+    def test_no_two_do_the_same_and_none_is_missing(self):
+        every, offered = {}, []
+        for number, spirit in spirits.SPIRITS.items():
+            effect = spirit['effect'] if spirits.works(number) else None
+            if spirit['role'] == 'support' and effect is None:
+                self.assertNotIn(number, spirits.OFFERED)
+                continue
+            key = (spirit['role'], effect, *((spirit['type'], spirit['slots']) if spirit['role'] == 'primary' else ()))
+            every.setdefault(key, []).append(number)
+            offered += [key] if number in spirits.OFFERED else []
+        self.assertEqual(sorted(offered, key=str), sorted(every, key=str))
+        self.assertEqual(len(offered), 383)
+        total = lambda number: spirits.SPIRITS[number]['attack'][1] + spirits.SPIRITS[number]['defense'][1]  # noqa: E731
+        for key, numbers in every.items():
+            if key[0] == 'primary':
+                self.assertIn(max(numbers, key=total), spirits.OFFERED)
+
+
+class Settings(unittest.TestCase):
+    def fighter(self, supports=(), level=40, **more):
+        return {'character': 0, 'team': 0, 'spirit': {'id': first('primary'), 'level': level, 'supports': list(supports)}, **more}
+
+    def test_refuses_what_the_game_cannot_give(self):
+        jump, flower = first('support', 'jump_plus'), first('support', 'bringing_fireflower')
+        check = lambda fighter, **more: spirits.check({'fighters': [fighter], **more})  # noqa: E731
+        check(self.fighter([jump]))
+        check(self.fighter([flower]), items=[27])
+        check(self.fighter([flower]), items=[], season_items=[27])
+        with self.assertRaises(GameFailed):
+            check(self.fighter([flower]), items=[27], season_items=[])
+        for bad in (self.fighter([jump] * 4), self.fighter([first('primary')]), self.fighter(level=100), self.fighter([flower]),
+                    self.fighter(start_percent=-1)):
+            with self.assertRaises(GameFailed):
+                check(bad)
+
+    def test_a_fighter_can_begin_with_fewer_stocks(self):
+        for stocks, fine in ((1, True), (3, True), (0, False), (4, False)):
+            wrong = spirits.problems({'stocks': 3, 'fighters': [{'character': 0, 'team': 0, 'stocks': stocks}]})
+            self.assertEqual(not wrong, fine, stocks)
+
+    def test_the_growth_curve_is_the_games_own(self):
+        self.assertEqual((len(spirits.GROWTH), spirits.GROWTH[0], spirits.GROWTH[-1]), (99, 0, 1))
+        self.assertLess(spirits.GROWTH[49], 0.3)
+
+    def test_what_the_game_holds_is_compared(self):
+        fighter = self.fighter([first('support', 'jump_plus')])
+        attack, defense, kind, *effects = spirits.held(fighter)
+        row = [0, attack, defense, kind, 0, [e for e in effects if e]]
+        self.assertIsNone(spirits.mismatch(fighter, row))
+        self.assertTrue(spirits.mismatch(fighter, [0, attack + 1, *row[2:]]))
+        self.assertTrue(spirits.mismatch(fighter, [*row[:4], 1, row[5]]))  # an amiibo plays differently
+        self.assertTrue(spirits.mismatch(fighter, None))
+        self.assertTrue(spirits.mismatch({}, row))
+        self.assertIsNone(spirits.mismatch({}, [0, 0, 0, 0, 0, []]))
+
+
+class StartPercent(unittest.TestCase):
+    def test_it_is_not_damage_taken(self):
+        tracker = match_trace.Tracker({'fighters': [{'character': 0, 'team': 0, 'start_percent': 30}, {'character': 1, 'team': 1}]})
+        other = {'stocks': 2, 'percent': 0.0}
+        for frame, (stocks, percent) in enumerate([(2, 30.0), (2, 42.0), (1, 0.0), (1, 30.0), (1, 35.0)]):
+            tracker.add(frame, [{'stocks': stocks, 'percent': percent, 'hitBy': 1}, other])
+        self.assertEqual((tracker.lines[0]['damage_taken'], tracker.lines[1]['damage_dealt']), (17, 17))
+
+
+if __name__ == '__main__':
+    unittest.main()

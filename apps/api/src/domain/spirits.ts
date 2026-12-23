@@ -1,13 +1,8 @@
 // Ultimate's spirits in a manager season (docs/manager-mode.md, step M.8). Only rules here, no database.
-// ultimateSpirits.json comes from tools/runner/ultimate_spirits.json: every spirit there is, with `offered` on those to choose from.
 
-import { readFileSync } from 'node:fs';
+import { SPIRITS, type Spirit } from './spiritCatalog.js';
 
-export interface Spirit {
-  id: number; name: string; role: 'primary' | 'support'; class: number; /** A primary's room for supports. */ slots?: number; /** The slots a support takes. */ cost?: number;
-  /** A primary's XP at level 99. */ xp?: number; type?: number | string; attack?: number; defense?: number; effect?: string; /** An item's number, or what else its effect takes. */ needs?: number | string; offered?: boolean;
-}
-export const SPIRITS = new Map<number, Spirit>((JSON.parse(readFileSync(new URL('./ultimateSpirits.json', import.meta.url), 'utf8')) as Spirit[]).map(s => [s.id, s]));
+export { SPIRITS, type Spirit };
 export const MAX_LEVEL = 99, MAX_SUPPORTS = 3;
 
 /** How much more XP each level takes than the one before, by class: the game's own numbers. */
