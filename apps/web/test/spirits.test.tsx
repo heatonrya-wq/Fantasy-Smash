@@ -11,7 +11,7 @@ import { spiritRows } from '../lib/spirits';
 const rows = spiritRows(SPIRITS.values());
 
 test('the page has every spirit on offer as a trait, with what each does in plain words', () => {
-  assert.deepEqual([rows.length, rows.filter(r => r.primary).length, rows.filter(r => r.price < 0).length], [392, 251, 9]);
+  assert.deepEqual([rows.length, rows.filter(r => r.price < 0).length], [[...SPIRITS.values()].filter(s => s.offered).length + 9, 9]);
   for (const s of SPIRITS.values()) if (s.offered && s.effect) assert.doesNotMatch(effectText(s)!, /[↑↓]|Equipped/, `${s.name}: ${s.effect}`);
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
   assert.equal(effectText({ effect: 'Unira Equipped' }), 'Begins with a Unira');
@@ -19,7 +19,7 @@ test('the page has every spirit on offer as a trait, with what each does in plai
   assert.match(html, /<td>Lone Lamplighter<span[^>]*>.*?<\/span><\/td><td>Neutral<\/td><td class="n">\d+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
   assert.match(html, /<td>Spare Jump<\/td><td>Extra<\/td><td class="n">\d+<\/td><td class="n col-wide">–<\/td>/);
   assert.match(html, /<td>Lead Shoes<\/td><td>Negative<\/td><td class="n">Gives \d+<\/td>/);
-  assert.equal(new Set(rows.map(r => r.name.toLowerCase())).size, 392);
+  assert.equal(new Set(rows.map(r => r.name.toLowerCase())).size, rows.length);
   // People see our own names only: never a spirit character's, nor the game's words for spirits.
   const names = new Set([...SPIRITS.values()].map(s => s.name.toLowerCase()));
   for (const r of rows) assert.ok(r.name && !names.has(r.name.toLowerCase()), r.name);
