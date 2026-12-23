@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { conferenceOf, divisionOf } from '../../api/src/domain/managerRules';
-import { FINAL, POINTS } from '../../api/src/domain/spirits';
+import { FINAL, POINTS } from '../../api/src/domain/traitPoints';
 import { inWords } from '../lib/seeds';
 import { summonsOf } from '../lib/summons';
 import { and, Ask, capital, GUIDE, Note, Table, To, type GuideRules, type GuideSection, whoPlays } from './guide';

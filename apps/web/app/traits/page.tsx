@@ -1,5 +1,5 @@
 import { SPIRITS } from '../../../api/src/domain/spiritCatalog';
-import { FINAL, POINTS } from '../../../api/src/domain/spirits';
+import { FINAL, POINTS } from '../../../api/src/domain/traitPoints';
 import { SpiritTable } from '../../components/spirit-table';
 import { PageHead } from '../../components/ui';
 import { spiritRows } from '../../lib/spirits';
