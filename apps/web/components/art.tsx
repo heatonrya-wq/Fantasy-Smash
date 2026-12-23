@@ -17,5 +17,5 @@ export function ThingIcon({ kind, name, game }: Of & { name: string }) {
 
 /** Names in a row, each with its small picture. */
 export function ThingLine({ kind, names, game, between = ' · ' }: Of & { names: string[]; between?: string }) {
-  return names.map((name, i) => <Fragment key={name}>{i > 0 && between}{thingPath(kind, name, game) ? <span className="thing-name"><ThingIcon kind={kind} name={name} game={game} /> {name}</span> : name}</Fragment>);
+  return names.map((name, i) => <Fragment key={name}>{i > 0 && ' '}{thingPath(kind, name, game) ? <span className="thing-name"><ThingIcon kind={kind} name={name} game={game} /> {name}{i < names.length - 1 && between.trimEnd()}</span> : <>{name}{i < names.length - 1 && between.trimEnd()}</>}</Fragment>);
 }
