@@ -24,7 +24,7 @@ def from_trace(path):
     path = Path(path) if path else None
     if not path or not path.is_file():
         return {}
-    read, end, before, healed, hurt = {}, {}, None, None, None
+    read, end, before, healed, hurt, out = {}, {}, None, None, None, set()  # out: knocked out, and the percent has yet to start again
     with path.open(encoding='utf8') as file:
         for line in filter(str.strip, file):
             record = json.loads(line)
@@ -37,9 +37,13 @@ def from_trace(path):
                 healed = healed or [0.0] * len(now)
                 hurt = hurt or [[0.0] * len(now) for _ in now]
                 for i, (new, old) in enumerate(zip(now, before or now)):
-                    if new['stocks'] == old['stocks']:
-                        change = new['percent'] - old['percent']
-                        if change < 0:
+                    change = new['percent'] - old['percent']
+                    if new['stocks'] != old['stocks']:
+                        (out.discard if change < 0 else out.add)(i)
+                    else:
+                        if change < 0 and i in out:
+                            out.discard(i)
+                        elif change < 0:
                             healed[i] -= change
                         elif change and new.get('hitBy') is not None:
                             hurt[new['hitBy']][i] += change

@@ -10,6 +10,7 @@ from unittest import mock
 
 import numpy as np
 
+import spirit_data
 import spirit_runs
 import spirit_stats
 import ultimate_catalog as catalog
@@ -55,6 +56,14 @@ class PlanTest(unittest.TestCase):
             self.assertEqual(len(m['items']), 7)
             for kind, teams in m['summons'].items():
                 self.assertNotEqual(teams['0'], teams['1'])
+
+    def test_a_percent_that_starts_again_is_not_healing(self):
+        percents = [(4, 0), (4, 90), (4, 80), (3, 80), (3, 80), (3, 10), (3, 30), (2, 10), (2, 5)]  # healed 10 and 5
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'x.jsonl'
+            path.write_text('\n'.join(json.dumps({'kind': 'sample', 'fighters': [{'stocks': s, 'percent': p, 'hitBy': 0}]}) for s, p in percents))
+            read = spirit_data.from_trace(path)
+        self.assertEqual((read['healed'], read['hurt']), ([15.0], [[110.0]]))
 
     def test_the_independence_check(self):
         self.assertEqual(spirit_stats.check_independence(self.matches), [])
