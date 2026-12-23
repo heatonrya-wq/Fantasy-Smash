@@ -92,7 +92,7 @@ export type LeagueStatus = 'forming' | 'drafting' | 'active' | 'playoffs' | 'com
 export interface League {
   id: string; season_id: string; name: string; visibility: 'public' | 'private'; max_teams: number; roster_size: number; starters: number;
   playoff_teams: number; regular_weeks: number; status: LeagueStatus; currentWeek: number; draft_at: string | null;
-  commissioner_id: string; invite_code?: string;
+  commissioner_id: string; invite_code?: string; /** The one league of a manager season. */ manager?: boolean;
   teams: Array<{ id: string; name: string; handle: string }>;
   standings: Array<{ id: string; wins: number; losses: number; ties: number; pointsFor: number; pointsAgainst: number }>;
 }

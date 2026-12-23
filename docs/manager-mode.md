@@ -129,7 +129,7 @@ New tables hold everything hidden. **Existing public pages never read them**, so
 
 `cpu_team_memberships` and `item_ownerships` are written only when a team's match locks. A team page therefore shows what the team last played with, and beside it what its owner owns.
 
-Hidden data must also stay out of the audit log, server logs, notifications, exports and error messages. **Admins don't see it either**, since an admin can be an owner. An admin can step in for an owner: the page then shows that owner's plan, and the league sees "An admin changed Ryan's plan for week 4".
+Hidden data must also stay out of the audit log, server logs, notifications, exports and error messages. **Admins don't see it either**, since an admin can be an owner. An admin can step in for an owner: the page then shows that owner's plan, and the league's chat says "An admin opened the plan of Ryan" and "An admin is making choices for Ryan". It takes an admin with the Season part, signed in; a key can't do it.
 
 ## API for owners
 
@@ -207,15 +207,15 @@ Each step is merged when its small tests pass. A manager season can only be made
 | ~~M.2 Draft and deal~~ | Places filled by computers, draft with two clocks, list, "Pick for me", dealing | 8 owners × 12 fighters draft to the end with one owner absent; everyone has the same number of each thing; nothing is owned twice. **Done December 22, 2026**: `item-kinds.test.ts`, `manager-draft.e2e.test.ts` |
 | ~~M.3 Weeks~~ | Plans, match choices, carrying on, random, both locks, copying into the match's settings | A week locks right with a full plan, no plan and a plan with traded things; a match's settings are what the match PC already reads. **Done December 22, 2026**: `week-plan.test.ts`, `manager-weeks.e2e.test.ts` |
 | ~~M.4 Trades and claims~~ | Both week rules, the fighters' deadline, undo, free things | A trade before and after the lock plays for the right owner, and undo puts everything back. After the deadline no call moves a fighter, and items still trade. **Done December 22, 2026**: `manager-trades.e2e.test.ts` |
-| M.5 Keys and calls | Keys, the calls above, the guide | A script with only a key and the guide drafts, plans and trades for two weeks. **The leak test:** another owner, a visitor and an admin call every GET address, before and after each lock, and never get a marked secret choice. Same for error messages and logs |
-| M.6 Standings, playoffs | Owner table, tiebreaker, best team of each owner, bracket | A test season runs to a champion for 2, 3, 8 and 12 owners, and no owner is in the bracket twice |
-| M.7 Computer owners | Their rules | A season of computers only plays to the end, with no call to anything but their own owner's view |
+| ~~M.5 Keys and calls~~ | Keys, the calls above, the guide | A script with only a key and the guide drafts, plans and trades for two weeks. **The leak test:** another owner, a visitor and an admin call every GET address, before and after each lock, and never get a marked secret choice. Same for error messages and logs. **Done December 22, 2026**: `manager-keys.e2e.test.ts` (draft, two weeks and a trade with a key alone; the leak test over every GET address) |
+| ~~M.6 Standings, playoffs~~ | Owner table, tiebreaker, best team of each owner, bracket | A test season runs to a champion for 2, 3, 8 and 12 owners, and no owner is in the bracket twice. **Done December 22, 2026**: `manager-playoffs.e2e.test.ts` (2, 3, 8 and 12 owners to a champion) |
+| ~~M.7 Computer owners~~ | Their rules | A season of computers only plays to the end, with no call to anything but their own owner's view. **Done December 22, 2026**: `computer-owner.test.ts`, and the same playoffs test |
 | M.8 Spirits | Copies, levels, XP, slots and downsides, from the spirits plan | XP counts once for each game, stays through a trade and a corrected result |
 | M.9 Off by default | Synergy, penalty and blind swaps off; How to Play, admin and docs | Seasons that had started keep their values |
 
 AI owners come after these, as steps M.10 to M.12 in docs/ai-owners.md: characters and memory, talk in offers and chat, talk on the live show.
 
-The owner's pages on the website are their own piece of work, on the calls of M.5. The runner changes are in the spirits plan. A 3 v 3 season needs `TOGETHER` for its game: until that battle is proven, a team of three can't be offered in manager mode.
+The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/manage-teams.tsx`), on the calls of M.5: week plan, match choices, trades, claims and keys. An admin opens it with `?owner=<id>`, or Step in on the league page; the league's chat then says so, once a day for looking and once a day for changing. The runner changes are in the spirits plan. A 3 v 3 season needs `TOGETHER` for its game: until that battle is proven, a team of three can't be offered in manager mode.
 
 ## Open
 

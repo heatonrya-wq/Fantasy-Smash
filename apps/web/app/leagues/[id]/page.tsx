@@ -6,7 +6,7 @@ import { Invite, JoinLeagueForm, LeagueSettings, RemoveTeam, StartDraft } from '
 import { LiveDraft } from '../../../components/live-draft';
 import { LivePoints, LiveScores, LiveStarters } from '../../../components/live-scores';
 import { FantasyLink, FighterLink, PageHead, Section } from '../../../components/ui';
-import { currentSeason, getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getStandings, viewer } from '../../../lib/api';
+import { currentSeason, getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getOwners, getStandings, viewer } from '../../../lib/api';
 import { etDay, etTime, LEAGUE_STATUS, pts } from '../../../lib/format';
 import { perGame } from '../../../lib/stats';
 
@@ -20,6 +20,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
   const asked = Number((await searchParams).week);
   const week = weeks.includes(asked) ? asked : Math.min(l.currentWeek, weeks.length);
   const [matchups, draft, fighters, me, season] = await Promise.all([getMatchups(l.id, week), getDraft(l.id), getFighters(l.season_id), viewer(), currentSeason()]);
+  const owners = l.manager && l.status !== 'forming' && l.status !== 'drafting' ? await getOwners(l.season_id) : null, cpuNames = owners && new Map((await getStandings(l.season_id)).map(t => [t.id, t.name]));
   const mine = me?.teams.find(t => t.league_id === l.id);
   const commissioner = me?.id === l.commissioner_id;
   const forming = l.status === 'forming';
@@ -48,7 +49,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
   return (
     <div className="page">
       <Link className="back" href="/leagues">‹ Leagues</Link>
-      <PageHead title={l.name}>{mine && drafted && <Link className="pill" href={`/leagues/${l.id}/roster`}>Manage roster</Link>}<Link className="pill" href={`/leagues/${l.id}/chat`}>League chat</Link><span className="small muted">{LEAGUE_STATUS[l.status]} · {l.teams.length} teams · {l.roster_size} rostered, {l.starters} starting</span></PageHead>
+      <PageHead title={l.name}>{mine && drafted && <Link className="pill" href={`/leagues/${l.id}/${l.manager ? 'manage' : 'roster'}`}>{l.manager ? 'Manage teams' : 'Manage roster'}</Link>}<Link className="pill" href={`/leagues/${l.id}/chat`}>League chat</Link><span className="small muted">{LEAGUE_STATUS[l.status]} · {l.teams.length} teams · {l.roster_size} rostered, {l.starters} starting</span></PageHead>
       {forming && <p className="notice">{l.draft_at ? `Draft: ${etDay(l.draft_at)}, ${etTime(l.draft_at)}` : 'No draft time yet.'}</p>}
       {forming && commissioner && (<>
         {l.invite_code && <Invite code={l.invite_code} />}
@@ -60,7 +61,12 @@ export default async function LeaguePage({ params, searchParams }: Props) {
         <LiveDraft pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
           owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} stopped={!!season?.test_now && season.id === l.season_id} />
       )}
-      <div className={forming ? 'draft-place last' : 'draft-place'}>{room}<div>
+      {owners && cpuNames && <div className="table-wrap"><table>
+        <thead><tr><th>Owner</th><th>Teams</th><th className="n"><ColHead tip="Matches won and lost by all their teams.">W–L</ColHead></th><th className="n"><ColHead tip="Fantasy points of all their fighters. They break ties.">Points</ColHead></th></tr></thead>
+        <tbody>{owners.map(o => <tr key={o.id}><td><b>{o.name}</b>{o.computer && <> <span className="pill">Computer</span></>}{me?.isAdmin && o.id !== mine?.id && <> <Link className="small" href={`/leagues/${l.id}/manage?owner=${o.id}`}>Step in</Link></>}</td>
+          <td>{o.teams.map((t, i) => <span key={t}>{i > 0 && ', '}<Link href={`/teams/${t}`}>{cpuNames.get(t)}</Link></span>)}</td><td className="n"><b>{o.wins}–{o.losses}</b></td><td className="n">{pts(o.points)}</td></tr>)}</tbody>
+      </table></div>}
+      {!owners && <div className={forming ? 'draft-place last' : 'draft-place'}>{room}<div>
       {!drafted && board}
       <div className="table-wrap"><table>
         <thead><tr><th>Team</th><th>Owner</th><th className="n"><ColHead tip="Wins, losses and ties in head-to-head weeks.">W–L–T</ColHead></th><th className="n"><ColHead tip="Fantasy points their starters scored.">For</ColHead></th><th className="n"><ColHead tip="Fantasy points scored against them.">Against</ColHead></th>{forming && mine && <th aria-label="Actions" />}</tr></thead>
@@ -71,9 +77,10 @@ export default async function LeaguePage({ params, searchParams }: Props) {
         ))}</tbody>
       </table></div>
       <p className="small muted">{l.playoff_teams ? `The top ${l.playoff_teams} teams make the playoffs.` : 'No playoffs: the best record wins.'}</p>
-      </div></div>
+      </div></div>}
 
-      {drafted && (<>
+      {drafted && owners && board}
+      {drafted && !owners && (<>
       <Section title="Matchups" />
       <nav className="seg weeks" aria-label="Week">
         <span className="muted">Week</span>
