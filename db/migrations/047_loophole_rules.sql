@@ -13,3 +13,9 @@ create table league_asks (
 
 -- When an admin undid a trade, and the first week that plays without it.
 alter table manager_trades add column undone_at timestamptz, add column undone_from_week smallint;
+
+-- An admin hears who wants to join a league they have no team in. Everything else about a league still goes to its members only.
+create or replace view member_inbox as
+select n.* from notifications n where not (n.data ? 'leagueId')
+  or (n.kind = 'join_ask' and exists (select 1 from users u where u.id=n.user_id and u.is_admin))
+  or exists (select 1 from fantasy_teams t where t.user_id=n.user_id and t.league_id=(n.data->>'leagueId')::uuid);
