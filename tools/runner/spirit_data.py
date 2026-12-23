@@ -85,7 +85,7 @@ LINE = ('kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaini
 COLUMNS = {
     'matches': ['round', 'match', 'date', 'winner', 'stocks left red', 'stocks left blue', 'ended by', 'seconds of play', 'stage', 'song',
                 'red fighters', 'blue fighters', 'red items', 'blue items', 'red Pokémon', 'blue Pokémon', 'red Assist Trophy', 'blue Assist Trophy',
-                'came out', 'stocks', 'minutes', 'item frequency', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept', 'fight of its launch', 'seconds to the battle', 'emulator GB', 'counts toward prices'],
+                'came out', 'stocks', 'minutes', 'item frequency', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept', 'fight of its launch', 'seconds to the battle', 'emulator GB', 'counts toward prices', 'type advantages'],
     'fighters': ['round', 'match', 'date', 'player', 'team', 'fighter', 'partners', 'opponents', 'won', 'costume', 'CPU level', 'starts at %', 'began at %', 'main trait',
                  'type', 'trait level', 'attack', 'defense', *(f'extra trait {n + 1}' for n in range(spirits.MAX_SUPPORTS)), 'effects', 'stage', 'team items', *LINE,
                  'healed', 'items taken', "kept from the other team's items", 'damage to each player'],
@@ -114,7 +114,8 @@ def tables(folder, match, result):
                 ('Pokémon', lambda t: pick('pokemon', t)), ('Assist Trophy', lambda t: pick('assist', t)))},
              'came out': ', '.join(out), 'stocks': match['stocks'], 'minutes': match['minutes'], 'item frequency': match['item_frequency'], 'plan seed': match['seed'],
              'plugin': build.get('plugin'), 'emulator': build.get('emulator'), 'plan code': build.get('plan'), 'seconds to play it': result.get('seconds'), 'bytes kept': result.get('bytes'),
-             'fight of its launch': result.get('fight'), 'seconds to the battle': result.get('start'), 'emulator GB': result.get('emulator_gb'), 'counts toward prices': 'yes' if spirit_runs.fair(result) else 'no: starting percents were wrong'}
+             'fight of its launch': result.get('fight'), 'seconds to the battle': result.get('start'), 'emulator GB': result.get('emulator_gb'), 'counts toward prices': 'yes' if spirit_runs.fair(result) else 'no: starting percents were wrong',
+             'type advantages': {True: 'the wrong way round', False: 'right', None: ''}[spirit_runs.types_reversed(match, result)]}
     each = []
     for i, (f, line) in enumerate(zip(fighters, lines)):
         spirit, more = f['spirit'], {}

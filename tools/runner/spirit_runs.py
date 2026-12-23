@@ -272,6 +272,21 @@ def fair(result):
     return result.get('began') is not None and not result.get('began_wrong')
 
 
+def held_types(result):
+    """Each fighter's type in the game's own numbers, as the game said when the battle began, or None from a made-up match."""
+    fighters = (result.get('read') or {}).get('fighters')
+    return [(f.get('spirits') or [None] * 4)[3] for f in fighters] if fighters else None
+
+
+def types_reversed(match, result):
+    """Whether type advantages were the wrong way round in the battle: grab and shield went to the game under each other's number
+    (found December 23, 2026). None if no fighter had either."""
+    held = held_types(result)
+    own = [spirits.SPIRITS[f['spirit']['id']]['type'] if f.get('spirit') else 0 for f in match['fighters']]
+    same = [a == b for a, b in zip(own, held or []) if a in (2, 3)]
+    return all(same) if same else None
+
+
 def play(adapter, match, folder):
     """Plays one match. Returns everything the runner read about it. Raises GameFailed if it can't be counted."""
     shutil.rmtree(folder, ignore_errors=True)
