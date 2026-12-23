@@ -88,6 +88,11 @@ test('an Ultimate season: 32 trios, 384 matches after Brawl each night, the Smas
     assert.equal((await tx(db.pool, c => claim(c, r, now))).kind, 'idle', 'a PC from before negative traits');
     assert.equal((await tx(db.pool, c => claim(c, r, now, null, ['ultimate'], [10002]))).kind, 'idle', 'another trait');
     assert.equal((await tx(db.pool, c => claim(c, r, now, null, ['ultimate'], [10001])) as any).job.set_id, first.id);
+    await db.pool.query(`update runner_jobs set status = 'queued', runner_id = null, claimed_at = null where set_id = $1`, [first.id]);
+    await lock({ [Object.values<any>(settings.ports)[0]!.fighterId]: { id: 1, level: 1, supports: [2, 3, 4, 5] } });
+    assert.equal((await tx(db.pool, c => claim(c, r, now))).kind, 'idle', 'an app from when 3 extra traits were the most');
+    assert.equal((await one(db.pool, 'select error from runner_jobs where set_id = $1', [first.id])).error, 'The match PC needs a newer app for more than 3 extra traits');
+    assert.equal((await tx(db.pool, c => claim(c, r, now, null, ['ultimate'], [])) as any).job.set_id, first.id);
     await lock(locked);
 
     // Play the match: three games, pairs AB, BC, CA, all three even after a sweep. The result reaches the standings.

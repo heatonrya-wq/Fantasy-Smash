@@ -71,8 +71,9 @@ export async function queueSetJob(db: Db, setId: string) {
 
 /** Claim the next job. A job this runner already holds (after a crash) comes back first, with games already played. */
 /** Claim the next job. `games` lists the games this PC can play (Melee, Smash 64, Smash Remix); it is only offered those.
- *  `traits` lists the negative traits its mod can give: a match with another one waits for a PC that can, instead of being played without it. */
-export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string | null = null, games: string[] | null = null, traits: number[] = []) {
+ *  `traits` lists the negative traits its mod can give: a match with another one waits for a PC that can, instead of being played without it.
+ *  A PC that lists none at all (null) has an app from when a fighter had 3 extra traits at most, so a match with more waits as well. */
+export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string | null = null, games: string[] | null = null, traits: number[] | null = null) {
   if (!rehearsalSet && !await pcs.canClaim(db,runner,now)) {
     const practice = await maybe(db,`select * from runner_jobs where runner_id=$1 and kind='exhibition' and status in ('claimed','running') limit 1`,[runner.id]);
     if (!practice) return {kind:'idle' as const};
@@ -87,7 +88,8 @@ export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string
       where id = (select j.id from runner_jobs j left join sets s on s.id = j.set_id left join seasons se on se.id = s.season_id where j.status = 'queued' and j.kind <> 'exhibition' and se.paused_at is null and (case when $3::uuid is null then se.test_now is null else s.id=$3 and se.test_now is not null end)
         and ($4::text[] is null or se.game_id = any($4))
         and not exists (select 1 from set_locked_settings l, jsonb_each(l.spirits) held, jsonb_array_elements_text(held.value->'supports') extra where l.set_id = j.set_id and extra::int = any($5))
-        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet,games,IN_GAME.filter(id => !traits.includes(id))]);
+        and ($6::int is null or not exists (select 1 from set_locked_settings l, jsonb_each(l.spirits) held where l.set_id = j.set_id and jsonb_array_length(held.value->'supports') > $6))
+        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet,games,IN_GAME.filter(id => !traits?.includes(id)), traits ? null : OLD_APP]);
   }
   if (!rehearsalSet) await sayWhy(db, traits);
   if (!job) return { kind: 'idle' as const };
@@ -95,13 +97,16 @@ export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string
   return { kind: job.kind, job, ...(job.set_id ? await jobSettings(db, job.set_id) : {}) };
 }
 
-/** Tells admins why a match waits: its traits are none this PC's mod can give. */
-async function sayWhy(db: Db, traits: number[]) {
-  const unknown = IN_GAME.filter(id => !traits.includes(id));
-  const waiting = await many(db, `select j.id, j.error, array_agg(distinct extra::int) held from runner_jobs j join sets s on s.id = j.set_id join seasons se on se.id = s.season_id and se.test_now is null
-    join set_locked_settings l on l.set_id = j.set_id, jsonb_each(l.spirits) h, jsonb_array_elements_text(h.value->'supports') extra where j.status = 'queued' and extra::int = any($1) group by j.id`, [unknown]);
+const OLD_APP = 3;
+/** Tells admins why a match waits: its traits are none this PC's mod can give, or more than its app can. */
+async function sayWhy(db: Db, traits: number[] | null) {
+  const unknown = IN_GAME.filter(id => !traits?.includes(id));
+  const waiting = await many(db, `select j.id, j.error, array(select distinct extra::int from jsonb_each(l.spirits) h, jsonb_array_elements_text(h.value->'supports') extra where extra::int = any($1) order by 1) held,
+      exists (select 1 from jsonb_each(l.spirits) h where jsonb_array_length(h.value->'supports') > $2) many
+    from runner_jobs j join sets s on s.id = j.set_id join seasons se on se.id = s.season_id and se.test_now is null join set_locked_settings l on l.set_id = j.set_id where j.status = 'queued'`, [unknown, traits ? null : OLD_APP]);
   for (const j of waiting) {
-    const why = `The match PC needs a newer app for ${j.held.map((id: number) => NEGATIVES.get(id)!.trait).join(', ')}`.slice(0, 300);
+    if (!j.held.length && !j.many) continue;
+    const why = `The match PC needs a newer app for ${[...j.held.map((id: number) => NEGATIVES.get(id)!.trait), ...(j.many ? [`more than ${OLD_APP} extra traits`] : [])].join(', ')}`.slice(0, 300);
     if (j.error !== why) await db.query('update runner_jobs set error = $2 where id = $1', [j.id, why]);
   }
 }

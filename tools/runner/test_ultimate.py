@@ -789,6 +789,8 @@ class Unlisted(unittest.TestCase):
 
     def test_a_trace_from_before_says_nothing(self):
         self.assertEqual(setup.unlisted(None, {'items': [], 'fighters': []}), [])
+        cooked = lambda items, **more: len(setup.unlisted({'appeared': [12], **more}, {'items': items, 'fighters': []}))
+        self.assertEqual([cooked([0], summons=[[9, 1, 'assist', 239]]), cooked([0], summons=[[9, 1, 'assist', 240]]), cooked([0]), cooked([29])], [0, 1, 0, 1], 'Chef Kawasaki makes food')
 
 
 if __name__ == '__main__':

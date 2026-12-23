@@ -557,7 +557,7 @@ export function buildApp(opts: AppOptions) {
   app.post('/runner/jobs/claim', async req => {
     const r = await runnerOf(req), { games, traits } = (body(req) ?? {}) as any;
     const list = Array.isArray(games) && games.every((g: unknown) => typeof g === 'string') && games.length ? games as string[] : ['melee'];
-    return tx(pool, c => runner.claim(c, r, clock(), null, list, Array.isArray(traits) ? traits.filter(Number.isInteger) : []));
+    return tx(pool, c => runner.claim(c, r, clock(), null, list, Array.isArray(traits) ? traits.filter(Number.isInteger) : null));
   });
   app.get('/runner/jobs/:id/settings', async req => {
     const r = await runnerOf(req);

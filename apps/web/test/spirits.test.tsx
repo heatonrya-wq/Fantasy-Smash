@@ -3,18 +3,19 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime.js';
 import { effectText, SPIRITS } from '../../api/src/domain/spiritCatalog';
+import { isOff, NEGATIVES, priceOf } from '../../api/src/domain/traitPoints';
 import { Menu } from '../components/menu';
 import { MobileNav } from '../components/mobile-nav';
-import { SpiritTable } from '../components/spirit-table';
+import { NegativeTable, SpiritTable } from '../components/spirit-table';
 import { TypesPlayed } from '../components/types-played';
 import { TraitCard, TraitText } from '../components/trait-card';
 import { spiritRows } from '../lib/spirits';
 import { traitTip } from '../lib/trait-tip';
 
-const rows = spiritRows(SPIRITS.values(), true);
+const all = spiritRows(SPIRITS.values()), rows = all.filter(r => !r.negative), bad = all.filter(r => r.negative);
 
 test('the page has every spirit on offer as a trait, with what each does in plain words', () => {
-  assert.deepEqual([rows.length, rows.filter(r => r.negative && r.price! < 0).length], [[...SPIRITS.values()].filter(s => s.offered).length, 0]);
+  assert.deepEqual(rows.length, [...SPIRITS.values()].filter(s => s.offered).length);
   for (const s of SPIRITS.values()) if (s.offered && s.effect) assert.doesNotMatch(effectText(s) ?? '', /[↑↓]|Equipped/, `${s.name}: ${s.effect}`);
   assert.deepEqual([1105, 1106].map(id => [effectText(SPIRITS.get(id)!), rows.find(r => r.id === id)!.effect]), [[null, null], [null, null]], 'an effect that can’t happen here is not promised');
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
@@ -22,22 +23,24 @@ test('the page has every spirit on offer as a trait, with what each does in plai
   const html = renderToStaticMarkup(<SpiritTable rows={rows} />);
   assert.match(html, />Lone Lamplighter<\/button><\/span><\/span><span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
   assert.match(html, />Spare Jump<\/button><\/span><\/span><\/td><td><span class="type-sign extra"><svg.*?<\/svg>Extra<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">–<\/td>/);
-  // All six negative traits are off. One that comes back shows its sign and what it gives.
   assert.doesNotMatch(html, /negative/i);
-  const back = renderToStaticMarkup(<SpiritTable rows={[{ id: 10001, name: 'Lead Shoes', primary: false, type: null, negative: true, price: -2, attack: null, defense: null, effect: 'Jumps less high' }]} />);
-  assert.match(back, />Lead Shoes<\/button><\/span><\/span><\/td><td><span class="type-sign negative"><svg.*?<\/svg>Negative<\/span><\/td><td class="n">Gives 2<\/td>/);
-  assert.match(back, /<option value="negative">/);
-  assert.equal(new Set(rows.map(r => r.name.toLowerCase())).size, rows.length);
+  assert.equal(new Set(all.map(r => r.name.toLowerCase())).size, all.length);
   // People see our own names only: never a spirit character's, nor the game's words for spirits.
+  // Our Hothead is the word: it is no reference to Kirby's.
   const names = new Set([...SPIRITS.values()].map(s => s.name.toLowerCase()));
-  for (const r of rows) assert.ok(r.name && !names.has(r.name.toLowerCase()), r.name);
+  for (const r of all) if (r.id !== 10402) assert.ok(r.name && !names.has(r.name.toLowerCase()), r.name);
   assert.doesNotMatch(html, /spirit|primar|support|Galeem|Ho-Oh/i);
 });
 
-test('prices that aren’t final stay off the page', () => {
-  const early = spiritRows(SPIRITS.values(), false), html = renderToStaticMarkup(<SpiritTable rows={early} />);
-  assert.deepEqual([early.length, early.filter(r => r.negative).length, early.every(r => r.price === null)], [rows.length, 0, true]);
-  assert.doesNotMatch(html, /Points|Gives/);
+test('every negative trait is on the page with its points, marked once while none is in matches and one by one after that', () => {
+  const html = (list: typeof bad) => renderToStaticMarkup(<NegativeTable rows={list} />), marks = (text: string) => text.match(/Not in matches yet/g)?.length ?? 0;
+  assert.equal(bad.length, NEGATIVES.size);
+  for (const r of bad) assert.ok(r.price <= 0 && r.effect && html(bad).includes(`>${r.name.replace(/'/g, '&#x27;')}<`), r.name);
+  assert.match(html(bad), /Glass Jaw.*?<td class="n">8<\/td><td>Takes 30% more damage<\/td>/);
+  assert.equal(marks(html(bad.map(r => ({ ...r, off: true as const })))), 1);
+  assert.equal(marks(html(bad.map((r, i) => ({ ...r, off: i < 3 ? true as const : undefined })))), 3);
+  assert.equal(marks(html(bad.map(r => ({ ...r, off: undefined })))), 0);
+  assert.doesNotMatch(html(bad), /spirit|primar|support/i);
 });
 
 test('a trait has one card: its type and what it means, or that it is extra or negative, and points only once they are final', () => {
@@ -47,7 +50,7 @@ test('a trait has one card: its type and what it means, or that it is extra or n
   assert.match(card('Spare Jump', false), /\|Extra\|One more jump in the air\|$/);
   assert.match(card('Spare Jump', false, undefined, 2), /Costs 2 points\|$/, 'an owner sees test prices');
   for (const r of rows) assert.ok(traitTip(r.id), r.name);
-  assert.deepEqual([rows.some(r => r.name === 'Lead Shoes'), traitTip(10001, true)], [false, { name: 'Lead Shoes', kind: 'negative', effect: 'Does nothing in our matches', price: null }], 'off the list, and a match that had it says so');
+  assert.deepEqual(traitTip(10001, true), { name: 'Lead Shoes', kind: 'negative', effect: isOff(10001) ? 'Jumps less high. Not in matches yet' : 'Jumps less high', price: priceOf(10001) });
   assert.deepEqual([traitTip(NaN), traitTip(-99999)], [null, null]);
 });
 

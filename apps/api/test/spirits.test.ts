@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rng } from '../src/domain/odds.js';
-import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { balance, behindByPay, bringsItem, carried, drawSpirits, FEW, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
 // Every negative trait is off for now (traitPoints.json). The rules for them are tested as if they weren't.
@@ -52,20 +52,21 @@ test('the limits: how many extra traits, how many that bring an item, and points
   assert.deepEqual([GAME_LIMIT, limitOf(null), limitOf(99), limitOf(3)], [58, 58, 58, 3]);
   assert.ok(many.length > GAME_LIMIT);
   assert.deepEqual([why(plain, many.slice(0, 58), free), why(plain, many.slice(0, 59), free), why(plain, many.slice(0, 59), { ...free, limit: 99 })], [null, 'too_many_traits', 'too_many_traits'], 'never more than the game holds');
+  assert.deepEqual([why(plain, [10011, ...many.slice(0, 55)], free), why(plain, [10011, ...many.slice(0, 56)], free)], [null, 'too_many_traits'], 'one that is three in the game takes three places');
   const runner = readFileSync(new URL('../../../tools/runner/ultimate_spirits.py', import.meta.url), 'utf8');
   assert.equal(Number(/^MAX_SUPPORTS = (\d+)/m.exec(runner)![1]), GAME_LIMIT, 'the match PC has the same limit');
   const cheap: Points = { ...free, startPoints: 1000, prices: Object.fromEntries(many.map(id => [id, 1])) };
-  assert.equal(drawSpirits([{ fighter: 'f', main: plain }], ['f'], o, Math.random, cheap)[0]!.extras!.length, GAME_LIMIT, 'the random draw stops there too');
+  assert.equal(drawSpirits([{ fighter: 'f', main: plain }], ['f'], o, Math.random, cheap)[0]!.extras!.length, FEW, 'the random draw keeps to a few');
   const dear = (price: number, more = {}) => { const p = set(more); return { ...p, prices: { ...p.prices, [plain]: price } }; };
   assert.deepEqual([why(plain, [], dear(2)), why(plain, [hurt], dear(2)), why(plain, undefined, dear(15)), why(plain, undefined, dear(14, { limit: 1 }))], ['no_points', null, null, 'no_points'], 'a main trait can cost points too');
 });
 
-test('the shared file has a price for every trait, and today’s limit is 3', () => {
+test('the shared file has a price for every trait, and the only limit is the game’s', () => {
   const offered = [...SPIRITS.values()].filter(s => s.offered).map(s => s.id);
   assert.deepEqual(Object.keys(POINTS.prices).map(Number).sort((a, b) => a - b), [...offered, ...NEGATIVES.keys()].sort((a, b) => a - b));
   assert.ok(Object.values(POINTS.prices).every(Number.isInteger));
   for (const n of NEGATIVES.keys()) assert.ok(POINTS.prices[n]! <= 0 && !SPIRITS.has(n), `${n}`);
-  assert.deepEqual([POINTS.limit, POINTS.itemTraits], [3, 3]);
+  assert.deepEqual([POINTS.limit, POINTS.itemTraits], [GAME_LIMIT, 3]);
   const names = [...offered, ...NEGATIVES.keys()].map(id => traitName(id)!.toLowerCase());
   assert.equal(new Set(names).size, names.length);
 });
@@ -141,7 +142,7 @@ test('what is drawn always fits, whatever the prices and limits', () => {
     assert.equal(pickProblem(got, o, p), null);
     const main = typeof got.main === 'string' ? o.copies[got.main]! : got.main as number;
     assert.ok(balance(main, got.extras!, p, got.pay) >= 0 && got.extras!.every(isExtra));
-    negative += got.extras!.filter(x => NEGATIVES.has(x)).length; plenty += +(got.extras!.length > 3); gave += +!!got.pay;
+    negative += got.extras!.filter(x => NEGATIVES.has(x)).length; if (p !== dear) assert.ok(got.extras!.length <= FEW, 'a few at most'); plenty += +(got.extras!.length === FEW); gave += +!!got.pay;
   }
   assert.deepEqual([negative > 100, plenty > 10, gave > 100], [true, true, true]);
 });
