@@ -107,7 +107,11 @@ Measured on the match PC with nothing beside it, December 23, 2026. One battle a
 | Smallest picture | 75 | 123 s | no: no gain, and blurry |
 | No vsync (another game ran beside it for part of the test) | 67 against 69 | 212 s, 128 s | no: no gain |
 
-Ultimate uses only about 2.5 of the 6 cores and a third of the graphics card, so one thread of the emulator is the likely limit. It also takes about 9 GB of the 16 GB of memory. Less than 1 GB stays free, and the PC reads 400 to 1,500 pages a second back from the page file on D, which is a hard disk.
+Ultimate uses only about 2.5 of the 6 cores and a third of the graphics card, so one thread of the emulator is the likely limit. It also takes about 9 GB of the 16 GB of memory. In these tests less than 1 GB stayed free, and the PC read 400 to 1,500 pages a second back from the page file on D, a hard disk.
+
+The same night Ryan restarted the PC, with a page file on the SSD, and the game files moved there. After that a start took 90 to 92 seconds (156 the first time), battles ran at 84 and 97 frames a second, and 2 to 3 GB stayed free.
+
+**Never search the whole memory of a running game** (the plugin's `scan` over everything). From then on Ultimate drew about 5 frames a second until it was closed: a slow victory screen, and menus too slow for the runner's steps. The likely reason is that Eden then copies graphics memory back every frame. That is not proven.
 
 ## How many matches
 
