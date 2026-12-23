@@ -4,10 +4,15 @@ import { getLeague, need, send, viewer } from '../../../../lib/api';
 import { etDay, etTime } from '../../../../lib/format';
 import { PageHead } from '../../../../components/ui';
 import { Composer } from '../../../../components/messages';
+import { TraitText } from '../../../../components/trait-card';
+import { SPIRITS } from '../../../../../api/src/domain/spiritCatalog';
+import { TRAIT_TYPES } from '../../../../../api/src/domain/traitTypes';
 import '../../../messages.css';
 
 type Message = { id: string; kind: 'announcement' | 'chat'; handle: string | null; ai?: string | null; body: string; created_at: string };
 export const metadata = { title: 'League chat' };
+/** Every main trait's name, to mark those that AI owners write about. */
+const MAIN = [...SPIRITS.values()].filter(s => s.role === 'primary' && s.trait).map(s => ({ id: s.id, name: s.trait!, type: TRAIT_TYPES[s.type ?? 0]! }));
 
 export default async function Chat({ params }: { params: Promise<{ id: string }> }) {
   const league = await getLeague((await params).id);
@@ -32,7 +37,7 @@ export default async function Chat({ params }: { params: Promise<{ id: string }>
           {m.kind === 'announcement' ? <strong className="pill">League announcement</strong> : m.ai ? <><b>{m.ai}</b><span className="pill">AI</span></> : <b>@{m.handle}</b>}
           <time dateTime={m.created_at}>{etDay(m.created_at)} · {etTime(m.created_at)}</time>
         </div>
-        <p>{m.body}</p>
+        <p>{m.ai ? <TraitText text={m.body} traits={MAIN.filter(t => m.body.includes(t.name))} /> : m.body}</p>
       </article>)}
     </div>
   </div>;

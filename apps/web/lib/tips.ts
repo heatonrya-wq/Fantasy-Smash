@@ -3,8 +3,8 @@
 import { CHEMISTRY } from './format';
 import type { FantasyTeam, Fighter, FighterCard, FighterRow, SummonKind, League, Standing, Team } from './types';
 
-export type TipKind = 'team' | 'fantasy' | 'fighter';
-export const TIP_KINDS: TipKind[] = ['team', 'fantasy', 'fighter'];
+export type TipKind = 'team' | 'fantasy' | 'fighter' | 'trait';
+export const TIP_KINDS: TipKind[] = ['team', 'fantasy', 'fighter', 'trait'];
 
 export interface TeamTipData {
   name: string; color: string | null; division: string; record: string; rank: number | null;
