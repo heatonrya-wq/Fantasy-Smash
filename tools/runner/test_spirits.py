@@ -97,14 +97,25 @@ class PlanTest(unittest.TestCase):
         for m in old:
             for f in m['fighters']:
                 f.pop('launched'), f.pop('stocks', None)
-        for history in ([], old, self.matches):
-            fighters = [f for g in spirit_runs.make_plan(100, 5, history=history)['matches'] for f in g['match']['fighters']]
+        behind = copy.deepcopy(self.matches[:60])  # as rounds 8 to 10 left it: hardly a low level, few with a stock or two
+        for m in behind:
+            for f in m['fighters']:
+                f['level'], f['launched'] = max(f['level'], 5), 0
+                f.pop('stocks', None)
+        for history in ([], old, self.matches, behind):
+            matches = [g['match'] for g in spirit_runs.make_plan(100, 5, history=history)['matches']]
+            for m in matches:
+                self.assertEqual([sum(f['launched'] > 0 for f in m['fighters']), sum('stocks' in f for f in m['fighters'])], [3, 3])
+                self.assertLessEqual(sum(f['level'] < 5 for f in m['fighters']), 3)
+            fighters = [f for m in matches for f in m['fighters']]
+            for got, values in ((Counter(f['launched'] for f in fighters), (20, 40, 60)), (Counter(f.get('stocks', 4) for f in fighters), (1, 2, 3))):
+                self.assertTrue(all(abs(got[v] - 100) <= 3 for v in values), got)
             low = Counter(f['level'] for f in fighters)
-            self.assertTrue(all(abs(low[level] - (25 if level < 5 else 100)) <= 8 for level in spirit_runs.CPU_LEVELS), low)
-            launched, stocks = Counter(f['launched'] for f in fighters), Counter(f.get('stocks', spirit_runs.STOCKS) for f in fighters)
-            for got, right in ((launched, {0: 343, 20: 86, 40: 86, 60: 86}), (stocks, {4: 400, 3: 100, 2: 50, 1: 50})):
-                self.assertEqual(got.keys(), right.keys())
-                self.assertTrue(all(abs(got[k] - right[k]) <= 5 for k in right), got)
+            if history is behind:  # half of all until they have caught up
+                self.assertTrue(all(abs(low[level] - 75) <= 1 for level in range(1, 5)), low)
+            else:
+                self.assertTrue(all(abs(low[level] - 67) <= 3 for level in spirit_runs.CPU_LEVELS), low)
+            self.assertLess(abs(sum((f['level'] < 5) * (1 if f['team'] else -1) for f in fighters)), 60)
 
     def test_a_weakness_counts_by_who_could_attack_that_way(self):
         import ultimate_attacks
@@ -216,7 +227,8 @@ class PlanTest(unittest.TestCase):
                  'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in spirit_runs.as_dealt(f['spirit']['supports'])], set(planner.extra) - few - {11003}, 1),  # Weird Powers waits for one of its twelve fighters
                  'number of extras': (lambda m: [len(spirit_runs.as_dealt(f['spirit']['supports'])) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
                  'fighter': (lambda m: [f['character'] for f in m['fighters']], catalog.FIGHTERS, 1), 'stage': (lambda m: [m['stage']], dict(catalog.STAGES), 1),
-                 'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], range(5, 10), 4), 'low level': (lambda m: [f['level'] for f in m['fighters']], range(1, 5), 1),
+                 'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], range(1, 10), 1), 'launched': (lambda m: [f['launched'] for f in m['fighters'] if f['launched']], spirit_runs.LAUNCHED, 1),
+                 'stocks': (lambda m: [f['stocks'] for f in m['fighters'] if 'stocks' in f], (1, 2, 3), 1),
                  'percent': (lambda m: [f['start_percent'] for f in m['fighters'] if f['start_percent']], spirit_runs.PERCENTS, 1),
                  'item': (lambda m: map(int, m['item_owners']), set(spirit_runs.POOL) - needed, 1),
                  **{kind: (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers if n not in catalog.BRINGS], [n for n in numbers if n not in catalog.BRINGS], 1) for kind, numbers in spirit_runs.SUMMONS.items()}}
@@ -227,7 +239,7 @@ class PlanTest(unittest.TestCase):
                 for i, m in enumerate(matches):
                     seen.update(read(m))
                     counts = [seen[x] for x in everything]
-                    self.assertLessEqual(max(counts) - min(counts), most + (name in ('main', 'extra', 'item')), f'{name} after {i + 1}')  # one laggard may wait for its place
+                    self.assertLessEqual(max(counts) - min(counts), most + (name in ('main', 'extra', 'item', 'cpu level')), f'{name} after {i + 1}')  # one laggard may wait for its place
             for m in matches:
                 self.assertIn(m['song'], songs(m))
 

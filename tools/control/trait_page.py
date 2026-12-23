@@ -117,7 +117,7 @@ class Counts:
         # Everything there is to deal is on the page from the start, at 0.
         for kind, names in {'Traits': [*sorted(spirit_runs.offered()), *spirit_runs.BUNDLES, *((n, 'negative') for n in spirit_runs.NEGATIVE)], 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
                             'CPU level': spirit_runs.CPU_LEVELS, 'Starting percent': (0, *spirit_runs.PERCENTS),
-                            'Launched further': sorted({*spirit_runs.LAUNCHED}), 'Stocks': sorted({spirit_runs.STOCKS - n for n in spirit_runs.FEWER}), 'Number of traits': range(spirit_runs.EXTRAS + 2),
+                            'Launched further': (0, *spirit_runs.LAUNCHED), 'Stocks': sorted(spirit_runs.STOCKS - n for n in (0, *spirit_runs.FEWER)), 'Number of traits': range(spirit_runs.EXTRAS + 2),
                             'Trait level': [f'{low} to {min(99, low + 9)}' for low in range(1, 100, 10)],
                             **{title: [spirit_runs.SUMMON_NAMES[n]['name'] for n in spirit_runs.SUMMONS[kind]] for kind, title in (('pokemon', 'Pokémon'), ('assist', 'Assist Trophies'))}}.items():
             self.rows[kind] = {name: sums() for name in names}

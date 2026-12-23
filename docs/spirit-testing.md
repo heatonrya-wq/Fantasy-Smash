@@ -19,14 +19,16 @@ Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at 
 
 **Everything is dealt like a shuffled deck** (Ryan, December 23, 2026: "We go through all of them once, then again, then again"). Each kind of thing has its own deck. Everything in it comes up once before anything comes up a second time. Which things meet in a match stays random. The counts go on from round to round and start from the matches that were really played.
 
+Counted on December 23, 2026 after 122 matches, no deck is more than one apart, except: traits that began again (Bad With Elements, those about Final Smashes, main traits whose effect was missing), newer ones (the bundles, our own negative traits), and the four Mind Readers, which only Ness and Lucas can use. Meters and levels count from when they were first dealt. `test_a_run_can_stop_anywhere_and_still_be_even` fails when a deck stops drawing from its least tested.
+
 | What | Values | Dealt to each |
 | --- | --- | --- |
 | Fighter | 96, all different in a match | fighter |
 | Side and player slot | 1 to 6 | fighter, shuffled |
-| CPU level | 5 to 9, and 1 to 4 for one fighter in six, because an owner can pay down to 1. Below 5 since December 23, 2026, 11:20 | fighter |
+| CPU level | 1 to 9, the least tested first, and at most three of six fighters below 5. An owner can pay down to 1. Until December 23, 2026, 14:20, levels 1 to 4 came to one fighter in six, so they are catching up: half of all fighters until they are level | fighter |
 | Starting percent | Half at 0, the rest 10, 20, 30, 40, 50 or 60. It comes back after every KO, so it counts on all four stocks | fighter |
-| Launched further | Four in seven not at all, the rest 20, 40 or 60%. Since December 23, 2026, 11:07 | fighter |
-| Fewer stocks | Two in three start with all 4, one in six with 3, one in twelve each with 2 and 1. Since the same time | fighter |
+| Launched further | Three of the six not at all, the others 20, 40 or 60%, the least tested first | fighter |
+| Fewer stocks | Three of the six start with all 4, the others with 3, 2 or 1, the least tested first | fighter |
 | No trait at all | 1 in 10. The zero point: what having any trait is worth | fighter |
 | Main trait | 143 | fighter |
 | Number of extra traits | None to five | fighter |

@@ -25,12 +25,13 @@ TEAM, STOCKS = 3, 4
 WITHOUT = 0.1  # share of fighters with no spirit
 EXTRAS = 5  # most extra traits (support spirits) on one fighter: what the plugin takes
 CPU_LEVELS = range(1, 10)
-LEVEL_OFTEN = {level: 4 for level in range(5, 10)}  # the league's. An owner can pay down to 1: those come up on one fighter in six
+LOW, LOWS = 5, 3  # an owner can pay down to level 1. At most three of a match's six fighters are below 5, so every match has some that play well
 PERCENTS = (10, 20, 30, 40, 50, 60)  # half the fighters start at 0. It comes back with every stock, so more would hardly be a stock
 # What a fighter can give up besides a CPU level and a starting percent (docs/manager-mode.md, Payments): how much further, in percent, it
-# is launched, and stocks fewer. Most fighters go without. Dealt since December 23, 2026.
-LAUNCHED = (0, 0, 0, 0, 20, 40, 60)
-FEWER = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3)
+# is launched, and stocks fewer. Dealt since December 23, 2026. Half of each match's fighters have one, so there is always one without to
+# compare with, and it is the least tested one that comes up.
+LAUNCHED = (20, 40, 60)
+FEWER = (1, 2, 3)
 # Whose attacks are magic, PSI or aura, for a tenth of their damage or more, by the game's own move scripts (the source is in ultimate_attacks.py;
 # Final Smashes and items left out). Pyra, Mythra and Joker have a little magic. Mewtwo's attacks are none of the three.
 POWERS = {'Magic Attack ↑': ('Zelda', 'Hero', 'Rosalina & Luma', 'Sephiroth', 'Robin', 'Palutena', 'Sora', 'Peach', 'Daisy'), 'PSI Attack ↑': ('Ness', 'Lucas'), 'Aura Attack ↑': ('Lucario',)}
@@ -170,7 +171,6 @@ class Planner:
         self.rng = random.Random(seed)
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', 'launched', 'fewer', *SUMMONS)}
-        self.even['cpu level'].often = LEVEL_OFTEN
         self.main = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'primary']
         self.extra = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(BUNDLES) + sorted(NEGATIVE)
         for match in history:
@@ -188,8 +188,8 @@ class Planner:
             seen['percent'][PERCENTS.index(f['start_percent']) if f['start_percent'] else some('percent', range(len(PERCENTS), 2 * len(PERCENTS)))] += 1
             if 'launched' in f:  # matches from before these three were dealt say nothing about them
                 seen['cpu level'][f['level']] += 1
-                for name, values, got in (('launched', LAUNCHED, f['launched']), ('fewer', FEWER, match['stocks'] - f.get('stocks', match['stocks']))):
-                    seen[name][some(name, [i for i, value in enumerate(values) if value == got])] += 1
+                seen['launched'][f['launched']] += 1
+                seen['fewer'][match['stocks'] - f.get('stocks', match['stocks'])] += 1
             seen['plain'][some('plain', range(1, self.plain)) if f['spirit'] else 0] += 1
             if f['spirit']:
                 if f['spirit'].get('no_main_effect') != 'then':  # those still need their full number of matches
@@ -261,14 +261,18 @@ class Planner:
         while len(fighters) < 2 * TEAM:
             fighters.append(self.even['fighter'].take([c for c in catalog.FIGHTERS if c not in fighters]))
         self.rng.shuffle(fighters)
+        some = lambda: self.rng.sample(range(2 * TEAM), TEAM)  # noqa: E731 - half of the fighters
+        launched, fewer, levels = {i: self.even['launched'].take(LAUNCHED) for i in some()}, {i: self.even['fewer'].take(FEWER) for i in some()}, {}
+        for i in self.rng.sample(range(2 * TEAM), 2 * TEAM):  # so no team gets the low levels
+            levels[i] = self.even['cpu level'].take([n for n in CPU_LEVELS if n >= LOW or sum(level < LOW for level in levels.values()) < LOWS])
         rows = []
         for i, character in enumerate(fighters):
             percent = self.even['percent'].take(range(2 * len(PERCENTS)))
-            rows.append({'character': character, 'team': i // TEAM, 'level': self.even['cpu level'].take(CPU_LEVELS), 'handicap': 5,
+            rows.append({'character': character, 'team': i // TEAM, 'level': levels[i], 'handicap': 5,
                          'start_percent': PERCENTS[percent] if percent < len(PERCENTS) else 0, 'spirit': None,
-                         'launched': LAUNCHED[self.even['launched'].take(range(len(LAUNCHED)))]})
-            if fewer := FEWER[self.even['fewer'].take(range(len(FEWER)))]:
-                rows[-1]['stocks'] = STOCKS - fewer
+                         'launched': launched.get(i, 0)})
+            if fewer.get(i):
+                rows[-1]['stocks'] = STOCKS - fewer[i]
         owners, brought = self.traits(rows)
         for row in rows:
             if row['spirit']:
