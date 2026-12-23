@@ -15,7 +15,7 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 - One random spirit level from 1 to 99, the same for everyone in the match, so a level's worth is learned apart from the spirit's.
 - Each fighter gets a main spirit and up to three supports that fit its slots, built around the effects tested least. About ten effects are tested in every match. No effect is on both teams, because it would cancel out.
 - One fighter in ten has no spirit. That gives the zero point: what having any spirit is worth.
-- Each fighter has its own CPU level (5 to 9). Half start at 0%, the rest at 20% to 120%. The price of a spirit is read from the same matches.
+- Each fighter has its own CPU level (5 to 9). Half start at 0%, the rest at 10% to 60%. The percent comes back after every KO (seen in a battle, December 22, 2026), so it counts on all four stocks. The price of a spirit is read from the same matches.
 - Effects only some fighters can use (sword, PSI, aura) go to those fighters, and only half the time, so the fighter and the effect can be told apart. The list of who can use them is from general knowledge and needs a check against the game.
 - A match counts only when the settings read back from the battle are right. One that fails three times is written down and passed over. Five of those in a row end the run.
 
@@ -38,7 +38,7 @@ Checked on made-up matches where the right answers are known (`spirit_stats.py c
 
 **3,000 matches is the smallest run worth pricing from**, and then in steps of about a level, not finer. After 1,500 the report can only sort spirits into strong, ordinary and weak. The stated ranges hold: the right answer was inside them 94% to 97% of the time.
 
-What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. If a level is worth more, the prices come out sharper. The hours are a guess too, until ten matches are timed.
+What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. The table was made with starting percents up to 120%; they now stop at 60%, so prices in percent are less sharp than prices in levels unless a percent proves worth more than guessed. If a level is worth more, the prices come out sharper. The hours are a guess too, until ten matches are timed.
 
 What was compared:
 
@@ -49,7 +49,7 @@ What was compared:
 
 ## Order of work
 
-1. The `spirits-ultimate` branch makes spirits, starting percent and 3 against 3 work in the game, and reads them back. It also settles whether starting percent returns after a KO, and whether spirits do anything for CPU fighters. If they don't, stop here.
+1. The `spirits-ultimate` branch makes spirits, starting percent and 3 against 3 work in the game, and reads them back. It also settles whether spirits do anything for CPU fighters. If they don't, stop here.
 2. Time ten matches. That turns matches into hours.
 3. Ryan names hours. `plan <folder> --matches 1500`, then `run`, then `report`.
 4. Another 1,500 in the same folder: `plan <folder> --matches 3000` keeps what was played. Then set prices.

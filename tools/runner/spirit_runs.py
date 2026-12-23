@@ -26,7 +26,7 @@ TEAM, STOCKS = 3, 4
 WITHOUT = 0.1  # share of fighters with no spirit
 SUPPORTS = 3  # most support spirits on one fighter
 CPU_LEVELS = range(5, 10)  # the league's
-PERCENTS = (20, 40, 60, 80, 100, 120)  # half the fighters start at 0
+PERCENTS = (10, 20, 30, 40, 50, 60)  # half the fighters start at 0. It comes back with every stock, so more would hardly be a stock
 # Only some fighters can use these effects at all, so they are only tested on those fighters. An owner would put them
 # there too. From general knowledge of the game, not from its data: check before a price is final.
 SWORDS = ('Link', 'Young Link', 'Toon Link', 'Marth', 'Lucina', 'Roy', 'Chrom', 'Ike', 'Meta Knight', 'Pit', 'Dark Pit', 'Robin', 'Shulk',
