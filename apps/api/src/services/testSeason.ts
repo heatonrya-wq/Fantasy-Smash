@@ -35,7 +35,7 @@ export async function upcoming(db: Db, seasonId: string): Promise<SeasonEvent[]>
   const later = (at: Date, kind: SeasonEvent['kind'], text: string, id?: string) => { if (s.test_run && at > now) add(at, kind, text, id); };
   if (s.phase === 'complete') return [];
   if (['setup', 'drafting'].includes(s.phase)) {
-    for (const l of await many(db, `select l.name, l.draft_at from leagues l where l.season_id = $1 and l.status = 'forming' and l.draft_at is not null and (select count(*) from fantasy_teams t where t.league_id = l.id) >= 2`, [seasonId])) add(l.draft_at, 'draft', `Draft starts in ${l.name}`);
+    for (const l of await many(db, `select l.name, l.draft_at from leagues l where l.season_id = $1 and l.status = 'forming' and l.draft_at is not null and (l.manager or (select count(*) from fantasy_teams t where t.league_id = l.id) >= 2)`, [seasonId])) add(l.draft_at, 'draft', `Draft starts in ${l.name}`);
   }
   for (const d of await many(db, `select l.id, l.name, d.pick_deadline, d.pick_seconds, t.name team, u.auth_subject like 'test:%' test from drafts d join leagues l on l.id = d.league_id join draft_picks p on p.league_id = l.id and p.pick_number = d.current_pick
     join fantasy_teams t on t.id = p.fantasy_team_id join users u on u.id = t.user_id where l.season_id = $1 and d.status = 'live'`, [seasonId]))

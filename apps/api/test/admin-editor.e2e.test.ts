@@ -108,7 +108,7 @@ test('fighters, teams and rules reach the next match and nothing already locked'
     const swap = changes.find((c: any) => c.action === 'fighter.swap'), level = changes.find((c: any) => c.action === 'fighter.level');
     assert.deepEqual([swap.by, level.before, level.after], ['boss', { level: 2 }, { level: 9 }]);
     await edit('POST', `/changes/${swap.id}/undo`);
-    const back = await teamChemistry(db.pool, home, 1, { ...cfg, chemistry: { halfAtSets: 1, fullAtSets: 8, penaltySets: 4 } });
+    const back = await teamChemistry(db.pool, home, 1, { ...cfg, chemistry: { ...cfg.chemistry, halfAtSets: 1 } });
     assert.deepEqual([back.map(f => f.fighterId).sort(), back[0]!.state], [[h1.id, a1.id].sort(), 'half']);
     await refuse('POST', `/changes/${swap.id}/undo`, {}, 'already_undone');
     const older = changes.filter((c: any) => c.action === 'fighter.level')[1];

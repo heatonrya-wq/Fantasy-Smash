@@ -30,6 +30,7 @@ async function poolOptions(db: Db, teamId: string, week: number) {
 export async function openGameDayWindows(db: Db, setId: string, now: Date) {
   const s = await one(db, `select s.*, w.week_number, se.config from sets s join season_weeks w on w.id = s.week_id join seasons se on se.id = s.season_id where s.id = $1`, [setId]);
   if (s.status !== 'scheduled') throw new HttpError(409, 'set_not_scheduled');
+  if (s.config.manager) return []; // owners decide, nobody votes
   const closes = new Date(s.scheduled_at.getTime() - s.config.gameDayVote.closesMinutesBefore * 60000);
   const homePool = await poolOptions(db, s.home_team_id, s.week_number);
   // With a single home stage there is nothing to protect or ban.
@@ -57,6 +58,7 @@ export async function openGameDayWindows(db: Db, setId: string, now: Date) {
 /** Weekly window per team: blind swap entry, rival declaration and the songs of home stages that have more than one. CPU trade approvals are added when proposed. */
 export async function openWeeklyWindows(db: Db, seasonId: string, week: number, opens: Date, closes: Date) {
   const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
+  if (config.manager) return [];
   const swaps = !isSingles(config) && setting(config, 'votes.blindSwap'), rivals = setting(config, 'votes.rivals'), music = setting(config, 'votes.music');
   if (!swaps && !rivals && !music && (isSingles(config) || !setting(config, 'votes.trades'))) return [];
   const teams = await many(db, `select t.id, t.division_id from cpu_teams t where t.season_id = $1 and not exists (select 1 from vote_windows w where w.cpu_team_id = t.id and w.cadence = 'weekly' and w.opens_at > $2 and w.opens_at < $3)`,

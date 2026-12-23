@@ -6,7 +6,7 @@ export interface Term { word: string; meaning: string; page: string }
 /** Words with their own place in the guide. */
 export const TERMS = {
   level: { word: 'Level', meaning: 'How well the computer plays this fighter, from 1 to 9.', page: 'chemistry' },
-  chemistry: { word: 'Chemistry', meaning: 'Partners get a small boost after 4 matches together and a bigger one after 8. A new pair plays one level lower for its first 4.', page: 'chemistry' },
+  chemistry: { word: 'Chemistry', meaning: 'In seasons that use it, partners get a small boost after 4 matches together and a bigger one after 8. A new pair plays one level lower for its first 4.', page: 'chemistry' },
   homeStages: { word: 'Home stages', meaning: 'Every regular season game is on one of the home team’s stages, drawn at random.', page: 'stages-items' },
   teamItems: { word: 'Team items', meaning: 'Only the team that owns an item can pick it up.', page: 'stages-items' },
   rival: { word: 'Rival', meaning: 'A team from the same division that shareholders voted for.', page: 'voting' },

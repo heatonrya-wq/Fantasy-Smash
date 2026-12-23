@@ -51,7 +51,7 @@ export async function recalculate(db: Db, seasonId: string, fromWeek: number) {
       for (let round = 1; round <= season.playoff_rounds; round++) await redraw(db, season, round);
     }
   } else if (drawn.length) await redraw(db, season, fromWeek - season.regular_weeks + 1);
-  for (const l of await many(db, `select * from leagues where season_id = $1 and status in ('active','playoffs','complete')`, [seasonId])) await recalculateLeague(db, l, fromWeek);
+  for (const l of await many(db, `select * from leagues where season_id = $1 and status in ('active','playoffs','complete') and not manager`, [seasonId])) await recalculateLeague(db, l, fromWeek);
 }
 
 /** Scores a league's finished weeks again. Its playoff pairs follow if the results behind them changed. */

@@ -7,6 +7,7 @@ import * as fantasy from './fantasy.js';
 import { clock, open, playedSoFar, rostersOf, setRosters, userBy } from './leagues.js';
 import { recalculateLeague } from './results.js';
 import { closeWindow, liveTally, resultOf } from './votes.js';
+import { emptySeats } from './managerDraft.js';
 import { wipe } from './wipe.js';
 
 const MINUTE = 60_000;
@@ -176,18 +177,20 @@ export async function runDraft(db: Db, by: Editor, leagueId: string, input: any)
   if (!d) throw new HttpError(409, 'draft_not_live');
   if (input.action === 'restart') {
     // Back to before the draft: owners stay, so people can be added, removed or put in another order.
-    if (await maybe(db, `select 1 from owner_trades where league_id = $1 union all select 1 from waiver_claims where league_id = $1 limit 1`, [l.id])) throw new HttpError(409, 'league_has_moves');
+    if (await maybe(db, `select 1 from owner_trades where league_id = $1 union all select 1 from waiver_claims where league_id = $1 union all select 1 from manager_trades where league_id = $1 limit 1`, [l.id])) throw new HttpError(409, 'league_has_moves');
     await db.query('delete from lineup_slots where fantasy_team_id in (select id from fantasy_teams where league_id = $1)', [l.id]);
     for (const table of ['roster_entries', 'fantasy_matchups', 'draft_picks', 'drafts']) await db.query(`delete from ${table} where league_id = $1`, [l.id]);
+    if (l.manager) await emptySeats(db, l.id);
     await db.query('update fantasy_teams set draft_slot = null where league_id = $1', [l.id]);
     await db.query(`update leagues set status = 'forming', draft_at = null where id = $1`, [l.id]); // no time, or it would start again at once
     return done({});
   }
   if (!['live', 'paused'].includes(d.status)) throw new HttpError(409, 'draft_not_live');
-  const deadline = (seconds: number) => db.query('update drafts set pick_seconds = $2::int, pick_deadline = $3::timestamptz + make_interval(secs => $2::int) where league_id = $1', [l.id, seconds, now]);
+  const deadline = () => db.query(`update drafts set pick_deadline = $2::timestamptz + ${fantasy.CLOCK} where league_id = $1`, [l.id, now]);
   if (input.action === 'clock') {
     if (!whole(input.seconds, [10, 32_000])) throw new HttpError(400, 'bad_setting');
-    await deadline(input.seconds);
+    await db.query('update drafts set pick_seconds = $2, early_rounds = null, early_seconds = null where league_id = $1', [l.id, input.seconds]); // one clock from here on
+    await deadline();
     return done({ seconds: input.seconds });
   }
   if (input.action === 'pick') { // for whoever is on the clock. Without a fighter it picks as if their time ran out.
@@ -202,7 +205,7 @@ export async function runDraft(db: Db, by: Editor, leagueId: string, input: any)
     await db.query('delete from roster_entries where fantasy_team_id = $1 and fighter_id = $2 and released_at is null', [pick.fantasy_team_id, pick.fighter_id]);
     await db.query('update draft_picks set fighter_id = null, autopicked = false where id = $1', [pick.id]);
     await db.query('update drafts set current_pick = $2 where league_id = $1', [l.id, pick.pick_number]);
-    await deadline(d.pick_seconds);
+    await deadline();
     return done({ pick: pick.pick_number, fighterId: pick.fighter_id });
   }
   throw new HttpError(400, 'bad_setting');

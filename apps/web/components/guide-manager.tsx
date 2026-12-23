@@ -1,0 +1,133 @@
+// How to Play for a manager season, where a few owners run every team (docs/manager-mode.md). Pages that are the same in both modes come from guide.tsx.
+
+import Link from 'next/link';
+import { conferenceOf, divisionOf } from '../../api/src/domain/managerRules';
+import { inWords } from '../lib/seeds';
+import { summonsOf } from '../lib/summons';
+import { and, Ask, capital, GUIDE, Note, Table, To, type GuideRules, type GuideSection, whoPlays } from './guide';
+
+const grid = (r: GuideRules) => r.season!.config.manager!;
+const count = (n: number, what: string) => `${inWords(n)} ${what}${n === 1 ? '' : 's'}`;
+/** Items and, in seasons that have them, Pokémon and Assist Trophies. */
+const things = (r: GuideRules) => ['items', ...summonsOf(r.season).map(o => (o.kind === 'pokemon' ? 'Pokémon' : 'Assist Trophies'))];
+const before = (r: GuideRules) => `${r.gameDayVote.closesMinutesBefore} minutes before it starts`;
+const deadline = (r: GuideRules) => r.fantasy?.tradeDeadlineWeek ?? Math.max(1, r.weeks - 2);
+
+const PAGES: GuideSection[] = [
+  {
+    id: 'overview', label: 'Overview', tag: 'START HERE', title: 'How a manager season works',
+    body: r => <>
+      <p>{capital(count(grid(r).owners, 'owner'))} each run {count(grid(r).squads, 'team')}{r.game.size > 1 ? ` of ${inWords(r.game.size)} fighters` : ' of one fighter'}. CPUs play the matches. The owner whose teams win the most has the best record.</p>
+      <ol>
+        <li><b>Draft your fighters.</b> <To s="getting-started">The draft</To></li>
+        <li><b>Plan each week:</b> who and what goes on which team. <To s="your-week">Your week</To></li>
+        <li><b>Choose for each match:</b> bans, protected stages, items and songs.</li>
+        <li><b>Trade</b> with other owners, and claim what nobody owns. <To s="roster-moves">Trades and claims</To></li>
+        <li><b>Win the playoffs</b> with your best team. <To s="playoffs">Playoffs</To></li>
+      </ol>
+      <Note title="What the others can see"><p>Everyone can see what you own. Nobody can see your plans and choices, admins included, until they are played.</p></Note>
+    </>,
+  },
+  {
+    id: 'getting-started', label: 'The draft', tag: 'BEFORE THE SEASON', title: 'Joining and drafting',
+    body: r => <>
+      <ul>
+        <li>Join from <Link href="/leagues">Leagues</Link>. When the draft starts, computers take the places nobody has.</li>
+        <li>You draft fighters only. The order is drawn at random and reverses each round.</li>
+        <li>You have {r.managerDraft?.earlySeconds ?? 45} seconds for each of the first {inWords(r.managerDraft?.earlyRounds ?? 3)} rounds, then {r.managerDraft?.laterSeconds ?? 20}.</li>
+        <li>If your time runs out, you get the first fighter left on your list, or the highest level still free. With <b>Pick for me</b> that happens at once.</li>
+        <li>Each fighter comes with a home stage, which stays with them wherever they go.</li>
+        <li>After the draft, every owner is dealt the same number of {and(things(r))}, spread over the different kinds.</li>
+      </ul>
+    </>,
+  },
+  {
+    id: 'your-week', label: 'Your week', tag: 'PLAYING EACH WEEK', title: 'Weekly plans and match choices',
+    body: r => <>
+      <h3>The plan</h3>
+      <ul>
+        <li>Choose which fighters and {and(things(r))} each of your teams has. Nothing can be on two teams.</li>
+        <li>A team’s home stages are its fighters’ homes. You can leave some out, down to one.</li>
+        <li><b>It locks for every owner when the week’s first match locks</b>, {before(r)}, and stays the same all week.</li>
+      </ul>
+      <h3>Choices for each match</h3>
+      <p>They stay open until that match locks.</p>
+      <Table head={['Who', 'What']} rows={[
+        ['Home team', 'A stage to protect, how often items appear, and Smash Balls in games that have them'],
+        ['Visitors', 'Stages to ban, in order. The first one that is among the home team’s stages is gone, unless it is protected'],
+        ['Both', 'Songs for your stages, and a rival. A rival changes nothing in the match'],
+      ]} />
+      <h3>If you do nothing</h3>
+      <p>Last week’s plan carries on, without what you no longer own. Empty places and things on no team are filled at random when the plan locks. To keep something out, leave it out on purpose.</p>
+    </>,
+  },
+  {
+    id: 'roster-moves', label: 'Trades & claims', tag: 'CHANGING YOUR TEAMS', title: 'Trades and claims',
+    body: r => <>
+      <h3>Trades</h3>
+      <ul>
+        <li>Fighters trade one for one. {capital(and(things(r)))} trade in any amount.</li>
+        <li>A trade is final when the other owner accepts. Nobody can veto it.</li>
+        <li>Accepted before the week’s plans lock, it counts at once. Later, what you get plays for you from next week.</li>
+        <li>An offer ends when anything in it changes hands. Only the two of you can see it.</li>
+      </ul>
+      {deadline(r) > 0 && <Note title={`Fighters are locked after week ${deadline(r)}`}><p>From then on, playoffs included, no fighter can be traded, claimed or moved to another team. Everything else still can.</p></Note>}
+      <h3>Claims</h3>
+      <ul>
+        <li>Claim something nobody owns, and give up one of the same kind for it.</li>
+        <li>Claims are settled when the week ends. The owner with the worst record goes first, and whoever gets something goes to the back.</li>
+      </ul>
+    </>,
+  },
+  {
+    id: 'fighter-league', label: 'The season', tag: 'THE SEASON', title: 'Matches, divisions and standings',
+    body: r => {
+      const g = grid(r), divisions = divisionOf(g, g.owners * g.squads - 1) + 1, conferences = conferenceOf(g, divisions - 1) + 1;
+      return <>
+        {GUIDE.find(s => s.id === 'fighter-league')!.body(r)}
+        <h3>The owner table</h3>
+        <p>It adds up the wins of all your teams. Fantasy points break ties.</p>
+        <h3>Who meets whom</h3>
+        <p>Your own teams never play each other in the regular season{g.squads > 1 && ', and no two are in the same division'}. There {divisions === 1 ? 'is' : 'are'} {count(divisions, 'division')}{conferences > 1 && ` in ${count(conferences, 'conference')}`}. Teams in a division meet most.</p>
+      </>;
+    },
+  },
+  {
+    id: 'stages-items', label: 'Stages & items', tag: 'MATCH CONDITIONS', title: 'Stages, items and home advantage',
+    body: r => <>
+      <ul>
+        <li>In the regular season every game is on one of the home team’s stages, drawn at random. It stays secret until the game loads.</li>
+        <li>Home fighters send opponents a little farther and fly a little less far themselves.</li>
+        <li>Only what the two teams brought appears in their match.</li>
+        <li><b>Only the team that brought an item can pick it up and use it.</b>{r.game.size > 1 && ' It can still hit anyone, partners included.'}</li>
+      </ul>
+    </>,
+  },
+  {
+    id: 'playoffs', label: 'Playoffs', tag: 'THE FINISH', title: 'Playoffs',
+    body: r => <>
+      <ul>
+        {whoPlays(r)}
+        {grid(r).squads > 1 && <li>An owner can have several teams in, and they can meet.</li>}
+        {deadline(r) > 0 && <li>Teams go in as they are. Their fighters are fixed after week {deadline(r)}.</li>}
+        <li>Matches are best of {r.bestOfPlayoff}. The higher seed hosts games 1, 3 and 5, the lower one games 2 and 4. Both can ban and protect.</li>
+        <li>The champion is the owner whose team wins the final.</li>
+      </ul>
+    </>,
+  },
+  {
+    id: 'faq', label: 'Questions', tag: 'QUICK ANSWERS', title: 'Frequently asked questions',
+    body: () => <>
+      <Ask q="Do I play the matches myself?">No. CPUs play every match.</Ask>
+      <Ask q="Who are the AI owners?">Characters who run the teams of places nobody took. They see no more than you do. Each trades in its own way and remembers all season how you treated it.</Ask>
+      <Ask q="Can an AI run my teams?">Yes. Make a key for it. The key works only for your teams in this season, and you can revoke it at any time.</Ask>
+      <Ask q="Why did my live points change when the match ended?">The final score averages every game and adds the bonus for winning the match.</Ask>
+      <Ask q="What if a match is late or a game crashes?">The week waits until every match is played. A crashed game is played again from its start, and finished games keep their results.</Ask>
+    </>,
+  },
+];
+const SAME = ['scoring', 'chemistry', 'watching'], ORDER = ['overview', 'getting-started', 'your-week', 'roster-moves', 'playoffs', 'scoring', 'fighter-league', 'stages-items', 'chemistry', 'watching', 'faq'];
+
+/** The guide's pages for a season. */
+export const guideFor = (r: GuideRules): GuideSection[] => (r.season?.config.manager
+  ? ORDER.map(id => (SAME.includes(id) ? GUIDE : PAGES).find(s => s.id === id)!).map(s => (s.id === 'chemistry' ? { ...s, label: 'Levels', title: 'Fighter levels' } : s)) : GUIDE);

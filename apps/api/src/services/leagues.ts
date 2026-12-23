@@ -4,7 +4,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { ids, only, openSeason, record, undoers, whole, type Change, type Editor } from './admin.js';
-import { checkDraftTime, checkSize, checkVisibility, cleanName, joinLeague, lineup, lockedFighters, ownRules, roster, setLineup } from './fantasy.js';
+import { checkDraftTime, checkSize, checkVisibility, cleanName, CLOCK, joinLeague, lineup, lockedFighters, ownRules, pickForAbsent, roster, setLineup } from './fantasy.js';
 import { recalculateLeague } from './results.js';
 import { currentWeek, fightersIn } from './season.js';
 import { movesView } from './stepIn.js';
@@ -44,6 +44,7 @@ export async function editLeague(db: Db, by: Editor, leagueId: string, change: a
   checkSize(next.maxTeams);
   const changed = Object.keys(old).filter(k => old[k] !== next[k]), has = (...keys: string[]) => keys.some(k => changed.includes(k));
   if (!changed.length) return { id: null };
+  if (l.manager && has('maxTeams', 'rosterSize', 'starters', 'playoffTeams', 'tradeVeto')) throw new HttpError(409, 'owners_fixed'); // the season sets these
   if (has('maxTeams', 'draftAt', 'playoffTeams') && l.status !== 'forming' || has('rosterSize') && l.status === 'drafting') throw new HttpError(409, 'draft_started');
   if (has('rosterSize') && l.status !== 'forming' && Object.values(await rostersOf(db, leagueId)).some(r => r.length > next.rosterSize)) throw new HttpError(409, 'roster_too_big');
   if (typeof next.tradeVeto !== 'boolean' || !whole(next.tradeDeadlineWeek, [0, 30]) || !whole(next.rosterSize, [1, 13]) || !whole(next.starters, [1, 13]) || ![0, 2, 3, 4].includes(next.playoffTeams)) throw new HttpError(400, 'bad_setting');
@@ -137,7 +138,10 @@ export async function setRosters(db: Db, by: Editor, leagueId: string, input: an
   if (new Set(all).size !== all.length) throw new HttpError(409, 'fighter_on_two_rosters');
   const changed = Object.keys(old).filter(t => !isDeepStrictEqual(old[t], next[t])), moved = changed.flatMap(t => [...old[t]!.filter(f => !next[t]!.includes(f)), ...next[t]!.filter(f => !old[t]!.includes(f))]);
   const played = await playedSoFar(db, season, now);
-  if (moved.some(f => played.has(f))) throw new HttpError(409, 'fighter_has_played');
+  if (l.manager) { // owners' teams stay full, a locked week keeps its lineups, and offers with a moved fighter are off
+    if (changed.some(t => old[t]!.length !== next[t]!.length)) throw new HttpError(400, 'uneven_trade');
+    await db.query(`update manager_trades set status = 'dead', answered_at = $3 where league_id = $1 and status = 'offered' and (gives ?| $2::text[] or gets ?| $2::text[])`, [leagueId, moved, now]);
+  } else if (moved.some(f => played.has(f))) throw new HttpError(409, 'fighter_has_played');
   for (const t of changed) for (const f of old[t]!.filter(f => !next[t]!.includes(f))) await db.query('update roster_entries set released_at = $3 where fantasy_team_id = $1 and fighter_id = $2 and released_at is null', [t, f, now]);
   for (const t of changed) for (const f of next[t]!.filter(f => !old[t]!.includes(f))) await db.query(`insert into roster_entries (league_id, fantasy_team_id, fighter_id, acquired_via, acquired_at) values ($1,$2,$3,'admin',$4)`, [leagueId, t, f, now]);
   return record(db, by, season.id, 'league.rosters', 'leagues', leagueId, { rosters: only(old, changed) }, { rosters: only(next, changed) });
@@ -207,7 +211,8 @@ export async function pauseDraft(db: Db, by: Editor, leagueId: string, paused: u
   if (typeof paused !== 'boolean') throw new HttpError(400, 'bad_setting');
   if (!['live', 'paused'].includes(d.status)) throw new HttpError(409, 'draft_not_live');
   if ((d.status === 'paused') === paused) return { id: null };
-  await db.query(`update drafts set status = $2, pick_deadline = $3::timestamptz + make_interval(secs => pick_seconds) where league_id = $1`, [leagueId, paused ? 'paused' : 'live', clock(season, by)]);
+  await db.query(`update drafts set status = $2, pick_deadline = $3::timestamptz + ${CLOCK} where league_id = $1`, [leagueId, paused ? 'paused' : 'live', clock(season, by)]);
+  if (!paused) await pickForAbsent(db, leagueId, clock(season, by));
   return record(db, by, season.id, 'league.draft', 'leagues', leagueId, { paused: !paused }, { paused });
 }
 

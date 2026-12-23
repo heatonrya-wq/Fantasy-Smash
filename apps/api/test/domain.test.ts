@@ -3,7 +3,7 @@ import { gameHandicap, hostOf } from '../src/services/matches.js';
 import assert from 'node:assert/strict';
 import { gamePoints, setPoints, type StatLine } from '../src/domain/scoring.js';
 import { leagueDefaults, snakeOrder, roundRobin, fantasyPlayoffPlan, rankFantasy } from '../src/domain/leagueRules.js';
-import { bracketOrder, fixedPairs, standings, playoffSeeds, overallSeedOrder, earlyClinches, chemistry, playoffHomeIsHigherSeed } from '../src/domain/cpuLeague.js';
+import { hasChemistry, USUAL_CHEMISTRY, bracketOrder, fixedPairs, standings, playoffSeeds, overallSeedOrder, earlyClinches, chemistry, playoffHomeIsHigherSeed } from '../src/domain/cpuLeague.js';
 import { pickWinners, tally, blindSwap, processWaivers, tradeVetoed, predictionPayout } from '../src/domain/voting.js';
 
 const base: StatLine = {
@@ -112,18 +112,20 @@ test('cpu standings with head-to-head tiebreak and playoff seeds', () => {
 });
 
 test('chemistry follows the spec', () => {
-  assert.equal(chemistry(0, false, 7).state, 'neutral');
-  assert.deepEqual(chemistry(4, false, 7), { state: 'half', levelMod: 0, handicapMod: 0.125, effectiveLevel: 7 });
-  assert.deepEqual(chemistry(8, false, 7), { state: 'full', levelMod: 0, handicapMod: 0.25, effectiveLevel: 7 });
-  assert.deepEqual(chemistry(8, false, 9), { state: 'full', levelMod: 0, handicapMod: 0.25, effectiveLevel: 9 });
+  assert.deepEqual([hasChemistry(), chemistry(8, true, 6)], [false, { state: 'neutral', levelMod: 0, handicapMod: 0, effectiveLevel: 6 }], 'off unless a season turns it on');
+  const on = { halfAtSets: 4, fullAtSets: 8, penaltySets: 4, ...USUAL_CHEMISTRY };
+  assert.equal(chemistry(0, false, 7, on).state, 'neutral');
+  assert.deepEqual(chemistry(4, false, 7, on), { state: 'half', levelMod: 0, handicapMod: 0.125, effectiveLevel: 7 });
+  assert.deepEqual(chemistry(8, false, 7, on), { state: 'full', levelMod: 0, handicapMod: 0.25, effectiveLevel: 7 });
+  assert.deepEqual(chemistry(8, false, 9, on), { state: 'full', levelMod: 0, handicapMod: 0.25, effectiveLevel: 9 });
   // A season can still give levels. A level 9 can't go higher, so it gets handicap instead.
   const own = { halfAtSets: 4, fullAtSets: 8, penaltySets: 4, fullHandicap: 1, fullLevels: 1 };
   assert.deepEqual(chemistry(8, false, 7, own), { state: 'full', levelMod: 1, handicapMod: 1, effectiveLevel: 8 });
   assert.deepEqual(chemistry(8, false, 9, own), { state: 'full', levelMod: 0, handicapMod: 2, effectiveLevel: 9 });
-  assert.deepEqual(chemistry(2, true, 6), { state: 'penalty', levelMod: -1, handicapMod: 0, effectiveLevel: 5 });
-  assert.equal(chemistry(4, true, 6).state, 'neutral');
-  assert.equal(chemistry(8, true, 6).state, 'half');
-  assert.equal(chemistry(12, true, 6).state, 'full');
+  assert.deepEqual(chemistry(2, true, 6, on), { state: 'penalty', levelMod: -1, handicapMod: 0, effectiveLevel: 5 });
+  assert.equal(chemistry(4, true, 6, on).state, 'neutral');
+  assert.equal(chemistry(8, true, 6, on).state, 'half');
+  assert.equal(chemistry(12, true, 6, on).state, 'full');
 });
 
 test('weighted tally, with ties settled at random', () => {
