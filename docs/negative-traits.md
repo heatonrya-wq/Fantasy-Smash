@@ -40,7 +40,7 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10306 | Panics | Weaker above 100% | 3 | The end of each stock |
 | 10307 | Lost Without You | Weaker once a teammate is out | 2 | Late, and only if one is |
 | 10308 | Sore Loser | Weaker while behind | 2 | Half the matches |
-| 10309 | Easily Distracted | Level 1 for a few seconds | 4 | Like Narcoleptic, but it can still move |
+| 10309 | Easily Distracted | Plays like level 1 for 4 seconds, every 12 to 25 | 4 | Like Narcoleptic, but it can still move |
 | 10310 | Tiny | Small | 2 | Lighter and shorter reach, but harder to hit |
 | 10312 | All Thumbs | Can't pick up items | 3 | Items decide a lot of matches |
 | 10314 | Poké-phobic | Can't open Poké Balls or Assist Trophies | 2 | Its teammates still can |
@@ -48,16 +48,15 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10316 | Punching Bag | Teammates hit it harder | 2 | Only accidents |
 | 10317 | Codependent | Hurt when a teammate loses a stock | 2 | Up to six times a match |
 | 10318 | Selfish | Can't take a teammate's spare stock | 1 | Only at the end |
-| 10401 | Coward | Runs away | 4 | To be looked into: how a computer decides |
+| 10401 | Coward | The game's own computer that keeps away (CPU_CHICKEN) | 4 | It attacks less, but gets hit less too |
 | 10402 | Hothead | Never shields | 2 | Computers shield little |
-| 10403 | Afraid of Heights | Stays off the edge and out of the air | 4 | |
-| 10404 | Hoarder | Goes for items first | 1 | May be good |
-| 10405 | Grudge | Goes only for who hit it last | 2 | |
+| 10404 | Hoarder | The game's own computer that goes for items (CPU_ITEM) | 1 | May be good |
+| 10405 | Grudge | Goes after whoever hit it last for 10 seconds | 2 | It leaves easier targets alone |
 | 10502 | Slow Learner | Its main trait gets half the XP | 2 | Costs later weeks, not this one |
 | 10503 | Homebody | Weaker away | 3 | Half its matches |
 | 10504 | Injury Prone | Weaker the week after a bad loss | 2 | |
 
-Not built: weak to punches or kicks (the game doesn't say which attack is which, except for weapons), Food Allergy (needs a way to tell food from other healing), Easily Distracted (needs the computer's level during a match, with batch 4), Selfish (first to see whether a computer ever takes a teammate's stock).
+Not built: weak to punches or kicks (the game doesn't say which attack is which, except for weapons), Food Allergy (needs a way to tell food from other healing), Afraid of Heights (the game has no computer that keeps off the edge, and one that won't leave the stage is hardly weaker), Selfish (first to see whether a computer ever takes a teammate's stock).
 
 Left out because computers wouldn't notice them (Ryan, December 23, 2026): Slow Windup, Rude Awakening and Open Book. Any other that a battle shows does nothing to a computer goes too.
 
@@ -73,6 +72,7 @@ Numbers 10007 to 10009 were payments once and must never be used again.
 
 - **Strengths** (`rate`): the game multiplies about 230 named numbers of a fighter for its spirits. The mod hands it our own list with the same function, `0x77cc90`, in the same place as for the skipped "personal" effects (U14 in [game-modifications.md](game-modifications.md)). Any of those names works, so most weaknesses need a line in the table and no new build. A name the game doesn't know does nothing, so a battle has to show each.
 - **What happens in the match** (`weak`): sleep, damage over time, dropped items, jumps damage to teammates, and everything of batch 3, in `ultimate/plugin/src/weak.rs`. Anything random comes from the match's seed. Each event is a line in the log and in the match's record (`weak`), and damage a fighter takes from its own weakness is nobody's hit.
+- **How the computer thinks** (batch 4): the game keeps the names of its own computer functions, so no guessing was needed. `*(0x52b6fd8)` is its manager; the first thing in it is a list of one `FighterAI` for each fighter. In that: its own number at `0x160`, its kind at `0xc08` (the `CPU_` numbers of skyline-smash: 7 keeps away, 11 goes for items, 28 shields, 27 taunts), its level as 0 to 100 at `0xc0c` (level 1 is 0, level 9 is 100), eleven switches of its kind at `0xc12`, its target at `0xc50`. An amiibo's character is at `0x98c`, on when `0xc24` is. The mod writes the kind, the level and the target from there, after checking that every field it uses looks right.
 - A mod that doesn't know them doesn't report them, and the match's check says so.
 
 Public work looked at on December 23, 2026: skyline-smash (names of the game's functions) and HewDraw Remix, whose code is AGPL and was only read. Neither changes these strengths for one fighter of a match.

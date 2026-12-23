@@ -66,6 +66,16 @@
     "10316": {"key": "punching-bag", "name": "Punching Bag", "effect": "Takes 50% more damage from teammates", "final": false,
       "does": [["bag", 1.5]]},
     "10317": {"key": "codependent", "name": "Codependent", "effect": "Takes 15% when a teammate loses a stock", "final": false,
-      "does": [["grief", 15]]}
+      "does": [["grief", 15]]},
+    "10309": {"key": "easily-distracted", "name": "Easily Distracted", "effect": "Plays like level 1 for 4 seconds, every 12 to 25", "final": false,
+      "does": [["daze", "seed", 720, 1500, 240]]},
+    "10401": {"key": "coward", "name": "Coward", "effect": "Keeps away from opponents", "final": false,
+      "does": [["mind", 7]]},
+    "10402": {"key": "hothead", "name": "Hothead", "effect": "Never shields", "final": false,
+      "does": [["bare"]]},
+    "10404": {"key": "hoarder", "name": "Hoarder", "effect": "Goes for items first", "final": false,
+      "does": [["mind", 11]]},
+    "10405": {"key": "grudge", "name": "Grudge", "effect": "Goes after whoever hit it last for 10 seconds", "final": false,
+      "does": [["grudge", 600]]}
   }
 }

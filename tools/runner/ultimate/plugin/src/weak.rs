@@ -19,6 +19,10 @@
 //!   fewer stocks than another, or more and more until frame n of the battle.
 //! - `weak <port> hands`: can't pick up items. `weak <port> peace`: no Final Smash. `weak <port> balls <kind>..`: lets go of those items.
 //! - `weak <port> size <factor>`: how big it is.
+//! - `weak <port> mind <type>`: the game's own kind of computer player (CPU_CHICKEN 7, CPU_ITEM 11).
+//! - `weak <port> grudge <frames>`: goes only for the opponent that hit it last, that long.
+//! - `weak <port> daze <seed> <at least> <at most> <length>`: a computer of level 1 for `length`, every so many frames.
+//! - `weak <port> bare`: never shields.
 //!
 //! Reports `{"t":"weak set","fighters":[[entry,strengths worked in,[what else]],..]}` once, at the battle's first frame, and
 //! `{"t":"weak","n":frame,"e":entry,"what":..}` for each thing one of them did, so the runner knows it was no fault.
@@ -29,7 +33,7 @@ use std::sync::Mutex;
 use smash::app::{self, lua_bind::*};
 use smash::lib::lua_const::*;
 
-use crate::{emit, parity, FRAME, HITS, HIT_FRAMES};
+use crate::{emit, parity, readable, text_base, FRAME, HITS, HIT_FRAMES};
 
 /// What the game's own function for strengths reads: a name, a second one for strengths inside another, and the factor.
 #[repr(C)]
@@ -60,12 +64,17 @@ struct Weak {
     peace: bool,
     balls: [i32; 4],
     size: f32,
+    mind: i32,
+    grudge: u32,
+    daze: (u32, u32, u32, u32),
+    bare: bool,
 }
 
 const WHEN: [&str; 6] = ["start", "over", "last", "alone", "behind", "late"];
 
 const NONE: Weak = Weak { poison: (0.0, 0), sleep: (0, 0, 0, 0), drop: 0.0, jumps: 0, mates: 0.0, bag: 0.0, from: [0.0; 3], bleed: (0.0, 0.0, 0, 0),
-    trip: (0, 0, 0), grief: 0.0, when: [(0.0, 0.0, 0.0); 6], hands: false, peace: false, balls: [-1; 4], size: 0.0 };
+    trip: (0, 0, 0), grief: 0.0, when: [(0.0, 0.0, 0.0); 6], hands: false, peace: false, balls: [-1; 4], size: 0.0,
+    mind: 0, grudge: 0, daze: (0, 0, 0, 0), bare: false };
 
 /// How it goes in this battle.
 #[derive(Clone, Copy)]
@@ -82,10 +91,18 @@ struct State {
     bleeding: u32, // times it still loses some
     lost: i32, // teammates' stocks it has grieved for
     weaker: [bool; 6],
+    mind_set: bool,
+    enemy: i32, // who it has a grudge against, and for how many more frames
+    grudge: u32,
+    daze_random: u32,
+    daze_in: u32,
+    dazed: u32, // frames it stays that way
+    rank: i32, // its own, to give back
 }
 
 const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0,
-    trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6] };
+    trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6],
+    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1 };
 
 static WEAK: Mutex<[Weak; 8]> = Mutex::new([NONE; 8]);
 static STATE: Mutex<[State; 8]> = Mutex::new([FRESH; 8]);
@@ -192,6 +209,10 @@ pub fn command(verb: &str, args: &[&str]) {
             }
         }
         "size" => weak.size = float(2).clamp(0.0, 3.0),
+        "mind" => weak.mind = whole(2).min(0x27) as i32,
+        "grudge" => weak.grudge = whole(2),
+        "daze" => weak.daze = (whole(2), whole(3).max(1), whole(4).max(whole(3)).max(1), whole(5)),
+        "bare" => weak.bare = true,
         _ => crate::log(format!("unknown weakness {what}")),
     }
 }
@@ -224,7 +245,8 @@ pub fn report(count: usize) {
         for (on, name) in [(w.poison.1 > 0, "poison"), (w.sleep.3 > 0, "sleep"), (w.drop > 0.0, "drop"), (w.jumps > 0, "jumps"), (w.mates > 0.0, "mates"),
                            (w.bag > 0.0, "bag"), (w.from.iter().any(|f| *f > 0.0), "from"), (w.bleed.3 > 0, "bleed"), (w.trip.2 > 0, "trip"),
                            (w.grief > 0.0, "grief"), (w.when.iter().any(|x| x.1 > 0.0), "when"), (w.hands, "hands"), (w.peace, "peace"),
-                           (w.balls[0] >= 0, "balls"), (w.size > 0.0, "size")] {
+                           (w.balls[0] >= 0, "balls"), (w.size > 0.0, "size"),
+                           (w.mind > 0, "mind"), (w.grudge > 0, "grudge"), (w.daze.3 > 0, "daze"), (w.bare, "bare")] {
             if on {
                 what.push(format!("\"{name}\""));
             }
@@ -269,6 +291,9 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     s.clock += 1;
     s.alive += 1;
     always(entry, weak, s, stocks, damage, boma);
+    if weak.mind > 0 || weak.grudge > 0 || weak.daze.3 > 0 {
+        think(entry, weak, s);
+    }
     let (by, item, at) = HITS.try_lock().map(|h| h[entry]).unwrap_or((-1, false, 0));
     let by = if at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES { by } else { -1 };
     if rose > 0.05 && by >= 0 {
@@ -295,6 +320,12 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
             }
         }
         s.damage = DamageModule::damage(boma, 0);
+        if weak.grudge > 0 && (0..8).contains(&by) && by as usize != entry && !mates(entry).any(|e| e == by as usize) {
+            if s.enemy != by || s.grudge == 0 {
+                did(entry, "grudge", &format!(",\"to\":{by}"));
+            }
+            (s.enemy, s.grudge) = (by, weak.grudge);
+        }
         if weak.bleed.3 > 0 && rose >= weak.bleed.0 {
             s.bleeding = weak.bleed.3;
             did(entry, "bleed", &format!(",\"hit\":{rose:.2}"));
@@ -341,6 +372,87 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     false
 }
 
+// The game's computer player of each fighter (FighterAI), from the names it keeps of its own functions (docs/negative-traits.md).
+const AI_MANAGER: usize = 0x52b6fd8;
+const AI_KINDS: usize = 0x52b70e8;
+const AI_ENTRY: usize = 0x160;
+const AI_KIND: usize = 0xc08;
+const AI_RANK: usize = 0xc0c;
+const AI_FLAGS: usize = 0xc12;
+const AI_TARGET: usize = 0xc50;
+
+unsafe fn pointer(at: usize) -> Option<usize> {
+    readable(at, 8).then(|| *(at as *const usize)).filter(|&p| p != 0)
+}
+
+/// The computer player of a fighter, only when it looks like one in every field that is used.
+unsafe fn mind(entry: usize) -> Option<usize> {
+    let ai = pointer(pointer(pointer(text_base() + AI_MANAGER)?)? + entry * 8)?;
+    let fits = readable(ai, 0xd00) && *((ai + AI_ENTRY) as *const i32) == entry as i32 && (0..=100).contains(&*((ai + AI_RANK) as *const i32));
+    fits.then_some(ai)
+}
+
+/// The switches of a kind of computer: eleven bytes, each 0 or 1, in rows of 16. None when the table isn't that.
+unsafe fn switches(kind: usize) -> Option<u16> {
+    let rows = pointer(pointer(pointer(text_base() + AI_KINDS)?)? + 0x88)?;
+    if !readable(rows, 0x28 * 16) {
+        return None;
+    }
+    let row = |k: usize| (0..11).map(move |i| *((rows + k * 16 + i) as *const u8));
+    if (0..0x28).any(|k| row(k).any(|b| b > 1)) {
+        return None;
+    }
+    Some(row(kind).enumerate().map(|(i, b)| (b as u16) << i).sum())
+}
+
+unsafe fn think(entry: usize, weak: &Weak, s: &mut State) {
+    let Some(ai) = mind(entry) else {
+        if !s.mind_set {
+            s.mind_set = true;
+            did(entry, "no mind", "");
+        }
+        return;
+    };
+    let kind = (ai + AI_KIND) as *mut u8;
+    if weak.mind > 0 && *kind != weak.mind as u8 {
+        let (before, flags) = (*kind, switches(weak.mind as usize));
+        let at = (ai + AI_FLAGS) as *mut u16;
+        let old = *at;
+        *kind = weak.mind as u8;
+        if let Some(flags) = flags {
+            *at = flags;
+        }
+        did(entry, "mind", &format!(",\"from\":{before},\"to\":{},\"flags\":[{old},{}],\"rank\":{}", *kind, *at, *((ai + AI_RANK) as *const i32)));
+    }
+    if s.grudge > 0 {
+        s.grudge -= 1;
+        if STOCKS[s.enemy as usize].load(Relaxed) > 0 {
+            *((ai + AI_TARGET) as *mut i32) = s.enemy;
+        }
+    }
+    if weak.daze.3 > 0 {
+        let rank = (ai + AI_RANK) as *mut i32;
+        if s.rank < 0 {
+            s.rank = *rank;
+            s.daze_random = (weak.daze.0.rotate_left(13) ^ (entry as u32 + 1).wrapping_mul(0xC2B2_AE35)).max(1);
+            s.daze_in = next(&mut s.daze_random, weak.daze.1, weak.daze.2);
+        }
+        if s.dazed > 0 {
+            s.dazed -= 1;
+            *rank = if s.dazed > 0 { 0 } else { s.rank };
+            if s.dazed == 0 {
+                did(entry, "back", &format!(",\"rank\":{}", *rank));
+            }
+        } else if s.daze_in > 0 {
+            s.daze_in -= 1;
+        } else {
+            s.dazed = weak.daze.3;
+            s.daze_in = next(&mut s.daze_random, weak.daze.1, weak.daze.2);
+            did(entry, "daze", &format!(",\"rank\":{}", s.rank));
+        }
+    }
+}
+
 /// What holds all the time or while something is so.
 unsafe fn always(entry: usize, weak: &Weak, s: &mut State, stocks: i64, damage: f32, boma: *mut app::BattleObjectModuleAccessor) {
     let keep = |id: i32| if WorkModule::get_int(boma, id) < 3 {
@@ -357,6 +469,13 @@ unsafe fn always(entry: usize, weak: &Weak, s: &mut State, stocks: i64, damage: 
         if weak.balls.contains(&kind) {
             ItemModule::drop_item(boma, 90.0, 0.0, 0);
             did(entry, "ball", &format!(",\"kind\":{kind},\"left\":{}", ItemModule::is_have_item(boma, 0)));
+        }
+    }
+    if weak.bare {
+        WorkModule::unable_transition_term(boma, *FIGHTER_STATUS_TRANSITION_TERM_ID_CONT_GUARD_ON);
+        if StatusModule::status_kind(boma) == *FIGHTER_STATUS_KIND_GUARD_ON {
+            StatusModule::change_status_request(boma, *FIGHTER_STATUS_KIND_WAIT, false);
+            did(entry, "bare", "");
         }
     }
     if weak.size > 0.0 {
