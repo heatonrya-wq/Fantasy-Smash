@@ -8,6 +8,8 @@ RUN npm ci --workspace=@fs/web --include-workspace-root=false --no-audit --no-fu
 # The site shares the league seeding rules with the API.
 COPY apps/api/src/domain apps/api/src/domain
 COPY apps/web apps/web
+# The tests use API files that are not copied here, and the build would check their types too.
+RUN rm -rf apps/web/test
 # Public by design, and fixed when the site is built. Empty leaves sign-in off.
 ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
 ENV STANDALONE=1 NEXT_TELEMETRY_DISABLED=1
