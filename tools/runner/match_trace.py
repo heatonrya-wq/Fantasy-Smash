@@ -170,11 +170,12 @@ class TraceWriter:
         return {'done': True, **self.tracker.finish(reason)}
 
 
-def wrong_pickups(end, settings):
-    """Items that were taken in hand by the team that doesn't own them. Items with no owner are anyone's."""
+def wrong_pickups(end, settings, given=()):
+    """Items that were taken in hand by the team that doesn't own them. Items with no owner are anyone's. given: (team, item) for the ones
+    a fighter of that team brings along, which are its team's even when the other team owns that kind."""
     owners = {int(item): team for item, team in (settings.get('item_owners') or {}).items()}
     return [f"fighter {fighter + 1} picked up the other team's item {item} at frame {frame}" for frame, fighter, item in (end or {}).get('pickups', [])
-            if owners.get(item, settings['fighters'][fighter]['team']) != settings['fighters'][fighter]['team']]
+            if owners.get(item, settings['fighters'][fighter]['team']) != settings['fighters'][fighter]['team'] and (settings['fighters'][fighter]['team'], item) not in given]
 
 
 def wrong_summons(end, settings):

@@ -47,9 +47,19 @@ class PlanTest(unittest.TestCase):
                     self.assertLessEqual(set(f['spirit']['supports']), spirit_runs.offered() | set(spirit_runs.NEGATIVE) | {n for held in spirit_runs.SETS.values() for n in held})
                     self.assertLessEqual(len(spirit_runs.as_dealt(f['spirit']['supports'])), spirit_runs.EXTRAS)
                     carried += spirit_stats.effects_of(f['spirit'])
-                    for e in map(spirit_runs.effect_of, [f['spirit']['id'], *spirit_runs.as_dealt(f['spirit']['supports'])]):  # a bundle counts by itself, not by its parts
-                        self.assertIn(catalog.FIGHTERS[f['character']], spirit_runs.FITS.get(e, [catalog.FIGHTERS[f['character']]]))
             self.assertEqual(len(carried), len(set(carried)), 'an effect on both teams would cancel out')
+
+    def test_a_trait_has_nothing_to_do_with_fighters_or_items(self):
+        """Ryan, December 23, 2026: "traits should be completely independent from anything else"."""
+        has = lambda m, i, effects: m['fighters'][i]['spirit'] and effects & set(spirit_stats.effects_of(m['fighters'][i]['spirit']))  # noqa: E731
+        swords = {e for e, names in spirit_runs.FITS.items() if names is spirit_runs.SWORDS}
+        got = [catalog.FIGHTERS[m['fighters'][i]['character']] in spirit_runs.SWORDS for m in self.matches for i in range(6) if has(m, i, swords)]
+        share = len(set(spirit_runs.SWORDS)) / len(catalog.FIGHTERS)
+        self.assertLess(abs(np.mean(got) - share), 4 * (share / len(got)) ** 0.5)
+        shooting = [bool({int(i) for i, t in m['item_owners'].items() if t == m['fighters'][i6]['team']} & spirit_runs.SHOOTING) for m in self.matches for i6 in range(6) if has(m, i6, {'Shooting Items ↑'})]
+        self.assertTrue(shooting and not all(shooting))
+        both = [m for m in self.matches for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports'] if str(spirit_runs.item_of(n)) in m['item_owners']]
+        self.assertTrue(both)  # the item a trait gives may be one that a team owns
 
     def test_items_are_dealt_as_in_a_season(self):
         source = (Path(__file__).resolve().parents[2] / 'apps/api/src/seed/summons/ultimate.ts').read_text(encoding='utf8')
@@ -60,9 +70,6 @@ class PlanTest(unittest.TestCase):
             for team in (0, 1):
                 own = {int(i) for i, owner in m['item_owners'].items() if owner == team}
                 self.assertEqual((len(own), own & {0, 6, 7, 104}), (2, set()))
-                for f in m['fighters']:
-                    for e in spirit_stats.effects_of(f['spirit']) if f['spirit'] and f['team'] == team else []:
-                        self.assertTrue(own & spirit_runs.NEEDS.get(e, own), f'{e} without its item')
             self.assertEqual(len(m['items']), 6)
             for kind, teams in m['summons'].items():
                 self.assertNotEqual(teams['0'], teams['1'])
@@ -72,8 +79,7 @@ class PlanTest(unittest.TestCase):
         before = [spirit_runs.as_played(g['match'], old) for g in spirit_runs.make_plan(150, 3)['matches']]
         after = [g['match'] for g in spirit_runs.make_plan(500, 4, history=before)['matches']]
         worked = Counter(f['spirit']['id'] for m in before + after for f in m['fighters'] if f['spirit'] and f['spirit'].get('no_main_effect') != 'then')
-        few = {n for n in self.mains() if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) < 6}
-        counts = [worked[n] for n in self.mains() if n not in few]
+        counts = [worked[n] for n in self.mains()]
         self.assertLessEqual(max(counts) - min(counts), 3, sorted(counts))
         self.assertEqual(spirit_stats.check_independence(before + after), [])
 
@@ -83,7 +89,7 @@ class PlanTest(unittest.TestCase):
             self.assertLessEqual(set(map(spirit_stats.effect_of, spirit_stats.GAME_HAS[number])), set(spirit_stats.EFFECTS))
         games = spirit_runs.make_plan(500, 3)['matches']
         dealt = extras(games)
-        others = [count for n, count in dealt.items() if n not in spirit_runs.NEGATIVE and len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) > 5]
+        others = [count for n, count in dealt.items() if n not in spirit_runs.NEGATIVE]
         for number in spirit_runs.NEGATIVE:  # in one deck with the good ones
             self.assertAlmostEqual(dealt[number], np.mean(others), delta=2)
         alone = [s for g in games for f in g['match']['fighters'] if f['spirit'] for s in [set(f['spirit']['supports'])] if s & set(spirit_runs.ONCE)]
@@ -167,8 +173,7 @@ class PlanTest(unittest.TestCase):
                     worked[f['spirit']['id']] += f['spirit'].get('no_main_effect') != 'then'
         never = [n for n in self.mains() if spirits.SPIRITS[n]['effect'] in spirit_runs.NEVER_WORKS]
         self.assertTrue(never)
-        few = {n for n in self.mains() if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) < 6}
-        counts = [worked[n] for n in self.mains() if n not in few]
+        counts = [worked[n] for n in self.mains()]
         self.assertLessEqual(max(counts) - min(counts), 3)
         self.assertLessEqual(max(dealt[n] for n in never), max(counts))
 
@@ -218,19 +223,15 @@ class PlanTest(unittest.TestCase):
 
     def test_a_run_can_stop_anywhere_and_still_be_even(self):
         planner = spirit_runs.Planner(1)
-        few = {n for n in spirits.OFFERED if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) < 5}  # PSI: two fighters. The extra ones with PSI and Aura are in Weird Powers
-        self.assertEqual(len(few), 4)
-        needed = {i for items in spirit_runs.NEEDS.values() if len(items) < 3 for i in items}  # food, hammers, Metal Box and Super Mushroom
-        self.assertEqual(len(needed), 5)
         songs = lambda m: [song for song, _, _ in ultimate_songs.SONGS[m['stage']]]  # noqa: E731
-        kinds = {'main': (lambda m: [f['spirit']['id'] for f in m['fighters'] if f['spirit']], set(planner.main) - few, 1),
-                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in spirit_runs.as_dealt(f['spirit']['supports'])], set(planner.extra) - few - {11003}, 1),  # Weird Powers waits for one of its twelve fighters
+        kinds = {'main': (lambda m: [f['spirit']['id'] for f in m['fighters'] if f['spirit']], set(planner.main), 1),
+                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in spirit_runs.as_dealt(f['spirit']['supports'])], set(planner.extra), 1),
                  'number of extras': (lambda m: [len(spirit_runs.as_dealt(f['spirit']['supports'])) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
                  'fighter': (lambda m: [f['character'] for f in m['fighters']], catalog.FIGHTERS, 1), 'stage': (lambda m: [m['stage']], dict(catalog.STAGES), 1),
                  'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], range(1, 10), 1), 'launched': (lambda m: [f['launched'] for f in m['fighters'] if f['launched']], spirit_runs.LAUNCHED, 1),
                  'stocks': (lambda m: [f['stocks'] for f in m['fighters'] if 'stocks' in f], (1, 2, 3), 1),
                  'percent': (lambda m: [f['start_percent'] for f in m['fighters'] if f['start_percent']], spirit_runs.PERCENTS, 1),
-                 'item': (lambda m: map(int, m['item_owners']), set(spirit_runs.POOL) - needed, 1),
+                 'item': (lambda m: map(int, m['item_owners']), set(spirit_runs.POOL), 1),
                  **{kind: (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers if n not in catalog.BRINGS], [n for n in numbers if n not in catalog.BRINGS], 1) for kind, numbers in spirit_runs.SUMMONS.items()}}
         going_on = [g['match'] for g in spirit_runs.make_plan(200, 9, history=self.matches[:130])['matches']]  # another round, after matches already played
         for matches in (self.matches, self.matches[:130] + going_on):

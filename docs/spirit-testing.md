@@ -60,19 +60,16 @@ When a trait can't go to a fighter, it stays in front for the next place that fi
 
 CPU levels, starting percents and the number of extra traits are exactly even at those points, and trait levels to within one. Songs are not: a stage with few songs repeats them sooner, 0 to 3 times after 500 matches.
 
-What can't be even, with its count after 500 matches:
-
-- **Four main traits with PSI Attack, about 10 each.** Only Ness and Lucas can use them.
-- **Weird Powers goes to twelve fighters only:** those with a tenth or more of their damage in magic (Zelda, Hero, Rosalina & Luma, Sephiroth, Robin, Palutena, Sora, Peach, Daisy), PSI (Ness, Lucas) or aura (Lucario), read from the game's move scripts on December 23, 2026. It can lag up to three matches behind and ends even. Main traits with magic or PSI go to those fighters too. Until round 10 magic went to anyone and PSI also to Mewtwo, whose attacks are none of the three. Such a trait did nothing there, so the model gives it no weight in those matches.
-- **Food about 125, Metal Box and Super Mushroom about 55 each.** Traits for eating and for transformations need them. The other items share what is left evenly.
+Everything else is even too.
 
 ### Not fully independent
 
+**Any trait goes to any fighter, whatever its team has** (Ryan, December 23, 2026: "traits should be completely independent from anything else"). Since round 12 a trait brings no item to its team and waits for no fighter, so a trait for swords is also tried by those without one, and one for food without food. Before that they mostly met those who can use them. A trait that gives an item still gives it, on top of the team's two. The other team may own that kind: the given one still belongs to its fighter's team, in the mod and in the check of the match.
+
+A trait for magic, PSI or aura says something only on the twelve fighters with a tenth or more of their damage in it (Zelda, Hero, Rosalina & Luma, Sephiroth, Robin, Palutena, Sora, Peach, Daisy; Ness, Lucas; Lucario; from the move scripts, December 23, 2026). Its price is for them, and takes about eight times as many matches as another's.
+
 | What goes together | Why | What it could blur, and what is done about it |
 | --- | --- | --- |
-| The 11 effects that need an item their team owns, and that item | The effect does nothing without it | The effect with its item. Checked below before every round |
-| Traits that bring their own item, and that item | As in a season, it only has to be in the season. Neither team owns it in that match | Nothing: what the item is worth is part of the trait |
-| Effects only some fighters can use (sword, PSI, aura) and those fighters | Same | The effect with the fighter. For PSI and aura see above |
 | Effects that share a fighter | No effect comes twice in a match | Little: the partners differ every time |
 | Spirit, attack, defense, effects | They come on one spirit | What any spirit is worth, against its attack and defense. Fighters without a spirit and the 99 levels keep them apart |
 

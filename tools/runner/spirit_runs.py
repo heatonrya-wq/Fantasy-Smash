@@ -131,7 +131,7 @@ def effect_of(number):
     return spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['name'] if spirits.works(number, meter=True) else None
 
 
-NEEDS = needs()
+NEEDS = needs()  # until December 23, 2026, 14:50, a trait came only with the items it is about, and those in FITS mostly to such fighters: the check of a plan still has to know
 
 
 def item_of(number):
@@ -203,46 +203,21 @@ class Planner:
             seen[kind].update(n for numbers in match['summons'][kind].values() for n in numbers)
 
     def traits(self, rows):
-        """Deals the traits to one match's fighters. Returns {item: team} for the items that traits need from their team.
-        No effect comes up twice in a match. A trait that brings its own item needs none from the team: as in a season, the item
-        only has to be in the season. Nobody owns that item then, so what it is worth is part of that trait and of nothing else."""
-        used, owners, brought = set(), {}, set()
-        carried = Counter()
-        fits = {}
-        for i, row in enumerate(rows):  # an effect for one to three fighters goes to them two times in three: always would hide whether it's the fighter or the effect
-            name = catalog.FIGHTERS[row['character']]
-            fits[i] = {e for e, names in FITS.items() if name in names and (len(names) > 5 or self.rng.random() < 2 / 3)}
-
-        def choices(effect, team):
-            """The items that would do for this effect: one its team has already, else any that is free."""
-            need = NEEDS[effect]
-            mine = [i for i, t in owners.items() if t == team]
-            return sorted(need & set(mine)) or (sorted(need - set(owners) - brought) if len(mine) < ITEMS_EACH else [])
+        """Deals the traits to one match's fighters. Any trait goes to any fighter, whatever its team has (Ryan, December 23, 2026: "traits
+        should be completely independent from anything else"). No effect comes up twice in a match: on both teams it would cancel
+        out. A trait that gives an item gives it on top of the team's own, and the item may be one that a team owns."""
+        used, carried = set(), Counter()
 
         def works(number, i):
-            effect = effect_of(number)
-            if number in SETS:
-                return not used & set(map(effect_of, SETS[number])) and (effect not in FITS or effect in fits[i])
-            if effect in used or (effect in FITS and effect not in fits[i]):
-                return False
-            if effect in FITS and number in self.main and any(self.even['extra'].seen[n] < self.even['main'].seen[number] for n in self.extra if effect_of(n) == effect):
-                return False  # main traits are dealt first, and would leave none of the few fighters to an extra one with the same effect
-            if item_of(number) is not None:
-                return carried[i] < BROUGHT and item_of(number) not in owners
-            return effect not in NEEDS or bool(choices(effect, rows[i]['team']))
+            return not used & effects(number) and not (item_of(number) is not None and carried[i] >= BROUGHT)
+
+        def effects(number):
+            return {effect_of(n) for n in SETS.get(number, (number,))} - {None}
 
         def deal(deck, options, i):
             number = self.even[deck].take([n for n in options if works(n, i)])
-            effect = effect_of(number)
-            if effect:
-                used.update(map(effect_of, SETS.get(number, (number,))))
-            if item_of(number) is not None:
-                carried[i] += 1
-                brought.add(item_of(number))
-            elif effect in NEEDS:
-                options = choices(effect, rows[i]['team'])
-                if options[0] not in owners:
-                    owners[self.even['item'].take(options)] = rows[i]['team']
+            used.update(effects(number))
+            carried[i] += item_of(number) is not None
             return number
 
         order = [i for i in self.rng.sample(range(len(rows)), len(rows)) if self.even['plain'].take(range(self.plain))]  # so neither side gets the first choice
@@ -254,7 +229,6 @@ class Planner:
                 if turn < wanted[i]:
                     number = deal('extra', self.extra, i)
                     rows[i]['spirit']['supports'] += SETS.get(number, (number,))
-        return owners, brought
 
     def match(self):
         fighters = []
@@ -273,15 +247,16 @@ class Planner:
                          'launched': launched.get(i, 0)})
             if fewer.get(i):
                 rows[-1]['stocks'] = STOCKS - fewer[i]
-        owners, brought = self.traits(rows)
+        self.traits(rows)
         for row in rows:
             if row['spirit']:
                 row['spirit']['level'] = self.even['spirit level'].take(range(1, 100))
         # Dealt as an Ultimate season deals them (apps/api/src/services/season.ts): two items, one Pokémon and one Assist Trophy
         # character for each team, none shared. Everyone gets Poké Balls and Assist Trophies.
+        owners = {}
         for team in self.rng.sample((0, 1), 2):
             while list(owners.values()).count(team) < ITEMS_EACH:
-                owners[self.even['item'].take([i for i in POOL if i not in owners and i not in brought])] = team
+                owners[self.even['item'].take([i for i in POOL if i not in owners])] = team
         items = sorted([*owners, *ALWAYS])  # a trophy that leaves items comes only when they are all on this list
         summons = {kind: [n for n in numbers if catalog.can_come(n, items)] for kind, numbers in SUMMONS.items()}
         picks = {kind: self.even[kind].pair(numbers) for kind, numbers in summons.items()}
