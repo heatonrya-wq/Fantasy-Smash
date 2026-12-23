@@ -13,10 +13,13 @@ Started December 22, 2026, on branch `spirits-ultimate`. Everything here was rea
 
 ## How a battle holds them
 
-As a battle loads, the game copies the menus' choices into one block for each player (`t+52c5730`, 0x260 bytes each). One byte (`t+52c51d8`) says whether anybody has a spirit. The fighters then get what their block says. The plugin (`plugin/src/spirits.rs`) writes the blocks and the byte just after the game did, so the save doesn't have to own a spirit, and nothing in the save changes.
+As a battle loads, the game copies the menus' choices into one block for each player (`t+52c5730`, 0x260 bytes each). One byte (`t+52c51d8`) says whether anybody has a spirit. The fighters then get what their block says. The plugin (`plugin/src/spirits.rs`) writes the blocks and the byte at the start of the battle's preload (`0x14d91a0`) and of the two functions that create fighters (`0x14e58f0`, `0x156f9c0`), so the save doesn't have to own a spirit, and nothing in the save changes. For a match without spirits it clears what the last match left.
+
+The first try, on December 22, wrote them at `0x33034f0`, where the game itself sets the byte. A normal battle never gets there, so no fighter had a spirit.
 
 | In the player's block | What |
 |---|---|
+| `+18` | stocks to begin with (seen: 3 in a 3-stock battle) |
 | `+1ba` | has spirits |
 | `+1bd` | level, 1 to 99 (the game turns 0 into 1) |
 | `+1c2`, `+1c4` | attack, defense (0 to 10000) |
@@ -26,6 +29,10 @@ As a battle loads, the game copies the menus' choices into one block for each pl
 | `+232`, `+234`, `+236` | the three supports' effects |
 
 At the first frame the plugin reads back what each fighter really holds, and a match whose fighters hold anything else than asked is refused.
+
+## How stats grow
+
+Read from the running game on December 22: attack and defense grow slowly at first. Level 25 has 11% of the growth, level 50 has 29%, level 75 has 59% and level 99 all of it. The catalog has the share for each level (`growth`).
 
 ## More than one primary, more than three supports
 
@@ -38,12 +45,12 @@ Nothing is built for either yet.
 
 | Downside | How |
 |---|---|
-| Starting percent | Our plugin gives it at the start of every stock. It is not counted as damage taken |
+| Starting percent | Our plugin gives it at the start of every stock. It is not counted as damage taken. **Seen in a 3v3 battle:** 50% and 80% came back after every lost stock, also on a stock taken from a teammate |
 | Lower CPU level | Already a setting for each fighter |
 | Slower, lighter, lower jump | The game's own effects: speed x0.9; jump x0.9; weight x0.8, which also makes the fighter faster on the ground (x1.4) |
 | Weak to fire | The game's own effect: x1.2 damage from fire. Water and electricity have one too |
 | Items hit less hard | The game's own effect: x0.9 |
-| One stock fewer | Not looked at yet |
+| One stock fewer | A fighter's `stocks` setting. The plugin lowers the count in the player's block before the fighter is created. Not run yet |
 
 ## Items from spirits
 
