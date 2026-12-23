@@ -97,20 +97,22 @@ Things the model leaves out, so a price is an average over them: an effect that 
 
 ## How many matches
 
-Checked on made-up matches where the right answers are known (`spirit_stats.py check`, December 22, 2026, three to five made-up worlds a row):
+Checked on made-up matches where the right answers are known (`spirit_stats.py check`, December 23, 2026, the plan above, two made-up worlds a row):
 
-| Matches | Hours at 12 an hour (a guess) | 95% of prices are right to within | Effects worth 2 levels or more shown to be good or bad |
+| Matches | Hours at @@SPEED@@ | 95% of prices are right to within | Effects worth 2 levels or more shown to be good or bad |
 | --- | --- | --- | --- |
-| 750 | 63 | 3.0 CPU levels | 45% |
-| 1,500 | 125 | 2.0 | 61% |
-| 3,000 | 250 | 1.4 | 90% |
-| 6,000 | 500 | about 1.0 (worked out from 3,000, not run) | nearly all |
+| 750 | @@H750@@ | 3.6 CPU levels | 29% |
+| 1,500 | @@H1500@@ | 2.5 | 62% |
+| 3,000 | @@H3000@@ | 1.8 | 81% |
+| 6,000 | @@H6000@@ | 1.3 | 100% |
 
-**3,000 matches is the smallest run worth pricing from**, and then in steps of about a level, not finer. After 1,500 the report can only sort spirits into strong, ordinary and weak. The stated ranges hold: the right answer was inside them 94% to 97% of the time.
+**3,000 matches is the smallest run worth pricing from**, and then in steps of about two levels; 6,000 allows steps of about one. After 1,500 the report can only sort spirits into strong, ordinary and weak. The stated ranges hold: the right answer was inside them 94% to 96% of the time, and 86% to 95% for the strongest effects.
 
-What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. The table was made with starting percents up to 120%; they now stop at 60%, so prices in percent are less sharp than prices in levels unless a percent proves worth more than guessed. If a level is worth more, the prices come out sharper. The hours are a guess too, until ten matches are timed.
+Effects that need an item come up less than half as often as the others (about 97 times against 264 in 3,000 matches), so their prices are less sharp: their ranges are nearly twice as wide.
 
-What was compared:
+What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. If a level is worth more, the prices come out sharper.
+
+What was compared, on the plan before teams had their own items:
 
 - Several effects on one fighter do save matches. With 3,000 matches, prices were right to within 1.2 levels with up to three supports, 1.5 with one, 1.8 with none (an earlier version of the sums, so only the order counts).
 - One fighter in ten without a spirit did as well as one in four (1.2 against 1.3, same earlier version).
@@ -130,7 +132,15 @@ The report also says when an effect is worth clearly more to one kind of fighter
 
 Middle fighters count halfway between the two ends. Up to 616 pairs of effect and kind are compared, so a difference must be large to count: all of them together have a 5% chance of one false alarm. Every range shown allows for that. A pair is compared once the effect came up 30 times on both ends. The report always says how large a difference must be to stand out at that point.
 
-@@KINDS@@
+How many matches that takes, on made-up matches with known differences (December 23, 2026):
+
+| Matches | A difference must be about | Real differences found | False alarms |
+| --- | --- | --- | --- |
+| 6,000 | 4.8 CPU levels | 23% of those of 4 levels | none |
+| 12,000 | 3.2 | 65% of those of 4 levels | none |
+| 24,000 | 2.3 | 40% of those of 2 levels | none |
+
+**A difference of 2 CPU levels needs about 30,000 matches to have an even chance of showing, and about 45,000 to be found four times in five** (both worked out from the 24,000 row, not run). Before that, only very large differences show.
 
 ## Order of work
 
