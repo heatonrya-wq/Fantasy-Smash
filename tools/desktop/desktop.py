@@ -80,6 +80,7 @@ def save_disc(game, path, fingerprint):
     return noticed
 
 
+FINAL_SMASH_METER = {'ultimate': 104}  # as in league matches: Final Smashes come from the meter, and its Smash Ball stays off
 NO_HOME_BOOST = set()  # games whose adapter can't set handicaps (docs/game-parity.md, step P.2)
 
 
@@ -93,7 +94,7 @@ def settings(fighters, stage, stocks, home, items, frequency, game='melee'):
                           for i, (c, l) in enumerate(fighters)],
                 stage=stage, stocks=stocks, minutes=8, team_attack=True,
                 items=list(map(int, owners)), item_owners=owners,
-                item_frequency=frequency if owners else 'off')
+                item_frequency=frequency if owners else 'off', **({'final_smash_meter': True} if game in FINAL_SMASH_METER else {}))
     if game == 'melee':
         Match.from_dict(data)
     return data
@@ -252,7 +253,7 @@ class Center:
             self.home.current(2)
         self.picker.current(self.games.index(game))
         self.stages = sorted(game.stages, key=game.stages.get)
-        self.item_ids = [None] + sorted(game.items, key=game.items.get)
+        self.item_ids = [None] + sorted((i for i in game.items if i != FINAL_SMASH_METER.get(game.id)), key=game.items.get)
         for fighter, level in self.fighters:
             fighter['values'] = [game.characters[i] for i in game.fighter_ids]  # fighters only, by position
             level['values'] = [f'Lv. {n}' for n in game.levels]

@@ -10,7 +10,7 @@ export interface OwnView {
   you: { owner: string; teams: string[] };
   plan: { version: number; teams: Array<{ team: string; fighters: string[] }> } | null;
   yours: Things;
-  owners: Array<{ owner: string; teams?: Array<{ team: string }>; owns: Things; stages: Array<{ stage: string; won: number; lost: number }> }>;
+  owners: Array<{ owner: string; /** No team left in the playoffs, so no more trades. */ out?: boolean; teams?: Array<{ team: string }>; owns: Things; stages: Array<{ stage: string; won: number; lost: number }> }>;
   matches: Array<{ id: string; version: number; locked: boolean; can: string[]; team: string; against: { owner: string } }>;
   trades: Array<{ id: string; to: string; from: string; status: string; gives: string[]; gets: string[] }>;
 }
@@ -19,9 +19,10 @@ export interface OwnView {
 export interface Mind { character: Character; feelings: Map<string, Feeling>; rand: () => number; never?: Set<string>; /** What this week's trades have given and brought so far. */ traded?: { gives: number; gets: number } }
 
 /** What a thing is worth in a trade. The guide says the same, so everyone knows what a computer takes. */
-export const WORTH = { level: 10, thing: 5, /** For each level of a main trait. Anyone can begin a new one at level 1. */ trait: 0.5 };
-const thing = (all: Things, id: string) => { const s = all.traits?.find(x => x.id === id); return s ? s.level * WORTH.trait : WORTH.thing; };
-const worth = (all: Things, ids: string[], points: boolean) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? f.level * WORTH.level + (points ? f.averagePoints! : 0) : thing(all, id)); }, 0);
+export const WORTH = { level: 10, thing: 5, /** For each level of a main trait it gives away. One it gets is worth nothing: anyone can make any number of new ones, so nobody can buy with them. */ trait: 0.5 };
+const thing = (all: Things, id: string, got: boolean) => { const s = all.traits?.find(x => x.id === id); return s ? (got ? 0 : s.level * WORTH.trait) : WORTH.thing; };
+/** `got`: the things would come to the computer. */
+const worth = (all: Things, ids: string[], points: boolean, got = false) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? f.level * WORTH.level + (points ? f.averagePoints! : 0) : thing(all, id, got)); }, 0);
 
 /** The same every week until something changes: teams as even as they get by level, and things dealt around. */
 export function decideWeek(v: OwnView, mind?: Mind) {
@@ -69,7 +70,7 @@ const fancies = (c: Character, f: Fighter) => {
   return taste(c, f) + (((h ^ (h >>> 13)) >>> 0) / 2 ** 32 * 2 - 1) * WORTH.level;
 };
 const best = <T extends { level: number; team: string }>(sides: T[]) => [...sides].sort((a, b) => b.level - a.level || a.team.localeCompare(b.team))[0]!;
-const liking = (c: Character, all: Things, ids: string[]) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? fancies(c, f) : thing(all, id)); }, 0);
+const liking = (c: Character, all: Things, ids: string[], got = false) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? fancies(c, f) : thing(all, id, got)); }, 0);
 /** What it won't trade: the best part of what it has, more the more it clings. */
 function kept(v: OwnView, m: Mind): Set<string> {
   const top = (ids: string[]) => ids.slice(0, Math.floor(m.character.keep * 0.9 * ids.length));
@@ -84,20 +85,20 @@ export function decideTrades(v: OwnView, mind?: Mind): Array<{ trade: string; ac
   const holds = mind && kept(v, mind), week = { ...(mind?.traded ?? { gives: 0, gets: 0 }) };
   return v.trades.filter(t => t.status === 'offered' && t.to === v.you.owner).map(t => {
     const theirs = v.owners.find(o => o.owner === t.from)!.owns, points = played(...theirs.fighters.filter(f => t.gives.includes(f.id)), ...v.yours.fighters.filter(f => t.gets.includes(f.id)));
-    const in_ = worth(theirs, t.gives, points), out = worth(v.yours, t.gets, points);
+    const in_ = worth(theirs, t.gives, points, true), out = worth(v.yours, t.gets, points);
     if (!mind) return { trade: t.id, accept: in_ >= out };
-    const c = mind.character, accept = !t.gets.some(id => holds!.has(id)) && !tooUneven(out, in_, week) && liking(c, theirs, t.gives) >= liking(c, v.yours, t.gets) * (1 + wants(c, mind.feelings.get(t.from) ?? NEUTRAL));
+    const c = mind.character, accept = !t.gets.some(id => holds!.has(id)) && !tooUneven(out, in_, week) && liking(c, theirs, t.gives, true) >= liking(c, v.yours, t.gets) * (1 + wants(c, mind.feelings.get(t.from) ?? NEUTRAL));
     if (accept) { week.gives += out; week.gets += in_; }
     return { trade: t.id, accept };
   });
 }
 
-/** The offers a character makes: one fighter for one, best for itself first, and never one the other side would laugh at. `left` is how many it may still make this week. */
+/** The offers a character makes: one fighter for one, best for itself first, and never one the other side would laugh at. None to or from an owner who is out of the playoffs. `left` is how many it may still make this week. */
 export function decideOffers(v: OwnView, mind: Mind, left = Math.round(mind.character.offers * 3)): Array<{ to: string; gives: string[]; gets: string[] }> {
   const c = mind.character, holds = kept(v, mind), open = v.trades.filter(t => t.status === 'offered' && t.from === v.you.owner);
-  if (left <= 0 || (v.season.fightersLockAt && v.now > v.season.fightersLockAt)) return [];
+  if (left <= 0 || v.owners.find(o => o.owner === v.you.owner)?.out || (v.season.fightersLockAt && v.now > v.season.fightersLockAt)) return [];
   const busy = new Set(open.flatMap(t => [...t.gives, ...t.gets])), ideas: Array<{ to: string; give: string; get: string; score: number }> = [];
-  for (const o of v.owners) if (o.owner !== v.you.owner) {
+  for (const o of v.owners) if (o.owner !== v.you.owner && !o.out) {
     const feeling = mind.feelings.get(o.owner) ?? NEUTRAL, want = wants(c, feeling);
     for (const a of v.yours.fighters) if (!holds.has(a.id) && !busy.has(a.id)) for (const b of o.owns.fighters) if (!busy.has(b.id)) {
       const points = played(a, b), out = worth(v.yours, [a.id], points), in_ = worth(o.owns, [b.id], points), gain = fancies(c, b) - fancies(c, a) * (1 + want / 2);

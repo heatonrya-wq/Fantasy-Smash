@@ -25,6 +25,7 @@ export default async function Leagues() {
           <tbody>{mine.map(t => <tr key={t.id}><td><Link href={`/leagues/${t.league_id}`}>{t.league_name}</Link></td><td><Link href={`/fantasy-teams/${t.id}`}>{t.name}</Link></td></tr>)}</tbody>
         </table></div>
       )}
+      {!!me?.asking?.length && <p className="notice">Waiting for an admin to let you in: {me.asking.map(a => `${a.league}, as ${a.team}`).join('; ')}.</p>}
       {leagues.length ? (
         <div className="table-wrap"><table>
           <thead><tr><th>Public league</th><th className="n">Teams</th><th>Status</th></tr></thead>

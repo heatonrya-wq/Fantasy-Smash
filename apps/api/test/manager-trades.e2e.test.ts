@@ -14,7 +14,7 @@ test('trades count from the right week, claims go by record, and undo puts every
   try {
     const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name: 'M', gameId: 'melee', owners: 3, squads: 2, teamSize: 2, regularWeeks: 4, startsOn: '2027-09-01', test: true });
     const l = await one(pool, 'select l.*, s.game_id, s.config, s.id sid from leagues l join seasons s on s.id = l.season_id where s.id = $1', [id]);
-    const [ann, bob] = [(await ok('POST', `/v1/leagues/${l.id}/join`, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id, (await ok('POST', `/v1/leagues/${l.id}/join`, 'bob', { teamName: 'bob', inviteCode: l.invite_code })).id];
+    const [ann, bob] = [(await L.join(l.id, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id, (await L.join(l.id, 'bob', { teamName: 'bob', inviteCode: l.invite_code })).id];
     for (const [t, who] of [[ann, 'ann'], [bob, 'bob']]) await ok('PUT', `/v1/fantasy-teams/${t}/auto-pick`, who, { on: true });
     await ok('POST', `/v1/leagues/${l.id}/draft/start`, 'boss');
     const cpu = (await one(pool, 'select id from fantasy_teams where league_id = $1 and computer', [l.id])).id;
@@ -81,13 +81,19 @@ test('trades count from the right week, claims go by record, and undo puts every
     const w2 = await lineups(2);
     assert.deepEqual([w2.get(b1), w2.get(b2)], [await seat(ann), await seat(bob)]);
     while (+await clock() <= +(await one(pool, 'select ends_at from season_weeks where season_id = $1 and week_number = $2', [id, l.trade_deadline_week])).ends_at) await jump('next');
+    // An admin can still take a fighter trade back. The fighters go back to their old owners' teams, in the places the others leave.
+    await tx(pool, async c => undoTrade(c, by, t1.id, await clock()));
+    assert.ok((await has(ann)).includes(a1) && (await has(bob)).includes(b1));
+    assert.equal((await many(pool, `select 1 from league_messages where league_id = $1 and body like 'An admin undid the trade between %'`, [l.id])).length, 2);
     const now = [await ownedBy(pool, ann), await ownedBy(pool, bob)] as const, left = await freeThings(pool, l);
     await fails(offer(ann, { to: bob, gives: [now[0].fighters[0]], gets: [now[1].fighters[0]] }), 'fighters_locked');
     await fails(at((c, t) => setClaims(c, ann, [{ get: left.fighters[0], drop: now[0].fighters[0] }], t)), 'fighters_locked');
-    await fails(tx(pool, async c => undoTrade(c, by, t1.id, await clock())), 'fighters_locked');
     const t4 = await offer(ann, { to: bob, gives: [], gets: [now[1].items[0]] });
     await answer(bob, t4.id, 'accept');
     assert.ok((await has(ann)).includes(now[1].items[0]!));
     assert.equal(await total(), start);
+    await jump('week'); await jump('week');
+    const last = await lineups(4);
+    assert.deepEqual([last.size, last.get(a1), last.get(b1)], [12, await seat(ann), await seat(bob)]);
   } finally { await L.close(); }
 });

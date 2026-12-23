@@ -41,7 +41,7 @@ test('a manager season is set up for its owners', { timeout: 300_000 }, async ()
 
     // People take seats in order, and one who leaves frees theirs.
     const seat = async (who: string) => (await one(pool, 'select t.seat from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 and u.handle = $2', [l.id, who]))?.seat;
-    for (const who of ['ann', 'bob', 'cat']) await ok('POST', `/v1/leagues/${l.id}/join`, who, { teamName: `${who}s`, inviteCode: l.invite_code });
+    for (const who of ['ann', 'bob', 'cat']) await L.join(l.id, who, { teamName: `${who}s`, inviteCode: l.invite_code });
     assert.deepEqual([await seat('ann'), await seat('bob'), await seat('cat')], [1, 2, 3]);
     // The website learns which team runs in which season, and an admin reads nothing about votes.
     const me = (await ok('GET', '/v1/me', 'ann')).teams.find((t: any) => t.league_id === l.id);
@@ -54,7 +54,7 @@ test('a manager season is set up for its owners', { timeout: 300_000 }, async ()
     assert.doesNotMatch(JSON.stringify((await edit('GET', `${T}/test`)).upcoming), /vote/i);
     const bob = await one(pool, 'select t.id from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 and u.handle = $2', [l.id, 'bob']);
     await ok('DELETE', `/v1/leagues/${l.id}/teams/${bob.id}`, 'bob');
-    await ok('POST', `/v1/leagues/${l.id}/join`, 'dan', { teamName: 'dans', inviteCode: l.invite_code });
+    await L.join(l.id, 'dan', { teamName: 'dans', inviteCode: l.invite_code });
     assert.equal(await seat('dan'), 2);
     assert.equal((await call('POST', '/v1/leagues', 'ann', { seasonId: id, name: 'Second', visibility: 'public', maxTeams: 4, teamName: 'x' })).b.error, 'one_league');
 
@@ -75,7 +75,7 @@ test('a manager season is set up for its owners', { timeout: 300_000 }, async ()
     await edit('POST', `/seasons/${real}/open`);
     assert.deepEqual(await now(), { phase: 'drafting', test_now: null });
     const rl = await one(pool, 'select * from leagues where season_id = $1', [real]);
-    await ok('POST', `/v1/leagues/${rl.id}/join`, 'ann', { teamName: 'ann', inviteCode: rl.invite_code });
+    await L.join(rl.id, 'ann', { teamName: 'ann', inviteCode: rl.invite_code });
     await ok('POST', `/v1/leagues/${rl.id}/draft/start`, 'boss');
     assert.equal((await one(pool, 'select count(*)::int n from fantasy_teams where league_id = $1', [rl.id])).n, 4);
 

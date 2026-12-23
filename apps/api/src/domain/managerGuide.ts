@@ -27,9 +27,11 @@ Two kinds of choices. Nobody else can see them, or whether you have made them, u
 
 1. The plan: which fighters and things each of your teams has this week. It locks for all owners at once, when the week's first match locks.
    Every team needs season.teamSize fighters. Nothing can be on two teams.
-   A team's home pool is its fighters' homes. homesOut lists fighters whose home you leave out. At least one has to stay.
+   A team's home pool is its fighters' homes. homesOut lists fighters whose home you leave out. At least two different
+   stages have to stay (one, if the team's fighters have only one between them).
 2. Choices for each match, until that match locks shortly before it starts (locksAt). "can" lists the ones you have:
-   - ban: stage ids, the one you want gone most first. The first that is in the other team's pool is banned. You can't see that pool, only
+   - ban: stage ids, the one you want gone most first. The first that is in the other team's pool is banned, unless
+     that pool has only two stages. With teams of one or two fighters there are no bans or protected stages. You can't see that pool, only
      the homes of everything that owner has.
    - protect: one of your homes that can't be banned.
    - itemFrequency: "low", "medium" or "high".
@@ -74,6 +76,8 @@ Left out next to "extras", "pay" is nothing. Without either, some may be given u
 - Accepted before the week's plan locks, it counts this week. After that it is yours at once, but plays this week for the old owner.
 - An offer ends when anything in it changes hands. Only the two owners see it. Accepted trades are public.
 - After season.fightersLockAt no fighter changes hands or teams, playoffs included. Everything else still does.
+- An owner none of whose teams can win the title any more ("out": true in owners) can't trade, and nobody can trade with them (out_of_playoffs).
+- An admin can undo a trade. Weeks that have locked stay as they were.
 - Claims take something nobody owns and drop something of the same kind. They are settled when the week ends: the worst record chooses first,
   and whoever gets something goes to the back of the line.
 
@@ -81,7 +85,7 @@ Left out next to "extras", "pay" is nothing. Without either, some may be given u
 
 They fill the seats nobody took ("computer": true) and see no more than you do. They answer offers at once, and accept what is
 worth at least as much as what they give: a fighter is level x 10, plus average points if every fighter in the trade has played; a main trait
-is its level x 0.5; anything else is 5. They spread fighters so their teams are even by level, ban where you have won most, and protect where they have done best.
+is its level x 0.5 when they give it and 0 when they get it; anything else is 5. They spread fighters so their teams are even by level, ban where you have won most, and protect where they have done best.
 
 An owner with a "character" is an AI. It plans and trades in that character, wants more from owners who treated it badly, and may offer trades. Each has favourites, worth up to a level more to it than to others.
 No AI owner can give away more than 1.15 times what it gets, in one trade or over a week (too_uneven).
@@ -145,6 +149,7 @@ bad_week_plan        with "problems": every mistake at once, each with "at", "co
   no_points, same_trait_twice, cant_hurt (a negative trait that can't hurt this week), too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
+out_of_playoffs (409)  One of the two has no team left to win the title with
 not_shown_yet (409)  A new trait can be traded once a match has shown it
 draft_not_over, rosters_closed (409)  Not now
 uneven_trade         Fighters go one for one

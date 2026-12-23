@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { send } from '../../lib/api';
 
 // The API decides who may do what. These only pass the change on and say what happened.
-export interface Result { ok?: boolean; error?: string }
+export interface Result { ok?: boolean; error?: string; /** The league they asked to join. An admin has to let them in. */ asked?: string }
 const id = encodeURIComponent;
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
 
@@ -28,10 +28,11 @@ export async function createLeague(_: Result, form: FormData): Promise<Result> {
 export async function joinLeague(_: Result, form: FormData): Promise<Result> {
   const league = text(form, 'leagueId'), teamName = text(form, 'teamName');
   const { data, error } = league
-    ? await send<{ league_id: string }>('POST', `/v1/leagues/${id(league)}/join`, { teamName })
-    : await send<{ league_id: string }>('POST', '/v1/leagues/join-by-code', { teamName, inviteCode: text(form, 'code').toLowerCase() });
+    ? await send<{ league_id: string; waiting?: boolean; league?: string }>('POST', `/v1/leagues/${id(league)}/join`, { teamName })
+    : await send<{ league_id: string; waiting?: boolean; league?: string }>('POST', '/v1/leagues/join-by-code', { teamName, inviteCode: text(form, 'code').toLowerCase() });
   if (!data) return { error };
   revalidatePath('/', 'layout');
+  if (data.waiting) return { ok: true, asked: data.league };
   redirect(`/leagues/${data.league_id}`);
 }
 

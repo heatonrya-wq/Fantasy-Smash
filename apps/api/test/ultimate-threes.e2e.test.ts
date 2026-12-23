@@ -47,7 +47,7 @@ test('all three of each Ultimate team play every game', { timeout: 420_000 }, as
     await refuse('POST', '/seasons/new', { gameId: 'ultimate', regularWeeks: 4, startsOn: '2027-09-01', test: true, name: 'Fours', teamSize: 4, ...grid }, 'bad_team_size');
     const managed = await make({ name: 'Managed', teamSize: 3, ...grid }), l = await one(pool, 'select * from leagues where season_id = $1', [managed]);
     assert.equal(await value(managed), true);
-    const ann = (await ok('POST', `/v1/leagues/${l.id}/join`, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
+    const ann = (await L.join(l.id, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
     await ok('PUT', `/v1/fantasy-teams/${ann}/auto-pick`, 'ann', { on: true });
     await ok('POST', `/v1/leagues/${l.id}/draft/start`, 'boss');
     const m = await one(pool, 'select * from set_locked_settings where set_id = $1', [await locked(managed)]);
