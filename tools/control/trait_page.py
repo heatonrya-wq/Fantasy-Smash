@@ -9,7 +9,9 @@ For this PC only. It changes one thing: the switch, on or off. While the switch 
 import ctypes
 import datetime
 import hashlib
+import ipaddress
 import json
+import socket
 import sys
 import threading
 import time
@@ -25,6 +27,8 @@ import spirit_runs
 import numpy as np
 import spirit_stats
 import ultimate_catalog as catalog
+import pythoncom
+import win32com.client
 import win32process
 
 PORT = 3471
@@ -172,7 +176,7 @@ class Counts:
 
 class Page:
     def __init__(self, root=None):
-        self.root, self.lock = Path(root or tests.ROOT), threading.Lock()
+        self.root, self.lock, self.network = Path(root or tests.ROOT), threading.Lock(), None
         self.games, self.counts, self.tables, self.places, self.plans, self.report, self.reported = {}, Counts(), {}, {}, {}, None, 0
 
     def load(self):
@@ -209,7 +213,7 @@ class Page:
             now = {**setup(self.plan(playing[0])[playing[1]]), 'since': state.get('since')} if playing else None
             thrown = self.root / 'thrown-away.jsonl'
             lost = [json.loads(line) for line in thrown.read_text(encoding='utf8').splitlines() if line.strip()] if thrown.exists() else []
-            data = {'version': VERSION, 'on': switch['on'], 'lost': len(lost), 'reasons': [{'at': row.get('at'), 'why': row.get('why')} for row in lost[:-11:-1]], 'error': switch.get('error'), 'doing': state.get('doing') if switch['on'] else 'Off', 'count': count, 'rate': state.get('rate'), 'now': now,
+            data = {'version': VERSION, 'clock': time.time(), 'on': switch['on'], 'lost': len(lost), 'reasons': [{'at': row.get('at'), 'why': row.get('why')} for row in lost[:-11:-1]], 'error': switch.get('error'), 'doing': state.get('doing') if switch['on'] else 'Off', 'count': count, 'rate': state.get('rate'), 'now': now,
                     'today': sum(time.time() - (r.get('at') or 0) < 24 * 3600 for _, r in self.games.values())}
             if seen != count:
                 newest = [{**setup(m), 'id': f'{folder}/{number}', 'winner': r['winner'], 'left': r['stocksLeft'], 'play': round((r.get('frames') or 0) / 60), 'clock': r['reason'] == 'time', 'odd': r.get('unlisted'), 'at': r.get('at')}
@@ -233,12 +237,12 @@ header{display:flex;gap:24px;align-items:center;flex-wrap:wrap}header span{color
 button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #switch{font-weight:600;color:#10131a;background:var(--wait);border:0;border-radius:8px;padding:8px 16px;margin-left:auto}#switch.start{background:var(--go)}#switch:disabled{opacity:.6;cursor:default}
 .card,details{background:#181d28;border:1px solid var(--line);border-radius:10px;padding:12px 16px}details{margin-bottom:8px}summary{cursor:pointer}
-.teams{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}@media(max-width:700px){.teams{grid-template-columns:1fr}}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}@media(max-width:700px){.teams{grid-template-columns:1fr}main{padding:16px 12px}header{gap:6px 18px}h1{width:100%}#switch{margin-left:0}#tabs button,.pick button{padding:9px 12px}}
 .f{margin-bottom:8px}small,.soft{color:var(--soft);font-size:13px}.red{color:var(--red)}.blue{color:var(--blue)}.warn{color:var(--wait)}
 #tabs,.pick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}#tabs button,.pick button{background:none;color:var(--soft);border:1px solid var(--line);border-radius:8px;padding:5px 12px}#tabs button[aria-pressed=true],.pick button[aria-pressed=true]{color:#eef1f7;background:#262d3d}
 .scroll{overflow-x:auto}.tall{max-height:62vh;overflow-y:auto}.tall th{position:sticky;top:0;background:#10131a}.tall td:nth-child(n+3){white-space:nowrap}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:4px 14px 6px 0;white-space:nowrap}th button{background:none;border:0;padding:0;color:inherit;font-weight:600}th[aria-sort] button{color:#eef1f7}
 td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;font-size:13px}
-</style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span>Matches <b id="count"></b></span><span>Last 24 hours <b id="today"></b></span><span>An hour <b id="rate"></b></span><span>Not counted <b id="lost"></b></span><button id="switch" hidden></button></header>
+</style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span>Matches <b id="count"></b></span><span>Last 24 hours <b id="today"></b></span><span>An hour <b id="rate"></b></span><span>Not counted <b id="lost"></b></span><button id="switch" hidden></button></header><p id="network" class="soft"></p>
 <p id="error" class="warn"></p><h2>Playing now</h2><div class="card" id="now"></div>
 <h2>Findings</h2><div id="tabs"></div><div class="pick"><button id="more" hidden>More columns</button></div><p id="even" class="soft"></p><div class="scroll tall"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><pre id="report"></pre>
 <h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main>
@@ -267,8 +271,8 @@ function card(m){const d=el('details'),s=el('summary'),box=el('div'),names=t=>m.
 async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw 0;const d=await r.json(),now=Date.now()/1000;on=d.on
  if(version&&version!=d.version){sessionStorage.kept=JSON.stringify({kind,sorts,y:scrollY});return location.reload()}version=d.version
  $('doing').textContent=d.doing||'';$('count').textContent=d.count.toLocaleString('en');$('today').textContent=d.today;$('rate').textContent=d.rate??'–';$('lost').textContent=d.lost;put('reasons',d.reasons.length?d.reasons.map(r=>tr(el('td','soft',typeof r.at=='number'?new Date(r.at*1000).toLocaleString():r.at),el('td','',r.why))):[tr(el('td','soft','None'))]);$('error').textContent=d.on?'':d.error||''
- const b=$('switch');b.hidden=false;b.disabled=false;b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
- if(d.now)put('now',[el('div','',d.now.stage+' · '+time(Math.max(0,now-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
+ const b=$('switch');b.hidden=!d.mine;b.disabled=false;$('network').textContent=d.network?'On your phone: '+d.network:'';b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
+ if(d.now)put('now',[el('div','',d.now.stage+' · '+time(Math.max(0,(d.clock??now)-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
  if(d.newest){seen=d.count;tables=d.tables;table();$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
 }catch(e){$('doing').textContent=e===0?'The page could not read the data':'This page is no longer running'}}
 $('switch').onclick=async()=>{const b=$('switch');b.disabled=true;b.textContent=on?'Stopping':'Starting';await fetch('/switch',{method:'POST',headers:{'Content-Type':'application/json','X-Trait-Tests':'1'},body:JSON.stringify({on:!on})}).catch(()=>0);load()}
@@ -280,19 +284,28 @@ load();setInterval(load,4000)
 VERSION = hashlib.sha256(HTML).hexdigest()[:12]  # an open page loads itself again when this changes
 
 
-def serve(page, port=PORT):
+def serve(page, port=PORT, home=None):
+    """home: this PC's address on a home network, with the network's size (ipaddress.ip_interface). Other devices on that
+    network may look at the page there. The switch works only on this PC, through localhost."""
+    names = ('localhost', '127.0.0.1') if home is None else (str(home.ip), socket.gethostname().lower(), socket.gethostname().lower() + '.local')
+
     class Handler(BaseHTTPRequestHandler):
+        timeout = 30  # a device that leaves in the middle of a request doesn't hold on to it
+
         def here(self):
-            """No other site may use the page, through a name of its own or from a page of its own."""
-            hosts = [f'{name}:{self.server.server_port}' for name in ('localhost', '127.0.0.1')]
-            return self.headers.get('Host') in hosts and self.headers.get('Origin') in (None, *(f'http://{host}' for host in hosts))
+            """No other site may use the page, through a name of its own or from a page of its own, and nobody from outside the network."""
+            client = ipaddress.ip_address(self.client_address[0])
+            hosts = [f'{name}:{self.server.server_port}' for name in names]
+            return (client.is_loopback if home is None else client in home.network) and (self.headers.get('Host') or '').lower() in hosts \
+                and (self.headers.get('Origin') or f'http://{hosts[0]}').lower() in [f'http://{host}' for host in hosts]
 
         def do_GET(self):
             if not self.here():
                 return self.send_error(403)
             path, _, what = self.path.partition('?')
             if path == '/data':
-                return self.reply(json.dumps(page.get(int(what or -1))).encode(), 'application/json')
+                more = {'mine': True, 'network': page.network} if home is None else {'mine': False}
+                return self.reply(json.dumps({**page.get(int(what or -1)), **more}).encode(), 'application/json')
             if path == '/match':
                 return self.reply(json.dumps(page.match(what)).encode(), 'application/json')
             if self.path == '/icon.ico':
@@ -301,7 +314,7 @@ def serve(page, port=PORT):
 
         def do_POST(self):
             sent = self.rfile.read(min(100, int(self.headers.get('Content-Length', 0))))  # always read: Windows cuts the connection over what is left
-            if not self.here() or self.headers.get('X-Trait-Tests') != '1' or self.path != '/switch':
+            if home is not None or not self.here() or self.headers.get('X-Trait-Tests') != '1' or self.path != '/switch':
                 return self.send_error(403)
             wanted = json.loads(sent)['on']
             if wanted is False:
@@ -329,7 +342,57 @@ def serve(page, port=PORT):
                     import traceback
                     log.write(f'{time.strftime("%d %H:%M:%S")} {traceback.format_exc()}\n')
 
-    return Server(('127.0.0.1', port), Handler)
+    return Server(('127.0.0.1' if home is None else str(home.ip), port), Handler)
+
+
+def home_address():
+    """This PC's address on a network that Windows calls Private, or None. Read each time: the router may give another."""
+    pythoncom.CoInitialize()
+    try:
+        return private_address()
+    finally:
+        pythoncom.CoUninitialize()
+
+
+def private_address():  # on its own, so that Windows' objects are let go before CoUninitialize
+    windows = win32com.client.GetObject('winmgmts:root/StandardCimv2')
+    private = [row.InterfaceIndex for row in windows.ExecQuery('SELECT * FROM MSFT_NetConnectionProfile') if row.NetworkCategory == 1]
+    for row in windows.ExecQuery('SELECT * FROM MSFT_NetIPAddress WHERE AddressFamily = 2'):
+        address = ipaddress.ip_interface(f'{row.IPAddress}/{row.PrefixLength}')
+        if row.InterfaceIndex in private and any(address.ip in ipaddress.ip_network(n) for n in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')):
+            return address
+    return None
+
+
+class Network:
+    """The page on the home network: opened when the network is there, closed when it goes or is no longer Private."""
+
+    def __init__(self, page, port=PORT):
+        self.page, self.port, self.home, self.server = page, port, None, None
+
+    def look(self):
+        try:
+            home = home_address() if tests.switch().get('network') else None  # off until it is turned on in switch.json
+        except Exception:  # noqa: BLE001 - not known to be private counts as not private
+            home = None
+        if home == self.home and (self.server or not home):
+            return
+        if self.server:
+            self.server.shutdown()
+            self.server.server_close()
+        self.home, self.server, self.page.network = home, None, None
+        if home:
+            try:
+                self.server = serve(self.page, self.port, home)
+            except OSError:
+                return  # the address isn't ready yet: the next look tries again
+            threading.Thread(target=self.server.serve_forever, daemon=True).start()
+            self.page.network = f'http://{home.ip}:{self.server.server_port}'
+
+    def keep(self):
+        while True:
+            self.look()
+            time.sleep(15)
 
 
 SETTLED = 180  # seconds after someone signs in to Windows before a match may start: everything else starts then too
@@ -355,8 +418,9 @@ def keep_running():
 
 def main():
     address = f'http://localhost:{PORT}/'
+    page = Page()
     try:
-        server = serve(Page())
+        server = serve(page)
     except OSError:
         server = None  # it already runs
         with urllib.request.urlopen(address, timeout=10) as reply:
@@ -366,6 +430,7 @@ def main():
         webbrowser.open(address)
     if server:
         threading.Thread(target=keep_running, daemon=True).start()
+        threading.Thread(target=Network(page).keep, daemon=True).start()
         server.serve_forever()
 
 

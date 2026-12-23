@@ -1,3 +1,5 @@
+import http.client
+import ipaddress
 import json
 import tempfile
 import threading
@@ -10,6 +12,11 @@ from unittest import mock
 import spirit_tests as st
 import spirit_runs
 import trait_page
+
+
+class LocalSource(urllib.request.HTTPHandler):
+    def http_open(self, request):
+        return self.do_open(lambda host, timeout: http.client.HTTPConnection(host, timeout=timeout, source_address=('127.0.0.1', 0)), request)
 
 
 class TraitPageTest(unittest.TestCase):
@@ -54,6 +61,45 @@ class TraitPageTest(unittest.TestCase):
         self.assertEqual(json.loads(self.ask('/data?1'))['count'], 2)
         self.assertEqual(len(json.loads(self.ask('/match?round-1/2'))['fighters']), 6)
         self.assertNotIn('spirit', self.ask('/').decode().lower())
+
+    def test_other_devices_can_only_look(self):
+        page = trait_page.Page(self.root)
+        network = trait_page.Network(page, 0)
+        with mock.patch.object(trait_page, 'home_address', lambda: ipaddress.ip_interface('127.0.0.2/8')):
+            network.look()
+        self.assertIsNone(network.server)  # off until it is turned on
+        st.jobs.write_json(st.switch_file(), {**st.switch(), 'network': True})
+        with mock.patch.object(trait_page, 'home_address', lambda: ipaddress.ip_interface('127.0.0.2/8')), mock.patch.object(trait_page.tests, 'turn_off') as off:
+            network.look()
+            self.assertEqual(page.network, f'http://127.0.0.2:{network.server.server_port}')
+            self.server = network.server
+            url = f'{page.network}/'
+            ask = lambda path='', body=None, **headers: json.loads(urllib.request.urlopen(urllib.request.Request(url + path, body, headers), timeout=10).read())  # noqa: E731
+            data = ask('data')
+            self.assertEqual((data['mine'], data['count'], 'network' in data), (False, 1, False))
+            self.assertEqual(len(ask('match?round-1/0')['fighters']), 6)
+            for path, body, headers in (('switch', b'{"on":false}', {'X-Trait-Tests': '1'}), ('switch', b'{"on":false}', {'X-Trait-Tests': '1', 'Host': f'localhost:{network.server.server_port}'}),
+                                        ('data', None, {'Host': 'example.com'}), ('data', None, {'Origin': 'http://example.com'})):
+                with self.assertRaises(urllib.error.HTTPError) as refused:
+                    ask(path, body, **headers)
+                self.assertEqual(refused.exception.code, 403)
+            off.assert_not_called()
+        with mock.patch.object(trait_page, 'home_address', lambda: None):  # the wifi is gone, or no longer private
+            network.look()
+        self.assertEqual((page.network, network.server), (None, None))
+        with self.assertRaises(urllib.error.URLError):
+            urllib.request.urlopen(url, timeout=3)
+        with mock.patch.object(trait_page, 'home_address', lambda: ipaddress.ip_interface('192.168.77.1/24')):
+            network.look()  # an address this PC doesn't have yet
+        self.assertEqual((page.network, network.server), (None, None))
+
+    def test_a_device_from_another_network_is_refused(self):
+        server = trait_page.serve(trait_page.Page(self.root), 0, ipaddress.ip_interface('127.0.0.2/32'))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with self.assertRaises(urllib.error.HTTPError):  # it comes from 127.0.0.1
+            urllib.request.build_opener(LocalSource).open(f'http://127.0.0.2:{server.server_port}/data', timeout=5)
 
     def test_the_further_columns(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
