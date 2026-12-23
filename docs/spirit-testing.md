@@ -117,6 +117,8 @@ It has the same switch as the command center, and starts the tests again if they
 
 - **Type advantages were the wrong way round** until the runner sent grab and shield in the game's own numbers (found December 23, 2026). Those matches still count: each result has the type the game held, and the report tells an old match by that (`types_turned` in `ultimate_spirits.py`) and turns the sign of its type advantage. Nothing else in the model changes. The plain win rates on the page are not corrected: types are dealt at random, so on average it cancels out there. `tools/runner/type_check.py` measures the bonus in the recordings. matches.csv says which way a match was played in `type advantages`, and the page counts them.
 
+- **Main traits' "personal" effects were left out by the mod** (found December 23, 2026): 73 of the 147 main traits gave only their attack, defense and type, because our mod wrote the effect where the game skips it. Extra traits were not touched. The builds that did it are in `SKIPPED_PERSONAL` in `spirit_runs.py`; the statistics leave the effect out for matches with one of them (`as_played`), and everything else in those matches counts. fighters.csv says it in `main trait's effect`. A new build without the fix has to be added to that list.
+
 ## The data
 
 Everything the runner reads is kept in `D:/Fantasy Smash Games/Trait tests`:

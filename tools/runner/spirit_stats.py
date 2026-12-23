@@ -46,7 +46,7 @@ def grown(level):
 
 def effects_of(spirit):
     """Its effects in the model. An early match may have one that is not tested any more."""
-    return [e for e in map(spirit_runs.effect_of, [spirit['id'], *spirit['supports']]) if ('effect', e) in COLUMN]
+    return [e for e in map(spirit_runs.effect_of, [*[spirit['id']] * (not spirit.get('no_main_effect')), *spirit['supports']]) if ('effect', e) in COLUMN]
 
 
 def row(match, result=None):
@@ -331,7 +331,7 @@ def check_independence(matches, alarm=0.001):
 
 
 def report(games):
-    games = [game for game in games if spirit_runs.fair(game[1])]
+    games = [(spirit_runs.as_played(match, result), result) for match, result in games if spirit_runs.fair(result)]
     if len(games) < ENOUGH:
         return f'{len(games)} matches count toward prices. The first report comes at {ENOUGH}'
     lost = sum(r['reason'] == 'time' for _, r in games)

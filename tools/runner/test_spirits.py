@@ -251,6 +251,31 @@ class StatsTest(unittest.TestCase):
         self.assertGreater(right[6], 0.1)
         self.assertLess(abs(blind[6]), right[6] / 2)  # without it, the two halves cancel out
 
+    def test_a_main_effect_the_mod_left_out_is_not_priced(self):
+        games = [g['match'] for g in spirit_runs.make_plan(400, 8)['matches']]
+        old, new = {'build': {'plugin': spirit_runs.SKIPPED_PERSONAL[0] + 'ffff'}}, {'build': {'plugin': 'abcd'}}
+        personal = {n for n in spirits.OFFERED if (spirits.SPIRITS[n]['effect'] or '').startswith('personal_')}
+        changed = 0
+        for m in games:
+            self.assertIs(spirit_runs.as_played(m, new), m)
+            a, b = spirit_stats.row(m), spirit_stats.row(spirit_runs.as_played(m, old))
+            skipped = [f for f in m['fighters'] if f['spirit'] and f['spirit']['id'] in personal]
+            self.assertTrue((a[:len(spirit_stats.FIXED)] == b[:len(spirit_stats.FIXED)]).all())  # attack, defense and type did work
+            lost = np.zeros(len(spirit_stats.COLUMN))
+            for f in skipped:
+                e = spirit_runs.effect_of(f['spirit']['id'])
+                if ('effect', e) in spirit_stats.COLUMN:
+                    side = 1 if f['team'] == 0 else -1
+                    lost[spirit_stats.COLUMN['effect', e]] += side
+                    lost[spirit_stats.COLUMN['growth', e]] += side * spirit_stats.grown(f['spirit']['level'])
+            self.assertTrue(np.allclose(a - b, lost))
+            changed += bool(skipped)
+        self.assertGreater(changed, 100)
+        # A report still comes when some effects have no match at all.
+        margin = spirit_stats.play(games, spirit_stats.truth(np.random.default_rng(1)), np.random.default_rng(1))
+        rows = [(m, {**old, 'began': [0] * 6, 'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks', 'seconds': 300}) for m, d in zip(games, margin)]
+        self.assertIn('WHAT ONE FIGHTER GETS FROM', spirit_stats.report(rows))
+
     def test_the_report_says_nothing_from_a_few_matches(self):
         games = [g['match'] for g in spirit_runs.make_plan(30, 5)['matches']]
         margin = spirit_stats.play(games, spirit_stats.truth(np.random.default_rng(1)), np.random.default_rng(1))

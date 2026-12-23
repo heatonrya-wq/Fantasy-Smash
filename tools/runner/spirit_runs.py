@@ -272,6 +272,23 @@ def fair(result):
     return result.get('began') is not None and not result.get('began_wrong')
 
 
+# Builds of our mod that wrote a main trait's `personal_` effect where the game skips it (found December 23, 2026).
+SKIPPED_PERSONAL = ('2b9bbadd4d44', '33dec8f91bb2', '3c999c2e6473', 'a11afb892ac6', '394b76b1e310')
+
+
+def main_effect_skipped(spirit, result):
+    """Whether a fighter's main trait gave only its attack, defense and type in that match."""
+    personal = bool(spirit) and (spirits.SPIRITS[spirit['id']]['effect'] or '').startswith('personal_')
+    return personal and ((result.get('build') or {}).get('plugin') or '').startswith(SKIPPED_PERSONAL)
+
+
+def as_played(match, result):
+    """The match as the game played it: a main trait's effect that the mod's build left out is marked, for the statistics."""
+    if not any(main_effect_skipped(f.get('spirit'), result) for f in match['fighters']):
+        return match
+    return {**match, 'fighters': [{**f, 'spirit': {**f['spirit'], 'no_main_effect': True}} if main_effect_skipped(f.get('spirit'), result) else f for f in match['fighters']]}
+
+
 def play(adapter, match, folder):
     """Plays one match. Returns everything the runner read about it. Raises GameFailed if it can't be counted."""
     shutil.rmtree(folder, ignore_errors=True)

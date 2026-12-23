@@ -87,7 +87,7 @@ COLUMNS = {
                 'red fighters', 'blue fighters', 'red items', 'blue items', 'red Pokémon', 'blue Pokémon', 'red Assist Trophy', 'blue Assist Trophy',
                 'came out', 'stocks', 'minutes', 'item frequency', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept', 'fight of its launch', 'seconds to the battle', 'emulator GB', 'counts toward prices', 'type advantages'],
     'fighters': ['round', 'match', 'date', 'player', 'team', 'fighter', 'partners', 'opponents', 'won', 'costume', 'CPU level', 'starts at %', 'began at %', 'main trait',
-                 'type', 'trait level', 'attack', 'defense', *(f'extra trait {n + 1}' for n in range(spirits.MAX_SUPPORTS)), 'effects', 'stage', 'team items', *LINE,
+                 "main trait's effect", 'type', 'trait level', 'attack', 'defense', *(f'extra trait {n + 1}' for n in range(spirits.MAX_SUPPORTS)), 'effects', 'stage', 'team items', *LINE,
                  'healed', 'items taken', "kept from the other team's items", 'damage to each player'],
     'knockouts': ['round', 'match', 'date', 'second', 'who fell', 'their stock', 'at %', 'by', 'own team', 'self-destruct', 'helped by', 'side', 'edge', 'by an item', 'spike']}
 TEAMS = ('red', 'blue')
@@ -121,7 +121,7 @@ def tables(folder, match, result):
         spirit, more = f['spirit'], {}
         if spirit:
             attack, defense = spirits.stats(spirit['id'], spirit['level'])
-            more = {'main trait': spirit_runs.trait(spirit['id']), 'type': TYPES[spirits.SPIRITS[spirit['id']]['type']],
+            more = {'main trait': spirit_runs.trait(spirit['id']), "main trait's effect": 'skipped by the mod' if spirit_runs.main_effect_skipped(spirit, result) else 'worked', 'type': TYPES[spirits.SPIRITS[spirit['id']]['type']],
                     'attack': attack, 'defense': defense, 'effects': ', '.join(filter(None, map(spirit_runs.effect_of, [spirit['id'], *spirit['supports']]))),
                     **{f'extra trait {n + 1}': spirit_runs.trait(s) for n, s in enumerate(spirit['supports'])}}
         took = lambda what, mine=i: ', '.join(f'{item(kind)} at {frame // 60} s' for frame, who, kind in result.get(what, []) if who == mine)
