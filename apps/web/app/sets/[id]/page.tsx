@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Render } from '../../../components/art';
+import { Render, Things } from '../../../components/art';
 import { ColHead, LinkTip, MatchPointsCard, Tip, Word } from '../../../components/tip';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
@@ -31,9 +31,10 @@ export default async function SetPage({ params }: Props) {
   const items = s.settings && season ? (await getItems(season.game_id)).filter(i => s.settings!.item_ids.includes(i.id)) : home.items;
   const fixed = Object.entries(s.overrides.stages ?? {}), stages = fixed.length && season ? await getStages(season.game_id) : [];
   const done = s.status === 'complete', level = (f: string) => s.overrides.fighters?.[f]?.level ?? byId.get(f)?.level;
+  const game = byId.get(order[0]!)?.game;
   // What each team has in this match, once it is locked, and until then what it has now.
   const summons = byKind(s.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small>
-    {([['away', away], ['home', home]] as const).map(([which, t]) => <p key={which}>{t.name}: <b>{s.summons!.filter(x => x.kind === k.kind && x.owner === which).map(x => x.name).join(', ')}</b></p>)}</div>);
+    {([['away', away], ['home', home]] as const).map(([which, t]) => <div key={which}><p>{t.name}</p><Things kind={k.kind} names={s.summons!.filter(x => x.kind === k.kind && x.owner === which).map(x => x.name)} game={game} /></div>)}</div>);
 
   const traits = Object.keys(s.settings?.traits ?? {}).length > 0 && ([['away', away, awayIds], ['home', home, homeIds]] as const).map(([which, t, ids]) => <div key={which} className="card"><small className="label">{t.name}</small>
     {ids.map(f => { const x = s.settings!.traits![f]; return <p key={f}>{name(f)}: <b>{x ? [`${x.name}, level ${x.level}`, ...x.extras].join(' + ') : 'no traits'}</b></p>; })}</div>);
@@ -74,7 +75,7 @@ export default async function SetPage({ params }: Props) {
             <p>{away.name} <b>{Math.round(s.odds.away * 100)}%</b></p><p>{home.name} <b>{Math.round(s.odds.home * 100)}%</b></p></div>}
           <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b>{x.name}</b></p>)}{fixed.map(([n, id]) => <p key={n}>Game {n}: <b>{stages.find(x => x.id === id)?.name}</b></p>)}
             {s.kind === 'playoff' && <p className="muted">{away.name} hosts games 2 and 4.</p>}</div>
-          <div className="card"><small className="label">Items</small>{items.map(i => <p key={i.id}><b>{i.name}</b></p>)}</div>
+          <div className="card"><small className="label">Items</small><Things kind="item" names={items.map(i => i.name)} game={game} /></div>
           {summons}
         </div></>)}
 

@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ULTIMATE_CHARACTERS } from '../../api/src/seed/ultimateCatalog';
-import { Render } from '../components/art';
-import { renderPath } from '../lib/art';
+import { ULTIMATE_CHARACTERS, ULTIMATE_ITEMS } from '../../api/src/seed/ultimateCatalog';
+import { SUMMONS } from '../../api/src/seed/summons/ultimate';
+import { Render, ThingLine, Things } from '../components/art';
+import { renderPath, thingPath, type ThingKind } from '../lib/art';
 
 const file = (path: string) => new URL(`../public${path}`, import.meta.url);
 const good = (path: string | null) => !!path && existsSync(file(path)) && readFileSync(file(path)).subarray(8, 12).toString() === 'WEBP';
@@ -22,4 +23,19 @@ test('the admin’s own picture wins, and other games have none', () => {
   assert.match(html({ name: 'Mario', slug: 'mario', game: 'ultimate', picture_url: '/pictures/x' }), /src="\/pictures\/x"/);
   assert.equal(html({ name: 'Mario', slug: 'mario', game: 'melee' }), '');
   assert.equal(html({ name: 'Nobody', slug: 'nobody', game: 'melee' }), '');
+});
+
+test('every Ultimate item, Pokémon and Assist Trophy has a picture, large and small, and none is left over', () => {
+  const all: Array<[ThingKind, string, string[]]> = [['item', 'items', ULTIMATE_ITEMS.map(i => i[2])], ...(['pokemon', 'assist'] as const).map((kind): [ThingKind, string, string[]] => [kind, kind, SUMMONS.filter(s => s[1] === kind).map(s => s[3])])];
+  for (const [kind, folder, names] of all) {
+    assert.deepEqual(names.filter(n => !good(thingPath(kind, n, 'ultimate')) || !good(thingPath(kind, n, 'ultimate', true))), [], kind);
+    assert.equal(readdirSync(file(`/art/ultimate/${folder}`)).length, names.length * 2, kind);
+  }
+});
+
+test('things show their picture and name, and only the name in a game without pictures', () => {
+  assert.match(renderToStaticMarkup(<Things kind="item" names={["Lip's Stick"]} game="ultimate" />), /src="\/art\/ultimate\/items\/lips-stick\.webp" alt="Lip&#x27;s Stick".*<b>Lip&#x27;s Stick<\/b>/);
+  assert.equal(renderToStaticMarkup(<Things kind="item" names={['Beam Sword']} game="melee" />), '<p><b>Beam Sword</b></p>');
+  assert.equal(renderToStaticMarkup(<ThingLine kind="item" names={['Beam Sword', 'Hammer']} game="melee" />), 'Beam Sword · Hammer');
+  assert.match(renderToStaticMarkup(<ThingLine kind="pokemon" names={['Mew (Riptide)']} game="ultimate" />), /pokemon\/mew-s\.webp/);
 });

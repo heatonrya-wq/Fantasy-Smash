@@ -2,9 +2,9 @@
 // Loaded once per visit (app/draft-facts/[season]/route.ts), so the page's refreshes every few seconds stay small. Pure, for tests.
 import { byKind } from './summons';
 import { perGame, show, type StatKey } from './stats';
-import type { FighterCard, TeamSheet } from './types';
+import type { FighterCard, SummonKind, TeamSheet } from './types';
 
-export interface TeamFacts { conference: string | null; division: string | null; stages: string[]; items: string[]; summons: Array<{ label: string; names: string[] }>; sheet: Omit<TeamSheet, 'id' | 'fighters'> | null }
+export interface TeamFacts { conference: string | null; division: string | null; stages: string[]; items: string[]; summons: Array<{ kind: SummonKind; label: string; names: string[] }>; sheet: Omit<TeamSheet, 'id' | 'fighters'> | null }
 export interface FighterFacts { games: number; stats: Array<[string, string]>; playsAt: number | null; plays: 'all' | 'turns' | 'out' | null; last: { season: string; games: number; points: number } | null }
 export interface DraftFacts { teams: Record<string, TeamFacts>; fighters: Record<string, FighterFacts> }
 
@@ -18,7 +18,7 @@ export function draftFacts(cards: FighterCard[], sheets: TeamSheet[]): DraftFact
     facts.fighters[c.id] = { games: c.games ?? 0, stats: c.games ? SHOWN.map(([k, label]) => [label, show(k, perGame(c, k))]) : [], playsAt: f?.playsAt ?? null, plays: f?.plays ?? null, last: f?.last ?? null };
     if (!c.team) continue;
     // Two teammates can bring the same stage.
-    facts.teams[c.team.id] ??= { conference: c.team.conference, division: c.team.division, stages: [...new Set(c.home_stages.map(s => s.name))], items: c.items.map(i => i.name), summons: byKind(c.summons).map(({ label, names }) => ({ label, names })), sheet: null };
+    facts.teams[c.team.id] ??= { conference: c.team.conference, division: c.team.division, stages: [...new Set(c.home_stages.map(s => s.name))], items: c.items.map(i => i.name), summons: byKind(c.summons), sheet: null };
   }
   for (const { id, fighters: _, ...sheet } of sheets) if (facts.teams[id]) facts.teams[id].sheet = sheet;
   return facts;

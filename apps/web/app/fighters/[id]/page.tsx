@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Render } from '../../../components/art';
+import { Render, Things } from '../../../components/art';
 import { Songs } from '../../../components/songs';
 import { AUTH_ON } from '../../../lib/auth';
 import { FighterLink, Mark, Section, SetCard, Stat, teamMap } from '../../../components/ui';
@@ -53,7 +53,7 @@ export default async function FighterPage({ params }: Props) {
         {f.koMost && <div className="card stat"><small>Knocks out most</small><span className="big"><Link href={`/fighters/${f.koMost.id}`}>{f.koMost.name}</Link></span><small>{count(f.koMost.times, 'time')}</small></div>}
         {f.koBy && <div className="card stat"><small>Knocked out most by</small><span className="big"><Link href={`/fighters/${f.koBy.id}`}>{f.koBy.name}</Link></span><small>{count(f.koBy.times, 'time')}</small></div>}
         {!alone && <div className="card"><small className="label">{partners.length > 1 ? 'Partners' : 'Partner'}</small>{partners.length ? partners.map(x => <p key={x.id}><FighterLink f={x} /></p>) : <p>None</p>}</div>}
-        {alone && <div className="card"><small className="label">Items</small><p>{team.items.map(i => i.name).join(' · ') || 'None'}</p>{AUTH_ON && <Link href={`/teams/${team.id}/items`}>Item votes &amp; waivers ›</Link>}</div>}
+        {alone && <div className="card"><small className="label">Items</small>{team.items.length ? <Things kind="item" names={team.items.map(i => i.name)} game={f.game} /> : <p>None</p>}{AUTH_ON && <Link href={`/teams/${team.id}/items`}>Item votes &amp; waivers ›</Link>}</div>}
         {alone && team.rivals.length > 0 && <div className="card"><small className="label">Rivals</small>{team.rivals.map(x => <p key={x.rival_team_id + x.declared_week}><Link href={`/teams/${x.rival_team_id}`}>{x.name}</Link> <span className="muted">since week {x.declared_week}</span></p>)}</div>}
         <div className="card"><small className="label">Home stages for {f.name}</small><p>{homeStages.map(s => s.name).join(' · ') || 'None'}</p>{alone && <Songs songs={homeStages.flatMap(s => s.songs ?? [])} />}</div>
       </div>
