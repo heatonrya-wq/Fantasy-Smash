@@ -41,6 +41,8 @@ export default async function SetPage({ params }: Props) {
   const items = s.settings && season ? (await getItems(season.game_id)).filter(i => s.settings!.item_ids.includes(i.id)) : home.items;
   const fixed = Object.entries(s.overrides.stages ?? {}), stages = fixed.length && season ? await getStages(season.game_id) : [];
   const done = s.status === 'complete', level = (f: string) => (s.settings?.traits?.[f]?.pay?.levels ? s.settings.fighter_mods[f]?.effectiveLevel : undefined) ?? s.overrides.fighters?.[f]?.level ?? byId.get(f)?.level;
+  /** A fighter at the level they have in this match. */
+  const inMatch = (f: string) => ({ ...byId.get(f)!, level: level(f)! });
   const game = byId.get(order[0]!)?.game;
   // What each team has in this match, once it is locked, and until then what it has now.
   const summons = byKind(s.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small>
@@ -105,7 +107,7 @@ export default async function SetPage({ params }: Props) {
         <div className="table-wrap"><table>
           <thead><tr><th>Fighter</th><th className="n"><Word k="average" /></th><th className="n"><Word k="bonus" /></th><th className="n">Total</th></tr></thead>
           <tbody>{s.points.toSorted((a, b) => b.total - a.total).map(p => (
-            <tr key={p.fighter_id}><td><Dot color={color(p.fighter_id)} /><FighterLink f={byId.get(p.fighter_id)!} /></td>
+            <tr key={p.fighter_id}><td><Dot color={color(p.fighter_id)} /><FighterLink f={inMatch(p.fighter_id)} /></td>
               <td className="n">{pts(p.avg_game_points)}</td><td className="n">{p.set_win_bonus ? `+${p.set_win_bonus}` : '–'}</td><td className="n"><b>{p.games?.length ? <Tip button card={<MatchPointsCard p={p} title={name(p.fighter_id)} />}>{pts(p.total)}</Tip> : pts(p.total)}</b></td></tr>
           ))}</tbody>
         </table></div></>)}
@@ -117,7 +119,7 @@ export default async function SetPage({ params }: Props) {
             <thead><tr><th>Fighter</th><th className="n"><ColHead tip="Knockouts: opponents’ stocks they took.">KOs</ColHead></th>{!alone && <th className="n">Assists</th>}<th className="n"><Word k="sd">SDs</Word></th>{!alone && <th className="n"><Word k="tk">TKs</Word></th>}<th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
             <tbody>{order.map(id => {
               const l = g.lines.find(x => x.fighter_id === id);
-              return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={byId.get(id)!} /></td><td className="n" data-label="KOs">{l.kos}</td>{!alone && <td className="n" data-label="Assists">{l.ko_assists}</td>}<td className="n" data-label="SDs">{l.sds}</td>
+              return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={inMatch(id)} /></td><td className="n" data-label="KOs">{l.kos}</td>{!alone && <td className="n" data-label="Assists">{l.ko_assists}</td>}<td className="n" data-label="SDs">{l.sds}</td>
                 {!alone && <td className="n" data-label="TKs">{l.team_kills}</td>}<td className="n" data-label="Stocks left">{l.stocks_remaining}</td><td className="n" data-label="Damage">{Math.round(l.damage_dealt)}%</td></tr>;
             })}</tbody>
           </table></div>

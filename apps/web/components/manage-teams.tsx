@@ -38,8 +38,8 @@ function Plan({ w, as, list }: { w: OwnerWeek; as: As; list?: TraitList }) {
   const put = (id: string, to: string) => e.set({ at: { ...at, [id]: to } });
   return <form onSubmit={x => { x.preventDefault(); e.run(() => saveWeek(as, planOf(w, at, homesOut, e.value.traits))); }}>
     <p className="small muted">{closed ? 'This week has locked.' : plan.locksAt && `Locks ${when(plan.locksAt)}. Empty places are filled at random.`}{!closed && fixed && ' Fighters stay where they are for the rest of the season.'}</p>
-    <div className="table-wrap"><table><thead><tr><th>Team</th>{KINDS.filter(k => w.yours[k].length).map(k => <th key={k} className="n">{KIND_NAMES[k]}</th>)}</tr></thead>
-      <tbody>{plan.teams.map(t => <tr key={t.team}><td>{t.name}</td>{KINDS.filter(k => w.yours[k].length).map(k => <td key={k} className="n">{w.yours[k].filter(x => at[x.id] === t.team).length}{k === 'fighters' && ` of ${w.season.teamSize}`}</td>)}</tr>)}</tbody></table></div>
+    <div className="table-wrap fit"><table className="stack"><thead><tr><th>Team</th>{KINDS.filter(k => w.yours[k].length).map(k => <th key={k} className="n">{KIND_NAMES[k]}</th>)}</tr></thead>
+      <tbody>{plan.teams.map(t => <tr key={t.team}><td>{t.name}</td>{KINDS.filter(k => w.yours[k].length).map(k => <td key={k} className="n" data-label={KIND_NAMES[k]}>{w.yours[k].filter(x => at[x.id] === t.team).length}{k === 'fighters' && ` of ${w.season.teamSize}`}</td>)}</tr>)}</tbody></table></div>
     {KINDS.filter(k => w.yours[k].length).map(k => <section key={k}><h2>{KIND_NAMES[k]}</h2><ul className="owned">{w.yours[k].map(x => <li key={x.id}>
       <span><b>{x.name}</b>{x.level && <span className="small muted"> level {x.level}{x.averagePoints != null && `, ${x.averagePoints} points a match`}</span>}</span>
       {x.home && <label className="check small"><input type="checkbox" disabled={closed} checked={!homesOut.includes(x.id)} onChange={c => e.set({ homesOut: c.target.checked ? homesOut.filter(f => f !== x.id) : [...homesOut, x.id] })} /> Use <StageName name={x.home.name} game={w.season.game} link={false} /></label>}
