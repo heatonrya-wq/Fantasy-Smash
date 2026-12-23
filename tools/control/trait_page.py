@@ -198,7 +198,7 @@ function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{con
  const first=t.columns.findIndex(c=>c=='Fighters'||c=='Matches'),s=sorts[kind]??=[first,-1]
  put('head',[tr(...t.columns.map((c,i)=>{const h=el('th'),b=el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':''));b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:typeof t.rows[0]?.[i]=='number'?-1:1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
  const by=(a,b)=>a==null||b==null?0:typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
- const range=(rows)=>{const c=rows.map(r=>r[first]);return Math.min(...c)+' to '+Math.max(...c)+' times'}
+ const range=(rows)=>{const c=rows.map(r=>r[first]);const team=['Items','Pokémon','Assist Trophies'].includes(kind)?3:1;return Math.min(...c)/team+' to '+Math.max(...c)/team+(team>1?' times for a team':' times')}
  $('even').textContent=kind=='Traits'?'Each main trait came up '+range(t.rows.filter(r=>r[1]=='Main'))+', each extra one '+range(t.rows.filter(r=>r[1]=='Extra'))+'.':'Each came up '+range(t.rows)+'.'
  put('rows',[...t.rows].sort((a,b)=>(a[s[0]]==null)-(b[s[0]]==null)||s[1]*by(a[s[0]],b[s[0]])||by(a[0],b[0])).map(r=>tr(...r.map(x=>el('td','',x??'–')))))}
 const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','scroll');h.append(tr(...keys.map(k=>el('th','',k))));b.append(...rows.map(r=>tr(...keys.map(k=>el('td','',r[k])))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
