@@ -1,7 +1,7 @@
 //! Spirits on fighters in a normal battle, and the percent a fighter starts each stock with.
 //!
-//! The runner says what each port has: `spirit <port> <attack> <defense> <type> <kind> <kind> <kind> <kind>`, the primary's
-//! effect first, then up to three supports' (0 for none; the numbers are the game's own, spirits.json). The spirit's level
+//! The runner says what each port has: `spirit <port> <attack> <defense> <type> <kind> ..`, the primary's
+//! effect first, then up to five supports' (0 for none; the numbers are the game's own, spirits.json). The spirit's level
 //! is already in its attack and defense. `tweak <port> <n> <value>` sets one of the game's six powers (-10000 to 10000; 2 is
 //! attack and 5 defense), `start <port> <percent>` the percent to start each stock with, and `stocks <port> <n>` is for a
 //! fighter that begins with fewer stocks than the rules give.
@@ -10,6 +10,8 @@
 //! into one block for each player (PLAYERS). The byte SPIRITS_ON then says whether anybody has a spirit at all, and the
 //! fighters are given what their block says. This writes the blocks and that byte just before the game reads them, so
 //! nothing has to be owned in the save. The game's own code does everything after that.
+//! A block has room for three supports. The fighter itself has 59 places for effects, of which the game fills the first four
+//! from its block, so the fourth and fifth support go straight into the next two as it does that.
 //!
 //! Reports `{"t":"spirits","fighters":[[entry,attack,defense,type,amiibo,[kinds]],..]}` with what the fighters really
 //! hold, once, at the battle's first frame.
@@ -43,16 +45,23 @@ const OWN_EFFECTS: usize = 0x3e0; // 59 of 0x18 bytes, the kind first
 const OWN_AMIIBO: usize = 0x998;
 const OWN_POWERS: usize = 0x3fc0;
 const KINDS: i32 = 0x11d;
+/// Inline, where a fighter's places are filled from its block, before the game lists which effects it has. x8 points at
+/// where the entry keeps its own information, and x9 at the player's block less BLOCK.
+const FILL: usize = 0x25d15c8;
+const BLOCK: usize = 0x5b0;
+const PLACE: usize = 0x18; // a place: u16 the kind, +8 the hash of its name, +0x10 a u32 that is 0
+const NAMES: usize = 0x4547dc0; // each kind's hash
+const MOST: usize = 6; // the primary's effect and five supports'
 
 #[derive(Clone, Copy)]
 struct Spirit {
     on: bool,
     attr: u8,
-    effects: [i16; 4],
+    effects: [i16; MOST],
     powers: [f32; 6],
 }
 
-const NO_SPIRIT: Spirit = Spirit { on: false, attr: 0, effects: [0; 4], powers: [0.0; 6] };
+const NO_SPIRIT: Spirit = Spirit { on: false, attr: 0, effects: [0; MOST], powers: [0.0; 6] };
 
 static SPIRITS: Mutex<[Spirit; 8]> = Mutex::new([NO_SPIRIT; 8]);
 /// Whether spirits were written since the game started: they stay in the blocks until something overwrites them.
@@ -163,6 +172,26 @@ unsafe fn apply(at: &str) {
     emit(format!("{{\"t\":\"spirits set\",\"at\":\"{at}\",\"any\":{any}}}"));
 }
 
+#[skyline::hook(offset = FILL, inline)]
+unsafe fn on_fill(ctx: &mut InlineCtx) {
+    let (own, block) = (*(ctx.registers[8].x() as *const usize), ctx.registers[9].x() as usize + BLOCK);
+    let base = text_base();
+    let Some(past) = block.checked_sub(base + PLAYERS) else { return };
+    if own == 0 || past % PLAYER_SIZE != 0 || past / PLAYER_SIZE >= 8 {
+        return;
+    }
+    let Ok(spirits) = SPIRITS.lock() else { return };
+    for (n, kind) in spirits[past / PLAYER_SIZE].effects.iter().enumerate().skip(EFFECTS.len()) {
+        let place = own + OWN_EFFECTS + n * PLACE;
+        if *kind == 0 && *(place as *const u16) == 0 {
+            continue;
+        }
+        *(place as *mut u16) = *kind as u16;
+        *((place + 8) as *mut u64) = *((base + NAMES + *kind as usize * 8) as *const u64);
+        *((place + 0x10) as *mut u32) = 0;
+    }
+}
+
 /// Reads back what every fighter holds. Call once a battle frame, with the fighter manager.
 pub unsafe fn report(manager: usize, count: i32) {
     if REPORTED.swap(true, Relaxed) {
@@ -186,7 +215,7 @@ pub unsafe fn report(manager: usize, count: i32) {
         if own == 0 || !readable(own, OWN_POWERS + 0x18) {
             continue;
         }
-        let kinds: Vec<String> = (0..59).map(|n| *((own + OWN_EFFECTS + n * 0x18) as *const u16)).filter(|k| *k != 0).map(|k| k.to_string()).collect();
+        let kinds: Vec<String> = (0..59).map(|n| *((own + OWN_EFFECTS + n * PLACE) as *const u16)).filter(|k| *k != 0).map(|k| k.to_string()).collect();
         out.push(format!("[{entry},{:.0},{:.0},{},{},[{}]]", *((own + OWN_POWERS + ATTACK * 4) as *const f32),
                          *((own + OWN_POWERS + DEFENSE * 4) as *const f32), *((own + OWN_TYPE) as *const u8), *((own + OWN_AMIIBO) as *const u8), kinds.join(",")));
     }
@@ -213,5 +242,5 @@ pub unsafe fn start_percent(entry: usize, stocks: i64, boma: *mut app::BattleObj
 }
 
 pub fn install() {
-    skyline::install_hooks!(on_preload, on_create, on_create_one);
+    skyline::install_hooks!(on_preload, on_create, on_create_one, on_fill);
 }
