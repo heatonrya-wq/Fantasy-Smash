@@ -67,7 +67,7 @@ class PlanTest(unittest.TestCase):
                 self.assertNotEqual(teams['0'], teams['1'])
 
     def test_main_traits_whose_effect_was_missing_get_their_full_number_of_matches(self):
-        old = {'build': {'plugin': spirit_runs.SKIPPED_PERSONAL[0]}}
+        old = {'build': {'plugin': '394b76b1e3105c4e'}}
         before = [spirit_runs.as_played(g['match'], old) for g in spirit_runs.make_plan(150, 3)['matches']]
         after = [g['match'] for g in spirit_runs.make_plan(500, 4, history=before)['matches']]
         worked = Counter(f['spirit']['id'] for m in before + after for f in m['fighters'] if f['spirit'] and not f['spirit'].get('no_main_effect'))
@@ -263,7 +263,10 @@ class StatsTest(unittest.TestCase):
 
     def test_a_main_effect_the_mod_left_out_is_not_priced(self):
         games = [g['match'] for g in spirit_runs.make_plan(400, 8)['matches']]
-        old, new = {'build': {'plugin': spirit_runs.SKIPPED_PERSONAL[0] + 'ffff'}}, {'build': {'plugin': 'abcd'}}
+        old, new = {'build': {'plugin': '394b76b1e3105c4e'}}, {'build': {'plugin': 'abcdef0123456789'}}
+        patch = mock.patch.object(spirit_runs, 'PERSONAL_WORKS', ('abcdef012345',))
+        patch.start()
+        self.addCleanup(patch.stop)
         personal = {n for n in spirits.OFFERED if (spirits.SPIRITS[n]['effect'] or '').startswith('personal_')}
         changed = 0
         for m in games:

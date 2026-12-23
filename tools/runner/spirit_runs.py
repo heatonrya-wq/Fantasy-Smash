@@ -273,14 +273,17 @@ def fair(result):
     return result.get('began') is not None and not result.get('began_wrong')
 
 
-# Builds of our mod that wrote a main trait's `personal_` effect where the game skips it (found December 23, 2026).
-SKIPPED_PERSONAL = ('2b9bbadd4d44', '33dec8f91bb2', '3c999c2e6473', 'a11afb892ac6', '394b76b1e310')
+# Builds of our mod (the first 12 characters of the hash) proven in a battle to give main traits their `personal_` effects. Every
+# build before wrote them where the game skips them (found December 23, 2026). One that isn't here counts as without them, so a
+# new build has to be added when it is loaded.
+PERSONAL_WORKS = ()
 
 
 def main_effect_skipped(spirit, result):
     """Whether a fighter's main trait gave only its attack, defense and type in that match."""
     personal = bool(spirit) and (spirits.SPIRITS[spirit['id']]['effect'] or '').startswith('personal_')
-    return personal and ((result.get('build') or {}).get('plugin') or '').startswith(SKIPPED_PERSONAL)
+    plugin = (result.get('build') or {}).get('plugin')  # none: not from the game, a test's
+    return personal and plugin is not None and plugin[:12] not in PERSONAL_WORKS
 
 
 def as_played(match, result):
