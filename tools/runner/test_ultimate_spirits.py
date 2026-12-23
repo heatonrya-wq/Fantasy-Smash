@@ -45,24 +45,33 @@ class SiteCopy(unittest.TestCase):
 
 class Offered(unittest.TestCase):
     def test_no_two_do_the_same_and_none_is_missing(self):
+        # What only differs in strength counts as the same, such as ↑ and ↑ ↑.
+        double = {'Great Autoheal': 'Autoheal', 'Chance of Double Final Smash': 'Double Final Smash', 'Item Throw': 'Thrown Items',
+                  'Battering Items Power': 'Battering Items', 'Shooting Items Power': 'Shooting Items', 'Move Speed': 'Speed'}
         every, offered = {}, []
         for number, spirit in spirits.SPIRITS.items():
-            effect = spirit['effect'] if spirits.works(number) else None
+            effect = ' '.join(spirits.EFFECTS[spirit['effect']]['name'].replace('↑', ' ').split()) if spirits.works(number) else None
+            effect = double.get(effect, effect)
             if spirit['role'] == 'support' and effect is None:
                 self.assertNotIn(number, spirits.OFFERED)
                 continue
-            key = (spirit['role'], effect, *((spirit['type'], spirit['slots']) if spirit['role'] == 'primary' else ()))
+            key = (spirit['role'], effect, spirit['type'] if spirit['role'] == 'primary' else None)
             every.setdefault(key, []).append(number)
             offered += [key] if number in spirits.OFFERED else []
         self.assertEqual(sorted(offered, key=str), sorted(every, key=str))
-        self.assertEqual(len(offered), 383)
+        self.assertEqual(len(offered), 271)
         traits = {spirits.SPIRITS[number]['trait'].lower() for number in spirits.OFFERED}
-        self.assertEqual(len(traits), 383)  # the names people see
+        self.assertEqual(len(traits), 271)  # the names people see
         self.assertFalse(traits & {spirit['name'].lower() for spirit in spirits.SPIRITS.values()})
         total = lambda number: spirits.SPIRITS[number]['attack'][1] + spirits.SPIRITS[number]['defense'][1]  # noqa: E731
         for key, numbers in every.items():
             if key[0] == 'primary':
                 self.assertIn(max(numbers, key=total), spirits.OFFERED)
+            elif len({spirits.SPIRITS[number]['effect'] for number in numbers}) > 1:
+                name = lambda number: spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['name']  # noqa: E731
+                names = {name(number) for number in numbers}
+                kept, = (name(number) for number in numbers if number in spirits.OFFERED)
+                self.assertTrue(all(kept.count('↑') > other.count('↑') or kept in ('Great Autoheal', 'Double Final Smash') for other in names if other != kept), names)
 
 
 class Settings(unittest.TestCase):
@@ -94,7 +103,7 @@ class Settings(unittest.TestCase):
     def test_supports_that_bring_an_item_come_first(self):
         named = {spirits.EFFECTS[spirit['effect']]['name']: number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support'}
         kind = lambda name: spirits.EFFECTS[spirits.SPIRITS[named[name]]['effect']]['kind']
-        plain, items = ['Jump ↑', 'Magic Resist ↑', 'Autoheal'], ['Beam Sword Equipped', 'Ray Gun Equipped', 'Bunny Hood Equipped', 'Drill Equipped']
+        plain, items = ['Jump ↑', 'Magic Resist ↑', 'Great Autoheal'], ['Beam Sword Equipped', 'Ray Gun Equipped', 'Bunny Hood Equipped', 'Drill Equipped']
         self.assertEqual(spirits.held(self.fighter([named[name] for name in [*plain, *items[:2]]]))[4:], [kind(name) for name in [*items[:2], *plain]])
         wrong = lambda names: [w for w in spirits.problems({'fighters': [self.fighter([named[name] for name in names])], 'items': [29, 33, 50, 97]}) if 'can bring' in w]
         self.assertEqual((wrong(items[:3]), len(wrong(items))), ([], 1))

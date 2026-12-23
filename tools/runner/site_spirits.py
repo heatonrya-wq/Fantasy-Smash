@@ -23,7 +23,9 @@ def row(number, spirit):
     if effect['name'] and not spirits.works(number):
         out['idle'] = True
     if spirit.get('offered'):
-        out.update(offered=True, trait=spirit['trait'])
+        out['offered'] = True
+    if spirit.get('trait'):  # one no longer on offer keeps its name, for a season that has it
+        out['trait'] = spirit['trait']
     return out
 
 
