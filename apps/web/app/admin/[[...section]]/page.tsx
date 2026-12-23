@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
 import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
+import { LookForm } from '../../../components/admin-look';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
 import { NewRun, RunPanel } from '../../../components/run-panel';
 import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
@@ -11,7 +12,7 @@ import { SummonsForm } from '../../../components/admin-summons';
 import { AdminFrame, Picker } from '../../../components/admin-frame';
 import { SeasonList } from '../../../components/season-list';
 import { Section } from '../../../components/ui';
-import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasonRows, getSeasons, getSet, getShapes, getTest, getTools, getVotes, currentSeason, requireSeason } from '../../../lib/api';
+import { findUsers, getAdminLeagues, getSavedAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getLook, getRun, getSchedule, getSeasonRows, getSeasons, getSet, getShapes, getTest, getTools, getVotes, currentSeason, requireSeason } from '../../../lib/api';
 import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
@@ -101,9 +102,10 @@ export default async function Admin({ params, searchParams }: Props) {
         <Section title="Empty test season" />{await newSeason()}
       </>);
     }
+    if (section === 'look') return <LookForm look={await getLook()} />;
     if (section === 'people') {
       const q = one('q') ?? '', { users, changes } = await findUsers(q);
-      return <><AnnouncementForm now={await getAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} seasonId={seasonId} /></>;
+      return <><AnnouncementForm now={await getSavedAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} seasonId={seasonId} /></>;
     }
     if (section === 'leagues') {
       const list = await getAdminLeagues(seasonId), chosen = list.find(l => l.id === one('league'));
@@ -155,7 +157,7 @@ export default async function Admin({ params, searchParams }: Props) {
           <details key={s.id} className="card match">
             <summary><b><LinkTip kind="team" id={s.away_team_id}>{s.away_name}</LinkTip> at <LinkTip kind="team" id={s.home_team_id}>{s.home_name}</LinkTip></b> <span className="muted">{etDay(s.scheduled_at)}, {etTime(s.scheduled_at)}</span> <span className="pill">{statusLabel(s.status)}</span></summary>
             <MatchEditor s={s} teams={data.teams} final={week.final} />
-            {['scheduled', 'voting', 'locked'].includes(s.status) && <MatchRulesForm s={s} data={{ stages: data.stages, items: data.items, limits: data.limits, teams: data.teams, summons: tools.summons }} />}
+            {['scheduled', 'voting', 'locked'].includes(s.status) && <MatchRulesForm s={s} data={{ stages: data.stages, items: data.items, limits: data.limits, teams: data.teams, fighters: data.fighters.filter(f => f.teamId === s.home_team_id || f.teamId === s.away_team_id), summons: tools.summons }} />}
             {!['live', 'void'].includes(s.status) && s.kind !== 'exhibition' && <p><Link href={to('schedule', `&result=${s.id}`)}>{s.status === 'complete' ? 'Correct the result' : 'Enter a result without playing'}</Link></p>}
           </details>
         )) : <p className="notice">No matches this week yet.</p>}

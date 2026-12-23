@@ -85,12 +85,10 @@ export function processWaivers(
   return { results, priority: order };
 }
 
-/** Trade veto: blocked when a majority of the other owners (excluding the two trading teams) veto. */
-export function tradeVetoed(leagueTeams: number, vetoes: number, vetoEnabled: boolean) {
-  if (!vetoEnabled) return false;
-  const others = leagueTeams - 2;
-  return others > 0 && vetoes > others / 2;
-}
+/** How many of the other owners (without the two trading teams) block a trade: more than half, or the number a season asks for, but never more than there are. */
+export const vetoesNeeded = (leagueTeams: number, asked: number | null = null) => Math.min(leagueTeams - 2, asked ?? Math.floor((leagueTeams - 2) / 2) + 1);
+export const tradeVetoed = (leagueTeams: number, vetoes: number, vetoEnabled: boolean, asked: number | null = null) =>
+  vetoEnabled && leagueTeams > 2 && vetoes >= vetoesNeeded(leagueTeams, asked);
 
 /** Prediction payout from the set's pre-set odds: winners get stake / p (rounded down), losers get nothing. */
 export function predictionPayout(stake: number, pickProbability: number, won: boolean) {

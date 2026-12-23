@@ -131,7 +131,7 @@ export async function offerTrade(pool: pg.Pool, seasonId: string, teamId: string
 export async function claim(pool: pg.Pool, seasonId: string, teamId: string, now: Date) {
   const t = await one(pool, 'select t.*, l.roster_size from fantasy_teams t join leagues l on l.id = t.league_id where t.id = $1', [teamId]);
   const [best] = await freeAgents(pool, t.league_id), mine = await roster(pool, teamId), { week_number: week } = await currentWeek(pool, seasonId, now);
-  return !!best && attempt(pool, c => claimWaiver(c, t.user_id, teamId, best.id, mine.length >= t.roster_size ? mine.at(-1)!.fighter_id : null, week));
+  return !!best && attempt(pool, c => claimWaiver(c, t.user_id, teamId, best.id, mine.length >= t.roster_size ? mine.at(-1)!.fighter_id : null, week, now));
 }
 
 /** Monday afternoon: up to two trade offers and two claims in each league. */

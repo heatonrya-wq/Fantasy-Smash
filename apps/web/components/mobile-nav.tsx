@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { menuOf, siteName } from '../lib/look';
+import { useLook } from './look';
 
 type InstallPrompt = Event & { prompt(): Promise<unknown> };
 type Props = { teamHref: string | null; live: boolean; showVotes: boolean; pending: number; unread: number };
@@ -22,7 +24,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
 }
 
 export function MobileNav({ teamHref, live, showVotes, pending, unread }: Props) {
-  const path = usePathname();
+  const path = usePathname(), look = useLook(), { label: named, shows } = menuOf(look);
   const sheet = useRef<HTMLDialogElement>(null);
   const [install, setInstall] = useState<InstallPrompt | null>(null);
   const [installed, setInstalled] = useState(false);
@@ -43,23 +45,25 @@ export function MobileNav({ teamHref, live, showVotes, pending, unread }: Props)
   }, []);
   useEffect(() => { sheet.current?.close(); }, [path]);
 
-  const links: [keyof typeof icons, string][] = [
+  const links = ([
+   
     ['Home', '/'], teamHref ? ['My Team', teamHref] : ['Standings', '/standings'],
     live ? ['Live', '/live'] : ['Schedule', '/schedule'], ['Leagues', '/leagues'],
-  ];
-  const extras: [string, string, number?][] = [];
-  if (teamHref) extras.push(['Standings', '/standings']);
-  if (live) extras.push(['Schedule', '/schedule']);
-  extras.push(['Playoffs', '/playoffs'], ['Fighters', '/fighters']);
-  if (showVotes) extras.push(['My Votes', '/votes', pending], ['Inbox', '/notifications', unread]);
-  extras.push(['How to Play', '/about']);
+  ] as [keyof typeof icons, string][]).filter(([, href]) => href === teamHref || shows(href));
+  const all: [string, number?][] = [];
+  if (teamHref) all.push(['/standings']);
+  if (live) all.push(['/schedule']);
+  all.push(['/playoffs'], ['/fighters']);
+  if (showVotes) all.push(['/votes', pending], ['/notifications', unread]);
+  all.push(['/about']);
+  const extras = all.filter(([href]) => shows(href)).map(([href, count]) => [named(href), href, count] as const);
   const section = '/' + path.split('/')[1];
   const active = section === '/teams' ? '/standings' : section === '/sets' ? '/schedule'
     : section === '/fantasy-teams' ? teamHref ?? '/leagues' : section;
   return <>
     <nav className="dock" aria-label="Quick navigation">
       {links.map(([label, href]) => <Link key={href} href={href} aria-current={active === href || path === href ? 'page' : undefined}>
-        <Icon name={label} />{label}
+        <Icon name={label} />{href === teamHref ? label : named(href)}
       </Link>)}
       <button type="button" aria-haspopup="dialog" onClick={() => sheet.current?.showModal()} data-active={extras.some(([, href]) => href === active)}>
         <Icon name="More" />More{pending + unread > 0 && <span>{pending + unread}</span>}
@@ -77,7 +81,7 @@ export function MobileNav({ teamHref, live, showVotes, pending, unread }: Props)
           {install ? <button type="button" className="btn" onClick={() => {
             setInstall(null);
             void install.prompt().catch(() => {});
-          }}>Install Fantasy Smash</button> :
+          }}>Install {siteName(look)}</button> :
             <details><summary>Add to home screen</summary>In Chrome on Android, open the ⋮ menu, choose <b>Add to Home screen</b> and follow the prompts.</details>}
         </div>}
       </div>
