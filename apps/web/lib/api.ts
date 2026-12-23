@@ -111,7 +111,7 @@ export const getGuide = (season: string) => need<GuideView>(`/admin/seasons/${id
 export const getAdminLeagues = (season: string) => need<AdminLeagueRow[]>(`/admin/seasons/${id(season)}/leagues`);
 export const getVotes = (season: string) => need<{ now: string; windows: AdminVote[] }>(`/admin/seasons/${id(season)}/votes`);
 export const getLeagueEditor = (league: string, week?: number) => need<LeagueEditor>(`/admin/leagues/${id(league)}${week ? `?week=${week}` : ''}`);
-export const findUsers = (q: string) => need<{ users: UserRow[]; changes: SiteChange[] }>(`/admin/users?q=${id(q)}`);
+export const findUsers = (q: string, page = 1) => need<{ users: UserRow[]; more?: boolean; changes: SiteChange[] }>(`/admin/users?q=${id(q)}&page=${page}`);
 
 /** The site's name, logo, colors, menu and home page. Empty when nothing is set, or while the API can't answer. Asked without the session: the app's description is read outside of it. */
 export const getLook = cache(async (): Promise<Look> => {

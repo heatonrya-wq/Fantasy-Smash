@@ -104,8 +104,8 @@ export default async function Admin({ params, searchParams }: Props) {
     }
     if (section === 'look') return <LookForm look={await getLook()} />;
     if (section === 'people') {
-      const q = one('q') ?? '', { users, changes } = await findUsers(q);
-      return <><AnnouncementForm now={await getSavedAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} seasonId={seasonId} /></>;
+      const q = one('q') ?? '', page = Math.max(1, Math.trunc(Number(one('page') ?? 1)) || 1), { users, more, changes } = await findUsers(q, page);
+      return <><AnnouncementForm now={await getSavedAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} page={page} more={!!more} seasonId={seasonId} /></>;
     }
     if (section === 'leagues') {
       const list = await getAdminLeagues(seasonId), chosen = list.find(l => l.id === one('league'));
