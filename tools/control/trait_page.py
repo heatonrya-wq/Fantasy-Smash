@@ -128,8 +128,9 @@ class Counts:
         for i, (f, line) in enumerate(zip(match['fighters'], lines)):
             ids = [f['spirit']['id'], *f['spirit']['supports']] if f['spirit'] else []
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
+            skipped = spirit_runs.main_effect_skipped(f['spirit'], result)  # a row of its own: with its effect the count begins again
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), ('CPU level', f['level']), ('Starting percent', f['start_percent']), ('Number of traits', len(ids)),
-                               *(('Traits', n) for n in ids), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
+                               *(('Traits', (n, 'skipped') if skipped and n == ids[0] else n) for n in ids), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
                 row = self.rows[kind].setdefault(name, sums())
                 for key, value in (('count', 1), ('won', result['winner'] == f['team']), ('dealt', line['damage_dealt']), ('taken', line['damage_taken']), ('kos', line['kos']),
                                    ('falls', line['stocks_lost']), ('place', place[i]), *more[i].items(),
@@ -156,7 +157,8 @@ class Counts:
         out = {}
         worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
         for kind, rows in self.rows.items():
-            named = [(spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) or 'Attack and defense only') for n in rows] if kind == 'Traits' else [(n,) for n in rows]
+            named = [(spirit_runs.trait(n[0]), 'Main, effect missing', 'Attack and defense only') if isinstance(n, tuple) else (spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) or 'Attack and defense only')
+                     for n in rows] if kind == 'Traits' else [(n,) for n in rows]
             out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
                          'more': list(MORE),
                          'rows': [[*name, r['count'], *self.shown(r), self.unexpected(r, kind, worth), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
@@ -273,7 +275,7 @@ async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',si
  $('doing').textContent=d.doing||'';$('count').textContent=d.count.toLocaleString('en');$('today').textContent=d.today;$('rate').textContent=d.rate??'–';$('lost').textContent=d.lost;put('reasons',d.reasons.length?d.reasons.map(r=>tr(el('td','soft',typeof r.at=='number'?new Date(r.at*1000).toLocaleString():r.at),el('td','',r.why))):[tr(el('td','soft','None'))]);$('error').textContent=d.on?'':d.error||''
  $('unpriced').textContent=d.unpriced?d.unpriced+(d.unpriced==1?' match does':' matches do')+' not count toward prices, because some fighters began at the wrong percent.':''
  $('reversed').textContent=d.reversed?(d.reversed==1?'1 match was':d.reversed+' matches were')+' played with type advantages the wrong way round. The report counts them the way they were played.':''
- $('skipped').textContent=d.skipped?'In '+d.skipped+(d.skipped==1?' match':' matches')+' some main traits gave only their attack, defense and type, because the mod left their effect out. Prices leave those effects out too; the win rates below don’t.':''
+ $('skipped').textContent=d.skipped?'In '+d.skipped+(d.skipped==1?' match':' matches')+' some main traits gave only their attack, defense and type, because the mod left their effect out. Below, they have rows of their own, marked “effect missing”.':''
  const b=$('switch');b.hidden=!d.mine;b.disabled=false;$('network').textContent=d.network?'On your phone: '+d.network:'';b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
  if(d.now)put('now',[el('div','',d.now.stage+' · '+time(Math.max(0,(d.clock??now)-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
  if(d.newest){seen=d.count;tables=d.tables;table();$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}

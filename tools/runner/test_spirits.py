@@ -66,6 +66,42 @@ class PlanTest(unittest.TestCase):
             for kind, teams in m['summons'].items():
                 self.assertNotEqual(teams['0'], teams['1'])
 
+    def test_main_traits_whose_effect_was_missing_get_their_full_number_of_matches(self):
+        old = {'build': {'plugin': '394b76b1e3105c4e'}}
+        before = [spirit_runs.as_played(g['match'], old) for g in spirit_runs.make_plan(150, 3)['matches']]
+        after = [g['match'] for g in spirit_runs.make_plan(500, 4, history=before)['matches']]
+        worked = Counter(f['spirit']['id'] for m in before + after for f in m['fighters'] if f['spirit'] and f['spirit'].get('no_main_effect') != 'then')
+        few = {n for n in self.mains() if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) < 6}
+        counts = [worked[n] for n in self.mains() if n not in few]
+        self.assertLessEqual(max(counts) - min(counts), 3, sorted(counts))
+        self.assertEqual(spirit_stats.check_independence(before + after), [])
+
+    def test_a_round_can_end_early(self):
+        """The next one is planned from what was played, and traits that can never work are not dealt again and again."""
+        build = {'build': {'plugin': '394b76b1e3105c4e'}}
+        with tempfile.TemporaryDirectory() as root:
+            folder, game = spirit_runs.next_match(root, 200)
+            for g in spirit_runs.planned(folder)[:60]:
+                spirit_runs.keep(folder, {'id': g['id'], 'winner': 0, **build})
+            self.assertEqual(spirit_runs.next_match(root, 200)[1]['id'], 60)
+            spirit_runs.end_round(root, 'a new mod')
+            after, game = spirit_runs.next_match(root, 200)
+            self.assertEqual((after.name, game['id'], len(spirit_runs.played(root))), ('round-2', 0, 60))
+            self.assertEqual(spirit_runs.next_match(root, 200)[0], after)
+            matches = [spirit_runs.as_played(*g) for g in spirit_runs.played(root)] + [g['match'] for g in spirit_runs.planned(after)]
+        worked, dealt = Counter(), Counter()
+        for m in matches:
+            for f in m['fighters']:
+                if f['spirit']:
+                    dealt[f['spirit']['id']] += 1
+                    worked[f['spirit']['id']] += f['spirit'].get('no_main_effect') != 'then'
+        never = [n for n in self.mains() if spirits.SPIRITS[n]['effect'] in spirit_runs.NEVER_WORKS]
+        self.assertTrue(never)
+        few = {n for n in self.mains() if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) < 6}
+        counts = [worked[n] for n in self.mains() if n not in few]
+        self.assertLessEqual(max(counts) - min(counts), 3)
+        self.assertLessEqual(max(dealt[n] for n in never), max(counts))
+
     def test_a_trait_that_leaves_the_list_is_not_dealt_again_and_old_matches_still_count(self):
         gone = {n for n in self.mains() if n % 40 == 0}
         self.assertTrue(gone)
@@ -169,18 +205,23 @@ class StatsTest(unittest.TestCase):
         """In made-up matches: a level and a percent have the right sign and size, and a strong effect its right price."""
         rng = np.random.default_rng(5)
         games = [g['match'] for g in spirit_runs.make_plan(1500, 5)['matches']]
-        beta = spirit_stats.truth(rng)
-        strong, useless = spirit_stats.COLUMN['effect', 'Giant'], spirit_stats.COLUMN['effect', 'Perfect-Shield Reflect']
-        beta[strong], beta[useless] = 1.0, 0
-        margin = spirit_stats.play(games, beta, rng, rough=0)
         x = np.array([spirit_stats.row(m) for m in games])
-        prices = spirit_stats.Prices(*spirit_stats.fit_margin(x, margin))
-        self.assertGreater(prices.beta[1], 0)
-        self.assertLess(prices.beta[2], 0)
-        best, low, high = prices.per(spirit_stats.effect_weights('Giant'), 'CPU level')
-        self.assertTrue(0 < low < 4 < high, (best, low, high))  # the right answer is 4
-        _, low, high = prices.per(spirit_stats.effect_weights('Perfect-Shield Reflect'), 'CPU level')
-        self.assertTrue(low < 0 < high)
+        useless = [e for e in spirit_stats.EFFECTS if e != 'Giant'][::7]
+        found = nothing = 0
+        for _ in range(8):  # a range misses the right answer one time in 20, so one draw proves nothing
+            beta = spirit_stats.truth(rng)
+            beta[spirit_stats.COLUMN['effect', 'Giant']] = 1.0
+            for e in useless:
+                beta[spirit_stats.COLUMN['effect', e]] = beta[spirit_stats.COLUMN['growth', e]] = 0
+            prices = spirit_stats.Prices(*spirit_stats.fit_margin(x, spirit_stats.play(games, beta, rng, rough=0)))
+            self.assertGreater(prices.beta[1], 0)
+            self.assertLess(prices.beta[2], 0)
+            _, low, high = prices.per(spirit_stats.effect_weights('Giant'), 'CPU level')
+            found += 0 < low < 4 < high  # the right answer is 4
+            ranges = [prices.per(spirit_stats.effect_weights(e), 'CPU level') for e in useless]
+            nothing += sum(low < 0 < high for _, low, high in ranges)
+        self.assertGreaterEqual(found, 6)
+        self.assertGreater(nothing, 0.9 * 8 * len(useless))
 
     def test_kinds_of_fighters(self):
         for low, high, place in ultimate_groups.AXES.values():
@@ -246,24 +287,37 @@ class StatsTest(unittest.TestCase):
         beta[6] = 0.3
         fit = lambda x: spirit_stats.Prices(*spirit_stats.fit_margin(x, margin)).beta  # noqa: E731
         chance = 1 / (1 + np.exp(-(x @ beta)))
-        margin = np.where(rng.random(len(x)) < chance, 3.0, -3.0)
-        right, blind = fit(x), fit(plain)
-        self.assertGreater(right[6], 0.1)
-        self.assertLess(abs(blind[6]), right[6] / 2)  # without it, the two halves cancel out
+        right, blind = [], []
+        for _ in range(8):
+            margin = np.where(rng.random(len(x)) < chance, 3.0, -3.0)
+            right.append(fit(x)[6])
+            blind.append(fit(plain)[6])
+        self.assertGreater(np.mean(right), 0.1)
+        self.assertLess(abs(np.mean(blind)), np.mean(right) / 2)  # without it, the two halves cancel out
+
+    def test_only_the_weaker_jump_is_priced_apart_from_the_ordinary_one(self):
+        jumps = {spirits.SPIRITS[n]['effect']: spirit_stats.effect_of(n) for n in spirits.OFFERED if spirit_runs.effect_of(n) == 'Jump ↑'}
+        self.assertEqual(jumps, {'jump_up': 'Jump ↑', 'personal_jump_up_small': 'Jump ↑ (main trait)'})
+        self.assertEqual(sum(e.endswith(spirit_stats.APART) for e in spirit_stats.EFFECTS), 1)
+        self.assertEqual({spirit_stats.effect_of(n) for n in spirits.OFFERED if spirit_runs.effect_of(n) == 'Strong Throw'}, {'Strong Throw'})
 
     def test_a_main_effect_the_mod_left_out_is_not_priced(self):
         games = [g['match'] for g in spirit_runs.make_plan(400, 8)['matches']]
-        old, new = {'build': {'plugin': spirit_runs.SKIPPED_PERSONAL[0] + 'ffff'}}, {'build': {'plugin': 'abcd'}}
+        old, new = {'build': {'plugin': '394b76b1e3105c4e'}}, {'build': {'plugin': 'abcdef0123456789'}}
+        patch = mock.patch.object(spirit_runs, 'PERSONAL_WORKS', ('abcdef012345',))
+        patch.start()
+        self.addCleanup(patch.stop)
         personal = {n for n in spirits.OFFERED if (spirits.SPIRITS[n]['effect'] or '').startswith('personal_')}
         changed = 0
         for m in games:
-            self.assertIs(spirit_runs.as_played(m, new), m)
+            never = [f for f in m['fighters'] if f['spirit'] and spirits.SPIRITS[f['spirit']['id']]['effect'] in spirit_runs.NEVER_WORKS]
+            self.assertEqual(spirit_runs.as_played(m, new) is m, not never)
             a, b = spirit_stats.row(m), spirit_stats.row(spirit_runs.as_played(m, old))
             skipped = [f for f in m['fighters'] if f['spirit'] and f['spirit']['id'] in personal]
             self.assertTrue((a[:len(spirit_stats.FIXED)] == b[:len(spirit_stats.FIXED)]).all())  # attack, defense and type did work
             lost = np.zeros(len(spirit_stats.COLUMN))
             for f in skipped:
-                e = spirit_runs.effect_of(f['spirit']['id'])
+                e = spirit_stats.effect_of(f['spirit']['id'])
                 if ('effect', e) in spirit_stats.COLUMN:
                     side = 1 if f['team'] == 0 else -1
                     lost[spirit_stats.COLUMN['effect', e]] += side

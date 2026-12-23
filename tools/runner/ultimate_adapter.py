@@ -82,7 +82,7 @@ class UltimateAdapter(GameAdapter):
         if again and self._again(last):
             self.start_seconds = round(time.monotonic() - asked, 1)
             return
-        eden.install()
+        self.mod = eden.install()  # what this launch plays with: the file may be replaced while the game is open
         eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed, tune=self.tune)
         rules.write(settings)
         # The game sometimes crashes in its first seconds (a file read out of range, seen twice on December 21, 2026) and
@@ -215,7 +215,7 @@ class UltimateAdapter(GameAdapter):
 
     # What ends the match when it is wrong as the battle begins: 'percents', 'song'. Only the trait tests set it. Any other match
     # may have people watching: it plays on, and verify tells the admin afterwards.
-    ends_match, began, began_wrong = (), None, ()
+    ends_match, began, began_wrong, mod = (), None, (), None
 
     def _check_beginning(self, now):
         """As the battle begins: the last things that can be read of what was asked, the percents and the song."""

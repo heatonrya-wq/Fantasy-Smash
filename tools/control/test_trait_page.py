@@ -109,6 +109,20 @@ class TraitPageTest(unittest.TestCase):
         self.assertEqual([first[k] for k in ('alive', 'out_at', 'outs', 'top', 'side', 'first_fall', 'first_ko')], [30, 200, 3, 1, 2, True, False])
         self.assertEqual([last[k] for k in ('alive', 'takes_at', 'takes', 'items', 'first_ko', 'healed')], [100, 160, 2, 1, True, 0])
 
+    OLD = {'build': {'plugin': '4df239e4c09c85f6'}}
+
+    def test_a_main_trait_whose_effect_was_missing_has_a_row_of_its_own(self):
+        skipped = lambda m: [f['spirit']['id'] for f in m['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD)]  # noqa: E731
+        match = next(g['match'] for g in spirit_runs.make_plan(50, 1)['matches'] if skipped(g['match']))
+        counts = trait_page.Counts()
+        patch = mock.patch.object(spirit_runs, 'PERSONAL_WORKS', ('abcdef012345',))
+        patch.start()
+        self.addCleanup(patch.stop)
+        for build in (self.OLD, {'build': {'plugin': 'abcdef0123456789'}}):
+            counts.add(match, {**self.result, **build})
+        rows = [r for r in counts.tables()['Traits']['rows'] if r[0] == spirit_runs.trait(skipped(match)[0])]
+        self.assertEqual(sorted((r[1], r[3]) for r in rows), [('Main', 1), ('Main, effect missing', 1)])
+
     def test_stocks_over_expected(self):
         counts, games = trait_page.Counts(), [g['match'] for g in spirit_runs.make_plan(400, 1)['matches']]
         better = 7  # this fighter is worth two stocks to its team, a CPU level half a stock

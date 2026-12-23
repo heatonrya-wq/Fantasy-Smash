@@ -9,6 +9,7 @@ import json
 import os
 import random
 import shutil
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -126,7 +127,8 @@ class Planner:
             seen['percent'][PERCENTS.index(f['start_percent']) if f['start_percent'] else some('percent', range(len(PERCENTS), 2 * len(PERCENTS)))] += 1
             seen['plain'][some('plain', range(1, self.plain)) if f['spirit'] else 0] += 1
             if f['spirit']:
-                seen['main'][f['spirit']['id']] += 1
+                if f['spirit'].get('no_main_effect') != 'then':  # those still need their full number of matches
+                    seen['main'][f['spirit']['id']] += 1
                 seen['spirit level'][f['spirit']['level']] += 1
                 seen['extras'][len(f['spirit']['supports'])] += 1
                 seen['extra'].update(f['spirit']['supports'])
@@ -232,20 +234,31 @@ def planned(folder):
     return json.loads((Path(folder) / 'plan.json').read_text())['matches']
 
 
-def next_match(root, matches=ROUND):
+def end_round(root, why):
+    """The next match comes from a new round, planned from what was really played. The rest of this round is left out. A match
+    being played now still counts for it."""
+    folders = rounds(root)
+    if folders and not (folders[-1] / 'ended.txt').exists():
+        (folders[-1] / 'ended.txt').write_text(f'{time.strftime("%Y-%m-%d %H:%M:%S")} {why}\n', encoding='utf8')
+
+
+def next_match(root, matches=ROUND, tries=5):
     """(folder, match) of the first planned match without a result. Plans the next round when there is none."""
     folders = rounds(root)
-    if folders:
+    if folders and not (folders[-1] / 'ended.txt').exists():
         done = results(folders[-1])
         for game in planned(folders[-1]):
             if game['id'] not in done:
                 return folders[-1], game
     number = len(folders) + 1
     folder = Path(root) / f'round-{number}'
-    before = [match for match, _ in played(root)]
-    plan = make_plan(matches, number, history=before)
+    before = [as_played(match, result) for match, result in played(root)]
     import spirit_stats
-    wrong = spirit_stats.check_independence(before + [g['match'] for g in plan['matches']])
+    for turn in range(tries):  # a good plan fails the check now and then by chance: another draw, before the run stands still for it
+        plan = make_plan(matches, number + 1000 * turn, history=before)
+        wrong = spirit_stats.check_independence(before + [g['match'] for g in plan['matches']])
+        if not wrong:
+            break
     if wrong:
         raise ValueError(f'The next round is not random enough, so it was not started: {"; ".join(wrong[:3])}')
     draft = Path(root) / 'plan.tmp'
@@ -272,21 +285,28 @@ def fair(result):
     return result.get('began') is not None and not result.get('began_wrong')
 
 
-# Builds of our mod that wrote a main trait's `personal_` effect where the game skips it (found December 23, 2026).
-SKIPPED_PERSONAL = ('2b9bbadd4d44', '33dec8f91bb2', '3c999c2e6473', 'a11afb892ac6', '394b76b1e310')
+# Builds of our mod (the first 12 characters of the hash) proven in a battle to give main traits their `personal_` effects. Every
+# build before wrote them where the game skips them (found December 23, 2026). One that isn't here counts as without them, so a
+# new build has to be added when it is loaded.
+PERSONAL_WORKS = ('0f9731e6979b',)
+NEVER_WORKS = ('personal_default_damage_up', 'personal_dark_slayer', 'personal_light_slayer')  # with any build (docs/ultimate-spirits.md)
 
 
 def main_effect_skipped(spirit, result):
-    """Whether a fighter's main trait gave only its attack, defense and type in that match."""
-    personal = bool(spirit) and (spirits.SPIRITS[spirit['id']]['effect'] or '').startswith('personal_')
-    return personal and ((result.get('build') or {}).get('plugin') or '').startswith(SKIPPED_PERSONAL)
+    """Whether a fighter's main trait gave only its attack, defense and type in that match: 'never' if it can't do more in any,
+    'then' if a build that works would have, or None."""
+    effect = (spirits.SPIRITS[spirit['id']]['effect'] or '') if spirit else ''
+    plugin = (result.get('build') or {}).get('plugin')  # none: not from the game, a test's
+    if plugin is None or not effect.startswith('personal_'):
+        return None
+    return 'never' if effect in NEVER_WORKS else 'then' if plugin[:12] not in PERSONAL_WORKS else None
 
 
 def as_played(match, result):
     """The match as the game played it: a main trait's effect that the mod's build left out is marked, for the statistics."""
     if not any(main_effect_skipped(f.get('spirit'), result) for f in match['fighters']):
         return match
-    return {**match, 'fighters': [{**f, 'spirit': {**f['spirit'], 'no_main_effect': True}} if main_effect_skipped(f.get('spirit'), result) else f for f in match['fighters']]}
+    return {**match, 'fighters': [{**f, 'spirit': {**f['spirit'], 'no_main_effect': why}} if (why := main_effect_skipped(f.get('spirit'), result)) else f for f in match['fighters']]}
 
 
 def play(adapter, match, folder):
