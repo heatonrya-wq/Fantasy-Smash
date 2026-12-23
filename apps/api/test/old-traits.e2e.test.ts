@@ -1,4 +1,4 @@
-// Seasons from before the bundles keep the extra traits they had (migration 048). One still in setup gets today's.
+// Seasons from before the bundles keep the extra traits they had (migration 048). One whose draft hasn't begun gets today's.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { BEFORE, BUNDLES } from '../src/domain/spirits.js';
 import { spiritList } from '../src/services/spirits.js';
 import { league } from './league.js';
 
-test('a season past setup keeps its old traits, one in setup gets the bundles', { timeout: 300_000 }, async () => {
+test('a season whose draft has begun keeps its old traits, one before its draft gets the bundles', { timeout: 300_000 }, async () => {
   const L = await league(), { db, edit, ok } = L, pool = db.pool;
   try {
     const begin = async (name: string) => {
