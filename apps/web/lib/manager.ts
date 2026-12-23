@@ -1,13 +1,13 @@
 // What GET /v1/manager/week answers (apps/api/src/services/managerView.ts), and the small decisions of the owner's page.
 
-import { picksOf, type SpiritCopy, type SpiritPick } from './spirits';
+import { picksOf, type TraitCopy, type TraitPick } from './traits';
 
 export const KINDS = ['fighters', 'items', 'pokemon', 'assists'] as const;
 export type Kind = (typeof KINDS)[number];
 export const KIND_NAMES: Record<Kind, string> = { fighters: 'Fighters', items: 'Items', pokemon: 'Pokémon', assists: 'Assist Trophies' };
 export interface Thing { id: string; name: string; slug?: string; level?: number; averagePoints?: number | null; home?: { id: string; name: string; songs: Array<{ id: string; title?: string; name?: string }> } | null }
-/** `spirits`: copies, in a season that has them. */
-export type Things = Record<Kind, Thing[]> & { spirits?: SpiritCopy[] };
+/** `traits`: copies, in a season that has them. */
+export type Things = Record<Kind, Thing[]> & { traits?: TraitCopy[] };
 export interface PlanTeam { team: string; name: string; fighters: string[]; items: string[]; pokemon: string[]; assists: string[]; homesOut: string[] }
 export interface Choices { ban?: string[]; protect?: string; itemFrequency?: string; smashBalls?: boolean; songs?: Record<string, string>; rival?: string }
 export type Choice = keyof Choices;
@@ -17,7 +17,7 @@ export interface OwnerWeek {
   season: { id: string; name: string; status: string; week: number; openWeek: number | null; weeks: number; playoffRounds: number; teamSize: number; fightersLockAt: string | null };
   now: string; you: { owner: string; name: string; wins: number; losses: number; place: number | null; teams: string[] };
   todo: Array<{ do: 'week' | 'match' | 'trade'; by: string | null; match?: string; trade?: string; ifNothing: string }>;
-  plan: { version: number; locked: boolean; locksAt: string | null; teams: PlanTeam[]; leftOut: string[]; spirits?: SpiritPick[]; unplaced: Record<Kind, string[]> } | null;
+  plan: { version: number; locked: boolean; locksAt: string | null; teams: PlanTeam[]; leftOut: string[]; traits?: TraitPick[]; unplaced: Record<Kind, string[]> } | null;
   matches: OwnerMatch[]; yours: Things; free: Things; trades: OwnerTrade[]; claims: Array<{ id: string; get: string; drop: string; status: string; week: number | null }>;
   owners: Array<{ owner: string; name: string; computer: boolean; place: number; wins: number; losses: number; points: number; owns: Things; teams: Array<{ team: string; name: string }> }>;
 }
@@ -43,8 +43,8 @@ export function planStops(w: OwnerWeek, at: Placed, homesOut: string[]): string[
   });
 }
 /** What PUT /v1/manager/week takes for a plan. */
-export const planOf = (w: OwnerWeek, at: Placed, homesOut: string[], spirits?: SpiritPick[]) => ({
-  ...(w.plan!.spirits && spirits ? { spirits: picksOf(w.yours.fighters, spirits) } : {}),
+export const planOf = (w: OwnerWeek, at: Placed, homesOut: string[], traits?: TraitPick[]) => ({
+  ...(w.plan!.traits && traits ? { traits: picksOf(w.yours.fighters, traits) } : {}),
   week: w.season.week, version: w.plan!.version, leftOut: Object.keys(at).filter(id => at[id] === OUT),
   teams: w.plan!.teams.map(({ team }) => ({ team, ...Object.fromEntries(KINDS.map(k => [k, w.yours[k].filter(x => at[x.id] === team).map(x => x.id)])), homesOut: homesOut.filter(f => at[f] === team) })),
 });

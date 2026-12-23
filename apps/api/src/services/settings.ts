@@ -60,8 +60,8 @@ export const SETTINGS: Record<string, Setting> = {
   'lineup.playAll': { group: 'Matches', label: 'Teams that take turns play every game of a regular match', type: 'switch', value: true },
   'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true },
 
-  'spirits.on': { group: 'Spirits', label: 'Fighters have spirits', type: 'switch', value: true },
-  'spirits.xp': { group: 'Spirits', label: 'XP for each match played', type: 'number', min: 0, max: 40000, value: 250, note: 'At 250, the slowest spirits reach level 50 after about 18 matches.' },
+  'spirits.on': { group: 'Traits', label: 'Fighters have traits', type: 'switch', value: true },
+  'spirits.xp': { group: 'Traits', label: 'XP for each match played', type: 'number', min: 0, max: 40000, value: 250, note: 'At 250, the slowest traits reach level 50 after about 18 matches.' },
 
   'aiTalk.offers': { group: 'AI owners', label: 'They say something with trade offers and answers', type: 'switch', value: true },
   'aiTalk.chat': { group: 'AI owners', label: 'They write in the league’s chat', type: 'switch', value: true },

@@ -137,7 +137,7 @@ export async function setDetail(db: Db, setId: string) {
   const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1) order by array_position($2::uuid[], l.fighter_id), l.fighter_id`, [games.map(g => g.id), [...(ls?.away_fighters ?? []), ...(ls?.home_fighters ?? [])]]);
   const events = await many(db, `select * from stock_events where game_id = any($1) order by death_frame`, [games.map(g => g.id)]);
   const points = await pointDetails(db, [setId]);
-  return { ...s, headliner: s.kind === 'exhibition' ? null : (await billings(db, s.season_id, [setId])).get(setId) ?? null, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls && { ...ls, summons: undefined, spirits: shownSpirits(ls.spirits) }, summons: await picksOf(db, s as any, s.week ?? 1, ls?.summons), games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
+  return { ...s, headliner: s.kind === 'exhibition' ? null : (await billings(db, s.season_id, [setId])).get(setId) ?? null, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls && { ...ls, summons: undefined, spirits: undefined, traits: shownSpirits(ls.spirits) }, summons: await picksOf(db, s as any, s.week ?? 1, ls?.summons), games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
 }
 
 /** The league, or 403 if it is private and the user is neither a member nor the commissioner. */

@@ -728,7 +728,7 @@ export async function newSeason(db: Db, by: Editor, input: any) {
 /** The rest of newSeason for a manager season: `owners` with `squads` teams each. Whoever isn't needed stays free. */
 async function newManager(db: Db, by: Editor, input: any, s: { gameId: string; name: string; number: number; test: boolean; config: any; calendar: Calendar }) {
   // The match PC can't give fighters their spirits before branch spirits-ultimate is on main (docs/manager-mode.md, step M.8).
-  if (!s.test && s.gameId === 'ultimate') throw new RuleError(409, 'manager_tests_only', 'Ultimate manager seasons are test seasons until spirits work in league matches');
+  if (!s.test && s.gameId === 'ultimate') throw new RuleError(409, 'manager_tests_only', 'Ultimate manager seasons are test seasons until traits work in league matches');
   const { gameId, config } = s, had = config.manager, size = input.teamSize ?? config.managerSize ?? usualSize(gameId);
   const all = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [gameId]) as any[];
   if (input.characterIds && (!ids(input.characterIds) || !input.characterIds.every((c: string) => all.some(x => x.id === c)))) throw new HttpError(400, 'bad_character');

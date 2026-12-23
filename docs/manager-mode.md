@@ -165,9 +165,9 @@ The website and a Claude session use the same calls. A signed-in person names th
     { "do": "match", "match": "…", "by": "…", "missing": ["ban"], "ifNothing": "No stage is banned." },
     { "do": "trade", "trade": "…", "by": null, "ifNothing": "The offer stays open." }
   ],
-  "plan": { "version": 3, "locked": false, "teams": [{ "team": "…", "fighters": ["…"], "items": [], "pokemon": [], "assists": [], "homesOut": [] }], "spirits": [{ "fighter": "…", "spirit": "copy id, number or null", "supports": [] }], "leftOut": [], "unplaced": {} },
+  "plan": { "version": 3, "locked": false, "teams": [{ "team": "…", "fighters": ["…"], "items": [], "pokemon": [], "assists": [], "homesOut": [] }], "traits": [{ "fighter": "…", "main": "copy id, number or null", "extras": [] }], "leftOut": [], "unplaced": {} },
   "matches": [{ "id": "…", "at": "…", "locksAt": "…", "team": "…", "against": { "team": "…", "owner": "…" }, "home": true, "version": 1, "choices": {}, "can": ["protect", "itemFrequency", "smashBalls", "songs", "rival"] }],
-  "yours": { "fighters": [], "items": [], "pokemon": [], "assists": [], "spirits": [] },
+  "yours": { "fighters": [], "items": [], "pokemon": [], "assists": [], "traits": [] },
   "owners": [{ "owner": "…", "name": "…", "computer": false, "wins": 6, "losses": 2, "owns": {}, "lastPlayed": [] }],
   "free": { "fighters": [], "items": [], "pokemon": [], "assists": [] },
   "trades": [], "claims": [], "standings": {}, "results": []
@@ -181,7 +181,7 @@ Every thing has an id, a name and what the site already shows about it (level, a
 ```json
 { "week": 2, "version": 3, "check": false,
   "teams": [{ "team": "…", "fighters": ["…", "…", "…"], "items": ["…"], "pokemon": [], "assists": [], "homesOut": ["…"] }],
-  "spirits": [{ "fighter": "…", "spirit": 590, "supports": [485] }],
+  "traits": [{ "fighter": "…", "main": 590, "extras": [485] }],
   "leftOut": ["…"],
   "matches": [{ "id": "…", "version": 1, "ban": ["…", "…"] }] }
 ```
@@ -218,6 +218,8 @@ AI owners come after these, as steps M.10 to M.12 in docs/ai-owners.md: characte
 The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/manage-teams.tsx`), on the calls of M.5: week plan, match choices, trades, claims and keys. An admin opens it with `?owner=<id>`, or Step in on the league page; the league's chat then says so, once a day for looking and once a day for changing. The runner changes are in the spirits plan. A 3 v 3 season needs `TOGETHER` for its game: until that battle is proven, a team of three can't be offered in manager mode.
 
 ## Open
+
+**People never read "spirit" (Ryan, December 23, 2026):** on the site, in the owner's guide and in the calls a spirit is a "trait", shown by its own trait name and effect. A primary is a main trait (`main`), a support an extra trait (`extras`). Code, tables and the match PC keep the game's words. Up to 5 extra traits, the 4th and 5th paid for with negative traits, are approved, but `MAX_SUPPORTS` stays 3 until a battle has shown five holding. The stored lists have no fixed length.
 
 Spirits (step M.8) use these until Ryan says otherwise. The rules are in `domain/spirits.ts`, the database side in `services/spirits.ts`:
 
