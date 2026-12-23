@@ -65,7 +65,15 @@ def keep_raw(folder, number, sources):
     return size
 
 
-def throw_away(root, folder, number, why):
+def throw_away(root, folder, number, why, evidence=None):
+    """Notes a match that does not count. evidence: a folder with what is left of it, kept beside the note."""
+    if evidence and Path(evidence).is_dir():
+        kept = Path(root) / 'thrown-away' / f'{time.strftime("%Y-%m-%d %H.%M.%S")} {Path(folder).name} match {number}'
+        kept.mkdir(parents=True, exist_ok=True)
+        for path in Path(evidence).iterdir():
+            if path.is_file():
+                with open(path, 'rb') as plain, gzip.open(kept / f'{path.name}.gz', 'wb', compresslevel=6) as packed:
+                    shutil.copyfileobj(plain, packed)
     with (Path(root) / 'thrown-away.jsonl').open('a', encoding='utf8') as log:
         log.write(json.dumps({'at': time.strftime('%Y-%m-%d %H:%M:%S'), 'round': Path(folder).name, 'id': number, 'why': why}) + '\n')
 

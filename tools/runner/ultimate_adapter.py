@@ -6,6 +6,7 @@ It also takes commands from the runner: menu presses on the first controller, an
 Match setup is in ultimate_setup.py.
 """
 
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -34,9 +35,10 @@ class UltimateAdapter(GameAdapter):
         import games
         self.game = games.get('ultimate')
         self.speed, self.tune = speed, tune
+        self.booted = 0
         self.stay, self.played = stay, 0  # play up to this many matches in one launch (0: one)
         self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
-        self.process = self.thread = self.trace = self.link = self.order = None
+        self.process = self.thread = self.trace = self.link = self.order = self.folder = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
         self.appeared = set()  # every item kind seen in the battle, fighters' own items included
         self.pickups, self.refused = [], []  # [frame, fighter, item], taken and stopped (team-only items)
@@ -231,10 +233,26 @@ class UltimateAdapter(GameAdapter):
         end = trace.end_record(recording)
         return ultimate_setup.mismatches(start, settings) + trace.wrong_pickups(end, settings) + trace.wrong_summons(end, settings)
 
+    def _keep_evidence(self, code):
+        """How this launch ended: Eden's exit code, its own log and the plugin's, next to the match."""
+        if not self.folder or not Path(self.folder).is_dir() or not self.booted:
+            return
+        how = 'closed by the runner' if code is None else f'ended by itself with code {code}'
+        how += ', the game had crashed' if eden.crashed(self.booted) else ''
+        try:
+            (self.folder / 'ended.txt').write_text(f'{time.strftime("%Y-%m-%d %H:%M:%S")} Eden {how}\n', encoding='utf8')
+            for name, source in (('eden_log.txt', eden.user(eden.EDEN) / 'log' / 'eden_log.txt'), ('plugin-end.jsonl', self.link and self.link.out)):
+                if source and Path(source).is_file():
+                    shutil.copyfile(source, self.folder / name)
+        except OSError as error:
+            print(f'The logs of this launch were not kept: {error}', flush=True)
+
     def close(self):
         if self.process is not None:
             if self.frame:
                 self.frame.release()
             process, self.process, self.played = self.process, None, 0
+            code = process.poll()  # None: it still runs, and is closed here
             process.kill_all()
             process.wait()
+            self._keep_evidence(code)

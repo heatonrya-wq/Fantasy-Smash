@@ -6,6 +6,7 @@
 For this PC only. It changes one thing: the switch, on or off. While the switch is on it also starts the worker again if that died.
 """
 
+import hashlib
 import json
 import sys
 import threading
@@ -154,7 +155,7 @@ class Page:
             now = {**setup(self.plan(playing[0])[playing[1]]), 'since': state.get('since')} if playing else None
             thrown = self.root / 'thrown-away.jsonl'
             lost = [json.loads(line) for line in thrown.read_text(encoding='utf8').splitlines() if line.strip()] if thrown.exists() else []
-            data = {'on': switch['on'], 'lost': len(lost), 'reasons': [{'at': row.get('at'), 'why': row.get('why')} for row in lost[:-11:-1]], 'error': switch.get('error'), 'doing': state.get('doing') if switch['on'] else 'Off', 'count': count, 'rate': state.get('rate'), 'now': now,
+            data = {'version': VERSION, 'on': switch['on'], 'lost': len(lost), 'reasons': [{'at': row.get('at'), 'why': row.get('why')} for row in lost[:-11:-1]], 'error': switch.get('error'), 'doing': state.get('doing') if switch['on'] else 'Off', 'count': count, 'rate': state.get('rate'), 'now': now,
                     'today': sum(time.time() - (r.get('at') or 0) < 24 * 3600 for _, r in self.games.values())}
             if seen != count:
                 newest = [{**setup(m), 'id': f'{folder}/{number}', 'winner': r['winner'], 'left': r['stocksLeft'], 'play': round((r.get('frames') or 0) / 60), 'clock': r['reason'] == 'time', 'at': r.get('at')}
@@ -192,11 +193,12 @@ const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElem
 const time=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s',tr=(...c)=>{const r=el('tr');r.append(...c);return r}
 const team=(m,t)=>{const d=el('div');for(const f of m.fighters.filter(f=>f.team==t)){const b=el('div','f');b.append(el('div',t?'blue':'red',f.name),el('small','',(f.traits.join(', ')||'No traits')+' · CPU '+f.cpu+(f.start?' · starts at '+f.start+'%':'')));d.append(b)}return d}
 const teams=m=>{const t=el('div','teams');t.append(team(m,0),team(m,1));return t}
-let on=null,seen=-1,tables={},kind='Traits',sorts={},cards=new Map()
+let on=null,seen=-1,tables={},{kind='Traits',sorts={},y=0}=JSON.parse(sessionStorage.kept||'{}'),cards=new Map(),version=null
+delete sessionStorage.kept
 function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{const b=el('button','',k);b.setAttribute('aria-pressed',k==kind);b.onclick=()=>{kind=k;table()};return b}))
  if(!t)return
  const first=t.columns.findIndex(c=>c=='Fighters'||c=='Matches'),s=sorts[kind]??=[first,-1]
- put('head',[tr(...t.columns.map((c,i)=>{const h=el('th'),b=el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':''));b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:typeof t.rows[0]?.[i]=='number'?-1:1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
+ put('head',[tr(...t.columns.map((c,i)=>{const h=el('th'),b=el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':''));b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:['Place','Falls'].includes(c)||!t.rows.some(r=>typeof r[i]=='number')?1:-1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
  const by=(a,b)=>a==null||b==null?0:typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
  const range=(rows)=>{const c=rows.map(r=>r[first]);const team=['Items','Pokémon','Assist Trophies'].includes(kind)?3:1;return Math.min(...c)/team+' to '+Math.max(...c)/team+(team>1?' times for a team':' times')}
  $('even').textContent=kind=='Traits'?'Each main trait came up '+range(t.rows.filter(r=>r[1]=='Main'))+', each extra one '+range(t.rows.filter(r=>r[1]=='Extra'))+'.':'Each came up '+range(t.rows)+'.'
@@ -207,14 +209,18 @@ function card(m){const d=el('details'),s=el('summary'),box=el('div'),names=t=>m.
  s.append(el('span','red',names(0)),' against ',el('span','blue',names(1)),el('div','soft',(m.winner?'Blue':'Red')+' won, '+m.left[m.winner]+' to '+m.left[1-m.winner]+' stocks left'+(m.clock?', by the clock':'')+' · '+m.stage+' · trait level '+m.level+' · '+time(m.play)+' of play'+(m.at?' · '+new Date(m.at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')))
  d.append(s,teams(m),box);d.ontoggle=async()=>{if(!d.open||box.childElementCount)return;const r=await fetch('/match?'+m.id).catch(()=>0);if(!r.ok){box.textContent='Could not read this match';return}const x=await r.json();box.replaceChildren(facts(x.matches[0]),sheet('Fighters',x.fighters),sheet('Knockouts',x.knockouts))};return d}
 async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw 0;const d=await r.json(),now=Date.now()/1000;on=d.on
+ if(version&&version!=d.version){sessionStorage.kept=JSON.stringify({kind,sorts,y:scrollY});return location.reload()}version=d.version
  $('doing').textContent=d.doing||'';$('count').textContent=d.count.toLocaleString('en');$('today').textContent=d.today;$('rate').textContent=d.rate??'–';$('lost').textContent=d.lost;put('reasons',d.reasons.length?d.reasons.map(r=>tr(el('td','soft',typeof r.at=='number'?new Date(r.at*1000).toLocaleString():r.at),el('td','',r.why))):[tr(el('td','soft','None'))]);$('error').textContent=d.on?'':d.error||''
  const b=$('switch');b.hidden=false;b.disabled=false;b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
  if(d.now)put('now',[el('div','',d.now.stage+' · trait level '+d.now.level+' · '+time(Math.max(0,now-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
- if(d.newest){seen=d.count;tables=d.tables;table();$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}}
+ if(d.newest){seen=d.count;tables=d.tables;table();$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
 }catch(e){$('doing').textContent=e===0?'The page could not read the data':'This page is no longer running'}}
 $('switch').onclick=async()=>{const b=$('switch');b.disabled=true;b.textContent=on?'Stopping':'Starting';await fetch('/switch',{method:'POST',headers:{'Content-Type':'application/json','X-Trait-Tests':'1'},body:JSON.stringify({on:!on})}).catch(()=>0);load()}
 load();setInterval(load,4000)
 </script></html>'''.encode()
+
+
+VERSION = hashlib.sha256(HTML).hexdigest()[:12]  # an open page loads itself again when this changes
 
 
 def serve(page, port=PORT):

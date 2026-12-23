@@ -278,6 +278,7 @@ class Worker:
             spirit_data.throw_away(ROOT, folder, game['id'], guard.reason)
             return self.say(guard.reason)
         except (batch.GameFailed, OSError) as error:
+            adapter.close()  # which keeps the logs of this launch
             return self.failed(folder, game, str(error))
         seconds = round(time.monotonic() - started, 1)
         size = spirit_data.keep_raw(folder, game['id'], {'jsonl': adapter.plugin_log(ROOT / 'match' / 'plugin.jsonl') if hasattr(adapter, 'plugin_log') else None, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
@@ -291,7 +292,7 @@ class Worker:
 
     def failed(self, folder, game, problem):
         print(f'{time.strftime("%d %H:%M:%S")} {folder.name} match {game["id"]}: {problem}', flush=True)
-        spirit_data.throw_away(ROOT, folder, game['id'], problem)
+        spirit_data.throw_away(ROOT, folder, game['id'], problem, ROOT / 'match')
         self.failures.append(re.sub(r'\d+', '0', problem))  # the same failure with other numbers is the same failure
         self.tries += 1
         if len(self.failures) >= SAME and len(set(self.failures[-SAME:])) == 1:
