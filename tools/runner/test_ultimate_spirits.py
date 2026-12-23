@@ -91,6 +91,16 @@ class Settings(unittest.TestCase):
         self.assertEqual((len(spirits.GROWTH), spirits.GROWTH[0], spirits.GROWTH[-1]), (99, 0, 1))
         self.assertLess(spirits.GROWTH[49], 0.3)
 
+    def test_five_supports(self):
+        five = [number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support' and spirits.EFFECTS[spirit['effect']]['needs'] is None][:5]
+        held = spirits.held(self.fighter(five))
+        self.assertEqual((len(held), held[4:]), (9, [spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['kind'] for number in five]))
+        self.assertEqual(len(spirits.held(self.fighter())), 9)
+        row = [0, *held[:3], 0, [kind for kind in held[3:] if kind]]
+        self.assertIsNone(spirits.mismatch(self.fighter(five), row))
+        self.assertIsNotNone(spirits.mismatch(self.fighter(five), [*row[:5], row[5][:-1]]))  # the fifth missing
+        self.assertTrue(any('up to 3' in wrong for wrong in spirits.problems({'fighters': [self.fighter(five)], 'items': []})))  # not for a match yet
+
     def test_what_the_game_holds_is_compared(self):
         fighter = self.fighter([first('support', 'jump_plus')])
         attack, defense, kind, *effects = spirits.held(fighter)

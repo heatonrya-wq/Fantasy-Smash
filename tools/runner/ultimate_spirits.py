@@ -20,7 +20,8 @@ OFFERED = {number for number, spirit in SPIRITS.items() if spirit.get('offered')
 EFFECTS = DATA['effects']
 GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
 XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
-MAX_SUPPORTS = 3
+MAX_SUPPORTS = 3  # what a match may ask for. The plugin has room for PLACES, until a battle has shown that all of them hold
+PLACES = 5
 NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
 
 
@@ -75,14 +76,14 @@ def problems(settings):
 
 
 def held(fighter):
-    """What the plugin is told for a fighter: attack, defense, type and four effects (0 for none), or None."""
+    """What the plugin is told for a fighter: attack, defense, type and six effects (0 for none), or None."""
     spirit = fighter.get('spirit')
     if not spirit:
         return None
     ids = [spirit['id'], *(spirit.get('supports') or [])]
     kinds = [EFFECTS[SPIRITS[number]['effect']]['kind'] for number in ids]
     return [*stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
-            *kinds, *[0] * (MAX_SUPPORTS + 1 - len(kinds))]
+            *kinds, *[0] * (PLACES + 1 - len(kinds))]
 
 
 def gifts(fighter):
