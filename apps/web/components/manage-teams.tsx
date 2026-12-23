@@ -3,22 +3,24 @@ import { useState, useTransition } from 'react';
 import { answerTrade, makeKey, offerTrade, revokeKey, saveClaims, saveWeek, type As, type Done } from '../app/leagues/[id]/manage/actions';
 import { etDay, etTime } from '../lib/format';
 import { KIND_NAMES, KINDS, OUT, placedIn, planOf, planStops, type Choices, type Kind, type OwnerKey, type OwnerMatch, type OwnerWeek, type Thing, type Things } from '../lib/manager';
+import type { TraitList } from '../lib/traits';
 import { Checks, Status, useEdit } from './admin-forms';
 import { LocalTime } from './local-time';
+import { Traits } from './traits';
 import { Why } from './tip';
 
 const when = (at: string) => `${etDay(at)}, ${etTime(at)}`;
 const title = (x: Thing) => (x.level ? `${x.name}, level ${x.level}` : x.name);
-const flat = (t: Things) => KINDS.flatMap(k => t[k]);
+const flat = (t: Things): Thing[] => [...KINDS.flatMap(k => t[k]), ...(t.traits ?? [])];
 const TABS = { plan: 'Week plan', matches: 'Matches', trades: 'Trades', claims: 'Claims', keys: 'AI access' } as const;
 type Tab = keyof typeof TABS;
 
 /** Everything an owner decides in a manager season. */
-export function ManageTeams({ w, as, keys }: { w: OwnerWeek; as: As; keys: OwnerKey[] }) {
+export function ManageTeams({ w, as, keys, traits }: { w: OwnerWeek; as: As; keys: OwnerKey[]; traits?: TraitList }) {
   const [tab, setTab] = useState<Tab>('plan'), open = w.trades.filter(t => t.status === 'offered' && t.to === w.you.owner).length, tabs = (Object.keys(TABS) as Tab[]).filter(t => t !== 'keys' || !as.stepIn);
   return <div className="manage">
     <div className="seg" role="group" aria-label="What to manage">{tabs.map(t => <button key={t} type="button" aria-pressed={t === tab} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{TABS[t]}{t === 'trades' && open > 0 && ` (${open})`}</button>)}</div>
-    {tab === 'plan' && (w.plan ? <Plan key={w.plan.version} w={w} as={as} /> : <p className="notice">There is no plan for this week.</p>)}
+    {tab === 'plan' && (w.plan ? <Plan key={w.plan.version} w={w} as={as} list={traits} /> : <p className="notice">There is no plan for this week.</p>)}
     {tab === 'matches' && <Matches w={w} as={as} />}
     {tab === 'trades' && <Trades w={w} as={as} />}
     {tab === 'claims' && <Claims key={JSON.stringify(w.claims)} w={w} as={as} />}
@@ -26,11 +28,11 @@ export function ManageTeams({ w, as, keys }: { w: OwnerWeek; as: As; keys: Owner
   </div>;
 }
 
-function Plan({ w, as }: { w: OwnerWeek; as: As }) {
-  const plan = w.plan!, e = useEdit({ at: placedIn(w), homesOut: plan.teams.flatMap(t => t.homesOut) }), { at, homesOut } = e.value, stops = planStops(w, at, homesOut), closed = plan.locked || w.season.week < (w.season.openWeek ?? Infinity);
+function Plan({ w, as, list }: { w: OwnerWeek; as: As; list?: TraitList }) {
+  const plan = w.plan!, e = useEdit({ at: placedIn(w), homesOut: plan.teams.flatMap(t => t.homesOut), traits: plan.traits ?? [] }), { at, homesOut } = e.value, stops = planStops(w, at, homesOut), closed = plan.locked || w.season.week < (w.season.openWeek ?? Infinity);
   const fixed = closed || (!!w.season.fightersLockAt && w.season.fightersLockAt < w.now);
   const put = (id: string, to: string) => e.set({ at: { ...at, [id]: to } });
-  return <form onSubmit={x => { x.preventDefault(); e.run(() => saveWeek(as, planOf(w, at, homesOut))); }}>
+  return <form onSubmit={x => { x.preventDefault(); e.run(() => saveWeek(as, planOf(w, at, homesOut, e.value.traits))); }}>
     <p className="small muted">{closed ? 'This week has locked.' : plan.locksAt && `Locks ${when(plan.locksAt)}. Empty places are filled at random.`}{!closed && fixed && ' Fighters stay where they are for the rest of the season.'}</p>
     <div className="table-wrap"><table><thead><tr><th>Team</th>{KINDS.filter(k => w.yours[k].length).map(k => <th key={k} className="n">{KIND_NAMES[k]}</th>)}</tr></thead>
       <tbody>{plan.teams.map(t => <tr key={t.team}><td>{t.name}</td>{KINDS.filter(k => w.yours[k].length).map(k => <td key={k} className="n">{w.yours[k].filter(x => at[x.id] === t.team).length}{k === 'fighters' && ` of ${w.season.teamSize}`}</td>)}</tr>)}</tbody></table></div>
@@ -38,6 +40,7 @@ function Plan({ w, as }: { w: OwnerWeek; as: As }) {
       <span><b>{x.name}</b>{x.level && <span className="small muted"> level {x.level}{x.averagePoints != null && `, ${x.averagePoints} points a match`}</span>}</span>
       {x.home && <label className="check small"><input type="checkbox" disabled={closed} checked={!homesOut.includes(x.id)} onChange={c => e.set({ homesOut: c.target.checked ? homesOut.filter(f => f !== x.id) : [...homesOut, x.id] })} /> Use {x.home.name}</label>}
       <select aria-label={`Team for ${x.name}`} disabled={k === 'fighters' ? fixed : closed} value={at[x.id]} onChange={c => put(x.id, c.target.value)}><option value="">At random</option>{plan.teams.map(t => <option key={t.team} value={t.team}>{t.name}</option>)}{(k !== 'fighters' || at[x.id] === OUT) && <option value={OUT}>Left out</option>}</select></li>)}</ul></section>)}
+    {list?.on && plan.traits && <Traits fighters={w.yours.fighters} list={list} copies={w.yours.traits ?? []} value={e.value.traits} closed={closed} onChange={next => e.set({ traits: next })} />}
     <Checks stops={stops} />
     {!closed && <p className="row actions"><Why reason={!e.busy && (stops[0] ?? (!e.changed && 'Nothing has changed.'))}><button className="on" disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save plan'}</button></Why><Status state={e.state} /></p>}
   </form>;
@@ -86,7 +89,8 @@ function Offer({ w, as }: { w: OwnerWeek; as: As }) {
   if (!them) return null;
   const locked = !!w.season.fightersLockAt && w.season.fightersLockAt < w.now, count = (ids: string[], t: Things) => t.fighters.filter(f => ids.includes(f.id)).length, out = count(v.gives, w.yours), back = count(v.gets, them.owns);
   const stop = !v.gives.length && !v.gets.length ? 'Choose something to trade.' : out !== back ? 'Trade the same number of fighters both ways.' : null;
-  const side = (label: string, things: Things, key: 'gives' | 'gets') => <fieldset><legend>{label}</legend>{KINDS.filter(k => things[k].length && !(k === 'fighters' && locked)).map(k => <details key={k} open={k === 'fighters'}><summary>{KIND_NAMES[k]}</summary>{things[k].map(x => <label key={x.id} className="check"><input type="checkbox" checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)}</label>)}</details>)}</fieldset>;
+  const side = (label: string, things: Things, key: 'gives' | 'gets') => <fieldset><legend>{label}</legend>{KINDS.filter(k => things[k].length && !(k === 'fighters' && locked)).map(k => <details key={k} open={k === 'fighters'}><summary>{KIND_NAMES[k]}</summary>{things[k].map(x => <label key={x.id} className="check"><input type="checkbox" checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)}</label>)}</details>)}
+    {!!things.traits?.length && <details><summary>Main traits</summary>{things.traits.map(x => <label key={x.id} className="check"><input type="checkbox" checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)}</label>)}</details>}</fieldset>;
   return <form className="card" onSubmit={x => { x.preventDefault(); e.run(() => offerTrade(as, { ...v, until: v.until || null })); }}>
     <h2>Offer a trade</h2>
     <label>To<select value={v.to} onChange={x => e.set({ to: x.target.value, gets: [] })}>{others.map(o => <option key={o.owner} value={o.owner}>{o.name}{o.computer && ' (AI)'}</option>)}</select></label>

@@ -283,7 +283,7 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
   const managed = v.manager ? managerIssues({ ...grid, size: v.squadSize, characters: v.characterIds.length, atOnce: copied.atOnce ?? 2, singlesReady: canAlone }) : [];
   if (v.manager && !managed.length) managed.push(...managerCalendarIssues(grid, times).filter(i => i.code === 'bad_matches_per_week'));
   const resize = (set: { owners?: number; squads?: number }) => { const g = { ...grid, ...set }; e.set({ ...set, perWeek: Math.min(v.perWeek, managerMostPerWeek(g) || 1) }); };
-  const stops = [...dates, ...weeks, ...(v.manager ? managed.map(i => i.text) : v.own ? shape.stops : [])], blocked = stops.length > 0, testOnly = gameId === 'ssb64' || v.manager;
+  const stops = [...dates, ...weeks, ...(v.manager ? managed.map(i => i.text) : v.own ? shape.stops : [])], blocked = stops.length > 0, testOnly = gameId === 'ssb64' || (v.manager && gameId === 'ultimate');
   const clash = !blocked && v.startsOn && copied.matchDays && copied.slotTimesEt && clashNote({ ...plan, startsOn: first }, shapes.playing ?? []);
   const create = async (test: boolean) => {
     const [kind, id] = v.source.split(':');
@@ -330,7 +330,7 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
         <Checks stops={shape.stops} notes={shape.notes} />
       </fieldset>}
       <div className="row actions">
-        <Why reason={!e.busy && (blocked ? stops[0] : !v.name.trim() ? 'Name the season first.' : !v.startsOn ? 'Choose its first week first.' : testOnly && (v.manager ? 'Manager seasons are test seasons for now.' : 'Smash 64 only has test seasons.'))}><button disabled={blocked || e.busy || !v.name.trim() || !v.startsOn || testOnly}>{e.busy ? 'Creating…' : 'Create season'}</button></Why>
+        <Why reason={!e.busy && (blocked ? stops[0] : !v.name.trim() ? 'Name the season first.' : !v.startsOn ? 'Choose its first week first.' : testOnly && (v.manager ? 'Ultimate manager seasons are test seasons until traits work in league matches.' : 'Smash 64 only has test seasons.'))}><button disabled={blocked || e.busy || !v.name.trim() || !v.startsOn || testOnly}>{e.busy ? 'Creating…' : 'Create season'}</button></Why>
         <Why reason={!e.busy && blocked && stops[0]}><button type="button" disabled={blocked || e.busy} onClick={() => e.run(() => create(true))}>Create test season</button></Why>
       </div>
       <Status state={e.state} done="Created." />

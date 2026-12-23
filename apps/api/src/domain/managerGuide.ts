@@ -19,6 +19,7 @@ It belongs to one owner. Keep it out of addresses, files, messages and logs. If 
 - Fighters, from the draft. A fighter's level (1 to 9) is how well the computer plays them. Each has a home stage that goes wherever they go.
 - Items, Pokémon and Assist Trophies, dealt after the draft. In a match, only the things the two teams brought appear.
 Each has one owner. Everyone can see what everyone owns.
+- Traits, in Ultimate seasons that have them (then the plan has "traits"). See Traits below.
 
 ## A week
 
@@ -44,6 +45,17 @@ out of play. Songs and rivals are never drawn.
 
 The home team hosts and may have a handicap boost: see season.rules in the week.
 
+## Traits
+
+A fighter can have one main trait, and that has 0 to 3 slots for extra traits. An extra trait takes "cost" slots, 1 to 3.
+GET /v1/manager/traits lists every trait you can use, with type, attack and defense at level 99, slots, cost and effect. Any owner can use any of
+them, and several can use the same one.
+A main trait you put in a plan by its number becomes your own copy when the week locks, at level 1. Its fighter's matches give it XP (xpPerMatch
+each), up to level 99. Each match uses the level it has then. "yours.traits" are your copies: put one in a plan by its id. A copy is held by
+one fighter at a time and keeps its XP when traded. Extra traits have no level and belong to nobody.
+In the plan, "traits": [{ "fighter": id, "main": copy id, number, or null for none, "extras": [numbers] }]. They go with the fighter, whatever
+team it is on. Fighters you don't send keep theirs. { "fighter": id } alone, or no "extras", means at random: your own free copies first.
+
 ## Trades and claims
 
 - Fighters trade one for one. Everything else in any amount. A trade is final when the other owner accepts.
@@ -56,8 +68,8 @@ The home team hosts and may have a handicap boost: see season.rules in the week.
 ## Computer owners
 
 They fill the seats nobody took ("computer": true) and see no more than you do. They answer offers at once, and accept what is
-worth at least as much as what they give: a fighter is level x 10, plus average points if every fighter in the trade has played; anything else
-is 5. They spread fighters so their teams are even by level, ban where you have won most, and protect where they have done best.
+worth at least as much as what they give: a fighter is level x 10, plus average points if every fighter in the trade has played; a main trait
+is its level x 0.5; anything else is 5. They spread fighters so their teams are even by level, ban where you have won most, and protect where they have done best.
 
 An owner with a "character" is an AI. It plans and trades in that character, wants more from owners who treated it badly, and may offer trades.
 No AI owner can give away more than 1.15 times what it gets, in one trade or over a week (too_uneven).
@@ -72,6 +84,7 @@ with PUT /v1/manager/week to change it. GET /v1/manager/memory?about=OWNER&befor
 
 GET /v1/manager/week            Everything you can see, and what is still open ("todo"). ?week=3 for another week.
                                 "owners" has what each owns, their record, the stages they won and lost games on, and lineups last played
+GET /v1/manager/traits          Every trait there is to choose from
 PUT /v1/manager/week            Save the plan and match choices
 POST /v1/manager/trades         { "to": owner, "gives": [ids], "gets": [ids], "until": time or null }
 POST /v1/manager/trades/ID/accept   also /reject and /cancel
@@ -100,6 +113,7 @@ In the draft, a pick you don't make in time comes from your list, or else is the
 { "error": code }. The common ones:
 bad_week_plan        with "problems": every mistake at once, each with "at", "code" and "value"
   not_yours, not_your_team, used_twice, team_too_big, needs_a_home, bad_choice, not_your_match
+  no_slots, bad_trait, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
 draft_not_over, rosters_closed (409)  Not now
