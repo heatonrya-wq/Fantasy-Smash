@@ -5,7 +5,7 @@ import { limitOf, paid, PAYMENTS, type Pay, type Payment, type PayPrices } from 
 
 export type { Thing } from './manager';
 export type { Pay };
-export interface TraitCopy { id: string; trait: number; name: string; type: TraitType; level: number; xp: number; nextAt: number | null; /** Only its owner sees it: no match has shown it yet, so it can’t be traded. */ unseen?: true }
+export interface TraitCopy { id: string; trait: number; name: string; type: TraitType; /** In points. Missing from an older API. */ price?: number; level: number; xp: number; nextAt: number | null; /** Only its owner sees it: no match has shown it yet, so it can’t be traded. */ unseen?: true }
 /** `main`: a copy's id, a trait's number for a new copy, null for none, or left out for one at random. `pay`: what the fighter gives up for points. */
 export interface TraitPick { fighter: string; main?: string | number | null; extras?: number[]; pay?: Pay }
 export interface TraitList {

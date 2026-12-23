@@ -77,7 +77,9 @@ A main trait you put in a plan by its number becomes your own copy when the week
 each), up to level 99. Each match uses the level it has then. "yours.traits" are your copies: put one in a plan by its id. A copy is held by
 one fighter at a time and keeps its XP when traded. Until its first match locks, nobody else sees a new copy ("unseen": true in yours) and it can't be traded. Extra traits have no level and belong to nobody.
 In the plan, "traits": [{ "fighter": id, "main": copy id, number, or null for none, "extras": [numbers], "pay": { "levels": 2, "percent": 30 } }]. They go with the fighter, whatever
-team it is on. Fighters you don't send keep theirs. { "fighter": id } alone, or no "extras", means at random: your own free copies first.
+team it is on. Fighters you don't send keep theirs. { "fighter": id } alone, or no "extras", means at random: your own unused copies first, but never a main trait that costs more points than one CPU level gives,
+unless every one does. A main trait costs points like the others ("price", also on every copy in "traits"), so a fighter with one usually has to give something up. If a choice carried on
+from last week no longer has the points, its extra traits and "pay" are drawn again, or its main trait too.
 Left out next to "extras", "pay" is nothing. Without either, some may be given up at random. "pay": {} without "extras" gives nothing up.
 
 ## Trades and claims

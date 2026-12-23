@@ -81,11 +81,11 @@ export const unseenCopies = async (db: Db, leagueId: string): Promise<Set<string
 
 /** Every owner's copies in a league as `reader` may see them, the highest level first. Only their own can be `unseen`: the others' are left out. */
 export async function copyCards(db: Db, leagueId: string, reader: string) {
-  const unseen = await unseenCopies(db, leagueId), out = new Map<string, Array<{ id: string; trait: number; name: string; type: TraitType; level: number; xp: number; nextAt: number | null; unseen?: true }>>();
+  const unseen = await unseenCopies(db, leagueId), out = new Map<string, Array<{ id: string; trait: number; name: string; type: TraitType; /** In points. */ price: number; level: number; xp: number; nextAt: number | null; unseen?: true }>>();
   for (const c of await many(db, `select c.id, c.fantasy_team_id owner, c.spirit, ${XP} xp from spirit_copies c where c.league_id = $1 order by xp desc, c.created_at, c.id`, [leagueId])) {
     if (unseen.has(c.id) && c.owner !== reader) continue;
     const level = levelAt(c.spirit, c.xp);
-    out.set(c.owner, [...(out.get(c.owner) ?? []), { id: c.id, trait: nowIs(c.spirit), name: SPIRITS.get(nowIs(c.spirit))!.trait!, type: typeOf(c.spirit), level, xp: c.xp, nextAt: level < MAX_LEVEL ? xpNeeded(c.spirit, level + 1) : null, ...(unseen.has(c.id) ? { unseen: true as const } : {}) }]);
+    out.set(c.owner, [...(out.get(c.owner) ?? []), { id: c.id, trait: nowIs(c.spirit), name: SPIRITS.get(nowIs(c.spirit))!.trait!, type: typeOf(c.spirit), price: priceOf(nowIs(c.spirit)), level, xp: c.xp, nextAt: level < MAX_LEVEL ? xpNeeded(c.spirit, level + 1) : null, ...(unseen.has(c.id) ? { unseen: true as const } : {}) }]);
   }
   for (const list of out.values()) list.sort((a, b) => b.level - a.level || b.xp - a.xp);
   return out;

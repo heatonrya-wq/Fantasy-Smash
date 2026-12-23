@@ -34,6 +34,8 @@ export const CONTAGIOUS = 10506;
 export const IN_GAME = [...NEGATIVES.values()].filter(n => !n.outside).map(n => n.id);
 export const ANY_NEGATIVE = [...NEGATIVES.keys()].some(id => !isOff(id));
 export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
+/** What a main trait nobody chose costs at most: what one CPU level gives. A dearer one would make a fighter give up a lot without being asked. */
+export const cheapMain = (p: Points = POINTS) => p.startPoints + p.pay.levels.gives;
 /** The most of each a fighter can give up. One level and one stock always stay. */
 export const mostPay = (level: number, stocks: number, p: PayPrices = POINTS.pay): Record<Payment, number> => ({ levels: Math.max(0, level - 1), percent: p.percent.max!, launched: p.launched.max!, stocks: Math.max(0, stocks - 1) });
 /** The points it gives. */

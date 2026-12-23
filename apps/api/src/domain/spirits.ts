@@ -2,7 +2,7 @@
 
 import { SPIRITS, type Spirit } from './spiritCatalog.js';
 import { joins, together } from './traitPairs.js';
-import { cleanPay, CONTAGIOUS, GAME_LIMIT, GETTING_OLD, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
+import { cheapMain, cleanPay, CONTAGIOUS, GAME_LIMIT, GETTING_OLD, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 
 export { SPIRITS, type Spirit };
 export { CONTAGIOUS, FINAL, GAME_LIMIT, GETTING_OLD, IN_GAME, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
@@ -191,7 +191,7 @@ function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: O
   return { extras: held, ...(paid(pay, points.pay) ? { pay: cleanPay(pay) } : {}) };
 }
 
-/** Settles what every one of these fighters holds: what was picked, then the owner's own copies, then new ones, all at random. */
+/** Settles what every one of these fighters holds: what was picked, then the owner's own copies, then new ones, all at random. A main trait nobody chose is a cheap one, or the cheapest there is. */
 export function drawSpirits(picks: Pick[], fighters: string[], o: OwnedSpirits, rand: () => number, points: Points = POINTS): Pick[] {
   const any = <T>(list: T[]) => list[Math.floor(rand() * list.length)], used = new Set(picks.flatMap(p => (typeof p.main === 'string' ? [p.main] : [])));
   return fighters.map(fighter => {
@@ -199,7 +199,8 @@ export function drawSpirits(picks: Pick[], fighters: string[], o: OwnedSpirits, 
     let { main: spirit } = p;
     if (spirit === null) return { fighter, main: spirit };
     if (spirit === undefined) {
-      spirit = any(Object.keys(o.copies).filter(c => !used.has(c) && can(o.copies[c]!))) ?? any(mains);
+      const cheap = (id: number) => can(id) && priceOf(id, points) <= cheapMain(points), least = Math.min(...mains.map(id => priceOf(id, points)));
+      spirit = any(Object.keys(o.copies).filter(c => !used.has(c) && cheap(o.copies[c]!))) ?? any(mains.filter(cheap)) ?? any(mains.filter(id => priceOf(id, points) === least));
       if (spirit === undefined) return { fighter, main: null };
       if (typeof spirit === 'string') used.add(spirit);
     }
