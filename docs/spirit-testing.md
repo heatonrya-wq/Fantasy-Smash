@@ -13,17 +13,50 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 ## What each match gets
 
-- Six fighters, 3 against 3, four stocks, all 76 items at medium. Fighters and stages are the ones used least so far, so a run that stops anywhere is still even.
-- One random spirit level from 1 to 99, the same for everyone in the match, so a level's worth is learned apart from the spirit's.
-- Each fighter gets a main spirit and up to three supports that fit its slots, built around the effects tested least. About ten effects are tested in every match. No effect is on both teams, because it would cancel out.
-- One fighter in ten has no spirit. That gives the zero point: what having any spirit is worth.
-- Each fighter has its own CPU level (5 to 9). Half start at 0%, the rest at 10% to 60%. The percent comes back after every KO (seen in a battle, December 22, 2026), so it counts on all four stocks. The price of a spirit is read from the same matches.
-- Effects only some fighters can use (sword, PSI, aura) go to those fighters, and only half the time, so the fighter and the effect can be told apart. The list of who can use them is from general knowledge and needs a check against the game.
-- A match counts only when the settings read back from the battle are right. One that fails three times is written down and passed over.
+Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at medium (the default of an Ultimate season). The same for every match. What differs is drawn at random:
+
+| What | Values | Drawn for each | How evenly |
+| --- | --- | --- | --- |
+| Fighter | 96, all different in a match | fighter | The ones used least so far, in random order |
+| Side and player slot | 1 to 6 | fighter | Shuffled |
+| CPU level | 5 to 9 | fighter | Least used first |
+| Starting percent | Half at 0, the rest 10, 20, 30, 40, 50 or 60. It comes back after every KO, so it counts on all four stocks | fighter | Least used first |
+| No spirit at all | 1 in 10. The zero point: what having any spirit is worth | fighter | Least used first |
+| Spirit level | 1 to 99, the same for everyone in the match | match | Least used first |
+| Spirit effects | 154, on a main spirit or one of up to three supports that fit its slots. About ten a match, none twice | fighter | Least tested first |
+| Stage | All in the catalog, in their normal form | match | Least used first |
+| Team items | Two for each team out of 72, never the same. Only that team can take them | team | Least used first, after an item an effect needs |
+| Pokémon | One for each team out of 55 | team | Least used first |
+| Assist Trophy | One for each team out of 59 | team | Least used first |
+| Random seed | | match | |
+
+Items, Pokémon and Assist Trophies follow the season's own code (apps/api/src/services/season.ts and summons.ts): two items a team, and one Pokémon and one Assist Trophy a team, which is what goes round with 32 teams. The Smash Ball, Poké Balls and Assist Trophies are in every match and belong to nobody. There is no Master Ball. The song is drawn from the stage's own with the seed, and the costume is the team color.
+
+### Not fully independent
+
+| What goes together | Why | What it could blur, and what is done about it |
+| --- | --- | --- |
+| Effects that need an item (50 of them: a Super Scope at the start, stronger thrown items, food) and that item | The effect does nothing without it | The effect with its item. The item is also dealt without the effect about as often, so the model can tell them apart. A team has one such effect at most, and one team in five has none |
+| Effects only some fighters can use (sword, PSI, aura) and those fighters | Same | The effect with the fighter. Those fighters get it only half the time |
+| Effects that share a fighter | Supports must fit the slots, and no effect comes twice in a match | Little: the partners differ every time |
+| Spirit, attack, defense, effects | They come on one spirit | What any spirit is worth, against its attack and defense. Fighters without a spirit and the 99 levels keep them apart |
+
+Which items count as battering, shooting or throwing items, food and so on is from general knowledge.
+
+### The check before every round
+
+Before a round of 500 starts, the plan so far and the new round are checked, and the run turns itself off and says why if either fails:
+
+1. Every pair of variables, about 200,000 of them, against what chance explains, set so that a good plan is stopped once in a thousand times. The pairs in the table above are left out here.
+2. For those: how much wider each effect's range is than if it stood alone. Over twice as wide fails.
+
+The second look found a fault in the first plan with team items: once an item was on a team, all effects that need it went to that team, so nothing could tell them apart, however many matches were played.
+
+A match counts only when the settings read back from the battle are right. One that fails three times is written down and passed over.
 
 ## The switch
 
-"Spirit tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Watch the next one** plays the next match in a window at normal speed.
+"Spirit tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Watch the next one** plays the next match in a window at normal speed. **Open the data** opens the folder with everything.
 
 - **Off is at once.** The match under way is closed with its emulator and thrown away. It stays off, also after a restart.
 - **On lasts.** It plays hidden at low priority on two cores, and goes on when the command center is closed. After a restart of the PC, or if it dies, it goes on when the command center opens, so tick "Open at sign-in" there. The PC does not go to sleep while it is on.
@@ -32,9 +65,33 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 - **It turns itself off** and says why after the same failure three times in a row, any six in a row, or three unexpected stops without a match in between. A match that takes over 30 minutes counts as a failure.
 - Everything is in `D:/Fantasy Smash Games/Spirit tests`: the switch, the plans, one line for each match, the report and `log.txt`.
 
+## The data
+
+Everything the runner reads is kept in `D:/Fantasy Smash Games/Spirit tests`:
+
+| File | What is in it |
+| --- | --- |
+| matches.csv | One row for each match: setup, result, length, how it ended, what came out of the balls, versions, date |
+| fighters.csv | One row for each fighter in each match: setup, spirits with attack, defense and effects, every stat, healing, items taken, damage to each other player |
+| knockouts.csv | One row for each knockout: who, by whom, when, at what percent, which side, whether an item did it |
+| round-N/plan.json, results.jsonl | The full settings and the full result |
+| round-N/raw | For each match, the plugin's own log and the match trace, compressed: percent and stocks over time |
+| thrown-away.jsonl | Matches that failed or were closed for a match people watch, with the reason |
+
+The three tables are updated after every match. One that is open in Excel catches up after the next match. The report adds results by fighter, partner, stage, spirit level, CPU level, item, Pokémon and Assist Trophy, each with its number of matches and its range.
+
+@@DISK@@
+
+The runner can't read these today:
+
+- Which move or which item did a hit or a knockout. It knows who did it and whether an item was involved.
+- What a Pokémon or Assist Trophy did. Its hits count for the fighter who called it.
+- Where the fighters were, shields, dodges and combos.
+- Healing apart from what else lowers the percent. The figure is every drop in percent within a stock.
+
 ## How a price is worked out
 
-One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage and effects. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the list is partly luck, so the strongest get a last check (step 4). The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
+One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage, effects, and each team's items, Pokémon and Assist Trophy. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the list is partly luck, so the strongest get a last check (step 4). The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
 
 Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line.
 
