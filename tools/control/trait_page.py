@@ -6,6 +6,7 @@
 For this PC only. It changes one thing: the switch, on or off. While the switch is on it also starts the worker again if that died.
 """
 
+import ctypes
 import datetime
 import hashlib
 import json
@@ -23,7 +24,6 @@ import spirit_data
 import spirit_runs
 import spirit_stats
 import ultimate_catalog as catalog
-import win32gui
 import win32process
 
 PORT = 3471
@@ -284,7 +284,7 @@ SETTLED = 180  # seconds after someone signs in to Windows before a match may st
 
 def signed_in():
     """Seconds since the desktop came up, 0 if it is not there yet. Windows' own uptime goes on through a normal shutdown."""
-    window = win32gui.GetShellWindow()
+    window = ctypes.windll.user32.GetShellWindow()
     began = nightly.created(win32process.GetWindowThreadProcessId(window)[1]) if window else None
     return time.time() - datetime.datetime.fromisoformat(began).timestamp() if began else 0
 
