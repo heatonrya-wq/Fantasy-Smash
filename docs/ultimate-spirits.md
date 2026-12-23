@@ -63,9 +63,144 @@ Read from the game's code and spirit list, not watched in a battle. `ultimate_sp
   - `0x25d0be0` fills only the first four in our battles. The other 55 are for Adventure's skills: `0x65eae0` writes skill n into place n + 4, and it only runs in those modes (`0x14ec704`, `0x24944f8`).
   - Nothing in the game checks for a full list, because it only writes to fixed places. The plugin (`MOST`) and the runner (`MAX_SUPPORTS`) therefore stop at 58.
   - The same effect counts up to five times (`0x6f32a8` counts it, and its strength is looked up by that count). The runner refuses a sixth (`MAX_SAME`).
-  - **Not seen in a battle yet.** The 3v3 for it has a stack of 12, a stack of 58 and one effect five times.
+  - **Seen on December 23, 2026,** in a 3v3 in a window: stacks of 12 and 58 were held in full, and the match reached the victory screen. The fighter with 58 began at 120% (four Trade-Offs), got 50% back a frame later (Critical-Health Healing), and took 0.8 for each hit on average, where a fighter with the same stats and no extra trait took 2.7. Five Autoheals healed 9% each time, one healed 3%.
 - **Seasons still allow three** (`MAX_SUPPORTS` in `apps/api/src/domain/spirits.ts`), until the extra ones have a price.
 - **Several primaries: later.** Ryan wants to try it after the planned testing (December 23, 2026), so nothing is built. A fighter has one attack, one defense and one type, and nothing in the game combines two primaries. We would have to choose a rule ourselves, such as adding their attack and defense (the game stops at 10000), keep one type, and put the other primaries' effects in the free places.
+
+## Which effects work in our matches
+
+Checked on December 23, 2026, in the game's code, in 47 recorded trait matches and in two 3v3s in a window. The traits on offer have 157 effects, and every one was in at least one recorded match.
+
+**Seen working.**
+- An item at the start, 33 effects: Back Shield Equipped, Banana Gun Equipped, Beam Sword Equipped, Black Hole Equipped, Bob-omb Equipped, Bomber Equipped, Boomerang Equipped, Bunny Hood Equipped, Death's Scythe Equipped, Drill Equipped, Fairy Bottle Equipped, Fire Bar Equipped, Fire Flower Equipped, Franklin Badge Equipped, Freezie Equipped, Green Shell Equipped, Hothead Equipped, Killing Edge Equipped, Lip's Stick Equipped, Mr. Saturn Equipped, Ore Club Equipped, Rage Blaster Equipped, Ramblin' Evil Mushroom Equipped, Ray Gun Equipped, Rocket Belt Equipped, Screw Attack Equipped, Staff Equipped, Star Rod Equipped, Steel Diver Equipped, Super Launch Star Equipped, Super Leaf Equipped, Super Scope Equipped, Unira Equipped. The item came for all but two of the fighters that had one.
+- Damage at the start: Trade-Off Ability ↑, Trade-Off Attacks ↑, Trade-Off Defense ↑, Trade-Off Speed ↑. 30% each, on top of the fighter's own, and it adds up.
+- Healing: Great Autoheal (5% about every 5 seconds); Lifesteal (small amounts back, often); Critical-Health Healing (50% back, once); Critical Healing & Metal (30% back); Critical-Health Healing ↑ ↑ (100% back, once); KOs Heal Damage (20% back).
+
+**Did nothing until the fix below, 21 "personal" effects** (some share their name with an ordinary effect in the next list, which is a different one)**:** Battering Items Power ↑, Electric Attack ↑, Electric Weakness, Fire Attack ↑, Fire Weakness, Fist & Foot Attack ↑, Fist Attack ↑, Foot Attack ↑, Jump ↑, Jump ↓, Magic Attack ↑, PSI Attack ↑, Shooting Items Power ↑, Speed ↑, Speed ↓, Strong Throw, Sword Attack ↑, Water Attack ↑, Water Weakness, Weight ↑, Weight ↓. With the three that still do nothing, 73 main traits have a personal effect, and so do all six negative traits. Their attack, defense and type always worked.
+- *Why.* The game keeps personal effects apart. It takes them from two places of their own on the fighter (`+3b0` and `+3c8`, from `+22c` and `+22a` of the player's block). We put them in the 59 places of ordinary effects, where the game's loop (`0x6f3624`) looks for strengths called `param_rate`. Theirs are called `param_rate_single`, so it skips them.
+- *Seen.* A Mario with lower jumps jumped 17.5 and 36.3 high, exactly like one without. Start damage never came for five fighters.
+- *The fix.* The mod hands each of them to the function the game uses for its own two (`0x77cc90`), every time the game works out a fighter's strengths (`on_strengths` in `spirits.rs`). **Not shown in a battle yet.**
+
+**Still do nothing:** Bane of Darkness, Bane of Light, Initial Damage 30%. The game adds the damage only through the second of its own two places. The slayers are for fights against Galeem's or Dharkon's side; their strength would hold against everybody, so the mod leaves them out.
+
+**In the game's loop, but not seen in a match by themselves, 63 effects:** Air Attack ↑, Air Defense ↑, Armor Knight, Assist Killer, Aura Attack ↑, Aura Resist ↑, Battering Items ↑, Braking Ability ↑, Critical-Health Attack ↑, Critical-Health Defense ↑, Critical-Health Stats ↑, Critical-Health Stats ↑ ↑, Dash Attack ↑, Down Special ↑, Easier Dodging, Easier Perfect Shield, Electric Attack ↑, Electric Resist ↑, Energy Shot Attack/Resistance ↑, Energy-Shot Attack ↑, Energy-Shot Resist ↑, Final Smash ↑, Fire & Explosion Attack ↑, Fire/Explosion Resist ↑, Fist Attack ↑, Floaty Jumps, Foot Attack ↑, Hyper Smash Attacks, Improved Escape, Instadrop, Jump ↑, Landing Lag ↓, Lightweight, Magic Attack ↑, Magic Resist ↑, Move Speed ↑, Neutral Special ↑, PSI Attack ↑, PSI Resist ↑, Physical Attack ↑, Running Start, Shield Damage ↑, Shield Durability ↑, Shooting Attack ↑, Shooting Items ↑, Side Special ↑, Slow Super Armor, Special-Move Power ↑, Stats ↑ ↑ after Eating, Strong Throw, Thrown Items ↑, Transformation Duration ↑, Undamaged Attack & Speed ↑, Undamaged Attack ↑, Undamaged Speed ↑, Up Special ↑, Water & Ice Attack ↑, Water/Freezing Resist ↑, Weapon Attack & Move Speed ↑, Weapon Attack & Move Speed ↑↑, Weapon Attack ↑, Weapon Resist ↑, Weight ↑ ↑.
+
+**Not seen yet, and not looked up in the code, 27 effects:** Additional Midair Jump, Bury Immunity, Chance of Double Final Smash, Critical Hit ↑ ↑, Critical Immunity, Critical Super Giant, Double Final Smash, First-Strike Advantage, Giant, Giant Killer, Hammer Duration ↑, Healing Shield, Impact Run, Invincibility after Eating, Item Autograb, Item Gravitation, Made of Metal, Metal Killer, Metal and Giant, Mouthful of Curry, Mouthful of Curry ↑ ↑, Perfect-Shield Reflect, Super Armor, Swimmer, Team Power Up, Toss & Meteor, Unflinching Charged Smashes. The curry, metal and mushroom ones may work without an item being handed out: the recordings show none for many of their fighters.
+
+### What each further copy adds
+
+The game has its own number for one to five copies (`fighter/common/param/spirits.prc`). They match the battle: five Autoheals healed 9%, four Trade-Offs gave 120%. The fifth copy never adds anything, so four are the most worth having, and for some effects no copy after the first adds anything. Of an effect that changes many things, only the first three different strengths are here.
+
+| Effect | What it changes | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Additional Midair Jump | more jumps | 1 | 2 | 3 | 4 | 4 |
+| Air Attack ↑ | power attack air, throw attack power and 2 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Air Defense ↑ | defense | ×1.3 | ×1.38 | ×1.46 | ×1.5 | ×1.5 |
+| Armor Knight | power attack 1, power attack 3 and 16 more | ×1.15 | ×1.25 | ×1.35 | ×1.4 | ×1.4 |
+| Armor Knight | defense | ×1.8 | ×2.6 | ×3.4 | ×4.2 | ×4.2 |
+| Armor Knight | walk accel mul, walk accel add and 15 more | ×0.7 | ×0.7 | ×0.7 | ×0.7 | ×0.7 |
+| Assist Killer | attack power mul for assist | ×1.4 | ×1.45 | ×1.5 | ×1.55 | ×1.55 |
+| Aura Attack ↑ | attack power mul attr aura | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Aura Resist ↑ | damage mul attack attr aura | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Battering Items ↑ | item attack power, item attack dash power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Braking Ability ↑ | ground brake | ×2 | ×3 | ×4 | ×5 | ×5 |
+| Critical Healing & Metal | % healed | 30% | 40% | 50% | 50% | 50% |
+| Critical-Health Attack ↑ | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Critical-Health Defense ↑ | defense | ×1.3 | ×1.38 | ×1.46 | ×1.5 | ×1.5 |
+| Critical-Health Healing | % healed | 50% | 75% | 100% | 125% | 125% |
+| Critical-Health Healing ↑ ↑ | % healed | 100% | 150% | 150% | 150% | 150% |
+| Critical-Health Stats ↑ | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Critical-Health Stats ↑ | defense | ×1.3 | ×1.38 | ×1.46 | ×1.5 | ×1.5 |
+| Critical-Health Stats ↑ | walk accel mul, walk accel add and 14 more | ×1.3 | ×1.6 | ×1.9 | ×2.2 | ×2.2 |
+| Critical-Health Stats ↑ ↑ | power attack 1, power attack 3 and 16 more | ×1.18 | ×1.26 | ×1.3 | ×1.34 | ×1.34 |
+| Critical-Health Stats ↑ ↑ | defense | ×1.38 | ×1.46 | ×1.5 | ×1.53 | ×1.53 |
+| Critical-Health Stats ↑ ↑ | walk accel mul, walk accel add and 14 more | ×1.4 | ×1.8 | ×2.2 | ×2.6 | ×2.6 |
+| Dash Attack ↑ | dash speed | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Dash Attack ↑ | power attack dash, item attack dash power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Dash Attack ↑ | run accel mul, run accel add and 1 more | ×1.1 | ×1.2 | ×1.3 | ×1.4 | ×1.4 |
+| Down Special ↑ | power special lw | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Easier Dodging | escape invincible frame, escape air slide distance mul | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Easier Perfect Shield | just shield check frame | ×1.4 | ×1.6 | ×1.8 | ×2 | ×2 |
+| Electric Attack ↑ | attack power mul attr elec | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Electric Resist ↑ | damage mul attack attr elec | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Energy Shot Attack/Resistance ↑ | attack power mul region energy | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Energy Shot Attack/Resistance ↑ | damage mul attack region energy | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Energy-Shot Attack ↑ | attack power mul region energy | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Energy-Shot Resist ↑ | damage mul attack region energy | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Final Smash ↑ | power final | ×1.5 | ×1.5 | ×1.5 | ×1.5 | ×1.5 |
+| Fire & Explosion Attack ↑ | attack power mul attr fire, attack power mul attr purple | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Fire/Explosion Resist ↑ | damage mul attack attr fire, damage mul attack attr purple | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Fist Attack ↑ | attack power mul region punch, attack power mul region elbow | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Floaty Jumps | air accel y, dive speed y | ×0.8 | ×0.8 | ×0.8 | ×0.8 | ×0.8 |
+| Floaty Jumps | air speed y stable | ×0.65 | ×0.6 | ×0.55 | ×0.5 | ×0.5 |
+| Floaty Jumps | air brake y | ×0.9 | ×0.9 | ×0.9 | ×0.9 | ×0.9 |
+| Foot Attack ↑ | attack power mul region kick, attack power mul region knee | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Great Autoheal | % healed | 5% | 5% | 5% | 5% | 5% |
+| Hyper Smash Attacks | attack 4 hold frame | ×1.2 | ×1.35 | ×1.5 | ×1.6 | ×1.6 |
+| Hyper Smash Attacks | power attack 4 | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Improved Escape | 0x1583f01775 | ×0.6 | ×0.4 | ×0.2 | ×0.1 | ×0.1 |
+| Instadrop | dive speed y | ×3 | ×3 | ×3 | ×3 | ×3 |
+| Jump ↑ | jump y | ×1.4 | ×1.8 | ×2.2 | ×2.6 | ×2.6 |
+| Jump ↑ | jump initial speed y, mini jump speed y | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Jump ↑ | tread jump speed y, tread mini jump speed y | ×1.1 | ×1.2 | ×1.3 | ×1.4 | ×1.4 |
+| KOs Heal Damage | % healed | 20% | 30% | 40% | 50% | 50% |
+| Landing Lag ↓ | landing attack air frame n, landing attack air frame f and 6 more | ×0.7 | ×0.6 | ×0.5 | ×0.4 | ×0.4 |
+| Lightweight | weight, jostle weight | ×0.9 | ×0.8 | ×0.7 | ×0.6 | ×0.6 |
+| Lightweight | walk accel mul, walk accel add and 18 more | ×1.3 | ×1.6 | ×1.9 | ×2.2 | ×2.2 |
+| Lightweight | tread jump speed y, tread mini jump speed y | ×1.15 | ×1.3 | ×1.45 | ×1.6 | ×1.6 |
+| Magic Attack ↑ | attack power mul region magic | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Magic Resist ↑ | damage mul attack region magic | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Move Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Neutral Special ↑ | power special n | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| PSI Attack ↑ | attack power mul region psi | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| PSI Resist ↑ | damage mul attack region psi | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Physical Attack ↑ | attack power mul region head, attack power mul region body and 8 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Running Start | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Running Start | defense | ×1.3 | ×1.38 | ×1.46 | ×1.5 | ×1.5 |
+| Running Start | walk accel mul, walk accel add and 14 more | ×1.3 | ×1.4 | ×1.5 | ×1.6 | ×1.6 |
+| Shield Damage ↑ | sub shield mul | ×1.3 | ×1.45 | ×1.55 | ×1.6 | ×1.6 |
+| Shield Durability ↑ | shield max mul | ×1.4 | ×1.7 | ×1.9 | ×2 | ×2 |
+| Shield Durability ↑ | shield recovery | ×1.5 | ×1.5 | ×1.5 | ×1.5 | ×1.5 |
+| Shooting Attack ↑ | power shoot, item shoot power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Shooting Items ↑ | item shoot power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Shooting Items ↑ | item shoot bullet | ×1.2 | ×1.2 | ×1.2 | ×1.2 | ×1.2 |
+| Side Special ↑ | power special s | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Slow Super Armor | walk accel mul, walk accel add and 14 more | ×0.3 | ×0.4 | ×0.5 | ×0.6 | ×0.6 |
+| Slow Super Armor | jump y, jump speed y and 10 more | ×0.5 | ×0.6 | ×0.7 | ×0.85 | ×0.85 |
+| Slow Super Armor | fly speed y mul | ×0.8 | ×0.85 | ×0.9 | ×0.95 | ×0.95 |
+| Special-Move Power ↑ | power special n, power special hi and 2 more | ×1.05 | ×1.13 | ×1.17 | ×1.2 | ×1.2 |
+| Stats ↑ ↑ after Eating | power attack 1, power attack 3 and 16 more | ×1.18 | ×1.26 | ×1.3 | ×1.34 | ×1.34 |
+| Stats ↑ ↑ after Eating | defense | ×1.38 | ×1.46 | ×1.5 | ×1.53 | ×1.53 |
+| Stats ↑ ↑ after Eating | walk accel mul, walk accel add and 14 more | ×1.35 | ×1.5 | ×1.65 | ×1.8 | ×1.8 |
+| Strong Throw | throw attack power, catch attack power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Thrown Items ↑ | throw item power mul | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Thrown Items ↑ | throw item speed mul, item throw power speed mul | ×1.3 | ×1.3 | ×1.3 | ×1.3 | ×1.3 |
+| Trade-Off Ability ↑ | power attack 1, power attack 3 and 16 more | ×1.18 | ×1.29 | ×1.36 | ×1.41 | ×1.41 |
+| Trade-Off Ability ↑ | defense, walk accel mul and 15 more | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Trade-Off Ability ↑ | % at the start | 30% | 60% | 90% | 120% | 120% |
+| Trade-Off Attacks ↑ | power attack 1, power attack 3 and 16 more | ×1.23 | ×1.34 | ×1.41 | ×1.46 | ×1.46 |
+| Trade-Off Attacks ↑ | % at the start | 30% | 60% | 90% | 120% | 120% |
+| Trade-Off Defense ↑ | defense | ×1.4 | ×1.7 | ×2 | ×2.2 | ×2.2 |
+| Trade-Off Defense ↑ | % at the start | 30% | 60% | 90% | 120% | 120% |
+| Trade-Off Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.4 | ×1.8 | ×2.2 | ×2.6 | ×2.6 |
+| Trade-Off Speed ↑ | % at the start | 30% | 60% | 90% | 120% | 120% |
+| Transformation Duration ↑ | item state frame, item equipment frame | ×1.5 | ×1.8 | ×2 | ×2.2 | ×2.2 |
+| Undamaged Attack & Speed ↑ | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Undamaged Attack & Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.3 | ×1.6 | ×1.9 | ×2.2 | ×2.2 |
+| Undamaged Attack ↑ | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Undamaged Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.5 | ×2 | ×2.5 | ×3 | ×3 |
+| Up Special ↑ | power special hi | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Water & Ice Attack ↑ | attack power mul attr water, attack power mul attr ice | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Water/Freezing Resist ↑ | damage mul attack attr water, damage mul attack attr ice | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Weapon Attack & Move Speed ↑ | attack power mul region object, attack power mul region sword and 6 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Weapon Attack & Move Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.1 | ×1.2 | ×1.3 | ×1.4 | ×1.4 |
+| Weapon Attack & Move Speed ↑↑ | attack power mul region object, attack power mul region sword and 6 more | ×1.2 | ×1.28 | ×1.36 | ×1.4 | ×1.4 |
+| Weapon Attack & Move Speed ↑↑ | walk accel mul, walk accel add and 15 more | ×1.28 | ×1.36 | ×1.4 | ×1.44 | ×1.44 |
+| Weapon Attack ↑ | attack power mul region object, attack power mul region sword and 6 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Weapon Resist ↑ | damage mul attack region object, damage mul attack region sword and 6 more | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Weight ↑ ↑ | weight, jostle weight | ×1.2 | ×1.2 | ×1.2 | ×1.2 | ×1.2 |
+| Weight ↑ ↑ | walk accel mul, walk accel add and 14 more | ×0.6 | ×0.6 | ×0.6 | ×0.6 | ×0.6 |
+| Weight ↑ ↑ | jump y, jump initial speed y and 9 more | ×0.8 | ×0.8 | ×0.8 | ×0.8 | ×0.8 |
 
 ## Downsides that are possible
 
