@@ -44,6 +44,12 @@ function api(managed: boolean, owner: boolean, singles = false) {
     '/v1/leagues/l': league, '/v1/leagues/l/matchups': [], '/v1/leagues/l/draft': null, '/v1/leagues': [], '/v1/manager/week': week, '/v1/manager/keys': [],
     '/v1/fantasy-teams/o': { id: 'o', league_id: 'l', season_id: 's', user_id: 'u', name: 'Ann’s teams', handle: 'ann', week: 2, weekPoints: 0, roster: [] },
   };
+  // A stage page: the owner's pick or the shareholder's ballot goes to the person looking, and to nobody else.
+  const venue = { id: 'h-f1', slug: 'battlefield', name: 'Battlefield' }, tunes = [{ id: 'g1', name: 'Main Theme' }, { id: 'g2', name: 'Menu' }];
+  answers['/v1/games/melee/stages'] = [venue];
+  answers['/v1/seasons/s/stages/h-f1'] = { ...venue, game_id: 'melee', manager: managed, songs: tunes, homes: [{ team_id: 'a', fighter: fighters[0], songs: managed ? [] : tunes.map((t, i) => ({ ...t, chance: i, played: 0 })) }], games: [] };
+  answers['/v1/seasons/s/stages/h-f1/mine'] = !owner ? {} : managed ? { owner: 'o', idle: ['Luigi'], picks: [{ week: 2, fighters: [{ id: 'f1', name: 'Mario' }], song: 'g2', locked: false, matches: [{ id: 'm', team: 'a', version: 0, songs: { 'h-f1': 'g2' }, at, against: 'Sky Comets', locksAt: '2027-01-06T00:00:00Z', locked: false }] }] }
+    : { votes: [{ id: 'q', team_id: 'a', closes_at: at, myOptionId: null, options: [{ id: 'x', song: 'g1' }, { id: 'y', song: 'g2' }] }] };
   globalThis.fetch = (async (url: string | URL) => {
     const path = new URL(url).pathname;
     return path in answers ? answers[path] === null ? new Response('{}', { status: 404 }) : Response.json(answers[path]) : new Response(JSON.stringify({ error: 'not_found', path }), { status: 404 });
@@ -74,7 +80,7 @@ const VOTE = /\bvot(e|es|ed|er|ers|ing)\b/i;
 
 const PAGES: Array<[string, string, object?, object?]> = [
   ['home', '../app/page'], ['a team', '../app/teams/[id]/page', { id: 'a' }], ['another team', '../app/teams/[id]/page', { id: 'c' }], ['a fighter', '../app/fighters/[id]/page', { id: 'f1' }], ['a match', '../app/sets/[id]/page', { id: 'm' }],
-  ['the inbox', '../app/notifications/page'], ['the league', '../app/leagues/[id]/page', { id: 'l' }], ['the standings', '../app/standings/page'], ['the schedule', '../app/schedule/page'], ['the leagues', '../app/leagues/page'],
+  ['the inbox', '../app/notifications/page'], ['the league', '../app/leagues/[id]/page', { id: 'l' }], ['the standings', '../app/standings/page'], ['the schedule', '../app/schedule/page'], ['the leagues', '../app/leagues/page'], ['the stages', '../app/stages/page'], ['a stage', '../app/stages/[id]/page', { id: 'h-f1' }],
 ];
 const SECTIONS = ['overview', 'getting-started', 'your-week', 'roster-moves', 'playoffs', 'scoring', 'fighter-league', 'stages-items', 'chemistry', 'watching', 'faq'];
 
@@ -99,6 +105,7 @@ test('an owner chooses where the choice is shown, and nobody else learns of it',
   assert.match(await open('../app/teams/[id]/page', { id: 'a' }), /manage\?tab=matches">Match choices/);
   assert.doesNotMatch(await open('../app/teams/[id]/page', { id: 'c' }), /Match choices|Week plan/, 'not their team');
   assert.match(await open('../app/page'), /Week plan/);
+  assert.match(await open('../app/stages/[id]/page', { id: 'h-f1' }), /Mario: Menu/);
   assert.equal(await open('../app/votes/page'), 'to /leagues/l/manage');
   assert.equal(await open('../app/teams/[id]/items/page', { id: 'a' }), 'to /leagues/l/manage');
   assert.equal(await open('../app/teams/[id]/items/page', { id: 'c' }), 'to /teams/c');
@@ -108,6 +115,7 @@ test('an owner chooses where the choice is shown, and nobody else learns of it',
   api(true, false);
   assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /Your choices|Protect/);
   assert.equal(await open('../app/votes/page'), 'to /leagues');
+  assert.doesNotMatch(await open('../app/stages/[id]/page', { id: 'h-f1' }), /Your song|song-pick/);
 });
 
 test('a fantasy season still has its votes', async () => {
@@ -119,6 +127,7 @@ test('a fantasy season still has its votes', async () => {
   assert.match(await open('../app/teams/[id]/items/page', { id: 'a' }), /<h1>Item votes<\/h1>/);
   assert.match(await open('../app/votes/page'), /<h1>My Votes<\/h1>/);
   assert.match(await open('../app/notifications/page'), /Vote alerts/);
+  assert.match(await open('../app/stages/[id]/page', { id: 'h-f1' }), /Your vote/);
   assert.match(await open('../app/about/[[...section]]/page', { section: ['voting'] }), /Your shares/);
   assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /Your choices/);
   api(false, true, true);
