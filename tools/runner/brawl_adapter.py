@@ -47,7 +47,8 @@ GAME_GLOBAL = 0x805A00E0  # g_GameGlobal
 STAGE_FRAMES = 30  # from the first fighter's arrival until the stage has replaced the menu on screen; the countdown's 3 comes later
 FRAME_COUNTER = 0x805A084C  # counts every frame since boot (0x805A07BC next to it restarts now and then)
 MELEE_MODULE = 27  # sora_melee; g_ftManager is at its .bss + 0x2E68 (RSBE01.lst)
-RULE_STOCK, PLAYERS = 1, 4
+RULE_STOCK, PLAYERS = 1, 4  # the most fighters in a battle
+HUMAN, NOBODY_IN = 0, 4  # the game has seven player records; a battle never uses the fifth, so it says how nobody looks
 STEP_STAGE_CHOSEN, RESULT_CHOSEN = 7, 1  # sqVsMelee's step after the stage select, and that scene's "a stage was chosen" result
 EXIT = 2  # the scene manager's state for "the current scene has ended"
 STRAP_PHASE, STRAP_WAITING, STRAP_DONE_WAITING = 0x28, 5, 6  # scStrap's phase: 5 shows the Wii Remote safety screen
@@ -175,6 +176,7 @@ class Game:
     def __init__(self, memory):
         self.m = memory
         self.scenes = self.sequences = None
+        self.count = PLAYERS
 
     def ready(self):
         """True once the scene manager knows every scene and sequence the runner needs."""
@@ -233,7 +235,7 @@ class Game:
         mode, rules = self.m.u32(gg + 0x08), self.m.u32(gg + 0x1C)
         init = mode + 0x08  # gmMeleeInitData
         byte = self.m.u8(init + 0x01)
-        self.m.write(init + 0x01, bytes([(byte & 0x03) | RULE_STOCK << 5 | PLAYERS << 2]))
+        self.m.write(init + 0x01, bytes([(byte & 0x03) | RULE_STOCK << 5 | len(settings['fighters']) << 2]))
         byte = self.m.u8(init + 0x02)
         self.m.write(init + 0x02, bytes([(byte & 0xFE) | int(settings.get('team_attack', True))]))
         self.m.write(init + 0x0B, b'\x01')  # teams
@@ -257,6 +259,16 @@ class Game:
             self.m.write(player + 0x0B, bytes([fighter['team']]))
             self.m.write(player + 0x1E, bytes([0, fighter['level']]))
             self.m.write(player + 0x38, struct.pack('>f', taken[slot]))  # m_damageReactionMul: knockback this fighter takes
+        self.count = len(settings['fighters'])
+        self.leave_empty(mode + 0x98)
+
+    def leave_empty(self, players):
+        """Make the places after the last fighter as the game itself leaves one with nobody in it."""
+        nobody = self.m.read(players + NOBODY_IN * 0x5C, 2)
+        if self.count < PLAYERS and nobody[1] in (HUMAN, CPU):
+            raise GameFailed('Brawl has somebody in its fifth place')
+        for slot in range(self.count, PLAYERS):
+            self.m.write(players + slot * 0x5C, nobody)
 
     def costumes(self, fighters):
         """Each fighter's (color, file) in its team's color, from the table the character select uses."""
@@ -278,12 +290,14 @@ class Game:
     def write_selection(self, settings):
         """The character select's own player list (GameGlobal+0x10), which the VS sequence copies into the battle when the
         character select ends. Only players active there get the battle's per-player setup, such as their place on the
-        damage display, so all four are made active CPUs."""
+        damage display, so every fighter is made an active CPU there."""
         selection = self.m.u32(self.m.u32(GAME_GLOBAL) + 0x10)
         for slot, fighter in enumerate(settings['fighters']):
             player = selection + 0xB8 + slot * 0x5C
             self.m.write(player, bytes([fighter['character'], CPU]))
             self.m.write(player + 0x0B, bytes([fighter['team']]))
+        self.count = len(settings['fighters'])
+        self.leave_empty(selection + 0xB8)
 
     def song(self):
         """The song playing now, or None."""
@@ -295,7 +309,7 @@ class Game:
         mode = self.m.u32(gg + 0x08)
         init = mode + 0x08
         fighters = []
-        for slot in range(PLAYERS):
+        for slot in range(self.count):
             player = mode + 0x98 + slot * 0x5C
             fighters.append({'character': self.m.u8(player), 'level': self.m.u8(player + 0x1F), 'team': self.m.u8(player + 0x0B),
                              'costume': self.m.u8(player + 0x05),
@@ -327,7 +341,7 @@ class Game:
     def owners(self):
         """Each slot's ftOwnerData, or None while the battle's fighters are not all there."""
         found = self.arrived()
-        return [found[slot] for slot in range(PLAYERS)] if len(found) == PLAYERS else None
+        return [found[slot] for slot in range(self.count)] if len(found) == self.count else None
 
     def own_items(self, owners, summons=None):
         """Let each item be taken only by the team that owns it, and bring out its own Pokémon and Assist Trophy characters
@@ -379,7 +393,7 @@ class Game:
         manager = bss and self.m.pointer(bss + 0x2E68)
         table = manager and self.m.pointer(manager + 0x154)
         first = table and self.m.pointer(table)
-        return [first + slot * 0x244 for slot in range(PLAYERS)] if first else None
+        return [first + slot * 0x244 for slot in range(self.count)] if first else None
 
     def details(self, entries):
         """What each fighter's modules say now: the item in hand, whether an item hit it last and whether that hit sent it
@@ -508,8 +522,8 @@ class BrawlAdapter(GameAdapter):
         self.close()
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
-        if len(settings['fighters']) != PLAYERS:
-            raise GameFailed(f'{self.game.name} matches need four fighters')
+        if not 2 <= len(settings['fighters']) <= PLAYERS:
+            raise GameFailed(f'{self.game.name} matches need two to four fighters')
         unknown = set(settings.get('items') or []) - set(self.game.items)
         if unknown:
             raise GameFailed(f'Not {self.game.name} items: {sorted(unknown)}')
@@ -628,7 +642,7 @@ class BrawlAdapter(GameAdapter):
         entries = self.live.entries()
         forms = self.live.forms(entries)
         forms_at_start = list(forms)
-        changes, pickups, held, touches = [], [], [None] * PLAYERS, 0
+        changes, pickups, held, touches = [], [], [None] * len(entries), 0
         summons, empty, openings, tasks = [], [], 0, {}
         notes = {'formChanges': changes, 'pickups': pickups, **({'summons': summons, 'emptyOpenings': empty} if self.settings.get('summons') else {})}
         minutes, teams = self.settings.get('minutes', 0), [f['team'] for f in self.settings['fighters']]
@@ -662,7 +676,7 @@ class BrawlAdapter(GameAdapter):
                 try:
                     details = self.live.details(entries)
                 except (ValueError, OSError):  # caught a fighter in the middle of a change of form
-                    details = [None] * PLAYERS
+                    details = [None] * len(entries)
                 if torn_down(rows, before, self.settings['stocks']) or self.live.scene() != melee:
                     continue  # the battle is being taken down: its memory is no longer the fighters'
                 tied = [row for row in rows if row[0] > 0 and row[1] == SUDDEN_DEATH_PERCENT]

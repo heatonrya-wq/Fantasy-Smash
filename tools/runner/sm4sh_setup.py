@@ -220,9 +220,10 @@ class Setup:
     def css_block(self, slot):
         return self.m.read(CSS_SLOTS + CSS_STRIDE * slot, 10)
 
-    def make_cpus(self):
-        """Every player a CPU: a click on a name plate turns Player 1 into a CPU and an empty plate into one."""
-        for slot, plate in enumerate(PLATES):
+    def make_cpus(self, count):
+        """The first players CPUs: a click on a name plate turns Player 1 into a CPU and an empty plate into one. The others
+        stay empty, as every plate but Player 1's is after boot."""
+        for slot, plate in enumerate(PLATES[:count]):
             for _ in range(3):
                 if self.css_block(slot)[6] == CSS_CPU:
                     break
@@ -234,7 +235,7 @@ class Setup:
         if self.m.u8(TEAM_MODE) != 1:
             self.click(TEAM_BUTTON, 1.2)
             self.wait(3, 'Team Battle', lambda: self.m.u8(TEAM_MODE) == 1)
-        self.make_cpus()
+        self.make_cpus(len(settings['fighters']))
         for slot, fighter in enumerate(settings['fighters']):
             base = CSS_SLOTS + CSS_STRIDE * slot
             ui = catalog.KIND_UI[fighter['character']]
@@ -321,7 +322,7 @@ class Setup:
 
     def battle_slots(self):
         found = []
-        for slot in range(4):
+        for slot in range(len(PLATES)):
             raw = self.m.read(SLOTS + SLOT_STRIDE * slot, 0x20)
             level = raw[0x10:0x1A].decode('utf-16-be', 'replace').replace('\0', '')
             found.append({'ui': raw[0], 'character': raw[1], 'type': raw[2], 'team': raw[0x0F], 'costume': raw[6],
@@ -331,8 +332,11 @@ class Setup:
     def start_stage_select(self, settings):
         self.key('PLUS')
         want = [f['character'] for f in settings['fighters']]
-        self.wait(10, 'the stage select', lambda: [s['character'] for s in self.battle_slots()] == want
-                  and all(s['type'] == CPU for s in self.battle_slots()), every=0.25)
+
+        def ready():
+            slots = self.battle_slots()
+            return [s['character'] for s in slots if s['type'] == CPU] == want and all(s['type'] == NO_PLAYER for s in slots[len(want):])
+        self.wait(10, 'the stage select', ready, every=0.25)
         time.sleep(2.5)
 
     def _floats(self):

@@ -51,7 +51,7 @@ check('team attack', (block[1]! & 1) === 1, want.team_attack ?? true);
 check('timer', block.readUInt32BE(0x10), (want.minutes ?? 8) * 60);
 check('item frequency', block[0x0b], FREQUENCY[want.item_frequency ?? 'off']);
 check('item mask', itemMask, wantMask);
-check('fighters', settings.players.length, 4);
+check('fighters', settings.players.length, want.fighters.length);
 want.fighters.forEach((fighter: any, i: number) => {
   const at = 0x60 + 0x24 * i;
   const p = settings.players.find(player => player.playerIndex === i);

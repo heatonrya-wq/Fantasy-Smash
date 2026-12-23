@@ -59,6 +59,8 @@ TRANSFORM_BLOCK = (
 # their marker the bright P1 to P4 picture a person would get instead of the faded CP (un_802FC9B4).
 TEAM_COLORS = ((0x8016089C, 0x38000000, 'Red'), (0x801608B8, 0x38000001, 'Blue'), (0x802FC9FC, 0x60000000, 'Markers'))
 
+NOBODY = 0x21 << 24 | 3 << 16  # character CHKIND_NONE and slot type 3, as the menus leave an empty place
+
 # Each character's red, blue and green costume, from the table Team Battle's character select uses (lbl_803D51A0 in doldecomp/melee)
 TEAM_COSTUMES = (
     (2, 5, 4), (2, 3, 4), (1, 2, 3), (1, 2, 3), (3, 2, 4), (1, 2, 0), (1, 2, 0), (3, 2, 0), (0, 3, 4), (1, 0, 2),
@@ -120,9 +122,9 @@ class Match:
         def require(ok, message):
             if not ok:
                 raise ValueError(message)
-        require(len(self.fighters) == 4, 'A doubles match needs four fighters')
+        require(len(self.fighters) in (2, 4), 'A match needs two or four fighters')
         teams = [fighter.team for fighter in self.fighters]
-        require(len(set(teams)) == 2 and all(teams.count(team) == 2 for team in teams), 'Fighters must form two teams of two')
+        require(len(set(teams)) == 2 and len({teams.count(team) for team in teams}) == 1, 'Fighters must form two teams of the same size')
         for fighter in self.fighters:
             require(0 <= fighter.character <= 25, f'Unknown character {fighter.character}')
             require(1 <= fighter.level <= 9, 'CPU levels run from 1 to 9')
@@ -190,6 +192,8 @@ def setup_words(match):
             (base + 0x10, 0), (base + 0x14, 0),
             (base + 0x18, float_word(attack)), (base + 0x1C, float_word(defense)), (base + 0x20, 0x3F800000),
         ]
+    for index in range(len(match.fighters), 4):  # one against one: nobody in the other places
+        words.append((0x60 + 0x24 * index, NOBODY))
     return words
 
 
