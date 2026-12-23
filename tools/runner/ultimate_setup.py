@@ -340,14 +340,16 @@ def start(link, settings, alive, seconds, frame=None, more=False):
         link.send('stage', catalog.STAGE_IDS[settings['stage']])
         # The menus draw a song for the stage they picked at random, so the runner always says which of this stage's to play.
         link.send('song', format(stage_songs.pick(ultimate_songs.SONGS[settings['stage']], settings), 'x'))
+    wrong = None
     for attempt in range(3):
+        before = wrong
         write_cards(link, levels, wanted)
         back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
         team_battle(link, not alone)
         wrong = card_problems(link, settings, order, miis)
-        if not wrong:
+        if not wrong or wrong == before:  # the same cards wrong twice: another pass costs 12 seconds and changes nothing
             break
-    else:
+    if wrong:
         raise GameFailed('Ultimate cards are wrong: ' + '; '.join(wrong))
     check_levels(link, levels)
     teams = seats()
