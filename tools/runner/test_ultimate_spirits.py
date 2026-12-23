@@ -68,8 +68,9 @@ class Offered(unittest.TestCase):
             if key[0] == 'primary':
                 self.assertIn(max(numbers, key=total), spirits.OFFERED)
             elif len({spirits.SPIRITS[number]['effect'] for number in numbers}) > 1:
-                names = {spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['name']: number in spirits.OFFERED for number in numbers}
-                kept = max(names, key=names.get)
+                name = lambda number: spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['name']  # noqa: E731
+                names = {name(number) for number in numbers}
+                kept, = (name(number) for number in numbers if number in spirits.OFFERED)
                 self.assertTrue(all(kept.count('↑') > other.count('↑') or kept in ('Great Autoheal', 'Double Final Smash') for other in names if other != kept), names)
 
 
@@ -105,7 +106,7 @@ class Settings(unittest.TestCase):
     def test_supports_that_bring_an_item_come_first(self):
         named = {spirits.EFFECTS[spirit['effect']]['name']: number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support'}
         kind = lambda name: spirits.EFFECTS[spirits.SPIRITS[named[name]]['effect']]['kind']
-        plain, items = ['Jump ↑', 'Magic Resist ↑', 'Autoheal'], ['Beam Sword Equipped', 'Ray Gun Equipped', 'Bunny Hood Equipped', 'Drill Equipped']
+        plain, items = ['Jump ↑', 'Magic Resist ↑', 'Great Autoheal'], ['Beam Sword Equipped', 'Ray Gun Equipped', 'Bunny Hood Equipped', 'Drill Equipped']
         self.assertEqual(spirits.held(self.fighter([named[name] for name in [*plain, *items[:2]]]))[4:], [kind(name) for name in [*items[:2], *plain]])
         wrong = lambda names: [w for w in spirits.problems({'fighters': [self.fighter([named[name] for name in names])], 'items': [29, 33, 50, 97]}) if 'can bring' in w]
         self.assertEqual((wrong(items[:3]), len(wrong(items))), ([], 1))
