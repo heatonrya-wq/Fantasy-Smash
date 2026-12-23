@@ -532,6 +532,33 @@ class ChangeRulesTest(unittest.TestCase):
                         adapter._again(self.BEFORE)
             self.assertIsNone(adapter.process)
 
+    def test_a_busy_pc_gets_more_time(self):
+        import ultimate_setup
+        from unittest import mock
+
+        def wait(answers, step=0.1, opens=None):
+            """Seconds until it gives up, or None if the scene came. answers: how long a press takes to be answered."""
+            clock, due = [100.0], []
+
+            class Link:
+                def press(self, *a):
+                    due.append((clock[0] + answers, len(due)))
+                    return len(due) - 1
+
+                def poll(self):
+                    ready = [{'t': 'ack', 'id': n} for at, n in due if clock[0] - step < at <= clock[0]]
+                    return ready + ([{'t': 'scene', 'to': 'X'}] if opens and clock[0] >= 100 + opens else [])
+            sleep = lambda s: clock.__setitem__(0, clock[0] + step)  # noqa: E731
+            with mock.patch.object(ultimate_setup.time, 'monotonic', lambda: clock[0]), mock.patch.object(ultimate_setup.time, 'sleep', sleep):
+                try:
+                    ultimate_setup.wait_scene(Link(), ('X',), lambda: True, 60, press=1)
+                except rules.GameFailed:
+                    return clock[0] - 100
+        self.assertAlmostEqual(wait(0.05), 60, delta=1)  # as always
+        self.assertAlmostEqual(wait(1e9), 120, delta=1)  # never answers: twice as long at most
+        self.assertIsNone(wait(4.5, opens=85))  # answers slowly
+        self.assertIsNone(wait(0.05, step=2, opens=100))  # the runner itself stands still
+
     def test_the_cards_are_read_when_they_are_there(self):
         import struct
         import ultimate_setup

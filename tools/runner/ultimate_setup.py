@@ -126,23 +126,34 @@ def mii_record(fighter_id, records):
 
 
 def wait_scene(link, names, alive, seconds, press=None, every=0.7):
-    """Waits for one of the scenes, pressing `press` every `every` seconds meanwhile. Returns the scene."""
-    end = time.monotonic() + seconds
+    """Waits for one of the scenes, pressing `press` every `every` seconds meanwhile. Returns the scene.
+    On a busy PC the game or the runner falls behind (December 23, 2026: 13 presses in a minute instead of 80). Time in which
+    the last press is unanswered, or the runner itself stood still, doesn't count, up to twice the wait."""
+    began = looked = time.monotonic()
+    used, sent, open_press = 0.0, 0.0, None
     pressed, waiting = 0.0, None
-    while time.monotonic() < end:
+    while used < seconds and looked - began < 2 * seconds:
         if not alive():
             raise GameFailed('Eden closed during match setup')
         for event in link.poll():
             if event.get('t') == 'waited' and event.get('id') == waiting:
                 pressed = 0.0
+            if event.get('t') == 'ack' and event.get('id') == open_press:
+                open_press = None
             if event.get('t') == 'scene' and event.get('to') in names:
                 return event['to']
         if press is not None and time.monotonic() - pressed >= every:
-            link.press(press, 3)
+            command = link.press(press, 3)
             pressed = time.monotonic()
+            if open_press is None:
+                open_press, sent = command, pressed
             if FAST:
                 waiting, pressed = link.send('wait', round(every * 60)), pressed + 5
         time.sleep(0.02 if FAST else 0.1)
+        now = time.monotonic()
+        if open_press is None or now - sent < 1:
+            used += min(now - looked, 0.5)
+        looked = now
     raise GameFailed(f'Ultimate never reached {" or ".join(names)}')
 
 
