@@ -18,6 +18,20 @@ They are Nintendo's artwork, or that of the characters' owners. Nothing is drawn
 
 `tools/runner/ultimate_pictures.py` reads them one file at a time from the player's own game and lists the game's name for each. File names are from [archive-hashes](https://github.com/ultimate-research/archive-hashes). No game file is copied.
 
+## Brightness
+
+The game's menu art holds linear brightness, and the game brightens it when it draws. The first pictures skipped that and were much too dark; corrected on December 23, 2026. The files don't say so: all of them, stages included, have the same plain BC7 label (0x2001, not sRGB). So each kind was compared with pictures of the game itself on SmashWiki. Average red, green and blue of the picture:
+
+| Kind | Compared | As stored | Corrected | SmashWiki |
+| --- | --- | --- | --- | --- |
+| Fighters | Captain Falcon | 76, 59, 39 | 128, 113, 94 | 129, 114, 96 |
+| Fighters | Ganondorf | 42, 29, 23 | 95, 69, 57 | 97, 73, 62 |
+| Fighters | Mario | 94, 56, 61 | 145, 109, 115 | 146, 111, 117 |
+| Items | Beetle | 154, 125, 41 | 189, 174, 86 | 194, 179, 88 |
+| Items | Rage Blaster | 60, 19, 31 | 109, 56, 80 | 112, 62, 86 |
+
+Bunny Hood and Bob-omb agree as well. SmashWiki has no copy of the same art for Pokémon and Assist Trophies, so Vulpix, Zoroark, Rodin and Black Knight were compared by eye with pictures of them in the game: the corrected ones match. All four kinds are corrected. The costumed Miis are not, because they come from finished screenshots.
+
 Pyra and Mythra share one select-screen picture that shows both, so theirs are the `eflame_only` and `elight_only` ones.
 
 ## The costumed Miis

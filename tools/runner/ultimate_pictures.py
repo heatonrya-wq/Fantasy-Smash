@@ -67,6 +67,8 @@ ASSISTS = {
     'yuri-kozukata': 'kozukata', 'sukapon': 'sukapon', 'arcade-bunny': 'baito', 'klaptrap': 'claptrap', 'kappn': 'driver', 'thwomp': 'dossun',
     'spring-man': 'springman', 'wily-capsule': 'wilycapsule', 'flies-hand': 'flyandhand', 'vince': 'vince', 'tiki': 'tiki', 'nikki': 'nikki',
 }
+# The menu art holds linear brightness, and the game brightens it when it draws. Shown as it is, it is much too dark.
+SCREEN = [round(255 * (12.92 * v / 255 if v <= 0.8 else 1.055 * (v / 255) ** (1 / 2.4) - 0.055)) for v in range(256)]
 THINGS = {'items': (ITEMS, ''), 'pokemon': (POKEMON, 'poke_'), 'assist': (ASSISTS, 'assist_')}
 
 
@@ -74,7 +76,8 @@ def read(archive, path):
     data = next(filter(None, (archive.read(f'ui/{folder}/{path}.bntx') for folder in ('replace', 'replace_patch'))), None)
     if not data:
         raise SystemExit(f'No {path} in the game')
-    return faces.picture(data)
+    *colours, alpha = faces.picture(data).split()
+    return Image.merge('RGBA', [c.point(SCREEN) for c in colours] + [alpha])
 
 
 def pictures(archive, kind, miis):
