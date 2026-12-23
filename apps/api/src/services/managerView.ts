@@ -5,6 +5,7 @@ import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import type pg from 'pg';
 import { unplaced } from '../domain/weekPlan.js';
 import { record, type Editor } from './admin.js';
+import { claudePart, characterOf, saveNotebook } from './aiOwners.js';
 import * as fantasy from './fantasy.js';
 import { ownerRecords } from './managerSeason.js';
 import { claimsOf, freeThings, tradesOf } from './managerTrades.js';
@@ -70,6 +71,8 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
     owners.push({ owner: t.id, name: t.name, computer: t.computer, place: i + 1, wins: r.wins, losses: r.losses, points: r.points, gamesWon: r.gamesWon, gamesLost: r.gamesLost, owns: name(await ownedBy(db, t.id)), stages: stages.filter(x => x.seat === t.seat).map(({ stage, won, lost }) => ({ stage, won, lost })),
       teams: teams.filter(x => x.owner === t.id).map(x => ({ team: x.id, name: x.name, division: x.division, lastPlayed: shown.filter(m => m.team === x.id).map(m => m.id) })) });
   }
+  const cast = new Map((await many(db, 'select fantasy_team_id id, character from ai_owners where league_id = $1', [l.id])).map(a => [a.id, characterOf(a.character)]));
+  for (const o of owners as any[]) { const c = cast.get(o.owner); if (c) o.character = { title: c.title, about: c.about }; }
   const me = owners.find(o => o.owner === ownerId);
   const results = await many(db, `select s.id, w.week_number week, s.home_team_id home, s.away_team_id away, s.home_games_won "homeGames", s.away_games_won "awayGames", s.winner_team_id winner from sets s join season_weeks w on w.id = s.week_id
     where s.season_id = $1 and s.status = 'complete' and s.kind <> 'exhibition' and w.week_number between $2::int - 1 and $2 order by s.scheduled_at`, [l.sid, week]);
@@ -78,6 +81,7 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
       rules: { bestOf: l.config.bestOfRegular, ...matchRules(l.config, {} as any) } },
     you: { owner: ownerId, name: l.owner_name, wins: me?.wins ?? 0, losses: me?.losses ?? 0, place: me?.place ?? null, teams: mine },
     todo, plan: plan && { version: plan.version, locked: plan.locked, locksAt: weekAt, teams: Object.entries(plan.plan.teams).map(([team, t]) => ({ team, name: teamName.get(team)?.name, ...t })), leftOut: plan.plan.leftOut, unplaced: unplaced(plan.plan, owned) },
+    ...await claudePart(db, ownerId, now),
     matches, yours: name(owned), owners, free: name(await freeThings(db, l)), trades, claims: await claimsOf(db, ownerId), results,
   };
 }
@@ -111,6 +115,7 @@ export async function saveWeekIn(c: Db, ownerId: string, input: any, now: Date) 
   if (teams !== undefined || leftOut !== undefined) {
     try { await savePlan(c, ownerId, week, input.version, { teams: Object.fromEntries((teams ?? []).map(({ team, name: _n, ...t }: any) => [team, t])), leftOut }, now); } catch (e) { bad('teams', e); }
   }
+  if (input.notebook !== undefined) await saveNotebook(c, ownerId, input.notebook, now);
   for (const [i, { id, version, ...choices }] of (matches ?? []).entries()) {
     try {
       if (typeof id !== 'string' || !await maybe(c, 'select 1 from sets s join season_weeks w on w.id = s.week_id where s.id::text = $1 and s.season_id = $2 and w.week_number = $3', [id, l.sid, week])) throw new HttpError(400, 'not_your_match');

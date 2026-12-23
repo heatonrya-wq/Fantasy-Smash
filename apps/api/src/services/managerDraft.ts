@@ -5,6 +5,7 @@ import { randomInt } from 'node:crypto';
 import { many, one, type Db } from '../db.js';
 import { dealKinds } from '../domain/itemKinds.js';
 import { rng } from '../domain/odds.js';
+import { castCharacters } from './aiOwners.js';
 import { holdable, SUMMON_KINDS } from './summons.js';
 
 /** Accounts of computer owners. Nobody can sign in to one, and lists of people leave them out. */
@@ -18,6 +19,7 @@ export async function fillSeats(db: Db, league: { id: string; max_teams: number 
       [`cpu:${league.id}:${seat}`, `cpu_${id}_${seat}`, `Computer ${seat}`]);
     await db.query('insert into fantasy_teams (league_id, user_id, name, waiver_priority, seat, computer) values ($1,$2,$3,$4,$4,true)', [league.id, u.id, `Computer ${seat}`, seat]);
   }
+  await castCharacters(db, league.id);
 }
 
 /** Takes back what a draft gave, so it can start over: computers leave their seats again. */

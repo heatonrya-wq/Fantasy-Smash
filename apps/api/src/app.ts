@@ -20,6 +20,7 @@ import { setSummons } from './services/summonAdmin.js';
 import { picture, savePicture } from './services/pictures.js';
 import * as fantasy from './services/fantasy.js';
 import { MANAGER_GUIDE } from './domain/managerGuide.js';
+import * as aiOwners from './services/aiOwners.js';
 import { computerTrades } from './services/managerComputers.js';
 import * as managerKeys from './services/managerKeys.js';
 import { ownerRecords } from './services/managerSeason.js';
@@ -390,9 +391,13 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/manager/draft', async req => asOwner(req, (o, now) => managerView.draftView(pool, o, now)));
   app.put('/v1/manager/draft/list', async req => asOwner(req, (o, now) => tx(pool, c => managerView.saveDraft(c, o, body(req), now))));
   app.post('/v1/manager/draft/picks', async req => asOwner(req, (o, now) => tx(pool, c => managerView.pickNow(c, o, body(req).fighter, now))));
+  app.get('/v1/manager/memory', async req => asOwner(req, (o, now) => aiOwners.memoryPage(pool, o, qs(req).about, qs(req).before, now)));
   app.get('/v1/manager/keys', async req => managerKeys.keysOf(pool, await ownerOf(req, false)));
   app.post('/v1/manager/keys', async req => { const o = await ownerOf(req, false); return tx(pool, c => managerKeys.makeKey(c, o, body(req).name)); });
   app.delete('/v1/manager/keys/:id', async req => { const o = await ownerOf(req, false); return managerKeys.revokeKey(pool, o, p(req).id); });
+  app.put('/admin/ai-owners/:id', async req => { const by = await admin(req); return tx(pool, c => aiOwners.setAi(c, by, p(req).id, body(req))); });
+  // A Claude session's seat has no person to make its key, so an admin does. It is shown once, like every key.
+  app.post('/admin/ai-owners/:id/keys', async req => { const by = await admin(req); return tx(pool, c => aiOwners.keyForClaude(c, by, p(req).id, body(req).name)); });
   app.post('/admin/manager-trades/:id/undo', async req => {
     const by = await admin(req), t = await one(pool, 'select from_id from manager_trades where id::text = $1', [p(req).id]), now = await timeOf('fantasyTeam', t.from_id);
     return tx(pool, c => managerTrades.undoTrade(c, by, p(req).id, now));
