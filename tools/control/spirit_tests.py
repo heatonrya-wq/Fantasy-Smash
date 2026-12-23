@@ -90,6 +90,12 @@ def turn_off(error=None):
             spirit_data.throw_away(ROOT, ROOT / worker['game'][0], worker['game'][1], error or 'Turned off during the match')
 
 
+def new_round(why):
+    """For a change that some traits have to catch up from. Counts from the next match."""
+    spirit_runs.end_round(ROOT, why)
+    note(f'a new round: {why}')
+
+
 def renew():
     """New code is in place: the worker ends itself after the match it is playing, and the command center starts it again."""
     jobs.write_json(switch_file(), {**switch(), 'renew': time.time()})
@@ -350,6 +356,8 @@ class Worker:
         if row['winner'] not in (0, 1):  # as in the leagues: no winner, so the same match is played again
             spirit_data.throw_away(ROOT, folder, game['id'], 'No winner: both teams lost their last stock at the same moment', ROOT / 'match')
             return None
+        if getattr(adapter, 'mod', None):
+            build = {**build, 'plugin': adapter.mod[:16]}  # what the game that is open has loaded
         seconds = round(time.monotonic() - started, 1)
         start, fight = getattr(adapter, 'start_seconds', None), getattr(adapter, 'fight', None)
         if getattr(adapter, 'missed', None) or (fight or 1) > 1:

@@ -115,6 +115,14 @@ class SpiritTests(unittest.TestCase):
         self.assertIsNone(worker.step())  # the run goes on
         self.assertEqual(made[0].ends_match, ('song',))
 
+    def test_a_match_has_the_mod_its_launch_was_started_with(self):
+        worker = self.worker()
+        worker.versions = lambda: {'plugin': 'the file now'}
+        with mock.patch.object(Stub, 'mod', 'what the open game has', create=True):
+            worker.step()
+        row, = spirit_runs.results(spirit_runs.rounds(st.ROOT)[0]).values()
+        self.assertEqual(row['build'], {'plugin': 'what the open ga'})
+
     def test_which_matches_count_toward_prices(self):
         build = {'plugin': 'a11a'}
         self.assertFalse(spirit_runs.fair({'build': build}))

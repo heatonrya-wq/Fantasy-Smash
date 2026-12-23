@@ -26,7 +26,18 @@ import ultimate_groups
 import ultimate_spirits as spirits
 
 MAIN = [number for number, s in spirits.SPIRITS.items() if s['role'] == 'primary' and number in spirits.OFFERED]
-EFFECTS = sorted({spirit_runs.effect_of(number) for number in spirits.OFFERED} - {None})
+APART = ' (main trait)'
+
+
+def effect_of(number):
+    """A trait's effect in the model. The game has strengths of their own for main traits' "personal" effects, so one that shares its
+    name with an ordinary effect is priced apart from it."""
+    name = spirit_runs.effect_of(number)
+    return name + APART if name in SHARED and spirits.SPIRITS[number]['effect'].startswith('personal_') else name
+
+
+SHARED = {spirit_runs.effect_of(n) for n in spirits.OFFERED if not (spirits.SPIRITS[n]['effect'] or '').startswith('personal_')}
+EFFECTS = sorted({effect_of(number) for number in spirits.OFFERED} - {None})
 FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage']
 FIGHTERS = list(catalog.FIGHTERS)
 PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS}
@@ -46,7 +57,7 @@ def grown(level):
 
 def effects_of(spirit):
     """Its effects in the model. An early match may have one that is not tested any more."""
-    return [e for e in map(spirit_runs.effect_of, [*[spirit['id']] * (not spirit.get('no_main_effect')), *spirit['supports']]) if ('effect', e) in COLUMN]
+    return [e for e in map(effect_of, [*[spirit['id']] * (not spirit.get('no_main_effect')), *spirit['supports']]) if ('effect', e) in COLUMN]
 
 
 def row(match, result=None):
@@ -210,7 +221,7 @@ def effect_weights(effect, level=MIDDLE):
 
 def spirit_weights(number, level):
     """A main spirit on its own at a level: its power and its effect. Type counts for nothing, because it helps as often as it hurts."""
-    w = effect_weights(spirit_runs.effect_of(number), level) if spirit_runs.effect_of(number) else np.zeros(len(COLUMN))
+    w = effect_weights(effect_of(number), level) if ('effect', effect_of(number)) in COLUMN else np.zeros(len(COLUMN))
     attack, defense = spirits.stats(number, level)
     w[3], w[4], w[5] = 1, attack / 1000, defense / 1000
     return w
@@ -287,6 +298,8 @@ def dependent(a, b):
     if 'growth' in one:
         one['effect'] = one.pop('growth')
     kinds, need, few = set(one), spirit_runs.NEEDS, spirit_runs.FITS
+    if 'effect' in one:
+        one['effect'] = 'effect', one['effect'][1].removesuffix(APART)
     if kinds <= {'spirit', 'effect', 'spirit level'}:
         return True  # on the same fighter: an effect comes with a spirit, its power, and effects that share its slots
     if kinds == {'effect', 'item'}:
