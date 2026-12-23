@@ -66,6 +66,23 @@ class PlanTest(unittest.TestCase):
             for kind, teams in m['summons'].items():
                 self.assertNotEqual(teams['0'], teams['1'])
 
+    def test_a_trait_that_leaves_the_list_is_not_dealt_again_and_old_matches_still_count(self):
+        gone = {n for n in self.mains() if n % 40 == 0}
+        self.assertTrue(gone)
+        before = [g['match'] for g in spirit_runs.make_plan(120, 3)['matches']]
+        self.assertTrue(gone & {f['spirit']['id'] for m in before for f in m['fighters'] if f['spirit']})
+        with mock.patch.object(spirits, 'OFFERED', spirits.OFFERED - gone):
+            after = [g['match'] for g in spirit_runs.make_plan(300, 4, history=before)['matches']]
+            mains = self.mains()
+            self.assertEqual([len(spirit_stats.row(m)) for m in before], [len(spirit_stats.COLUMN)] * len(before))
+        dealt = Counter(f['spirit']['id'] for m in after for f in m['fighters'] if f['spirit'])
+        self.assertFalse(gone & set(dealt))
+        self.assertEqual(set(dealt), set(mains))
+
+    @staticmethod
+    def mains():
+        return [n for n in spirits.OFFERED if spirits.SPIRITS[n]['role'] == 'primary']
+
     def test_a_percent_that_starts_again_is_not_healing(self):
         percents = [(4, 0), (4, 90), (4, 80), (3, 80), (3, 80), (3, 10), (3, 30), (2, 10), (2, 5)]  # healed 10 and 5
         with tempfile.TemporaryDirectory() as folder:
