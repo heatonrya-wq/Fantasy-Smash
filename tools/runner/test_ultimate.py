@@ -547,6 +547,16 @@ class Summons(unittest.TestCase):
         self.assertEqual(len(match_trace.wrong_summons({'summons': came}, self.SETTINGS)), 1)
 
 
+    def test_a_team_without_any_cannot_have_the_balls(self):
+        settings = {**self.SETTINGS, 'item_owners': {'66': 0}, 'summons': {'pokemon': {'0': [], '1': [293]}, 'assist': {'0': [180], '1': []}}}
+        owners = {'66': 0, '6': 1, '7': 1, '0': 0}
+        self.assertEqual(setup.owners(settings), owners)
+        self.assertEqual(setup.owners(self.SETTINGS), {})  # teams with their own share the balls
+        self.assertEqual(setup.summon_lists(settings)['pokemon'], [[], [293], [281]])
+        came = [[10, 0, 'pokemon', 281], [20, 2, 'pokemon', 281], [30, 0, 'assist', 180], [40, 2, 'assist', 166]]
+        self.assertEqual(len(match_trace.wrong_summons({'summons': came}, settings)), 2)  # fighters 1 and 3, who have none: not even a spare
+
+
 class ChangeRulesTest(unittest.TestCase):
     """Another match in the same launch: its rules go into the running game, without searching the memory."""
     BEFORE, AFTER = {'stocks': 4, 'items': [0, 6]}, {'stocks': 3, 'minutes': 5, 'items': [104], 'final_smash_meter': True}

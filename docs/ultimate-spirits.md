@@ -228,9 +228,9 @@ The item also comes when it is switched off for the match. **Seen on December 23
 
 ## Spirits on offer
 
-Ryan wants no two spirits that do the same thing (December 22, 2026). The catalog keeps all 1,291, so an old number still reads, and `"offered": true` marks the 267 to choose from.
+Ryan wants no two spirits that do the same thing (December 22, 2026). The catalog keeps all 1,291, so an old number still reads, and `"offered": true` marks the 241 to choose from. It was 267 until 26 extra traits went into others on December 23, 2026 (Bundles, below).
 
-- **Supports, 124.** One for each effect that can work in our matches. In a battle the game gets only the effect, so which character gives it changes nothing. Each pick is the best known character that fits. Any of them can be swapped for another with the same effect.
+- **Supports, 98, and five bundles: 103 positive extra traits.** Until December 23, 2026 there were 124: one for each effect that can work in our matches. In a battle the game gets only the effect, so which character gives it changes nothing. Each pick is the best known character that fits. Any of them can be swapped for another with the same effect.
 - **Primaries, 143.** Of those with the same type and effect, only the one with the highest attack plus defense at level 99. An effect that can never work in our matches counts as no effect.
 - **Slots mean nothing here** (Ryan, December 23, 2026: "room means nothing in fantasy smash. They just have negatives."). Any extra traits go with any main trait, and negative traits pay for the good ones. The list had 251 primaries while slots counted. The 95 that differed only in strength left it; 45 of them beat the one kept in attack or in defense alone.
 - **Two strengths of one effect count as the same.** That took 9 more primaries and 8 supports off the list, such as Autoheal beside Great Autoheal and ↑ beside ↑ ↑. Of the supports the stronger effect stayed. Of the primaries the higher attack plus defense stayed, even where the other has the stronger effect: Calm Mage, Quiet Slugger and Steady Jumper.
@@ -256,6 +256,23 @@ People never see the word spirit, primary or support, or a spirit character's na
 Which of the four a trait has means nothing. It once told the slots, and nobody's trait was renamed when those went.
 
 Downsides are negative traits in the same list. They and every trait's price in points are in `apps/api/src/domain/traitPoints.json`, with placeholder prices until the trait tests have measured them (docs/manager-mode.md, Points).
+
+### Bundles
+
+Ryan approved fewer positive extra traits on December 23, 2026 ("Yes, they all look good if they're possible"). Main traits stayed as they are. Every claim was checked in the game's own `spirits.prc`.
+
+| ID | Trait | What a fighter with it holds | In a battle | Test points |
+|---|---|---|---|---|
+| 11001 | Walking Weather | Plays With Fire (448), Cold Front (157), Live Wire (295) | x1.1 damage with fire, water, ice and electricity | 3 |
+| 11002 | Weatherproof | Fireproof (197), Waterproof (102), Well Grounded (432) | x0.6 damage taken from them | 4 |
+| 11003 | Weird Powers | Spellcaster (118), Mind Over Matter (434), Strong Aura (626) | x1.1 damage with magic, PSI and aura | 3 |
+| 11004 | Total Skeptic | Magic Skeptic (317), Closed Mind (473), Auraproof (623) | x0.6 damage taken from them | 4 |
+| 11005 | Something Special | Plainly Special (85), Side Hustle (720), Up and Coming (777), Down to Business (732) | x1.1 on all four special moves. The game's own one for all four (465) is x1.05 | 4 |
+
+- **No change to the mod.** The match PC gets the game's separate effects. Each part strengthens something else, so they add up. A bundle takes three or four of a fighter's 59 places. The API counts them that way, and refuses a match over the limit.
+- **Into a stronger trait that covers all of it:** High Energy (757) and Energy Absorber (755) into Energy Expert, which has the same numbers. Heavy Hands (945) and Strong Kick (154) into All Muscle, whose ten kinds of hit are head, body, hip, punch, elbow, kick, knee, spin, bite and tail. Cornered Animal (553) and Hard to Finish (424) into Great in a Crisis, Weapon Expert (133) into Quicker Blade, Hits Harder Unhurt (491) into Perfect Start.
+- **Gone:** Never Sinks (452), the only one that depended on the stage.
+- **Seasons already running keep the old 26 and have no bundles.** `before` in `traitPoints.json` lists them, and migration 048 marks the Ultimate manager seasons whose draft had begun (`oldTraits`). The numbers below keep their names for that.
 
 ### Supports
 

@@ -32,22 +32,30 @@ APART = ' (main trait)'
 
 def effect_of(number):
     """A trait's effect in the model. Of the seven "personal" effects that share a name with an ordinary one, only Jump ↑ has another
-    strength in the game's file (1.1 on every jump value; the ordinary one up to 1.4), so only it is priced apart."""
+    strength in the game's file (1.1 on every jump value; the ordinary one up to 1.4), so it is priced apart. So is a main trait's own
+    weakness to an element: Bad With Elements learns only from matches with Bad With Elements."""
     name = spirit_runs.effect_of(number)
-    return name + APART if spirits.SPIRITS.get(number, {}).get('effect') == 'personal_jump_up_small' else name
+    apart = spirits.SPIRITS.get(number, {}).get('effect') == 'personal_jump_up_small' or name in ultimate_attacks.WEAK_TO and number not in spirit_runs.SETS[10011]
+    return name + APART if apart else name
 
 
-GAME_HAS = {number: spirit_runs.SETS.get(number, (number,)) for number in spirit_runs.NEGATIVE}  # a negative trait -> what a fighter with it holds
-EFFECTS = sorted({effect_of(number) for number in [*spirit_runs.offered(), *spirit_runs.ONCE, *(n for held in GAME_HAS.values() for n in held)]} - {None})
-FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage', 'launched further (per 20%)', 'a stock fewer', 'a level below 5']
+def of_the_main(number):
+    """effect_of for a fighter's main trait. The three weaknesses that are dealt as extras were main traits in early matches."""
+    effect = effect_of(number)
+    return effect + APART if effect in ultimate_attacks.WEAK_TO else effect
+
+
+GAME_HAS = {number: spirit_runs.SETS.get(number, (number,)) for number in (*spirit_runs.NEGATIVE, *spirit_runs.BUNDLES)}  # a negative trait or a bundle -> what a fighter with it holds
+EFFECTS = sorted({effect_of(number) for number in [*spirit_runs.offered(), *spirit_runs.ONCE, *spirit_runs.MERGED, *(n for held in GAME_HAS.values() for n in held)]} - {None})
+FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack', 'defense', 'type advantage', 'launched further (per 20%)', 'a stock fewer', 'a level below 5']
 BELOW = 5  # CPU levels under this are counted apart: a level there need not be worth the same
 OF_MAIN = FIXED[3:7]  # what comes with a main spirit
 FIGHTERS = list(catalog.FIGHTERS)
-PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS}
+PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS, 'none': tuple(spirit_runs.CONTROLS)}
 COLUMN = {name: i for i, name in enumerate(FIXED + [(part, one) for part, ones in PARTS.items() for one in ones])}
 GROUP = {part: slice(COLUMN[part, ones[0]], COLUMN[part, ones[-1]] + 1) for part, ones in PARTS.items()}
-PULLED = [group for part, group in GROUP.items() if part != 'effect']
-DOWN = sorted({effect_of(n) for held in GAME_HAS.values() for n in held})  # the effects of the negative traits
+PULLED = [group for part, group in GROUP.items() if part not in ('effect', 'none')]
+DOWN = sorted({effect_of(n) for number in spirit_runs.NEGATIVE for n in GAME_HAS[number]})  # the effects of the negative traits
 # The columns the prices of the downsides come from: FIXED first, then the negative traits and the fighters. Everything else is dealt
 # independently of them, so leaving it out makes no downside cheaper or dearer, and leaves far less to learn from few matches.
 FEW = [*range(len(FIXED)), *(COLUMN['effect', e] for e in DOWN), *range(GROUP['fighter'].start, GROUP['fighter'].stop)]
@@ -55,6 +63,15 @@ FEW_PULLED = [np.arange(len(FEW) - len(FIGHTERS), len(FEW))]
 ENOUGH, GROUPS_AT, PRICES_AT = spirit_runs.ENOUGH, spirit_runs.GROUPS_AT, spirit_runs.PRICES_AT
 BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
 MIDDLE = 50  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
+
+
+def power(number, level):
+    """What a main trait's attack and defense do: the logarithm of how many times the damage its fighter deals, and of how many times less it
+    takes. The game multiplies damage dealt by 1 + 0.4 for every 1,000 attack and divides damage taken by 1 + 0.6 for every 1,000 defense
+    (SmashWiki, Spirit; Smashboards thread 465379). Checked on 105 of our matches (December 23, 2026): an average main trait deals 2.0
+    times the damage, 2.1 by the formula. With it, "any main spirit" explains nothing more, and left-out matches are foretold better."""
+    attack, defense = spirits.stats(number, level)
+    return math.log(1 + 0.4 * attack / 1000), math.log(1 + 0.6 * defense / 1000)
 
 
 def grown(level):
@@ -65,17 +82,39 @@ def grown(level):
 
 def effects_of(spirit):
     """Its effects in the model. An early match may have one that is not tested any more."""
-    return [e for e in map(effect_of, [*[spirit['id']] * (not spirit.get('no_main_effect')), *(n for n in spirit['supports'] if n not in spirit.get('left_out', ()))]) if ('effect', e) in COLUMN]
+    return [e for e in [*[of_the_main(spirit['id'])] * (not spirit.get('no_main_effect')), *(effect_of(n) for n in spirit['supports'] if n not in spirit.get('left_out', ()))] if ('effect', e) in COLUMN]
 
 
 def matters(match, fighter, effect):
     """How much an effect can matter in this match: 1, except for a weakness to one kind of attack. That one goes by how much of what hits
     the fighter can be of that kind: 0 when nobody can attack that way, 1 when it is as usual among matches in which somebody can."""
-    kind = ultimate_attacks.WEAK_TO.get(effect)
+    if effect in spirit_runs.POWERS:  # nothing for a fighter without such attacks. Some had it before December 23, 2026
+        return float(catalog.FIGHTERS[fighter['character']] in spirit_runs.POWERS[effect])
+    kind = ultimate_attacks.WEAK_TO.get((effect or '').removesuffix(APART))
     if not kind:
         return 1
     brought = [(item, f['team']) for f in match['fighters'] if f.get('spirit') for n in f['spirit']['supports'] if (item := spirit_runs.item_of(n)) is not None]
     return ultimate_attacks.chance(match, fighter, kind, brought) / ultimate_attacks.usual(kind)
+
+
+def add_fighter(x, match, f, side):
+    """Adds one fighter to a match's row: side 1 for red, -1 for blue."""
+    x[1] += side * max(f['level'], BELOW)
+    x[9] += side * max(0, BELOW - f['level'])
+    x[2] += side * f.get('start_percent', 0) / 10
+    x[COLUMN['fighter', f['character']]] += side
+    spirit = f.get('spirit')
+    if spirit:
+        attack, defense = power(spirit['id'], spirit['level'])
+        x[3] += side
+        x[4] += side * attack
+        x[5] += side * defense
+        for e in effects_of(spirit):
+            size = side * matters(match, f, e)
+            x[COLUMN['effect', e]] += size
+            x[COLUMN['growth', e]] += size * grown(spirit['level'])
+    x[7] += side * f.get('launched', 0) / 20
+    x[8] += side * (match['stocks'] - f.get('stocks', match['stocks']))
 
 
 def row(match, result=None):
@@ -84,30 +123,17 @@ def row(match, result=None):
     x[0] = 1
     types = [[], []]
     for f in match['fighters']:
-        side = 1 if f['team'] == 0 else -1
-        x[1] += side * max(f['level'], BELOW)
-        x[9] += side * max(0, BELOW - f['level'])
-        x[2] += side * f.get('start_percent', 0) / 10
-        x[COLUMN['fighter', f['character']]] += side
-        spirit = f.get('spirit')
-        if spirit:
-            attack, defense = spirits.stats(spirit['id'], spirit['level'])
-            x[3] += side
-            x[4] += side * attack / 1000
-            x[5] += side * defense / 1000
-            types[f['team']].append(spirits.SPIRITS[spirit['id']]['type'])
-            for e in effects_of(spirit):
-                size = side * matters(match, f, e)
-                x[COLUMN['effect', e]] += size
-                x[COLUMN['growth', e]] += size * grown(spirit['level'])
-        x[7] += side * f.get('launched', 0) / 20
-        x[8] += side * (match['stocks'] - f.get('stocks', match['stocks']))
+        add_fighter(x, match, f, 1 if f['team'] == 0 else -1)
+        if f.get('spirit'):
+            types[f['team']].append(spirits.SPIRITS[f['spirit']['id']]['type'])
     for item, team in match['item_owners'].items():
         x[COLUMN['item', int(item)]] += 1 if team == 0 else -1
     for kind, teams in match['summons'].items():
         for team, side in (('0', 1), ('1', -1)):
             for number in teams[team]:
                 x[COLUMN[kind, number]] += side
+    for kind, teams in spirit_runs.controls(match).items():
+        x[COLUMN['none', kind]] = teams.count(0) - teams.count(1)
     x[6] = sum(((a, b) in BEATS) - ((b, a) in BEATS) for a in types[0] for b in types[1])
     if result and spirits.types_turned(match, result.get('read')):
         x[6] = -x[6]
@@ -250,11 +276,24 @@ def effect_weights(effect, level=MIDDLE):
     return w
 
 
+# What a report prices: every effect that is dealt by itself, and each set as one, because parts that only come together can't be told apart.
+PRICED = {**{e: (e,) for e in sorted({effect_of(n) for n in {*spirit_runs.offered(), *spirit_runs.NEGATIVE} - set(spirit_runs.SETS)} - {None})},
+          **{spirit_runs.extra_trait(n).rsplit(' (', 1)[0]: tuple(map(effect_of, held)) for n, held in spirit_runs.SETS.items()}}
+
+
+# A fighter with Weird Powers uses one of its parts. The trait is worth the average over the fighters who can use one.
+USES = {e: len(names) / sum(map(len, spirit_runs.POWERS.values())) for e, names in spirit_runs.POWERS.items()}
+
+
+def priced_weights(name, level=MIDDLE):
+    return sum(effect_weights(e, level) * (USES.get(e, 1) if len(PRICED[name]) > 1 else 1) for e in PRICED[name])
+
+
 def spirit_weights(number, level):
     """A main spirit on its own at a level: its power and its effect. Type counts for nothing, because it helps as often as it hurts."""
     w = effect_weights(effect_of(number), level) if ('effect', effect_of(number)) in COLUMN else np.zeros(len(COLUMN))
-    attack, defense = spirits.stats(number, level)
-    w[3], w[4], w[5] = 1, attack / 1000, defense / 1000
+    attack, defense = power(number, level)
+    w[3], w[4], w[5] = 1, attack, defense
     return w
 
 
@@ -270,9 +309,9 @@ def lead(result):
     return a - b or (0.5 if result['winner'] == 0 else -0.5)
 
 
-def share(won, count):
-    """A win rate with its 95% range, as text."""
-    rate = spirit_runs.batch.wilson(won, count)
+def share(won, count, teams=None):
+    """A win rate with its 95% range, as text. teams: how many teams the fighters were in, for teammates share one result."""
+    rate = spirit_runs.batch.wilson(won / count * (teams or count), teams or count)
     return f"{rate['points']:.0f}% ({rate['low']:.0f} to {rate['high']:.0f})"
 
 
@@ -290,7 +329,7 @@ def worth_text(prices, seen):
             weights[GROUP[part]] = -1 / len(PARTS[part])
             weights[COLUMN[part, one]] += 1
             value = prices.value(weights)
-            rows.append((value[0], f"{name(one):<34}{value[0]:+6.1f} ({value[1]:+.1f} to {value[2]:+.1f}){'  ' if value[1] * value[2] > 0 else ' ?'} {seen[COLUMN[part, one]]:.0f} matches"))
+            rows.append((value[0], f"{name(one):<34}{value[0]:+6.1f} ({value[1]:+.1f} to {value[2]:+.1f}){'  ' if value[1] * value[2] > 0 else ' ?'} {seen[COLUMN[part, one]]:.0f} {'fighters' if part == 'fighter' else 'teams'}"))
         lines += [text for _, text in sorted(rows, reverse=True)]
     return lines
 
@@ -302,9 +341,9 @@ def counted_text(games):
         row = (r['winner'] == 0, (r.get('frames') or 0) / 60, sum(f.get('stocks', match['stocks']) for f in match['fighters']) - sum(r['stocksLeft']), r['reason'] == 'time')
         stages.setdefault(dict(catalog.STAGES)[match['stage']], []).append(row)
         for f in match['fighters']:
-            cpu.setdefault(f['level'], []).append(r['winner'] == f['team'])
+            cpu.setdefault(f['level'], []).append((r['winner'] == f['team'], id(match), f['team']))
             if f['spirit']:
-                levels.setdefault((f['spirit']['level'] - 1) // 10, []).append(r['winner'] == f['team'])
+                levels.setdefault((f['spirit']['level'] - 1) // 10, []).append((r['winner'] == f['team'], id(match), f['team']))
         for team in (0, 1):
             names = sorted(catalog.FIGHTERS[f['character']] for f in match['fighters'] if f['team'] == team)
             for i, a in enumerate(names):
@@ -313,8 +352,8 @@ def counted_text(games):
     describe = lambda name, rows: (f'{name:<34}{len(rows):>5} matches, {np.mean([x[1] for x in rows]):4.0f} s, {np.mean([x[2] for x in rows]):4.1f} stocks lost, '
                                    f'{np.mean([x[3] for x in rows]):4.0%} by the clock, red won {share(sum(x[0] for x in rows), len(rows))}')
     lines = ['', 'STAGES (red should win about half everywhere)', *(describe(name, rows) for name, rows in sorted(stages.items())),
-             '', 'TRAIT LEVELS', *(f'{10 * n + 1} to {min(99, 10 * n + 10)}: won {share(sum(rows), len(rows))}, {len(rows)} fighters' for n, rows in sorted(levels.items())),
-             '', 'CPU LEVELS', *(f'Level {level}: won {share(sum(rows), len(rows))}, {len(rows)} fighters' for level, rows in sorted(cpu.items()))]
+             '', 'TRAIT LEVELS', *(f'{10 * n + 1} to {min(99, 10 * n + 10)}: won {share(sum(x[0] for x in rows), len(rows), len(set(rows)))}, {len(rows)} fighters' for n, rows in sorted(levels.items())),
+             '', 'CPU LEVELS', *(f'Level {level}: won {share(sum(x[0] for x in rows), len(rows), len(set(rows)))}, {len(rows)} fighters' for level, rows in sorted(cpu.items()))]
     known = sorted(((sum(rows) / len(rows), names, rows) for names, rows in pairs.items() if len(rows) >= THIN), reverse=True)
     lines += ['', 'PARTNERS'] + [f"{' + '.join(names):<50}won {share(sum(rows), len(rows))}, {len(rows)} matches" for _, names, rows in known]
     return lines if known else [*lines, f'No two fighters have been partners {THIN} times yet. Each match has 6 of the {len(FIGHTERS) * (len(FIGHTERS) - 1) // 2:,} pairs.']
@@ -369,7 +408,8 @@ def check_independence(matches, alarm=0.001):
     if len(matches) < 400:
         return wrong  # fewer matches than the next look needs; a round has more
     # Pairs that go together by design, and whole groups that do: how much wider they make each range than if the column stood alone.
-    free = [1, 2] + [c for c in (7, 8, 9) if x[:, c - 1].any()] + [c for c in range(len(COLUMN))[GROUP['effect']] if x[:, c - 1].any()]
+    same = {COLUMN['effect', effect_of(n)] for b in spirit_runs.BUNDLES for n in GAME_HAS[b][1:]}  # a bundle's parts come together and get one price: its first part stands for it
+    free = [1, 2] + [c for c in (7, 8, 9) if x[:, c - 1].any()] + [c for c in range(len(COLUMN))[GROUP['effect']] if c not in same and x[:, c - 1].any()]
     base = [COLUMN[c] for c in OF_MAIN]
     part = x[:, [c - 1 for c in free + base]]
     square = part.T @ part
@@ -432,7 +472,7 @@ def gives_up(effects=()):
            'Starting at 10%': lambda f: f['start_percent'] > 0, 'Launched 20% further': lambda f: f['launched'] > 0 if 'launched' in f else None,
            'A stock fewer': lambda f: 'stocks' in f if 'launched' in f else None}
     for number, name in spirit_runs.NEGATIVE.items():
-        out[name] = lambda f, own=frozenset(effect_of(n) for n in GAME_HAS[number]): bool(f.get('spirit') and own & set(effects_of(f['spirit'])))
+        out[name] = lambda f, own=frozenset(effect_of(n) for n in GAME_HAS[number]): bool(f.get('spirit') and own <= set(effects_of(f['spirit'])))
     return out
 
 
@@ -449,7 +489,7 @@ def given_up(games, rough=False):
             ('A stock fewer', unit[8], count(lambda f: 'stocks' in f), None)]
     for number, name in spirit_runs.NEGATIVE.items():
         effects = [effect_of(n) for n in GAME_HAS[number]]
-        have = [any(matters(m, f, e) > 0 for e in effects) for m, f in fighters if f.get('spirit') and set(effects) & set(effects_of(f['spirit']))]
+        have = [any(matters(m, f, e) > 0 for e in effects) for m, f in fighters if f.get('spirit') and set(effects) <= set(effects_of(f['spirit']))]
         kinds = [e for e in effects if e in ultimate_attacks.WEAK_TO]  # worth what they are in an average match, most of which have no water
         weights = sum(effect_weights(e) * (np.mean([matters(m, f, e) for m, f in fighters] or [0]) if e in kinds else 1) for e in effects)
         rows.append((name, weights, len(have), sum(have) if kinds else None))
@@ -544,8 +584,8 @@ def report(games):
         return '\n'.join(lines + ['', f'Effects are sorted into groups from {GROUPS_AT} matches, and priced from {PRICES_AT}.'] + tail)
     if len(games) < PRICES_AT:
         groups = {'HELPS': [], 'HURTS': [], 'NOT CLEAR YET': []}
-        for e in sorted(EFFECTS, key=lambda e: -beta[COLUMN['effect', e]]):
-            _, low, high = prices.value(effect_weights(e))
+        for e in sorted(PRICED, key=lambda e: -beta @ priced_weights(e)):
+            _, low, high = prices.value(priced_weights(e))
             groups['HELPS' if low > 0 else 'HURTS' if high < 0 else 'NOT CLEAR YET'].append(e)
         return '\n'.join(lines + [f'\n{name} ({len(found)}), best first: ' + ', '.join(found) for name, found in groups.items()]
                          + ['', f'Prices come from {PRICES_AT} matches.'] + tail)
@@ -553,12 +593,12 @@ def report(games):
     lines += ['', 'EFFECTS at trait level 50, best first, with the downside that cancels each and its range in CPU levels'
               + ('' if in_percent else '. No prices in percent yet: what a starting percent is worth is not clear')]
     rows = []
-    for e in EFFECTS:
-        w = effect_weights(e)
+    for e, held in PRICED.items():
+        w = priced_weights(e)
         levels, percent = prices.per(w, 'CPU level'), 10 * prices.per(w, 'starting percent (per 10%)')[0]
-        growth = prices.value(unit[COLUMN['growth', e]])
+        growth = prices.value(sum(unit[COLUMN['growth', part]] for part in held))
         grows = f', {growth[0]:+.1f} more at level 99' if growth[1] * growth[2] > 0 else ''
-        rows.append((levels[0], show(e, w, (f'{percent:+4.0f}% or ' if in_percent else '') + f'{levels[0]:+.1f} levels ({levels[1]:+.1f} to {levels[2]:+.1f}), {seen[COLUMN["effect", e]]:.0f} times{grows}')))
+        rows.append((levels[0], show(e, w, (f'{percent:+4.0f}% or ' if in_percent else '') + f'{levels[0]:+.1f} levels ({levels[1]:+.1f} to {levels[2]:+.1f}), {max(seen[COLUMN["effect", part]] for part in held):.0f} times{grows}')))
     lines += [text for _, text in sorted(rows, reverse=True)]
     lines += ['', 'MAIN TRAITS, with their attack and defense: CPU levels that cancel each at trait level 50, and at 99']
     traits = [(prices.per(spirit_weights(n, 50), 'CPU level'), prices.per(spirit_weights(n, 99), 'CPU level'), spirit_runs.trait(n)) for n in MAIN]
@@ -571,7 +611,7 @@ def report(games):
 def truth(rng):
     """Right answers to look for, in the same columns: many effects do nothing, some help or hurt a little, one in twenty a lot."""
     beta = np.zeros(len(COLUMN))
-    beta[:len(FIXED)] = [0, 0.25, -0.05, 0, 0.05, 0.05, 0.04, -0.1, 0, -0.35]  # a stock fewer is played out, so its price is no number here
+    beta[:len(FIXED)] = [0, 0.25, -0.05, 0, 0.3, 0.3, 0.04, -0.1, 0, -0.35]  # a stock fewer is played out, so its price is no number here
     beta[GROUP['fighter']] = rng.normal(0, 0.35, len(FIGHTERS))
     beta[GROUP['effect']] = [0 if rng.random() < 0.4 else rng.normal(0.1, 0.25) for _ in EFFECTS]
     for i in rng.choice(np.arange(GROUP['effect'].start, GROUP['effect'].stop), len(EFFECTS) // 20, replace=False):
@@ -616,8 +656,8 @@ def check(matches, worlds=4, **options):
         percent.append(-prices.beta[2] / prices.beta[1] / 0.2)
         average = np.mean([spirit_weights(n, 99) * (np.arange(len(COLUMN)) < len(FIXED)) for n in MAIN], 0)
         power.append(prices.per(average, 'CPU level')[0] - beta @ average / beta[1])
-        for e in EFFECTS:
-            w = effect_weights(e)
+        for e in PRICED:
+            w = priced_weights(e)
             best, low, high = prices.per(w, 'CPU level')
             right = beta @ w / beta[1]
             miss.append(best - right)

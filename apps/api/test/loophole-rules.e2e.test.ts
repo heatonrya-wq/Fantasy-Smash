@@ -90,8 +90,11 @@ test('two home stages stay in play, owners who are out can’t trade, and undo s
     for (let i = 0; !out.size; i++) { assert.ok(i < 12); await jump('week'); out = await ownersOut(pool, id); }
     while ((await one(pool, 'select phase from seasons where id = $1', [id])).phase === 'regular') await jump('week');
     out = await ownersOut(pool, id);
-    const alive = (await many(pool, `select distinct t.id from playoff_bracket_slots b join cpu_teams c on c.id = b.cpu_team_id join fantasy_teams t on t.league_id = $2 and t.seat = c.seat where b.season_id = $1 and b.round = 0`, [id, l.id])).map(t => t.id as string);
-    assert.deepEqual(owners.filter(o => !out.has(o)).sort(), alive.sort(), 'before the first round, whoever has a team in the bracket is in');
+    const inBracket = (await many(pool, `select distinct t.id from playoff_bracket_slots b join cpu_teams c on c.id = b.cpu_team_id join fantasy_teams t on t.league_id = $2 and t.seat = c.seat where b.season_id = $1 and b.round = 0`, [id, l.id])).map(t => t.id as string);
+    const alive = owners.filter(o => !out.has(o)).sort();
+    // With every owner in the bracket, nobody was out until a round had been played.
+    if ((await many(pool, `select 1 from sets where season_id = $1 and kind = 'playoff' and status = 'complete' limit 1`, [id])).length) assert.ok(alive.every(o => inBracket.includes(o)));
+    else assert.deepEqual(alive, inBracket.sort(), 'before the first round, whoever has a team in the bracket is in');
     if (alive.length > 1) await trade(alive[0]!, alive[1]!, [await thing(alive[0]!)], []);
     while ((await ownersOut(pool, id)).size < 2) await jump('week');
     out = await ownersOut(pool, id);

@@ -170,11 +170,12 @@ class TraceWriter:
         return {'done': True, **self.tracker.finish(reason)}
 
 
-def wrong_pickups(end, settings):
-    """Items that were taken in hand by the team that doesn't own them. Items with no owner are anyone's."""
+def wrong_pickups(end, settings, given=()):
+    """Items that were taken in hand by the team that doesn't own them. Items with no owner are anyone's. given: (team, item) for the ones
+    a fighter of that team brings along, which are its team's even when the other team owns that kind."""
     owners = {int(item): team for item, team in (settings.get('item_owners') or {}).items()}
     return [f"fighter {fighter + 1} picked up the other team's item {item} at frame {frame}" for frame, fighter, item in (end or {}).get('pickups', [])
-            if owners.get(item, settings['fighters'][fighter]['team']) != settings['fighters'][fighter]['team']]
+            if owners.get(item, settings['fighters'][fighter]['team']) != settings['fighters'][fighter]['team'] and (settings['fighters'][fighter]['team'], item) not in given]
 
 
 def wrong_summons(end, settings):
@@ -182,6 +183,7 @@ def wrong_summons(end, settings):
 
     settings['summons'] is {'pokemon': {'0': [numbers], '1': [numbers]}, 'assist': the same}; a kind that isn't there is not
     checked. settings['summons_spare'] ({'pokemon': [numbers], ..}) may come out for either team, when a team's own can't appear.
+    A team with an empty list gets none, not even one of those.
     The end record's summons are [frame, fighter's index or None, kind, number]; nobody's may be either team's.
     """
     wrong, spare = [], settings.get('summons_spare') or {}
@@ -191,7 +193,7 @@ def wrong_summons(end, settings):
             continue
         team = None if fighter is None else settings['fighters'][fighter]['team']
         mine = [pick for picks in teams.values() for pick in picks] if team is None else teams.get(team, [])
-        if number not in mine and number not in spare.get(kind, []):
+        if number not in mine and (number not in spare.get(kind, []) or team is not None and not teams.get(team, True)):
             wrong.append(f"{kind} {number} came out for {'nobody' if fighter is None else f'fighter {fighter + 1}'} at frame {frame}, but is not one of theirs")
     return wrong
 
