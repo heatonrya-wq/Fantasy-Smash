@@ -22,7 +22,7 @@ The website and the API have their own copy, `apps/api/src/domain/ultimateSpirit
 - 86 spirits on the wiki are not in our copy of the game, because they came from online events (1322, 1323, 1347 to 1355, 1368 to 1379, many from 1394). They can't be used.
 - Fighter spirits (124) and master spirits (24) have no stats and no effect, so they are left out.
 - A primary has a type (neutral, attack, shield, grab), 0 to 3 support slots, attack and defense, and sometimes an effect. A support has an effect and costs 1 to 3 slots. The slots are only a rule of the game's menus: our matches ignore them.
-- Effects marked `hazard`, `stamina`, `final-smash-meter` or `unlisted-item` do nothing in our matches. This marking comes from what each effect is for, not from a test. `ultimate_spirits.works(id)` answers it.
+- Effects marked `hazard`, `stamina` or `unlisted-item` do nothing in our matches. Those marked `final-smash-meter` do something only in a match with the meter (`final_smash_meter`; `works(id, meter=True)`): trait matches since December 23, 2026, no league match. This marking comes from what each effect is for, not from a test. `ultimate_spirits.works(id)` answers it.
 
 ## How a battle holds them
 

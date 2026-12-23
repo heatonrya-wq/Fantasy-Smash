@@ -119,20 +119,46 @@ class TraitPageTest(unittest.TestCase):
         margin = spirit_stats.play(games, beta, np.random.default_rng(1))
         line = {'damage_dealt': 100, 'damage_taken': 90, 'stocks_lost': 3}
         played = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks', 'lines': [line] * 6}) for m, d in zip(games, margin)]
-        one, early, table = (trait_page.downsides(played[:n]) for n in (1, 40, 150))
+        one, early, table = (trait_page.downsides(played[:n]) for n in (1, spirit_stats.LEAST, 150))
         self.assertEqual([len(t['rows']) for t in (one, table)], [9 + len(spirit_runs.NEGATIVE)] * 2)
         self.assertTrue(all(len(r) == len(t['columns']) for t in (one, early, table) for r in t['rows']))
         dealt = table['columns'].index('Damage dealt')
-        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[2] is None for r in one['rows']))  # plain numbers from the first match
-        self.assertTrue(all(r[2] is not None and r[4] == 'very rough' for r in early['rows'] if r[1]))
+        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[10] is None for r in one['rows']))  # plain numbers from the first match
+        self.assertTrue(all(r[10] is not None and r[12] == 'very rough' for r in early['rows'] if r[1]))
         self.assertEqual([r[0] for r in one['rows']], [r[0] for r in table['rows']])  # no row comes or goes
         names = [r[0] for r in table['rows']]
         self.assertEqual(names[5:9], ['CPU level 9 to 8', 'CPU level 8 to 7', 'CPU level 7 to 6', 'CPU level 6 to 5'])
         self.assertEqual(names[9:], sorted(spirit_runs.NEGATIVE.values()))
-        self.assertAlmostEqual(sum(r[9] for r in table['rows'][5:9]), 4 * spirit_stats.A_LEVEL, delta=0.3)  # four steps from 9 to 5
-        self.assertTrue(all((r[4] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
-        self.assertEqual(table['rows'][0][9:11], [5.0, '5.0 to 5.0'])  # a level is the scale
+        self.assertAlmostEqual(sum(r[10] for r in table['rows'][5:9]), 4 * table['rows'][0][10], delta=0.15)  # four steps from 9 to 5
+        self.assertTrue(all((r[12] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
         json.dumps([one, early, table], allow_nan=False)
+
+    def test_the_points_are_on_the_page_and_in_a_file(self):
+        page = trait_page.Page(self.root)
+        data = page.get()
+        fair = sum(spirit_runs.fair(r) for _, r in page.games.values())
+        kept = json.loads((self.root / 'points.json').read_text(encoding='utf8'))
+        self.assertEqual(kept['matches'], fair)
+        self.assertIn('10 points are one stock', data['balance'])
+        down, traits = data['tables']['Downsides'], data['tables']['Traits']
+        self.assertEqual((down['columns'][2:6], traits['columns'][4:8]), (list(trait_page.POINTS),) * 2)
+        shown = {r[0]: r[2:6] for r in down['rows']}
+        self.assertEqual(shown['Starting at 10%'][:2], [kept['pay']['percent']['gives'], 1])
+        self.assertTrue(all(points[0] is not None for points in shown.values()))  # the steps of a CPU level too
+        self.assertEqual(shown['Lead Shoes'][0], -kept['prices']['10001'])
+        self.assertTrue(all(r[4] is not None and r[4] >= 0 for r in traits['rows'] if r[1] != 'Not on offer now'))
+        json.dumps(data, allow_nan=False)
+
+    def test_the_three_elements_are_one_row(self):
+        match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
+        spirit = {'id': next(iter(spirit_stats.MAIN)), 'level': 1}
+        for i, f in enumerate(match['fighters']):
+            f['spirit'] = {**spirit, 'supports': [[112], [112, 94, 65], [94, 65], [], [], []][i]}
+        counts = trait_page.Counts()
+        counts.add(match, {**self.result, 'frames': 6000})
+        rows = {r[0]: r for r in counts.tables()['Traits']['rows'] if r[1] == 'Negative'}
+        self.assertEqual(rows['Bad With Elements (10011)'][3], 3)  # each fighter once
+        self.assertEqual(len(rows), len(spirit_runs.NEGATIVE))  # the others are there from the start, and no row for one element
 
     def test_with_and_without_a_downside(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
@@ -161,13 +187,13 @@ class TraitPageTest(unittest.TestCase):
         self.assertIn('Lightweight (28)', trait_page.setup(match)['fighters'][1]['traits'])
 
     def test_a_main_trait_counts_only_with_its_effect(self):
-        skipped = lambda m: [f['spirit']['id'] for f in m['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD)]  # noqa: E731
+        skipped = lambda m: [f['spirit']['id'] for f in m['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD, m)]  # noqa: E731
         match = next(g['match'] for g in spirit_runs.make_plan(50, 1)['matches'] if skipped(g['match']))
         counts = trait_page.Counts()
         patch = mock.patch.object(spirit_runs, 'PERSONAL_WORKS', ('abcdef012345',))
         patch.start()
         self.addCleanup(patch.stop)
-        number = next(n for g in spirit_runs.make_plan(50, 1)['matches'] for f in g['match']['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD) == 'then' for n in [f['spirit']['id']])
+        number = next(n for g in spirit_runs.make_plan(50, 1)['matches'] for f in g['match']['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD, g['match']) == 'then' for n in [f['spirit']['id']])
         match = next(g['match'] for g in spirit_runs.make_plan(50, 1)['matches'] if number in skipped(g['match']))
         row = lambda: [(r[1], r[3]) for r in counts.tables()['Traits']['rows'] if r[0] == spirit_runs.trait(number)]  # noqa: E731
         counts.add(match, {**self.result, **self.OLD})
