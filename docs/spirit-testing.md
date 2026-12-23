@@ -58,7 +58,7 @@ A match counts only when the settings read back from the battle are right. One t
 
 ## The switch
 
-"Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Show the matches** (on unless you turn it off) plays them in a window at normal speed with sound, without taking the keyboard or mouse. Off plays them hidden, as fast as the PC can. It counts from the next match. **Open the data** opens the folder with everything.
+"Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Show the matches** (on unless you turn it off) plays them in a window at normal speed with sound, without taking the keyboard or mouse. Off plays them hidden, as fast as the PC can. It counts from the next match. Either way the picture is drawn at a low resolution, only for these matches (Ryan, December 23, 2026). **Open the data** opens the folder with everything.
 
 - **Off is at once.** The match under way is closed with its emulator and thrown away. It stays off, also after a restart.
 - **On lasts.** It plays at low priority on two cores, and goes on when the command center is closed. After a restart of the PC, or if it dies, it goes on when the command center opens, so tick "Open at sign-in" there. The PC does not go to sleep while it is on.
