@@ -58,7 +58,7 @@ A match counts only when the settings read back from the battle are right. One t
 
 ## The switch
 
-"Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Show the matches** (on unless you turn it off) plays them in a window at normal speed with sound, without taking the keyboard or mouse. Off plays them hidden, as fast as the PC can. It counts from the next match. Either way the picture is drawn at a low resolution, only for these matches (Ryan, December 23, 2026). **Open the data** opens the folder with everything.
+"Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Show the matches** (on unless you turn it off) plays them in a window at normal speed with sound, without taking the keyboard or mouse. Off plays them hidden, as fast as the PC can. It counts from the next match. **Open the data** opens the folder with everything.
 
 - **Off is at once.** The match under way is closed with its emulator and thrown away. It stays off, also after a restart.
 - **On lasts.** It plays at low priority on two cores, and goes on when the command center is closed. After a restart of the PC, or if it dies, it goes on when the command center opens, so tick "Open at sign-in" there. The PC does not go to sleep while it is on.
@@ -96,6 +96,18 @@ The runner can't read these today:
 One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage, effects, and each team's items, Pokémon and Assist Trophy. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the list is partly luck, so the strongest get a last check (step 5). The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
 
 Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line.
+
+## Speed
+
+Measured on the match PC with nothing beside it, December 23, 2026. One battle a row, so differences of a few frames mean nothing.
+
+| Tried | Frames a second (60 is normal) | Start-up | Kept |
+| --- | --- | --- | --- |
+| As it was, no speed limit | 79 | 106 s | yes |
+| Smallest picture | 75 | 123 s | no: no gain, and blurry |
+| No vsync (another game ran beside it for part of the test) | 67 against 69 | 212 s, 128 s | no: no gain |
+
+Ultimate uses only about 2.5 of the 6 cores and a third of the graphics card, so one thread of the emulator is the likely limit. It also takes about 9 GB of the 16 GB of memory. Less than 1 GB stays free, and the PC reads 400 to 1,500 pages a second back from the page file on D, which is a hard disk.
 
 ## How many matches
 

@@ -32,7 +32,6 @@ ROOT = spirit_runs.ROOT
 SAME, ANY = 3, 6  # failures in a row, the same one or any, before it switches itself off
 MEMORY_GB, DISK_GB = 3, 5  # free before a match starts
 LONGEST = 30 * 60  # seconds a match may take before it counts as stuck
-SMALL = {'resolution_setup': '0'}  # these matches need no sharp picture (Ryan, December 23, 2026). Every other match sets its own
 ROOM = 1  # GB of memory that must stay free to keep the game open for another match
 STAY = 0  # matches in one launch; 0 and 1 are one
 USUAL = 6  # matches an hour, until this PC has timed its own (December 23, 2026: 581 seconds for the first one)
@@ -293,7 +292,7 @@ def main():
     import ultimate_eden
     image = switch()['image']
     code = b''.join((Path(spirit_runs.__file__).with_name(name)).read_bytes() for name in ('spirit_runs.py', 'ultimate_spirits.json'))
-    worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show else 0, graphics=show, window=show, tune=SMALL, stay=STAY))
+    worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show else 0, graphics=show, window=show, stay=STAY))
     worker.build = {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
                     'plan': hashlib.sha256(code).hexdigest()[:16]}
     while switch()['on']:
