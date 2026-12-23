@@ -35,6 +35,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/game-parity.md for what each game still lacks compared with Melee, and what the site promises that a game does not do.
 - Read docs/pokemon-assists-plan.md for the proposed Pokémon and Assist Trophies dealt to teams: rules, each game's method, decisions and steps S.1 to S.8. All steps approved December 22, 2026.
 - Read docs/manager-mode.md for the second kind of season (Ultimate: test seasons only for now), where owners run their own teams: rules, data, the API an owner or a Claude session uses, and steps M.1 to M.9.
+- Trait prices, negative traits and the limit on extra traits are all in apps/api/src/domain/traitPoints.json (docs/manager-mode.md, Points).
 - Read docs/ultimate-spirits.md for spirits in Ultimate: the catalog, how the plugin sets them, what the game allows (more supports, more primaries) and which downsides are possible.
 - Read docs/ai-owners.md for its AI owners: eight characters with voices, how computer and Claude owners decide, remember and talk, and steps M.10 to M.12.
 - Read docs/large-test-seasons.md for automatic test seasons with hundreds of leagues: the test site on the match PC, real matches by choice, the report and results.

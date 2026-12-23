@@ -2,9 +2,9 @@
 // Every owner may use any spirit on offer. Only a primary has a level, so only primaries are copies that somebody owns.
 
 import { many, one, type Db } from '../db.js';
-import { levelAt, MAX_LEVEL, SPIRITS, usableSpirits, xpNeeded, type OwnedSpirits, type Pick } from '../domain/spirits.js';
+import { bringsItem, isExtra, levelAt, MAX_LEVEL, NEGATIVES, POINTS, priceOf, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pick, type Spirit } from '../domain/spirits.js';
 import { effectText } from '../domain/spiritCatalog.js';
-import { setting } from './settings.js';
+import { matchRules, setting } from './settings.js';
 import { holdable } from './summons.js';
 
 export interface Held { copy: string; id: number; level: number; supports: number[] }
@@ -21,7 +21,7 @@ const seasonOf = (db: Db, ownerId: string) => one(db, 'select s.id, s.game_id, s
 export async function ownedSpirits(db: Db, ownerId: string): Promise<{ spirits?: OwnedSpirits }> {
   const s = await seasonOf(db, ownerId);
   if (!hasSpirits(s as any)) return {};
-  return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, c.spirit])), usable: usableSpirits(await seasonItems(db, s.game_id, s.config)) } };
+  return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, c.spirit])), usable: usableSpirits(await seasonItems(db, s.game_id, s.config), Math.min(...['regular', 'playoff'].map(kind => matchRules(s.config, { kind }).stocks))) } };
 }
 
 /** Begins a copy for every new spirit in a week that locks. */
@@ -66,11 +66,12 @@ export async function spiritLevels(db: Db, seasonId: string) {
 const TYPES = ['neutral', 'attack', 'shield', 'grab'];
 /** Every trait an owner can choose from, for GET /v1/manager/traits. */
 export async function spiritList(db: Db, ownerId: string) {
-  const { spirits } = await ownedSpirits(db, ownerId), s = await seasonOf(db, ownerId), list = [...spirits?.usable ?? []].map(id => SPIRITS.get(id)!).sort((a, b) => a.trait!.localeCompare(b.trait!));
-  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number,
-    main: list.filter(x => x.role === 'primary').map(x => ({ id: x.id, name: x.trait!, class: x.class, slots: x.slots, type: typeof x.type === 'number' ? TYPES[x.type] : x.type, attack: x.attack, defense: x.defense, effect: x.idle ? 'Does nothing in our matches' : effectText(x), xpAt99: x.xp })),
-    extra: list.filter(x => x.role === 'support').map(x => ({ id: x.id, name: x.trait!, cost: x.cost, effect: x.idle ? 'Does nothing in our matches' : effectText(x) })) };
+  const { spirits } = await ownedSpirits(db, ownerId), s = await seasonOf(db, ownerId), byName = <T extends { name: string }>(rows: T[]) => rows.sort((a, b) => a.name.localeCompare(b.name));
+  const usable = [...spirits?.usable ?? []], does = (x: Spirit) => (x.idle ? 'Does nothing in our matches' : effectText(x));
+  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, startPoints: POINTS.startPoints, limit: POINTS.limit, itemLimit: POINTS.itemTraits,
+    main: byName(usable.filter(id => !isExtra(id)).map(id => SPIRITS.get(id)!).map(x => ({ id: x.id, name: x.trait!, price: priceOf(x.id), item: bringsItem(x.id), class: x.class, type: typeof x.type === 'number' ? TYPES[x.type] : x.type, attack: x.attack, defense: x.defense, effect: does(x), xpAt99: x.xp }))),
+    extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id), item: bringsItem(id), effect: NEGATIVES.get(id)?.effect ?? does(SPIRITS.get(id)!) }))) };
 }
 
 /** What a locked match shows. */
-export const shownSpirits = (held: Record<string, Held>) => Object.fromEntries(Object.entries(held ?? {}).map(([f, h]) => [f, { name: SPIRITS.get(h.id)?.trait ?? '', level: h.level, extras: h.supports.map(x => SPIRITS.get(x)?.trait ?? '') }]));
+export const shownSpirits = (held: Record<string, Held>) => Object.fromEntries(Object.entries(held ?? {}).map(([f, h]) => [f, { name: SPIRITS.get(h.id)?.trait ?? '', level: h.level, extras: h.supports.map(x => traitName(x) ?? '') }]));

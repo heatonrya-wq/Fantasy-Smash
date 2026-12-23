@@ -47,8 +47,10 @@ The home team hosts and may have a handicap boost: see season.rules in the week.
 
 ## Traits
 
-A fighter can have one main trait, and that has 0 to 3 slots for extra traits. An extra trait takes "cost" slots, 1 to 3.
-GET /v1/manager/traits lists every trait you can use, with type, attack and defense at level 99, slots, cost and effect. Any owner can use any of
+A fighter can have one main trait, and extra traits with it. Every trait has a "price" in points. A price below 0 is a negative trait: it hurts
+the fighter and gives points. startPoints minus all the fighter's prices can't be below 0. "limit" is the most extra traits, negative ones
+included (null: no limit). At most itemLimit of a fighter's traits, the main one included, can have "item": true.
+GET /v1/manager/traits lists every trait you can use, with price, effect, and for main ones type, attack and defense at level 99. Any owner can use any of
 them, and several can use the same one.
 A main trait you put in a plan by its number becomes your own copy when the week locks, at level 1. Its fighter's matches give it XP (xpPerMatch
 each), up to level 99. Each match uses the level it has then. "yours.traits" are your copies: put one in a plan by its id. A copy is held by
@@ -129,7 +131,7 @@ too_long, not_plain, has_link, not_allowed, has_number, bad_slot, gives_away   W
 talk_off, enough_for_today (409)  No more talk now
 bad_week_plan        with "problems": every mistake at once, each with "at", "code" and "value"
   not_yours, not_your_team, used_twice, team_too_big, needs_a_home, bad_choice, not_your_match
-  no_slots, bad_trait, needs_a_main, no_traits
+  no_points, too_many_traits, too_many_items, bad_trait, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
 draft_not_over, rosters_closed (409)  Not now
