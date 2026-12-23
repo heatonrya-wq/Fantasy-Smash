@@ -51,6 +51,8 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10318 | Selfish | Can't take a teammate's spare stock | 1 | Only at the end |
 | 10402 | Hothead | Never shields | 2 | Computers shield little |
 | 10405 | Grudge | Goes after whoever hit it last for 10 seconds | 2 | It leaves easier targets alone |
+| 10401 | Coward | Turns and runs from an opponent within 35 units, while there is floor ahead | 4 | Cornered or in the air it fights. Wanted by Ryan, December 23, 2026 |
+| 10404 | Hoarder | Goes for items before anything else | 2 | Only with items on. Wanted by Ryan, December 23, 2026 |
 | 10406 | Show-Off | Stops to taunt every 8 to 15 seconds, when it next stands or moves on the ground | 3 | Open to a hit each time, but often far from anyone. Ryan, December 23, 2026 |
 | 10502 | Slow Learner | Its main trait gets half the XP of each match | 2 | Costs later weeks. Not for a main trait at the highest level, nor in the season's last week |
 | 10504 | Injury Prone | After a match its team lost without winning a game, it starts every stock of its next match at 30%, on top of a chosen starting percent | 2 | The injury stays when the trait goes or the fighter is traded. Not in the season's last week |
@@ -115,7 +117,7 @@ A match with a negative trait that the asking match PC doesn't list stays in lin
 - Slow Starter: hits do three quarters (2.4 instead of 3.2) and take a quarter more (1.8 instead of 1.5). Panics: takes 5.1 instead of 3.9 from 100%, and stops at the next stock. Out of Breath: the same fireball takes 4.2, then 4.3, 4.4 and 4.5 as time passes. Sore Loser: on while its team was behind, off after.
 - **These four, and Cracks Under Pressure and Lost Without You, weaken the fighter's own hits, not its fireballs, other shots or items.** Those keep their usual damage.
 - Easily Distracted: level 1 for 4 seconds, 5 times, and back. It did 1.1% a second meanwhile, 3.3% otherwise. Hothead: every shield was stopped as it began. Grudge: its target changed 26 times, and 10 of its 15 hits on opponents landed on the one it was after.
-- **Dropped:** Coward (10401) and Hoarder (10404). The game took the other kind of computer, but the fighter played no differently: Coward did the most damage of all six, Hoarder took no more items than others. Their numbers stay unused.
+- Coward (10401) and Hoarder (10404) did nothing: the game took the other kind of computer, but Coward did the most damage of all six and Hoarder took no more items than others. **Why:** the code that weighs items (`0x2df5b4`, `0x2e0db4`) treats kind 11 as special only while the level is 30 of 100 or less (about level 3), in every mode, and kind 7 is asked about in a single place. Ryan wants both, so the mod does them itself: Coward is turned and sent running from an opponent within 35 units while there is floor ahead, and Hoarder's computer adds 60 to how much it wants any item, where the game's own numbers go to about 8. Not seen in a battle yet.
 - **Failed and changed, to be seen again:** All Thumbs still picked up five items, and Poké-phobic took the same balls 50 times and let go each time. Both now refuse the item before the fighter bends down. Show-Off, with the game's own taunting computer, taunted 5 times in two minutes, so the mod now starts the taunt.
 - Not shown: Cracks Under Pressure and Lost Without You (nobody came that far), Easy Target from throws and Final Smashes (from items it did half again, 17 times), Pacifist with the meter.
 - Nothing of the first match was left in the second.

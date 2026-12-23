@@ -19,6 +19,8 @@
 //!   fewer stocks than another, or more and more until frame n of the battle.
 //! - `weak <port> hands`: can't pick up items. `weak <port> peace`: no Final Smash. `weak <port> balls <kind>..`: leaves those items alone, and lets go of one it gets anyway.
 //! - `weak <port> size <factor>`: how big it is.
+//! - `weak <port> flee <reach>`: runs from an opponent that near.
+//! - `weak <port> hoard <more>`: its computer player wants every item that much more.
 //! - `weak <port> mind <type>`: the game's own kind of computer player (CPU_CHICKEN 7, CPU_ITEM 11).
 //! - `weak <port> grudge <frames>`: goes only for the opponent that hit it last, that long.
 //! - `weak <port> show <seed> <at least> <at most>`: taunts when it next stands or moves on the ground, every so many frames.
@@ -70,13 +72,14 @@ struct Weak {
     daze: (u32, u32, u32, u32),
     show: (u32, u32, u32),
     bare: bool,
+    flee: f32,
 }
 
 const WHEN: [&str; 6] = ["start", "over", "last", "alone", "behind", "late"];
 
 const NONE: Weak = Weak { poison: (0.0, 0), sleep: (0, 0, 0, 0), drop: 0.0, jumps: 0, mates: 0.0, bag: 0.0, from: [0.0; 3], bleed: (0.0, 0.0, 0, 0),
     trip: (0, 0, 0), grief: 0.0, when: [(0.0, 0.0, 0.0); 6], hands: false, peace: false, balls: [-1; 4], size: 0.0,
-    mind: 0, grudge: 0, daze: (0, 0, 0, 0), show: (0, 0, 0), bare: false };
+    mind: 0, grudge: 0, daze: (0, 0, 0, 0), show: (0, 0, 0), bare: false, flee: 0.0 };
 
 /// How it goes in this battle.
 #[derive(Clone, Copy)]
@@ -103,6 +106,7 @@ struct State {
     show_random: u32,
     show_in: u32,
     taunting: u32, // frames it has been at it
+    fleeing: u32, // frames it has been running from somebody
     met: bool, // its Final Smash meter was held at zero in this battle
     smashing: bool,
     owed: (f32, f32, u32), // damage we added that the game shows a frame later: with a hit, from its own weakness, and for how many more frames we expect it
@@ -124,7 +128,7 @@ impl State {
 
 const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0,
     trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6],
-    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, show_random: 0, show_in: 0, taunting: 0, met: false, smashing: false, owed: (0.0, 0.0, 0) };
+    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, show_random: 0, show_in: 0, taunting: 0, fleeing: 0, met: false, smashing: false, owed: (0.0, 0.0, 0) };
 
 static WEAK: Mutex<[Weak; 8]> = Mutex::new([NONE; 8]);
 static STATE: Mutex<[State; 8]> = Mutex::new([FRESH; 8]);
@@ -169,6 +173,9 @@ pub fn clear() {
     for kind in LEAVES.iter().flatten() {
         kind.store(-1, Relaxed);
     }
+    for more in &HOARDS {
+        more.store(0, Relaxed);
+    }
     if let Ok(mut weak) = WEAK.lock() {
         *weak = [NONE; 8];
     }
@@ -187,6 +194,9 @@ pub fn begin() {
     }
     if let Ok(mut all) = METERS.lock() {
         *all = [(0.0, 0.0, 0, false); 8];
+    }
+    for scale in &SIZES {
+        scale.store(-1000, Relaxed);
     }
     for e in 0..8 {
         STOCKS[e].store(-1, Relaxed);
@@ -231,13 +241,13 @@ pub fn command(verb: &str, args: &[&str]) {
         },
         "hands" => {
             weak.hands = true;
-            LEAVES[port][4].store(ALL, Relaxed);
+            LEAVES[port - 1][4].store(ALL, Relaxed);
         }
         "peace" => weak.peace = true,
         "balls" => {
             for (i, ball) in weak.balls.iter_mut().enumerate() {
                 *ball = args.get(i + 2).and_then(|x| x.parse().ok()).unwrap_or(-1);
-                LEAVES[port][i].store(*ball, Relaxed);
+                LEAVES[port - 1][i].store(*ball, Relaxed);
             }
         }
         "size" => weak.size = float(2).clamp(0.0, 3.0),
@@ -246,6 +256,8 @@ pub fn command(verb: &str, args: &[&str]) {
         "daze" => weak.daze = (whole(2), whole(3).max(1), whole(4).max(whole(3)).max(1), whole(5)),
         "show" => weak.show = (whole(2), whole(3).max(1), whole(4).max(whole(3)).max(1)),
         "bare" => weak.bare = true,
+        "flee" => weak.flee = float(2).clamp(0.0, 200.0),
+        "hoard" => HOARDS[port - 1].store(whole(2).min(100) as i32, Relaxed),
         _ => crate::log(format!("unknown weakness {what}")),
     }
 }
@@ -285,6 +297,15 @@ unsafe fn meter(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
         emit(format!("{{\"t\":\"meter\",\"n\":{},\"e\":{entry},\"most\":{most:.2},\"finals\":{finals}}}", FRAME.load(Relaxed)));
     }
 }
+/// How big a fighter really is, every one of them: `{"t":"size","e":entry,"scale":..}` whenever it changes.
+unsafe fn size(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
+    let now = (PostureModule::scale(boma) * 1000.0) as i32;
+    if (now - SIZES[entry].swap(now, Relaxed)).abs() > 5 {
+        emit(format!("{{\"t\":\"size\",\"n\":{},\"e\":{entry},\"scale\":{:.3}}}", FRAME.load(Relaxed), now as f32 / 1000.0));
+    }
+}
+static SIZES: [AtomicI32; 8] = [const { AtomicI32::new(-1000) }; 8];
+
 static METERS: Mutex<[(f32, f32, u32, bool); 8]> = Mutex::new([(0.0, 0.0, 0, false); 8]);
 
 /// What each fighter really has, once a battle.
@@ -296,7 +317,7 @@ pub fn report(count: usize) {
                            (w.bag > 0.0, "bag"), (w.from.iter().any(|f| *f > 0.0), "from"), (w.bleed.3 > 0, "bleed"), (w.trip.2 > 0, "trip"),
                            (w.grief > 0.0, "grief"), (w.when.iter().any(|x| x.1 > 0.0), "when"), (w.hands, "hands"), (w.peace, "peace"),
                            (w.balls[0] >= 0, "balls"), (w.size > 0.0, "size"),
-                           (w.mind > 0, "mind"), (w.grudge > 0, "grudge"), (w.daze.3 > 0, "daze"), (w.show.2 > 0, "show"), (w.bare, "bare")] {
+                           (w.mind > 0, "mind"), (w.grudge > 0, "grudge"), (w.daze.3 > 0, "daze"), (w.show.2 > 0, "show"), (w.bare, "bare"), (w.flee > 0.0, "flee"), (hoards(e) > 0, "hoard")] {
             if on {
                 what.push(format!("\"{name}\""));
             }
@@ -324,6 +345,7 @@ unsafe fn asleep(status: i32) -> bool {
 /// One frame of one fighter, after the game's own. True when the damage it took now is nobody's.
 pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModuleAccessor, go: bool) -> bool {
     meter(entry, boma);
+    size(entry, boma);
     let (Ok(all), Ok(mut state)) = (WEAK.lock(), STATE.lock()) else { return false };
     let (weak, s) = (&all[entry], &mut state[entry]);
     let status = StatusModule::status_kind(boma);
@@ -396,6 +418,9 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     }
     if weak.sleep.3 > 0 {
         sleep(entry, weak.sleep, s, status, boma);
+    }
+    if weak.flee > 0.0 {
+        flee(entry, weak.flee, s, status, boma);
     }
     if weak.show.2 > 0 {
         show(entry, weak.show, s, status, boma);
@@ -471,6 +496,12 @@ const LEFT: AtomicI32 = AtomicI32::new(-1);
 const NOTHING: [AtomicI32; 5] = [LEFT; 5];
 static LEAVES: [[AtomicI32; 5]; 8] = [NOTHING; 8];
 const ALL: i32 = i32::MAX;
+
+/// How much more a fighter's computer player wants any item. The game's own kind for that (11) counts only up to level 30 of 100.
+static HOARDS: [AtomicI32; 8] = [const { AtomicI32::new(0) }; 8];
+pub fn hoards(entry: usize) -> i32 {
+    HOARDS[entry].load(Relaxed)
+}
 
 pub fn leaves(entry: usize, kind: i32) -> bool {
     kind >= 0 && LEAVES[entry].iter().any(|l| [kind, ALL].contains(&l.load(Relaxed)))
@@ -598,6 +629,42 @@ unsafe fn always(entry: usize, weak: &Weak, s: &mut State, stocks: i64, damage: 
     }
     AttackModule::set_power_mul_5th(boma, power);
     DamageModule::set_damage_mul_2nd(boma, taken);
+}
+
+/// Runs from the nearest opponent within reach, as long as there is floor to run on. The game's own kind that keeps away (7) hardly does at level 9.
+unsafe fn flee(entry: usize, reach: f32, s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
+    let (x, y) = (PostureModule::pos_x(boma), PostureModule::pos_y(boma));
+    let near = (0..8).filter(|&e| e != entry && STOCKS[e].load(Relaxed) > 0 && !mates(entry).any(|m| m == e)).filter_map(|e| {
+        let id = app::Fighter::get_id_from_entry_id(e as i32);
+        let other = if id == 0x50000000 { std::ptr::null_mut() } else { app::sv_battle_object::module_accessor(id) };
+        if other.is_null() { None } else { Some((PostureModule::pos_x(other) - x, PostureModule::pos_y(other) - y)) }
+    }).filter(|(dx, dy)| dx.abs() < reach && dy.abs() < reach).min_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
+    let Some((dx, _)) = near else {
+        if s.fleeing > 0 {
+            did(entry, "fled", &format!(",\"frames\":{}", s.fleeing));
+            s.fleeing = 0;
+        }
+        return;
+    };
+    let away = if dx > 0.0 { -1.0 } else { 1.0 };
+    let still = [*FIGHTER_STATUS_KIND_WAIT, *FIGHTER_STATUS_KIND_WALK, *FIGHTER_STATUS_KIND_DASH, *FIGHTER_STATUS_KIND_RUN, *FIGHTER_STATUS_KIND_TURN].contains(&status);
+    if !still || StatusModule::situation_kind(boma) != *SITUATION_KIND_GROUND {
+        return;
+    }
+    let floor = GroundModule::ray_check(boma, &smash::phx::Vector2f { x: x + away * 14.0, y: y + 6.0 }, &smash::phx::Vector2f { x: 0.0, y: -16.0 }, true);
+    if floor == 0 {
+        return; // cornered, so it fights
+    }
+    if s.fleeing == 0 {
+        did(entry, "flee", &format!(",\"from\":{dx:.1}"));
+    }
+    s.fleeing += 1;
+    let running = [*FIGHTER_STATUS_KIND_DASH, *FIGHTER_STATUS_KIND_RUN].contains(&status) && PostureModule::lr(boma) == away;
+    if !running {
+        PostureModule::set_lr(boma, away);
+        PostureModule::update_rot_y_lr(boma);
+        StatusModule::change_status_request(boma, *FIGHTER_STATUS_KIND_DASH, false);
+    }
 }
 
 /// The game's own computer that taunts did it 5 times in two minutes (December 23, 2026), so the mod starts the taunt.
