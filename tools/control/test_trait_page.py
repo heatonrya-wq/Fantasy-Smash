@@ -144,22 +144,26 @@ class TraitPageTest(unittest.TestCase):
         table = data['tables']['Values']
         shown = {r[0]: dict(zip(table['columns'], r)) for r in table['rows']}
         self.assertEqual(len(shown), len(page.points))
-        self.assertEqual((shown['Starting at 10%']['Costs or gives'], shown['Starting at 10%']['Began at']), ('Gives', 1))
-        self.assertAlmostEqual(shown['Lead Shoes (204)']['Points now'], page.points[10001]['exact'], delta=0.051)
-        self.assertEqual({r['Costs or gives'] for n, r in shown.items() if n.startswith(('CPU level', 'Bad With Elements'))}, {'Gives'})
+        self.assertEqual(shown['Starting at 10%']['Began at'], -1)  # below 0: it gives points
+        self.assertAlmostEqual(shown['Lead Shoes (204)']['Points now'], -page.points[10001]['exact'], delta=0.051)
+        self.assertLessEqual({n for n in shown if n.startswith(('A CPU level', 'Starting at', 'Bad With Elements'))}, {*table['negative']})
+        for row in shown.values():
+            self.assertEqual(row['Won %'] is None, not row['Fighters'], row)
         self.assertTrue(any('Last match' in r and r['Last match'] for r in shown.values()))  # what the only match changed
         json.dumps(data, allow_nan=False)
 
     def test_a_value_crosses_0_and_then_changes_sides(self):
         row = lambda exact, kind: {'kind': kind, 'start': 2.0, 'exact': exact, 'points': 0, 'turned': kind != 'payment' and exact + 1.96 < 0, 'error': 1.0, 'known': 0.5, 'mark': None}  # noqa: E731
         points = {10001: row(-1.5, 'negative'), 10002: row(-3.0, 'negative'), 82: row(-3.0, 'extra'), 113: row(-0.5, 'extra'), next(iter(spirit_stats.MAIN)): row(-3.0, 'main')}
-        got = [r[1:4] + r[5:8] for r in trait_page.values(points, {**points, 82: row(-2.5, 'extra')}, {})['rows']]
-        self.assertEqual(got[0], ['Gives', -1.5, 0.0, 2.0, '-3.5 to 0.5', '50% measured, may help'])
-        self.assertEqual(got[1], ['Costs', 3.0, 0.0, -2.0, '1.0 to 5.0', '50% measured, changed sides'])
-        self.assertEqual(got[2], ['Gives', 3.0, 0.5, -2.0, '1.0 to 5.0', '50% measured, changed sides'])
-        self.assertEqual([got[3][-1], got[4][0], got[4][-1]], ['50% measured', 'Gives', '50% measured, changed sides'])  # a main trait too
+        table = trait_page.values(points, {**points, 82: row(-2.5, 'extra')}, {})
+        got = [[r[1], r[2], r[4], r[6], r[7]] for r in table['rows']]
+        self.assertEqual(got[0], [1.5, 'Gives 0.5 to costs 3.5', 0.0, -2.0, '50% measured, may help'])
+        self.assertEqual(got[1], [3.0, 'Costs 1.0 to 5.0', 0.0, -2.0, '50% measured, changed sides'])
+        self.assertEqual(got[2], [-3.0, 'Gives 1.0 to 5.0', -0.5, 2.0, '50% measured, changed sides'])
+        self.assertEqual([got[3][-1], got[4][0], got[4][-1]], ['50% measured, may hurt', -3.0, '50% measured, changed sides'])  # a main trait too
+        self.assertEqual([r[0] in table['negative'] for r in table['rows']], [True, False, True, False, True])
         paid = trait_page.values({'Starting at 10%': row(-3.0, 'payment')}, None, {})['rows'][0]
-        self.assertEqual([paid[1], paid[2], paid[7]], ['Gives', -3.0, '50% measured, may help'])  # a way to pay never costs
+        self.assertEqual([paid[1], paid[2], paid[7]], [0, 'Gives 0.0 to 0.0', '50% measured, may help'])  # a way to pay never costs
 
     def test_the_three_elements_are_one_row(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
