@@ -223,7 +223,7 @@ The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/
 
 Spirits (step M.8) use these until Ryan says otherwise. The rules are in `domain/spirits.ts`, the database side in `services/spirits.ts`:
 
-- Every owner may use any of the 288 spirits on offer (156 primaries, 132 supports; docs/ultimate-spirits.md). One that brings an item needs that item on the season's list.
+- Every owner may use any of the 271 spirits on offer (147 primaries, 124 supports; docs/ultimate-spirits.md). One that brings an item needs that item on the season's list.
 - Only primaries have levels in the game, so only primaries are copies that an owner has and trades. Supports belong to nobody. A copy begins at level 1 when a week locks with it.
 - A primary has 0 to 3 slots, and supports take 1 to 3 each. The API checks that they fit.
 - Spirits go with the fighter, not the team. An unset fighter gets one at random, the owner's own copies first. `null` means none.

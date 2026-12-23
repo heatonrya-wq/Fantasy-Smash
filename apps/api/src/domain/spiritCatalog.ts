@@ -65,7 +65,7 @@ const WORDS: Record<string, string> = {
   'Foot Attack ↑': 'Stronger kicks',
   'Giant': 'Begins as a giant',
   'Giant Killer': 'Hits giant enemies harder',
-  'Great Autoheal': 'Heals all the time, and faster',
+  'Great Autoheal': 'Heals all the time',
   'Hammer Duration ↑': 'Hammers last longer',
   'Healing Shield': 'Heals when its shield is hit',
   'Hyper Smash Attacks': 'Smash attacks charge faster and hit harder',
