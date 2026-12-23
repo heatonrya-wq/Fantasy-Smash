@@ -4,6 +4,7 @@ import { createHmac } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { Look } from '../../api/src/domain/look';
+import { openSeasons } from './season-choice';
 import type { Announcement } from './types';
 import { AUTH_ON, sessionToken } from './auth';
 import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterCard, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TeamSheet, TestView, Tools, UserRow, LeagueEditor } from './types';
@@ -43,15 +44,10 @@ export const getSeasons = async () => (await get('/v1/seasons')) as SeasonListin
 export const VIEW_COOKIE = 'view_season';
 /** Holds the season a visitor picked when more than one is on, such as Melee and Smash Remix at once. */
 export const PICK_COOKIE = 'season';
-/** The newest open season of each game, newest first and Melee first on the same day. A visitor can switch between them. */
-export const seasonChoices = cache(async () => {
-  const seen = new Set<string>();
-  return (await getSeasons()).filter(x => x.phase !== 'setup' && !x.test && !seen.has(x.game_id) && !!seen.add(x.game_id));
-});
-/** The season a visitor picked, else the newest that is open to everyone, or the one an admin chose to see. Null when there is none. */
+/** The season a visitor picked, else the first one of `openSeasons`, or the one an admin chose to see. Null when there is none. */
 export const currentSeason = cache(async (): Promise<Season | null> => {
   const list = await getSeasons(), jar = await cookies();
-  const chosen = jar.get(VIEW_COOKIE)?.value, picked = jar.get(PICK_COOKIE)?.value, open = await seasonChoices();
+  const chosen = jar.get(VIEW_COOKIE)?.value, picked = jar.get(PICK_COOKIE)?.value, open = openSeasons(list);
   const s = (chosen && (await viewer())?.isAdmin && list.find(x => x.id === chosen)) || open.find(x => x.id === picked) || open[0];
   return s ? need<Season>(`/v1/seasons/${s.id}`) : null;
 });
