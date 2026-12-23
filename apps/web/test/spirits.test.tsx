@@ -6,6 +6,7 @@ import { effectText, SPIRITS } from '../../api/src/domain/spiritCatalog';
 import { Menu } from '../components/menu';
 import { MobileNav } from '../components/mobile-nav';
 import { SpiritTable } from '../components/spirit-table';
+import { TypesPlayed } from '../components/types-played';
 import { TraitCard, TraitText } from '../components/trait-card';
 import { spiritRows } from '../lib/spirits';
 import { traitTip } from '../lib/trait-tip';
@@ -44,6 +45,12 @@ test('a trait has one card: its type and what it means, or that it is extra or n
   assert.match(card('Spare Jump', false, undefined, 2), /Costs 2 points\|$/, 'an owner sees test prices');
   for (const r of rows) assert.ok(traitTip(r.id), r.name);
   assert.deepEqual([traitTip(NaN), traitTip(-99999)], [null, null]);
+});
+
+test('the types an owner has played are listed by week, and nothing shows before the first match', () => {
+  const text = (weeks: any) => renderToStaticMarkup(<TypesPlayed weeks={weeks} />).replace(/<svg.*?<\/svg>/g, '').replace(/<\/li>/g, '|').replace(/<[^>]+>/g, '');
+  assert.equal(text([{ week: 3, types: { grab: 2, attack: 1 } }, { week: 2, types: { neutral: 1 } }]), 'Week 3 1 Attack, 2 Grab|Week 2 1 Neutral|');
+  assert.equal(text([]) + text(undefined), '');
 });
 
 test('main traits in what an AI owner says are marked, and nothing else is', () => {

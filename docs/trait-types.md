@@ -1,6 +1,6 @@
 # Types of main traits
 
-Every main trait in Ultimate has a type: attack, shield, grab or neutral. Ryan asked on December 23, 2026 for this rock-paper-scissors to be reflected. The display is built (branch `trait-types`). The rules below are a proposal and wait for Ryan.
+Every main trait in Ultimate has a type: attack, shield, grab or neutral. Ryan asked on December 23, 2026 for this rock-paper-scissors to be reflected. Ryan said yes to scouting and to a mark and a card for every trait the same day. Favorite types for AI owners and the spare trait still wait for Ryan.
 
 ## What is true
 
@@ -40,12 +40,20 @@ Worked out from attack, defense and type with SmashWiki's formulas (damage x (1 
 
 ## Where the site shows it
 
-One sign for each type (`apps/web/components/trait-type.tsx`): a sword, a shield, a claw or a ring, always with the word, so nothing depends on colour.
+One sign for each type (`apps/web/components/trait-type.tsx`): a sword, a shield, a claw or a ring. The word is beside it, or read out by a screen reader where the sign stands alone in a chat message, so nothing depends on colour. **Extra and negative traits have no type:** none of the 600 extra ones has one in the game's data. They get a plus or a minus.
+
+**One card for a trait** (`trait-card.tsx`), by pointer, keyboard or tap: name, type, level where a copy has one, what it does, what it hits harder and weaker, and points once prices are final. It loads from `/tips/trait/<number>`, which only knows what the Traits page shows. It says nothing about who owns a trait, so it can't give away a hidden one. An option in a dropdown can't hold a card.
+
+**The numbers are off.** The site says "harder" and "weaker" until battle 12488 has shown that the bonus is on in our matches. Then set `SHOW_NUMBERS` in `traitTypes.ts`, and it says "30% harder" and "15% weaker".
+
+**Scouting:** `owners[].typesPlayed` in the owner's view counts main traits by type and week, from locked matches only, each fighter once a week. `types-played.tsx` shows it. **Still to do:** put it, and the card, into the owner's page and trades once `hide-new-traits` and `trait-payments` are on main.
+
 
 - **Traits page:** in the table, and in the rule about who hits whom harder. "Show" already filters by type.
 - **Owner's page:** next to each fighter's main trait, in the list of main traits, and below it the types this week's opponents own. The page only gets the copies the API sends, so new traits are hidden there as soon as branch `hide-new-traits` is merged. **Merge that one first or together.**
 - **Trades:** next to every main trait, in offers and in the form.
-- **Match page and the show before a match:** each fighter's type and "Hits Kirby and Luigi harder". Both read the locked match, so there is nothing before the lock. The weaker side is not repeated: it is on the other team's card.
+- **Match page and the show before a match:** each fighter's type and one line such as "Hits Kirby harder, and Mario weaker". Both read the locked match, so there is nothing before the lock.
+- **League chat:** main traits named by AI owners get their sign and card. What people write is left as it is.
 - **How to Play:** the triangle, and that a team with one of each is never ahead or behind.
 
 Who beats whom is in one place: `apps/api/src/domain/traitTypes.ts`.
@@ -63,4 +71,4 @@ Who beats whom is in one place: `apps/api/src/domain/traitTypes.ts`.
 | 5. A bonus for a mix of types on a team | Rewards planning | A mix is already the safe choice, so it would become the only one | Nothing | Small. **Would harm the game** |
 | 6. A line on the show: "Riptide brought three grabs into three shields" | Teaches newcomers | None | Nothing | Small, good after 1 |
 
-**Recommended: 1 and 2 now, then 3** once a few weeks show whether people read each other. 6 can go with 1. For Ryan: 2 and 3 change how the league plays and need a yes.
+**Ryan approved 1. Recommended next: 2, then 3** once a few weeks show whether people read each other. 6 can go with 1. For Ryan: 2 and 3 change how the league plays and need a yes.
