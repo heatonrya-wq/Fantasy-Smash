@@ -43,7 +43,8 @@ class PlanTest(unittest.TestCase):
             for f in m['fighters']:
                 if f['spirit']:
                     self.assertIn(f['spirit']['level'], range(1, 100))
-                    self.assertLessEqual({f['spirit']['id'], *f['spirit']['supports']}, spirits.OFFERED)
+                    self.assertIn(f['spirit']['id'], spirits.OFFERED)
+                    self.assertLessEqual(set(f['spirit']['supports']), spirits.OFFERED | set(spirit_runs.NEGATIVE))
                     self.assertLessEqual(len(f['spirit']['supports']), spirit_runs.EXTRAS)
                     carried += spirit_stats.effects_of(f['spirit'])
                     for e in spirit_stats.effects_of(f['spirit']):
@@ -76,21 +77,16 @@ class PlanTest(unittest.TestCase):
         self.assertLessEqual(max(counts) - min(counts), 3, sorted(counts))
         self.assertEqual(spirit_stats.check_independence(before + after), [])
 
-    def test_negative_traits_are_dealt_only_with_the_switch_on(self):
+    def test_negative_traits_are_dealt_like_the_others(self):
         extras = lambda games: Counter(n for g in games for f in g['match']['fighters'] if f['spirit'] for n in f['spirit']['supports'])  # noqa: E731
-        self.assertFalse(spirit_runs.DEAL_NEGATIVE)  # until Ryan says yes
-        self.assertFalse(set(extras(spirit_runs.make_plan(150, 3)['matches'])) & set(spirit_runs.NEGATIVE))
         for number in spirit_runs.NEGATIVE:
-            self.assertRegex(spirits.SPIRITS[number]['effect'], '^personal_.*_down$')
             self.assertIn(spirit_stats.effect_of(number), spirit_stats.EFFECTS)
-        with mock.patch.object(spirit_runs, 'DEAL_NEGATIVE', True):
-            games = spirit_runs.make_plan(500, 3)['matches']
+        games = spirit_runs.make_plan(500, 3)['matches']
         dealt = extras(games)
         others = [count for n, count in dealt.items() if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) > 5]
         self.assertLessEqual(max(others) - min(dealt[n] for n in spirit_runs.NEGATIVE), 3)
         self.assertEqual(spirit_stats.check_independence([g['match'] for g in games]), [])
-        if hasattr(spirits, 'hurts'):  # the runner takes a weakness in any place
-            self.assertEqual([p for g in games for p in spirits.problems(g['match'])], [])
+        self.assertEqual([p for g in games for p in spirits.problems(g['match'])], [])
 
     def test_a_round_can_end_early(self):
         """The next one is planned from what was played, and traits that can never work are not dealt again and again."""

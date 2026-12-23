@@ -45,11 +45,16 @@ KIND_NEEDS = {'food': {12}, 'hammer': {51, 52}, 'transformation': {20, 22}}
 NAME_NEEDS = {'Battering Items Power ↑': BATTERING, 'Battering Items ↑': BATTERING, 'Shooting Items Power ↑': SHOOTING, 'Shooting Items ↑': SHOOTING,
               'Item Throw ↑': THROWN, 'Thrown Items ↑': THROWN}
 
+# The negative traits in the matches, dealt in an extra trait's place (Ryan's yes: December 23, 2026). Named as in
+# apps/api/src/domain/traitPoints.json. The first six are a main spirit's weakness. More come in batches with a new build of our mod:
+# load the build, add their numbers here (each needs its entry in ultimate_spirits.SPIRITS), and call new_round.
+NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}
+
 
 def needs():
     """Effect -> the items of which its team must have one. Not in it: effects that need nothing or something every match has, and traits that bring their item."""
     out = {}
-    for number in spirits.OFFERED:
+    for number in sorted(spirits.OFFERED | set(NEGATIVE)):
         effect, need = effect_of(number), spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['needs']
         if effect and need == 'items':
             out[effect] = NAME_NEEDS.get(effect, BATTERING | SHOOTING | THROWN)
@@ -61,11 +66,6 @@ def needs():
 def trait(number):
     """What Ryan sees for a spirit: its trait's name and ID, never the spirit character's name (Ryan, December 23, 2026)."""
     return f"{spirits.SPIRITS[number].get('trait') or effect_of(number) or 'Attack and defense only'} ({number})"
-
-
-# The six negative traits: a main spirit's weakness in an extra trait's place. Named as in apps/api/src/domain/traitPoints.json.
-NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}
-DEAL_NEGATIVE = False  # Ryan wanted no downsides in the first pass and decides whether these join. After a yes: True, and a new round
 
 
 def extra_trait(number):
@@ -120,7 +120,7 @@ class Planner:
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', *SUMMONS)}
         self.main = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'primary']
-        self.extra = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support'] + (sorted(NEGATIVE) if DEAL_NEGATIVE else [])
+        self.extra = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(NEGATIVE)
         for match in history:
             self.count(match)
 

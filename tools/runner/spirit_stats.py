@@ -36,7 +36,7 @@ def effect_of(number):
     return name + APART if spirits.SPIRITS[number]['effect'] == 'personal_jump_up_small' else name
 
 
-EFFECTS = sorted({effect_of(number) for number in spirits.OFFERED} - {None})
+EFFECTS = sorted({effect_of(number) for number in spirits.OFFERED | set(spirit_runs.NEGATIVE)} - {None})
 FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage']
 FIGHTERS = list(catalog.FIGHTERS)
 PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS}
