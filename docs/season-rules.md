@@ -1,0 +1,46 @@
+# What a season's settings can and can't be
+
+The rules live in one file, `apps/api/src/domain/seasonRules.ts`. The API refuses with them and the admin forms show them, so the two can't disagree. It has no imports that run, because the website uses it too. Tests: `apps/api/test/season-rules.test.ts` and `apps/web/test/season-shape.test.ts`.
+
+- A season that already breaks a rule keeps working. `newIssues(before, after)` refuses only what a change breaks.
+- A form never changes one setting to make another fit. It offers the numbers that work, keeps the one that was chosen, and says why it can't be saved.
+- Messages are one line with the numbers, and appear only when something is wrong (see docs/interface-copy.md).
+- Bigger teams are fine in every game: they take turns.
+
+## Refused
+
+| Code | Rule |
+| --- | --- |
+| `bad_team_count`, `bad_team_size`, `bad_fighter_count` | 4 to 48 teams of 2 to 6, or 12 to 96 fighters without teams |
+| `season_too_small` | At least 12 fighters, for fantasy leagues of up to 12 owners |
+| `too_few_characters` | Teams × size is at most the characters chosen |
+| `too_few_stages`, `too_few_items` | Each team needs a home stage and an item of its own |
+| `schedule_does_not_fit` | Matches a week (teams × matches each ÷ 2) fit in match days × match times. A new season gets up to 20 times a day |
+| `bad_matches_per_week` | 2, 4, 6, 8, 10 or 12, and each team meets different teams: at most 2 × ⌊(teams − 1) ÷ 2⌋ |
+| `bad_weeks`, `bad_days`, `bad_times` | 1 to 30 weeks; at least one day; 1 to 20 different times |
+| `bad_date`, `start_in_past`, `start_too_far` | A real date, in a week that hasn't begun (Monday, New York), at most 2 years away |
+| `match_too_short` | Everyone on a team is sure of a turn: fighters at once × games (only the games needed to win when "everyone plays" is off). Not when only the first ones play |
+| `singles_not_ready` | A season without teams needs a game that can play one against one |
+| `division_too_small` | No empty division; playoff places and wildcards fit the conferences; at least 2 teams in the playoffs |
+| `handicap_too_high` | Handicap plus the home handicap is at most 9 |
+| `too_many_fighters`, `too_many_starters`, `too_many_playoff_teams` | Rosters × owners fit the season's fighters; starters fit the roster; playoff teams fit the league |
+| `draft_in_past`, `bad_draft_time` | A league's draft is still to come, on the season's clock, and before the season starts |
+| `bad_time`, `time_too_soon`, `outside_season`, `week_final`, `regular_weeks_only`, `playoff_week_fixed`, `same_week_only` | A match starts after there is time to lock it, in a week that isn't final. Regular matches stay in the regular season, playoff matches and replays in their own week |
+| `bad_vote_times` | Votes open before they close |
+| `bad_show_times` | The shortest pregame isn't longer than the pregame |
+
+Smash 64 only has test seasons, copies included.
+
+## Shown, not refused
+
+These work, but not the way someone may expect.
+
+- Characters who won't play; stages or items shared or fewer per team
+- Fewer matches a week, more match times or smaller rosters than the copied season
+- Another season with matches at the same time
+- A match that can last longer than the time until the next
+- 1 or 2 regular season weeks: fantasy playoffs shrink or disappear
+- Two matches that start at the same time
+- As many stage bans as a team has home stages; a trade deadline after the last week; items chosen for a match whose items are off
+
+`apps/web/lib/season-checks.ts` turns the rules into messages for the forms.

@@ -27,7 +27,7 @@ const REFUSED: Record<string, string> = {
   regular_weeks_only: 'Choose a time in the regular season.', playoff_week_fixed: 'A playoff match has to stay in its own week.', same_week_only: 'The replay has to be in the same week.',
   bad_teams: 'Choose two different teams.', team_busy: 'One of those teams already has a match at that time.', not_in_bracket: 'Only teams in the bracket can play in the playoffs.',
   playoff_needs_winner: 'A playoff match needs a winner, so it can’t be cancelled. Replay it instead.',
-  bad_setting: 'One of those values is out of range.', bad_vote_times: 'Votes have to open before they close.',
+  bad_setting: 'One of those values is out of range.', draft_in_past: 'That draft time has passed.', bad_draft_time: 'The draft has to be before the season starts.', bad_vote_times: 'Votes have to open before they close.',
   too_many_fighters: 'Those rosters need more fighters than there are.', too_many_starters: 'There can’t be more starters than fighters on a roster.', too_many_playoff_teams: 'There can’t be more playoff teams than teams.',
   bad_game_number: 'This match doesn’t have that many games.', bad_divisions: 'Give every conference and division a name and at least one division.', bad_division_name: 'Names use 1 to 40 characters.', division_name_taken: 'Two of those have the same name.',
   teams_not_placed: 'Put every team in a division.', bad_nickname: 'Nicknames use up to 40 characters.', nickname_taken: 'Another fighter has that name.', bad_picture: 'The picture must be a web address that starts with https://.',
@@ -61,9 +61,9 @@ const REFUSED: Record<string, string> = {
 };
 
 async function change(...args: Parameters<typeof send>): Promise<Result> {
-  const { error, code, data } = await send<{ id?: unknown }>(...args);
+  const { error, code, said, data } = await send<{ id?: unknown }>(...args);
   revalidatePath('/', 'layout');
-  return error ? { error: REFUSED[code ?? ''] ?? error } : { ok: true, ...(typeof data?.id === 'string' ? { id: data.id } : {}) };
+  return error ? { error: said ?? REFUSED[code ?? ''] ?? error } : { ok: true, ...(typeof data?.id === 'string' ? { id: data.id } : {}) };
 }
 
 /** Stores a picture and gives its address. Nothing shows it until the form is saved. */

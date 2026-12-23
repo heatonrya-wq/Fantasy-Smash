@@ -4,7 +4,7 @@ import { checkSettings, setting, withSettings } from '../src/services/settings.j
 import { linesOn } from '../src/services/storylines.js';
 
 test('an admin chooses what the show has on screen', () => {
-  const config = { fighterCount: 26 }, code = (change: Record<string, unknown>) => { try { checkSettings(config, change); return 'ok'; } catch (e: any) { return e.code; } };
+  const config = { fighterCount: 26 }, code = (change: Record<string, unknown>) => { try { checkSettings(config, change, 26); return 'ok'; } catch (e: any) { return e.code; } };
   assert.deepEqual(['pregame', 'game 2', 'wrapup'].map(p => linesOn(config, p)), [3, 1, 1]);
   const quiet = withSettings(config, { 'show.storiesPregame': 0, 'show.storiesGame': 2, 'show.message': 'Grand Finals on Friday' });
   assert.deepEqual(['pregame', 'game 2', 'wrapup'].map(p => linesOn(quiet, p)), [0, 2, 1]);

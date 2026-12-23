@@ -6,7 +6,8 @@ import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import { fantasyPlayoffWeeks, fitPlayoffs, leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
 import { processWaivers, tradeVetoed, vetoesNeeded } from '../domain/voting.js';
 import { currentWeek } from './season.js';
-import { setting, sizesFor } from './settings.js';
+import { refuseIssues, setting, sizesFor } from './settings.js';
+import { draftIssues } from '../domain/seasonRules.js';
 
 export function cleanName(v: unknown, code: string) {
   const name = typeof v === 'string' ? v.trim() : '';
@@ -24,9 +25,10 @@ export function checkSize(n: unknown): asserts n is number {
   if (!Number.isInteger(n) || (n as number) < 2 || (n as number) > 12) throw new HttpError(400, 'bad_league_size', 'leagues have 2 to 12 teams');
 }
 
-export async function checkDraftTime(db: Db, seasonId: string, draftAt: string) {
+/** Without `now` only the end is checked. A time that has passed would start the draft at once. */
+export async function checkDraftTime(db: Db, seasonId: string, draftAt: string, now?: Date) {
   const { opens } = await one(db, 'select min(starts_at) opens from season_weeks where season_id = $1', [seasonId]);
-  if (!(new Date(draftAt) < opens)) throw new HttpError(400, 'bad_draft_time', 'the draft must be scheduled before the season starts');
+  refuseIssues(draftIssues(draftAt, opens, now));
 }
 
 export async function createLeague(db: Db, userId: string, input: {
@@ -59,7 +61,7 @@ export async function joinLeague(db: Db, userId: string, leagueId: string, teamN
 }
 
 /** The commissioner changes settings before the draft. Roster, starter, veto and playoff rules follow the league size. */
-export async function updateLeague(db: Db, userId: string, leagueId: string, input: { name?: string; visibility?: string; maxTeams?: number; draftAt?: string | null }) {
+export async function updateLeague(db: Db, userId: string, leagueId: string, input: { name?: string; visibility?: string; maxTeams?: number; draftAt?: string | null }, now?: Date) {
   const l = await one(db, 'select l.*, s.regular_weeks season_weeks, s.config from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
   if (l.commissioner_id !== userId) throw new HttpError(403, 'commissioner_only');
   if (l.status !== 'forming') throw new HttpError(409, 'draft_started', 'settings are fixed once the draft starts');
@@ -71,7 +73,7 @@ export async function updateLeague(db: Db, userId: string, leagueId: string, inp
   checkSize(maxTeams);
   const { n } = await one(db, 'select count(*)::int n from fantasy_teams where league_id = $1', [leagueId]);
   if (maxTeams < n) throw new HttpError(409, 'too_many_teams', `${n} teams have already joined`);
-  if (input.draftAt) await checkDraftTime(db, l.season_id, input.draftAt);
+  if (input.draftAt) await checkDraftTime(db, l.season_id, input.draftAt, +new Date(input.draftAt) === +l.draft_at ? undefined : now);
   // Sizes an admin chose for this league stay until the number of teams changes.
   const keep = l.custom_rules && maxTeams === l.max_teams;
   const d = keep ? ownRules(l) : leagueDefaults(maxTeams, l.season_weeks, sizesFor(l.config, maxTeams));

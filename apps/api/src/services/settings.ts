@@ -1,8 +1,9 @@
 // Season settings beyond the basic game rules. One table says what exists, its limits and how the site labels it,
 // so adding a setting here is enough for the API to check it and for the admin page to show it.
 
-import { HttpError } from '../db.js';
+import { HttpError, RuleError } from '../db.js';
 import { CHEMISTRY_EFFECTS, CUT, cutFor, TIEBREAKS } from '../domain/cpuLeague.js';
+import { leagueIssues, newIssues, settingsIssues, type Issue } from '../domain/seasonRules.js';
 
 export type Setting = { label: string; group: string; note?: string; value: unknown } & (
   | { type: 'number'; min: number; max: number; step?: number; optional?: boolean }
@@ -14,7 +15,6 @@ const FREQUENCY: Array<[string, string]> = [['off', 'Off'], ['very_low', 'Very l
 const ROSTER: Record<number, [number, number, number]> = {
   2: [12, 6, 0], 3: [8, 5, 0], 4: [6, 4, 2], 5: [4, 3, 2], 6: [4, 3, 2], 7: [3, 2, 3], 8: [3, 2, 3], 9: [2, 2, 3], 10: [2, 2, 4], 11: [2, 2, 4], 12: [2, 2, 4],
 };
-const FIGHTERS = 26;
 
 const TIE: Record<string, string> = { h2h: 'Head to head', diff: 'Game difference', won: 'Games won' };
 
@@ -113,8 +113,14 @@ export function withSettings(config: any, flat: Record<string, unknown>) {
 
 const refuse = (key: string) => { throw new HttpError(400, 'bad_setting', SETTINGS[key]?.label ?? key); };
 
-/** Refuses unknown settings, values out of range and combinations that can't work. */
-export function checkSettings(config: any, change: Record<string, unknown>) {
+/** Refuses a change that breaks a season rule. What was already broken `before` it doesn't count, so an older season can still change the rest. */
+export function refuseIssues(after: Issue[], before: Issue[] = []) {
+  const [first] = newIssues(before, after);
+  if (first) throw new RuleError(400, first.code, first.text);
+}
+
+/** Refuses unknown settings, values out of range and combinations that can't work. `fighters` is how many the season has. */
+export function checkSettings(config: any, change: Record<string, unknown>, fighters: number) {
   for (const [key, v] of Object.entries(change)) {
     const s = Object.hasOwn(SETTINGS, key) ? SETTINGS[key]! : refuse(key);
     if (v === null && s.optional) continue;
@@ -122,18 +128,11 @@ export function checkSettings(config: any, change: Record<string, unknown>) {
       : s.type === 'switch' ? typeof v === 'boolean' : s.type === 'text' ? typeof v === 'string' && v.trim() !== '' && v.length <= s.max : s.options.some(([o]) => o === v);
     if (!ok) refuse(key);
   }
-  const next = allSettings(withSettings(config, change));
-  if (next['gameDayVote.opensMinutesBefore'] <= next['gameDayVote.closesMinutesBefore']) throw new HttpError(400, 'bad_vote_times');
-  if (next['weeklyVote.opensHoursAfter'] + next['weeklyVote.closesHoursBefore'] >= 166) throw new HttpError(400, 'bad_vote_times');
-  for (const n of Object.keys(ROSTER).map(Number)) checkLeagueSizes(n, next[`fantasy.sizes.${n}.rosterSize`], next[`fantasy.sizes.${n}.starters`], next[`fantasy.sizes.${n}.playoffTeams`], config.fighterCount);
+  refuseIssues(settingsIssues(allSettings(withSettings(config, change)), fighters, config), settingsIssues(allSettings(config), fighters, config));
 }
 
-/** Every fighter belongs to at most one team in a league, so the rosters have to fit the season's fighters (Melee's 26, Ultimate's 96). */
-export function checkLeagueSizes(teams: number, rosterSize: number, starters: number, playoffTeams: number, fighters: number = FIGHTERS) {
-  if (rosterSize * teams > fighters) throw new HttpError(400, 'too_many_fighters', `${teams} teams`);
-  if (starters > rosterSize) throw new HttpError(400, 'too_many_starters', `${teams} teams`);
-  if (playoffTeams > teams) throw new HttpError(400, 'too_many_playoff_teams', `${teams} teams`);
-}
+export const checkLeagueSizes = (owners: number, rosterSize: number, starters: number, playoffTeams: number, fighters: number, old: { maxTeams: number; rosterSize: number; starters: number; playoffTeams: number }) =>
+  refuseIssues(leagueIssues(owners, { rosterSize, starters, playoffTeams }, fighters), leagueIssues(old.maxTeams, old, fighters));
 
 export const sizesFor = (config: any, teams: number) => ({
   rosterSize: setting(config, `fantasy.sizes.${teams}.rosterSize`) as number, starters: setting(config, `fantasy.sizes.${teams}.starters`) as number,

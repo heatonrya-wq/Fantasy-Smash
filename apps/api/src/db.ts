@@ -65,3 +65,5 @@ export class HttpError extends Error {
     super(message ?? code);
   }
 }
+/** A change that season rules refuse. Its message is written for the admin, so the site shows it as it is. */
+export class RuleError extends HttpError {}
