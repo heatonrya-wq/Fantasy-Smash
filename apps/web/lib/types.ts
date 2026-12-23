@@ -4,7 +4,7 @@ import type { ChemistryParams } from '../../api/src/domain/cpuLeague';
 export type Phase = 'setup' | 'drafting' | 'regular' | 'playoffs' | 'complete';
 export type SetStatus = 'scheduled' | 'voting' | 'locked' | 'live' | 'complete' | 'postponed' | 'void';
 
-export interface SeasonListing { id: string; game_id: string; number: number; name: string; phase: Phase; starts_on: string; test?: boolean; /** Missing from an older API. */ paused?: boolean }
+export interface SeasonListing { id: string; game_id: string; number: number; name: string; phase: Phase; starts_on: string; test?: boolean; /** Missing from an older API. */ paused?: boolean; mode?: 'fantasy' | 'manager' }
 /** A season in the admin's list, with what goes with it when it is deleted. The counts and `blocked` are missing while the API is on an older version. */
 export interface SeasonRow extends SeasonListing { singles?: boolean; teams?: number; matches?: number; votes?: number; leagues?: number; /** Why it can't be deleted now. */ blocked?: string | null }
 export interface Season extends SeasonListing {
@@ -101,7 +101,7 @@ export interface Fighter {
 
 export interface Me {
   id: string; handle: string; displayName: string; avatarUrl: string | null; isAdmin: boolean; adminParts?: string[] | null; isOwner?: boolean; emailVerified: boolean;
-  teams: Array<{ id: string; name: string; league_id: string; league_name: string }>;
+  teams: Array<{ id: string; name: string; league_id: string; league_name: string; season_id?: string; /** They run teams in a manager season. */ manager?: boolean }>;
 }
 export interface LeagueListing { id: string; name: string; max_teams: number; status: LeagueStatus; teams: number }
 export type LeagueStatus = 'forming' | 'drafting' | 'active' | 'playoffs' | 'complete';

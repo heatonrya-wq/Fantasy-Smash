@@ -13,6 +13,7 @@ import { SeasonSwitch } from '../components/season-switch';
 import { seasonMenu } from '../lib/season-choice';
 import { AUTH_ON } from '../lib/auth';
 import { BrandName, LookProvider } from '../components/look';
+import { Managed } from '../components/managed';
 import { colorsOf, siteName } from '../lib/look';
 import { SITE_DESCRIPTION } from '../../api/src/domain/look';
 
@@ -59,7 +60,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
   const look = await getLook(), h = await headerData(), news = await getAnnouncement().catch(() => null);
   const admin = (await viewer().catch(() => null))?.isAdmin ?? false;
   const phase = h && (h.season.phase === 'complete' ? 'Complete' : h.season.phase === 'playoffs' ? 'Playoffs' : ['setup', 'drafting'].includes(h.season.phase) ? `Starts ${startDay(h.season.starts_on)}` : `Week ${h.season.currentWeek}`);
-  const page = (<LookProvider look={look}>
+  const page = (<LookProvider look={look}><Managed on={!!h?.season.config.manager}>
         <a className="skip" href="#app">Skip to content</a>
         <Space />
         <header>
@@ -72,7 +73,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         {admin && h && (h.season.test_now || h.season.phase === 'setup') && <TestBar season={h.season} />}
         <main id="app">{children}</main>
         <AutoRefresh activeSeason={!!h && h.season.phase !== 'complete'} />
-  </LookProvider>);
+  </Managed></LookProvider>);
   return (
     <html lang="en" style={colorsOf(look)}>
       <body>{AUTH_ON ? <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">{page}</ClerkProvider> : page}</body>

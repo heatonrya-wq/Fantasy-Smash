@@ -42,7 +42,7 @@ export async function upcoming(db: Db, seasonId: string): Promise<SeasonEvent[]>
     if (s.test_run && d.test) add(new Date(+d.pick_deadline - d.pick_seconds * 900), 'pick', `${d.team} picks in ${d.name}`, d.id);
     else add(d.pick_deadline, 'pick', `Time runs out for ${d.team} to pick in ${d.name}`);
   const weeks = await many(db, 'select * from season_weeks where season_id = $1 and finalized_at is null order by week_number', [seasonId]);
-  const weekly = ['blindSwap', 'trades', 'rivals', 'music'].some(k => setting(s.config, `votes.${k}`));
+  const weekly = !s.config.manager && ['blindSwap', 'trades', 'rivals', 'music'].some(k => setting(s.config, `votes.${k}`));
   if (s.phase === 'drafting' && weeks[0]) add(await seasonBegins(db, s), 'season_start', 'The season starts');
   for (const w of weeks.slice(0, 2)) {
     if (weekly && w.phase === 'regular') {
@@ -58,7 +58,7 @@ export async function upcoming(db: Db, seasonId: string): Promise<SeasonEvent[]>
     }
     add(w.ends_at, 'week_end', w.phase === 'regular' ? `Week ${w.week_number} ends` : `Playoff round ${w.week_number - s.regular_weeks} ends`);
   }
-  const votes = ['stageBan', 'stageProtect', 'itemFrequency'].some(k => setting(s.config, `votes.${k}`)), opensBefore = setting(s.config, 'gameDayVote.opensMinutesBefore') * MINUTE;
+  const votes = !s.config.manager && ['stageBan', 'stageProtect', 'itemFrequency'].some(k => setting(s.config, `votes.${k}`)), opensBefore = setting(s.config, 'gameDayVote.opensMinutesBefore') * MINUTE;
   for (const m of await many(db, `select s.id, s.scheduled_at, s.status, s.home_games_won + s.away_games_won games, h.name home, a.name away from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id
     where s.season_id = $1 and s.kind <> 'exhibition' and s.status not in ('complete','void') order by s.scheduled_at limit 40`, [seasonId])) {
     const opens = new Date(+m.scheduled_at - opensBefore);
@@ -134,7 +134,7 @@ async function nextPart(db: Db, seasonId: string, now: Date, rehearsal = false):
   if (screen === 'postgame') return { at: until!, text: show.night.some(s => !['complete', 'void'].includes(s.status)) ? 'The next pregame' : 'Wrap-up' };
   if (screen === 'pregame' && !['locked','live'].includes(set.status)) {
     const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]), closes = plus(set.scheduled_at, -60 * setting(config, 'gameDayVote.closesMinutesBefore'));
-    return { at: closes, text: 'Votes close' };
+    return { at: closes, text: config.manager ? 'The match locks' : 'Votes close' };
   }
   const at = screen === 'break' ? until! : await startsAt(db, set);
   if (rehearsal) return { at, setId: set.id, text: 'Play game' };
@@ -264,7 +264,7 @@ export async function advanceShow(pool: pg.Pool, seasonId: string, elapsed: numb
       }
       if (+at >= due && part.setId) return { setId: part.setId, label: part.text, now: at, startsIn: Math.max(0, (+part.at - +at) / 1000) };
       const next = await showAt(pool, at, seasonId);
-      const label = next?.screen === 'pregame' && next.set.status === 'locked' ? 'Pregame · votes closed' : next?.screen;
+      const label = next?.screen === 'pregame' && next.set.status === 'locked' ? next.set.config.manager ? 'Pregame · locked' : 'Pregame · votes closed' : next?.screen;
       return { now: at, label: label ?? 'Between shows', onAir: !!next };
     }
   } finally { running.delete(seasonId); }

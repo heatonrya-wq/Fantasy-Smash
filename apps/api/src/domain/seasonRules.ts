@@ -219,9 +219,9 @@ export function leagueIssues(owners: number, l: LeagueSize, fighters: number): I
 }
 
 /** Settings that contradict each other. `v` has every setting by its key, and `rules` are the season's handicaps. */
-export function settingsIssues(v: Record<string, any>, fighters: number, rules?: { baseHandicap: number; homeHandicap: number }): Issue[] {
+export function settingsIssues(v: Record<string, any>, fighters: number, rules?: { baseHandicap: number; homeHandicap: number; /** A manager season, without votes. */ manager?: unknown }): Issue[] {
   const out: Issue[] = [], opens = v['gameDayVote.opensMinutesBefore'], closes = v['gameDayVote.closesMinutesBefore'];
-  if (opens <= closes) out.push({ code: 'bad_vote_times', text: `Match votes open ${opens} minutes before and close ${closes} before` });
+  if (!rules?.manager && opens <= closes) out.push({ code: 'bad_vote_times', text: `Match votes open ${opens} minutes before and close ${closes} before` });
   // Two hours are kept for the vote itself, in a week of 168.
   if (v['weeklyVote.opensHoursAfter'] + v['weeklyVote.closesHoursBefore'] >= 166) out.push({ code: 'bad_vote_times', text: `Weekly votes would close before they open: ${v['weeklyVote.opensHoursAfter']} and ${v['weeklyVote.closesHoursBefore']} of a week’s 168 hours` });
   if (v['show.between'] > v['show.pregame']) out.push({ code: 'bad_show_times', text: `The shortest pregame (${v['show.between']} seconds) is longer than the pregame (${v['show.pregame']})` });

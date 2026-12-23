@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { ownerPath, send } from '../../../lib/api';
 import type { StagePick } from '../../../lib/types';
 
-const again = () => { for (const path of ['/stages', '/leagues', '/votes']) revalidatePath(path, 'layout'); };
+const again = () => { for (const path of ['/stages', '/leagues', '/sets', '/votes']) revalidatePath(path, 'layout'); };
 
 /** An owner's song for their fighter's home stage, saved with the team's week like on Manage teams. Null: the game picks. */
 export async function pickSong(owner: string, stage: string, pick: StagePick, song: string | null): Promise<string | null> {

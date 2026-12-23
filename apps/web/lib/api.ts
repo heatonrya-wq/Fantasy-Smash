@@ -53,6 +53,11 @@ export const currentSeason = cache(async (): Promise<Season | null> => {
   const s = (chosen && (await viewer())?.isAdmin && list.find(x => x.id === chosen)) || open.find(x => x.id === picked) || open[0];
   return s ? need<Season>(`/v1/seasons/${s.id}`) : null;
 });
+/** Whether a season is a manager season, where owners choose and nobody votes. */
+export const isManaged = cache(async (season: string): Promise<boolean> => {
+  const now = await currentSeason();
+  return !!(now?.id === season ? now : (await get(`/v1/seasons/${id(season)}`)) as Season | null)?.config.manager;
+});
 /** Without a season, Home says so. */
 export const requireSeason = async () => (await currentSeason()) ?? redirect('/');
 
@@ -152,6 +157,15 @@ export const viewer = cache(async (): Promise<Me | null> => {
 /** An address of the owner calls of a manager season. `stepIn` is an admin in that owner's place. */
 export const ownerPath = (as: { owner: string; stepIn: boolean }, path: string) => `/v1/manager/${path}?owner=${id(as.owner)}${as.stepIn ? '&stepIn=1' : ''}`;
 export const getOwnerWeek = (as: { owner: string; stepIn: boolean }, week?: number) => need<OwnerWeek>(ownerPath(as, 'week') + (week ? `&week=${week}` : ''));
+/** The signed-in person's place among a manager season's owners. */
+export const myOwner = async (season: string) => (await viewer().catch(() => null))?.teams.find(t => t.manager && t.season_id === season) ?? null;
+/** The same, when this CPU team is one of theirs. */
+export async function ownerOf(season: string, team: string) {
+  const mine = await myOwner(season);
+  return mine && (await getOwners(season)).find(o => o.id === mine.id)?.teams.includes(team) ? mine : null;
+}
+/** Where an owner plans the week. */
+export const managePath = (league: string) => `/leagues/${id(league)}/manage`;
 export const getTraits = (as: { owner: string; stepIn: boolean }) => need<TraitList>(ownerPath(as, 'traits'));
 export const getOwnerKeys = (as: { owner: string; stepIn: boolean }) => need<OwnerKey[]>(ownerPath(as, 'keys'));
 export const getOwners = (season: string) => need<OwnerRecord[]>(`/v1/seasons/${id(season)}/owners`);

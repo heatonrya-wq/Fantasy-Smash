@@ -17,8 +17,8 @@ const TABS = { plan: 'Week plan', matches: 'Matches', trades: 'Trades', claims: 
 type Tab = keyof typeof TABS;
 
 /** Everything an owner decides in a manager season. */
-export function ManageTeams({ w, as, keys, traits }: { w: OwnerWeek; as: As; keys: OwnerKey[]; traits?: TraitList }) {
-  const [tab, setTab] = useState<Tab>('plan'), open = w.trades.filter(t => t.status === 'offered' && t.to === w.you.owner).length, tabs = (Object.keys(TABS) as Tab[]).filter(t => t !== 'keys' || !as.stepIn);
+export function ManageTeams({ w, as, keys, traits, start = 'plan' }: { start?: Tab; w: OwnerWeek; as: As; keys: OwnerKey[]; traits?: TraitList }) {
+  const [tab, setTab] = useState<Tab>(start), open = w.trades.filter(t => t.status === 'offered' && t.to === w.you.owner).length, tabs = (Object.keys(TABS) as Tab[]).filter(t => t !== 'keys' || !as.stepIn);
   return <div className="manage">
     <div className="seg" role="group" aria-label="What to manage">{tabs.map(t => <button key={t} type="button" aria-pressed={t === tab} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{TABS[t]}{t === 'trades' && open > 0 && ` (${open})`}</button>)}</div>
     {tab === 'plan' && (w.plan ? <Plan key={w.plan.version} w={w} as={as} list={traits} /> : <p className="notice">There is no plan for this week.</p>)}
@@ -133,3 +133,5 @@ function Keys({ keys, as }: { keys: OwnerKey[]; as: As }) {
   </div>;
 }
 export const PARTS = { Matches, Trades, Claims };
+/** An owner's choices for one match, on that match's page. */
+export const MatchChoices = Matches;

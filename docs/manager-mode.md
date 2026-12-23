@@ -73,6 +73,8 @@ Two kinds of choices, both hidden from everyone else until they are played (R):
 
 **Nothing has to be sent.** Last week's plan carries on (R). What is no longer owned drops out. Anything still unset is drawn at random at the lock (R): missing fighters from the owner's unplaced ones, and unplaced things spread over the owner's teams. A thing the owner sets aside on purpose (`leftOut`) isn't dealt out.
 
+**No page speaks of votes here** (Ryan, December 23, 2026): owners choose, nobody votes. In a manager season the menus have My Teams in place of My Votes, `/votes`, a team's `/items` and the fantasy team and roster pages lead to the owner's page, and an owner makes a match's choices on the match page too. `useManaged()` (`apps/web/components/managed.tsx`) and `isManaged()` say which kind of season a page is in; `apps/web/test/manager-words.test.tsx` fails when a page says "vote".
+
 **What others see:** everything an owner owns, always (R). What a team brings to a match, from the moment that match locks. Never a plan, a match choice, that something was chosen at random, or that an owner hasn't chosen yet.
 
 ### Trades and claims
