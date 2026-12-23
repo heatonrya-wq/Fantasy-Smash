@@ -581,6 +581,22 @@ class ChangeRulesTest(unittest.TestCase):
                         adapter._again(self.BEFORE)
             self.assertIsNone(adapter.process)
 
+    def test_reading_the_strengths_never_stops_a_match(self):
+        """Such a reading did on December 23, 2026: the order was no longer in what was read."""
+        import ultimate_setup
+        from ultimate_adapter import UltimateAdapter
+        from unittest import mock
+        for peek, strength in ((mock.Mock(return_value=b'\x2a'), {'strength': 42}), (mock.Mock(return_value=None), {}), (mock.Mock(side_effect=OSError), {})):
+            adapter, read = UltimateAdapter('game.xci'), {'fighters': [{'character': 0}, {'character': 0}]}
+            adapter.ask_numbers, adapter.order, adapter.link, adapter.folder, adapter.settings = True, [1, 0], mock.Mock(peek=peek), Path('.'), {}
+            with mock.patch('ultimate_adapter.trace.TraceWriter') as writer, mock.patch('ultimate_adapter.threading.Thread') as thread, mock.patch('builtins.print'):
+                adapter._record(read)
+            self.assertEqual(read['fighters'], [{'character': 0, **strength}] * 2)
+            wrong = ultimate_setup.mismatches({'read': read}, {'fighters': [{'character': 0, 'team': 0, 'level': 5}, {'character': 0, 'team': 1, 'level': 9}]})
+            self.assertEqual([w for w in wrong if 'strength' in w], ['fighter 2 CPU strength: asked level 9 (100), the game has 42'] if strength else [])
+            writer.assert_called_once()
+            thread.return_value.start.assert_called_once()
+
     def test_a_battle_begins_as_asked(self):
         import ultimate_spirits
         from ultimate_adapter import UltimateAdapter
@@ -768,6 +784,8 @@ class Unlisted(unittest.TestCase):
 
     def test_a_trace_from_before_says_nothing(self):
         self.assertEqual(setup.unlisted(None, {'items': [], 'fighters': []}), [])
+        cooked = lambda items, **more: len(setup.unlisted({'appeared': [12], **more}, {'items': items, 'fighters': []}))
+        self.assertEqual([cooked([0], summons=[[9, 1, 'assist', 239]]), cooked([0], summons=[[9, 1, 'assist', 240]]), cooked([0]), cooked([29])], [0, 1, 0, 1], 'Chef Kawasaki makes food')
 
 
 if __name__ == '__main__':

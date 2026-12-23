@@ -187,7 +187,7 @@ There is a second leak. When the week locks, every owner's new traits appear in 
 
 ## Decisions for Ryan
 
-**Decided (December 23, 2026).** Built on branch `loophole-rules`: 1, 2, 3, 6 and 10, for manager seasons (docs/manager-mode.md has the rules). 5 is built on branch `weaknesses`, as one trait, Bad With Elements. Ryan said **no** to 4 and 13: a trait may bring an item its owner doesn't own, and there is no limit on the points a fighter gets from payments.
+**Decided (December 23, 2026).** Built on branch `loophole-rules`: 1, 2, 3, 6 and 10, for manager seasons (docs/manager-mode.md has the rules). 5 is built too, as one trait, Bad With Elements. Ryan said **no** to 4 and 13: a trait may bring an item its owner doesn't own, and there is no limit on the points a fighter gets from payments.
 
 | # | Question | What I'd do | Decided |
 |---|---|---|---|
@@ -195,7 +195,7 @@ There is a second leak. When the week locks, every owner's new traits appear in 
 | 2 | Can an owner who is out of the playoffs still trade? | No | Yes, built |
 | 3 | Can an admin undo any trade, also with fighters after the deadline? | Yes | Yes, built |
 | 4 | Do you need to own an item to use the trait that brings it? | Yes | **No** |
-| 5 | Do weaknesses to fire, water and electricity give points one by one? | No, 1 point for all three together. Decide this before the limit on extra traits goes | One trait, on `weaknesses` |
+| 5 | Do weaknesses to fire, water and electricity give points one by one? | No, 1 point for all three together. Decide this before the limit on extra traits goes | Yes, as one trait, built |
 | 6 | Must at least two home stages stay in the pool? | Yes | Yes, built |
 | 7 | Do an owner's new traits stay hidden until they are played? | Yes. This keeps a promise the rules already make | Yes, built |
 | 8 | Do wins still matter for an owner whose teams are out? | Yes, give the owner table its own prize | |

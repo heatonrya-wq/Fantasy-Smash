@@ -7,7 +7,7 @@ import { parseReplay } from '../parser/slp.js';
 import * as pcs from './matchPcs.js';
 import { record, type Editor } from './admin.js';
 import { startsAt } from './show.js';
-import { forMatch } from '../domain/spirits.js';
+import { forMatch, IN_GAME, NEGATIVES } from '../domain/spirits.js';
 import { seasonItems } from './spirits.js';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
@@ -45,7 +45,7 @@ export async function runnerView(db: Db, now: Date) {
   return {
     computers, status: !r ? 'none' : seen ? r.status : 'offline', lastSeen: r?.last_heartbeat_at ?? null,
     playing: await maybe(db, `select s.id set_id, s.home_games_won home_games, s.away_games_won away_games, ${teams} where j.status in ('claimed','running') order by j.claimed_at desc limit 1`),
-    waiting: await many(db, `select s.id set_id, ${teams} where j.status = 'queued' order by s.scheduled_at limit 20`),
+    waiting: await many(db, `select s.id set_id, case when j.error like 'The match PC needs%' then j.error end why, ${teams} where j.status = 'queued' order by s.scheduled_at limit 20`),
     problems: await many(db, `select e.at, e.type, e.data->>'error' error, (e.data->>'game')::int game, s.id set_id, ${teams} join runner_events e on e.job_id = j.id
       where e.type in ('game_failed','wrong_settings','crashed') and e.at > $1 order by e.at desc limit 20`, [new Date(now.getTime() - 7 * 86_400_000)]),
   };
@@ -70,8 +70,10 @@ export async function queueSetJob(db: Db, setId: string) {
 }
 
 /** Claim the next job. A job this runner already holds (after a crash) comes back first, with games already played. */
-/** Claim the next job. `games` lists the games this PC can play (Melee, Smash 64, Smash Remix); it is only offered those. */
-export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string | null = null, games: string[] | null = null) {
+/** Claim the next job. `games` lists the games this PC can play (Melee, Smash 64, Smash Remix); it is only offered those.
+ *  `traits` lists the negative traits its mod can give: a match with another one waits for a PC that can, instead of being played without it.
+ *  A PC that lists none at all (null) has an app from when a fighter had 3 extra traits at most, so a match with more waits as well. */
+export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string | null = null, games: string[] | null = null, traits: number[] | null = null) {
   if (!rehearsalSet && !await pcs.canClaim(db,runner,now)) {
     const practice = await maybe(db,`select * from runner_jobs where runner_id=$1 and kind='exhibition' and status in ('claimed','running') limit 1`,[runner.id]);
     if (!practice) return {kind:'idle' as const};
@@ -85,11 +87,28 @@ export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string
     job = await maybe(db, `update runner_jobs set runner_id = $1, status = 'claimed', claimed_at = $2, heartbeat_at = $2, attempts = attempts + 1
       where id = (select j.id from runner_jobs j left join sets s on s.id = j.set_id left join seasons se on se.id = s.season_id where j.status = 'queued' and j.kind <> 'exhibition' and se.paused_at is null and (case when $3::uuid is null then se.test_now is null else s.id=$3 and se.test_now is not null end)
         and ($4::text[] is null or se.game_id = any($4))
-        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet,games]);
+        and not exists (select 1 from set_locked_settings l, jsonb_each(l.spirits) held, jsonb_array_elements_text(held.value->'supports') extra where l.set_id = j.set_id and extra::int = any($5))
+        and ($6::int is null or not exists (select 1 from set_locked_settings l, jsonb_each(l.spirits) held where l.set_id = j.set_id and jsonb_array_length(held.value->'supports') > $6))
+        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet,games,IN_GAME.filter(id => !traits?.includes(id)), traits ? null : OLD_APP]);
   }
+  if (!rehearsalSet) await sayWhy(db, traits);
   if (!job) return { kind: 'idle' as const };
   await db.query(`update runners set status = 'busy', last_heartbeat_at = $2 where id = $1`, [runner.id, now]);
   return { kind: job.kind, job, ...(job.set_id ? await jobSettings(db, job.set_id) : {}) };
+}
+
+const OLD_APP = 3;
+/** Tells admins why a match waits: its traits are none this PC's mod can give, or more than its app can. */
+async function sayWhy(db: Db, traits: number[] | null) {
+  const unknown = IN_GAME.filter(id => !traits?.includes(id));
+  const waiting = await many(db, `select j.id, j.error, array(select distinct extra::int from jsonb_each(l.spirits) h, jsonb_array_elements_text(h.value->'supports') extra where extra::int = any($1) order by 1) held,
+      exists (select 1 from jsonb_each(l.spirits) h where jsonb_array_length(h.value->'supports') > $2) many
+    from runner_jobs j join sets s on s.id = j.set_id join seasons se on se.id = s.season_id and se.test_now is null join set_locked_settings l on l.set_id = j.set_id where j.status = 'queued'`, [unknown, traits ? null : OLD_APP]);
+  for (const j of waiting) {
+    if (!j.held.length && !j.many) continue;
+    const why = `The match PC needs a newer app for ${[...j.held.map((id: number) => NEGATIVES.get(id)!.trait), ...(j.many ? [`more than ${OLD_APP} extra traits`] : [])].join(', ')}`.slice(0, 300);
+    if (j.error !== why) await db.query('update runner_jobs set error = $2 where id = $1', [j.id, why]);
+  }
 }
 
 export async function jobSettings(db: Db, setId: string) {
@@ -114,9 +133,10 @@ export async function jobSettings(db: Db, setId: string) {
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;
       const team = ls.home_fighters.includes(f) ? 'home' : 'away';
-      const spirit = ls.spirits[f], { supports, ...given } = forMatch(spirit ?? { supports: [] }, rules.stocks);
-      return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...ls.fighter_mods[f], ...(spirit ? { ...given, spirit: { id: spirit.id, level: spirit.level, supports } } : {}),
-        handicap: gameHandicap(ls.fighter_mods[f].handicap, team === host, ls.home_handicap) }];
+      const mods = ls.fighter_mods[f], spirit = ls.spirits[f], { supports, ...given } = forMatch(spirit ?? { supports: [] }, rules.stocks);
+      return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...mods, ...(spirit ? { ...given, spirit: { id: spirit.id, level: spirit.level, supports } } : {}),
+        ...(mods.injury ? { startPercent: (given.startPercent ?? 0) + mods.injury } : {}),
+        handicap: gameHandicap(mods.handicap, team === host, ls.home_handicap) }];
     })),
     stagePoolByGame: ls.stage_pool.games,
     songsByGame: Object.fromEntries(Object.entries<any>(ls.songs).map(([g, by]) => [g, Object.fromEntries(Object.entries<string>(by).map(([stage, id]) => [stage, songs.get(id)!]))])) as Record<string, Record<string, { id: string; internalId: string; name: string }>>,

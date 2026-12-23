@@ -2,7 +2,7 @@
 
 A frame line lists each fighter entry (entry 0 is P1) as [entry, fighter kind, costume, stocks, damage, deaths, self-destructs,
 KOs scored, cpu, team, hit by, item, costume worn, KO reason, KO mode, KO x, launch speed upward]. Hit by is the entry whose hit (or projectile, or item) landed on it in the last second, -1
-for nobody: damage it takes meanwhile is credited to that fighter, and item is 1 when an item did it. The game keeps its own counts of who scored, so a knockout is credited to the fighter whose KO count rose
+for nobody, and on a frame it takes damage from a weakness of its own: damage it takes meanwhile is credited to that fighter, and item is 1 when an item did it. The game keeps its own counts of who scored, so a knockout is credited to the fighter whose KO count rose
 on the frame the victim's death count did (or its stocks fell); a self-destruct is credited to nobody.
 
 The game's own reason for a knockout is the side it was (REASONS), and its mode says a fighter flew off the top as a star

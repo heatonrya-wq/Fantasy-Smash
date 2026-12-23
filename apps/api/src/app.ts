@@ -557,9 +557,9 @@ export function buildApp(opts: AppOptions) {
   app.post('/runner/heartbeat', async req => { const r = await runnerOf(req); if (body(req).ticket) await rehearsal.session(pool,r.id,body(req).ticket); await runner.heartbeat(pool, r.id, body(req).status ?? 'online', clock()); return { ok: true }; });
   // A PC lists the games it can play. PCs from before Smash 64 and Remix send nothing and only play Melee.
   app.post('/runner/jobs/claim', async req => {
-    const r = await runnerOf(req), games = (body(req) as any)?.games;
+    const r = await runnerOf(req), { games, traits } = (body(req) ?? {}) as any;
     const list = Array.isArray(games) && games.every((g: unknown) => typeof g === 'string') && games.length ? games as string[] : ['melee'];
-    return tx(pool, c => runner.claim(c, r, clock(), null, list));
+    return tx(pool, c => runner.claim(c, r, clock(), null, list, Array.isArray(traits) ? traits.filter(Number.isInteger) : null));
   });
   app.get('/runner/jobs/:id/settings', async req => {
     const r = await runnerOf(req);
