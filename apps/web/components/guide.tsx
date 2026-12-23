@@ -146,6 +146,8 @@ const WITH_PARTNER = ['ko_assist', 'team_kill', 'partner_damage_per_100', 'last_
 const turns = (r: GuideRules) => r.game.size > atOnce(r) && r.lineup?.who !== 'first';
 const playsAll = (r: GuideRules) => turns(r) && r.lineup?.playAll !== false;
 const often = (r: GuideRules) => (r.perWeek === 2 ? 'twice' : `${inWords(r.perWeek)} times`);
+/** With more than two on a team, a partner is a teammate. */
+const mates = (r: GuideRules, text: string) => (r.game.size < 3 ? text : text.replace('Both partners get it', 'Every teammate in the game gets it').replace('your partner', 'a teammate').replace('The partner', 'The teammate'));
 const TIES: Record<string, string> = { h2h: 'Results between the tied teams', diff: 'Games won minus games lost', won: 'Games won' };
 const line = (o: Partial<StatLine>): StatLine => ({
   kos: 0, ko_assists: 0, stocks_lost: 0, sds: 0, team_kills: 0, stocks_remaining: 0, damage_dealt: 0, damage_to_partner: 0, spike_kos: 0, item_kos: 0,
@@ -165,7 +167,7 @@ export const GUIDE: GuideSection[] = [
         <section><span className="guide-label">YOUR FANTASY LEAGUE</span><h3>Weekly matchups</h3><p>You face one other owner each week. Whoever scores more points wins the matchup.</p></section>
       </div>
       <h3>Your fighters give you votes</h3>
-      <p>Every fighter on your roster makes you a shareholder in that fighter{!alone(r) && '’s doubles team'}. Shareholders from all fantasy leagues vote together on {alone(r) ? 'items, songs and rivals' : 'stages, items, trades and rivals'}. </p>
+      <p>Every fighter on your roster makes you a shareholder in that fighter{!alone(r) && (r.game.size > 2 ? '’s team' : '’s doubles team')}. Shareholders from all fantasy leagues vote together on {alone(r) ? 'items, songs and rivals' : 'stages, items, trades and rivals'}. </p>
       <h3>The season in five steps</h3>
       <ol>
         <li><b>Join a league</b> or start one with friends. <To s="getting-started">How to start</To></li>
@@ -228,9 +230,9 @@ export const GUIDE: GuideSection[] = [
       const solo = alone(r), without = (g: typeof GAME_1) => (solo ? { ...g, ko_assists: 0, damage_to_partner: 0 } : g), [one, two] = [without(GAME_1), without(GAME_2)], set = setPoints([one, two], true);
       return <>
         <div className="guide-formula">Match points = average points per game + {V1_SET_WIN_BONUS} if {solo ? 'you' : 'your team'} won the match</div>
-        <Table head={['In each game', 'Points', 'Details']} rows={(Object.keys(V1_WEIGHTS) as Array<keyof Weights>).filter(k => V1_WEIGHTS[k] && !(solo && WITH_PARTNER.includes(k))).map(k => [STATS[k][0], <b key={k}>{signed(V1_WEIGHTS[k])}</b>, solo ? SOLO[k] ?? STATS[k][1] : STATS[k][1]])} />
+        <Table head={['In each game', 'Points', 'Details']} rows={(Object.keys(V1_WEIGHTS) as Array<keyof Weights>).filter(k => V1_WEIGHTS[k] && !(solo && WITH_PARTNER.includes(k))).map(k => [mates(r, STATS[k][0]), <b key={k}>{signed(V1_WEIGHTS[k])}</b>, solo ? SOLO[k] ?? STATS[k][1] : mates(r, STATS[k][1])])} />
         <Note title={`A worked example: ${set.total} points`}>
-          <p><b>Game 1, won:</b> 3 knockouts, one with an item, {!solo && '1 assist, '}2 stocks left{solo ? ' and' : ','} 240% damage to {solo ? 'the opponent' : 'opponents and 20% to a partner'}. That is {gamePoints(one).total} points.</p>
+          <p><b>Game 1, won:</b> 3 knockouts, one with an item, {!solo && '1 assist, '}2 stocks left{solo ? ' and' : ','} 240% damage to {solo ? 'the opponent' : `opponents and 20% to a ${r.game.size > 2 ? 'teammate' : 'partner'}`}. That is {gamePoints(one).total} points.</p>
           <p><b>Game 2, won:</b> 1 knockout, {!solo && '2 assists, '}1 self-destruct, 1 stock left and 180% damage. That is {gamePoints(two).total} points.</p>
           <p>The average is {set.avg_game_points}. Winning the match adds {V1_SET_WIN_BONUS}.</p>
         </Note>
@@ -238,7 +240,7 @@ export const GUIDE: GuideSection[] = [
         <ul>
           <li>The last opponent to hit the fighter gets it, even if the fighter then falls on the way back.</li>
           <li>A fighter who recovers from a hit and later falls has self-destructed. So has one killed by the stage with no opponent to blame.</li>
-          {!solo && <li>Both partners can earn from one knockout: one gets the knockout, the other the assist.</li>}
+          {!solo && <li>{r.game.size > 2 ? 'Two teammates' : 'Both partners'} can earn from one knockout: one gets the knockout, the other the assist.</li>}
         </ul>
         <p>Scores can go below zero.</p>
       </>;
@@ -310,7 +312,7 @@ export const GUIDE: GuideSection[] = [
       <ul>
         <li>{r.items ? <>Each {side(r)} starts with {inWords(r.items)} item{r.items !== 1 && 's'}.</> : 'There aren’t enough items to go round, so nobody starts with one.'} Items nobody owns wait on waivers.</li>
         <li>Both {side(r)}s’ items appear in their match, {r.items === 2 ? 'so up to four kinds' : 'however many they own'}. {summonsOf(r.season).length ? '' : 'No others do.'}</li>
-        <li><b>Only the {side(r)} that owns an item can pick it up and use it.</b>{!alone(r) && ' It can still hit anyone, partners included.'}</li>
+        <li><b>Only the {side(r)} that owns an item can pick it up and use it.</b>{!alone(r) && ' It can still hit anyone, teammates included.'}</li>
         <li>Home shareholders vote on how often items appear: low, medium or high. Without votes it is {r.itemFrequencyDefault.replace('_', ' ')}.</li>
         <li>{alone(r) ? 'Fighters' : 'Teams'} can swap items through <To s="voting">weekly votes</To>.</li>
       </ul>
@@ -342,8 +344,8 @@ export const GUIDE: GuideSection[] = [
     body: r => <>
       <h3>Your shares</h3>
       <ul>
-        <li>Each fighter you own gives you one share in {alone(r) ? 'them' : 'their doubles team'}, whether they start or sit on your bench.</li>
-        <li>{!alone(r) && 'Own both partners and you have two shares. '}Own the same fighter in three leagues and it is still one share.</li>
+        <li>Each fighter you own gives you one share in {alone(r) ? 'them' : r.game.size > 2 ? 'their team' : 'their doubles team'}, whether they start or sit on your bench.</li>
+        <li>{!alone(r) && (r.game.size > 2 ? 'Own two teammates and you have two shares. ' : 'Own both partners and you have two shares. ')}Own the same fighter in three leagues and it is still one share.</li>
         <li>Your vote counts as many times as you have shares. Shares are counted when voting opens.</li>
         <li>You can change your vote on <Link href="/votes">My Votes</Link> until voting closes.</li>
         <li>You need a verified email address.</li>

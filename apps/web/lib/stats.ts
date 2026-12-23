@@ -12,7 +12,7 @@ export const STATS: Record<StatKey, Stat> = {
   spike_kos: { key: 'spike_kos', head: 'Spk', tip: 'Spike knockouts: knocked out by a downward hit off the bottom.' },
   item_kos: { key: 'item_kos', head: 'Itm', tip: 'Item knockouts: knocked out with an item.' },
   sds: { key: 'sds', head: 'SDs', tip: 'Self-destructs: stocks lost without being hit.' },
-  team_kills: { key: 'team_kills', head: 'TKs', tip: 'Team kills: knocked out their own partner.', teams: true },
+  team_kills: { key: 'team_kills', head: 'TKs', tip: 'Team kills: knocked out a teammate.', teams: true },
   stocks_lost: { key: 'stocks_lost', head: 'Lost', tip: 'Stocks lost, by any means.' },
   stocks_left: { key: 'stocks_left', head: 'Left', tip: 'Stocks still left when the game ended.' },
   damage_dealt: { key: 'damage_dealt', head: 'Dmg', tip: 'Damage dealt to opponents, in percent.', damage: true },
