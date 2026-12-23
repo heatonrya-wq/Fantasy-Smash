@@ -25,10 +25,10 @@ QUALITY = 84
 # Pyra and Mythra share a select screen entry, whose picture shows both. These show one.
 ALONE = {0x5A: 'eflame_only', 0x5B: 'elight_only'}
 
-# The site's name for each (its slug, without the kind) -> the game's own, in item_0_<name>.bntx.
+# The site's name for each, as in its picture's file name -> the game's own, in item_0_<name>.bntx.
 ITEMS = {
     'assist-trophy': 'assist', 'poke-ball': 'pokeball', 'master-ball': 'masterball', 'sandbag': 'sandbag', 'maxim-tomato': 'maximtomato',
-    'heart-container': 'heart', 'food': 'tabemono', 'fairy-bottle': 'fairybottle', 'team-healer': 'teamhealfield', 'superspicy-curry': 'curry',
+    'heart-container': 'heart', 'food': 'tabemono', 'fairy-bottle': 'fairybottle', 'healing-field': 'teamhealfield', 'superspicy-curry': 'curry',
     'metal-box': 'metalblock', 'poison-mushroom': 'mushd', 'super-mushroom': 'mushroom', 'timer': 'slow', 'super-star': 'superstar',
     'lightning': 'thunder', 'warp-star': 'warpstar', 'fire-flower': 'fireflower', 'ray-gun': 'raygun', 'super-scope': 'superscope', 'drill': 'drill',
     'steel-diver': 'steeldiver', 'gust-bellows': 'magicpot', 'rage-blaster': 'revengeshooter', 'banana-gun': 'bananagun', 'staff': 'staff',

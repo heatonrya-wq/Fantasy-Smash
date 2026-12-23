@@ -78,7 +78,7 @@ export const WHAT_IT_DOES: Record<ThingKind, Record<string, string>> = {
     'super-scope': 'A big gun: many small shots or a few large ones.',
     'super-star': 'Nothing can hurt the fighter who touches it for a few seconds.',
     'superspicy-curry': 'So hot that the fighter who eats it breathes fire for a while.',
-    'team-healer': 'Throw it on the ground to open a spot that heals anyone standing on it, your own team fastest.',
+    'healing-field': 'Throw it on the ground to open a spot that heals anyone standing on it, your own team fastest.',
     timer: 'Slows the other team down. Sometimes it backfires.',
     unira: 'Throw it and it sticks there with its spikes out, hurting whoever touches it.',
     'warp-star': 'The fighter flies up on a star and crashes back down in an explosion.',

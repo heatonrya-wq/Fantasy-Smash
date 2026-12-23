@@ -50,4 +50,5 @@ Not confirmed in our own matches:
 - **Sandbag** drops other items on SmashWiki. Nobody has checked what falls out when only some items are on or items belong to teams.
 - **Timer and Lightning:** the sentences say what happens to the other team. SmashWiki doesn't say whether teammates are spared in a team battle.
 - **Chef Kawasaki, Rodin and Shovel Knight** can also drop food or an item. The sentences leave that out, because only listed items may appear in our matches.
-- **Team Healer** is called Healing Field in Ultimate (kind 17). The sentence describes the Healing Field, which is what appears.
+
+Item kind 17 was called "Team Healer" on the site, the older games' name. It is now "Healing Field", Ultimate's own. Its slug is still `team-healer`, so seasons that use it keep it.
