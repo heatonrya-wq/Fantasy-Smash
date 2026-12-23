@@ -58,7 +58,7 @@ test('traits: what each fighter has, extra traits that fit, and everyone is sent
   assert.deepEqual([left(list, main, []), can([]), left(list, main, [3]), can([3]), can([3, 1]), can([3, 1], { ...list, itemLimit: 3 }), can([3, 1], { ...list, itemLimit: 3, limit: 2 })], [-1, [3], 3, [1, 2], [], [2], []]);
   const lots = { ...list, limit: null, extra: Array.from({ length: 70 }, (_, i) => ({ id: i + 1, name: `${i}`, price: 0, item: false, effect: null })) }, first = (n: number) => lots.extra.slice(0, n).map(x => x.id);
   assert.deepEqual([fits(lots, { ...main, price: 0 }, first(57)).length, fits(lots, { ...main, price: 0 }, first(58)).length], [13, 0], 'the form stops at what the game holds');
-  assert.deepEqual([priceText(-1), priceText(-4), priceText(1), priceText(2)], ['gives 1 point', 'gives 4 points', '1 point', '2 points']);
+  assert.deepEqual([priceText(-1), priceText(-4), priceText(1), priceText(2)], ['gives 1 point', 'gives 4 points', 'costs 1 point', 'costs 2 points']);
   assert.deepEqual(picksOf(week.yours.fighters, [{ fighter: 'fox', main: null }]).slice(0, 2), [{ fighter: 'fox', main: null }, { fighter: 'marth' }]);
   assert.deepEqual([left(list, main, [], { levels: 2, percent: 20 }), fits(list, main, [], { levels: 2 }).map(x => x.id)], [5, [1, 3]], 'what is given up buys traits');
   assert.deepEqual([payChoices('levels', list, 3).map(x => x.text), payChoices('percent', list, 3).map(x => x.value), payChoices('levels', list, 1).length, payChoices('stocks', list, 9).length], [['3', '2 · gives 1 point', '1 · gives 2 points'], [0, 10, 20], 1, 1]);
@@ -78,5 +78,5 @@ test('the types this week’s opponents own and have played, and cards for trait
   assert.equal(text(renderToStaticMarkup(<TraitRivals w={w} />)), '|This week’s opponents|Bob|Owns:| |1 |Attack|Played in week 1:| |2 |Grab|');
   assert.equal(renderToStaticMarkup(<TraitRivals w={week} />), '', 'nothing to say yet');
   const trades = renderToStaticMarkup(<PARTS.Trades w={w} as={{ league: 'l', owner: 'me' } as any} />);
-  assert.match(text(trades), /offers you: \|Attack\| \|Savage Purist, level 4\| \(costs 12 points\)\|/); assert.match(text(trades), /\| Savage Purist, level 4, costs 12 points \|/, 'before it is offered too'); assert.match(trades, /“My <span class="trait-name"/); assert.match(text(trades), /\|What it does\|/);
+  assert.match(text(trades), /offers you: \|Attack\| \|Savage Purist, level 4\| \(\|costs 12 points\|\)\|/); assert.match(text(trades), /\| Savage Purist, level 4, costs 12 points \|/, 'before it is offered too'); assert.match(trades, /“My <span class="trait-name"/); assert.match(text(trades), /\|What it does\|/);
 });

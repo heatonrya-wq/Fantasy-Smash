@@ -21,8 +21,8 @@ test('the page has every spirit on offer as a trait, with what each does in plai
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
   assert.equal(effectText({ effect: 'Unira Equipped' }), 'Begins with a Unira');
   const html = renderToStaticMarkup(<TraitTabs all={all} tab="positive" />);
-  assert.match(html, />Lone Lamplighter<\/button><\/span><\/span><span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">[^<]+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
-  assert.match(html, />Spare Jump<\/button><\/span><\/span><\/td><td><span class="type-sign extra"><svg.*?<\/svg>Extra<\/span><\/td><td class="n">Costs \d+<\/td><td class="n col-wide">–<\/td>/);
+  assert.match(html, />Lone Lamplighter<\/button><\/span><\/span><span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n"><span class="good">[^<]+<\/span><\/td><td class="n col-wide">2,480–6,200<\/td>/);
+  assert.match(html, />Spare Jump<\/button><\/span><\/span><\/td><td><span class="type-sign extra"><svg.*?<\/svg>Extra<\/span><\/td><td class="n"><span class="good">Costs \d+<\/span><\/td><td class="n col-wide">–<\/td>/);
   assert.doesNotMatch(html, /Glass Jaw/);
   assert.equal(new Set(all.map(r => r.name.toLowerCase())).size, all.length);
   // People see our own names only: never a spirit character's, nor the game's words for spirits.
@@ -36,7 +36,7 @@ test('negative traits have their own tab with what each gives, and each one not 
   const html = (list: typeof all, find = '') => renderToStaticMarkup(<TraitTabs all={list} tab="negative" find={find} />), marks = (text: string) => text.match(/Not in matches yet/g)?.length ?? 0;
   assert.ok(bad.length > 0);
   for (const r of bad) assert.ok(r.price <= 0 && html(all).includes(`>${r.name.replace(/'/g, '&#x27;')}<`), r.name);
-  assert.match(html(all), /Glass Jaw.*?<td class="n"><span class="good">Gives 8<\/span><\/td><td>Takes 30% more damage/);
+  assert.match(html(all), /Glass Jaw.*?<td class="n"><span class="bad">Gives 8<\/span><\/td><td>Takes 30% more damage/);
   assert.match(html(all), /<a aria-current="page" href="\/traits\?tab=negative">Negative \(\d+\)<\/a>/);
   assert.ok(html(all).includes(`>Positive (${rows.length})<`) && html(all).includes(`>Negative (${bad.length})<`));
   assert.doesNotMatch(html(all), /Spare Jump/);

@@ -16,9 +16,8 @@ export interface TraitList {
   /** Every way to attack. */ attacks?: string[];
 }
 export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
-export const priceText = (price: number) => (price < 0 ? `gives ${points(-price)}` : points(price));
-/** The same with its verb. */
-export const costText = (price: number) => (price < 0 ? priceText(price) : `costs ${points(price)}`);
+/** What a trait does to a fighter's points, always with its verb: a number alone was read the wrong way round. */
+export const priceText = (price: number) => (price < 0 ? `gives ${points(-price)}` : price ? `costs ${points(price)}` : points(0));
 type Main = TraitList['main'][number];
 /** The points left with these traits. */
 export const left = (list: TraitList, main: Main, held: number[], pay?: Pay) => held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), list.startPoints + paid(pay, list.pay) - main.price);
