@@ -2,7 +2,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTransition, type ReactNode } from 'react';
-import { ADMIN_PAGES, pagesFor } from '../lib/admin-pages';
+import { Managed } from './managed';
+import { ADMIN_PAGES, menuFor } from '../lib/admin-pages';
 
 export interface PickerGroup { label?: string; options: Array<{ href: string; name: string }> }
 
@@ -19,10 +20,11 @@ export function Picker({ label, value, groups, className = '' }: { label: string
   );
 }
 
-interface FrameSeason { id: string; name: string; phase: string; test: boolean }
+interface FrameSeason { id: string; name: string; phase: string; test: boolean; managed?: boolean }
 
 export function AdminFrame({ page, seasonId, seasons, parts, children }: { parts?: string[] | null; page: string; seasonId: string; seasons: FrameSeason[]; children: ReactNode }) {
   const to = (p: string, season = seasonId) => `/admin${p && `/${p}`}?season=${season}`;
+  const managed = !!seasons.find(s => s.id === seasonId)?.managed, menu = menuFor(parts, managed);
   const title = ADMIN_PAGES.flatMap(([, pages]) => pages.map(([p, name]) => [p, name])).find(([p]) => p === page)?.[1] ?? 'Admin';
   const of = (label: string, wanted: (s: FrameSeason) => boolean): PickerGroup => ({ label, options: seasons.filter(wanted).map(s => ({ href: to(page, s.id), name: s.name })) });
   return (
@@ -32,13 +34,13 @@ export function AdminFrame({ page, seasonId, seasons, parts, children }: { parts
         {seasons.length > 1 && !['people', 'runner'].includes(page) && <Picker label="Season" value={to(page)} groups={[
           of('Open', s => !s.test && !['setup', 'complete'].includes(s.phase)), of('Hidden', s => !s.test && s.phase === 'setup'),
           of('Over', s => !s.test && s.phase === 'complete'), of('Test seasons', s => s.test)]} />}
-        <Picker className="admin-jump" label="Page" value={to(page)} groups={pagesFor(parts).map(([label, pages]) => ({ label, options: pages.map(([p, name]) => ({ href: to(p), name })) }))} />
+        <Picker className="admin-jump" label="Page" value={to(page)} groups={menu.map(([label, pages]) => ({ label, options: pages.map(([p, name]) => ({ href: to(p), name })) }))} />
       </div>
       <div className="admin-body">
-        <nav className="admin-menu" aria-label="Admin pages">{pagesFor(parts).map(([label, pages]) => (
+        <nav className="admin-menu" aria-label="Admin pages">{menu.map(([label, pages]) => (
           <div key={label}><b>{label}</b>{pages.map(([p, name]) => <Link key={p} aria-current={p === page ? 'page' : undefined} href={to(p)}>{name}</Link>)}</div>
         ))}</nav>
-        <div className="admin-main">{children}</div>
+        <div className="admin-main"><Managed on={managed}>{children}</Managed></div>
       </div>
     </div>
   );

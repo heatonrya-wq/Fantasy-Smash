@@ -35,7 +35,7 @@ test('a stage shows each song’s share and how often it played', () => {
 
 test('with no votes the game picks, and no odds are shown', () => {
   const html = renderToStaticMarkup(<Songs songs={songs(2)} />);
-  assert.match(html, /no votes yet/);
+  assert.doesNotMatch(html, /vote/i);
   assert.ok(!html.includes('%'));
 });
 

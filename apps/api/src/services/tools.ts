@@ -25,7 +25,7 @@ import { rulesetFor, TEAM_SIZES, teamChemistry } from './matches.js';
 import { refundPredictions } from './predictions.js';
 import { setScoring } from './results.js';
 import { createSeason, currentWeek, DEFAULT_CONFIG, fightersIn, insertWeeks, setupSeason, type SeasonConfig } from './season.js';
-import { allSettings, checkSettings, cutFor, refuseIssues, SETTINGS, sizesFor, TABLE_SETTINGS, withSettings } from './settings.js';
+import { allSettings, checkSettings, cutFor, managerSetting, refuseIssues, SETTINGS, sizesFor, TABLE_SETTINGS, withSettings } from './settings.js';
 import { hasLocked, setSummons, summonsView } from './summonAdmin.js';
 import { canHold, holdable, kindsOn, readRules, type SummonRules } from './summons.js';
 import { themeTeams } from './teamThemes.js';
@@ -839,7 +839,7 @@ export async function toolsView(db: Db, seasonId: string, now: Date) {
   const values = allSettings(season.config);
   return {
     // Settings about teammates mean nothing when every fighter is alone.
-    settings: Object.entries(SETTINGS).filter(([key]) => (isManager(season) ? key !== 'fantasy.pickSeconds' && !key.startsWith('fantasy.sizes.') && (season.game_id === 'ultimate' || !key.startsWith('spirits.')) : !key.startsWith('managerDraft.') && !key.startsWith('spirits.') && !key.startsWith('aiTalk.')) && (key !== 'lineup.together' || TOGETHER.has(season.game_id)) && (!isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key))).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
+    settings: Object.entries(SETTINGS).filter(([key]) => (isManager(season) ? key !== 'fantasy.pickSeconds' && !key.startsWith('fantasy.sizes.') && (season.game_id === 'ultimate' || !key.startsWith('spirits.')) : !key.startsWith('managerDraft.') && !key.startsWith('spirits.') && !key.startsWith('aiTalk.')) && (key !== 'lineup.together' || TOGETHER.has(season.game_id)) && (!isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key))).flatMap(([key, s]) => { const shown = isManager(season) ? managerSetting(key, s) : s; return shown ? [{ key, ...shown, default: s.value, value: values[key] }] : []; }),
     playing: season.test_now ? [] : (await playingSeasons(db)).filter(s => s.id !== seasonId),
     calendar: calendarOf(season), openWeek: await openWeek(db, season, now), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners, summons: await summonsView(db, season),
     scoring: { weights: { ...V1_WEIGHTS, ...rs.weights }, setWinBonus: rs.set_win_bonus ?? V1_SET_WIN_BONUS }, presets: await presets(db, season.game_id),
