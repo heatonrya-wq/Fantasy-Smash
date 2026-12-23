@@ -228,6 +228,10 @@ def card_problems(link, settings, order, miis):
     return found
 
 
+# How strong a CPU of level 1 to 9 is in a battle, 0 to 100 (read from battles, December 23, 2026)
+STRENGTHS = (0, 15, 21, 31, 42, 48, 60, 75, 100)
+
+
 def check_levels(link, levels):
     """Each card's CPU level, which the character select builds from the game's player records. A CPU the saved ruleset
     brings (P2) keeps level 3 whatever its card says, so the plugin sets the level in the record (`level`)."""
@@ -521,6 +525,8 @@ def mismatches(start_record, settings):
             wrong.append(f"fighter {i + 1} team: asked {asked['team']}, got {got['team']}")
         if not got.get('cpu', True):
             wrong.append(f'fighter {i + 1} is not a CPU')
+        if 'strength' in got and got['strength'] != STRENGTHS[asked['level'] - 1]:
+            wrong.append(f"fighter {i + 1} CPU strength: asked level {asked['level']} ({STRENGTHS[asked['level'] - 1]}), the game has {got['strength']}")
     if 'stage' in read and settings.get('stage') is not None and read['stage'] != settings['stage']:
         names = dict(catalog.STAGES)
         wrong.append(f"stage: asked {names[settings['stage']]}, got {names.get(read['stage'], 'an unknown stage')}")
