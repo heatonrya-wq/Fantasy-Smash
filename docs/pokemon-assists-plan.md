@@ -119,9 +119,18 @@ Still untested in Smash 4 (Wii U):
 ### Ultimate: most tools, most characters
 
 - **Known:** public names exist for every Pokémon and Assist Trophy (`ITEM_KIND_…` in skyline-smash), and our plugin already hooks picking up, using and touching items.
-- **Known limits (SmashWiki):** two Assist Trophies at once, some can't appear together, and some Pokémon and Assist Trophies can't appear on some stages. The page doesn't list them all.
-- **Method:** hook the choice in `parity.rs`, sending the picks with a new line like `owner`.
-- **To find out:** where the choice is made, whether it is loaded ahead, and which stages block which characters. **With one pick each, a blocked character leaves a team with nothing,** so a random unowned one comes out instead (decision 3 below).
+- **How the game does it (read from its code, December 22, 2026):** it chooses the character before the ball exists. A short queue for each group (Pokémon, Assist Trophies) is filled and loaded in the background, a new ball takes the first loaded one, and opening the ball creates exactly that. Memory holds two loaded Assist Trophies and four Pokémon.
+- **Method (`plugin/src/summons.rs`, sent with `summon` lines):** the queue holds one pick for each team, both loaded, and keeps them when a ball takes one. The opener's team decides at the opening. A ball or trophy only appears while both teams' picks are loaded and could come out, and no other ball or character of that group is out. So each group has at most one out at a time, and they appear less often than in the ordinary game.
+- **Limits:** no block by stage was found in the code that chooses. Some characters are refused while another special effect, a Smash Ball or a Final Smash is going on (Andross, Devil, Palkia, Moon and about 20 more). Balls wait for that to pass; after 15 seconds of a pick being refused, or when the battle has it switched off, a random spare takes its place until that team's next draw.
+- **Result (December 22, 2026, hidden, Battlefield, Team Attack on, four fighters):** two battles, 11 openings, all one of the opener's team's own, no spare needed, no freeze.
+
+  | Battle | Poké Balls, team 0 / 1 | Assist Trophies, team 0 / 1 | End |
+  |---|---|---|---|
+  | Plugin of 9ce3546, about 2 minutes | 0 / 4 | 2 / 1 | Cut off by its time limit, so no checks |
+  | Plugin with the marker change (bf2216d), 90 seconds, Poké Balls only | 4 / 0 | not on | Normal, on time; the adapter's checks found nothing |
+
+  Seen: Staryu, Metagross, Palkia, Snorlax, Moltres, Abra; Andross, Waluigi, Bomberman. Snorlax knocked out an opponent and Moltres a partner, both recorded as item knockouts by the opener. They do hurt a partner with Team Attack on. The game's own draw tables hold exactly the 55 Pokémon and 59 Assist Trophies in the list, and Battlefield switches none of them off.
+- **Not tested yet:** a full battle with both kinds that ends normally; a ball nobody opened by hand; a pick held back and replaced by a spare; a battle that also has team-only items; 20 openings of each kind; every character once; other stages; what comes out without the setting; knockouts by an Assist Trophy; 1 v 1 or more than four fighters; a windowed look at normal speed. With the very high frequency, each kind came out about every 25 to 45 seconds.
 
 ## If a game won't do it
 
