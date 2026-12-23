@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 
 // The demo seed prints local test credentials to stdout. Keep those out of host logs.
-// Each seed does nothing when its season is already there.
+// Each seed makes its season once. It does nothing when the season is there, or when an admin deleted it.
 function seed(...args: string[]) {
   const r = spawnSync(process.execPath, ['--import', 'tsx', 'src/seed/index.ts', ...args], { stdio: ['ignore', 'ignore', 'inherit'] });
   if (r.error) throw r.error;
@@ -21,10 +21,10 @@ seed('--game', 'smash4-3ds', '--number', '1', '--start', '2027-01-06');
 // Ultimate Season 1 too: 32 trio teams, its matches after Brawl's from 11:30 pm ET every night.
 seed('--game', 'ultimate', '--number', '1', '--start', '2027-01-06');
 
-// Season 1 is only a demo. Paused, its old matches never reach the PC that plays Melee.
+// Season 1 is only a demo. Paused, its old matches never reach the PC that plays Melee. A season an admin made with its number isn't paused.
 const { createPool } = await import('./db.js');
 const pool = createPool();
-await pool.query(`update seasons set paused_at = now() where game_id = 'melee' and number = 1 and paused_at is null`);
+await pool.query(`update seasons set paused_at = now() where id = (select season_id from seeded_seasons where game_id = 'melee' and number = 1) and paused_at is null`);
 // Seasons made before teams had themes get them once. A season with names of its own is left alone, and a failure never stops the site.
 const { many, tx } = await import('./db.js');
 const { giveHomeStages, themeTeams } = await import('./services/teamThemes.js');
