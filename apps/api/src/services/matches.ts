@@ -5,13 +5,13 @@ import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { bracketShape, chemistry, earlyClinches, fixedPairs, roundPairs, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../domain/scoring.js';
-import { behindByPay } from '../domain/spirits.js';
+import { behindByPay, HOMEBODY, HOMEBODY_LEVELS } from '../domain/spirits.js';
 import { slotPlace } from '../domain/schedule.js';
 import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
 import { matchSummons, openers, outOfPool } from './summons.js';
 import { drawSong, songVotes } from './music.js';
-import { awardXp } from './spirits.js';
+import { awardXp, injured } from './spirits.js';
 import { lockMatch } from './managerWeek.js';
 import { cutFor, matchLength, matchRules, setting } from './settings.js';
 
@@ -44,6 +44,8 @@ async function setWithWeek(db: Db, setId: string) {
 /** Who hosts a game. Playoff sets alternate, starting with the higher seed. */
 export const hostOf = (kind: string, gameNumber: number): 'home' | 'away' => kind === 'playoff' && gameNumber % 2 === 0 ? 'away' : 'home';
 
+/** A fighter's CPU level in one game: the locked one, and lower on the other team's stage for a Homebody. */
+export const gameLevel = (mods: { effectiveLevel: number; awayLevels?: number }, isHost: boolean) => (isHost || !mods.awayLevels ? mods.effectiveLevel : Math.max(1, mods.effectiveLevel - mods.awayLevels));
 /** A fighter's handicap in one game: the locked value plus the home boost, up to Melee's limit of 9. */
 export const gameHandicap = (locked: number, isHost: boolean, homeHandicap: number) => Math.min(9, locked + (isHost ? homeHandicap : 0));
 
@@ -121,10 +123,12 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
   const summons = await matchSummons(db, { id: s.season_id, game_id: s.game_id, config: cfg }, held.map(r => ({ id: r.item_id, kind: r.kind, owner: r.cpu_team_id === s.home_team_id ? 'home' : 'away' })), own.summons, week, n => randomInt(0, n), plan?.owned);
   // A match can leave chemistry out, and give a fighter a level or handicap of its own. The home boost comes on top, and CPU levels its owner gave up for points come off.
+  const hurt = plan ? await injured(db, s.season_id, [...home, ...away].map(f => f.fighterId)) : {};
   const mods = Object.fromEntries([...home, ...away].map(f => {
     const mine = own.fighters?.[f.fighterId], plain = own.chemistry === false;
     return [f.fighterId, { level: f.level, effectiveLevel: Math.max(1, (mine?.level ?? (plain ? f.level : f.effectiveLevel)) - (plan?.spirits[f.fighterId]?.pay?.levels ?? 0)),
-      handicap: mine?.handicap ?? rules.baseHandicap + (plain ? 0 : f.handicapMod), chemistry: plain ? 'neutral' : f.state }];
+      handicap: mine?.handicap ?? rules.baseHandicap + (plain ? 0 : f.handicapMod), chemistry: plain ? 'neutral' : f.state,
+      ...(plan?.spirits[f.fighterId]?.supports.includes(HOMEBODY) ? { awayLevels: HOMEBODY_LEVELS } : {}), ...(hurt[f.fighterId] ? { injury: hurt[f.fighterId] } : {}) }];
   }));
   const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
     [Object.keys(mods)])).map(f => [f.id, { slug: f.slug, internalId: f.internal_id }]));
@@ -225,7 +229,7 @@ export async function ingestGame(db: Db, setId: string, input: {
   const mods = ls.fighter_mods, host = hostOf(s.kind, input.gameNumber);
   for (const [i, f] of [...homeF, ...awayF].entries()) {
     await db.query(`insert into game_participants (game_id, fighter_id, cpu_team_id, port, effective_level, handicap) values ($1,$2,$3,$4,$5,$6)`,
-      [g.id, f, homeF.includes(f) ? s.home_team_id : s.away_team_id, i + 1, mods[f].effectiveLevel,
+      [g.id, f, homeF.includes(f) ? s.home_team_id : s.away_team_id, i + 1, gameLevel(mods[f], homeF.includes(f) === (host === 'home')),
         gameHandicap(mods[f].handicap, homeF.includes(f) === (host === 'home'), ls.home_handicap)]);
   }
   const behind = behindByPay(homeF, awayF, ls.spirits ?? {}, (ls.rules ?? s.config).stocks);

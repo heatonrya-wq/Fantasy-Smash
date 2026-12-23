@@ -43,7 +43,7 @@ export default async function RunnerPage({ searchParams }: { searchParams: Promi
         {r.playing && <p>Now: {match(r.playing)}, {r.playing.away_games}–{r.playing.home_games}. <Link href="/live">Open the scoreboard</Link> <Retry set={r.playing.set_id} /></p>}
       </div>
       {r.waiting.length > 0 && <><Section title="Waiting to be played" />
-        {r.waiting.map(m => <p className="card" key={m.set_id}>{match(m)} <span className="muted">{when(m.scheduled_at)}</span></p>)}</>}
+        {r.waiting.map(m => <p className="card" key={m.set_id}>{match(m)} <span className="muted">{when(m.scheduled_at)}</span>{m.why && <><br /><b>{m.why}.</b></>}</p>)}</>}
       {r.youtube && <><Section title="YouTube lives" /><YoutubeLives now={r.youtube} /></>}
       <Section title="Video on the live page" /><LiveVideo key={r.video?.id ?? 'none'} now={r.video ?? null} />
       <Section title="Problems this week" />

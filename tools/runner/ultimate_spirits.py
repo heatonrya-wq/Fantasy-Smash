@@ -20,11 +20,14 @@ OFFERED = {number for number, spirit in SPIRITS.items() if spirit.get('offered')
 EFFECTS = DATA['effects']
 WEAKNESSES = {int(number): weakness for number, weakness in
               json.loads(Path(__file__).with_name('ultimate_weaknesses.json').read_text(encoding='utf8'))['weaknesses'].items()}
+# Both together, for what deals and counts traits. SPIRITS and EFFECTS stay the game's own. The kinds of ours are none of the game's.
+ALL_TRAITS = {**SPIRITS, **{number: {'name': weakness['name'], 'role': 'support', 'class': 1, 'effect': weakness['key'], 'cost': 0, 'trait': weakness['name']} for number, weakness in WEAKNESSES.items()}}
+ALL_EFFECTS = {**EFFECTS, **{weakness['key']: {'kind': number, 'name': weakness['name'], 'needs': weakness.get('needs')} for number, weakness in WEAKNESSES.items()}}
 GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
 XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
 # The site's numbers of every negative trait the mod can give. The site gives this PC no match with another one. The first six are
 # effects of the game (WEAK), and a battle has shown the others.
-NEGATIVES = [*range(10001, 10007), *(number for number, weakness in WEAKNESSES.items() if weakness['final'])]
+NEGATIVES = [*range(10001, 10007), 10011, *(number for number, weakness in WEAKNESSES.items() if weakness['final'])]
 MAX_SUPPORTS = 58  # a fighter has 59 places for effects and the primary's takes one. A season's own limit is in the API
 MAX_SAME = 5  # the game counts the same effect up to five times
 MAX_BROUGHT = 3  # supports that bring an item: one in the fifth place brought none (December 23, 2026)

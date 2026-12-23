@@ -4,7 +4,11 @@
 import points from './traitPoints.json' with { type: 'json' };
 
 /** A negative trait: another trait's effect in the game (`does`), or one of our own that the match PC's mod gives (tools/runner/ultimate_weaknesses.json, docs/negative-traits.md). */
-export interface Negative { id: number; trait: string; effect: string; does?: { spirit: number } }
+export interface Negative { id: number; trait: string; effect: string; does?: { spirit?: number; spirits?: number[] };
+  /** Only on offer in a season where it can hurt: any item appears, one of these items is on the list (the game's numbers), or teammates can hit each other. */
+  needs?: 'item' | 'mates' | number[];
+  /** The site does it: the match PC never hears of it. */
+  outside?: true }
 /** What a fighter gives up for points besides negative traits: CPU levels, percent at the start of every stock, how much further it is launched (in percent), and stocks. */
 export const PAYMENTS = ['levels', 'percent', 'launched', 'stocks'] as const;
 export type Payment = (typeof PAYMENTS)[number];
@@ -23,6 +27,8 @@ export const FINAL: boolean = points.final;
 export const NEGATIVES = new Map<number, Negative>((points.negative as Negative[]).map(n => [n.id, n]));
 /** Negative traits nobody can choose or be dealt: "off" in the file. All six since December 23, 2026: the match PC's mod gave them to the game where it skips them (docs/ultimate-spirits.md). Take a number out of "off" to bring its trait back. */
 export const isOff = (id: number) => (points.off as number[]).includes(id);
+/** The negative traits the match PC's mod has to give. */
+export const IN_GAME = [...NEGATIVES.values()].filter(n => !n.outside).map(n => n.id);
 export const ANY_NEGATIVE = [...NEGATIVES.keys()].some(id => !isOff(id));
 export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
 /** The most of each a fighter can give up. One level and one stock always stay. */

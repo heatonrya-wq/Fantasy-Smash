@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rng } from '../src/domain/odds.js';
-import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, GAME_LIMIT, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
+import { gameLevel } from '../src/services/matches.js';
 
 // Every negative trait is off for now (traitPoints.json). The rules for them are tested as if they weren't.
 const onOffer = usableSpirits(new Set()), usable = new Set([...onOffer, ...NEGATIVES.keys()]), all = [...usable].map(id => SPIRITS.get(id)!), mains = all.filter(s => s?.role === 'primary').map(s => s.id), good = all.filter(s => s?.role === 'support').map(s => s.id);
@@ -47,7 +48,7 @@ test('the limits: how many extra traits, how many that bring an item, and points
   assert.equal(why(plain, [hurt, worse, ...givers.slice(0, 4)], set()), 'too_many_items');
   if (itemMain) assert.equal(why(itemMain, [hurt, worse, ...givers.slice(0, 3)], set()), 'too_many_items', 'the main one counts');
   assert.equal(why(plain, [hurt, good[0]!, good[1]!, worse], set({ limit: 3 })), 'too_many_traits');
-  assert.equal(why(plain, [...NEGATIVES.keys(), ...good.filter(g => !bringsItem(g)).slice(0, 12)], set()), null, 'without a limit only the points count');
+  assert.equal(why(plain, [...IN_GAME, ...good.filter(g => !bringsItem(g)).slice(0, 12)], set()), null, 'without a limit only the points count');
   const free = set({ limit: null, prices: {} }), many = good.filter(g => !bringsItem(g));
   assert.deepEqual([GAME_LIMIT, limitOf(null), limitOf(99), limitOf(3)], [58, 58, 58, 3]);
   assert.ok(many.length > GAME_LIMIT);
@@ -167,4 +168,22 @@ test('in a week plan spirits stay with their fighter, and one that was traded dr
   const full = fillPlan(plan([{ fighter: 'b', main: 'c2', extras: [] }]), owned, 1, rng(1));
   assert.deepEqual([full.teams.B!.fighters, full.traits!.find(p => p.fighter === 'b')], [['b'], { fighter: 'b', main: 'c2', extras: [] }]);
   assert.equal(full.traits!.length, 2);
+});
+
+test('the traits the site does itself can only be taken where they can hurt', () => {
+  const main = [...SPIRITS.values()].find(s => s.role === 'primary' && s.offered && priceOf(s.id) === 0)!.id;
+  const o = (week: object, level = 5): any => ({ copies: { c1: main }, levels: { f: level }, usable: new Set([main, 10502, 10503, 10504]), stocks: 3, week: { away: ['A'], teams: 2, more: true, full: [], ...week } });
+  const wrong = (extra: number, week: object, team?: string, more: object = {}, level = 5) => pickProblem({ fighter: 'f', main: 'c1', extras: [extra], ...more }, o(week, level), undefined, team);
+  assert.equal(wrong(10502, {}), null);
+  assert.equal(wrong(10502, { more: false }), 'cant_hurt', 'no later match for the XP');
+  assert.equal(wrong(10502, { full: ['c1'] }), 'cant_hurt', 'nothing left to learn');
+  assert.equal(wrong(10504, {}), null);
+  assert.equal(wrong(10504, { more: false }), 'cant_hurt');
+  assert.equal(wrong(10503, {}, 'A'), null);
+  assert.equal(wrong(10503, {}, 'B'), 'cant_hurt', 'a team that plays at home');
+  assert.equal(wrong(10503, {}), 'cant_hurt', 'not placed, and one of the teams plays at home');
+  assert.equal(wrong(10503, { away: ['A', 'B'] }), null);
+  assert.equal(wrong(10503, {}, 'A', {}, 2), 'cant_hurt');
+  assert.equal(wrong(10503, {}, 'A', { pay: { levels: 3 } }), 'cant_hurt', 'level 2 after what it gave up');
+  assert.deepEqual([gameLevel({ effectiveLevel: 5, awayLevels: 2 }, true), gameLevel({ effectiveLevel: 5, awayLevels: 2 }, false), gameLevel({ effectiveLevel: 5 }, false)], [5, 3, 5]);
 });

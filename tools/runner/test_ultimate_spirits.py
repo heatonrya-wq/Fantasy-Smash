@@ -129,6 +129,7 @@ class Settings(unittest.TestCase):
         """They are supports without a place in the game: the plugin gives them, with every number from the table."""
         jump, glass, sleepy = first('support', 'jump_plus'), 10101, 10106
         self.assertFalse(set(spirits.WEAKNESSES) & set(spirits.SPIRITS))
+        self.assertEqual({spirits.ALL_EFFECTS[spirits.ALL_TRAITS[n]['effect']]['kind'] for n in spirits.WEAKNESSES}, set(spirits.WEAKNESSES))
         for number, weakness in spirits.WEAKNESSES.items():
             self.assertTrue(weakness.get('rates') or weakness.get('does'), number)
             self.assertTrue(all(0 < factor < 10 for factor in weakness.get('rates', {}).values()), number)

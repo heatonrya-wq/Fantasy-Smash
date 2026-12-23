@@ -13,7 +13,8 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10001 | Lead Shoes | Jumps less high | 2 | A tenth less jump: matters when coming back to the stage |
 | 10002 | Slowpoke | Moves slower | 3 | A tenth less speed all match, but computers fight close |
 | 10003 | Lightweight | Easier to launch, but faster | 0 | Read from the game: weight -20%, walking and running +40%. May be good |
-| 10004 to 10006 | Flammable, Afraid of Water, Bad Wiring | Takes more damage from one element | 1 each | 20% more, and many matches have no such attack |
+| 10011 | Bad With Elements | Takes 20% more damage from fire, water and electricity | 2 | The three below as one trait. Three traits would fill all three places of a fighter |
+| 10004 to 10006 | Flammable, Afraid of Water, Bad Wiring | One element each | 0, not offered | Alone they are free points: many matches have no such attack |
 | 10101 | Glass Jaw | Takes 30% more damage | 8 | Works on every hit: a stock ends about a quarter sooner |
 | 10102 | Noodle Arms | Does 20% less damage | 6 | Every hit, but its teammates still do theirs |
 | 10103 | Flimsy Shield | Smaller shield that breaks sooner | 2 | Computers shield little |
@@ -21,7 +22,7 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10105 | Food Poisoning | 1% every 3 seconds | 3 | About 15 to 20% a stock, and later than a starting percent |
 | 10106 | Narcoleptic | Sleeps 2.5 seconds, every 15 to 30 | 4 | About a tenth of the match, open to one free hit each time |
 | 10107 | Butterfingers | Drops its item when hit | 1 | Only while it holds one |
-| 10108 | Friendly Fire | 50% more damage to teammates | 2 | Only accidents |
+| 10108 | Friendly Fire | 50% more damage to teammates | 5 | 31% of the damage and 29% of the knockouts in 83 trait matches were by a fighter's own team |
 | 10201 | Out of Shape | Runs slower | 3 | Like Slowpoke, more but only when running |
 | 10202 | Bad Knees | Longer landings | 3 | After almost every jump, a few frames each |
 | 10203 | Slippery Shoes | Slides | 1 | Awkward, rarely costs a stock |
@@ -45,18 +46,31 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10312 | All Thumbs | Can't pick up items | 3 | Items decide a lot of matches |
 | 10314 | Poké-phobic | Can't open Poké Balls or Assist Trophies | 2 | Its teammates still can |
 | 10315 | Pacifist | No Final Smashes | 2 | One or two a match at most |
-| 10316 | Punching Bag | Teammates hit it harder | 2 | Only accidents |
+| 10316 | Punching Bag | Teammates hit it harder | 3 | The same, but only what is done to it |
 | 10317 | Codependent | Hurt when a teammate loses a stock | 2 | Up to six times a match |
 | 10318 | Selfish | Can't take a teammate's spare stock | 1 | Only at the end |
 | 10401 | Coward | The game's own computer that keeps away (CPU_CHICKEN) | 4 | It attacks less, but gets hit less too |
 | 10402 | Hothead | Never shields | 2 | Computers shield little |
 | 10404 | Hoarder | The game's own computer that goes for items (CPU_ITEM) | 1 | May be good |
 | 10405 | Grudge | Goes after whoever hit it last for 10 seconds | 2 | It leaves easier targets alone |
-| 10502 | Slow Learner | Its main trait gets half the XP | 2 | Costs later weeks, not this one |
-| 10503 | Homebody | Weaker away | 3 | Half its matches |
-| 10504 | Injury Prone | Weaker the week after a bad loss | 2 | |
+| 10502 | Slow Learner | Its main trait gets half the XP of each match | 2 | Costs later weeks. Not for a main trait at the highest level, nor in the season's last week |
+| 10503 | Homebody | Two CPU levels lower in games on the other team's stage | 3 | Only at level 3 or more after what it gave up, and only when every match of its team that week can have a game on the other team's stage |
+| 10504 | Injury Prone | After a match its team lost without winning a game, it starts every stock of its next match at 30%, on top of a chosen starting percent | 2 | The injury stays when the trait goes or the fighter is traded. Not in the season's last week |
 
 Not built: weak to punches or kicks (the game doesn't say which attack is which, except for weapons), Food Allergy (needs a way to tell food from other healing), Afraid of Heights (the game has no computer that keeps off the edge, and one that won't leave the stage is hardly weaker), Selfish (first to see whether a computer ever takes a teammate's stock).
+
+What a fighter can give up instead of a trait, with today's prices. **Measured first**, together with the old six:
+
+| Payment | A step | Points today | My guess | Why |
+|---|---|---|---|---|
+| CPU level | 1 level | 5 | 2 | A rough look at 65 matches: a level hurts about as much as 10% at the start |
+| Percent at the start of every stock | 10%, 60% at most | 1 | 2 | The same look. A stock ends at 100 to 150%, so 10% is about a tenth of it |
+| Launched further | 20%, 60% at most | 1 | 3 | About the same as 20% less weight. Never dealt in a test yet |
+| A stock fewer | 1 stock | 10 | 12 | A third of three stocks. More than 60% at the start of each. Never dealt in a test yet |
+
+Today's prices stay on the site until the tests have measured them.
+
+A trait is only on offer where it can hurt (`needs` in `traitPoints.json`): Butterfingers, All Thumbs, Hoarder and Easy Target where items appear, Poké-phobic where Poké Balls or Assist Trophies do, Pacifist where Smash Balls do, Friendly Fire and Punching Bag where teammates can hit each other.
 
 Left out because computers wouldn't notice them (Ryan, December 23, 2026): Slow Windup, Rude Awakening and Open Book. Any other that a battle shows does nothing to a computer goes too.
 
@@ -67,6 +81,17 @@ A weakness worth more than 4 points is never dealt at random, only when its owne
 A match PC says which negative traits its mod can give when it asks for a match (`NEGATIVES` in `ultimate_spirits.py`). The site gives it no match with another one: that match waits for a PC that can.
 
 Numbers 10007 to 10009 were payments once and must never be used again.
+
+## The three the site does itself
+
+The mod never hears of 10502 to 10504, so any match PC can play them. `harmless` in `domain/spirits.ts` says when one can't hurt: it is then refused (`cant_hurt`), and one that carried on from an earlier week drops out with its points. They are never dealt at random. What they do is settled when a match locks and is stored with it (`awayLevels` and `injury` in `fighter_mods`).
+
+- **Homebody is uneven.** In regular matches every game is on the home team's stage (`hostOf`), so a home team never plays away: the trait costs all of a match or none of it, and can only be taken in a week whose every match is away. In the playoffs the games alternate, so in a best of five the higher seed plays 2 of 5 away and the lower seed 3 of 5.
+- **An injury needs the match before it to be over when the next one locks.** If a fighter's next match locks while the lost one is still being played, it starts uninjured.
+
+## Why a match waits
+
+A match with a negative trait that the asking match PC doesn't list stays in line. The Match PC page for admins then says which traits need a newer app, next to the match.
 
 ## How the mod gives them
 
