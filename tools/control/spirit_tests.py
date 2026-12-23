@@ -59,7 +59,7 @@ def state():
 def turn_on(image):
     if not ROOT.parent.is_dir():
         raise ValueError(f'{ROOT.parent} is not on this PC.')
-    jobs.write_json(switch_file(), {'on': True, 'image': str(image), 'show': shown()})
+    jobs.write_json(switch_file(), {**switch(), 'on': True, 'image': str(image), 'error': None})
     jobs.write_json(state_file(), {**state(), 'crashes': 0})
     tend()
 
@@ -72,13 +72,23 @@ def turn_off(error=None):
 
 
 def shown():
-    """Whether matches are played in a window at normal speed, with sound (the default), or hidden and as fast as the PC can."""
+    """Whether matches are played in a window (the default) or hidden."""
     return switch().get('show', True)
 
 
 def show_matches(on):
     """Counts from the next match."""
     jobs.write_json(switch_file(), {**switch(), 'show': bool(on)})
+
+
+def normal_speed():
+    """Whether matches in a window are held at the game's normal speed. Off unless someone asks: as fast as the PC can."""
+    return switch().get('normal_speed', False)
+
+
+def play_at_normal_speed(on):
+    """Counts from the next match."""
+    jobs.write_json(switch_file(), {**switch(), 'normal_speed': bool(on)})
 
 
 def tend():
@@ -219,8 +229,8 @@ class Worker:
 
     def launch(self):
         """Plays matches in one launch of the game, up to the adapter's `stay`: starting it takes minutes. It is closed sooner after
-        any failure, when someone else needs the turn or the PC, and when matches are to be shown or hidden from now on."""
-        show = shown()
+        any failure, when someone else needs the turn or the PC, and when matches are to be shown another way from now on."""
+        show, normal = shown(), normal_speed()
         adapter = self.make_adapter(show)
         try:
             while True:
@@ -228,7 +238,7 @@ class Worker:
                 error = self.one(adapter, show)
                 if error or self.played == count or not getattr(adapter, 'process', None) or getattr(self.turn, 'wanted', bool)():
                     return error
-                if not switch()['on'] or shown() != show or self.wanted() or self.room() < ROOM:
+                if not switch()['on'] or (shown(), normal_speed()) != (show, normal) or self.wanted() or self.room() < ROOM:
                     return None
         finally:
             adapter.close()
@@ -292,7 +302,7 @@ def main():
     import ultimate_eden
     image = switch()['image']
     code = b''.join((Path(spirit_runs.__file__).with_name(name)).read_bytes() for name in ('spirit_runs.py', 'ultimate_spirits.json'))
-    worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show else 0, graphics=show, window=show, stay=STAY))
+    worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show and normal_speed() else 0, graphics=show, window=show, stay=STAY))
     worker.build = {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
                     'plan': hashlib.sha256(code).hexdigest()[:16]}
     while switch()['on']:

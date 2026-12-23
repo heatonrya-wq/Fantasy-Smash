@@ -136,6 +136,9 @@ class SpiritTests(unittest.TestCase):
     def test_matches_are_shown_until_someone_says_otherwise(self):
         worker = self.worker()
         worker.step()
+        self.assertFalse(st.normal_speed())
+        st.play_at_normal_speed(True)
+        self.assertTrue(st.normal_speed() and st.shown())
         st.show_matches(False)
         worker.step()
         with mock.patch.object(st, 'tend'):

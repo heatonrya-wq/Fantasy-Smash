@@ -213,6 +213,7 @@ class Center:
         label(spirits, 'TRAIT TESTS')
         self.spirits = button(spirits, 'Turn on', self.switch_spirits)
         self.show_spirits = toggle(spirits, 'Show the matches', spirit_tests.shown(), lambda: self.guard(lambda: spirit_tests.show_matches(self.show_spirits.get())))
+        self.normal_spirits = toggle(spirits, 'At normal speed', spirit_tests.normal_speed(), lambda: self.guard(lambda: spirit_tests.play_at_normal_speed(self.normal_spirits.get())))
         button(spirits, 'Report', self.report_spirits)
         button(spirits, 'Open the data', lambda: self.open_folder(spirit_tests.ROOT))
         self.spirits_line = label(row(), '', '#b6caf0')
