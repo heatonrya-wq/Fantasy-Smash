@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Render } from '../../../components/art';
 import { ColHead, LinkTip, MatchPointsCard, Tip, Word } from '../../../components/tip';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
@@ -39,7 +40,8 @@ export default async function SetPage({ params }: Props) {
 
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>
-      <span className="pair">{alone ? `CPU level ${level(ids[0]!)}` : ids.map(f => `${name(f)} (L${level(f)})`).join(' & ')}</span></div>
+      <span className="pair">{alone ? `CPU level ${level(ids[0]!)}` : ids.map(f => `${name(f)} (L${level(f)})`).join(' & ')}</span>
+      <span className="lineup">{ids.map(id => byId.get(id)).map(f => f && <Render key={f.id} f={f} />)}</span></div>
   );
   const event = (e: StockEvent) => {
     const victim = <LinkTip kind="fighter" id={e.victim_fighter_id}><b>{name(e.victim_fighter_id)}</b></LinkTip>;

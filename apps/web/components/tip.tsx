@@ -4,6 +4,7 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { Render } from './art';
 import { facePath } from '../lib/faces';
 import { byKind } from '../lib/summons';
 import { pts } from '../lib/format';
@@ -131,6 +132,7 @@ export function FighterCard({ d }: { d: FighterTipData }) {
   const list = (label: string, names?: string[]) => names?.length ? <><Label>{label}</Label><p>{names.join(' · ')}</p></> : null;
   return <>
     <Head title={d.name} color={d.team?.color} sub={<>{d.character !== d.name ? `${d.character} · ` : ''}CPU level {d.level}{d.team ? ` · ${d.team.name}` : ' · no team'}</>} />
+    {d.slug && <Render f={{ ...d, slug: d.slug }} />}
     {d.team?.place && <p className="muted small">{d.team.place}</p>}
     {d.partners && d.partners.length > 0 && <><Label>{d.partners.length === 1 ? 'Partner' : 'Partners'}</Label>
       <ul className="tip-list">{d.partners.map(f => <li key={f.name}><span className="name"><Face slug={f.slug} game={f.game} />{f.name} <span className="lvl">L{f.level}</span></span></li>)}</ul></>}

@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Render } from '../../../components/art';
 import { Songs } from '../../../components/songs';
 import { AUTH_ON } from '../../../lib/auth';
 import { FighterLink, Mark, Section, SetCard, Stat, teamMap } from '../../../components/ui';
 import { getFighter, getFighters, getSchedule, getStandings, getTeam } from '../../../lib/api';
+import { renderPath } from '../../../lib/art';
 import { CHEMISTRY, pts, setLabel } from '../../../lib/format';
 import { GameLog } from '../../../components/game-log';
 import { count, perGame, show } from '../../../lib/stats';
@@ -39,7 +41,7 @@ export default async function FighterPage({ params }: Props) {
       <div className="teamhead" style={{ ['--team' as string]: team?.colors.primary }}>
         <div>{alone ? `${team.conference} · ${team.division}` : team ? <Link href={`/teams/${team.id}`}>{team.name}</Link> : 'No team'}
           <h1>{f.name}</h1>{f.character !== f.name && <p className="muted">{f.character}</p>}<div className="row"><span className="pill">CPU level {f.level}</span>{own && <><span className="pill">{own.wins}–{own.losses}</span><span className="pill">No. {own.divisionRank} in {team!.division}</span></>}{chem && <span className="pill">{CHEMISTRY[chem.state]}</span>}</div></div>
-        {f.picture_url ? <img className="portrait" src={f.picture_url} alt="" width={120} height={120} /> : <Mark slug={f.slug} game={f.game} size="l" />}
+        {renderPath(f) ? <Render f={f} size="l" /> : <Mark slug={f.slug} game={f.game} size="l" />}
       </div>
       <br />
       <div className="grid">

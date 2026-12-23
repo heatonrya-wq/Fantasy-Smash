@@ -2,9 +2,11 @@ import { redirect } from 'next/navigation';
 import { AUTH_ON } from '../../../lib/auth';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Render } from '../../../components/art';
 import { Word } from '../../../components/tip';
 import { FighterLink, Section, SetCard, teamMap } from '../../../components/ui';
 import { getStandings, getTeam } from '../../../lib/api';
+import { renderPath } from '../../../lib/art';
 import { byKind, SUMMONS } from '../../../lib/summons';
 import { Songs } from '../../../components/songs';
 import { CHEMISTRY } from '../../../lib/format';
@@ -30,7 +32,7 @@ export default async function TeamPage({ params }: Props) {
       </div>
       <br />
       <div className="grid">
-        <div className="card"><small className="label">Fighters</small>{t.fighters.map(f => <p key={f.id}><FighterLink f={f} /></p>)}</div>
+        <div className="card"><small className="label">Fighters</small><div className={t.fighters.some(f => renderPath(f)) ? 'lineup' : undefined}>{t.fighters.map(f => <p key={f.id}><Render f={f} /><FighterLink f={f} mark={!renderPath(f)} /></p>)}</div></div>
         {chem && <div className="card"><small className="label"><Word k="chemistry" /></small><p><b>{CHEMISTRY[chem.state]}</b></p>
           {t.fighters.map(f => f.chemistry && f.chemistry.effectiveLevel !== f.level && <p key={f.id} className="muted">{f.name} plays at level {f.chemistry.effectiveLevel}</p>)}</div>}
         <div className="card"><small className="label"><Word k="homeStages" /></small>{t.homePool.map(s => <div key={s.id}><p><b>{s.name}</b>{s.has_hazards && <span className="muted"> · hazards</span>}</p><Songs songs={s.songs ?? []} /></div>)}</div>

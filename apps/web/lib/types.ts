@@ -53,7 +53,7 @@ export interface Chemistry { state: 'penalty' | 'neutral' | 'half' | 'full'; eff
 
 export interface Team {
   id: string; season_id: string; name: string; short_name: string; colors: { primary?: string }; division: string; conference: string; week: number;
-  fighters: Array<{ id: string; level: number; name: string; slug: string; game?: string; chemistry?: Chemistry }>;
+  fighters: Array<{ id: string; level: number; name: string; slug: string; game?: string; /** From newer APIs. */ picture_url?: string | null; chemistry?: Chemistry }>;
   homePool: Array<{ id: string; name: string; has_hazards: boolean; source_fighter_id: string | null; songs?: Array<{ id: string; name: string; chance: number | null; played: number }> }>;
   items: Array<{ id: string; name: string }>; summons?: Array<{ id: string; name: string; kind: SummonKind }>;
   rivals: Array<{ rival_team_id: string; name: string; declared_week: number }>;

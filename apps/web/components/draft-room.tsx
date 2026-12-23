@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { pickFighter, saveQueue, type Result } from '../app/leagues/actions';
 import type { DraftFacts } from '../lib/draft-facts';
 import { CHEMISTRY, pts } from '../lib/format';
+import { Render } from './art';
 import { ColHead, Word } from './tip';
 import { Level, Mark } from './ui';
 
 /** `points` is per game this season, null before they have played. */
-export interface DraftFighter { id: string; name: string; slug: string; game?: string; level: number; teamId: string | null; points: number | null }
+export interface DraftFighter { id: string; name: string; slug: string; game?: string; level: number; picture_url?: string | null; teamId: string | null; points: number | null }
 type Sort = 'name' | 'level' | 'points';
 
 /** Every fighter's stages, items, matches and the rest. Loaded beside the page and kept, and again only if fighters change teams or levels. */
@@ -123,6 +124,7 @@ export function DraftRoom({ leagueId, teamId, seasonId, myTurn, fighters, teams,
         </table>{!shown.length && <p className="muted">No fighters found.</p>}</div>
         {open && <aside ref={panel} tabIndex={-1} className={`draft-facts${sheet ? ' up' : ''}`} aria-label={open.name} onKeyDown={e => { if (e.key === 'Escape') close(); }}>
           <div className="draft-head"><Mark slug={open.slug} game={open.game} /><h3>{open.name}</h3>{acts(open)}<button type="button" className="draft-close" onClick={close} aria-label="Close">✕</button></div>
+          <Render f={open} size="l" />
           <Details f={open} facts={facts} team={alone ? undefined : teams[open.teamId ?? '']} mates={partners(open)} taken={taken} mine={teamId} view={view} />
         </aside>}
       </div>

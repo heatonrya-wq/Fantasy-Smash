@@ -111,6 +111,13 @@ main{display:block}
 .name .dot{flex:none;margin-right:0}
 .mark.s{width:24px;height:24px;margin:0;flex:none}
 .mark.l{width:92px;height:92px;margin:0 0 0 auto;flex:none}
+.render{display:block;object-fit:contain;max-width:100%}
+.render.m{width:130px;height:130px;margin:0 auto}
+.render.l{width:240px;height:240px;margin:0 auto}
+.teamhead .render{margin:-6px 0 -6px auto;flex:0 1 auto;min-width:0;filter:drop-shadow(0 6px 8px #0008)}
+.lineup{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.lineup>p{margin:0;text-align:center}
+.versus .lineup{gap:4px}.versus>:last-child .lineup{justify-content:flex-end}.versus .lineup .render{margin:0}
+.draft-facts .render{width:auto;height:190px;margin-top:12px}
 .teamhead{display:flex;align-items:center;gap:16px;background:var(--team,#27406f)}
 .teamhead h1{margin:6px 0 10px}
 .teamhead .row{flex-wrap:wrap}
@@ -157,7 +164,7 @@ summary{cursor:pointer;padding:12px 2px;font-weight:bold;color:var(--gold)}
 .skip:focus{left:10px;top:10px;background:#fff;color:#000;padding:10px;z-index:9}
 @media(max-width:760px){
 .bracket{grid-template-columns:1fr}
-.mark.l{width:60px;height:60px}
+.mark.l{width:60px;height:60px}.render.l{width:150px;height:150px}.versus .render.m{width:72px;height:72px}
 .card{padding:12px}
 .versus{gap:8px}
 /* Keep the numbers on screen: short team names, and no level badge where the page already shows it. */
@@ -242,7 +249,6 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .parts{display:grid;grid-template-columns:repeat(2,max-content);gap:4px 16px;border:0;padding:0;margin:6px 0 0;font-size:14px}.parts legend{padding:0 0 4px;color:#adbfe5}.parts label{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .news{margin:0;padding:10px 16px;background:var(--gold-lo);color:#0c0c13;font-weight:bold;text-align:center}
 .testbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;padding:10px 16px;background:#3b1463;border-bottom:2px solid #a56bff}
-.portrait{object-fit:contain;border-radius:8px}
 .profile,.profile fieldset,.profile label{grid-template-columns:minmax(0,1fr)}
 .profile label select{width:100%;min-width:0}
 .admin .bulk .pairline select{min-width:0;max-width:none}

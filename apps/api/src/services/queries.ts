@@ -57,7 +57,7 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
   const season = await one(db, 'select * from seasons where id = $1', [t.season_id]);
   const w = (await currentWeek(db, t.season_id, now)).week_number;
   const chem = await teamChemistry(db, teamId, w, season.config);
-  const fighters = await many(db, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug, c.game_id game from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [chem.map(c => c.fighterId)]);
+  const fighters = await many(db, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug, c.game_id game, f.picture_url from fighters f join characters c on c.id = f.character_id where f.id = any($1)`, [chem.map(c => c.fighterId)]);
   const pool = await many(db, `select s.id, s.name, s.has_hazards, p.source_fighter_id from home_stage_pool_entries p join stages s on s.id = p.stage_id
     where p.cpu_team_id = $1 and p.from_week <= $2 and (p.to_week is null or p.to_week >= $2)`, [teamId, w]);
   const music = await stageMusic(db, teamId, pool.map(s => s.id), w);
