@@ -25,7 +25,7 @@ Built December 22, 2026 for Ryan: "do we need to set up an entire new youtube st
 ## Decisions
 
 - **The sign-in lives on the match PC,** encrypted for the Windows account like the stream key (`.runner-local/control/youtube.bin`). It can manage and delete everything on the channel, so it stays off the server and out of the database. The price: a PC that is off makes nothing. That costs little, because the same PC has to be on to stream, friends only see the link once the show starts, and a missed live is made as soon as the app opens. Admin says so when a live is due and no app is open.
-- **The site decides, the PC does.** The table `youtube_lives` (migration 034) holds one row per live. `apps/api/src/services/youtube.ts` works out what is due and hands each piece of work to one PC at a time. `tools/control/lives.py` asks every minute while the app is open.
+- **The site decides, the PC does.** The table `youtube_lives` (migration 033) holds one row per live. `apps/api/src/services/youtube.ts` works out what is due and hands each piece of work to one PC at a time. `tools/control/lives.py` asks every minute while the app is open.
 - **Only our own videos.** Each description holds "Fantasy Smash live" and the row's number. Before every change, the PC reads the video and leaves it alone without that line. The same line finds a live that was made just before a crash, so there is never a second one.
 - **The stream key is attached when the show starts,** not when the live is made. YouTube starts every waiting live on a key when video arrives. If it hasn't started ours after 20 seconds, the PC tells it to.
 - **Auto-stop is off for match nights,** because the stream restarts when the next match is another game. It is on for tests and practice.
