@@ -49,7 +49,7 @@ def from_trace(path):
                             hurt[new['hitBy']][i] += change
                 before = now
     return {'read': read, 'healed': [round(h, 1) for h in healed or []], 'hurt': [[round(d, 1) for d in row] for row in hurt or []],
-            **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song', 'began', 'began_wrong', 'numbers') if end.get(key) is not None}}
+            **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song', 'began', 'began_wrong', 'numbers', 'weak') if end.get(key) is not None}}
 
 
 def keep_raw(folder, number, sources):
@@ -123,7 +123,7 @@ def tables(folder, match, result):
             attack, defense = spirits.stats(spirit['id'], spirit['level'])
             more = {'main trait': spirit_runs.trait(spirit['id']), "main trait's effect": {'then': 'skipped by the mod', 'never': 'does nothing in our matches'}.get(spirit_runs.main_effect_skipped(spirit, result), 'worked'), 'type': TYPES[spirits.SPIRITS[spirit['id']]['type']],
                     'attack': attack, 'defense': defense, 'effects': ', '.join(filter(None, map(spirit_runs.effect_of, [spirit['id'], *spirit['supports']]))),
-                    **{f'extra trait {n + 1}': spirit_runs.extra_trait(s) for n, s in enumerate(spirit['supports'])}}
+                    **{f'extra trait {n + 1}': spirit_runs.extra_trait(s) for n, s in enumerate(spirit_runs.as_dealt(spirit['supports']))}}
         took = lambda what, mine=i: ', '.join(f'{item(kind)} at {frame // 60} s' for frame, who, kind in result.get(what, []) if who == mine)
         read = (result.get('read') or {}).get('fighters') or []
         each.append({**key, 'player': i + 1, 'team': TEAMS[f['team']], 'fighter': name(f), 'partners': ', '.join(name(o) for o in fighters if o['team'] == f['team'] and o is not f),

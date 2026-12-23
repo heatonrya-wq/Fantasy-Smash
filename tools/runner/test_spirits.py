@@ -44,8 +44,8 @@ class PlanTest(unittest.TestCase):
                 if f['spirit']:
                     self.assertIn(f['spirit']['level'], range(1, 100))
                     self.assertIn(f['spirit']['id'], spirits.OFFERED)
-                    self.assertLessEqual(set(f['spirit']['supports']), spirits.OFFERED | set(spirit_runs.NEGATIVE))
-                    self.assertLessEqual(len(f['spirit']['supports']), spirit_runs.EXTRAS)
+                    self.assertLessEqual(set(f['spirit']['supports']), spirits.OFFERED | set(spirit_runs.NEGATIVE) | set(spirit_runs.ONCE))
+                    self.assertLessEqual(len(spirit_runs.as_dealt(f['spirit']['supports'])), spirit_runs.EXTRAS)
                     carried += spirit_stats.effects_of(f['spirit'])
                     for e in spirit_stats.effects_of(f['spirit']):
                         self.assertIn(catalog.FIGHTERS[f['character']], spirit_runs.FITS.get(e, [catalog.FIGHTERS[f['character']]]))
@@ -78,14 +78,16 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(spirit_stats.check_independence(before + after), [])
 
     def test_negative_traits_are_dealt_like_the_others(self):
-        extras = lambda games: Counter(n for g in games for f in g['match']['fighters'] if f['spirit'] for n in f['spirit']['supports'])  # noqa: E731
+        extras = lambda games: Counter(n for g in games for f in g['match']['fighters'] if f['spirit'] for n in spirit_runs.as_dealt(f['spirit']['supports']))  # noqa: E731
         for number in spirit_runs.NEGATIVE:
-            self.assertIn(spirit_stats.effect_of(number), spirit_stats.EFFECTS)
+            self.assertLessEqual(set(map(spirit_stats.effect_of, spirit_stats.GAME_HAS[number])), set(spirit_stats.EFFECTS))
         games = spirit_runs.make_plan(500, 3)['matches']
         dealt = extras(games)
         others = [count for n, count in dealt.items() if n not in spirit_runs.NEGATIVE and len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) > 5]
-        for number in spirit_runs.NEGATIVE:  # the first ones three times as often
-            self.assertAlmostEqual(dealt[number] / spirit_runs.OFTEN.get(number, 1), np.mean(others), delta=4)
+        for number in spirit_runs.NEGATIVE:  # in one deck with the good ones
+            self.assertAlmostEqual(dealt[number], np.mean(others), delta=2)
+        alone = [s for g in games for f in g['match']['fighters'] if f['spirit'] for s in [set(f['spirit']['supports'])] if s & set(spirit_runs.ONCE)]
+        self.assertTrue(all(set(spirit_runs.ONCE) <= s for s in alone))  # fire, water and electricity always together
         self.assertEqual(spirit_stats.check_independence([g['match'] for g in games]), [])
         self.assertEqual([p for g in games for p in spirits.problems(g['match'])], [])
 
@@ -197,7 +199,7 @@ class PlanTest(unittest.TestCase):
         self.assertIn('CPU level and side', spoil(lambda m, f: f.update(level=9 - 4 * f['team'])))
         matches = copy.deepcopy(self.matches)
         deck = spirit_runs.Planner(1)
-        one, two = [n for n in deck.extra if not spirits.brings(n) and spirit_runs.effect_of(n) not in {*spirit_runs.NEEDS, *spirit_runs.FITS, *map(spirit_runs.effect_of, deck.main)}][:2]
+        one, two = [n for n in deck.extra if n in spirits.SPIRITS and not spirits.brings(n) and spirit_runs.effect_of(n) not in {*spirit_runs.NEEDS, *spirit_runs.FITS, *map(spirit_runs.effect_of, deck.main)}][:2]
         for f in (f for m in matches for f in m['fighters'] if f['spirit']):  # two traits that always come together
             own = f['spirit']['supports']
             f['spirit']['supports'] = [n for n in own if n != two] + [two] * (one in own)
@@ -211,9 +213,8 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(len(needed), 5)
         songs = lambda m: [song for song, _, _ in ultimate_songs.SONGS[m['stage']]]  # noqa: E731
         kinds = {'main': (lambda m: [f['spirit']['id'] for f in m['fighters'] if f['spirit']], set(planner.main) - few, 1),
-                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']], set(planner.extra) - few - set(spirit_runs.NEGATIVE), 1),
-                 'negative': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']], spirit_runs.OFTEN, 3),
-                 'number of extras': (lambda m: [len(f['spirit']['supports']) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
+                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in spirit_runs.as_dealt(f['spirit']['supports'])], set(planner.extra) - few, 1),
+                 'number of extras': (lambda m: [len(spirit_runs.as_dealt(f['spirit']['supports'])) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
                  'fighter': (lambda m: [f['character'] for f in m['fighters']], catalog.FIGHTERS, 1), 'stage': (lambda m: [m['stage']], dict(catalog.STAGES), 1),
                  'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], range(5, 10), 4), 'low level': (lambda m: [f['level'] for f in m['fighters']], range(1, 5), 1),
                  'percent': (lambda m: [f['start_percent'] for f in m['fighters'] if f['start_percent']], spirit_runs.PERCENTS, 1),
@@ -226,7 +227,7 @@ class PlanTest(unittest.TestCase):
                 for i, m in enumerate(matches):
                     seen.update(read(m))
                     counts = [seen[x] for x in everything]
-                    self.assertLessEqual(max(counts) - min(counts), most + (name in ('main', 'extra', 'negative', 'item')), f'{name} after {i + 1}')  # one laggard may wait for its place
+                    self.assertLessEqual(max(counts) - min(counts), most + (name in ('main', 'extra', 'item')), f'{name} after {i + 1}')  # one laggard may wait for its place
             for m in matches:
                 self.assertIn(m['song'], songs(m))
 
@@ -316,6 +317,25 @@ class StatsTest(unittest.TestCase):
     def test_a_clock_win_level_on_stocks_still_counts(self):
         self.assertEqual(spirit_stats.lead({'stocksLeft': [2, 2], 'winner': 1}), -0.5)
 
+    def test_each_level_gets_a_price_of_its_own(self):
+        """Here only the step from 9 to 8 costs anything."""
+        games = [g['match'] for g in spirit_runs.make_plan(400, 6)['matches']]
+        rng = np.random.default_rng(6)
+        margin = np.array([sum((1 if f['team'] == 0 else -1) * (f['level'] == 9) for f in m['fighters']) for m in games]) + rng.normal(0, 0.8, 400)
+        x = np.array([spirit_stats.row(m) for m in games])
+        steps = [levels for _, _, levels in spirit_stats.level_steps([(m, None) for m in games], x, margin)]
+        self.assertAlmostEqual(sum(best for best, _, _ in steps), 4, places=6)
+        self.assertGreater(steps[0][1], 2.5)
+        self.assertTrue(all(low < 0.6 and abs(best) < 0.6 for best, low, _ in steps[1:]), steps)
+
+    def test_a_downside_gets_the_group_it_most_likely_belongs_in(self):
+        draws = np.zeros((1000, 3))
+        draws[:, 1], draws[:, 2] = 0.2, np.linspace(-0.55, -0.25, 1000)  # 1.25 to 2.75 levels
+        self.assertEqual(spirit_stats.price_group(mock.Mock(draws=draws), np.array([0, 0, 1])), ('middling', 1.0))
+        name, sure = spirit_stats.price_group(mock.Mock(draws=draws), np.array([0, 0, 0.8]))  # 1 to 2.2
+        self.assertEqual((name, sure > 0.99), ('middling', True))
+        self.assertLess(spirit_stats.price_group(mock.Mock(draws=draws), np.array([0, 0, 0.5]))[1], spirit_stats.SURE)  # 0.6 to 1.4
+
     def test_the_full_report(self):
         games = [g['match'] for g in spirit_runs.make_plan(3000, 5)['matches']]
         margin = spirit_stats.play(games, spirit_stats.truth(np.random.default_rng(1)), np.random.default_rng(1))
@@ -325,6 +345,7 @@ class StatsTest(unittest.TestCase):
         self.assertNotIn('EFFECTS at', early)
         text = spirit_stats.report(rows)
         self.assertIn('12.0 an hour', text)
+        self.assertIn('One price for a whole group', text)
         self.assertIn('EFFECTS at trait level 50', text)
         self.assertIn('KINDS OF FIGHTERS', text)
         self.assertTrue(all(e in text for e in spirit_stats.EFFECTS))
@@ -378,6 +399,7 @@ class StatsTest(unittest.TestCase):
                 e = spirit_stats.effect_of(f['spirit']['id'])
                 if ('effect', e) in spirit_stats.COLUMN:
                     side = 1 if f['team'] == 0 else -1
+                    side *= spirit_stats.matters(m, f, e)  # a main trait can be weak to one kind of attack
                     lost[spirit_stats.COLUMN['effect', e]] += side
                     lost[spirit_stats.COLUMN['growth', e]] += side * spirit_stats.grown(f['spirit']['level'])
             self.assertTrue(np.allclose(a - b, lost))

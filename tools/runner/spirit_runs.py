@@ -50,13 +50,24 @@ KIND_NEEDS = {'food': {12}, 'hammer': {51, 52}, 'transformation': {20, 22}}
 NAME_NEEDS = {'Battering Items Power ↑': BATTERING, 'Battering Items ↑': BATTERING, 'Shooting Items Power ↑': SHOOTING, 'Shooting Items ↑': SHOOTING,
               'Item Throw ↑': THROWN, 'Thrown Items ↑': THROWN}
 
-# The negative traits in the matches, dealt in an extra trait's place (Ryan's yes: December 23, 2026). Named as in
-# apps/api/src/domain/traitPoints.json. The first six are a main spirit's weakness. More come in batches with a new build of our mod:
-# load the build, add their numbers and names here (from ultimate_spirits.WEAKNESSES, only those a battle has shown: `final`), and call
-# new_round. Only once the first ten downsides have their prices (Ryan, December 23, 2026).
-NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}
-# How many times as often as another extra trait. The downsides are priced first (Ryan, December 23, 2026).
-OFTEN = {n: 3 for n in (204, 140, 28, 112, 94, 65)}
+# The negative traits in the matches. They are in the same deck as the good extra traits and come up as often (Ryan, December 23,
+# 2026: "they should be added to the existing positive batch. all of them"). Named as in apps/api/src/domain/traitPoints.json.
+# NEW: those of our own mod (ultimate_spirits.WEAKNESSES), only once a battle has shown them. To add some: load the build of the mod
+# that has them, add its hash to PERSONAL_WORKS and their numbers here, and call new_round.
+NEW = ()
+NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 10011: 'Bad With Elements', **{n: spirits.WEAKNESSES[n]['name'] for n in NEW}}
+# One trait on the site, several for the game: a match holds the game's numbers, a deck and a page the site's.
+SETS = {10011: (112, 94, 65)}
+ONCE = {112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}  # dealt one by one in rounds 6 to 8
+
+
+def as_dealt(supports):
+    """A fighter's extra traits as they were dealt: a whole set is one trait."""
+    out = list(supports)
+    for number, whole in SETS.items():
+        if set(whole) <= set(out):
+            out = [number if n == whole[0] else n for n in out if n not in whole[1:]]
+    return out
 
 
 def needs():
@@ -78,7 +89,8 @@ def trait(number):
 
 def extra_trait(number):
     """The name of an extra trait. The spirit of a negative one can also be a main trait, with another name."""
-    return f'{NEGATIVE[number]} ({number})' if number in NEGATIVE else trait(number)
+    names = {**ONCE, **NEGATIVE}
+    return f'{names[number]} ({number})' if number in names else trait(number)
 
 
 ROUND = 500  # matches planned at a time. Each round is even by itself, and there is always a next one
@@ -132,7 +144,7 @@ class Planner:
         self.rng = random.Random(seed)
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', 'launched', 'fewer', *SUMMONS)}
-        self.even['extra'].often, self.even['cpu level'].often = OFTEN, LEVEL_OFTEN
+        self.even['cpu level'].often = LEVEL_OFTEN
         self.main = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'primary']
         self.extra = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(NEGATIVE)
         for match in history:
@@ -157,8 +169,9 @@ class Planner:
                 if f['spirit'].get('no_main_effect') != 'then':  # those still need their full number of matches
                     seen['main'][f['spirit']['id']] += 1
                 seen['spirit level'][f['spirit']['level']] += 1
-                seen['extras'][len(f['spirit']['supports'])] += 1
-                seen['extra'].update(f['spirit']['supports'])
+                extras = as_dealt(f['spirit']['supports'])
+                seen['extras'][len(extras)] += 1
+                seen['extra'].update(extras)
         seen['item'].update(int(i) for i in match['item_owners'])
         for kind in SUMMONS:
             seen[kind].update(n for numbers in match['summons'][kind].values() for n in numbers)
@@ -182,6 +195,8 @@ class Planner:
 
         def works(number, i):
             effect = effect_of(number)
+            if number in SETS:
+                return not used & set(map(effect_of, SETS[number]))
             if effect in used or (effect in FITS and effect not in fits[i]):
                 return False
             if effect in FITS and number in self.main and any(self.even['extra'].seen[n] < self.even['main'].seen[number] for n in self.extra if effect_of(n) == effect):
@@ -194,7 +209,7 @@ class Planner:
             number = self.even[deck].take([n for n in options if works(n, i)])
             effect = effect_of(number)
             if effect:
-                used.add(effect)
+                used.update(map(effect_of, SETS.get(number, (number,))))
             if item_of(number) is not None:
                 carried[i] += 1
                 brought.add(item_of(number))
@@ -211,7 +226,8 @@ class Planner:
         for turn in range(self.extras):
             for i in order:
                 if turn < wanted[i]:
-                    rows[i]['spirit']['supports'].append(deal('extra', self.extra, i))
+                    number = deal('extra', self.extra, i)
+                    rows[i]['spirit']['supports'] += SETS.get(number, (number,))
         return owners, brought
 
     def match(self):

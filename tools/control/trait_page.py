@@ -41,7 +41,7 @@ def setup(match):
     """A planned match as the page shows it."""
     fighters = [{'name': catalog.FIGHTERS[f['character']], 'team': f['team'], 'cpu': f['level'], 'level': f['spirit'] and f['spirit']['level'], 'start': f['start_percent'],
                  'launched': f.get('launched', 0), 'stocks': f.get('stocks'),
-                 'traits': [spirit_runs.trait(f['spirit']['id']), *map(spirit_runs.extra_trait, f['spirit']['supports'])] if f['spirit'] else []} for f in match['fighters']]
+                 'traits': [spirit_runs.trait(f['spirit']['id']), *map(spirit_runs.extra_trait, spirit_runs.as_dealt(f['spirit']['supports']))] if f['spirit'] else []} for f in match['fighters']]
     return {'stage': STAGES[match['stage']], 'fighters': fighters}
 
 
@@ -131,11 +131,11 @@ class Counts:
             for team, numbers in match['summons'][kind].items():
                 own.setdefault(int(team), []).extend((title, spirit_runs.SUMMON_NAMES[n]['name']) for n in numbers)
         for i, (f, line) in enumerate(zip(match['fighters'], lines)):
-            ids = [f['spirit']['id'], *f['spirit']['supports']] if f['spirit'] else []
+            ids = [f['spirit']['id'], *spirit_runs.as_dealt(f['spirit']['supports'])] if f['spirit'] else []
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
             skipped = spirit_runs.main_effect_skipped(f['spirit'], result)  # a row of its own: with its effect the count begins again
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), *zip(PAID, given[i]), ('Number of traits', len(ids)),
-                               *(('Traits', (n, 'skipped') if skipped and place == 0 else (n, 'negative') if place and n in spirit_runs.NEGATIVE else n) for place, n in enumerate(ids)), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
+                               *(('Traits', (n, 'skipped') if skipped and place == 0 else (n, 'negative') if place and n in {**spirit_runs.ONCE, **spirit_runs.NEGATIVE} else n) for place, n in enumerate(ids)), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
                 row = self.rows[kind].setdefault(name, sums())
                 for key, value in (('count', 1), ('won', result['winner'] == f['team']), ('dealt', line['damage_dealt']), ('taken', line['damage_taken']), ('kos', line['kos']),
                                    ('falls', line['stocks_lost']), ('place', place[i]), *more[i].items(),
@@ -188,9 +188,11 @@ def downsides(games):
     rows = []
     for r in spirit_stats.given_up([(spirit_runs.as_played(m, x), x) for m, x in games if spirit_runs.fair(x)])[0]:
         win, levels = r['win'], r['levels']
+        name, sure = r['group'] or (None, 0)
         rows.append([r['name'], r['count'], r['could'], *((round(win[0], 1), text(win[1], win[2], 1)) if win else (None, None)),
-                     *((round(spirit_stats.A_LEVEL * levels[0], 1), text(spirit_stats.A_LEVEL * levels[1], spirit_stats.A_LEVEL * levels[2], 1)) if levels else (None, None))])
-    return {'columns': ['Given up', 'Fighters', 'When it could matter', 'Win % it costs', 'Could be', f'Points, at {spirit_stats.A_LEVEL} a level', 'Points could be'], 'rows': rows}
+                     *((round(spirit_stats.A_LEVEL * levels[0], 1), text(spirit_stats.A_LEVEL * levels[1], spirit_stats.A_LEVEL * levels[2], 1)) if levels else (None, None)),
+                     name and (f'{name}, {sure:.0%} sure' if sure >= spirit_stats.SURE else 'not clear yet')])
+    return {'columns': ['Given up', 'Fighters', 'When it could matter', 'Win % it costs', 'Could be', f'Points, at {spirit_stats.A_LEVEL} a level', 'Points could be', 'Group'], 'rows': rows}
 
 
 class Page:

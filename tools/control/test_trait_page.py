@@ -119,10 +119,11 @@ class TraitPageTest(unittest.TestCase):
         margin = spirit_stats.play(games, beta, np.random.default_rng(1))
         played = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks'}) for m, d in zip(games, margin)]
         early, table = trait_page.downsides(played[:20]), trait_page.downsides(played)
-        self.assertEqual(len(table['rows']), 5 + len(spirit_runs.NEGATIVE))
+        self.assertEqual((len(early['rows']), len(table['rows'])), (5 + len(spirit_runs.NEGATIVE), 9 + len(spirit_runs.NEGATIVE)))
+        self.assertAlmostEqual(sum(r[5] for r in table['rows'][1:5]), 4 * spirit_stats.A_LEVEL, delta=0.3)  # four steps from 9 to 5
         self.assertTrue(all(r[1] and r[3] is None for r in early['rows']))
-        self.assertTrue(all(len(r) == len(table['columns']) and r[3] is not None for r in table['rows']))
-        self.assertEqual(table['rows'][0][5:], [5.0, '5.0 to 5.0'])  # a level is the scale
+        self.assertTrue(all(len(r) == len(table['columns']) and all((value is not None) == (r[1] >= spirit_stats.THIN) for value in (r[3], *r[7:] * (i > 8))) for i, r in enumerate(table['rows'])))
+        self.assertEqual(table['rows'][0][5:], [5.0, '5.0 to 5.0', None])  # a level is the scale
 
     def test_a_fighter_that_began_with_fewer_stocks_is_placed_by_what_it_lost(self):
         line = lambda left, lost: {'stocks_remaining': left, 'stocks_lost': lost, 'kos': 0, 'damage_dealt': 0}  # noqa: E731
