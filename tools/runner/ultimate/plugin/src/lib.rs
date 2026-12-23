@@ -265,7 +265,7 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
             }
             STAGE.store(NO_STAGE, Relaxed);
             music::set(0);
-            for state in FINALS.iter().chain(&METER_MOST) {
+            for state in FINALS.iter().chain(&METER_MOST).chain(&METER) {
                 state.store(0, Relaxed);
             }
             for seen in &ITEMS_SEEN {
@@ -724,6 +724,7 @@ unsafe fn note_items() {
 /// What each entry's Final Smash meter did, bits: it began to fill, a Final Smash is ready, one is going on. And the meter's highest.
 static FINALS: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 static METER_MOST: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
+static METER: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 
 /// Reports when a fighter's Final Smash meter begins to fill, when a Final Smash is ready and when one starts.
 unsafe fn note_final(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
@@ -732,6 +733,7 @@ unsafe fn note_final(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
         return;
     }
     let meter = WorkModule::get_float(boma, *FIGHTER_INSTANCE_WORK_ID_FLOAT_CHARGE_FINAL_GAUGE);
+    METER[entry].store(meter.to_bits(), Relaxed);
     let most = meter.max(f32::from_bits(METER_MOST[entry].load(Relaxed)));
     METER_MOST[entry].store(most.to_bits(), Relaxed);
     let was = FINALS[entry].load(Relaxed);
@@ -825,6 +827,11 @@ unsafe fn sample() {
         spirits::report(mgr as usize, count);
     }
     note_items();
+    // Every meter once a second, for what a trait does to it.
+    if go && FRAME.load(Relaxed) % 60 == 0 && FINALS.iter().any(|state| state.load(Relaxed) & 1 != 0) {
+        let all: Vec<String> = METER.iter().take(count as usize).map(|m| format!("{:.2}", f32::from_bits(m.load(Relaxed)))).collect();
+        emit(format!("{{\"t\":\"meters\",\"n\":{},\"m\":[{}]}}", FRAME.load(Relaxed), all.join(",")));
+    }
     let stage = app::stage::get_stage_id();
     let body = format!("\"p\":[{}],\"stage\":{},\"go\":{}", players.join(","), stage, go);
     let mut last = LAST.lock().unwrap();

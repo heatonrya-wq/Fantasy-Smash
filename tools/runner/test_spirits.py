@@ -354,6 +354,18 @@ class StatsTest(unittest.TestCase):
         self.assertEqual((name, sure > 0.99), ('middling', True))
         self.assertLess(spirit_stats.price_group(mock.Mock(draws=draws, stocks=0.5), np.array([0, 0, 0.5]))[1], spirit_stats.SURE)  # 0.15 to 0.35
 
+    def test_a_payment_that_changed_with_the_meter_is_seen(self):
+        games = [g['match'] for g in spirit_runs.make_plan(400, 6)['matches']]
+        for m in games[:200]:
+            del m['final_smash_meter']
+        margin = [sum((1 if f['team'] == 0 else -1) * -0.03 * f['start_percent'] * (2 if m.get('final_smash_meter') else 1) for f in m['fighters']) for m in games] + np.random.default_rng(6).normal(0, 1, 400)
+        rows = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)]}) for m, d in zip(games, margin)]
+        found = dict(spirit_stats.with_the_meter(rows))
+        self.assertAlmostEqual(found['Starting at 10%'][0], 0.3, delta=0.12)
+        self.assertGreater(found['Starting at 10%'][1], 0.1)
+        self.assertLess(found['A CPU level'][1], 0.02)
+        self.assertEqual(spirit_stats.with_the_meter(rows[:250]), [])
+
     def test_a_downside_costs_the_stocks_it_costs(self):
         games = [g['match'] for g in spirit_runs.make_plan(400, 6)['matches']]
         margin = np.array([sum((1 if f['team'] == 0 else -1) * (0.1 * f['level'] - 0.03 * f['start_percent']) for f in m['fighters']) for m in games]) + np.random.default_rng(6).normal(0, 1, 400)
