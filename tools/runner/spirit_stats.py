@@ -34,17 +34,23 @@ def effect_of(number):
     """A trait's effect in the model. Of the seven "personal" effects that share a name with an ordinary one, only Jump ↑ has another
     strength in the game's file (1.1 on every jump value; the ordinary one up to 1.4), so only it is priced apart."""
     name = spirit_runs.effect_of(number)
-    return name + APART if spirits.SPIRITS[number]['effect'] == 'personal_jump_up_small' else name
+    return name + APART if spirits.SPIRITS.get(number, {}).get('effect') == 'personal_jump_up_small' else name
 
 
 EFFECTS = sorted({effect_of(number) for number in spirits.OFFERED | set(spirit_runs.NEGATIVE)} - {None})
-FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage', 'launched further (per 20%)', 'a stock fewer']
+FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage', 'launched further (per 20%)', 'a stock fewer', 'a level below 5']
+BELOW = 5  # CPU levels under this are counted apart: a level there need not be worth the same
 OF_MAIN = FIXED[3:7]  # what comes with a main spirit
 FIGHTERS = list(catalog.FIGHTERS)
 PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS}
 COLUMN = {name: i for i, name in enumerate(FIXED + [(part, one) for part, ones in PARTS.items() for one in ones])}
 GROUP = {part: slice(COLUMN[part, ones[0]], COLUMN[part, ones[-1]] + 1) for part, ones in PARTS.items()}
 PULLED = [group for part, group in GROUP.items() if part != 'effect']
+DOWN = sorted({effect_of(number) for number in spirit_runs.NEGATIVE})  # the effects of the negative traits
+# The columns the prices of the downsides come from: FIXED first, then the negative traits and the fighters. Everything else is dealt
+# independently of them, so leaving it out makes no downside cheaper or dearer, and leaves far less to learn from few matches.
+FEW = [*range(len(FIXED)), *(COLUMN['effect', e] for e in DOWN), *range(GROUP['fighter'].start, GROUP['fighter'].stop)]
+FEW_PULLED = [np.arange(len(FEW) - len(FIGHTERS), len(FEW))]
 ENOUGH, GROUPS_AT, PRICES_AT = spirit_runs.ENOUGH, spirit_runs.GROUPS_AT, spirit_runs.PRICES_AT
 BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
 MIDDLE = 50  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
@@ -78,7 +84,8 @@ def row(match, result=None):
     types = [[], []]
     for f in match['fighters']:
         side = 1 if f['team'] == 0 else -1
-        x[1] += side * f['level']
+        x[1] += side * max(f['level'], BELOW)
+        x[9] += side * max(0, BELOW - f['level'])
         x[2] += side * f.get('start_percent', 0) / 10
         x[COLUMN['fighter', f['character']]] += side
         spirit = f.get('spirit')
@@ -109,23 +116,24 @@ def row(match, result=None):
 class Pull:
     """How far from zero the values in PULLED are, learned from the data (EM). Everything else is free."""
 
-    def __init__(self, size):
-        self.size = np.full(size, 1e4)
-        for group in PULLED:
+    def __init__(self, size, groups):
+        self.size, self.groups = np.full(size, 1e4), groups
+        for group in groups:
             self.size[group] = 0.05
 
     def update(self, beta, variances):
         """Returns how much the pull changed."""
         before = self.size.copy()
-        for group in PULLED:
+        for group in self.groups:
             self.size[group] = max(1e-5, float(np.mean(beta[group] ** 2 + variances[group])))
         return float(np.abs(np.log(self.size / before)).max())
 
 
-def fit_margin(x, margin, rounds=200, full=False):
+def fit_margin(x, margin, rounds=200, full=False, pulled=PULLED, few=False):
     """Least squares on how many stocks the winner had left (below zero when team 1 won), which says more than who won.
-    Returns the values, on the scale of win chances (log odds), and their covariance."""
-    information, noise, pull = x.T @ x, 1.0, Pull(x.shape[1])
+    Returns the values, on the scale of win chances (log odds), and their covariance. few: the scale comes from how far leads scatter
+    around what is expected, which can be told from far fewer matches than who won when."""
+    information, noise, pull = x.T @ x, 1.0, Pull(x.shape[1], pulled)
     margin = margin / margin.std()
     target = x.T @ margin
     for _ in range(rounds):
@@ -135,6 +143,9 @@ def fit_margin(x, margin, rounds=200, full=False):
         noise = float(np.sum((margin - x @ beta) ** 2) / (len(margin) - used))
         if pull.update(beta, np.diag(inverse)) < 0.02:
             break
+    if few:
+        scale = 1.7 / math.sqrt(noise)  # a normal spread's win chance as log odds
+        return (beta * scale, inverse * scale ** 2) + ((scale, noise) if full else ())
     # How a predicted lead in stocks turns into a chance to win. Each match is predicted from all the others: one that
     # helped to predict itself looks easier to predict than it was, and every win chance would come out too large.
     own = np.einsum('ij,jk,ik->i', x, inverse, x) / noise
@@ -312,6 +323,8 @@ def dependent(a, b):
     if 'growth' in one:
         one['effect'] = one.pop('growth')
     kinds, need, few = set(one), spirit_runs.NEEDS, spirit_runs.FITS
+    if kinds == {'CPU level', 'a level below 5'}:
+        return True  # one number in two columns
     if 'effect' in one:
         one['effect'] = 'effect', one['effect'][1].removesuffix(APART)
         if weak := ultimate_attacks.WEAK_TO.get(one['effect'][1]):  # counts by who is in the match, so it goes with them
@@ -350,7 +363,7 @@ def check_independence(matches, alarm=0.001):
     if len(matches) < 400:
         return wrong  # fewer matches than the next look needs; a round has more
     # Pairs that go together by design, and whole groups that do: how much wider they make each range than if the column stood alone.
-    free = [1, 2] + [c for c in (7, 8) if x[:, c - 1].any()] + [c for c in range(len(COLUMN))[GROUP['effect']] if x[:, c - 1].any()]
+    free = [1, 2] + [c for c in (7, 8, 9) if x[:, c - 1].any()] + [c for c in range(len(COLUMN))[GROUP['effect']] if x[:, c - 1].any()]
     base = [COLUMN[c] for c in OF_MAIN]
     part = x[:, [c - 1 for c in free + base]]
     square = part.T @ part
@@ -359,30 +372,65 @@ def check_independence(matches, alarm=0.001):
     return wrong + [f'{names[c - 1]} can hardly be told from the rest: its range is {w:.1f} times as wide' for c, w in zip(free, wider) if w > WIDER]
 
 
-def given_up(games, prices):
-    """What each downside costs, from the first report on: they are dealt more often, to be priced first (Ryan, December 23, 2026)."""
-    unit, in_levels = np.eye(len(COLUMN)), prices.ready('CPU level')
-    holders = lambda has: sum(has(m, f) for m, _ in games for f in m['fighters'])  # noqa: E731
-    rows = [('A CPU level', -unit[1], None), ('Starting at 10%', unit[2], holders(lambda m, f: f['start_percent'] > 0)),
-            ('Launched 20% further', unit[7], holders(lambda m, f: f.get('launched', 0) > 0)), ('A stock fewer', unit[8], holders(lambda m, f: 'stocks' in f))]
-    notes = {}
+GIVE_UP_AT = 100  # matches before the page and the report say what a downside costs
+STEPS = {'Starting percent, each 10% beyond 30%': lambda f: max(0, f['start_percent'] - 30) / 10, 'Launched further, each 20% beyond 20%': lambda f: max(0, f.get('launched', 0) - 20) / 20,
+         'Each stock beyond the first': lambda f: max(0, spirit_runs.STOCKS - f.get('stocks', spirit_runs.STOCKS) - 1)}
+A_LEVEL = 5  # points an owner gets for a CPU level now (apps/api/src/domain/traitPoints.json): the scale the others are held against
+
+
+def few_prices(x, margin, more=None):
+    """The prices of what a fighter can give up, from the FEW columns. more: further columns, after them."""
+    return Prices(*fit_margin(x[:, FEW] if more is None else np.hstack([x[:, FEW], more]), margin, pulled=FEW_PULLED, few=True))
+
+
+def given_up(games):
+    """What each downside costs a team, for the report and the page: they are priced first (Ryan, December 23, 2026).
+    [{'name', 'count', 'could' (times a weakness could matter), 'win' and 'levels' (best, low, high) or None}], a level first, and
+    whether a further step costs more than the first: [(name, (best, low, high) in CPU levels)]."""
+    unit = np.eye(len(COLUMN))
+    fighters = [(m, f) for m, _ in games for f in m['fighters']]
+    count = lambda has: sum(has(f) for _, f in fighters)  # noqa: E731
+    rows = [('A CPU level, 9 to 5', -unit[1], count(lambda f: f['level'] < 9), None), ('A CPU level below 5', unit[9], count(lambda f: f['level'] < BELOW), None),
+            ('Starting at 10%', unit[2], count(lambda f: f['start_percent'] > 0), None), ('Launched 20% further', unit[7], count(lambda f: f.get('launched', 0) > 0), None),
+            ('A stock fewer', unit[8], count(lambda f: 'stocks' in f), None)]
     for number, name in spirit_runs.NEGATIVE.items():
         effect = effect_of(number)
-        have = [matters(m, f, effect) > 0 for m, _ in games for f in m['fighters'] if f.get('spirit') and effect in effects_of(f['spirit'])]
-        rows.append((f'{name} ({effect})', effect_weights(effect), len(have)))
-        if effect in ultimate_attacks.WEAK_TO:
-            notes[rows[-1][0]] = f'. When somebody can attack that way, which was so {sum(have)} times'
-    lines = ['', 'WHAT A FIGHTER CAN GIVE UP' + (', and how many CPU levels lower costs the same' if in_levels else '. Not in CPU levels yet: what one is worth is not clear')]
-    for name, weights, count in rows:
-        if count == 0:
-            lines.append(f'{name:<42}not dealt yet')
+        have = [matters(m, f, effect) > 0 for m, f in fighters if f.get('spirit') and effect in effects_of(f['spirit'])]
+        rows.append((name, effect_weights(effect), len(have), sum(have) if effect in ultimate_attacks.WEAK_TO else None))
+    out, steps = [{'name': name, 'count': n, 'could': could, 'win': None, 'levels': None} for name, _, n, could in rows], []
+    if len(games) < GIVE_UP_AT:
+        return out, steps
+    margin, x = np.array([lead(r) for _, r in games], float), np.array([row(m, r) for m, r in games])
+    prices = few_prices(x, margin)
+    ready = prices.ready('CPU level')
+    for one, (_, weights, n, _) in zip(out, rows):
+        if n >= THIN:
+            one['win'] = prices.value(weights[FEW])
+            one['levels'] = tuple(-v for v in np.array(prices.per(weights[FEW], 'CPU level'))[[0, 2, 1]]) if ready else None
+    if ready:
+        more = np.array([[sum((1 if f['team'] == 0 else -1) * step(f) for f in m['fighters']) for step in STEPS.values()] for m, _ in games])
+        apart = few_prices(x, margin, more)
+        for k, name in enumerate(STEPS):
+            if more[:, k].any():
+                steps.append((name, tuple(-v for v in np.array(apart.per(np.eye(len(FEW) + len(STEPS))[len(FEW) + k], 'CPU level'))[[0, 2, 1]])))
+    return out, steps
+
+
+def given_up_text(games):
+    rows, steps = given_up(games)
+    lines = ['', 'WHAT A FIGHTER CAN GIVE UP: win chance it costs, how many CPU levels that is, and in points at ' + f'{A_LEVEL} a level',
+             'A stock fewer has the missing stock itself in it, and the partner\'s spare one it may take: it is what the team loses in win chance.']
+    for r in rows:
+        if not r['win']:
+            lines.append(f"{r['name']:<28}not dealt yet" if not r['count'] else f"{r['name']:<28}{r['count']} times, no price yet")
             continue
-        best, low, high = prices.value(weights)
-        text = f'{name:<42}{best:+6.1f} ({low:+.1f} to {high:+.1f}){"  " if low * high > 0 else " ?"}'
-        if in_levels:
-            levels = [-v for v in prices.per(weights, 'CPU level')]
-            text += f' {levels[0]:+5.1f} levels ({levels[2]:+.1f} to {levels[1]:+.1f})'
-        lines.append(text + (f', {count} times' if count is not None else '') + notes.get(name, ''))
+        best, low, high = r['win']
+        text = f"{r['name']:<28}{best:+6.1f} ({low:+.1f} to {high:+.1f}){'  ' if low * high > 0 else ' ?'}"
+        if r['levels']:
+            text += ' {:5.2f} levels ({:.2f} to {:.2f}), {:4.1f} points'.format(*r['levels'], A_LEVEL * r['levels'][0])
+        lines.append(text + f", {r['count']} times" + ('' if r['could'] is None else f", and somebody could attack that way in {r['could']}: the price is for those"))
+    if steps:
+        lines += ['Does a further step cost more than the first? How many CPU levels more each one costs:', *('{:<40}{:+.2f} ({:+.2f} to {:+.2f}){}'.format(name, *v, '' if v[1] * v[2] > 0 else ' ?') for name, v in steps)]
     return lines
 
 
@@ -405,7 +453,7 @@ def report(games):
     for level in (1, 25, 50, 75, 99):
         middle = np.mean([spirit_weights(n, level) * [i < len(FIXED) for i in range(len(COLUMN))] for n in MAIN], 0)
         lines.append(show(f'An average main trait at level {level}', middle))
-    lines += given_up(games, prices)
+    lines += given_up_text(games)
     in_percent = prices.ready('starting percent (per 10%)')
     if not prices.ready('CPU level'):
         return '\n'.join(lines + ['', 'No prices yet: what a CPU level is worth is not clear enough to price anything in it.'])
@@ -441,7 +489,7 @@ def report(games):
 def truth(rng):
     """Right answers to look for, in the same columns: many effects do nothing, some help or hurt a little, one in twenty a lot."""
     beta = np.zeros(len(COLUMN))
-    beta[:len(FIXED)] = [0, 0.25, -0.05, 0, 0.05, 0.05, 0.04, -0.1, 0]  # a stock fewer is played out, so its price is no number here
+    beta[:len(FIXED)] = [0, 0.25, -0.05, 0, 0.05, 0.05, 0.04, -0.1, 0, -0.35]  # a stock fewer is played out, so its price is no number here
     beta[GROUP['fighter']] = rng.normal(0, 0.35, len(FIGHTERS))
     beta[GROUP['effect']] = [0 if rng.random() < 0.4 else rng.normal(0.1, 0.25) for _ in EFFECTS]
     for i in rng.choice(np.arange(GROUP['effect'].start, GROUP['effect'].stop), len(EFFECTS) // 20, replace=False):

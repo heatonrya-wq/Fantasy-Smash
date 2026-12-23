@@ -97,9 +97,12 @@ class PlanTest(unittest.TestCase):
                 f.pop('launched'), f.pop('stocks', None)
         for history in ([], old, self.matches):
             fighters = [f for g in spirit_runs.make_plan(100, 5, history=history)['matches'] for f in g['match']['fighters']]
+            low = Counter(f['level'] for f in fighters)
+            self.assertTrue(all(abs(low[level] - (25 if level < 5 else 100)) <= 8 for level in spirit_runs.CPU_LEVELS), low)
             launched, stocks = Counter(f['launched'] for f in fighters), Counter(f.get('stocks', spirit_runs.STOCKS) for f in fighters)
-            self.assertEqual({k: round(v, -1) for k, v in launched.items()}, {0: 300, 20: 100, 40: 100, 60: 100})
-            self.assertEqual({k: round(v, -1) for k, v in stocks.items()}, {4: 400, 3: 200})
+            for got, right in ((launched, {0: 343, 20: 86, 40: 86, 60: 86}), (stocks, {4: 400, 3: 100, 2: 50, 1: 50})):
+                self.assertEqual(got.keys(), right.keys())
+                self.assertTrue(all(abs(got[k] - right[k]) <= 5 for k in right), got)
 
     def test_a_weakness_counts_by_who_could_attack_that_way(self):
         import ultimate_attacks
@@ -121,6 +124,14 @@ class PlanTest(unittest.TestCase):
         match['summons']['pokemon'] = {'0': [288], '1': [299]}
         self.assertGreater(worth(), 0)
         self.assertLess(ultimate_attacks.SHARES['water'].keys(), catalog.FIGHTERS.keys())
+
+    def test_a_trait_of_our_own_mod_needs_only_its_number_and_name(self):
+        """It has no spirit, so nothing here may look for one."""
+        with mock.patch.dict(spirit_runs.NEGATIVE, {10101: 'Glass Jaw'}):
+            games = [g['match'] for g in spirit_runs.make_plan(20, 1)['matches']]
+            self.assertIn(10101, [n for m in games for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']])
+            self.assertEqual((spirit_runs.effect_of(10101), spirit_stats.effect_of(10101), spirit_runs.item_of(10101), spirit_runs.extra_trait(10101)), ('Glass Jaw', 'Glass Jaw', None, 'Glass Jaw (10101)'))
+            spirit_stats.row(games[0])
 
     def test_a_round_can_end_early(self):
         """The next one is planned from what was played, and traits that can never work are not dealt again and again."""
@@ -204,7 +215,7 @@ class PlanTest(unittest.TestCase):
                  'negative': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']], spirit_runs.OFTEN, 3),
                  'number of extras': (lambda m: [len(f['spirit']['supports']) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
                  'fighter': (lambda m: [f['character'] for f in m['fighters']], catalog.FIGHTERS, 1), 'stage': (lambda m: [m['stage']], dict(catalog.STAGES), 1),
-                 'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], spirit_runs.CPU_LEVELS, 1),
+                 'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], range(5, 10), 4), 'low level': (lambda m: [f['level'] for f in m['fighters']], range(1, 5), 1),
                  'percent': (lambda m: [f['start_percent'] for f in m['fighters'] if f['start_percent']], spirit_runs.PERCENTS, 1),
                  'item': (lambda m: map(int, m['item_owners']), set(spirit_runs.POOL) - needed, 1),
                  **{kind: (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers], numbers, 1) for kind, numbers in spirit_runs.SUMMONS.items()}}

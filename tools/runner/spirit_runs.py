@@ -24,12 +24,13 @@ ROOT = Path('D:/Fantasy Smash Games/Trait tests')  # C is nearly full
 TEAM, STOCKS = 3, 4
 WITHOUT = 0.1  # share of fighters with no spirit
 EXTRAS = 5  # most extra traits (support spirits) on one fighter: what the plugin takes
-CPU_LEVELS = range(5, 10)  # the league's
+CPU_LEVELS = range(1, 10)
+LEVEL_OFTEN = {level: 4 for level in range(5, 10)}  # the league's. An owner can pay down to 1: those come up on one fighter in six
 PERCENTS = (10, 20, 30, 40, 50, 60)  # half the fighters start at 0. It comes back with every stock, so more would hardly be a stock
 # What a fighter can give up besides a CPU level and a starting percent (docs/manager-mode.md, Payments): how much further, in percent, it
-# is launched, and stocks fewer. 0 stands for half the fighters, and for two in three. Dealt since December 23, 2026.
-LAUNCHED = (0, 0, 0, 20, 40, 60)
-FEWER = (0, 0, 0, 0, 1, 1)
+# is launched, and stocks fewer. Most fighters go without. Dealt since December 23, 2026.
+LAUNCHED = (0, 0, 0, 0, 20, 40, 60)
+FEWER = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3)
 # Only some fighters can use these effects at all, so they are only tested on those fighters. An owner would put them
 # there too. From general knowledge of the game, not from its data: check before a price is final.
 FITS = {'Sword Attack ↑': SWORDS, 'Weapon Attack ↑': SWORDS, 'Weapon Attack & Move Speed ↑': SWORDS, 'Weapon Attack & Move Speed ↑↑': SWORDS,
@@ -51,7 +52,8 @@ NAME_NEEDS = {'Battering Items Power ↑': BATTERING, 'Battering Items ↑': BAT
 
 # The negative traits in the matches, dealt in an extra trait's place (Ryan's yes: December 23, 2026). Named as in
 # apps/api/src/domain/traitPoints.json. The first six are a main spirit's weakness. More come in batches with a new build of our mod:
-# load the build, add their numbers here (each needs its entry in ultimate_spirits.SPIRITS), and call new_round.
+# load the build, add their numbers and names here (from ultimate_spirits.WEAKNESSES, only those a battle has shown: `final`), and call
+# new_round. Only once the first ten downsides have their prices (Ryan, December 23, 2026).
 NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}
 # How many times as often as another extra trait. The downsides are priced first (Ryan, December 23, 2026).
 OFTEN = {n: 3 for n in (204, 140, 28, 112, 94, 65)}
@@ -60,7 +62,7 @@ OFTEN = {n: 3 for n in (204, 140, 28, 112, 94, 65)}
 def needs():
     """Effect -> the items of which its team must have one. Not in it: effects that need nothing or something every match has, and traits that bring their item."""
     out = {}
-    for number in sorted(spirits.OFFERED | set(NEGATIVE)):
+    for number in sorted(spirits.OFFERED | set(NEGATIVE) & set(spirits.SPIRITS)):
         effect, need = effect_of(number), spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['needs']
         if effect and need == 'items':
             out[effect] = NAME_NEEDS.get(effect, BATTERING | SHOOTING | THROWN)
@@ -83,7 +85,10 @@ ROUND = 500  # matches planned at a time. Each round is even by itself, and ther
 
 
 def effect_of(number):
-    """The name of a spirit's effect, or None if it has none or it can't do anything in our matches."""
+    """The name of a spirit's effect, or None if it has none or it can't do anything in our matches. A negative trait of our own mod
+    has a number no spirit has: its effect is its name."""
+    if number not in spirits.SPIRITS:
+        return NEGATIVE.get(number)
     return spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['name'] if spirits.works(number) else None
 
 
@@ -92,7 +97,7 @@ NEEDS = needs()
 
 def item_of(number):
     """The item a trait brings, or None."""
-    return spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['needs'] if spirits.brings(number) else None
+    return spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['needs'] if number in spirits.SPIRITS and spirits.brings(number) else None
 
 
 class Least:
@@ -127,7 +132,7 @@ class Planner:
         self.rng = random.Random(seed)
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', 'launched', 'fewer', *SUMMONS)}
-        self.even['extra'].often = OFTEN
+        self.even['extra'].often, self.even['cpu level'].often = OFTEN, LEVEL_OFTEN
         self.main = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'primary']
         self.extra = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(NEGATIVE)
         for match in history:
@@ -142,9 +147,9 @@ class Planner:
             seen['song'][int(match['song'])] += 1
         for f in match['fighters']:
             seen['fighter'][f['character']] += 1
-            seen['cpu level'][f['level']] += 1
             seen['percent'][PERCENTS.index(f['start_percent']) if f['start_percent'] else some('percent', range(len(PERCENTS), 2 * len(PERCENTS)))] += 1
-            if 'launched' in f:  # matches from before these two were dealt say nothing about them
+            if 'launched' in f:  # matches from before these three were dealt say nothing about them
+                seen['cpu level'][f['level']] += 1
                 for name, values, got in (('launched', LAUNCHED, f['launched']), ('fewer', FEWER, match['stocks'] - f.get('stocks', match['stocks']))):
                     seen[name][some(name, [i for i, value in enumerate(values) if value == got])] += 1
             seen['plain'][some('plain', range(1, self.plain)) if f['spirit'] else 0] += 1
@@ -181,7 +186,7 @@ class Planner:
                 return False
             if effect in FITS and number in self.main and any(self.even['extra'].seen[n] < self.even['main'].seen[number] for n in self.extra if effect_of(n) == effect):
                 return False  # main traits are dealt first, and would leave none of the few fighters to an extra one with the same effect
-            if spirits.brings(number):
+            if item_of(number) is not None:
                 return carried[i] < BROUGHT and item_of(number) not in owners
             return effect not in NEEDS or bool(choices(effect, rows[i]['team']))
 
@@ -190,7 +195,7 @@ class Planner:
             effect = effect_of(number)
             if effect:
                 used.add(effect)
-            if spirits.brings(number):
+            if item_of(number) is not None:
                 carried[i] += 1
                 brought.add(item_of(number))
             elif effect in NEEDS:

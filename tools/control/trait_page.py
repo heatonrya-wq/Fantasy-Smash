@@ -82,9 +82,9 @@ def extras(match, result):
     return out
 
 
-def places(lines):
-    """Each fighter's place in the match, 1 to 6: by stocks left, then knockouts less falls, then damage dealt."""
-    key = lambda i: (lines[i]['stocks_remaining'], lines[i]['kos'] - lines[i]['stocks_lost'], lines[i]['damage_dealt'])  # noqa: E731
+def places(lines, stocks):
+    """Each fighter's place in the match, 1 to 6: by stocks left of those it began with, then knockouts less falls, then damage dealt."""
+    key = lambda i: (lines[i]['stocks_remaining'] - stocks[i], lines[i]['kos'] - lines[i]['stocks_lost'], lines[i]['damage_dealt'])  # noqa: E731
     order = sorted(range(len(lines)), key=key, reverse=True)
     return {i: place + 1 for place, i in enumerate(order)}
 
@@ -117,8 +117,9 @@ class Counts:
 
     def add(self, match, result):
         lines, own = result['lines'], {}
-        place, more = places(lines), extras(match, result)
+        more = extras(match, result)
         given = [(f['level'], f['start_percent'], f.get('launched', 0), f.get('stocks', match['stocks'])) for f in match['fighters']]
+        place = places(lines, [paid[3] for paid in given])
         ahead = [sum((1 if f['team'] == 0 else -1) * paid[k] for f, paid in zip(match['fighters'], given)) for k in range(len(PAID))]
         lead = spirit_stats.lead(result)
         known = np.array([1, *ahead], float)
@@ -181,10 +182,21 @@ class Counts:
         return points, f'{low} to {high}'
 
 
+def downsides(games):
+    """The table of what a fighter can give up: priced before anything else (Ryan, December 23, 2026)."""
+    text = lambda low, high, digits: f'{low:.{digits}f} to {high:.{digits}f}'  # noqa: E731
+    rows = []
+    for r in spirit_stats.given_up([(spirit_runs.as_played(m, x), x) for m, x in games if spirit_runs.fair(x)])[0]:
+        win, levels = r['win'], r['levels']
+        rows.append([r['name'], r['count'], r['could'], *((round(win[0], 1), text(win[1], win[2], 1)) if win else (None, None)),
+                     *((round(spirit_stats.A_LEVEL * levels[0], 1), text(spirit_stats.A_LEVEL * levels[1], spirit_stats.A_LEVEL * levels[2], 1)) if levels else (None, None))])
+    return {'columns': ['Given up', 'Fighters', 'When it could matter', 'Win % it costs', 'Could be', f'Points, at {spirit_stats.A_LEVEL} a level', 'Points could be'], 'rows': rows}
+
+
 class Page:
     def __init__(self, root=None):
         self.root, self.lock, self.network = Path(root or tests.ROOT), threading.Lock(), None
-        self.games, self.counts, self.tables, self.places, self.plans, self.report, self.reported = {}, Counts(), {}, {}, {}, None, 0
+        self.games, self.counts, self.tables, self.places, self.plans, self.report, self.reported, self.priced, self.costs = {}, Counts(), {}, {}, {}, None, 0, -9, None
 
     def load(self):
         """Adds the matches that ended since the last look. Everything is worked out here, once a match."""
@@ -203,6 +215,9 @@ class Page:
                     new = True
         if new:
             self.tables, count = self.counts.tables(), len(self.games)
+            if count - self.priced >= 5:
+                self.costs, self.priced = downsides(list(self.games.values())), count
+            self.tables = {'Downsides': self.costs, **self.tables}
             if sum(spirit_runs.fair(r) for _, r in self.games.values()) >= spirit_stats.ENOUGH and count - self.reported >= 25:  # the whole model takes a moment
                 self.report, self.reported = spirit_stats.report(list(self.games.values())), count
 
