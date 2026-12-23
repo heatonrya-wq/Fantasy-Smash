@@ -161,11 +161,11 @@ button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{ou
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}@media(max-width:700px){.teams{grid-template-columns:1fr}}
 .f{margin-bottom:8px}small,.soft{color:var(--soft);font-size:13px}.red{color:var(--red)}.blue{color:var(--blue)}.warn{color:var(--wait)}
 #tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}#tabs button{background:none;color:var(--soft);border:1px solid var(--line);border-radius:8px;padding:5px 12px}#tabs button[aria-pressed=true]{color:#eef1f7;background:#262d3d}
-.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:4px 14px 6px 0;white-space:nowrap}th button{background:none;border:0;padding:0;color:inherit;font-weight:600}th[aria-sort] button{color:#eef1f7}
+.scroll{overflow-x:auto}.tall{max-height:62vh;overflow-y:auto}.tall th{position:sticky;top:0;background:#10131a}.tall td:nth-child(n+3){white-space:nowrap}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:4px 14px 6px 0;white-space:nowrap}th button{background:none;border:0;padding:0;color:inherit;font-weight:600}th[aria-sort] button{color:#eef1f7}
 td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;font-size:13px}
 </style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span>Matches <b id="count"></b></span><span>Last 24 hours <b id="today"></b></span><span>An hour <b id="rate"></b></span><button id="switch" hidden></button></header>
 <p id="error" class="warn"></p><h2>Playing now</h2><div class="card" id="now"></div>
-<h2>Findings</h2><div id="tabs"></div><div class="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><pre id="report"></pre>
+<h2>Findings</h2><div id="tabs"></div><div class="scroll tall"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><pre id="report"></pre>
 <h2>Newest matches</h2><div id="newest"></div></main>
 <script>
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},put=(id,rows)=>$(id).replaceChildren(...rows)
@@ -180,9 +180,10 @@ function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{con
  const by=(a,b)=>typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
  put('rows',[...t.rows].sort((a,b)=>s[1]*by(a[s[0]],b[s[0]])||by(a[0],b[0])).map(r=>tr(...r.map(x=>el('td','',x)))))}
 const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','scroll');h.append(tr(...keys.map(k=>el('th','',k))));b.append(...rows.map(r=>tr(...keys.map(k=>el('td','',r[k])))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
+const facts=m=>{const d=el('div'),t=el('table'),b=el('tbody');for(const[k,v]of Object.entries(m))if(!['round','match','date'].includes(k)&&v!=null&&v!=='')b.append(tr(el('td','soft',k),el('td','',v)));t.append(b);d.append(el('h3','','The match'),t);return d}
 function card(m){const d=el('details'),s=el('summary'),box=el('div'),names=t=>m.fighters.filter(f=>f.team==t).map(f=>f.name).join(', ')
  s.append(el('span','red',names(0)),' against ',el('span','blue',names(1)),el('div','soft',(m.winner?'Blue':'Red')+' won, '+m.left[m.winner]+' to '+m.left[1-m.winner]+' stocks left'+(m.clock?', by the clock':'')+' · '+m.stage+' · trait level '+m.level+' · '+time(m.play)+' of play'+(m.at?' · '+new Date(m.at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')))
- d.append(s,teams(m),box);d.ontoggle=async()=>{if(!d.open||box.childElementCount)return;const r=await fetch('/match?'+m.id).catch(()=>0);if(!r.ok){box.textContent='Could not read this match';return}const x=await r.json();box.replaceChildren(sheet('The match',x.matches),sheet('Fighters',x.fighters),sheet('Knockouts',x.knockouts))};return d}
+ d.append(s,teams(m),box);d.ontoggle=async()=>{if(!d.open||box.childElementCount)return;const r=await fetch('/match?'+m.id).catch(()=>0);if(!r.ok){box.textContent='Could not read this match';return}const x=await r.json();box.replaceChildren(facts(x.matches[0]),sheet('Fighters',x.fighters),sheet('Knockouts',x.knockouts))};return d}
 async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw 0;const d=await r.json(),now=Date.now()/1000;on=d.on
  $('doing').textContent=d.doing||'';$('count').textContent=d.count.toLocaleString('en');$('today').textContent=d.today;$('rate').textContent=d.rate??'–';$('error').textContent=d.on?'':d.error||''
  const b=$('switch');b.hidden=false;b.disabled=false;b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
