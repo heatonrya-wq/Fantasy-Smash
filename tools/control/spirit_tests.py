@@ -27,6 +27,7 @@ import spirit_runs
 import turn
 import win32api
 import win32event
+import win32process
 
 ROOT = spirit_runs.ROOT
 SAME, ANY = 3, 6  # failures in a row, the same one or any, before it switches itself off
@@ -35,6 +36,7 @@ LONGEST = 30 * 60  # seconds a match may take before it counts as stuck
 ROOM = 1  # GB of memory that must stay free to keep the game open for another match
 STAY = 0  # matches in one launch; 0 and 1 are one
 USUAL = 6  # matches an hour, until this PC has timed its own (December 23, 2026: 581 seconds for the first one)
+CORES = 4  # Ultimate uses about 2.6 at low priority; the rest of the six stay free for Ryan (December 23, 2026)
 WHAT = 'Trait tests, Ultimate'
 
 
@@ -202,7 +204,7 @@ class Worker:
     def __init__(self, make_adapter, wanted=match_wanted, short=short_of, heavy=HeavyTurn, sleep=time.sleep, room=turn.free_gb):
         self.room = room
         self.make_adapter, self.wanted, self.short, self.heavy, self.sleep = make_adapter, wanted, short, heavy, sleep
-        self.failures, self.tries, self.build = [], 0, {}
+        self.failures, self.tries, self.versions = [], 0, dict
         games = [(folder, plan[number]['match'], result) for folder in spirit_runs.rounds(ROOT) for plan in [spirit_runs.planned(folder)]
                  for number, result in sorted(spirit_runs.results(folder).items()) if result.get('winner') in (0, 1)]
         self.played, self.recent = len(games), [r['seconds'] for _, _, r in games[-20:]]
@@ -248,7 +250,7 @@ class Worker:
             folder, game = spirit_runs.next_match(ROOT)
         except ValueError as error:  # the plan is not random enough
             return str(error)
-        self.say('Playing')
+        self.say('Playing', game=[folder.name, game['id']], since=round(time.time()))
         started = time.monotonic()
         try:
             with Guard(adapter, self.wanted) as guard:
@@ -266,7 +268,7 @@ class Worker:
             return self.failed(folder, game, str(error))
         seconds = round(time.monotonic() - started, 1)
         size = spirit_data.keep_raw(folder, game['id'], {'jsonl': adapter.plugin_log(ROOT / 'match' / 'plugin.jsonl') if hasattr(adapter, 'plugin_log') else None, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
-        row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': self.build, 'bytes': size, 'shown': show}
+        row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': self.versions(), 'bytes': size, 'shown': show}
         spirit_runs.keep(folder, row)
         if row['winner'] in (0, 1):
             self.tables.add(folder, game['match'], row)
@@ -298,13 +300,16 @@ def main():
     sys.stdout = sys.stderr = log.open('a', encoding='utf8', buffering=1)  # pythonw has no console
     jobs.write_json(state_file(), {**state(), 'pid': win32api.GetCurrentProcessId(), 'created': nightly.created(win32api.GetCurrentProcessId())})
     nightly.stay_out_of_the_way()
+    me = win32api.GetCurrentProcess()
+    all_cores = win32process.GetProcessAffinityMask(me)[1]
+    win32process.SetProcessAffinityMask(me, all_cores & ((1 << CORES) - 1) << max(0, all_cores.bit_length() - CORES))  # the emulator inherits this
     from ultimate_adapter import UltimateAdapter
     import ultimate_eden
     image = switch()['image']
     code = b''.join((Path(spirit_runs.__file__).with_name(name)).read_bytes() for name in ('spirit_runs.py', 'ultimate_spirits.json'))
     worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show and normal_speed() else 0, graphics=show, window=show, stay=STAY))
-    worker.build = {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
-                    'plan': hashlib.sha256(code).hexdigest()[:16]}
+    worker.versions = lambda: {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
+                               'plan': hashlib.sha256(code).hexdigest()[:16]}
     while switch()['on']:
         error = worker.step()
         if error:
