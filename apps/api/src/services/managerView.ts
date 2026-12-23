@@ -22,16 +22,15 @@ const leagueOf = (db: Db, ownerId: string) => one(db, `select l.*, t.name owner_
   join seasons s on s.id = l.season_id where t.id = $1 and l.manager`, [ownerId]);
 
 /** Everything in a season by its id, with what the site shows about it. */
-async function catalog(db: Db, l: any) {
+async function catalog(db: Db, l: any, week: number) {
   const fighters = await many(db, `select f.id, coalesce(f.nickname, c.name) name, c.slug, f.level, f.home_stage_id, st.name stage,
-      (select round(avg(p.total)::numeric, 1)::float from fighter_set_points p join sets x on x.id = p.set_id where p.fighter_id = f.id and x.status = 'complete') average,
-      -- Getting Old, once a match has shown it.
-      (select (k.fighter_mods->f.id::text->>'age')::int from set_locked_settings k join sets z on z.id = k.set_id where z.season_id = f.season_id and z.status <> 'void' and z.kind <> 'exhibition' and k.fighter_mods->f.id::text ? 'age' order by k.locked_at desc limit 1) age
+      (select round(avg(p.total)::numeric, 1)::float from fighter_set_points p join sets x on x.id = p.set_id where p.fighter_id = f.id and x.status = 'complete') average
     from fighters f join characters c on c.id = f.character_id left join stages st on st.id = f.home_stage_id where f.season_id = $1 order by f.level desc, name`, [l.sid]);
+  const ages = await agesOf(db, fighters.map(f => f.id), week); // everyone sees who is Getting Old, and how far in that week
   const songs = await songsOf(db, fighters.flatMap(f => f.home_stage_id ?? []));
   const items = await many(db, 'select id, name, slug from items where game_id = $1', [l.game_id]);
   const byId = new Map<string, object>([...items.map(i => [i.id, i] as const),
-    ...fighters.map(f => [f.id, { id: f.id, name: f.name, slug: f.slug, level: f.level, averagePoints: f.average, ...(f.age ? { age: f.age } : {}), home: f.home_stage_id && { id: f.home_stage_id, name: f.stage, songs: songs.get(f.home_stage_id) ?? [] } }] as const)]);
+    ...fighters.map(f => [f.id, { id: f.id, name: f.name, slug: f.slug, level: f.level, averagePoints: f.average, ...(ages[f.id] ? { age: ages[f.id] } : {}), home: f.home_stage_id && { id: f.home_stage_id, name: f.stage, songs: songs.get(f.home_stage_id) ?? [] } }] as const)]);
   return (o: Lists) => Object.fromEntries((['fighters', 'items', 'pokemon', 'assists'] as const).map(k => [k, o[k].map(id => byId.get(id) ?? { id })]));
 }
 
@@ -40,7 +39,7 @@ const s = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 export async function weekView(db: Db, ownerId: string, asked: number | null, now: Date) {
   const l = await leagueOf(db, ownerId), cards = await copyCards(db, l.id, ownerId), last = l.season_weeks + l.playoff_rounds, drafted = !['forming', 'drafting'].includes(l.status);
   if (asked !== null && (!Number.isInteger(asked) || asked < 1 || asked > last)) throw new HttpError(400, 'bad_week');
-  const open = await openWeekOf(db, l.id, now), week = asked ?? open ?? last, name = await catalog(db, l), owned = await ownedBy(db, ownerId), mine = await teamsOf(db, ownerId);
+  const open = await openWeekOf(db, l.id, now), week = asked ?? open ?? last, name = await catalog(db, l, week), owned = await ownedBy(db, ownerId), mine = await teamsOf(db, ownerId);
   const records = await ownerRecords(db, l.sid, l.season_weeks), size: number = l.config.managerSize;
   const teams = await many(db, `select c.id, c.name, c.seat, c.squad, t.id owner, d.name division from cpu_teams c join fantasy_teams t on t.league_id = $1 and t.seat = c.seat left join divisions d on d.id = c.division_id where c.season_id = $2 order by c.seat, c.squad`, [l.id, l.sid]);
   const teamName = new Map(teams.map(t => [t.id, t]));
@@ -83,8 +82,7 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
   }
   const cast = new Map((await many(db, 'select fantasy_team_id id, character from ai_owners where league_id = $1', [l.id])).map(a => [a.id, characterOf(a.character)]));
   for (const o of owners as any[]) { const c = cast.get(o.owner); if (c) o.character = { title: c.title, about: c.about }; }
-  const me = owners.find(o => o.owner === ownerId), yours = name(owned) as Record<string, any[]>, ages = owned.spirits ? await agesOf(db, owned.fighters, week) : {};
-  yours.fighters = yours.fighters!.map(({ age: _, ...f }) => ({ ...f, ...(ages[f.id] ? { age: ages[f.id] } : {}) }));
+  const me = owners.find(o => o.owner === ownerId);
   const sick = owned.spirits ? await maybe(db, `select week, played->'caught' caught from week_plans where fantasy_team_id = $1 and week <= $2 and played is not null order by week desc limit 1`, [ownerId, week]) : null;
   const results = await many(db, `select s.id, w.week_number week, s.home_team_id home, s.away_team_id away, s.home_games_won "homeGames", s.away_games_won "awayGames", s.winner_team_id winner from sets s join season_weeks w on w.id = s.week_id
     where s.season_id = $1 and s.status = 'complete' and s.kind <> 'exhibition' and w.week_number between $2::int - 1 and $2 order by s.scheduled_at`, [l.sid, week]);
@@ -95,7 +93,7 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
     todo, plan: plan && { version: plan.version, locked: plan.locked, locksAt: weekAt, teams: Object.entries(plan.plan.teams).map(([team, t]) => ({ team, name: teamName.get(team)?.name, ...t })), leftOut: plan.plan.leftOut, ...(plan.plan.traits ? { traits: plan.plan.traits } : {}), unplaced: unplaced(plan.plan, owned),
       ...(swaps ? { swaps: { most: swaps.most, made: teamSwaps(swaps.before, Object.fromEntries(Object.entries(plan.plan.teams).map(([t, p]) => [t, p.fighters]))), before: swaps.before } } : {}) },
     ...claude,
-    matches, ...(sick?.caught ? { caught: { week: sick.week, traits: sick.caught.map((c: any) => ({ ...c, name: traitName(c.trait) })) } } : {}), yours: { ...yours, ...(owned.spirits ? { traits: cards.get(ownerId) ?? [] } : {}) }, owners, free: name(await freeThings(db, l)), trades, claims: await claimsOf(db, ownerId), results,
+    matches, ...(sick?.caught ? { caught: { week: sick.week, traits: sick.caught.map((c: any) => ({ ...c, name: traitName(c.trait) })) } } : {}), yours: { ...name(owned), ...(owned.spirits ? { traits: cards.get(ownerId) ?? [] } : {}) }, owners, free: name(await freeThings(db, l)), trades, claims: await claimsOf(db, ownerId), results,
   };
 }
 
@@ -142,7 +140,7 @@ export async function saveWeekIn(c: Db, ownerId: string, input: any, now: Date) 
 }
 
 export async function draftView(db: Db, ownerId: string, now: Date) {
-  const l = await leagueOf(db, ownerId), name = await catalog(db, l), queue = (await many(db, 'select fighter_id from draft_queues where fantasy_team_id = $1 order by rank', [ownerId])).map(q => q.fighter_id);
+  const l = await leagueOf(db, ownerId), name = await catalog(db, l, 0), queue = (await many(db, 'select fighter_id from draft_queues where fantasy_team_id = $1 order by rank', [ownerId])).map(q => q.fighter_id);
   const d = await maybe(db, 'select 1 from drafts where league_id = $1', [l.id]) ? await fantasy.draftState(db, l.id, now) : null;
   return { now, status: d?.status ?? 'waiting', draftAt: l.draft_at, yourTurn: d?.status === 'live' && d.onTheClock?.fantasy_team_id === ownerId, onTheClock: d?.status === 'live' ? d.onTheClock?.fantasy_team_id ?? null : null, secondsLeft: d?.secondsLeft ?? null,
     pick: d?.current_pick ?? null, picks: (d?.picks ?? []).map((p: any) => ({ pick: p.pick_number, owner: p.fantasy_team_id, name: p.team_name, fighter: p.fighter_id })), list: queue, pickForMe: l.auto_pick, free: name(await freeThings(db, l)).fighters, yours: name(await ownedBy(db, ownerId)).fighters };

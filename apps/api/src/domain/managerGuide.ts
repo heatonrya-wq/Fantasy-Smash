@@ -59,7 +59,7 @@ nor two traits that rule each other out: an extra trait's "not" lists the ids (m
 "attacks" has to be left (no_attack_left). At most itemLimit of a fighter's traits, the main one included, can have "item": true.
 Getting Old is for good: once a week with it has locked, the fighter keeps it and its points for the season, also after a trade, and it is added to every plan of
 yours. In its first week the fighter starts each stock at 3%, then 3% more each week, up to 60%. That comes on top of "pay", and also with "main": null. "age" on a fighter
-is that percent. It can be chosen while three more weeks are to come.
+is that percent in the week you asked for. Everyone sees it once the week has locked, on every owner's fighters and the free ones, so look before you trade or claim. It can be chosen while three more weeks are to come.
 Contagious: when a week locks, a random teammate catches one of its other negative traits for that week, for no points. Never Getting Old, never one that can't go with what the
 teammate has, and never two in a week. "caught" in GET /v1/manager/week has what your fighters caught in the last week that locked.
 A fighter can also give things up for points with "pay", whole numbers, all optional. In GET /v1/manager/traits, "pay" has for each its step, its max, and

@@ -8,7 +8,7 @@ import { MIN_STAGES, teamSwaps, type Sides } from '../domain/managerRules.js';
 import { rng } from '../domain/odds.js';
 import { emptyTeam, fillPlan, keepHomes, planProblems, stillOwned, withTeams, type Homes, type Owned, type Plan, type Problem, type TeamPlan } from '../domain/weekPlan.js';
 import { copiesFor, growOld, heldIn, ownedSpirits, unseenCopies, type Held } from './spirits.js';
-import { carried, keeping, spread } from '../domain/spirits.js';
+import { carried, GETTING_OLD, keeping, spread } from '../domain/spirits.js';
 import { computerWeeks } from './managerComputers.js';
 import { songsOf } from './music.js';
 import { setting } from './settings.js';
@@ -172,7 +172,7 @@ export async function secretsOf(db: Db, ownerId: string, now: Date) {
   const coming = owned.spirits ? await maybe(db, `select p.played, array(select c.id from cpu_teams c join sets s on c.id in (s.home_team_id, s.away_team_id) join season_weeks w on w.id = s.week_id join set_locked_settings k on k.set_id = s.id
     where c.id = any($2) and w.week_number = p.week) shown from week_plans p where p.fantasy_team_id = $1 and p.played is not null order by p.week desc limit 1`, [ownerId, teams]) : null;
   const waiting = coming ? teams.filter(t => !coming.shown.includes(t)).flatMap(t => coming.played.teams[t]?.fighters ?? []) : [], unseen = owned.spirits ? await unseenCopies(db, league_id) : new Set<string>();
-  const spirits = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).filter((p: any) => waiting.includes(p.fighter)), ...Object.keys(owned.spirits?.copies ?? {}).filter(c => unseen.has(c)).map(main => ({ main, extras: [] })), ...(coming?.played.caught ?? []).filter((c: any) => waiting.includes(c.fighter)).map((c: any) => ({ extras: [c.trait] }))].flatMap((p: { main?: string | number | null; extras?: number[] }) => [...(typeof p.main === 'string' ? [owned.spirits!.copies[p.main] ?? []].flat() : p.main ? [p.main] : []), ...(p.extras ?? [])]);
+  const spirits = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).filter((p: any) => waiting.includes(p.fighter)), ...Object.keys(owned.spirits?.copies ?? {}).filter(c => unseen.has(c)).map(main => ({ main, extras: [] })), ...(coming?.played.caught ?? []).filter((c: any) => waiting.includes(c.fighter)).map((c: any) => ({ extras: [c.trait] }))].flatMap((p: { fighter?: string; main?: string | number | null; extras?: number[] }) => [...(typeof p.main === 'string' ? [owned.spirits!.copies[p.main] ?? []].flat() : p.main ? [p.main] : []), ...(p.extras ?? []).filter(x => x !== GETTING_OLD || !owned.spirits?.old?.[p.fighter!])]); // everyone sees who has that one
   const paying = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).map(carried).filter((p: any) => waiting.includes(p.fighter))].filter(p => Object.values(p.pay ?? {}).some(Boolean)).map(p => p.fighter as string);
   return { things: [...owned.items, ...owned.pokemon, ...owned.assists], fighters: owned.fighters, spirits, paying: [...new Set(paying)], stages: [...new Set([...homes.map(h => h.id as string), ...open.flatMap(o => [...(o.choices?.ban ?? []), ...(o.choices?.protect ? [o.choices.protect] : [])])])] };
 }

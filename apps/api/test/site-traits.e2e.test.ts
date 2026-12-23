@@ -7,7 +7,7 @@ import { CONTAGIOUS, GETTING_OLD, SPIRITS, traitName } from '../src/domain/spiri
 import points from '../src/domain/traitPoints.json' with { type: 'json' };
 import { lockSettings } from '../src/services/matches.js';
 import { answerTrade, offerTrade } from '../src/services/managerTrades.js';
-import { lockWeek } from '../src/services/managerWeek.js';
+import { lockWeek, secretsOf } from '../src/services/managerWeek.js';
 import { saveWeek, weekView } from '../src/services/managerView.js';
 import { fighter, setDetail } from '../src/services/queries.js';
 import { jobSettings } from '../src/services/runner.js';
@@ -34,14 +34,15 @@ test('a fighter grows old and stays so, also after a trade, and a teammate catch
     assert.deepEqual(after.plan.traits.find((p: any) => p.fighter === b).extras, []);
     const matchOf = async (fighterTeam: string, week: number) => (await one(pool, `select s.id from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and w.week_number = $2 and $3 in (s.home_team_id, s.away_team_id) order by s.scheduled_at limit 1`, [id, week, fighterTeam])).id as string;
     const portsOf = async (set: string) => Object.fromEntries(Object.values<any>((await jobSettings(pool, set)).ports).map(p => [p.fighterId, p]));
-    assert.equal((await view(bob)).owners.find((o: any) => o.owner === ann).owns.fighters.find((f: any) => f.id === a).age, undefined, 'hidden until a match shows it');
+    assert.equal((await view(bob)).owners.find((o: any) => o.owner === ann).owns.fighters.find((f: any) => f.id === a).age, 6, 'everyone sees it once the week has locked');
+    assert.equal((await view(bob, 1)).owners.find((o: any) => o.owner === ann).owns.fighters.find((f: any) => f.id === a).age, 3);
+    assert.ok(!(await secretsOf(pool, ann, now)).spirits.includes(GETTING_OLD), 'so an AI owner may name it');
     const first = await matchOf(A, 1);
     await tx(pool, x => lockSettings(x, first, now));
     const ports = await portsOf(first);
     assert.deepEqual([ports[a].startPercent, ports[a].spirit.supports, ports[b].startPercent, ports[b].spirit.supports], [3, [GLASS], undefined, [GLASS]]);
     assert.equal((await setDetail(pool, first)).settings.traits[b].caught, GLASS);
     assert.equal((await fighter(pool, a)).age, 3);
-    assert.equal((await view(bob)).owners.find((o: any) => o.owner === ann).owns.fighters.find((f: any) => f.id === a).age, 3);
 
     // It can't be dropped: a plan without it gets it back, and a fighter without traits still ages. Bob gets it with the fighter.
     const two = await saveWeek(pool, ann, { week: 2, version: 0, traits: [{ fighter: a, main, extras: [] }] }, now) as any;
