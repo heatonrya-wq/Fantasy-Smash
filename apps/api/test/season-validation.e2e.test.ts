@@ -23,8 +23,8 @@ test('new seasons', { timeout: 180_000 }, async () => {
     // The form and the season count the same items: what brings out teams' own Pokémon is nobody's.
     const items = (await edit('GET', `/seasons/${(await edit('POST', '/seasons/new', base)).id}/editor`)).items.length;
     assert.equal(shapes.games.melee.items, items);
-    // A season whose first week has begun can't open any more.
-    L.setNow(new Date('2027-09-01T12:00:00Z'));
+    // A season whose first week has begun can't open any more. Ultimate plays every night, so this one starts on Monday the 6th.
+    L.setNow(new Date('2027-09-06T12:00:00Z'));
     await refuse('POST', `/seasons/${id}/open`, {}, 'start_in_past');
   } finally { await L.close(); }
 });
