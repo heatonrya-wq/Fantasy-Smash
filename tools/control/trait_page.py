@@ -92,12 +92,12 @@ def places(lines, stocks):
 
 def works(number):
     """Whether a trait can do more in our matches than give attack and defense."""
-    return bool(spirit_runs.effect_of(number)) and spirit_runs.spirits.SPIRITS[number]['effect'] not in spirit_runs.NEVER_WORKS
+    return number in spirit_runs.BUNDLES or bool(spirit_runs.effect_of(number)) and spirit_runs.spirits.SPIRITS[number]['effect'] not in spirit_runs.NEVER_WORKS
 
 
 def deck(number):
     """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
-    return 'Not on offer now' if number not in spirit_runs.offered() else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
+    return 'Extra' if number in spirit_runs.BUNDLES else 'Not on offer now' if number not in spirit_runs.offered() else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
 
 
 class Counts:
@@ -109,7 +109,7 @@ class Counts:
         self.fit = np.zeros((len(FIT),) * 2), np.zeros(len(FIT))  # least squares: red's lead in stocks, from the rest of FIT
         self.whole = {'Stages': {}}
         # Everything there is to deal is on the page from the start, at 0.
-        for kind, names in {'Traits': [*sorted(spirit_runs.offered()), *((n, 'negative') for n in spirit_runs.NEGATIVE)], 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
+        for kind, names in {'Traits': [*sorted(spirit_runs.offered()), *spirit_runs.BUNDLES, *((n, 'negative') for n in spirit_runs.NEGATIVE)], 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
                             'CPU level': spirit_runs.CPU_LEVELS, 'Starting percent': (0, *spirit_runs.PERCENTS),
                             'Launched further': sorted({*spirit_runs.LAUNCHED}), 'Stocks': sorted({spirit_runs.STOCKS - n for n in spirit_runs.FEWER}), 'Number of traits': range(spirit_runs.EXTRAS + 2),
                             'Trait level': [f'{low} to {min(99, low + 9)}' for low in range(1, 100, 10)],
@@ -137,8 +137,8 @@ class Counts:
                 own.setdefault(int(team), []).extend((title, spirit_runs.SUMMON_NAMES[n]['name']) for n in numbers)
         for i, (f, line) in enumerate(zip(match['fighters'], lines)):
             ids = [f['spirit']['id'], *spirit_runs.as_dealt(f['spirit']['supports'])] if f['spirit'] else []
-            # An extra trait has a row of its own beside the main one with the same number. Fire, water and electricity are one trait, also where only one was dealt.
-            dealt = dict.fromkeys(next((whole for whole, parts in spirit_runs.SETS.items() if n in parts), n) for n in ids[1:])
+            # An extra trait has a row of its own beside the main one with the same number. Fire, water and electricity are one trait, also where only one was dealt. One special move of four is too little for that.
+            dealt = dict.fromkeys(next((whole for whole, parts in spirit_runs.SETS.items() if n in parts and len(parts) < 4), n) for n in ids[1:])
             traits = [(n, 'negative') if n in spirit_runs.NEGATIVE else n for n in dealt if not spirit_runs.about_final_smashes(n) or match.get('final_smash_meter')]
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
             skipped = spirit_runs.main_effect_skipped(f['spirit'], result, match) == 'then'  # no row: it would not show what the trait does. The match and its report keep it
@@ -171,7 +171,7 @@ class Counts:
         worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
         for kind, rows in self.rows.items():
             named = [(spirit_runs.extra_trait(n[0]), 'Negative', spirit_runs.effect_of(n[0])) if isinstance(n, tuple) and n[1] == 'negative'
-                     else (spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) if works(n) else 'Attack and defense only')
+                     else (spirit_runs.extra_trait(n) if n in spirit_runs.BUNDLES else spirit_runs.trait(n), deck(n), ' + '.join(map(spirit_runs.effect_of, spirit_runs.SETS.get(n, (n,)))) if works(n) else 'Attack and defense only')
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]
             own = [points_shown((points or {}).get(spirit_points.ON_SITE.get(n[0], n[0]) if isinstance(n, tuple) else n)) for n in rows] if kind == 'Traits' else [[] for _ in rows]
             out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Fighters', *(POINTS if kind == 'Traits' else ()), 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],

@@ -37,8 +37,8 @@ def effect_of(number):
     return name + APART if spirits.SPIRITS.get(number, {}).get('effect') == 'personal_jump_up_small' else name
 
 
-GAME_HAS = {number: spirit_runs.SETS.get(number, (number,)) for number in spirit_runs.NEGATIVE}  # a negative trait -> what a fighter with it holds
-EFFECTS = sorted({effect_of(number) for number in [*spirit_runs.offered(), *spirit_runs.ONCE, *(n for held in GAME_HAS.values() for n in held)]} - {None})
+GAME_HAS = {number: spirit_runs.SETS.get(number, (number,)) for number in (*spirit_runs.NEGATIVE, *spirit_runs.BUNDLES)}  # a negative trait or a bundle -> what a fighter with it holds
+EFFECTS = sorted({effect_of(number) for number in [*spirit_runs.offered(), *spirit_runs.ONCE, *spirit_runs.MERGED, *(n for held in GAME_HAS.values() for n in held)]} - {None})
 FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage', 'launched further (per 20%)', 'a stock fewer', 'a level below 5']
 BELOW = 5  # CPU levels under this are counted apart: a level there need not be worth the same
 OF_MAIN = FIXED[3:7]  # what comes with a main spirit
@@ -47,7 +47,7 @@ PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spir
 COLUMN = {name: i for i, name in enumerate(FIXED + [(part, one) for part, ones in PARTS.items() for one in ones])}
 GROUP = {part: slice(COLUMN[part, ones[0]], COLUMN[part, ones[-1]] + 1) for part, ones in PARTS.items()}
 PULLED = [group for part, group in GROUP.items() if part != 'effect']
-DOWN = sorted({effect_of(n) for held in GAME_HAS.values() for n in held})  # the effects of the negative traits
+DOWN = sorted({effect_of(n) for number in spirit_runs.NEGATIVE for n in GAME_HAS[number]})  # the effects of the negative traits
 # The columns the prices of the downsides come from: FIXED first, then the negative traits and the fighters. Everything else is dealt
 # independently of them, so leaving it out makes no downside cheaper or dearer, and leaves far less to learn from few matches.
 FEW = [*range(len(FIXED)), *(COLUMN['effect', e] for e in DOWN), *range(GROUP['fighter'].start, GROUP['fighter'].stop)]
@@ -71,6 +71,8 @@ def effects_of(spirit):
 def matters(match, fighter, effect):
     """How much an effect can matter in this match: 1, except for a weakness to one kind of attack. That one goes by how much of what hits
     the fighter can be of that kind: 0 when nobody can attack that way, 1 when it is as usual among matches in which somebody can."""
+    if effect in spirit_runs.POWERS:  # nothing for a fighter without such attacks. Some had it before December 23, 2026
+        return float(catalog.FIGHTERS[fighter['character']] in spirit_runs.POWERS[effect])
     kind = ultimate_attacks.WEAK_TO.get(effect)
     if not kind:
         return 1
@@ -250,6 +252,19 @@ def effect_weights(effect, level=MIDDLE):
     return w
 
 
+# What a report prices: every effect that is dealt by itself, and each set as one, because parts that only come together can't be told apart.
+PRICED = {**{e: (e,) for e in sorted({effect_of(n) for n in {*spirit_runs.offered(), *spirit_runs.NEGATIVE} - set(spirit_runs.SETS)} - {None})},
+          **{spirit_runs.extra_trait(n).rsplit(' (', 1)[0]: tuple(map(effect_of, held)) for n, held in spirit_runs.SETS.items()}}
+
+
+# A fighter with Weird Powers uses one of its parts. The trait is worth the average over the fighters who can use one.
+USES = {e: len(names) / sum(map(len, spirit_runs.POWERS.values())) for e, names in spirit_runs.POWERS.items()}
+
+
+def priced_weights(name, level=MIDDLE):
+    return sum(effect_weights(e, level) * (USES.get(e, 1) if len(PRICED[name]) > 1 else 1) for e in PRICED[name])
+
+
 def spirit_weights(number, level):
     """A main spirit on its own at a level: its power and its effect. Type counts for nothing, because it helps as often as it hurts."""
     w = effect_weights(effect_of(number), level) if ('effect', effect_of(number)) in COLUMN else np.zeros(len(COLUMN))
@@ -369,7 +384,8 @@ def check_independence(matches, alarm=0.001):
     if len(matches) < 400:
         return wrong  # fewer matches than the next look needs; a round has more
     # Pairs that go together by design, and whole groups that do: how much wider they make each range than if the column stood alone.
-    free = [1, 2] + [c for c in (7, 8, 9) if x[:, c - 1].any()] + [c for c in range(len(COLUMN))[GROUP['effect']] if x[:, c - 1].any()]
+    same = {COLUMN['effect', effect_of(n)] for b in spirit_runs.BUNDLES for n in GAME_HAS[b][1:]}  # a bundle's parts come together and get one price: its first part stands for it
+    free = [1, 2] + [c for c in (7, 8, 9) if x[:, c - 1].any()] + [c for c in range(len(COLUMN))[GROUP['effect']] if c not in same and x[:, c - 1].any()]
     base = [COLUMN[c] for c in OF_MAIN]
     part = x[:, [c - 1 for c in free + base]]
     square = part.T @ part
@@ -544,8 +560,8 @@ def report(games):
         return '\n'.join(lines + ['', f'Effects are sorted into groups from {GROUPS_AT} matches, and priced from {PRICES_AT}.'] + tail)
     if len(games) < PRICES_AT:
         groups = {'HELPS': [], 'HURTS': [], 'NOT CLEAR YET': []}
-        for e in sorted(EFFECTS, key=lambda e: -beta[COLUMN['effect', e]]):
-            _, low, high = prices.value(effect_weights(e))
+        for e in sorted(PRICED, key=lambda e: -beta @ priced_weights(e)):
+            _, low, high = prices.value(priced_weights(e))
             groups['HELPS' if low > 0 else 'HURTS' if high < 0 else 'NOT CLEAR YET'].append(e)
         return '\n'.join(lines + [f'\n{name} ({len(found)}), best first: ' + ', '.join(found) for name, found in groups.items()]
                          + ['', f'Prices come from {PRICES_AT} matches.'] + tail)
@@ -553,12 +569,12 @@ def report(games):
     lines += ['', 'EFFECTS at trait level 50, best first, with the downside that cancels each and its range in CPU levels'
               + ('' if in_percent else '. No prices in percent yet: what a starting percent is worth is not clear')]
     rows = []
-    for e in EFFECTS:
-        w = effect_weights(e)
+    for e, held in PRICED.items():
+        w = priced_weights(e)
         levels, percent = prices.per(w, 'CPU level'), 10 * prices.per(w, 'starting percent (per 10%)')[0]
-        growth = prices.value(unit[COLUMN['growth', e]])
+        growth = prices.value(sum(unit[COLUMN['growth', part]] for part in held))
         grows = f', {growth[0]:+.1f} more at level 99' if growth[1] * growth[2] > 0 else ''
-        rows.append((levels[0], show(e, w, (f'{percent:+4.0f}% or ' if in_percent else '') + f'{levels[0]:+.1f} levels ({levels[1]:+.1f} to {levels[2]:+.1f}), {seen[COLUMN["effect", e]]:.0f} times{grows}')))
+        rows.append((levels[0], show(e, w, (f'{percent:+4.0f}% or ' if in_percent else '') + f'{levels[0]:+.1f} levels ({levels[1]:+.1f} to {levels[2]:+.1f}), {max(seen[COLUMN["effect", part]] for part in held):.0f} times{grows}')))
     lines += [text for _, text in sorted(rows, reverse=True)]
     lines += ['', 'MAIN TRAITS, with their attack and defense: CPU levels that cancel each at trait level 50, and at 99']
     traits = [(prices.per(spirit_weights(n, 50), 'CPU level'), prices.per(spirit_weights(n, 99), 'CPU level'), spirit_runs.trait(n)) for n in MAIN]
@@ -616,8 +632,8 @@ def check(matches, worlds=4, **options):
         percent.append(-prices.beta[2] / prices.beta[1] / 0.2)
         average = np.mean([spirit_weights(n, 99) * (np.arange(len(COLUMN)) < len(FIXED)) for n in MAIN], 0)
         power.append(prices.per(average, 'CPU level')[0] - beta @ average / beta[1])
-        for e in EFFECTS:
-            w = effect_weights(e)
+        for e in PRICED:
+            w = priced_weights(e)
             best, low, high = prices.per(w, 'CPU level')
             right = beta @ w / beta[1]
             miss.append(best - right)

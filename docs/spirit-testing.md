@@ -4,7 +4,7 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 | File in tools/runner | What it does |
 | --- | --- |
-| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 267 on offer are tested (143 main, 124 extra), with 149 effects that can act in our matches |
+| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 246 on offer are tested (143 main, 103 extra), with 149 effects that can act in our matches |
 | ultimate_groups.py, ultimate_groups.json | The kinds of fighters the report compares. export_ultimate_groups.py reads weight and speed from the game |
 | spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
 | ../control/spirit_tests.py | The switch and the program that plays on and on |
@@ -30,7 +30,7 @@ Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at 
 | No trait at all | 1 in 10. The zero point: what having any trait is worth | fighter |
 | Main trait | 143 | fighter |
 | Number of extra traits | None to five | fighter |
-| Extra traits | 124 good ones and every negative one a battle has proved, all in one deck and equally often. Not tied to the main trait: there are no slots (Ryan, December 23, 2026). Rounds 6 to 8 had the first six negative ones, three times as often | fighter |
+| Extra traits | 103 good ones (124 until round 10) and every negative one a battle has proved, all in one deck and equally often. Not tied to the main trait: there are no slots (Ryan, December 23, 2026). Rounds 6 to 8 had the first six negative ones, three times as often | fighter |
 | Trait level | 1 to 99, its own for each fighter with traits | fighter |
 | Stage | All in the catalog, in their normal form | match |
 | Song | The one of the stage's songs heard least | match |
@@ -61,7 +61,7 @@ CPU levels, starting percents and the number of extra traits are exactly even at
 What can't be even, with its count after 500 matches:
 
 - **Four main traits and one extra with PSI Attack, about 10 each.** Only Ness, Lucas and Mewtwo can use them.
-- **The extra trait with Aura Attack, 15 to 17.** Only Lucario can use it. These fighters get such a trait two times in three when they have traits at all, so the fighter and the trait can be told apart.
+- **Weird Powers goes to twelve fighters only:** those with a tenth or more of their damage in magic (Zelda, Hero, Rosalina & Luma, Sephiroth, Robin, Palutena, Sora, Peach, Daisy), PSI (Ness, Lucas) or aura (Lucario), read from the game's move scripts on December 23, 2026. It can lag up to three matches behind and ends even. Main traits with magic or PSI go to those fighters too. Until round 10 magic went to anyone and PSI also to Mewtwo, whose attacks are none of the three. Such a trait did nothing there, so the model gives it no weight in those matches.
 - **Food about 125, Metal Box and Super Mushroom about 55 each.** Traits for eating and for transformations need them. The other items share what is left evenly.
 
 ### Not fully independent
@@ -75,6 +75,8 @@ What can't be even, with its count after 500 matches:
 | Spirit, attack, defense, effects | They come on one spirit | What any spirit is worth, against its attack and defense. Fighters without a spirit and the 99 levels keep them apart |
 
 Which items count as battering, shooting or throwing items, food and so on is from general knowledge.
+
+- **A bundle's parts always come together** (ultimate-spirits.md, Bundles), so the report, the points and the check before a round price them as one. Nothing played before is lost: a match with a single part says what that part is worth, and the bundle is worth the sum of its parts. The page's plain averages count a fighter with one element or one kind of resistance as having the whole bundle, but one special move of four is shown apart, as "Not on offer now". So are the ten traits that went into others.
 
 ### The check before every round
 
@@ -186,6 +188,8 @@ One model explains all matches at once: fighters, CPU levels, starting percents,
 Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line.
 
 ### Points that balance themselves
+
+A trait may be worth more than a stock (10 points): nothing here has a highest price. A test price above 9 is taken as less sure, by a third of itself.
 
 Ryan, December 23, 2026: "Can there be a mechanism that auto balances positive and negative points in the tracker as we go?" (`spirit_points.py`)
 

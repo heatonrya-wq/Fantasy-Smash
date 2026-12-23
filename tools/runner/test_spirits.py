@@ -44,10 +44,10 @@ class PlanTest(unittest.TestCase):
                 if f['spirit']:
                     self.assertIn(f['spirit']['level'], range(1, 100))
                     self.assertIn(f['spirit']['id'], spirit_runs.offered())
-                    self.assertLessEqual(set(f['spirit']['supports']), spirit_runs.offered() | set(spirit_runs.NEGATIVE) | set(spirit_runs.ONCE))
+                    self.assertLessEqual(set(f['spirit']['supports']), spirit_runs.offered() | set(spirit_runs.NEGATIVE) | {n for held in spirit_runs.SETS.values() for n in held})
                     self.assertLessEqual(len(spirit_runs.as_dealt(f['spirit']['supports'])), spirit_runs.EXTRAS)
                     carried += spirit_stats.effects_of(f['spirit'])
-                    for e in spirit_stats.effects_of(f['spirit']):
+                    for e in map(spirit_runs.effect_of, [f['spirit']['id'], *spirit_runs.as_dealt(f['spirit']['supports'])]):  # a bundle counts by itself, not by its parts
                         self.assertIn(catalog.FIGHTERS[f['character']], spirit_runs.FITS.get(e, [catalog.FIGHTERS[f['character']]]))
             self.assertEqual(len(carried), len(set(carried)), 'an effect on both teams would cancel out')
 
@@ -207,13 +207,13 @@ class PlanTest(unittest.TestCase):
 
     def test_a_run_can_stop_anywhere_and_still_be_even(self):
         planner = spirit_runs.Planner(1)
-        few = {n for n in spirits.OFFERED if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) < 5}  # PSI and Aura: one to three fighters
-        self.assertEqual(len(few), 6)
+        few = {n for n in spirits.OFFERED if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) < 5}  # PSI: two fighters. The extra ones with PSI and Aura are in Weird Powers
+        self.assertEqual(len(few), 4)
         needed = {i for items in spirit_runs.NEEDS.values() if len(items) < 3 for i in items}  # food, hammers, Metal Box and Super Mushroom
         self.assertEqual(len(needed), 5)
         songs = lambda m: [song for song, _, _ in ultimate_songs.SONGS[m['stage']]]  # noqa: E731
         kinds = {'main': (lambda m: [f['spirit']['id'] for f in m['fighters'] if f['spirit']], set(planner.main) - few, 1),
-                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in spirit_runs.as_dealt(f['spirit']['supports'])], set(planner.extra) - few, 1),
+                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in spirit_runs.as_dealt(f['spirit']['supports'])], set(planner.extra) - few - {11003}, 1),  # Weird Powers waits for one of its twelve fighters
                  'number of extras': (lambda m: [len(spirit_runs.as_dealt(f['spirit']['supports'])) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
                  'fighter': (lambda m: [f['character'] for f in m['fighters']], catalog.FIGHTERS, 1), 'stage': (lambda m: [m['stage']], dict(catalog.STAGES), 1),
                  'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], range(5, 10), 4), 'low level': (lambda m: [f['level'] for f in m['fighters']], range(1, 5), 1),
@@ -387,7 +387,7 @@ class StatsTest(unittest.TestCase):
         self.assertIn('One price for a whole group', text)
         self.assertIn('EFFECTS at trait level 50', text)
         self.assertIn('KINDS OF FIGHTERS', text)
-        self.assertTrue(all(e in text for e in spirit_stats.EFFECTS))
+        self.assertTrue(all(e in text for e in spirit_stats.PRICED))
 
     def test_matches_with_types_the_wrong_way_round_count_as_they_were_played(self):
         """Half the matches as before the fix, half after. In both, the game has its own rule for the numbers it was sent."""

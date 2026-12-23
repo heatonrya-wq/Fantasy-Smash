@@ -46,7 +46,7 @@ def today(file=FILE):
     """({trait's own number: points}, {payment: points a step}) as the site has them: above 0 costs, a negative trait is below 0."""
     kept = json.loads(Path(file).read_text(encoding='utf8'))
     prices = {int(n): float(p) for n, p in kept['prices'].items()}
-    out = {n: prices.get(ON_SITE.get(n, n), 0.0) for n in {*spirit_runs.offered(), *spirit_runs.NEGATIVE, *spirit_runs.ONCE}}
+    out = {n: prices.get(ON_SITE.get(n, n), 0.0) for n in {*spirit_runs.offered(), *spirit_runs.NEGATIVE, *spirit_runs.ONCE, *spirit_runs.BUNDLES, *spirit_runs.MERGED}}
     return out, {name: float(kept['pay'][word]['gives']) for name, (word, _, _) in PAYMENTS.items()}
 
 
@@ -59,12 +59,16 @@ def beginning(prices, pay, often=None):
     for number in sorted(prices):
         effect = spirit_stats.effect_of(number)
         role = spirits.SPIRITS.get(number, {}).get('role')
-        if number in spirit_runs.offered() and role == 'support' and ('effect', effect) in COLUMN:
+        if (number in spirit_runs.offered() or number in spirit_runs.MERGED) and role == 'support' and ('effect', effect) in COLUMN:
             guess[COLUMN['effect', effect]] = prices[number]
-    for number in spirit_runs.NEGATIVE:
+    for number in spirit_stats.GAME_HAS:
         parts = [COLUMN['effect', spirit_stats.effect_of(n)] for n in spirit_stats.GAME_HAS[number]]
         for n, column in zip(spirit_stats.GAME_HAS[number], parts):  # a price is for an average match, a column for one in which it matters fully
+            if spirit_stats.effect_of(n) in spirit_stats.USES:  # its fighter uses this part and no other
+                guess[column], wide[column] = prices.get(number, 0), SPREAD
+                continue
             guess[column] = prices.get(number, 0) / len(parts) / max(0.1, (often or {}).get(spirit_stats.effect_of(n), 1))
+            wide[column] = max(SPREAD, abs(prices.get(number, 0)) / 3) / math.sqrt(len(parts))  # a dear one is guessed less closely. Parts together are as unsure as one trait
     for name, (_, column, sign) in PAYMENTS.items():
         guess[column], wide[column] = -sign * pay[name], SPREAD
     return guess, wide
@@ -110,7 +114,7 @@ def weights_of(number, often=None):
     for n in spirit_stats.GAME_HAS.get(number, (number,)):
         effect = spirit_stats.effect_of(n)
         if ('effect', effect) in COLUMN:
-            w[COLUMN['effect', effect]] += (often or {}).get(effect, 1)
+            w[COLUMN['effect', effect]] += (often or {}).get(effect, spirit_stats.USES.get(effect, 1) if number in spirit_runs.BUNDLES else 1)
     return w
 
 
@@ -150,7 +154,7 @@ def points(x, margin, often=None, start=None):
     for number, w in main_weights().items():
         value, error, known = found.worth(w)
         add(number, 'main', found.prices[number], found.prices[number] + known * (value - found.prices[number]), error, known)
-    for number in sorted(spirit_runs.offered() - set(spirit_stats.MAIN)):
+    for number in sorted((spirit_runs.offered() | set(spirit_runs.BUNDLES)) - set(spirit_stats.MAIN)):
         value, error, known = found.worth(weights_of(number, often))
         add(number, 'extra', found.prices[number], value, error, known)
     return out

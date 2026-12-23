@@ -31,10 +31,13 @@ PERCENTS = (10, 20, 30, 40, 50, 60)  # half the fighters start at 0. It comes ba
 # is launched, and stocks fewer. Most fighters go without. Dealt since December 23, 2026.
 LAUNCHED = (0, 0, 0, 0, 20, 40, 60)
 FEWER = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3)
+# Whose attacks are magic, PSI or aura, for a tenth of their damage or more, by the game's own move scripts (the source is in ultimate_attacks.py;
+# Final Smashes and items left out). Pyra, Mythra and Joker have a little magic. Mewtwo's attacks are none of the three.
+POWERS = {'Magic Attack ↑': ('Zelda', 'Hero', 'Rosalina & Luma', 'Sephiroth', 'Robin', 'Palutena', 'Sora', 'Peach', 'Daisy'), 'PSI Attack ↑': ('Ness', 'Lucas'), 'Aura Attack ↑': ('Lucario',)}
 # Only some fighters can use these effects at all, so they are only tested on those fighters. An owner would put them
 # there too. From general knowledge of the game, not from its data: check before a price is final.
 FITS = {'Sword Attack ↑': SWORDS, 'Weapon Attack ↑': SWORDS, 'Weapon Attack & Move Speed ↑': SWORDS, 'Weapon Attack & Move Speed ↑↑': SWORDS,
-        'PSI Attack ↑': ('Ness', 'Lucas', 'Mewtwo'), 'Aura Attack ↑': ('Lucario',)}
+        **POWERS, 'Weird Powers': tuple(name for names in POWERS.values() for name in names)}
 BROUGHT = 2  # traits on one fighter that bring an item: of three, one fighter got only the first two (docs/ultimate-spirits.md)
 ENOUGH, GROUPS_AT, PRICES_AT = 300, 750, 1500  # matches before a report says anything, sorts effects, and prices them
 ITEMS_EACH = 2  # a team's own, as in an Ultimate season
@@ -58,7 +61,11 @@ NAME_NEEDS = {'Battering Items Power ↑': BATTERING, 'Battering Items ↑': BAT
 NEW = (*range(10101, 10109), *range(10201, 10207), 10211, *range(10214, 10217), *range(10301, 10311), 10312, *range(10314, 10318), 10402, 10405)
 NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 10011: 'Bad With Elements', **{n: spirits.WEAKNESSES[n]['name'] for n in NEW}}
 # One trait on the site, several for the game: a match holds the game's numbers, a deck and a page the site's.
-SETS = {10011: (112, 94, 65)}
+SETS = {10011: (112, 94, 65), 11001: (448, 157, 295), 11002: (197, 102, 432), 11003: (118, 434, 626), 11004: (317, 473, 623), 11005: (85, 720, 777, 732)}
+# Positive traits that are a set (Ryan, December 23, 2026). The game's own effects, so each part of an earlier match still counts for the whole.
+BUNDLES = {11001: 'Walking Weather', 11002: 'Weatherproof', 11003: 'Weird Powers', 11004: 'Total Skeptic', 11005: 'Something Special'}
+# Extra traits that went into a stronger one that same day. Not dealt any more. Matches that have them count, each as itself: another strength is another trait.
+MERGED = (757, 755, 945, 154, 553, 424, 133, 491, 452, 465)
 ONCE = {112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}  # dealt one by one in rounds 6 to 8
 
 
@@ -100,7 +107,7 @@ def trait(number):
 
 def extra_trait(number):
     """The name of an extra trait. The spirit of a negative one can also be a main trait, with another name."""
-    names = {**ONCE, **NEGATIVE}
+    names = {**ONCE, **NEGATIVE, **BUNDLES}
     return f'{names[number]} ({number})' if number in names else trait(number)
 
 
@@ -111,7 +118,7 @@ def effect_of(number):
     """The name of a spirit's effect, or None if it has none or it can't do anything in our matches. A negative trait of our own mod
     has a number no spirit has: its effect is its name."""
     if number not in spirits.SPIRITS:
-        return NEGATIVE.get(number)
+        return NEGATIVE.get(number) or BUNDLES.get(number)
     return spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['name'] if spirits.works(number, meter=True) else None
 
 
@@ -157,7 +164,7 @@ class Planner:
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', 'launched', 'fewer', *SUMMONS)}
         self.even['cpu level'].often = LEVEL_OFTEN
         self.main = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'primary']
-        self.extra = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(NEGATIVE)
+        self.extra = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(BUNDLES) + sorted(NEGATIVE)
         for match in history:
             self.count(match)
 
@@ -207,7 +214,7 @@ class Planner:
         def works(number, i):
             effect = effect_of(number)
             if number in SETS:
-                return not used & set(map(effect_of, SETS[number]))
+                return not used & set(map(effect_of, SETS[number])) and (effect not in FITS or effect in fits[i])
             if effect in used or (effect in FITS and effect not in fits[i]):
                 return False
             if effect in FITS and number in self.main and any(self.even['extra'].seen[n] < self.even['main'].seen[number] for n in self.extra if effect_of(n) == effect):
