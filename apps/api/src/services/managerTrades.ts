@@ -13,7 +13,7 @@ const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 200 &
 /** Locks the league, so a trade, a plan and a week's lock never overlap. */
 const leagueOf = (db: Db, leagueId: string) => one(db, `select l.*, s.id sid, s.config, s.game_id, s.regular_weeks season_weeks from leagues l join seasons s on s.id = l.season_id where l.id = $1 and l.manager for update of l`, [leagueId]);
 const ownerRow = (db: Db, ownerId: string) => one(db, 'select * from fantasy_teams where id = $1', [ownerId]);
-const everything = async (db: Db, ownerId: string) => { const o = await ownedBy(db, ownerId); return { fighters: new Set(o.fighters), all: new Set([...o.fighters, ...o.items, ...o.pokemon, ...o.assists]) }; };
+const everything = async (db: Db, ownerId: string) => { const o = await ownedBy(db, ownerId); return { fighters: new Set(o.fighters), all: new Set([...o.fighters, ...o.items, ...o.pokemon, ...o.assists, ...Object.keys(o.spirits?.copies ?? {})]) }; };
 const running = (l: any) => { if (!['active', 'playoffs'].includes(l.status)) throw new HttpError(409, 'rosters_closed'); };
 const deadline = async (db: Db, l: any) => fightersLockAt(db, { id: l.sid, deadline: l.trade_deadline_week });
 
@@ -21,7 +21,10 @@ const deadline = async (db: Db, l: any) => fightersLockAt(db, { id: l.sid, deadl
 async function move(db: Db, leagueId: string, what: string[], from: string | null, to: string | null, via: 'trade' | 'claim' | 'admin', now: Date) {
   if (!what.length) return;
   const fighters = new Set((await many(db, 'select id from fighters where id::text = any($1)', [what])).map(f => f.id));
-  for (const [table, column, list] of [['roster_entries', 'fighter_id', what.filter(x => fighters.has(x))], ['holdings', 'item_id', what.filter(x => !fighters.has(x))]] as const) {
+  // A spirit copy keeps its XP and only changes owner. It is never free, so nobody claims one.
+  const copies = (await many(db, 'select id from spirit_copies where league_id = $1 and id::text = any($2)', [leagueId, what])).map(c => c.id as string);
+  if (copies.length && (await db.query('update spirit_copies set fantasy_team_id = $3 where id = any($1) and fantasy_team_id = $2', [copies, from, to])).rowCount !== copies.length) throw new HttpError(409, 'changed_hands');
+  for (const [table, column, list] of [['roster_entries', 'fighter_id', what.filter(x => fighters.has(x))], ['holdings', 'item_id', what.filter(x => !fighters.has(x) && !copies.includes(x))]] as const) {
     if (!list.length) continue;
     if (from) {
       const r = await db.query(`update ${table} set released_at = $4 where league_id = $1 and fantasy_team_id = $2 and ${column} = any($3) and released_at is null`, [leagueId, from, list, now]);

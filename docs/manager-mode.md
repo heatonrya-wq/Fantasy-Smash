@@ -54,7 +54,7 @@ Also refused: fewer than 4 teams in all (2 or 3 owners with 1 team), and a side 
 | --- | --- | --- | --- |
 | Fighters, each with its home stage | Drafted | One for one (R), until the deadline | Free fighters, claimed one in, one out |
 | Items, Pokémon, Assist Trophies | Dealt; each one has one owner | Any amount (R) | Free, claimed one in, one out |
-| Spirits | Each copy is its own, with level and XP; several owners can have the same spirit (R) | Any amount; level and XP go along (R) | Set by the spirits plan |
+| Spirits | Each copy is its own, with level and XP; several owners can have the same spirit (R) | Any amount; level and XP go along (R) | Never: anyone can begin a new copy |
 
 - **Every fighter has a home stage** (R: "each character gets a home"). It is set when the season is made, shown in the draft, and goes along when the fighter moves. A stage from the fighter's own series comes first. No two fighters share one, except where a game has fewer stages than fighters: Smash 64 (9 for 12) and Smash 4 for 3DS (28 for 39). A team's home pool is its fighters' homes, and the owner may leave some out, down to one.
 - **Dealt to make sense** (R): after the draft every owner gets the same number of each. Items are dealt kind by kind (weapons, thrown, healing and so on), so nobody gets all of one kind.
@@ -123,7 +123,7 @@ New tables hold everything hidden. **Existing public pages never read them**, so
 | `match_choices` | `set_id, cpu_team_id, choices, version, saved_at`, and `played`: with what was drawn |
 | `manager_trades` | Both owners, `gives`, `gets`, status, the week it counts from, who undid it |
 | `manager_claims` | Owner, place in their list, wanted, dropped, status, the week that settled it |
-| `spirit_xp` | One row for each spirit copy and game, so a corrected result never counts twice |
+| `spirit_copies`, `spirit_xp` | An owner's copies of primary spirits, and one row for each copy and match. Only finished matches add up, so nothing counts twice and a cancelled match takes its XP back |
 | `owner_keys` | `owner_id, name, hash, last_four, created_at, last_used_at, revoked_at` |
 
 `cpu_team_memberships` and `item_ownerships` are written only when a team's match locks. A team page therefore shows what the team last played with, and beside it what its owner owns.
@@ -165,7 +165,7 @@ The website and a Claude session use the same calls. A signed-in person names th
     { "do": "match", "match": "…", "by": "…", "missing": ["ban"], "ifNothing": "No stage is banned." },
     { "do": "trade", "trade": "…", "by": null, "ifNothing": "The offer stays open." }
   ],
-  "plan": { "version": 3, "locked": false, "teams": [{ "team": "…", "fighters": ["…"], "items": [], "pokemon": [], "assists": [], "homesOut": [], "spirits": [] }], "leftOut": [], "unplaced": {} },
+  "plan": { "version": 3, "locked": false, "teams": [{ "team": "…", "fighters": ["…"], "items": [], "pokemon": [], "assists": [], "homesOut": [] }], "spirits": [{ "fighter": "…", "spirit": "copy id, number or null", "supports": [] }], "leftOut": [], "unplaced": {} },
   "matches": [{ "id": "…", "at": "…", "locksAt": "…", "team": "…", "against": { "team": "…", "owner": "…" }, "home": true, "version": 1, "choices": {}, "can": ["protect", "itemFrequency", "smashBalls", "songs", "rival"] }],
   "yours": { "fighters": [], "items": [], "pokemon": [], "assists": [], "spirits": [] },
   "owners": [{ "owner": "…", "name": "…", "computer": false, "wins": 6, "losses": 2, "owns": {}, "lastPlayed": [] }],
@@ -180,7 +180,8 @@ Every thing has an id, a name and what the site already shows about it (level, a
 
 ```json
 { "week": 2, "version": 3, "check": false,
-  "teams": [{ "team": "…", "fighters": ["…", "…", "…"], "items": ["…"], "pokemon": [], "assists": [], "homesOut": ["…"], "spirits": [] }],
+  "teams": [{ "team": "…", "fighters": ["…", "…", "…"], "items": ["…"], "pokemon": [], "assists": [], "homesOut": ["…"] }],
+  "spirits": [{ "fighter": "…", "spirit": 590, "supports": [485] }],
   "leftOut": ["…"],
   "matches": [{ "id": "…", "version": 1, "ban": ["…", "…"] }] }
 ```
@@ -198,7 +199,7 @@ It has to be enough for a session that has only the key and the address: the rul
 
 ## Steps
 
-Each step is merged when its small tests pass. A manager season can only be made as a test season until M.9 is done.
+Each step is merged when its small tests pass. Real manager seasons can be made since December 23, 2026, except in Ultimate, which waits for the runner's part of M.8. A real one starts hidden, and an admin opens it.
 
 | Step | Includes | Done when |
 | --- | --- | --- |
@@ -209,8 +210,8 @@ Each step is merged when its small tests pass. A manager season can only be made
 | ~~M.5 Keys and calls~~ | Keys, the calls above, the guide | A script with only a key and the guide drafts, plans and trades for two weeks. **The leak test:** another owner, a visitor and an admin call every GET address, before and after each lock, and never get a marked secret choice. Same for error messages and logs. **Done December 22, 2026**: `manager-keys.e2e.test.ts` (draft, two weeks and a trade with a key alone; the leak test over every GET address) |
 | ~~M.6 Standings, playoffs~~ | Owner table, tiebreaker, bracket | A test season runs to a champion for 2, 3, 8 and 12 owners, with division winners and wildcards in the bracket and several teams of one owner allowed. **Done December 22, 2026**: `manager-playoffs.e2e.test.ts` (2, 3, 8 and 12 owners to a champion) |
 | ~~M.7 Computer owners~~ | Their rules | A season of computers only plays to the end, with no call to anything but their own owner's view. **Done December 22, 2026**: `computer-owner.test.ts`, and the same playoffs test |
-| M.8 Spirits | Copies, levels, XP, slots and downsides, from the spirits plan | XP counts once for each game, stays through a trade and a corrected result |
-| M.9 Off by default | Synergy, penalty and blind swaps off; How to Play, admin and docs | Seasons that had started keep their values. Built December 22, 2026: `synergy-off.e2e.test.ts`, `guide.test.tsx`, `manage-teams.test.tsx`. Open: manager seasons stay test seasons until M.8 is in |
+| M.8 Spirits | Copies, levels, XP, slots and downsides, from the spirits plan | XP counts once for each match, stays through a trade and a corrected result. **Built December 23, 2026**, except downsides: `spirits.test.ts`, `manager-spirits.e2e.test.ts`. Open: downsides wait for the spirit tests' numbers, and a real battle needs branch spirits-ultimate on main |
+| M.9 Off by default | Synergy, penalty and blind swaps off; How to Play, admin and docs | Seasons that had started keep their values. Built December 22, 2026: `synergy-off.e2e.test.ts`, `guide.test.tsx`, `manage-teams.test.tsx`. Real seasons open to people: `manager-season.e2e.test.ts`. Open: Ultimate only has test seasons until M.8's battle |
 
 AI owners come after these, as steps M.10 to M.12 in docs/ai-owners.md: characters and memory, talk in offers and chat, talk on the live show.
 
@@ -218,4 +219,12 @@ The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/
 
 ## Open
 
-Spirits (step M.8) use these until Ryan says otherwise: every owner may use any spirit on offer, a new copy starts at level 1, earns XP every match its fighter plays and keeps its level when traded. Slots come from the primary, 0 to 3. How fast XP becomes levels is a season setting. Which are on offer: 383 (251 primaries, 132 supports), marked `"offered": true` in `tools/runner/ultimate_spirits.json`, keyed by the spirit's number in the game. A fighter's match settings take `spirit` as `{id, level 0-99, supports: up to 3 ids}`. A spirit that gives an item needs that item in the match. XP, from branch spirits-ultimate (b2dbe7b), read from the game's code: `ultimate_spirits.xp_needed(id, level)`, with each primary's own total for level 99 in its `xp` field. The total at level L is `xp * (r^(L-1) - 1) / (r^98 - 1)`, with r 1.03 for class 1, 1.035 for class 2 and 1.04 for classes 3 and 4. What a match gives is our own rule, a season setting: at 250 a match, a class 4 spirit such as Claus is level 50 after 18 matches and 99 after 134. `slots` (0 to 3) and `class` are fields too. A support takes `cost` slots, and we have to check that they fit, since the runner only refuses more than 3 supports.
+Spirits (step M.8) use these until Ryan says otherwise. The rules are in `domain/spirits.ts`, the database side in `services/spirits.ts`:
+
+- Every owner may use any of the 383 spirits on offer (251 primaries, 132 supports; docs/ultimate-spirits.md). One that brings an item needs that item on the season's list.
+- Only primaries have levels in the game, so only primaries are copies that an owner has and trades. Supports belong to nobody. A copy begins at level 1 when a week locks with it.
+- A primary has 0 to 3 slots, and supports take 1 to 3 each. The API checks that they fit.
+- Spirits go with the fighter, not the team. An unset fighter gets one at random, the owner's own copies first. `null` means none.
+- XP comes for every finished match the fighter plays, 250 unless the season sets another number (`spirits.xp`); `spirits.on` turns spirits off. How much a level takes is the game's own: `xp * (r^(L-1) - 1) / (r^98 - 1)`, with r 1.03 for class 1, 1.035 for class 2 and 1.04 for classes 3 and 4. At 250, a class 4 spirit such as Claus is level 50 after 18 matches and 99 after 134.
+- In a trade with an AI owner a copy is worth its level × 0.5.
+- The match PC gets `spirit` as `{id, level, supports}` for each fighter, and `season_items` for the items spirits may bring (`tools/runner/service.py`).

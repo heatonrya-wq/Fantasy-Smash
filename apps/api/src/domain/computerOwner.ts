@@ -4,7 +4,7 @@
 import { NEUTRAL, tooUneven, wants, type Character, type Feeling } from './aiCharacters.js';
 
 interface Fighter { id: string; level: number; averagePoints: number | null; home: { id: string } | null }
-type Things = { fighters: Fighter[]; items: Array<{ id: string }>; pokemon: Array<{ id: string }>; assists: Array<{ id: string }> };
+type Things = { fighters: Fighter[]; items: Array<{ id: string }>; pokemon: Array<{ id: string }>; assists: Array<{ id: string }>; /** Copies of spirits, in a season that has them. */ spirits?: Array<{ id: string; level: number }> };
 export interface OwnView {
   now: Date; season: { week: number; teamSize: number; fightersLockAt: Date | null };
   you: { owner: string; teams: string[] };
@@ -19,8 +19,9 @@ export interface OwnView {
 export interface Mind { character: Character; feelings: Map<string, Feeling>; rand: () => number; never?: Set<string>; /** What this week's trades have given and brought so far. */ traded?: { gives: number; gets: number } }
 
 /** What a thing is worth in a trade. The guide says the same, so everyone knows what a computer takes. */
-export const WORTH = { level: 10, thing: 5 };
-const worth = (all: Things, ids: string[], points: boolean) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? f.level * WORTH.level + (points ? f.averagePoints! : 0) : WORTH.thing); }, 0);
+export const WORTH = { level: 10, thing: 5, /** For each level of a spirit. Anyone can begin a new one at level 1. */ spirit: 0.5 };
+const thing = (all: Things, id: string) => { const s = all.spirits?.find(x => x.id === id); return s ? s.level * WORTH.spirit : WORTH.thing; };
+const worth = (all: Things, ids: string[], points: boolean) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? f.level * WORTH.level + (points ? f.averagePoints! : 0) : thing(all, id)); }, 0);
 
 /** The same every week until something changes: teams as even as they get by level, and things dealt around. */
 export function decideWeek(v: OwnView, mind?: Mind) {
@@ -60,7 +61,7 @@ export function decideWeek(v: OwnView, mind?: Mind) {
 /** A character's own idea of a fighter: the more it goes by form, the more points count. */
 const taste = (c: Character, f: Fighter) => f.level * WORTH.level + 2 * c.form * (f.averagePoints ?? 0);
 const best = <T extends { level: number; team: string }>(sides: T[]) => [...sides].sort((a, b) => b.level - a.level || a.team.localeCompare(b.team))[0]!;
-const liking = (c: Character, all: Things, ids: string[]) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? taste(c, f) : WORTH.thing); }, 0);
+const liking = (c: Character, all: Things, ids: string[]) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? taste(c, f) : thing(all, id)); }, 0);
 /** What it won't trade: the best part of what it has, more the more it clings. */
 function kept(v: OwnView, m: Mind): Set<string> {
   const top = (ids: string[]) => ids.slice(0, Math.floor(m.character.keep * 0.9 * ids.length));

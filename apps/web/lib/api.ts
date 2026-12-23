@@ -1,4 +1,5 @@
 // Server-side client for the API. Signed-in visitors send their session token, so they also see their private leagues. Pages call this; the browser never talks to the API directly.
+import type { SpiritList } from './spirits';
 import type { OwnerKey, OwnerRecord, OwnerWeek } from './manager';
 import { cache } from 'react';
 import { createHmac } from 'node:crypto';
@@ -148,6 +149,7 @@ export const viewer = cache(async (): Promise<Me | null> => {
 /** An address of the owner calls of a manager season. `stepIn` is an admin in that owner's place. */
 export const ownerPath = (as: { owner: string; stepIn: boolean }, path: string) => `/v1/manager/${path}?owner=${id(as.owner)}${as.stepIn ? '&stepIn=1' : ''}`;
 export const getOwnerWeek = (as: { owner: string; stepIn: boolean }, week?: number) => need<OwnerWeek>(ownerPath(as, 'week') + (week ? `&week=${week}` : ''));
+export const getSpirits = (as: { owner: string; stepIn: boolean }) => need<SpiritList>(ownerPath(as, 'spirits'));
 export const getOwnerKeys = (as: { owner: string; stepIn: boolean }) => need<OwnerKey[]>(ownerPath(as, 'keys'));
 export const getOwners = (season: string) => need<OwnerRecord[]>(`/v1/seasons/${id(season)}/owners`);
 export const getDraftQueue = async (team: string) => ((await get(`/v1/fantasy-teams/${id(team)}/draft-queue`)) as { fighterIds: string[] } | null)?.fighterIds ?? [];

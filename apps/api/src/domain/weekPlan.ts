@@ -1,11 +1,14 @@
 // An owner's plan for a week: what each of their teams has (docs/manager-mode.md, A week). Only rules here, no database.
 
+import { drawSpirits, pickProblem, type OwnedSpirits, type Pick } from './spirits.js';
+
 export const THINGS = ['items', 'pokemon', 'assists'] as const;
 export type Thing = (typeof THINGS)[number];
 export interface TeamPlan { fighters: string[]; items: string[]; pokemon: string[]; assists: string[]; homesOut: string[] }
-/** `leftOut`: things the owner keeps out of play on purpose, so they aren't dealt out. */
-export interface Plan { teams: Record<string, TeamPlan>; leftOut: string[] }
-export interface Owned { fighters: string[]; items: string[]; pokemon: string[]; assists: string[] }
+/** `leftOut`: things the owner keeps out of play on purpose, so they aren't dealt out. `spirits` go with their fighter, whatever team that is on. */
+export interface Plan { teams: Record<string, TeamPlan>; leftOut: string[]; spirits?: Pick[] }
+/** `spirits` only in a season that has them. */
+export interface Owned { fighters: string[]; items: string[]; pokemon: string[]; assists: string[]; spirits?: OwnedSpirits }
 
 export const emptyTeam = (): TeamPlan => ({ fighters: [], items: [], pokemon: [], assists: [], homesOut: [] });
 
@@ -19,6 +22,10 @@ export function stillOwned(plan: Plan | null, teams: string[], owned: Owned, siz
     out.teams[t] = { fighters, items: mine(p?.items, owned.items), pokemon: mine(p?.pokemon, owned.pokemon), assists: mine(p?.assists, owned.assists), homesOut: (p?.homesOut ?? []).filter(f => fighters.includes(f)) };
   }
   out.leftOut = (plan?.leftOut ?? []).filter(id => all.has(id) && !used.has(id));
+  if (owned.spirits) {
+    const copies = new Set<string>();
+    out.spirits = (plan?.spirits ?? []).filter(p => owned.fighters.includes(p.fighter) && !pickProblem(p, owned.spirits!) && (typeof p.spirit !== 'string' || (!copies.has(p.spirit) && !!copies.add(p.spirit))));
+  }
   return out;
 }
 
@@ -39,7 +46,9 @@ export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => num
     few[Math.floor(rand() * few.length)]![k].push(id);
   }
   for (const t of Object.values(teams)) if (t.homesOut.length >= t.fighters.length) t.homesOut = []; // somewhere to play is left
-  return { teams, leftOut: [...plan.leftOut] };
+  // A spirit planned for a fighter who doesn't play this week is free for the others.
+  const playing = Object.values(teams).flatMap(t => t.fighters);
+  return { teams, leftOut: [...plan.leftOut], ...(owned.spirits ? { spirits: drawSpirits((plan.spirits ?? []).filter(p => playing.includes(p.fighter)), playing, owned.spirits, rand) } : {}) };
 }
 
 export interface Problem { at: string; code: string; value?: string }
@@ -60,5 +69,15 @@ export function planProblems(input: unknown, teams: string[], owned: Owned, size
   }
   const things = [...owned.items, ...owned.pokemon, ...owned.assists];
   for (const x of p.leftOut) { if (!things.includes(x)) out.push({ at: 'leftOut', code: 'not_yours', value: x }); else take('leftOut', x); }
+  if (p.spirits !== undefined) {
+    if (!Array.isArray(p.spirits) || p.spirits.some(x => !x || typeof x !== 'object' || typeof x.fighter !== 'string' || Object.keys(x).some(k => !['fighter', 'spirit', 'supports'].includes(k)))) return [...out, { at: 'spirits', code: 'bad_plan' }];
+    if (p.spirits.length && !owned.spirits) return [...out, { at: 'spirits', code: 'no_spirits' }];
+    for (const x of p.spirits) {
+      const at = `spirits ${x.fighter}`, code = owned.fighters.includes(x.fighter) ? pickProblem(x, owned.spirits!) : 'not_yours';
+      if (code) out.push({ at, code });
+      take('spirits', `holder ${x.fighter}`);
+      if (typeof x.spirit === 'string') take(at, x.spirit);
+    }
+  }
   return out;
 }

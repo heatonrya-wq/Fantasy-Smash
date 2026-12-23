@@ -9,7 +9,7 @@ import { league } from './league.js';
 test('a manager season is set up for its owners', { timeout: 300_000 }, async () => {
   const L = await league(), { db, edit, refuse, ok, call } = L, pool = db.pool, base = { mode: 'manager', startsOn: '2027-09-01', test: true }, had = [...TOGETHER];
   try {
-    await refuse('POST', '/seasons/new', { ...base, name: 'Real', test: false, gameId: 'melee', owners: 4, squads: 2, teamSize: 2 }, 'manager_tests_only');
+    await refuse('POST', '/seasons/new', { ...base, name: 'Real', test: false, gameId: 'ultimate', owners: 4, squads: 2, teamSize: 2 }, 'manager_tests_only');
     await refuse('POST', '/seasons/new', { ...base, name: 'Trios', gameId: 'ultimate', owners: 8, squads: 4, teamSize: 3 }, 'bad_team_size');
     await refuse('POST', '/seasons/new', { ...base, name: 'Big', gameId: 'melee', owners: 8, squads: 4, teamSize: 2 }, 'too_few_characters');
     TOGETHER.set('ultimate', 3);
@@ -59,6 +59,16 @@ test('a manager season is set up for its owners', { timeout: 300_000 }, async ()
     await edit('PATCH', `${T}/calendar`, { matchesPerWeek: 4, regularWeeks: 5, matchDays: [0, 1, 2, 3, 4, 5, 6], slotTimesEt: ['19:00', '19:30', '20:00', '20:30'] });
     const after = await one(pool, 'select count(*)::int n, count(*) filter (where h.seat = a.seat)::int own from sets s join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id where s.season_id = $1', [id]);
     assert.deepEqual(after, { n: 12 * 2 * 5, own: 0 });
+
+    // A real season stays hidden until an admin opens it. Then people join and draft.
+    const real = (await edit('POST', '/seasons/new', { ...base, name: 'Real', test: false, gameId: 'melee', owners: 4, squads: 2, teamSize: 2, regularWeeks: 4 })).id, now = () => one(pool, 'select phase, test_now from seasons where id = $1', [real]);
+    assert.deepEqual(await now(), { phase: 'setup', test_now: null });
+    await edit('POST', `/seasons/${real}/open`);
+    assert.deepEqual(await now(), { phase: 'drafting', test_now: null });
+    const rl = await one(pool, 'select * from leagues where season_id = $1', [real]);
+    await ok('POST', `/v1/leagues/${rl.id}/join`, 'ann', { teamName: 'ann', inviteCode: rl.invite_code });
+    await ok('POST', `/v1/leagues/${rl.id}/draft/start`, 'boss');
+    assert.equal((await one(pool, 'select count(*)::int n from fantasy_teams where league_id = $1', [rl.id])).n, 4);
 
     // A copy is a manager season of the same size. A fantasy season still sets up as before.
     const copy = await edit('POST', '/seasons/new', { name: 'Again', fromSeason: id, startsOn: '2027-09-01', test: true });

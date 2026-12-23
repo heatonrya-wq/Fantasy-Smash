@@ -8,6 +8,7 @@ import { clinches, computeStandings, oddsForSet, teamChemistry } from './matches
 import { stageMusic } from './music.js';
 export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
+import { shownSpirits } from './spirits.js';
 import { picksOf } from './summons.js';
 import { billings, FEATURED } from './specials.js';
 import { scoredCounts } from '../domain/scoring.js';
@@ -130,13 +131,13 @@ export async function pointDetails(db: Db, setIds: string[], fighterIds: string[
 export async function setDetail(db: Db, setId: string) {
   const s = await one(db, `select s.*, n.playoff_rounds, h.name home_name, a.name away_name, w.week_number week from sets s join seasons n on n.id = s.season_id join cpu_teams h on h.id = s.home_team_id
     join cpu_teams a on a.id = s.away_team_id left join season_weeks w on w.id = s.week_id where s.id = $1`, [setId]);
-  const ls = await maybe(db, 'select locked_at, stage_pool, item_ids, item_frequency, fighter_mods, home_fighters, away_fighters, summons from set_locked_settings where set_id = $1', [setId]);
+  const ls = await maybe(db, 'select locked_at, stage_pool, item_ids, item_frequency, fighter_mods, home_fighters, away_fighters, summons, spirits from set_locked_settings where set_id = $1', [setId]);
   const games = await many(db, `select g.id, g.game_number, g.stage_id, st.name stage, so.name song, g.winner_team_id, g.duration_frames, g.end_reason from match_games g
     join stages st on st.id = g.stage_id left join stage_songs so on so.id = g.song_id where g.set_id = $1 order by g.game_number`, [setId]);
   const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1) order by array_position($2::uuid[], l.fighter_id), l.fighter_id`, [games.map(g => g.id), [...(ls?.away_fighters ?? []), ...(ls?.home_fighters ?? [])]]);
   const events = await many(db, `select * from stock_events where game_id = any($1) order by death_frame`, [games.map(g => g.id)]);
   const points = await pointDetails(db, [setId]);
-  return { ...s, headliner: s.kind === 'exhibition' ? null : (await billings(db, s.season_id, [setId])).get(setId) ?? null, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls && { ...ls, summons: undefined }, summons: await picksOf(db, s as any, s.week ?? 1, ls?.summons), games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
+  return { ...s, headliner: s.kind === 'exhibition' ? null : (await billings(db, s.season_id, [setId])).get(setId) ?? null, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls && { ...ls, summons: undefined, spirits: shownSpirits(ls.spirits) }, summons: await picksOf(db, s as any, s.week ?? 1, ls?.summons), games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
 }
 
 /** The league, or 403 if it is private and the user is neither a member nor the commissioner. */

@@ -727,8 +727,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
 
 /** The rest of newSeason for a manager season: `owners` with `squads` teams each. Whoever isn't needed stays free. */
 async function newManager(db: Db, by: Editor, input: any, s: { gameId: string; name: string; number: number; test: boolean; config: any; calendar: Calendar }) {
-  // Until all of docs/manager-mode.md is built, such a season can't be played to its end.
-  if (!s.test) throw new RuleError(409, 'manager_tests_only', 'Manager seasons are test seasons for now');
+  // The match PC can't give fighters their spirits before branch spirits-ultimate is on main (docs/manager-mode.md, step M.8).
+  if (!s.test && s.gameId === 'ultimate') throw new RuleError(409, 'manager_tests_only', 'Ultimate manager seasons are test seasons until spirits work in league matches');
   const { gameId, config } = s, had = config.manager, size = input.teamSize ?? config.managerSize ?? usualSize(gameId);
   const all = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [gameId]) as any[];
   if (input.characterIds && (!ids(input.characterIds) || !input.characterIds.every((c: string) => all.some(x => x.id === c)))) throw new HttpError(400, 'bad_character');
@@ -751,7 +751,7 @@ async function newManager(db: Db, by: Editor, input: any, s: { gameId: string; n
   const settings = withSettings({ ...fitSettings(config, names, characters.length), manager: grid, managerSize: size }, { 'fantasy.tradeDeadlineWeek': deadlineWeek(plan.regularWeeks) });
   const season = await createSeason(db, { gameId, number: s.number, name: s.name, startsOn: plan.startsOn, regularWeeks: plan.regularWeeks, scoringRulesetId: config.scoringRulesetId,
     config: { ...settings, matchDays: plan.matchDays, slotTimesEt: plan.slotTimesEt, matchesPerWeek: plan.matchesPerWeek } });
-  await db.query(`update seasons set mode = 'manager', phase = 'drafting', test_now = $2 where id = $1`, [season.id, by.now]);
+  await db.query(`update seasons set mode = 'manager', phase = $3, test_now = $2 where id = $1`, [season.id, s.test ? by.now : null, s.test ? 'drafting' : 'setup']);
   await setupManager(db, { ...season, mode: 'manager' }, { plan, characters, size, teams: names, commissioner, visibility: input.visibility ?? 'private', rand: rng(randomInt(2 ** 31)),
     divisionNames, conferenceNames });
   await edit.fitPlayoffs(db, season.id);
@@ -763,7 +763,6 @@ async function newManager(db: Db, by: Editor, input: any, s: { gameId: string; n
 export async function openToAll(db: Db, by: Editor, seasonId: string): Promise<Change> {
   const season = await openSeason(db, seasonId);
   if (season.phase !== 'setup') return { id: null };
-  if (isManager(season)) throw new HttpError(409, 'manager_tests_only');
   if (!await maybe(db, 'select 1 from sets where season_id = $1', [seasonId])) throw new HttpError(409, 'season_not_ready');
   // Every match of a week that has passed would start at once, and no league could draft.
   refuseIssues(startIssues(calendarOf(season).startsOn, season.test_now ?? by.now));
@@ -846,7 +845,7 @@ export async function toolsView(db: Db, seasonId: string, now: Date) {
   const values = allSettings(season.config);
   return {
     // Settings about teammates mean nothing when every fighter is alone.
-    settings: Object.entries(SETTINGS).filter(([key]) => (isManager(season) ? key !== 'fantasy.pickSeconds' && !key.startsWith('fantasy.sizes.') : !key.startsWith('managerDraft.')) && (key !== 'lineup.together' || TOGETHER.has(season.game_id)) && (!isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key))).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
+    settings: Object.entries(SETTINGS).filter(([key]) => (isManager(season) ? key !== 'fantasy.pickSeconds' && !key.startsWith('fantasy.sizes.') && (season.game_id === 'ultimate' || !key.startsWith('spirits.')) : !key.startsWith('managerDraft.') && !key.startsWith('spirits.')) && (key !== 'lineup.together' || TOGETHER.has(season.game_id)) && (!isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key))).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
     playing: season.test_now ? [] : (await playingSeasons(db)).filter(s => s.id !== seasonId),
     calendar: calendarOf(season), openWeek: await openWeek(db, season, now), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners, summons: await summonsView(db, season),
     scoring: { weights: { ...V1_WEIGHTS, ...rs.weights }, setWinBonus: rs.set_win_bonus ?? V1_SET_WIN_BONUS }, presets: await presets(db, season.game_id),

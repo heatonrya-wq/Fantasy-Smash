@@ -1,0 +1,75 @@
+// Spirits in a manager season (docs/manager-mode.md, step M.8): owners' copies, their XP and levels, and what a match has.
+// Every owner may use any spirit on offer. Only a primary has a level, so only primaries are copies that somebody owns.
+
+import { many, one, type Db } from '../db.js';
+import { levelAt, MAX_LEVEL, SPIRITS, usableSpirits, xpNeeded, type OwnedSpirits, type Pick } from '../domain/spirits.js';
+import { setting } from './settings.js';
+import { holdable } from './summons.js';
+
+export interface Held { copy: string; id: number; level: number; supports: number[] }
+export const hasSpirits = (season: { game_id: string; config: any }) => season.game_id === 'ultimate' && !!season.config.manager && setting(season.config, 'spirits.on') === true;
+/** The game's numbers of the items this season can have. */
+export async function seasonItems(db: Db, gameId: string, config: any) {
+  const list = new Set((await holdable(db, gameId, config, ['item'])).map(i => i.id));
+  return new Set((await many(db, `select id, slug, internal_id from items where game_id = $1 and kind = 'item' and internal_id is not null`, [gameId])).filter(i => list.has(i.id) || (config.alwaysItems ?? []).includes(i.slug)).map(i => Number(i.internal_id)));
+}
+/** XP from matches that count. */
+const XP = `(select coalesce(sum(x.xp), 0)::int from spirit_xp x join sets s on s.id = x.set_id and s.status = 'complete' where x.copy_id = c.id)`;
+
+const seasonOf = (db: Db, ownerId: string) => one(db, 'select s.id, s.game_id, s.config, l.id league from fantasy_teams t join leagues l on l.id = t.league_id join seasons s on s.id = l.season_id where t.id = $1', [ownerId]);
+export async function ownedSpirits(db: Db, ownerId: string): Promise<{ spirits?: OwnedSpirits }> {
+  const s = await seasonOf(db, ownerId);
+  if (!hasSpirits(s as any)) return {};
+  return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, c.spirit])), usable: usableSpirits(await seasonItems(db, s.game_id, s.config)) } };
+}
+
+/** Begins a copy for every new spirit in a week that locks. */
+export async function copiesFor(db: Db, leagueId: string, ownerId: string, picks: Pick[], now: Date): Promise<Pick[]> {
+  const out: Pick[] = [];
+  for (const p of picks) out.push(typeof p.spirit !== 'number' ? p : { ...p, spirit: (await one(db, 'insert into spirit_copies (league_id, fantasy_team_id, spirit, created_at) values ($1,$2,$3,$4) returning id', [leagueId, ownerId, p.spirit, now])).id as string });
+  return out;
+}
+
+/** What fighters hold in a match that locks now, each at its level of today. */
+export async function heldIn(db: Db, picks: Pick[], fighters: string[]): Promise<Record<string, Held>> {
+  const mine = picks.filter(p => fighters.includes(p.fighter) && typeof p.spirit === 'string');
+  const copies = new Map((await many(db, `select c.id, c.spirit, ${XP} xp from spirit_copies c where c.id = any($1)`, [mine.map(p => p.spirit)])).map(c => [c.id, c]));
+  return Object.fromEntries(mine.flatMap(p => { const c = copies.get(p.spirit); return c ? [[p.fighter, { copy: c.id, id: c.spirit, level: levelAt(c.spirit, c.xp), supports: p.supports ?? [] }]] : []; }));
+}
+
+/** Gives the copies in a finished match their XP. A match scored again keeps what it gave, and gives nothing twice. */
+export async function awardXp(db: Db, setId: string, held: Record<string, Held>, played: string[], config: any) {
+  const copies = Object.entries(held ?? {}).filter(([f]) => played.includes(f)).map(([, h]) => h.copy);
+  await db.query('delete from spirit_xp where set_id = $1 and not copy_id = any($2)', [setId, copies]);
+  if (copies.length) await db.query('insert into spirit_xp (copy_id, set_id, xp) select c.id, $1, $3 from spirit_copies c where c.id = any($2) on conflict do nothing', [setId, copies, setting(config, 'spirits.xp')]);
+}
+
+/** Every owner's copies in a league, the highest level first. */
+export async function copyCards(db: Db, leagueId: string) {
+  const out = new Map<string, Array<{ id: string; spirit: number; name: string; level: number; xp: number; nextAt: number | null }>>();
+  for (const c of await many(db, `select c.id, c.fantasy_team_id owner, c.spirit, ${XP} xp from spirit_copies c where c.league_id = $1 order by xp desc, c.created_at, c.id`, [leagueId])) {
+    const level = levelAt(c.spirit, c.xp);
+    out.set(c.owner, [...(out.get(c.owner) ?? []), { id: c.id, spirit: c.spirit, name: SPIRITS.get(c.spirit)!.name, level, xp: c.xp, nextAt: level < MAX_LEVEL ? xpNeeded(c.spirit, level + 1) : null }]);
+  }
+  for (const list of out.values()) list.sort((a, b) => b.level - a.level || b.xp - a.xp);
+  return out;
+}
+
+/** A copy's level at a time, or null for anything that is no copy. */
+export async function spiritLevels(db: Db, seasonId: string) {
+  const copies = new Map((await many(db, 'select c.id, c.spirit from spirit_copies c join leagues l on l.id = c.league_id where l.season_id = $1', [seasonId])).map(c => [c.id, c.spirit as number]));
+  const xp = copies.size ? await many(db, `select x.copy_id, x.xp, s.completed_at at from spirit_xp x join sets s on s.id = x.set_id where s.season_id = $1 and s.status = 'complete'`, [seasonId]) : [];
+  return (id: string, at: Date) => { const spirit = copies.get(id); return spirit === undefined ? null : levelAt(spirit, xp.reduce((n, x) => n + (x.copy_id === id && x.at <= at ? x.xp : 0), 0)); };
+}
+
+const TYPES = ['neutral', 'attack', 'shield', 'grab'];
+/** Every spirit an owner can choose from, for GET /v1/manager/spirits. */
+export async function spiritList(db: Db, ownerId: string) {
+  const { spirits } = await ownedSpirits(db, ownerId), s = await seasonOf(db, ownerId), list = [...spirits?.usable ?? []].map(id => SPIRITS.get(id)!).sort((a, b) => a.name.localeCompare(b.name));
+  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number,
+    primaries: list.filter(x => x.role === 'primary').map(x => ({ id: x.id, name: x.name, class: x.class, slots: x.slots, type: typeof x.type === 'number' ? TYPES[x.type] : x.type, attack: x.attack, defense: x.defense, effect: x.effect ?? null, xpAt99: x.xp })),
+    supports: list.filter(x => x.role === 'support').map(x => ({ id: x.id, name: x.name, cost: x.cost, effect: x.effect ?? null })) };
+}
+
+/** What a locked match shows. */
+export const shownSpirits = (held: Record<string, Held>) => Object.fromEntries(Object.entries(held ?? {}).map(([f, h]) => [f, { name: SPIRITS.get(h.id)?.name ?? '', level: h.level, supports: h.supports.map(x => SPIRITS.get(x)?.name ?? '') }]));

@@ -60,6 +60,9 @@ export const SETTINGS: Record<string, Setting> = {
   'lineup.playAll': { group: 'Matches', label: 'Teams that take turns play every game of a regular match', type: 'switch', value: true },
   'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true },
 
+  'spirits.on': { group: 'Spirits', label: 'Fighters have spirits', type: 'switch', value: true },
+  'spirits.xp': { group: 'Spirits', label: 'XP for each match played', type: 'number', min: 0, max: 40000, value: 250, note: 'At 250, the slowest spirits reach level 50 after about 18 matches.' },
+
   'show.opening': { group: 'Show', label: 'Opening before the first match (seconds)', type: 'number', min: 60, max: 3600, value: 600 },
   'show.pregame': { group: 'Show', label: 'Pregame before a match (seconds)', type: 'number', min: 60, max: 1800, value: 300 },
   'show.break': { group: 'Show', label: 'Break between games (seconds)', type: 'number', min: 10, max: 600, value: 60, note: 'The next game takes about a minute to load, so a shorter break can end late.' },
