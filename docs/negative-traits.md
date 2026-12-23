@@ -105,7 +105,7 @@ A match with a negative trait that the asking match PC doesn't list stays in lin
 **December 23, 2026, two matches in one launch, six CPUs at level 9, mod 71d22c7a.** Each fighter's numbers next to one without the trait:
 
 - Glass Jaw: damage taken x1.30 (a fireball does 5.0 instead of 3.9). Noodle Arms: power x0.80 (3.1 instead of 3.9). Flimsy Shield: 30 instead of 50, a quarter smaller. No Double Jump: one jump instead of two.
-- Food Poisoning: 1% every 180 frames, 56 times. Narcoleptic: asleep 4 times for 150 frames. Butterfingers: dropped its item all 4 times it was hit with one.
+- Food Poisoning: 1% every 180 frames, 56 times. Narcoleptic: asleep 4 times for 152 frames. Butterfingers: a hit made it drop its item 4 times, and its hands were empty after.
 - Out of Shape: run and dash x0.75. Bad Knees: landing x1.6. Slippery Shoes: brake x0.35. Brick: falls x1.3. Clumsy in the Air: x0.65. Weak Grip: throws x0.60. Afraid of Blades x1.4, Superstitious and Handle With Care x1.5 (fireballs did 5.9 instead of 3.9).
 - The second match had nothing left of the first one's traits: usual shields, jumps and damage, and no event.
 - **Found and fixed:** Friendly Fire's extra damage shows one frame later and was taken for a new hit, so 50% became 100%. For the same reason some poison was credited to an opponent. Friendly Fire has to be seen again.
