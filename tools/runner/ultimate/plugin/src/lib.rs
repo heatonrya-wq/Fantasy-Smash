@@ -131,6 +131,9 @@ static LEVEL: Mutex<[u8; 8]> = Mutex::new([0; 8]);
 /// The stage every battle loads, or NO_STAGE for the one picked in the menus.
 const NO_STAGE: u32 = u32::MAX;
 static STAGE: AtomicU32 = AtomicU32::new(NO_STAGE);
+/// The victory screen's own stage. It is loaded in the battle's scene, and with the match's stage in its place Coliseum
+/// crashed the game: that stage reads a list there that only a battle fills (0x284d490, December 23, 2026).
+const RESULTS_STAGE: u16 = 310;
 /// Per entry: what the knockback the fighter takes is multiplied by, as f32 bits (0 leaves the game's).
 static KNOCKBACK: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 /// Per entry: who landed the last hit on it (entry, or -1 for nobody's), whether it was an item, and the frame.
@@ -290,7 +293,6 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
                 list.push((from.to_string(), to.to_string()));
             }
         }
-        "ending" => spirits::ENDING.store(args.first().and_then(|x| x.parse().ok()).unwrap_or(0), Relaxed),
         "dumplen" => DUMP_LEN.store(args.first().and_then(|x| usize::from_str_radix(x.trim_start_matches("0x"), 16).ok()).unwrap_or(0x200), Relaxed),
         "scan" => {
             // scan <start|data|bss|heap> <len> <u32 value>: addresses (up to 400) whose u32 equals value
@@ -585,7 +587,7 @@ unsafe fn set_stage(info: *mut u16, at: &str) {
     }
     let (had, asked) = (*info, STAGE.load(Relaxed));
     let raw = hex_at(info as usize, 0x40);
-    if asked != NO_STAGE {
+    if asked != NO_STAGE && had != RESULTS_STAGE {
         *info = asked as u16;
     }
     music::in_stage_info(info);
@@ -721,7 +723,6 @@ unsafe fn sample() {
         let mut last = LAST.lock().unwrap();
         if !last.starts_with("result") {
             *last = String::from("result");
-            spirits::over(mgr as usize, count);
             emit(format!("{{\"t\":\"result\",\"n\":{}}}", FRAME.load(Relaxed)));
         }
         return;
