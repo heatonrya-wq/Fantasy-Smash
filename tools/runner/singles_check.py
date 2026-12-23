@@ -2,7 +2,8 @@
 
 Usage: singles_check.py [--hidden] [--payments] [--a-side <1, 3 or 4>] <folder> <game> <image> [<game> <image> ...]
 Each side owns an item and has its own handicap, and each fighter two stocks. With --payments (Ultimate, --a-side 2)
-the first fighter plays what an owner can give up for points: a lower level, a starting percent, launched further, a stock fewer. Exits with 1 if anything asked for isn't what was played.
+the first fighter plays what an owner can give up for points: a lower level, a starting percent, launched further, a stock fewer.
+The first of the other side keeps both stocks with 60% and launched 60% further, so its percent is also seen after a lost stock. Exits with 1 if anything asked for isn't what was played.
 A game that passes can go in SINGLES_GAMES (apps/api/src/domain/singles.ts), or TOGETHER (teamSize.ts) for bigger sides.
 """
 
@@ -27,6 +28,29 @@ BATTLES = {
 }
 
 
+def paid_wrong(records, fighters):
+    """What a trace shows that isn't what the fighters gave up: the stocks and percents as the battle begins, and the percent after each lost stock."""
+    samples, end = [r['fighters'] for r in records if r['kind'] == 'sample'], records[-1]
+    wrong, back = [], 0
+    for i, fighter in enumerate(fighters):
+        rows, start = [sample[i] for sample in samples], fighter.get('start_percent') or 0
+        if rows[0]['stocks'] != fighter.get('stocks', 2):
+            wrong.append(f"fighter {i + 1} begins with {rows[0]['stocks']} stocks, asked {fighter.get('stocks', 2)}")
+        began = (end.get('began') or [None] * len(fighters))[i]
+        if began is None or abs(began - start) > 0.2:
+            wrong.append(f'fighter {i + 1} begins at {began}%, asked {start}%')
+        for n in range(1, len(rows)):
+            if start and 0 < rows[n]['stocks'] < rows[n - 1]['stocks']:
+                percents = [row['percent'] for row in rows[n:]]
+                later = next((p for p in percents if p not in (0, percents[0])), None) if percents[0] != start else start
+                if later is not None:  # the battle can end before it is back
+                    back += 1
+                    if abs(later - start) > 0.2:
+                        wrong.append(f'fighter {i + 1} comes back at {later}%, asked {start}%')
+    print(f'  percents as it began: {end.get("began")}, seen again after {back} lost stock(s)', '' if back else '- NOT SHOWN in this battle')
+    return wrong
+
+
 def check(game_id, image, folder, a_side=1, hidden=False, payments=False):
     battle, game = BATTLES[game_id], games.get(game_id)
     playing = battle['fighters'][:2 * a_side]
@@ -37,6 +61,7 @@ def check(game_id, image, folder, a_side=1, hidden=False, payments=False):
                 'item_frequency': 'high', 'stocks': 2, 'minutes': 8 if hidden else 5, 'team_attack': True}
     if payments:
         settings['fighters'][0].update({'level': 6, 'start_percent': 30, 'launched': 50, 'stocks': 1})
+        settings['fighters'][a_side].update({'start_percent': 60, 'launched': 60})
     adapter, began = game.adapter(image, speed=0 if hidden else 1, graphics=not hidden, window=not hidden), time.time()
     try:
         adapter.launch()
@@ -48,6 +73,10 @@ def check(game_id, image, folder, a_side=1, hidden=False, payments=False):
     if game_id == 'ssb64':
         from audit_ssb64 import audit
         print('  independent check:', audit(Path(folder)))
+    if payments:
+        records = [json.loads(line) for line in Path(recording).read_text(encoding='utf8').splitlines() if line.strip()]
+        wrong += paid_wrong(records, settings['fighters'])
+        print('  knockback taken:', [f.get('knockback') for f in records[0]['read']['fighters']])
     lines = stats.get('lines') or []
     if stats.get('winnerTeam') not in (0, 1):
         wrong.append(f"no winner: {stats.get('winnerTeam')}")
