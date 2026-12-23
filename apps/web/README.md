@@ -49,6 +49,15 @@ Local validation used the built Worker and the regular-season API on port 3301. 
 The staging API runs at https://fantasy-smash-api-staging.onrender.com on Render's free plan, with a free PostgreSQL 16 database and demo data. Render deploys every push to the private repository `heatonrya-wq/fantasy-smash-render-staging`. To update it from a commit in this repository, run `bash tools/hosting/render/sync.sh <staging repository>` (local copy: `.sites-publish/render-api-source`), then push that repository.
 
 - `render.yaml` also defines the website, `fantasy-smash-web-staging`, built from `apps/web/Dockerfile`. Anyone with its address can open it. Sign-in needs `CLERK_SECRET_KEY` on both services and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` on the website, typed into Render by hand. Set the API's key first, and rebuild the website after adding its keys. Render makes up the API's `ADMIN_TOKEN`.
+- The website and the API build separately, so check each one after a push. Both show the commit they were built from, which is the staging repository's commit, not this repository's. All three commands should print the same one:
+
+  ```bash
+  git -C .sites-publish/render-api-source rev-parse HEAD   # from the canonical project root
+  curl -s https://fantasy-smash-api-staging.onrender.com/health | grep -o '"version":"[^"]*'
+  curl -s https://fantasy-smash-web-staging.onrender.com/about | grep -o '<meta name="version"[^>]*'
+  ```
+
+  Away from Render, the API says `"version":null` and the website leaves the tag out.
 - Free services sleep when idle, so the first page after a quiet spell can take a minute or more. The website waits up to 80 seconds for the API (`API_TIMEOUT_MS`).
 - The free database expires on January 18, 2027.
 - `WORKER=1` runs the whole league clock: drafts, votes, locking matches, match jobs and weekly results. The start script adds Season 2, starting January 6, 2027, and pauses Season 1 at every start. A standard season an admin deleted is not made again. Season 1 is only a demo, and without the pause its old matches would all be handed to the PC that plays Melee.
