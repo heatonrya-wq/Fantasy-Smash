@@ -40,9 +40,9 @@ test('trades: a floor for everyone, things it clings to, and its margin', () => 
   assert.deepEqual([tooUneven(115, 100), tooUneven(116, 100), tooUneven(100, 100, { gives: 200, gets: 150 }), tooUneven(5, 0)], [false, true, true, true]);
   const takes = (slug: string, v: OwnView, over: Partial<Mind> = {}) => decideTrades(v, mind(slug, over))[0]!.accept;
   assert.deepEqual([takes('gambler', offer(['p'], ['e'])), takes('gambler', offer(['r'], ['b']))], [true, false]);
-  assert.equal(takes('hoarder', offer(['p'], ['e'])), false, 'she clings');
+  assert.equal(takes('hoarder', offer(['p'], ['d'])), false, 'she clings');
   assert.equal(takes('loyalist', offer(['p'], ['g']), { never: new Set(['g']) }), false, 'he never trades his first picks');
-  assert.equal(takes('shark', offer(['q'], ['d'])), true); assert.equal(takes('shark', offer(['r'], ['e'])), false, 'even is not enough for him');
+  assert.equal(takes('shark', offer(['q'], ['e'])), true); assert.equal(takes('shark', offer(['r'], ['e'])), false, 'even is not enough for him');
   for (const c of CHARACTERS) for (const o of decideOffers(view(), mind(c.slug))) {
     const level = (id: string) => [...view().yours.fighters, ...view().owners[1]!.owns.fighters].find(x => x.id === id)!;
     const value = (id: string) => level(id).level * WORTH.level + level(id).averagePoints!;
@@ -51,7 +51,7 @@ test('trades: a floor for everyone, things it clings to, and its margin', () => 
   assert.deepEqual(decideOffers(view({ now: new Date(9000) }), mind('shark')), [], 'not after the deadline');
 });
 
-test('over 200 seasons of computers no character wins more than twice its share', () => {
+test('over 200 seasons of computers every character closes trades, and none wins more than twice its share', () => {
   const wins = new Map(CHARACTERS.map(c => [c.slug, 0])), traded = new Map(CHARACTERS.map(c => [c.slug, 0]));
   for (let n = 0; n < 200; n++) {
     const rand = rng(1000 + n), fighters = Array.from({ length: 64 }, (_, i) => ({ ...f(`f${i}`, 1 + Math.floor(rand() * 9), null), skill: rand() * 6 }));
@@ -74,7 +74,7 @@ test('over 200 seasons of computers no character wins more than twice its share'
           if (a < 0 || b < 0) continue;
           const yes = decideTrades(see(to, [{ id: `${i}`, from: o.id, to: to.id, status: 'offered', gives: d.gives, gets: d.gets }]), minds.get(to.id))[0]!.accept;
           o.feelings.set(to.id, after(o.feelings.get(to.id) ?? NEUTRAL, yes ? 'fair_trade' : 'refused'));
-          if (yes) { [o.fighters[a], to.fighters[b]] = [to.fighters[b]!, o.fighters[a]!]; traded.set(o.id, traded.get(o.id)! + 1); }
+          if (yes) { [o.fighters[a], to.fighters[b]] = [to.fighters[b]!, o.fighters[a]!]; for (const z of [o, to]) traded.set(z.id, traded.get(z.id)! + 1); }
         }
         for (const [k, v] of o.feelings) o.feelings.set(k, faded(v, o.c.forgive));
       }
@@ -83,5 +83,6 @@ test('over 200 seasons of computers no character wins more than twice its share'
     wins.set(top.id, wins.get(top.id)! + 1);
   }
   console.log(JSON.stringify([Object.fromEntries(wins), Object.fromEntries(traded)]));
+  for (const [slug, n] of traded) assert.ok(n >= 100, `${slug} closed only ${n} trades in 200 seasons`);
   for (const [slug, n] of wins) assert.ok(n <= 2 * 200 / CHARACTERS.length, `${slug} won ${n} of 200`);
 });
