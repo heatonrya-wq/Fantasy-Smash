@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarIssues, clashNote, cutIssues, draftIssues, fitRoster, handicapIssues, leagueIssues, lengthNote, matchTimeIssues, mondayOf, mostPerWeek, newIssues, settingsIssues, shapeIssues, startIssues, teamRange, timesIssues, turnIssues, weeksNote, type Issue } from '../src/domain/seasonRules.js';
+import { datedGame, placeWeek } from '../src/domain/schedule.js';
+import { calendarIssues, clashNote, cutIssues, draftIssues, firstMatchDate, firstMatchNote, fitRoster, handicapIssues, leagueIssues, lengthNote, matchTimeIssues, mondayOf, mostPerWeek, newIssues, settingsIssues, shapeIssues, startIssues, teamRange, timesIssues, turnIssues, weeksNote, type Issue } from '../src/domain/seasonRules.js';
 
 const texts = (l: Issue[]) => l.map(i => i.text), codes = (l: Issue[]) => l.map(i => i.code);
 const room = { size: 2, characters: 26, stages: 29, items: 30 };
@@ -97,6 +98,28 @@ test('only what a change breaks is refused', () => {
   const old = handicapIssues(9, 1), worse = handicapIssues(9, 2);
   assert.deepEqual(newIssues(old, old), []);
   assert.deepEqual(newIssues(old, worse), worse);
+});
+
+test('no match is before the date a season starts', () => {
+  const every = [0, 1, 2, 3, 4, 5, 6], late = ['23:30', '24:00', '24:30', '25:00', '25:30'], weekend = { matchDays: [2, 3, 4, 5, 6], slotTimesEt: ['19:00', '19:30', '20:00'] };
+  assert.equal(firstMatchDate('2026-12-30', weekend, 13), '2026-12-30', 'a Wednesday with matches');
+  assert.equal(firstMatchDate('2026-12-28', weekend, 13), '2026-12-30', 'the Monday before them');
+  assert.equal(firstMatchDate('2026-12-31', weekend, 13), '2027-01-06', 'too late for that week');
+  assert.equal(firstMatchDate('2026-12-30', { matchDays: every, slotTimesEt: late }, 32), '2027-01-04', 'Ultimate plays every night');
+  assert.equal(firstMatchDate('2026-02-30', weekend, 13), null);
+  assert.equal(firstMatchNote('2026-12-30', '2027-01-04'), 'First match: Monday, January 4');
+  assert.equal(firstMatchNote('2027-01-04', '2027-01-04'), null);
+  // It is the day the schedule really begins, for every start, with and without matches after midnight.
+  for (const matchDays of [every, [2, 3, 4, 5, 6], [6], [0, 3]]) for (const slotTimesEt of [late, ['19:00', '24:30'], ['20:00', '19:00'], ['24:00']]) for (let matches = 1; matches <= matchDays.length * slotTimesEt.length; matches++) for (let d = 20; d <= 27; d++) {
+    const asked = `2027-10-${d}`, first = firstMatchDate(asked, { matchDays, slotTimesEt }, matches)!, times = [...slotTimesEt].sort();
+    const dates = placeWeek(Array.from({ length: matches }, (_, i) => [2 * i, 2 * i + 1]), 1, matchDays, times, new Set(), () => 0.5)!.map(g => datedGame(first, g, times).date).sort();
+    assert.equal(dates[0], first, JSON.stringify({ matchDays, slotTimesEt, matches, asked }));
+    assert.ok(first >= asked && +new Date(first) - +new Date(asked) < 7 * 86_400_000 + 1);
+  }
+  // A date later in a week that has begun starts the next one.
+  const now = new Date('2026-12-23T12:00:00Z');
+  assert.deepEqual(startIssues('2026-12-28', now, '2026-12-25'), []);
+  assert.deepEqual(texts(startIssues('2026-12-30', now, '2026-12-22')), ['Tuesday, December 22 has passed']);
 });
 
 test('what works but may surprise', () => {
