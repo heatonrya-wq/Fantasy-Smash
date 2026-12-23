@@ -24,6 +24,7 @@ Also:
 - Stats a game can't measure are saved in `unmeasured`, but the API and website never show it, and the guide promises those points in every game.
 - The site calls a regular match between teams of three "Best of 3", though all three games are always played, and calls the three "The pair".
 - 40 of Ultimate's 96 fighters have no picture on the show.
+- Pokémon and Assist Trophies that leave items off a match's list: kept out in Ultimate only (built December 23, 2026, not yet seen in a battle; docs/pokemon-assists-plan.md). The other games haven't been looked through for them.
 - Fixed: Melee's FPS counter is gone. The BizHawk line under Smash 64 and Remix is switched off and still needs a look.
 - Smash 4 (Wii U): 20 stages started a battle in the stage check; the rest were not run. 3DS: no league set has been played through the runner service, and its stages have not all been checked.
 

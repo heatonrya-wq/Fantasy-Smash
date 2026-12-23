@@ -852,6 +852,7 @@ pub fn main() {
         summons::install();
         spirits::install();
         throws::install();
+        weak::install();
     } else {
         log(format!("game {version} is not {GAME_VERSION}: no hooks"));
     }

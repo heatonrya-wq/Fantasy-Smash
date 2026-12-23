@@ -1,5 +1,7 @@
 """Ultimate's side of the runner without the emulator: the plugin's frame lines turned into samples, the fighter
 hashes the plugin forces, how fighters are seated by team color, and the check of what the game read back."""
+import json
+import re
 import struct
 import tempfile
 import unittest
@@ -789,8 +791,26 @@ class Unlisted(unittest.TestCase):
 
     def test_a_trace_from_before_says_nothing(self):
         self.assertEqual(setup.unlisted(None, {'items': [], 'fighters': []}), [])
-        cooked = lambda items, **more: len(setup.unlisted({'appeared': [12], **more}, {'items': items, 'fighters': []}))
-        self.assertEqual([cooked([0], summons=[[9, 1, 'assist', 239]]), cooked([0], summons=[[9, 1, 'assist', 240]]), cooked([0]), cooked([29])], [0, 1, 0, 1], 'Chef Kawasaki makes food')
+        self.assertEqual(len(setup.unlisted({'appeared': [12], 'summons': [[9, 1, 'assist', 239]]}, {'items': [0], 'fighters': []})), 1, 'food from Chef Kawasaki too')
+
+    def test_trophies_that_leave_items(self):
+        """The same table as the site's, and one comes out only with all it can leave on the list."""
+        site = (Path(__file__).parents[2] / 'apps/api/src/seed/summons/index.ts').read_text(encoding='utf8')
+        names = json.loads((Path(__file__).parent / 'ultimate_summons.json').read_text(encoding='utf8'))
+        slug = lambda name: name.lower().replace(' ', '-')
+        there = {who: set(re.findall(r"'([a-z-]+)'", what)) for who, what in re.findall(r"'assist-([a-z-]+)': \[([^]]*)\]", site)}
+        self.assertEqual({slug(names[str(n)]['name']): {slug(catalog.ITEMS[i]) for i in items} for n, items in catalog.BRINGS.items()}, there)
+        self.assertEqual([catalog.can_come(244, items) for items in ([12], [10, 11, 12], [])], [False, True, False])
+        self.assertTrue(catalog.can_come(240, []))
+
+    def test_nobodys_trophies(self):
+        """Without teams' own, only those that leave nothing off the list can come out, for either team."""
+        lists = setup.summon_lists({'items': [0, 12], 'seed': 5})
+        both = lists['assist'][0] + lists['assist'][1]
+        self.assertEqual((len(both), len(set(both))), (len(setup.ASSISTS) - 3, len(both)))
+        self.assertTrue(set(both).isdisjoint({242, 244, 247}) and 239 in both)
+        self.assertEqual((lists, setup.summon_lists({'items': [12]})), (setup.summon_lists({'items': [0, 12], 'seed': 5}), {}))
+        self.assertEqual(setup.summon_lists({'items': [0, *(i for all_of in catalog.BRINGS.values() for i in all_of)]}), {})
 
 
 if __name__ == '__main__':

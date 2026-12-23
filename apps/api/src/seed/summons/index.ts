@@ -15,5 +15,15 @@ export type SummonKind = 'pokemon' | 'assist';
 export type Summon = [number, SummonKind, string, string];
 
 export const SUMMONS: Record<string, Summon[]> = { melee, brawl, smash4, ssb64, 'smash-remix': remix, ultimate };
+/** Those that leave items fighters can take, by slug, and everything they can leave. One comes out only in a match with all of it on its list:
+ *  nothing off the list ever appears. Ultimate from ssbwiki.com, December 23, 2026; no Pokémon of Ultimate leaves any. The other games haven't been looked through. */
+export const BRINGS: Record<string, Record<string, string[]>> = {
+  ultimate: {
+    'assist-chef-kawasaki': ['food'],
+    'assist-shovel-knight': ['food', 'maxim-tomato', 'heart-container'],
+    'assist-rodin': ['ray-gun', 'steel-diver', 'super-scope', 'drill', 'beam-sword', 'ore-club'],
+    'assist-rathalos': ['smart-bomb', 'bob-omb'],
+  },
+};
 /** The item that brings each kind out, by slug in the games' item lists. */
 export const OPENED_BY: Record<SummonKind, string[]> = { pokemon: ['poke-ball', 'pok-ball'], assist: ['assist-trophy'] };
