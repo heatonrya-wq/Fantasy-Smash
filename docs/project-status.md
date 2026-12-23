@@ -829,3 +829,13 @@ Smash Remix Season 1 kept its placeholder teams because a finished exhibition co
 - **Putting it back:** emptying the time, or picking another match, returns it to its usual time unless that has passed. Undoing the move in History, or moving the match by hand, also ends primetime; the title stays. A replayed special stays special. New match days or times leave it where it is. A different number of matches a week makes new matches, so the special has to be set again.
 - **Where it stands out:** its own colors and name on Home (from the week before), Schedule, team and match pages, the live page, and the stream's opening, pregame, final and side panel. More than two hours from other matches, it gets its own opening and wrap-up.
 - Code: `apps/api/src/domain/holidays.ts`, `services/specials.ts`, `setHeadliner` in `services/admin.ts`. Tests: `apps/api/test/headliner.e2e.test.ts`, `apps/web/test/headliner.test.tsx`.
+
+## Draft room: what to know about a fighter, December 22, 2026
+
+- **Request (Ryan):** more data about the characters while drafting (partner, partner level, stages, items and so on) without clutter.
+- **List:** level, CPU team and partners with their levels on two lines, and points per game once anyone has played (last season's until then). Your own fighters' partners are gold. Sort by name, level or points; filter by team, level and still available.
+- **Details, beside the list (a sheet on a phone):** partners and who drafted them, division, home stages, team items, Pokémon and Assist Trophies, matches and home matches, the first three opponents, averages this season, and the same character's points per game last season. Chemistry, a lower level for new partners, taking turns and "Never plays" show only when they apply.
+- **Chosen from what moves points:** level, partner, who plays at all, home games (home boost and stages) and items nobody else can pick up. No odds, projections or advice. Leagues have no positions, so there is nothing about them.
+- **Small refreshes:** the page still refreshes every 3 seconds with names, levels and picks only. Details load once per visit from `/draft-facts/<season>`, and again if a fighter changes teams or level. The open fighter, search, filters and scroll position stay through picks and the start of the draft.
+- **One source:** `GET /v1/seasons/:id/fighter-cards` is shared with the fighter hover card (`fighterCards.ts`). `GET /v1/seasons/:id/team-sheets` (`teamSheets.ts`) adds only what the draft needs per CPU team. With an older API the list works and the details show what the page knows.
+- Tests: `apps/api/test/team-sheets.e2e.test.ts`, `apps/web/test/draft-room.test.tsx`.

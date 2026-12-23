@@ -8,6 +8,7 @@ import { LivePoints, LiveScores, LiveStarters } from '../../../components/live-s
 import { FantasyLink, FighterLink, PageHead, Section } from '../../../components/ui';
 import { currentSeason, getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getStandings, viewer } from '../../../lib/api';
 import { etDay, etTime, LEAGUE_STATUS, pts } from '../../../lib/format';
+import { perGame } from '../../../lib/stats';
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ week?: string | string[] }> };
 export const generateMetadata = async ({ params }: Props): Promise<Metadata> => ({ title: (await getLeague((await params).id)).name });
@@ -39,11 +40,11 @@ export default async function LeaguePage({ params, searchParams }: Props) {
   // Owners can line up a queue before the draft, and pick during it.
   const drafting = mine && (forming || onClock) ? mine : null;
   const [queue, cpuTeams] = drafting ? await Promise.all([getDraftQueue(drafting.id), getStandings(l.season_id)]) : [[], []];
-  const cpuTeam = new Map(cpuTeams.map(t => [t.id, t.name]));
-  const taken = new Set(draft?.picks.map(p => p.fighter_id));
-  const left = fighters.filter(f => !taken.has(f.id)).sort((a, b) => b.level - a.level || a.name.localeCompare(b.name))
-    .map(f => ({ id: f.id, name: f.name, slug: f.slug, level: f.level, team: cpuTeam.get(f.cpu_team_id ?? '') ?? null }));
-  const room = drafting && <DraftRoom leagueId={l.id} teamId={drafting.id} myTurn={onClock?.fantasy_team_id === drafting.id} fighters={left} queue={queue} />;
+  const taken = Object.fromEntries((draft?.picks ?? []).filter(p => p.fighter_id).map(p => [p.fighter_id, { id: p.fantasy_team_id, name: p.team_name }]));
+  const pool = fighters.map(f => ({ id: f.id, name: f.name, slug: f.slug, game: f.game, level: f.level, teamId: f.cpu_team_id, points: perGame(f, 'points') }));
+  // One place on the page before and during the draft, so what is open in it stays when the draft starts. CSS puts it last until then.
+  const room = drafting && <DraftRoom leagueId={l.id} teamId={drafting.id} seasonId={l.season_id} myTurn={onClock?.fantasy_team_id === drafting.id} fighters={pool}
+    teams={Object.fromEntries(cpuTeams.map(t => [t.id, t.name]))} taken={taken} queue={queue} />;
   return (
     <div className="page">
       <Link className="back" href="/leagues">‹ Leagues</Link>
@@ -59,7 +60,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
         <LiveDraft pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
           owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} stopped={!!season?.test_now && season.id === l.season_id} />
       )}
-      {!forming && room}
+      <div className={forming ? 'draft-place last' : 'draft-place'}>{room}<div>
       {!drafted && board}
       <div className="table-wrap"><table>
         <thead><tr><th>Team</th><th>Owner</th><th className="n"><ColHead tip="Wins, losses and ties in head-to-head weeks.">W–L–T</ColHead></th><th className="n"><ColHead tip="Fantasy points their starters scored.">For</ColHead></th><th className="n"><ColHead tip="Fantasy points scored against them.">Against</ColHead></th>{forming && mine && <th aria-label="Actions" />}</tr></thead>
@@ -70,7 +71,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
         ))}</tbody>
       </table></div>
       <p className="small muted">{l.playoff_teams ? `The top ${l.playoff_teams} teams make the playoffs.` : 'No playoffs: the best record wins.'}</p>
-      {forming && room}
+      </div></div>
 
       {drafted && (<>
       <Section title="Matchups" />
