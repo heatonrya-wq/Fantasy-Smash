@@ -48,6 +48,13 @@ class AuditTests(unittest.TestCase):
         self.raw[2]['p'][0][4], self.raw[2]['p'][0][3] = 0, 1
         self.assertEqual(self.check(), [(90, 2, 1, 1, 0)])
 
+    def test_a_clock_is_part_of_the_rules(self):
+        self.trace[0]['settings']['minutes'] = 8
+        with self.assertRaisesRegex(ValueError, 'rules'):
+            self.check()
+        self.raw[0]['rules'] = 3
+        self.assertEqual(len(self.check()), 2)
+
     def test_wrong_credit(self):
         self.trace[2]['fighters'][2]['koBy'] = 1
         with self.assertRaisesRegex(ValueError, 'credit'):
