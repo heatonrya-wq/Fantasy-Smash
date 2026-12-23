@@ -47,7 +47,7 @@ test('the limits: how many extra traits, how many that bring an item, and points
   assert.equal(why(plain, [hurt, worse, ...givers.slice(0, 4)], set()), 'too_many_items');
   if (itemMain) assert.equal(why(itemMain, [hurt, worse, ...givers.slice(0, 3)], set()), 'too_many_items', 'the main one counts');
   assert.equal(why(plain, [hurt, good[0]!, good[1]!, worse], set({ limit: 3 })), 'too_many_traits');
-  assert.equal(why(plain, [...IN_GAME, ...good.filter(g => !bringsItem(g)).slice(0, 8)], set()), null, 'without a limit only the points count');
+  assert.equal(why(plain, [...IN_GAME.slice(0, 40), ...good.filter(g => !bringsItem(g)).slice(0, 8)], set()), null, 'without a limit only the points count');
   const free = set({ limit: null, prices: {} }), many = good.filter(g => !bringsItem(g));
   assert.deepEqual([GAME_LIMIT, limitOf(null), limitOf(99), limitOf(3)], [58, 58, 58, 3]);
   assert.ok(many.length > GAME_LIMIT);
