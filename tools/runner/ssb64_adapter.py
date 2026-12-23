@@ -53,7 +53,7 @@ def configure(config, fast, watched, fullscreen, bare=False):
     core = data.setdefault('CoreSettings', {}).setdefault(N64_SETTINGS, {'$type': 'BizHawk.Emulation.Cores.Nintendo.N64.N64Settings, BizHawk.Emulation.Cores'})
     core['VideoSizeX'], core['VideoSizeY'] = width, height
     config.write_text(json.dumps(data, indent=2), encoding='utf8')
-START_SECONDS = 120
+START_SECONDS = 240  # BizHawk alone has taken 105 to open on a busy PC
 STALL_SECONDS = 60  # no word from the game while a battle is on
 
 
