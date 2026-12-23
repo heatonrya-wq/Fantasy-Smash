@@ -15,6 +15,8 @@ Three 3v3 battles of six level 9 CPU Marios, two hidden and one in a window with
 
 ## The catalog
 
+The website and the API have their own copy, `apps/api/src/domain/ultimateSpirits.json`, because only `apps/` is deployed. `tools/runner/site_spirits.py` writes it, and a test fails while the two differ. `spiritCatalog.ts` beside it has each effect in plain words. The public page is `/spirits`.
+
 `tools/runner/ultimate_spirits.json` holds all 1,291 spirits a fighter can use: 691 primaries and 600 supports. It was written from the game's own files, and every type, class, slot count, cost, attack and defense in it matches the public wiki tables. A spirit's ID is its number in the game's list.
 
 - 86 spirits on the wiki are not in our copy of the game, because they came from online events (1322, 1323, 1347 to 1355, 1368 to 1379, many from 1394). They can't be used.
@@ -72,7 +74,7 @@ Nothing is built for either yet.
 
 ## Items from spirits
 
-Some spirits give an item at the start. A match refuses such a spirit unless the season's list has that item. The plugin marks the item given, so only that fighter's team can pick it up.
+Some spirits give an item at the start. A match refuses such a spirit unless the season has that item: `season_items` in the match settings, or the match's own `items` when that is left out. The plugin marks the item given, so only that fighter's team can pick it up.
 
 ## Spirits on offer
 

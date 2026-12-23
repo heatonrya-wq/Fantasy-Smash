@@ -45,8 +45,9 @@ def xp_needed(spirit_id, level):
 
 
 def problems(settings):
-    """What is wrong with the spirits asked for."""
-    wrong, listed = [], set(settings.get('items') or [])
+    """What is wrong with the spirits asked for. The item a spirit brings has to be in the season: `season_items`, or without it the match's own `items`."""
+    season = settings.get('season_items')
+    wrong, listed = [], set((settings.get('items') if season is None else season) or [])
     for i, fighter in enumerate(settings['fighters']):
         who, spirit = f'fighter {i + 1}', fighter.get('spirit')
         if not 0 <= (fighter.get('start_percent') or 0) <= 300:
