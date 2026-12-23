@@ -23,6 +23,7 @@ import ultimate_catalog as catalog
 
 PORT = 3471
 NEWEST = 25
+ONE = {'Traits': 'Trait', 'Fighters': 'Fighter', 'Items': 'Item', 'Assist Trophies': 'Assist Trophy', 'Stages': 'Stage'}
 STAGES = dict(catalog.STAGES)
 
 
@@ -84,11 +85,11 @@ class Counts:
         out = {}
         for kind, rows in self.rows.items():
             named = [(spirit_runs.trait(n), spirit_runs.effect_of(n) or 'Attack and defense only') for n in rows] if kind == 'Traits' else [(n,) for n in rows]
-            out[kind] = {'columns': [kind if kind != 'Traits' else 'Trait', *(['Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place'],
+            out[kind] = {'columns': [ONE.get(kind, kind), *(['Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place'],
                          'rows': [[*name, r['count'], *self.shown(r), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) for k in ('dealt', 'taken', 'kos', 'falls', 'place'))]
                                   for name, r in zip(named, rows.values())]}
         for kind, rows in self.whole.items():
-            out[kind] = {'columns': [kind, 'Matches', 'Red won %', 'Could be', 'Seconds of play', 'Stocks lost', 'By the clock %'],
+            out[kind] = {'columns': [ONE.get(kind, kind), 'Matches', 'Red won %', 'Could be', 'Seconds of play', 'Stocks lost', 'By the clock %'],
                          'rows': [[name, r['count'], *self.shown(r), round(r['seconds'] / r['count']), round(r['falls'] / r['count'], 1), round(100 * r['clock'] / r['count'])] for name, r in rows.items()]}
         return out
 
