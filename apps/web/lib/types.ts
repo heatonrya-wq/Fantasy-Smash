@@ -215,7 +215,7 @@ export interface SeasonShapes {
   playing?: PlayingSeason[];
   /** Every game's presets, for when there is no season to read them from. Missing from an older API. */
   presets?: Array<{ id: string; name: string }>;
-  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] } & Partial<CopiedRules>>;
+  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[]; /** Fighters a side in one game. */ atOnce?: number; /** The owners and teams of a manager season. */ manager?: { owners: number; squads: number; places: number; size: number } | null } & Partial<CopiedRules>>;
 }
 /** `rosters` are the fantasy roster sizes of leagues with 2 to 12 owners. */
 export interface CopiedRules { matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number; turns: import('../../api/src/domain/seasonRules').Turns; rosters: number[] }

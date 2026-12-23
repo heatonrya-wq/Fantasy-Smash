@@ -639,7 +639,7 @@ export async function seasonShapes(db: Db) {
   /** What a copy brings along that limits its shape. */
   function rulesFor(config: any, gameId: string) {
     const c = { ...DEFAULT_CONFIG, ...config }, atOnce = fightersAtOnce(gameId);
-    return { matchDays: c.matchDays!, slotTimesEt: c.slotTimesEt, matchesPerWeek: c.matchesPerWeek!, turns: { atOnce, bestOf: c.bestOfRegular, who: allSettings(c)['lineup.who'], playAll: allSettings(c)['lineup.playAll'] },
+    return { matchDays: c.matchDays!, slotTimesEt: c.slotTimesEt, matchesPerWeek: c.matchesPerWeek!, atOnce, manager: config.manager ? { ...config.manager, size: config.managerSize } : null, turns: { atOnce, bestOf: c.bestOfRegular, who: allSettings(c)['lineup.who'], playAll: allSettings(c)['lineup.playAll'] },
       rosters: Array.from({ length: 11 }, (_, i) => sizesFor(c, i + 2).rosterSize) };
   }
   return {
