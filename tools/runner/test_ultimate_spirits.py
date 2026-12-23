@@ -42,6 +42,15 @@ class Settings(unittest.TestCase):
             with self.assertRaises(GameFailed):
                 check(bad)
 
+    def test_a_fighter_can_begin_with_fewer_stocks(self):
+        for stocks, fine in ((1, True), (3, True), (0, False), (4, False)):
+            wrong = spirits.problems({'stocks': 3, 'fighters': [{'character': 0, 'team': 0, 'stocks': stocks}]})
+            self.assertEqual(not wrong, fine, stocks)
+
+    def test_the_growth_curve_is_the_games_own(self):
+        self.assertEqual((len(spirits.GROWTH), spirits.GROWTH[0], spirits.GROWTH[-1]), (99, 0, 1))
+        self.assertLess(spirits.GROWTH[49], 0.3)
+
     def test_what_the_game_holds_is_compared(self):
         fighter = self.fighter([first('support', 'jump_plus')])
         level, attack, defense, kind, *effects = spirits.held(fighter)

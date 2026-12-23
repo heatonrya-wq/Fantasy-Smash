@@ -365,7 +365,7 @@ def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30
                 return {'stage': stage, 'order': order, 'stocks': max(row[3] for row in event['p']),
                         'itemOwners': {str(item): team for item, team in held.get('owners', [])},
                         'summons': {kind: picks[kind] for kind in ('assist', 'pokemon') if any(picks.get(kind) or [])},
-                        'fighters': [{'character': rows[entry][1], 'cpu': bool(rows[entry][8]), 'team': teams[entry],
+                        'fighters': [{'character': rows[entry][1], 'stocks': rows[entry][3], 'cpu': bool(rows[entry][8]), 'team': teams[entry],
                                       'spirits': spirits.get(entry), 'costume': rows[entry][COSTUME], 'itemTeam': held.get('teams', {entry: None})[entry],
                                       'knockback': held.get('knockback', {entry: None})[entry]}
                                      for entry in order if entry in rows]}
@@ -385,8 +385,14 @@ def mismatches(start_record, settings):
     if 'stage' in read and settings.get('stage') is not None and read['stage'] != settings['stage']:
         names = dict(catalog.STAGES)
         wrong.append(f"stage: asked {names[settings['stage']]}, got {names.get(read['stage'], 'an unknown stage')}")
-    if 'stocks' in read and settings.get('stocks') and read['stocks'] != settings['stocks']:
-        wrong.append(f"stocks: asked {settings['stocks']}, the game's ruleset has {read['stocks']}")
+    if 'stocks' in read and settings.get('stocks'):
+        most = max(fighter.get('stocks') or settings['stocks'] for fighter in settings['fighters'])
+        if read['stocks'] != most:
+            wrong.append(f"stocks: asked {most}, the game's ruleset has {read['stocks']}")
+        for i, (asked, got) in enumerate(zip(settings['fighters'], read.get('fighters') or [])):
+            own = asked.get('stocks') or most
+            if 'stocks' in got and got['stocks'] != own and read['stocks'] == most:
+                wrong.append(f"fighter {i + 1} stocks: asked {own}, the game has {got['stocks']}")
     owners = {str(item): team for item, team in (settings.get('item_owners') or {}).items()}
     if read.get('itemOwners', {}) != owners:
         wrong.append(f"team-only items: asked {owners}, the game has {read.get('itemOwners', {})}")

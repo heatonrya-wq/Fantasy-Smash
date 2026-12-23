@@ -1,6 +1,7 @@
 """Ultimate's spirits: what each one is (ultimate_spirits.json, read from the game's own files) and what a fighter gets.
 
-A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 3 ids}, and `start_percent`. An id is
+A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 3 ids}, and `start_percent`. `stocks` is
+set only for a fighter that begins with fewer stocks than the match gives. An id is
 the number the game shows in its spirit list. The game has no level 0, so 0 plays as 1.
 
 An effect's `needs` says what it takes to matter in our matches: None (always), an item's number, 'items', 'food', 'hammer',
@@ -41,6 +42,8 @@ def problems(settings):
         who, spirit = f'fighter {i + 1}', fighter.get('spirit')
         if not 0 <= (fighter.get('start_percent') or 0) <= 300:
             wrong.append(f'{who} starts with 0 to 300 percent')
+        if fighter.get('stocks') is not None and not 1 <= fighter['stocks'] <= (settings.get('stocks') or 0):
+            wrong.append(f"{who} begins with 1 stock up to the match's own number")
         if not spirit:
             continue
         supports = spirit.get('supports') or []
@@ -84,6 +87,8 @@ def send(link, port, fighter):
         link.send('spirit', port, *held(fighter))
     for item in gifts(fighter):
         link.send('gift', port, item)
+    if fighter.get('stocks'):
+        link.send('stocks', port, fighter['stocks'])
     if fighter.get('start_percent'):
         link.send('start', port, fighter['start_percent'])
 

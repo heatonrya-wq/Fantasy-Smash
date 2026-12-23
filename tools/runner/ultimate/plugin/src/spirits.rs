@@ -2,7 +2,8 @@
 //!
 //! The runner says what each port has: `spirit <port> <level> <attack> <defense> <type> <kind> <kind> <kind> <kind>`, the
 //! primary's effect first, then up to three supports' (0 for none; the numbers are the game's own, spirits.json), `tweak
-//! <port> <n> <value>` for the game's six stat changes (-10000 to 10000) and `start <port> <percent>`.
+//! <port> <n> <value>` for the game's six stat changes (-10000 to 10000) `start <port> <percent>` and
+//! `stocks <port> <n>` for a fighter that begins with fewer stocks than the rules give.
 //!
 //! How the game does it (13.0.5, read from its code on December 22, 2026). As a battle loads, the menus' choices are copied
 //! into one block for each player (PLAYERS). The byte SPIRITS_ON then says whether anybody has a spirit at all, and the
@@ -29,6 +30,7 @@ const SPIRITS_ON: usize = 0x52c51d8;
 const PLAYERS: usize = 0x52c5730;
 const PLAYER_SIZE: usize = 0x260;
 /// In a player's block.
+const STOCK_COUNT: usize = 0x18;
 const HAS: usize = 0x1ba;
 const LEVEL: usize = 0x1bd;
 const ATTACK: usize = 0x1c2;
@@ -59,6 +61,10 @@ struct Spirit {
 const NO_SPIRIT: Spirit = Spirit { on: false, level: 1, attack: 0, defense: 0, attr: 0, effects: [0; 4], tweaks: [0.0; 6] };
 
 static SPIRITS: Mutex<[Spirit; 8]> = Mutex::new([NO_SPIRIT; 8]);
+/// Whether spirits were written since the game started: they stay in the blocks until something overwrites them.
+static WROTE: AtomicBool = AtomicBool::new(false);
+/// The stocks a port begins with, 0 for what the rules give.
+static FEWER: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 static START: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 /// The stocks each entry had when its starting percent was last looked at, and whether it is still to be given.
 static STOCKS: [AtomicI64; 8] = [const { AtomicI64::new(-1) }; 8];
@@ -72,6 +78,9 @@ pub fn clear() {
     for start in &START {
         start.store(0, Relaxed);
     }
+    for stocks in &FEWER {
+        stocks.store(0, Relaxed);
+    }
 }
 
 pub fn command(verb: &str, args: &[&str]) {
@@ -82,6 +91,10 @@ pub fn command(verb: &str, args: &[&str]) {
     }
     if verb == "start" {
         START[port - 1].store(number(1).clamp(0.0, 999.0).to_bits(), Relaxed);
+        return;
+    }
+    if verb == "stocks" {
+        FEWER[port - 1].store(number(1).clamp(0.0, 99.0) as u32, Relaxed);
         return;
     }
     let Ok(mut spirits) = SPIRITS.lock() else { return };
@@ -129,13 +142,23 @@ unsafe fn on_create_one(_ctx: &mut InlineCtx) {
 
 unsafe fn apply(at: &str) {
     let Ok(spirits) = SPIRITS.lock() else { return };
-    if !spirits.iter().any(|s| s.on) {
+    let base = text_base();
+    for (i, stocks) in FEWER.iter().enumerate() {
+        let (count, wanted) = ((base + PLAYERS + i * PLAYER_SIZE + STOCK_COUNT) as *mut u32, stocks.load(Relaxed));
+        if wanted > 0 && *count > wanted {
+            *count = wanted;
+        }
+    }
+    let any = spirits.iter().any(|s| s.on);
+    if !any && !WROTE.swap(false, Relaxed) {
         return;
     }
-    let base = text_base();
-    for (i, spirit) in spirits.iter().enumerate().filter(|(_, s)| s.on) {
+    if any {
+        WROTE.store(true, Relaxed);
+    }
+    for (i, spirit) in spirits.iter().enumerate() {
         let player = base + PLAYERS + i * PLAYER_SIZE;
-        *((player + HAS) as *mut u8) = 1;
+        *((player + HAS) as *mut u8) = spirit.on as u8;
         *((player + LEVEL) as *mut u8) = spirit.level;
         *((player + ATTACK) as *mut i16) = spirit.attack;
         *((player + DEFENSE) as *mut i16) = spirit.defense;
@@ -147,8 +170,8 @@ unsafe fn apply(at: &str) {
             *((player + TWEAKS + n * 4) as *mut f32) = *value;
         }
     }
-    *((base + SPIRITS_ON) as *mut u8) = 1;
-    emit(format!("{{\"t\":\"spirits set\",\"at\":\"{at}\"}}"));
+    *((base + SPIRITS_ON) as *mut u8) = any as u8;
+    emit(format!("{{\"t\":\"spirits set\",\"at\":\"{at}\",\"any\":{any}}}"));
 }
 
 /// Reads back what every fighter holds. Call once a battle frame, with the fighter manager.
