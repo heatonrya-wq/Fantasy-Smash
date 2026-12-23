@@ -105,13 +105,13 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     await assert.rejects(tx(pool, async c => {
       const at = await clock(), item = (extras: number[], more: object = {}) => ({ fighter: f1, main: mine.id, extras, ...more });
       const saved = async (t: object) => {
-        await c.query('update week_plans set plan = $2 where fantasy_team_id = $1 and week = 2', [ann, { ...w2.plan, traits: [t] }]);
+        await c.query("update week_plans set plan = jsonb_set(plan, '{traits}', $2::jsonb) where fantasy_team_id = $1 and week = 2", [ann, JSON.stringify([t])]);
         return ((await weekView(c, ann, 2, at)) as any).plan.traits.find((x: any) => x.fighter === f1);
       };
-      await saveWeekIn(c, ann, { week: 2, version: w2.version, traits: [item([])] }, at);
+      await saveWeekIn(c, ann, { week: 2, version: w2.plan.version, traits: [item([])] }, at);
       assert.deepEqual(await saved(item([10001, support.id], { pay })), item([support.id], { pay }), 'the rest stays when it fits');
       assert.deepEqual(await saved(item([10001, 10002, support.id])), { fighter: f1, main: mine.id }, 'too dear without them');
-      await assert.rejects(saveWeekIn(c, ann, { week: 2, version: w2.version + 1, traits: [item([10001])] }, at), (e: any) => e.code === 'bad_trait');
+      await assert.rejects(saveWeekIn(c, ann, { week: 2, version: w2.plan.version + 1, traits: [item([10001])] }, at), (e: any) => e.code === 'bad_trait');
       await lockWeek(c, l.id, 2, at);
       const got = (await one(c, 'select played from week_plans where fantasy_team_id = $1 and week = 2', [ann])).played.traits;
       assert.ok(got.length && got.every((x: any) => !(x.extras ?? []).some((n: number) => n === 10001 || n === 10002)));
