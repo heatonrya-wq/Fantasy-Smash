@@ -20,14 +20,14 @@ function Holder({ fighter, list, copies, value, closed, onChange }: Props & { fi
     {open && !closed && <div className="holder">
       <label>Main trait<select value={main === null ? 'none' : String(main ?? '')} onChange={x => choose(x.target.value)}><option value="">At random</option><option value="none">None</option>
         {copies.length > 0 && <optgroup label="Yours">{copies.map(c => <option key={c.id} value={c.id} disabled={taken.has(c.id)}>{c.name}, level {c.level}</option>)}</optgroup>}
-        <optgroup label="New, from level 1">{list.main.map(x => <option key={x.id} value={x.id}>{x.name}{x.effect && ` · ${x.effect}`}{x.price !== 0 && ` · ${priceText(x.price)}`}</option>)}</optgroup></select></label>
+        <optgroup label="New, from level 1">{list.main.map(x => <option key={x.id} value={x.id}>{x.name}{x.effect && ` · ${x.effect}`}{x.price !== 0 && ` · ${priceText(x.price, list.testPrices)}`}</option>)}</optgroup></select></label>
       {primary && <p className="small muted">{primary.type[0]!.toUpperCase() + primary.type.slice(1)} type. At level 99: attack {primary.attack}, defense {primary.defense}.</p>}
       {primary && <>
         <label>Extra traits<select value={extras ? 'own' : ''} onChange={x => set({ fighter: fighter.id, main, ...(x.target.value ? { extras: [] } : {}) })}><option value="">At random</option><option value="own">My choice</option></select></label>
-        {extras && <><div className="chips">{extras.map(id => { const s = list.extra.find(x => x.id === id); return <button key={id} type="button" aria-label={`Remove ${s?.name}`} title={s ? priceText(s.price) : undefined} onClick={() => set({ ...pick, extras: extras.filter(x => x !== id) })}>{s?.name} ×</button>; })}</div>
+        {extras && <><div className="chips">{extras.map(id => { const s = list.extra.find(x => x.id === id); return <button key={id} type="button" aria-label={`Remove ${s?.name}`} title={s ? priceText(s.price, list.testPrices) : undefined} onClick={() => set({ ...pick, extras: extras.filter(x => x !== id) })}>{s?.name} ×</button>; })}</div>
           <p className={has < 0 ? 'small bad' : 'small muted'} role="status">{has < 0 ? `${points(-has)} short` : `${points(has)} left`}</p>
           {more.length > 0 && <label>Add an extra trait<select value="" onChange={x => set({ ...pick, extras: [...extras, Number(x.target.value)] })}><option value="">Choose</option>
-            {([['Negative', more.filter(s => s.price < 0)], ['Good', more.filter(s => s.price >= 0)]] as const).map(([name, group]) => group.length > 0 && <optgroup key={name} label={name}>{group.map(s => <option key={s.id} value={s.id}>{s.name}{s.effect && ` · ${s.effect}`} · {priceText(s.price)}</option>)}</optgroup>)}</select></label>}</>}
+            {([['Negative', more.filter(s => s.price < 0)], ['Good', more.filter(s => s.price >= 0)]] as const).map(([name, group]) => group.length > 0 && <optgroup key={name} label={name}>{group.map(s => <option key={s.id} value={s.id}>{s.name}{s.effect && ` · ${s.effect}`} · {priceText(s.price, list.testPrices)}</option>)}</optgroup>)}</select></label>}</>}
       </>}
     </div>}
   </li>;

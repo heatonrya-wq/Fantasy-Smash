@@ -11,10 +11,10 @@ const range = (r: [number, number] | null) => (r ? `${r[0].toLocaleString('en-US
 export function SpiritTable({ rows }: { rows: SpiritRow[] }) {
   const [sort, setSort] = useState<{ key: Key; up: boolean }>({ key: 'name', up: true });
   const [query, setQuery] = useState(''), [kind, setKind] = useState('');
-  const q = query.trim().toLowerCase(), types = [...new Set(rows.flatMap(r => (r.type ? [r.type] : [])))].sort();
+  const priced = rows.some(r => r.price !== null), q = query.trim().toLowerCase(), types = [...new Set(rows.flatMap(r => (r.type ? [r.type] : [])))].sort();
   const list = rows
     .filter(r => [r.name, r.effect].some(t => t?.toLowerCase().includes(q)))
-    .filter(r => !kind || (kind === 'extra' ? !r.primary : kind === 'negative' ? r.price < 0 : r.primary && (kind === 'main' || r.type === kind)))
+    .filter(r => !kind || (kind === 'extra' ? !r.primary : kind === 'negative' ? r.negative : r.primary && (kind === 'main' || r.type === kind)))
     .sort((a, b) => {
       const x = value(a, sort.key), y = value(b, sort.key);
       if (x === null || y === null) return x === y ? a.name.localeCompare(b.name) : x === null ? 1 : -1; // empty values always go last
@@ -34,10 +34,10 @@ export function SpiritTable({ rows }: { rows: SpiritRow[] }) {
         <span className="small muted" role="status">{list.length} {list.length === 1 ? 'trait' : 'traits'}</span>
       </div>
       <div className="table-wrap"><table>
-        <thead><tr>{th('name', 'Trait', null)}{th('type', 'Type', null)}{th('price', 'Points', 'What it costs. A negative trait gives points.', 'n')}
+        <thead><tr>{th('name', 'Trait', null)}{th('type', 'Type', null)}{priced && th('price', 'Points', 'What it costs. A negative trait gives points.', 'n')}
           {th('attack', 'Attack', 'At level 1 and level 99.', 'n col-wide')}{th('defense', 'Defense', 'At level 1 and level 99.', 'n col-wide')}{th('effect', 'Effect', null)}</tr></thead>
         <tbody>{list.map(r => (
-          <tr key={r.id}><td>{r.name}{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td>{r.type ?? (r.price < 0 ? 'Negative' : 'Extra')}</td><td className="n">{r.price < 0 ? `Gives ${-r.price}` : r.price}</td>
+          <tr key={r.id}><td>{r.name}{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td>{r.type ?? (r.negative ? 'Negative' : 'Extra')}</td>{priced && <td className="n">{r.price! < 0 ? `Gives ${-r.price!}` : r.price}</td>}
             <td className="n col-wide">{range(r.attack)}</td><td className="n col-wide">{range(r.defense)}</td>
             <td>{r.effect ?? '–'}</td></tr>
         ))}</tbody>

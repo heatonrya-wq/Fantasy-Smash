@@ -11,6 +11,8 @@ export interface Negative { id: number; trait: string; effect: string; does: { s
 /** Every price, and the limits, in one file: traitPoints.json. A price below 0 gives points. `limit` null: as many extra traits as the points allow. */
 export interface Points { limit: number | null; itemTraits: number; startPoints: number; prices: Record<string, number> }
 export const POINTS: Points = points;
+/** Whether the trait tests have given the prices. Until then only owners see them, marked as test prices. */
+export const FINAL: boolean = points.final;
 export const NEGATIVES = new Map<number, Negative>((points.negative as Negative[]).map(n => [n.id, n]));
 /** The name people see. */
 export const traitName = (id: number) => SPIRITS.get(id)?.trait ?? NEGATIVES.get(id)?.trait;
