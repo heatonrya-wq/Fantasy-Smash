@@ -20,6 +20,9 @@ The rules live in one file, `apps/api/src/domain/seasonRules.ts`. The API refuse
 | `bad_weeks`, `bad_days`, `bad_times` | 1 to 30 weeks; at least one day; 1 to 20 different times |
 | `bad_date`, `start_in_past`, `start_too_far` | A real date, in a week that hasn't begun (Monday, New York), at most 2 years away |
 | `match_too_short` | Everyone on a team is sure of a turn: fighters at once × games (only the games needed to win when "everyone plays" is off). Not when only the first ones play |
+| `bad_owner_count`, `bad_squad_count`, `bad_places` | Manager seasons: 2 to 12 owners, 1 to 4 teams each, 2 playoff places up to one for each owner. Their rules are in `apps/api/src/domain/managerRules.ts` |
+| `same_owner`, `divisions_fixed`, `owners_decide`, `owners_fixed` | Manager seasons: one owner's teams never meet, every owner has a team in each division, owners decide what their teams are made of, and the season sets its league's size |
+| `manager_league`, `fighters_locked`, `uneven_trade`, `changed_hands`, `changed_since` | Manager seasons: fantasy lineups, claims and trades aren't used; fighters are fixed after the trade deadline and trade one for one; a trade can't be undone once something in it has moved on; a plan saved from an old version is refused |
 | `singles_not_ready` | A season without teams needs a game that can play one against one |
 | `division_too_small` | No empty division; playoff places and wildcards fit the conferences; at least 2 teams in the playoffs |
 | `handicap_too_high` | Handicap plus the home handicap is at most 9 |

@@ -11,6 +11,7 @@ import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
 import { matchSummons, openers, outOfPool } from './summons.js';
 import { drawSong, songVotes } from './music.js';
+import { lockMatch } from './managerWeek.js';
 import { cutFor, matchLength, matchRules, setting } from './settings.js';
 
 export async function teamFighters(db: Db, teamId: string, week: number) {
@@ -20,7 +21,8 @@ export async function teamFighters(db: Db, teamId: string, week: number) {
 
 export async function teamChemistry(db: Db, teamId: string, week: number, cfg: SeasonConfig) {
   const mem = await teamFighters(db, teamId, week);
-  if (mem.length === 1) return mem.map(m => ({ fighterId: m.fighter_id, level: m.level, setsTogether: 0, state: 'neutral' as const, levelMod: 0, handicapMod: 0, effectiveLevel: m.level as number })); // nobody to have chemistry with
+  if (!mem.length) return []; // a manager season's team before its first match
+  if (mem.length === 1 || cfg.manager) return mem.map(m => ({ fighterId: m.fighter_id, level: m.level, setsTogether: 0, state: 'neutral' as const, levelMod: 0, handicapMod: 0, effectiveLevel: m.level as number })); // nobody to have chemistry with
   const formed = Math.max(...mem.map(m => m.from_week));
   const newPair = mem.some(m => m.from_week === formed && m.joined_via !== 'initial');
   // An admin's adjustment belongs to one pair: both partners carry the same value, and a new partner starts without it.
@@ -52,6 +54,8 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   if (!['scheduled', 'voting'].includes(s.status)) throw new HttpError(409, 'already_locked');
   const cfg: SeasonConfig = s.config, rules = matchRules(cfg, s), own = s.overrides ?? {};
   const week = s.week_number ?? 1;
+  // In a manager season the owners' hidden choices come into play now, and not a moment sooner.
+  const plan = cfg.manager && s.kind !== 'exhibition' ? await lockMatch(db, setId, now) : null;
   const home = await teamChemistry(db, s.home_team_id, week, cfg);
   const away = await teamChemistry(db, s.away_team_id, week, cfg);
   const lineup = { who: setting(cfg, 'lineup.who'), playAll: setting(cfg, 'lineup.playAll'), atOnce: seasonAtOnce(cfg, s.game_id) };
@@ -70,6 +74,12 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
       if (r.type === 'smash_ball' && r.cpu_team_id === s.home_team_id) smashBall = v.on !== false;
     }
   }
+  if (plan) {
+    for (const x of plan.banned) banned.add(x);
+    for (const x of plan.protected) protectedIds.add(x);
+    if (own.itemFrequencyDefault == null) frequency = plan.frequency as typeof frequency;
+    smashBall = plan.smashBall;
+  }
   const usable = (p: any[]) => {
     const ok = p.filter(x => !banned.has(x.stage_id) || protectedIds.has(x.stage_id) || (x.protected_through_week ?? 0) >= week).map(x => x.stage_id);
     return ok.length ? ok : p.map(x => x.stage_id); // never leave a pool empty
@@ -80,7 +90,12 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   for (let g = 1; g <= s.best_of; g++) games[g] = own.stages?.[g] ? [own.stages[g]] : hostOf(s.kind, g) === 'away' ? awayPool : homePool;
   // The song for each stage a game could be on, drawn from its host's fans' votes. Without votes the game picks.
   const songs: Record<string, Record<string, string>> = {};
-  if (setting(cfg, 'votes.music')) {
+  if (plan) {
+    for (const [g, stages] of Object.entries(games)) {
+      const mine = plan.songs[hostOf(s.kind, +g)], set = stages.filter(stage => mine[stage]).map(stage => [stage, mine[stage]!]);
+      if (set.length) songs[g] = Object.fromEntries(set);
+    }
+  } else if (setting(cfg, 'votes.music')) {
     const votes = { home: await songVotes(db, s.home_team_id, week), away: await songVotes(db, s.away_team_id, week) };
     for (const [g, stages] of Object.entries(games)) {
       const drawn = stages.flatMap(stage => { const v = votes[hostOf(s.kind, +g)].get(stage); return v ? [[stage, drawSong(v)]] : []; });
@@ -103,7 +118,7 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
     for (const a of rows) if (!items.includes(a.id)) items.push(a.id);
   }
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
-  const summons = await matchSummons(db, { id: s.season_id, game_id: s.game_id, config: cfg }, held.map(r => ({ id: r.item_id, kind: r.kind, owner: r.cpu_team_id === s.home_team_id ? 'home' : 'away' })), own.summons, week, n => randomInt(0, n));
+  const summons = await matchSummons(db, { id: s.season_id, game_id: s.game_id, config: cfg }, held.map(r => ({ id: r.item_id, kind: r.kind, owner: r.cpu_team_id === s.home_team_id ? 'home' : 'away' })), own.summons, week, n => randomInt(0, n), plan?.owned);
   // A match can leave chemistry out, and give a fighter a level or handicap of its own. The home boost comes on top.
   const mods = Object.fromEntries([...home, ...away].map(f => {
     const mine = own.fighters?.[f.fighterId], plain = own.chemistry === false;
@@ -268,6 +283,12 @@ export async function seasonResults(db: Db, seasonId: string, throughWeek: numbe
     join conferences c on c.id = d.conference_id where t.season_id = $1`, [seasonId]);
   const results = await many(db, `select s.home_team_id home, s.away_team_id away, s.home_games_won "homeGames", s.away_games_won "awayGames", w.week_number week
     from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and s.kind = 'regular' and s.status = 'complete' and w.week_number <= $2 and s.id <> all($3::uuid[])`, [seasonId, throughWeek, [without ?? []].flat()]);
+  // In a manager season fantasy points are the first tiebreaker (R).
+  if (await maybe(db, `select 1 from seasons where id = $1 and mode = 'manager'`, [seasonId])) {
+    const points = new Map((await many(db, `select case when l.home_fighters ? p.fighter_id::text then s.home_team_id else s.away_team_id end team, sum(p.total)::float points from fighter_set_points p join sets s on s.id = p.set_id
+      join season_weeks w on w.id = s.week_id join set_locked_settings l on l.set_id = s.id where s.season_id = $1 and s.kind = 'regular' and s.status = 'complete' and w.week_number <= $2 and s.id <> all($3::uuid[]) group by 1`, [seasonId, throughWeek, [without ?? []].flat()])).map(r => [r.team, Math.round(r.points * 100) / 100]));
+    for (const t of teams) t.points = points.get(t.id) ?? 0;
+  }
   return { teams, results };
 }
 
@@ -359,5 +380,6 @@ export async function oddsForSet(db: Db, setId: string) {
   const week = s.week_number ?? 1;
   const h = await teamChemistry(db, s.home_team_id, week, s.config);
   const a = await teamChemistry(db, s.away_team_id, week, s.config);
+  if (!h.length || !a.length) return { home: 0.5, away: 0.5 }; // a manager season's lineups aren't known yet
   return setOdds(h.map(f => f.effectiveLevel), a.map(f => f.effectiveLevel), s.best_of);
 }

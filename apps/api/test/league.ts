@@ -5,7 +5,7 @@ import { buildApp } from '../src/app.js';
 import { one } from '../src/db.js';
 import { rng } from '../src/domain/odds.js';
 import { mockGame } from '../src/sim/mockGame.js';
-import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
+import { freshDb, scheduleFile, TEAM_SPECS, withSynergy } from './helpers.js';
 
 export const MINUTE = 60_000;
 
@@ -22,6 +22,7 @@ export async function league(launchRun?: (seasonId: string) => void) {
   const token = { 'x-admin-token': 'adm' };
   const season = await ok('POST', '/admin/seasons', null, { gameId: 'melee', number: 1, name: 'S1', startsOn: '2026-11-18' }, token);
   await ok('POST', `/admin/seasons/${season.id}/setup`, null, { schedule: scheduleFile(), teams: TEAM_SPECS, options: { seed: 3 } }, token);
+  await withSynergy(db.pool, season.id);
   await ok('GET', '/v1/me', 'boss');
   await ok('POST', '/admin/users/boss/admin', null, {}, token);
   const runner = await ok('POST', '/admin/runners', null, { name: 'r', gameId: 'melee', host: 'h', runtimeBuild: 'b', gameImageSha256: 's' }, token);

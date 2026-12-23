@@ -1,0 +1,56 @@
+// Which line an AI owner says, and the check every line of a Claude owner has to pass (docs/ai-owners.md, step M.11).
+// The server fills the slots, so a name, score or count is always right.
+
+import { TEXTS } from './aiLineTexts.js';
+
+export const OCCASIONS = ['offering', 'accepting', 'refusing', 'refused', 'unanswered', 'named', 'won', 'lost'] as const;
+export type Occasion = typeof OCCASIONS[number];
+export const SLOTS = ['opponent', 'team', 'score', 'count', 'week', 'thing'] as const;
+export type Slots = Partial<Record<typeof SLOTS[number], string | number>>;
+
+export interface Line { id: string; text: string; again: boolean }
+/** Every line of a character for an occasion. Its id stays the same while the text does, so what has been said is known by it. */
+export const linesFor = (character: string, on: Occasion): Line[] => (TEXTS[character]?.[on] ?? '').split(/\r?\n/).filter(Boolean).map(raw => {
+  const again = raw.startsWith('[again] '), text = again ? raw.slice(8) : raw;
+  let h = 5381;
+  for (const c of text) h = (Math.imul(h, 33) ^ c.codePointAt(0)!) >>> 0;
+  return { id: `${character}.${on}.${h.toString(36)}`, text, again };
+});
+
+export const fill = (text: string, slots: Slots) => text.replace(/\{(\w+)\}/g, (whole, k) => String(slots[k as keyof Slots] ?? whole));
+
+/** Picks a line whose slots can all be filled. None comes again before every other one that fits. `used` is what was said in the league, oldest first. */
+export function pickLine(character: string, on: Occasion, slots: Slots, used: string[], rand: () => number, again = false): { id: string; text: string } | null {
+  const fits = linesFor(character, on).filter(l => (!l.again || again) && [...l.text.matchAll(/\{(\w+)\}/g)].every(([, k]) => slots[k as keyof Slots] !== undefined));
+  if (!fits.length) return null;
+  const times = new Map(fits.map(l => [l.id, used.filter(u => u === l.id).length])), least = Math.min(...times.values());
+  const left = fits.filter(l => times.get(l.id) === least && (fits.length === 1 || l.id !== used.at(-1))), l = left[Math.floor(rand() * left.length)] ?? fits[0]!;
+  return { id: l.id, text: fill(l.text, slots) };
+}
+
+// The check ----------------------------------------------------------------------------
+
+export const LONGEST = { offer: 200, chat: 280, show: 110 };
+const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|cunt\w*|asshole\w*|bastard\w*|dick(head)?s?|whore\w*|slut\w*|retard\w*|fag(got)?s?|nigg\w+|kike\w*|tranny\w*|rap(e|es|ed|ist)|kill yourself|kys)\b/i;
+const LINK = /https?:|www\.|\b[\w-]+\.(com|net|org|io|gg|tv|ai|co|app|dev|me|ly|xyz|link)\b|fsk_|@\w/i;
+const NUMBER = /\p{N}|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|twenty|thirty|forty|fifty|hundred|thousand|twice|thrice)\b/iu;
+const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const names = (text: string, name: string) => !!plain(name) && ` ${plain(text)} `.includes(` ${plain(name)} `);
+
+/** What a line may not give away: the things, stages and spirits in what the owner has hidden, and which fighter is on which team. */
+export interface Hidden { things: string[]; fighters: string[]; teams: string[] }
+export type Refusal = 'too_long' | 'not_plain' | 'has_link' | 'not_allowed' | 'has_number' | 'bad_slot' | 'gives_away';
+/** Why a Claude owner's line can't be used, or null. `open` names what the offer it comes with shows anyway. */
+export function lineProblem(text: unknown, place: keyof typeof LONGEST, hidden: Hidden, slots: Slots, open: string[] = []): Refusal | null {
+  if (typeof text !== 'string' || !text.trim() || /[\p{Cc}\p{Cf}<>]/u.test(text)) return 'not_plain';
+  const used = [...text.matchAll(/\{([^}]*)\}/g)].map(m => m[1]!), words = text.replace(/\{[^}]*\}/g, ' ');
+  if (used.some(k => !(SLOTS as readonly string[]).includes(k) || slots[k as keyof Slots] === undefined) || /[{}]/.test(words)) return 'bad_slot';
+  if ([...fill(text, slots)].length > LONGEST[place]) return 'too_long';
+  if (LINK.test(text.normalize('NFKC'))) return 'has_link';
+  if (RUDE.test(text.normalize('NFKC'))) return 'not_allowed';
+  // A name that is out in the open may hold a number.
+  if (NUMBER.test(open.reduce((t, n) => t.split(n).join(' '), words))) return 'has_number';
+  const secret = (n: string) => !open.some(o => plain(o) === plain(n)) && names(text, n);
+  if (hidden.things.some(secret) || (hidden.fighters.some(n => names(text, n)) && (used.includes('team') || hidden.teams.some(n => names(text, n))))) return 'gives_away';
+  return null;
+}

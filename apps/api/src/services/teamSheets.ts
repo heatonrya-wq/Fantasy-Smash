@@ -2,7 +2,7 @@
 // matches ahead, and how the same characters did in the game's previous season.
 
 import { many, one, type Db } from '../db.js';
-import { chemistry } from '../domain/cpuLeague.js';
+import { chemistry, hasChemistry } from '../domain/cpuLeague.js';
 import { seasonAtOnce } from '../domain/teamSize.js';
 import { currentWeek } from './season.js';
 import { setting } from './settings.js';
@@ -42,7 +42,7 @@ export async function teamSheets(db: Db, seasonId: string, now: Date): Promise<T
     const alone = fighters.length === 1, together = alone ? 0 : Math.max(0, played + shift), own = sets.filter(s => s.home === id || s.away === id);
     const chem = (level: number) => chemistry(together, new_pair, level, season.config.chemistry);
     return {
-      id, chemistry: alone ? null : { state: chem(1).state, setsTogether: together },
+      id, chemistry: alone || !hasChemistry(season.config.chemistry) ? null : { state: chem(1).state, setsTogether: together },
       fighters: fighters.map((f: any, i: number) => ({ id: f.id, last: f.last, playsAt: alone ? f.level : chem(f.level).effectiveLevel, plays: fighters.length <= atOnce ? 'all' : !first ? 'turns' : i < atOnce ? 'all' : 'out' })),
       sets: own.length, homeSets: own.filter(s => s.home === id).length,
       next: own.filter(s => ['scheduled', 'voting', 'locked'].includes(s.status)).slice(0, 3).map(s => ({ id: s.id, week: s.week, home: s.home === id, opponentId: s.home === id ? s.away : s.home, opponent: s.home === id ? s.away_name : s.home_name })),

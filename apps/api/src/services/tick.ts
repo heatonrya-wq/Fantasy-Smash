@@ -4,7 +4,9 @@
 import type pg from 'pg';
 import { many, maybe, one, tx, type Db } from '../db.js';
 import { createPlayoffRound, lockSettings, snapshotStandings, teamChemistry } from './matches.js';
-import { claimsDue, completeTrade, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs, tickDrafts } from './fantasy.js';
+import { claimsDue, completeTrade, finishByNow, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs, tickDrafts } from './fantasy.js';
+import { computerOffers } from './managerComputers.js';
+import { runClaims } from './managerTrades.js';
 import { applyWeekly, closeWindow, openGameDayWindows, openWeeklyWindows } from './votes.js';
 import { queueSetJob, requeueStale } from './runner.js';
 import { setting } from './settings.js';
@@ -20,6 +22,7 @@ export async function tick(pool: pg.Pool, now: Date, log: (m: string) => void = 
     const cfg = season.config;
     const weeks = await many(pool, 'select * from season_weeks where season_id = $1 order by week_number', [season.id]);
     if (season.phase === 'drafting' && now >= weeks[0].starts_at) {
+      if (season.mode === 'manager') await tx(pool, c => finishByNow(c, season.id, now)); // the week is played with teams
       await pool.query(`update seasons set phase = 'regular' where id = $1`, [season.id]);
       log(`season ${season.number} started`);
     }
@@ -97,11 +100,17 @@ export async function finalizeWeek(db: Db, season: any, week: number, now: Date)
     for (const t of await many(db, 'select id from cpu_teams where season_id = $1', [season.id])) {
       const chem = await teamChemistry(db, t.id, week, season.config);
       const f = chem[0];
+      if (!f) continue; // a manager season's team that hasn't played yet
       await db.query(`insert into chemistry_snapshots values ($1,$2,0,$3,$4,$5) on conflict (cpu_team_id, week_number) do update set state = excluded.state, level_mod = excluded.level_mod, handicap_mod = excluded.handicap_mod`,
         [t.id, week, f.state, f.levelMod, f.handicapMod]);
     }
   }
   for (const l of await many(db, `select * from leagues where season_id = $1 and status in ('active','playoffs')`, [season.id])) {
+    if (l.manager) { // no lineups, points or fantasy playoffs: its owners' teams play
+      await runClaims(db, l.id, week, now);
+      if (week === season.regular_weeks + season.playoff_rounds) await db.query(`update leagues set status = 'complete' where id = $1`, [l.id]);
+      continue;
+    }
     const lastWeek = l.regular_weeks + (l.playoff_teams === 0 ? 0 : l.playoff_teams === 2 ? 1 : 2);
     if (week > lastWeek) continue;
     await finalizeLeagueWeek(db, l.id, week);
@@ -114,4 +123,5 @@ export async function finalizeWeek(db: Db, season: any, week: number, now: Date)
   else if (!regular && week < season.regular_weeks + season.playoff_rounds) await createPlayoffRound(db, season.id, week - season.regular_weeks + 1);
   else if (week === season.regular_weeks + season.playoff_rounds) await db.query(`update seasons set phase = 'complete' where id = $1`, [season.id]);
   await db.query('update season_weeks set finalized_at = $3 where season_id = $1 and week_number = $2', [season.id, week, now]);
+  if (week < season.regular_weeks + season.playoff_rounds) for (const l of await many(db, 'select id from leagues where season_id = $1 and manager', [season.id])) await computerOffers(db, l.id, week, now);
 }
