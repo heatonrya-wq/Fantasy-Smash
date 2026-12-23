@@ -115,6 +115,10 @@ They expect simulated data, because they check the "Simulated result" label. Run
 - Totals come from `fighters()` in `apps/api/src/services/queries.ts`: one query over the season, counting only games in matches that scored the fighter. The pages divide by games played. All seven games' runners measure every stat shown (`tools/runner/match_trace.py` measures). The pages still open with an older API, showing dashes for what it doesn't send.
 - **Column headings**: short or unclear headings use `ColHead` from `components/tip.tsx`, a dotted underline whose card opens on hover, keyboard focus or tap. A sortable heading sorts and explains at once.
 
+## Spirits
+
+`/spirits` has Ultimate's spirits on offer, with search and filters. It needs no API: the list is `apps/api/src/domain/spiritCatalog.ts`, shared with the API. Its menu link shows only while an Ultimate season is chosen.
+
 ## League pages
 
 They show public leagues only: standings, weekly matchups, the draft board and each team's roster. Private leagues need sign-in (B.7) and show as not found. The seed creates only a private league, so its league list is empty; to see the pages, set `leagues.visibility` to `public` in a local test database.
