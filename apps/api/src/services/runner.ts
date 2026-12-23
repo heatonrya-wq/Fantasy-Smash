@@ -114,7 +114,7 @@ export async function jobSettings(db: Db, setId: string) {
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;
       const team = ls.home_fighters.includes(f) ? 'home' : 'away';
-      const spirit = ls.spirits[f], { supports, ...given } = forMatch(spirit?.supports ?? [], rules.stocks);
+      const spirit = ls.spirits[f], { supports, ...given } = forMatch(spirit ?? { supports: [] }, rules.stocks);
       return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...ls.fighter_mods[f], ...(spirit ? { ...given, spirit: { id: spirit.id, level: spirit.level, supports } } : {}),
         handicap: gameHandicap(ls.fighter_mods[f].handicap, team === host, ls.home_handicap) }];
     })),
