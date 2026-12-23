@@ -52,6 +52,8 @@ function api(managed: boolean, owner: boolean, singles = false) {
     : { votes: [{ id: 'q', team_id: 'a', closes_at: at, myOptionId: null, options: [{ id: 'x', song: 'g1' }, { id: 'y', song: 'g2' }] }] };
   globalThis.fetch = (async (url: string | URL) => {
     const path = new URL(url).pathname;
+    // Week 1 can't be planned any more, but its last match is still open.
+    if (path === '/v1/manager/week' && new URL(url).searchParams.get('week') === '1') return Response.json({ ...week, season: { ...week.season, week: 1 }, matches: [{ ...week.matches[0], id: 'm1', at: '2027-01-05T23:30:00Z' }] });
     return path in answers ? answers[path] === null ? new Response('{}', { status: 404 }) : Response.json(answers[path]) : new Response(JSON.stringify({ error: 'not_found', path }), { status: 404 });
   }) as typeof fetch;
 }
@@ -106,6 +108,11 @@ test('an owner chooses where the choice is shown, and nobody else learns of it',
   assert.doesNotMatch(await open('../app/teams/[id]/page', { id: 'c' }), /Match choices|Week plan/, 'not their team');
   assert.match(await open('../app/page'), /Week plan/);
   assert.match(await open('../app/stages/[id]/page', { id: 'h-f1' }), /Mario: Menu/);
+  // Match choices begin with the matches still open this week, and the plan with the next week that can be planned.
+  assert.match(await open('../app/page'), /Week 1<\/div>.*href="\/sets\/m1"/s);
+  const manage = '../app/leagues/[id]/manage/page', shown = /aria-label="Week (\d)"[^>]*aria-current|aria-current="page"[^>]*aria-label="Week (\d)"/;
+  assert.equal((await open(manage, { id: 'l' }, { tab: 'matches' })).match(shown)?.slice(1).join(''), '1');
+  assert.equal((await open(manage, { id: 'l' })).match(shown)?.slice(1).join(''), '2');
   assert.equal(await open('../app/votes/page'), 'to /leagues/l/manage');
   assert.equal(await open('../app/teams/[id]/items/page', { id: 'a' }), 'to /leagues/l/manage');
   assert.equal(await open('../app/teams/[id]/items/page', { id: 'c' }), 'to /teams/c');
