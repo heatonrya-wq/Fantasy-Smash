@@ -149,6 +149,17 @@ class TraitPageTest(unittest.TestCase):
         self.assertTrue(all(r[4] is not None and r[4] >= 0 for r in traits['rows'] if r[1] != 'Not on offer now'))
         json.dumps(data, allow_nan=False)
 
+    def test_the_three_elements_are_one_row(self):
+        match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
+        spirit = {'id': next(iter(spirit_stats.MAIN)), 'level': 1}
+        for i, f in enumerate(match['fighters']):
+            f['spirit'] = {**spirit, 'supports': [[112], [112, 94, 65], [94, 65], [], [], []][i]}
+        counts = trait_page.Counts()
+        counts.add(match, {**self.result, 'frames': 6000})
+        rows = {r[0]: r for r in counts.tables()['Traits']['rows'] if r[1] == 'Negative'}
+        self.assertEqual(rows['Bad With Elements (10011)'][3], 3)  # each fighter once
+        self.assertEqual(len(rows), len(spirit_runs.NEGATIVE))  # the others are there from the start, and no row for one element
+
     def test_with_and_without_a_downside(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
         for i, f in enumerate(match['fighters']):
