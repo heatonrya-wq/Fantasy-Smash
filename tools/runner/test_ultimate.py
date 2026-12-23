@@ -610,12 +610,46 @@ class ChangeRulesTest(unittest.TestCase):
                             adapter._check_beginning(rows)
                     else:
                         adapter._check_beginning(rows)
+        adapter.link.song = None  # the plugin had no chance to set it: what was asked still has to play, if anything was
+        for asked, song, problems in (('7', 7, 0), ('7', 8, 1), (None, 8, 0)):
+            adapter.settings['song'] = asked
+            with mock.patch('ultimate_songs.playing', return_value=song), mock.patch('builtins.print'):
+                adapter.ends_match = ()
+                adapter._check_beginning(right)
+                self.assertEqual(len(adapter.began_wrong), problems)
+        adapter.link.song = 7
         adapter._check_beginning(right)
         self.assertEqual(adapter.began, [20.0, 0.0])
         adapter.link.send.assert_not_called()
         adapter.ask_numbers = True  # only the trait tests
         adapter._check_beginning(right)
         adapter.link.send.assert_called_once_with('params')
+
+    def test_when_the_menus_draw_the_stage_asked_for_they_draw_again(self):
+        import ultimate_setup as setup
+        from types import SimpleNamespace
+        from unittest import mock
+        asked, other = catalog.STAGE_IDS[54], catalog.STAGE_IDS[0]
+        fighters = [{'character': 9, 'team': i // 3, 'level': 5} for i in range(6)]
+
+        def trips(*draws, stage=54, cards=()):
+            """How often the start went back to the stage select. draws: the stages the menus' Random came out as."""
+            left, link = list(draws), mock.Mock(events=[], scene='StageSelectScene')
+            draw = lambda: link.events.append({'t': 'stage', 'at': 'preload', 'had': left.pop(0) if len(left) > 1 else left[0], 'set': asked})  # noqa: E731
+            quiet = {name: mock.DEFAULT for name in ('pause', 'find_css', 'write_cards', 'team_battle', 'check_levels')}
+            with mock.patch.multiple(setup, FAST=True, wait_scene=mock.Mock(side_effect=lambda *a, **k: draw()), write_records=mock.Mock(return_value=True),
+                                     back_and_return=mock.Mock(side_effect=lambda *a, **k: draw()), card_teams=mock.Mock(return_value=[0, 0, 0, 1, 1, 1]),
+                                     card_problems=mock.Mock(return_value=list(cards)), read_start=mock.Mock(return_value={}), **quiet):
+                setup.start(link, {'fighters': fighters, 'stage': stage}, alive=lambda: True, seconds=1)
+            return link.trips
+
+        self.assertEqual(trips(other), 0)
+        self.assertEqual(trips(asked, other), 1)
+        self.assertEqual(trips(asked), 1)  # twice the same: it plays, and the song is checked as the battle begins
+        with self.assertRaisesRegex(GameFailed, 'P1 is not Mario$'):
+            trips(asked, cards=['P1 is not Mario'])
+        self.assertFalse(setup.same_stage(SimpleNamespace(events=[]), {'stage': 54}))
+        self.assertFalse(setup.same_stage(SimpleNamespace(events=[{'t': 'stage', 'at': 'preload', 'had': asked}]), {'stage': None}))
 
     def test_a_busy_pc_gets_more_time(self):
         import ultimate_setup

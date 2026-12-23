@@ -329,6 +329,16 @@ def team_battle(link, on=True):
         raise GameFailed(f"Team battle did not turn {'on' if on else 'off'}")
 
 
+SAME_STAGE = 'the menus drew the stage asked for'
+
+
+def same_stage(link, settings):
+    """Whether the menus' Random stage came out as the very stage the match asks for. The game then skips the step in which the
+    plugin sets the song, and plays one of its own choice (seen December 23, 2026: 1 battle in 77)."""
+    drawn = next((event['had'] for event in reversed(link.events) if event.get('t') == 'stage' and event.get('at') == 'preload'), None)
+    return settings.get('stage') is not None and drawn == catalog.STAGE_IDS[settings['stage']]
+
+
 def back_and_return(link, alive, ready=lambda: None):
     """Back to stage select through the Back button, then Random stage back to the character select. ready: done in between."""
     home(link)
@@ -428,8 +438,11 @@ def start(link, settings, alive, seconds, frame=None, more=False):
         wrong = card_problems(link, settings, order, miis)
         if known and order != ports_for(settings, seats(), more):
             wrong.append('teams')
+        if same_stage(link, settings):  # another pass draws another stage
+            wrong.append(SAME_STAGE)
         if not wrong or attempt and wrong == before:  # the same cards wrong twice: another pass costs 12 seconds and changes nothing
             break
+    wrong = [problem for problem in wrong if problem != SAME_STAGE]  # drawn again and again: only the song can be wrong
     if wrong:
         raise GameFailed('Ultimate cards are wrong: ' + '; '.join(wrong))
     check_levels(link, levels)
