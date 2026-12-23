@@ -126,6 +126,9 @@ main{display:block}
 .tip-host.thing-tip button.tip-btn:hover{border:0}
 .thing-tip b{border-bottom:1px dotted currentColor}
 .stage-s{display:block;width:100%;max-width:160px;height:auto;aspect-ratio:2;object-fit:cover}
+.stage-name{display:inline-flex;align-items:center;gap:8px;vertical-align:middle}.stage-name .stage-s,.stage-of .stage-s{width:56px;flex:none;border:1px solid var(--line)}a.stage-name{color:inherit;text-decoration:none}a.stage-name:hover{text-decoration:underline}
+.stage-names{display:flex;flex-wrap:wrap;gap:8px 16px;margin:6px 0}.stage-of{display:block;width:max-content;margin:8px 0}.stage-of .stage-s{width:120px}
+h2:has(.stage-name){display:flex;align-items:center;gap:8px}h2 .stage-name .stage-s{width:72px}.stage-songs{margin-top:22px}.stage-songs details{margin:0}button .stage-name .stage-s{width:40px}
 .stage-groups{--w:156px;display:flex;flex-wrap:wrap;gap:22px 12px;margin-top:18px}.stage-groups section{width:calc(var(--n)*(var(--w) + 12px) - 12px);max-width:100%}
 .stage-groups h2{font-size:15px;margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stage-groups ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,var(--w));gap:12px}

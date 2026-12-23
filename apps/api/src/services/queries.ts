@@ -44,12 +44,13 @@ export async function schedule(db: Db, seasonId: string, week?: number, teamId?:
 }
 
 /** A stage's page: who has it as a home stage this week, its songs, and the games played on it this season. */
-export async function stagePage(db: Db, seasonId: string, stageId: string, now: Date) {
-  const s = await one(db, 'select id, slug, name, game_id from stages where id = $1', [stageId]);
+/** A stage's page in a season. `stage` is its slug or its ID: pages often know only a stage's name, and the slug comes from it. */
+export async function stagePage(db: Db, seasonId: string, stage: string, now: Date) {
+  const { mode, game_id } = await one(db, 'select mode, game_id from seasons where id = $1', [seasonId]);
+  const s = await one(db, 'select id, slug, name, game_id from stages where game_id = $1 and (slug = $2 or id::text = $2)', [game_id, stage]), stageId = s.id as string;
   const w = (await currentWeek(db, seasonId, now)).week_number;
   // In a manager season the stage is the fighter's own. In a fantasy season the team holds it, for the fighter who brought it;
   // when that fighter has left, it is the team's alone. A team's secret choice to leave a home out is not shown here.
-  const { mode } = await one(db, 'select mode from seasons where id = $1', [seasonId]);
   const face = `f.id, coalesce(f.nickname, c.name) name, c.slug, c.game_id game, f.level, f.picture_url`;
   const homes = await many(db, mode === 'manager'
     ? `select m.cpu_team_id team_id, ${face} from fighters f join characters c on c.id = f.character_id

@@ -5,6 +5,7 @@ import { Fragment, useState } from 'react';
 import type { LogEntry, LogGame } from '../lib/types';
 import { pts } from '../lib/format';
 import { count } from '../lib/stats';
+import { StageName } from './stages';
 import { ColHead } from './tip';
 
 export interface LogRow { entry: LogEntry; week: string; match: string }
@@ -21,7 +22,7 @@ const extra = (g: LogGame, alone: boolean) => {
   return <><span className="narrow">{count(g.sds, 'self-destruct')}{!alone && ` · ${count(g.team_kills, 'team kill')}`} · </span>{rest}</>;
 };
 
-export function GameLog({ rows, alone }: { rows: LogRow[]; /** A season without teams: no team kills or assists. */ alone: boolean }) {
+export function GameLog({ rows, alone, game }: { rows: LogRow[]; game?: string; /** A season without teams: no team kills or assists. */ alone: boolean }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const all = rows.length > 0 && rows.every(r => open.has(r.entry.set_id));
   const flip = (id: string) => setOpen(o => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -48,7 +49,7 @@ export function GameLog({ rows, alone }: { rows: LogRow[]; /** A season without 
               <td className="n">{Math.round(avg(games, g => g.damage))}%</td><td className="n"><b>{pts(e.points)}</b></td></tr>
             {shown && games.map(g => (
               <Fragment key={g.game}>
-                <tr className="log-game"><td colSpan={2}>Game {g.game}{g.stage && ` · ${g.stage}`}</td><td>{g.win ? <b className="good">W</b> : 'L'}</td>
+                <tr className="log-game"><td colSpan={2}>Game {g.game}{g.stage && <> · <StageName name={g.stage} game={game} /></>}</td><td>{g.win ? <b className="good">W</b> : 'L'}</td>
                   <td className="n">{g.kos}</td><td className="n col-wide">{g.sds}</td>{!alone && <td className="n col-wide">{g.team_kills}</td>}
                   <td className="n">{Math.round(g.damage)}%</td><td className="n">{g.points === null || g.points === undefined ? '–' : pts(g.points)}</td></tr>
                 <tr className="log-game"><td colSpan={span} className="small muted">{extra(g, alone)}</td></tr>

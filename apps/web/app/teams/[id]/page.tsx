@@ -3,6 +3,7 @@ import { AUTH_ON } from '../../../lib/auth';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Render } from '../../../components/art';
+import { StageName } from '../../../components/stages';
 import { Things } from '../../../components/things';
 import { Word } from '../../../components/tip';
 import { FighterLink, Section, SetCard, teamMap } from '../../../components/ui';
@@ -36,7 +37,7 @@ export default async function TeamPage({ params }: Props) {
         <div className="card"><small className="label">Fighters</small><div className={t.fighters.some(f => renderPath(f)) ? 'bodies' : undefined}>{t.fighters.map(f => <p key={f.id}><Render f={f} /><FighterLink f={f} mark={!renderPath(f)} /></p>)}</div></div>
         {chem && <div className="card"><small className="label"><Word k="chemistry" /></small><p><b>{CHEMISTRY[chem.state]}</b></p>
           {t.fighters.map(f => f.chemistry && f.chemistry.effectiveLevel !== f.level && <p key={f.id} className="muted">{f.name} plays at level {f.chemistry.effectiveLevel}</p>)}</div>}
-        <div className="card"><small className="label"><Word k="homeStages" /></small>{t.homePool.map(s => <div key={s.id}><p><b>{s.name}</b>{s.has_hazards && <span className="muted"> · hazards</span>}</p><Songs songs={s.songs ?? []} /></div>)}</div>
+        <div className="card"><small className="label"><Word k="homeStages" /></small>{t.homePool.map(s => <div key={s.id}><p><b><StageName name={s.name} game={t.fighters[0]?.game} /></b>{s.has_hazards && <span className="muted"> · hazards</span>}</p><Songs songs={s.songs ?? []} /></div>)}</div>
         {byKind(t.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small><Things kind={k.kind} names={k.names} game={t.fighters[0]?.game} /></div>)}
         <div className="card"><small className="label"><Word k="teamItems" /></small><Things kind="item" names={t.items.map(i => i.name)} game={t.fighters[0]?.game} />
           {AUTH_ON && <Link href={`/teams/${t.id}/items`}>{t.summons?.length ? 'Swap votes' : 'Item votes'} &amp; waivers ›</Link>}</div>

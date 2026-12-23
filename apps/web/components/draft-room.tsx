@@ -4,6 +4,7 @@ import { pickFighter, saveQueue, type Result } from '../app/leagues/actions';
 import type { DraftFacts } from '../lib/draft-facts';
 import { CHEMISTRY, pts } from '../lib/format';
 import { Render } from './art';
+import { StageNames } from './stages';
 import { ThingTips } from './things';
 import { ColHead, Word } from './tip';
 import { Level, Mark } from './ui';
@@ -149,7 +150,7 @@ function Details({ f, facts, team, mates, taken, mine, view }: { f: DraftFighter
       {f.points !== null && <><dt>Points per game</dt><dd><b>{pts(f.points)}</b>{own && ` in ${games(own.games)}`}</dd></>}
       {own?.last && <><dt>{own.last.season}, per game</dt><dd><b>{pts(own.last.points)}</b> points in {games(own.last.games)}</dd></>}
       {own && own.stats.length > 0 && <><dt>Per game</dt><dd>{own.stats.map(([label, v]) => <span key={label} className="draft-stat">{label} <b>{v}</b></span>)}</dd></>}
-      {t && t.stages.length > 0 && <><dt><Word k="homeStages" /></dt><dd>{list(t.stages)}</dd></>}
+      {t && t.stages.length > 0 && <><dt><Word k="homeStages" /></dt><dd><StageNames names={t.stages} game={f.game} link={false} /></dd></>}
       {t && t.items.length > 0 && <><dt><Word k="teamItems" /></dt><dd><ThingTips kind="item" names={t.items} game={f.game} /></dd></>}
       {t?.summons.map(k => <div key={k.label} className="draft-pair"><dt>{k.label}</dt><dd><ThingTips kind={k.kind} names={k.names} game={f.game} /></dd></div>)}
       {s && s.sets > 0 && <><dt>Matches</dt><dd>{s.sets}, {s.homeSets} at home</dd></>}

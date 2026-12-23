@@ -29,7 +29,7 @@ function Game({ g, teams }: { g: Stage['games'][number]; teams: TeamMap }) {
 export function StageView({ stage: s, teams }: { stage: Stage; teams: TeamMap }) {
   const src = stagePath(s.slug, s.game_id), series = stageSeries(s.slug, s.game_id), line = stageLine(s.slug, s.game_id);
   // A stage's votes belong to the team, so two fighters of one team share them.
-  const voted = s.homes.filter((h, i) => h.songs.length > 1 && s.homes.findIndex(x => x.team_id === h.team_id) === i);
+  const voted = s.homes.filter((h, i) => h.songs.length > 0 && s.homes.findIndex(x => x.team_id === h.team_id) === i);
   return <div className="page">
     <Link className="back" href="/stages">‹ Stages</Link>
     <div className="card stage-head">
@@ -38,10 +38,9 @@ export function StageView({ stage: s, teams }: { stage: Stage; teams: TeamMap })
         {s.homes.length > 0 && <><small className="label">Home stage of</small><div className="stage-homes">{s.homes.map((h, i) => <Home key={i} h={h} teams={teams} />)}</div></>}</div>
     </div>
     {s.games.length > 0 && <><Section title="Games played here" /><div className="grid stage-games">{s.games.map(g => <Game key={g.id} g={g} teams={teams} />)}</div></>}
-    {(voted.length > 0 || s.songs.length > 0) && <><Section title="Songs" /><div className="grid">
-      {voted.map(h => <div className="card" key={h.team_id}>{voted.length > 1 && <b>{teams.get(h.team_id!)?.name}</b>}<Songs songs={h.songs} titled /></div>)}
-      {!voted.length && <div className="card small"><ul>{s.songs.slice(0, 6).map(x => <li key={x.id}>{x.name}</li>)}</ul>
-        {s.songs.length > 6 && <details><summary>{s.songs.length - 6} more songs</summary><ul>{s.songs.slice(6).map(x => <li key={x.id}>{x.name}</li>)}</ul></details>}</div>}
-    </div></>}
+    {voted.length + s.songs.length > 0 && <div className="grid stage-songs">
+      {(voted.length ? voted : [{ team_id: null, songs: s.songs.map(x => ({ ...x, chance: null, played: 0 })) }]).map(h => <div className="card" key={h.team_id}>
+        {voted.length > 1 && <b>{teams.get(h.team_id!)?.name}</b>}<Songs songs={h.songs} folded /></div>)}
+    </div>}
   </div>;
 }

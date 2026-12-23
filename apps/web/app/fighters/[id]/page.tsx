@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Render } from '../../../components/art';
+import { StageNames } from '../../../components/stages';
 import { Things } from '../../../components/things';
 import { Songs } from '../../../components/songs';
 import { AUTH_ON } from '../../../lib/auth';
@@ -56,12 +57,12 @@ export default async function FighterPage({ params }: Props) {
         {!alone && <div className="card"><small className="label">{partners.length > 1 ? 'Partners' : 'Partner'}</small>{partners.length ? partners.map(x => <p key={x.id}><FighterLink f={x} /></p>) : <p>None</p>}</div>}
         {alone && <div className="card"><small className="label">Items</small>{team.items.length ? <Things kind="item" names={team.items.map(i => i.name)} game={f.game} /> : <p>None</p>}{AUTH_ON && <Link href={`/teams/${team.id}/items`}>Item votes &amp; waivers ›</Link>}</div>}
         {alone && team.rivals.length > 0 && <div className="card"><small className="label">Rivals</small>{team.rivals.map(x => <p key={x.rival_team_id + x.declared_week}><Link href={`/teams/${x.rival_team_id}`}>{x.name}</Link> <span className="muted">since week {x.declared_week}</span></p>)}</div>}
-        <div className="card"><small className="label">Home stages for {f.name}</small><p>{homeStages.map(s => s.name).join(' · ') || 'None'}</p>{alone && <Songs songs={homeStages.flatMap(s => s.songs ?? [])} />}</div>
+        <div className="card"><small className="label">Home stages for {f.name}</small>{homeStages.length ? <StageNames names={homeStages.map(s => s.name)} game={f.game} /> : <p>None</p>}{alone && <Songs songs={homeStages.flatMap(s => s.songs ?? [])} />}</div>
       </div>
       {alone && upcoming.length > 0 && <><Section title="Upcoming" /><div className="grid">{upcoming.map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}</div></>}
       <Section title="Game log, per game" />
       {f.log.length ? (
-        <GameLog alone={alone} rows={f.log.toReversed().map(e => {
+        <GameLog game={f.game} alone={alone} rows={f.log.toReversed().map(e => {
           const s = sets.find(x => x.id === e.set_id);
           // A traded fighter's side in an old match is not in this response, so show both teams.
           return { entry: e, week: s ? setLabel(s).replace('Week ', '') : String(e.week), match: s ? `${teams.get(s.away_team_id)?.short_name} at ${teams.get(s.home_team_id)?.short_name}` : 'View match' };

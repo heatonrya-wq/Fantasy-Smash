@@ -11,6 +11,8 @@ test('a stage page names its home fighter and lists every game played there, new
     const page = (id: string) => L.ok('GET', `/v1/seasons/${L.season.id}/stages/${id}`, null);
     const pools = await many(L.db.pool, 'select distinct p.stage_id, p.cpu_team_id, p.source_fighter_id from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id where t.season_id = $1 and p.to_week is null', [L.season.id]);
     const first = pools[0]!, before = await page(first.stage_id);
+    // Pages that know only a stage's name open it by its slug.
+    assert.deepEqual(await page(before.slug), before);
     assert.deepEqual(before.games, []);
     assert.ok(before.homes.some((h: any) => h.team_id === first.cpu_team_id && h.fighter?.id === first.source_fighter_id && h.fighter.slug));
 
