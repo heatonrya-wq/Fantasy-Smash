@@ -271,10 +271,12 @@ def play(adapter, match, folder):
     adapter.setup_match(match, folder)
     recording = adapter.wait_for_end()
     stats, wrong = adapter.extract_stats(recording), adapter.verify(recording, match)
-    if wrong:
-        raise batch.GameFailed(f'Wrong settings: {wrong}')
+    # The check for items off the list is new (December 23, 2026): here such a match counts and is marked, which shows whether it is right.
+    unlisted = [w for w in wrong if 'was not on the list' in w]
+    if len(unlisted) < len(wrong):
+        raise batch.GameFailed(f'Wrong settings: {[w for w in wrong if w not in unlisted]}')
     left = [sum(line['stocks_remaining'] for line in stats['lines'] if line['teamId'] == team) for team in (0, 1)]
-    return {'winner': stats['winnerTeam'], 'stocksLeft': left, 'reason': stats['endReason'], 'frames': stats.get('durationFrames'),
+    return {**({'unlisted': unlisted} if unlisted else {}), 'winner': stats['winnerTeam'], 'stocksLeft': left, 'reason': stats['endReason'], 'frames': stats.get('durationFrames'),
             'lines': stats['lines'], 'events': stats.get('events', []), **spirit_data.from_trace(recording)}
 
 

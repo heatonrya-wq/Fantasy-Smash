@@ -1,4 +1,5 @@
 import { SPIRITS } from '../../../api/src/domain/spiritCatalog';
+import { FINAL, POINTS } from '../../../api/src/domain/traitPoints';
 import { SpiritTable } from '../../components/spirit-table';
 import { PageHead } from '../../components/ui';
 import { spiritRows } from '../../lib/spirits';
@@ -10,7 +11,9 @@ export default function Traits() {
     <div className="page">
       <PageHead title="Traits"><span className="small muted">Super Smash Bros. Ultimate</span></PageHead>
       <ul>
-        <li>A fighter has one main trait and up to 3 extra ones. Any of them go together.</li>
+        <li>A fighter has one main trait and {POINTS.limit === null ? 'any number of' : `up to ${POINTS.limit}`} extra ones.</li>
+        <li>Good traits cost points. Negative traits give points, but hurt the fighter.{!FINAL && ' Prices come once the tests have measured them.'}</li>
+        <li>At most {POINTS.itemTraits} of a fighter’s traits can bring an item.</li>
         <li>Attack beats grab, grab beats shield, and shield beats attack.</li>
         <li>Only main traits have levels, from 1 to 99. Most of the growth comes late: a level 50 trait has 29% of it.</li>
         <li>A trait that brings an item is only in seasons with that item.</li>

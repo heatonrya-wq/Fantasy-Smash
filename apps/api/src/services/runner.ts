@@ -7,6 +7,7 @@ import { parseReplay } from '../parser/slp.js';
 import * as pcs from './matchPcs.js';
 import { record, type Editor } from './admin.js';
 import { startsAt } from './show.js';
+import { forMatch } from '../domain/spirits.js';
 import { seasonItems } from './spirits.js';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
@@ -113,8 +114,8 @@ export async function jobSettings(db: Db, setId: string) {
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;
       const team = ls.home_fighters.includes(f) ? 'home' : 'away';
-      const spirit = ls.spirits[f];
-      return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...ls.fighter_mods[f], ...(spirit ? { spirit: { id: spirit.id, level: spirit.level, supports: spirit.supports } } : {}),
+      const spirit = ls.spirits[f], { supports, ...given } = forMatch(spirit?.supports ?? [], rules.stocks);
+      return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...ls.fighter_mods[f], ...(spirit ? { ...given, spirit: { id: spirit.id, level: spirit.level, supports } } : {}),
         handicap: gameHandicap(ls.fighter_mods[f].handicap, team === host, ls.home_handicap) }];
     })),
     stagePoolByGame: ls.stage_pool.games,

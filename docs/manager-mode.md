@@ -219,13 +219,23 @@ The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/
 
 ## Open
 
-**People never read "spirit" (Ryan, December 23, 2026):** on the site, in the owner's guide and in the calls a spirit is a "trait", shown by its own trait name and effect. A primary is a main trait (`main`), a support an extra trait (`extras`). Code, tables and the match PC keep the game's words. Up to 5 extra traits, the 4th and 5th paid for with negative traits, are approved, but `MAX_SUPPORTS` stays 3 until a battle has shown five holding. The stored lists have no fixed length.
+**People never read "spirit" (Ryan, December 23, 2026):** on the site, in the owner's guide and in the calls a spirit is a "trait", shown by its own trait name and effect. A primary is a main trait (`main`), a support an extra trait (`extras`). Code, tables and the match PC keep the game's words. How many a fighter can have is settled by points (next paragraph).
+
+**Points (Ryan, December 23, 2026), like Project Zomboid:** no limit on extra traits, good ones are paid for with negative ones, and a main trait has no room or slots. At most three of a fighter's traits bring an item; we count the main one too. **Prepared on December 23, 2026, not final:**
+
+- `apps/api/src/domain/traitPoints.json` is the one file with every price, the negative traits and the limits. A price below 0 gives points. `startPoints` is what a fighter begins with. The points left can't be below 0.
+- **The prices are placeholders** (`"final": false`): an extra trait costs its old slots, a main trait nothing. The trait tests' numbers replace them, a whole number for every id; then set `final` to true. Until then the Traits page and How to Play show no prices, and owners see them marked "test price" (`testPrices` in the calls). A main trait can have a price as well.
+- `"limit": 3` is today's limit, negative traits included. Set it to `null` for no limit, once the prices are real and the mod gives a big stack. The match PC's own limit is `MAX_SUPPORTS` in `tools/runner/ultimate_spirits.py`.
+- Nine negative traits. Lead Shoes, Slowpoke, Lightweight, Flammable, Afraid of Water and Bad Wiring are the game's own weaknesses. In the game only primaries have them, so the match PC takes that primary's effect in an extra place; **no battle has shown that yet**. Bruised and Battered set `start_percent` (they add up), and Short-Lived sets `stocks`; a season or playoffs with one stock doesn't have it.
+- A lower CPU level is no negative trait yet: a level 1 fighter would get the points for nothing.
+- At random a fighter gets up to two negative traits, then good ones until the points are spent. Computer owners get theirs this way.
+- A saved choice that no longer fits after a price change keeps its main trait and draws the extra ones again.
 
 Spirits (step M.8) use these until Ryan says otherwise. The rules are in `domain/spirits.ts`, the database side in `services/spirits.ts`:
 
 - Every owner may use any of the 271 spirits on offer (147 primaries, 124 supports; docs/ultimate-spirits.md). One that brings an item needs that item on the season's list.
 - Only primaries have levels in the game, so only primaries are copies that an owner has and trades. Supports belong to nobody. A copy begins at level 1 when a week locks with it.
-- A primary has 0 to 3 slots, and supports take 1 to 3 each. The API checks that they fit.
+- The API checks the points and limits above; `pickProblem` says what is wrong: `no_points`, `too_many_traits` or `too_many_items`.
 - Spirits go with the fighter, not the team. An unset fighter gets one at random, the owner's own copies first. `null` means none.
 - XP comes for every finished match the fighter plays, 250 unless the season sets another number (`spirits.xp`); `spirits.on` turns spirits off. How much a level takes is the game's own: `xp * (r^(L-1) - 1) / (r^98 - 1)`, with r 1.03 for class 1, 1.035 for class 2 and 1.04 for classes 3 and 4. At 250, a class 4 spirit such as Claus is level 50 after 18 matches and 99 after 134.
 - In a trade with an AI owner a copy is worth its level × 0.5.

@@ -22,6 +22,7 @@ GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is 
 XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
 MAX_SUPPORTS = 5  # what the plugin has room for. A season's own limit is in the API
 MAX_BROUGHT = 3  # supports that bring an item: one in the fifth place brought none (December 23, 2026)
+WEAK = {f'personal_{what}_down' for what in ('jump', 'speed', 'weight', 'fire_resist', 'water_resist', 'thunder_resist')}
 NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
 
 
@@ -66,7 +67,7 @@ def problems(settings):
         if len(supports) > MAX_SUPPORTS:
             wrong.append(f'{who}: a fighter holds up to {MAX_SUPPORTS} support spirits')
         for number in supports:
-            if SPIRITS.get(number, {}).get('role') != 'support':
+            if SPIRITS.get(number, {}).get('role') != 'support' and not hurts(number):
                 wrong.append(f'{who}: {number} is no support spirit')
         if sum(number in SPIRITS and brings(number) for number in supports) > MAX_BROUGHT:
             wrong.append(f'{who}: up to {MAX_BROUGHT} support spirits can bring an item')
@@ -75,6 +76,11 @@ def problems(settings):
             if isinstance(effect.get('needs'), int) and effect['needs'] not in listed:
                 wrong.append(f"{who}: {SPIRITS[number]['name']} brings an item that is not on the list")
     return wrong
+
+
+def hurts(spirit_id):
+    """Whether the spirit's effect is a weakness. Only primaries have one, but as an effect it can go in any place: a negative trait."""
+    return SPIRITS.get(spirit_id, {}).get('effect') in WEAK
 
 
 def brings(spirit_id):

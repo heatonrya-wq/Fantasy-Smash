@@ -159,7 +159,7 @@ class Page:
             data = {'version': VERSION, 'on': switch['on'], 'lost': len(lost), 'reasons': [{'at': row.get('at'), 'why': row.get('why')} for row in lost[:-11:-1]], 'error': switch.get('error'), 'doing': state.get('doing') if switch['on'] else 'Off', 'count': count, 'rate': state.get('rate'), 'now': now,
                     'today': sum(time.time() - (r.get('at') or 0) < 24 * 3600 for _, r in self.games.values())}
             if seen != count:
-                newest = [{**setup(m), 'id': f'{folder}/{number}', 'winner': r['winner'], 'left': r['stocksLeft'], 'play': round((r.get('frames') or 0) / 60), 'clock': r['reason'] == 'time', 'at': r.get('at')}
+                newest = [{**setup(m), 'id': f'{folder}/{number}', 'winner': r['winner'], 'left': r['stocksLeft'], 'play': round((r.get('frames') or 0) / 60), 'clock': r['reason'] == 'time', 'odd': r.get('unlisted'), 'at': r.get('at')}
                           for (folder, number), (m, r) in list(self.games.items())[:-NEWEST - 1:-1]]
                 data |= {'newest': newest, 'tables': self.tables, 'report': self.report}
             return data
@@ -207,7 +207,7 @@ function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{con
 const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','scroll');h.append(tr(...keys.map(k=>el('th','',k))));b.append(...rows.map(r=>tr(...keys.map(k=>el('td','',r[k])))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
 const facts=m=>{const d=el('div'),t=el('table'),b=el('tbody');for(const[k,v]of Object.entries(m))if(!['round','match','date'].includes(k)&&v!=null&&v!=='')b.append(tr(el('td','soft',k),el('td','',v)));t.append(b);d.append(el('h3','','The match'),t);return d}
 function card(m){const d=el('details'),s=el('summary'),box=el('div'),names=t=>m.fighters.filter(f=>f.team==t).map(f=>f.name).join(', ')
- s.append(el('span','red',names(0)),' against ',el('span','blue',names(1)),el('div','soft',(m.winner?'Blue':'Red')+' won, '+m.left[m.winner]+' to '+m.left[1-m.winner]+' stocks left'+(m.clock?', by the clock':'')+' · '+m.stage+' · '+time(m.play)+' of play'+(m.at?' · '+new Date(m.at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')))
+ s.append(el('span','red',names(0)),' against ',el('span','blue',names(1)),el('div','soft',(m.winner?'Blue':'Red')+' won, '+m.left[m.winner]+' to '+m.left[1-m.winner]+' stocks left'+(m.clock?', by the clock':'')+(m.odd?' · '+m.odd.join(', '):'')+' · '+m.stage+' · '+time(m.play)+' of play'+(m.at?' · '+new Date(m.at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')))
  d.append(s,teams(m),box);d.ontoggle=async()=>{if(!d.open||box.childElementCount)return;const r=await fetch('/match?'+m.id).catch(()=>0);if(!r.ok){box.textContent='Could not read this match';return}const x=await r.json();box.replaceChildren(facts(x.matches[0]),sheet('Fighters',x.fighters),sheet('Knockouts',x.knockouts))};return d}
 async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw 0;const d=await r.json(),now=Date.now()/1000;on=d.on
  if(version&&version!=d.version){sessionStorage.kept=JSON.stringify({kind,sorts,y:scrollY});return location.reload()}version=d.version

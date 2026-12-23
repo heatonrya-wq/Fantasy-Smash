@@ -104,7 +104,7 @@ People never see the word spirit, primary or support, or a spirit character's na
 
 Which of the four a trait has means nothing. It once told the slots, and nobody's trait was renamed when those went.
 
-Downsides become negative traits in the same list once they are measured.
+Downsides are negative traits in the same list. They and every trait's price in points are in `apps/api/src/domain/traitPoints.json`, with placeholder prices until the trait tests have measured them (docs/manager-mode.md, Points).
 
 ### Supports
 
