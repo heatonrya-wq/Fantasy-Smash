@@ -74,11 +74,8 @@ class UltimateAdapter(GameAdapter):
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared = [], False, None, set()
         self.pickups, self.refused, self.summons = [], [], []
-        if again:
-            try:
-                return self._again(last)
-            except rules.RulesMoved:
-                pass  # closed: this match gets a fresh start
+        if again and self._again(last):
+            return
         eden.install()
         eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed, tune=self.tune)
         rules.write(settings)
@@ -105,7 +102,8 @@ class UltimateAdapter(GameAdapter):
         self._record(read)
 
     def _again(self, last):
-        """Another match in the same launch, from the results screen of the last one."""
+        """Another match in the same launch, from the results screen of the last one. False if the game would not take it: it is
+        closed then, for a fresh start. A game that someone closed meanwhile stays closed."""
         import ultimate_setup
         self.link.poll()
         self.log_from, self.link.events = self.link.position - len(self.link.partial), []
@@ -115,12 +113,17 @@ class UltimateAdapter(GameAdapter):
             rules.change(self.link, last, self.settings)
             # clears everything the last match sent, then presses A from the results to the character select
             read = ultimate_setup.start(self.link, self.settings, alive=alive, seconds=START_SECONDS, frame=self.frame)
-        except Exception:
+            read['rules'] = rules.battle_problems(self.link, self.settings)  # the save still has the first match's
+        except Exception as error:
+            fresh = isinstance(error, GameFailed) and alive()
             self.close()
-            raise
+            if not fresh:
+                raise
+            print(f'Starting Ultimate again: {error}', flush=True)
+            return False
         self.order = read.pop('order')
-        read['rules'] = rules.battle_problems(self.link, self.settings)  # the save still has the first match's
         self._record(read)
+        return True
 
     def _record(self, read):
         self.played += 1

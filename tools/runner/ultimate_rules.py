@@ -93,18 +93,14 @@ def write(settings, eden=ultimate_eden.EDEN):
 MENU, BATTLE, BETWEEN = 't+530559c', 't+530a974', 20
 
 
-class RulesMoved(GameFailed):
-    """The running game can't take another match's rules. A fresh start can."""
-
-
 def change(link, before, after):
     """Changes the rules inside the running game, for another match in the same launch."""
     old, new = record(before), record(after)
     if link.peek(MENU, len(old)) != old:
-        raise RulesMoved("The last match's rules are not where Ultimate keeps them")
+        raise GameFailed("The last match's rules are not where Ultimate keeps them")
     link.send('poke', MENU, new.hex())
     if link.peek(MENU, len(new)) != new:
-        raise RulesMoved("Ultimate did not take the new match's rules")
+        raise GameFailed("Ultimate did not take the new match's rules")
 
 
 def battle_problems(link, settings):

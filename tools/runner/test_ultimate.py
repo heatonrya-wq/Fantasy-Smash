@@ -458,8 +458,23 @@ class ChangeRulesTest(unittest.TestCase):
         self.assertEqual(held[rules.MENU], rules.record(self.AFTER))
 
     def test_moved_rules_ask_for_a_fresh_start(self):
-        with self.assertRaises(rules.RulesMoved):
+        with self.assertRaises(rules.GameFailed):
             rules.change(self.link({rules.MENU: bytes(60)}), self.BEFORE, self.AFTER)
+
+    def test_a_fresh_start_only_when_the_game_still_runs(self):
+        from ultimate_adapter import UltimateAdapter
+        from unittest import mock
+        for ended in (None, 1):
+            adapter = UltimateAdapter('game.xci', stay=5)
+            adapter.process, adapter.settings, adapter.booted = mock.Mock(**{'poll.return_value': ended}), self.AFTER, 0
+            adapter.link = mock.Mock(position=0, partial=b'', **{'peek.return_value': None})
+            with mock.patch('ultimate_adapter.eden.crashed', return_value=False), mock.patch('builtins.print'):
+                if ended is None:
+                    self.assertFalse(adapter._again(self.BEFORE))
+                else:
+                    with self.assertRaises(rules.GameFailed):
+                        adapter._again(self.BEFORE)
+            self.assertIsNone(adapter.process)
 
     def test_the_battle_must_have_the_rules(self):
         # read from a running game on December 23, 2026
