@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { conferenceOf, divisionOf } from '../../api/src/domain/managerRules';
-import { POINTS } from '../../api/src/domain/spirits';
+import { FINAL, POINTS } from '../../api/src/domain/spirits';
 import { inWords } from '../lib/seeds';
 import { summonsOf } from '../lib/summons';
 import { and, Ask, capital, GUIDE, Note, Table, To, type GuideRules, type GuideSection, whoPlays } from './guide';
@@ -56,7 +56,7 @@ const PAGES: GuideSection[] = [
       {spirits(r) && <><h3>Traits</h3>
       <ul>
         <li>Each fighter can have one main trait{POINTS.limit === null ? ' and any number of extra ones' : `, and up to ${POINTS.limit} extra ones, negative ones included`}.</li>
-        <li>Good traits cost points. Negative traits give points, but hurt the fighter. A fighter {POINTS.startPoints ? `begins with ${POINTS.startPoints} points and` : ''} can’t spend more than it has.</li>
+        <li>Good traits cost points. Negative traits give points, but hurt the fighter. A fighter {POINTS.startPoints ? `begins with ${POINTS.startPoints} points and` : ''} can’t spend more than it has.{!FINAL && ' Prices come once the tests have measured them.'}</li>
         <li>At most {POINTS.itemTraits} of a fighter’s traits can bring an item.</li>
         <li>Any owner can use any trait. A new main trait starts at level 1 and gets {r.season!.config.spirits?.xp ?? 250} XP for every match its fighter plays, up to level 99.</li>
         <li>It stays yours, and keeps its level when you trade it. Extra traits have no level.</li>

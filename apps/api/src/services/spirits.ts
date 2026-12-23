@@ -2,7 +2,7 @@
 // Every owner may use any spirit on offer. Only a primary has a level, so only primaries are copies that somebody owns.
 
 import { many, one, type Db } from '../db.js';
-import { bringsItem, isExtra, levelAt, MAX_LEVEL, NEGATIVES, POINTS, priceOf, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pick, type Spirit } from '../domain/spirits.js';
+import { bringsItem, FINAL, isExtra, levelAt, MAX_LEVEL, NEGATIVES, POINTS, priceOf, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pick, type Spirit } from '../domain/spirits.js';
 import { effectText } from '../domain/spiritCatalog.js';
 import { matchRules, setting } from './settings.js';
 import { holdable } from './summons.js';
@@ -68,7 +68,7 @@ const TYPES = ['neutral', 'attack', 'shield', 'grab'];
 export async function spiritList(db: Db, ownerId: string) {
   const { spirits } = await ownedSpirits(db, ownerId), s = await seasonOf(db, ownerId), byName = <T extends { name: string }>(rows: T[]) => rows.sort((a, b) => a.name.localeCompare(b.name));
   const usable = [...spirits?.usable ?? []], does = (x: Spirit) => (x.idle ? 'Does nothing in our matches' : effectText(x));
-  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, startPoints: POINTS.startPoints, limit: POINTS.limit, itemLimit: POINTS.itemTraits,
+  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, testPrices: !FINAL, startPoints: POINTS.startPoints, limit: POINTS.limit, itemLimit: POINTS.itemTraits,
     main: byName(usable.filter(id => !isExtra(id)).map(id => SPIRITS.get(id)!).map(x => ({ id: x.id, name: x.trait!, price: priceOf(x.id), item: bringsItem(x.id), class: x.class, type: typeof x.type === 'number' ? TYPES[x.type] : x.type, attack: x.attack, defense: x.defense, effect: does(x), xpAt99: x.xp }))),
     extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id), item: bringsItem(id), effect: NEGATIVES.get(id)?.effect ?? does(SPIRITS.get(id)!) }))) };
 }

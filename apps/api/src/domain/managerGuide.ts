@@ -48,7 +48,7 @@ The home team hosts and may have a handicap boost: see season.rules in the week.
 ## Traits
 
 A fighter can have one main trait, and extra traits with it. Every trait has a "price" in points. A price below 0 is a negative trait: it hurts
-the fighter and gives points. startPoints minus all the fighter's prices can't be below 0. "limit" is the most extra traits, negative ones
+the fighter and gives points. While "testPrices" is true, every price is a test price. startPoints minus all the fighter's prices can't be below 0. "limit" is the most extra traits, negative ones
 included (null: no limit). At most itemLimit of a fighter's traits, the main one included, can have "item": true.
 GET /v1/manager/traits lists every trait you can use, with price, effect, and for main ones type, attack and defense at level 99. Any owner can use any of
 them, and several can use the same one.

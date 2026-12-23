@@ -5,12 +5,12 @@ export interface TraitCopy { id: string; trait: number; name: string; level: num
 /** `main`: a copy's id, a trait's number for a new copy, null for none, or left out for one at random. */
 export interface TraitPick { fighter: string; main?: string | number | null; extras?: number[] }
 export interface TraitList {
-  on: boolean; xpPerMatch: number; startPoints: number; /** The most extra traits, or null. */ limit: number | null; itemLimit: number;
+  on: boolean; xpPerMatch: number; /** The prices aren't final. */ testPrices: boolean; startPoints: number; /** The most extra traits, or null. */ limit: number | null; itemLimit: number;
   main: Array<{ id: number; name: string; /** In points. */ price: number; item: boolean; class: number; type: string; attack: number; defense: number; effect: string | null; xpAt99: number }>;
   extra: Array<{ id: number; name: string; /** Below 0 for a negative trait, which gives points. */ price: number; item: boolean; effect: string | null }>;
 }
 export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
-export const priceText = (price: number) => (price < 0 ? `gives ${points(-price)}` : points(price));
+export const priceText = (price: number, test: boolean) => `${test ? 'test price: ' : ''}${price < 0 ? `gives ${points(-price)}` : points(price)}`;
 type Main = TraitList['main'][number];
 /** The points left with these traits. */
 export const left = (list: TraitList, main: Main, held: number[]) => held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), list.startPoints - main.price);
