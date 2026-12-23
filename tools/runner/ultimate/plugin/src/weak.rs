@@ -169,7 +169,14 @@ fn behind(entry: usize) -> bool {
     left.values().any(|&other| other > own)
 }
 
+pub fn install() {
+    skyline::install_hooks!(on_give_final);
+}
+
 pub fn clear() {
+    for own in &PEACE {
+        own.store(0, Relaxed);
+    }
     for kind in LEAVES.iter().flatten() {
         kind.store(-1, Relaxed);
     }
@@ -202,6 +209,7 @@ pub fn begin() {
         scale.store(-1000, Relaxed);
     }
     for e in 0..8 {
+        let _ = PEACE[e].compare_exchange(2, 1, Relaxed, Relaxed);
         STOCKS[e].store(-1, Relaxed);
         LOST[e].store(0, Relaxed);
     }
@@ -246,7 +254,10 @@ pub fn command(verb: &str, args: &[&str]) {
             weak.hands = true;
             LEAVES[port - 1][4].store(ALL, Relaxed);
         }
-        "peace" => weak.peace = true,
+        "peace" => {
+            weak.peace = true;
+            PEACE[port - 1].store(1, Relaxed);
+        }
         "balls" => {
             for (i, ball) in weak.balls.iter_mut().enumerate() {
                 *ball = args.get(i + 2).and_then(|x| x.parse().ok()).unwrap_or(-1);
@@ -285,11 +296,42 @@ pub unsafe fn apply(own: usize, sums: usize, game: extern "C" fn(usize, usize, u
     }
 }
 
+/// A player's Final Smash meter, 0 to 100. The game keeps it in the player's record (it gives the Final Smash at 100, read from its code at
+/// 0x615560, 13.0.5). The fighter's own FLOAT_CHARGE_FINAL_GAUGE stays 0 all battle.
+unsafe fn gauge(entry: usize) -> Option<*mut f32> {
+    let mgr = crate::manager();
+    if mgr.is_null() {
+        return None;
+    }
+    let info = FighterManager::get_fighter_information(mgr, app::FighterEntryID(entry as i32)) as usize;
+    let data = if info == 0 { 0 } else { *((info + 8) as *const usize) };
+    if data == 0 { None } else { Some((data + 0x1a4) as *mut f32) }
+}
+
+/// (player's record, what for, ..): gives a player its Final Smash. The one place for all of them: 0 a Smash Ball, 2 the full meter, 3 the
+/// one for a player far behind. 0 back means it gave none.
+const GIVE_FINAL: usize = 0x65acd0;
+static PEACE: [AtomicI32; 8] = [const { AtomicI32::new(0) }; 8]; // 1: no Final Smash. 2: and this battle's log has one it was refused
+
+#[skyline::hook(offset = GIVE_FINAL)]
+unsafe fn on_give_final(player: usize, why: i32, a2: i32, a3: i32) -> u64 {
+    let now = *((player + 0x5918) as *const u8) as usize;
+    let fighter = if now < 8 { *((player + 0x4160 + now * 8) as *const usize) } else { 0 };
+    let entry = if fighter == 0 { 8 } else { *((fighter + 0x10) as *const i32) as usize };
+    if entry < 8 && PEACE[entry].load(Relaxed) > 0 {
+        if PEACE[entry].swap(2, Relaxed) == 1 {
+            did(entry, "nofinal", &format!(",\"why\":{why}"));
+        }
+        return 0;
+    }
+    call_original!(player, why, a2, a3)
+}
+
 /// Each fighter's Final Smash meter, at its highest, and the Final Smashes it started: `{"t":"meter","e":entry,"most":..,"finals":n}` whenever one starts and for every tenth the highest goes up.
 unsafe fn meter(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
     let Ok(mut all) = METERS.lock() else { return };
     let (most, said, finals, on) = &mut all[entry];
-    let now = WorkModule::get_float(boma, *FIGHTER_INSTANCE_WORK_ID_FLOAT_CHARGE_FINAL_GAUGE);
+    let now = gauge(entry).map_or(0.0, |g| *g);
     let smashing = WorkModule::is_flag(boma, *FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL_STATUS);
     *most = most.max(now);
     let started = smashing && !*on;
@@ -570,9 +612,7 @@ unsafe fn always(entry: usize, weak: &Weak, s: &mut State, stocks: i64, damage: 
     if weak.peace {
         keep(*FIGHTER_INSTANCE_WORK_ID_INT_NO_FINAL_FRAME);
         // With the meter on there is no ball: it never fills.
-        let meter = WorkModule::get_float(boma, *FIGHTER_INSTANCE_WORK_ID_FLOAT_CHARGE_FINAL_GAUGE);
-        if meter > 0.0 {
-            WorkModule::set_float(boma, 0.0, *FIGHTER_INSTANCE_WORK_ID_FLOAT_CHARGE_FINAL_GAUGE);
+        if let Some(meter) = gauge(entry).filter(|g| **g > 0.0).map(|g| std::mem::replace(&mut *g, 0.0)) {
             if !s.met {
                 s.met = true;
                 did(entry, "meter", &format!(",\"was\":{meter:.2}"));
