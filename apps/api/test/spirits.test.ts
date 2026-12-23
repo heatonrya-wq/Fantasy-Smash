@@ -111,7 +111,8 @@ test('what a fighter gives up: only what it has, in whole steps, and it buys tra
   assert.equal(paid({ levels: 2, percent: 30, launched: 10, stocks: 1 }, set().pay), 9);
 });
 
-test('Bruised, Battered and Short-Lived became payments, and a choice that no longer fits keeps its main trait', () => {
+test('Bruised, Battered and Short-Lived became payments, and a choice that no longer fits keeps its main trait', t => {
+  const start = POINTS.startPoints; POINTS.startPoints = 0; t.after(() => { POINTS.startPoints = start; });
   assert.deepEqual(carried({ fighter: 'a', main: 'c1', extras: [good[0]!, 10007, 10008] }), { fighter: 'a', main: 'c1', extras: [good[0]], pay: { percent: 60 } });
   const plain = { fighter: 'a', extras: [good[0]!] }; assert.equal(carried(plain), plain);
   const two = good.filter(g => POINTS.prices[g] === 4 && !bringsItem(g)).slice(0, 1), owned = { fighters: ['a'], items: [], pokemon: [], assists: [], spirits: mine };
@@ -130,7 +131,7 @@ test('nobody gives up a stock without asking, nor clearly more than their traits
   for (let seed = 1; seed < 300; seed++) for (const got of drawSpirits([], ['a', 'b', 'c', 'd'], mine, rng(seed))) {
     const spare = balance(typeof got.main === 'string' ? mine.copies[got.main]! : got.main as number, got.extras!, POINTS, got.pay);
     assert.equal(got.pay?.stocks, undefined);
-    assert.ok(spare >= 0 && spare < 5, `${spare} points unused`);
+    assert.ok(spare >= 0 && spare < 5 + POINTS.startPoints, `${spare} points unused`);
     if (got.pay?.percent || got.pay?.launched) assert.equal(spare, 0);
     assert.ok(got.extras!.every(x => price(x) > 0 || spare < -price(x)));
   }

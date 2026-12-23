@@ -13,7 +13,8 @@ const plain = offered.find(s => s.role === 'primary' && !s.effect)!.id, helper =
 const everything = Array.from({ length: 200 }, (_, i) => i), owned = (more: Partial<OwnedSpirits> = {}): OwnedSpirits => ({ copies: {}, levels: { a: 9, b: 9, c: 9 }, stocks: 4, usable: new Set([...usableSpirits(new Set(everything)), ...NEGATIVES.keys()]), week: { more: true, left: 9, full: [] }, ...more });
 const why = (extras: number[], main = plain) => pickProblem({ fighter: 'a', main, extras }, owned());
 
-test('a trait that helps costs points and one that hurts gives them, wherever they are written down', () => {
+test('a trait that helps costs points and one that hurts gives them, wherever they are written down', t => {
+  const start = POINTS.startPoints; POINTS.startPoints = 0; t.after(() => { POINTS.startPoints = start; });
   POINTS.prices[HOARDER] = 3; POINTS.prices[helper] = -3; POINTS.prices[SLOWPOKE] = 0;
   assert.deepEqual([HOARDER, helper, SLOWPOKE, plain].map(id => isNegative(id)), [false, true, true, false]);
   assert.deepEqual([why([HOARDER]), why([HOARDER, helper]), why([helper])], ['no_points', null, null]);
