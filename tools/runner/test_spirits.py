@@ -1,5 +1,7 @@
 """The spirit test planner, its run loop and its report. No emulator."""
+import copy
 import json
+import re
 import tempfile
 import unittest
 from collections import Counter
@@ -11,6 +13,7 @@ import numpy as np
 import spirit_runs
 import spirit_stats
 import ultimate_catalog as catalog
+import ultimate_groups
 import ultimate_spirits as spirits
 
 
@@ -28,6 +31,7 @@ class PlanTest(unittest.TestCase):
             for f in m['fighters']:
                 if f['spirit']:
                     self.assertEqual(f['spirit']['level'], m['spirit_level'])
+                    self.assertLessEqual({f['spirit']['id'], *f['spirit']['supports']}, spirits.OFFERED)
                     supports = [spirits.SPIRITS[s] for s in f['spirit']['supports']]
                     self.assertLessEqual(len(supports), 3)
                     self.assertLessEqual(sum(s['cost'] for s in supports), spirits.SPIRITS[f['spirit']['id']]['slots'])
@@ -36,11 +40,41 @@ class PlanTest(unittest.TestCase):
                         self.assertIn(catalog.FIGHTERS[f['character']], spirit_runs.FITS.get(e, [catalog.FIGHTERS[f['character']]]))
             self.assertEqual(len(carried), len(set(carried)), 'an effect on both teams would cancel out')
 
+    def test_items_are_dealt_as_in_a_season(self):
+        source = (Path(__file__).resolve().parents[2] / 'apps/api/src/seed/summons/ultimate.ts').read_text(encoding='utf8')
+        rows = re.findall(r"\[(\d+), '(pokemon|assist)', '[^']*', (\"[^\"]*\")\]", source)
+        site = {int(n): (kind, json.loads(name)) for n, kind, name in rows}
+        self.assertEqual({n: (s['kind'], s['name']) for n, s in spirit_runs.SUMMON_NAMES.items()}, site)
+        for m in self.matches:
+            for team in (0, 1):
+                own = {int(i) for i, owner in m['item_owners'].items() if owner == team}
+                self.assertEqual((len(own), own & {0, 6, 7, 104}), (2, set()))
+                for f in m['fighters']:
+                    for e in spirit_stats.effects_of(f['spirit']) if f['spirit'] and f['team'] == team else []:
+                        self.assertTrue(own & spirit_runs.NEEDS.get(e, own), f'{e} without its item')
+            self.assertEqual(len(m['items']), 7)
+            for kind, teams in m['summons'].items():
+                self.assertNotEqual(teams['0'], teams['1'])
+
+    def test_the_independence_check(self):
+        self.assertEqual(spirit_stats.check_independence(self.matches), [])
+        def spoil(change):
+            matches = copy.deepcopy(self.matches)
+            for m in matches:
+                for f in m['fighters']:
+                    change(m, f)
+            return ' '.join(spirit_stats.check_independence(matches))
+        self.assertIn('CPU level and starting percent', spoil(lambda m, f: f.update(level=9 if f['start_percent'] else 5)))
+        self.assertIn('CPU level and any main spirit', spoil(lambda m, f: f.update(level=5 if f['spirit'] else 9)))
+        self.assertIn('CPU level and side', spoil(lambda m, f: f.update(level=9 - 4 * f['team'])))
+        with mock.patch.object(spirit_runs, 'NEEDING', 1):  # every team with an effect that needs an item: none can be told from the item itself
+            self.assertIn('hardly be told', ' '.join(spirit_stats.check_independence([g['match'] for g in spirit_runs.make_plan(1500, 3)['matches']])))
+
     def test_a_run_can_stop_anywhere_and_still_be_even(self):
         for part in (200, 400):
             seen = Counter(e for m in self.matches[:part] for f in m['fighters'] if f['spirit'] for e in spirit_stats.effects_of(f['spirit']))
             self.assertEqual(set(seen), set(spirit_stats.EFFECTS))
-            low = min(n for e, n in seen.items() if e != 'Aura Attack ↑')  # one fighter can use it
+            low = min(n for e, n in seen.items() if e not in spirit_runs.FITS and e not in spirit_runs.NEEDS)  # few fighters, or one a team
             self.assertLessEqual(max(seen.values()) - low, 3)
             fighters = Counter(f['character'] for m in self.matches[:part] for f in m['fighters'])
             self.assertLessEqual(max(fighters.values()) - min(fighters.values()), 1)
@@ -83,14 +117,35 @@ class StatsTest(unittest.TestCase):
         beta[strong], beta[useless] = 1.0, 0
         margin = spirit_stats.play(games, beta, rng, rough=0)
         x = np.array([spirit_stats.row(m) for m in games])
-        for values in (spirit_stats.fit_margin(x, margin), spirit_stats.fit(x, margin > 0)):
-            prices = spirit_stats.Prices(*values)
-            self.assertGreater(prices.beta[1], 0)
-            self.assertLess(prices.beta[2], 0)
-            best, low, high = prices.per(spirit_stats.effect_weights('Giant'), 'CPU level')
-            self.assertTrue(0 < low < 4 < high, (best, low, high))  # the right answer is 4
-            _, low, high = prices.per(spirit_stats.effect_weights('Perfect-Shield Reflect'), 'CPU level')
-            self.assertTrue(low < 0 < high)
+        prices = spirit_stats.Prices(*spirit_stats.fit_margin(x, margin))
+        self.assertGreater(prices.beta[1], 0)
+        self.assertLess(prices.beta[2], 0)
+        best, low, high = prices.per(spirit_stats.effect_weights('Giant'), 'CPU level')
+        self.assertTrue(0 < low < 4 < high, (best, low, high))  # the right answer is 4
+        _, low, high = prices.per(spirit_stats.effect_weights('Perfect-Shield Reflect'), 'CPU level')
+        self.assertTrue(low < 0 < high)
+
+    def test_kinds_of_fighters(self):
+        for low, high, place in ultimate_groups.AXES.values():
+            self.assertEqual(set(place), set(catalog.FIGHTERS))
+            self.assertGreaterEqual(min(list(place.values()).count(end) for end in (-1, 1)), 20)
+        at = lambda axis, name: ultimate_groups.AXES[axis][2][next(f for f, n in catalog.FIGHTERS.items() if n == name)]
+        self.assertEqual((at('weight', 'Bowser'), at('weight', 'Jigglypuff'), at('ground speed', 'Sonic')), (1, -1, 1))
+
+    def test_a_group_difference_shows_up_only_when_it_is_there(self):
+        games = [g['match'] for g in spirit_runs.make_plan(1500, 5)['matches']]
+        x, z = np.array([spirit_stats.row(m) for m in games]), np.array([spirit_stats.kinds_row(m)[0] for m in games])
+        beta = np.zeros(len(spirit_stats.COLUMN))
+        beta[1] = 0.25
+        ends = sum(spirit_stats.kinds_row(m)[1] for m in games).min(0)
+        pair = max((i for i, (_, axis) in enumerate(spirit_stats.KINDS) if axis == 'weight'), key=lambda i: ends[i])
+        none = spirit_stats.play(games, beta, np.random.default_rng(1), rough=0)
+        self.assertIn('None so far', '\n'.join(spirit_stats.kinds_text(games, x, none)))
+        big = spirit_stats.play(games, beta, np.random.default_rng(1), rough=0, extra=z[:, pair] * 2)  # 16 CPU levels, heavy over light
+        text = '\n'.join(spirit_stats.kinds_text(games, x, big))
+        self.assertIn('levels more to heavy than to light', text)
+        self.assertEqual(text.count('levels more to'), 1)
+        self.assertIn('Not enough matches', '\n'.join(spirit_stats.kinds_text(games[:100], x[:100], big[:100])))
 
     def test_levels_follow_the_games_curve(self):
         curve = [((n - 1) / 98) ** 2 for n in range(1, 100)]
@@ -114,6 +169,7 @@ class StatsTest(unittest.TestCase):
         text = spirit_stats.report(rows)
         self.assertIn('12.0 an hour', text)
         self.assertIn('EFFECTS at spirit level 50', text)
+        self.assertIn('KINDS OF FIGHTERS', text)
         self.assertTrue(all(e in text for e in spirit_stats.EFFECTS))
 
     def test_the_report_says_nothing_from_a_few_matches(self):

@@ -1,6 +1,7 @@
 """Ultimate's spirits: what each one is (ultimate_spirits.json, read from the game's own files) and what a fighter gets.
 
-A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 3 ids}, and `start_percent`. An id is
+A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 3 ids}, and `start_percent`. `stocks` is
+set only for a fighter that begins with fewer stocks than the match gives. An id is
 the number the game shows in its spirit list. The game has no level 0, so 0 plays as 1.
 
 An effect's `needs` says what it takes to matter in our matches: None (always), an item's number, 'items', 'food', 'hammer',
@@ -15,6 +16,7 @@ from adapter import GameFailed
 
 DATA = json.loads(Path(__file__).with_name('ultimate_spirits.json').read_text(encoding='utf8'))
 SPIRITS = {int(number): spirit for number, spirit in DATA['spirits'].items()}
+OFFERED = {number for number, spirit in SPIRITS.items() if spirit.get('offered')}  # no two do the same thing; the rest still play
 EFFECTS = DATA['effects']
 GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
 MAX_SUPPORTS = 3
@@ -41,6 +43,8 @@ def problems(settings):
         who, spirit = f'fighter {i + 1}', fighter.get('spirit')
         if not 0 <= (fighter.get('start_percent') or 0) <= 300:
             wrong.append(f'{who} starts with 0 to 300 percent')
+        if fighter.get('stocks') is not None and not 1 <= fighter['stocks'] <= (settings.get('stocks') or 0):
+            wrong.append(f"{who} begins with 1 stock up to the match's own number")
         if not spirit:
             continue
         supports = spirit.get('supports') or []
@@ -62,33 +66,44 @@ def problems(settings):
 
 
 def held(fighter):
-    """What the plugin is told for a fighter: level, attack, defense, type and four effects (0 for none), or None."""
+    """What the plugin is told for a fighter: attack, defense, type and four effects (0 for none), or None."""
     spirit = fighter.get('spirit')
     if not spirit:
         return None
     ids = [spirit['id'], *(spirit.get('supports') or [])]
     kinds = [EFFECTS[SPIRITS[number]['effect']]['kind'] for number in ids]
-    return [max(1, spirit['level']), *stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
+    return [*stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
             *kinds, *[0] * (MAX_SUPPORTS + 1 - len(kinds))]
+
+
+def gifts(fighter):
+    """The items the fighter's spirits give it. Only its own team may pick them up."""
+    spirit = fighter.get('spirit') or {}
+    effects = [EFFECTS[SPIRITS[number]['effect']] for number in [spirit['id'], *(spirit.get('supports') or [])]] if spirit else []
+    return [effect['needs'] for effect in effects if isinstance(effect['needs'], int)]
 
 
 def send(link, port, fighter):
     if fighter.get('spirit'):
         link.send('spirit', port, *held(fighter))
+    for item in gifts(fighter):
+        link.send('gift', port, item)
+    if fighter.get('stocks'):
+        link.send('stocks', port, fighter['stocks'])
     if fighter.get('start_percent'):
         link.send('start', port, fighter['start_percent'])
 
 
 def mismatch(fighter, row):
-    """Compares what the game says a fighter holds ([entry, level, attack, defense, type, on, [effects]]) with what was asked."""
+    """Compares what the game says a fighter holds ([entry, attack, defense, type, amiibo, [effects]]) with what was asked."""
     want = held(fighter)
     if want is None:
-        return f'has spirit effects {row[6]}' if row and (row[5] or row[6]) else None
+        return f'has spirits {row[1:]}' if row and any(row[1:]) else None
     if not row:
         return "the game didn't say what spirits it holds"
-    level, attack, defense, kind, on, effects = row[1:7]
-    if not on or [level, attack, defense, kind] != want[:4] or sorted(effects) != sorted(k for k in want[4:] if k):
-        return f'asked spirits {want}, the game has {row[1:7]}'
+    attack, defense, kind, amiibo, effects = row[1:6]
+    if amiibo or [attack, defense, kind] != want[:3] or sorted(effects) != sorted(k for k in want[3:] if k):
+        return f'asked spirits {want}, the game has {row[1:]}'
     return None
 
 

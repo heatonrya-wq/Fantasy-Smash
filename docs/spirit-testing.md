@@ -4,7 +4,8 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 | File in tools/runner | What it does |
 | --- | --- |
-| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 691 main spirits, 600 support spirits, 154 effects that can act in our matches |
+| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 383 on offer are tested (251 main, 132 support), with 154 effects that can act in our matches |
+| ultimate_groups.py, ultimate_groups.json | The kinds of fighters the report compares. export_ultimate_groups.py reads weight and speed from the game |
 | spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
 | ../control/spirit_tests.py | The switch and the program that plays on and on |
 | spirit_stats.py | The report with prices, and the check on made-up matches |
@@ -59,9 +60,24 @@ What was compared:
 - Counting the stocks the winner had left, not only who won, is worth about 40% more matches (1.4 levels against 1.7).
 - A second round aimed at the effects that looked strongest gained nothing over the same number of even matches (1.4 both ways), so it was dropped.
 
+## Kinds of fighters
+
+The report also says when an effect is worth clearly more to one kind of fighter than to another. This is for information, and to spot a spirit that breaks one kind of fighter: **a price is the same for everyone.** The kinds were fixed before the first match:
+
+| Kind | Split | Where from |
+| --- | --- | --- |
+| Weight | light, middle, heavy: 31, 33 and 32 fighters | The game's own numbers |
+| Ground speed | slow, middle, fast: 29, 35 and 32 | The game's own top running speed |
+| Weapon | armed 31 (24 with swords, 7 with another weapon), bare-handed 65 | **General knowledge**, to be checked |
+| Projectile | without 20, with 76 | **General knowledge**, to be checked |
+
+Middle fighters count halfway between the two ends. Up to 616 pairs of effect and kind are compared, so a difference must be large to count: all of them together have a 5% chance of one false alarm. Every range shown allows for that. A pair is compared once the effect came up 30 times on both ends. The report always says how large a difference must be to stand out at that point.
+
+@@KINDS@@
+
 ## Order of work
 
-1. The `spirits-ultimate` branch makes spirits, starting percent and 3 against 3 work in the game, and reads them back. It also settles whether spirits do anything for CPU fighters. If they don't, stop here.
+1. The `spirits-ultimate` branch makes spirits, starting percent and 3 against 3 work in the game, and reads them back. Spirits work for CPU fighters: in two battles an average hit on a fighter without a spirit did 12.8% from a level 99 spirit, 8.5% from level 1 and 3.8% without one (that session's figures, December 22, 2026).
 2. Time ten matches. That turns matches into hours.
 3. Turn the switch on. Groups come at 1,500 matches and first prices at 3,000. They get better after that for as long as it runs.
 4. Before a price goes live: play the strongest spirits with their downsides on. They should win about half.

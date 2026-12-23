@@ -1,0 +1,155 @@
+"""Everything kept from the spirit tests, on D: beside the plans (docs/spirit-testing.md, "The data").
+
+round-N/results.jsonl   one line for each match: how it ended, every fighter's stats, every knockout, what the battle had
+round-N/raw/ID.jsonl.gz the plugin's own log of the match: every change of every fighter's stocks and damage, hits, items
+round-N/raw/ID.trace.gz the same as a match trace, which the runner's tools read
+thrown-away.jsonl       matches that failed or were closed, and why
+matches.csv, fighters.csv, knockouts.csv   the results as tables for a spreadsheet
+"""
+import csv
+import gzip
+import json
+import shutil
+import time
+from pathlib import Path
+
+import ultimate_catalog as catalog
+import ultimate_spirits as spirits
+
+TYPES = ('neutral', 'attack', 'shield', 'grab')
+
+
+def from_trace(path):
+    """What the stats leave out: what the battle really had, items taken, who came out of the balls, healing, and who hurt whom."""
+    path = Path(path) if path else None
+    if not path or not path.is_file():
+        return {}
+    read, end, before, healed, hurt = {}, {}, None, None, None
+    with path.open(encoding='utf8') as file:
+        for line in filter(str.strip, file):
+            record = json.loads(line)
+            if record['kind'] == 'start':
+                read = record.get('read') or {}
+            elif record['kind'] == 'end':
+                end = record
+            else:
+                now = record['fighters']
+                healed = healed or [0.0] * len(now)
+                hurt = hurt or [[0.0] * len(now) for _ in now]
+                for i, (new, old) in enumerate(zip(now, before or now)):
+                    if new['stocks'] == old['stocks']:
+                        change = new['percent'] - old['percent']
+                        if change < 0:
+                            healed[i] -= change
+                        elif change and new.get('hitBy') is not None:
+                            hurt[new['hitBy']][i] += change
+                before = now
+    return {'read': read, 'healed': [round(h, 1) for h in healed or []], 'hurt': [[round(d, 1) for d in row] for row in hurt or []],
+            **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song') if end.get(key) is not None}}
+
+
+def keep_raw(folder, number, sources):
+    """Compresses {ending: file} beside the results. Returns the bytes kept."""
+    raw, size = Path(folder) / 'raw', 0
+    raw.mkdir(exist_ok=True)
+    for ending, source in sources.items():
+        if source and Path(source).is_file():
+            target = raw / f'{number:04}.{ending}.gz'
+            with open(source, 'rb') as plain, gzip.open(target, 'wb', compresslevel=6) as packed:
+                shutil.copyfileobj(plain, packed)
+            size += target.stat().st_size
+    return size
+
+
+def throw_away(root, folder, number, why):
+    with (Path(root) / 'thrown-away.jsonl').open('a', encoding='utf8') as log:
+        log.write(json.dumps({'at': time.strftime('%Y-%m-%d %H:%M:%S'), 'round': Path(folder).name, 'id': number, 'why': why}) + '\n')
+
+
+# The tables
+
+LINE = ('kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaining', 'damage_dealt', 'damage_to_partner', 'damage_taken', 'spike_kos',
+        'item_kos', 'last_standing', 'shutout', 'comeback')
+COLUMNS = {
+    'matches': ['round', 'match', 'date', 'winner', 'stocks left red', 'stocks left blue', 'ended by', 'seconds of play', 'stage', 'song', 'spirit level',
+                'red fighters', 'blue fighters', 'red items', 'blue items', 'red Pokémon', 'blue Pokémon', 'red Assist Trophy', 'blue Assist Trophy',
+                'came out', 'stocks', 'minutes', 'item frequency', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept'],
+    'fighters': ['round', 'match', 'date', 'player', 'team', 'fighter', 'partners', 'opponents', 'won', 'costume', 'CPU level', 'starts at %', 'spirit',
+                 'spirit number', 'type', 'spirit level', 'attack', 'defense', 'support 1', 'support 2', 'support 3', 'effects', 'stage', 'team items', *LINE,
+                 'healed', 'items taken', 'items refused', 'damage to each player'],
+    'knockouts': ['round', 'match', 'date', 'second', 'who fell', 'their stock', 'at %', 'by', 'own team', 'self-destruct', 'helped by', 'side', 'edge', 'by an item', 'spike']}
+TEAMS = ('red', 'blue')
+
+
+def tables(folder, match, result):
+    """One match as rows of the three tables."""
+    import spirit_runs
+    name = lambda f: catalog.FIGHTERS[f['character']]
+    item = lambda n: catalog.ITEMS.get(n, str(n))
+    fighters, lines = match['fighters'], result.get('lines') or [{} for _ in match['fighters']]
+    side = lambda team: ', '.join(name(f) for f in fighters if f['team'] == team)
+    owned = lambda team: ', '.join(item(int(i)) for i, owner in match['item_owners'].items() if owner == team)
+    pick = lambda kind, team: ', '.join(spirit_runs.SUMMON_NAMES[n]['name'] for n in match['summons'][kind][str(team)])
+    date = time.strftime('%Y-%m-%d %H:%M', time.localtime(result['at'])) if result.get('at') else ''
+    key = {'round': int(Path(folder).name[6:]), 'match': result['id'], 'date': date}
+    left, build = result['stocksLeft'], result.get('build') or {}
+    stage = dict(catalog.STAGES)[match['stage']]
+    out = [f"{TEAMS[fighters[who]['team']] if who is not None else 'nobody'}: {spirit_runs.SUMMON_NAMES.get(number, {}).get('name', number)}"
+           for _, who, _, number in result.get('summons', [])]
+    whole = {**key, 'winner': TEAMS[result['winner']], 'stocks left red': left[0], 'stocks left blue': left[1], 'ended by': result['reason'],
+             'seconds of play': round((result.get('frames') or 0) / 60), 'stage': stage, 'song': result.get('song'), 'spirit level': match['spirit_level'],
+             **{f'{TEAMS[t]} {what}': value(t) for t in (0, 1) for what, value in (('fighters', side), ('items', owned),
+                ('Pokémon', lambda t: pick('pokemon', t)), ('Assist Trophy', lambda t: pick('assist', t)))},
+             'came out': ', '.join(out), 'stocks': match['stocks'], 'minutes': match['minutes'], 'item frequency': match['item_frequency'], 'plan seed': match['seed'],
+             'plugin': build.get('plugin'), 'emulator': build.get('emulator'), 'plan code': build.get('plan'), 'seconds to play it': result.get('seconds'), 'bytes kept': result.get('bytes')}
+    each = []
+    for i, (f, line) in enumerate(zip(fighters, lines)):
+        spirit, more = f['spirit'], {}
+        if spirit:
+            attack, defense = spirits.stats(spirit['id'], spirit['level'])
+            more = {'spirit': spirits.SPIRITS[spirit['id']]['name'], 'spirit number': spirit['id'], 'type': TYPES[spirits.SPIRITS[spirit['id']]['type']],
+                    'attack': attack, 'defense': defense, 'effects': ', '.join(filter(None, map(spirit_runs.effect_of, [spirit['id'], *spirit['supports']]))),
+                    **{f'support {n + 1}': spirits.SPIRITS[s]['name'] for n, s in enumerate(spirit['supports'])}}
+        took = lambda what, mine=i: ', '.join(f'{item(kind)} at {frame // 60} s' for frame, who, kind in result.get(what, []) if who == mine)
+        read = (result.get('read') or {}).get('fighters') or []
+        each.append({**key, 'player': i + 1, 'team': TEAMS[f['team']], 'fighter': name(f), 'partners': ', '.join(name(o) for o in fighters if o['team'] == f['team'] and o is not f),
+                     'opponents': side(1 - f['team']), 'won': int(result['winner'] == f['team']), 'costume': read[i].get('costume') if i < len(read) else None,
+                     'CPU level': f['level'], 'starts at %': f['start_percent'], 'spirit level': match['spirit_level'] if spirit else None, **more, 'stage': stage,
+                     'team items': owned(f['team']), **{k: line.get(k) for k in LINE}, 'healed': (result.get('healed') or [None] * 6)[i],
+                     'items taken': took('pickups'), 'items refused': took('refused'),
+                     'damage to each player': ' / '.join(map(str, result['hurt'][i])) if result.get('hurt') else None})
+    who = lambda n: None if n is None else f'{n + 1} {name(fighters[n])}'
+    fell = [{**key, 'second': round(e['frame'] / 60, 1), 'who fell': who(e['victim']), 'their stock': e['stockNumber'], 'at %': e['percent'], 'by': who(e['killer']),
+             'own team': int(e['teamKill']), 'self-destruct': int(e['sd']), 'helped by': ', '.join(who(a) for a in e['assists']), 'side': e['blastZone'],
+             'edge': e['edge'], 'by an item': int(e['itemKo']), 'spike': int(e['spike'])} for e in result.get('events', [])]
+    return {'matches': [whole], 'fighters': each, 'knockouts': fell}
+
+
+class Tables:
+    """Keeps the three spreadsheets up to date. One that is open in Excel can't be written: its rows wait for the next match."""
+
+    def __init__(self, root, games):
+        """games: (folder, match, result) of everything played. The files are written anew, so they are right after any crash."""
+        self.root, self.waiting = Path(root), {kind: [] for kind in COLUMNS}
+        self.fresh = dict.fromkeys(COLUMNS, True)
+        for game in games:
+            self.add(*game, write=False)
+        self.write()
+
+    def add(self, folder, match, result, write=True):
+        for kind, rows in tables(folder, match, result).items():
+            self.waiting[kind] += rows
+        if write:
+            self.write()
+
+    def write(self):
+        for kind, rows in self.waiting.items():
+            try:
+                with (self.root / f'{kind}.csv').open('w' if self.fresh[kind] else 'a', encoding='utf-8-sig' if self.fresh[kind] else 'utf8', newline='') as file:
+                    sheet = csv.DictWriter(file, COLUMNS[kind])
+                    if self.fresh[kind]:
+                        sheet.writeheader()
+                    sheet.writerows(rows)
+            except PermissionError:
+                continue
+            self.waiting[kind], self.fresh[kind] = [], False

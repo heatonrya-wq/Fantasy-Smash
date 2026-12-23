@@ -4,8 +4,9 @@
     python spirit_stats.py check --matches 1000 3000      the same sums on made-up matches where the right answer is known
 
 One model covers everything at once: the chance that a team wins depends on its fighters, their CPU levels and starting
-percents, how strong their main spirits are at the match's spirit level, and every effect they carry. What each fighter is
-worth, and how much an effect grows with the spirit level, is pulled toward zero by as much as the matches themselves say
+percents, how strong their main spirits are at the match's spirit level, every effect they carry, and each team's own items, Pokémon
+and Assist Trophy. What each fighter,
+item, Pokémon and Assist Trophy is worth, and how much an effect grows with the spirit level, is pulled toward zero by as much as the matches themselves say
 is right. What an effect is worth is not: made-up matches showed that the pull makes the strongest spirits a third too
 cheap and their ranges too narrow. The cost is that the top of the list is partly luck, so the
 strongest spirits are played again with their downsides on before a price goes live.
@@ -14,24 +15,25 @@ A price is a comparison: the starting percent or CPU levels, measured in the sam
 """
 import argparse
 import math
-import random
 from pathlib import Path
+from statistics import NormalDist
 
 import numpy as np
 
 import spirit_runs
 import ultimate_catalog as catalog
+import ultimate_groups
 import ultimate_spirits as spirits
 
-MAIN = [number for number, s in spirits.SPIRITS.items() if s['role'] == 'primary']
-EFFECTS = sorted({spirit_runs.effect_of(number) for number in spirits.SPIRITS} - {None})
+MAIN = [number for number, s in spirits.SPIRITS.items() if s['role'] == 'primary' and number in spirits.OFFERED]
+EFFECTS = sorted({spirit_runs.effect_of(number) for number in spirits.OFFERED} - {None})
 FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage']
 FIGHTERS = list(catalog.FIGHTERS)
-COLUMN = {name: i for i, name in enumerate(FIXED + [('fighter', f) for f in FIGHTERS] + [('effect', e) for e in EFFECTS] + [('growth', e) for e in EFFECTS])}
-GROUPS = [slice(len(FIXED), len(FIXED) + len(FIGHTERS)), slice(len(FIXED) + len(FIGHTERS), len(FIXED) + len(FIGHTERS) + len(EFFECTS)),
-          slice(len(FIXED) + len(FIGHTERS) + len(EFFECTS), len(COLUMN))]
+PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS}
+COLUMN = {name: i for i, name in enumerate(FIXED + [(part, one) for part, ones in PARTS.items() for one in ones])}
+GROUP = {part: slice(COLUMN[part, ones[0]], COLUMN[part, ones[-1]] + 1) for part, ones in PARTS.items()}
+PULLED = [group for part, group in GROUP.items() if part != 'effect']
 ENOUGH, GROUPS_AT, PRICES_AT = 300, 1500, 3000  # matches before a report says anything, sorts effects, and prices them
-PULLED = (GROUPS[0], GROUPS[2])  # fighters, and growth with the spirit level
 BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
 MIDDLE = 50  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
 
@@ -66,6 +68,12 @@ def row(match):
             for e in effects_of(spirit):
                 x[COLUMN['effect', e]] += side
                 x[COLUMN['growth', e]] += side * grown(spirit['level'])
+    for item, team in match['item_owners'].items():
+        x[COLUMN['item', int(item)]] += 1 if team == 0 else -1
+    for kind, teams in match['summons'].items():
+        for team, side in (('0', 1), ('1', -1)):
+            for number in teams[team]:
+                x[COLUMN[kind, number]] += side
     x[6] = sum(((a, b) in BEATS) - ((b, a) in BEATS) for a in types[0] for b in types[1])
     return x
 
@@ -86,26 +94,9 @@ class Pull:
         return float(np.abs(np.log(self.size / before)).max())
 
 
-def fit(x, won, rounds=60):
-    """Logistic regression on who won. Returns the values and their covariance."""
-    beta, pull = np.zeros(x.shape[1]), Pull(x.shape[1])
-    for _ in range(rounds):
-        for _ in range(25):
-            p = 1 / (1 + np.exp(-x @ beta))
-            information = (x * (p * (1 - p))[:, None]).T @ x + np.diag(1 / pull.size)
-            step = np.linalg.solve(information, x.T @ (won - p) - beta / pull.size)
-            beta += step
-            if abs(step).max() < 1e-7:
-                break
-        covariance = np.linalg.inv(information)
-        if pull.update(beta, np.diag(covariance)) < 0.02:
-            break
-    return beta, covariance
-
-
-def fit_margin(x, margin, rounds=200):
-    """The same model for how many stocks the winner had left (below zero when team 1 won), which says more than who won.
-    Values come back on the scale of win chances, so the two can be compared."""
+def fit_margin(x, margin, rounds=200, full=False):
+    """Least squares on how many stocks the winner had left (below zero when team 1 won), which says more than who won.
+    Returns the values, on the scale of win chances (log odds), and their covariance."""
     information, noise, pull = x.T @ x, 1.0, Pull(x.shape[1])
     margin = margin / margin.std()
     target = x.T @ margin
@@ -123,7 +114,7 @@ def fit_margin(x, margin, rounds=200):
     for _ in range(30):
         p = 1 / (1 + np.exp(-scale * lead))
         scale += float(lead @ (won - p)) / float((lead ** 2) @ (p * (1 - p)))
-    return beta * scale, inverse * scale ** 2
+    return (beta * scale, inverse * scale ** 2) + ((scale, noise) if full else ())
 
 
 class Prices:
@@ -153,6 +144,60 @@ class Prices:
         return abs(self.beta[i]) > 3 * self.draws[:, i].std()
 
 
+THIN = 30  # times an effect must have been on both ends of a kind of fighter before the two are compared
+KINDS = [(e, axis) for e in EFFECTS for axis in ultimate_groups.AXES]
+
+
+def kinds_row(match):
+    """For each effect and kind of fighter: which end its holder is on, as team 0 minus team 1. And how often each end came up."""
+    z, ends = np.zeros(len(KINDS)), np.zeros((2, len(KINDS)))
+    for f in match['fighters']:
+        for e in effects_of(f['spirit']) if f.get('spirit') else []:
+            for k, (_, _, place) in enumerate(ultimate_groups.AXES.values()):
+                i, end = PLACE[e] * len(ultimate_groups.AXES) + k, place[f['character']]
+                z[i] += end * (1 if f['team'] == 0 else -1)
+                if end:
+                    ends[(end + 1) // 2, i] += 1
+    return z, ends
+
+
+PLACE = {e: i for i, e in enumerate(EFFECTS)}
+
+
+def kinds(matches, x, margin):
+    """How much more an effect is worth to one end of a kind than to the other, in CPU levels, each compared by itself on top
+    of the whole model. Returns the KINDS compared, best values, one standard error each, and how many errors a difference
+    must be to stand out: enough that all the comparisons together have a 5% chance of one false alarm."""
+    rows = [kinds_row(m) for m in matches]
+    z, ends = np.array([r[0] for r in rows]), sum(r[1] for r in rows)
+    enough = np.flatnonzero(ends.min(0) >= THIN)
+    if not len(enough):
+        return [], np.zeros(0), np.zeros(0), 0
+    z, (beta, covariance, scale, noise) = z[:, enough], fit_margin(x, margin, full=True)
+    left = margin / margin.std() - x @ (beta / scale)
+    shared = x.T @ z / noise
+    known = (z ** 2).sum(0) / noise - np.einsum('ij,ik,kj->j', shared, covariance / scale ** 2, shared)
+    per_level = scale / beta[COLUMN['CPU level']]
+    best = 2 * (z.T @ left / noise) / known * per_level  # from -1 to 1 is two steps
+    return [KINDS[i] for i in enough], best, 2 * abs(per_level) / np.sqrt(known), NormalDist().inv_cdf(1 - 0.025 / len(enough))
+
+
+def kinds_text(matches, x, margin):
+    compared, best, error, far = kinds(matches, x, margin)
+    lines = ['', 'KINDS OF FIGHTERS: effects worth clearly more to one kind than to another, in CPU levels. For information: a price is the same for everyone.']
+    if not compared:
+        return [*lines, f'Not enough matches yet. An effect must come up {THIN} times on both kinds.']
+    for i in np.argsort(-abs(best)):
+        if abs(best[i]) > far * error[i]:
+            effect, axis = compared[i]
+            low, high = ultimate_groups.AXES[axis][:2]
+            more, less, value = (high, low, best[i]) if best[i] > 0 else (low, high, -best[i])
+            lines.append(f'{effect}: worth {value:.1f} levels more to {more} than to {less} fighters ({value - far * error[i]:.1f} to {value + far * error[i]:.1f})')
+    if len(lines) == 2:
+        lines.append('None so far.')
+    return [*lines, f'{len(compared)} of {len(KINDS)} pairs had enough matches. A difference must be about {far * np.median(error):.1f} levels to stand out now; smaller ones are not ruled out.']
+
+
 def effect_weights(effect, level=MIDDLE):
     w = np.zeros(len(COLUMN))
     w[COLUMN['effect', effect]] = 1
@@ -180,6 +225,107 @@ def lead(result):
     return a - b or (0.5 if result['winner'] == 0 else -0.5)
 
 
+def share(won, count):
+    """A win rate with its 95% range, as text."""
+    rate = spirit_runs.batch.wilson(won, count)
+    return f"{rate['points']:.0f}% ({rate['low']:.0f} to {rate['high']:.0f})"
+
+
+def worth_text(prices, seen):
+    """What a team gains from each fighter, item, Pokémon and Assist Trophy, everything else being equal."""
+    names = {'fighter': ('FIGHTERS, compared with the average fighter', catalog.FIGHTERS.get), 'item': ("A TEAM'S OWN ITEMS, compared with the average item", catalog.ITEMS.get),
+             **{kind: (title, lambda n: spirit_runs.SUMMON_NAMES[n]['name']) for kind, title in
+                (('pokemon', "A TEAM'S POKÉMON, compared with the average one"), ('assist', "A TEAM'S ASSIST TROPHY, compared with the average one"))}}
+    lines = []
+    for part, (title, name) in names.items():
+        lines += ['', title]
+        rows = []
+        for one in PARTS[part]:
+            weights = np.zeros(len(COLUMN))
+            weights[GROUP[part]] = -1 / len(PARTS[part])
+            weights[COLUMN[part, one]] += 1
+            value = prices.value(weights)
+            rows.append((value[0], f"{name(one):<34}{value[0]:+6.1f} ({value[1]:+.1f} to {value[2]:+.1f}){'  ' if value[1] * value[2] > 0 else ' ?'} {seen[COLUMN[part, one]]:.0f} matches"))
+        lines += [text for _, text in sorted(rows, reverse=True)]
+    return lines
+
+
+def counted_text(games):
+    """Plain counts, not corrected for anything else."""
+    stages, levels, pairs, cpu = {}, {}, {}, {}
+    for match, r in games:
+        row = (r['winner'] == 0, (r.get('frames') or 0) / 60, spirit_runs.TEAM * match['stocks'] * 2 - sum(r['stocksLeft']), r['reason'] == 'time')
+        stages.setdefault(dict(catalog.STAGES)[match['stage']], []).append(row)
+        levels.setdefault((match['spirit_level'] - 1) // 10, []).append(row)
+        for f in match['fighters']:
+            cpu.setdefault(f['level'], []).append(r['winner'] == f['team'])
+        for team in (0, 1):
+            names = sorted(catalog.FIGHTERS[f['character']] for f in match['fighters'] if f['team'] == team)
+            for i, a in enumerate(names):
+                for b in names[i + 1:]:
+                    pairs.setdefault((a, b), []).append(r['winner'] == team)
+    describe = lambda name, rows: (f'{name:<34}{len(rows):>5} matches, {np.mean([x[1] for x in rows]):4.0f} s, {np.mean([x[2] for x in rows]):4.1f} stocks lost, '
+                                   f'{np.mean([x[3] for x in rows]):4.0%} by the clock, red won {share(sum(x[0] for x in rows), len(rows))}')
+    lines = ['', 'STAGES (red should win about half everywhere)', *(describe(name, rows) for name, rows in sorted(stages.items())),
+             '', 'SPIRIT LEVELS', *(describe(f'{10 * n + 1} to {min(99, 10 * n + 10)}', rows) for n, rows in sorted(levels.items())),
+             '', 'CPU LEVELS', *(f'Level {level}: won {share(sum(rows), len(rows))}, {len(rows)} fighters' for level, rows in sorted(cpu.items()))]
+    known = sorted(((sum(rows) / len(rows), names, rows) for names, rows in pairs.items() if len(rows) >= THIN), reverse=True)
+    lines += ['', 'PARTNERS'] + [f"{' + '.join(names):<50}won {share(sum(rows), len(rows))}, {len(rows)} matches" for _, names, rows in known]
+    return lines if known else [*lines, f'No two fighters have been partners {THIN} times yet. Each match has 6 of the {len(FIGHTERS) * (len(FIGHTERS) - 1) // 2:,} pairs.']
+
+
+# Independence ------------------------------------------------------------------
+
+def dependent(a, b):
+    """Whether two columns go together by design (docs/spirit-testing.md, "Not fully independent"). Each case is in the model."""
+    kind = lambda c: c[0] if isinstance(c, tuple) else 'spirit' if c in FIXED[3:] else c
+    one = {kind(a): a, kind(b): b}
+    if 'growth' in one:
+        one['effect'] = one.pop('growth')
+    kinds, need, few = set(one), spirit_runs.NEEDS, spirit_runs.FITS
+    if kinds <= {'spirit', 'effect'}:
+        return True  # on the same fighter: an effect comes with a spirit, its power, and effects that share its slots
+    if kinds == {'effect', 'item'}:
+        return any(one['item'][1] in need[e] for e in [one['effect'][1]] if e in need)
+    if kinds == {'effect', 'fighter'}:
+        return one['effect'][1] in few
+    return False
+
+
+WIDER = 2
+
+
+def check_independence(matches, alarm=0.001):
+    """Problems with a plan: pairs of random variables that go together more than chance explains. Looks at each variable as the
+    model does, team 0 minus team 1, and at stage, spirit level and side of the screen against all of them. alarm is the chance of stopping a good plan."""
+    stages = [stage for stage, _ in catalog.STAGES]
+    whole = np.ones((len(matches), 2 + len(stages)))  # the first: whether either side gets more of anything
+    whole[:, 2:] = 0
+    for i, m in enumerate(matches):
+        whole[i, 1] = (m['spirit_level'] - MIDDLE) / 49
+        whole[i, 2 + stages.index(m['stage'])] = 1
+    names = [*COLUMN][1:] + ['side', 'spirit level'] + [('stage', s) for s in stages]
+    x = np.hstack([np.array([row(m) for m in matches])[:, 1:], whole])
+    size = np.sqrt((x ** 2).T @ (x ** 2))
+    with np.errstate(divide='ignore', invalid='ignore'):
+        far = np.where(size > 0, x.T @ x / size, 0)  # how many standard errors from none; pairs that rarely meet can't be far
+    pairs = len(names) * (len(names) - 1) / 2
+    limit = NormalDist().inv_cdf(1 - alarm / pairs / 2)
+    count = len(COLUMN) - 1
+    wrong = [f'{names[i]} and {names[j]}: {far[i, j]:+.1f}, chance explains {limit:.1f}' for i, j in zip(*np.where(np.triu(abs(far), 1) > limit))
+             if not (i >= count and j > count) and not dependent(names[i], names[j])]
+    if len(matches) < 400:
+        return wrong  # fewer matches than the next look needs; a round has more
+    # Pairs that go together by design, and whole groups that do: how much wider they make each range than if the column stood alone.
+    free = [1, 2] + [c for c in range(len(COLUMN))[GROUP['effect']] if x[:, c - 1].any()]
+    base = [COLUMN[c] for c in FIXED[3:]]
+    part = x[:, [c - 1 for c in free + base]]
+    square = part.T @ part
+    inverse = np.linalg.pinv(square + 1e-6 * np.eye(len(square)))
+    wider = np.sqrt(np.diag(inverse) * np.diag(square) * max(0.1, 1 - len(square) / len(matches)))  # the last: what few matches do by themselves
+    return wrong + [f'{names[c - 1]} can hardly be told from the rest: its range is {w:.1f} times as wide' for c, w in zip(free, wider) if w > WIDER]
+
+
 def report(games):
     if len(games) < ENOUGH:
         return f'{len(games)} matches played. The first report comes at {ENOUGH}'
@@ -199,15 +345,17 @@ def report(games):
     in_percent = prices.ready('starting percent (per 10%)')
     if not prices.ready('CPU level'):
         return '\n'.join(lines + ['', 'No prices yet: what a CPU level is worth is not clear enough to price anything in it.'])
+    tail = worth_text(prices, seen) + counted_text(games)
     if len(games) < GROUPS_AT:
-        return '\n'.join(lines + ['', f'Effects are sorted into groups from {GROUPS_AT} matches, and priced from {PRICES_AT}.'])
+        return '\n'.join(lines + ['', f'Effects are sorted into groups from {GROUPS_AT} matches, and priced from {PRICES_AT}.'] + tail)
     if len(games) < PRICES_AT:
         groups = {'HELPS': [], 'HURTS': [], 'NOT CLEAR YET': []}
         for e in sorted(EFFECTS, key=lambda e: -beta[COLUMN['effect', e]]):
             _, low, high = prices.value(effect_weights(e))
             groups['HELPS' if low > 0 else 'HURTS' if high < 0 else 'NOT CLEAR YET'].append(e)
         return '\n'.join(lines + [f'\n{name} ({len(found)}), best first: ' + ', '.join(found) for name, found in groups.items()]
-                         + ['', f'Prices come from {PRICES_AT} matches.'])
+                         + ['', f'Prices come from {PRICES_AT} matches.'] + tail)
+    more = kinds_text([m for m, _ in games], x, np.array([lead(r) for _, r in games], float))
     lines += ['', 'EFFECTS at spirit level 50, best first, with the downside that cancels each and its range in CPU levels'
               + ('' if in_percent else '. No prices in percent yet: what a starting percent is worth is not clear')]
     rows = []
@@ -217,7 +365,7 @@ def report(games):
         growth = prices.value(unit[COLUMN['growth', e]])
         grows = f', {growth[0]:+.1f} more at level 99' if growth[1] * growth[2] > 0 else ''
         rows.append((levels[0], show(e, w, (f'{percent:+4.0f}% or ' if in_percent else '') + f'{levels[0]:+.1f} levels ({levels[1]:+.1f} to {levels[2]:+.1f}), {seen[COLUMN["effect", e]]:.0f} times{grows}')))
-    return '\n'.join(lines + [text for _, text in sorted(rows, reverse=True)])
+    return '\n'.join(lines + [text for _, text in sorted(rows, reverse=True)] + more + tail)
 
 
 # Made-up matches ----------------------------------------------------------------
@@ -226,22 +374,24 @@ def truth(rng):
     """Right answers to look for, in the same columns: many effects do nothing, some help or hurt a little, one in twenty a lot."""
     beta = np.zeros(len(COLUMN))
     beta[:len(FIXED)] = [0, 0.25, -0.05, 0, 0.05, 0.05, 0.04]
-    beta[GROUPS[0]] = rng.normal(0, 0.35, len(FIGHTERS))
-    beta[GROUPS[1]] = [0 if rng.random() < 0.4 else rng.normal(0.1, 0.25) for _ in EFFECTS]
-    for i in rng.choice(np.arange(GROUPS[1].start, GROUPS[1].stop), len(EFFECTS) // 20, replace=False):
+    beta[GROUP['fighter']] = rng.normal(0, 0.35, len(FIGHTERS))
+    beta[GROUP['effect']] = [0 if rng.random() < 0.4 else rng.normal(0.1, 0.25) for _ in EFFECTS]
+    for i in rng.choice(np.arange(GROUP['effect'].start, GROUP['effect'].stop), len(EFFECTS) // 20, replace=False):
         beta[i] = rng.uniform(0.5, 1.0) * (1 if rng.random() < 0.8 else -1)
-    beta[GROUPS[2]] = [0 if rng.random() < 0.7 else rng.normal(0, 0.1) for _ in EFFECTS]
+    for part in ('item', 'pokemon', 'assist'):
+        beta[GROUP[part]] = rng.normal(0, 0.1, len(PARTS[part]))
+    beta[GROUP['growth']] = [0 if rng.random() < 0.7 else rng.normal(0, 0.1) for _ in EFFECTS]
     return beta
 
 
-def play(matches, beta, rng, rough=0.25, scale=0.21):
+def play(matches, beta, rng, rough=0.25, scale=0.21, extra=None):
     """Plays the matches out knockout by knockout. The report's model is deliberately not quite how this works: every
     pairing of fighter, partner, stage and effect has its own luck (rough), and a team that is ahead gets further ahead."""
     luck = {}
     quirk = lambda *key: luck[key] if key in luck else luck.setdefault(key, rng.normal(0, rough))
     out = []
-    for m in matches:
-        edge = row(m) @ beta
+    for number, m in enumerate(matches):
+        edge = row(m) @ beta + (0 if extra is None else extra[number])
         for f in m['fighters']:
             side = 1 if f['team'] == 0 else -1
             edge += side * quirk(f['character'], 'on', m['stage'])
@@ -255,7 +405,7 @@ def play(matches, beta, rng, rough=0.25, scale=0.21):
     return np.array(out, float)  # the stocks the winner had left, below zero when team 1 won
 
 
-def check(matches, worlds=4, stocks=True, **options):
+def check(matches, worlds=4, **options):
     """How far the prices are from the right answers, in CPU levels, over several made-up worlds."""
     miss, inside, width, found, false, rate, percent, power, strong = [], [], [], [], [], [], [], [], []
     for world in range(worlds):
@@ -263,7 +413,7 @@ def check(matches, worlds=4, stocks=True, **options):
         games = [g['match'] for g in spirit_runs.make_plan(matches, world, **options)['matches']]
         beta = truth(rng)
         x, margin = np.array([row(m) for m in games]), play(games, beta, rng)
-        prices = Prices(*(fit_margin(x, margin) if stocks else fit(x, margin > 0)), draws=1500)
+        prices = Prices(*fit_margin(x, margin), draws=1500)
         rate.append(100 / (1 + math.exp(-prices.beta[1])) - 50)
         percent.append(-prices.beta[2] / prices.beta[1] / 0.2)
         average = np.mean([spirit_weights(n, 99) * (np.arange(len(COLUMN)) < len(FIXED)) for n in MAIN], 0)
@@ -284,6 +434,24 @@ def check(matches, worlds=4, stocks=True, **options):
             'strong found': 100 * np.mean(found), 'false alarms': 100 * np.mean(false), 'power': 1.96 * float(np.sqrt(np.mean(np.square(power)))), 'level points': float(np.mean(rate)), 'percent ratio': float(np.mean(percent))}
 
 
+def check_kinds(matches, worlds=2, gap=2.0):
+    """Plants a group difference of this many CPU levels in 40 pairs. Returns the share found, the false alarms and what stands out."""
+    found, false, needs = [], [], []
+    for world in range(worlds):
+        rng = np.random.default_rng(world)
+        games = [g['match'] for g in spirit_runs.make_plan(matches, 100 + world)['matches']]
+        beta, z = truth(rng), np.array([kinds_row(m)[0] for m in games])
+        ends = sum(kinds_row(m)[1] for m in games)
+        planted = rng.choice(np.flatnonzero(ends.min(0) >= matches / 100), 40, replace=False)
+        x, margin = np.array([row(m) for m in games]), play(games, beta, rng, extra=z[:, planted].sum(1) * gap / 2 * beta[1])
+        compared, best, error, far = kinds(games, x, margin)
+        where = {KINDS[i] for i in planted}
+        for i, pair in enumerate(compared):
+            (found if pair in where else false).append(best[i] > far * error[i] if pair in where else abs(best[i]) > far * error[i])
+        needs.append(far * np.median(error))
+    return {'found': 100 * np.mean(found), 'false alarms a report': sum(false) / worlds, 'stands out from': float(np.mean(needs))}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -291,14 +459,21 @@ def main():
     checking = commands.add_parser('check')
     checking.add_argument('--matches', type=int, nargs='+', default=[1000, 3000])
     checking.add_argument('--worlds', type=int, default=4)
-    checking.add_argument('--wins-only', action='store_true')
     checking.add_argument('--supports', type=int, default=spirit_runs.SUPPORTS)
     checking.add_argument('--without', type=float, default=spirit_runs.WITHOUT)
+    grouping = commands.add_parser('check-kinds')
+    grouping.add_argument('--matches', type=int, nargs='+', required=True)
+    grouping.add_argument('--worlds', type=int, default=2)
+    grouping.add_argument('--gap', type=float, default=2)
     args = parser.parse_args()
+    if args.command == 'check-kinds':
+        for n in args.matches:
+            print(n, args.gap, {k: round(float(v), 1) for k, v in check_kinds(n, args.worlds, args.gap).items()}, flush=True)
+        return
     if args.command == 'report':
         return print(report(spirit_runs.played(args.folder)))
     for n in args.matches:
-        r = check(n, args.worlds, not args.wins_only, supports=args.supports, without=args.without)
+        r = check(n, args.worlds, supports=args.supports, without=args.without)
         print(f'{n} matches, up to {args.supports} supports, {args.without:.0%} without: 95% of prices within {r["margin"]:.2f} CPU levels; '
               f'right answer inside the stated range {r["inside"]:.0f}% of the time; {r["strong found"]:.0f}% of effects worth a level or more and {r["false alarms"]:.0f}% of those worth nothing are clear of zero; '
               f'power of a level 99 spirit within {r["power"]:.2f}; a level = {r["level points"]:.1f} points; percent price {r["percent ratio"]:.2f} of right; '

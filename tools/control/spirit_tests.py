@@ -8,6 +8,7 @@ nobody who may start is in line, and it never holds the lock that matches people
 play, its own match is closed and played again later.
 """
 
+import hashlib
 import json
 import re
 import shutil
@@ -21,6 +22,7 @@ import jobs  # puts tools/runner on the path
 import background
 import batch
 import nightly
+import spirit_data
 import spirit_runs
 import turn
 import win32api
@@ -173,9 +175,11 @@ class Guard:
 class Worker:
     def __init__(self, make_adapter, wanted=match_wanted, short=short_of, heavy=HeavyTurn, sleep=time.sleep):
         self.make_adapter, self.wanted, self.short, self.heavy, self.sleep = make_adapter, wanted, short, heavy, sleep
-        self.failures, self.tries, self.recent = [], 0, []
-        games = [r for _, r in spirit_runs.played(ROOT)]
-        self.played, self.recent = len(games), [r['seconds'] for r in games[-20:]]
+        self.failures, self.tries, self.build = [], 0, {}
+        games = [(folder, plan[number]['match'], result) for folder in spirit_runs.rounds(ROOT) for plan in [spirit_runs.planned(folder)]
+                 for number, result in sorted(spirit_runs.results(folder).items()) if result.get('winner') in (0, 1)]
+        self.played, self.recent = len(games), [r['seconds'] for _, _, r in games[-20:]]
+        self.tables = spirit_data.Tables(ROOT, games)
 
     def say(self, doing, **more):
         rate = round(3600 * len(self.recent) / sum(self.recent), 1) if sum(self.recent) else None
@@ -196,7 +200,10 @@ class Worker:
             return self.one()
 
     def one(self):
-        folder, game = spirit_runs.next_match(ROOT)
+        try:
+            folder, game = spirit_runs.next_match(ROOT)
+        except ValueError as error:  # the plan is not random enough
+            return str(error)
         watch = switch().get('watch', False)
         if watch:
             jobs.write_json(switch_file(), {**switch(), 'watch': False})
@@ -212,13 +219,19 @@ class Worker:
                     raise
         except Stopped:
             print(f'{time.strftime("%d %H:%M:%S")} gave way: {guard.reason}', flush=True)
+            spirit_data.throw_away(ROOT, folder, game['id'], guard.reason)
             return self.say(guard.reason)
         except (batch.GameFailed, OSError) as error:
             return self.failed(folder, game, str(error))
         finally:
             adapter.close()
         seconds = round(time.monotonic() - started, 1)
-        spirit_runs.keep(folder, {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time())})
+        log = getattr(getattr(adapter, 'link', None), 'out', None)
+        size = spirit_data.keep_raw(folder, game['id'], {'jsonl': log, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
+        row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': self.build, 'bytes': size, 'watched': watch}
+        spirit_runs.keep(folder, row)
+        if row['winner'] in (0, 1):
+            self.tables.add(folder, game['match'], row)
         self.failures, self.tries, self.played = [], 0, self.played + (row['winner'] in (0, 1))
         if not watch:  # one to watch is played at normal speed
             self.recent = [*self.recent[-19:], seconds]
@@ -226,6 +239,7 @@ class Worker:
 
     def failed(self, folder, game, problem):
         print(f'{time.strftime("%d %H:%M:%S")} {folder.name} match {game["id"]}: {problem}', flush=True)
+        spirit_data.throw_away(ROOT, folder, game['id'], problem)
         self.failures.append(re.sub(r'\d+', '0', problem))  # the same failure with other numbers is the same failure
         self.tries += 1
         if len(self.failures) >= SAME and len(set(self.failures[-SAME:])) == 1:
@@ -248,8 +262,12 @@ def main():
     jobs.write_json(state_file(), {**state(), 'pid': win32api.GetCurrentProcessId(), 'created': nightly.created(win32api.GetCurrentProcessId())})
     nightly.stay_out_of_the_way()
     from ultimate_adapter import UltimateAdapter
+    import ultimate_eden
     image = switch()['image']
+    code = b''.join((Path(spirit_runs.__file__).with_name(name)).read_bytes() for name in ('spirit_runs.py', 'ultimate_spirits.json'))
     worker = Worker(lambda watch: UltimateAdapter(image, speed=1 if watch else 0, graphics=watch, window=watch))
+    worker.build = {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
+                    'plan': hashlib.sha256(code).hexdigest()[:16]}
     while switch()['on']:
         error = worker.step()
         if error:

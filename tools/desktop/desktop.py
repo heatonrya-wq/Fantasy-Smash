@@ -214,6 +214,7 @@ class Center:
         self.spirits = button(spirits, 'Turn on', self.switch_spirits)
         button(spirits, 'Watch the next one', self.watch_spirits)
         button(spirits, 'Report', self.report_spirits)
+        button(spirits, 'Open the data', lambda: self.open_folder(spirit_tests.ROOT))
         self.spirits_line = label(spirits, '', '#b6caf0')
         views = row()
         button(views, 'Recent matches', lambda: library.show(window, 'Recent matches', self.game.id))

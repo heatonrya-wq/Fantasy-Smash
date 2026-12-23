@@ -73,6 +73,17 @@ class SpiritTests(unittest.TestCase):
         self.assertEqual((st.state()['played'], len(spirit_runs.played(st.ROOT))), (3, 3))
         self.assertEqual(self.worker().played, 3)  # after a restart
 
+    def test_keeps_everything_and_the_tables(self):
+        worker = self.worker()
+        worker.step()
+        with mock.patch.object(Path, 'open', side_effect=PermissionError):  # open in a spreadsheet
+            worker.tables.write()
+        worker.step()
+        count = lambda kind: len((st.ROOT / f'{kind}.csv').read_text(encoding='utf-8-sig').strip().splitlines())
+        self.assertEqual((count('matches'), count('fighters')), (3, 13))
+        self.worker()  # after a restart: written anew, nothing twice
+        self.assertEqual((count('matches'), count('fighters')), (3, 13))
+
     def test_a_match_people_watch_closes_the_emulator_within_a_second(self):
         asked = []
 
@@ -83,6 +94,7 @@ class SpiritTests(unittest.TestCase):
         worker = self.worker(lambda n: asked.append(time.monotonic() + 0.5) or 'hang')
         self.assertIsNone(worker.step())
         self.assertLess(time.monotonic() - asked[0], 1.5)
+        self.assertIn('Waiting for a match', (st.ROOT / 'thrown-away.jsonl').read_text())
         self.assertEqual((st.state()['doing'], worker.failures, spirit_runs.played(st.ROOT)), ('Waiting for a match', [], []))
         self.wanted = lambda: None
         self.assertEqual(spirit_runs.next_match(st.ROOT)[1]['id'], 0)  # played again
