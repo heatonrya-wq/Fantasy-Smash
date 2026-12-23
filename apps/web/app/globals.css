@@ -115,14 +115,15 @@ main{display:block}
 .render.m{width:130px;height:130px;margin:0 auto}
 .render.l{width:240px;height:240px;margin:0 auto}
 .teamhead .render{margin:-6px 0 -6px auto;flex:0 1 auto;min-width:0;filter:drop-shadow(0 6px 8px #0008)}
-.lineup{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.lineup>p{margin:0;text-align:center}
-.versus .lineup{gap:4px}.versus>:last-child .lineup{justify-content:flex-end}.versus .lineup .render{margin:0}
+.bodies{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}.bodies>p{margin:0;text-align:center}
+.versus .bodies{gap:4px;flex-wrap:nowrap}.versus>:last-child .bodies{justify-content:flex-end}.versus .bodies .render{margin:0;flex:0 1 auto;min-width:0}
 .thing{width:28px;height:28px;object-fit:contain;flex:none;vertical-align:middle}
 .thing-name{white-space:nowrap}
 .things{list-style:none;display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;padding:0}
 .things li{width:92px;display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;font-size:13px}
 .things img{width:80px;height:80px;object-fit:contain}
 .tip-host.thing-tip button.tip-btn{display:grid;justify-items:center;gap:4px;border:0;font-size:13px;text-align:center}
+.tip-host.thing-tip button.tip-btn:hover{border:0}
 .thing-tip b{border-bottom:1px dotted currentColor}
 .draft-facts .render{width:auto;height:190px;margin-top:12px}
 .teamhead{display:flex;align-items:center;gap:16px;background:var(--team,#27406f)}
