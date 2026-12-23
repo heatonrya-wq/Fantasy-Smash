@@ -121,9 +121,9 @@ def tables(folder, match, result):
         spirit, more = f['spirit'], {}
         if spirit:
             attack, defense = spirits.stats(spirit['id'], spirit['level'])
-            more = {'main trait': spirit_runs.trait(spirit['id']), "main trait's effect": 'skipped by the mod' if spirit_runs.main_effect_skipped(spirit, result) else 'worked', 'type': TYPES[spirits.SPIRITS[spirit['id']]['type']],
+            more = {'main trait': spirit_runs.trait(spirit['id']), "main trait's effect": {'then': 'skipped by the mod', 'never': 'does nothing in our matches'}.get(spirit_runs.main_effect_skipped(spirit, result), 'worked'), 'type': TYPES[spirits.SPIRITS[spirit['id']]['type']],
                     'attack': attack, 'defense': defense, 'effects': ', '.join(filter(None, map(spirit_runs.effect_of, [spirit['id'], *spirit['supports']]))),
-                    **{f'extra trait {n + 1}': spirit_runs.trait(s) for n, s in enumerate(spirit['supports'])}}
+                    **{f'extra trait {n + 1}': spirit_runs.extra_trait(s) for n, s in enumerate(spirit['supports'])}}
         took = lambda what, mine=i: ', '.join(f'{item(kind)} at {frame // 60} s' for frame, who, kind in result.get(what, []) if who == mine)
         read = (result.get('read') or {}).get('fighters') or []
         each.append({**key, 'player': i + 1, 'team': TEAMS[f['team']], 'fighter': name(f), 'partners': ', '.join(name(o) for o in fighters if o['team'] == f['team'] and o is not f),

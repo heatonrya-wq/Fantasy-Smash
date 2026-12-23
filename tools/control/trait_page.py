@@ -40,7 +40,7 @@ STAGES = dict(catalog.STAGES)
 def setup(match):
     """A planned match as the page shows it."""
     fighters = [{'name': catalog.FIGHTERS[f['character']], 'team': f['team'], 'cpu': f['level'], 'level': f['spirit'] and f['spirit']['level'], 'start': f['start_percent'],
-                 'traits': [spirit_runs.trait(n) for n in ([f['spirit']['id'], *f['spirit']['supports']] if f['spirit'] else [])]} for f in match['fighters']]
+                 'traits': [spirit_runs.trait(f['spirit']['id']), *map(spirit_runs.extra_trait, f['spirit']['supports'])] if f['spirit'] else []} for f in match['fighters']]
     return {'stage': STAGES[match['stage']], 'fighters': fighters}
 
 
@@ -130,7 +130,7 @@ class Counts:
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
             skipped = spirit_runs.main_effect_skipped(f['spirit'], result)  # a row of its own: with its effect the count begins again
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), ('CPU level', f['level']), ('Starting percent', f['start_percent']), ('Number of traits', len(ids)),
-                               *(('Traits', (n, 'skipped') if skipped and n == ids[0] else n) for n in ids), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
+                               *(('Traits', (n, 'skipped') if skipped and place == 0 else (n, 'negative') if place and n in spirit_runs.NEGATIVE else n) for place, n in enumerate(ids)), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
                 row = self.rows[kind].setdefault(name, sums())
                 for key, value in (('count', 1), ('won', result['winner'] == f['team']), ('dealt', line['damage_dealt']), ('taken', line['damage_taken']), ('kos', line['kos']),
                                    ('falls', line['stocks_lost']), ('place', place[i]), *more[i].items(),
@@ -157,7 +157,8 @@ class Counts:
         out = {}
         worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
         for kind, rows in self.rows.items():
-            named = [(spirit_runs.trait(n[0]), 'Main, effect missing', 'Attack and defense only') if isinstance(n, tuple) else (spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) or 'Attack and defense only')
+            named = [(spirit_runs.extra_trait(n[0]), 'Negative', spirit_runs.effect_of(n[0])) if isinstance(n, tuple) and n[1] == 'negative'
+                     else (spirit_runs.trait(n[0]), 'Main, effect missing', 'Attack and defense only') if isinstance(n, tuple) else (spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) or 'Attack and defense only')
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]
             out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Stocks over expected', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
                          'more': list(MORE),

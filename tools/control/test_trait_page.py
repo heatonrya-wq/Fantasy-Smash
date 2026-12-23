@@ -111,6 +111,16 @@ class TraitPageTest(unittest.TestCase):
 
     OLD = {'build': {'plugin': '4df239e4c09c85f6'}}
 
+    def test_a_negative_trait_is_not_mixed_with_the_main_trait_of_the_same_spirit(self):
+        match = json.loads(json.dumps(spirit_runs.make_plan(1, 1)['matches'][0]['match']))
+        for f, spirit in zip(match['fighters'], ({'id': 28, 'level': 5, 'supports': []}, {'id': 204, 'level': 5, 'supports': [28]}, *[None] * 4)):
+            f['spirit'] = spirit
+        counts = trait_page.Counts()
+        counts.add(match, self.result)
+        rows = [r[:4] for r in counts.tables()['Traits']['rows'] if r[0].endswith('(28)') and r[3]]
+        self.assertEqual(sorted((r[1], r[3]) for r in rows), [('Main', 1), ('Negative', 1)])
+        self.assertIn('Lightweight (28)', trait_page.setup(match)['fighters'][1]['traits'])
+
     def test_a_main_trait_whose_effect_was_missing_has_a_row_of_its_own(self):
         skipped = lambda m: [f['spirit']['id'] for f in m['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD)]  # noqa: E731
         match = next(g['match'] for g in spirit_runs.make_plan(50, 1)['matches'] if skipped(g['match']))
