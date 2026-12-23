@@ -265,9 +265,6 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
             }
             STAGE.store(NO_STAGE, Relaxed);
             music::set(0);
-            for state in FINALS.iter().chain(&METER_MOST).chain(&METER) {
-                state.store(0, Relaxed);
-            }
             for seen in &ITEMS_SEEN {
                 seen.store(0, Relaxed);
             }
@@ -721,39 +718,6 @@ unsafe fn note_items() {
     }
 }
 
-/// What each entry's Final Smash meter did, bits: it began to fill, a Final Smash is ready, one is going on. And the meter's highest.
-static FINALS: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
-static METER_MOST: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
-static METER: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
-
-/// Reports when a fighter's Final Smash meter begins to fill, when a Final Smash is ready and when one starts.
-unsafe fn note_final(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
-    use smash::lib::lua_const::*;
-    if entry >= 8 {
-        return;
-    }
-    let meter = WorkModule::get_float(boma, *FIGHTER_INSTANCE_WORK_ID_FLOAT_CHARGE_FINAL_GAUGE);
-    METER[entry].store(meter.to_bits(), Relaxed);
-    let most = meter.max(f32::from_bits(METER_MOST[entry].load(Relaxed)));
-    METER_MOST[entry].store(most.to_bits(), Relaxed);
-    let was = FINALS[entry].load(Relaxed);
-    let ready = WorkModule::is_flag(boma, *FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL) as u32;
-    let going = WorkModule::is_flag(boma, *FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL_STATUS) as u32;
-    let now = (was & 1) | (meter > 0.0) as u32 | ready << 1 | going << 2;
-    if now == was {
-        return;
-    }
-    FINALS[entry].store(now, Relaxed);
-    for (bit, what) in [(1, "fills"), (2, "ready"), (4, "used")] {
-        if now & bit != 0 && was & bit == 0 {
-            emit(format!("{{\"t\":\"final\",\"e\":{entry},\"n\":{},\"what\":\"{what}\",\"meter\":{most:.2}}}", FRAME.load(Relaxed)));
-        }
-    }
-    if going != 0 && was & 4 == 0 {
-        METER_MOST[entry].store(0, Relaxed);
-    }
-}
-
 unsafe fn sample() {
     let mgr = manager();
     if mgr.is_null() {
@@ -807,7 +771,6 @@ unsafe fn sample() {
                 loaded += 1;
                 spirits::start_percent(entry as usize, stocks, boma, go);
                 if kind != NANA {
-                    note_final(entry as usize, boma);
                     damage = DamageModule::damage(boma, 0);
                 }
             }
@@ -827,11 +790,6 @@ unsafe fn sample() {
         spirits::report(mgr as usize, count);
     }
     note_items();
-    // Every meter once a second, for what a trait does to it.
-    if go && FRAME.load(Relaxed) % 60 == 0 && FINALS.iter().any(|state| state.load(Relaxed) & 1 != 0) {
-        let all: Vec<String> = METER.iter().take(count as usize).map(|m| format!("{:.2}", f32::from_bits(m.load(Relaxed)))).collect();
-        emit(format!("{{\"t\":\"meters\",\"n\":{},\"m\":[{}]}}", FRAME.load(Relaxed), all.join(",")));
-    }
     let stage = app::stage::get_stage_id();
     let body = format!("\"p\":[{}],\"stage\":{},\"go\":{}", players.join(","), stage, go);
     let mut last = LAST.lock().unwrap();
