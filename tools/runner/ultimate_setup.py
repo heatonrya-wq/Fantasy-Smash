@@ -203,7 +203,8 @@ def write_records(link, levels, teams):
     for base, step in RECORDS:
         for port in range(8):
             at = f't+{int(base[2:], 16) + port * step:x}'
-            if port in (0, 7) and link.peek(at, 4) != struct.pack('<I', port + 1):
+            # The second is still empty (-1) before the first visit of a launch.
+            if port in (0, 7) and link.peek(at, 4) not in (struct.pack('<I', port + 1), *([b'\xff' * 4] if base == RECORDS[1][0] else [])):
                 return False
             places.append((port, at))
     for port, at in places:

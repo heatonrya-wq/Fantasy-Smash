@@ -123,6 +123,8 @@ class UltimateAdapter(GameAdapter):
             # clears everything the last match sent, then presses A on to the character select
             read = ultimate_setup.start(self.link, self.settings, alive=alive, seconds=START_SECONDS, frame=self.frame, more=True)
             read['rules'] = rules.battle_problems(self.link, self.settings)  # the save still has the first match's
+            if read['rules']:
+                raise GameFailed('; '.join(read['rules']))  # a fresh start now, not after a match that can't count
         except Exception as error:
             fresh = isinstance(error, GameFailed) and (alive() or eden.crashed(self.booted))  # a crash is nobody closing it
             self.close()

@@ -101,6 +101,13 @@ def change(link, before, after):
     link.send('poke', MENU, new.hex())
     if link.peek(MENU, len(new)) != new:
         raise GameFailed("Ultimate did not take the new match's rules")
+    # The battle's copy is filled as the stage select opens, which is before this: a start that never goes back there would
+    # play by the last match's rules (seen December 23, 2026).
+    size = len(RULES)
+    if battle_problems(link, before):
+        raise GameFailed("The last battle's rules are not where Ultimate keeps them")
+    link.send('poke', BATTLE, new[:size].hex())
+    link.send('poke', f't+{int(BATTLE[2:], 16) + size + BETWEEN:x}', new[size:].hex())
 
 
 def battle_problems(link, settings):

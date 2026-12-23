@@ -508,9 +508,11 @@ class ChangeRulesTest(unittest.TestCase):
         return Link()
 
     def test_the_menus_get_the_new_rules(self):
-        held = {rules.MENU: rules.record(self.BEFORE)}
+        old, new, size = rules.record(self.BEFORE), rules.record(self.AFTER), len(rules.RULES)
+        held = {rules.MENU: old, rules.BATTLE: old[:size] + bytes(rules.BETWEEN) + old[size:]}
         rules.change(self.link(held), self.BEFORE, self.AFTER)
-        self.assertEqual(held[rules.MENU], rules.record(self.AFTER))
+        self.assertEqual(held[rules.MENU], new)
+        self.assertEqual((held[rules.BATTLE], held['t+530a9a0']), (new[:size], new[size:]))  # what lies between stays the game's
 
     def test_moved_rules_ask_for_a_fresh_start(self):
         with self.assertRaises(rules.GameFailed):
