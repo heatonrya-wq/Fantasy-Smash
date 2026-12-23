@@ -1,0 +1,261 @@
+"""Spirit tests: Ultimate matches played day and night while Ryan's switch is on (December 22, 2026). docs/spirit-testing.md
+
+Run as a program it is the worker. The command center's switch starts it, and starts it again if it dies, so nothing else on
+this PC keeps it alive. Off ends the worker, and Windows closes its emulator with it: the match under way is thrown away.
+
+It never makes anyone wait. It holds the agents' heavy turn (tools/runner/turn.py) for one match at a time and only when
+nobody who may start is in line, and it never holds the lock that matches people watch take. As soon as one of those wants to
+play, its own match is closed and played again later.
+"""
+
+import json
+import re
+import shutil
+import sys
+import threading
+import time
+import traceback
+from pathlib import Path
+
+import jobs  # puts tools/runner on the path
+import background
+import batch
+import nightly
+import spirit_runs
+import turn
+import win32api
+import win32event
+
+ROOT = spirit_runs.ROOT
+SAME, ANY = 3, 6  # failures in a row, the same one or any, before it switches itself off
+MEMORY_GB, DISK_GB = 3, 5  # free before a match starts
+LONGEST = 30 * 60  # seconds a match may take before it counts as stuck
+WHAT = 'Spirit tests, Ultimate'
+
+
+def switch_file():
+    return ROOT / 'switch.json'
+
+
+def state_file():
+    return ROOT / 'state.json'
+
+
+def switch():
+    return jobs.read_json(switch_file()) or {'on': False}
+
+
+def state():
+    return jobs.read_json(state_file()) or {}
+
+
+# The command center's side
+
+def turn_on(image):
+    if not ROOT.parent.is_dir():
+        raise ValueError(f'{ROOT.parent} is not on this PC.')
+    jobs.write_json(switch_file(), {'on': True, 'image': str(image)})
+    jobs.write_json(state_file(), {**state(), 'crashes': 0})
+    tend()
+
+
+def turn_off(error=None):
+    jobs.write_json(switch_file(), {**switch(), 'on': False, 'watch': False, 'error': error})
+    worker = state()
+    if jobs.alive(worker):
+        jobs.stop(worker)
+
+
+def watch_next():
+    jobs.write_json(switch_file(), {**switch(), 'watch': True})
+
+
+def tend():
+    """Called again and again while the command center is open: starts the worker if it should be running and isn't."""
+    now, wanted = state(), switch()
+    if not wanted['on'] or jobs.alive(now) or time.time() - now.get('started', 0) < 15:
+        return
+    if now.get('crashes', 0) >= SAME:
+        return turn_off(f'It stopped unexpectedly {SAME} times in a row. See log.txt')
+    jobs.write_json(state_file(), {**now, 'pid': None, 'started': time.time(), 'crashes': now.get('crashes', 0) + 1, 'doing': 'Starting'})
+    jobs.start(Path(__file__).resolve())
+
+
+def describe():
+    """One line for the command center."""
+    wanted, now = switch(), state()
+    played = f"{now.get('played', 0):,} matches" + (f"   /   {now['rate']} an hour" if now.get('rate') else '')
+    if not wanted['on']:
+        return f"Off   /   {played}" + (f"   /   {wanted['error']}" if wanted.get('error') else '')
+    return f"On   /   {now.get('doing', 'Starting')}   /   {played}"
+
+
+# The worker
+
+class Stopped(Exception):
+    """This match was closed to make room for something else."""
+
+
+def match_wanted():
+    """Why a match people watch needs the emulator now, or None."""
+    if jobs.league_on():
+        return 'Waiting for league matches'
+    if jobs.is_watching():
+        return 'Waiting for a match'
+    free = background.take_turn(0)
+    if free is None:
+        return 'Waiting for a match'
+    win32event.ReleaseMutex(free)
+    return None
+
+
+def short_of():
+    if turn.free_gb() < MEMORY_GB:
+        return 'Waiting for free memory'
+    for drive in {Path(__file__).resolve().anchor, ROOT.anchor}:
+        if shutil.disk_usage(drive).free < DISK_GB * 2 ** 30:
+            return f'Waiting: less than {DISK_GB} GB free on {drive[:2]}'
+    return None
+
+
+class HeavyTurn:
+    """The agents' heavy turn for one match, taken only when nobody else may have it. entered is False if somebody may."""
+
+    def __init__(self, lock=turn.LOCK):
+        self.lock, self.handle = lock, None
+
+    def __enter__(self):
+        if turn.ready(self.lock, self.lock):
+            return False
+        handle = win32event.CreateMutex(None, False, self.lock)
+        if win32event.WaitForSingleObject(handle, 0) not in turn.TOOK:
+            return False
+        self.handle = handle
+        text = f'spirit-tests since {time.strftime("%H:%M:%S")}: one match, then whoever waits goes first'
+        turn.note(self.lock).with_suffix('.json').write_text(json.dumps({'note': text, 'who': 'spirit-tests', 'what': WHAT, 'minutes': None}), encoding='utf8')
+        turn.note(self.lock).write_text(text, encoding='utf8')
+        return True
+
+    def __exit__(self, *_):
+        if self.handle:
+            turn.note(self.lock).unlink(missing_ok=True)
+            turn.note(self.lock).with_suffix('.json').unlink(missing_ok=True)
+            win32event.ReleaseMutex(self.handle)
+
+
+class Guard:
+    """Watches while a match is played and closes its emulator when someone needs the room or it is stuck."""
+
+    def __init__(self, adapter, wanted=match_wanted, longest=LONGEST):
+        self.adapter, self.wanted, self.longest, self.reason, self.over = adapter, wanted, longest, None, threading.Event()
+        self.thread = threading.Thread(target=self._watch, daemon=True)
+
+    def _watch(self):
+        until = time.monotonic() + self.longest
+        while not self.over.wait(0.4):
+            try:
+                self.reason = self.reason or self.wanted()
+                process = self.adapter.process
+                if process and (self.reason or time.monotonic() > until):
+                    process.kill_all()  # the adapter then says the emulator closed. Again each time, should it start another
+            except Exception:  # noqa: BLE001 - the process ended meanwhile
+                traceback.print_exc()
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self.over.set()
+        self.thread.join()
+
+
+class Worker:
+    def __init__(self, make_adapter, wanted=match_wanted, short=short_of, heavy=HeavyTurn, sleep=time.sleep):
+        self.make_adapter, self.wanted, self.short, self.heavy, self.sleep = make_adapter, wanted, short, heavy, sleep
+        self.failures, self.tries, self.recent = [], 0, []
+        games = [r for _, r in spirit_runs.played(ROOT)]
+        self.played, self.recent = len(games), [r['seconds'] for r in games[-20:]]
+
+    def say(self, doing, **more):
+        rate = round(3600 * len(self.recent) / sum(self.recent), 1) if sum(self.recent) else None
+        now = {**state(), 'doing': doing, 'played': self.played, 'rate': rate, **more}
+        if now != state():
+            jobs.write_json(state_file(), now)
+
+    def step(self):
+        """Plays one match, or says what it waits for. Returns why it switched itself off, or None."""
+        waits = self.wanted() or self.short()
+        if waits:
+            self.say(waits)
+            return self.sleep(5)
+        with self.heavy() as mine:
+            if not mine:
+                self.say('Waiting for development work')
+                return self.sleep(2)
+            return self.one()
+
+    def one(self):
+        folder, game = spirit_runs.next_match(ROOT)
+        watch = switch().get('watch', False)
+        if watch:
+            jobs.write_json(switch_file(), {**switch(), 'watch': False})
+        self.say('Playing one to watch' if watch else 'Playing')
+        adapter, started = self.make_adapter(watch), time.monotonic()
+        try:
+            with Guard(adapter, self.wanted) as guard:
+                try:
+                    row = spirit_runs.play(adapter, game['match'], ROOT / 'match')
+                except Exception:
+                    if guard.reason:
+                        raise Stopped from None
+                    raise
+        except Stopped:
+            print(f'{time.strftime("%d %H:%M:%S")} gave way: {guard.reason}', flush=True)
+            return self.say(guard.reason)
+        except (batch.GameFailed, OSError) as error:
+            return self.failed(folder, game, str(error))
+        finally:
+            adapter.close()
+        seconds = round(time.monotonic() - started, 1)
+        spirit_runs.keep(folder, {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time())})
+        self.failures, self.tries, self.played = [], 0, self.played + (row['winner'] in (0, 1))
+        if not watch:  # one to watch is played at normal speed
+            self.recent = [*self.recent[-19:], seconds]
+        self.say('Playing', crashes=0)
+
+    def failed(self, folder, game, problem):
+        print(f'{time.strftime("%d %H:%M:%S")} {folder.name} match {game["id"]}: {problem}', flush=True)
+        self.failures.append(re.sub(r'\d+', '0', problem))  # the same failure with other numbers is the same failure
+        self.tries += 1
+        if len(self.failures) >= SAME and len(set(self.failures[-SAME:])) == 1:
+            return f'The same failure came {SAME} times in a row: {problem[:200]}'
+        if len(self.failures) >= ANY:
+            return f'{ANY} matches in a row could not be played. The last: {problem[:200]}'
+        if self.tries >= SAME:
+            spirit_runs.keep(folder, {'id': game['id'], 'winner': None, 'problem': problem})
+            self.tries = 0
+
+
+def main():
+    alone = win32event.CreateMutex(None, False, 'FantasySmashSpiritTests')
+    if win32api.GetLastError() == 183:
+        return
+    log = ROOT / 'log.txt'
+    if log.exists() and log.stat().st_size > 2 ** 20:
+        log.replace(ROOT / 'log-before.txt')
+    sys.stdout = sys.stderr = log.open('a', encoding='utf8', buffering=1)  # pythonw has no console
+    jobs.write_json(state_file(), {**state(), 'pid': win32api.GetCurrentProcessId(), 'created': nightly.created(win32api.GetCurrentProcessId())})
+    nightly.stay_out_of_the_way()
+    from ultimate_adapter import UltimateAdapter
+    image = switch()['image']
+    worker = Worker(lambda watch: UltimateAdapter(image, speed=1 if watch else 0, graphics=watch, window=watch))
+    while switch()['on']:
+        error = worker.step()
+        if error:
+            jobs.write_json(switch_file(), {**switch(), 'on': False, 'watch': False, 'error': error})
+    del alone
+
+
+if __name__ == '__main__':
+    main()

@@ -1,13 +1,14 @@
 # Spirit testing (Ultimate)
 
-How we learn what each spirit effect and each spirit level is worth, so that every spirit gets a downside that matches it (Ryan, December 22, 2026). No match has been played yet. **Nothing here starts by itself: a run needs hours Ryan has named.** Nightly runs stay off.
+How we learn what each spirit effect and each spirit level is worth, so that every spirit gets a downside that matches it (Ryan, December 22, 2026). No match has been played yet. Ryan's answer on precision and hours, passed on by the coordinator: as exact as possible, and day and night with an easy way to turn it off. So there is one run without an end, behind a switch. The old nightly runs stay off.
 
 | File in tools/runner | What it does |
 | --- | --- |
 | ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 691 main spirits, 600 support spirits, 154 effects that can act in our matches |
-| spirit_runs.py | Plans the matches and plays them. Stops at the time it is given and carries on from there next time |
+| spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
+| ../control/spirit_tests.py | The switch and the program that plays on and on |
 | spirit_stats.py | The report with prices, and the check on made-up matches |
-| test_spirits.py | Tests, no emulator |
+| test_spirits.py, ../control/test_spirit_tests.py | Tests, no emulator |
 
 ## What each match gets
 
@@ -17,11 +18,22 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 - One fighter in ten has no spirit. That gives the zero point: what having any spirit is worth.
 - Each fighter has its own CPU level (5 to 9). Half start at 0%, the rest at 10% to 60%. The percent comes back after every KO (seen in a battle, December 22, 2026), so it counts on all four stocks. The price of a spirit is read from the same matches.
 - Effects only some fighters can use (sword, PSI, aura) go to those fighters, and only half the time, so the fighter and the effect can be told apart. The list of who can use them is from general knowledge and needs a check against the game.
-- A match counts only when the settings read back from the battle are right. One that fails three times is written down and passed over. Five of those in a row end the run.
+- A match counts only when the settings read back from the battle are right. One that fails three times is written down and passed over.
+
+## The switch
+
+"Spirit tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Watch the next one** plays the next match in a window at normal speed.
+
+- **Off is at once.** The match under way is closed with its emulator and thrown away. It stays off, also after a restart.
+- **On lasts.** It plays hidden at low priority on two cores, and goes on when the command center is closed. After a restart of the PC, or if it dies, it goes on when the command center opens, so tick "Open at sign-in" there. The PC does not go to sleep while it is on.
+- **It gives way.** When a league, Quick or practice match, show or rehearsal starts, it closes its own match within a second and goes on when that is over. For development jobs it holds the shared turn one match at a time, and only when nobody who may start is in line.
+- **It waits** while less than 3 GB of memory or 5 GB on C or D is free.
+- **It turns itself off** and says why after the same failure three times in a row, any six in a row, or three unexpected stops without a match in between. A match that takes over 30 minutes counts as a failure.
+- Everything is in `D:/Fantasy Smash Games/Spirit tests`: the switch, the plans, one line for each match, the report and `log.txt`.
 
 ## How a price is worked out
 
-One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage and effects. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the list is partly luck, so the strongest get a last check (step 5). The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
+One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage and effects. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the list is partly luck, so the strongest get a last check (step 4). The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
 
 Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line.
 
@@ -51,9 +63,8 @@ What was compared:
 
 1. The `spirits-ultimate` branch makes spirits, starting percent and 3 against 3 work in the game, and reads them back. It also settles whether spirits do anything for CPU fighters. If they don't, stop here.
 2. Time ten matches. That turns matches into hours.
-3. Ryan names hours. `plan <folder> --matches 1500`, then `run`, then `report`.
-4. Another 1,500 in the same folder: `plan <folder> --matches 3000` keeps what was played. Then set prices.
-5. Before a price goes live: play the strongest spirits with their downsides on. They should win about half.
+3. Turn the switch on. Groups come at 1,500 matches and first prices at 3,000. They get better after that for as long as it runs.
+4. Before a price goes live: play the strongest spirits with their downsides on. They should win about half.
 
 ## Open
 

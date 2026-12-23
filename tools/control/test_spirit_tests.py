@@ -1,0 +1,166 @@
+"""The spirit tests' switch and worker, with a stand-in for the game. No emulator."""
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import spirit_tests as st
+import background
+import batch
+import spirit_runs
+import turn
+import win32event
+
+SLEEPER = [sys.executable, '-c', 'import time; time.sleep(60)']
+
+
+class Stub:
+    """Stands in for the game. does: what a launch does, by number: 'ok', a failure's text, or 'hang' (a real hidden program)."""
+    launches = 0
+
+    def __init__(self, does):
+        self.does, self.process = does, None
+
+    def setup_match(self, settings, folder):
+        Stub.launches += 1
+        self.now = self.does(Stub.launches)
+        if self.now == 'hang':
+            self.process = background.BackgroundProcess(SLEEPER)
+
+    def wait_for_end(self):
+        if self.now == 'hang':
+            self.process.wait()
+            raise batch.GameFailed('Eden closed before the battle ended')
+        if self.now != 'ok':
+            raise batch.GameFailed(self.now)
+
+    def verify(self, recording, settings):
+        return []
+
+    def extract_stats(self, recording):
+        return {'winnerTeam': 1, 'endReason': 'stocks', 'lines': [{'teamId': t, 'stocks_remaining': t} for t in (0, 0, 0, 1, 1, 1)]}
+
+    def close(self):
+        if self.process:
+            self.process.kill_all()
+
+
+class SpiritTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        Stub.launches = 0
+        self.lock = f'FantasySmashSpiritTest{time.time_ns()}'
+        for patch in (mock.patch.object(st, 'ROOT', Path(temporary.name) / 'tests'), mock.patch.object(spirit_runs, 'ROUND', 20)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        real = spirit_runs.next_match
+        patch = mock.patch.object(spirit_runs, 'next_match', lambda root: real(root, 20))
+        patch.start()
+        self.addCleanup(patch.stop)
+        st.ROOT.mkdir()
+        self.wanted = lambda: None
+
+    def worker(self, does=lambda n: 'ok', short=lambda: None):
+        return st.Worker(lambda watch: Stub(does), lambda: self.wanted(), short, lambda: st.HeavyTurn(self.lock), lambda seconds: None)
+
+    def test_plays_and_counts(self):
+        worker = self.worker()
+        for _ in range(3):
+            self.assertIsNone(worker.step())
+        self.assertEqual((st.state()['played'], len(spirit_runs.played(st.ROOT))), (3, 3))
+        self.assertEqual(self.worker().played, 3)  # after a restart
+
+    def test_a_match_people_watch_closes_the_emulator_within_a_second(self):
+        asked = []
+
+        def wanted():
+            if asked and time.monotonic() > asked[0]:
+                return 'Waiting for a match'
+        self.wanted = wanted
+        worker = self.worker(lambda n: asked.append(time.monotonic() + 0.5) or 'hang')
+        self.assertIsNone(worker.step())
+        self.assertLess(time.monotonic() - asked[0], 1.5)
+        self.assertEqual((st.state()['doing'], worker.failures, spirit_runs.played(st.ROOT)), ('Waiting for a match', [], []))
+        self.wanted = lambda: None
+        self.assertEqual(spirit_runs.next_match(st.ROOT)[1]['id'], 0)  # played again
+
+    def test_a_stuck_match_is_closed(self):
+        with mock.patch.object(st.Guard.__init__, '__defaults__', (st.match_wanted, 0.5)):
+            worker = self.worker(lambda n: 'hang')
+            self.assertIsNone(worker.step())
+        self.assertEqual(len(worker.failures), 1)
+
+    def test_waits_for_development_work(self):
+        _, place = turn.join(self.lock, 'someone', 5)
+        worker = self.worker()
+        worker.step()
+        self.assertEqual((Stub.launches, st.state()['doing']), (0, 'Waiting for development work'))
+        place.Close()
+        worker.step()
+        self.assertEqual(Stub.launches, 1)
+        self.assertIsNone(turn.running(self.lock))  # the turn is given back
+
+    def test_a_held_job_does_not_stop_it(self):
+        name, place = turn.join(self.lock, 'someone', 5)
+        turn.tell(self.lock, name.split()[1], 'hold')
+        self.worker().step()
+        place.Close()
+        self.assertEqual(Stub.launches, 1)
+
+    def test_waits_for_memory(self):
+        self.worker(short=lambda: 'Waiting for free memory').step()
+        self.assertEqual((Stub.launches, st.state()['doing']), (0, 'Waiting for free memory'))
+
+    def test_the_same_failure_three_times_stops_it(self):
+        worker = self.worker(lambda n: f'fighter {n} has no spirit')
+        self.assertEqual([worker.step(), worker.step()], [None, None])
+        self.assertIn('The same failure came 3 times', worker.step())
+
+    def test_different_failures_pass_over_a_match_first(self):
+        texts = ['a', 'b', 'c', 'ok']
+        worker = self.worker(lambda n: texts[n - 1])
+        self.assertEqual([worker.step() for _ in range(4)], [None] * 4)
+        results = spirit_runs.results(spirit_runs.rounds(st.ROOT)[0])
+        self.assertEqual((results[0]['problem'], results[1]['winner'], worker.failures), ('c', 1, []))
+
+    def test_the_switch(self):
+        st.jobs.write_json(st.switch_file(), {'on': False, 'error': 'x'})
+        self.assertIn('Off', st.describe())
+        started = []
+
+        def start(script):
+            process = background.BackgroundProcess(SLEEPER)
+            started.append(process)
+            st.jobs.write_json(st.state_file(), {**st.state(), 'pid': process.pid, 'created': st.nightly.created(process.pid)})
+        with mock.patch.object(st.jobs, 'start', start):
+            st.turn_on('game')
+            st.tend()
+            self.assertEqual(len(started), 1)
+            before = time.monotonic()
+            st.turn_off()
+            self.assertLess(time.monotonic() - before, 2)
+            self.assertIsNotNone(started[0].poll())
+            st.tend()
+            self.assertEqual((len(started), st.switch()['on']), (1, False))  # off stays off
+
+    def test_a_worker_that_keeps_dying_is_switched_off(self):
+        starts = []
+        with mock.patch.object(st.jobs, 'start', lambda script: starts.append(script)):
+            st.turn_on('game')
+            for _ in range(5):
+                st.jobs.write_json(st.state_file(), {**st.state(), 'started': 0})
+                st.tend()
+        self.assertEqual((len(starts), st.switch()['on']), (3, False))
+        self.assertIn('stopped unexpectedly', st.describe())
+
+    def test_the_lock_of_a_match_is_noticed(self):
+        with mock.patch.object(background, 'take_turn', lambda seconds: None), mock.patch.object(st.jobs, 'league_on', lambda: False), \
+                mock.patch.object(st.jobs, 'is_watching', lambda: False):
+            self.assertEqual(st.match_wanted(), 'Waiting for a match')
+
+
+if __name__ == '__main__':
+    unittest.main()

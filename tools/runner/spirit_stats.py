@@ -1,6 +1,6 @@
 """What spirits are worth, from the matches spirit_runs.py played.
 
-    python spirit_stats.py report <folder>...             effects, spirit power and prices
+    python spirit_stats.py report                         effects, spirit power and prices, from the matches played so far
     python spirit_stats.py check --matches 1000 3000      the same sums on made-up matches where the right answer is known
 
 One model covers everything at once: the chance that a team wins depends on its fighters, their CPU levels and starting
@@ -30,7 +30,7 @@ FIGHTERS = list(catalog.FIGHTERS)
 COLUMN = {name: i for i, name in enumerate(FIXED + [('fighter', f) for f in FIGHTERS] + [('effect', e) for e in EFFECTS] + [('growth', e) for e in EFFECTS])}
 GROUPS = [slice(len(FIXED), len(FIXED) + len(FIGHTERS)), slice(len(FIXED) + len(FIGHTERS), len(FIXED) + len(FIGHTERS) + len(EFFECTS)),
           slice(len(FIXED) + len(FIGHTERS) + len(EFFECTS), len(COLUMN))]
-ENOUGH = 300  # matches before a report says anything
+ENOUGH, GROUPS_AT, PRICES_AT = 300, 1500, 3000  # matches before a report says anything, sorts effects, and prices them
 PULLED = (GROUPS[0], GROUPS[2])  # fighters, and growth with the spirit level
 BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
 MIDDLE = 50  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
@@ -199,6 +199,15 @@ def report(games):
     in_percent = prices.ready('starting percent (per 10%)')
     if not prices.ready('CPU level'):
         return '\n'.join(lines + ['', 'No prices yet: what a CPU level is worth is not clear enough to price anything in it.'])
+    if len(games) < GROUPS_AT:
+        return '\n'.join(lines + ['', f'Effects are sorted into groups from {GROUPS_AT} matches, and priced from {PRICES_AT}.'])
+    if len(games) < PRICES_AT:
+        groups = {'HELPS': [], 'HURTS': [], 'NOT CLEAR YET': []}
+        for e in sorted(EFFECTS, key=lambda e: -beta[COLUMN['effect', e]]):
+            _, low, high = prices.value(effect_weights(e))
+            groups['HELPS' if low > 0 else 'HURTS' if high < 0 else 'NOT CLEAR YET'].append(e)
+        return '\n'.join(lines + [f'\n{name} ({len(found)}), best first: ' + ', '.join(found) for name, found in groups.items()]
+                         + ['', f'Prices come from {PRICES_AT} matches.'])
     lines += ['', 'EFFECTS at spirit level 50, best first, with the downside that cancels each and its range in CPU levels'
               + ('' if in_percent else '. No prices in percent yet: what a starting percent is worth is not clear')]
     rows = []
@@ -278,7 +287,7 @@ def check(matches, worlds=4, stocks=True, **options):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest='command', required=True)
-    commands.add_parser('report').add_argument('folders', type=Path, nargs='+')
+    commands.add_parser('report').add_argument('folder', type=Path, nargs='?', default=spirit_runs.ROOT)
     checking = commands.add_parser('check')
     checking.add_argument('--matches', type=int, nargs='+', default=[1000, 3000])
     checking.add_argument('--worlds', type=int, default=4)
@@ -287,8 +296,7 @@ def main():
     checking.add_argument('--without', type=float, default=spirit_runs.WITHOUT)
     args = parser.parse_args()
     if args.command == 'report':
-        games = [g for folder in args.folders for g in spirit_runs.played(folder)]
-        return print(report(games) if games else 'No matches played yet')
+        return print(report(spirit_runs.played(args.folder)))
     for n in args.matches:
         r = check(n, args.worlds, not args.wins_only, supports=args.supports, without=args.without)
         print(f'{n} matches, up to {args.supports} supports, {args.without:.0%} without: 95% of prices within {r["margin"]:.2f} CPU levels; '

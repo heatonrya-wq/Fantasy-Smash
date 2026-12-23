@@ -8,34 +8,10 @@ from unittest import mock
 
 import numpy as np
 
-import batch
 import spirit_runs
 import spirit_stats
 import ultimate_catalog as catalog
 import ultimate_spirits as spirits
-
-
-class Stub:
-    """Stands in for the game. broken: match numbers (by launch) that fail; wrong: launches whose settings didn't take."""
-
-    def __init__(self, broken=(), wrong=()):
-        self.launches, self.broken, self.wrong = 0, broken, wrong
-
-    def setup_match(self, settings, folder):
-        self.launches += 1
-        if self.launches in self.broken:
-            raise batch.GameFailed('no battle')
-        (folder / 'trace').write_text('x')
-
-    def wait_for_end(self):
-        return 'recording'
-
-    def verify(self, recording, settings):
-        return ['spirit'] if self.launches in self.wrong else []
-
-    def extract_stats(self, recording):
-        return {'winnerTeam': 1, 'endReason': 'time', 'durationFrames': 60,
-                'lines': [{'teamId': t, 'stocks_remaining': t + 1} for t in (0, 0, 0, 1, 1, 1)]}
 
 
 class PlanTest(unittest.TestCase):
@@ -69,46 +45,32 @@ class PlanTest(unittest.TestCase):
             fighters = Counter(f['character'] for m in self.matches[:part] for f in m['fighters'])
             self.assertLessEqual(max(fighters.values()) - min(fighters.values()), 1)
 
-    def test_a_plan_only_grows(self):
-        with tempfile.TemporaryDirectory() as folder:
-            folder = Path(folder)
-            first = spirit_runs.write_plan(folder, 5, 1)['matches']
-            self.assertEqual(spirit_runs.write_plan(folder, 8, 99)['matches'][:5], first)
-            with self.assertRaises(ValueError):
-                spirit_runs.write_plan(folder, 3, 1)
 
-
-class RunTest(unittest.TestCase):
+class RoundsTest(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.folder = Path(self.temporary.name)
-        spirit_runs.write_plan(self.folder, 4, 1)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
 
-    def tearDown(self):
-        self.temporary.cleanup()
+    def test_there_is_always_a_next_match(self):
+        seen = []
+        for _ in range(5):
+            folder, game = spirit_runs.next_match(self.root, 2)
+            self.assertEqual(spirit_runs.next_match(self.root, 2), (folder, game), 'a match cut off is played again')
+            seen.append((folder.name, game['id']))
+            spirit_runs.keep(folder, {'id': game['id'], 'winner': 0})
+        self.assertEqual(seen, [('round-1', 0), ('round-1', 1), ('round-2', 0), ('round-2', 1), ('round-3', 0)])
+        self.assertEqual(len(spirit_runs.played(self.root)), 5)
+        self.assertNotEqual(spirit_runs.planned(self.root / 'round-1'), spirit_runs.planned(self.root / 'round-2'))
 
-    def test_stops_and_carries_on(self):
-        go = iter([True, True, False])
-        spirit_runs.run(self.folder, Stub(), lambda: next(go))
-        self.assertEqual(sorted(spirit_runs.results(self.folder)), [0, 1])
-        with (self.folder / 'results.jsonl').open('a') as log:
-            log.write('{"id": 2, "win')  # the PC went off while writing
-        again = Stub()
-        spirit_runs.run(self.folder, again, lambda: True)
-        self.assertEqual((again.launches, sorted(spirit_runs.results(self.folder))), (2, [0, 1, 2, 3]))
-        self.assertEqual(spirit_runs.results(self.folder)[0]['stocksLeft'], [3, 6])
-
-    def test_wrong_settings_are_never_counted(self):
-        stub = Stub(broken=(1,), wrong=(2, 4, 5, 6))
-        spirit_runs.run(self.folder, stub, lambda: True)
-        self.assertEqual([r['id'] for _, r in spirit_runs.played(self.folder)], [0, 2, 3])
-        self.assertIn('Wrong settings', spirit_runs.results(self.folder)[1]['problem'])
-
-    def test_gives_up_when_nothing_works(self):
-        spirit_runs.write_plan(self.folder, 9, 1)
-        with self.assertRaises(batch.GameFailed):
-            spirit_runs.run(self.folder, Stub(broken=range(1, 99)), lambda: True)
-        self.assertEqual(len(spirit_runs.results(self.folder)), spirit_runs.MAX_FAILURES)
+    def test_a_torn_line_loses_only_that_match(self):
+        folder, _ = spirit_runs.next_match(self.root, 3)
+        spirit_runs.keep(folder, {'id': 0, 'winner': 1})
+        with (folder / 'results.jsonl').open('a') as log:
+            log.write('{"id": 1, "win')  # the PC went off while writing
+        self.assertEqual(spirit_runs.next_match(self.root, 3)[1]['id'], 1)
+        spirit_runs.keep(folder, {'id': 1, 'winner': None, 'problem': 'x'})
+        self.assertEqual((sorted(spirit_runs.results(folder)), len(spirit_runs.played(self.root))), ([0, 1], 1))
 
 
 class StatsTest(unittest.TestCase):
@@ -143,9 +105,12 @@ class StatsTest(unittest.TestCase):
         self.assertEqual(spirit_stats.lead({'stocksLeft': [2, 2], 'winner': 1}), -0.5)
 
     def test_the_full_report(self):
-        games = [g['match'] for g in spirit_runs.make_plan(1200, 5)['matches']]
+        games = [g['match'] for g in spirit_runs.make_plan(3000, 5)['matches']]
         margin = spirit_stats.play(games, spirit_stats.truth(np.random.default_rng(1)), np.random.default_rng(1))
         rows = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks', 'seconds': 300}) for m, d in zip(games, margin)]
+        early = spirit_stats.report(rows[:1600])
+        self.assertIn('HELPS', early)
+        self.assertNotIn('EFFECTS at', early)
         text = spirit_stats.report(rows)
         self.assertIn('12.0 an hour', text)
         self.assertIn('EFFECTS at spirit level 50', text)

@@ -1,20 +1,14 @@
 """Spirit tests: Ultimate matches with random spirits, to learn what each effect and each spirit level is worth.
 
-    python spirit_runs.py plan <folder> --matches 3000    writes the plan; nothing is launched
-    python spirit_runs.py run <folder> --until 06:00 --image <game>    plays from where it stopped; Ryan names the hours
-    python spirit_stats.py report <folder>...             what the matches played so far say
-
-Nothing starts these by itself. Every match, for all six fighters: one shared random spirit level, and for each fighter a
-random CPU level and starting percent, so that spirits are priced in the same matches that show what a level and a percent
-are worth. One fighter in ten has no spirit. See docs/spirit-testing.md.
+This file plans matches and plays one. tools/control/spirit_tests.py is the switch and the program that plays on and on;
+spirit_stats.py says what the matches show. Every match, for all six fighters: one shared random spirit level, and for each
+fighter a random CPU level and starting percent, so that spirits are priced in the same matches that show what a level and a
+percent are worth. One fighter in ten has no spirit. See docs/spirit-testing.md.
 """
-import argparse
-import datetime
 import json
 import os
 import random
 import shutil
-import time
 from collections import Counter
 from pathlib import Path
 
@@ -22,6 +16,7 @@ import batch
 import ultimate_catalog as catalog
 import ultimate_spirits as spirits
 
+ROOT = Path('D:/Fantasy Smash Games/Spirit tests')  # C is nearly full
 TEAM, STOCKS = 3, 4
 WITHOUT = 0.1  # share of fighters with no spirit
 SUPPORTS = 3  # most support spirits on one fighter
@@ -34,7 +29,7 @@ SWORDS = ('Link', 'Young Link', 'Toon Link', 'Marth', 'Lucina', 'Roy', 'Chrom', 
           'Dante (Mii Swordfighter)', 'Dragonborn (Mii Swordfighter)')
 FITS = {'Sword Attack ↑': SWORDS, 'Weapon Attack ↑': SWORDS, 'Weapon Attack & Move Speed ↑': SWORDS, 'Weapon Attack & Move Speed ↑↑': SWORDS,
         'PSI Attack ↑': ('Ness', 'Lucas', 'Mewtwo'), 'Aura Attack ↑': ('Lucario',)}
-MAX_FAILURES = 5  # matches in a row that couldn't be played before a run gives up
+ROUND = 500  # matches planned at a time. Each round is even by itself, and there is always a next one
 
 
 def effect_of(number):
@@ -118,104 +113,64 @@ def make_plan(matches, seed, **options):
     return {'game': 'ultimate', 'seed': seed, 'matches': [{'id': i, 'match': planner.match()} for i in range(matches)]}
 
 
-def write_plan(folder, matches, seed):
-    """A plan can only grow: the matches already in it stay as they are, because results point at them."""
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / 'plan.json'
-    if path.exists():
-        old = json.loads(path.read_text())
-        seed = old['seed']
-        if matches < len(old['matches']):
-            raise ValueError(f'The plan already has {len(old["matches"])} matches')
-    plan = make_plan(matches, seed)
-    if path.exists() and plan['matches'][:len(old['matches'])] != old['matches']:
-        raise ValueError('The planner or the spirit list has changed since this plan was made. Use a new folder')
-    temporary = path.with_suffix('.tmp')
-    temporary.write_text(json.dumps(plan))
-    temporary.replace(path)
-    return plan
+def rounds(root):
+    """The folders of matches, oldest first."""
+    return sorted(Path(root).glob('round-*'), key=lambda folder: int(folder.name[6:]))
 
 
 def results(folder):
-    """The last word on each match: a match that failed before may have been played since."""
     return {r['id']: r for r in batch.read_results(Path(folder) / 'results.jsonl')}
 
 
-def played(folder):
-    """(match settings, result) of every match with a winner."""
-    plan = json.loads((Path(folder) / 'plan.json').read_text())['matches']
-    return [(plan[i]['match'], r) for i, r in sorted(results(folder).items()) if r.get('winner') in (0, 1)]
+def planned(folder):
+    return json.loads((Path(folder) / 'plan.json').read_text())['matches']
 
 
-def run(folder, adapter, may_start, clock=time.monotonic):
-    """Plays the planned matches that have no result yet. Safe to stop at any moment and start again: a match cut off
-    leaves no result and is played again. One that can't be played three times is written down and passed over."""
-    folder = Path(folder)
-    plan, done, failures = json.loads((folder / 'plan.json').read_text())['matches'], results(folder), 0
-    path = folder / 'results.jsonl'
-    if path.exists() and not path.read_bytes().endswith(b'\n'):
-        with path.open('a') as log:
-            log.write('\n')
-    for game in plan:
-        if game['id'] in done:
-            continue
-        row, problem = None, None
-        for _ in range(batch.MAX_ATTEMPTS):
-            if not may_start():
-                return
-            started, match = clock(), folder / 'match'
-            shutil.rmtree(match, ignore_errors=True)
-            match.mkdir()
-            try:
-                adapter.setup_match(game['match'], match)
-                recording = adapter.wait_for_end()
-                stats, wrong = adapter.extract_stats(recording), adapter.verify(recording, game['match'])
-                if wrong:
-                    raise batch.GameFailed(f'Wrong settings: {wrong}')
-            except (batch.GameFailed, OSError) as error:
-                problem = str(error)
-                print(f'Match {game["id"]} failed: {error}', flush=True)
-                continue
-            left = [sum(line['stocks_remaining'] for line in stats['lines'] if line['teamId'] == team) for team in (0, 1)]
-            row = {'id': game['id'], 'winner': stats['winnerTeam'], 'stocksLeft': left, 'reason': stats['endReason'],
-                   'frames': stats.get('durationFrames'), 'seconds': round(clock() - started, 1)}
-            break
-        failures = 0 if row else failures + 1
-        with path.open('a') as log:
-            log.write(json.dumps(row or {'id': game['id'], 'winner': None, 'problem': problem}) + '\n')
-            log.flush()
-            os.fsync(log.fileno())
-        if failures == MAX_FAILURES:
-            raise batch.GameFailed(f'{MAX_FAILURES} matches in a row could not be played. The last: {problem}')
+def next_match(root, matches=ROUND):
+    """(folder, match) of the first planned match without a result. Plans the next round when there is none."""
+    folders = rounds(root)
+    if folders:
+        done = results(folders[-1])
+        for game in planned(folders[-1]):
+            if game['id'] not in done:
+                return folders[-1], game
+    number = len(folders) + 1
+    folder = Path(root) / f'round-{number}'
+    plan = make_plan(matches, number)
+    draft = Path(root) / 'plan.tmp'
+    draft.write_text(json.dumps(plan))
+    folder.mkdir(parents=True, exist_ok=True)
+    os.replace(draft, folder / 'plan.json')
+    return folder, plan['matches'][0]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    commands = parser.add_subparsers(dest='command', required=True)
-    planning, running = commands.add_parser('plan'), commands.add_parser('run')
-    for command in (planning, running):
-        command.add_argument('folder', type=Path)
-    planning.add_argument('--matches', type=int, required=True)
-    planning.add_argument('--seed', type=int, default=1)
-    running.add_argument('--until', type=datetime.time.fromisoformat, required=True, help='When to stop, such as 06:00. Only hours Ryan has named')
-    running.add_argument('--image', type=Path, required=True)
-    args = parser.parse_args()
-    if args.command == 'plan':
-        return print(f'{len(write_plan(args.folder, args.matches, args.seed)["matches"])} matches planned in {args.folder}')
-    import nightly
-    from background import take_turn
-    from ultimate_adapter import UltimateAdapter
-    end = nightly.deadline(datetime.datetime.now(), args.until, 24)
-    if take_turn(600) is None:
-        raise SystemExit('Another match or run is using the emulator')
-    nightly.stay_out_of_the_way()
-    adapter = UltimateAdapter(args.image, speed=0, graphics=False, window=False)
-    try:
-        run(args.folder, adapter, lambda: nightly.may_start(end))
-    finally:
-        adapter.close()
-    print(f'{len(played(args.folder))} matches played so far')
+def played(root):
+    """(match settings, result) of every match with a winner, from all rounds."""
+    out = []
+    for folder in rounds(root):
+        plan = planned(folder)
+        out += [(plan[i]['match'], r) for i, r in sorted(results(folder).items()) if r.get('winner') in (0, 1)]
+    return out
 
 
-if __name__ == '__main__':
-    main()
+def play(adapter, match, folder):
+    """Plays one match. Returns what is kept of it. Raises GameFailed if it can't be counted."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    adapter.setup_match(match, folder)
+    recording = adapter.wait_for_end()
+    stats, wrong = adapter.extract_stats(recording), adapter.verify(recording, match)
+    if wrong:
+        raise batch.GameFailed(f'Wrong settings: {wrong}')
+    left = [sum(line['stocks_remaining'] for line in stats['lines'] if line['teamId'] == team) for team in (0, 1)]
+    return {'winner': stats['winnerTeam'], 'stocksLeft': left, 'reason': stats['endReason'], 'frames': stats.get('durationFrames')}
+
+
+def keep(folder, row):
+    """Adds a result, safe against the power going off at any moment."""
+    path = Path(folder) / 'results.jsonl'
+    torn = path.exists() and path.stat().st_size and not path.read_bytes().endswith(b'\n')
+    with path.open('a') as log:
+        log.write(('\n' if torn else '') + json.dumps(row) + '\n')
+        log.flush()
+        os.fsync(log.fileno())
