@@ -2,6 +2,19 @@
 
 The canonical root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Start at AGENTS.md. Keep the local ISO outside version control.
 
+## Levels, handicaps and chemistry for one match (December 22, 2026)
+
+An admin can give one match its own handicap, home handicap, and a level or handicap for each fighter, or leave chemistry out (`sets.overrides`: `baseHandicap`, `homeHandicap`, `chemistry: false`, `fighters: { id: { level, handicap } }`). A fighter's own numbers replace the season's and the chemistry's; the home boost still comes on top. No migration. Test: `apps/api/test/match-rules.e2e.test.ts`.
+
+## Waivers and vetoes a season can set (December 22, 2026)
+
+Season settings under Fantasy, no migration. Seasons without them work as before.
+
+- `fantasy.waivers`: `week` (the default) or `day`. Daily claims run at `fantasy.waiverHour` in New York, on claims made before that time, and again when the week ends. A claim waits for the week's end if either fighter has played, or is about to. The new fighter takes the released one's lineup place, so nobody moves up from the bench. The admin's "Run waivers now" follows the same two rules.
+- `fantasy.vetoes`: how many vetoes block a trade. Blank means more than half of the other owners. It is never more than the other owners there are, and it counts for trades already under review.
+- The guide reads these, the veto hours, the waiver order and the trade deadline from the season it describes.
+- Test: `apps/api/test/daily-waivers.e2e.test.ts`.
+
 ## Ultimate in the league, December 21, 2026
 - Branch `ultimate-league`: Ultimate catalog (96 fighters with ten Miis, 115 stages, 75 items), `npm run seed -- --game ultimate`, Ultimate Season 1 on staging, the How to Play guide, the season switcher and a fresh Ultimate season in the admin New season form. Matches run 11:30 pm to 1:30 am ET every night after Brawl's (docs/season-options.md). Details in docs/multi-game-plan.md. The emulator adapter is branch `ultimate`.
 - Runner (branch `ultimate`, G.5): Ultimate 13.0.5 plays in the runner's Eden copy with our Skyline plugin. From the title screen it sets up a 2v2 of four CPUs at the asked levels on the right teams in about 50–90 seconds, under the saved "4 Stock - 8:00" ruleset (Team Attack on, Smash Ball only), and traces stocks, damage and KO credit live. A full match on December 21, 2026 ran from title to result at about 98% speed; the KO credit matched the game's own counts. The command center and league runner pick it up like the other games once the Ultimate base NSP is chosen in the app (done on this PC). A recorded match (OBS, as the command center records) saved a video of the match. Pyra, Mythra and all ten Mii builds play since December 21, 2026: the Miis are saved Mii fighters in the runner's save, each in its costume (tools/runner/README.md), and the plugin now also sets each CPU's level in the game's player record (P2 was playing at level 3 before).
@@ -781,12 +794,21 @@ Smash Remix Season 1 kept its placeholder teams because a finished exhibition co
 ## Seasons without teams, December 22, 2026
 
 - **Decision (Ryan):** an admin can make a season with no teams, where every fighter competes alone, one against one. Branch `singles` (API and website, no migration) and branch `singles-runner` (the match runner).
-- **In the form:** New season, "Change the teams or who is in", then "No teams: every fighter competes alone". It takes 12 to 96 fighters. The API refuses it, and the form greys it out, for any game that isn't in `SINGLES_GAMES` (`apps/api/src/domain/singles.ts`). **Add a game there only after its one-against-one battle has been played and checked.** The list starts empty.
+- **In the form:** New season, "Change the teams or who is in", then "No teams: every fighter competes alone". It takes 12 to 96 fighters. The API refuses it, and the form greys it out, for any game that isn't in `SINGLES_GAMES` (`apps/api/src/domain/singles.ts`). **Add a game there only after its one-against-one battle has been played and checked.** Open since December 22, 2026: Melee, Smash Remix and Brawl, each after one hidden battle at full speed. A look at normal speed in a window is still to do for all three.
 - **How it works:** the season's settings hold `singles: true`. Each fighter still has a row in `cpu_teams`, named after them with their own short name and color, so the schedule, standings, votes and home stages work as before. `services/singles.ts` renames the row when the fighter's character or nickname changes. Two fighters can trade places in the schedule until one of them has played.
 - **Stages and items:** each fighter has one home stage. Fighters share stages when a game has too few. If there are fewer items than fighters, nobody starts with one and all of them wait on waivers.
 - **Left out:** chemistry, team trades, blind swaps, stage bans and protects (there is only one home stage), and points that need a partner. A match stops once someone has won it.
 - **On the site:** a fighter's page takes the place of the team page. Tables, stories, stream cards and How to Play speak of fighters.
 - Tests: `apps/api/test/singles.e2e.test.ts` plays a whole season, and `season-shape.test.ts` and `guide.test.tsx` cover the website.
+
+## The site's name, colors, menu and home page, December 22, 2026
+
+- **Request (Ryan):** everything a season's admin needs is set from the admin center. Branch `site-look`, no migration.
+- **Where:** Admin, Site, "Name and colors". It sets the site's name, description, logo, three colors (links and buttons, background, boxes), the words and links in the menu, and which parts the home page has and in what order. "Reset everything" goes back to the standard look.
+- **How it works:** `site_settings` row `look`, holding only what differs from the standard (`apps/api/src/domain/look.ts`, shared with the website). `colorsOf` in `apps/web/lib/look.ts` turns the colors into the CSS variables at the top of `globals.css`. With nothing set, no variable is set.
+- **Rules:** colors that make text hard to read are refused. Home, Live and Leagues always stay in the menu. A hidden page still opens from links to it.
+- **Also uses the name:** page titles, the live scoreboard, the highlight reel, the installed app (`app/manifest.ts`) and phone alerts. Not covered: "Fantasy Smash" in How to Play, and the match PC's app, which keeps its own name.
+- Tests: `apps/api/test/look.e2e.test.ts`, `apps/web/test/look.test.tsx`, `mobile.test.tsx`.
 
 ## Bigger teams: up to four at once, and equal turns, December 22, 2026
 

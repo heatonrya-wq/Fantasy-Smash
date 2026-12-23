@@ -3,6 +3,8 @@ import { cache } from 'react';
 import { createHmac } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { notFound } from 'next/navigation';
+import type { Look } from '../../api/src/domain/look';
+import type { Announcement } from './types';
 import { AUTH_ON, sessionToken } from './auth';
 import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterCard, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TeamSheet, TestView, Tools, UserRow, LeagueEditor } from './types';
 
@@ -114,9 +116,18 @@ export const getGuide = (season: string) => need<GuideView>(`/admin/seasons/${id
 export const getAdminLeagues = (season: string) => need<AdminLeagueRow[]>(`/admin/seasons/${id(season)}/leagues`);
 export const getVotes = (season: string) => need<{ now: string; windows: AdminVote[] }>(`/admin/seasons/${id(season)}/votes`);
 export const getLeagueEditor = (league: string, week?: number) => need<LeagueEditor>(`/admin/leagues/${id(league)}${week ? `?week=${week}` : ''}`);
-export const findUsers = (q: string) => need<{ users: UserRow[]; changes: SiteChange[] }>(`/admin/users?q=${id(q)}`);
+export const findUsers = (q: string, page = 1) => need<{ users: UserRow[]; more?: boolean; changes: SiteChange[] }>(`/admin/users?q=${id(q)}&page=${page}`);
 
-export const getAnnouncement = async () => ((await get('/v1/announcement')) as { announcement: { text: string; until: string | null } | null } | null)?.announcement ?? null;
+/** The site's name, logo, colors, menu and home page. Empty when nothing is set, or while the API can't answer. Asked without the session: the app's description is read outside of it. */
+export const getLook = cache(async (): Promise<Look> => {
+  try {
+    const r = await fetch(`${BASE}/v1/look`, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT), headers: await visitor() });
+    return r.ok ? await r.json() as Look : {};
+  } catch { return {}; }
+});
+export const getAnnouncement = async () => ((await get('/v1/announcement')) as { announcement: Partial<Announcement> & { text: string } | null } | null)?.announcement ?? null;
+/** For admins: the saved announcement, also before it shows. While the API is older than the site, the one showing now. */
+export const getSavedAnnouncement = async () => ((await get('/admin/announcement').catch(() => null)) ?? await getAnnouncement()) as Partial<Announcement> | null;
 export const getRunner = () => need<RunnerView>('/admin/runners/connection');
 
 /** The signed-in user, or why there isn't one. */
@@ -159,7 +170,7 @@ const REFUSED: Record<string, string> = {
   bad_display_name: 'Display names use 1 to 40 characters.', sign_in_required: 'Sign in first.', session_expired: 'Your session has ended. Sign in again.',
   email_not_verified: 'Verify your email address first.', account_suspended: 'This account is suspended.',
   bad_name: 'League names use 1 to 40 characters.', bad_team_name: 'Team names use 1 to 40 characters.', bad_league_size: 'Leagues have 2 to 12 teams.',
-  bad_draft_time: 'The draft must be set for before the season starts.', season_started: 'This season has started, so new leagues are closed.',
+  bad_draft_time: 'The draft must be set for before the season starts.', draft_in_past: 'That draft time has passed.', season_started: 'This season has started, so new leagues are closed.',
   league_closed: 'This league has already started drafting.', league_full: 'This league is full.', invite_required: 'That invite code isn’t right.',
   not_found: 'That invite code isn’t right.', conflict: 'You already have a team in this league.', too_many_teams: 'More teams than that have already joined.',
   commissioner_only: 'Only the commissioner can do that.', draft_started: 'The draft has started, so this can’t change.', already_started: 'The draft has already started.',
@@ -169,12 +180,13 @@ const REFUSED: Record<string, string> = {
 };
 
 /** Makes a change as the signed-in user. `error` is a message to show when it was refused. */
-export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown, timeout = TIMEOUT): Promise<{ data?: T; error?: string; code?: string }> {
+export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, change?: unknown, timeout = TIMEOUT): Promise<{ data?: T; error?: string; code?: string; said?: string }> {
   try {
     const r = await call(path, { method, signal: AbortSignal.timeout(timeout), ...(change === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(change) }) });
     const data = await r.json().catch(() => ({}));
     if (r.ok) return { data };
-    return { error: REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.', code: data.error };
+    const said = data.said ? `${data.message}.` : undefined; // the rule it breaks, with the numbers
+    return { error: said ?? REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.', code: data.error, ...(said ? { said } : {}) };
   } catch {
     return { error: 'The league server didn’t answer. Try again.' };
   }

@@ -30,7 +30,7 @@ export interface ScheduledSet {
   home_games_won: number; away_games_won: number; winner_team_id: string | null; playoff_rounds: number; overrides: MatchRules;
 }
 /** What one match does differently from the game rules. `stages` is by game number. */
-export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack?: boolean; itemFrequencyDefault?: string; bestOf?: number; itemIds?: string[]; stages?: Record<string, string>; summons?: Partial<Record<SummonKind, { home: string[]; away: string[] }>> }
+export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack?: boolean; baseHandicap?: number; homeHandicap?: number; chemistry?: boolean; fighters?: Record<string, { level?: number; handicap?: number }>; itemFrequencyDefault?: string; bestOf?: number; itemIds?: string[]; stages?: Record<string, string>; summons?: Partial<Record<SummonKind, { home: string[]; away: string[] }>> }
 
 export interface BracketSlot { round: number; slot: number; cpu_team_id: string | null; seed: number | null; set_id: string | null; team_name: string | null }
 
@@ -153,7 +153,7 @@ interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chem
 export interface LiveShow {
   screen: 'opening' | 'pregame' | 'game' | 'break' | 'postgame' | 'wrapup'; until: string | null; stories: Array<{ kind: string; text: string }>;
   tonight?: ShowMatch[]; next?: ShowMatch[]; standings?: Array<{ conference: string; teams: Array<ShowTeam & { wins: number; losses: number }> }>;
-  cards?: Record<'home' | 'away', ShowCard>; fighters?: ShowFighter[];
+  message?: string | null; cards?: Record<'home' | 'away', ShowCard> | null; fighters?: ShowFighter[];
   votes?: { closesAt: string | null; open: Array<{ side: 'home' | 'away'; question: string }>; results: Array<{ side: 'home' | 'away'; question: string; won: string[] }> } | null;
   moves?: Array<{ side: 'home' | 'away'; record: string; place: string; change: number; news: string | null }>;
 }
@@ -191,10 +191,12 @@ export interface LeagueChange { id: number; action: string; entityId: string; be
 
 /** Season-wide admin tools (apps/api/src/services/tools.ts). */
 export type SavedSetting = { key: string; label: string; group: string; note?: string; value: unknown; optional?: boolean } & (
-  | { type: 'number'; min: number; max: number; step?: number; options?: undefined } | { type: 'switch'; options?: undefined } | { type: 'choice'; options: Array<[string | number, string]> });
+  | { type: 'number'; min: number; max: number; step?: number; options?: undefined } | { type: 'switch'; options?: undefined } | { type: 'text'; max: number; options?: undefined } | { type: 'choice'; options: Array<[string | number, string]> });
 export interface Tools {
   settings: SavedSetting[]; levelRange: [number, number]; presets: Array<{ id: string; name: string }>;
   calendar: { startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number };
+  /** Other real seasons that aren't over. Missing while the API is older than the website. */
+  playing?: PlayingSeason[];
   /** The first week a calendar change can touch once the season is on. */
   openWeek: number;
   conferences: Array<{ id: string; name: string; divisions: Array<{ id: string; name: string; teamIds: string[] }> }>;
@@ -204,11 +206,17 @@ export interface Tools {
   summons: { locked: boolean; kinds: Array<{ kind: SummonKind; on: boolean; each: number; teams: number; leftOut: string[]; list: Array<{ id: string; name: string; slug: string }> }> } | null;
 }
 /** What a new season can be made of. Sources are named as in the form: season:id, preset:id or none:game. */
+export interface Announcement { text: string; from: string | null; until: string | null; link: string | null }
 export interface SeasonShapes {
   limits: { teams: [number, number]; singles?: [number, number]; size: [number, number]; fighters: number };
   games: Record<string, { characters: Array<{ id: string; name: string }>; /** Whether its matches can be one against one. */ singles?: boolean; stages: number; items: number }>;
-  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] }>;
+  /** Real seasons that aren't over. This and what `CopiedRules` holds are missing while the API is older than the website. */
+  playing?: PlayingSeason[];
+  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] } & Partial<CopiedRules>>;
 }
+/** `rosters` are the fantasy roster sizes of leagues with 2 to 12 owners. */
+export interface CopiedRules { matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number; turns: import('../../api/src/domain/seasonRules').Turns; rosters: number[] }
+export interface PlayingSeason { id: string; name: string; startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[] }
 export interface TestView { now: string; phase: Phase; played: number; left: number; openVotes: number; guided: boolean; upcoming: Array<{ at: string; kind: string; text: string }> }
 /** A large automatic test season (apps/api/src/services/testRuns.ts). */
 export interface RunTiming { count: number; median: number; p95: number; slowest: number }

@@ -274,6 +274,15 @@ class Codes(unittest.TestCase):
         taken[:] = [(1, 47, 3)]  # a dropped sword picked up again counts again
         self.assertEqual(adapter.pickups(310) + adapter.pickups(320), [(1, 48), (1, 48)])
 
+    def test_one_against_one_has_two_teams_and_no_one_else(self):
+        settings = {'fighters': [{'character': 3, 'team': 0}, {'character': 7, 'team': 1}], 'item_owners': {'37': 0, '48': 1}}
+        table = sm4sh_codes.teams_table(settings)
+        self.assertEqual(table, bytes([0, 1]) + b'\xff' * 6)
+        read = sm4sh_codes.owners_read(table, sm4sh_codes.owners_table(settings))
+        self.assertEqual(read['teams'], [0, 1])
+        self.assertEqual(sm4sh_codes.wrong_owners(read, settings), [])
+        self.assertTrue(sm4sh_codes.wrong_owners({**read, 'teams': [0, 1, 1]}, settings))
+
     def test_fighter_who_cannot_be_read(self):
         adapter = Sm4shAdapter('none')
         adapter.seen, adapter.remember_things = [None] * 4, dict

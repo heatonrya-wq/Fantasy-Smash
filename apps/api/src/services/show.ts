@@ -7,14 +7,14 @@ import { gamePoints, V1_WEIGHTS } from '../domain/scoring.js';
 import { rulesetFor, teamChemistry } from './matches.js';
 import { setting } from './settings.js';
 import { billings, specialName } from './specials.js';
-import { aroundMatch, storiesFor, type NewStories } from './storylines.js';
+import { aroundMatch, linesOn, storiesFor, type NewStories } from './storylines.js';
 
 const PARTS = ['opening', 'pregame', 'break', 'postgame', 'between', 'wrapup'] as const;
 /** How long each part lasts, in seconds, from the season's settings. The opening and the first pregame count back from the first match. */
 export const showTimes = (config: any) => Object.fromEntries(PARTS.map(p => [p, setting(config, `show.${p}`)])) as Record<typeof PARTS[number], number>;
 const NIGHT_GAP = 2 * 3600; // matches further apart than this are different shows
 const LATE = 3 * 3600; // a match this late isn't coming
-const TOP = 3, NEXT = 3;
+const NEXT = 3;
 
 export type Screen = 'opening' | 'pregame' | 'game' | 'break' | 'postgame' | 'wrapup';
 export interface Show { screen: Screen; set: any; until: Date | null; night: any[] }
@@ -161,14 +161,16 @@ async function moves(db: Db, set: any) {
 /** Everything the screen shows besides the match itself. It only reads: `isNew` gets lines that still have to be saved. */
 export async function details(db: Db, show: Show, isNew: (chosen: NewStories) => void) {
   const { screen, set, night, until } = show, base = { screen, until, stories: [] as Array<{ kind: string; text: string }> };
-  const say = async (part: string) => (await storiesFor(db, set, part, night, isNew)).map(({ kind, text }) => ({ kind, text })), ids = night.map(s => s.id);
+  const on = (key: string) => setting(set.config, `show.${key}`), message = on('message') as string | null;
+  // Lines are chosen once and kept, so a lower number also cuts those.
+  const say = async (part: string) => (await storiesFor(db, set, part, night, isNew)).slice(0, linesOn(set.config, part)).map(({ kind, text }) => ({ kind, text })), ids = night.map(s => s.id);
   switch (screen) {
-    case 'opening': return { ...base, tonight: await listed(db, set.season_id, ids), standings: await table(db, set) };
-    case 'pregame': return { ...base, cards: await cards(db, set), votes: await votesOn(db, set), stories: await say('pregame') };
-    case 'break': return { ...base, fighters: await lastGame(db, set), stories: await say(`game ${set.games}`) };
+    case 'opening': return { ...base, message, tonight: await listed(db, set.season_id, ids), standings: on('standings') ? await table(db, set) : [] };
+    case 'pregame': return { ...base, cards: on('cards') ? await cards(db, set) : null, votes: on('votes') ? await votesOn(db, set) : null, stories: await say('pregame') };
+    case 'break': return { ...base, message, fighters: await lastGame(db, set), stories: await say(`game ${set.games}`) };
     case 'postgame': return { ...base, fighters: await topScorers(db, [set.id], set.home_team_id, 4), moves: await moves(db, set) };
     case 'wrapup': return {
-      ...base, tonight: await listed(db, set.season_id, ids), fighters: await topScorers(db, night.filter(isDone).map(s => s.id), null, TOP), standings: await table(db, set), stories: await say('wrapup'),
+      ...base, message, tonight: await listed(db, set.season_id, ids), fighters: await topScorers(db, night.filter(isDone).map(s => s.id), null, on('topFighters')), standings: on('standings') ? await table(db, set) : [], stories: await say('wrapup'),
       next: await listed(db, set.season_id, (await many(db, `select id from sets where season_id = $1 and kind <> 'exhibition' and status not in ('complete','void') and scheduled_at > $2 order by scheduled_at limit ${NEXT}`, [set.season_id, set.scheduled_at])).map(s => s.id)),
     };
     default: return base;

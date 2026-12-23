@@ -11,7 +11,7 @@ type Trade = { id: string; proposer_id: string; counterparty_id: string; status:
   veto_deadline: string | null; completed_at: string | null; accepted_at: string | null;
   give: string[]; receive: string[]; vetoes: number; voted: boolean };
 export type Board = {
-  mine: string; now: string; week: number; order: string; priority: string[]; deadline: number; vetoHours: number;
+  mine: string; now: string; week: number; order: string; priority: string[]; deadline: number; vetoHours: number; vetoesNeeded?: number; claimHour?: number | null;
   teams: {id: string; name: string; roster: string[]}[]; claims: Claim[]; trades: Trade[];
 };
 export type Change = {action: 'claim'; add: string; drop: string | null}
@@ -21,13 +21,14 @@ export type Change = {action: 'claim'; add: string; drop: string | null}
 const tabs = ['Free agents','Waivers','Trades','History'] as const;
 type Tab = typeof tabs[number];
 const date = (iso: string) => etDay(iso) + ' · ' + etTime(iso);
+const etHour = (h: number) => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'} ET`;
 const toggle = (ids: string[], id: string) => ids.includes(id) ? ids.filter(x => x !== id) : [...ids,id];
 
 export function Roster({ board: b, fighters, size, open, submit }: {
   board: Board; fighters: FighterRow[]; size: number; open: boolean; submit: (change: Change) => Promise<string | null>;
 }) {
   const teams = new Map(b.teams.map(t => [t.id,t]));
-  const me = teams.get(b.mine)!;
+  const me = teams.get(b.mine)!, needed = b.vetoesNeeded ?? Math.floor((b.teams.length - 2) / 2) + 1;
   const others = b.teams.filter(t => t.id !== me.id);
   const names = new Map(fighters.map(f => [f.id,f]));
   const fighter = (id: string) => names.get(id)?.name ?? 'Unknown fighter';
@@ -94,6 +95,7 @@ export function Roster({ board: b, fighters, size, open, submit }: {
       <Section title="Available fighters"><label>Sort by <select value={sort} onChange={e => setSort(e.target.value)}>
         <option value="points">Season points</option><option value="level">Level</option><option value="name">Name</option>
       </select></label></Section>
+      {b.claimHour != null && <p className="small muted">Claims settle every day at {etHour(b.claimHour)}.</p>}
       {!available.length && <p className="notice">All fighters are rostered.</p>}
       {available.map(f => {
         const claimed = pending.some(c => c.add_fighter_id === f.id);
@@ -137,7 +139,7 @@ export function Roster({ board: b, fighters, size, open, submit }: {
               <button disabled={busy} onClick={() => act({action:'reject',id:t.id},'Offer rejected.')}>Reject</button></>}
             {outgoing && <button disabled={busy} onClick={() => act({action:'cancel',id:t.id},'Offer withdrawn.')}>Withdraw offer</button>}
           </div> : review ? <div className="move-row">
-            <span>Review ends {date(t.veto_deadline!)} · {t.vetoes} of {Math.floor((b.teams.length-2)/2)+1} vetoes needed</span>
+            <span>Review ends {date(t.veto_deadline!)} · {t.vetoes} of {needed} vetoes needed</span>
             {!incoming && !outgoing && <Why reason={!busy && t.voted && 'You already vetoed this trade.'}><button disabled={busy || t.voted} onClick={() => act({action:'veto',id:t.id},'Veto recorded.')}>{t.voted ? 'Veto recorded' : 'Veto'}</button></Why>}
           </div> : null}
         </article>;

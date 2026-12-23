@@ -65,6 +65,6 @@ export function fighterCardTip(c: FighterCard): FighterTipData {
     team: c.team ? { name: c.team.name, color: c.team.color, place: [c.team.conference, c.team.division].filter(Boolean).join(' · ') || null } : null,
     seasonPoints: c.season_points, last: null, record: games ? `${c.games_won ?? 0} of ${games} games` : 'No games yet',
     perGame: games ? c.season_points / games : null, partners: c.partners.map(({ name, slug, game, level }) => ({ name, slug, game, level })),
-    stages: c.home_stages.map(s => s.name), items: c.items.map(i => i.name), summons: c.summons.map(({ kind, name }) => ({ kind, name })),
+    stages: [...new Set(c.home_stages.map(s => s.name))], items: c.items.map(i => i.name), summons: c.summons.map(({ kind, name }) => ({ kind, name })),
   };
 }

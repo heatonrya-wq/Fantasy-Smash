@@ -2,25 +2,26 @@
 // people and the announcement. Single fighters, teams and matches are in admin.ts.
 
 import { entryLimits, isSingles, SINGLES_GAMES } from '../domain/singles.js';
-import { TOGETHER } from '../domain/teamSize.js';
+import { fightersAtOnce, TOGETHER } from '../domain/teamSize.js';
+import { calendarIssues, fitRoster, mondayOf, mostPerWeek, playInMatch, SEASON_LIMITS, shapeIssues, startIssues, timesIssues, type Issue } from '../domain/seasonRules.js';
 import { nameEntries } from './singles.js';
 import { isPictureUrl } from './pictures.js';
 import { randomInt } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { HttpError, many, maybe, one, type Db } from '../db.js';
+import { HttpError, many, maybe, one, RuleError, type Db } from '../db.js';
 import { fantasyPlayoffWeeks, leagueDefaults, roundRobin } from '../domain/leagueRules.js';
 import { rng } from '../domain/odds.js';
-import { datedGame, makeSchedule, placeWeek, SLOT_TIME, slotMinutes } from '../domain/schedule.js';
+import { datedGame, makeSchedule, placeWeek, slotMinutes } from '../domain/schedule.js';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import { GAMES } from '../seed/catalog.js';
 import { gameConfig, TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS } from '../seed/teams.js';
 import * as edit from './admin.js';
-import { editWeek, ids, openSeason, record, undoers, whole, type Change, type Editor } from './admin.js';
+import { divisionIssues, divisionsOf, editWeek, ids, openSeason, record, undoers, whole, type Change, type Conference, type Editor } from './admin.js';
 import { rulesetFor, TEAM_SIZES, teamChemistry } from './matches.js';
 import { refundPredictions } from './predictions.js';
 import { setScoring } from './results.js';
-import { createSeason, currentWeek, DEFAULT_CONFIG, insertWeeks, setupSeason, type SeasonConfig } from './season.js';
-import { allSettings, checkSettings, cutFor, SETTINGS, sizesFor, TABLE_SETTINGS, withSettings } from './settings.js';
+import { createSeason, currentWeek, DEFAULT_CONFIG, fightersIn, insertWeeks, setupSeason, type SeasonConfig } from './season.js';
+import { allSettings, checkSettings, cutFor, refuseIssues, SETTINGS, sizesFor, TABLE_SETTINGS, withSettings } from './settings.js';
 import { hasLocked, setSummons, summonsView } from './summonAdmin.js';
 import { canHold, holdable, kindsOn, readRules, type SummonRules } from './summons.js';
 import { themeTeams } from './teamThemes.js';
@@ -40,15 +41,16 @@ const map = (v: unknown, code: string): Array<[string, any]> => {
 export async function setSettings(db: Db, by: Editor, seasonId: string, input: unknown): Promise<Change> {
   const season = await openSeason(db, seasonId), change = Object.fromEntries(map(input, 'bad_setting'));
   await editWeek(db, seasonId);
-  checkSettings(season.config, change);
+  checkSettings(season.config, change, await fightersIn(db, seasonId));
   const old = allSettings(season.config), changed = Object.keys(change).filter(k => old[k] !== change[k]);
   if (!changed.length) return { id: null };
   const next = edit.only(change, changed), config = withSettings(season.config, next);
-  if (changed.some(k => k.startsWith('lineup.'))) await edit.checkTurns(db, seasonId, config);
+  if (changed.some(k => k.startsWith('lineup.'))) await edit.checkTurns(db, seasonId, config, season.config);
+  const before = await divisionIssues(db, seasonId);
   await db.query('update seasons set config = $2 where id = $1', [seasonId, config]);
   if (changed.some(k => TABLE_SETTINGS.includes(k))) {
     if (['playoffs', 'complete'].includes(season.phase)) throw new HttpError(409, 'divisions_final');
-    await checkDivisions(db, seasonId);
+    refuseIssues(await divisionIssues(db, seasonId), before);
     await edit.fitPlayoffs(db, seasonId);
   }
   if (changed.includes('gameDayVote.closesMinutesBefore')) {
@@ -85,24 +87,6 @@ export async function setPaused(db: Db, by: Editor, seasonId: string, paused: un
 
 // Divisions ---------------------------------------------------------------------
 
-type Conference = { id?: string | null; name: string; divisions: Array<{ id?: string | null; name: string; teamIds: string[] }> };
-
-export async function divisionsOf(db: Db, seasonId: string): Promise<Conference[]> {
-  const rows = await many(db, `select c.id, c.name, d.id division_id, d.name division, (select coalesce(json_agg(t.id order by t.name), '[]') from cpu_teams t where t.division_id = d.id) "teamIds"
-    from conferences c join divisions d on d.conference_id = c.id where c.season_id = $1 order by c.name, d.name`, [seasonId]);
-  return [...new Set(rows.map(r => r.id))].map(id => ({ id, name: rows.find(r => r.id === id)!.name, divisions: rows.filter(r => r.id === id).map(r => ({ id: r.division_id, name: r.division, teamIds: r.teamIds })) }));
-}
-
-/** The playoffs need a winner from every division and enough other teams for the wildcards. */
-async function checkDivisions(db: Db, seasonId: string) {
-  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]), cut = cutFor(config), conferences = await divisionsOf(db, seasonId);
-  for (const c of conferences) {
-    const teams = c.divisions.flatMap(d => d.teamIds).length, needed = cut.from === 'divisions' ? c.divisions.length + cut.wildcards : cut.from === 'conferences' ? cut.perConference : 0;
-    if (c.divisions.some(d => !d.teamIds.length) || teams < needed) throw new HttpError(409, 'division_too_small', c.name);
-  }
-  if (cut.from === 'season' && conferences.flatMap(c => c.divisions.flatMap(d => d.teamIds)).length < cut.teams) throw new HttpError(409, 'division_too_small');
-}
-
 /** Replaces the whole layout: names, how many there are, and which teams are in each. `restoring` brings back deleted ones under their old IDs. */
 export async function setDivisions(db: Db, by: Editor, seasonId: string, input: unknown, restoring = false): Promise<Change> {
   const season = await openSeason(db, seasonId);
@@ -113,7 +97,7 @@ export async function setDivisions(db: Db, by: Editor, seasonId: string, input: 
   for (const names of [next.map(c => c.name), next.flatMap(c => c.divisions.map(d => d.name))]) if (new Set(names.map(n => n.toLowerCase())).size !== names.length) throw new HttpError(400, 'division_name_taken');
   const teams = (await many(db, 'select id from cpu_teams where season_id = $1', [seasonId])).map(t => t.id), placed = next.flatMap(c => c.divisions.flatMap(d => d.teamIds));
   if (placed.length !== teams.length || new Set(placed).size !== teams.length || !placed.every(t => teams.includes(t))) throw new HttpError(400, 'teams_not_placed');
-  const old = await divisionsOf(db, seasonId), known = new Set(old.flatMap(c => [c.id, ...c.divisions.map(d => d.id)]));
+  const before = await divisionIssues(db, seasonId), old = await divisionsOf(db, seasonId), known = new Set(old.flatMap(c => [c.id, ...c.divisions.map(d => d.id)]));
   const save = async (table: 'conferences' | 'divisions', parent: string, parentId: string, row: { id?: string | null; name: string }): Promise<string> => {
     if (row.id && known.has(row.id)) { await db.query(`update ${table} set name = $2, ${parent} = $3 where id = $1`, [row.id, row.name, parentId]); return row.id; }
     if (row.id && !restoring) throw new HttpError(400, 'bad_divisions');
@@ -131,7 +115,7 @@ export async function setDivisions(db: Db, by: Editor, seasonId: string, input: 
   }
   await db.query('delete from divisions where conference_id in (select id from conferences where season_id = $1) and not id = any($2)', [seasonId, kept]);
   await db.query('delete from conferences where season_id = $1 and not id = any($2)', [seasonId, kept]);
-  await checkDivisions(db, seasonId);
+  refuseIssues(await divisionIssues(db, seasonId), before);
   await edit.fitPlayoffs(db, seasonId);
   return record(db, by, seasonId, 'season.divisions', 'seasons', seasonId, { conferences: old }, { conferences: await divisionsOf(db, seasonId) });
 }
@@ -289,7 +273,9 @@ export async function editTeams(db: Db, by: Editor, seasonId: string, input: any
   for (const part of ['teams', 'chemistry', 'stages']) {
     for (const [id] of map(input[part] ?? {}, 'bad_teams')) if ((await one(db, 'select season_id from cpu_teams where id = $1', [id])).season_id !== seasonId) throw new HttpError(400, 'bad_teams');
   }
-  for (const [id, change] of map(input.teams ?? {}, 'bad_teams')) await edit.editTeam(db, by, id, change, true);
+  const edits = map(input.teams ?? {}, 'bad_teams'), was = JSON.stringify(await divisionsOf(db, seasonId)), before = await divisionIssues(db, seasonId);
+  for (const [id, change] of edits) await edit.editTeam(db, by, id, change, true);
+  if (edits.some(([, change]) => change?.divisionId !== undefined) && JSON.stringify(await divisionsOf(db, seasonId)) !== was) { refuseIssues(await divisionIssues(db, seasonId), before); await edit.fitPlayoffs(db, seasonId); }
   if (await maybe(db, 'select 1 from cpu_teams a join cpu_teams b on b.season_id = a.season_id and b.id > a.id and (lower(a.name) = lower(b.name) or lower(a.short_name) = lower(b.short_name)) where a.season_id = $1', [seasonId])) throw new HttpError(409, 'team_name_taken');
   if (input.pairs) await setPairs(db, by, seasonId, input.pairs);
   if (input.levels) await setLevels(db, by, seasonId, input.levels);
@@ -305,9 +291,9 @@ const shift = (date: string, days: number) => { const d = new Date(`${date}T00:0
 
 /** Seasons start in whole weeks. Returns the Wednesday of the week a date is in, which is how seasons store their start. */
 export function weekStart(date: unknown) {
-  const d = new Date(typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00Z` : NaN);
-  if (Number.isNaN(+d)) throw new HttpError(400, 'bad_date');
-  return shift(date as string, 2 - ((d.getUTCDay() + 6) % 7));
+  const monday = mondayOf(date);
+  if (!monday) throw new HttpError(400, 'bad_date');
+  return shift(monday, 2);
 }
 /** The Monday a season's first week begins, in New York. */
 const opens = async (db: Db, startsOn: string): Promise<Date> => (await one(db, `select (($1::date - 2)::timestamp at time zone 'America/New_York') at`, [startsOn])).at;
@@ -318,11 +304,8 @@ export const calendarOf = (s: any): Calendar => ({
   matchDays: s.config.matchDays ?? DEFAULT_CONFIG.matchDays, slotTimesEt: s.config.slotTimesEt, matchesPerWeek: s.config.matchesPerWeek ?? DEFAULT_CONFIG.matchesPerWeek,
 });
 
-function checkCalendar(c: Calendar): Calendar {
-  if (!whole(c.regularWeeks, [1, 30])) throw new HttpError(400, 'bad_weeks');
-  if (!Array.isArray(c.matchDays) || !c.matchDays.length || new Set(c.matchDays).size !== c.matchDays.length || c.matchDays.some(d => !whole(d, [0, 6]))) throw new HttpError(400, 'bad_days');
-  if (!Array.isArray(c.slotTimesEt) || !c.slotTimesEt.length || c.slotTimesEt.length > 20 || new Set(c.slotTimesEt).size !== c.slotTimesEt.length || c.slotTimesEt.some(t => !SLOT_TIME.test(t))) throw new HttpError(400, 'bad_times');
-  if (!whole(c.matchesPerWeek, [2, 12]) || c.matchesPerWeek % 2) throw new HttpError(400, 'bad_matches_per_week');
+function checkCalendar(c: Calendar, old?: Calendar): Calendar {
+  refuseIssues(timesIssues(c), old && timesIssues(old));
   return { ...c, matchDays: [...c.matchDays].sort((a, b) => a - b), slotTimesEt: [...c.slotTimesEt].sort() };
 }
 
@@ -425,10 +408,14 @@ async function replan(db: Db, by: Editor, season: any, old: Calendar, next: Cale
  */
 export async function setCalendar(db: Db, by: Editor, seasonId: string, input: any): Promise<Change> {
   const season = await openSeason(db, seasonId), old = calendarOf(season);
-  const next = checkCalendar({ ...old, ...edit.only(input, Object.keys(old).filter(k => input[k] !== undefined)) });
+  const next = checkCalendar({ ...old, ...edit.only(input, Object.keys(old).filter(k => input[k] !== undefined)) }, old), asked = next.startsOn;
   next.startsOn = weekStart(next.startsOn);
   const changed = Object.keys(old).filter(k => !isDeepStrictEqual((old as any)[k], (next as any)[k]));
   if (!changed.length) return { id: null };
+  if (changed.some(k => k !== 'startsOn')) {
+    const { n } = await one(db, 'select count(*)::int n from cpu_teams where season_id = $1', [seasonId]);
+    refuseIssues(calendarIssues(n, next), calendarIssues(n, old));
+  }
   const save = () => db.query('update seasons set starts_on = $2, regular_weeks = $3, config = config || $4::jsonb where id = $1',
     [seasonId, next.startsOn, next.regularWeeks, { matchDays: next.matchDays, slotTimesEt: next.slotTimesEt, matchesPerWeek: next.matchesPerWeek }]);
   if (!['setup', 'drafting'].includes(season.phase) || await maybe(db, `select 1 from sets where season_id = $1 and status not in ('scheduled','void')`, [seasonId])) {
@@ -437,7 +424,7 @@ export async function setCalendar(db: Db, by: Editor, seasonId: string, input: a
     return record(db, by, seasonId, 'season.calendar', 'seasons', seasonId, edit.only(old, changed), edit.only(next, changed));
   }
   const start = await opens(db, next.startsOn);
-  if (+start <= +(season.test_now ?? by.now)) throw new HttpError(400, 'start_in_past');
+  refuseIssues(startIssues(asked, season.test_now ?? by.now));
   if (await maybe(db, `select 1 from leagues where season_id = $1 and status = 'forming' and draft_at >= $2`, [seasonId, start])) throw new HttpError(409, 'draft_after_start');
   await save();
   if (isDeepStrictEqual(changed, ['startsOn'])) {
@@ -567,9 +554,6 @@ export async function loadPreset(db: Db, by: Editor, seasonId: string, presetId:
   return { ok: true };
 }
 
-/** Leagues of up to 12 owners each need someone to draft. */
-const FEWEST_FIGHTERS = 12;
-
 /** The usual number of teams and fighters a team. Melee's teams are pairs, and so are the original Smash 64's 12 fighters. Every other game's are trios. */
 const usualSize = (gameId: string) => (['melee', 'ssb64'].includes(gameId) ? 2 : 3);
 
@@ -590,9 +574,9 @@ export function layoutFor(teams: number, names = teams === TEAMS.length ? TEAMS 
 
 /** Adds match times, half an hour apart, until a week has room for every match. */
 function fitTimes(teams: number, c: Calendar): Calendar {
-  const matchesPerWeek = Math.min(c.matchesPerWeek, 2 * Math.floor((teams - 1) / 2)), times = [...c.slotTimesEt].sort();
+  const matchesPerWeek = Math.min(c.matchesPerWeek, mostPerWeek(teams)), times = [...c.slotTimesEt].sort();
   const time = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  while (times.length < 20 && times.length * c.matchDays.length < teams * matchesPerWeek / 2) {
+  while (times.length < SEASON_LIMITS.times && times.length * c.matchDays.length < teams * matchesPerWeek / 2) {
     const later = slotMinutes(times.at(-1)!) + 30, earlier = slotMinutes(times[0]!) - 30;
     if (later < 28 * 60) times.push(time(later)); else if (earlier >= 0) times.unshift(time(earlier)); else break;
   }
@@ -602,12 +586,13 @@ function fitTimes(teams: number, c: Calendar): Calendar {
 /** Settings that fit a season of another size: rosters the fighters go round for, and no more playoff places than there are teams. */
 function fitSettings(config: SeasonConfig, layout: Place[], fighters: number): SeasonConfig {
   const conferences = [...new Set(layout.map(t => t.conference))].map(c => layout.filter(t => t.conference === c));
-  const cut = cutFor(config), change: Record<string, unknown> = {
-    wildcardsPerConference: Math.min(cut.wildcards, ...conferences.map(c => c.length - new Set(c.map(t => t.division)).size)),
-    'playoffs.perConference': Math.min(cut.perConference, ...conferences.map(c => c.length)), 'playoffs.teams': Math.min(cut.teams, layout.length),
+  const cut = cutFor(config), least = conferences.length === 1 ? 2 : 1; // the playoffs need two teams
+  const divisions = Math.min(...conferences.map(c => new Set(c.map(t => t.division)).size)), change: Record<string, unknown> = {
+    wildcardsPerConference: Math.max(least - divisions, Math.min(cut.wildcards, ...conferences.map(c => c.length - new Set(c.map(t => t.division)).size))),
+    'playoffs.perConference': Math.max(least, Math.min(cut.perConference, ...conferences.map(c => c.length))), 'playoffs.teams': Math.min(cut.teams, layout.length),
   };
   for (let n = 2; n <= 12; n++) {
-    const now = sizesFor(config, n), rosterSize = Math.min(now.rosterSize, Math.max(1, Math.floor((fighters - 2) / n)));
+    const now = sizesFor(config, n), rosterSize = fitRoster(now.rosterSize, n, fighters);
     if (rosterSize === now.rosterSize) continue;
     change[`fantasy.sizes.${n}.rosterSize`] = rosterSize;
     change[`fantasy.sizes.${n}.starters`] = Math.min(rosterSize, Math.max(1, Math.round(rosterSize * now.starters / now.rosterSize)));
@@ -616,18 +601,37 @@ function fitSettings(config: SeasonConfig, layout: Place[], fighters: number): S
 }
 
 /** What a new season can be made of: every game's characters, stages and items, and how each season and preset is set up now. */
+/** How many items the teams of a new season can own. The ones in every match, and what brings out teams' own Pokémon, are nobody's. */
+const teamItems = async (db: Db, gameId: string, config: any) => {
+  const summons = config.summons ?? (gameConfig(gameId) as { summons?: SummonRules }).summons;
+  return (await holdable(db, gameId, { summons }, ['item'])).filter(i => !(config.alwaysItems ?? []).includes(i.slug)).length;
+};
+
+/** Real seasons that aren't over. One PC plays them all, so two that share a match time run late. */
+const playingSeasons = async (db: Db): Promise<any[]> => (await many(db, `select id, name, to_char(starts_on, 'YYYY-MM-DD') "startsOn", regular_weeks "regularWeeks", config->'matchDays' "matchDays", config->'slotTimesEt' "slotTimesEt" from seasons
+  where test_now is null and phase <> 'complete' order by starts_on`)).map(r => ({ ...r, matchDays: r.matchDays ?? DEFAULT_CONFIG.matchDays }));
+
 export async function seasonShapes(db: Db) {
   const games = await many(db, `select g.id, (select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name) order by c.name), '[]') from characters c where c.game_id = g.id and c.cpu_allowed) characters,
-      (select count(*)::int from stages s where s.game_id = g.id) stages, (select count(*)::int from items i where i.game_id = g.id and i.kind = 'item') items from games g where g.id = any($1)`, [GAMES.map(g => g.id)]);
-  const seasons = await many(db, `select s.id, s.game_id "gameId", s.regular_weeks "regularWeeks", (select count(*)::int from cpu_teams t where t.season_id = s.id) teams, (select coalesce(json_agg(f.character_id), '[]') from fighters f where f.season_id = s.id) "characterIds" from seasons s`);
-  const saved = await many(db, `select p.id, p.game_id "gameId", (p.settings->>'regularWeeks')::int "regularWeeks", jsonb_array_length(p.teams) teams,
+      (select count(*)::int from stages s where s.game_id = g.id) stages from games g where g.id = any($1)`, [GAMES.map(g => g.id)]);
+  const seasons = await many(db, `select s.id, s.game_id "gameId", s.config, s.regular_weeks "regularWeeks", (select count(*)::int from cpu_teams t where t.season_id = s.id) teams, (select coalesce(json_agg(f.character_id), '[]') from fighters f where f.season_id = s.id) "characterIds" from seasons s`);
+  const saved = await many(db, `select p.id, p.game_id "gameId", p.settings config, (p.settings->>'regularWeeks')::int "regularWeeks", jsonb_array_length(p.teams) teams,
       (select coalesce(json_agg(c.id), '[]') from characters c where c.game_id = p.game_id and c.slug in (select f->>'slug' from jsonb_array_elements(p.teams) t, jsonb_array_elements(t->'fighters') f)) "characterIds" from presets p`);
-  const shape = (r: any) => ({ gameId: r.gameId, regularWeeks: r.regularWeeks ?? 12, teams: r.teams, size: r.teams ? r.characterIds.length / r.teams : 0, characterIds: r.characterIds as string[] });
+  const items = new Map<string, number>();
+  for (const g of games) items.set(g.id, await teamItems(db, g.id, gameConfig(g.id)));
+  const shape = (r: any) => ({ gameId: r.gameId, regularWeeks: r.regularWeeks ?? 12, teams: r.teams, size: r.teams ? r.characterIds.length / r.teams : 0, characterIds: r.characterIds as string[], ...rulesFor(r.config, r.gameId) });
+  /** What a copy brings along that limits its shape. */
+  function rulesFor(config: any, gameId: string) {
+    const c = { ...DEFAULT_CONFIG, ...config }, atOnce = fightersAtOnce(gameId);
+    return { matchDays: c.matchDays!, slotTimesEt: c.slotTimesEt, matchesPerWeek: c.matchesPerWeek!, turns: { atOnce, bestOf: c.bestOfRegular, who: allSettings(c)['lineup.who'], playAll: allSettings(c)['lineup.playAll'] },
+      rosters: Array.from({ length: 11 }, (_, i) => sizesFor(c, i + 2).rosterSize) };
+  }
   return {
-    limits: { teams: entryLimits(2), singles: entryLimits(1), size: [2, TEAM_SIZES[1]], fighters: FEWEST_FIGHTERS },
-    games: Object.fromEntries(games.map(g => [g.id, { characters: g.characters, singles: SINGLES_GAMES.has(g.id), stages: g.stages, items: g.items - ((gameConfig(g.id) as any).alwaysItems?.length ?? 0) }])),
+    playing: await playingSeasons(db),
+    limits: { teams: entryLimits(2), singles: entryLimits(1), size: [2, TEAM_SIZES[1]], fighters: SEASON_LIMITS.fighters },
+    games: Object.fromEntries(games.map(g => [g.id, { characters: g.characters, singles: SINGLES_GAMES.has(g.id), stages: g.stages, items: items.get(g.id)! }])),
     sources: Object.fromEntries([...seasons.map(r => [`season:${r.id}`, shape(r)]), ...saved.map(r => [`preset:${r.id}`, shape(r)]),
-      ...games.map(g => [`none:${g.id}`, shape({ gameId: g.id, teams: Math.floor(g.characters.length / usualSize(g.id)), characterIds: g.characters.map((c: any) => c.id) })])]),
+      ...games.map(g => [`none:${g.id}`, shape({ gameId: g.id, config: gameConfig(g.id), teams: Math.floor(g.characters.length / usualSize(g.id)), characterIds: g.characters.map((c: any) => c.id) })])]),
   };
 }
 
@@ -643,14 +647,16 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   const gameId: string = input.fromSeason ? (await one(db, 'select game_id from seasons where id = $1', [input.fromSeason])).game_id
     : input.fromPreset ? (await one(db, 'select game_id from presets where id = $1', [input.fromPreset])).game_id : input.gameId ?? 'melee';
   // The original Smash 64 has no league season, only test seasons to rehearse a show with.
-  if (!source && (!GAMES.some(g => g.id === gameId) || (gameId === 'ssb64' && !test))) throw new HttpError(400, 'bad_game', 'this game has no season of its own');
+  if (!GAMES.some(g => g.id === gameId)) throw new HttpError(400, 'bad_game', 'this game has no season of its own');
+  if (gameId === 'ssb64' && !test) throw new RuleError(400, 'bad_game', 'Smash 64 only has test seasons');
   const fresh = { ...DEFAULT_CONFIG, ...gameConfig(gameId) };
   const { regularWeeks: weeks, ...config } = (source?.settings ?? { ...fresh, regularWeeks: 12 }) as SeasonConfig;
   // Every new season has the teams' own Pokémon and Assist Trophies, in games that are ready, unless what it copies turned them off.
   config.summons ??= (gameConfig(gameId) as { summons?: SummonRules }).summons;
   // A test starts next week, so there is still time to draft.
-  const startsOn = weekStart(input.startsOn ?? (test ? shift(by.now.toISOString().slice(0, 10), 7) : undefined));
-  if (+await opens(db, startsOn) <= +by.now) throw new HttpError(400, 'start_in_past');
+  const first = input.startsOn ?? (test ? shift(by.now.toISOString().slice(0, 10), 7) : undefined);
+  refuseIssues(startIssues(first, by.now));
+  const startsOn = weekStart(first);
   const rules = config as any;
   if (TOGETHER.has(gameId) || rules.lineup) rules.lineup = { ...rules.lineup, together: TOGETHER.has(gameId) };
   const calendar = checkCalendar({ ...calendarOf({ starts_on: startsOn, regular_weeks: weeks ?? 12, config }), ...(input.regularWeeks !== undefined ? { regularWeeks: input.regularWeeks } : {}) });
@@ -661,20 +667,17 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   if (input.characterIds && (!ids(input.characterIds) || !input.characterIds.every((c: string) => all.some(x => x.id === c)))) throw new HttpError(400, 'bad_character');
   const pool = all.filter(c => (input.characterIds ? input.characterIds.includes(c.id) : !had || shaped || had.has(c.slug)));
   const size: number = input.teamSize ?? source?.teams[0]?.fighters.length ?? usualSize(gameId);
-  if (!whole(size, TEAM_SIZES)) throw new HttpError(400, 'bad_team_size');
-  if (size === 1 && !SINGLES_GAMES.has(gameId)) throw new HttpError(409, 'singles_not_ready');
+  if (!whole(size, TEAM_SIZES)) refuseIssues([{ code: 'bad_team_size', text: `Teams have ${SEASON_LIMITS.size[0]} to ${SEASON_LIMITS.size[1]} fighters` }]);
   const teams: number = input.teams ?? (input.teamSize || input.characterIds ? Math.floor(pool.length / size) : source?.teams.length ?? Math.floor(pool.length / size));
   if (shaped) {
-    if (!whole(teams, entryLimits(size))) throw new HttpError(400, size === 1 ? 'bad_fighter_count' : 'bad_team_count');
-    if (teams * size > pool.length) throw new HttpError(400, 'too_few_characters', `${teams * size} needed, ${pool.length} chosen`);
-    if (teams * size < FEWEST_FIGHTERS) throw new HttpError(400, 'season_too_small');
-    if (size > edit.fightersInMatch(config, gameId)) throw new HttpError(409, 'match_too_short', `${size} fighters`);
+    const { stages } = await one(db, 'select count(*)::int stages from stages where game_id = $1', [gameId]);
+    refuseIssues(shapeIssues({ size, teams, characters: pool.length, stages, items: await teamItems(db, gameId, config), days: calendar.matchDays.length, matchesPerWeek: calendar.matchesPerWeek, turns: edit.turnsOf(config, gameId), singlesReady: SINGLES_GAMES.has(gameId) }));
   } else if (teams * size !== pool.length) throw new HttpError(409, 'preset_does_not_fit');
   if (input.summons !== undefined) config.summons = readRules(gameId, teams, config.summons && readRules(gameId, teams, config.summons, {}, true), input.summons);
   const mix = rng(randomInt(2 ** 31)), fighters = pool.map(c => ({ id: c.id as string, slug: c.slug as string, at: mix() })).sort((a, b) => a.at - b.at).slice(0, teams * size);
   // A copy keeps its teams only if they are the same size and their fighters are all in.
   const same = !!source && source.teams.length === teams && size === source.teams[0]!.fighters.length && fighters.every(f => had!.has(f.slug));
-  const layout: Place[] = source?.teams.length === teams ? source.teams : layoutFor(teams), plan = shaped ? fitTimes(teams, calendar) : calendar, settings: any = shaped ? fitSettings(config as SeasonConfig, layout, teams * size) : { ...config };
+  const layout: Place[] = source?.teams.length === teams ? source.teams : layoutFor(teams), plan = shaped ? fitTimes(teams, calendar) : calendar, settings: any = shaped || !source ? fitSettings(config as SeasonConfig, layout, teams * size) : { ...config, fighterCount: teams * size };
   if (size === 1) settings.singles = true; else delete settings.singles;
   // Divisions are keyed by a letter for the conference and a number for the division, as in the schedule files.
   const conferenceNames: Record<string, string> = {}, divisionNames: Record<string, string> = {}, divisions: Record<string, number[]> = {};
@@ -706,15 +709,21 @@ export async function openToAll(db: Db, by: Editor, seasonId: string): Promise<C
   const season = await openSeason(db, seasonId);
   if (season.phase !== 'setup') return { id: null };
   if (!await maybe(db, 'select 1 from sets where season_id = $1', [seasonId])) throw new HttpError(409, 'season_not_ready');
+  // Every match of a week that has passed would start at once, and no league could draft.
+  refuseIssues(startIssues(calendarOf(season).startsOn, season.test_now ?? by.now));
   await db.query(`update seasons set phase = 'drafting' where id = $1`, [seasonId]);
   return record(db, by, seasonId, 'season.open', 'seasons', seasonId, { phase: 'setup' }, { phase: 'drafting' });
 }
 
 // People and the announcement -------------------------------------------------------------
 
-export async function findUsers(db: Db, search: string) {
-  return many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
-    and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_admin desc, created_at desc limit 50`, [search.trim().slice(0, 40)]);
+const PEOPLE = 50;
+/** One page of people, and whether there are more after it. */
+export async function findUsers(db: Db, search: string, page = 1) {
+  const from = Number.isInteger(page) && page > 1 && page < 10_000 ? (page - 1) * PEOPLE : 0;
+  const found = await many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
+    and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_admin desc, created_at desc, id limit ${PEOPLE + 1} offset $2`, [search.trim().slice(0, 40), from]);
+  return { users: found.slice(0, PEOPLE), more: found.length > PEOPLE };
 }
 
 export async function editUser(db: Db, by: Editor, id: string, change: any): Promise<Change> {
@@ -731,24 +740,29 @@ export async function editUser(db: Db, by: Editor, id: string, change: any): Pro
   return record(db, by, null, 'user.edit', 'users', id, edit.only(old, changed), edit.only(next, changed));
 }
 
-const savedAnnouncement = async (db: Db): Promise<{ text: string; until: string | null }> => (await maybe(db, `select value from site_settings where key = 'announcement'`))?.value ?? { text: '', until: null };
+export interface Announcement { text: string; from: string | null; until: string | null; link: string | null }
+/** The announcement as an admin saved it, also before and after it shows. */
+export const savedAnnouncement = async (db: Db): Promise<Announcement> => ({ text: '', from: null, until: null, link: null, ...(await maybe(db, `select value from site_settings where key = 'announcement'`))?.value });
 /** The announcement to show now, or null. */
 export async function announcement(db: Db, now: Date) {
   const a = await savedAnnouncement(db);
-  return a.text && (!a.until || new Date(a.until) > now) ? a : null;
+  return a.text && (!a.from || new Date(a.from) <= now) && (!a.until || new Date(a.until) > now) ? a : null;
 }
 export async function announce(db: Db, by: Editor, input: any): Promise<Change> {
-  const until = input.until ? new Date(input.until) : null, message = typeof input.text === 'string' ? input.text.trim() : '';
+  const from = input.from ? new Date(input.from) : null, until = input.until ? new Date(input.until) : null, link = typeof input.link === 'string' && input.link.trim() ? input.link.trim() : null, message = typeof input.text === 'string' ? input.text.trim() : '';
   if (message.length > 300) throw new HttpError(400, 'bad_announcement');
-  if (until && !(+until > +by.now)) throw new HttpError(400, 'bad_time');
-  const old = await savedAnnouncement(db), value = { text: message, until: until?.toISOString() ?? null };
+  if (until && !(+until > +by.now) || from && !Number.isFinite(+from) || from && until && from >= until) throw new HttpError(400, 'bad_time');
+  // A page of this site, or a secure address elsewhere.
+  if (link && (link.length > 500 || !/^(\/(?![\/\\])|https:\/\/)[^\s"'<>\\]*$/.test(link))) throw new HttpError(400, 'bad_link');
+  const old = await savedAnnouncement(db), value = { text: message, from: from?.toISOString() ?? null, until: until?.toISOString() ?? null, link };
   await db.query(`insert into site_settings values ('announcement', $1) on conflict (key) do update set value = excluded.value`, [value]);
   return record(db, by, null, 'site.announcement', 'site_settings', null, old, value);
 }
 
 /** Changes to people and the site, which belong to no season. */
-export const siteChanges = (db: Db) => many(db, `select a.id, a.action, a.before, a.after, a.at, u.handle "by", t.handle target from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.entity_id and a.entity = 'users'
-  where a.season_id is null and a.action in ('user.edit','site.announcement','season.delete') order by a.id desc limit 50`);
+export const siteChanges = (db: Db) => many(db, `select a.id, a.action, a.before, a.after, a.at, u.handle "by", coalesce(t.handle, r.name) target from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.entity_id and a.entity = 'users'
+  left join runners r on r.id = a.entity_id and a.entity = 'runner'
+  where a.season_id is null and a.action in ('user.edit','site.announcement','site.look','site.video','season.delete','pc.priority','pc.order','pc.rename','pc.remove','pc.pair') order by a.id desc limit 50`);
 
 // What the admin pages show --------------------------------------------------------------------
 
@@ -765,6 +779,7 @@ export async function toolsView(db: Db, seasonId: string, now: Date) {
   return {
     // Settings about teammates mean nothing when every fighter is alone.
     settings: Object.entries(SETTINGS).filter(([key]) => (key !== 'lineup.together' || TOGETHER.has(season.game_id)) && (!isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key))).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
+    playing: season.test_now ? [] : (await playingSeasons(db)).filter(s => s.id !== seasonId),
     calendar: calendarOf(season), openWeek: await openWeek(db, season, now), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners, summons: await summonsView(db, season),
     scoring: { weights: { ...V1_WEIGHTS, ...rs.weights }, setWinBonus: rs.set_win_bonus ?? V1_SET_WIN_BONUS }, presets: await presets(db, season.game_id),
   };

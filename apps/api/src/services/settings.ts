@@ -1,19 +1,20 @@
 // Season settings beyond the basic game rules. One table says what exists, its limits and how the site labels it,
 // so adding a setting here is enough for the API to check it and for the admin page to show it.
 
-import { HttpError } from '../db.js';
+import { HttpError, RuleError } from '../db.js';
 import { CHEMISTRY_EFFECTS, CUT, cutFor, TIEBREAKS } from '../domain/cpuLeague.js';
+import { leagueIssues, newIssues, settingsIssues, type Issue } from '../domain/seasonRules.js';
 
 export type Setting = { label: string; group: string; note?: string; value: unknown } & (
   | { type: 'number'; min: number; max: number; step?: number; optional?: boolean }
   | { type: 'switch'; optional?: boolean }
+  | { type: 'text'; max: number; optional: true }
   | { type: 'choice'; options: Array<[string | number, string]>; optional?: boolean });
 
 const FREQUENCY: Array<[string, string]> = [['off', 'Off'], ['very_low', 'Very low'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['very_high', 'Very high']];
 const ROSTER: Record<number, [number, number, number]> = {
   2: [12, 6, 0], 3: [8, 5, 0], 4: [6, 4, 2], 5: [4, 3, 2], 6: [4, 3, 2], 7: [3, 2, 3], 8: [3, 2, 3], 9: [2, 2, 3], 10: [2, 2, 4], 11: [2, 2, 4], 12: [2, 2, 4],
 };
-const FIGHTERS = 26;
 
 const TIE: Record<string, string> = { h2h: 'Head to head', diff: 'Game difference', won: 'Games won' };
 
@@ -65,11 +66,22 @@ export const SETTINGS: Record<string, Setting> = {
   'show.postgame': { group: 'Show', label: 'After a match (seconds)', type: 'number', min: 15, max: 1200, value: 150 },
   'show.between': { group: 'Show', label: 'Shortest pregame when a night runs late (seconds)', type: 'number', min: 10, max: 900, value: 60 },
   'show.wrapup': { group: 'Show', label: 'End of the night (seconds)', type: 'number', min: 0, max: 1800, value: 180 },
+  'show.message': { group: 'Show', label: 'Message on screen when no game is on', type: 'text', max: 120, optional: true, value: null },
+  'show.cards': { group: 'Show', label: 'Records and form before a match', type: 'switch', value: true },
+  'show.votes': { group: 'Show', label: 'Votes before a match', type: 'switch', value: true },
+  'show.standings': { group: 'Show', label: 'Standings at the start and end of the night', type: 'switch', value: true },
+  'show.storiesPregame': { group: 'Show', label: 'Storylines before a match', type: 'number', min: 0, max: 3, value: 3 },
+  'show.storiesGame': { group: 'Show', label: 'Storylines between games', type: 'number', min: 0, max: 2, value: 1 },
+  'show.storiesWrapup': { group: 'Show', label: 'Storylines at the end of the night', type: 'number', min: 0, max: 2, value: 1 },
+  'show.topFighters': { group: 'Show', label: 'Best fighters at the end of the night', type: 'number', min: 0, max: 5, value: 3 },
 
   'fantasy.pickSeconds': { group: 'Fantasy', label: 'Seconds for each draft pick', type: 'number', min: 10, max: 86400, value: 90 },
   'fantasy.waiverOrder': { group: 'Fantasy', label: 'Waiver order', type: 'choice', options: [['rolling', 'Rolling: a winning claim goes to the back'], ['standings', 'Worst record first, every week']], value: 'rolling' },
+  'fantasy.waivers': { group: 'Fantasy', label: 'Waiver claims run', type: 'choice', options: [['week', 'When the week ends'], ['day', 'Every day, and when the week ends']], value: 'week' },
+  'fantasy.waiverHour': { group: 'Fantasy', label: 'Hour of the daily claims (0 to 23, ET)', type: 'number', min: 0, max: 23, value: 10 },
   'fantasy.tradeDeadlineWeek': { group: 'Fantasy', label: 'Last week for trades (0 for none)', type: 'number', min: 0, max: 30, value: 8 },
   'fantasy.vetoHours': { group: 'Fantasy', label: 'Hours to veto a trade (0 for no vetoes)', type: 'number', min: 0, max: 168, value: 24 },
+  'fantasy.vetoes': { group: 'Fantasy', label: 'Vetoes that block a trade (blank for more than half)', type: 'number', min: 1, max: 10, optional: true, value: null },
   ...Object.fromEntries(Object.entries(ROSTER).flatMap(([n, [rosterSize, starters, playoffTeams]]) => [
     [`fantasy.sizes.${n}.rosterSize`, { group: 'League sizes', label: `${n} teams: roster`, type: 'number', min: 1, max: 13, value: rosterSize }],
     [`fantasy.sizes.${n}.starters`, { group: 'League sizes', label: `${n} teams: starters`, type: 'number', min: 1, max: 13, value: starters }],
@@ -101,27 +113,26 @@ export function withSettings(config: any, flat: Record<string, unknown>) {
 
 const refuse = (key: string) => { throw new HttpError(400, 'bad_setting', SETTINGS[key]?.label ?? key); };
 
-/** Refuses unknown settings, values out of range and combinations that can't work. */
-export function checkSettings(config: any, change: Record<string, unknown>) {
+/** Refuses a change that breaks a season rule. What was already broken `before` it doesn't count, so an older season can still change the rest. */
+export function refuseIssues(after: Issue[], before: Issue[] = []) {
+  const [first] = newIssues(before, after);
+  if (first) throw new RuleError(400, first.code, first.text);
+}
+
+/** Refuses unknown settings, values out of range and combinations that can't work. `fighters` is how many the season has. */
+export function checkSettings(config: any, change: Record<string, unknown>, fighters: number) {
   for (const [key, v] of Object.entries(change)) {
     const s = Object.hasOwn(SETTINGS, key) ? SETTINGS[key]! : refuse(key);
     if (v === null && s.optional) continue;
     const ok = s.type === 'number' ? typeof v === 'number' && v >= s.min && v <= s.max && Number.isInteger(v / (s.step ?? 1))
-      : s.type === 'switch' ? typeof v === 'boolean' : s.options.some(([o]) => o === v);
+      : s.type === 'switch' ? typeof v === 'boolean' : s.type === 'text' ? typeof v === 'string' && v.trim() !== '' && v.length <= s.max : s.options.some(([o]) => o === v);
     if (!ok) refuse(key);
   }
-  const next = allSettings(withSettings(config, change));
-  if (next['gameDayVote.opensMinutesBefore'] <= next['gameDayVote.closesMinutesBefore']) throw new HttpError(400, 'bad_vote_times');
-  if (next['weeklyVote.opensHoursAfter'] + next['weeklyVote.closesHoursBefore'] >= 166) throw new HttpError(400, 'bad_vote_times');
-  for (const n of Object.keys(ROSTER).map(Number)) checkLeagueSizes(n, next[`fantasy.sizes.${n}.rosterSize`], next[`fantasy.sizes.${n}.starters`], next[`fantasy.sizes.${n}.playoffTeams`], config.fighterCount);
+  refuseIssues(settingsIssues(allSettings(withSettings(config, change)), fighters, config), settingsIssues(allSettings(config), fighters, config));
 }
 
-/** Every fighter belongs to at most one team in a league, so the rosters have to fit the season's fighters (Melee's 26, Ultimate's 96). */
-export function checkLeagueSizes(teams: number, rosterSize: number, starters: number, playoffTeams: number, fighters: number = FIGHTERS) {
-  if (rosterSize * teams > fighters) throw new HttpError(400, 'too_many_fighters', `${teams} teams`);
-  if (starters > rosterSize) throw new HttpError(400, 'too_many_starters', `${teams} teams`);
-  if (playoffTeams > teams) throw new HttpError(400, 'too_many_playoff_teams', `${teams} teams`);
-}
+export const checkLeagueSizes = (owners: number, rosterSize: number, starters: number, playoffTeams: number, fighters: number, old: { maxTeams: number; rosterSize: number; starters: number; playoffTeams: number }) =>
+  refuseIssues(leagueIssues(owners, { rosterSize, starters, playoffTeams }, fighters), leagueIssues(old.maxTeams, old, fighters));
 
 export const sizesFor = (config: any, teams: number) => ({
   rosterSize: setting(config, `fantasy.sizes.${teams}.rosterSize`) as number, starters: setting(config, `fantasy.sizes.${teams}.starters`) as number,

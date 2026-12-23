@@ -12,7 +12,8 @@ export interface Story { key: string; kind: string; text: string }
 /** `change` is a trade, swap or anything else new, which always goes first. `team` is who it is about. */
 export interface Candidate extends Story { score: number; change?: boolean; team?: string }
 
-export const LIMITS = { pregame: 3, game: 1, wrapup: 1 };
+/** How many lines a screen has, from the season's settings. */
+export const linesOn = (config: any, part: string): number => setting(config, part === 'pregame' ? 'show.storiesPregame' : part === 'wrapup' ? 'show.storiesWrapup' : 'show.storiesGame');
 const RECENT_MATCHES = 3; // a change is news for a team's first three matches after it
 const MIN_VOTES = 3, MIN_RUN = 3, MIN_HOME = 3, MIN_STAGE_GAMES = 3, MIN_GRUDGE = 5, MIN_FORM = 4, MIN_SDS = 3, MIN_TABLE = 3, MILESTONE = 25;
 
@@ -360,7 +361,7 @@ export async function storiesFor(db: Db, set: any, part: string, night: any[], i
   const recent = of(false);
   all = all.filter(c => !JOKES.has(c.kind) || ![...said, ...recent].some(s => s.kind === c.kind))
     .map(c => said.some(s => s.kind === c.kind) ? { ...c, score: c.score - (game ? 70 : part === 'pregame' && !c.kind.startsWith('Playoff') ? 15 : 0) } : c);
-  const picked = choose(all, part === 'pregame' ? LIMITS.pregame : game ? LIMITS.game : LIMITS.wrapup, new Set(said.map(s => s.key)), new Set(recent.map(s => s.key)));
+  const picked = choose(all, linesOn(set.config, part), new Set(said.map(s => s.key)), new Set(recent.map(s => s.key)));
   isNew({ setId: set.id, part, stories: picked });
   return picked;
 }

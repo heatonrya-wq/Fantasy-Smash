@@ -143,8 +143,9 @@ export async function waiversNow(db: Db, by: Editor, leagueId: string): Promise<
   if (!claims.length) throw new HttpError(409, 'no_claims');
   const played = await playedSoFar(db, season, now);
   if (claims.some(c => played.has(c.add_fighter_id) || played.has(c.drop_fighter_id))) throw new HttpError(409, 'fighter_has_played');
-  await fantasy.runWaivers(db, l.id, now);
-  return record(db, by, season.id, 'league.waivers', 'leagues', l.id, {}, { claims: claims.length });
+  const { processed } = await fantasy.runWaivers(db, l.id, now, {});
+  if (!processed) throw new HttpError(409, 'fighter_has_played');
+  return record(db, by, season.id, 'league.waivers', 'leagues', l.id, {}, { claims: processed });
 }
 
 /** Points on top of what a team's starters score in a week. Below zero takes points away. */
@@ -266,6 +267,7 @@ export async function deleteSeason(db: Db, by: Editor, seasonId: string, name: u
 
 export async function makeLeague(db: Db, by: Editor, seasonId: string, input: any): Promise<Change> {
   const owner = await userBy(db, input.commissioner), season = await openSeason(db, seasonId);
+  if (input.draftAt) await fantasy.checkDraftTime(db, season.id, input.draftAt, season.test_now ?? by.now);
   const l = await fantasy.createLeague(db, owner.id, { seasonId: season.id, name: input.name, visibility: input.visibility, maxTeams: input.maxTeams, draftAt: input.draftAt || undefined, teamName: input.teamName });
   await record(db, by, season.id, 'league.create', 'leagues', l.id, {}, { name: l.name, commissioner: owner.handle });
   return { id: l.id };
