@@ -22,6 +22,7 @@ GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is 
 XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
 MAX_SUPPORTS = 3  # what a match may ask for. The plugin has room for PLACES, until a battle has shown that all of them hold
 PLACES = 5
+MAX_BROUGHT = 3  # supports that bring an item: one in the fourth or fifth place brought none (December 23, 2026)
 NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
 
 
@@ -68,6 +69,8 @@ def problems(settings):
         for number in supports:
             if SPIRITS.get(number, {}).get('role') != 'support':
                 wrong.append(f'{who}: {number} is no support spirit')
+        if sum(number in SPIRITS and brings(number) for number in supports) > MAX_BROUGHT:
+            wrong.append(f'{who}: up to {MAX_BROUGHT} support spirits can bring an item')
         for number in [spirit['id'], *supports]:
             effect = EFFECTS.get(SPIRITS.get(number, {}).get('effect'), {})
             if isinstance(effect.get('needs'), int) and effect['needs'] not in listed:
@@ -75,12 +78,17 @@ def problems(settings):
     return wrong
 
 
+def brings(spirit_id):
+    """Whether the spirit brings an item of its own."""
+    return isinstance(EFFECTS[SPIRITS[spirit_id]['effect']]['needs'], int)
+
+
 def held(fighter):
     """What the plugin is told for a fighter: attack, defense, type and six effects (0 for none), or None."""
     spirit = fighter.get('spirit')
     if not spirit:
         return None
-    ids = [spirit['id'], *(spirit.get('supports') or [])]
+    ids = [spirit['id'], *sorted(spirit.get('supports') or [], key=lambda number: not brings(number))]  # the order changes nothing else
     kinds = [EFFECTS[SPIRITS[number]['effect']]['kind'] for number in ids]
     return [*stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
             *kinds, *[0] * (PLACES + 1 - len(kinds))]

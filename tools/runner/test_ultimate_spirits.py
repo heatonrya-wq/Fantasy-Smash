@@ -91,6 +91,14 @@ class Settings(unittest.TestCase):
         self.assertEqual((len(spirits.GROWTH), spirits.GROWTH[0], spirits.GROWTH[-1]), (99, 0, 1))
         self.assertLess(spirits.GROWTH[49], 0.3)
 
+    def test_supports_that_bring_an_item_come_first(self):
+        named = {spirits.EFFECTS[spirit['effect']]['name']: number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support'}
+        kind = lambda name: spirits.EFFECTS[spirits.SPIRITS[named[name]]['effect']]['kind']
+        plain, items = ['Jump ↑', 'Magic Resist ↑', 'Autoheal'], ['Beam Sword Equipped', 'Ray Gun Equipped', 'Bunny Hood Equipped', 'Drill Equipped']
+        self.assertEqual(spirits.held(self.fighter([named[name] for name in [*plain, *items[:2]]]))[4:], [kind(name) for name in [*items[:2], *plain]])
+        wrong = lambda names: [w for w in spirits.problems({'fighters': [self.fighter([named[name] for name in names])], 'items': [29, 33, 50, 97]}) if 'can bring' in w]
+        self.assertEqual((wrong(items[:3]), len(wrong(items))), ([], 1))
+
     def test_five_supports(self):
         five = [number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support' and spirits.EFFECTS[spirit['effect']]['needs'] is None][:5]
         held = spirits.held(self.fighter(five))
