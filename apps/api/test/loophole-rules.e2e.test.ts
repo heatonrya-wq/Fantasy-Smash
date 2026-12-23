@@ -100,8 +100,8 @@ test('two home stages stay in play, owners who are out can’t trade, and undo s
     await fails(at((c, now) => offerTrade(c, still, { to: gone, gives: [], gets: [gift] }, now)), 'out_of_playoffs');
     if ((await one(pool, 'select status from leagues where id = $1', [l.id])).status === 'playoffs' || (await one(pool, 'select status from leagues where id = $1', [l.id])).status === 'active') for (const t of [t5, t4]) if (!(await tradesForAdmin(pool, l.id)).find(x => x.id === t)!.stop) await undo(t);
 
-    // Every match, with bans drawn for whoever chose none, was on one of at least two stages for each host.
+    // Every match, with bans drawn for whoever chose none, was on one of at least two stages for each host. One its host protects can't be banned, so all three can stay.
     const pools = (await many(pool, `select l.stage_pool from set_locked_settings l join sets s on s.id = l.set_id where s.season_id = $1`, [id])).flatMap(r => Object.values<string[]>(r.stage_pool.games).map(g => g.length));
-    assert.ok(pools.length > 20 && Math.min(...pools) === 2 && Math.max(...pools) === 2, `${Math.min(...pools)} to ${Math.max(...pools)}`);
+    assert.ok(pools.length > 20 && Math.min(...pools) === 2 && Math.max(...pools) <= 3, `${Math.min(...pools)} to ${Math.max(...pools)}`);
   } finally { await L.close(); }
 });
