@@ -49,7 +49,7 @@ class TraitPageTest(unittest.TestCase):
     def test_it_shows_the_run(self):
         data = json.loads(self.ask('/data'))
         self.assertEqual((data['count'], data['rate'], data['newest'][0]['left'], len(data['now']['fighters'])), (1, 12.5, [0, 2], 6))
-        self.assertEqual(len(data['tables']), 10)
+        self.assertEqual(len(data['tables']), 12)
         for kind, table in data['tables'].items():
             self.assertTrue(table['rows'], kind)
             self.assertTrue(all(len(row) == len(table['columns']) for row in table['rows']), kind)

@@ -26,6 +26,10 @@ WITHOUT = 0.1  # share of fighters with no spirit
 EXTRAS = 5  # most extra traits (support spirits) on one fighter: what the plugin takes
 CPU_LEVELS = range(5, 10)  # the league's
 PERCENTS = (10, 20, 30, 40, 50, 60)  # half the fighters start at 0. It comes back with every stock, so more would hardly be a stock
+# What a fighter can give up besides a CPU level and a starting percent (docs/manager-mode.md, Payments): how much further, in percent, it
+# is launched, and stocks fewer. 0 stands for half the fighters, and for two in three. Dealt since December 23, 2026.
+LAUNCHED = (0, 0, 0, 20, 40, 60)
+FEWER = (0, 0, 0, 0, 1, 1)
 # Only some fighters can use these effects at all, so they are only tested on those fighters. An owner would put them
 # there too. From general knowledge of the game, not from its data: check before a price is final.
 FITS = {'Sword Attack ↑': SWORDS, 'Weapon Attack ↑': SWORDS, 'Weapon Attack & Move Speed ↑': SWORDS, 'Weapon Attack & Move Speed ↑↑': SWORDS,
@@ -49,6 +53,8 @@ NAME_NEEDS = {'Battering Items Power ↑': BATTERING, 'Battering Items ↑': BAT
 # apps/api/src/domain/traitPoints.json. The first six are a main spirit's weakness. More come in batches with a new build of our mod:
 # load the build, add their numbers here (each needs its entry in ultimate_spirits.SPIRITS), and call new_round.
 NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}
+# How many times as often as another extra trait. The downsides are priced first (Ryan, December 23, 2026).
+OFTEN = {n: 3 for n in (204, 140, 28, 112, 94, 65)}
 
 
 def needs():
@@ -91,15 +97,17 @@ def item_of(number):
 
 class Least:
     """Deals like a shuffled deck: everything once, then everything again. What can't be used now stays in front for the next
-    place that fits, because it is still what came up least. Ties are drawn at random, so who comes together is random."""
+    place that fits, because it is still what came up least. Ties are drawn at random, so who comes together is random.
+    often: {option: how many of it the deck holds}, when that is not one."""
 
-    def __init__(self, rng):
-        self.rng, self.seen = rng, Counter()
+    def __init__(self, rng, often=None):
+        self.rng, self.seen, self.often = rng, Counter(), often or {}
 
     def take(self, options):
         options = list(options)
-        low = min(self.seen[o] for o in options)
-        chosen = self.rng.choice([o for o in options if self.seen[o] == low])
+        rounds = {o: self.seen[o] // self.often.get(o, 1) for o in options}
+        low = min(rounds.values())
+        chosen = self.rng.choice([o for o in options if rounds[o] == low])
         self.seen[chosen] += 1
         return chosen
 
@@ -118,7 +126,8 @@ class Planner:
     def __init__(self, seed, without=None, extras=None, history=()):
         self.rng = random.Random(seed)
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
-        self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', *SUMMONS)}
+        self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', 'launched', 'fewer', *SUMMONS)}
+        self.even['extra'].often = OFTEN
         self.main = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'primary']
         self.extra = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(NEGATIVE)
         for match in history:
@@ -135,6 +144,9 @@ class Planner:
             seen['fighter'][f['character']] += 1
             seen['cpu level'][f['level']] += 1
             seen['percent'][PERCENTS.index(f['start_percent']) if f['start_percent'] else some('percent', range(len(PERCENTS), 2 * len(PERCENTS)))] += 1
+            if 'launched' in f:  # matches from before these two were dealt say nothing about them
+                for name, values, got in (('launched', LAUNCHED, f['launched']), ('fewer', FEWER, match['stocks'] - f.get('stocks', match['stocks']))):
+                    seen[name][some(name, [i for i, value in enumerate(values) if value == got])] += 1
             seen['plain'][some('plain', range(1, self.plain)) if f['spirit'] else 0] += 1
             if f['spirit']:
                 if f['spirit'].get('no_main_effect') != 'then':  # those still need their full number of matches
@@ -206,7 +218,10 @@ class Planner:
         for i, character in enumerate(fighters):
             percent = self.even['percent'].take(range(2 * len(PERCENTS)))
             rows.append({'character': character, 'team': i // TEAM, 'level': self.even['cpu level'].take(CPU_LEVELS), 'handicap': 5,
-                         'start_percent': PERCENTS[percent] if percent < len(PERCENTS) else 0, 'spirit': None})
+                         'start_percent': PERCENTS[percent] if percent < len(PERCENTS) else 0, 'spirit': None,
+                         'launched': LAUNCHED[self.even['launched'].take(range(len(LAUNCHED)))]})
+            if fewer := FEWER[self.even['fewer'].take(range(len(FEWER)))]:
+                rows[-1]['stocks'] = STOCKS - fewer
         owners, brought = self.traits(rows)
         for row in rows:
             if row['spirit']:

@@ -83,10 +83,44 @@ class PlanTest(unittest.TestCase):
             self.assertIn(spirit_stats.effect_of(number), spirit_stats.EFFECTS)
         games = spirit_runs.make_plan(500, 3)['matches']
         dealt = extras(games)
-        others = [count for n, count in dealt.items() if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) > 5]
-        self.assertLessEqual(max(others) - min(dealt[n] for n in spirit_runs.NEGATIVE), 3)
+        others = [count for n, count in dealt.items() if n not in spirit_runs.NEGATIVE and len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) > 5]
+        for number in spirit_runs.NEGATIVE:  # the first ones three times as often
+            self.assertAlmostEqual(dealt[number] / spirit_runs.OFTEN.get(number, 1), np.mean(others), delta=4)
         self.assertEqual(spirit_stats.check_independence([g['match'] for g in games]), [])
         self.assertEqual([p for g in games for p in spirits.problems(g['match'])], [])
+
+    def test_payments_are_dealt_from_now_on(self):
+        """Being launched further and a stock fewer: evenly, whatever came before, and never as if old matches had been without."""
+        old = [copy.deepcopy(m) for m in self.matches[:100]]
+        for m in old:
+            for f in m['fighters']:
+                f.pop('launched'), f.pop('stocks', None)
+        for history in ([], old, self.matches):
+            fighters = [f for g in spirit_runs.make_plan(100, 5, history=history)['matches'] for f in g['match']['fighters']]
+            launched, stocks = Counter(f['launched'] for f in fighters), Counter(f.get('stocks', spirit_runs.STOCKS) for f in fighters)
+            self.assertEqual({k: round(v, -1) for k, v in launched.items()}, {0: 300, 20: 100, 40: 100, 60: 100})
+            self.assertEqual({k: round(v, -1) for k, v in stocks.items()}, {4: 400, 3: 200})
+
+    def test_a_weakness_counts_by_who_could_attack_that_way(self):
+        import ultimate_attacks
+        number = {name: n for n, name in catalog.FIGHTERS.items()}
+        match = copy.deepcopy(self.matches[0])
+        match.update(item_owners={}, summons={'pokemon': {'0': [288], '1': [288]}, 'assist': {'0': [166], '1': [166]}})
+        for f, name in zip(match['fighters'], ('Marth', 'Kirby', 'Bowser', 'Sonic', 'Marth', 'Lucina')):
+            f.update(character=number[name], spirit=None)
+        match['fighters'][0]['spirit'] = {'id': next(n for n in self.mains() if spirit_runs.effect_of(n) is None), 'level': 50, 'supports': [94]}
+        worth = lambda: spirit_stats.row(match)[spirit_stats.COLUMN['effect', 'Water Weakness']]  # noqa: E731
+        self.assertEqual(worth(), 0)  # nobody
+        match['fighters'][1]['character'] = number['Squirtle']
+        partner = worth()
+        match['fighters'][1]['character'], match['fighters'][3]['character'] = number['Kirby'], number['Squirtle']
+        self.assertGreater(worth(), partner)
+        match['fighters'][3]['character'] = number['Sonic']
+        match['summons']['pokemon'] = {'0': [299], '1': [288]}
+        self.assertEqual(worth(), 0)  # its own Kyogre
+        match['summons']['pokemon'] = {'0': [288], '1': [299]}
+        self.assertGreater(worth(), 0)
+        self.assertLess(ultimate_attacks.SHARES['water'].keys(), catalog.FIGHTERS.keys())
 
     def test_a_round_can_end_early(self):
         """The next one is planned from what was played, and traits that can never work are not dealt again and again."""
@@ -166,7 +200,8 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(len(needed), 5)
         songs = lambda m: [song for song, _, _ in ultimate_songs.SONGS[m['stage']]]  # noqa: E731
         kinds = {'main': (lambda m: [f['spirit']['id'] for f in m['fighters'] if f['spirit']], set(planner.main) - few, 1),
-                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']], set(planner.extra) - few, 1),
+                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']], set(planner.extra) - few - set(spirit_runs.NEGATIVE), 1),
+                 'negative': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']], spirit_runs.OFTEN, 3),
                  'number of extras': (lambda m: [len(f['spirit']['supports']) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
                  'fighter': (lambda m: [f['character'] for f in m['fighters']], catalog.FIGHTERS, 1), 'stage': (lambda m: [m['stage']], dict(catalog.STAGES), 1),
                  'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], spirit_runs.CPU_LEVELS, 1),
@@ -180,7 +215,7 @@ class PlanTest(unittest.TestCase):
                 for i, m in enumerate(matches):
                     seen.update(read(m))
                     counts = [seen[x] for x in everything]
-                    self.assertLessEqual(max(counts) - min(counts), most + (name in ('main', 'extra', 'item')), f'{name} after {i + 1}')  # one laggard may wait for its place
+                    self.assertLessEqual(max(counts) - min(counts), most + (name in ('main', 'extra', 'negative', 'item')), f'{name} after {i + 1}')  # one laggard may wait for its place
             for m in matches:
                 self.assertIn(m['song'], songs(m))
 
