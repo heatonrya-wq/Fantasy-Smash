@@ -109,7 +109,7 @@ class Counts:
         self.fit = np.zeros((len(FIT),) * 2), np.zeros(len(FIT))  # least squares: red's lead in stocks, from the rest of FIT
         self.whole = {'Stages': {}}
         # Everything there is to deal is on the page from the start, at 0.
-        for kind, names in {'Traits': sorted(spirit_runs.offered()), 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
+        for kind, names in {'Traits': [*sorted(spirit_runs.offered()), *((n, 'negative') for n in spirit_runs.NEGATIVE)], 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
                             'CPU level': spirit_runs.CPU_LEVELS, 'Starting percent': (0, *spirit_runs.PERCENTS),
                             'Launched further': sorted({*spirit_runs.LAUNCHED}), 'Stocks': sorted({spirit_runs.STOCKS - n for n in spirit_runs.FEWER}), 'Number of traits': range(spirit_runs.EXTRAS + 2),
                             'Trait level': [f'{low} to {min(99, low + 9)}' for low in range(1, 100, 10)],
@@ -137,10 +137,13 @@ class Counts:
                 own.setdefault(int(team), []).extend((title, spirit_runs.SUMMON_NAMES[n]['name']) for n in numbers)
         for i, (f, line) in enumerate(zip(match['fighters'], lines)):
             ids = [f['spirit']['id'], *spirit_runs.as_dealt(f['spirit']['supports'])] if f['spirit'] else []
+            # An extra trait has a row of its own beside the main one with the same number. Fire, water and electricity are one trait, also where only one was dealt.
+            dealt = dict.fromkeys(next((whole for whole, parts in spirit_runs.SETS.items() if n in parts), n) for n in ids[1:])
+            traits = [(n, 'negative') if n in spirit_runs.NEGATIVE else n for n in dealt if not spirit_runs.about_final_smashes(n) or match.get('final_smash_meter')]
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
             skipped = spirit_runs.main_effect_skipped(f['spirit'], result, match) == 'then'  # no row: it would not show what the trait does. The match and its report keep it
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), *zip(PAID, given[i]), ('Number of traits', len(ids)),
-                               *(('Traits', (n, 'negative') if place and n in {**spirit_runs.ONCE, **spirit_runs.NEGATIVE} else n) for place, n in enumerate(ids) if (not spirit_runs.about_final_smashes(n) or match.get('final_smash_meter') if place else not skipped)), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
+                               *(('Traits', n) for n in [*([] if skipped else ids[:1]), *traits]), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
                 row = self.rows[kind].setdefault(name, sums())
                 for key, value in (('count', 1), ('won', result['winner'] == f['team']), ('dealt', line['damage_dealt']), ('taken', line['damage_taken']), ('kos', line['kos']),
                                    ('falls', line['stocks_lost']), ('place', place[i]), *more[i].items(),
