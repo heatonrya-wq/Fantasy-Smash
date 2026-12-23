@@ -1,5 +1,10 @@
+import json
 import sys
+import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -22,6 +27,48 @@ class Words(unittest.TestCase):
         rows = page.Page.latest([(now - 60, 'Claude Code (no-markers session)', 'main', 'READY', 'All seven games are clean of markers'), (now - 90, 'claude', 'music-votes', 'in progress', 'Something is being built for songs now'),
                                  (now - 30, 'Claude Code (no-markers session)', 'no-markers', 'waiting', 'One more battle waits in the line')])
         self.assertEqual([(r['label'], r['state']) for r in rows], [('No CPU markers', 'Waiting'), ('Song votes', 'Working')])
+
+
+class Running(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.notes = page.Notes(Path(folder.name) / 'queue-page.log')
+
+    def text(self):
+        return self.notes.path.read_text(encoding='utf8')
+
+    def test_a_start_says_when_the_last_copy_was_killed(self):
+        self.notes.started()
+        self.assertNotIn('without a reason', self.text())
+        self.notes.add('stopped: KeyboardInterrupt')
+        self.notes.started()
+        self.assertNotIn('without a reason', self.text())
+        self.notes.started()
+        self.assertIn('without a reason', self.text())
+
+    def test_an_error_is_noted_once_and_the_page_goes_on(self):
+        class Broken:
+            fails = True
+
+            def get(self):
+                if self.fails:
+                    raise ValueError('no queue')
+                return {'lanes': []}
+        broken = Broken()
+        server = page.serve(broken, self.notes, 0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        address = f'http://127.0.0.1:{server.server_port}/data'
+        for _ in range(2):
+            with self.assertRaises(urllib.error.HTTPError) as failed:
+                urllib.request.urlopen(address, timeout=5)
+            failed.exception.close()
+        self.assertEqual(self.text().count('ValueError: no queue'), 1)
+        broken.fails = False
+        with urllib.request.urlopen(address, timeout=5) as reply:
+            self.assertEqual(json.load(reply), {'lanes': []})
 
 
 if __name__ == '__main__':
