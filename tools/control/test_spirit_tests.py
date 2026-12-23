@@ -228,6 +228,35 @@ class SpiritTests(unittest.TestCase):
         self.assertEqual((len(starts), st.switch()['on']), (3, False))
         self.assertIn('stopped unexpectedly', st.describe())
 
+    def test_a_failure_is_tried_again_later_but_off_stays_off(self):
+        starts = []
+        with mock.patch.object(st.jobs, 'start', lambda script: starts.append(script)):
+            st.turn_on('game')
+            st.turn_off('a failure')
+            self.assertIn('tries again at', st.describe())
+            st.jobs.write_json(st.state_file(), {'started': 0})
+            st.tend()
+            self.assertFalse(st.switch()['on'])  # not yet
+            st.jobs.write_json(st.switch_file(), {**st.switch(), 'retry': time.time() - 1})
+            st.tend()
+            self.assertEqual((st.switch()['on'], st.switch()['retry'], len(starts)), (True, None, 2))
+            st.turn_off()  # a person
+            st.jobs.write_json(st.state_file(), {'started': 0})
+            st.tend()
+            self.assertEqual((st.switch()['on'], len(starts)), (False, 2))
+
+    def test_the_page_is_started_when_it_is_gone(self):
+        starts = []
+        with mock.patch.object(st.jobs, 'start', lambda *a: starts.append(a[0].name)), st.socket.socket() as page:
+            page.bind(('127.0.0.1', 0))
+            page.listen()
+            with mock.patch.object(st, 'PAGE', page.getsockname()[1]):
+                st.keep_page()
+                self.assertEqual(starts, [])
+                page.close()
+                st.keep_page()
+        self.assertEqual(starts, ['trait_page.py'])
+
     def test_the_lock_of_a_match_is_noticed(self):
         with mock.patch.object(background, 'take_turn', lambda seconds: None), mock.patch.object(st.jobs, 'league_on', lambda: False), \
                 mock.patch.object(st.jobs, 'is_watching', lambda: False):

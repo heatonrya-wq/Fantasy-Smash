@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -38,6 +39,8 @@ STAY = 0  # matches in one launch; 0 and 1 are one
 USUAL = 6  # matches an hour, until this PC has timed its own (December 23, 2026: 581 seconds for the first one)
 CORES = 4  # Ultimate uses about 2.6 at low priority; the rest of the six stay free for Ryan (December 23, 2026)
 WHAT = 'Trait tests, Ultimate'
+AGAIN = 15 * 60  # seconds after it switched itself off for a failure that it tries again
+PAGE = 3471  # trait_page.py, which starts this program again whenever it ends
 
 
 def switch_file():
@@ -68,14 +71,14 @@ def note(text):
 def turn_on(image):
     if not ROOT.parent.is_dir():
         raise ValueError(f'{ROOT.parent} is not on this PC.')
-    jobs.write_json(switch_file(), {**switch(), 'on': True, 'image': str(image), 'error': None})
+    jobs.write_json(switch_file(), {**switch(), 'on': True, 'image': str(image), 'error': None, 'retry': None})
     jobs.write_json(state_file(), {**state(), 'crashes': 0, 'pid': None})
     note('turned on')
     tend()
 
 
 def turn_off(error=None):
-    jobs.write_json(switch_file(), {**switch(), 'on': False, 'error': error})
+    jobs.write_json(switch_file(), {**switch(), 'on': False, 'error': error, 'retry': time.time() + AGAIN if error else None})
     note(f'turned off{f": {error}" if error else ""}')
     worker = state()
     if jobs.alive(worker):
@@ -112,6 +115,8 @@ def play_at_normal_speed(on):
 def tend():
     """Called again and again while the command center is open: starts the worker if it should be running and isn't."""
     now, wanted = state(), switch()
+    if not wanted['on'] and wanted.get('retry') and time.time() > wanted['retry'] and wanted.get('image') and not jobs.alive(now):
+        return turn_on(wanted['image'])  # it was not a person who switched it off
     if not wanted['on'] or jobs.alive(now) or time.time() - now.get('started', 0) < 15:
         return
     if now.get('pid') or now.get('crashes', 0):
@@ -122,13 +127,21 @@ def tend():
     jobs.start(Path(__file__).resolve())
 
 
+def keep_page():
+    """The page starts this program again when it ends, and this program does the same for the page."""
+    with socket.socket() as line:
+        line.settimeout(1)
+        if line.connect_ex(('127.0.0.1', PAGE)):
+            jobs.start(Path(__file__).resolve().with_name('trait_page.py'), '--no-browser')
+
+
 def describe():
     """One line for the command center."""
     wanted, now = switch(), state()
     count, rate = now.get('played', 0), now.get('rate') or USUAL
     played = f"{count:,} matches" + (f"   /   {now['rate']:g} an hour" if now.get('rate') else f'   /   expect about {USUAL} an hour')
     if not wanted['on']:
-        return f"Off   /   {played}" + (f"   /   {wanted['error']}" if wanted.get('error') else '')
+        return f"Off   /   {played}" + (f"   /   {wanted['error']}" if wanted.get('error') else '') + (f"   /   tries again at {time.strftime('%H:%M', time.localtime(wanted['retry']))}" if wanted.get('retry') else '')
     left = (spirit_runs.PRICES_AT - count) / rate / 24
     prices = 'prices are in the report' if left <= 0 else f'first prices in about {max(1, round(left))} day{"s" if left >= 1.5 else ""}'
     return f"On   /   {now.get('doing', 'Starting')}   /   {played}   /   {prices}"
@@ -332,13 +345,18 @@ def main():
     print(f'{time.strftime("%d %H:%M:%S")} started', flush=True)
     worker.versions = lambda: {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
                                'plan': hashlib.sha256(code).hexdigest()[:16]}
+    looked = time.monotonic()
     while switch()['on']:
         if switch().get('renew', 0) > worker.began:
             jobs.write_json(state_file(), {**state(), 'pid': None, 'crashes': 0, 'started': 0, 'doing': 'Starting'})
             return note('starting again with newer code')
+        if time.monotonic() > looked + 60:
+            keep_page()
+            looked = time.monotonic()
         error = worker.step()
         if error:
-            jobs.write_json(switch_file(), {**switch(), 'on': False, 'error': error})
+            jobs.write_json(switch_file(), {**switch(), 'on': False, 'error': error, 'retry': time.time() + AGAIN})
+            note(f'switched itself off, tries again in {AGAIN // 60} minutes: {error}')
     del alone
 
 
