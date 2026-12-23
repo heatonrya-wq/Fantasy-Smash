@@ -251,7 +251,7 @@ class Worker:
         except ValueError as error:  # the plan is not random enough
             return str(error)
         self.say('Playing', game=[folder.name, game['id']], since=round(time.time()))
-        started = time.monotonic()
+        started, build = time.monotonic(), self.versions()
         try:
             with Guard(adapter, self.wanted) as guard:
                 try:
@@ -268,7 +268,7 @@ class Worker:
             return self.failed(folder, game, str(error))
         seconds = round(time.monotonic() - started, 1)
         size = spirit_data.keep_raw(folder, game['id'], {'jsonl': adapter.plugin_log(ROOT / 'match' / 'plugin.jsonl') if hasattr(adapter, 'plugin_log') else None, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
-        row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': self.versions(), 'bytes': size, 'shown': show}
+        row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': build, 'bytes': size, 'shown': show}
         spirit_runs.keep(folder, row)
         if row['winner'] in (0, 1):
             self.tables.add(folder, game['match'], row)
