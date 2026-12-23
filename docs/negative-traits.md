@@ -100,4 +100,16 @@ A match with a negative trait that the asking match PC doesn't list stays in lin
 - **How the computer thinks** (batch 4): the game keeps the names of its own computer functions, so no guessing was needed. `*(0x52b6fd8)` is its manager; the first thing in it is a list of one `FighterAI` for each fighter. In that: its own number at `0x160`, its kind at `0xc08` (the `CPU_` numbers of skyline-smash: 7 keeps away, 11 goes for items, 28 shields, 27 taunts), its level as 0 to 100 at `0xc0c` (level 1 is 0, level 9 is 100), eleven switches of its kind at `0xc12`, its target at `0xc50`. An amiibo's character is at `0x98c`, on when `0xc24` is. The mod writes the kind, the level and the target from there, after checking that every field it uses looks right.
 - A mod that doesn't know them doesn't report them, and the match's check says so.
 
+## What the battles showed
+
+**December 23, 2026, two matches in one launch, six CPUs at level 9, mod 71d22c7a.** Each fighter's numbers next to one without the trait:
+
+- Glass Jaw: damage taken x1.30 (a fireball does 5.0 instead of 3.9). Noodle Arms: power x0.80 (3.1 instead of 3.9). Flimsy Shield: 30 instead of 50, a quarter smaller. No Double Jump: one jump instead of two.
+- Food Poisoning: 1% every 180 frames, 56 times. Narcoleptic: asleep 4 times for 150 frames. Butterfingers: dropped its item all 4 times it was hit with one.
+- Out of Shape: run and dash x0.75. Bad Knees: landing x1.6. Slippery Shoes: brake x0.35. Brick: falls x1.3. Clumsy in the Air: x0.65. Weak Grip: throws x0.60. Afraid of Blades x1.4, Superstitious and Handle With Care x1.5 (fireballs did 5.9 instead of 3.9).
+- The second match had nothing left of the first one's traits: usual shields, jumps and damage, and no event.
+- **Found and fixed:** Friendly Fire's extra damage shows one frame later and was taken for a new hit, so 50% became 100%. For the same reason some poison was credited to an opponent. Friendly Fire has to be seen again.
+
+Not shown yet: whether Slippery Shoes and Flimsy Shield make a computer play worse. Their numbers change; the trait tests say what they cost.
+
 Public work looked at on December 23, 2026: skyline-smash (names of the game's functions) and HewDraw Remix, whose code is AGPL and was only read. Neither changes these strengths for one fighter of a match.
