@@ -212,7 +212,7 @@ class Center:
         spirits = row()
         label(spirits, 'SPIRIT TESTS')
         self.spirits = button(spirits, 'Turn on', self.switch_spirits)
-        button(spirits, 'Watch the next one', self.watch_spirits)
+        self.show_spirits = toggle(spirits, 'Show the matches', spirit_tests.shown(), lambda: self.guard(lambda: spirit_tests.show_matches(self.show_spirits.get())))
         button(spirits, 'Report', self.report_spirits)
         button(spirits, 'Open the data', lambda: self.open_folder(spirit_tests.ROOT))
         self.spirits_line = label(spirits, '', '#b6caf0')
@@ -338,11 +338,6 @@ class Center:
         if not image or not Path(image).is_file():
             raise ValueError('Choose the Ultimate game file first.')
         spirit_tests.turn_on(image)
-
-    def watch_spirits(self):
-        if not spirit_tests.switch()['on']:
-            raise ValueError('Turn the spirit tests on first.')
-        spirit_tests.watch_next()
 
     def report_spirits(self):
         def write():

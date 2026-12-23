@@ -56,10 +56,10 @@ A match counts only when the settings read back from the battle are right. One t
 
 ## The switch
 
-"Spirit tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Watch the next one** plays the next match in a window at normal speed. **Open the data** opens the folder with everything.
+"Spirit tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Show the matches** (on unless you turn it off) plays them in a window at normal speed with sound, without taking the keyboard or mouse. Off plays them hidden, as fast as the PC can. It counts from the next match. **Open the data** opens the folder with everything.
 
 - **Off is at once.** The match under way is closed with its emulator and thrown away. It stays off, also after a restart.
-- **On lasts.** It plays hidden at low priority on two cores, and goes on when the command center is closed. After a restart of the PC, or if it dies, it goes on when the command center opens, so tick "Open at sign-in" there. The PC does not go to sleep while it is on.
+- **On lasts.** It plays at low priority on two cores, and goes on when the command center is closed. After a restart of the PC, or if it dies, it goes on when the command center opens, so tick "Open at sign-in" there. The PC does not go to sleep while it is on.
 - **It gives way.** When a league, Quick or practice match, show or rehearsal starts, it closes its own match within a second and goes on when that is over. For development jobs it holds the shared turn one match at a time, and only when nobody who may start is in line.
 - **It waits** while less than 3 GB of memory or 5 GB on C or D is free.
 - **It turns itself off** and says why after the same failure three times in a row, any six in a row, or three unexpected stops without a match in between. A match that takes over 30 minutes counts as a failure.

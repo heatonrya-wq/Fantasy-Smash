@@ -61,10 +61,11 @@ class SpiritTests(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
         st.ROOT.mkdir()
+        self.windows = []
         self.wanted = lambda: None
 
     def worker(self, does=lambda n: 'ok', short=lambda: None):
-        return st.Worker(lambda watch: Stub(does), lambda: self.wanted(), short, lambda: st.HeavyTurn(self.lock), lambda seconds: None)
+        return st.Worker(lambda show: self.windows.append(show) or Stub(does), lambda: self.wanted(), short, lambda: st.HeavyTurn(self.lock), lambda seconds: None)
 
     def test_plays_and_counts(self):
         worker = self.worker()
@@ -98,6 +99,19 @@ class SpiritTests(unittest.TestCase):
         self.assertEqual((st.state()['doing'], worker.failures, spirit_runs.played(st.ROOT)), ('Waiting for a match', [], []))
         self.wanted = lambda: None
         self.assertEqual(spirit_runs.next_match(st.ROOT)[1]['id'], 0)  # played again
+
+    def test_matches_are_shown_until_someone_says_otherwise(self):
+        worker = self.worker()
+        worker.step()
+        st.show_matches(False)
+        worker.step()
+        with mock.patch.object(st, 'tend'):
+            st.turn_off()
+            st.turn_on('game.nsp')  # the choice outlives the switch
+        worker.step()
+        st.show_matches(True)
+        worker.step()
+        self.assertEqual(self.windows, [True, False, False, True])
 
     def test_a_stuck_match_is_closed(self):
         with mock.patch.object(st.Guard.__init__, '__defaults__', (st.match_wanted, 0.5)):

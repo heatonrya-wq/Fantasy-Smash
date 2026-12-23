@@ -56,20 +56,26 @@ def state():
 def turn_on(image):
     if not ROOT.parent.is_dir():
         raise ValueError(f'{ROOT.parent} is not on this PC.')
-    jobs.write_json(switch_file(), {'on': True, 'image': str(image)})
+    jobs.write_json(switch_file(), {'on': True, 'image': str(image), 'show': shown()})
     jobs.write_json(state_file(), {**state(), 'crashes': 0})
     tend()
 
 
 def turn_off(error=None):
-    jobs.write_json(switch_file(), {**switch(), 'on': False, 'watch': False, 'error': error})
+    jobs.write_json(switch_file(), {**switch(), 'on': False, 'error': error})
     worker = state()
     if jobs.alive(worker):
         jobs.stop(worker)
 
 
-def watch_next():
-    jobs.write_json(switch_file(), {**switch(), 'watch': True})
+def shown():
+    """Whether matches are played in a window at normal speed, with sound (the default), or hidden and as fast as the PC can."""
+    return switch().get('show', True)
+
+
+def show_matches(on):
+    """Counts from the next match."""
+    jobs.write_json(switch_file(), {**switch(), 'show': bool(on)})
 
 
 def tend():
@@ -204,11 +210,9 @@ class Worker:
             folder, game = spirit_runs.next_match(ROOT)
         except ValueError as error:  # the plan is not random enough
             return str(error)
-        watch = switch().get('watch', False)
-        if watch:
-            jobs.write_json(switch_file(), {**switch(), 'watch': False})
-        self.say('Playing one to watch' if watch else 'Playing')
-        adapter, started = self.make_adapter(watch), time.monotonic()
+        show = shown()
+        self.say('Playing')
+        adapter, started = self.make_adapter(show), time.monotonic()
         try:
             with Guard(adapter, self.wanted) as guard:
                 try:
@@ -228,13 +232,12 @@ class Worker:
         seconds = round(time.monotonic() - started, 1)
         log = getattr(getattr(adapter, 'link', None), 'out', None)
         size = spirit_data.keep_raw(folder, game['id'], {'jsonl': log, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
-        row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': self.build, 'bytes': size, 'watched': watch}
+        row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': self.build, 'bytes': size, 'shown': show}
         spirit_runs.keep(folder, row)
         if row['winner'] in (0, 1):
             self.tables.add(folder, game['match'], row)
         self.failures, self.tries, self.played = [], 0, self.played + (row['winner'] in (0, 1))
-        if not watch:  # one to watch is played at normal speed
-            self.recent = [*self.recent[-19:], seconds]
+        self.recent = [*self.recent[-19:], seconds]
         self.say('Playing', crashes=0)
 
     def failed(self, folder, game, problem):
@@ -265,13 +268,13 @@ def main():
     import ultimate_eden
     image = switch()['image']
     code = b''.join((Path(spirit_runs.__file__).with_name(name)).read_bytes() for name in ('spirit_runs.py', 'ultimate_spirits.json'))
-    worker = Worker(lambda watch: UltimateAdapter(image, speed=1 if watch else 0, graphics=watch, window=watch))
+    worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show else 0, graphics=show, window=show))
     worker.build = {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
                     'plan': hashlib.sha256(code).hexdigest()[:16]}
     while switch()['on']:
         error = worker.step()
         if error:
-            jobs.write_json(switch_file(), {**switch(), 'on': False, 'watch': False, 'error': error})
+            jobs.write_json(switch_file(), {**switch(), 'on': False, 'error': error})
     del alone
 
 
