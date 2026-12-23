@@ -61,6 +61,7 @@ export const STAGE_LINES: Record<string, Record<string, string>> = {
   ultimate: {
     'final-destination': "One flat floating platform with nothing in the way.",
     'rainbow-cruise': "A flying ship that soon crashes, leaving fighters to keep up along a moving course of flying carpets and falling blocks.",
+    'port-town-aero-dive': "A platform that flies around a futuristic race track, setting fighters down on the road between passing race cars.",
     'dream-land-gb': "An old Game Boy playing Kirby’s first game, which keeps jumping to a new part of the game or scrolling sideways.",
   },
 };

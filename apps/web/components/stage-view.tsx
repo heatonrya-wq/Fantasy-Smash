@@ -39,7 +39,7 @@ export function StageView({ stage: s, teams }: { stage: Stage; teams: TeamMap })
     </div>
     {s.games.length > 0 && <><Section title="Games played here" /><div className="grid stage-games">{s.games.map(g => <Game key={g.id} g={g} teams={teams} />)}</div></>}
     {(voted.length > 0 || s.songs.length > 0) && <><Section title="Songs" /><div className="grid">
-      {voted.map(h => <div className="card" key={h.team_id}>{voted.length > 1 && <b>{teams.get(h.team_id!)?.name}</b>}<Songs songs={h.songs} /></div>)}
+      {voted.map(h => <div className="card" key={h.team_id}>{voted.length > 1 && <b>{teams.get(h.team_id!)?.name}</b>}<Songs songs={h.songs} titled /></div>)}
       {!voted.length && <div className="card small"><ul>{s.songs.slice(0, 6).map(x => <li key={x.id}>{x.name}</li>)}</ul>
         {s.songs.length > 6 && <details><summary>{s.songs.length - 6} more songs</summary><ul>{s.songs.slice(6).map(x => <li key={x.id}>{x.name}</li>)}</ul></details>}</div>}
     </div></>}
