@@ -230,8 +230,10 @@ class UltimateAdapter(GameAdapter):
         self.began = [round(now[entry][ultimate_trace.DAMAGE], 1) if entry in now else None for entry in self.order]
         percents = [f'fighter {i + 1} {problem}' for i, (fighter, percent) in enumerate(zip(self.settings['fighters'], self.began))
                     if percent is not None and percent >= 0 and (problem := ultimate_spirits.wrong_beginning(fighter, percent))]
-        playing = ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams) if self.settings.get('stage') is not None else None
-        song = [f'song: asked {self.link.song}, the game plays {playing}'] if playing is not None and playing != self.link.song else []
+        # The plugin says which song it set. When it had no chance to, any of the stage's songs will do unless one was asked for.
+        asked = self.link.song or int(self.settings.get('song') or 0)
+        playing = ultimate_songs.playing(self.settings['stage'], asked, self.link.streams) if self.settings.get('stage') is not None else None
+        song = [f'song: asked {asked}, the game plays {playing}'] if asked and playing is not None and playing != asked else []
         self.began_wrong = percents + song
         if percents and 'percents' in self.ends_match or song and 'song' in self.ends_match:
             raise GameFailed('The battle did not begin as asked: ' + '; '.join(self.began_wrong))
