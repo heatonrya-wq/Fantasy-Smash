@@ -29,6 +29,11 @@ STALL_SECONDS = 60
 BOOT_TRIES = 3
 
 
+# What the game builds a battle's fighters from, a block for each port (plugin/src/spirits.rs). The CPU level's place in it is not known
+# yet: the trait tests keep the blocks to find it (December 23, 2026).
+PLAYERS, PLAYER_SIZE = 0x52c5730, 0x260
+
+
 class UltimateAdapter(GameAdapter):
     game_id = 'ultimate'
 
@@ -142,6 +147,8 @@ class UltimateAdapter(GameAdapter):
         return True
 
     def _record(self, read):
+        if self.ask_numbers:  # before the log is followed: a read waits for its answer in the same log
+            read['blocks'] = [(self.link.peek(f't+{PLAYERS + entry * PLAYER_SIZE:x}', 0x200) or b'').hex() for entry in read['order']]
         self.played += 1
         self.fight = self.played  # of this launch
         self.trace = trace.TraceWriter(self.folder / 'Game.trace.jsonl', self.game_id, self.settings, read, FPS, measures=('item', 'zone', 'spike'))
