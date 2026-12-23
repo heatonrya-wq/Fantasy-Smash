@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SPIRITS } from '../src/domain/spirits.js';
-import { matchups, TRAIT_TYPES, type TraitType } from '../src/domain/traitTypes.js';
+import { beatenBy, edgeText, matchups, TRAIT_TYPES, type TraitType } from '../src/domain/traitTypes.js';
 import { shownSpirits } from '../src/services/spirits.js';
 
 const side = (at: string, ...types: TraitType[]) => types.map((type, i) => ({ fighter: `${at}${i}`, type }));
@@ -19,7 +19,14 @@ test('only opponents count, and a team with one of each is always even', () => {
   }
 });
 
+test('each fighter’s matchups in words, with the numbers only when asked', () => {
+  const [[fox]] = matchups([side('a', 'attack'), side('b', 'grab', 'shield', 'neutral', 'grab')]) as any;
+  assert.deepEqual([fox.over, fox.under], [['b0', 'b3'], ['b1']]);
+  assert.deepEqual([edgeText(fox, false), edgeText(fox, true), edgeText({ over: [], under: [] })], ['Hits b0 and b3 harder, and b1 weaker', 'Hits b0 and b3 30% harder, and b1 15% weaker', null]);
+  assert.deepEqual(TRAIT_TYPES.map(beatenBy), [null, 'shield', 'grab', 'attack']);
+});
+
 test('a locked match shows the type of each main trait', () => {
   const grab = [...SPIRITS.values()].find(s => s.offered && s.role === 'primary' && s.type === 3)!;
-  assert.deepEqual(shownSpirits({ fox: { copy: 'c', id: grab.id, level: 4, supports: [] } }), { fox: { name: grab.trait, type: 'grab', level: 4, extras: [] } });
+  assert.deepEqual(shownSpirits({ fox: { copy: 'c', id: grab.id, level: 4, supports: [] } }), { fox: { id: grab.id, name: grab.trait, type: 'grab', level: 4, extras: [], extraIds: [] } });
 });

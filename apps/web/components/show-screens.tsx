@@ -2,11 +2,12 @@
 // What is on between the games of a match night. Each screen fills the part of the picture where the game goes, so the
 // scoreboard next to it stays. The server decides which screen is on (apps/api/src/services/show.ts).
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { edgeText } from '../../api/src/domain/traitTypes';
 import { CHEMISTRY, etTime } from '../lib/format';
 import { steadyClock, untilNextSecond } from '../lib/show-clock';
 import { byKind } from '../lib/summons';
 import { ThingLine } from './art';
-import { hitsHarder, TypeSign } from './trait-type';
+import { TypeSign } from './trait-type';
 import { facePath } from '../lib/faces';
 import type { Live, LiveShow, ShowFighter, ShowMatch, ShowTeam } from '../lib/types';
 import { points as shown } from './live-feed';
@@ -122,7 +123,7 @@ function Card({ live, side }: { live: On; side: Side }) {
       <p><strong>{c.record}</strong><span>{c.place}</span></p>
       <div className="show-form">{c.form.length ? c.form.map((f, i) => <i key={i} className={f === 'W' ? 'won' : ''}>{f}</i>) : <small>No matches yet</small>}</div>
       {c.chemistry && <small>{CHEMISTRY[c.chemistry]}</small>}
-      {c.types?.map(t => <small key={t.fighter}>{t.fighter} <TypeSign type={t.type} />{t.over.length > 0 && <> <b>{hitsHarder(t.over)}</b></>}</small>)}
+      {c.types?.map(t => <small key={t.fighter}>{t.fighter} <TypeSign type={t.type} />{edgeText(t) && <> <b>{edgeText(t)}</b></>}</small>)}
       {byKind(team.summons).map(k => <small key={k.kind}>{k.label}: <b><ThingLine kind={k.kind} names={k.names} game={live.set.gameId} between=", " /></b></small>)}
     </section>
   );

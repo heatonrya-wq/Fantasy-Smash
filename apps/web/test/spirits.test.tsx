@@ -6,7 +6,9 @@ import { effectText, SPIRITS } from '../../api/src/domain/spiritCatalog';
 import { Menu } from '../components/menu';
 import { MobileNav } from '../components/mobile-nav';
 import { SpiritTable } from '../components/spirit-table';
+import { TraitCard, TraitText } from '../components/trait-card';
 import { spiritRows } from '../lib/spirits';
+import { traitTip } from '../lib/trait-tip';
 
 const rows = spiritRows(SPIRITS.values(), true);
 
@@ -16,9 +18,9 @@ test('the page has every spirit on offer as a trait, with what each does in plai
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
   assert.equal(effectText({ effect: 'Unira Equipped' }), 'Begins with a Unira');
   const html = renderToStaticMarkup(<SpiritTable rows={rows} />);
-  assert.match(html, /<td>Lone Lamplighter<span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
-  assert.match(html, /<td>Spare Jump<\/td><td>Extra<\/td><td class="n">\d+<\/td><td class="n col-wide">–<\/td>/);
-  assert.match(html, /<td>Lead Shoes<\/td><td>Negative<\/td><td class="n">Gives \d+<\/td>/);
+  assert.match(html, />Lone Lamplighter<\/button><\/span><\/span><span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
+  assert.match(html, />Spare Jump<\/button><\/span><\/span><\/td><td><span class="type-sign extra"><svg.*?<\/svg>Extra<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">–<\/td>/);
+  assert.match(html, />Lead Shoes<\/button><\/span><\/span><\/td><td><span class="type-sign negative"><svg.*?<\/svg>Negative<\/span><\/td><td class="n">Gives \d+<\/td>/);
   assert.equal(new Set(rows.map(r => r.name.toLowerCase())).size, rows.length);
   // People see our own names only: never a spirit character's, nor the game's words for spirits.
   const names = new Set([...SPIRITS.values()].map(s => s.name.toLowerCase()));
@@ -29,8 +31,26 @@ test('the page has every spirit on offer as a trait, with what each does in plai
 test('prices that aren’t final stay off the page', () => {
   const early = spiritRows(SPIRITS.values(), false), html = renderToStaticMarkup(<SpiritTable rows={early} />);
   assert.deepEqual([early.length, early.filter(r => r.negative).length, early.every(r => r.price === null)], [rows.length, 9, true]);
-  assert.match(html, /<td>Lead Shoes<\/td><td>Negative<\/td><td class="n col-wide">–/);
+  assert.match(html, />Lead Shoes<\/button><\/span><\/span><\/td><td><span class="type-sign negative"><svg.*?<\/svg>Negative<\/span><\/td><td class="n col-wide">–/);
   assert.doesNotMatch(html, /Points|Gives/);
+});
+
+test('a trait has one card: its type and what it means, or that it is extra or negative, and points only once they are final', () => {
+  const by = (name: string) => rows.find(r => r.name === name)!.id, card = (name: string, final: boolean, level?: number, price?: number) => renderToStaticMarkup(<TraitCard d={traitTip(by(name), final)!} level={level} price={price} />).replace(/<svg.*?<\/svg>/g, '').replace(/<br\/>/g, ' ').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+  assert.match(card('Savage Purist', false, 12), /^\|Savage Purist\|Attack\| · level 12\|Hits \|Grab\| harder Hits \|Shield\| weaker\|$/);
+  assert.doesNotMatch(card('Lone Lamplighter', false), /Hits \|/, 'neutral has no part in it');
+  assert.match(card('Spare Jump', false), /\|Extra\|One more jump in the air\|$/);
+  assert.match(card('Lead Shoes', true), /\|Negative\|.*Gives \d+ points?\|$/);
+  assert.match(card('Spare Jump', false, undefined, 2), /Costs 2 points\|$/, 'an owner sees test prices');
+  for (const r of rows) assert.ok(traitTip(r.id), r.name);
+  assert.deepEqual([traitTip(NaN), traitTip(-99999)], [null, null]);
+});
+
+test('main traits in what an AI owner says are marked, and nothing else is', () => {
+  const said = renderToStaticMarkup(<TraitText text="Your Savage Purist for my Crafty Scrapper? Savage Purists!" traits={[{ id: 1, name: 'Savage Purist', type: 'attack' }, { id: 2, name: 'Crafty Scrapper', type: 'grab' }]} />);
+  assert.equal(said.match(/tip-btn/g)!.length, 2);
+  assert.equal(said.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ''), 'Your Savage Purist for my Crafty Scrapper? Savage Purists!');
+  assert.match(said, /role="img" aria-label="grab"/);
 });
 
 test('the menus have Traits only when the season’s game does', () => {

@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { Render } from '../../../components/art';
-import { matchups } from '../../../../api/src/domain/traitTypes';
+import { edgeText, matchups } from '../../../../api/src/domain/traitTypes';
 import { Things } from '../../../components/things';
 import { ColHead, LinkTip, MatchPointsCard, Tip, Word } from '../../../components/tip';
-import { hitsHarder, TypeSign } from '../../../components/trait-type';
+import { TraitName } from '../../../components/trait-card';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
 import { clock, etDay, etTime, played, pts, setLabel, specialName, statusLabel } from '../../../lib/format';
@@ -39,9 +40,11 @@ export default async function SetPage({ params }: Props) {
   const summons = byKind(s.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small>
     {([['away', away], ['home', home]] as const).map(([which, t]) => <div key={which}><p>{t.name}</p><Things kind={k.kind} names={s.summons!.filter(x => x.kind === k.kind && x.owner === which).map(x => x.name)} game={game} /></div>)}</div>);
 
-  const held = s.settings?.traits ?? {}, edges = new Map(matchups([awayIds, homeIds].map(ids => ids.flatMap(f => (held[f]?.type ? [{ fighter: f, type: held[f]!.type }] : [])))).flat().map(m => [m.fighter, hitsHarder(m.over.map(name))]));
+  const held = s.settings?.traits ?? {}, edges = new Map(matchups([awayIds, homeIds].map(ids => ids.flatMap(f => (held[f]?.type ? [{ fighter: f, type: held[f]!.type }] : [])))).flat().map(m => [m.fighter, edgeText({ over: m.over.map(name), under: m.under.map(name) })]));
   const traits = Object.keys(s.settings?.traits ?? {}).length > 0 && ([['away', away, awayIds], ['home', home, homeIds]] as const).map(([which, t, ids]) => <div key={which} className="card"><small className="label">{t.name}</small>
-    {ids.map(f => { const x = s.settings!.traits![f]; return <p key={f}>{name(f)}: {x?.type && <><TypeSign type={x.type} />{' '}</>}<b>{x ? [`${x.name}, level ${x.level}`, ...x.extras].join(' + ') : 'no traits'}</b>{edges.get(f) && <><br /><span className="small">{edges.get(f)}</span></>}</p>; })}</div>);
+    {ids.map(f => { const x = s.settings!.traits![f]; return <div key={f} className="held"><p>{name(f)}: {x ? <b><TraitName id={x.id} name={x.name} type={x.type} level={x.level} /></b> : 'no traits'}</p>
+      {edges.get(f) && <p><b>{edges.get(f)}</b></p>}
+      {!!x?.extras.length && <p className="small"><span className="muted">Extra: </span>{x.extras.map((n, i) => <Fragment key={i}>{i > 0 && ', '}{x.extraIds?.[i] ? <TraitName id={x.extraIds[i]} name={n} /> : n}</Fragment>)}</p>}</div>; })}</div>);
 
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>

@@ -86,11 +86,11 @@ const fetchTip = (kind: TipKind, id: string) => {
   if (!loaded.has(key)) loaded.set(key, fetch(`/tips/${key}`).then(r => (r.ok ? r.json() : null)).catch(() => null));
   return loaded.get(key)!;
 };
-function Loaded<T>({ kind, id, show }: { kind: TipKind; id: string; show: (d: T) => ReactNode }) {
+export function Loaded<T>({ kind, id, show }: { kind: TipKind; id: string; show: (d: T) => ReactNode }) {
   const [data, setData] = useState<T | null | undefined>(undefined);
   useEffect(() => { let on = true; fetchTip(kind, id).then(d => on && setData(d as T | null)); return () => { on = false; }; }, [kind, id]);
   if (data === undefined) return <p className="muted tip-wait">Loading…</p>;
-  if (data === null) return <p className="muted">Couldn’t load this. Open the page instead.</p>;
+  if (data === null) return <p className="muted">{kind === 'trait' ? 'Couldn’t load this.' : 'Couldn’t load this. Open the page instead.'}</p>;
   return <>{show(data)}</>;
 }
 

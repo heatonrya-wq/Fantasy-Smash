@@ -1,5 +1,6 @@
 // What GET /v1/manager/week answers (apps/api/src/services/managerView.ts), and the small decisions of the owner's page.
 
+import type { TraitType } from '../../api/src/domain/traitTypes';
 import { picksOf, type TraitCopy, type TraitPick } from './traits';
 
 export const KINDS = ['fighters', 'items', 'pokemon', 'assists'] as const;
@@ -19,7 +20,7 @@ export interface OwnerWeek {
   todo: Array<{ do: 'week' | 'match' | 'trade'; by: string | null; match?: string; trade?: string; ifNothing: string }>;
   plan: { version: number; locked: boolean; locksAt: string | null; teams: PlanTeam[]; leftOut: string[]; traits?: TraitPick[]; unplaced: Record<Kind, string[]> } | null;
   matches: OwnerMatch[]; yours: Things; free: Things; trades: OwnerTrade[]; claims: Array<{ id: string; get: string; drop: string; status: string; week: number | null }>;
-  owners: Array<{ owner: string; name: string; computer: boolean; place: number; wins: number; losses: number; points: number; owns: Things; teams: Array<{ team: string; name: string }> }>;
+  owners: Array<{ owner: string; name: string; computer: boolean; place: number; wins: number; losses: number; points: number; owns: Things; /** Main traits of each type in its locked matches, the newest week first. */ typesPlayed?: Array<{ week: number; types: Partial<Record<TraitType, number>> }>; teams: Array<{ team: string; name: string }> }>;
 }
 /** A row of the owner table. */
 export interface OwnerRecord { id: string; name: string; computer: boolean; wins: number; losses: number; points: number; teams: string[] }

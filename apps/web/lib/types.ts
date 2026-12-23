@@ -129,7 +129,7 @@ export interface StockEvent {
 export interface SetDetail extends ScheduledSet {
   season_id: string;
   odds: { home: number; away: number } | null; summons?: Array<{ id: string; name: string; kind: SummonKind; owner: 'home' | 'away' }>;
-  settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; /** What each fighter holds, in a manager season. */ traits?: Record<string, { name: string; type: TraitType; level: number; extras: string[] }>; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
+  settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; /** What each fighter holds, in a manager season. */ traits?: Record<string, { id: number; name: string; type: TraitType; level: number; extras: string[]; extraIds: number[] }>; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
   games: Array<{ id: string; game_number: number; stage: string; song?: string | null; winner_team_id: string; duration_frames: number | null; end_reason: string | null; lines: StatLine[]; events: StockEvent[] }>;
   points: MatchPoints[];
 }

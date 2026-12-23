@@ -58,6 +58,21 @@ export async function copyCards(db: Db, leagueId: string) {
   return out;
 }
 
+/** The types of the main traits each seat's teams have played, by week, the newest first. Only matches that have locked, which everyone can see. */
+export async function typesPlayed(db: Db, seasonId: string): Promise<Map<number, Array<{ week: number; types: Partial<Record<TraitType, number>> }>>> {
+  const out = new Map<number, Array<{ week: number; types: Partial<Record<TraitType, number>> }>>();
+  for (const r of await many(db, `select distinct c.seat, w.week_number week, x.key fighter, (x.value->>'id')::int id from set_locked_settings l join sets s on s.id = l.set_id and s.kind <> 'exhibition' and s.status <> 'void'
+    join season_weeks w on w.id = s.week_id join cpu_teams c on c.id in (s.home_team_id, s.away_team_id) cross join lateral jsonb_each(l.spirits) x
+    where s.season_id = $1 and x.key = any((case when c.id = s.home_team_id then l.home_fighters else l.away_fighters end)::text[]) order by week desc`, [seasonId])) {
+    const weeks = out.get(r.seat) ?? [], type = typeOf(r.id);
+    if (weeks.at(-1)?.week !== r.week) weeks.push({ week: r.week, types: {} });
+    const { types } = weeks.at(-1)!;
+    types[type] = (types[type] ?? 0) + 1;
+    out.set(r.seat, weeks);
+  }
+  return out;
+}
+
 /** A copy's level at a time, or null for anything that is no copy. */
 export async function spiritLevels(db: Db, seasonId: string) {
   const copies = new Map((await many(db, 'select c.id, c.spirit from spirit_copies c join leagues l on l.id = c.league_id where l.season_id = $1', [seasonId])).map(c => [c.id, c.spirit as number]));
@@ -75,4 +90,4 @@ export async function spiritList(db: Db, ownerId: string) {
 }
 
 /** What a locked match shows. */
-export const shownSpirits = (held: Record<string, Held>) => Object.fromEntries(Object.entries(held ?? {}).map(([f, h]) => [f, { name: SPIRITS.get(h.id)?.trait ?? '', type: typeOf(h.id), level: h.level, extras: h.supports.map(x => traitName(x) ?? '') }]));
+export const shownSpirits = (held: Record<string, Held>) => Object.fromEntries(Object.entries(held ?? {}).map(([f, h]) => [f, { id: h.id, name: SPIRITS.get(h.id)?.trait ?? '', type: typeOf(h.id), level: h.level, extras: h.supports.map(x => traitName(x) ?? ''), extraIds: h.supports }]));

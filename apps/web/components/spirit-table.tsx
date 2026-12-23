@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { TraitType } from '../../api/src/domain/traitTypes';
 import type { SpiritRow } from '../lib/spirits';
 import { ColHead } from './tip';
+import { TraitName } from './trait-card';
 import { TypeSign } from './trait-type';
 
 type Key = 'name' | 'type' | 'price' | 'attack' | 'defense' | 'effect';
@@ -39,7 +40,7 @@ export function SpiritTable({ rows }: { rows: SpiritRow[] }) {
         <thead><tr>{th('name', 'Trait', null)}{th('type', 'Type', null)}{priced && th('price', 'Points', 'What it costs. A negative trait gives points.', 'n')}
           {th('attack', 'Attack', 'At level 1 and level 99.', 'n col-wide')}{th('defense', 'Defense', 'At level 1 and level 99.', 'n col-wide')}{th('effect', 'Effect', null)}</tr></thead>
         <tbody>{list.map(r => (
-          <tr key={r.id}><td>{r.name}{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td>{r.type ? <TypeSign type={r.type.toLowerCase() as TraitType} /> : r.negative ? 'Negative' : 'Extra'}</td>{priced && <td className="n">{r.price! < 0 ? `Gives ${-r.price!}` : r.price}</td>}
+          <tr key={r.id}><td><TraitName id={r.id} name={r.name} />{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td><TypeSign type={r.type ? r.type.toLowerCase() as TraitType : r.negative ? 'negative' : 'extra'} /></td>{priced && <td className="n">{r.price! < 0 ? `Gives ${-r.price!}` : r.price}</td>}
             <td className="n col-wide">{range(r.attack)}</td><td className="n col-wide">{range(r.defense)}</td>
             <td>{r.effect ?? '–'}</td></tr>
         ))}</tbody>
