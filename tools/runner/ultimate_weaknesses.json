@@ -73,7 +73,7 @@
       "does": [["bare"]]},
     "10405": {"key": "grudge", "name": "Grudge", "effect": "Goes after whoever hit it last for 10 seconds", "final": true,
       "does": [["grudge", 600]]},
-    "10401": {"key": "coward", "name": "Coward", "effect": "Runs from opponents who come close", "final": false,
+    "10401": {"key": "coward", "name": "Coward", "effect": "Runs from opponents who come close", "final": true,
       "does": [["flee", 35]]},
     "10404": {"key": "hoarder", "name": "Hoarder", "effect": "Goes for items before anything else", "final": false,
       "does": [["hoard", 60]]},

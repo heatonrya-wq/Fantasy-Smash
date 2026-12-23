@@ -163,3 +163,9 @@ A match with a negative trait that the asking match PC doesn't list stays in lin
 Not shown yet: whether Slippery Shoes and Flimsy Shield make a computer play worse. Their numbers change; the trait tests say what they cost.
 
 Public work looked at on December 23, 2026: skyline-smash (names of the game's functions) and HewDraw Remix, whose code is AGPL and was only read. Neither changes these strengths for one fighter of a match.
+
+**Coward, Hoarder and Show-Off, a battle of 6.7 minutes (December 23, 2026, mod 2e3c06534a13, six Marios of level 9, items on high):**
+
+- **Coward works:** the two ran 34 and 38 times, 0.9 seconds on average and 3.3 at most, 8 to 10% of the battle. Damage 700 and 571, the plain fighter 778.
+- **Hoarder works, but it seems to help:** 5.8 and 4.8 items a minute, the others 1.1 to 2.0, and 1459 and 1278 damage, the others 409 to 778. Not a negative trait unless the trait matches say otherwise.
+- **Show-Off not yet:** a taunt the mod started had no animation and only a hit ended it, once after 34 seconds. The mod now sets the animation as the game does (`FIGHTER_STATUS_APPEAL_WORK_INT_MOTION_KIND_R` and `_L`) and ends a taunt after 4 seconds at most. Waits for a battle.

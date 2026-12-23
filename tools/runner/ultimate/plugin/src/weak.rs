@@ -132,6 +132,7 @@ struct State {
     show_random: u32,
     show_in: u32,
     taunting: u32, // frames it has been at it
+    taunt: usize, // which of TAUNTS
     fleeing: u32, // frames it has been running from somebody
     met: bool, // its Final Smash meter was held at zero in this battle
     smashing: bool,
@@ -166,7 +167,7 @@ impl State {
 
 const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0,
     trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6],
-    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, show_random: 0, show_in: 0, taunting: 0, fleeing: 0, met: false, smashing: false,
+    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, show_random: 0, show_in: 0, taunting: 0, taunt: 0, fleeing: 0, met: false, smashing: false,
     forbidden: 0, before: -1, aloft: false, pony_random: 0, only: -1, crush: -1, mourned: 0, small: 0.0, hiccup_random: 0, hiccup_in: 0, stunk: false, hunting: -1,
     owed: (0.0, 0.0, 0) };
 
@@ -1078,6 +1079,10 @@ unsafe fn flee(entry: usize, reach: f32, s: &mut State, status: i32, boma: *mut 
     }
 }
 
+/// The three taunts of every fighter, facing right and left, and the longest one may last.
+const TAUNTS: [[&str; 2]; 3] = [["appeal_hi_r", "appeal_hi_l"], ["appeal_s_r", "appeal_s_l"], ["appeal_lw_r", "appeal_lw_l"]];
+const TAUNT_MOST: u32 = 240;
+
 /// The game's own computer that taunts did it 5 times in two minutes (December 23, 2026), so the mod starts the taunt.
 unsafe fn show(entry: usize, (seed, least, most): (u32, u32, u32), s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
     if s.show_random == 0 {
@@ -1086,6 +1091,14 @@ unsafe fn show(entry: usize, (seed, least, most): (u32, u32, u32), s: &mut State
     }
     if status == *FIGHTER_STATUS_KIND_APPEAL {
         s.taunting += 1;
+        // The game picks the animation before a taunt. Without one it never ended until a hit (34 seconds once, December 23, 2026).
+        let kind = if PostureModule::lr(boma) < 0.0 { TAUNTS[s.taunt][1] } else { TAUNTS[s.taunt][0] };
+        if s.taunting == 1 && MotionModule::motion_kind(boma) != smash::hash40(kind) {
+            MotionModule::change_motion(boma, smash::phx::Hash40::new(kind), 0.0, 1.0, false, 0.0, false, false);
+        }
+        if s.taunting >= TAUNT_MOST || (s.taunting > 5 && MotionModule::is_end(boma)) {
+            StatusModule::change_status_request(boma, *FIGHTER_STATUS_KIND_WAIT, false);
+        }
         return;
     }
     if s.taunting > 0 {
@@ -1095,6 +1108,9 @@ unsafe fn show(entry: usize, (seed, least, most): (u32, u32, u32), s: &mut State
     if s.show_in > 0 {
         s.show_in -= 1;
     } else if at_ease(status) && StatusModule::situation_kind(boma) == *SITUATION_KIND_GROUND {
+        s.taunt = next(&mut s.show_random, 0, 2) as usize;
+        WorkModule::set_int64(boma, smash::hash40(TAUNTS[s.taunt][0]), *FIGHTER_STATUS_APPEAL_WORK_INT_MOTION_KIND_R);
+        WorkModule::set_int64(boma, smash::hash40(TAUNTS[s.taunt][1]), *FIGHTER_STATUS_APPEAL_WORK_INT_MOTION_KIND_L);
         StatusModule::change_status_request(boma, *FIGHTER_STATUS_KIND_APPEAL, false);
         s.show_in = next(&mut s.show_random, least, most);
         did(entry, "taunt", &format!(",\"next\":{}", s.show_in));
