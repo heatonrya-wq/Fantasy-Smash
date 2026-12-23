@@ -3,14 +3,22 @@
   "limit": 3,
   "itemTraits": 3,
   "startPoints": 0,
-  "off": [10001, 10002, 10003, 10004, 10005, 10006],
+  "off": [10001, 10002, 10003, 10004, 10005, 10006, 10101, 10102, 10103, 10104, 10105, 10106, 10107, 10108],
   "negative": [
     {"id": 10001, "trait": "Lead Shoes", "effect": "Jumps less high", "does": {"spirit": 204}},
     {"id": 10002, "trait": "Slowpoke", "effect": "Moves slower", "does": {"spirit": 140}},
     {"id": 10003, "trait": "Lightweight", "effect": "Easier to launch, but faster on the ground", "does": {"spirit": 28}},
     {"id": 10004, "trait": "Flammable", "effect": "Takes more damage from fire", "does": {"spirit": 112}},
     {"id": 10005, "trait": "Afraid of Water", "effect": "Takes more damage from water", "does": {"spirit": 94}},
-    {"id": 10006, "trait": "Bad Wiring", "effect": "Takes more damage from electricity", "does": {"spirit": 65}}
+    {"id": 10006, "trait": "Bad Wiring", "effect": "Takes more damage from electricity", "does": {"spirit": 65}},
+    {"id": 10101, "trait": "Glass Jaw", "effect": "Takes 30% more damage"},
+    {"id": 10102, "trait": "Noodle Arms", "effect": "Does 20% less damage"},
+    {"id": 10103, "trait": "Flimsy Shield", "effect": "Its shield is smaller and breaks sooner"},
+    {"id": 10104, "trait": "No Double Jump", "effect": "Can't jump in the air"},
+    {"id": 10105, "trait": "Food Poisoning", "effect": "Takes 1% damage every 3 seconds"},
+    {"id": 10106, "trait": "Narcoleptic", "effect": "Falls asleep now and then"},
+    {"id": 10107, "trait": "Butterfingers", "effect": "Drops its item when hit"},
+    {"id": 10108, "trait": "Friendly Fire", "effect": "Does 50% more damage to teammates"}
   ],
   "payNote": "Placeholders. 10% as a fifth of a level is made up, not measured: a number from the simulated matches that check the trait tests' statistics. Launched and stocks: no measurement at all, set low on purpose. Trait prices: twice their old slots.",
   "pay": {
@@ -20,7 +28,8 @@
     "stocks": {"step": 1, "gives": 10}
   },
   "prices": {
-    "10001": -2, "10002": -4, "10003": -2, "10004": -2, "10005": -2, "10006": -2,
+    "10001": -2, "10002": -3, "10003": 0, "10004": -1, "10005": -1, "10006": -1,
+    "10101": -8, "10102": -6, "10103": -2, "10104": -8, "10105": -3, "10106": -4, "10107": -1, "10108": -2,
     "19": 2, "20": 4, "22": 2, "23": 2, "24": 6, "27": 2, "34": 2, "37": 2, "50": 2, "52": 4, "58": 4, "60": 2, "64": 2, "71": 2,
     "75": 2, "76": 2, "78": 2, "79": 4, "82": 2, "83": 2, "85": 2, "87": 2, "102": 2, "113": 2, "114": 2, "117": 2, "118": 2, "120": 4,
     "122": 2, "128": 2, "133": 2, "143": 2, "144": 2, "154": 2, "157": 2, "168": 2, "186": 2, "192": 2, "196": 2, "197": 2, "199": 2, "209": 2,

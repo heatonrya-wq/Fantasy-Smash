@@ -3,8 +3,8 @@
 
 import points from './traitPoints.json' with { type: 'json' };
 
-/** A negative trait: another trait's effect in the game. */
-export interface Negative { id: number; trait: string; effect: string; does: { spirit: number } }
+/** A negative trait: another trait's effect in the game (`does`), or one of our own that the match PC's mod gives (tools/runner/ultimate_weaknesses.json, docs/negative-traits.md). */
+export interface Negative { id: number; trait: string; effect: string; does?: { spirit: number } }
 /** What a fighter gives up for points besides negative traits: CPU levels, percent at the start of every stock, how much further it is launched (in percent), and stocks. */
 export const PAYMENTS = ['levels', 'percent', 'launched', 'stocks'] as const;
 export type Payment = (typeof PAYMENTS)[number];

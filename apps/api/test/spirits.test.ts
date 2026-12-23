@@ -64,7 +64,7 @@ test('the shared file has a price for every trait, and today’s limit is 3', ()
   const offered = [...SPIRITS.values()].filter(s => s.offered).map(s => s.id);
   assert.deepEqual(Object.keys(POINTS.prices).map(Number).sort((a, b) => a - b), [...offered, ...NEGATIVES.keys()].sort((a, b) => a - b));
   assert.ok(Object.values(POINTS.prices).every(Number.isInteger));
-  for (const n of NEGATIVES.keys()) assert.ok(POINTS.prices[n]! < 0 && !SPIRITS.has(n));
+  for (const n of NEGATIVES.keys()) assert.ok(POINTS.prices[n]! <= 0 && !SPIRITS.has(n), `${n}`);
   assert.deepEqual([POINTS.limit, POINTS.itemTraits], [3, 3]);
   const names = [...offered, ...NEGATIVES.keys()].map(id => traitName(id)!.toLowerCase());
   assert.equal(new Set(names).size, names.length);

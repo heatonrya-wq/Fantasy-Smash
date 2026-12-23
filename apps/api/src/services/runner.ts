@@ -7,7 +7,7 @@ import { parseReplay } from '../parser/slp.js';
 import * as pcs from './matchPcs.js';
 import { record, type Editor } from './admin.js';
 import { startsAt } from './show.js';
-import { forMatch } from '../domain/spirits.js';
+import { forMatch, NEGATIVES } from '../domain/spirits.js';
 import { seasonItems } from './spirits.js';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
@@ -70,8 +70,9 @@ export async function queueSetJob(db: Db, setId: string) {
 }
 
 /** Claim the next job. A job this runner already holds (after a crash) comes back first, with games already played. */
-/** Claim the next job. `games` lists the games this PC can play (Melee, Smash 64, Smash Remix); it is only offered those. */
-export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string | null = null, games: string[] | null = null) {
+/** Claim the next job. `games` lists the games this PC can play (Melee, Smash 64, Smash Remix); it is only offered those.
+ *  `traits` lists the negative traits its mod can give: a match with another one waits for a PC that can, instead of being played without it. */
+export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string | null = null, games: string[] | null = null, traits: number[] = []) {
   if (!rehearsalSet && !await pcs.canClaim(db,runner,now)) {
     const practice = await maybe(db,`select * from runner_jobs where runner_id=$1 and kind='exhibition' and status in ('claimed','running') limit 1`,[runner.id]);
     if (!practice) return {kind:'idle' as const};
@@ -85,7 +86,8 @@ export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string
     job = await maybe(db, `update runner_jobs set runner_id = $1, status = 'claimed', claimed_at = $2, heartbeat_at = $2, attempts = attempts + 1
       where id = (select j.id from runner_jobs j left join sets s on s.id = j.set_id left join seasons se on se.id = s.season_id where j.status = 'queued' and j.kind <> 'exhibition' and se.paused_at is null and (case when $3::uuid is null then se.test_now is null else s.id=$3 and se.test_now is not null end)
         and ($4::text[] is null or se.game_id = any($4))
-        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet,games]);
+        and not exists (select 1 from set_locked_settings l, jsonb_each(l.spirits) held, jsonb_array_elements_text(held.value->'supports') extra where l.set_id = j.set_id and extra::int = any($5))
+        order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet,games,[...NEGATIVES.keys()].filter(id => !traits.includes(id))]);
   }
   if (!job) return { kind: 'idle' as const };
   await db.query(`update runners set status = 'busy', last_heartbeat_at = $2 where id = $1`, [runner.id, now]);

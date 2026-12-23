@@ -28,7 +28,6 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10204 | Brick | Falls faster | 1 | Worse coming back, but harder to juggle |
 | 10205 | Clumsy in the Air | Slower in the air | 3 | Coming back and air attacks |
 | 10206 | Weak Grip | Weaker throws | 1 | Few throws |
-| 10207 | Slow Windup | Slower smash charge | 1 | Computers rarely charge |
 | 10211 | Weak to swords | Takes more damage from them | 3 | The most common weapon |
 | 10212, 10213 | Weak to punches, to kicks | The same | 3 each | Half the fighters |
 | 10214 to 10223 | Weak to throws, PSI, magic, ice, explosions, energy shots, thrown items, Final Smashes, Assist Trophies | The same | 2 for a set of three | Alone, most matches have none |
@@ -42,7 +41,6 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10308 | Sore Loser | Weaker while behind | 2 | Half the matches |
 | 10309 | Easily Distracted | Level 1 for a few seconds | 4 | Like Narcoleptic, but it can still move |
 | 10310 | Tiny | Small | 2 | Lighter and shorter reach, but harder to hit |
-| 10311 | Rude Awakening | No safe time after coming back | 1 | One hit a stock at most |
 | 10312 | All Thumbs | Can't pick up items | 3 | Items decide a lot of matches |
 | 10313 | Food Allergy | Food hurts | set | Needs food in the match |
 | 10314 | Poké-phobic | Can't open Poké Balls or Assist Trophies | 2 | Its teammates still can |
@@ -55,10 +53,17 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10403 | Afraid of Heights | Stays off the edge and out of the air | 4 | |
 | 10404 | Hoarder | Goes for items first | 1 | May be good |
 | 10405 | Grudge | Goes only for who hit it last | 2 | |
-| 10501 | Open Book | Opponents see its plan before the lock | 1 | |
 | 10502 | Slow Learner | Its main trait gets half the XP | 2 | Costs later weeks, not this one |
 | 10503 | Homebody | Weaker away | 3 | Half its matches |
 | 10504 | Injury Prone | Weaker the week after a bad loss | 2 | |
+
+Left out because computers wouldn't notice them (Ryan, December 23, 2026): Slow Windup, Rude Awakening and Open Book. Any other that a battle shows does nothing to a computer goes too.
+
+The old ones get their prices first, payments included (Ryan, December 23, 2026). The new ones are built meanwhile and join the trait tests after that.
+
+A weakness worth more than 4 points is never dealt at random, only when its owner chose it, unless the main trait can't be paid otherwise.
+
+A match PC says which negative traits its mod can give when it asks for a match (`NEGATIVES` in `ultimate_spirits.py`). The site gives it no match with another one: that match waits for a PC that can.
 
 Numbers 10007 to 10009 were payments once and must never be used again.
 

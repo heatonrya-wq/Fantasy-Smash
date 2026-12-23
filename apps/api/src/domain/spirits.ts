@@ -31,7 +31,7 @@ export function carried<T extends { main?: string | number | null; extras?: numb
 /** What a fighter holds, for the match PC: the game's own effects, and what it gives up. A lowered CPU level is in the match's own levels already. */
 export function forMatch(held: { supports: number[]; pay?: Pay }, stocks: number) {
   const { extras, pay = {} } = carried({ extras: held.supports, pay: held.pay });
-  return { supports: extras.map(x => NEGATIVES.get(x)?.does.spirit ?? x), ...(pay.percent ? { startPercent: pay.percent } : {}), ...(pay.launched ? { launched: pay.launched } : {}),
+  return { supports: extras.map(x => NEGATIVES.get(x)?.does?.spirit ?? x), ...(pay.percent ? { startPercent: pay.percent } : {}), ...(pay.launched ? { launched: pay.launched } : {}),
     ...(pay.stocks && stocks > 1 ? { stocks: Math.max(1, stocks - pay.stocks) } : {}) };
 }
 
@@ -97,6 +97,8 @@ export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS): 
   return balance(s.id, extras, points, pay) < 0 ? 'no_points' : null;
 }
 
+/** A weakness worth more than this is only there when its owner chose it. */
+const MOST_AT_RANDOM = 4;
 /** Extra traits at random: up to two things that give points, negative traits or a step or two of a payment, or as many as the main trait's price takes, and then what the points buy. A `chosen` payment stays as it is. What turns out not to be needed isn't given up. */
 function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: OwnedSpirits, points: Points, rand: () => number): { extras: number[]; pay?: Pay } {
   const any = <T>(list: T[]) => list[Math.floor(rand() * list.length)], all = [...o.usable].filter(isExtra), held: number[] = [], want = Math.floor(rand() * 3), pay: Pay = { ...chosen }, most = unasked(fighter, o, points);
@@ -110,7 +112,7 @@ function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: O
     held.push(x);
   }
   for (let i = held.length; i < want; i++) {
-    const giving = room() ? free().filter(x => priceOf(x, points) < 0) : [], k = rand() < 0.5 ? any(canGive()) : undefined, x = any(giving);
+    const giving = room() ? free().filter(x => priceOf(x, points) < 0 && priceOf(x, points) >= -MOST_AT_RANDOM) : [], k = rand() < 0.5 ? any(canGive()) : undefined, x = any(giving);
     if (k) { more(k); if (rand() < 0.5 && canGive().includes(k)) more(k); } else if (x !== undefined) held.push(x);
   }
   while (room()) {
