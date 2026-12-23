@@ -6,7 +6,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import type { AuthProvider } from './auth.js';
-import { HttpError, many, maybe, one, tx, type Db } from './db.js';
+import { HttpError, many, maybe, one, RuleError, tx, type Db } from './db.js';
 import { limits } from './limits.js';
 import * as edit from './services/admin.js';
 import * as leagues from './services/leagues.js';
@@ -63,7 +63,7 @@ export function buildApp(opts: AppOptions) {
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, (_r, body, done) => done(null, body));
 
   app.setErrorHandler((err: any, _req, reply) => {
-    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message });
+    if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code, message: err.message, ...(err instanceof RuleError ? { said: true } : {}) });
     if (err.code === '23505') return reply.status(409).send({ error: 'conflict', message: err.detail });
     if (err.code === '22P02' || err.code === '23503') return reply.status(400).send({ error: 'bad_reference', message: err.message });
     if (err.validation) return reply.status(400).send({ error: 'validation', message: err.message });
@@ -296,12 +296,16 @@ export function buildApp(opts: AppOptions) {
     from leagues l join seasons s on s.id = l.season_id where l.visibility = 'public' and (l.season_id = $1 or ($1::uuid is null and s.test_now is null)) order by l.created_at desc limit 100`, [qs(req).season ?? null]));
   app.post('/v1/leagues', async req => {
     const u = await user(req);
-    return tx(pool, c => fantasy.createLeague(c, u.id, body(req)));
+    return tx(pool, async c => {
+      const b = body(req);
+      if (b.draftAt) await fantasy.checkDraftTime(c, b.seasonId, b.draftAt, await timeOf('season', b.seasonId));
+      return fantasy.createLeague(c, u.id, b);
+    });
   });
   app.get('/v1/leagues/:id', async req => q.leagueDetail(pool, p(req).id, (await user(req, false))?.id ?? null, await timeOf('league', p(req).id)));
   app.patch('/v1/leagues/:id', async req => {
     const u = await user(req);
-    return tx(pool, c => fantasy.updateLeague(c, u.id, p(req).id, body(req)));
+    return tx(pool, async c => fantasy.updateLeague(c, u.id, p(req).id, body(req), await timeOf('league', p(req).id)));
   });
   app.delete('/v1/leagues/:id/teams/:teamId', async req => {
     const u = await user(req);

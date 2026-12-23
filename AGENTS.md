@@ -24,6 +24,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read tools/runner/README.md for the automated Melee runner, its tests and how match setup works.
 - Read tools/desktop/README.md for the Windows installer, native command center, Match PC activation, packaging and smoke tests.
 - Read tools/control/README.md for the command center: the local page and icon Ryan uses to play matches and run balance games.
+- Read docs/season-rules.md for what season settings are refused or warned about, and the one shared file of rules the API and the admin forms use.
 - The queue page Ryan watches is tools/control/queue_page.py (http://localhost:3470, read only): jobs in line, the newest activity log line of each session, and finished work. Give a job a plain name for it with `--what "New Donk song, Ultimate"` in turn.py.
 - Read docs/interface-copy.md before writing any text people see on the site: no sentence stays unless it tells them something surprising about their own choices or data, or prevents a real mistake.
 - Read docs/season-options.md for proposed non-Melee club formats, schedules, platform choices and fantasy drafts.

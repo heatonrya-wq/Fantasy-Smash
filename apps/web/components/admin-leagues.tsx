@@ -2,7 +2,9 @@
 import { useState } from 'react';
 import * as act from '../app/admin/actions';
 import type { LeagueEditor, LeagueTeam } from '../lib/types';
-import { Options, Status, useEdit, type Option } from './admin-forms';
+import { draftIssues, leagueIssues, newIssues } from '../../api/src/domain/seasonRules';
+import { nowIn } from '../lib/season-checks';
+import { Checks, Options, Status, useEdit, type Option } from './admin-forms';
 import { LocalTime } from './local-time';
 import { LinkTip, unsaved, Why, Word } from './tip';
 import type { ReactNode } from 'react';
@@ -10,8 +12,12 @@ import type { ReactNode } from 'react';
 const blank = (n: number) => (Number.isNaN(n) ? '' : n);
 const byName = (a: Option, b: Option) => a.name.localeCompare(b.name);
 
-export function LeagueSettingsForm({ league }: { league: LeagueEditor }) {
-  const e = useEdit(league.settings), v = e.value, forming = league.status === 'forming';
+/** What a league can be made of: how many fighters there are, when the season starts and what time it is there. */
+export interface LeagueRoom { fighters: number; opens: string; testNow: string | null }
+export function LeagueSettingsForm({ league, room }: { league: LeagueEditor; room: LeagueRoom }) {
+  const e = useEdit(league.settings), v = e.value, forming = league.status === 'forming', saved = league.settings;
+  const stops = [...newIssues(leagueIssues(saved.maxTeams, saved, room.fighters), leagueIssues(v.maxTeams, v, room.fighters)), ...(e.changes.draftAt ? draftIssues(v.draftAt, room.opens, nowIn(room)) : [])].map(i => i.text);
+  const most = Math.min(13, Math.max(saved.rosterSize, Math.floor(room.fighters / v.maxTeams) || 1));
   const num = (label: ReactNode, key: 'maxTeams' | 'rosterSize' | 'starters' | 'tradeDeadlineWeek', min: number, max: number) => (
     <label>{label}<input type="number" required min={min} max={max} value={blank(v[key])} onChange={x => e.set({ [key]: x.target.valueAsNumber })} /></label>
   );
@@ -22,15 +28,16 @@ export function LeagueSettingsForm({ league }: { league: LeagueEditor }) {
       <label>Commissioner’s handle<input required maxLength={20} value={v.commissioner} onChange={x => e.set({ commissioner: x.target.value })} /></label>
       <fieldset disabled={!forming}><legend>Before the draft</legend>
         {!forming && <span className="small muted">The draft has started, so these can’t change.</span>}
-        {num('Teams', 'maxTeams', 2, 12)}
+        {num('Teams', 'maxTeams', Math.max(2, league.teams.length), 12)}
         <LocalTime label="Draft (your time zone)" value={v.draftAt ?? ''} onChange={draftAt => e.set({ draftAt: draftAt || null })} />
-        {num(<Word k="rosterSize">Fighters on each roster</Word>, 'rosterSize', 1, 13)}
-        <label><Word k="fantasyPlayoffs">Playoff teams</Word><select value={v.playoffTeams} onChange={x => e.set({ playoffTeams: Number(x.target.value) })}><option value={0}>No playoffs</option>{[2, 3, 4].map(n => <option key={n}>{n}</option>)}</select></label>
+        {num(<Word k="rosterSize">Fighters on each roster</Word>, 'rosterSize', 1, most)}
+        <label><Word k="fantasyPlayoffs">Playoff teams</Word><select value={v.playoffTeams} onChange={x => e.set({ playoffTeams: Number(x.target.value) })}><option value={0}>No playoffs</option>{[2, 3, 4].filter(n => n <= v.maxTeams || n === saved.playoffTeams).map(n => <option key={n}>{n}</option>)}</select></label>
       </fieldset>
-      {num(<Word k="starter">Starters</Word>, 'starters', 1, 13)}
+      {num(<Word k="starter">Starters</Word>, 'starters', 1, Math.max(saved.starters, v.rosterSize || 1))}
       <label className="check"><input type="checkbox" checked={v.tradeVeto} onChange={x => e.set({ tradeVeto: x.target.checked })} /> Other owners can <Word k="veto">veto</Word> trades</label>
       {num(<Word k="tradeDeadline">Last week for trades (0 for none)</Word>, 'tradeDeadlineWeek', 0, 30)}
-      <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save league'}</button></Why>
+      <Checks stops={stops} />
+      <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save league'}</button></Why>
       <Status state={e.state} />
     </form>
   );

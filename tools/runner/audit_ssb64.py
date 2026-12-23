@@ -28,7 +28,8 @@ def audit(folder):
     settings = start['settings']
     players = settings['fighters']
     teams = [f['team'] for f in players]
-    require(sorted(Counter(teams).values()) == [2, 2] and len(raw['fighters']) == 4, 'expected doubles')
+    playing = len(players)
+    require(sorted(Counter(teams).values()) in ([1, 1], [2, 2]) and len(raw['fighters']) == playing, 'expected two or four fighters')
     for port, (asked, seen) in enumerate(zip(players, raw['fighters']), 1):
         require(seen['cpu'] and (seen['kind'], seen['level'], seen['team']) ==
                 (asked['character'], asked['level'], asked['team']), f'P{port}: CPU, fighter, level or team mismatch')
@@ -45,7 +46,7 @@ def audit(folder):
     require(end['scene'] == 24 and end['status'] == 7, 'game did not reach results')
     require(finish['reason'] == 'stocks' and finish['frame'] == end['frame'], 'end mismatch')
 
-    previous = [settings['stocks']] * 4
+    previous = [settings['stocks']] * playing
     last = -1
     credits = Counter()
     timeline = []
@@ -53,7 +54,7 @@ def audit(folder):
         frame = source['frame']
         require(last < frame == emitted['frame'] <= end['frame'], f'bad frame {frame}')
         ports = source['p']
-        require(len(ports) == len(emitted['fighters']) == 4 and all(len(p) == 11 for p in ports),
+        require(len(ports) == len(emitted['fighters']) == playing and all(len(p) == 11 for p in ports),
                 f'frame {frame}: invalid port data')
         stocks = [max(p[0], -1) + 1 for p in ports]  # Raw lives exclude the current stock; -2 marks taking a teammate's life.
         for victim, line in enumerate(emitted['fighters']):
@@ -67,11 +68,11 @@ def audit(folder):
             require((loss == 1 and not gave) == ('koBy' in line) and (not gave or loss == 1), f'{where}: unexplained KO')
             if loss == 1 and not gave:
                 killer = line['koBy']
-                require(killer in range(-1, 4) and killer != victim, f'{where}: invalid KO credit')
+                require(killer in range(-1, playing) and killer != victim, f'{where}: invalid KO credit')
                 credits[killer, victim] += 1
                 timeline.append((frame, victim + 1, 'SD' if killer == -1 else killer + 1, *stocks))
             # The raw rows contain cumulative KOs per victim, followed by damage and SDs.
-            for attacker in range(-1, 4):
+            for attacker in range(-1, playing):
                 count = ports[victim][10] if attacker == -1 else ports[attacker][2 + victim]
                 require(credits[attacker, victim] == count, f'{where}: credit differs from game counters')
         previous, last = stocks, frame

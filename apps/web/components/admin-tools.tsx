@@ -3,10 +3,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import * as act from '../app/admin/actions';
+import { calendarIssues, clashNote, lengthNote, mostPerWeek, newIssues, SEASON_LIMITS, startIssues, weeksNote } from '../../api/src/domain/seasonRules';
+import { divisionStops, movedStops, nameStops, nowIn, settingMost, settingNotes, settingStops, settingValues, sharedName } from '../lib/season-checks';
 import { shapeNotes } from '../lib/season-shape';
 import type { Announcement, Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
 import { etDay, etTime } from '../lib/format';
-import { Options, Status, useEdit, type Option } from './admin-forms';
+import { Checks, Options, Status, useEdit, type Option } from './admin-forms';
 import { SUMMONS } from '../lib/summons';
 import { LocalTime } from './local-time';
 import { ColHead, LinkTip, Said, unsaved, Why, Word } from './tip';
@@ -31,20 +33,24 @@ export function SlotTime({ n, value, onChange }: { n: number; value: string; onC
 
 // Settings described by the API ----------------------------------------------------
 
-export function SettingsForm({ seasonId, settings, groups }: { seasonId: string; settings: SavedSetting[]; groups: string[] }) {
-  const e = useEdit<Record<string, unknown>>(Object.fromEntries(settings.map(s => [s.key, s.value])));
+export function SettingsForm({ data, tools, groups }: { data: Editor; tools: Tools; groups: string[] }) {
+  const { settings } = tools, seasonId = data.season.id, checked = { data, tools };
+  const e = useEdit<Record<string, unknown>>(settingValues(tools)), stops = settingStops(checked, e.value), notes = settingNotes(checked, e.changes, e.value);
+  // A number that depends on the season stops at what fits, or at what was saved if that is more.
+  const most = (s: SavedSetting & { type: 'number' }) => { const n = settingMost(checked, s.key, e.value); return n === undefined || Number.isNaN(n) ? s.max : Math.min(s.max, Math.max(s.min, n, Number(s.value) || 0)); };
   const field = (s: SavedSetting) => {
     const v = e.value[s.key], set = (x: unknown) => e.set({ [s.key]: x }), note = s.note && <span className="small muted">{s.note}</span>;
     if (s.type === 'switch' && !s.optional) return <label key={s.key} className="check"><input type="checkbox" checked={v as boolean} onChange={x => set(x.target.checked)} /> <Said k={settingTerm(s.key)}>{s.label}</Said></label>;
     if (s.type === 'text') return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><input maxLength={s.max} value={(v as string | null) ?? ''} onChange={x => set(x.target.value.trim() ? x.target.value : null)} />{note}</label>;
-    if (s.type === 'number') return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><input type="number" required={!s.optional} min={s.min} max={s.max} step={s.step ?? 1} placeholder={s.optional && s.group === 'Playoffs' ? 'Same as the regular season' : undefined} value={v === null ? '' : blank(v as number)} onChange={x => set(x.target.value === '' && s.optional ? null : x.target.valueAsNumber)} />{note}</label>;
-    const options: Array<[string | number | boolean, string]> = s.type === 'switch' ? [[true, 'Yes'], [false, 'No']] : s.options!;
+    if (s.type === 'number') return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><input type="number" required={!s.optional} min={s.min} max={most(s)} step={s.step ?? 1} placeholder={s.optional && s.group === 'Playoffs' ? 'Same as the regular season' : undefined} value={v === null ? '' : blank(v as number)} onChange={x => set(x.target.value === '' && s.optional ? null : x.target.valueAsNumber)} />{note}</label>;
+    const options: Array<[string | number | boolean, string]> = s.type === 'switch' ? [[true, 'Yes'], [false, 'No']] : s.options!.filter(([o]) => !/^fantasy\.sizes\..*\.playoffTeams$/.test(s.key) || Number(o) <= Number(s.key.split('.')[2]) || o === s.value);
     return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><select value={String(v)} onChange={x => set(x.target.value === 'null' ? null : options.find(([o]) => String(o) === x.target.value)![0])}>{s.optional && <option value="null">Same as the regular season</option>}{options.map(([o, l]) => <option key={String(o)} value={String(o)}>{l}</option>)}</select>{note}</label>;
   };
   return (
     <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveSettings(seasonId, e.changes)); }}>
       {groups.map(g => <fieldset key={g}><legend>{g}</legend>{settings.filter(s => s.group === g).map(field)}</fieldset>)}
-      <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save settings'}</button></Why>
+      <Checks stops={stops} notes={notes} />
+      <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save settings'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -75,9 +81,11 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
     pairs[from] = (from === t ? pairs[t]! : v.pairs[from]!).map((x, j) => (x === f && !(from === t && j === i) ? out : x));
     e.set({ pairs });
   };
+  const stops = [...(changes.teams && !alone ? nameStops(Object.values(saved.teams), Object.values(v.teams)) : []), ...(changes.teams ? movedStops(tools, Object.fromEntries(ids.map(id => [id, v.teams[id]!.divisionId]))) : [])];
   const save = (
     <div className="row actions">
-      <Why reason={!e.busy && !changed && 'Nothing has changed yet.'}><button type="button" className="on" disabled={e.busy || !changed} onClick={() => e.run(() => act.saveTeams(data.season.id, changes))}>{e.busy ? 'Saving…' : 'Save all teams'}</button></Why>
+      <Checks stops={stops} />
+      <Why reason={!e.busy && (!changed ? 'Nothing has changed yet.' : stops[0])}><button type="button" className="on" disabled={e.busy || !changed || stops.length > 0} onClick={() => e.run(() => act.saveTeams(data.season.id, changes))}>{e.busy ? 'Saving…' : 'Save all teams'}</button></Why>
       <Status state={e.state} />
     </div>
   );
@@ -144,7 +152,11 @@ export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
   const begun = tools.openWeek > 1, onlyTimes = !('regularWeeks' in calendar) && !('matchesPerWeek' in calendar);
   const ask = !begun ? 'Replace every match with a new schedule?'
     : onlyTimes ? `Give every match from week ${tools.openWeek} on a new day and time?` : `Change the schedule from week ${tools.openWeek} on? Matches that are taken off can’t be brought back.`;
-  const rebuild = Object.keys(calendar).some(k => k !== 'startsOn');
+  const rebuild = Object.keys(calendar).some(k => k !== 'startsOn'), n = data.teams.length, set = settingValues(tools), perWeek = SEASON_LIMITS.matchesPerWeek.filter(x => x <= mostPerWeek(n) || x === tools.calendar.matchesPerWeek);
+  const played = Math.max(1, tools.openWeek - 1), moved = Object.keys(calendar).length > 0;
+  const stops = moved ? [...newIssues(calendarIssues(n, tools.calendar), calendarIssues(n, v)), ...(begun ? [] : startIssues(v.startsOn, nowIn(data.season)))].map(i => i.text) : [];
+  if (moved && begun && v.regularWeeks < played) stops.push(`Week ${played} has already begun`);
+  const notes = moved && !stops.length ? [clashNote(v, tools.playing ?? []), weeksNote(v.regularWeeks), lengthNote(v.slotTimesEt, { bestOf: data.rules.bestOfRegular, timerMinutes: data.rules.timerMinutes, breakSeconds: set['show.break'], betweenSeconds: set['show.postgame'] + set['show.between'] })] : [];
   const save = async () => {
     if (name !== undefined) { const r = await act.renameSeason(data.season.id, name); if (r.error) return r; }
     return Object.keys(calendar).length ? act.saveCalendar(data.season.id, calendar) : { ok: true };
@@ -156,15 +168,16 @@ export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
         {!open && <span className="small muted">The regular season is over.</span>}
         {open && begun && <span className="small muted">Changes start in week {tools.openWeek}.</span>}
         <label>First week<Why reason={open && begun && 'The season has started.'}><input type="date" required disabled={begun} value={v.startsOn} onChange={x => e.set({ startsOn: x.target.value })} /></Why></label>
-        <label>Regular season weeks<input type="number" required min={1} max={30} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
-        <label>Matches a week for each team<select value={v.matchesPerWeek} onChange={x => e.set({ matchesPerWeek: Number(x.target.value) })}>{[2, 4, 6, 8, 10, 12].map(n => <option key={n}>{n}</option>)}</select></label>
+        <label>Regular season weeks<input type="number" required min={begun ? played : SEASON_LIMITS.weeks[0]} max={SEASON_LIMITS.weeks[1]} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
+        <label>Matches a week for each team<select value={v.matchesPerWeek} onChange={x => e.set({ matchesPerWeek: Number(x.target.value) })}>{perWeek.map(x => <option key={x}>{x}</option>)}</select></label>
         <div>{DAYS.map((d, i) => <label key={d} className="check"><input type="checkbox" checked={v.matchDays.includes(i)} onChange={x => e.set({ matchDays: x.target.checked ? [...v.matchDays, i].sort() : v.matchDays.filter(y => y !== i) })} /> {d}</label>)}</div>
         <b>Match times (ET)</b>
         {v.slotTimesEt.map((t, i) => <div key={i} className="slot"><SlotTime n={i + 1} value={t} onChange={time => e.set({ slotTimesEt: v.slotTimesEt.map((y, j) => (j === i ? time : y)) })} />
           {v.slotTimesEt.length > 1 && <button type="button" aria-label={`Remove ${t}`} onClick={() => e.set({ slotTimesEt: v.slotTimesEt.filter((_, j) => j !== i) })}>Remove</button>}</div>)}
-        <button type="button" onClick={() => e.set({ slotTimesEt: [...v.slotTimesEt, ''] })}>Add a time</button>
+        <button type="button" disabled={v.slotTimesEt.length >= SEASON_LIMITS.times} onClick={() => e.set({ slotTimesEt: [...v.slotTimesEt, ''] })}>Add a time</button>
       </fieldset>
-      <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save season'}</button></Why>
+      <Checks stops={stops} notes={notes} />
+      <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save season'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -177,6 +190,10 @@ export function DivisionsForm({ data, tools }: { data: Editor; tools: Tools }) {
   }), v = e.value, fixed = ['playoffs', 'complete'].includes(data.season.phase);
   const set = (ci: number, change: object | null) => e.set({ conferences: change === null ? v.conferences.filter((_, i) => i !== ci) : v.conferences.map((c, i) => (i === ci ? { ...c, ...change } : c)) });
   const fresh = () => ({ key: crypto.randomUUID(), id: null, name: '' });
+  const teamsIn = (key: string) => data.teams.filter(t => v.place[t.id] === key).length, homeless = data.teams.some(t => !v.conferences.some(c => c.divisions.some(d => d.key === v.place[t.id])));
+  const stops = !e.changed ? [] : homeless ? ['Every team needs a division'] : divisionStops(tools, v.conferences.map(c => ({ name: c.name, divisions: c.divisions.map(d => ({ name: d.name, teams: teamsIn(d.key) })) })));
+  const twice = e.changed && sharedName(v.conferences);
+  if (twice) stops.push(twice);
   const save = () => act.saveDivisions(data.season.id, v.conferences.map(c => ({ id: c.id, name: c.name, divisions: c.divisions.map(d => ({ id: d.id, name: d.name, teamIds: data.teams.filter(t => v.place[t.id] === d.key).map(t => t.id) })) })));
   return (
     <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(save); }}>
@@ -196,19 +213,21 @@ export function DivisionsForm({ data, tools }: { data: Editor; tools: Tools }) {
         return <label key={t.id}><LinkTip kind="team" id={t.id}>{t.name}</LinkTip><select required value={here ? v.place[t.id] : ''} onChange={x => e.set({ place: { ...v.place, [t.id]: x.target.value } })}>{!here && <option value="">Choose a division</option>}
           {v.conferences.map((c, ci) => <optgroup key={ci} label={c.name || 'New conference'}>{c.divisions.map(d => <option key={d.key} value={d.key}>{d.name || 'New division'}</option>)}</optgroup>)}</select></label>;
       })}</fieldset>
-      <Why reason={!fixed && unsaved(e)}><button disabled={fixed || e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save divisions'}</button></Why>
+      <Checks stops={stops} />
+      <Why reason={!fixed && (unsaved(e) || stops[0])}><button disabled={fixed || e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save divisions'}</button></Why>
       <Status state={e.state} />
     </form>
   );
 }
 
-export function SeasonSwitches({ season }: { season: Editor['season'] }) {
-  const e = useEdit({}), id = season.id;
+export function SeasonSwitches({ season, startsOn }: { season: Editor['season']; startsOn: string }) {
+  const e = useEdit({}), id = season.id, late = season.phase === 'setup' && startIssues(startsOn, nowIn(season))[0]?.text;
   const ask = (question: string, what: () => Promise<act.Result>) => { if (confirm(question)) e.run(what); };
   return (
     <div className="card profile">
       {season.phase === 'setup' ? (<>
-        <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Open ${season.name} to everyone?`)) e.run(() => act.openSeason(id)); }}>Open to everyone</button>
+        {late && <Checks stops={[late]} />}
+        <Why reason={late}><button type="button" disabled={e.busy || !!late} onClick={() => { if (confirm(`Open ${season.name} to everyone?`)) e.run(() => act.openSeason(id)); }}>Open to everyone</button></Why>
       </>) : season.phase !== 'complete' && (<>
         {season.paused && <p>The league is paused.</p>}
         <button type="button" disabled={e.busy} onClick={() => { if (!season.paused || confirm('Continue the league? Matches whose time has passed start right away.')) e.run(() => act.pauseSeason(id, !season.paused)); }}>{season.paused ? 'Continue the league' : 'Pause the league'}</button>
@@ -242,10 +261,18 @@ export function Presets({ seasonId, presets }: { seasonId: string; presets: Tool
   );
 }
 
+/** A number chosen from those that work. One chosen before something else changed stays, so it never changes by itself. */
+function PickNumber({ label, value, from, onChange }: { label: string; value: number; from: number[]; onChange: (n: number) => void }) {
+  return <label>{label}<select value={value} onChange={x => onChange(Number(x.target.value))}>{[...new Set([...from, value])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n}</option>)}</select></label>;
+}
+
 export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonListing[]; presets: Tools['presets']; from: string; shapes: SeasonShapes }) {
   const start = (source: string) => { const s = shapes.sources[source]!; return { source, regularWeeks: s.regularWeeks, teams: s.teams, size: s.size, characterIds: s.characterIds }; };
   const e = useEdit({ name: '', startsOn: '', keepTeams: true, own: false, ...start(`season:${from}`) }), v = e.value, router = useRouter();
-  const { gameId } = shapes.sources[v.source]!, alone = v.size === 1, canAlone = !!shapes.games[gameId]!.singles, characters = shapes.games[gameId]!.characters, { stops, notes } = shapeNotes(shapes, gameId, v.teams, v.size, v.characterIds.length), blocked = v.own && stops.length > 0;
+  const copied = shapes.sources[v.source]!, { gameId } = copied, alone = v.size === 1, canAlone = !!shapes.games[gameId]!.singles, characters = shapes.games[gameId]!.characters, shape = shapeNotes(shapes, gameId, v.teams, v.size, v.characterIds.length, copied), [least, most] = SEASON_LIMITS.weeks;
+  const dates = v.startsOn ? startIssues(v.startsOn, new Date()).map(i => i.text) : [], weeks = v.regularWeeks >= least && v.regularWeeks <= most ? [] : [`${least} to ${most} weeks`];
+  const stops = [...dates, ...weeks, ...(v.own ? shape.stops : [])], blocked = stops.length > 0, testOnly = gameId === 'ssb64';
+  const clash = !blocked && v.startsOn && copied.matchDays && copied.slotTimesEt && clashNote({ startsOn: v.startsOn, regularWeeks: v.regularWeeks, matchDays: copied.matchDays, slotTimesEt: copied.slotTimesEt }, shapes.playing ?? []);
   const create = async (test: boolean) => {
     const [kind, id] = v.source.split(':');
     const r = await act.createSeason({ name: v.name || 'Test season', ...(v.startsOn ? { startsOn: v.startsOn } : {}), ...(kind === 'season' ? { fromSeason: id } : kind === 'preset' ? { fromPreset: id } : id ? { gameId: id } : {}), keepTeams: v.keepTeams, regularWeeks: v.regularWeeks,
@@ -267,19 +294,20 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
           <option value="none:ssb64">Smash 64: 6 pairs (test seasons only)</option>
         </optgroup></select></label>
       {!v.source.startsWith('none') && <label className="check"><input type="checkbox" checked={v.keepTeams} onChange={x => e.set({ keepTeams: x.target.checked })} /> Keep its teams, levels, stages and items</label>}
-      <label>Regular season weeks<input type="number" min={1} max={30} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
+      <label>Regular season weeks<input type="number" min={least} max={most} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
+      <Checks stops={[...dates, ...weeks]} notes={[clash, weeksNote(v.regularWeeks)]} />
       <label className="check"><input type="checkbox" checked={v.own} onChange={x => e.set({ own: x.target.checked })} /> Change the teams or who is in</label>
       {v.own && <fieldset><legend>{alone ? 'Fighters' : 'Teams and characters'}</legend>
-        <Why reason={!canAlone && !alone && 'This game’s matches can’t be one against one yet.'}><label className="check"><input type="checkbox" disabled={!canAlone && !alone} checked={alone} onChange={x => e.set({ size: x.target.checked ? 1 : 2, teams: Math.floor(v.characterIds.length / 2) })} /> No teams: every fighter competes alone</label></Why>
-        {!alone && <><label>Teams<input type="number" min={shapes.limits.teams[0]} max={shapes.limits.teams[1]} value={blank(v.teams)} onChange={x => e.set({ teams: x.target.valueAsNumber })} /></label>
-        <label>Fighters on each team<input type="number" min={shapes.limits.size[0]} max={shapes.limits.size[1]} value={blank(v.size)} onChange={x => e.set({ size: x.target.valueAsNumber })} /></label></>}
+        <Why reason={!canAlone && !alone && 'This game’s matches can’t be one against one yet.'}><label className="check"><input type="checkbox" disabled={!canAlone && !alone} checked={alone} onChange={x => e.set({ size: x.target.checked ? 1 : 2 })} /> No teams: every fighter competes alone</label></Why>
+        {!alone && <><PickNumber label="Teams" value={v.teams} from={shape.teams} onChange={teams => e.set({ teams })} />
+        <PickNumber label="Fighters on each team" value={v.size} from={shape.sizes} onChange={size => e.set({ size })} /></>}
         <div className="row actions"><b>{v.characterIds.length} of {characters.length} characters are in</b>
           <button type="button" onClick={() => e.set({ characterIds: characters.map(c => c.id) })}>Choose all</button><button type="button" onClick={() => e.set({ characterIds: [] })}>Clear</button></div>
         <div className="tick-grid">{characters.map(c => <label key={c.id} className="check"><input type="checkbox" checked={v.characterIds.includes(c.id)} onChange={x => e.set({ characterIds: x.target.checked ? [...v.characterIds, c.id] : v.characterIds.filter(y => y !== c.id) })} /> {c.name}</label>)}</div>
-        <div role="status">{stops.map(t => <p key={t}><b>{t}</b></p>)}{notes.map(t => <p key={t} className="small muted">{t}</p>)}</div>
+        <Checks stops={shape.stops} notes={shape.notes} />
       </fieldset>}
       <div className="row actions">
-        <Why reason={!e.busy && (blocked ? stops[0] : !v.name.trim() ? 'Name the season first.' : !v.startsOn ? 'Choose its first week first.' : v.source === 'none:ssb64' && 'An empty Smash 64 season can only be a test season.')}><button disabled={blocked || e.busy || !v.name.trim() || !v.startsOn || v.source === 'none:ssb64'}>{e.busy ? 'Creating…' : 'Create season'}</button></Why>
+        <Why reason={!e.busy && (blocked ? stops[0] : !v.name.trim() ? 'Name the season first.' : !v.startsOn ? 'Choose its first week first.' : testOnly && 'Smash 64 only has test seasons.')}><button disabled={blocked || e.busy || !v.name.trim() || !v.startsOn || testOnly}>{e.busy ? 'Creating…' : 'Create season'}</button></Why>
         <Why reason={!e.busy && blocked && stops[0]}><button type="button" disabled={blocked || e.busy} onClick={() => e.run(() => create(true))}>Create test season</button></Why>
       </div>
       <Status state={e.state} done="Created." />

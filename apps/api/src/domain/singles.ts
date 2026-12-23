@@ -2,7 +2,7 @@
 // fighter, so the schedule, standings, votes and home stages work as in any season. The website uses this file too.
 
 /** Games whose one-against-one battle has been played and checked. Add a game only after that: the form offers no other. */
-export const SINGLES_GAMES = new Set<string>();
+export const SINGLES_GAMES = new Set<string>(['melee', 'smash-remix', 'brawl']);
 
 export const isSingles = (config: any): boolean => config?.singles === true;
 

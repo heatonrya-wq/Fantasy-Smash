@@ -188,6 +188,8 @@ export type SavedSetting = { key: string; label: string; group: string; note?: s
 export interface Tools {
   settings: SavedSetting[]; levelRange: [number, number]; presets: Array<{ id: string; name: string }>;
   calendar: { startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number };
+  /** Other real seasons that aren't over. Missing while the API is older than the website. */
+  playing?: PlayingSeason[];
   /** The first week a calendar change can touch once the season is on. */
   openWeek: number;
   conferences: Array<{ id: string; name: string; divisions: Array<{ id: string; name: string; teamIds: string[] }> }>;
@@ -201,8 +203,13 @@ export interface Announcement { text: string; from: string | null; until: string
 export interface SeasonShapes {
   limits: { teams: [number, number]; singles?: [number, number]; size: [number, number]; fighters: number };
   games: Record<string, { characters: Array<{ id: string; name: string }>; /** Whether its matches can be one against one. */ singles?: boolean; stages: number; items: number }>;
-  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] }>;
+  /** Real seasons that aren't over. This and what `CopiedRules` holds are missing while the API is older than the website. */
+  playing?: PlayingSeason[];
+  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] } & Partial<CopiedRules>>;
 }
+/** `rosters` are the fantasy roster sizes of leagues with 2 to 12 owners. */
+export interface CopiedRules { matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number; turns: import('../../api/src/domain/seasonRules').Turns; rosters: number[] }
+export interface PlayingSeason { id: string; name: string; startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[] }
 export interface TestView { now: string; phase: Phase; played: number; left: number; openVotes: number; guided: boolean; upcoming: Array<{ at: string; kind: string; text: string }> }
 /** A large automatic test season (apps/api/src/services/testRuns.ts). */
 export interface RunTiming { count: number; median: number; p95: number; slowest: number }
