@@ -117,6 +117,17 @@ def send(link, port, fighter):
         link.send('start', port, fighter['start_percent'])
 
 
+def wrong_beginning(fighter, percent):
+    """What is wrong with a fighter's percent on the frame the battle begins, or None. Some spirits start their fighter at 30%,
+    which comes on top of its own."""
+    spirit, own = fighter.get('spirit') or {}, fighter.get('start_percent') or 0
+    names = [EFFECTS[SPIRITS[number]['effect']]['name'] or '' for number in [spirit['id'], *(spirit.get('supports') or [])]] if spirit else []
+    hurt = sum(name.startswith('Trade-Off') or name.startswith('Initial Damage') for name in names)
+    if any(abs(percent - own - 30 * n) < 0.2 for n in range(hurt + 1)):
+        return None
+    return f'begins at {percent:g}%, asked {own}%' + (' and 30% from a trait' if hurt else '')
+
+
 def mismatch(fighter, row):
     """Compares what the game says a fighter holds ([entry, attack, defense, type, amiibo, [effects]]) with what was asked."""
     want = held(fighter)

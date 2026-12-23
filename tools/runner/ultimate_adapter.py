@@ -6,6 +6,7 @@ It also takes commands from the runner: menu presses on the first controller, an
 Match setup is in ultimate_setup.py.
 """
 
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -23,6 +24,7 @@ from games import ROOT, sha256
 
 FPS = 60
 START_SECONDS = 420  # on a busy PC the menus alone passed 240 (December 22, 2026)
+BEGINNING = 3  # frames
 STALL_SECONDS = 60
 BOOT_TRIES = 3
 
@@ -30,12 +32,14 @@ BOOT_TRIES = 3
 class UltimateAdapter(GameAdapter):
     game_id = 'ultimate'
 
-    def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, **_):
+    def __init__(self, image, worker=0, speed=1, graphics=True, window=False, fullscreen=False, frame=None, stay=0, tune=None, **_):
         import games
         self.game = games.get('ultimate')
-        self.speed = speed
+        self.speed, self.tune = speed, tune
+        self.booted = 0
+        self.stay, self.played = stay, 0  # play up to this many matches in one launch (0: one)
         self.image, self.worker, self.window, self.fullscreen, self.frame = Path(image), worker, window, fullscreen, frame
-        self.process = self.thread = self.trace = self.link = self.order = None
+        self.process = self.thread = self.trace = self.link = self.order = self.folder = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
         self.appeared = set()  # every item kind seen in the battle, fighters' own items included
         self.gifts = set()  # the kinds that traits gave
@@ -56,7 +60,9 @@ class UltimateAdapter(GameAdapter):
         import ultimate_link
         import ultimate_pc
         import ultimate_setup
-        self.close()
+        again = self.process is not None and self.process.poll() is None and self.played < self.stay
+        if not again:
+            self.close()
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if len(settings['fighters']) not in (2, 4, 6, 8):
@@ -68,23 +74,29 @@ class UltimateAdapter(GameAdapter):
         needs = ultimate_pc.missing()
         if needs:
             raise GameFailed(f"Ultimate still needs {', '.join(needs)} on this PC (tools/runner/ultimate_pc.py)")
-        eden.install()
-        eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed)
-        rules.write(settings)
+        last, self.start_seconds, asked = self.settings if again else None, None, time.monotonic()
+        self.missed, self.began, self.began_wrong = None, None, []  # why another match in the same launch did not start; every fighter's percent as the battle began
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
         self.pickups, self.refused, self.summons = [], [], []
+        if again and self._again(last):
+            self.start_seconds = round(time.monotonic() - asked, 1)
+            return
+        eden.install()
+        eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed, tune=self.tune)
+        rules.write(settings)
         # The game sometimes crashes in its first seconds (a file read out of range, seen twice on December 21, 2026) and
         # starts fine the next time.
         for attempt in range(BOOT_TRIES):
             self.link = ultimate_link.Link(eden.sdmc())
-            started = time.time()
+            self.log_from = 0
+            started = self.booted = time.time()
             self.process = BackgroundProcess([eden.EDEN / 'eden.exe', '-g', self.image], window=self.window, folder=eden.EDEN)
             if self.frame:
                 self.frame.hold(self.process.pid)
             try:
                 read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None and not eden.crashed(started),
-                                            seconds=START_SECONDS, frame=self.frame)
+                                            seconds=START_SECONDS, frame=self.frame, more=self.stay > 1)
                 self.order = read.pop('order')
                 read['rules'] = rules.problems(settings)
                 break
@@ -93,7 +105,45 @@ class UltimateAdapter(GameAdapter):
                 self.close()
                 if not again:
                     raise
-        self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'zone', 'spike'))
+        self._record(read)
+        self.start_seconds = round(time.monotonic() - asked, 1)
+
+    def _again(self, last):
+        """Another match in the same launch, from the results screen of the last one. False if the game would not take it: it is
+        closed then, for a fresh start. A game that someone closed meanwhile stays closed."""
+        import ultimate_link
+        import ultimate_setup
+        self.link.poll()
+        self.log_from, self.link.events = self.link.position - len(self.link.partial), []
+        self.link.song, self.link.streams = None, set()  # nothing read for the last match counts for this one
+        alive = lambda: self.process.poll() is None and not eden.crashed(self.booted)  # noqa: E731
+        try:
+            # The victory screen still belongs to the battle's scene, so nothing is changed before the scene after it.
+            if self.link.scene not in ('StageSelectScene', 'CharaSelectScene'):
+                ultimate_setup.wait_scene(self.link, ('UnlockSequenceScene', 'StageSelectScene'), alive, 60, press=ultimate_link.A)
+            rules.change(self.link, last, self.settings)
+            # clears everything the last match sent, then presses A on to the character select
+            read = ultimate_setup.start(self.link, self.settings, alive=alive, seconds=START_SECONDS, frame=self.frame, more=True)
+            read['rules'] = rules.battle_problems(self.link, self.settings)  # the save still has the first match's
+            wrong = ultimate_setup.mismatches({'read': read}, self.settings)
+            if wrong:  # something of the last match is left: a fresh start now, not after a match that can't count
+                raise GameFailed('; '.join(wrong))
+        except Exception as error:
+            fresh = isinstance(error, GameFailed) and (alive() or eden.crashed(self.booted))  # a crash is nobody closing it
+            self.close()
+            if not fresh:
+                raise
+            print(f'Starting Ultimate again: {error}', flush=True)
+            self.missed = str(error)
+            return False
+        self.order = read.pop('order')
+        self._record(read)
+        return True
+
+    def _record(self, read):
+        self.played += 1
+        self.fight = self.played  # of this launch
+        self.trace = trace.TraceWriter(self.folder / 'Game.trace.jsonl', self.game_id, self.settings, read, FPS, measures=('item', 'zone', 'spike'))
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
 
@@ -101,6 +151,8 @@ class UltimateAdapter(GameAdapter):
         players = len(self.settings['fighters'])
         fighter_of = {entry: i for i, entry in enumerate(self.order)}
         before, first, last, quiet = None, None, 0, time.monotonic()
+        going = over = False
+        beginning = None  # the battle's first frame, and the players' rows a moment after it
         try:
             while True:
                 if self.process.poll() is not None:
@@ -108,6 +160,9 @@ class UltimateAdapter(GameAdapter):
                 fresh = self.link.poll()
                 for event in fresh:
                     kind = event.get('t')
+                    if over and kind not in ('result', 'scene'):
+                        quiet = time.monotonic()
+                        continue
                     if kind == 'f':
                         now = ultimate_trace.rows(event)
                         if first is None:
@@ -116,6 +171,17 @@ class UltimateAdapter(GameAdapter):
                         last, quiet = frame, time.monotonic()
                         self._tell(self.trace.sample(frame, ultimate_trace.to_sample(now, before, players, self.order)))
                         before = now
+                        # The game's "go" is on from the start until time runs out or the last knockout, which is on this same
+                        # line. Hits still land for two seconds after it, and sudden death gives everyone 300%: none of it counts.
+                        over = going and not event.get('go')
+                        # The percents show a frame after the battle begins. A line comes only when something changed, so what
+                        # counts is the newest one of the first frames, before anybody can be hit.
+                        if beginning and event['n'] > beginning[0] + BEGINNING:
+                            self._check_beginning(beginning[1])
+                            beginning = None
+                        elif event.get('go') and (beginning or not going):
+                            beginning = beginning[0] if beginning else event['n'], now
+                        going = going or bool(event.get('go'))
                     elif kind == 'item':
                         self.appeared.add(event['kind'])
                     elif kind == 'gift':
@@ -126,12 +192,14 @@ class UltimateAdapter(GameAdapter):
                     elif kind == 'summon' and event['out'] >= 0:
                         self.summons.append([max(0, event['n'] - first) if first is not None else 0, fighter_of.get(event['e']),
                                              catalog.OPENS[event['ball']], event['out']])
-                    elif kind == 'result' or (kind == 'scene' and before is not None and 'Melee' not in event.get('to', '')):
+                    # On level stocks the league decides by damage, so sudden death is not waited for.
+                    if kind == 'result' or (kind == 'scene' and before is not None and 'Melee' not in event.get('to', '')) or \
+                            over and ultimate_trace.level(before, self.order, self.settings['fighters']):
                         if self.frame:
                             self.frame.over()
                         self._tell(self.trace.end(last, ultimate_trace.reason(before, self.order, self.settings['fighters']),
                                                   pickups=self.pickups, refused=self.refused,
-                                                  appeared=sorted(self.appeared), gifts=sorted(self.gifts),
+                                                  began=self.began, began_wrong=self.began_wrong, appeared=sorted(self.appeared), gifts=sorted(self.gifts),
                                                   song=ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams),
                                                   **({'summons': self.summons} if self.settings.get('summons') else {})))
                         return
@@ -144,6 +212,23 @@ class UltimateAdapter(GameAdapter):
             with self.changed:
                 self.done = True
                 self.changed.notify_all()
+
+    # What ends the match when it is wrong as the battle begins: 'percents', 'song'. Only the trait tests set it. Any other match
+    # may have people watching: it plays on, and verify tells the admin afterwards.
+    ends_match, began, began_wrong = (), None, ()
+
+    def _check_beginning(self, now):
+        """As the battle begins: the last things that can be read of what was asked, the percents and the song."""
+        self.began = [round(now[entry][ultimate_trace.DAMAGE], 1) if entry in now else None for entry in self.order]
+        percents = [f'fighter {i + 1} {problem}' for i, (fighter, percent) in enumerate(zip(self.settings['fighters'], self.began))
+                    if percent is not None and percent >= 0 and (problem := ultimate_spirits.wrong_beginning(fighter, percent))]
+        playing = ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams) if self.settings.get('stage') is not None else None
+        song = [f'song: asked {self.link.song}, the game plays {playing}'] if playing is not None and playing != self.link.song else []
+        self.began_wrong = percents + song
+        if percents and 'percents' in self.ends_match or song and 'song' in self.ends_match:
+            raise GameFailed('The battle did not begin as asked: ' + '; '.join(self.began_wrong))
+        if self.began_wrong:
+            print('The battle did not begin as asked, and plays on: ' + '; '.join(self.began_wrong), flush=True)
 
     def _tell(self, state):
         with self.changed:
@@ -166,9 +251,19 @@ class UltimateAdapter(GameAdapter):
             self.thread.join()
             if self.error:
                 raise self.error
+            if self.played >= self.stay:
+                self.close()
             return self.folder / 'Game.trace.jsonl'
-        finally:
+        except BaseException:
             self.close()
+            raise
+
+    def plugin_log(self, path):
+        """Copies the plugin's own lines about the last match."""
+        with self.link.out.open('rb') as log:
+            log.seek(self.log_from)
+            Path(path).write_bytes(log.read())
+        return path
 
     def finished_recording(self, folder):
         return trace.finished(folder)
@@ -185,12 +280,28 @@ class UltimateAdapter(GameAdapter):
         import ultimate_setup
         end = trace.end_record(recording)
         return ultimate_setup.mismatches(start, settings) + trace.wrong_pickups(end, settings) + trace.wrong_summons(end, settings) \
-            + ultimate_setup.unlisted(end, settings)
+            + ultimate_setup.unlisted(end, settings) + [f'as the battle began, {problem}' for problem in (end or {}).get('began_wrong', [])]
+
+    def _keep_evidence(self, code):
+        """How this launch ended: Eden's exit code, its own log and the plugin's, next to the match."""
+        if not self.folder or not Path(self.folder).is_dir() or not self.booted:
+            return
+        how = 'closed by the runner' if code is None else f'ended by itself with code {code}'
+        how += ', the game had crashed' if eden.crashed(self.booted) else ''
+        try:
+            (self.folder / 'ended.txt').write_text(f'{time.strftime("%Y-%m-%d %H:%M:%S")} Eden {how}\n', encoding='utf8')
+            for name, source in (('eden_log.txt', eden.user(eden.EDEN) / 'log' / 'eden_log.txt'), ('plugin-end.jsonl', self.link and self.link.out)):
+                if source and Path(source).is_file():
+                    shutil.copyfile(source, self.folder / name)
+        except OSError as error:
+            print(f'The logs of this launch were not kept: {error}', flush=True)
 
     def close(self):
         if self.process is not None:
             if self.frame:
                 self.frame.release()
-            process, self.process = self.process, None
+            process, self.process, self.played = self.process, None, 0
+            code = process.poll()  # None: it still runs, and is closed here
             process.kill_all()
             process.wait()
+            self._keep_evidence(code)
