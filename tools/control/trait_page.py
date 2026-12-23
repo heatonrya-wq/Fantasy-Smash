@@ -29,6 +29,7 @@ import nightly
 import spirit_data
 import spirit_runs
 import numpy as np
+import spirit_finals
 import spirit_points
 import spirit_stats
 import ultimate_catalog as catalog
@@ -55,26 +56,31 @@ def sums():
 
 
 EXTRA = ('assists', 'sds', 'partner_kos', 'partner_damage', 'healed', 'spikes', 'item_kos', 'last', 'shutouts', 'comebacks', 'items', 'alive',
-         'out_at', 'outs', 'takes_at', 'takes', 'side', 'top', 'bottom', 'first_ko', 'first_fall')
+         'out_at', 'outs', 'takes_at', 'takes', 'side', 'top', 'bottom', 'first_ko', 'first_fall',
+         'metered', 'finals', 'final_dealt', 'final_partners', 'final_kos', 'filled')
 FIT = ('lead', 'ahead_cpu', 'ahead_percent', 'ahead_launched', 'ahead_stocks')  # its team less the other: stocks left, CPU levels, starting percents, how much further launched, stocks to begin with
 PAID = ('CPU level', 'Starting percent', 'Launched further', 'Stocks')
 FIT_AT = 50  # matches before the page says what a match was expected to end like
 over = lambda a, b, digits=0, times=1: lambda r: round(times * r[a] / r[b], digits) if r[b] else None  # noqa: E731
 OF_A_TEAM = ('Items', 'Pokémon', 'Assist Trophies')  # dealt to a team: everything in their rows is the team's
-ONCE_A_TEAM = ('count', 'won', 'last', 'shutouts', 'comebacks', 'first_ko', 'first_fall', *FIT)
+ONCE_A_TEAM = ('count', 'metered', 'filled', 'won', 'last', 'shutouts', 'comebacks', 'first_ko', 'first_fall', *FIT)
 each = lambda key, digits=2: over(key, 'count', digits)  # noqa: E731
 percent = lambda key, of='count': over(key, of, 0, 100)  # noqa: E731
 MORE = {'Damage a minute': over('dealt', 'alive', 0, 60), 'Seconds a stock': over('alive', 'falls'), 'Knockouts a fall': over('kos', 'falls', 2),
         'Falls at %': over('out_at', 'outs'), 'Knocks out at %': over('takes_at', 'takes'), 'Assists': each('assists'), 'First knockout %': percent('first_ko'),
         'First to fall %': percent('first_fall'), 'Self-destructs': each('sds'), 'Partners knocked out': each('partner_kos'), 'Damage to partners': each('partner_damage', 1),
         'Healed': each('healed', 1), 'Items taken': each('items', 1), 'Item knockouts': each('item_kos'), 'Spikes': each('spikes'), 'Falls at the sides %': percent('side', 'outs'),
-        'Falls at the top %': percent('top', 'outs'), 'Falls at the bottom %': percent('bottom', 'outs'), 'Last standing %': percent('last'), 'Shutouts %': percent('shutouts'), 'Comebacks %': percent('comebacks')}
+        'Falls at the top %': percent('top', 'outs'), 'Falls at the bottom %': percent('bottom', 'outs'), 'Last standing %': percent('last'), 'Shutouts %': percent('shutouts'), 'Comebacks %': percent('comebacks'),
+        # Only matches with the Final Smash Meter count here.
+        'Final Smashes': over('finals', 'metered', 2), 'Damage a Final Smash': over('final_dealt', 'finals'), 'To partners': over('final_partners', 'finals'),
+        'Knockouts a Final Smash': over('final_kos', 'finals', 2), 'Meter filled %': over('filled', 'metered', 0, 100)}
 
 
 def extras(match, result):
     """What the further columns add up, for each fighter."""
     lines, events, length = result['lines'], result.get('events') or [], (result.get('frames') or 0) / 60
     healed, out = result.get('healed') or [0] * len(lines), []
+    smashes = spirit_finals.each(match, result, result.get('smashes'))
     knocked = [e for e in events if e['killer'] is not None and not e['teamKill'] and not e['sd']]
     for i, line in enumerate(lines):
         fell, took = [e for e in events if e['victim'] == i], [e for e in knocked if e['killer'] == i]
@@ -85,7 +91,8 @@ def extras(match, result):
                     'alive': fell[-1]['frame'] / 60 if fell and not line['stocks_remaining'] else length,
                     'out_at': sum(e['percent'] for e in fell), 'outs': len(fell), 'takes_at': sum(e['percent'] for e in took), 'takes': len(took),
                     'side': sum(e['blastZone'] in ('left', 'right', 'side') for e in fell), 'top': sum(e['blastZone'] in ('top', 'star') for e in fell), 'bottom': sum(e['blastZone'] == 'bottom' for e in fell),
-                    'first_ko': bool(knocked) and knocked[0]['killer'] == i, 'first_fall': bool(events) and events[0]['victim'] == i})
+                    'first_ko': bool(knocked) and knocked[0]['killer'] == i, 'first_fall': bool(events) and events[0]['victim'] == i,
+                    'metered': bool(smashes), 'filled': bool(smashes) and smashes[i]['full'] is not None, **{key: smashes[i][key] if smashes else 0 for key in ('finals', 'final_dealt', 'final_partners', 'final_kos')}})
     return out
 
 
@@ -319,6 +326,7 @@ class Page:
             for number, result in sorted(spirit_runs.results(folder).items()):
                 if result.get('winner') in (0, 1) and (folder.name, number) not in self.games and (folder.name, number) not in self.unread:
                     match = self.plan(folder.name)[number]
+                    result['smashes'] = spirit_finals.of(folder, number, result)
                     self.games[folder.name, number] = (match, result)
                     try:
                         self.counts.add(match, result)
@@ -412,7 +420,7 @@ td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;fo
 <script>
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},put=(id,rows)=>$(id).replaceChildren(...rows)
 const time=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s',tr=(...c)=>{const r=el('tr');r.append(...c);return r}
-const team=(m,t)=>{const d=el('div');for(const f of m.fighters.filter(f=>f.team==t)){const b=el('div','f');b.append(el('div',t?'blue':'red',f.name),el('small','',(f.traits.join(', ')||'No traits')+(f.level?' · trait level '+f.level:'')+' · CPU '+f.cpu+(f.start?' · starts at '+f.start+'%':'')+(f.launched?' · launched '+f.launched+'% further':'')+(f.stocks?' · '+f.stocks+' stocks':'')));d.append(b)}return d}
+const team=(m,t)=>{const d=el('div');for(const f of m.fighters.filter(f=>f.team==t)){const b=el('div','f');b.append(el('div',t?'blue':'red',f.name),el('small','',(f.traits.join(', ')||'No traits')+(f.level?' · trait level '+f.level:'')+' · CPU '+f.cpu+(f.start?' · starts at '+f.start+'%':'')+(f.launched?' · launched '+f.launched+'% further':'')+(f.stocks?' · '+f.stocks+(f.stocks==1?' stock':' stocks'):'')));d.append(b)}return d}
 const teams=m=>{const t=el('div','teams');t.append(team(m,0),team(m,1));return t}
 let on=null,seen=-1,tables={},{kind='Values',sorts={},y=0,side='All',first={}}=JSON.parse(sessionStorage.kept||'{}'),more=localStorage.more=='1',cards=new Map(),version=null,whole={},fresh=false
 const FEW=40,fit=w=>{w.classList.remove('cards');if(w.scrollWidth>w.clientWidth+1)w.classList.add('cards')} // no scroll bars in the page: a table that is too wide becomes a list

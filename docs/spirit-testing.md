@@ -9,6 +9,7 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 | spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
 | ../control/spirit_tests.py | The switch and the program that plays on and on |
 | spirit_stats.py | The report with prices, and the check on made-up matches |
+| spirit_finals.py | What each Final Smash did, worked out from the kept recordings |
 | spirit_points.py | The points that balance themselves, written to points.json in the data folder |
 | ../control/trait_page.py | The page to watch it on: http://localhost:3471 |
 | test_spirits.py, ../control/test_spirit_tests.py | Tests, no emulator |
@@ -208,6 +209,15 @@ Ryan, December 23, 2026: "Can there be a mechanism that auto balances positive a
 - **No fighter is left without an attack:** One-Trick Pony never comes with Nothing Special (`NO_USE` in spirit_runs.py). Otherwise the 25 traits added in round 13 are dealt as freely as all others.
 - **It changes nothing by itself:** not what is dealt, not the site's prices. `points.json` has the shape of the site's file, for whoever takes the prices over.
 - Slow Starter, Out of Breath, Panics and Sore Loser weaken a fighter's own hits only, not its shots or items. Their price is for the average fighter, so they cost a shooter less.
+
+## Final Smashes
+
+Ryan, December 23, 2026: "can it start recording final smash stats too". `spirit_finals.py` works them out for every match with the meter, from round 10 on.
+
+- **On the page:** under More columns, Final Smashes, damage and knockouts of each, what partners took, and how often the meter filled. An opened match has whom each one hit, when the meter was full and how long the fighter waited. The list of knockouts says which came from one. Matches with Smash Balls (rounds 1 to 9) don't count here.
+- **Its damage is close, not exact.** The mod logs when a Final Smash starts, not when it ends, so everything the fighter dealt in the next 6.5 seconds counts. The longest one seen landed its hits after 6.1 seconds. A later mod can log `{"t":"final","n":..,"e":..,"on":0}`, which is used as soon as it is there.
+- **The meter is seen every 10 seconds**, so "full" can be up to 10 seconds late.
+- Sudden death has no part in it: a recording ends before.
 
 ## Speed
 
