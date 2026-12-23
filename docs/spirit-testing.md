@@ -58,5 +58,5 @@ What was compared:
 ## Open
 
 - The game has no level 0: a new spirit plays as level 1.
-- How attack and defense grow between level 1 and 99 is a straight line until it is read from the game.
+- How attack and defense grow between level 1 and 99 is far from a straight line: level 25 has 11% of the growth, level 50 has 29%, level 75 has 59% (first battle, December 22, 2026). The report uses the game's curve once the catalog holds it. The figures above were made with a straight line; that changes what a spirit's power is worth, hardly the effects.
 - 22 effects can never act in our matches (floor hazards, stamina, the Final Smash meter), so they are not tested and those spirits are worth only their attack, defense and type.

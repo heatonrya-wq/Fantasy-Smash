@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -128,6 +129,15 @@ class StatsTest(unittest.TestCase):
             self.assertTrue(0 < low < 4 < high, (best, low, high))  # the right answer is 4
             _, low, high = prices.per(spirit_stats.effect_weights('Perfect-Shield Reflect'), 'CPU level')
             self.assertTrue(low < 0 < high)
+
+    def test_levels_follow_the_games_curve(self):
+        curve = [((n - 1) / 98) ** 2 for n in range(1, 100)]
+        with mock.patch.object(spirits, 'GROWTH', curve):
+            self.assertEqual((spirit_stats.grown(50), spirit_stats.grown(99)), (0, 1))
+            self.assertAlmostEqual(spirit_stats.grown(1), -1 / 3)
+            number = spirit_stats.MAIN[0]
+            attack = [spirit_stats.spirit_weights(number, n)[4] for n in (1, 50, 99)]
+            self.assertLess(attack[1] - attack[0], (attack[2] - attack[1]) / 2)
 
     def test_a_clock_win_level_on_stocks_still_counts(self):
         self.assertEqual(spirit_stats.lead({'stocksLeft': [2, 2], 'winner': 1}), -0.5)

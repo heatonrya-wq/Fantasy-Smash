@@ -33,7 +33,13 @@ GROUPS = [slice(len(FIXED), len(FIXED) + len(FIGHTERS)), slice(len(FIXED) + len(
 ENOUGH = 300  # matches before a report says anything
 PULLED = (GROUPS[0], GROUPS[2])  # fighters, and growth with the spirit level
 BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
-MIDDLE, HALF = 50, 49  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
+MIDDLE = 50  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
+
+
+def grown(level):
+    """How far a level is from level 50 (0) to level 99 (1), on the game's own growth curve: its steps are far from equal."""
+    share = lambda n: spirits.GROWTH[n - 1] if spirits.GROWTH else (n - 1) / 98
+    return (share(level) - share(MIDDLE)) / (share(99) - share(MIDDLE))
 
 
 def effects_of(spirit):
@@ -59,7 +65,7 @@ def row(match):
             types[f['team']].append(spirits.SPIRITS[spirit['id']]['type'])
             for e in effects_of(spirit):
                 x[COLUMN['effect', e]] += side
-                x[COLUMN['growth', e]] += side * (spirit['level'] - MIDDLE) / HALF
+                x[COLUMN['growth', e]] += side * grown(spirit['level'])
     x[6] = sum(((a, b) in BEATS) - ((b, a) in BEATS) for a in types[0] for b in types[1])
     return x
 
@@ -150,7 +156,7 @@ class Prices:
 def effect_weights(effect, level=MIDDLE):
     w = np.zeros(len(COLUMN))
     w[COLUMN['effect', effect]] = 1
-    w[COLUMN['growth', effect]] = (level - MIDDLE) / HALF
+    w[COLUMN['growth', effect]] = grown(level)
     return w
 
 
