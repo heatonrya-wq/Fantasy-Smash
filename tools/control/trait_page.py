@@ -45,6 +45,11 @@ def places(lines):
     return {i: place + 1 for place, i in enumerate(order)}
 
 
+def deck(number):
+    """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
+    return 'Not on offer now' if number not in spirit_runs.spirits.OFFERED else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
+
+
 class Counts:
     """Plain averages for everything that was drawn. Nothing else about the match is taken out. One match is added at a time."""
     KINDS = ('Traits', 'Fighters', 'Items', 'Pokémon', 'Assist Trophies', 'CPU level', 'Starting percent', 'Number of traits')
@@ -94,8 +99,8 @@ class Counts:
         """Each table: its columns, then its rows as plain values. A team's items, Pokémon and Assist Trophy count for each of its three fighters."""
         out = {}
         for kind, rows in self.rows.items():
-            named = [(spirit_runs.trait(n), spirit_runs.effect_of(n) or 'Attack and defense only') for n in rows] if kind == 'Traits' else [(n,) for n in rows]
-            out[kind] = {'columns': [ONE.get(kind, kind), *(['Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place'],
+            named = [(spirit_runs.trait(n), deck(n), spirit_runs.effect_of(n) or 'Attack and defense only') for n in rows] if kind == 'Traits' else [(n,) for n in rows]
+            out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place'],
                          'rows': [[*name, r['count'], *self.shown(r), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place'))]
                                   for name, r in zip(named, rows.values())]}
         for kind, rows in self.whole.items():
@@ -193,7 +198,8 @@ function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{con
  const first=t.columns.findIndex(c=>c=='Fighters'||c=='Matches'),s=sorts[kind]??=[first,-1]
  put('head',[tr(...t.columns.map((c,i)=>{const h=el('th'),b=el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':''));b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:typeof t.rows[0]?.[i]=='number'?-1:1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
  const by=(a,b)=>a==null||b==null?0:typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
- const c=t.rows.map(r=>r[first]);$('even').textContent=c.length?'Each came up '+Math.min(...c)+' to '+Math.max(...c)+' times.':''
+ const range=(rows)=>{const c=rows.map(r=>r[first]);return Math.min(...c)+' to '+Math.max(...c)+' times'}
+ $('even').textContent=kind=='Traits'?'Each main trait came up '+range(t.rows.filter(r=>r[1]=='Main'))+', each extra one '+range(t.rows.filter(r=>r[1]=='Extra'))+'.':'Each came up '+range(t.rows)+'.'
  put('rows',[...t.rows].sort((a,b)=>(a[s[0]]==null)-(b[s[0]]==null)||s[1]*by(a[s[0]],b[s[0]])||by(a[0],b[0])).map(r=>tr(...r.map(x=>el('td','',x??'–')))))}
 const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','scroll');h.append(tr(...keys.map(k=>el('th','',k))));b.append(...rows.map(r=>tr(...keys.map(k=>el('td','',r[k])))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
 const facts=m=>{const d=el('div'),t=el('table'),b=el('tbody');for(const[k,v]of Object.entries(m))if(!['round','match','date'].includes(k)&&v!=null&&v!=='')b.append(tr(el('td','soft',k),el('td','',v)));t.append(b);d.append(el('h3','','The match'),t);return d}

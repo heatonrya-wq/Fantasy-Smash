@@ -16,30 +16,58 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at medium (the default of an Ultimate season). The same for every match. What differs is drawn at random:
 
-| What | Values | Drawn for each | How evenly |
-| --- | --- | --- | --- |
-| Fighter | 96, all different in a match | fighter | The ones used least so far, in random order |
-| Side and player slot | 1 to 6 | fighter | Shuffled |
-| CPU level | 5 to 9 | fighter | Least used first |
-| Starting percent | Half at 0, the rest 10, 20, 30, 40, 50 or 60. It comes back after every KO, so it counts on all four stocks | fighter | Least used first |
-| No spirit at all | 1 in 10. The zero point: what having any spirit is worth | fighter | Least used first |
-| Spirit level | 1 to 99, the same for everyone in the match | match | Least used first |
-| Main trait | One of 147, evenly by effect | fighter | Least tested effect first |
-| Extra traits | None to five of 124, evenly by effect, none twice in a match. Not tied to the main trait: there are no slots (Ryan, December 23, 2026) | fighter | Least tested effect first |
-| Stage | All in the catalog, in their normal form | match | Least used first |
-| Team items | Two for each team out of 72, never the same. Only that team can take them | team | Least used first, after an item an effect needs |
-| Pokémon | One for each team out of 55 | team | Least used first |
-| Assist Trophy | One for each team out of 59 | team | Least used first |
-| Random seed | | match | |
+**Everything is dealt like a shuffled deck** (Ryan, December 23, 2026: "We go through all of them once, then again, then again"). Each kind of thing has its own deck. Everything in it comes up once before anything comes up a second time. Which things meet in a match stays random. The counts go on from round to round and start from the matches that were really played.
 
-Items, Pokémon and Assist Trophies follow the season's own code (apps/api/src/services/season.ts and summons.ts): two items a team, and one Pokémon and one Assist Trophy a team, which is what goes round with 32 teams. The Smash Ball, Poké Balls and Assist Trophies are in every match and belong to nobody. There is no Master Ball. The song is drawn from the stage's own with the seed, and the costume is the team color.
+| What | Values | Dealt to each |
+| --- | --- | --- |
+| Fighter | 96, all different in a match | fighter |
+| Side and player slot | 1 to 6 | fighter, shuffled |
+| CPU level | 5 to 9 | fighter |
+| Starting percent | Half at 0, the rest 10, 20, 30, 40, 50 or 60. It comes back after every KO, so it counts on all four stocks | fighter |
+| No trait at all | 1 in 10. The zero point: what having any trait is worth | fighter |
+| Main trait | 147 | fighter |
+| Number of extra traits | None to five | fighter |
+| Extra traits | 124. Not tied to the main trait: there are no slots (Ryan, December 23, 2026) | fighter |
+| Trait level | 1 to 99, the same for everyone in the match | match |
+| Stage | All in the catalog, in their normal form | match |
+| Song | The one of the stage's songs heard least | match |
+| Team items | Two for each team out of 72, never the same. Only that team can take them | team |
+| Pokémon, Assist Trophy | One of 55 and one of 59 for each team | team |
+
+When a trait can't go to a fighter, it stays in front for the next place that fits. These rules get in its way:
+
+- No effect comes twice in a match: on both teams it would cancel out.
+- A fighter has two traits at most that bring an item. One with three got only the first two.
+- Some traits work only with an item the team owns, and a team owns two.
+- Some traits work only on some fighters (next table).
+
+**How even it is**, as the lowest and highest count (a plan from nothing; the running one carries on from the matches played):
+
+| After this many matches | 30 | 60 | 150 | 500 |
+| --- | --- | --- | --- | --- |
+| Main traits | 1 to 2 | 2 to 3 | 5 to 6 | 18 to 19 |
+| Extra traits | 3 to 4 | 6 to 7 | 16 to 17 | 55 to 56 |
+| Fighters | 1 to 2 | 3 to 4 | 9 to 10 | 31 to 32 |
+| Stages | 0 to 1 | 0 to 1 | 1 to 2 | 4 to 5 |
+| Items | 1 to 2 | 3 to 4 | 7 to 8 | 25 to 26 |
+| Pokémon | 1 to 2 | 2 to 3 | 5 to 6 | 18 to 19 |
+| Assist Trophies | 1 to 2 | 2 to 3 | 5 to 6 | 16 to 17 |
+
+CPU levels, starting percents and the number of extra traits are exactly even at those points, and trait levels to within one. Songs are not: a stage with few songs repeats them sooner, 0 to 3 times after 500 matches.
+
+What can't be even, with its count after 500 matches:
+
+- **Four main traits and one extra with PSI Attack, about 10 each.** Only Ness, Lucas and Mewtwo can use them.
+- **The extra trait with Aura Attack, 15 to 17.** Only Lucario can use it. These fighters get such a trait two times in three when they have traits at all, so the fighter and the trait can be told apart.
+- **Food about 125, Metal Box and Super Mushroom about 55 each.** Traits for eating and for transformations need them. The other items share what is left evenly.
 
 ### Not fully independent
 
 | What goes together | Why | What it could blur, and what is done about it |
 | --- | --- | --- |
-| Effects that need an item (50 of them: a Super Scope at the start, stronger thrown items, food) and that item | The effect does nothing without it | The effect with its item. The item is also dealt without the effect about as often, so the model can tell them apart. A team has one such effect at most, and one team in five has none |
-| Effects only some fighters can use (sword, PSI, aura) and those fighters | Same | The effect with the fighter. Those fighters get it only half the time |
+| The 11 effects that need an item their team owns, and that item | The effect does nothing without it | The effect with its item. Checked below before every round |
+| Traits that bring their own item, and that item | As in a season, it only has to be in the season. Neither team owns it in that match | Nothing: what the item is worth is part of the trait |
+| Effects only some fighters can use (sword, PSI, aura) and those fighters | Same | The effect with the fighter. For PSI and aura see above |
 | Effects that share a fighter | No effect comes twice in a match | Little: the partners differ every time |
 | Spirit, attack, defense, effects | They come on one spirit | What any spirit is worth, against its attack and defense. Fighters without a spirit and the 99 levels keep them apart |
 
@@ -142,7 +170,7 @@ Checked on made-up matches where the right answers are known (`spirit_stats.py c
 
 **3,000 matches is the smallest run worth pricing from**, and then in steps of about two levels; 6,000 allows steps of about one. After 1,500 the report can only sort traits into strong, ordinary and weak. The right answer was inside the stated range 92% to 96% of the time, where 95% is the aim. For the strongest traits it was 95% from 1,500 matches on, and 81% at 750. With two made-up worlds a row these shares are rough.
 
-Effects that need an item come up less often than the others, so their prices are less sharp.
+The table was made with the plan before the even deal, and is made again when that has been checked the same way.
 
 What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. If a level is worth more, the prices come out sharper.
 
