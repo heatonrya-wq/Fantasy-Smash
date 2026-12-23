@@ -143,8 +143,9 @@ export async function waiversNow(db: Db, by: Editor, leagueId: string): Promise<
   if (!claims.length) throw new HttpError(409, 'no_claims');
   const played = await playedSoFar(db, season, now);
   if (claims.some(c => played.has(c.add_fighter_id) || played.has(c.drop_fighter_id))) throw new HttpError(409, 'fighter_has_played');
-  await fantasy.runWaivers(db, l.id, now);
-  return record(db, by, season.id, 'league.waivers', 'leagues', l.id, {}, { claims: claims.length });
+  const { processed } = await fantasy.runWaivers(db, l.id, now, {});
+  if (!processed) throw new HttpError(409, 'fighter_has_played');
+  return record(db, by, season.id, 'league.waivers', 'leagues', l.id, {}, { claims: processed });
 }
 
 /** Points on top of what a team's starters score in a week. Below zero takes points away. */

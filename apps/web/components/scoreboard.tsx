@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { BrandName } from './look';
 import { lazy, Suspense, useRef, useState, type CSSProperties } from 'react';
 import type { Live, LiveStats, LiveTeam } from '../lib/types';
 import { byKind } from '../lib/summons';
@@ -82,7 +83,7 @@ function NoVideo({ video }: { video: Video }) {
   return <p className="live-wait">{video.why === 'join' ? <>Live video is for league members. <Link href="/leagues">Join a league</Link></> : <>League members can watch live. <Link href="/sign-in?redirect_url=/live">Sign in</Link></>}</p>;
 }
 
-const Brand = () => <Link className="live-brand" href="/">FANTASY <strong>SMASH</strong></Link>;
+const Brand = () => <Link className="live-brand" href="/"><BrandName /></Link>;
 
 function Side({ team, side, need, where, won, stats, gains, costumes }: {
   costumes: boolean; team: LiveTeam; side: 'red' | 'blue'; need: number; where: string; won: boolean; stats: LiveStats | null; gains: Record<string, { n: number; points: number }>;

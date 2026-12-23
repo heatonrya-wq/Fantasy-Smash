@@ -1,10 +1,11 @@
 'use client';
 // Hover cards: point at a team, fighter, score or rule word to see more without leaving the page.
 // A card opens on mouse hover or keyboard focus. On a phone, tapping a link still opens its page, and tapping anything else toggles its card.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as Pointer, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as Pointer, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { facePath } from '../lib/faces';
+import { byKind } from '../lib/summons';
 import { pts } from '../lib/format';
 import { explain, num, sentence, signed, type Explained } from '../lib/points';
 import { sentence as meaning, term, type GlossaryKey, type TermKey } from '../lib/terms';
@@ -127,12 +128,20 @@ export function FantasyCard({ d }: { d: FantasyTipData }) {
 }
 
 export function FighterCard({ d }: { d: FighterTipData }) {
+  const list = (label: string, names?: string[]) => names?.length ? <><Label>{label}</Label><p>{names.join(' · ')}</p></> : null;
   return <>
     <Head title={d.name} color={d.team?.color} sub={<>{d.character !== d.name ? `${d.character} · ` : ''}CPU level {d.level}{d.team ? ` · ${d.team.name}` : ' · no team'}</>} />
+    {d.team?.place && <p className="muted small">{d.team.place}</p>}
+    {d.partners && d.partners.length > 0 && <><Label>{d.partners.length === 1 ? 'Partner' : 'Partners'}</Label>
+      <ul className="tip-list">{d.partners.map(f => <li key={f.name}><span className="name"><Face slug={f.slug} game={f.game} />{f.name} <span className="lvl">L{f.level}</span></span></li>)}</ul></>}
+    {list('Home stages', d.stages)}
+    {list('Team items', d.items)}
+    {byKind(d.summons).map(k => <Fragment key={k.kind}>{list(k.label, k.names)}</Fragment>)}
     <ul className="tip-list">
       <li><span className="muted">This season</span><b>{n(d.seasonPoints)} pts</b></li>
+      {d.perGame !== undefined && d.perGame !== null && <li><span className="muted">Per game</span><span>{n(d.perGame)} pts</span></li>}
       {d.last && <li><span className="muted">Last match, week {d.last.week}</span><span>{n(d.last.points)} pts</span></li>}
-      <li><span className="muted">Matches won</span><span>{d.record}</span></li>
+      <li><span className="muted">{d.perGame === undefined ? 'Matches won' : 'Won'}</span><span>{d.record}</span></li>
     </ul>
   </>;
 }

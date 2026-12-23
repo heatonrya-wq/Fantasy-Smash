@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { BrandName } from './look';
 import { facePath } from '../lib/faces';
 import type { Live } from '../lib/types';
 import { useLive, WIDE } from './live-feed';
@@ -52,7 +53,7 @@ export function Reel({ first }: { first: Live }) {
       {shown && (
         <div className="reel-board">
           <aside>
-            <p className="reel-brand">FANTASY <strong>SMASH</strong></p>
+            <p className="reel-brand"><BrandName /></p>
             <h1>Highlights</h1>
             {score}
             <ol>{cue.clips.map((c, i) => (

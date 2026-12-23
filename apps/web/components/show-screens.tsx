@@ -1,7 +1,7 @@
 'use client';
 // What is on between the games of a match night. Each screen fills the part of the picture where the game goes, so the
 // scoreboard next to it stays. The server decides which screen is on (apps/api/src/services/show.ts).
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CHEMISTRY, etTime } from '../lib/format';
 import { steadyClock, untilNextSecond } from '../lib/show-clock';
 import { byKind } from '../lib/summons';
@@ -46,6 +46,8 @@ const Team = ({ team, won }: { team: ShowTeam; won?: boolean }) => <span classNa
 const Stories = ({ show }: { show: LiveShow }) => show.stories.length ? (
   <ul className="show-stories">{show.stories.map(s => <li key={s.text}><b>{s.kind}</b><span>{s.text}</span></li>)}</ul>
 ) : null;
+
+const Message = ({ show }: { show: LiveShow }) => show.message ? <p className="show-message">{show.message}</p> : null;
 
 function Matches({ list }: { list: ShowMatch[] }) {
   return (
@@ -118,35 +120,49 @@ function Card({ live, side }: { live: On; side: Side }) {
   );
 }
 
+/** Makes a screen's text smaller until the whole screen is in the picture: a long night, or eight fighters in a game. */
+export function fit(el: HTMLElement) {
+  el.style.removeProperty('--u');
+  const game = el.parentElement!, style = getComputedStyle(game), room = game.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  for (let size = 2.5; el.offsetHeight > room && size >= 1.2; size -= 0.1) el.style.setProperty('--u', `${size}vh`);
+}
+
+function Fit({ children }: { children: ReactNode }) {
+  const el = useRef<HTMLDivElement>(null);
+  // A phone's page scrolls, so nothing has to shrink there.
+  useLayoutEffect(() => { if (matchMedia('(min-aspect-ratio: 3/2)').matches) fit(el.current!); else el.current!.style.removeProperty('--u'); });
+  return <div className="show" ref={el}>{children}</div>;
+}
+
 /** The screen that is on, for the part of the picture where the game goes. Null during a game. */
 export function ShowScreen({ live, now, label }: { live: On; now: number | null; label: string }) {
   const show = live.show!, time = left(show.until, now), winner = live.winner && live[live.winner];
   switch (show.screen) {
-    case 'opening': return <div className="show"><Title over={show.tonight!.length === 1 && show.tonight![0]!.special || 'Match night'}>{time ? <span className="show-clock">{time}</span> : 'Starting soon'}</Title><Matches list={show.tonight!} /></div>;
+    case 'opening': return <Fit><Title over={show.tonight!.length === 1 && show.tonight![0]!.special || 'Match night'}>{time ? <span className="show-clock">{time}</span> : 'Starting soon'}</Title><Message show={show} /><Matches list={show.tonight!} /></Fit>;
     case 'pregame': return (
-      <div className="show">
+      <Fit>
         <Title over={<>{label}{time ? ` · Starts in ${time}` : ' · Starting soon'}</>}>{live.away.name} <i>at</i> {live.home.name}</Title>
-        <div className="show-cards"><Card live={live} side="away" /><Card live={live} side="home" /></div>
+        {show.cards && <div className="show-cards"><Card live={live} side="away" /><Card live={live} side="home" /></div>}
         <Stories show={show} /><Votes live={live} now={now} />
-      </div>
+      </Fit>
     );
     case 'break': {
       const last = live.games.at(-1)!;
-      return <div className="show"><Title over={`Game ${last.number} · ${last.stage}`}>{live[last.winner].name} take it</Title><Fighters list={show.fighters!} /><Stories show={show} /><p className="show-next">Game {live.game.number} {time ? `in ${time}` : 'is next'}</p></div>;
+      return <Fit><Title over={`Game ${last.number} · ${last.stage}`}>{live[last.winner].name} take it</Title><Fighters list={show.fighters!} /><Stories show={show} /><Message show={show} /><p className="show-next">Game {live.game.number} {time ? `in ${time}` : 'is next'}</p></Fit>;
     }
     case 'postgame': return (
-      <div className="show">
+      <Fit>
         <Title over={live.set.special ? `${live.set.special} · Final` : 'Final'}>{winner?.name} win {Math.max(live.home.games, live.away.games)}–{Math.min(live.home.games, live.away.games)}</Title>
         <Fighters list={show.fighters!} />
         {show.moves!.length > 0 && <ul className="show-moves">{show.moves!.map(m => <li key={m.side}><b className={colour(m.side)}>{live[m.side].name}</b><strong>{m.record}</strong><span>{m.place}{m.change > 0 ? `, up ${m.change}` : m.change < 0 ? `, down ${-m.change}` : ''}</span>{m.news && <em>{m.news}</em>}</li>)}</ul>}
-      </div>
+      </Fit>
     );
     case 'wrapup': return (
-      <div className="show">
+      <Fit>
         <Title over="That’s the night">Tonight’s results</Title>
-        <Matches list={show.tonight!} /><Stories show={show} />
-        <h2>Best fighters tonight</h2><Fighters list={show.fighters!} team={f => f.team!} />
-      </div>
+        <Message show={show} /><Matches list={show.tonight!} /><Stories show={show} />
+        {show.fighters!.length > 0 && <><h2>Best fighters tonight</h2><Fighters list={show.fighters!} team={f => f.team!} /></>}
+      </Fit>
     );
     default: return null;
   }
