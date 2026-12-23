@@ -70,3 +70,18 @@ test('people: the owner is protected and parts show for other admins', async () 
   assert.doesNotMatch(limited, /Make owner|Make admin|Remove admin|Can change/);
   assert.match(limited, /<input disabled=""[^>]*aria-label="Handle of ryan"/);
 });
+
+test('chemistry and the playoff cut show only the settings in use', async () => {
+  const { SettingsForm } = await import('../components/admin-tools'), { SETTINGS } = await import('../../api/src/services/settings.js');
+  const form = (own: Record<string, unknown>) => {
+    const settings = Object.entries(SETTINGS).map(([key, s]) => ({ ...s, key, value: own[key] ?? s.value }));
+    const data = { season: { id: 's' }, teams: teams.map(t => ({ ...t, stageIds: ['x', 'y'] })), fighters: [fighter('fox', 'Fox', 'a', 6), fighter('mario', 'Mario', 'm', 7)], rules: { baseHandicap: 5, homeHandicap: 0.1875, bestOfRegular: 3, bestOfPlayoff: 5, stocks: 4, timerMinutes: 8 }, limits: { bestOf: [1, 3, 5, 7] } };
+    const tools = { settings, conferences: [{ name: 'One', divisions: [{ name: 'North', teamIds: ['a', 'm'] }] }], calendar: { slotTimesEt: ['19:00'], regularWeeks: 12, matchesPerWeek: 2, matchDays: [2, 3] } };
+    return renderToStaticMarkup(<SettingsForm data={data as never} tools={tools as never} groups={['Playoffs', 'Chemistry']} />);
+  };
+  const off = form({}), on = form({ 'chemistry.halfHandicap': 0.125, 'playoffs.from': 'conferences' });
+  assert.match(off, /type="checkbox"\/>(<[^>]*>|\s)*Chemistry</); assert.doesNotMatch(off, /Levels a new pair loses|Best teams from/);
+  assert.match(on, /checked=""\/>(<[^>]*>|\s)*Chemistry</); assert.match(on, /Levels a new pair loses/);
+  assert.match(on, /Best teams from each conference/); assert.doesNotMatch(on, /Best teams from the whole season/);
+  assert.match(form({ 'playoffs.from': 'season' }), /Best teams from the whole season/);
+});

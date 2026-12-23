@@ -38,7 +38,7 @@ test('prices that aren’t final stay off the page', () => {
 
 test('a trait has one card: its type and what it means, or that it is extra or negative, and points only once they are final', () => {
   const by = (name: string) => rows.find(r => r.name === name)!.id, card = (name: string, final: boolean, level?: number, price?: number) => renderToStaticMarkup(<TraitCard d={traitTip(by(name), final)!} level={level} price={price} />).replace(/<svg.*?<\/svg>/g, '').replace(/<br\/>/g, ' ').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
-  assert.match(card('Savage Purist', false, 12), /^\|Savage Purist\|Attack\| · level 12\|Hits \|Grab\| harder Hits \|Shield\| weaker\|$/);
+  assert.match(card('Savage Purist', false, 12), /^\|Savage Purist\|Attack\| · level 12\|Hits \|Grab\| 30% harder Hits \|Shield\| 15% weaker\|$/);
   assert.doesNotMatch(card('Lone Lamplighter', false), /Hits \|/, 'neutral has no part in it');
   assert.match(card('Spare Jump', false), /\|Extra\|One more jump in the air\|$/);
   assert.match(card('Lead Shoes', true), /\|Negative\|.*Gives \d+ points?\|$/);

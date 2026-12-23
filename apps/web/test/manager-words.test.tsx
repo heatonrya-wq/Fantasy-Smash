@@ -146,7 +146,7 @@ test('a fantasy season still has its votes', async () => {
 
 test('what a team brings is left out until it is known, without empty boxes', async () => {
   api(true, false, false, true);
-  assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /undefined|CPU level|Possible stages|>Items</);
+  assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /undefined|CPU level|Possible stages|Before the set|>Items</);
   assert.doesNotMatch(await open('../app/teams/[id]/page', { id: 'c' }), /undefined|>Fighters<|Home stages|Team items/);
   api(true, false);
   assert.match(await open('../app/sets/[id]/page', { id: 'm' }), /Possible stages/); assert.match(await open('../app/teams/[id]/page', { id: 'c' }), /Home stages/);

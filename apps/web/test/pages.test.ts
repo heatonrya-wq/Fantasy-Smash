@@ -46,15 +46,18 @@ test('fighter list and fighter pages match stored points', async () => {
   const p = await page('/fighters');
   const fighters = await q(`select f.id, f.level, c.name, coalesce((select sum(total) from fighter_set_points where fighter_id = f.id), 0) pts,
       (select count(*)::int from fighter_set_points where fighter_id = f.id) sets,
-      (select coalesce(sum(l.kos), 0)::int from game_stat_lines l join match_games g on g.id = l.game_id join sets s on s.id = g.set_id where l.fighter_id = f.id and s.status = 'complete' and s.kind <> 'exhibition') kos
+      (select coalesce(sum(l.kos), 0)::int from game_stat_lines l join match_games g on g.id = l.game_id join sets s on s.id = g.set_id where l.fighter_id = f.id and s.status = 'complete' and s.kind <> 'exhibition') kos,
+      (select count(*)::int from game_stat_lines l join match_games g on g.id = l.game_id join sets s on s.id = g.set_id where l.fighter_id = f.id and s.status = 'complete' and s.kind <> 'exhibition') games
     from fighters f join characters c on c.id = f.character_id where f.season_id = $1`, [season.id]);
   assert.equal(fighters.length, 26);
+  const heads = [...p.html.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map(m => m[1]!.replace(/<[^>]+>/g, '').trim()), column = heads.findIndex(h => /^Pts/.test(h));
+  assert.ok(column > 0, heads.join());
   await Promise.all(fighters.map(async f => {
-    assert.equal(rowFor(p, `/fighters/${f.id}`).cells.at(-1), one(f.pts), f.name);
+    assert.equal(rowFor(p, `/fighters/${f.id}`).cells[column], f.games ? one(f.pts) : '–', f.name);
     const d = await page(`/fighters/${f.id}`);
     assert.equal(d.status, 200);
     assert.ok(d.text.includes(`Season points ${one(f.pts)}`), `${f.name} season points`);
-    assert.ok(d.text.includes(`KOs this season ${f.kos} `), `${f.name} KOs`);
+    assert.ok(d.text.includes(`KOs per game ${f.games ? (f.kos / f.games).toFixed(2) : '–'}`), `${f.name} KOs`);
     assert.equal(d.rows.filter(r => r.cells.length).length, f.sets, `${f.name} game log length`);
   }));
 });
