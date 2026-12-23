@@ -49,7 +49,7 @@ The home team hosts and may have a handicap boost: see season.rules in the week.
 
 A fighter can have one main trait, and extra traits with it. Every trait has a "price" in points. A price below 0 is a negative trait: it hurts
 the fighter and gives points. While "testPrices" is true, every price is a test price. startPoints minus all the fighter's prices can't be below 0. "limit" is the most extra traits, negative ones
-included (null: no limit). At most itemLimit of a fighter's traits, the main one included, can have "item": true.
+included. A fighter can't have the same extra trait twice. At most itemLimit of a fighter's traits, the main one included, can have "item": true.
 A fighter can also give things up for points with "pay", whole numbers, all optional. In GET /v1/manager/traits, "pay" has for each its step, its max, and
 the points a step gives. They don't count toward the limit, only change that week's matches, and others see them when a match locks:
    levels: CPU levels lower, down to level 1 (no max is given: it is the fighter's level minus 1)
@@ -142,7 +142,7 @@ too_long, not_plain, has_link, not_allowed, has_number, bad_slot, gives_away   W
 talk_off, enough_for_today (409)  No more talk now
 bad_week_plan        with "problems": every mistake at once, each with "at", "code" and "value"
   not_yours, not_your_team, used_twice, team_too_big, needs_a_home, bad_choice, not_your_match
-  no_points, too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
+  no_points, same_trait_twice, too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
 not_shown_yet (409)  A new trait can be traded once a match has shown it

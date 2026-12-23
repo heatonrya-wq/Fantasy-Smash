@@ -46,6 +46,8 @@ test('traits: what each fighter has, extra traits that fit, and everyone is sent
   assert.deepEqual([text({}), text({ main: null }), text({ main: 590, extras: [1] }), text({ main: 'c' })], ['at random', 'no traits', 'Claus, new + Small', 'Claus, level 12 + random extra traits']);
   const main = list.main[0]!, can = (held: number[], l = list) => fits(l, main, held).map(x => x.id);
   assert.deepEqual([left(list, main, []), can([]), left(list, main, [3]), can([3]), can([3, 1]), can([3, 1], { ...list, itemLimit: 3 }), can([3, 1], { ...list, itemLimit: 3, limit: 2 })], [-1, [3], 3, [1, 2], [], [2], []]);
+  const lots = { ...list, limit: null, extra: Array.from({ length: 70 }, (_, i) => ({ id: i + 1, name: `${i}`, price: 0, item: false, effect: null })) }, first = (n: number) => lots.extra.slice(0, n).map(x => x.id);
+  assert.deepEqual([fits(lots, { ...main, price: 0 }, first(57)).length, fits(lots, { ...main, price: 0 }, first(58)).length], [13, 0], 'the form stops at what the game holds');
   assert.deepEqual([priceText(-1), priceText(-4), priceText(1), priceText(2)], ['gives 1 point', 'gives 4 points', '1 point', '2 points']);
   assert.deepEqual(picksOf(week.yours.fighters, [{ fighter: 'fox', main: null }]).slice(0, 2), [{ fighter: 'fox', main: null }, { fighter: 'marth' }]);
   assert.deepEqual([left(list, main, [], { levels: 2, percent: 20 }), fits(list, main, [], { levels: 2 }).map(x => x.id)], [5, [1, 3]], 'what is given up buys traits');

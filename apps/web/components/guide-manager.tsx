@@ -56,7 +56,7 @@ const PAGES: GuideSection[] = [
       </ul>
       {spirits(r) && <><h3>Traits</h3>
       <ul>
-        <li>Each fighter can have one main trait{POINTS.limit === null ? ' and any number of extra ones' : `, and up to ${POINTS.limit} extra ones${ANY_NEGATIVE ? ', negative ones included' : ''}`}.</li>
+        <li>Each fighter can have one main trait and up to {POINTS.limit} extra ones{ANY_NEGATIVE && ', negative ones included'}, none of them twice.</li>
         <li>{ANY_NEGATIVE ? 'Good traits cost points. Negative traits give points, but hurt the fighter.' : 'Traits cost points.'} A fighter {POINTS.startPoints ? `begins with ${POINTS.startPoints} points and` : ''} can’t spend more than it has.{!FINAL && ' Prices come once the tests have measured them.'}</li>
         <li>A fighter {ANY_NEGATIVE && 'also '}gets points for playing at a lower CPU level, with fewer stocks, starting every stock at up to {POINTS.pay.percent.max}%, or being launched up to {POINTS.pay.launched.max}% further. It only counts in that week’s matches. The team that gave up more stocks can’t get Comeback points.</li>
         <li>At most {POINTS.itemTraits} of a fighter’s traits can bring an item.</li>

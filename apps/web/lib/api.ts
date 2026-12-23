@@ -213,7 +213,7 @@ export async function send<T = unknown>(method: 'POST' | 'PUT' | 'PATCH' | 'DELE
     const data = await r.json().catch(() => ({}));
     if (r.ok) return { data };
     const said = data.said ? `${data.message}.` : undefined; // the rule it breaks, with the numbers
-    return { error: said ?? REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.', code: data.error, ...(said ? { said } : {}) };
+    return { error: said ?? REFUSED[data.error ?? ''] ?? 'That didn’t work. Try again.', code: data.problems?.[0]?.code ?? data.error, ...(said ? { said } : {}) };
   } catch {
     return { error: 'The league server didn’t answer. Try again.' };
   }

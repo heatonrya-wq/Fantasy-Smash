@@ -6,7 +6,7 @@ import { ownerPath, send } from '../../../../lib/api';
 export interface As { owner: string; stepIn: boolean }
 export interface Done { ok?: boolean; error?: string }
 const SAID: Record<string, string> = {
-  no_points: 'A fighter’s traits cost more points than it has.', too_many_traits: 'A fighter has too many extra traits.', too_many_items: 'Too many of a fighter’s traits bring an item.', bad_trait: 'That trait isn’t in this season.', bad_payment: 'A fighter can’t give up that much.',
+  no_points: 'A fighter’s traits cost more points than it has.', same_trait_twice: 'A fighter can’t have the same extra trait twice.', too_many_traits: 'A fighter has too many extra traits.', too_many_items: 'Too many of a fighter’s traits bring an item.', bad_trait: 'That trait isn’t in this season.', bad_payment: 'A fighter can’t give up that much.', needs_a_main: 'Extra traits need a main trait.', used_twice: 'Something is used twice. Each fighter, item and main trait can only be in one place.',
   changed_since: 'This was changed somewhere else. Reload the page to see it.', week_locked: 'This week has locked.', match_locked: 'This match has locked.', fighters_locked: 'Fighters are locked for the rest of the season.',
   changed_hands: 'Something in it has changed hands.', uneven_trade: 'Trade the same number of fighters both ways.', empty_trade: 'Choose something to trade.', not_shown_yet: 'A new trait can be traded after its first match locks.', not_on_roster: 'Something in it has changed owners. Reload the page.',
   bad_until: 'Choose a time that hasn’t passed.', not_a_free_agent: 'Somebody owns that now. Reload the page.', drop_not_on_roster: 'You no longer own what you would give up. Reload the page.', claim_same_kind: 'Give up something of the same kind.',

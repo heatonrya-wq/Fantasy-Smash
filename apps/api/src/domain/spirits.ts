@@ -1,10 +1,10 @@
 // Ultimate's spirits in a manager season (docs/manager-mode.md, step M.8). Only rules here, no database.
 
 import { SPIRITS, type Spirit } from './spiritCatalog.js';
-import { cleanPay, isOff, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Pay, type Points } from './traitPoints.js';
+import { cleanPay, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Pay, type Points } from './traitPoints.js';
 
 export { SPIRITS, type Spirit };
-export { FINAL, isOff, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
+export { FINAL, GAME_LIMIT, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 export const MAX_LEVEL = 99;
 
 /** The name people see. */
@@ -72,7 +72,7 @@ const numberOf = (p: Pick, o: OwnedSpirits) => (typeof p.main === 'string' ? (Ob
 const unasked = (fighter: string, o: OwnedSpirits, p: Points) => ({ ...mostOf(fighter, o, p), stocks: 0 });
 const mostOf = (fighter: string, o: OwnedSpirits, p: Points) => mostPay(o.levels[fighter] ?? 1, o.stocks, p.pay);
 /** The points a fighter could have at most before it buys anything: what it gives up, or all it can without a stock, and the negative traits that give the most. */
-const mostPoints = (fighter: string, o: OwnedSpirits, p: Points, pay: Pay = unasked(fighter, o, p)) => paid(pay, p.pay) + [...o.usable].filter(isExtra).map(id => -priceOf(id, p)).filter(n => n > 0).sort((a, b) => b - a).slice(0, p.limit ?? undefined).reduce((a, b) => a + b, p.startPoints);
+const mostPoints = (fighter: string, o: OwnedSpirits, p: Points, pay: Pay = unasked(fighter, o, p)) => paid(pay, p.pay) + [...o.usable].filter(isExtra).map(id => -priceOf(id, p)).filter(n => n > 0).sort((a, b) => b - a).slice(0, limitOf(p.limit)).reduce((a, b) => a + b, p.startPoints);
 
 /** Why a fighter can't hold this, or null. */
 export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS): string | null {
@@ -90,9 +90,9 @@ export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS): 
   const s = SPIRITS.get(id!);
   if (!s || s.role !== 'primary' || !o.usable.has(s.id)) return 'bad_trait';
   if (!extras) return priceOf(s.id, points) > mostPoints(p.fighter, o, points, pay) ? 'no_points' : null;
-  if (new Set(extras).size !== extras.length) return 'used_twice';
+  if (new Set(extras).size !== extras.length) return 'same_trait_twice';
   if (!extras.every(x => o.usable.has(x) && isExtra(x))) return 'bad_trait';
-  if (points.limit !== null && extras.length > points.limit) return 'too_many_traits';
+  if (extras.length > limitOf(points.limit)) return 'too_many_traits';
   if ([s.id, ...extras].filter(bringsItem).length > points.itemTraits) return 'too_many_items';
   return balance(s.id, extras, points, pay) < 0 ? 'no_points' : null;
 }
@@ -100,7 +100,7 @@ export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS): 
 /** Extra traits at random: up to two things that give points, negative traits or a step or two of a payment, or as many as the main trait's price takes, and then what the points buy. A `chosen` payment stays as it is. What turns out not to be needed isn't given up. */
 function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: OwnedSpirits, points: Points, rand: () => number): { extras: number[]; pay?: Pay } {
   const any = <T>(list: T[]) => list[Math.floor(rand() * list.length)], all = [...o.usable].filter(isExtra), held: number[] = [], want = Math.floor(rand() * 3), pay: Pay = { ...chosen }, most = unasked(fighter, o, points);
-  const free = () => all.filter(x => !held.includes(x)), room = () => points.limit === null || held.length < points.limit, left = () => balance(main, held, points, pay);
+  const free = () => all.filter(x => !held.includes(x)), room = () => held.length < limitOf(points.limit), left = () => balance(main, held, points, pay);
   const more = (k: keyof Pay) => { pay[k] = (pay[k] ?? 0) + points.pay[k].step; }, canGive = () => (chosen ? [] : PAYMENTS.filter(k => points.pay[k].gives > 0 && (pay[k] ?? 0) + points.pay[k].step <= most[k]));
   for (let k; left() < 0 && (k = any(canGive()));) more(k);
   while (room() && left() < 0) {

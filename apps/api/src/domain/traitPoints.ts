@@ -11,9 +11,13 @@ export type Payment = (typeof PAYMENTS)[number];
 export type Pay = Partial<Record<Payment, number>>;
 /** The points for each step. `max` is left out where the fighter's own level or the season's stocks set it. */
 export type PayPrices = Record<Payment, { step: number; max?: number; gives: number }>;
-/** Every price, and the limits, in one file: traitPoints.json. A price below 0 gives points. `limit` null: as many extra traits as the points allow. */
+/** Every price, and the limits, in one file: traitPoints.json. A price below 0 gives points. `limit` null: as many extra traits as the game holds. */
 export interface Points { limit: number | null; itemTraits: number; startPoints: number; pay: PayPrices; prices: Record<string, number> }
-export const POINTS: Points = points;
+/** The most extra traits a fighter can have in the game: it has 59 places and the main trait takes one. The same as MAX_SUPPORTS in tools/runner/ultimate_spirits.py, which refuses the match above it. */
+export const GAME_LIMIT = 58;
+/** The most extra traits, whatever the file says. */
+export const limitOf = (limit: number | null) => Math.min(limit ?? GAME_LIMIT, GAME_LIMIT);
+export const POINTS: Points & { limit: number } = { ...points, limit: limitOf(points.limit) };
 /** Whether the trait tests have given the prices. Until then only owners see them, marked as test prices. */
 export const FINAL: boolean = points.final;
 export const NEGATIVES = new Map<number, Negative>((points.negative as Negative[]).map(n => [n.id, n]));
