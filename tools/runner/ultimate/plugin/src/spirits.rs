@@ -31,7 +31,7 @@ const SPIRITS_ON: usize = 0x52c51d8;
 const PLAYERS: usize = 0x52c5730;
 const PLAYER_SIZE: usize = 0x260;
 /// In a player's block. +0x1ba to +0x1c4 (on, level, attack, defense) are an amiibo's: they also change how the CPU plays.
-const STOCK_COUNT: usize = 0x18;
+const STOCK_COUNT: usize = 0x18; // one byte: the costume is the next
 const POWERS: usize = 0x210; // six floats
 const ATTACK: usize = 2;
 const DEFENSE: usize = 5;
@@ -137,7 +137,7 @@ unsafe fn apply(at: &str) {
     let Ok(spirits) = SPIRITS.lock() else { return };
     let base = text_base();
     for (i, stocks) in FEWER.iter().enumerate() {
-        let (count, wanted) = ((base + PLAYERS + i * PLAYER_SIZE + STOCK_COUNT) as *mut u32, stocks.load(Relaxed));
+        let (count, wanted) = ((base + PLAYERS + i * PLAYER_SIZE + STOCK_COUNT) as *mut u8, stocks.load(Relaxed) as u8);
         if wanted > 0 && *count > wanted {
             *count = wanted;
         }
