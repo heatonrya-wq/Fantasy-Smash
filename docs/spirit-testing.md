@@ -22,12 +22,14 @@ Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at 
 | --- | --- | --- |
 | Fighter | 96, all different in a match | fighter |
 | Side and player slot | 1 to 6 | fighter, shuffled |
-| CPU level | 5 to 9 | fighter |
+| CPU level | 5 to 9, and 1 to 4 for one fighter in six, because an owner can pay down to 1. Below 5 since December 23, 2026, 11:20 | fighter |
 | Starting percent | Half at 0, the rest 10, 20, 30, 40, 50 or 60. It comes back after every KO, so it counts on all four stocks | fighter |
+| Launched further | Four in seven not at all, the rest 20, 40 or 60%. Since December 23, 2026, 11:07 | fighter |
+| Fewer stocks | Two in three start with all 4, one in six with 3, one in twelve each with 2 and 1. Since the same time | fighter |
 | No trait at all | 1 in 10. The zero point: what having any trait is worth | fighter |
 | Main trait | 143 | fighter |
 | Number of extra traits | None to five | fighter |
-| Extra traits | 124. Not tied to the main trait: there are no slots (Ryan, December 23, 2026) | fighter |
+| Extra traits | 124 good ones and every negative one a battle has proved, all in one deck and equally often. Not tied to the main trait: there are no slots (Ryan, December 23, 2026). Rounds 6 to 8 had the first six negative ones, three times as often | fighter |
 | Trait level | 1 to 99, its own for each fighter with traits | fighter |
 | Stage | All in the catalog, in their normal form | match |
 | Song | The one of the stage's songs heard least | match |
@@ -118,7 +120,17 @@ It has the same switch as the command center, and starts the tests again if they
 - **Type advantages were the wrong way round** until the runner sent grab and shield in the game's own numbers (found December 23, 2026). Those matches still count: each result has the type the game held, and the report tells an old match by that (`types_turned` in `ultimate_spirits.py`) and turns the sign of its type advantage. Nothing else in the model changes. The plain win rates on the page are not corrected: types are dealt at random, so on average it cancels out there. `tools/runner/type_check.py` measures the bonus in the recordings. matches.csv says which way a match was played in `type advantages`, and the page counts them.
 
 - **Main traits' "personal" effects were left out by the mod** (found December 23, 2026): 73 of the 147 main traits gave only their attack, defense and type, because our mod wrote the effect where the game skips it. Extra traits were not touched. The builds proven to give the effects are in `PERSONAL_WORKS` in `spirit_runs.py`; for a match with any other build the statistics leave the effect out (`as_played`), and everything else in it counts. The next round deals those main traits more often, until each has its full number of matches with its effect. On the page they have rows of their own, marked "effect missing". fighters.csv says it in `main trait's effect`. Add a new build to that list when it is loaded, or its matches count as without the effects. Three effects do nothing with any build (`NEVER_WORKS`). When the fixed mod is loaded, the round ends there (`new_round` in `spirit_tests.py`): the next one is planned from what was really played. Seven personal effects share their name with an ordinary one. Six are equally strong in the game's file and are priced together. The personal Jump ↑ is weaker (×1.1 on every jump value, the ordinary one up to ×1.4) and is priced apart. A match is recorded with the mod its launch was started with.
-- **The six negative traits are not dealt.** Ryan wanted no downsides in the first pass, and decides whether these join to get prices of their own. The code is ready: set `DEAL_NEGATIVE` in `spirit_runs.py` to `True` and call `new_round`. They are then dealt like other extra traits, evenly.
+- **The payments are priced first** (Ryan, December 23, 2026). Rounds 6 to 8 dealt all ten old downsides: the six negative traits (Lead Shoes, Slowpoke, Lightweight, Flammable, Afraid of Water, Bad Wiring), a CPU level, a starting percent, being launched further, and a stock fewer. The six came up three times as often as other extra traits in those rounds. CPU level is on every fighter and a starting percent on half of them, so those can't usefully come up more. The page has a tab of their own, **Downsides**. It shows whatever there is from the first match (Ryan, December 23, 2026: "show data even with just one test"): wins, damage, falls and stocks over expected for fighters with a downside and without it, and a price from about 20 matches, marked "very rough" until 100 matches count and the downside has come up 30 times. The report's list begins there. "Stocks over expected" leaves in what the downside itself is worth.
+  - They get a calculation of their own with few unknowns: the ten, the main trait's power and the fighters. Everything else is dealt independently of them, so leaving it out makes none of them cheaper or dearer.
+  - Points are on the scale of now, 5 for a CPU level. Levels under 5 are counted apart, because a level there need not be worth the same. The report also says whether a further step (percent beyond 30, launched beyond 20%, a second stock) costs more than the first.
+  - **Each step from level 9 down to 5 has a price of its own**, in average steps: a battle holds the level as a strength, and those are far from even (0, 15, 21, 31, 42, 48, 60, 75 and 100 for levels 1 to 9). It is read back in every trait match, and a wrong one doesn't count. The strength isn't used as the scale, because damage dealt doesn't follow it: 80, 93, 97, 112 and 119% of the average for 5 to 9 in the first 79 matches.
+  - **What the price of a stock means:** what the team loses in win chance with that stock missing, the stock itself included. It is less than a whole stock, because the fighter can take a partner's spare one: in the first match Lucario began with 3 and lost 4.
+  - Place on the page goes by stocks left of those a fighter began with, and "Stocks over expected" takes all four payments out. Shutouts (nothing lost) and comebacks (won from the last stock) are right as they were.
+- **All negative traits go into the same deck as the good extra ones, in one round** (Ryan, December 23, 2026: "they should be added to the existing positive batch. all of them"). The round starts when the build of our mod that has them comes with the list of those a battle has proved. The others wait for their proof.
+  - The step: load the build, add its hash to `PERSONAL_WORKS` and the numbers to `NEW` in `spirit_runs.py`, call `new_round`. The round is planned from what was really played, so new ones come up more often until they have caught up.
+  - Fire, water and electricity are one trait there, "Bad With Elements" (10011), as on the site. The game is given all three (`SETS`), and pages and tables show one (`as_dealt`). Its price is that of an average match, most of which have no water. Matches in which one of the three was dealt alone help to price it.
+- **A weakness to one kind of attack counts by who could attack that way** (`ultimate_attacks.py`). The model's column for it is not 1 for whoever has it, but how much of what can hit that fighter is of the kind: the opponents' shares, the partners' at two thirds (they did 55 damage to a fighter where an opponent did 81), and a tenth for each fitting item, Pokémon and Assist Trophy of the other team. 0 is a match in which nobody could, and it says nothing about the price. 1 is the usual share among matches in which somebody can, and the price is for that. A fighter's share is read from the game's own move scripts (a public dump): how much of the damage of all its moves is of that kind. It says what a fighter can do, not what a CPU does. The items and summons are from general knowledge, and so is their tenth.
+  - Somebody can hit a fighter with **fire** in every match, with **electricity** in 81% and with **water in only 16%**. Only Squirtle (45% of its damage), Corrin (7%) and Greninja (5%) have water attacks; ice is another kind. So Afraid of Water costs its owner nothing in most matches.
 
 ## The data
 
@@ -208,6 +220,35 @@ What was compared, on the plan before teams had their own items:
 - Counting the stocks the winner had left, not only who won, is worth about 40% more matches (1.4 levels against 1.7).
 - A second round aimed at the effects that looked strongest gained nothing over the same number of even matches (1.4 both ways), so it was dropped.
 
+### The ten downsides
+
+How exact their prices are, in CPU levels up or down (95% range; made-up matches, December 23, 2026, three worlds). A level is 5 points on the site. Matches count from round 8, the first with all ten over their whole range.
+
+| Matches | 10% at the start | Launched 20% further | A stock | A level below 5 | Flammable, Bad Wiring | Lead Shoes, Slowpoke, Lightweight | Afraid of Water |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 150 | 0.8 | 1.3 | 6.2 | 3.5 | 4 to 6 | 5 to 6 | 9 |
+| 300 | 0.35 | 0.5 | 2.0 | 1.2 | 1.8 to 2.3 | 2.4 to 2.6 | 4.6 |
+| 500 | 0.2 | 0.4 | 1.4 | 0.8 | 1.2 to 1.5 | 1.6 to 1.8 | 3.0 |
+| 1,000 | 0.15 | 0.3 | 0.8 | 0.5 | 0.9 to 1.0 | 1.1 to 1.2 | 1.9 |
+| 1,500 | 0.13 | 0.25 | 0.7 | 0.45 | 0.7 to 0.9 | 0.9 to 1.1 | 1.6 |
+
+- **The percent and being launched are usable from 300 matches, stocks and low levels from 500, the negative traits from about 1,000** (to within a level, 5 points). Afraid of Water stays vague: only 16% of matches say anything about it. Its price per match in which it matters should be close to Flammable's and Bad Wiring's, which raise damage by the same 20%.
+- **A negative trait gets its group's price**, not one of its own (the coordinator's decision, December 23, 2026): cheap, middling or dear. The report and the page name the group once it is 80% sure, and say so when it isn't clear yet. The groups end at 1 and 3 CPU levels (5 and 15 points) for now, `PRICE_GROUPS` in `spirit_stats.py`: a guess, to be set when the first prices are in.
+- **With the negative traits in the deck, prices of extra traits need about a third more matches.** The deck goes from 124 to 165 traits, so each comes up 8 times in 100 matches where it was 11. In CPU levels up or down (95% range, worked out from planned rounds with a level worth 0.25; compare the columns, not with the table above, which allows for more unknowns):
+
+| Matches | A good extra trait, no negative ones | With 16 new ones | With 37 new ones | A new negative one, of 37 | A main trait, of 37 | 10% at the start |
+| --- | --- | --- | --- | --- | --- | --- |
+| 300 | 3.7 | 4.2 | 4.9 | 4.9 | 5.0 | 0.25 |
+| 500 | 2.3 | 2.6 | 2.9 | 2.9 | 2.9 | 0.16 |
+| 750 | 1.8 | 1.9 | 2.1 | 2.1 | 2.2 | 0.11 |
+| 1,000 | 1.5 | 1.6 | 1.7 | 1.7 | 1.8 | 0.09 |
+| 1,500 | 1.1 | 1.2 | 1.3 | 1.3 | 1.4 | 0.07 |
+| 2,000 | - | 1.05 | 1.1 | 1.1 | 1.2 | 0.06 |
+
+  What 300, 750 and 1,500 matches gave takes about 400, 1,000 and 2,000 with 37 new ones, and 350, 850 and 1,750 with 16. The payments and the main traits hardly change.
+- Dealing the new ones three times as often, only after 500 matches, was worked out before and dropped.
+- Other shares were not compared.
+
 ## Kinds of fighters
 
 The report also says when an effect is worth clearly more to one kind of fighter than to another. This is for information, and to spot a spirit that breaks one kind of fighter: **a price is the same for everyone.** The kinds were fixed before the first match:
@@ -243,5 +284,5 @@ How many matches that takes, on made-up matches with known differences (December
 
 - The game has no level 0: a new spirit plays as level 1.
 - How attack and defense grow between level 1 and 99 is far from a straight line: level 25 has 11% of the growth, level 50 has 29%, level 75 has 59% (first battle, December 22, 2026). The report uses the game's curve once the catalog holds it. The figures above were made with a straight line; that changes what a spirit's power is worth, hardly the effects.
-- **Prices for what a fighter gives up** (asked by the session that builds trait payments, December 23, 2026; list in docs/loopholes.md on trait-payments). We measure CPU levels 5 to 9 and starting percent. Still unknown: levels 1 to 4, whether every step is worth the same, being launched 20% to 60% further in steps of 20 (`launched`), one stock fewer, pairs that could pay for nothing (percent with healing or low-health traits, a low CPU level with traits that need no skill), and all of it for weak, strong, light and heavy fighters apart. None of it is planned into the matches yet.
+- **Prices for what a fighter gives up** (asked by the session that builds trait payments, December 23, 2026; list in docs/loopholes.md on trait-payments). We measure all CPU levels, starting percent, being launched 20% to 60% further (`launched`) and one to three stocks fewer. Still unknown: pairs that could pay for nothing (percent with healing or low-health traits, a low CPU level with traits that need no skill), and all of it for weak, strong, light and heavy fighters apart. None of that is planned into the matches yet.
 - 22 effects can never act in our matches (floor hazards, stamina, the Final Smash meter), so they are not tested and those spirits are worth only their attack, defense and type.

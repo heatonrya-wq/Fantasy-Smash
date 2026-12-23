@@ -29,6 +29,10 @@ STALL_SECONDS = 60
 BOOT_TRIES = 3
 
 
+# What the game builds a battle's fighters from, a block for each port (plugin/src/spirits.rs), and where it holds how strong its CPU is
+PLAYERS, PLAYER_SIZE, STRENGTH = 0x52c5730, 0x260, 0x79
+
+
 class UltimateAdapter(GameAdapter):
     game_id = 'ultimate'
 
@@ -141,7 +145,19 @@ class UltimateAdapter(GameAdapter):
         self._record(read)
         return True
 
+    def _strengths(self, read):
+        """Adds how strong each CPU is to what was read, for `mismatches`. A strength that can't be read is left out: that alone may
+        not stop a match."""
+        try:
+            for entry, fighter in zip(self.order, read['fighters']):
+                if got := self.link.peek(f't+{PLAYERS + entry * PLAYER_SIZE + STRENGTH:x}', 1):
+                    fighter['strength'] = got[0]
+        except Exception as error:
+            print(f'The CPU strengths could not be read, the match goes on: {error!r}', flush=True)
+
     def _record(self, read):
+        if self.ask_numbers:  # before the log is followed: a read waits for its answer in the same log
+            self._strengths(read)
         self.played += 1
         self.fight = self.played  # of this launch
         self.trace = trace.TraceWriter(self.folder / 'Game.trace.jsonl', self.game_id, self.settings, read, FPS, measures=('item', 'zone', 'spike'))

@@ -9,8 +9,10 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
+import numpy as np
 import spirit_tests as st
 import spirit_runs
+import spirit_stats
 import trait_page
 
 
@@ -27,7 +29,8 @@ class TraitPageTest(unittest.TestCase):
         patch = mock.patch.object(st, 'ROOT', self.root)
         patch.start()
         self.addCleanup(patch.stop)
-        plan = spirit_runs.make_plan(3, 1)
+        with mock.patch.object(spirit_runs, 'FEWER', (0,)):  # the lines below begin with 4 stocks each
+            plan = spirit_runs.make_plan(3, 1)
         (self.root / 'round-1').mkdir()
         (self.root / 'round-1' / 'plan.json').write_text(json.dumps(plan))
         line = lambda i: {'damage_dealt': 100.0 + i, 'damage_taken': 50.0, 'kos': i, 'stocks_lost': 4 if i < 5 else 2, 'stocks_remaining': 0 if i < 5 else 2}  # noqa: E731
@@ -49,7 +52,7 @@ class TraitPageTest(unittest.TestCase):
     def test_it_shows_the_run(self):
         data = json.loads(self.ask('/data'))
         self.assertEqual((data['count'], data['rate'], data['newest'][0]['left'], len(data['now']['fighters'])), (1, 12.5, [0, 2], 6))
-        self.assertEqual(len(data['tables']), 10)
+        self.assertEqual(len(data['tables']), 13)
         for kind, table in data['tables'].items():
             self.assertTrue(table['rows'], kind)
             self.assertTrue(all(len(row) == len(table['columns']) for row in table['rows']), kind)
@@ -108,6 +111,38 @@ class TraitPageTest(unittest.TestCase):
         first, *_, last = trait_page.extras(match, result)
         self.assertEqual([first[k] for k in ('alive', 'out_at', 'outs', 'top', 'side', 'first_fall', 'first_ko')], [30, 200, 3, 1, 2, True, False])
         self.assertEqual([last[k] for k in ('alive', 'takes_at', 'takes', 'items', 'first_ko', 'healed')], [100, 160, 2, 1, True, 0])
+
+    def test_the_downsides_get_prices_of_their_own(self):
+        games = [g['match'] for g in spirit_runs.make_plan(150, 2)['matches']]
+        beta = spirit_stats.truth(np.random.default_rng(1))
+        beta[1] = 0.6
+        margin = spirit_stats.play(games, beta, np.random.default_rng(1))
+        line = {'damage_dealt': 100, 'damage_taken': 90, 'stocks_lost': 3}
+        played = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks', 'lines': [line] * 6}) for m, d in zip(games, margin)]
+        one, early, table = (trait_page.downsides(played[:n]) for n in (1, 40, 150))
+        self.assertEqual([len(t['rows']) for t in (one, table)], [5 + len(spirit_runs.NEGATIVE), 9 + len(spirit_runs.NEGATIVE)])
+        self.assertTrue(all(len(r) == len(t['columns']) for t in (one, early, table) for r in t['rows']))
+        dealt = table['columns'].index('Damage dealt')
+        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[3] is None for r in one['rows']))  # plain numbers from the first match
+        self.assertTrue(all(r[3] is not None and r[7] == 'very rough' for r in early['rows'] if r[1]))
+        self.assertAlmostEqual(sum(r[5] for r in table['rows'][1:5]), 4 * spirit_stats.A_LEVEL, delta=0.3)  # four steps from 9 to 5
+        self.assertTrue(all((r[7] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
+        self.assertEqual(table['rows'][0][5:8], [5.0, '5.0 to 5.0', None])  # a level is the scale
+        json.dumps([one, early, table], allow_nan=False)
+
+    def test_with_and_without_a_downside(self):
+        match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
+        for i, f in enumerate(match['fighters']):
+            f.update(level=9 - (i == 0), start_percent=0, launched=0, spirit=None)
+            f.pop('stocks', None)
+        lines = [{'damage_dealt': 10 * i, 'damage_taken': 5, 'stocks_lost': i} for i in range(6)]
+        rows = trait_page.with_and_without([(match, {'winner': 0, 'stocksLeft': [3, 0], 'lines': lines})])
+        self.assertEqual(rows['A CPU level, 9 to 5'], [100, 40, 0, 30, 5, 5, 0, 3, None, None])
+        self.assertEqual(rows['CPU level 8 to 7'], [None, 100, None, 0, None, 5, None, 0, None, None])  # a level 8, and no level 7
+
+    def test_a_fighter_that_began_with_fewer_stocks_is_placed_by_what_it_lost(self):
+        line = lambda left, lost: {'stocks_remaining': left, 'stocks_lost': lost, 'kos': 0, 'damage_dealt': 0}  # noqa: E731
+        self.assertEqual(trait_page.places([line(2, 2), line(1, 0)], [4, 1]), {0: 2, 1: 1})
 
     OLD = {'build': {'plugin': '4df239e4c09c85f6'}}
 

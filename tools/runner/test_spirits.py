@@ -43,8 +43,9 @@ class PlanTest(unittest.TestCase):
             for f in m['fighters']:
                 if f['spirit']:
                     self.assertIn(f['spirit']['level'], range(1, 100))
-                    self.assertLessEqual({f['spirit']['id'], *f['spirit']['supports']}, spirits.OFFERED)
-                    self.assertLessEqual(len(f['spirit']['supports']), spirit_runs.EXTRAS)
+                    self.assertIn(f['spirit']['id'], spirits.OFFERED)
+                    self.assertLessEqual(set(f['spirit']['supports']), spirits.OFFERED | set(spirit_runs.NEGATIVE) | set(spirit_runs.ONCE))
+                    self.assertLessEqual(len(spirit_runs.as_dealt(f['spirit']['supports'])), spirit_runs.EXTRAS)
                     carried += spirit_stats.effects_of(f['spirit'])
                     for e in spirit_stats.effects_of(f['spirit']):
                         self.assertIn(catalog.FIGHTERS[f['character']], spirit_runs.FITS.get(e, [catalog.FIGHTERS[f['character']]]))
@@ -76,21 +77,63 @@ class PlanTest(unittest.TestCase):
         self.assertLessEqual(max(counts) - min(counts), 3, sorted(counts))
         self.assertEqual(spirit_stats.check_independence(before + after), [])
 
-    def test_negative_traits_are_dealt_only_with_the_switch_on(self):
-        extras = lambda games: Counter(n for g in games for f in g['match']['fighters'] if f['spirit'] for n in f['spirit']['supports'])  # noqa: E731
-        self.assertFalse(spirit_runs.DEAL_NEGATIVE)  # until Ryan says yes
-        self.assertFalse(set(extras(spirit_runs.make_plan(150, 3)['matches'])) & set(spirit_runs.NEGATIVE))
+    def test_negative_traits_are_dealt_like_the_others(self):
+        extras = lambda games: Counter(n for g in games for f in g['match']['fighters'] if f['spirit'] for n in spirit_runs.as_dealt(f['spirit']['supports']))  # noqa: E731
         for number in spirit_runs.NEGATIVE:
-            self.assertRegex(spirits.SPIRITS[number]['effect'], '^personal_.*_down$')
-            self.assertIn(spirit_stats.effect_of(number), spirit_stats.EFFECTS)
-        with mock.patch.object(spirit_runs, 'DEAL_NEGATIVE', True):
-            games = spirit_runs.make_plan(500, 3)['matches']
+            self.assertLessEqual(set(map(spirit_stats.effect_of, spirit_stats.GAME_HAS[number])), set(spirit_stats.EFFECTS))
+        games = spirit_runs.make_plan(500, 3)['matches']
         dealt = extras(games)
-        others = [count for n, count in dealt.items() if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) > 5]
-        self.assertLessEqual(max(others) - min(dealt[n] for n in spirit_runs.NEGATIVE), 3)
+        others = [count for n, count in dealt.items() if n not in spirit_runs.NEGATIVE and len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) > 5]
+        for number in spirit_runs.NEGATIVE:  # in one deck with the good ones
+            self.assertAlmostEqual(dealt[number], np.mean(others), delta=2)
+        alone = [s for g in games for f in g['match']['fighters'] if f['spirit'] for s in [set(f['spirit']['supports'])] if s & set(spirit_runs.ONCE)]
+        self.assertTrue(all(set(spirit_runs.ONCE) <= s for s in alone))  # fire, water and electricity always together
         self.assertEqual(spirit_stats.check_independence([g['match'] for g in games]), [])
-        if hasattr(spirits, 'hurts'):  # the runner takes a weakness in any place
-            self.assertEqual([p for g in games for p in spirits.problems(g['match'])], [])
+        self.assertEqual([p for g in games for p in spirits.problems(g['match'])], [])
+
+    def test_payments_are_dealt_from_now_on(self):
+        """Being launched further and a stock fewer: evenly, whatever came before, and never as if old matches had been without."""
+        old = [copy.deepcopy(m) for m in self.matches[:100]]
+        for m in old:
+            for f in m['fighters']:
+                f.pop('launched'), f.pop('stocks', None)
+        for history in ([], old, self.matches):
+            fighters = [f for g in spirit_runs.make_plan(100, 5, history=history)['matches'] for f in g['match']['fighters']]
+            low = Counter(f['level'] for f in fighters)
+            self.assertTrue(all(abs(low[level] - (25 if level < 5 else 100)) <= 8 for level in spirit_runs.CPU_LEVELS), low)
+            launched, stocks = Counter(f['launched'] for f in fighters), Counter(f.get('stocks', spirit_runs.STOCKS) for f in fighters)
+            for got, right in ((launched, {0: 343, 20: 86, 40: 86, 60: 86}), (stocks, {4: 400, 3: 100, 2: 50, 1: 50})):
+                self.assertEqual(got.keys(), right.keys())
+                self.assertTrue(all(abs(got[k] - right[k]) <= 5 for k in right), got)
+
+    def test_a_weakness_counts_by_who_could_attack_that_way(self):
+        import ultimate_attacks
+        number = {name: n for n, name in catalog.FIGHTERS.items()}
+        match = copy.deepcopy(self.matches[0])
+        match.update(item_owners={}, summons={'pokemon': {'0': [288], '1': [288]}, 'assist': {'0': [166], '1': [166]}})
+        for f, name in zip(match['fighters'], ('Marth', 'Kirby', 'Bowser', 'Sonic', 'Marth', 'Lucina')):
+            f.update(character=number[name], spirit=None)
+        match['fighters'][0]['spirit'] = {'id': next(n for n in self.mains() if spirit_runs.effect_of(n) is None), 'level': 50, 'supports': [94]}
+        worth = lambda: spirit_stats.row(match)[spirit_stats.COLUMN['effect', 'Water Weakness']]  # noqa: E731
+        self.assertEqual(worth(), 0)  # nobody
+        match['fighters'][1]['character'] = number['Squirtle']
+        partner = worth()
+        match['fighters'][1]['character'], match['fighters'][3]['character'] = number['Kirby'], number['Squirtle']
+        self.assertGreater(worth(), partner)
+        match['fighters'][3]['character'] = number['Sonic']
+        match['summons']['pokemon'] = {'0': [299], '1': [288]}
+        self.assertEqual(worth(), 0)  # its own Kyogre
+        match['summons']['pokemon'] = {'0': [288], '1': [299]}
+        self.assertGreater(worth(), 0)
+        self.assertLess(ultimate_attacks.SHARES['water'].keys(), catalog.FIGHTERS.keys())
+
+    def test_a_trait_of_our_own_mod_needs_only_its_number_and_name(self):
+        """It has no spirit, so nothing here may look for one."""
+        with mock.patch.dict(spirit_runs.NEGATIVE, {10101: 'Glass Jaw'}):
+            games = [g['match'] for g in spirit_runs.make_plan(20, 1)['matches']]
+            self.assertIn(10101, [n for m in games for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']])
+            self.assertEqual((spirit_runs.effect_of(10101), spirit_stats.effect_of(10101), spirit_runs.item_of(10101), spirit_runs.extra_trait(10101)), ('Glass Jaw', 'Glass Jaw', None, 'Glass Jaw (10101)'))
+            spirit_stats.row(games[0])
 
     def test_a_round_can_end_early(self):
         """The next one is planned from what was played, and traits that can never work are not dealt again and again."""
@@ -156,7 +199,7 @@ class PlanTest(unittest.TestCase):
         self.assertIn('CPU level and side', spoil(lambda m, f: f.update(level=9 - 4 * f['team'])))
         matches = copy.deepcopy(self.matches)
         deck = spirit_runs.Planner(1)
-        one, two = [n for n in deck.extra if not spirits.brings(n) and spirit_runs.effect_of(n) not in {*spirit_runs.NEEDS, *spirit_runs.FITS, *map(spirit_runs.effect_of, deck.main)}][:2]
+        one, two = [n for n in deck.extra if n in spirits.SPIRITS and not spirits.brings(n) and spirit_runs.effect_of(n) not in {*spirit_runs.NEEDS, *spirit_runs.FITS, *map(spirit_runs.effect_of, deck.main)}][:2]
         for f in (f for m in matches for f in m['fighters'] if f['spirit']):  # two traits that always come together
             own = f['spirit']['supports']
             f['spirit']['supports'] = [n for n in own if n != two] + [two] * (one in own)
@@ -170,10 +213,10 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(len(needed), 5)
         songs = lambda m: [song for song, _, _ in ultimate_songs.SONGS[m['stage']]]  # noqa: E731
         kinds = {'main': (lambda m: [f['spirit']['id'] for f in m['fighters'] if f['spirit']], set(planner.main) - few, 1),
-                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']], set(planner.extra) - few, 1),
-                 'number of extras': (lambda m: [len(f['spirit']['supports']) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
+                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in spirit_runs.as_dealt(f['spirit']['supports'])], set(planner.extra) - few, 1),
+                 'number of extras': (lambda m: [len(spirit_runs.as_dealt(f['spirit']['supports'])) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
                  'fighter': (lambda m: [f['character'] for f in m['fighters']], catalog.FIGHTERS, 1), 'stage': (lambda m: [m['stage']], dict(catalog.STAGES), 1),
-                 'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], spirit_runs.CPU_LEVELS, 1),
+                 'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], range(5, 10), 4), 'low level': (lambda m: [f['level'] for f in m['fighters']], range(1, 5), 1),
                  'percent': (lambda m: [f['start_percent'] for f in m['fighters'] if f['start_percent']], spirit_runs.PERCENTS, 1),
                  'item': (lambda m: map(int, m['item_owners']), set(spirit_runs.POOL) - needed, 1),
                  **{kind: (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers], numbers, 1) for kind, numbers in spirit_runs.SUMMONS.items()}}
@@ -274,6 +317,25 @@ class StatsTest(unittest.TestCase):
     def test_a_clock_win_level_on_stocks_still_counts(self):
         self.assertEqual(spirit_stats.lead({'stocksLeft': [2, 2], 'winner': 1}), -0.5)
 
+    def test_each_level_gets_a_price_of_its_own(self):
+        """Here only the step from 9 to 8 costs anything."""
+        games = [g['match'] for g in spirit_runs.make_plan(400, 6)['matches']]
+        rng = np.random.default_rng(6)
+        margin = np.array([sum((1 if f['team'] == 0 else -1) * (f['level'] == 9) for f in m['fighters']) for m in games]) + rng.normal(0, 0.8, 400)
+        x = np.array([spirit_stats.row(m) for m in games])
+        steps = [levels for _, _, levels in spirit_stats.level_steps([(m, None) for m in games], x, margin)]
+        self.assertAlmostEqual(sum(best for best, _, _ in steps), 4, places=6)
+        self.assertGreater(steps[0][1], 2.5)
+        self.assertTrue(all(low < 0.6 and abs(best) < 0.6 for best, low, _ in steps[1:]), steps)
+
+    def test_a_downside_gets_the_group_it_most_likely_belongs_in(self):
+        draws = np.zeros((1000, 3))
+        draws[:, 1], draws[:, 2] = 0.2, np.linspace(-0.55, -0.25, 1000)  # 1.25 to 2.75 levels
+        self.assertEqual(spirit_stats.price_group(mock.Mock(draws=draws), np.array([0, 0, 1])), ('middling', 1.0))
+        name, sure = spirit_stats.price_group(mock.Mock(draws=draws), np.array([0, 0, 0.8]))  # 1 to 2.2
+        self.assertEqual((name, sure > 0.99), ('middling', True))
+        self.assertLess(spirit_stats.price_group(mock.Mock(draws=draws), np.array([0, 0, 0.5]))[1], spirit_stats.SURE)  # 0.6 to 1.4
+
     def test_the_full_report(self):
         games = [g['match'] for g in spirit_runs.make_plan(3000, 5)['matches']]
         margin = spirit_stats.play(games, spirit_stats.truth(np.random.default_rng(1)), np.random.default_rng(1))
@@ -283,6 +345,7 @@ class StatsTest(unittest.TestCase):
         self.assertNotIn('EFFECTS at', early)
         text = spirit_stats.report(rows)
         self.assertIn('12.0 an hour', text)
+        self.assertIn('One price for a whole group', text)
         self.assertIn('EFFECTS at trait level 50', text)
         self.assertIn('KINDS OF FIGHTERS', text)
         self.assertTrue(all(e in text for e in spirit_stats.EFFECTS))
@@ -336,6 +399,7 @@ class StatsTest(unittest.TestCase):
                 e = spirit_stats.effect_of(f['spirit']['id'])
                 if ('effect', e) in spirit_stats.COLUMN:
                     side = 1 if f['team'] == 0 else -1
+                    side *= spirit_stats.matters(m, f, e)  # a main trait can be weak to one kind of attack
                     lost[spirit_stats.COLUMN['effect', e]] += side
                     lost[spirit_stats.COLUMN['growth', e]] += side * spirit_stats.grown(f['spirit']['level'])
             self.assertTrue(np.allclose(a - b, lost))
