@@ -99,8 +99,8 @@ test('Ultimate teams get the items, Pokémon and Assist Trophies picked for them
     const made = await tx(db.pool, c => newSeason(c, by, { name: 'New', gameId: 'ultimate', test: true, regularWeeks: 4 }));
     const sorted = (o: Record<string, string[]>) => Object.fromEntries(Object.entries(o).map(([t, l]) => [t, [...l].sort()]));
     assert.deepEqual(sorted(await owned(made.id)), want, 'a new season has them');
-    const copy = await tx(db.pool, c => newSeason(c, by, { name: 'Copy', fromSeason: made.id, test: true, keepTeams: false }));
-    assert.deepEqual(sorted(await owned(copy.id)), want, 'so does a copy with new teams');
+    const copy = await tx(db.pool, c => newSeason(c, by, { name: 'Copy', fromSeason: made.id, test: true }));
+    assert.deepEqual(sorted(await owned(copy.id)), want, 'a copy of it keeps them');
 
     // A season from before the list: everything somewhere else, and one Pokémon left out.
     await db.pool.query(`update seasons set config = (config - 'thingsPicked') || jsonb_build_object('summons', jsonb_set(config->'summons', '{pokemon,leftOut}', '["pokemon-mew"]')) where id = $1`, [made.id]);
