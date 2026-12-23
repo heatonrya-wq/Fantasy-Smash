@@ -30,9 +30,9 @@ export function LeagueSettingsForm({ league, room }: { league: LeagueEditor; roo
         {!forming && <span className="small muted">The draft has started, so these can’t change.</span>}
         {num('Teams', 'maxTeams', Math.max(2, league.teams.length), 12)}
         <LocalTime label="Draft (your time zone)" value={v.draftAt ?? ''} onChange={draftAt => e.set({ draftAt: draftAt || null })} />
-        {num(<Word k="rosterSize">Fighters on each roster</Word>, 'rosterSize', 1, most)}
         <label><Word k="fantasyPlayoffs">Playoff teams</Word><select value={v.playoffTeams} onChange={x => e.set({ playoffTeams: Number(x.target.value) })}><option value={0}>No playoffs</option>{[2, 3, 4].filter(n => n <= v.maxTeams || n === saved.playoffTeams).map(n => <option key={n}>{n}</option>)}</select></label>
       </fieldset>
+      {league.status !== 'drafting' && num(<Word k="rosterSize">Fighters on each roster</Word>, 'rosterSize', forming ? 1 : Math.max(1, ...league.teams.map(t => t.roster.length)), most)}
       {num(<Word k="starter">Starters</Word>, 'starters', 1, Math.max(saved.starters, v.rosterSize || 1))}
       <label className="check"><input type="checkbox" checked={v.tradeVeto} onChange={x => e.set({ tradeVeto: x.target.checked })} /> Other owners can <Word k="veto">veto</Word> trades</label>
       {num(<Word k="tradeDeadline">Last week for trades (0 for none)</Word>, 'tradeDeadlineWeek', 0, 30)}

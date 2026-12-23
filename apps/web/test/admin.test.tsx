@@ -51,3 +51,22 @@ test('server pages take only components from browser files', () => {
   assert.ok(checked > 10);
   assert.deepEqual(wrong, []);
 });
+
+test('a limited admin sees only their own pages', async () => {
+  const { canOpen, pagesFor } = await import('../lib/admin-pages');
+  assert.deepEqual(pagesFor(['matches', 'site']).map(([label]) => label), ['Matches', 'Site']);
+  assert.equal(pagesFor(null).length, 4);
+  assert.deepEqual(['', 'runner', 'leagues', 'people'].map(p => canOpen(['matches'], p)), [false, true, false, false]);
+});
+
+test('people: the owner is protected and parts show for other admins', async () => {
+  const { People } = await import('../components/admin-tools');
+  const row = (handle: string, more: object) => ({ id: handle, handle, displayName: handle, status: 'active' as const, isAdmin: true, muted: false, createdAt: '2026-12-01T00:00:00Z', ...more });
+  const users = [row('ryan', { isOwner: true }), row('friend', { adminParts: ['matches'] }), row('player', { isAdmin: false })];
+  const html = (me: string, more: object) => renderToStaticMarkup(<AppRouterContext.Provider value={{ refresh() {}, push() {} } as never}><People users={users} changes={[]} me={me} query="" seasonId="s" {...more} /></AppRouterContext.Provider>);
+  const owner = html('ryan', { owner: true }), limited = html('friend', { parts: ['matches'] });
+  assert.equal(owner.match(/Can change/g)?.length, 1);
+  assert.match(owner, /Make owner/);
+  assert.doesNotMatch(limited, /Make owner|Make admin|Remove admin|Can change/);
+  assert.match(limited, /<input disabled=""[^>]*aria-label="Handle of ryan"/);
+});

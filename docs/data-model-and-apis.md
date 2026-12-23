@@ -930,7 +930,7 @@ Restricted to admins; every write lands in the audit log.
 | `POST /admin/leagues/{id}/teams`, `PATCH`/`DELETE /admin/fantasy-teams/{id}` | Fantasy teams and owners |
 | `PUT /admin/leagues/{id}/rosters`, `PUT /admin/fantasy-teams/{id}/lineups/{week}` | Rosters and lineups, including final weeks |
 | `PATCH /admin/draft-picks/{id}`, `POST /admin/leagues/{id}/draft/pause`, `PATCH /admin/matchups/{id}` | Draft picks, pausing a draft, matchups |
-| `GET /admin/users`, `PATCH /admin/users/{id}` | Find people; names, suspension, admin role |
+| `GET /admin/users`, `PATCH /admin/users/{id}` | Find people; names, suspension, admin role, `adminParts` (what an admin can change: some of `teams`, `matches`, `season`, `site`, or null for everything) and `isOwner`. Other admins can't change the owner, and only the owner can hand that on. A limited admin can read every admin page's data but gets `not_your_part` when changing another part (`domain/adminParts.ts`). Migration 034 makes the only admin the owner; with more than one, nobody is until `POST /admin/users/{handle}/admin` (admin token) names the first |
 | `PUT /admin/announcement`, `GET /v1/announcement` | The message at the top of the site, with an optional link and times to show it from and until. `GET /admin/announcement` also gives one that isn't showing |
 | `PUT /admin/look`, `GET /v1/look` | The site's name, logo, colors, menu and home page. Only what differs from the standard; `{}` resets it |
 | `GET /admin/seasons/shapes` | Every game's characters, stages and items, and how each season and preset is made up, for the New season form |

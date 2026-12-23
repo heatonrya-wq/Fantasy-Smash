@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ADMIN_PAGES } from '../lib/admin-pages';
 import { useState, useTransition } from 'react';
 import * as act from '../app/admin/actions';
 import { calendarIssues, clashNote, lengthNote, mostPerWeek, newIssues, SEASON_LIMITS, startIssues, weeksNote } from '../../api/src/domain/seasonRules';
@@ -438,24 +439,29 @@ export function ResultForm({ s, names }: { s: SetDetail; names: Record<string, s
 
 // People ---------------------------------------------------------------------------------------------
 
-function UserLine({ u, me }: { u: UserRow; me: boolean }) {
-  const e = useEdit({ handle: u.handle, displayName: u.displayName }), v = e.value;
+const PART_NAMES = ADMIN_PAGES.map(([label]) => [label.toLowerCase(), label] as const);
+
+function UserLine({ u, me, full, owner }: { u: UserRow; me: boolean; full: boolean; owner: boolean }) {
+  const e = useEdit({ handle: u.handle, displayName: u.displayName }), v = e.value, mine = me || !(u.isOwner || (u.isAdmin && !full));
+  const parts = u.adminParts ?? PART_NAMES.map(([k]) => k), flip = (k: string) => (parts.includes(k) ? parts.filter(x => x !== k) : [...parts, k]);
   return (
     <tr>
-      <td><input aria-label={`Display name of ${u.handle}`} maxLength={40} value={v.displayName} onChange={x => e.set({ displayName: x.target.value })} /></td>
-      <td className="span" data-label="Handle"><input aria-label={`Handle of ${u.handle}`} maxLength={20} value={v.handle} onChange={x => e.set({ handle: x.target.value })} /></td>
-      <td className="full">{u.isAdmin && <span className="pill gold">Admin</span>} {u.status === 'suspended' && <span className="pill red">Suspended</span>} {u.muted && <span className="pill">Muted</span>}</td>
+      <td><input disabled={!mine} aria-label={`Display name of ${u.handle}`} maxLength={40} value={v.displayName} onChange={x => e.set({ displayName: x.target.value })} /></td>
+      <td className="span" data-label="Handle"><input disabled={!mine} aria-label={`Handle of ${u.handle}`} maxLength={20} value={v.handle} onChange={x => e.set({ handle: x.target.value })} /></td>
+      <td className="full">{u.isOwner ? <span className="pill gold">Owner</span> : u.isAdmin && <span className="pill gold">Admin</span>} {u.status === 'suspended' && <span className="pill red">Suspended</span>} {u.muted && <span className="pill">Muted</span>}
+        {u.isAdmin && !u.isOwner && !me && full && <fieldset className="parts" disabled={e.busy}><legend>Can change</legend>{PART_NAMES.map(([k, name]) => <label key={k} className="check"><input type="checkbox" checked={parts.includes(k)} disabled={parts.length === 1 && parts.includes(k)} onChange={() => e.run(() => act.saveUser(u.id, { adminParts: flip(k) }))} /> {name}</label>)}</fieldset>}</td>
       <td className="full"><span className="acts">
         <Why reason={unsaved(e)}><button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveUser(u.id, e.changes))}>Save</button></Why>
-        {!me && <button type="button" disabled={e.busy} onClick={() => { if (confirm(u.isAdmin ? `Remove ${u.handle} as an admin?` : `Make ${u.handle} an admin?`)) e.run(() => act.saveUser(u.id, { isAdmin: !u.isAdmin })); }}>{u.isAdmin ? 'Remove admin' : 'Make admin'}</button>}
-        {!me && <button type="button" disabled={e.busy} onClick={() => { if (u.status === 'suspended' || confirm(`Suspend ${u.handle}?`)) e.run(() => act.saveUser(u.id, { status: u.status === 'suspended' ? 'active' : 'suspended' })); }}>{u.status === 'suspended' ? 'Lift suspension' : 'Suspend'}</button>}
-        <button type="button" disabled={e.busy} onClick={() => e.run(() => act.saveUser(u.id, { muted: !u.muted }))}>{u.muted ? 'Unmute in chat' : 'Mute in chat'}</button>
+        {!me && full && !u.isOwner && <button type="button" disabled={e.busy} onClick={() => { if (confirm(u.isAdmin ? `Remove ${u.handle} as an admin?` : `Make ${u.handle} an admin?`)) e.run(() => act.saveUser(u.id, { isAdmin: !u.isAdmin })); }}>{u.isAdmin ? 'Remove admin' : 'Make admin'}</button>}
+        {owner && !me && u.isAdmin && u.status === 'active' && <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Make ${u.handle} the owner? You stay an admin, and only they can undo this.`)) e.run(() => act.saveUser(u.id, { isOwner: true })); }}>Make owner</button>}
+        {!me && mine && <button type="button" disabled={e.busy} onClick={() => { if (u.status === 'suspended' || confirm(`Suspend ${u.handle}?`)) e.run(() => act.saveUser(u.id, { status: u.status === 'suspended' ? 'active' : 'suspended' })); }}>{u.status === 'suspended' ? 'Lift suspension' : 'Suspend'}</button>}
+        {mine && <button type="button" disabled={e.busy} onClick={() => e.run(() => act.saveUser(u.id, { muted: !u.muted }))}>{u.muted ? 'Unmute in chat' : 'Mute in chat'}</button>}
       </span><Status state={e.state} /></td>
     </tr>
   );
 }
 
-export function People({ users, changes, me, query, page = 1, more = false, seasonId }: { users: UserRow[]; changes: SiteChange[]; me: string; query: string; page?: number; more?: boolean; seasonId: string }) {
+export function People({ users, changes, me, parts, owner = false, query, page = 1, more = false, seasonId }: { users: UserRow[]; changes: SiteChange[]; me: string; parts?: string[] | null; owner?: boolean; query: string; page?: number; more?: boolean; seasonId: string }) {
   const at = (n: number) => `/admin/people?${new URLSearchParams({ season: seasonId, q: query, page: String(n) })}`;
   const say = (c: SiteChange) => {
     if (c.action === 'season.delete') return `${c.before.name} deleted`;
@@ -467,12 +473,12 @@ export function People({ users, changes, me, query, page = 1, more = false, seas
     if (c.action === 'pc.order') return `${c.target ?? 'Match PC'}: ${({ league: 'season started', stop: 'stopped', practice: 'practice match', rehearsal: 'rehearsal', next: 'next part', settings: 'settings changed' } as Record<string, string>)[c.after.kind] ?? c.after.kind}`;
     if (c.action === 'site.video') return c.after.id ? 'Live video set' : 'Live video removed';
     if (c.action === 'site.announcement') return c.after.text ? `Announcement: ${c.after.text}` : 'Announcement removed';
-    const what = { handle: 'handle', displayName: 'display name', status: 'status', isAdmin: 'admin', muted: 'muted in chat' } as Record<string, string>, show = (x: unknown) => (typeof x === 'boolean' ? (x ? 'yes' : 'no') : String(x));
+    const what = { handle: 'handle', displayName: 'display name', status: 'status', isAdmin: 'admin', adminParts: 'can change', isOwner: 'owner', muted: 'muted in chat' } as Record<string, string>, show = (x: unknown) => (Array.isArray(x) ? x.join(', ') : x === null ? 'everything' : typeof x === 'boolean' ? (x ? 'yes' : 'no') : String(x));
     return `${c.target}: ${Object.keys(c.after).map(k => `${what[k]} from ${show(c.before[k])} to ${show(c.after[k])}`).join(', ')}`;
   };
   return (<>
     <form className="row actions" action="/admin/people"><input type="hidden" name="season" value={seasonId} /><input name="q" type="search" aria-label="Find a person" placeholder="Name or handle" defaultValue={query} /><button>Find</button></form>
-    {users.length ? <div className="table-wrap fit"><table className="bulk stack early"><thead><tr><th>Name</th><th>Handle</th><th>Role</th><th aria-label="Actions" /></tr></thead><tbody>{users.map(u => <UserLine key={u.id} u={u} me={u.id === me} />)}</tbody></table></div> : <p className="notice">Nobody matches that.</p>}
+    {users.length ? <div className="table-wrap fit"><table className="bulk stack early"><thead><tr><th>Name</th><th>Handle</th><th>Role</th><th aria-label="Actions" /></tr></thead><tbody>{users.map(u => <UserLine key={u.id} u={u} me={u.id === me} full={!parts} owner={owner} />)}</tbody></table></div> : <p className="notice">Nobody matches that.</p>}
     {(page > 1 || more) && <p className="row actions">{page > 1 && <Link href={at(page - 1)}>Previous page</Link>}{more && <Link href={at(page + 1)}>Next page</Link>}</p>}
     {changes.length > 0 && <><div className="sec"><h2>Recent changes</h2></div><ul className="feed">{changes.map(c => <li key={c.id}><When at={c.at} /> {say(c)} <span className="muted">by {c.by ?? 'Script'}</span></li>)}</ul></>}
   </>);
