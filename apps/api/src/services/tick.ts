@@ -9,6 +9,7 @@ import { computerOffers } from './managerComputers.js';
 import { runClaims } from './managerTrades.js';
 import { applyWeekly, closeWindow, openGameDayWindows, openWeeklyWindows } from './votes.js';
 import { queueSetJob, requeueStale } from './runner.js';
+import { seasonBegins } from './season.js';
 import { setting } from './settings.js';
 
 const HOUR = 3_600_000;
@@ -21,7 +22,7 @@ export async function tick(pool: pg.Pool, now: Date, log: (m: string) => void = 
   for (const season of seasons) {
     const cfg = season.config;
     const weeks = await many(pool, 'select * from season_weeks where season_id = $1 order by week_number', [season.id]);
-    if (season.phase === 'drafting' && now >= weeks[0].starts_at) {
+    if (season.phase === 'drafting' && now >= await seasonBegins(pool, season)) {
       if (season.mode === 'manager') await tx(pool, c => finishByNow(c, season.id, now)); // the week is played with teams
       await pool.query(`update seasons set phase = 'regular' where id = $1`, [season.id]);
       log(`season ${season.number} started`);

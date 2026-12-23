@@ -18,7 +18,7 @@ The rules live in one file, `apps/api/src/domain/seasonRules.ts`. The API refuse
 | `schedule_does_not_fit` | Matches a week (teams × matches each ÷ 2) fit in match days × match times. A new season gets up to 20 times a day |
 | `bad_matches_per_week` | 2, 4, 6, 8, 10 or 12, and each team meets different teams: at most 2 × ⌊(teams − 1) ÷ 2⌋ |
 | `bad_weeks`, `bad_days`, `bad_times` | 1 to 30 weeks; at least one day; 1 to 20 different times |
-| `bad_date`, `start_in_past`, `start_too_far` | A real date, in a week that hasn't begun (Monday, New York), at most 2 years away |
+| `bad_date`, `start_in_past`, `start_too_far` | A real date that hasn't passed, with a first week that hasn't begun (Monday, New York), at most 2 years away |
 | `match_too_short` | Everyone on a team is sure of a turn: fighters at once × games (only the games needed to win when "everyone plays" is off). Not when only the first ones play |
 | `bad_owner_count`, `bad_squad_count`, `bad_places` | Manager seasons: 2 to 12 owners, 1 to 4 teams each, 2 playoff places up to one for each owner. Their rules are in `apps/api/src/domain/managerRules.ts` |
 | `same_owner`, `divisions_fixed`, `owners_decide`, `owners_fixed` | Manager seasons: one owner's teams never meet, every owner has a team in each division, owners decide what their teams are made of, and the season sets its league's size |
@@ -34,12 +34,23 @@ The rules live in one file, `apps/api/src/domain/seasonRules.ts`. The API refuse
 
 Smash 64 only has test seasons, copies included.
 
+## When a season starts
+
+Weeks run Monday to Sunday, New York time, and votes, waivers and holidays follow them. A chosen date counts as the earliest day for a match: week 1 is the first week with no match before it (`firstMatchDate`). `seasons.starts_on` is the day of that first match.
+
+- Melee plays Wednesday to Sunday. A start on Wednesday, December 30 is that Wednesday. A start on Thursday, December 31 is Wednesday, January 6.
+- Ultimate plays every night, and its 32 matches need 7 of them. A start on Wednesday, December 30 is Monday, January 4. Sunday's matches after midnight are played as the same week's Monday begins, so week 1 has some at 12:00 AM on January 4.
+- A season begins on Monday at midnight, or when its first match's votes open if that is sooner. So a manager season's draft is finished before the first week plans lock.
+- Changing the match days before a season has begun can move its first week. After that only the weeks ahead change.
+- Seasons made before December 23, 2026 stored the Wednesday of week 1, whatever their match days. They play on as they are. Saving a new first week corrects one that hasn't begun.
+
 ## Shown, not refused
 
 These work, but not the way someone may expect.
 
 - Characters who won't play; stages or items shared or fewer per team
 - Fewer matches a week, more match times or smaller rosters than the copied season
+- A first match later than the chosen date
 - Another season with matches at the same time
 - A match that can last longer than the time until the next
 - 1 or 2 regular season weeks: fantasy playoffs shrink or disappear
