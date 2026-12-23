@@ -64,7 +64,7 @@ export interface Memory { at: Date; kind: string; about: string | null; deed?: D
 /** What a list of things is worth by the public table, by level alone. A spirit counts as it was at that time, so a deed is judged the same whenever it is looked at. */
 async function levelsOf(db: Db, seasonId: string) {
   const by = new Map((await many(db, 'select id, level from fighters where season_id = $1', [seasonId])).map(f => [f.id, f.level * WORTH.level])), spirits = await spiritLevels(db, seasonId);
-  return (ids: string[], at: Date) => ids.reduce((n, id) => { const level = spirits(id, at); return n + (by.get(id) ?? (level === null ? WORTH.thing : level * WORTH.spirit)); }, 0);
+  return (ids: string[], at: Date) => ids.reduce((n, id) => { const level = spirits(id, at); return n + (by.get(id) ?? (level === null ? WORTH.thing : level * WORTH.trait)); }, 0);
 }
 
 /** Everything that happened to an owner up to now, oldest first. A playoff match between two teams of their own is no memory of anybody. */

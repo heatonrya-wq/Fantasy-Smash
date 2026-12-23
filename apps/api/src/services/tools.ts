@@ -6,7 +6,7 @@ import { entryLimits, isSingles, SINGLES_GAMES } from '../domain/singles.js';
 import { conferenceOf, deadlineWeek, divisionOf, managerCalendarIssues, managerIssues, managerMostPerWeek, type Grid } from '../domain/managerRules.js';
 import { bracketShape } from '../domain/cpuLeague.js';
 import { fightersAtOnce, TOGETHER } from '../domain/teamSize.js';
-import { calendarIssues, fitRoster, mondayOf, mostPerWeek, playInMatch, SEASON_LIMITS, shapeIssues, startIssues, timesIssues, type Issue } from '../domain/seasonRules.js';
+import { calendarIssues, firstMatchDate, fitRoster, fitTimes, mondayOf, mostPerWeek, playInMatch, SEASON_LIMITS, shapeIssues, startIssues, timesIssues, type Issue } from '../domain/seasonRules.js';
 import { gridOf, isManager, managerSchedule, refuseManager, setupManager, teamOrder } from './managerSeason.js';
 import { nameEntries } from './singles.js';
 import { isPictureUrl } from './pictures.js';
@@ -298,14 +298,14 @@ export async function editTeams(db: Db, by: Editor, seasonId: string, input: any
 
 const shift = (date: string, days: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
-/** Seasons start in whole weeks. Returns the Wednesday of the week a date is in, which is how seasons store their start. */
-export function weekStart(date: unknown) {
-  const monday = mondayOf(date);
-  if (!monday) throw new HttpError(400, 'bad_date');
-  return shift(monday, 2);
+/** The date a season stores as its start: the day of its first match, never before the date asked for. */
+function seasonStart(asked: unknown, teams: number, c: Calendar) {
+  const first = firstMatchDate(asked, c, teams * c.matchesPerWeek / 2);
+  if (!first) throw new HttpError(400, 'bad_date');
+  return first;
 }
 /** The Monday a season's first week begins, in New York. */
-const opens = async (db: Db, startsOn: string): Promise<Date> => (await one(db, `select (($1::date - 2)::timestamp at time zone 'America/New_York') at`, [startsOn])).at;
+const opens = async (db: Db, startsOn: string): Promise<Date> => (await one(db, `select (date_trunc('week', $1::date)::timestamp at time zone 'America/New_York') at`, [startsOn])).at;
 
 interface Calendar { startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number }
 export const calendarOf = (s: any): Calendar => ({
@@ -419,26 +419,28 @@ async function replan(db: Db, by: Editor, season: any, old: Calendar, next: Cale
 export async function setCalendar(db: Db, by: Editor, seasonId: string, input: any): Promise<Change> {
   const season = await openSeason(db, seasonId), old = calendarOf(season);
   const next = checkCalendar({ ...old, ...edit.only(input, Object.keys(old).filter(k => input[k] !== undefined)) }, old), asked = next.startsOn;
-  next.startsOn = weekStart(next.startsOn);
+  if (isDeepStrictEqual(old, next)) return { id: null };
+  if (!mondayOf(asked)) throw new HttpError(400, 'bad_date');
+  const { n } = await one(db, 'select count(*)::int n from cpu_teams where season_id = $1', [seasonId]);
+  const begun = !['setup', 'drafting'].includes(season.phase) || !!await maybe(db, `select 1 from sets where season_id = $1 and status not in ('scheduled','void')`, [seasonId]);
+  // Once it has begun its start can't change, and another day of the same week is no change.
+  if (!begun) next.startsOn = seasonStart(asked, n, next); else if (mondayOf(asked) === mondayOf(old.startsOn)) next.startsOn = old.startsOn;
   const changed = Object.keys(old).filter(k => !isDeepStrictEqual((old as any)[k], (next as any)[k]));
   if (!changed.length) return { id: null };
-  if (changed.some(k => k !== 'startsOn')) {
-    const { n } = await one(db, 'select count(*)::int n from cpu_teams where season_id = $1', [seasonId]);
-    refuseIssues(fitIssues(season, n, next), fitIssues(season, n, old));
-  }
+  if (changed.some(k => k !== 'startsOn')) refuseIssues(fitIssues(season, n, next), fitIssues(season, n, old));
   const save = () => db.query('update seasons set starts_on = $2, regular_weeks = $3, config = config || $4::jsonb where id = $1',
     [seasonId, next.startsOn, next.regularWeeks, { matchDays: next.matchDays, slotTimesEt: next.slotTimesEt, matchesPerWeek: next.matchesPerWeek }]);
-  if (!['setup', 'drafting'].includes(season.phase) || await maybe(db, `select 1 from sets where season_id = $1 and status not in ('scheduled','void')`, [seasonId])) {
+  if (begun) {
     await replan(db, by, season, old, next);
     await save();
     return record(db, by, seasonId, 'season.calendar', 'seasons', seasonId, edit.only(old, changed), edit.only(next, changed));
   }
   const start = await opens(db, next.startsOn);
-  refuseIssues(startIssues(asked, season.test_now ?? by.now));
+  refuseIssues(startIssues(next.startsOn, season.test_now ?? by.now, asked));
   if (await maybe(db, `select 1 from leagues where season_id = $1 and status = 'forming' and draft_at >= $2`, [seasonId, start])) throw new HttpError(409, 'draft_after_start');
   await save();
   if (isDeepStrictEqual(changed, ['startsOn'])) {
-    const days = Math.round((+new Date(next.startsOn) - +new Date(old.startsOn)) / 86_400_000);
+    const days = Math.round((+new Date(mondayOf(next.startsOn)!) - +new Date(mondayOf(old.startsOn)!)) / 86_400_000);
     // In New York time, so 7 PM stays 7 PM when the clocks change.
     const move = (column: string) => `${column} = ((${column} at time zone 'America/New_York') + make_interval(days => $2)) at time zone 'America/New_York'`;
     await db.query(`update season_weeks set ${move('starts_at')}, ${move('ends_at')}, ${move('primetime_at')}, ${move('primetime_from')} where season_id = $1`, [seasonId, days]);
@@ -588,17 +590,6 @@ export function layoutFor(teams: number, names = teams === TEAMS.length ? TEAMS 
 /** Whether a season's matches fit its week. */
 const fitIssues = (season: any, teams: number, c: Calendar): Issue[] => { const grid = gridOf(season), own = timesIssues(c); return !grid ? calendarIssues(teams, c) : own.length ? own : managerCalendarIssues(grid, c); };
 
-/** Adds match times, half an hour apart, until a week has room for every match. */
-function fitTimes(teams: number, c: Calendar, most = mostPerWeek(teams)): Calendar {
-  const matchesPerWeek = Math.min(c.matchesPerWeek, most), times = [...c.slotTimesEt].sort();
-  const time = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-  while (times.length < SEASON_LIMITS.times && times.length * c.matchDays.length < teams * matchesPerWeek / 2) {
-    const later = slotMinutes(times.at(-1)!) + 30, earlier = slotMinutes(times[0]!) - 30;
-    if (later < 28 * 60) times.push(time(later)); else if (earlier >= 0) times.unshift(time(earlier)); else break;
-  }
-  return { ...c, matchesPerWeek, slotTimesEt: times };
-}
-
 /** Settings that fit a season of another size: rosters the fighters go round for, and no more playoff places than there are teams. */
 function fitSettings(config: SeasonConfig, layout: Place[], fighters: number): SeasonConfig {
   const conferences = [...new Set(layout.map(t => t.conference))].map(c => layout.filter(t => t.conference === c));
@@ -671,12 +662,11 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   // Every new season has the teams' own Pokémon and Assist Trophies, in games that are ready, unless what it copies turned them off.
   config.summons ??= (gameConfig(gameId) as { summons?: SummonRules }).summons;
   // A test starts next week, so there is still time to draft.
-  const first = input.startsOn ?? (test ? shift(by.now.toISOString().slice(0, 10), 7) : undefined);
-  refuseIssues(startIssues(first, by.now));
-  const startsOn = weekStart(first);
+  const first = input.startsOn ?? (test ? shift(mondayOf(by.now.toISOString().slice(0, 10))!, 7) : undefined);
+  if (!mondayOf(first)) refuseIssues(startIssues(first, by.now));
   const rules = config as any;
   if (TOGETHER.has(gameId) || rules.lineup) rules.lineup = { ...rules.lineup, together: TOGETHER.has(gameId) };
-  const calendar = checkCalendar({ ...calendarOf({ starts_on: startsOn, regular_weeks: weeks ?? 12, config }), ...(input.regularWeeks !== undefined ? { regularWeeks: input.regularWeeks } : {}) });
+  const calendar = checkCalendar({ ...calendarOf({ starts_on: first, regular_weeks: weeks ?? 12, config }), ...(input.regularWeeks !== undefined ? { regularWeeks: input.regularWeeks } : {}) });
   // Test seasons count from 1001, so real ones stay in order.
   const { number } = await one(db, 'select coalesce(max(number), $2)::int + 1 number from seasons where game_id = $1 and (number > 1000) = $3', [gameId, test ? 1000 : 0, test]);
   const manager = input.mode ? input.mode === 'manager' : !!rules.manager;
@@ -700,6 +690,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   const same = !!source && source.teams.length === teams && size === source.teams[0]!.fighters.length && fighters.every(f => had!.has(f.slug));
   const layout: Place[] = source?.teams.length === teams ? source.teams : layoutFor(teams), plan = shaped ? fitTimes(teams, calendar) : calendar, settings: any = shaped || !source ? fitSettings(config as SeasonConfig, layout, teams * size) : { ...config, fighterCount: teams * size };
   if (size === 1) settings.singles = true; else delete settings.singles;
+  plan.startsOn = seasonStart(first, teams, plan);
+  refuseIssues(startIssues(plan.startsOn, by.now, first));
   // Divisions are keyed by a letter for the conference and a number for the division, as in the schedule files.
   const conferenceNames: Record<string, string> = {}, divisionNames: Record<string, string> = {}, divisions: Record<string, number[]> = {};
   for (const [i, c] of [...new Set(layout.map(t => t.conference))].entries()) {
@@ -710,7 +702,7 @@ export async function newSeason(db: Db, by: Editor, input: any) {
       divisions[`${letter}${j + 1}`] = layout.flatMap((t, n) => (t.conference === c && t.division === d ? [n] : []));
     }
   }
-  const season = await createSeason(db, { gameId, number, name, startsOn, regularWeeks: plan.regularWeeks, scoringRulesetId: config.scoringRulesetId,
+  const season = await createSeason(db, { gameId, number, name, startsOn: plan.startsOn, regularWeeks: plan.regularWeeks, scoringRulesetId: config.scoringRulesetId,
     config: { ...settings, matchDays: plan.matchDays, slotTimesEt: plan.slotTimesEt, matchesPerWeek: plan.matchesPerWeek } });
   await setupSeason(db, season.id, { divisions, sets: scheduleFor(teams, plan) }, layout.map(t => ({ name: t.name, shortName: t.shortName, color: t.color ?? '#6479a3' })), { seed: randomInt(2 ** 31), conferenceNames, divisionNames, size, characterIds: fighters.map(f => f.id) });
   await edit.fitPlayoffs(db, season.id);
@@ -728,7 +720,7 @@ export async function newSeason(db: Db, by: Editor, input: any) {
 /** The rest of newSeason for a manager season: `owners` with `squads` teams each. Whoever isn't needed stays free. */
 async function newManager(db: Db, by: Editor, input: any, s: { gameId: string; name: string; number: number; test: boolean; config: any; calendar: Calendar }) {
   // The match PC can't give fighters their spirits before branch spirits-ultimate is on main (docs/manager-mode.md, step M.8).
-  if (!s.test && s.gameId === 'ultimate') throw new RuleError(409, 'manager_tests_only', 'Ultimate manager seasons are test seasons until spirits work in league matches');
+  if (!s.test && s.gameId === 'ultimate') throw new RuleError(409, 'manager_tests_only', 'Ultimate manager seasons are test seasons until traits work in league matches');
   const { gameId, config } = s, had = config.manager, size = input.teamSize ?? config.managerSize ?? usualSize(gameId);
   const all = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [gameId]) as any[];
   if (input.characterIds && (!ids(input.characterIds) || !input.characterIds.every((c: string) => all.some(x => x.id === c)))) throw new HttpError(400, 'bad_character');
@@ -740,6 +732,8 @@ async function newManager(db: Db, by: Editor, input: any, s: { gameId: string; n
   if (input.matchesPerWeek !== undefined) refuseIssues(managerCalendarIssues(grid, asked).filter(i => i.code === 'bad_matches_per_week'));
   const plan = fitTimes(teams, asked, managerMostPerWeek(grid));
   refuseIssues(managerCalendarIssues(grid, plan));
+  plan.startsOn = seasonStart(s.calendar.startsOn, teams, plan);
+  refuseIssues(startIssues(plan.startsOn, by.now, s.calendar.startsOn));
   const commissioner = by.id ?? (await maybe(db, `select id from users where lower(handle) = lower($1) and status = 'active'`, [String(input.commissioner ?? '')]))?.id;
   if (!commissioner) throw new HttpError(400, 'unknown_user', 'name the commissioner');
   // Divisions are counted across conferences, and named by their place in their own.

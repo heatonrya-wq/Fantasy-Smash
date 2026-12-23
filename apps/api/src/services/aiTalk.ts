@@ -48,11 +48,11 @@ async function say(db: Db, ownerId: string, place: Place, on: Occasion, slots: S
 
 // Offers -----------------------------------------------------------------------------
 
-/** The names of fighters, things and spirits by id. */
+/** The names of fighters, things and traits by id. */
 async function namesOf(db: Db, ids: string[]): Promise<Map<string, string>> {
   const rows = await many(db, `select f.id::text, coalesce(f.nickname, c.name) name from fighters f join characters c on c.id = f.character_id where f.id::text = any($1)
     union all select id::text, name from items where id::text = any($1) union all select id::text, spirit::text from spirit_copies where id::text = any($1)`, [ids]);
-  return new Map(rows.map(r => [r.id, SPIRITS.get(Number(r.name))?.name ?? r.name]));
+  return new Map(rows.map(r => [r.id, SPIRITS.get(Number(r.name))?.trait ?? r.name]));
 }
 const ownerName = async (db: Db, id: string): Promise<string> => (await one(db, 'select name from fantasy_teams where id = $1', [id])).name;
 
@@ -71,7 +71,7 @@ export async function sayUnanswered(db: Db, leagueId: string, now: Date) {
 
 async function hiddenOf(db: Db, a: any, now: Date): Promise<Hidden> {
   const { things, stages, fighters, spirits } = await secretsOf(db, a.id, now), name = await namesOf(db, [...things, ...fighters]);
-  return { things: [...things.flatMap(x => name.get(x) ?? []), ...spirits.flatMap(x => SPIRITS.get(x)?.name ?? []), ...(await many(db, 'select name from stages where id = any($1)', [stages])).map(s => s.name)],
+  return { things: [...things.flatMap(x => name.get(x) ?? []), ...spirits.flatMap(x => SPIRITS.get(x)?.trait ?? []), ...(await many(db, 'select name from stages where id = any($1)', [stages])).map(s => s.name)],
     fighters: fighters.flatMap(x => name.get(x) ?? []), teams: (await many(db, 'select name from cpu_teams where season_id = $1 and seat = $2', [a.season, a.seat])).map(t => t.name) };
 }
 /** The slots for chat: the owner's newest match. */

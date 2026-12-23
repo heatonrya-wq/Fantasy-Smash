@@ -4,7 +4,7 @@
 import { NEUTRAL, tooUneven, wants, type Character, type Feeling } from './aiCharacters.js';
 
 interface Fighter { id: string; level: number; averagePoints: number | null; home: { id: string } | null }
-type Things = { fighters: Fighter[]; items: Array<{ id: string }>; pokemon: Array<{ id: string }>; assists: Array<{ id: string }>; /** Copies of spirits, in a season that has them. */ spirits?: Array<{ id: string; level: number }> };
+type Things = { fighters: Fighter[]; items: Array<{ id: string }>; pokemon: Array<{ id: string }>; assists: Array<{ id: string }>; /** An owner's main traits, in a season that has them. */ traits?: Array<{ id: string; level: number }> };
 export interface OwnView {
   now: Date; season: { week: number; teamSize: number; fightersLockAt: Date | null };
   you: { owner: string; teams: string[] };
@@ -19,8 +19,8 @@ export interface OwnView {
 export interface Mind { character: Character; feelings: Map<string, Feeling>; rand: () => number; never?: Set<string>; /** What this week's trades have given and brought so far. */ traded?: { gives: number; gets: number } }
 
 /** What a thing is worth in a trade. The guide says the same, so everyone knows what a computer takes. */
-export const WORTH = { level: 10, thing: 5, /** For each level of a spirit. Anyone can begin a new one at level 1. */ spirit: 0.5 };
-const thing = (all: Things, id: string) => { const s = all.spirits?.find(x => x.id === id); return s ? s.level * WORTH.spirit : WORTH.thing; };
+export const WORTH = { level: 10, thing: 5, /** For each level of a main trait. Anyone can begin a new one at level 1. */ trait: 0.5 };
+const thing = (all: Things, id: string) => { const s = all.traits?.find(x => x.id === id); return s ? s.level * WORTH.trait : WORTH.thing; };
 const worth = (all: Things, ids: string[], points: boolean) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? f.level * WORTH.level + (points ? f.averagePoints! : 0) : thing(all, id)); }, 0);
 
 /** The same every week until something changes: teams as even as they get by level, and things dealt around. */
@@ -60,8 +60,16 @@ export function decideWeek(v: OwnView, mind?: Mind) {
 
 /** A character's own idea of a fighter: the more it goes by form, the more points count. */
 const taste = (c: Character, f: Fighter) => f.level * WORTH.level + 2 * c.form * (f.averagePoints ?? 0);
+/** Everyone has favourites: a fighter is worth up to a level more or less to them, the same all season. Without this nearly nobody finds a trade
+ *  both sides want. Only trades go by it, and the public limit on uneven trades still holds. */
+const fancies = (c: Character, f: Fighter) => {
+  let h = 2166136261;
+  for (const x of c.slug + f.id) h = Math.imul(h ^ x.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822519);
+  return taste(c, f) + (((h ^ (h >>> 13)) >>> 0) / 2 ** 32 * 2 - 1) * WORTH.level;
+};
 const best = <T extends { level: number; team: string }>(sides: T[]) => [...sides].sort((a, b) => b.level - a.level || a.team.localeCompare(b.team))[0]!;
-const liking = (c: Character, all: Things, ids: string[]) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? taste(c, f) : thing(all, id)); }, 0);
+const liking = (c: Character, all: Things, ids: string[]) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? fancies(c, f) : thing(all, id)); }, 0);
 /** What it won't trade: the best part of what it has, more the more it clings. */
 function kept(v: OwnView, m: Mind): Set<string> {
   const top = (ids: string[]) => ids.slice(0, Math.floor(m.character.keep * 0.9 * ids.length));
@@ -92,7 +100,7 @@ export function decideOffers(v: OwnView, mind: Mind, left = Math.round(mind.char
   for (const o of v.owners) if (o.owner !== v.you.owner) {
     const feeling = mind.feelings.get(o.owner) ?? NEUTRAL, want = wants(c, feeling);
     for (const a of v.yours.fighters) if (!holds.has(a.id) && !busy.has(a.id)) for (const b of o.owns.fighters) if (!busy.has(b.id)) {
-      const points = played(a, b), out = worth(v.yours, [a.id], points), in_ = worth(o.owns, [b.id], points), gain = taste(c, b) - taste(c, a) * (1 + want / 2);
+      const points = played(a, b), out = worth(v.yours, [a.id], points), in_ = worth(o.owns, [b.id], points), gain = fancies(c, b) - fancies(c, a) * (1 + want / 2);
       // What it asks for is at most its margin over what it gives, by the values everyone knows.
       if (gain <= 0 || in_ > out * (1 + want) || tooUneven(out, in_, mind.traded)) continue;
       ideas.push({ to: o.owner, give: a.id, get: b.id, score: gain - 2 * Math.max(0, in_ - out) + feeling.trust / 20 - feeling.grudge / 10 + mind.rand() * 5 });

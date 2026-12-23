@@ -388,7 +388,7 @@ export function buildApp(opts: AppOptions) {
   };
   app.get('/v1/manager/guide', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(MANAGER_GUIDE));
   app.get('/v1/manager/week', async req => asOwner(req, async (o, now) => ownWords(req, await managerView.weekView(pool, o, qs(req).week === undefined ? null : Number(qs(req).week), now))));
-  app.get('/v1/manager/spirits', async req => asOwner(req, o => spiritList(pool, o)));
+  app.get('/v1/manager/traits', async req => asOwner(req, o => spiritList(pool, o)));
   app.put('/v1/manager/week', async req => asOwner(req, async (o, now) => ownWords(req, await managerView.saveWeek(pool, o, body(req), now))));
   app.post('/v1/manager/trades', async req => asOwner(req, async (o, now) => {
     let sayRefused: string | null = null;

@@ -6,7 +6,7 @@ import { ownerPath, send } from '../../../../lib/api';
 export interface As { owner: string; stepIn: boolean }
 export interface Done { ok?: boolean; error?: string }
 const SAID: Record<string, string> = {
-  no_slots: 'Those supports don’t fit.', bad_spirit: 'That spirit isn’t in this season.',
+  no_slots: 'Those extra traits don’t fit.', bad_trait: 'That trait isn’t in this season.',
   changed_since: 'This was changed somewhere else. Reload the page to see it.', week_locked: 'This week has locked.', match_locked: 'This match has locked.', fighters_locked: 'Fighters are locked for the rest of the season.',
   changed_hands: 'Something in it has changed hands.', uneven_trade: 'Trade the same number of fighters both ways.', empty_trade: 'Choose something to trade.', not_on_roster: 'Something in it has changed owners. Reload the page.',
   bad_until: 'Choose a time that hasn’t passed.', not_a_free_agent: 'Somebody owns that now. Reload the page.', drop_not_on_roster: 'You no longer own what you would give up. Reload the page.', claim_same_kind: 'Give up something of the same kind.',

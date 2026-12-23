@@ -1,20 +1,16 @@
-// Spirits on an owner's page in a manager season (GET /v1/manager/spirits, apps/api/src/services/spirits.ts).
+import { effectText, SPIRIT_TYPES, type Spirit } from '../../api/src/domain/spiritCatalog';
 
-export type { Thing } from './manager';
-export interface SpiritCopy { id: string; spirit: number; name: string; level: number; xp: number; nextAt: number | null }
-/** `spirit`: a copy's id, a spirit's number for a new copy, null for none, or left out for one at random. */
-export interface SpiritPick { fighter: string; spirit?: string | number | null; supports?: number[] }
-export interface SpiritList {
-  on: boolean; xpPerMatch: number;
-  primaries: Array<{ id: number; name: string; class: number; slots: number; type: string; attack: number; defense: number; effect: string | null; xpAt99: number }>;
-  supports: Array<{ id: number; name: string; cost: number; effect: string | null }>;
+export interface SpiritRow {
+  id: number; /** Its trait name. */ name: string; primary: boolean; /** Null for a support. */ type: string | null;
+  /** A primary's room, or what a support takes. */ slots: number;
+  attack: [number, number] | null; defense: [number, number] | null; effect: string | null;
 }
-export const fits = (list: SpiritList, held: number[], left: number) => (held.length < 3 ? list.supports.filter(s => s.cost <= left && !held.includes(s.id)) : []);
-export function pickText(p: SpiritPick, list: SpiritList, copies: SpiritCopy[]) {
-  if (p.spirit === null) return 'no spirit';
-  if (p.spirit === undefined) return 'at random';
-  const own = copies.find(c => c.id === p.spirit), name = own ? `${own.name}, level ${own.level}` : `${list.primaries.find(x => x.id === p.spirit)?.name ?? 'a spirit'}, new`;
-  return [name, ...(p.supports ?? []).map(id => list.supports.find(s => s.id === id)?.name ?? 'a support')].join(' + ') + (p.supports || !list.primaries.find(x => x.id === (own?.spirit ?? p.spirit))?.slots ? '' : ' + random supports');
-}
-/** What is sent: every fighter, so one set back to random is sent without a spirit. */
-export const picksOf = (fighters: Array<{ id: string }>, value: SpiritPick[]) => fighters.map(f => value.find(p => p.fighter === f.id) ?? { fighter: f.id });
+/** The spirits on offer, as the Traits page shows them. */
+export const spiritRows = (spirits: Iterable<Spirit>): SpiritRow[] => [...spirits].filter(s => s.offered).map(s => {
+  const primary = s.role === 'primary';
+  return {
+    id: s.id, name: s.trait!, primary, type: primary ? SPIRIT_TYPES[s.type!]! : null, slots: primary ? s.slots! : s.cost!,
+    attack: primary ? [s.attack1!, s.attack!] : null, defense: primary ? [s.defense1!, s.defense!] : null,
+    effect: s.idle ? 'Does nothing in our matches' : effectText(s),
+  };
+});

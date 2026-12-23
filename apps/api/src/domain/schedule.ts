@@ -17,10 +17,10 @@ export function slotPlace(day: number, time: string, inWeek = true) {
   return { day: inWeek ? d % 7 : d, time: `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` };
 }
 
-/** A game's date (YYYY-MM-DD) and New York time from a season's first Wednesday. Slot times from 24:00 are after midnight. */
+/** A game's date (YYYY-MM-DD) and New York time from any date in a season's first week. Slot times from 24:00 are after midnight. */
 export function datedGame<T extends { week: number; day: number; slot: number }>(startsOn: string, g: T, times: string[]) {
   const at = slotPlace(g.day, times[g.slot]!), d = new Date(`${startsOn}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + (g.week - 1) * 7 + at.day - 2);
+  d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7 + (g.week - 1) * 7 + at.day);
   return { ...g, date: d.toISOString().slice(0, 10), time_et: at.time };
 }
 

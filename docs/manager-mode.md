@@ -165,9 +165,9 @@ The website and a Claude session use the same calls. A signed-in person names th
     { "do": "match", "match": "…", "by": "…", "missing": ["ban"], "ifNothing": "No stage is banned." },
     { "do": "trade", "trade": "…", "by": null, "ifNothing": "The offer stays open." }
   ],
-  "plan": { "version": 3, "locked": false, "teams": [{ "team": "…", "fighters": ["…"], "items": [], "pokemon": [], "assists": [], "homesOut": [] }], "spirits": [{ "fighter": "…", "spirit": "copy id, number or null", "supports": [] }], "leftOut": [], "unplaced": {} },
+  "plan": { "version": 3, "locked": false, "teams": [{ "team": "…", "fighters": ["…"], "items": [], "pokemon": [], "assists": [], "homesOut": [] }], "traits": [{ "fighter": "…", "main": "copy id, number or null", "extras": [] }], "leftOut": [], "unplaced": {} },
   "matches": [{ "id": "…", "at": "…", "locksAt": "…", "team": "…", "against": { "team": "…", "owner": "…" }, "home": true, "version": 1, "choices": {}, "can": ["protect", "itemFrequency", "smashBalls", "songs", "rival"] }],
-  "yours": { "fighters": [], "items": [], "pokemon": [], "assists": [], "spirits": [] },
+  "yours": { "fighters": [], "items": [], "pokemon": [], "assists": [], "traits": [] },
   "owners": [{ "owner": "…", "name": "…", "computer": false, "wins": 6, "losses": 2, "owns": {}, "lastPlayed": [] }],
   "free": { "fighters": [], "items": [], "pokemon": [], "assists": [] },
   "trades": [], "claims": [], "standings": {}, "results": []
@@ -181,7 +181,7 @@ Every thing has an id, a name and what the site already shows about it (level, a
 ```json
 { "week": 2, "version": 3, "check": false,
   "teams": [{ "team": "…", "fighters": ["…", "…", "…"], "items": ["…"], "pokemon": [], "assists": [], "homesOut": ["…"] }],
-  "spirits": [{ "fighter": "…", "spirit": 590, "supports": [485] }],
+  "traits": [{ "fighter": "…", "main": 590, "extras": [485] }],
   "leftOut": ["…"],
   "matches": [{ "id": "…", "version": 1, "ban": ["…", "…"] }] }
 ```
@@ -210,7 +210,7 @@ Each step is merged when its small tests pass. Real manager seasons can be made 
 | ~~M.5 Keys and calls~~ | Keys, the calls above, the guide | A script with only a key and the guide drafts, plans and trades for two weeks. **The leak test:** another owner, a visitor and an admin call every GET address, before and after each lock, and never get a marked secret choice. Same for error messages and logs. **Done December 22, 2026**: `manager-keys.e2e.test.ts` (draft, two weeks and a trade with a key alone; the leak test over every GET address) |
 | ~~M.6 Standings, playoffs~~ | Owner table, tiebreaker, bracket | A test season runs to a champion for 2, 3, 8 and 12 owners, with division winners and wildcards in the bracket and several teams of one owner allowed. **Done December 22, 2026**: `manager-playoffs.e2e.test.ts` (2, 3, 8 and 12 owners to a champion) |
 | ~~M.7 Computer owners~~ | Their rules | A season of computers only plays to the end, with no call to anything but their own owner's view. **Done December 22, 2026**: `computer-owner.test.ts`, and the same playoffs test |
-| M.8 Spirits | Copies, levels, XP, slots and downsides, from the spirits plan | XP counts once for each match, stays through a trade and a corrected result. **Built December 23, 2026**, except downsides: `spirits.test.ts`, `manager-spirits.e2e.test.ts`. Open: downsides wait for the spirit tests' numbers, and a real battle needs branch spirits-ultimate on main |
+| M.8 Spirits | Copies, levels, XP, slots and downsides, from the spirits plan | XP counts once for each match, stays through a trade and a corrected result. **Built December 23, 2026**, except downsides: `spirits.test.ts`, `manager-spirits.e2e.test.ts`. Open: downsides wait for the spirit tests' numbers, and no real battle from a manager season has been played yet |
 | M.9 Off by default | Synergy, penalty and blind swaps off; How to Play, admin and docs | Seasons that had started keep their values. Built December 22, 2026: `synergy-off.e2e.test.ts`, `guide.test.tsx`, `manage-teams.test.tsx`. Real seasons open to people: `manager-season.e2e.test.ts`. Open: Ultimate only has test seasons until M.8's battle |
 
 AI owners come after these, as steps M.10 to M.12 in docs/ai-owners.md: characters and memory, talk in offers and chat, talk on the live show.
@@ -218,6 +218,8 @@ AI owners come after these, as steps M.10 to M.12 in docs/ai-owners.md: characte
 The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/manage-teams.tsx`), on the calls of M.5: week plan, match choices, trades, claims and keys. An admin opens it with `?owner=<id>`, or Step in on the league page; the league's chat then says so, once a day for looking and once a day for changing. The runner changes are in the spirits plan. A 3 v 3 season needs `TOGETHER` for its game: until that battle is proven, a team of three can't be offered in manager mode.
 
 ## Open
+
+**People never read "spirit" (Ryan, December 23, 2026):** on the site, in the owner's guide and in the calls a spirit is a "trait", shown by its own trait name and effect. A primary is a main trait (`main`), a support an extra trait (`extras`). Code, tables and the match PC keep the game's words. Up to 5 extra traits, the 4th and 5th paid for with negative traits, are approved, but `MAX_SUPPORTS` stays 3 until a battle has shown five holding. The stored lists have no fixed length.
 
 Spirits (step M.8) use these until Ryan says otherwise. The rules are in `domain/spirits.ts`, the database side in `services/spirits.ts`:
 

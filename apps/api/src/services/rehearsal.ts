@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
+import { dropPractice } from './live.js';
 import { claim, queueSetJob } from './runner.js';
 import { advanceShow } from './testSeason.js';
 
@@ -14,8 +15,10 @@ export async function begin(db: Db, runner: string, season: string) {
   const s = await maybe(db, `select id, game_id from seasons where id=$1 and test_now is not null and paused_at is null
     and phase not in ('setup','complete') for update`, [season]);
   if (!s) throw new HttpError(409, 'choose_an_active_test_season');
+  // This PC plays one thing at a time, so a practice match it still holds was cut off. Practice never makes a rehearsal wait.
+  await dropPractice(db, { id: runner });
   if (await maybe(db, `select 1 from runner_jobs j join sets s on s.id=j.set_id join seasons se on se.id=s.season_id
-    where se.test_now is null and se.paused_at is null and j.status in ('claimed','running','queued') limit 1`))
+    where j.kind<>'exhibition' and se.test_now is null and se.paused_at is null and j.status in ('claimed','running','queued') limit 1`))
     throw new HttpError(409, 'real_match_pending');
   await db.query('delete from test_broadcasts where expires_at<=now()');
   const b = await maybe(db, `insert into test_broadcasts(season_id,runner_id,expires_at) values ($1,$2,${lease})
@@ -54,7 +57,7 @@ export async function drive(pool: pg.Pool, runner: any, input: any, now: Date) {
   if (b.paused_at) return { kind:'idle', label:'Season paused' };
   // Hand the PC back between matches when a real league night needs it.
   if (!b.ready_set && await maybe(pool, `select 1 from runner_jobs j join sets s on s.id=j.set_id join seasons se on se.id=s.season_id
-    where se.test_now is null and se.paused_at is null and j.status='queued'
+    where j.kind<>'exhibition' and se.test_now is null and se.paused_at is null and j.status='queued'
     and not exists (select 1 from sets where season_id=$1 and status='live') limit 1`,[b.season_id]))
     throw new HttpError(409,'real_match_pending');
   let id = b.ready_set, startsIn = 0;

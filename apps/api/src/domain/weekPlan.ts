@@ -5,8 +5,8 @@ import { drawSpirits, pickProblem, type OwnedSpirits, type Pick } from './spirit
 export const THINGS = ['items', 'pokemon', 'assists'] as const;
 export type Thing = (typeof THINGS)[number];
 export interface TeamPlan { fighters: string[]; items: string[]; pokemon: string[]; assists: string[]; homesOut: string[] }
-/** `leftOut`: things the owner keeps out of play on purpose, so they aren't dealt out. `spirits` go with their fighter, whatever team that is on. */
-export interface Plan { teams: Record<string, TeamPlan>; leftOut: string[]; spirits?: Pick[] }
+/** `leftOut`: things the owner keeps out of play on purpose, so they aren't dealt out. `traits` go with their fighter, whatever team that is on. */
+export interface Plan { teams: Record<string, TeamPlan>; leftOut: string[]; traits?: Pick[] }
 /** `spirits` only in a season that has them. */
 export interface Owned { fighters: string[]; items: string[]; pokemon: string[]; assists: string[]; spirits?: OwnedSpirits }
 
@@ -24,7 +24,7 @@ export function stillOwned(plan: Plan | null, teams: string[], owned: Owned, siz
   out.leftOut = (plan?.leftOut ?? []).filter(id => all.has(id) && !used.has(id));
   if (owned.spirits) {
     const copies = new Set<string>();
-    out.spirits = (plan?.spirits ?? []).filter(p => owned.fighters.includes(p.fighter) && !pickProblem(p, owned.spirits!) && (typeof p.spirit !== 'string' || (!copies.has(p.spirit) && !!copies.add(p.spirit))));
+    out.traits = (plan?.traits ?? []).filter(p => owned.fighters.includes(p.fighter) && !pickProblem(p, owned.spirits!) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
   }
   return out;
 }
@@ -48,7 +48,7 @@ export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => num
   for (const t of Object.values(teams)) if (t.homesOut.length >= t.fighters.length) t.homesOut = []; // somewhere to play is left
   // A spirit planned for a fighter who doesn't play this week is free for the others.
   const playing = Object.values(teams).flatMap(t => t.fighters);
-  return { teams, leftOut: [...plan.leftOut], ...(owned.spirits ? { spirits: drawSpirits((plan.spirits ?? []).filter(p => playing.includes(p.fighter)), playing, owned.spirits, rand) } : {}) };
+  return { teams, leftOut: [...plan.leftOut], ...(owned.spirits ? { traits: drawSpirits((plan.traits ?? []).filter(p => playing.includes(p.fighter)), playing, owned.spirits, rand) } : {}) };
 }
 
 export interface Problem { at: string; code: string; value?: string }
@@ -69,14 +69,14 @@ export function planProblems(input: unknown, teams: string[], owned: Owned, size
   }
   const things = [...owned.items, ...owned.pokemon, ...owned.assists];
   for (const x of p.leftOut) { if (!things.includes(x)) out.push({ at: 'leftOut', code: 'not_yours', value: x }); else take('leftOut', x); }
-  if (p.spirits !== undefined) {
-    if (!Array.isArray(p.spirits) || p.spirits.some(x => !x || typeof x !== 'object' || typeof x.fighter !== 'string' || Object.keys(x).some(k => !['fighter', 'spirit', 'supports'].includes(k)))) return [...out, { at: 'spirits', code: 'bad_plan' }];
-    if (p.spirits.length && !owned.spirits) return [...out, { at: 'spirits', code: 'no_spirits' }];
-    for (const x of p.spirits) {
-      const at = `spirits ${x.fighter}`, code = owned.fighters.includes(x.fighter) ? pickProblem(x, owned.spirits!) : 'not_yours';
+  if (p.traits !== undefined) {
+    if (!Array.isArray(p.traits) || p.traits.some(x => !x || typeof x !== 'object' || typeof x.fighter !== 'string' || Object.keys(x).some(k => !['fighter', 'main', 'extras'].includes(k)))) return [...out, { at: 'traits', code: 'bad_plan' }];
+    if (p.traits.length && !owned.spirits) return [...out, { at: 'traits', code: 'no_traits' }];
+    for (const x of p.traits) {
+      const at = `traits ${x.fighter}`, code = owned.fighters.includes(x.fighter) ? pickProblem(x, owned.spirits!) : 'not_yours';
       if (code) out.push({ at, code });
-      take('spirits', `holder ${x.fighter}`);
-      if (typeof x.spirit === 'string') take(at, x.spirit);
+      take('traits', `holder ${x.fighter}`);
+      if (typeof x.main === 'string') take(at, x.main);
     }
   }
   return out;

@@ -36,13 +36,13 @@ test('the owner page shows the plan first, and offers to answer', async () => {
   assert.match(claims!, /ness, level 5/);
 });
 
-test('spirits: what each fighter holds, supports that fit, and everyone is sent', async () => {
-  const { Spirits } = await import('../components/spirits'), { fits, pickText, picksOf } = await import('../lib/spirits');
-  const list = { on: true, xpPerMatch: 250, primaries: [{ id: 590, name: 'Claus', class: 4, slots: 2, type: 'attack', attack: 9, defense: 8, effect: null, xpAt99: 33330 }], supports: [{ id: 1, name: 'Small', cost: 1, effect: null }, { id: 2, name: 'Big', cost: 2, effect: 'Autoheal' }] };
-  const copies = [{ id: 'c', spirit: 590, name: 'Claus', level: 12, xp: 400, nextAt: 450 }], text = (p: object) => pickText({ fighter: 'fox', ...p }, list, copies);
-  assert.deepEqual([text({}), text({ spirit: null }), text({ spirit: 590, supports: [1] }), text({ spirit: 'c' })], ['at random', 'no spirit', 'Claus, new + Small', 'Claus, level 12 + random supports']);
+test('traits: what each fighter has, extra traits that fit, and everyone is sent', async () => {
+  const { Traits } = await import('../components/traits'), { fits, pickText, picksOf } = await import('../lib/traits');
+  const list = { on: true, xpPerMatch: 250, main: [{ id: 590, name: 'Claus', class: 4, slots: 2, type: 'attack', attack: 9, defense: 8, effect: null, xpAt99: 33330 }], extra: [{ id: 1, name: 'Small', cost: 1, effect: null }, { id: 2, name: 'Big', cost: 2, effect: 'Autoheal' }] };
+  const copies = [{ id: 'c', trait: 590, name: 'Claus', level: 12, xp: 400, nextAt: 450 }], text = (p: object) => pickText({ fighter: 'fox', ...p }, list, copies);
+  assert.deepEqual([text({}), text({ main: null }), text({ main: 590, extras: [1] }), text({ main: 'c' })], ['at random', 'no traits', 'Claus, new + Small', 'Claus, level 12 + random extra traits']);
   assert.deepEqual([fits(list, [], 2).length, fits(list, [1], 1).length], [2, 0]);
-  assert.deepEqual(picksOf(week.yours.fighters, [{ fighter: 'fox', spirit: null }]).slice(0, 2), [{ fighter: 'fox', spirit: null }, { fighter: 'marth' }]);
-  const page = renderToStaticMarkup(<Spirits fighters={week.yours.fighters} list={list} copies={copies} value={[{ fighter: 'fox', spirit: 'c', supports: [2] }]} closed={false} onChange={() => {}} />);
+  assert.deepEqual(picksOf(week.yours.fighters, [{ fighter: 'fox', main: null }]).slice(0, 2), [{ fighter: 'fox', main: null }, { fighter: 'marth' }]);
+  const page = renderToStaticMarkup(<Traits fighters={week.yours.fighters} list={list} copies={copies} value={[{ fighter: 'fox', main: 'c', extras: [2] }]} closed={false} onChange={() => {}} />);
   assert.match(page, /Claus, level 12 \+ Big/); assert.doesNotMatch(page, /<select/, 'the long lists wait until one is opened');
 });

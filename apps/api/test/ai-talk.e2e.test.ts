@@ -69,7 +69,7 @@ test('computers and a Claude owner talk, give nothing away, and an admin can sto
 
     // A whole season: one message a day at most, from those who may talk, and no line again while another of its kind was never used.
     for (let i = 0; !(await edit('POST', `/seasons/${id}/test/jump`, { to: 'end' })).done; i++) assert.ok(i < 60);
-    const said = await many(pool, `select x.*, a.character, (said_at at time zone 'America/New_York')::date::text day from ai_lines x join ai_owners a on a.fantasy_team_id = x.fantasy_team_id where x.league_id = $1 and x.line is not null order by x.said_at, x.id`, [l.id]);
+    const said = await many(pool, `select x.*, a.character, (said_at at time zone 'America/New_York')::date::text as day from ai_lines x join ai_owners a on a.fantasy_team_id = x.fantasy_team_id where x.league_id = $1 and x.line is not null order by x.said_at, x.id`, [l.id]);
     const after = said.filter(x => ['won', 'lost'].includes(x.occasion)), days = after.map(x => `${x.fantasy_team_id} ${x.day}`);
     assert.ok(after.length > 5, 'they talk about their matches');
     assert.equal(new Set(days).size, days.length);

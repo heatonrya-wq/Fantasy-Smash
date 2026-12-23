@@ -56,12 +56,12 @@ export const SETTINGS: Record<string, Setting> = {
   'weeklyVote.closesHoursBefore': { group: 'Voting', label: 'Weekly votes close (hours before Sunday ends)', type: 'number', min: 0, max: 160, value: 0 },
 
   'lineup.who': { group: 'Matches', label: 'Who plays when a team is too big for one game', type: 'choice', options: [['turns', 'They take turns, so everyone plays'], ['first', 'The first in the order play every game']], value: 'turns', note: 'Fighters who never play score no fantasy points.' },
-  'lineup.together': { group: 'Matches', label: 'Up to four of a team fight at once', type: 'switch', value: false, note: 'Off means two a side.' },
+  'lineup.together': { group: 'Matches', label: 'More than two of a team fight at once', type: 'switch', value: false, note: 'Off means two a side.' },
   'lineup.playAll': { group: 'Matches', label: 'Teams that take turns play every game of a regular match', type: 'switch', value: true },
   'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true },
 
-  'spirits.on': { group: 'Spirits', label: 'Fighters have spirits', type: 'switch', value: true },
-  'spirits.xp': { group: 'Spirits', label: 'XP for each match played', type: 'number', min: 0, max: 40000, value: 250, note: 'At 250, the slowest spirits reach level 50 after about 18 matches.' },
+  'spirits.on': { group: 'Traits', label: 'Fighters have traits', type: 'switch', value: true },
+  'spirits.xp': { group: 'Traits', label: 'XP for each match played', type: 'number', min: 0, max: 40000, value: 250, note: 'At 250, the slowest traits reach level 50 after about 18 matches.' },
 
   'aiTalk.offers': { group: 'AI owners', label: 'They say something with trade offers and answers', type: 'switch', value: true },
   'aiTalk.show': { group: 'AI owners', label: 'They say something on the show', type: 'switch', value: true },

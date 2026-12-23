@@ -15,8 +15,8 @@ const LABELS: Record<string, [string, string]> = {
   comeback: ['comeback win', 'comeback wins'],
   stocks_lost: ['stock lost', 'stocks lost'],
   sds: ['SD', 'SDs'],
-  team_kills: ['KO on partner', 'KOs on partner'],
-  damage_to_partner: ['damage to partner', 'damage to partner'],
+  team_kills: ['KO on a teammate', 'KOs on teammates'],
+  damage_to_partner: ['damage to teammates', 'damage to teammates'],
 };
 const DAMAGE = new Set(['damage_dealt', 'damage_to_partner']);
 /** Things that happen once in a game: one of them reads without a number, like "win +3". */

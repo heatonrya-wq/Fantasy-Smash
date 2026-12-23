@@ -18,29 +18,29 @@ test('levels take the XP the game asks for', () => {
 test('only what is on offer, fits and is theirs', () => {
   const beamSword = [...SPIRITS.values()].find(s => s.offered && s.needs === 50)!;
   assert.ok(!usable.has(beamSword.id) && usableSpirits(new Set([50])).has(beamSword.id), 'an item-giver needs its item on the list');
-  const why = (spirit: any, supports?: any) => pickProblem({ fighter: 'f', spirit, supports }, mine), [one, two] = cost(1) as [number, number];
+  const why = (main: any, extras?: any) => pickProblem({ fighter: 'f', main, extras }, mine), [one, two] = cost(1) as [number, number];
   assert.deepEqual([why('c1'), why(slots(2)), why(null), why(undefined), why('c1', [one, two])], [null, null, null, null, null]);
   assert.deepEqual([why('c2', [one, two]), why(slots(1), [cost(2)[0]]), why('c1', [one, one]), why('c1', [slots(1)]), why('other'), why('constructor'), why(one), why(beamSword.id), why(null, [one]), why(1.5), why('c1', 'x')],
-    ['no_slots', 'no_slots', 'used_twice', 'bad_spirit', 'not_yours', 'not_yours', 'bad_spirit', 'bad_spirit', 'needs_a_primary', 'bad_spirit', 'bad_spirit']);
+    ['no_slots', 'no_slots', 'used_twice', 'bad_trait', 'not_yours', 'not_yours', 'bad_trait', 'bad_trait', 'needs_a_main', 'bad_trait', 'bad_trait']);
 });
 
 test('what is left open is drawn: their own copies first, and supports that fit', () => {
   for (let seed = 1; seed < 100; seed++) {
-    const got = drawSpirits([{ fighter: 'a', spirit: null }, { fighter: 'b', spirit: 'c2', supports: [] }], ['a', 'b', 'c', 'd'], mine, rng(seed));
-    assert.deepEqual([got[0]!.spirit, got[1], got[2]!.spirit], [null, { fighter: 'b', spirit: 'c2', supports: [] }, 'c1']);
-    assert.equal(typeof got[3]!.spirit, 'number', 'and then a new one');
+    const got = drawSpirits([{ fighter: 'a', main: null }, { fighter: 'b', main: 'c2', extras: [] }], ['a', 'b', 'c', 'd'], mine, rng(seed));
+    assert.deepEqual([got[0]!.main, got[1], got[2]!.main], [null, { fighter: 'b', main: 'c2', extras: [] }, 'c1']);
+    assert.equal(typeof got[3]!.main, 'number', 'and then a new one');
     for (const p of got) assert.equal(pickProblem(p, mine), null);
   }
 });
 
 test('in a week plan spirits stay with their fighter, and one that was traded drops out', () => {
-  const owned = { fighters: ['a', 'b'], items: [], pokemon: [], assists: [], spirits: mine }, plan = (spirits: any[]) => ({ teams: { A: { ...emptyTeam(), fighters: ['a'] }, B: emptyTeam() }, leftOut: [], spirits });
-  assert.deepEqual(planProblems(plan([{ fighter: 'a', spirit: 'c1' }, { fighter: 'b', spirit: 'c2' }]), ['A', 'B'], owned, 1), []);
-  assert.equal(planProblems(plan([{ fighter: 'a', spirit: 'c1' }, { fighter: 'b', spirit: 'c1' }]), ['A', 'B'], owned, 1)[0]!.code, 'used_twice');
+  const owned = { fighters: ['a', 'b'], items: [], pokemon: [], assists: [], spirits: mine }, plan = (traits: any[]) => ({ teams: { A: { ...emptyTeam(), fighters: ['a'] }, B: emptyTeam() }, leftOut: [], traits });
+  assert.deepEqual(planProblems(plan([{ fighter: 'a', main: 'c1' }, { fighter: 'b', main: 'c2' }]), ['A', 'B'], owned, 1), []);
+  assert.equal(planProblems(plan([{ fighter: 'a', main: 'c1' }, { fighter: 'b', main: 'c1' }]), ['A', 'B'], owned, 1)[0]!.code, 'used_twice');
   assert.equal(planProblems(plan([{ fighter: 'a', level: 99 }]), ['A', 'B'], owned, 1)[0]!.code, 'bad_plan');
-  assert.equal(planProblems(plan([{ fighter: 'a', spirit: 'c1' }]), ['A', 'B'], { ...owned, spirits: undefined }, 1)[0]!.code, 'no_spirits');
-  assert.deepEqual(stillOwned(plan([{ fighter: 'a', spirit: 'gone' }, { fighter: 'b', spirit: 'c2' }]), ['A', 'B'], owned, 1).spirits, [{ fighter: 'b', spirit: 'c2' }]);
-  const full = fillPlan(plan([{ fighter: 'b', spirit: 'c2', supports: [] }]), owned, 1, rng(1));
-  assert.deepEqual([full.teams.B!.fighters, full.spirits!.find(p => p.fighter === 'b')], [['b'], { fighter: 'b', spirit: 'c2', supports: [] }]);
-  assert.equal(full.spirits!.length, 2);
+  assert.equal(planProblems(plan([{ fighter: 'a', main: 'c1' }]), ['A', 'B'], { ...owned, spirits: undefined }, 1)[0]!.code, 'no_traits');
+  assert.deepEqual(stillOwned(plan([{ fighter: 'a', main: 'gone' }, { fighter: 'b', main: 'c2' }]), ['A', 'B'], owned, 1).traits, [{ fighter: 'b', main: 'c2' }]);
+  const full = fillPlan(plan([{ fighter: 'b', main: 'c2', extras: [] }]), owned, 1, rng(1));
+  assert.deepEqual([full.teams.B!.fighters, full.traits!.find(p => p.fighter === 'b')], [['b'], { fighter: 'b', main: 'c2', extras: [] }]);
+  assert.equal(full.traits!.length, 2);
 });
