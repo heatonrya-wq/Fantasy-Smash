@@ -14,14 +14,18 @@ import { traitTip } from '../lib/trait-tip';
 const rows = spiritRows(SPIRITS.values(), true);
 
 test('the page has every spirit on offer as a trait, with what each does in plain words', () => {
-  assert.deepEqual([rows.length, rows.filter(r => r.negative && r.price! < 0).length], [[...SPIRITS.values()].filter(s => s.offered).length + 4, 4]);
+  assert.deepEqual([rows.length, rows.filter(r => r.negative && r.price! < 0).length], [[...SPIRITS.values()].filter(s => s.offered).length, 0]);
   for (const s of SPIRITS.values()) if (s.offered && s.effect) assert.doesNotMatch(effectText(s)!, /[↑↓]|Equipped/, `${s.name}: ${s.effect}`);
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
   assert.equal(effectText({ effect: 'Unira Equipped' }), 'Begins with a Unira');
   const html = renderToStaticMarkup(<SpiritTable rows={rows} />);
   assert.match(html, />Lone Lamplighter<\/button><\/span><\/span><span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
   assert.match(html, />Spare Jump<\/button><\/span><\/span><\/td><td><span class="type-sign extra"><svg.*?<\/svg>Extra<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">–<\/td>/);
-  assert.match(html, />Lightweight<\/button><\/span><\/span><\/td><td><span class="type-sign negative"><svg.*?<\/svg>Negative<\/span><\/td><td class="n">Gives \d+<\/td>/);
+  // All six negative traits are off. One that comes back shows its sign and what it gives.
+  assert.doesNotMatch(html, /negative/i);
+  const back = renderToStaticMarkup(<SpiritTable rows={[{ id: 10001, name: 'Lead Shoes', primary: false, type: null, negative: true, price: -2, attack: null, defense: null, effect: 'Jumps less high' }]} />);
+  assert.match(back, />Lead Shoes<\/button><\/span><\/span><\/td><td><span class="type-sign negative"><svg.*?<\/svg>Negative<\/span><\/td><td class="n">Gives 2<\/td>/);
+  assert.match(back, /<option value="negative">/);
   assert.equal(new Set(rows.map(r => r.name.toLowerCase())).size, rows.length);
   // People see our own names only: never a spirit character's, nor the game's words for spirits.
   const names = new Set([...SPIRITS.values()].map(s => s.name.toLowerCase()));
@@ -31,8 +35,7 @@ test('the page has every spirit on offer as a trait, with what each does in plai
 
 test('prices that aren’t final stay off the page', () => {
   const early = spiritRows(SPIRITS.values(), false), html = renderToStaticMarkup(<SpiritTable rows={early} />);
-  assert.deepEqual([early.length, early.filter(r => r.negative).length, early.every(r => r.price === null)], [rows.length, 4, true]);
-  assert.match(html, />Lightweight<\/button><\/span><\/span><\/td><td><span class="type-sign negative"><svg.*?<\/svg>Negative<\/span><\/td><td class="n col-wide">–/);
+  assert.deepEqual([early.length, early.filter(r => r.negative).length, early.every(r => r.price === null)], [rows.length, 0, true]);
   assert.doesNotMatch(html, /Points|Gives/);
 });
 
@@ -41,7 +44,6 @@ test('a trait has one card: its type and what it means, or that it is extra or n
   assert.match(card('Savage Purist', false, 12), /^\|Savage Purist\|Attack\| · level 12\|Hits \|Grab\| 30% harder Hits \|Shield\| 15% weaker\|$/);
   assert.doesNotMatch(card('Lone Lamplighter', false), /Hits \|/, 'neutral has no part in it');
   assert.match(card('Spare Jump', false), /\|Extra\|One more jump in the air\|$/);
-  assert.match(card('Lightweight', true), /\|Negative\|.*Gives \d+ points?\|$/);
   assert.match(card('Spare Jump', false, undefined, 2), /Costs 2 points\|$/, 'an owner sees test prices');
   for (const r of rows) assert.ok(traitTip(r.id), r.name);
   assert.deepEqual([rows.some(r => r.name === 'Lead Shoes'), traitTip(10001, true)], [false, { name: 'Lead Shoes', kind: 'negative', effect: 'Does nothing in our matches', price: null }], 'off the list, and a match that had it says so');
