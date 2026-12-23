@@ -142,6 +142,8 @@ struct State {
     pony_random: u32,
     only: i32, // the special it has this stock
     trick_in: u32,
+    idle: u32, // frames it has stood still, and whether we send it to an opponent
+    going: bool,
     crush: i32,
     mourned: i32, // stocks of others it paid for
     small: f32, // the size it was given
@@ -169,7 +171,7 @@ impl State {
 const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0,
     trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6],
     mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, show_random: 0, show_in: 0, taunting: 0, taunt: 0, fleeing: 0, met: false, smashing: false,
-    forbidden: 0, before: -1, aloft: false, pony_random: 0, only: -1, trick_in: 0, crush: -1, mourned: 0, small: 0.0, hiccup_random: 0, hiccup_in: 0, stunk: false, hunting: -1,
+    forbidden: 0, before: -1, aloft: false, pony_random: 0, only: -1, trick_in: 0, idle: 0, going: false, crush: -1, mourned: 0, small: 0.0, hiccup_random: 0, hiccup_in: 0, stunk: false, hunting: -1,
     owed: (0.0, 0.0, 0) };
 
 static WEAK: Mutex<[Weak; 8]> = Mutex::new([NONE; 8]);
@@ -597,6 +599,9 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     if weak.show.2 > 0 {
         show(entry, weak.show, s, status, boma);
     }
+    if s.forbidden & 1 << 5 != 0 && s.forbidden & 1 << 9 == 0 {
+        approach(entry, s, status, boma);
+    }
     if weak.pony > 0 {
         trick(entry, s, status, boma);
     }
@@ -1001,6 +1006,32 @@ unsafe fn stench(entry: usize, all: &[Weak; 8], s: &State, boma: *mut app::Battl
         did(entry, "stink", &format!(",\"on\":{}", left != 1.0));
     }
     left
+}
+
+/// A computer that can't jump stood still for up to ten seconds with everyone far away (December 23, 2026). After two seconds of
+/// that it goes to the nearest opponent on its level, while there is floor ahead.
+unsafe fn approach(entry: usize, s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
+    s.idle = if status == *FIGHTER_STATUS_KIND_WAIT { s.idle + 1 } else if status == *FIGHTER_STATUS_KIND_DASH && s.going { s.idle } else { 0 };
+    if s.idle < 120 {
+        s.going = false;
+        return;
+    }
+    if status != *FIGHTER_STATUS_KIND_WAIT {
+        return;
+    }
+    let near = nearest(entry, boma).filter(|(dx, dy)| dx.abs() > 25.0 && dy.abs() < 15.0);
+    let Some((dx, _)) = near else { return };
+    let (x, y, way) = (PostureModule::pos_x(boma), PostureModule::pos_y(boma), if dx < 0.0 { -1.0 } else { 1.0 });
+    if GroundModule::ray_check(boma, &smash::phx::Vector2f { x: x + way * 20.0, y: y + 6.0 }, &smash::phx::Vector2f { x: 0.0, y: -16.0 }, true) == 0 {
+        return;
+    }
+    if !s.going {
+        did(entry, "goes", &format!(",\"after\":{},\"to\":{dx:.0}", s.idle));
+    }
+    s.going = true;
+    PostureModule::set_lr(boma, way);
+    PostureModule::update_rot_y_lr(boma);
+    StatusModule::change_status_request(boma, *FIGHTER_STATUS_KIND_DASH, false);
 }
 
 /// How near an opponent has to be for the one trick, and how long it waits in between.
