@@ -7,6 +7,7 @@ import * as fantasy from './fantasy.js';
 import { clock, open, playedSoFar, rostersOf, setRosters, userBy } from './leagues.js';
 import { recalculateLeague } from './results.js';
 import { closeWindow, liveTally, resultOf } from './votes.js';
+import { hideLine, talkView } from './aiTalk.js';
 import { emptySeats } from './managerDraft.js';
 import { wipe } from './wipe.js';
 
@@ -86,7 +87,8 @@ export async function movesView(db: Db, leagueId: string) {
     trades: await many(db, `select o.id, o.status, o.proposer_id "fromId", o.counterparty_id "toId", o.proposed_at "at", o.veto_deadline "vetoUntil", ${items} items,
       (select count(*)::int from owner_trade_vetoes v where v.trade_id = o.id) vetoes from owner_trades o where o.league_id = $1 order by (o.status in ('proposed','accepted')) desc, o.proposed_at desc limit 40`, [leagueId]),
     claims: await many(db, `select id, fantasy_team_id "teamId", add_fighter_id "add", drop_fighter_id "drop", created_at "at" from waiver_claims where league_id = $1 and status = 'pending' order by created_at, id`, [leagueId]),
-    messages: await many(db, `select m.id, m.kind, m.body, m.created_at "at", u.handle, u.id "userId", u.muted from league_messages m left join users u on u.id = m.user_id where m.league_id = $1 order by m.created_at desc, m.id desc limit 100`, [leagueId]),
+    messages: await many(db, `select m.id, m.kind, m.body, m.created_at "at", u.handle, u.id "userId", u.muted from league_messages m left join users u on u.id = m.user_id where m.league_id = $1 and m.ai_line_id is null order by m.created_at desc, m.id desc limit 100`, [leagueId]),
+    talk: await talkView(db, leagueId),
   };
 }
 
@@ -300,6 +302,8 @@ export async function tellLeague(db: Db, by: Editor, leagueId: string, text: unk
 
 /** Takes a chat message away, also from inboxes. The history says whose it was, not what it said. */
 export async function deleteMessage(db: Db, by: Editor, messageId: string): Promise<Change> {
+  const line = (await maybe(db, 'select ai_line_id from league_messages where id::text = $1', [messageId]))?.ai_line_id;
+  if (line) return hideLine(db, by, line);
   const m = await one(db, `select m.*, l.season_id, u.handle from league_messages m join leagues l on l.id = m.league_id left join users u on u.id = m.user_id where m.id::text = $1`, [messageId]);
   await db.query(`delete from notifications where data->>'messageId' = $1::text`, [m.id]);
   await db.query('delete from league_messages where id = $1', [m.id]);

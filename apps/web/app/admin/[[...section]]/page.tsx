@@ -3,7 +3,7 @@ import { LinkTip } from '../../../components/tip';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
-import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
+import { AiOwners, DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
 import { LookForm } from '../../../components/admin-look';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
@@ -142,6 +142,7 @@ export default async function Admin({ params, searchParams }: Props) {
           {league.teams.map(t => <PointsLine key={`${key} p ${t.id}`} t={t} week={league.week} />)}
           <Section title="Trades and waivers" /><Moves key={`m${league.id}`} league={league} fighters={fighters} />
         </>)}
+        {league.talk.owners.length > 0 && <><Section title="AI owners" /><AiOwners key={`a${league.id}`} league={league} /></>}
         <Section title="Chat" /><LeagueChat key={`h${league.id}`} league={league} />
         <Section title="Invites and deleting" /><LeagueDoor key={`i${league.id}`} league={league} />
       </>);

@@ -14,7 +14,7 @@ const REFUSED: Record<string, string> = {
   admin_only: 'Only admins can do that.', not_your_part: 'You can’t change this part of the site.', full_admin_only: 'Only an admin who can change everything can do that.', owner_only: 'Only the owner can do that.',
   roster_too_big: 'A team has more fighters than that.', not_found: 'That’s no longer there. Reload the page.', conflict: 'That clashes with another change. Reload the page.',
   season_over: 'This season is over.', week_final: 'That week is final, so its matches can’t change here.',
-  bad_level: 'Levels run from 1 to 9.', bad_character: 'Choose a character from the list.', bad_fighter: 'Choose a fighter from the list.', same_team: 'Those two are already partners.',
+  character_taken: 'Another AI owner plays that character.', bad_level: 'Levels run from 1 to 9.', bad_character: 'Choose a character from the list.', bad_fighter: 'Choose a fighter from the list.', same_team: 'Those two are already partners.',
   character_has_played: 'One of these two fighters has already played this season. Swap their teams and levels instead.',
   bad_team_name: 'Team names use 1 to 40 characters.', team_name_taken: 'Another team has that name or short name.', bad_short_name: 'Short names use 2 to 4 letters or numbers.',
   not_a_picture: 'Choose a PNG, JPEG, WebP or GIF picture.', picture_too_big: 'That picture is too big. Choose one under 900 KB.',
@@ -187,6 +187,13 @@ export const makeLeague = async (s: string, league: object) => change('POST', `$
 export const deleteLeague = async (league: string, name: string) => change('POST', `/admin/leagues/${id(league)}/delete`, { name });
 export const newInvite = async (league: string) => change('POST', `/admin/leagues/${id(league)}/invite`);
 export const tellLeague = async (league: string, body: string) => change('POST', `/admin/leagues/${id(league)}/messages`, { body });
+export const setAiOwner = async (owner: string, edit: object) => change('PUT', `/admin/ai-owners/${id(owner)}`, edit);
+export const hideAiLine = async (line: string) => change('DELETE', `/admin/ai-lines/${id(line)}`);
+/** The key is shown once and kept nowhere. */
+export async function keyForClaude(owner: string): Promise<{ key?: string; error?: string }> {
+  const { data, error, code, said } = await send<{ key: string }>('POST', `/admin/ai-owners/${id(owner)}/keys`, {});
+  return data?.key ? { key: data.key } : { error: said ?? REFUSED[code ?? ''] ?? error ?? 'No key was made.' };
+}
 export const deleteMessage = async (message: string) => change('DELETE', `/admin/messages/${id(message)}`);
 
 // People

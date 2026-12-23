@@ -47,6 +47,11 @@ const Stories = ({ show }: { show: LiveShow }) => show.stories.length ? (
   <ul className="show-stories">{show.stories.map(s => <li key={s.text}><b>{s.kind}</b><span>{s.text}</span></li>)}</ul>
 ) : null;
 
+/** AI owners in their own words, apart from what the site tells. */
+const Said = ({ show }: { show: LiveShow }) => show.ai?.length ? (
+  <ul className="show-said">{show.ai.map(l => <li key={l.side} className={colour(l.side)}><q>{l.text}</q><small>{l.by}, AI owner</small></li>)}</ul>
+) : null;
+
 const Message = ({ show }: { show: LiveShow }) => show.message ? <p className="show-message">{show.message}</p> : null;
 
 function Matches({ list }: { list: ShowMatch[] }) {
@@ -143,18 +148,19 @@ export function ShowScreen({ live, now, label }: { live: On; now: number | null;
       <Fit>
         <Title over={<>{label}{time ? ` · Starts in ${time}` : ' · Starting soon'}</>}>{live.away.name} <i>at</i> {live.home.name}</Title>
         {show.cards && <div className="show-cards"><Card live={live} side="away" /><Card live={live} side="home" /></div>}
-        <Stories show={show} /><Votes live={live} now={now} />
+        <Stories show={show} /><Said show={show} /><Votes live={live} now={now} />
       </Fit>
     );
     case 'break': {
       const last = live.games.at(-1)!;
-      return <Fit><Title over={`Game ${last.number} · ${last.stage}`}>{live[last.winner].name} take it</Title><Fighters list={show.fighters!} /><Stories show={show} /><Message show={show} /><p className="show-next">Game {live.game.number} {time ? `in ${time}` : 'is next'}</p></Fit>;
+      return <Fit><Title over={`Game ${last.number} · ${last.stage}`}>{live[last.winner].name} take it</Title><Fighters list={show.fighters!} /><Stories show={show} /><Said show={show} /><Message show={show} /><p className="show-next">Game {live.game.number} {time ? `in ${time}` : 'is next'}</p></Fit>;
     }
     case 'postgame': return (
       <Fit>
         <Title over={live.set.special ? `${live.set.special} · Final` : 'Final'}>{winner?.name} win {Math.max(live.home.games, live.away.games)}–{Math.min(live.home.games, live.away.games)}</Title>
         <Fighters list={show.fighters!} />
         {show.moves!.length > 0 && <ul className="show-moves">{show.moves!.map(m => <li key={m.side}><b className={colour(m.side)}>{live[m.side].name}</b><strong>{m.record}</strong><span>{m.place}{m.change > 0 ? `, up ${m.change}` : m.change < 0 ? `, down ${-m.change}` : ''}</span>{m.news && <em>{m.news}</em>}</li>)}</ul>}
+        <Said show={show} />
       </Fit>
     );
     case 'wrapup': return (

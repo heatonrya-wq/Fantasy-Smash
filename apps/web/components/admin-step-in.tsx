@@ -160,6 +160,28 @@ export function LeagueDoor({ league }: { league: LeagueEditor }) {
   );
 }
 
+const PLACE = { offer: 'Trade', chat: 'Chat', show: 'Show' };
+
+/** Who runs each AI owner, and what they have said. */
+export function AiOwners({ league }: { league: LeagueEditor }) {
+  const e = useEdit({}), t = league.talk, early = ['forming', 'drafting'].includes(league.status), [made, setMade] = useState<{ name: string; key?: string; error?: string } | null>(null);
+  return (<>
+    <div className="table-wrap"><table><thead><tr><th>Owner</th><th>Run by</th><th aria-label="Actions" /></tr></thead><tbody>{t.owners.map(o => (
+      <tr key={o.id}>
+        <td>{early ? <select aria-label={`Character of ${o.name}`} disabled={e.busy} value={o.character} onChange={x => e.run(() => act.setAiOwner(o.id, { character: x.target.value }))}><Options list={t.characters.filter(c => c.id === o.character || !t.owners.some(x => x.character === c.id))} /></select> : o.name}</td>
+        <td><select aria-label={`Who runs ${o.name}`} disabled={e.busy} value={o.kind} onChange={x => { const kind = x.target.value; if (kind === 'claude' || confirm(`Take ${o.name} back from Claude? Its key stops working.`)) e.run(() => act.setAiOwner(o.id, { kind })); }}><option value="computer">The site</option><option value="claude">Claude</option></select></td>
+        <td><span className="acts">
+          {o.kind === 'claude' && <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Make a key for ${o.name}? An older one stops working.`)) e.run(async () => { const r = await act.keyForClaude(o.id); setMade({ name: o.name, ...r }); return r.error ? { error: r.error } : {}; }); }}>Make a key</button>}
+          <button type="button" disabled={e.busy} onClick={() => e.run(() => act.setAiOwner(o.id, { silenced: !o.silenced }))}>{o.silenced ? 'Let it talk' : 'Silence'}</button></span></td>
+      </tr>))}</tbody></table></div>
+    <Status state={e.state} />
+    {made?.key && <div className="notice" role="status"><p><b>The key for {made.name}. Copy it now. It is shown only once.</b></p><p><code className="secret">{made.key}</code></p><button type="button" onClick={() => navigator.clipboard.writeText(made.key!)}>Copy</button> <a href="/manager-guide">What Claude needs to know</a></div>}
+    {t.lines.length > 0 && <details><summary>What they said</summary><div className="table-wrap"><table><thead><tr><th>Line</th><th>By</th><th>Where</th><th>When</th><th aria-label="Actions" /></tr></thead><tbody>{t.lines.map(l => (
+      <tr key={l.id}><td>{l.body ?? <span className="muted">In an open offer</span>}</td><td>{l.by}</td><td>{PLACE[l.place]}</td><td>{when(l.at)}</td>
+        <td><button type="button" disabled={e.busy} onClick={() => { if (confirm('Hide this line everywhere?')) e.run(() => act.hideAiLine(l.id)); }}>Hide</button></td></tr>))}</tbody></table></div></details>}
+  </>);
+}
+
 export function LeagueChat({ league }: { league: LeagueEditor }) {
   const e = useEdit({ body: '' }), v = e.value;
   return (<>

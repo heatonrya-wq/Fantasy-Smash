@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Composer } from './messages';
 import { etTime } from '../lib/format';
 
-export type ChatLine = { id: string; handle: string | null; body: string; created_at: string; kind: string };
+export type ChatLine = { id: string; handle: string | null; ai?: string | null; body: string; created_at: string; kind: string };
 type Props = {
   leagues: { id: string; name: string }[];
   readAction: (id: string) => Promise<ChatLine[] | null>;
@@ -40,7 +40,7 @@ function Thread({ id, readAction, postAction }: Pick<Props,'readAction'|'postAct
     {failed ? <p role="status">Can’t refresh chat. Retrying…</p> : !lines ? <p>Loading chat…</p> : !lines.length && <p>No messages yet.</p>}
     <div aria-live="polite" aria-relevant="additions">
       {lines?.map(m => <article key={m.id} className={m.kind}>
-        <div className="message-meta"><b>{m.kind === 'announcement' ? 'League announcement' : '@' + m.handle}</b>
+        <div className="message-meta"><b>{m.kind === 'announcement' ? 'League announcement' : m.ai ?? '@' + m.handle}</b>{m.ai && <span className="pill">AI</span>}
           <time dateTime={m.created_at}>{etTime(m.created_at)}</time></div>
         <p>{m.body}</p>
       </article>)}

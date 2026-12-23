@@ -4,6 +4,7 @@ import { HttpError, many, maybe, one, snapshot, type Db } from '../db.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
 import type { LiveStats } from './liveStats.js';
 import { billings, specialName } from './specials.js';
+import { showLines } from './aiTalk.js';
 import { gameLineup, lockSettings, playsAllGames, rulesetFor } from './matches.js';
 import { jobSettings } from './runner.js';
 import { details, gameOn, showAt, SHOWN, type Screen } from './show.js';
@@ -22,6 +23,11 @@ export async function liveNow(db: Db, now: Date, statsOf: (setId: string) => Liv
   const chosen: NewStories[] = [], screen = await snapshot(db, c => onScreen(c, now, statsOf, testSeason, s => chosen.push(s)));
   // The snapshot can only read, so lines seen for the first time are saved after it.
   for (const c of chosen) if (screen.state !== 'none' && screen.show) screen.show.stories = (await keepStories(db, c)).map(({ kind, text }) => ({ kind, text }));
+  // What AI owners say has its own place. The show goes on without it, whatever goes wrong.
+  if (screen.state !== 'none' && screen.show) {
+    const ai = await showLines(db, screen.set.id, screen.show.screen, screen.games.length, now).catch(e => { console.error(`AI talk, show: ${e?.message}`); return []; });
+    if (ai.length) return { ...screen, show: { ...screen.show, ai } };
+  }
   return screen;
 }
 
