@@ -20,8 +20,8 @@ from collections import Counter
 from pathlib import Path
 
 import batch
-import spirit_list
 import ultimate_catalog as catalog
+import ultimate_spirits as spirits
 
 TEAM, STOCKS = 3, 4
 WITHOUT = 0.1  # share of fighters with no spirit
@@ -29,7 +29,19 @@ SUPPORTS = 3  # most support spirits on one fighter
 CPU_LEVELS = range(5, 10)  # the league's
 PERCENTS = (20, 40, 60, 80, 100, 120)  # half the fighters start at 0
 FOCUS = 5  # how many times as often a second round tests the effects it is about
+# Only some fighters can use these effects at all, so they are only tested on those fighters. An owner would put them
+# there too. From general knowledge of the game, not from its data: check before a price is final.
+SWORDS = ('Link', 'Young Link', 'Toon Link', 'Marth', 'Lucina', 'Roy', 'Chrom', 'Ike', 'Meta Knight', 'Pit', 'Dark Pit', 'Robin', 'Shulk',
+          'Cloud', 'Corrin', 'Hero', 'Byleth', 'Sephiroth', 'Pyra', 'Mythra', 'Sora', 'Arthur (Mii Swordfighter)',
+          'Dante (Mii Swordfighter)', 'Dragonborn (Mii Swordfighter)')
+FITS = {'Sword Attack ↑': SWORDS, 'Weapon Attack ↑': SWORDS, 'Weapon Attack & Move Speed ↑': SWORDS, 'Weapon Attack & Move Speed ↑↑': SWORDS,
+        'PSI Attack ↑': ('Ness', 'Lucas', 'Mewtwo'), 'Aura Attack ↑': ('Lucario',)}
 MAX_FAILURES = 5  # matches in a row that couldn't be played before a run gives up
+
+
+def effect_of(number):
+    """The name of a spirit's effect, or None if it has none or it can't do anything in our matches."""
+    return spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['name'] if spirits.works(number) else None
 
 
 class Least:
@@ -51,18 +63,18 @@ class Planner:
     def __init__(self, seed, without=WITHOUT, supports=SUPPORTS, focus=()):
         self.rng = random.Random(seed)
         self.without, self.supports = without, supports
-        self.main, self.support = spirit_list.load()
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'spirit level', 'cpu level', 'percent', 'plain')}
         self.even['effect'] = Least(self.rng, {e: FOCUS for e in focus})
         self.on_main, self.on_support = {}, {}
-        for spirits, carriers in ((self.main, self.on_main), (self.support, self.on_support)):
-            for s in spirits.values():
-                carriers.setdefault(s['effect'], []).append(s)
+        for number, s in sorted(spirits.SPIRITS.items()):
+            main = s['role'] == 'primary'
+            entry = {'id': number, 'slots': s['slots'] if main else s['cost']}
+            (self.on_main if main else self.on_support).setdefault(effect_of(number), []).append(entry)
         self.effects = sorted((set(self.on_main) | set(self.on_support)) - {None})
 
     def allowed(self, effect, name):
         """An effect for a few fighters only goes to them, and only half the time: always would hide whether it's the fighter or the effect."""
-        fits = spirit_list.FITS.get(effect)
+        fits = FITS.get(effect)
         return fits is None or (name in fits and self.rng.random() < 0.5)
 
     def spirit(self, name, level, used):

@@ -4,10 +4,10 @@
     python spirit_stats.py check --matches 1000 3000      the same sums on made-up matches where the right answer is known
 
 One model covers everything at once: the chance that a team wins depends on its fighters, their CPU levels and starting
-percents, how strong their main spirits are at the match's spirit level, and every effect they carry. The hundreds of small
-numbers (fighters, effects) are pulled toward zero by as much as the matches themselves say is right, because the largest
-of many noisy results is usually too large, and a price must not be built on luck. One that stands far out is pulled less,
-or the strongest spirits would come out too cheap.
+percents, how strong their main spirits are at the match's spirit level, and every effect they carry. What each fighter is
+worth, and how much an effect grows with the spirit level, is pulled toward zero by as much as the matches themselves say
+is right. What an effect is worth is not: made-up matches showed that the pull makes the strongest spirits a third too
+cheap and their ranges too narrow. The cost is that the top of the list is partly luck, so the strongest get a second round.
 
 A price is a comparison: the starting percent or CPU levels, measured in the same matches, that cancel what a spirit adds.
 """
@@ -18,25 +18,26 @@ from pathlib import Path
 
 import numpy as np
 
-import spirit_list
 import spirit_runs
 import ultimate_catalog as catalog
+import ultimate_spirits as spirits
 
-MAIN, SUPPORT = spirit_list.load()
-EFFECTS = sorted({s['effect'] for s in [*MAIN.values(), *SUPPORT.values()]} - {None})
+MAIN = [number for number, s in spirits.SPIRITS.items() if s['role'] == 'primary']
+EFFECTS = sorted({spirit_runs.effect_of(number) for number in spirits.SPIRITS} - {None})
 FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage']
 FIGHTERS = list(catalog.FIGHTERS)
 COLUMN = {name: i for i, name in enumerate(FIXED + [('fighter', f) for f in FIGHTERS] + [('effect', e) for e in EFFECTS] + [('growth', e) for e in EFFECTS])}
 GROUPS = [slice(len(FIXED), len(FIXED) + len(FIGHTERS)), slice(len(FIXED) + len(FIGHTERS), len(FIXED) + len(FIGHTERS) + len(EFFECTS)),
           slice(len(FIXED) + len(FIGHTERS) + len(EFFECTS), len(COLUMN))]
 ENOUGH = 300  # matches before a report says anything
+PULLED = (GROUPS[0], GROUPS[2])  # fighters, and growth with the spirit level
 STRONGEST = 35  # effects a second round is mostly about
-BEATS = {('attack', 'grab'), ('grab', 'shield'), ('shield', 'attack')}
+BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
 MIDDLE, HALF = 50, 49  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
 
 
 def effects_of(spirit):
-    return [e for e in [MAIN[spirit['id']]['effect'], *(SUPPORT[s]['effect'] for s in spirit['supports'])] if e]
+    return [e for e in map(spirit_runs.effect_of, [spirit['id'], *spirit['supports']]) if e]
 
 
 def row(match):
@@ -51,11 +52,11 @@ def row(match):
         x[COLUMN['fighter', f['character']]] += side
         spirit = f.get('spirit')
         if spirit:
-            attack, defense = spirit_list.power(MAIN[spirit['id']], spirit['level'])
+            attack, defense = spirits.stats(spirit['id'], spirit['level'])
             x[3] += side
             x[4] += side * attack / 1000
             x[5] += side * defense / 1000
-            types[f['team']].append(MAIN[spirit['id']]['type'])
+            types[f['team']].append(spirits.SPIRITS[spirit['id']]['type'])
             for e in effects_of(spirit):
                 x[COLUMN['effect', e]] += side
                 x[COLUMN['growth', e]] += side * (spirit['level'] - MIDDLE) / HALF
@@ -63,25 +64,19 @@ def row(match):
     return x
 
 
-TAIL = 3  # how readily a value may stand far out (Student's t, degrees of freedom); None pulls all of them equally
-
-
 class Pull:
-    """How hard each fighter's and effect's value is pulled toward zero, learned from the data (EM). The fixed columns are free."""
+    """How far from zero the values in PULLED are, learned from the data (EM). Everything else is free."""
 
     def __init__(self, size):
-        self.size, self.scale = np.full(size, 1e6), [0.09, 0.04, 0.01]
-        for group, scale in zip(GROUPS, self.scale):
-            self.size[group] = scale
+        self.size = np.full(size, 1e4)
+        for group in PULLED:
+            self.size[group] = 0.05
 
     def update(self, beta, variances):
         """Returns how much the pull changed."""
         before = self.size.copy()
-        for k, group in enumerate(GROUPS):
-            square = beta[group] ** 2 + variances[group]
-            weight = (TAIL + 1) / (TAIL + square / self.scale[k]) if TAIL else np.ones(len(square))
-            self.scale[k] = max(1e-5, float(np.mean(weight * square)))
-            self.size[group] = self.scale[k] / weight
+        for group in PULLED:
+            self.size[group] = max(1e-5, float(np.mean(beta[group] ** 2 + variances[group])))
         return float(np.abs(np.log(self.size / before)).max())
 
 
@@ -161,8 +156,8 @@ def effect_weights(effect, level=MIDDLE):
 
 def spirit_weights(number, level):
     """A main spirit on its own at a level: its power and its effect. Type counts for nothing, because it helps as often as it hurts."""
-    w = effect_weights(MAIN[number]['effect'], level) if MAIN[number]['effect'] else np.zeros(len(COLUMN))
-    attack, defense = spirit_list.power(MAIN[number], level)
+    w = effect_weights(spirit_runs.effect_of(number), level) if spirit_runs.effect_of(number) else np.zeros(len(COLUMN))
+    attack, defense = spirits.stats(number, level)
     w[3], w[4], w[5] = 1, attack / 1000, defense / 1000
     return w
 

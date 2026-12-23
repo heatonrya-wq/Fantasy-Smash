@@ -4,7 +4,7 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 | File in tools/runner | What it does |
 | --- | --- |
-| spirit_list.py, spirit_list.json | 741 main spirits and 639 support spirits: type, slots, attack, defense, effect. 176 different effects. From SmashWiki's tables saved beside the league's Ultimate saves |
+| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 691 main spirits, 600 support spirits, 154 effects that can act in our matches |
 | spirit_runs.py | Plans the matches and plays them. Stops at the time it is given and carries on from there next time |
 | spirit_stats.py | The report with prices, and the check on made-up matches |
 | test_spirits.py | Tests, no emulator |
@@ -21,9 +21,9 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 ## How a price is worked out
 
-One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage and effects. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. Values are pulled toward zero as far as the data says is right, because the largest of many noisy results is usually luck.
+One model explains all matches at once: fighters, CPU levels, starting percents, spirit attack and defense at the match's level, type advantage and effects. It uses how many stocks the winner had left, not only who won. An effect's price is the number of CPU levels, or the starting percent, that cancels it. With this many effects, the top of the first list is partly luck, so the strongest get a second round and a last check. The usual cure for that luck, pulling every value toward zero, was tried on made-up matches and dropped: it priced the strongest spirits a third too cheap.
 
-Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line, and so is a spirit's attack and defense between level 1 and 99.
+Things the model leaves out, so a price is an average over them: an effect that suits one fighter much better than another, two effects that are stronger together, and stages that help an effect. Starting percent is taken as a straight line.
 
 ## How many matches
 
@@ -39,5 +39,6 @@ Things the model leaves out, so a price is an average over them: an effect that 
 
 ## Open
 
-- The wiki's spirit numbers and the game's may differ for 86 later spirits. The plan uses the wiki's until the `spirits-ultimate` catalog exists.
-- Level 0 is not planned until we know the game has it.
+- The game has no level 0: a new spirit plays as level 1.
+- How attack and defense grow between level 1 and 99 is a straight line until it is read from the game.
+- 22 effects can never act in our matches (floor hazards, stamina, the Final Smash meter), so they are not tested and those spirits are worth only their attack, defense and type.

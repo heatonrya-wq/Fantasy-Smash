@@ -8,12 +8,10 @@ from pathlib import Path
 import numpy as np
 
 import batch
-import spirit_list
 import spirit_runs
 import spirit_stats
 import ultimate_catalog as catalog
-
-MAIN, SUPPORT = spirit_list.load()
+import ultimate_spirits as spirits
 
 
 class Stub:
@@ -46,18 +44,19 @@ class PlanTest(unittest.TestCase):
 
     def test_every_match_is_legal(self):
         for m in self.matches:
+            self.assertEqual(spirits.problems(m), [])
             self.assertEqual([f['team'] for f in m['fighters']], [0, 0, 0, 1, 1, 1])
             self.assertEqual(len({f['character'] for f in m['fighters']}), 6)
             carried = []
             for f in m['fighters']:
                 if f['spirit']:
                     self.assertEqual(f['spirit']['level'], m['spirit_level'])
-                    supports = [SUPPORT[s] for s in f['spirit']['supports']]
+                    supports = [spirits.SPIRITS[s] for s in f['spirit']['supports']]
                     self.assertLessEqual(len(supports), 3)
-                    self.assertLessEqual(sum(s['slots'] for s in supports), MAIN[f['spirit']['id']]['slots'])
+                    self.assertLessEqual(sum(s['cost'] for s in supports), spirits.SPIRITS[f['spirit']['id']]['slots'])
                     carried += spirit_stats.effects_of(f['spirit'])
                     for e in spirit_stats.effects_of(f['spirit']):
-                        self.assertIn(catalog.FIGHTERS[f['character']], spirit_list.FITS.get(e, [catalog.FIGHTERS[f['character']]]))
+                        self.assertIn(catalog.FIGHTERS[f['character']], spirit_runs.FITS.get(e, [catalog.FIGHTERS[f['character']]]))
             self.assertEqual(len(carried), len(set(carried)), 'an effect on both teams would cancel out')
 
     def test_a_run_can_stop_anywhere_and_still_be_even(self):
@@ -117,7 +116,7 @@ class StatsTest(unittest.TestCase):
         rng = np.random.default_rng(5)
         games = [g['match'] for g in spirit_runs.make_plan(1500, 5)['matches']]
         beta = spirit_stats.truth(rng)
-        strong, useless = spirit_stats.COLUMN['effect', 'Giant'], spirit_stats.COLUMN['effect', 'Fog Immunity']
+        strong, useless = spirit_stats.COLUMN['effect', 'Giant'], spirit_stats.COLUMN['effect', 'Perfect-Shield Reflect']
         beta[strong], beta[useless] = 1.0, 0
         margin = spirit_stats.play(games, beta, rng, rough=0)
         x = np.array([spirit_stats.row(m) for m in games])
@@ -127,11 +126,11 @@ class StatsTest(unittest.TestCase):
             self.assertLess(prices.beta[2], 0)
             best, low, high = prices.per(spirit_stats.effect_weights('Giant'), 'CPU level')
             self.assertTrue(0 < low < 4 < high, (best, low, high))  # the right answer is 4
-            _, low, high = prices.per(spirit_stats.effect_weights('Fog Immunity'), 'CPU level')
+            _, low, high = prices.per(spirit_stats.effect_weights('Perfect-Shield Reflect'), 'CPU level')
             self.assertTrue(low < 0 < high)
 
     def test_a_second_round_is_mostly_about_what_it_was_told(self):
-        focus = ['Giant', 'Fog Immunity']
+        focus = ['Giant', 'Perfect-Shield Reflect']
         seen = Counter(e for g in spirit_runs.make_plan(300, 5, focus=focus)['matches'] for f in g['match']['fighters'] if f['spirit']
                        for e in spirit_stats.effects_of(f['spirit']))
         self.assertGreater(min(seen[e] for e in focus), 4 * seen['Autoheal'])
