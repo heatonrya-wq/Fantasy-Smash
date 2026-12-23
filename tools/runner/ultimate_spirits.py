@@ -16,6 +16,7 @@ from adapter import GameFailed
 
 DATA = json.loads(Path(__file__).with_name('ultimate_spirits.json').read_text(encoding='utf8'))
 SPIRITS = {int(number): spirit for number, spirit in DATA['spirits'].items()}
+OFFERED = {number for number, spirit in SPIRITS.items() if spirit.get('offered')}  # no two do the same thing; the rest still play
 EFFECTS = DATA['effects']
 GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
 MAX_SUPPORTS = 3

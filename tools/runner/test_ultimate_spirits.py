@@ -28,6 +28,25 @@ class Catalog(unittest.TestCase):
         self.assertTrue(low[0] <= spirits.stats(spirit, 50)[0] <= high[0])
 
 
+class Offered(unittest.TestCase):
+    def test_no_two_do_the_same_and_none_is_missing(self):
+        every, offered = {}, []
+        for number, spirit in spirits.SPIRITS.items():
+            effect = spirit['effect'] if spirits.works(number) else None
+            if spirit['role'] == 'support' and effect is None:
+                self.assertNotIn(number, spirits.OFFERED)
+                continue
+            key = (spirit['role'], effect, *((spirit['type'], spirit['slots']) if spirit['role'] == 'primary' else ()))
+            every.setdefault(key, []).append(number)
+            offered += [key] if number in spirits.OFFERED else []
+        self.assertEqual(sorted(offered, key=str), sorted(every, key=str))
+        self.assertEqual(len(offered), 383)
+        total = lambda number: spirits.SPIRITS[number]['attack'][1] + spirits.SPIRITS[number]['defense'][1]  # noqa: E731
+        for key, numbers in every.items():
+            if key[0] == 'primary':
+                self.assertIn(max(numbers, key=total), spirits.OFFERED)
+
+
 class Settings(unittest.TestCase):
     def fighter(self, supports=(), level=40, **more):
         return {'character': 0, 'team': 0, 'spirit': {'id': first('primary'), 'level': level, 'supports': list(supports)}, **more}

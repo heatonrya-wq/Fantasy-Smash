@@ -344,13 +344,16 @@ def start(link, settings, alive, seconds, frame=None):
     return read_start(link, alive, order, teams)
 
 
+SETTLED = 10  # frames: a fighter that has just loaded shows its first costume for one, whatever it wears
+
+
 def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30 to get past the versus screen
-    """The first battle frame with every fighter loaded, in the settings' fighter order. order[i] is fighter i's entry.
+    """The battle a moment after every fighter has loaded, still in the countdown, in the settings' fighter order. order[i] is fighter i's entry.
     Teams are the card colors at the last look before the start: in battle, TeamModule gives each fighter its own
     number when Team Attack is on."""
     end = time.monotonic() + seconds
     last = lambda what: next((event for event in reversed(link.events) if event.get('t') == what), {})  # noqa: E731
-    held, picks, spirits = last('owners'), last('summons'), {}
+    held, picks, spirits, loaded = last('owners'), last('summons'), {}, None
     while time.monotonic() < end and alive():
         for event in link.poll():
             if event.get('t') == 'owners':
@@ -360,6 +363,9 @@ def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30
             if event.get('t') == 'spirits':
                 spirits = {row[0]: row for row in event['fighters']}
             if event.get('t') == 'f' and all(row[1] >= 0 for row in event['p']):
+                loaded = event['n'] if loaded is None else loaded
+                if event['n'] < loaded + SETTLED:
+                    continue
                 rows = {row[0]: row for row in event['p']}
                 stage = catalog.STAGE_IDS.index(event['stage']) if event['stage'] in catalog.STAGE_IDS else -1
                 return {'stage': stage, 'order': order, 'stocks': max(row[3] for row in event['p']),
