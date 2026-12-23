@@ -8,8 +8,9 @@ import type { ReactNode } from 'react';
 import { AccountLink } from '../components/account-link';
 import { TestBar } from '../components/admin-tools';
 import { AutoRefresh, Tabs } from '../components/nav';
-import { currentSeason, getAnnouncement, getLook, seasonChoices, seasonIsMock, viewer } from '../lib/api';
+import { currentSeason, getAnnouncement, getLook, getSeasons, seasonIsMock, viewer } from '../lib/api';
 import { SeasonSwitch } from '../components/season-switch';
+import { seasonMenu } from '../lib/season-choice';
 import { AUTH_ON } from '../lib/auth';
 import { BrandName, LookProvider } from '../components/look';
 import { colorsOf, siteName } from '../lib/look';
@@ -48,7 +49,7 @@ function Space() {
 async function headerData() {
   try {
     const season = await currentSeason();
-    return season && { season, mock: await seasonIsMock(season.id), choices: await seasonChoices() };
+    return season && { season, mock: await seasonIsMock(season.id), choices: seasonMenu(await getSeasons(), season.id) };
   } catch {
     return null;
   }

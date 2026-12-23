@@ -3,7 +3,7 @@
 export type Phase = 'setup' | 'drafting' | 'regular' | 'playoffs' | 'complete';
 export type SetStatus = 'scheduled' | 'voting' | 'locked' | 'live' | 'complete' | 'postponed' | 'void';
 
-export interface SeasonListing { id: string; game_id: string; number: number; name: string; phase: Phase; starts_on: string; test?: boolean }
+export interface SeasonListing { id: string; game_id: string; number: number; name: string; phase: Phase; starts_on: string; test?: boolean; /** Missing from an older API. */ paused?: boolean }
 /** A season in the admin's list, with what goes with it when it is deleted. The counts and `blocked` are missing while the API is on an older version. */
 export interface SeasonRow extends SeasonListing { singles?: boolean; teams?: number; matches?: number; votes?: number; leagues?: number; /** Why it can't be deleted now. */ blocked?: string | null }
 export interface Season extends SeasonListing {
