@@ -1,5 +1,5 @@
 .page.messages{max-width:820px;margin-inline:auto;overflow-wrap:anywhere}
-.messages article,.composer{background:#0b1735;border:1px solid var(--line);padding:16px;margin:10px 0}
+.messages article,.composer{background:var(--pop,#0b1735);border:1px solid var(--line);padding:16px;margin:10px 0}
 .messages article{scroll-margin-top:24px}
 .messages article:target{outline:2px solid var(--gold)}
 .messages article p{white-space:pre-wrap;margin:8px 0 0}

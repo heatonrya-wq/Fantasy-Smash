@@ -115,7 +115,7 @@ A season without teams plays one fighter against one. The match has two entries 
 - Smash 4 Wii U: only as many name plates are clicked as there are fighters.
 - Smash 4 3DS and Ultimate still need four fighters.
 
-Run `singles_check.py <folder> <game> <image>` through `turn.py` to prove a game. Then add it to `SINGLES_GAMES` in `apps/api/src/domain/singles.ts`. Melee, Remix and Brawl passed on December 22, 2026, hidden at full speed. Smash 64 and Wii U haven't passed yet, and Project M waits until its fighters take damage in a normal match.
+Run `singles_check.py <folder> <game> <image>` through `turn.py` to prove a game. Then add it to `SINGLES_GAMES` in `apps/api/src/domain/singles.ts`. Melee, Smash 64, Remix and Brawl passed on December 22, 2026, hidden at full speed. Wii U hasn't passed yet, and Project M waits until its fighters take damage in a normal match.
 
 ## Ultimate Mii fighters
 

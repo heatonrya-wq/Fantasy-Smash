@@ -34,3 +34,10 @@ test('the form warns about colors that are hard to read', () => {
   assert.match(form({ background: '#eeeeee' }), /role="alert".*too light/);
   assert.match(form({ home: ['leaders'] }), /Show My week/);
 });
+
+test('every color a look sets is used by the style sheets', () => {
+  const css = ['app/globals.css', 'app/messages.css', 'app/navigation.css', 'app/mobile.css'].map(f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('');
+  const set = Object.keys(colorsOf({ accent: '#7df9ff', background: '#14001f', panel: '#2a1040' })!);
+  assert.ok(set.length > 15);
+  for (const name of set) assert.ok(css.includes(`var(${name}`), name);
+});

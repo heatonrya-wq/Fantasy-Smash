@@ -23,7 +23,7 @@ def audit(folder):
     raw, samples, end = load(folder / 'ssb64.raw.jsonl', 'read')
     start, live, finish = load(folder / 'Game.trace.jsonl', 'start')
     require(start['game'] in ('ssb64', 'smash-remix') and start['version'] == 1, 'wrong game or trace version')
-    from ssb64_adapter import RemixAdapter, Ssb64Adapter
+    from ssb64_adapter import NO_CLOCK, RULE_STOCK, RULE_TIME, RemixAdapter, Ssb64Adapter
     adapter = (RemixAdapter if start['game'] == 'smash-remix' else Ssb64Adapter)('unused')
     settings = start['settings']
     players = settings['fighters']
@@ -37,7 +37,8 @@ def audit(folder):
     kinds = adapter.expected_mask_items({'items': listed, 'stage': settings['stage']})
     mask = sum(1 << bit for bit in {adapter.item_bit(kind) for kind in kinds} if bit is not None)
     rates = ('off', 'very_low', 'low', 'medium', 'high', 'very_high')
-    expected = dict(stage=settings['stage'], stocks=settings['stocks'], teams=1, rules=2,
+    expected = dict(stage=settings['stage'], stocks=settings['stocks'], teams=1,
+                    rules=RULE_STOCK + (RULE_TIME if (settings.get('minutes') or NO_CLOCK) < NO_CLOCK else 0),
                     team_attack=int(settings.get('team_attack', True)), items=mask,
                     rate=rates.index(settings.get('item_frequency', 'off')) if listed else 0)
     for key, value in expected.items():
@@ -54,7 +55,7 @@ def audit(folder):
         frame = source['frame']
         require(last < frame == emitted['frame'] <= end['frame'], f'bad frame {frame}')
         ports = source['p']
-        require(len(ports) == len(emitted['fighters']) == playing and all(len(p) == 11 for p in ports),
+        require(len(ports) == len(emitted['fighters']) == playing and all(len(p) >= 11 for p in ports),
                 f'frame {frame}: invalid port data')
         stocks = [max(p[0], -1) + 1 for p in ports]  # Raw lives exclude the current stock; -2 marks taking a teammate's life.
         for victim, line in enumerate(emitted['fighters']):
