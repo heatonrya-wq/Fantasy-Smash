@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHARACTERS } from '../src/domain/aiCharacters.js';
-import { fill, lineProblem, linesFor, LONGEST, OCCASIONS, pickLine, SLOTS, type Hidden } from '../src/domain/aiLines.js';
+import { fill, lineProblem, linesFor, LONGEST, OCCASIONS, pickLine, SHOW_OCCASIONS, SLOTS, type Hidden } from '../src/domain/aiLines.js';
 import { rng } from '../src/domain/odds.js';
 
 /** Words a character never uses, from the voice guides. */
@@ -16,7 +16,7 @@ const longest = Object.fromEntries(SLOTS.map(s => [s, 'x'.repeat(s === 'opponent
 
 test('every written line is in its character’s voice, short, and without a number of its own', () => {
   const ids = new Set<string>(), wrong: string[] = [];
-  for (const c of CHARACTERS) for (const on of OCCASIONS) {
+  for (const c of CHARACTERS) for (const on of [...OCCASIONS, ...SHOW_OCCASIONS]) {
     const lines = linesFor(c.slug, on);
     assert.ok(lines.length >= 8, `${c.name}, ${on}: ${lines.length}`);
     for (const { id, text } of lines) {
@@ -24,6 +24,7 @@ test('every written line is in its character’s voice, short, and without a num
       if (ids.has(id)) wrong.push(`twice: ${text}`);
       ids.add(id);
       if (NEVER[c.slug]!.test(said)) wrong.push(`${c.name} never says that: ${text}`);
+      if ((SHOW_OCCASIONS as readonly string[]).includes(on) && (text.length > LONGEST.show || /\{(count|thing|week)\}/.test(text) || (['before', 'playoffs'].includes(on) && text.includes('{score}')))) wrong.push(`not for the show: ${text}`);
       if (/\d/.test(text) || fill(text, longest).length > LONGEST.offer) wrong.push(`number or too long: ${text}`);
       for (const [, k] of text.matchAll(/\{(\w+)\}/g)) if (!(SLOTS as readonly string[]).includes(k!) || (['named', 'unanswered'].includes(on) && k !== 'opponent') || (['won', 'lost'].includes(on) && k === 'thing')) wrong.push(`can’t be filled: ${text}`);
     }

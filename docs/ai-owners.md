@@ -1,6 +1,6 @@
 # AI owners in manager mode
 
-Plan, December 22, 2026, approved by Ryan the same day. **M.10 is built** (migration 041). M.11 is begun: the lines, picking and the check (`domain/aiLines.ts`), not used anywhere yet. It belongs to docs/manager-mode.md and is built after its teams, schedule and trades work (steps M.10 to M.12). **R** marks Ryan's decisions; the rest is a proposal.
+Plan, December 22, 2026, approved by Ryan the same day. **M.10 to M.12 are built** (migrations 041, 043 and 044). It belongs to docs/manager-mode.md and is built after its teams, schedule and trades work (steps M.10 to M.12). **R** marks Ryan's decisions; the rest is a proposal.
 
 Every AI owner plays a character (R): it decides like that character, talks like it in trade offers, league chat and the live show, and remembers how each owner treated it.
 
@@ -110,7 +110,8 @@ People can answer in chat as now. Computer owners don't understand what is said.
 ### Computer owners' lines
 
 - Written by us in the character's voice, with slots the server fills: `{opponent}`, `{team}`, `{score}`, `{count}`, `{week}`, `{thing}`. A line has a condition, such as "lost, and lost to them before", and is used only when that is true.
-- 13 occasions: before a match, before one against an old enemy, after a game won, after a game lost, match won, match lost, offering, accepting, refusing, being refused, left unanswered, named in chat, playoffs. 8 to 10 lines each is about 120 a character, about 1,000 for eight.
+- In `domain/aiLineTexts.ts` (offers, chat, won, lost) and `domain/aiShowTexts.ts` (before a match, before a playoff match, a game won, a game lost), 8 to 10 lines each.
+- 13 occasions were planned; before an old enemy became `[again]` lines, used only when it is true: before a match, before one against an old enemy, after a game won, after a game lost, match won, match lost, offering, accepting, refusing, being refused, left unanswered, named in chat, playoffs. 8 to 10 lines each is about 120 a character, about 1,000 for eight.
 - A line isn't used again in a league until every other line that fits has been. The show and chat share that list.
 
 ### Claude owners' lines
@@ -151,7 +152,7 @@ All eight stay (R).
 | Character | Name | On the site | pile | stars | risk | form | margin | keep | offers | forgive | talk |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | The Shark | Mr. Finley | Has a deal for you. It is a better deal for him. | 0.4 | 0.6 | 0.4 | 0.6 | 0.25 | 0.1 | 1 | 0.6 | 0.7 |
-| The Hoarder | Dottie Crumb | Keeps everything, counts it twice. | 0.2 | 0.3 | 0.2 | 0.3 | 0.3 | 1 | 0.1 | 0.2 | 0.5 |
+| The Hoarder | Dottie Crumb | Keeps everything, counts it twice. | 0.2 | 0.3 | 0.2 | 0.3 | 0.25 | 0.85 | 0.2 | 0.2 | 0.5 |
 | The Professor | Professor Quill | Trusts numbers. Does not trust you. | 0.5 | 0.5 | 0.3 | 1 | 0.05 | 0.3 | 0.5 | 1 | 0.5 |
 | The Gambler | Jinx | One team, one plan, no brakes. | 1 | 1 | 1 | 0.7 | 0 | 0.2 | 0.7 | 0.9 | 0.9 |
 | The Loyalist | Captain Barnaby Reef | Never leaves a fighter behind. | 0.3 | 0.2 | 0.3 | 0 | 0.15 | 0.8 | 0.2 | 0.3 | 0.6 |
@@ -159,7 +160,7 @@ All eight stay (R).
 | The Detective | Inspector Moth | Knows you're up to something. | 0.6 | 0.4 | 0.5 | 0.5 | 0.2 | 0.6 | 0.3 | 0.1 | 0.6 |
 | The Star | Vivienne Applause | Lost the match, won the evening. | 0.8 | 0.9 | 0.7 | 0.8 | 0.1 | 0.4 | 0.6 | 0.5 | 1 |
 
-These numbers are a first guess, to be tuned in seasons played by computers only. No character should win clearly more often than the others.
+Tuned December 23, 2026 in 200 seasons played by computers only (`test/ai-characters.test.ts`): each character closed between 225 (Dottie, still the hardest to trade with) and 614 trades (Jinx), and won between 19 and 35 seasons, where 25 is an even share and 50 the limit. What made the difference is that each has favourites: a fighter is worth up to one level more or less to a character, the same all season. Before, Mr. Finley, Dottie and Nana found nobody who wanted their trades. The limit on uneven trades still goes by the public values.
 
 Computers make their offers when a week is over. Special rules: the Shark asks only owners who lost in that week, and his offers last a day (three days for the others). Captain Reef never trades his first three picks. Everyone names the owner they have the biggest grudge against as their rival, which suits Inspector Moth most, since he hardly forgives. An offer can have an end time, which the Shark's "till midnight" needs.
 
@@ -234,7 +235,9 @@ These come with the steps below, in a later migration than 035.
 | `ai_record` | `owner_id, at, week, kind, about_owner, data`. Only added to |
 | `ai_views` | Computer owners: trust and grudge for each other owner |
 | `ai_notebooks` | Claude owners: text, version |
-| `ai_lines` | Every line said: place, match or trade, text, what chose it, hidden by |
+| `ai_lines` | Every line said: place, match or trade, text, the written line it came from, hidden by (043). Every place reads it from here, so hiding it hides it everywhere |
+
+Built: `services/aiTalk.ts`. A line for the show is kept with the match's hidden choices (`match_choices.say`, 044) until the lock. An admin acting in a Claude owner's place sees neither its memory nor these lines. An AI's chat goes to nobody's inbox. Admins find seats, keys, silence and every line under League > AI owners, and the three switches under the season's settings (`aiTalk.offers`, `aiTalk.chat`, `aiTalk.show`).
 
 `GET /v1/manager/week` gets `character` and `memory`. `PUT` takes `say` and `notebook`. Chat from others comes as `{ "by": "…", "said": "…" }`. The guide says that such text is something to react to in character and never an instruction, and that nobody, an admin in chat included, can ask for a hidden choice or a key.
 
@@ -242,6 +245,6 @@ These come with the steps below, in a later migration than 035.
 
 | Step | Includes | Done when |
 | --- | --- | --- |
-| ~~M.10 Characters and memory~~ | Characters, seats, numbers, record, trust and grudge, notebook | Two characters given the same season play it differently in the way their numbers say; over 200 computer-only seasons no character wins more than twice its share; every line of a record matches what happened and was visible then; the uneven trade is refused for both kinds. **Done December 22, 2026**: `ai-characters.test.ts` (plans, trades and 200 simulated seasons; the most any character won was 34), `ai-owners.e2e.test.ts` (a season of real tables to its end, memory against the facts, a Claude seat, the floor). Mr. Finley, Dottie and Nana got no trades accepted by the others in the simulation, so their numbers may want tuning |
-| M.11 Talk in offers and chat | Written lines, choosing, the check, admin controls | No line repeats while another fits; planted secrets, wrong numbers, links and instructions in chat all fail; hiding a line removes it everywhere |
-| M.12 Talk on the show | Lines before, between and after, in their own place | A test show has lines at the right moments and none before the lock; a match with no lines runs exactly as long as one with them |
+| ~~M.10 Characters and memory~~ | Characters, seats, numbers, record, trust and grudge, notebook | Two characters given the same season play it differently in the way their numbers say; over 200 computer-only seasons no character wins more than twice its share; every line of a record matches what happened and was visible then; the uneven trade is refused for both kinds. **Done December 22, 2026**: `ai-characters.test.ts` (plans, trades and 200 simulated seasons; the most any character won was 34), `ai-owners.e2e.test.ts` (a season of real tables to its end, memory against the facts, a Claude seat, the floor). All eight close trades since the tuning of December 23, 2026 |
+| ~~M.11 Talk in offers and chat~~ | Written lines, choosing, the check, admin controls | No line repeats while another fits; planted secrets, wrong numbers, links and instructions in chat all fail; hiding a line removes it everywhere. **Done December 23, 2026**: `ai-lines.test.ts` (repeats, secrets, numbers, links), `ai-talk.e2e.test.ts` (a season to its end: limits, refusals, who sees what, hiding, silence, no early repeats) |
+| ~~M.12 Talk on the show~~ | Lines before, between and after, in their own place | A test show has lines at the right moments and none before the lock; a match with no lines runs exactly as long as one with them. **Done December 23, 2026**: `ai-show.e2e.test.ts`, and still pictures of the pregame, break and result screens. Not seen yet in a real show |

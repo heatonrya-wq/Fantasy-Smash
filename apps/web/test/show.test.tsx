@@ -28,6 +28,14 @@ test('the show has only what the admin chose', () => {
   assert.doesNotMatch(draw('bare', live('wrapup', { tonight: [match('a')], fighters: [], standings: [], next: [] })), /Best fighters|show-message/);
 });
 
+test('AI owners have their own place on three screens, and none without a line', () => {
+  const ai = [{ side: 'home', by: 'Mr. Finley', text: 'Lovely match, friend.' }, { side: 'away', by: 'Jinx', text: 'x'.repeat(110) }];
+  for (const [name, show] of [['pregame', { cards: null, votes: null }], ['break', { fighters: [0, 1].map(fighter) }], ['postgame', { fighters: [0, 1].map(fighter), moves: [] }]] as const) {
+    assert.match(draw(`said-${name}`, live(name, { ...show, stories: [story], ai })), /<q>Lovely match, friend\.<\/q><small>Mr\. Finley, AI owner/);
+    assert.doesNotMatch(draw(`quiet-${name}`, live(name, show)), /show-said/);
+  }
+});
+
 test('a break after a game of four against four', () => {
   assert.equal(draw('break', live('break', { message, stories: [story, story], fighters: [0, 1, 2, 3, 4, 5, 6, 7].map(fighter) })).match(/ KOs/g)?.length, 8);
 });

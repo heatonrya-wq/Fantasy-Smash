@@ -5,6 +5,7 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { processWaivers } from '../domain/voting.js';
 import { record, type Editor } from './admin.js';
 import { checkFloor } from './aiOwners.js';
+import { sayInTrade } from './aiTalk.js';
 import { holdable } from './summons.js';
 import { ownerRecords } from './managerSeason.js';
 import { fightersLockAt, openWeekOf, ownedBy } from './managerWeek.js';
@@ -69,6 +70,7 @@ export async function answerTrade(db: Db, ownerId: string, tradeId: string, acti
   if (action !== 'accept') {
     const status = action === 'cancel' ? 'cancelled' : 'rejected';
     await db.query('update manager_trades set status = $2, answered_at = $3 where id = $1', [t.id, status, now]);
+    if (action === 'reject') { await sayInTrade(db, t as any, 'refusing', now); await sayInTrade(db, t as any, 'refused', now); }
     return { id: t.id, status };
   }
   running(l);
@@ -79,6 +81,7 @@ export async function answerTrade(db: Db, ownerId: string, tradeId: string, acti
   await db.query(`update manager_trades set status = 'accepted', answered_at = $2, from_week = $3 where id = $1`, [t.id, now, week]);
   await move(db, l.id, t.gives, t.from_id, t.to_id, 'trade', now);
   await move(db, l.id, t.gets, t.to_id, t.from_id, 'trade', now);
+  await sayInTrade(db, t as any, 'accepting', now);
   return { id: t.id, status: 'accepted', fromWeek: week };
 }
 
@@ -102,7 +105,9 @@ export async function undoTrade(db: Db, by: Editor, tradeId: string, now: Date) 
 export async function tradesOf(db: Db, leagueId: string, ownerId: string | null, now: Date) {
   const rows = await many(db, `select id, from_id, to_id, gives, gets, status, offered_at, until, answered_at, from_week from manager_trades
     where league_id = $1 and (status in ('accepted','undone') or $2::uuid in (from_id, to_id)) order by offered_at desc, id`, [leagueId, ownerId]);
-  return rows.map(t => ({ id: t.id, from: t.from_id, to: t.to_id, gives: t.gives, gets: t.gets, status: t.status === 'offered' && t.until && now >= t.until ? 'dead' : t.status,
+  // What was said with an offer is for its two owners, also after it became a trade.
+  const said = ownerId ? await many(db, `select x.trade_id, x.fantasy_team_id by, x.body text from ai_lines x join manager_trades t on t.id = x.trade_id where x.league_id = $1 and $2 in (t.from_id, t.to_id) and x.hidden_at is null order by x.said_at, x.occasion = 'refused'`, [leagueId, ownerId]) : [];
+  return rows.map(t => ({ said: said.filter(x => x.trade_id === t.id).map(({ by, text }) => ({ by, text })), id: t.id, from: t.from_id, to: t.to_id, gives: t.gives, gets: t.gets, status: t.status === 'offered' && t.until && now >= t.until ? 'dead' : t.status,
     offeredAt: t.offered_at, until: t.until, answeredAt: t.answered_at, fromWeek: t.from_week }));
 }
 
