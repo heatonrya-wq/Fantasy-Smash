@@ -77,7 +77,7 @@ class Settings(unittest.TestCase):
         check(self.fighter([flower]), items=[], season_items=[27])
         with self.assertRaises(GameFailed):
             check(self.fighter([flower]), items=[27], season_items=[])
-        for bad in (self.fighter([jump] * 4), self.fighter([first('primary')]), self.fighter(level=100), self.fighter([flower]),
+        for bad in (self.fighter([jump] * 6), self.fighter([first('primary')]), self.fighter(level=100), self.fighter([flower]),
                     self.fighter(start_percent=-1)):
             with self.assertRaises(GameFailed):
                 check(bad)
@@ -99,15 +99,19 @@ class Settings(unittest.TestCase):
         wrong = lambda names: [w for w in spirits.problems({'fighters': [self.fighter([named[name] for name in names])], 'items': [29, 33, 50, 97]}) if 'can bring' in w]
         self.assertEqual((wrong(items[:3]), len(wrong(items))), ([], 1))
 
-    def test_five_supports(self):
-        five = [number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support' and spirits.EFFECTS[spirit['effect']]['needs'] is None][:5]
-        held = spirits.held(self.fighter(five))
-        self.assertEqual((len(held), held[4:]), (9, [spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['kind'] for number in five]))
-        self.assertEqual(len(spirits.held(self.fighter())), 9)
+    def test_as_many_supports_as_the_fighter_has_places(self):
+        by_effect = {spirit['effect']: number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support' and spirits.EFFECTS[spirit['effect']]['needs'] is None}
+        full = list(by_effect.values())[:spirits.MAX_SUPPORTS]
+        self.assertEqual(len(full), 58)
+        held = spirits.held(self.fighter(full))
+        self.assertEqual(held[4:], [spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['kind'] for number in full])
         row = [0, *held[:3], 0, [kind for kind in held[3:] if kind]]
-        self.assertIsNone(spirits.mismatch(self.fighter(five), row))
-        self.assertIsNotNone(spirits.mismatch(self.fighter(five), [*row[:5], row[5][:-1]]))  # the fifth missing
-        self.assertTrue(any('up to 3' in wrong for wrong in spirits.problems({'fighters': [self.fighter(five)], 'items': []})))  # not for a match yet
+        self.assertIsNone(spirits.mismatch(self.fighter(full), row))
+        self.assertIsNotNone(spirits.mismatch(self.fighter(full), [*row[:5], row[5][:-1]]))  # the last one missing
+        wrong = lambda supports: spirits.problems({'fighters': [self.fighter(supports)], 'items': []})
+        self.assertEqual(wrong(full), [])
+        self.assertTrue(any('up to 58' in w for w in wrong([*full, full[0]])))
+        self.assertEqual((wrong([full[0]] * 5), len(wrong([full[0]] * 6))), ([], 1))  # the game counts five of the same
 
     def test_what_the_game_holds_is_compared(self):
         fighter = self.fighter([first('support', 'jump_plus')])
