@@ -96,8 +96,9 @@ class Least:
 
 
 class Planner:
-    def __init__(self, seed, without=WITHOUT, supports=SUPPORTS):
-        self.rng = random.Random(seed)
+    def __init__(self, seed, without=WITHOUT, supports=SUPPORTS, stack=0):
+        """stack: give each fighter 1 to this many extra traits, whatever the main one has room for (Ryan, December 23, 2026: no limit)."""
+        self.rng, self.stack = random.Random(seed), stack
         self.without, self.supports = without, supports
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'spirit level', 'cpu level', 'percent', 'plain', 'effect', 'item', 'item an effect needs', *SUMMONS)}
         self.on_main, self.on_support = {}, {}
@@ -130,6 +131,18 @@ class Planner:
             return effect
         open_effects = [e for e in self.effects if e not in used and self.allowed(e, name)]
         slot = lambda e, most: [s for s in self.on_support.get(e, []) if s['slots'] <= most]
+        if self.stack:
+            count, picked = self.rng.randint(1, self.stack), []
+            while len(picked) < count:
+                options = [e for e in open_effects if e not in used and meets(e) and slot(e, 3)]
+                if not options:
+                    break
+                picked.append(self.rng.choice(slot(add(self.even['effect'].take(options)), 3)))
+            mains = [s for e in [None, *open_effects] if e is None or (e not in used and meets(e)) for s in self.on_main.get(e, [])]
+            main = self.rng.choice(mains)
+            if effect_of(main['id']):
+                add(effect_of(main['id']))
+            return {'id': main['id'], 'level': level, 'supports': [s['id'] for s in picked]}
         first = add(self.even['effect'].take([e for e in open_effects if meets(e) and (e in self.on_main or (room and slot(e, 3)))]))
         carried, supports = self.on_main.get(first, []), slot(first, 3) if room else []
         if carried and (not supports or self.rng.random() < 0.5):

@@ -464,6 +464,7 @@ def main():
     checking.add_argument('--matches', type=int, nargs='+', default=[1000, 3000])
     checking.add_argument('--worlds', type=int, default=4)
     checking.add_argument('--supports', type=int, default=spirit_runs.SUPPORTS)
+    checking.add_argument('--stack', type=int, default=0, help='1 to this many extra traits a fighter, without the limit')
     checking.add_argument('--without', type=float, default=spirit_runs.WITHOUT)
     grouping = commands.add_parser('check-kinds')
     grouping.add_argument('--matches', type=int, nargs='+', required=True)
@@ -477,8 +478,8 @@ def main():
     if args.command == 'report':
         return print(report(spirit_runs.played(args.folder)))
     for n in args.matches:
-        r = check(n, args.worlds, supports=args.supports, without=args.without)
-        print(f'{n} matches, up to {args.supports} supports, {args.without:.0%} without: 95% of prices within {r["margin"]:.2f} CPU levels; '
+        r = check(n, args.worlds, supports=args.supports, without=args.without, stack=args.stack)
+        print(f'{n} matches, up to {args.stack or args.supports} supports, {args.without:.0%} without: 95% of prices within {r["margin"]:.2f} CPU levels; '
               f'right answer inside the stated range {r["inside"]:.0f}% of the time; {r["strong found"]:.0f}% of effects worth a level or more and {r["false alarms"]:.0f}% of those worth nothing are clear of zero; '
               f'power of a level 99 spirit within {r["power"]:.2f}; a level = {r["level points"]:.1f} points; percent price {r["percent ratio"]:.2f} of right; '
               f'effects worth 2 levels or more are priced at {r["strong price"]:.0f}% of right, inside the range {r["strong inside"]:.0f}%, clear of zero {r["strong clear"]:.0f}%', flush=True)
