@@ -275,7 +275,8 @@ Fighters, stocks, damage, knockouts, who hit whom (`0x67a7b0`), how a fighter le
 
 ## What could not be worked out
 
-- **Sudden death in Melee and Ultimate.** The other games stop before it. Melee's runner allows time for one (`match.py:228`), and Ultimate's waits until the results or another screen comes. Whether it is played on screen after a tie, and whether its 300% could reach the damage that decides the tie, needs a tied match to check.
+- **Sudden death in Melee.** The other games stop before it. Melee's runner allows time for one (`match.py:228`). Whether it is played on screen after a tie, and whether its 300% could reach the damage that decides the tie, needs a tied match to check.
+- **Sudden death in Ultimate, on screen.** The count no longer reaches it: it ends on the frame where the game's own "go" turns off, which is when time runs out or the last knockout happens (`_follow` in `ultimate_adapter.py`). In all nine recordings kept by December 23, 2026 it turned off once, 112 to 116 frames before the result. Hits in those last two seconds were counted before and no longer are. On level stocks the match ends there, by time, and the lower damage wins. Tested with made-up frames; a real tie is still to be played.
 - **What Slippi's codes do in our matches.** M13 comes from the names in Slippi's list. Nobody has recorded whether the neutral starting positions or "Random Stage Music" change our 2 v 2 matches. Slippi's codes for online play are also switched on, and what they do offline wasn't checked.
 - **A team-owned Smash Ball outside the Wii U game.** Only that game has a rule for who may break it. I found none in Brawl, 3DS or Ultimate. It only matters if a season gives the Smash Ball to a team.
 - **Why the 3DS game drops handicaps** during a battle (D6).

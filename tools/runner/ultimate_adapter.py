@@ -141,6 +141,7 @@ class UltimateAdapter(GameAdapter):
         players = len(self.settings['fighters'])
         fighter_of = {entry: i for i, entry in enumerate(self.order)}
         before, first, last, quiet = None, None, 0, time.monotonic()
+        going = over = False
         try:
             while True:
                 if self.process.poll() is not None:
@@ -148,6 +149,9 @@ class UltimateAdapter(GameAdapter):
                 fresh = self.link.poll()
                 for event in fresh:
                     kind = event.get('t')
+                    if over and kind not in ('result', 'scene'):
+                        quiet = time.monotonic()
+                        continue
                     if kind == 'f':
                         now = ultimate_trace.rows(event)
                         if first is None:
@@ -156,6 +160,10 @@ class UltimateAdapter(GameAdapter):
                         last, quiet = frame, time.monotonic()
                         self._tell(self.trace.sample(frame, ultimate_trace.to_sample(now, before, players, self.order)))
                         before = now
+                        # The game's "go" is on from the start until time runs out or the last knockout, which is on this same
+                        # line. Hits still land for two seconds after it, and sudden death gives everyone 300%: none of it counts.
+                        over = going and not event.get('go')
+                        going = going or bool(event.get('go'))
                     elif kind == 'item':
                         self.appeared.add(event['kind'])
                     elif kind in ('pickup', 'refused') and event['e'] in fighter_of:
@@ -164,7 +172,9 @@ class UltimateAdapter(GameAdapter):
                     elif kind == 'summon' and event['out'] >= 0:
                         self.summons.append([max(0, event['n'] - first) if first is not None else 0, fighter_of.get(event['e']),
                                              catalog.OPENS[event['ball']], event['out']])
-                    elif kind == 'result' or (kind == 'scene' and before is not None and 'Melee' not in event.get('to', '')):
+                    # On level stocks the league decides by damage, so sudden death is not waited for.
+                    if kind == 'result' or (kind == 'scene' and before is not None and 'Melee' not in event.get('to', '')) or \
+                            over and ultimate_trace.level(before, self.order, self.settings['fighters']):
                         if self.frame:
                             self.frame.over()
                         self._tell(self.trace.end(last, ultimate_trace.reason(before, self.order, self.settings['fighters']),

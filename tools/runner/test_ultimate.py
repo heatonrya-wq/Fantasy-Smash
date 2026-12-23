@@ -409,6 +409,61 @@ class Parity(unittest.TestCase):
 
 
 
+class SuddenDeathTest(unittest.TestCase):
+    """The count ends when the game's clock does."""
+    FIGHTERS = Parity.FIGHTERS
+
+    def follow(self, lines):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder:
+            adapter = UltimateAdapter('none')
+            adapter.settings, adapter.order, adapter.frame = {'fighters': self.FIGHTERS, 'stage': 98}, [0, 1, 2, 3], None
+            adapter.pickups, adapter.refused, adapter.summons, adapter.appeared = [], [], [], set()
+            adapter.process = mock.Mock(**{'poll.return_value': None})
+            adapter.link = mock.Mock(song=None, streams=set(), **{'poll.side_effect': [lines]})
+            recording = Path(folder) / 'Game.trace.jsonl'
+            adapter.trace = match_trace.TraceWriter(recording, 'ultimate', adapter.settings, {}, 60, measures=('item', 'zone', 'spike'))
+            adapter._follow()
+            self.assertIsNone(adapter.error)
+            return match_trace.read(recording)[1], match_trace.end_record(recording)
+
+    @staticmethod
+    def line(n, go, *fighters):
+        return {'t': 'f', 'n': n, 'go': go, 'p': [row(e, stocks=s, damage=d, dead=k, beat=b) for e, (s, d, k, b) in enumerate(fighters)]}
+
+    def battle(self, *last):
+        return [self.line(100, False, *[(1, 0, 0, 0)] * 4), self.line(200, True, *[(1, 0, 0, 0)] * 4),
+                self.line(3799, True, (1, 40, 0, 0), (1, 10, 0, 0), (1, 30, 0, 0), (1, 5, 0, 0)), *last]
+
+    AFTER = [{'t': 'pickup', 'n': 3900, 'e': 0, 'kind': 6}, {'t': 'result', 'n': 4500}]
+
+    def test_nothing_after_a_tie_counts(self):
+        stats, end = self.follow(self.battle(
+            self.line(3800, False, (1, 40, 0, 0), (1, 10, 0, 0), (1, 30, 0, 0), (1, 5, 0, 0)),
+            self.line(3830, False, (1, 40, 0, 0), (1, 90, 0, 0), (1, 30, 0, 0), (1, 5, 0, 0)),
+            self.line(4000, True, *[(1, 300, 0, 0)] * 4),
+            self.line(4100, True, (1, 300, 0, 0), (1, 300, 0, 0), (0, 300, 1, 0), (0, 300, 1, 0)), *self.AFTER))
+        self.assertEqual((stats['endReason'], stats['winnerTeam'], stats['durationFrames']), ('time', 1, 3700))
+        self.assertEqual([line['damage_taken'] for line in stats['lines']], [40, 10, 30, 5])
+        self.assertEqual([line['stocks_lost'] for line in stats['lines']], [0] * 4)
+        self.assertEqual((stats['events'], end.get('pickups') or []), ([], []))
+
+    def test_a_real_300_percent_does_not_end_it(self):
+        stats, _ = self.follow(self.battle(
+            self.line(3810, True, *[(1, 300, 0, 0)] * 4),
+            self.line(3820, False, (1, 300, 0, 1), (1, 300, 0, 0), (0, 300, 1, 0), (1, 300, 0, 0)), *self.AFTER))
+        self.assertEqual((stats['endReason'], stats['winnerTeam'], stats['lines'][0]['damage_taken']), ('time', 0, 300))
+        self.assertEqual((stats['lines'][0]['kos'], len(stats['events'])), (1, 1))  # the knockout on the last line counts
+
+    def test_the_last_knockout_counts_and_later_hits_do_not(self):
+        stats, _ = self.follow(self.battle(
+            self.line(3805, True, (1, 40, 0, 0), (1, 10, 0, 0), (1, 30, 0, 0), (0, 5, 1, 0)),
+            self.line(3810, False, (1, 40, 0, 1), (1, 10, 0, 0), (0, 30, 1, 0), (0, 5, 1, 0)),
+            self.line(3840, False, (1, 60, 0, 1), (1, 10, 0, 0), (0, 30, 1, 0), (0, 5, 1, 0)), *self.AFTER))
+        self.assertEqual((stats['endReason'], stats['winnerTeam'], stats['lines'][0]['damage_taken']), ('stocks', 0, 40))
+        self.assertEqual([line['stocks_lost'] for line in stats['lines']], [0, 0, 1, 1])
+
+
 class Summons(unittest.TestCase):
     """Teams' own Pokémon and Assist Trophies."""
     SETTINGS = {**Seating.SETTINGS, 'summons': {'pokemon': {'0': [287], '1': [293, 288]}, 'assist': {'0': [180], '1': [200]}},
