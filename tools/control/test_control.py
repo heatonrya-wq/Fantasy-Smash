@@ -179,6 +179,9 @@ class Games(unittest.TestCase):
         runner.post = mock.Mock(return_value=({'kind': 'idle'}, False))
         runner.claim()
         runner.post.assert_called_with('/runner/jobs/claim', body={'games': ['smash-remix']})
+        runner.games = ['ultimate']
+        runner.claim()
+        self.assertIs(runner.post.call_args.kwargs['body']['finalSmashMeter'], True)  # without it an Ultimate match waits for a newer app
 
 
 class EarlyLaunch(unittest.TestCase):
