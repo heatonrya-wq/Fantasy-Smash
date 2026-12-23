@@ -9,7 +9,7 @@ export interface SeasonListing { id: string; game_id: string; number: number; na
 export interface SeasonRow extends SeasonListing { singles?: boolean; teams?: number; matches?: number; votes?: number; leagues?: number; /** Why it can't be deleted now. */ blocked?: string | null }
 export interface Season extends SeasonListing {
   regular_weeks: number; playoff_rounds: number; currentWeek: number; paused: boolean; test_now: string | null;
-  config: { bestOfPlayoff: number; wildcardsPerConference: number; chemistry?: Partial<ChemistryParams>; votes?: { blindSwap?: boolean }; /** A manager season's owners, teams for each and playoff places. */ manager?: { owners: number; squads: number; places: number }; /** Every fighter competes alone, without teams. */ singles?: boolean; summons?: Partial<Record<SummonKind, { on: boolean; each: number | null }>> };
+  config: { bestOfPlayoff: number; wildcardsPerConference: number; chemistry?: Partial<ChemistryParams>; votes?: { blindSwap?: boolean }; /** A manager season's owners, and teams for each. */ manager?: { owners: number; squads: number }; /** Every fighter competes alone, without teams. */ singles?: boolean; summons?: Partial<Record<SummonKind, { on: boolean; each: number | null }>> };
   /** How the season is made up. Conferences list how many teams each division has. */
   shape?: { teams: number; size: number; stages: number; items: number; conferences: number[][] } | null;
 }
@@ -215,7 +215,7 @@ export interface SeasonShapes {
   playing?: PlayingSeason[];
   /** Every game's presets, for when there is no season to read them from. Missing from an older API. */
   presets?: Array<{ id: string; name: string }>;
-  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[]; /** Fighters a side in one game. */ atOnce?: number; /** The owners and teams of a manager season. */ manager?: { owners: number; squads: number; places: number; size: number } | null } & Partial<CopiedRules>>;
+  sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[]; /** Fighters a side in one game. */ atOnce?: number; /** The owners and teams of a manager season. */ manager?: { owners: number; squads: number; size: number } | null } & Partial<CopiedRules>>;
 }
 /** `rosters` are the fantasy roster sizes of leagues with 2 to 12 owners. */
 export interface CopiedRules { matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number; turns: import('../../api/src/domain/seasonRules').Turns; rosters: number[] }

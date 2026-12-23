@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { managerSeeds, conferenceOf, divisionOf, managerCalendarIssues, managerIssues, managerMostPerWeek, managerPairs, placesFor } from '../src/domain/managerRules.js';
+import { conferenceOf, divisionOf, managerCalendarIssues, managerIssues, managerMostPerWeek, managerPairs } from '../src/domain/managerRules.js';
 import { rng } from '../src/domain/odds.js';
 
 /** The table in docs/manager-mode.md: the most teams each owner can have, for 2 to 12 owners. */
@@ -33,11 +33,18 @@ test('the rest is refused with a reason', () => {
   assert.equal(code({ size: 1, singlesReady: false }), 'singles_not_ready');
   assert.equal(code({ owners: 3, squads: 1 }), 'season_too_small');
   assert.equal(code({ characters: 95 }), 'too_few_characters');
-  assert.equal(code({ places: 9 }), 'bad_places');
-  assert.deepEqual([2, 3, 4, 7, 8, 11, 12].map(placesFor), [2, 2, 4, 4, 6, 6, 8]);
   const week = { regularWeeks: 12, matchDays: [0, 1], slotTimesEt: ['19:00'], matchesPerWeek: 2 };
   assert.equal(managerCalendarIssues({ owners: 8, squads: 4 }, week)[0]?.code, 'schedule_does_not_fit');
   assert.equal(managerCalendarIssues({ owners: 2, squads: 2 }, { ...week, matchesPerWeek: 4 })[0]?.code, 'bad_matches_per_week');
+});
+
+test('8 owners with 4 teams are laid out like any season of 32 teams', () => {
+  const grid = { owners: 8, squads: 4 }, teams = Array.from({ length: 32 }, (_, t) => ({ owner: t % 8, d: divisionOf(grid, t), c: conferenceOf(grid, divisionOf(grid, t)) }));
+  for (let c = 0; c < 2; c++) {
+    assert.equal(new Set(teams.filter(t => t.c === c).map(t => t.owner)).size, 4);
+    assert.equal(new Set(teams.filter(t => t.c === c).map(t => t.d)).size, 4);
+  }
+  for (let d = 0; d < 8; d++) assert.equal(new Set(teams.filter(t => t.d === d).map(t => t.owner)).size, 4);
 });
 
 test('an owner never meets themselves, whatever the size', () => {
@@ -45,8 +52,14 @@ test('an owner never meets themselves, whatever the size', () => {
   for (let owners = 2; owners <= 12; owners++) for (let squads = 1; squads <= 4; squads++) {
     if (owners * squads < 4) continue;
     const grid = { owners, squads }, teams = owners * squads, sides = Array.from({ length: teams }, (_, t) => divisionOf(grid, t));
-    if (squads > 1) for (let d = 0; d < squads; d++) assert.equal(sides.filter(x => x === d).length, owners);
-    assert.equal(new Set(sides.map(d => conferenceOf(grid, d))).size, squads === 1 && owners < 4 ? 1 : squads === 3 ? 3 : 2);
+    const conferences = sides.map(d => conferenceOf(grid, d)), inEach = [0, 1].map(c => new Set(sides.filter((_, t) => conferences[t] === c)).size);
+    for (const d of new Set(sides)) {
+      const inside = sides.flatMap((x, t) => (x === d ? [t % owners] : []));
+      assert.equal(new Set(inside).size, inside.length, 'nobody has two teams in a division');
+      assert.ok(inside.length >= 2 && inside.length <= 6);
+    }
+    assert.ok(!inEach[1] || inEach[0] === inEach[1], 'as many divisions in both conferences');
+    assert.equal(!!inEach[1], owners >= 6 || (teams >= 6 && squads !== 3), `${owners} x ${squads}`);
     for (let per = 2; per <= Math.min(6, managerMostPerWeek(grid)); per += 2) {
       const weeks = managerPairs(grid, 12, per, rand), met = new Map<string, number>(), at = `${owners} x ${squads}, ${per} a week`;
       for (const week of weeks) {
@@ -62,15 +75,10 @@ test('an owner never meets themselves, whatever the size', () => {
       if (squads > 1 && per === 2 && owners > 2) {
         const mean = (inside: boolean) => { let sum = 0, n = 0; for (let a = 0; a < teams; a++) for (let b = a + 1; b < teams; b++) if (a % owners !== b % owners && (sides[a] === sides[b]) === inside) { sum += met.get(`${a},${b}`) ?? 0; n++; } return sum / n; };
         assert.ok(mean(true) >= mean(false), `rivals meet most: ${at}, ${mean(true)} and ${mean(false)}`);
+        if (process.env.SHOW) console.log(at, mean(true).toFixed(2), mean(false).toFixed(2), 'between', weeks.flat().filter(([h, a]) => conferences[h] !== conferences[a]).length, 'of', weeks.flat().length);
+        if (inEach[1]) { const between = weeks.flat().filter(([h, a]) => conferences[h] !== conferences[a]).length / weeks.flat().length; assert.ok(between > 0.2 && between < 0.75, `between the conferences: ${at}, ${between}`); }
       }
     }
   }
   assert.deepEqual([...new Set(again)], [], 'nobody meets the same team twice in a week');
-});
-
-test('each owner sends their best team to the playoffs, division winners first', () => {
-  const rows = [['a1', 1], ['a2', 1], ['b1', 2], ['c1', 1], ['b2', 2], ['d1', 3], ['c2', 1]].map(([id, divisionRank]) => ({ id: id as string, divisionRank: divisionRank as number }));
-  const owner = (id: string) => id[0];
-  assert.deepEqual(managerSeeds(rows, owner, 4), ['a1', 'c1', 'b1', 'd1']);
-  assert.deepEqual(managerSeeds(rows, owner, 2), ['a1', 'c1']);
 });

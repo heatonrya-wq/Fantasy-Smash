@@ -57,7 +57,7 @@ export interface Memory { at: Date; kind: string; about: string | null; deed?: D
 /** What a list of things is worth by the public table, by level alone: a deed is judged the same whenever it is looked at. */
 const levelsOf = async (db: Db, seasonId: string) => { const by = new Map((await many(db, 'select id, level from fighters where season_id = $1', [seasonId])).map(f => [f.id, f.level * WORTH.level])); return (ids: string[]) => ids.reduce((n, id) => n + (by.get(id) ?? WORTH.thing), 0); };
 
-/** Everything that happened to an owner up to now, oldest first. */
+/** Everything that happened to an owner up to now, oldest first. A playoff match between two teams of their own is no memory of anybody. */
 export async function memoriesOf(db: Db, ownerId: string, now: Date): Promise<Memory[]> {
   const me = await one(db, 'select t.id, t.league_id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.id = $1', [ownerId]), value = await levelsOf(db, me.season_id), out: Memory[] = [];
   for (const t of await many(db, `select * from manager_trades where league_id = $1 and offered_at <= $3 and ($2 in (from_id, to_id) or status in ('accepted','undone'))`, [me.league_id, me.id, now])) {
@@ -74,7 +74,7 @@ export async function memoriesOf(db: Db, ownerId: string, now: Date): Promise<Me
   for (const s of await many(db, `select s.id, s.kind, s.completed_at, w.week_number week, h.seat = m.seat home, s.home_games_won h, s.away_games_won a, s.winner_team_id = s.home_team_id home_won, o.id other
       from sets s join season_weeks w on w.id = s.week_id join cpu_teams h on h.id = s.home_team_id join cpu_teams v on v.id = s.away_team_id join fantasy_teams m on m.id = $1 and m.seat in (h.seat, v.seat)
       join fantasy_teams o on o.league_id = m.league_id and o.seat = case when h.seat = m.seat then v.seat else h.seat end
-      where s.season_id = $2 and s.status = 'complete' and s.kind <> 'exhibition' and s.completed_at <= $3 order by s.completed_at, s.id`, [me.id, me.season_id, now])) {
+      where s.season_id = $2 and s.status = 'complete' and s.kind <> 'exhibition' and h.seat <> v.seat and s.completed_at <= $3 order by s.completed_at, s.id`, [me.id, me.season_id, now])) {
     const won = s.home === s.home_won, key = `${s.other}:${s.week}`, first = !won && !beaten.has(key);
     if (!won) beaten.add(key);
     out.push({ at: s.completed_at, kind: won ? 'won' : 'lost', about: s.other, data: { match: s.id, week: s.week, playoffs: s.kind === 'playoff', score: s.home ? [s.h, s.a] : [s.a, s.h] },

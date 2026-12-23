@@ -21,15 +21,15 @@ test('every guide section renders with and without a season, and links only to s
 });
 
 test('a manager season has its own guide, without votes', () => {
-  const r = guideRules({ ...season({ manager: { owners: 8, squads: 4, places: 6 }, fantasy: { tradeDeadlineWeek: 10 } }), game_id: 'ultimate', regular_weeks: 12, shape: { teams: 32, size: 3, stages: 3, items: 2, conferences: [[8, 8], [8, 8]] } } as unknown as Season);
+  const r = guideRules({ ...season({ manager: { owners: 8, squads: 4 }, fantasy: { tradeDeadlineWeek: 10 } }), game_id: 'ultimate', regular_weeks: 12, shape: { teams: 32, size: 3, stages: 3, items: 2, conferences: [[4, 4, 4, 4], [4, 4, 4, 4]] } } as unknown as Season);
   const pages = guideFor(r), ids = new Set(pages.map(s => s.id));
   assert.equal(guideFor(guideRules(null)), GUIDE); assert.ok(!ids.has('voting'));
   for (const s of pages) {
     const page = renderToStaticMarkup(<>{s.body(r)}</>), words = page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     assert.doesNotMatch(words, /undefined|NaN|\[object|vote|shareholder|doubles/i, s.id);
     for (const [, to] of page.matchAll(/href="\/about\/([^"]+)"/g)) assert.ok(ids.has(to!), `${s.id} links to ${to}`);
-    if (s.id === 'fighter-league') assert.match(words, /four divisions has one team of every owner, in two conferences/);
-    if (s.id === 'playoffs') assert.match(words, /Six teams get in/);
+    if (s.id === 'fighter-league') assert.match(words, /no two are in the same division.*eight divisions in two conferences/);
+    if (s.id === 'playoffs') assert.match(words, /eight division winners.*An owner can have several teams in/);
   }
 });
 

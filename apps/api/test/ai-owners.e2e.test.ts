@@ -47,7 +47,7 @@ test('computers play characters, remember what happened, and a Claude seat runs 
     assert.ok(mind!.feelings.size > 0 && trades.some(t => t.from_id !== ann), 'they made offers of their own');
     for (const s of seats) {
       const all = await memoriesOf(pool, s.fantasy_team_id, end), seat = (await one(pool, 'select seat from fantasy_teams where id = $1', [s.fantasy_team_id])).seat;
-      const { n } = await one(pool, `select count(*)::int n from sets x join cpu_teams h on h.id = x.home_team_id join cpu_teams a on a.id = x.away_team_id where x.season_id = $1 and x.status = 'complete' and $2 in (h.seat, a.seat)`, [id, seat]);
+      const { n } = await one(pool, `select count(*)::int n from sets x join cpu_teams h on h.id = x.home_team_id join cpu_teams a on a.id = x.away_team_id where x.season_id = $1 and x.status = 'complete' and h.seat <> a.seat and $2 in (h.seat, a.seat)`, [id, seat]);
       assert.equal(all.filter(m => ['won', 'lost'].includes(m.kind)).length, n);
       for (const m of all) if (m.data.trade) { const t = trades.find(x => x.id === m.data.trade)!; assert.ok([t.from_id, t.to_id].includes(s.fantasy_team_id) || ['accepted', 'undone'].includes(t.status), 'nobody hears of others’ offers'); }
       assert.deepEqual((await memoriesOf(pool, s.fantasy_team_id, now)).filter(m => m.at > now), []);

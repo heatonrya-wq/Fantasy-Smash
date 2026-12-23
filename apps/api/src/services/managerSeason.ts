@@ -2,7 +2,7 @@
 // schedule. Fighters are on no team yet: the draft gives them to owners, and a week's plan puts them on teams.
 
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { conferenceOf, deadlineWeek, divisionOf, managerPairs, type Grid, type ManagerSettings } from '../domain/managerRules.js';
+import { conferenceOf, deadlineWeek, divisionOf, managerPairs, type Grid } from '../domain/managerRules.js';
 import { standings } from '../domain/cpuLeague.js';
 import { datedGame, placeWeek } from '../domain/schedule.js';
 import { HOME_STAGES, THEMES } from '../seed/themes.js';
@@ -45,7 +45,7 @@ export async function setupManager(db: Db, season: any, input: {
   plan: Plan; characters: Array<{ id: string; slug: string }>; size: number; teams: Array<{ name: string; shortName: string; color?: string | null }>;
   divisionNames: string[]; conferenceNames: string[]; commissioner: string; visibility: string; rand: () => number;
 }) {
-  const grid = season.config.manager as ManagerSettings, { rand } = input, [lo, hi] = season.config.levelRange, stages = await many(db, 'select id, slug from stages where game_id = $1 and internal_id is not null order by slug', [season.game_id]) as any[];
+  const grid = season.config.manager as Grid, { rand } = input, [lo, hi] = season.config.levelRange, stages = await many(db, 'select id, slug from stages where game_id = $1 and internal_id is not null order by slug', [season.game_id]) as any[];
   if (!stages.length) throw new HttpError(400, 'too_few_stages');
   const homes = homeStages(season.game_id, input.characters, stages, rand);
   for (const c of input.characters) await db.query('insert into fighters (season_id, character_id, level, home_stage_id) values ($1,$2,$3,$4)', [season.id, c.id, lo + Math.floor(rand() * (hi - lo + 1)), homes.get(c.id)]);
@@ -69,9 +69,9 @@ export async function setupManager(db: Db, season: any, input: {
     [season.id, cleanName(season.name, 'bad_name'), input.visibility, inviteCode(), grid.owners, roster, deadlineWeek(season.regular_weeks), season.regular_weeks, input.commissioner]);
 }
 
-/** Two teams of one owner never meet. */
-export async function refuseSameOwner(db: Db, season: any, home: string, away: string) {
-  if (isManager(season) && await maybe(db, 'select 1 from cpu_teams a join cpu_teams b on b.seat = a.seat where a.id = $1 and b.id = $2', [home, away])) throw new HttpError(409, 'same_owner');
+/** Two teams of one owner never meet in the regular season. In the playoffs they can. */
+export async function refuseSameOwner(db: Db, season: any, setId: string | null, home: string, away: string) {
+  if (isManager(season) && !await maybe(db, `select 1 from sets where id = $1 and kind = 'playoff'`, [setId]) && await maybe(db, 'select 1 from cpu_teams a join cpu_teams b on b.seat = a.seat where a.id = $1 and b.id = $2', [home, away])) throw new HttpError(409, 'same_owner');
 }
 /** What a team is made of is its owner's to decide. */
 export const refuseManager = (season: any) => { if (isManager(season)) throw new HttpError(409, 'owners_decide'); };

@@ -16,7 +16,7 @@ test('even teams, things dealt around, and stages by record', () => {
   const w = decideWeek(view());
   assert.deepEqual(w.teams.map(t => [...(t as any).fighters].sort()), [['a', 'b'], ['c', 'd']]);
   assert.deepEqual(w.teams.map(t => t.items), [['i1', 'i3'], ['i2']]);
-  assert.deepEqual(w.matches, [{ id: 'm1', version: 0, protect: 'sb' }, { id: 'm2', version: 0, ban: ['sq', 'sp'] }]);
+  assert.deepEqual(w.matches, [{ id: 'm1', team: 'T', version: 0, protect: 'sb' }, { id: 'm2', team: 'U', version: 0, ban: ['sq', 'sp'] }]);
   assert.deepEqual(decideWeek(view()), w, 'the same every time');
 });
 

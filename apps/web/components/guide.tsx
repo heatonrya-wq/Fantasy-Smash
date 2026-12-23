@@ -120,6 +120,16 @@ function finals(r: GuideRules) {
   const usual = r.gameId === 'ultimate' ? 0 : 1, cut = { ...cutFor(r.season?.config), wildcards: r.season?.config.wildcardsPerConference ?? usual }, teams = overallSeedOrder(rows, playoffSeeds(rows, cut), cut).length;
   return { cut, teams, ...bracketShape(teams), divisions: r.conferences.flat().length };
 }
+/** Who gets into the playoffs, how they are seeded and who skips the first round. */
+export function whoPlays(r: GuideRules) {
+  const { cut, teams, byes, divisions } = finals(r);
+  return <>
+    <li>These get in: {whoGetsIn(cut, divisions).replace(/^The/, 'the')}. {cut.seeding === 'record' ? 'Seeds go by record alone.' : cut.from === 'divisions' && !cut.wildcards ? 'Seeds go by record.' : 'Division winners get the best seeds, then the others by record.'}</li>
+    {byes > 0 && <li>{byes === 1 ? 'Seed 1 skips' : byes === 2 ? 'Seeds 1 and 2 skip' : `Seeds 1 to ${byes} skip`} the first round. In it, {and(Array.from({ length: (teams - byes) / 2 }, (_, i) => `${byes + 1 + i} plays ${teams - i}`))}.</li>}
+    <li>{r.playoffs?.bracket === 'fixed' ? `${alone(r) ? 'Fighters' : 'Teams'} stay in their part of the bracket.` : `In every round, the best ${side(r)} left plays the worst.`}</li>
+  </>;
+}
+
 /** A season without teams: every fighter competes alone, one against one. */
 const alone = (r: GuideRules) => r.game.size === 1;
 /** Chemistry and blind swaps are only in seasons that turn them on. */
@@ -370,14 +380,7 @@ export const GUIDE: GuideSection[] = [
       <p>If a playoff matchup is tied, the higher seed goes through.</p>
       <h3>Fighter playoffs</h3>
       <ul>
-        {(() => {
-          const { cut, teams, byes, divisions } = finals(r);
-          return <>
-            <li>These get in: {whoGetsIn(cut, divisions).replace(/^The/, 'the')}. {cut.seeding === 'record' ? 'Seeds go by record alone.' : cut.from === 'divisions' && !cut.wildcards ? 'Seeds go by record.' : 'Division winners get the best seeds, then the others by record.'}</li>
-            {byes > 0 && <li>{byes === 1 ? 'Seed 1 skips' : byes === 2 ? 'Seeds 1 and 2 skip' : `Seeds 1 to ${byes} skip`} the first round. In it, {and(Array.from({ length: (teams - byes) / 2 }, (_, i) => `${byes + 1 + i} plays ${teams - i}`))}.</li>}
-            <li>{r.playoffs?.bracket === 'fixed' ? `${alone(r) ? 'Fighters' : 'Teams'} stay in their part of the bracket.` : `In every round, the best ${side(r)} left plays the worst.`}</li>
-          </>;
-        })()}
+        {whoPlays(r)}
         <li>Matches are best of {r.bestOfPlayoff}, starting on the Friday of each week. There {finals(r).rounds === 1 ? 'is one round' : `are ${inWords(finals(r).rounds)} rounds`}.</li>
         <li>Home field alternates. The higher seed hosts games 1, 3 and 5, with its stages and the home boost. The lower seed hosts games 2 and 4.</li>
         <li>Match votes continue, with the higher seed as the home side. Weekly votes stop after week {r.weeks}, and that week’s changes apply in the playoffs.</li>

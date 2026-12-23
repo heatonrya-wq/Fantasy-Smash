@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { conferenceOf, divisionOf } from '../../api/src/domain/managerRules';
 import { inWords } from '../lib/seeds';
 import { summonsOf } from '../lib/summons';
-import { and, Ask, capital, GUIDE, Note, Table, To, type GuideRules, type GuideSection } from './guide';
+import { and, Ask, capital, GUIDE, Note, Table, To, type GuideRules, type GuideSection, whoPlays } from './guide';
 
 const grid = (r: GuideRules) => r.season!.config.manager!;
 const count = (n: number, what: string) => `${inWords(n)} ${what}${n === 1 ? '' : 's'}`;
@@ -88,7 +88,7 @@ const PAGES: GuideSection[] = [
         <h3>The owner table</h3>
         <p>It adds up the wins of all your teams. Fantasy points break ties.</p>
         <h3>Who meets whom</h3>
-        <p>Your own teams never play each other.{g.squads > 1 && ` Each of the ${count(divisions, 'division')} has one team of every owner${conferences > 1 ? `, in ${count(conferences, 'conference')}` : ''}.`} Teams in a division meet most.</p>
+        <p>Your own teams never play each other in the regular season{g.squads > 1 && ', and no two are in the same division'}. There {divisions === 1 ? 'is' : 'are'} {count(divisions, 'division')}{conferences > 1 && ` in ${count(conferences, 'conference')}`}. Teams in a division meet most.</p>
       </>;
     },
   },
@@ -107,8 +107,8 @@ const PAGES: GuideSection[] = [
     id: 'playoffs', label: 'Playoffs', tag: 'THE FINISH', title: 'Playoffs',
     body: r => <>
       <ul>
-        <li>{capital(count(grid(r).places, 'team'))} get in: <b>only the best team of each owner</b>, by record.</li>
-        {grid(r).squads > 1 && <li>Those that won their division come first, then the others by record.</li>}
+        {whoPlays(r)}
+        {grid(r).squads > 1 && <li>An owner can have several teams in, and they can meet.</li>}
         {deadline(r) > 0 && <li>Teams go in as they are. Their fighters are fixed after week {deadline(r)}.</li>}
         <li>Matches are best of {r.bestOfPlayoff}. The higher seed hosts games 1, 3 and 5, the lower one games 2 and 4. Both can ban and protect.</li>
         <li>The champion is the owner whose team wins the final.</li>

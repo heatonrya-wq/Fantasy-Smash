@@ -55,7 +55,7 @@ test('trades count from the right week, claims go by record, and undo puts every
     assert.ok((await has(ann)).includes(b2) && (await has(bob)).includes(b1));
 
     // Claims: the same free item is wanted by two, and the worse record gets it.
-    const free = await freeThings(pool, l), wanted = free.items[0]!, drops = [(await ownedBy(pool, ann)).items[0]!, (await ownedBy(pool, bob)).items[0]!];
+    const free = await freeThings(pool, l), wanted = free.items[0]!, drops = [(await ownedBy(pool, ann)).items[0]!, (await ownedBy(pool, bob)).items.find(i => !A.items.includes(i))!]; // nothing from the first trade
     await fails(at((c, now) => setClaims(c, ann, [{ get: free.fighters[0], drop: drops[0] }], now)), 'claim_same_kind');
     await fails(at((c, now) => setClaims(c, ann, [{ get: drops[1], drop: drops[0] }], now)), 'not_a_free_agent');
     await at((c, now) => setClaims(c, ann, [{ get: wanted, drop: drops[0] }, { get: free.fighters[0], drop: a2 }], now));
@@ -84,7 +84,7 @@ test('trades count from the right week, claims go by record, and undo puts every
     const now = [await ownedBy(pool, ann), await ownedBy(pool, bob)] as const, left = await freeThings(pool, l);
     await fails(offer(ann, { to: bob, gives: [now[0].fighters[0]], gets: [now[1].fighters[0]] }), 'fighters_locked');
     await fails(at((c, t) => setClaims(c, ann, [{ get: left.fighters[0], drop: now[0].fighters[0] }], t)), 'fighters_locked');
-    await fails(tx(pool, async c => undoTrade(c, by, t1.id, await clock())), 'changed_hands');
+    await fails(tx(pool, async c => undoTrade(c, by, t1.id, await clock())), 'fighters_locked');
     const t4 = await offer(ann, { to: bob, gives: [], gets: [now[1].items[0]] });
     await answer(bob, t4.id, 'accept');
     assert.ok((await has(ann)).includes(now[1].items[0]!));

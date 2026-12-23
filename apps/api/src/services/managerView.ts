@@ -45,8 +45,9 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
   const sets = await many(db, `select s.*, w.week_number from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and w.week_number = $2 and s.kind <> 'exhibition' and s.status <> 'void'
     and (s.home_team_id = any($3) or s.away_team_id = any($3)) order by s.scheduled_at, s.id`, [l.sid, week, mine]);
   const matches = [];
-  for (const m of sets) {
-    const team = mine.includes(m.home_team_id) ? m.home_team_id : m.away_team_id, other = teamName.get(team === m.home_team_id ? m.away_team_id : m.home_team_id)!, c = await choicesOf(db, m.id, team);
+  // In the playoffs two teams of one owner can meet. Then the match is here twice, once for each side.
+  for (const m of sets) for (const team of [m.home_team_id, m.away_team_id].filter(t => mine.includes(t))) {
+    const other = teamName.get(team === m.home_team_id ? m.away_team_id : m.home_team_id)!, c = await choicesOf(db, m.id, team);
     const locksAt = new Date(+m.scheduled_at - before), locked = !['scheduled', 'voting'].includes(m.status) || now >= locksAt;
     matches.push({ id: m.id, at: m.scheduled_at, locksAt, locked, status: m.status, kind: m.kind, team, home: m.home_team_id === team, against: { team: other.id, name: other.name, owner: other.owner }, version: c.version, choices: c.choices, can: c.can });
   }
@@ -58,7 +59,7 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
   }
   for (const m of matches) if (!m.locked) {
     const missing = m.can.filter(k => (m.choices as any)[k] === undefined);
-    if (missing.length) todo.push({ do: 'match', match: m.id, by: m.locksAt, missing, ifNothing: missing.some(k => !['songs', 'rival'].includes(k)) ? 'What is missing is drawn at random, except songs and a rival.' : 'The game picks the songs, and there is no new rival.' });
+    if (missing.length) todo.push({ do: 'match', match: m.id, team: m.team, by: m.locksAt, missing, ifNothing: missing.some(k => !['songs', 'rival'].includes(k)) ? 'What is missing is drawn at random, except songs and a rival.' : 'The game picks the songs, and there is no new rival.' });
   }
   for (const t of trades) if (t.status === 'offered' && t.to === ownerId) todo.push({ do: 'trade', trade: t.id, by: t.until, ifNothing: t.until ? 'The offer ends.' : 'The offer stays open.' });
 
@@ -116,10 +117,10 @@ export async function saveWeekIn(c: Db, ownerId: string, input: any, now: Date) 
     try { await savePlan(c, ownerId, week, input.version, { teams: Object.fromEntries((teams ?? []).map(({ team, name: _n, ...t }: any) => [team, t])), leftOut }, now); } catch (e) { bad('teams', e); }
   }
   if (input.notebook !== undefined) await saveNotebook(c, ownerId, input.notebook, now);
-  for (const [i, { id, version, ...choices }] of (matches ?? []).entries()) {
+  for (const [i, { id, version, team, ...choices }] of (matches ?? []).entries()) {
     try {
       if (typeof id !== 'string' || !await maybe(c, 'select 1 from sets s join season_weeks w on w.id = s.week_id where s.id::text = $1 and s.season_id = $2 and w.week_number = $3', [id, l.sid, week])) throw new HttpError(400, 'not_your_match');
-      await saveChoices(c, ownerId, id, version, choices, now);
+      await saveChoices(c, ownerId, id, version, choices, now, team);
     } catch (e) { bad(`matches[${i}]`, e); }
   }
   if (problems.length) throw new PlanError(problems);

@@ -143,9 +143,10 @@ export async function choicesOf(db: Db, setId: string, teamId: string) {
   return { version: (r?.version ?? 0) as number, choices: (r?.played ?? choices) as Choices, own: Object.keys(r?.choices ?? {}), can };
 }
 
-export async function saveChoices(db: Db, ownerId: string, setId: string, version: unknown, input: any, now: Date) {
-  const set = await matchRow(db, setId), mine = await teamsOf(db, ownerId), teamId = [set.home_team_id, set.away_team_id].find(t => mine.includes(t));
+export async function saveChoices(db: Db, ownerId: string, setId: string, version: unknown, input: any, now: Date, team?: unknown) {
+  const set = await matchRow(db, setId), mine = await teamsOf(db, ownerId), sides = [set.home_team_id, set.away_team_id].filter(t => mine.includes(t)), teamId = team === undefined ? sides[0] : sides.find(t => t === team);
   if (!teamId) throw new HttpError(403, 'not_your_match');
+  if (team === undefined && sides.length > 1) throw new HttpError(400, 'which_team'); // in the playoffs both can be theirs
   await db.query('select 1 from sets where id = $1 for update', [setId]);
   if (!['scheduled', 'voting'].includes(set.status) || +now >= +set.scheduled_at - setting(set.config, 'gameDayVote.closesMinutesBefore') * MINUTE) throw new HttpError(409, 'match_locked');
   const was = await choicesOf(db, setId, teamId);
