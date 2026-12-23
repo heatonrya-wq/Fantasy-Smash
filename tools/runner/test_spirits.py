@@ -323,18 +323,27 @@ class StatsTest(unittest.TestCase):
         rng = np.random.default_rng(6)
         margin = np.array([sum((1 if f['team'] == 0 else -1) * (f['level'] == 9) for f in m['fighters']) for m in games]) + rng.normal(0, 0.8, 400)
         x = np.array([spirit_stats.row(m) for m in games])
-        steps = [levels for _, _, levels in spirit_stats.level_steps([(m, None) for m in games], x, margin)]
+        steps = [levels for _, _, _, levels in spirit_stats.level_steps([(m, None) for m in games], x, margin)]
         self.assertAlmostEqual(sum(best for best, _, _ in steps), 4, places=6)
         self.assertGreater(steps[0][1], 2.5)
         self.assertTrue(all(low < 0.6 and abs(best) < 0.6 for best, low, _ in steps[1:]), steps)
 
     def test_a_downside_gets_the_group_it_most_likely_belongs_in(self):
         draws = np.zeros((1000, 3))
-        draws[:, 1], draws[:, 2] = 0.2, np.linspace(-0.55, -0.25, 1000)  # 1.25 to 2.75 levels
-        self.assertEqual(spirit_stats.price_group(mock.Mock(draws=draws), np.array([0, 0, 1])), ('middling', 1.0))
-        name, sure = spirit_stats.price_group(mock.Mock(draws=draws), np.array([0, 0, 0.8]))  # 1 to 2.2
+        draws[:, 2] = np.linspace(-1.4, -0.6, 1000)  # 0.3 to 0.7 stocks
+        self.assertEqual(spirit_stats.price_group(mock.Mock(draws=draws, stocks=0.5), np.array([0, 0, 1])), ('middling', 1.0))
+        name, sure = spirit_stats.price_group(mock.Mock(draws=draws, stocks=0.5), np.array([0, 0, 0.85]))  # 0.255 to 0.6
         self.assertEqual((name, sure > 0.99), ('middling', True))
-        self.assertLess(spirit_stats.price_group(mock.Mock(draws=draws), np.array([0, 0, 0.5]))[1], spirit_stats.SURE)  # 0.6 to 1.4
+        self.assertLess(spirit_stats.price_group(mock.Mock(draws=draws, stocks=0.5), np.array([0, 0, 0.5]))[1], spirit_stats.SURE)  # 0.15 to 0.35
+
+    def test_a_downside_costs_the_stocks_it_costs(self):
+        games = [g['match'] for g in spirit_runs.make_plan(400, 6)['matches']]
+        margin = np.array([sum((1 if f['team'] == 0 else -1) * (0.1 * f['level'] - 0.03 * f['start_percent']) for f in m['fighters']) for m in games]) + np.random.default_rng(6).normal(0, 1, 400)
+        prices, unit = spirit_stats.few_prices(np.array([spirit_stats.row(m) for m in games]), margin), np.eye(len(spirit_stats.FEW))
+        for column, true in ((2, 0.3), (1, -0.1)):  # 10% costs 0.3 stocks, a level more gives 0.1
+            best, low, high = prices.costs(unit[column])
+            self.assertAlmostEqual(best, true, delta=0.08)
+            self.assertTrue(low < true < high)
 
     def test_the_full_report(self):
         games = [g['match'] for g in spirit_runs.make_plan(3000, 5)['matches']]

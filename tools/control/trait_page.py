@@ -225,21 +225,22 @@ def downsides(games):
     plain, text = with_and_without(games), lambda low, high, digits: f'{low:.{digits}f} to {high:.{digits}f}'  # noqa: E731
     rows, found = [], spirit_stats.given_up(games, rough=True)[0]
     if not any(r['name'].startswith('CPU level') for r in found):  # no price yet: the steps have a row and plain numbers all the same
-        found += [{'name': name, 'count': sum(f['level'] == int(name[-1]) for m, _ in games for f in m['fighters']), 'could': None, 'win': None, 'levels': None, 'group': None}
+        found += [{'name': name, 'count': sum(f['level'] == int(name[-1]) for m, _ in games for f in m['fighters']), 'could': None, 'win': None, 'stocks': None, 'levels': None, 'group': None}
                   for name in plain if name.startswith('CPU level')]
     for r in found:
         win, levels = r['win'], r['levels']
         name, sure = r['group'] or (None, 0)
         rough = win and (len(games) < spirit_stats.GIVE_UP_AT or r['count'] < spirit_stats.THIN)
         won, damage, taken, falls, over = (plain[r['name']][k:k + 2] for k in range(0, 2 * len(PLAIN), 2))
-        rows.append([r['name'], r['count'], *((round(spirit_stats.A_LEVEL * levels[0], 1), text(spirit_stats.A_LEVEL * levels[1], spirit_stats.A_LEVEL * levels[2], 1)) if levels else (None, None)),
-                     'no price yet' if not levels else 'very rough' if rough else name and (f'{name}, {sure:.0%} sure' if sure >= spirit_stats.SURE else 'not clear yet'), *won, *over,
+        rows.append([r['name'], r['count'], *((round(r['stocks'][0], 2), text(*r['stocks'][1:], 2)) if win else (None, None)),
+                     'no price yet' if not win else 'very rough' if rough else name and (f'{name}, {sure:.0%} sure' if sure >= spirit_stats.SURE else 'not clear yet'), *won, *over,
+                     *((round(spirit_stats.A_LEVEL * levels[0], 1), text(spirit_stats.A_LEVEL * levels[1], spirit_stats.A_LEVEL * levels[2], 1)) if levels else (None, None)),
                      *((round(win[0], 1), text(win[1], win[2], 1)) if win else (None, None)), *damage, *taken, *falls, r['could']])
     # The payments, then the steps from level 9 down, then the negative traits by name.
     steps, traits = [r for r in rows if r[0].startswith('CPU level')], sorted((r for r in rows if r[0] in spirit_runs.NEGATIVE.values()), key=lambda r: r[0])
     rows = [r for r in rows if r not in steps and r not in traits] + steps + traits
-    columns = ['Given up', 'Fighters', 'Worth in points', 'Could be', 'How sure', 'Won %', 'without it', 'Stocks over expected', 'without it',
-               'Win % it changes', 'Could be', 'Damage dealt', 'without it', 'Damage taken', 'without it', 'Falls', 'without it', 'When it could matter']
+    columns = ['Given up', 'Fighters', 'Costs in stocks', 'Could be', 'How sure', 'Won %', 'without it', 'Stocks over expected', 'without it',
+               'Worth in points', 'Could be', 'Win % it changes', 'Could be', 'Damage dealt', 'without it', 'Damage taken', 'without it', 'Falls', 'without it', 'When it could matter']
     return {'columns': columns, 'more': list(range(9, len(columns))), 'ordered': True, 'rows': rows}
 
 
