@@ -74,6 +74,8 @@ Read from the game's code and spirit list, not watched in a battle. `ultimate_sp
 
 Some spirits give an item at the start. A match refuses such a spirit unless the season has that item: `season_items` in the match settings, or the match's own `items` when that is left out. The plugin marks the item given, so only that fighter's team can pick it up.
 
+The item also comes when it is switched off for the match. **Seen on December 23, 2026,** in a 3v3 in a window with every item off: the Beam Sword came as the battle loaded, its fighter's team picked it up 4 times and the other team was refused twice. Nothing else was wrong in the runner's checks.
+
 ## Spirits on offer
 
 Ryan wants no two spirits that do the same thing (December 22, 2026). The catalog keeps all 1,291, so an old number still reads, and `"offered": true` marks the 383 to choose from.
