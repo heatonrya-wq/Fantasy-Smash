@@ -581,6 +581,19 @@ class ChangeRulesTest(unittest.TestCase):
                         adapter._again(self.BEFORE)
             self.assertIsNone(adapter.process)
 
+    def test_reading_the_blocks_never_stops_a_match(self):
+        """It did on December 23, 2026: the order was no longer in what was read."""
+        from ultimate_adapter import UltimateAdapter
+        from unittest import mock
+        for peek, blocks in ((mock.Mock(return_value=b'\x07'), ['07', '07']), (mock.Mock(return_value=None), ['', '']), (mock.Mock(side_effect=OSError), None)):
+            adapter, read = UltimateAdapter('game.xci'), {'fighters': []}
+            adapter.ask_numbers, adapter.order, adapter.link, adapter.folder = True, [1, 0], mock.Mock(peek=peek), Path('.')
+            with mock.patch('ultimate_adapter.trace.TraceWriter') as writer, mock.patch('ultimate_adapter.threading.Thread') as thread, mock.patch('builtins.print'):
+                adapter._record(read)
+            self.assertEqual(read['blocks'], blocks)
+            writer.assert_called_once()
+            thread.return_value.start.assert_called_once()
+
     def test_a_battle_begins_as_asked(self):
         import ultimate_spirits
         from ultimate_adapter import UltimateAdapter

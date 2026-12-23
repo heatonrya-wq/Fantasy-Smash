@@ -146,9 +146,16 @@ class UltimateAdapter(GameAdapter):
         self._record(read)
         return True
 
+    def _blocks(self):
+        """Each fighter's block, or None. Only to learn from, so nothing that goes wrong here may stop a match."""
+        try:
+            return [(self.link.peek(f't+{PLAYERS + entry * PLAYER_SIZE:x}', 0x200) or b'').hex() for entry in self.order]
+        except Exception as error:
+            print(f'The blocks could not be read, the match goes on: {error!r}', flush=True)
+
     def _record(self, read):
         if self.ask_numbers:  # before the log is followed: a read waits for its answer in the same log
-            read['blocks'] = [(self.link.peek(f't+{PLAYERS + entry * PLAYER_SIZE:x}', 0x200) or b'').hex() for entry in read['order']]
+            read['blocks'] = self._blocks()
         self.played += 1
         self.fight = self.played  # of this launch
         self.trace = trace.TraceWriter(self.folder / 'Game.trace.jsonl', self.game_id, self.settings, read, FPS, measures=('item', 'zone', 'spike'))
