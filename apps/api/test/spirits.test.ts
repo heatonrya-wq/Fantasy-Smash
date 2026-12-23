@@ -67,12 +67,18 @@ test('what a fighter gives up: only what it has, in whole steps, and it buys tra
   assert.equal(paid({ levels: 2, percent: 30, launched: 10, stocks: 1 }, set().pay), 9);
 });
 
-test('Bruised, Battered and Short-Lived became payments, and every saved choice still fits', () => {
+test('Bruised, Battered and Short-Lived became payments, and a choice that no longer fits keeps its main trait', () => {
   assert.deepEqual(carried({ fighter: 'a', main: 'c1', extras: [good[0]!, 10007, 10008] }), { fighter: 'a', main: 'c1', extras: [good[0]], pay: { percent: 60 } });
   const plain = { fighter: 'a', extras: [good[0]!] }; assert.equal(carried(plain), plain);
-  const old: Record<number, number> = { 10007: 2, 10008: 3, 10009: 3 };
-  for (const [id, gave] of Object.entries(old)) assert.ok(paid(carried<Pick>({ fighter: 'a', extras: [Number(id)] }).pay) >= gave);
-  assert.ok(paid(carried<Pick>({ fighter: 'a', extras: [10007, 10008] }).pay) >= 5);
+  const two = good.filter(g => POINTS.prices[g] === 4 && !bringsItem(g)).slice(0, 1), owned = { fighters: ['a'], items: [], pokemon: [], assists: [], spirits: mine };
+  const kept = (extras: number[]) => stillOwned({ teams: {}, leftOut: [], traits: [{ fighter: 'a', main: 'c1', extras }] }, [], owned, 1).traits;
+  assert.deepEqual([kept([...two, 10008]), kept([...two, 10007])], [[{ fighter: 'a', main: 'c1', extras: two, pay: { percent: 60 } }], [{ fighter: 'a', main: 'c1' }]]);
+});
+
+test('no payment is an obvious pick: a level is worth five times 10%, a stock more than 60%, launched further the least', () => {
+  const p = POINTS.pay, per = (k: 'percent' | 'launched') => p[k].gives / p[k].step;
+  assert.equal(p.levels.gives, 5 * p.percent.gives);
+  assert.ok(p.stocks.gives > p.percent.max! * per('percent') && per('launched') < per('percent'));
 });
 
 test('a payment that is chosen stays, and the rest is drawn with it', () => {

@@ -224,21 +224,21 @@ The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/
 **Points (Ryan, December 23, 2026), like Project Zomboid:** no limit on extra traits, good ones are paid for with negative ones, and a main trait has no room or slots. At most three of a fighter's traits bring an item; we count the main one too. **Prepared on December 23, 2026, not final:**
 
 - `apps/api/src/domain/traitPoints.json` is the one file with every price, the negative traits and the limits. A price below 0 gives points. `startPoints` is what a fighter begins with. The points left can't be below 0.
-- **The prices are placeholders** (`"final": false`): an extra trait costs its old slots, a main trait nothing. The trait tests' numbers replace them, a whole number for every id; then set `final` to true. Until then the Traits page and How to Play show no prices, and owners see them marked "test price" (`testPrices` in the calls). A main trait can have a price as well.
+- **The prices are placeholders** (`"final": false`): an extra trait costs twice its old slots, a main trait nothing. The trait tests' numbers replace them, a whole number for every id; then set `final` to true. Until then the Traits page and How to Play show no prices, and owners see them marked "test price" (`testPrices` in the calls). A main trait can have a price as well.
 - `"limit": 3` is today's limit, negative traits included, payments (below) not. Set it to `null` for no limit, once the prices are real and the mod gives a big stack. The match PC's own limit is `MAX_SUPPORTS` in `tools/runner/ultimate_spirits.py`.
 - Six negative traits. Lead Shoes, Slowpoke, Lightweight, Flammable, Afraid of Water and Bad Wiring are the game's own weaknesses. In the game only primaries have them, so the match PC takes that primary's effect in an extra place; **no battle has shown that yet**.
-- **Payments (Ryan, December 23, 2026: "you can also pay with other negative things like levels or percent"):** what a fighter gives up for points besides negative traits. `pay` in `traitPoints.json` has the step, the most and the points of a step for each; all are placeholders until measured.
+- **Payments (Ryan, December 23, 2026: "you can also pay with other negative things like levels or percent"):** what a fighter gives up for points besides negative traits. `pay` in `traitPoints.json` has the step, the most and the points of a step for each; all are placeholders until measured. The scale is finer since then: trait prices are twice their old slots, so a level (5) can be worth five times 10% (1), the working guess of the trait tests (docs/spirit-testing.md on branch `spirit-testing`). Being launched further and a stock have **no measurement at all** and are set low on purpose; a stock pays clearly more than 60%, since it is a whole life.
 
 | `pay` in a plan | What it does in the match | Most | Points now |
 | --- | --- | --- | --- |
-| `levels` | The CPU level is lower (`effectiveLevel` in the locked match) | Down to level 1, so a level 1 fighter has none to give | 1 a level |
+| `levels` | The CPU level is lower (`effectiveLevel` in the locked match) | Down to level 1, so a level 1 fighter has none to give | 5 a level |
 | `percent` | Damage at the start of every stock | 60, as far as the trait tests measure | 1 for each 10 |
-| `launched` | Knockback taken is that much higher, on top of the handicap (`ultimate_setup.py`, `knockback_taken`) | 50 | 1 for each 10 |
-| `stocks` | Fewer stocks. A partner's spare stock can still be taken | One stays, counted from the season's or playoffs' stocks, whichever is less | 3 a stock |
+| `launched` | Knockback taken is that much higher, on top of the handicap (`ultimate_setup.py`, `knockback_taken`) | 60 | 1 for each 20 |
+| `stocks` | Fewer stocks. A partner's spare stock can still be taken | One stays, counted from the season's or playoffs' stocks, whichever is less | 10 a stock |
 
 - They count for the week's matches only. The fighter's own level stays the same for rosters, trades and computers' prices.
 - Percent, `launched` and `stocks` are set by the match PC. No battle has shown a lowered level, a percent and `launched` together yet.
-- Bruised (30%), Battered (60%) and Short-Lived (a stock) were negative traits for some hours. `carried` in `domain/spirits.ts` turns them into payments wherever an old plan or locked match is read. They give at least the points they gave, so saved choices still fit.
+- Bruised (30%), Battered (60%) and Short-Lived (a stock) were negative traits for some hours. `carried` in `domain/spirits.ts` turns them into payments wherever an old plan or locked match is read. 30% pays a little less than Bruised did; a choice that no longer fits follows the next rule. Only test seasons have any.
 - When a level, price or limit changes and a choice no longer fits, the fighter keeps its main trait and the rest is drawn again.
 - **Not built:** a lower main trait level (a trait with little attack and defense loses almost nothing), no picking up items and no Final Smash (both need mod code, and cost nothing in a match with few items or no Smash Balls), and giving up a team's item, Pokémon, ban or protected stage (a team would give up its worst, and a ban often does nothing: loophole 8).
 - At random a fighter gives up to two things, a negative trait or a step or two of a payment, more if its main trait costs more, and then gets good traits until the points are spent. Computer owners get theirs this way. AI owners choose with the same calls as everyone.

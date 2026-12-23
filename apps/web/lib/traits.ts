@@ -24,8 +24,8 @@ export function fits(list: TraitList, main: Main, held: number[], pay?: Pay) {
   return list.extra.filter(s => !held.includes(s.id) && (s.price < 0 || s.price <= has) && (!s.item || items < list.itemLimit));
 }
 const SAYS: Record<Payment, (n: number, level?: number) => string> = {
-  levels: (n, level) => (level ? `CPU level ${level} to ${Math.max(1, level - n)}` : `${n} CPU ${n === 1 ? 'level' : 'levels'} lower`),
-  percent: n => `starts at ${n}%`, launched: n => `launched ${n}% further`, stocks: n => `${n} ${n === 1 ? 'stock' : 'stocks'} fewer`,
+  levels: (n, level) => (level ? `plays at level ${Math.max(1, level - n)} instead of ${level}` : `${n} CPU ${n === 1 ? 'level' : 'levels'} lower`),
+  percent: n => `starts every stock at ${n}%`, launched: n => `launched ${n}% further`, stocks: n => `${n} ${n === 1 ? 'stock' : 'stocks'} fewer`,
 };
 /** What a fighter gives up, in words. */
 export const payText = (pay: Pay | undefined, level?: number) => PAYMENTS.flatMap(k => (pay?.[k] ? [SAYS[k](pay[k]!, level)] : []));

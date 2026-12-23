@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { PAYMENTS } from '../../api/src/domain/traitPoints';
-import { fits, left, payChoices, pickText, points, priceText, type TraitList, type TraitPick, type Thing, type TraitCopy } from '../lib/traits';
+import { fits, left, payChoices, payText, pickText, points, priceText, type TraitList, type TraitPick, type Thing, type TraitCopy } from '../lib/traits';
 
 const PAY_NAMES = { levels: 'CPU level', percent: 'Starts every stock at', launched: 'Launched further', stocks: 'Stocks' };
 type Props = { fighters: Thing[]; list: TraitList; copies: TraitCopy[]; value: TraitPick[]; closed: boolean; onChange: (next: TraitPick[]) => void };
@@ -33,6 +33,7 @@ function Holder({ fighter, list, copies, value, closed, onChange }: Props & { fi
             {!!takes && primary.price !== 0 && <p className="small">{primary.name} · {priceText(primary.price, list.testPrices)}</p>}
             <div className="chips">{mine.map(s => <button key={s.id} type="button" aria-label={`Remove ${s.name}`} onClick={() => set({ ...pick, extras: extras.filter(x => x !== s.id) })}>{s.name} · {priceText(s.price, list.testPrices)} ×</button>)}</div>
             {can.length > 0 && <label>{takes ? 'Add a good trait' : 'Add a negative trait'}<select value="" onChange={x => set({ ...pick, extras: [...extras, Number(x.target.value)] })}><option value="">Choose</option>{can.map(s => <option key={s.id} value={s.id}>{s.name}{s.effect && ` · ${s.effect}`} · {priceText(s.price, list.testPrices)}</option>)}</select></label>}</div>; })}</div>
+          {payText(pay).length > 0 && <p className="small"><b>This week {fighter.name} {payText(pay, fighter.level).map(x => (/^\d/.test(x) ? `has ${x}` : /^launched/.test(x) ? `is ${x}` : x)).join(', ')}.</b></p>}
           <p className={has < 0 ? 'small bad' : 'small muted'} role="status">{has < 0 ? `${points(-has)} short` : `${points(has)} left`}</p></>}
       </>}
     </div>}
