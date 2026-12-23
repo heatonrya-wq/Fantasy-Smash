@@ -27,7 +27,7 @@ test('a plan goes back as it came, and only real mistakes stop it', () => {
 test('the owner page shows the plan first, and offers to answer', async () => {
   const { ManageTeams, PARTS } = await import('../components/manage-teams');
   const page = renderToStaticMarkup(<ManageTeams w={week} as={{ owner: 'me', stepIn: false }} keys={[]} />);
-  assert.match(page, /Trades \(1\)/); assert.match(page, /AI access/); assert.match(page, /Team A<\/td><td class="n">2 of 2/); assert.doesNotMatch(page, /undefined|NaN|\[object/);
+  assert.match(page, /Trades \(1\)/); assert.match(page, /AI access/); assert.match(page, /Team A<\/td><td class="n" data-label="Fighters">2 of 2/); assert.doesNotMatch(page, /undefined|NaN|\[object/);
   assert.doesNotMatch(renderToStaticMarkup(<ManageTeams w={week} as={{ owner: 'me', stepIn: true }} keys={[]} />), /AI access/, 'keys stay the owner’s own');
   const as = { owner: 'me', stepIn: false };
   const [matches, trades, claims] = [PARTS.Matches, PARTS.Trades, PARTS.Claims].map(P => renderToStaticMarkup(<P w={week} as={as} />));
