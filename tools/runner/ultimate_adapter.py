@@ -113,8 +113,7 @@ class UltimateAdapter(GameAdapter):
         self.link.song, self.link.streams = None, set()  # nothing read for the last match counts for this one
         alive = lambda: self.process.poll() is None and not eden.crashed(self.booted)  # noqa: E731
         try:
-            # The victory screen belongs to the battle's scene and still loads the winners: with their fighters changed under
-            # it the game crashed (December 23, 2026). So nothing is changed before the scene after it.
+            # The victory screen still belongs to the battle's scene, so nothing is changed before the scene after it.
             ultimate_setup.wait_scene(self.link, ('UnlockSequenceScene', 'StageSelectScene'), alive, 60, press=ultimate_link.A)
             rules.change(self.link, last, self.settings)
             # clears everything the last match sent, then presses A on to the character select

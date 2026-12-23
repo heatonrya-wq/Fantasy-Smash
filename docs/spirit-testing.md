@@ -172,6 +172,8 @@ Checked on made-up matches where the right answers are known (`spirit_stats.py c
 
 Dealing everything evenly halved the matches needed. With the plan before it, prices were right to within 3.1, 2.1, 1.6 and 1.1 levels in the same four rows.
 
+Since December 23, 2026 every fighter has a trait level of its own; before, a match had one for everyone. In three made-up worlds the prices were equally exact (right to within 1.84 CPU levels against 1.89 at 1,500 matches). What going from level 1 to 99 is worth is known much better: to within 0.9 CPU levels against 1.5 at 1,500 matches, and 1.5 against 2.5 at 750.
+
 What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. If a level is worth more, the prices come out sharper.
 
 What was compared, on the plan before teams had their own items:
