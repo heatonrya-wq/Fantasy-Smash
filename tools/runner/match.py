@@ -170,7 +170,7 @@ class Session:
         install(home / 'GameSettings' / 'GALE01r2.ini', self.match, draw=self.graphics)
         if self.keeps_shaders:
             keep_shaders(self.shaders, home / 'Cache')
-        # Two menu players are enough to start a game. The setup code supplies all four CPUs.
+        # Two menu players are enough to start a game. The setup code supplies the CPUs.
         self.controllers = [melee.Controller(self.console, number) for number in (1, 2)]
         for controller in self.controllers:
             controller.pipe_path = rf'\\.\pipe\{self.pipes}{controller.port}'

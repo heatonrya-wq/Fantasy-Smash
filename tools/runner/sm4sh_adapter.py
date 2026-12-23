@@ -40,7 +40,7 @@ from ultimate_setup import knockback_taken
 CEMU = ROOT / '.runner-local' / 'cemu-2.6' / 'app'
 CEMU_SHA256 = 'd35da74021799ebffa762b6c29ba0de5d9c1914c9539610b994bfd6499cf3c0d'
 FPS = 60
-PLAYERS = 4
+PLAYERS = 4  # the most in a normal battle
 BOOT_SECONDS = 180
 START_SECONDS = 120
 LOAD_SECONDS = 75
@@ -160,7 +160,7 @@ def to_sample(rows, before, details=None, gave=()):
                 hit_by = gains.index(max(gains))
             if now[2] > before[victim][2]:  # fell: whoever's count of stocks taken from this player rose gets the KO
                 ko_by = -1
-                for attacker in range(PLAYERS):
+                for attacker in range(len(rows)):
                     if attacker != victim and rows[attacker][3 + victim] > before[attacker][3 + victim]:
                         ko_by = attacker
         sample = {'stocks': max(stocks, 0), 'percent': max(0.0, percent), 'hitBy': hit_by, **({'koBy': ko_by} if ko_by is not None else {})}
@@ -199,8 +199,8 @@ class Sm4shAdapter(GameAdapter):
         self.close()
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
-        if len(settings['fighters']) != PLAYERS:
-            raise GameFailed('Smash 4 matches need four fighters')
+        if not 2 <= len(settings['fighters']) <= PLAYERS:
+            raise GameFailed('Smash 4 matches need two to four fighters')
         unknown = set(settings.get('items') or []) - set(catalog.ITEMS)
         if unknown:
             raise GameFailed(f'Not Smash 4 items: {sorted(unknown)}')
@@ -232,7 +232,7 @@ class Sm4shAdapter(GameAdapter):
         self.trace = trace.TraceWriter(folder / 'Game.trace.jsonl', self.game_id, settings, read, FPS, measures=('item', 'spike', 'zone'))
         self.lines, self.things, self.in_play, self.had = self.bounds(), {}, {}, set()
         self.last_taken, self.looked, self.balls = {}, 0, {}
-        self.seen = [None] * PLAYERS
+        self.seen = [None] * len(self.entries)
         if not self.speed:
             self.memory.write_program(VSYNC, struct.pack('<i', FAST_HZ))
         self.thread = threading.Thread(target=self._follow, daemon=True)
@@ -267,13 +267,13 @@ class Sm4shAdapter(GameAdapter):
         if settings.get('song'):
             self._set_song(settings)
         setup.start_stage_select(settings)
-        slots = setup.battle_slots()
+        slots = setup.battle_slots()[:len(settings['fighters'])]
         if self.frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
             self.frame.near()
         setup.choose_stage(settings['stage'])
         if self.frame:  # in the picture while it loads, so the countdown is seen
             self.frame.show()
-        self.entries = setup.wait(START_SECONDS, 'the battle', lambda: self._entries(settings['stocks']), every=0.5)
+        self.entries = setup.wait(START_SECONDS, 'the battle', lambda: self._entries(settings['stocks'], len(settings['fighters'])), every=0.5)
         # The loading screen sometimes never ends, mostly while something else is using the disk the game is on.
         setup.wait(LOAD_SECONDS, 'the fight: it stayed on the loading screen', lambda: self.memory.u32(sm4sh_setup.BATTLE_CLOCK))
         read = setup.read_battle()
@@ -312,9 +312,9 @@ class Sm4shAdapter(GameAdapter):
         bank = self.memory.read(PLAYING, 0x40).split(b'\0')[0].decode('ascii', 'replace').removeprefix('snd_bgm_').removesuffix('.nus3bank')
         return next((song for song, _, _ in sm4sh_songs.SONGS[stage][1] if sm4sh_songs.BANKS[song] == bank), None)
 
-    def _entries(self, stocks):
-        """The four fighters' entries in player order, once the battle has them all with full stocks. Most fighters'
-        entries carry ENTRY_MARK, but Little Mac's has another marker, so any marked one gives the place of all four."""
+    def _entries(self, stocks, count):
+        """The fighters' entries in player order, once the battle has them all with full stocks. Most fighters'
+        entries carry ENTRY_MARK, but Little Mac's has another marker, so any marked one gives the place of them all."""
         with sm4sh_setup.Pause(self.memory):
             regions = sm4sh_setup.scan(self.memory, 0x10000000, 0x50000000)
         marked = []
@@ -323,9 +323,9 @@ class Sm4shAdapter(GameAdapter):
             marked += [start + 4 * int(i) - ENTRY_MARK_AT for i in np.nonzero(words == ENTRY_MARK)[0]]
         for entry in marked:
             player = self.memory.s32(entry + 4)
-            if not 0 <= player < PLAYERS:
+            if not 0 <= player < count:
                 continue
-            entries = [entry + ENTRY_STRIDE * (k - player) for k in range(PLAYERS)]
+            entries = [entry + ENTRY_STRIDE * (k - player) for k in range(count)]
             try:
                 if all(self.memory.s32(e + 4) == k and self.memory.s32(e + STOCKS) == stocks for k, e in enumerate(entries)):
                     return entries
@@ -429,7 +429,7 @@ class Sm4shAdapter(GameAdapter):
         """Where each fighter is and what hit them last. A fighter who can't be read, as happens for a moment when they
         fall, is as they were a look ago: how they went out comes from where they were last seen."""
         self.remember_things()
-        for slot in range(PLAYERS):
+        for slot in range(len(self.seen)):
             for _ in range(LOOK_TRIES):
                 try:
                     self.seen[slot] = self.look_at(slot)
@@ -451,7 +451,7 @@ class Sm4shAdapter(GameAdapter):
     def _follow(self):
         before, last, quiet = None, 0, time.monotonic()
         teams, limit = [f['team'] for f in self.settings['fighters']], (self.settings.get('minutes') or 0) * 60 * FPS
-        paths, pickups, resets = [deque(maxlen=PATH_SAMPLES) for _ in range(PLAYERS)], [], 0
+        paths, pickups, resets = [deque(maxlen=PATH_SAMPLES) for _ in self.entries], [], 0
         summons = []
         try:
             while True:
