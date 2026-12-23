@@ -74,6 +74,16 @@ class SpiritTests(unittest.TestCase):
         self.assertEqual((st.state()['played'], len(spirit_runs.played(st.ROOT))), (3, 3))
         self.assertEqual(self.worker().played, 3)  # after a restart
 
+    def test_a_match_without_a_winner_is_played_again(self):
+        worker = self.worker()
+        with mock.patch.object(Stub, 'extract_stats', lambda self, recording: {'winnerTeam': None, 'endReason': 'stocks', 'lines': []}):
+            self.assertIsNone(worker.step())
+        first = st.state()['game']
+        self.assertEqual((worker.played, len(spirit_runs.played(st.ROOT))), (0, 0))
+        self.assertIn('No winner', (st.ROOT / 'thrown-away.jsonl').read_text())
+        worker.step()
+        self.assertEqual((st.state()['game'], worker.played), (first, 1))
+
     def test_keeps_everything_and_the_tables(self):
         worker = self.worker()
         worker.step()

@@ -285,13 +285,15 @@ class Worker:
         except (batch.GameFailed, OSError) as error:
             adapter.close()  # which keeps the logs of this launch
             return self.failed(folder, game, str(error))
+        if row['winner'] not in (0, 1):  # as in the leagues: no winner, so the same match is played again
+            spirit_data.throw_away(ROOT, folder, game['id'], 'No winner: both teams lost their last stock at the same moment', ROOT / 'match')
+            return None
         seconds = round(time.monotonic() - started, 1)
         size = spirit_data.keep_raw(folder, game['id'], {'jsonl': adapter.plugin_log(ROOT / 'match' / 'plugin.jsonl') if hasattr(adapter, 'plugin_log') else None, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
         row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': build, 'bytes': size, 'shown': show}
         spirit_runs.keep(folder, row)
-        if row['winner'] in (0, 1):
-            self.tables.add(folder, game['match'], row)
-        self.failures, self.tries, self.played = [], 0, self.played + (row['winner'] in (0, 1))
+        self.tables.add(folder, game['match'], row)
+        self.failures, self.tries, self.played = [], 0, self.played + 1
         self.recent = [*self.recent[-19:], seconds]
         self.say('Playing', crashes=0)
 
