@@ -45,7 +45,7 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10310 | Tiny | Small | 2 | Lighter and shorter reach, but harder to hit |
 | 10312 | All Thumbs | Can't pick up items | 3 | Items decide a lot of matches |
 | 10314 | Poké-phobic | Can't open Poké Balls or Assist Trophies | 2 | Its teammates still can |
-| 10315 | Pacifist | No Final Smashes | 2 | One or two a match at most |
+| 10315 | Pacifist | No Final Smashes: no ball works, and its meter never fills | 4 | With the meter every fighter gets some, so it gives up more than with a ball that one fighter takes (2 before). Has to be seen with the meter on |
 | 10316 | Punching Bag | Teammates hit it harder | 3 | The same, but only what is done to it |
 | 10317 | Codependent | Hurt when a teammate loses a stock | 2 | Up to six times a match |
 | 10318 | Selfish | Can't take a teammate's spare stock | 1 | Only at the end |
@@ -70,7 +70,7 @@ What a fighter can give up instead of a trait, with today's prices. **Measured f
 
 Today's prices stay on the site until the tests have measured them.
 
-A trait is only on offer where it can hurt (`needs` in `traitPoints.json`): Butterfingers, All Thumbs, Hoarder and Easy Target where items appear, Poké-phobic where Poké Balls or Assist Trophies do, Pacifist where Smash Balls do, Friendly Fire and Punching Bag where teammates can hit each other.
+A trait is only on offer where it can hurt (`needs` in `traitPoints.json`): Butterfingers, All Thumbs, Hoarder and Easy Target where items appear, Poké-phobic where Poké Balls or Assist Trophies do, Pacifist where Smash Balls do or the Final Smash meter is on, Friendly Fire and Punching Bag where teammates can hit each other.
 
 Left out because computers wouldn't notice them (Ryan, December 23, 2026): Slow Windup, Rude Awakening and Open Book. Any other that a battle shows does nothing to a computer goes too.
 

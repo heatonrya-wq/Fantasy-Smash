@@ -105,6 +105,8 @@ struct State {
     showing: u32, // frames it goes on as the computer that taunts
     before: (u8, u16), // the kind and switches it had, to give back
     taunting: bool,
+    met: bool, // its Final Smash meter was held at zero in this battle
+    smashing: bool,
     owed: (f32, f32, u32), // damage we added that the game shows a frame later: with a hit, from its own weakness, and for how many more frames we expect it
 }
 
@@ -124,7 +126,7 @@ impl State {
 
 const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0,
     trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6],
-    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, show_random: 0, show_in: 0, showing: 0, before: (0, 0), taunting: false, owed: (0.0, 0.0, 0) };
+    mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, show_random: 0, show_in: 0, showing: 0, before: (0, 0), taunting: false, met: false, smashing: false, owed: (0.0, 0.0, 0) };
 
 static WEAK: Mutex<[Weak; 8]> = Mutex::new([NONE; 8]);
 static STATE: Mutex<[State; 8]> = Mutex::new([FRESH; 8]);
@@ -528,6 +530,21 @@ unsafe fn always(entry: usize, weak: &Weak, s: &mut State, stocks: i64, damage: 
     }
     if weak.peace {
         keep(*FIGHTER_INSTANCE_WORK_ID_INT_NO_FINAL_FRAME);
+        // With the meter on there is no ball: it never fills.
+        let meter = WorkModule::get_float(boma, *FIGHTER_INSTANCE_WORK_ID_FLOAT_CHARGE_FINAL_GAUGE);
+        if meter > 0.0 {
+            WorkModule::set_float(boma, 0.0, *FIGHTER_INSTANCE_WORK_ID_FLOAT_CHARGE_FINAL_GAUGE);
+            if !s.met {
+                s.met = true;
+                did(entry, "meter", &format!(",\"was\":{meter:.2}"));
+            }
+        }
+        // Must never happen, so the log says when it does.
+        let smashing = WorkModule::is_flag(boma, *FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL_STATUS);
+        if smashing && !s.smashing {
+            did(entry, "final", "");
+        }
+        s.smashing = smashing;
     }
     if weak.balls[0] >= 0 && ItemModule::is_have_item(boma, 0) {
         let kind = ItemModule::get_have_item_kind(boma, 0);
