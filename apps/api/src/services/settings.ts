@@ -99,6 +99,11 @@ export const SETTINGS: Record<string, Setting> = {
   ] as Array<[string, Setting]>)),
 };
 
+/** Settings about votes. In a manager season the owners choose and nobody votes. */
+const VOTES = /^(votes|weeklyVote)\.|^gameDayVote\.opens|^show\.votes$/;
+export const managerSetting = (key: string, s: Setting): Setting | null => (VOTES.test(key) ? null
+  : key === 'gameDayVote.closesMinutesBefore' ? { ...s, group: 'Matches', label: 'Matches lock (minutes before)' } : s);
+
 const read = (config: any, key: string) => key.split('.').reduce((o, k) => o?.[k], config);
 
 /** One setting, with its default for seasons saved before it existed. */

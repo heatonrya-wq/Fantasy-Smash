@@ -1,5 +1,6 @@
 import { revalidatePath } from 'next/cache';
-import { need, send } from '../../lib/api';
+import { redirect } from 'next/navigation';
+import { currentSeason, managePath, myOwner, need, send } from '../../lib/api';
 import { signedIn } from '../../lib/signed-in';
 import { Inbox, type VotingWindow, type Decision } from './inbox';
 import { Alerts } from './alerts';
@@ -7,8 +8,10 @@ import './votes.css';
 
 export const metadata = { title: 'My Votes' };
 
-export default async function VotesPage() {
-  const me = await signedIn('/votes');
+/** Nobody votes in a manager season. `?inbox` is a link from an alert about another season's vote. */
+export default async function VotesPage({ searchParams }: { searchParams: Promise<{ inbox?: string }> }) {
+  const me = await signedIn('/votes'), season = (await searchParams).inbox === undefined ? await currentSeason() : null;
+  if (season?.config.manager) { const own = await myOwner(season.id); redirect(own ? managePath(own.league_id) : '/leagues'); }
   const [windows, history, push] = await Promise.all([
     need<VotingWindow[]>('/v1/vote-windows'),
     need<Decision[]>('/v1/me/votes/history'),

@@ -1,7 +1,7 @@
 // The server sends only an event category. Never open a URL supplied by a push.
 const alerts = {
   draft: ['Your draft starts soon.', '/leagues'],
-  deadline: ['Voting closes soon.', '/votes'],
+  deadline: ['Voting closes soon.', '/votes?inbox=1'],
   match: ['A match starts soon.', '/schedule'],
   result: ['A match just finished.', '/schedule'],
 };

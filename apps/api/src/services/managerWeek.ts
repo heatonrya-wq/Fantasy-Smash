@@ -187,6 +187,41 @@ export async function saveChoices(db: Db, ownerId: string, setId: string, versio
     on conflict (set_id, cpu_team_id) do update set choices = excluded.choices, version = match_choices.version + 1, saved_at = excluded.saved_at, played = null`, [setId, teamId, next, now]);
   return choicesOf(db, setId, teamId);
 }
+export interface SongPick {
+  week: number; fighters: Array<{ id: string; name: string }>; song: string | null; locked: boolean;
+  matches: Array<{ id: string; team: string; version: number; songs: Record<string, string>; at: Date; against: string; locksAt: Date; locked: boolean }>;
+}
+/** For the owner's own stage page: their fighters whose home it is, each with the next match its team hosts and the song picked there. Saved like any
+ *  other choice of the week. A fighter who isn't placed yet can be drawn onto any of the owner's teams, so its song goes to each one's next home match. */
+export async function songPicks(db: Db, ownerId: string, stageId: string, now: Date) {
+  const { league_id } = await one(db, 'select league_id from fantasy_teams where id = $1', [ownerId]), season = await seasonOf(db, league_id), mine = await teamsOf(db, ownerId), picks: SongPick[] = [];
+  if (!(await songsOf(db, [stageId])).size) return { picks, idle: [] };
+  const left = await many(db, `select f.id, coalesce(f.nickname, c.name) name from roster_entries r join fighters f on f.id = r.fighter_id join characters c on c.id = f.character_id
+    where r.fantasy_team_id = $1 and r.released_at is null and f.home_stage_id = $2 order by name`, [ownerId, stageId]) as SongPick['fighters'];
+  const sets = await many(db, `select s.id, s.status, s.kind, s.scheduled_at, s.home_team_id, s.away_team_id, w.week_number week, h.name home, a.name away from sets s join season_weeks w on w.id = s.week_id
+    join cpu_teams h on h.id = s.home_team_id join cpu_teams a on a.id = s.away_team_id where s.season_id = $1 and s.kind <> 'exhibition' and s.status not in ('complete','void','postponed')
+      and (s.home_team_id = any($2) or s.kind = 'playoff' and s.away_team_id = any($2)) order by s.scheduled_at, s.id`, [season.id, mine]);
+  for (const week of new Set(sets.map(s => s.week as number))) {
+    if (!left.length) break;
+    const { plan } = await planOf(db, ownerId, week), hosts = new Map<string, any>();
+    for (const s of sets.filter(s => s.week === week)) for (const t of [s.home_team_id, ...(s.kind === 'playoff' ? [s.away_team_id] : [])]) if (mine.includes(t) && !hosts.has(t)) hosts.set(t, s);
+    const groups = new Map<string, typeof left>();
+    for (const f of left) {
+      const team = mine.find(t => plan.teams[t]?.fighters.includes(f.id));
+      if (team ? hosts.has(team) && !plan.teams[team]!.homesOut.includes(f.id) : hosts.size && !plan.leftOut.includes(f.id)) groups.set(team ?? '', [...(groups.get(team ?? '') ?? []), f]);
+    }
+    for (const [team, fighters] of groups) {
+      const matches: SongPick['matches'] = [];
+      for (const [t, s] of team ? [[team, hosts.get(team)] as const] : hosts) {
+        const c = await choicesOf(db, s.id, t), locksAt = new Date(+s.scheduled_at - setting(season.config, 'gameDayVote.closesMinutesBefore') * MINUTE);
+        matches.push({ id: s.id as string, team: t, version: c.version, songs: c.choices.songs ?? {}, at: s.scheduled_at as Date, against: (t === s.home_team_id ? s.away : s.home) as string, locksAt, locked: !['scheduled', 'voting'].includes(s.status) || now >= locksAt });
+      }
+      picks.push({ week, fighters, song: matches.every(m => m.songs[stageId] === matches[0]!.songs[stageId]) ? matches[0]!.songs[stageId] ?? null : null, locked: matches.some(m => m.locked), matches });
+      for (const f of fighters) left.splice(left.indexOf(f), 1);
+    }
+  }
+  return { picks, idle: left.map(f => f.name as string) };
+}
 /** What a Claude owner wants to say on the show around a match, written ahead. Hidden like the choices, and refused as late. `lines` replaces what was there. */
 export async function saveSay(db: Db, ownerId: string, setId: string, lines: Record<string, string>, now: Date, team?: unknown) {
   const set = await matchRow(db, setId), mine = await teamsOf(db, ownerId), sides = [set.home_team_id, set.away_team_id].filter(t => mine.includes(t)), teamId = team === undefined ? sides[0] : sides.find(t => t === team);

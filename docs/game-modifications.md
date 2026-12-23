@@ -280,5 +280,5 @@ Fighters, stocks, damage, knockouts, who hit whom (`0x67a7b0`), how a fighter le
 - **What Slippi's codes do in our matches.** M13 comes from the names in Slippi's list. Nobody has recorded whether the neutral starting positions or "Random Stage Music" change our 2 v 2 matches. Slippi's codes for online play are also switched on, and what they do offline wasn't checked.
 - **A team-owned Smash Ball outside the Wii U game.** Only that game has a rule for who may break it. I found none in Brawl, 3DS or Ultimate. It only matters if a season gives the Smash Ball to a team.
 - **Why the 3DS game drops handicaps** during a battle (D6).
-- **Some bytes of Ultimate's ruleset** (`ultimate_rules.py:27`) were copied from one set up by hand. What each byte means isn't written down.
+- **Some bytes of Ultimate's ruleset** (`ultimate_rules.py:27`) were copied from one set up by hand. What each byte means isn't written down. One is settled by a recording: stage hazards are on (docs/stage-pages.md).
 - **Whether Wii U CPUs waste time on items they can't take** (W4). The 3,632 refused reaches suggest it, but it hasn't been measured.

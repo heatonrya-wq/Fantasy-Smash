@@ -89,7 +89,7 @@ test('push notifications only navigate to known pages and contain no payload tex
       clients: { openWindow: async (url: string) => { opened = url; } },
     },
   });
-  for (const [kind, href] of Object.entries({ draft:'/leagues', deadline:'/votes', match:'/schedule', result:'/schedule', 'unexpected payload':'/notifications' })) {
+  for (const [kind, href] of Object.entries({ draft:'/leagues', deadline:'/votes?inbox=1', match:'/schedule', result:'/schedule', 'unexpected payload':'/notifications' })) {
     handlers.push({ data:{ text:() => kind }, waitUntil });
     await work;
     assert.doesNotMatch(shown.body, /unexpected payload/);

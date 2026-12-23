@@ -166,7 +166,7 @@ const TeamSelect = ({ label, value, teams, set }: { label: string; value: string
 );
 
 /** The week's special. Without `holidays` the API is still the older one, which can't give a match its own time. */
-export function HeadlinerEditor({ season, week, sets, holidays }: { season: string; week: number; sets: ScheduledSet[]; holidays?: Array<SeasonHoliday & { href: string }> }) {
+export function HeadlinerEditor({ season, week, sets, holidays, votes = true }: { votes?: boolean; season: string; week: number; sets: ScheduledSet[]; holidays?: Array<SeasonHoliday & { href: string }> }) {
   const chosen = sets.find(s => s.headliner);
   const saved = chosen?.headliner;
   const e = useEdit({ setId: saved?.automatic ? null : chosen?.id ?? null, title: saved?.title ?? '', holiday: saved?.holiday ?? false, primetimeAt: saved?.primetime ? chosen!.scheduled_at : '' });
@@ -192,7 +192,7 @@ export function HeadlinerEditor({ season, week, sets, holidays }: { season: stri
       <label>Event title (optional)<input value={e.value.title} maxLength={80} placeholder="Winter Classic" onChange={x => e.set({title:x.target.value})} /></label>
       <label className="check"><input type="checkbox" checked={e.value.holiday} onChange={x => e.set({holiday:x.target.checked})} /> Holiday special</label>
       {holidays && e.value.setId && <LocalTime label="Primetime start (your time zone, optional)" value={e.value.primetimeAt} onChange={primetimeAt => e.set({ primetimeAt })}>
-        <span className="small muted">Votes on this match open again.</span></LocalTime>}
+        {votes && <span className="small muted">Votes on this match open again.</span>}</LocalTime>}
       <div className="row actions"><Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save headliner'}</button></Why><Status state={e.state} /></div>
     </form>
     {ahead}

@@ -30,7 +30,7 @@ export const FantasyLink = ({ t }: { t: { id: string; name: string } }) => (
 export const PageHead = ({ title, children }: { title: string; children?: ReactNode }) => (
   <div className="sec page-head"><h1>{title}</h1>{children}</div>
 );
-export const Section = ({ title, children }: { title: string; children?: ReactNode }) => (
+export const Section = ({ title, children }: { title: ReactNode; children?: ReactNode }) => (
   <div className="sec"><h2>{title}</h2>{children}</div>
 );
 export const Stat = ({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) => (

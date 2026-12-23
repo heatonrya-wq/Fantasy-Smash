@@ -172,7 +172,7 @@ export function buildApp(opts: AppOptions) {
   // Account ---------------------------------------------------------------
   app.get('/v1/me', async req => {
     const u = await user(req);
-    const teams = await many(pool, `select t.id, t.name, l.id league_id, l.name league_name from fantasy_teams t join leagues l on l.id = t.league_id where t.user_id = $1`, [u.id]);
+    const teams = await many(pool, `select t.id, t.name, l.id league_id, l.name league_name, l.season_id, l.manager from fantasy_teams t join leagues l on l.id = t.league_id where t.user_id = $1`, [u.id]);
     return { id: u.id, handle: u.handle, displayName: u.display_name, avatarUrl: u.avatar_url, isAdmin: u.is_admin, adminParts: u.is_admin ? u.admin_parts : null, isOwner: u.is_owner, emailVerified: u.email_verified, phoneVerified: u.phone_verified, teams };
   });
   app.patch('/v1/me', async req => {
@@ -242,7 +242,7 @@ export function buildApp(opts: AppOptions) {
     app.get(`/v1/games/:game/${kind}`, async req => many(pool, `select * from ${kind} where game_id = $1 ${kind === 'items' ? `and kind = 'item'` : ''} order by name`, [p(req).game]));
   }
   // Test seasons and ones still being set up are for admins.
-  app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test, paused_at is not null paused from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','project-m','smash4','smash4-3ds','ultimate'], game_id), number desc`,
+  app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test, paused_at is not null paused, mode from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','project-m','smash4','smash4-3ds','ultimate'], game_id), number desc`,
     [hasAdminToken(req) || !!(await user(req, false).catch(() => null))?.is_admin]));
   app.get('/v1/look', async () => look(pool));
   app.get('/v1/announcement', async () => ({ announcement: await tools.announcement(pool, clock()) }));
@@ -253,6 +253,8 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/seasons/:id/schedule', async req => q.schedule(pool, p(req).id, qs(req).week ? +qs(req).week : undefined, qs(req).team));
   app.get('/v1/seasons/:id/bracket', async req => many(pool, `select b.*, t.name team_name from playoff_bracket_slots b left join cpu_teams t on t.id = b.cpu_team_id where b.season_id = $1 order by round, slot`, [p(req).id]));
   app.get('/v1/seasons/:id/fighters', async req => q.fighters(pool, p(req).id));
+  app.get('/v1/seasons/:id/stages/:stage/mine', async req => q.stageMine(pool, p(req).id, p(req).stage, (await user(req)).id, await timeOf('season', p(req).id), clock()));
+  app.get('/v1/seasons/:id/stages/:stage', async req => q.stagePage(pool, p(req).id, p(req).stage, await timeOf('season', p(req).id)));
   app.get('/v1/seasons/:id/team-sheets', async req => teamSheets(pool, p(req).id, await timeOf('season', p(req).id)));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));
   app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
