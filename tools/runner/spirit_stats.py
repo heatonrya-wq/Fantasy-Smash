@@ -328,16 +328,10 @@ def check_independence(matches, alarm=0.001):
     return wrong + [f'{names[c - 1]} can hardly be told from the rest: its range is {w:.1f} times as wide' for c, w in zip(free, wider) if w > WIDER]
 
 
-def fair(result):
-    """Whether every fighter got the starting percent it was dealt. Before the mod gave it on the frame a battle begins, half of
-    them went without on their first stock (found December 23, 2026). Those matches stay on the page but set no prices."""
-    return (result.get('build') or {}).get('plugin') is None or result.get('began') is not None
-
-
 def report(games):
-    games = [game for game in games if fair(game[1])]
+    games = [game for game in games if spirit_runs.fair(game[1])]
     if len(games) < ENOUGH:
-        return f'{len(games)} matches played. The first report comes at {ENOUGH}'
+        return f'{len(games)} matches count toward prices. The first report comes at {ENOUGH}'
     lost = sum(r['reason'] == 'time' for _, r in games)
     seconds = [r['seconds'] for _, r in games if r.get('seconds')]
     x, (beta, covariance) = values(games)

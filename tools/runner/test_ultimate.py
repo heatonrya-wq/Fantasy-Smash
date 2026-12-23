@@ -555,6 +555,10 @@ class ChangeRulesTest(unittest.TestCase):
             self.assertEqual(adapter.began, [20.0, 0.0])
             with self.assertRaises(rules.GameFailed):
                 adapter._check_beginning({0: row(20.0), 1: row(0.0)})
+            adapter.strict_percents = False
+            adapter._check_beginning({0: row(20.0), 1: row(0.0)})
+            self.assertEqual(len(adapter.began_wrong), 2)
+            adapter.strict_percents = True
         with mock.patch('ultimate_songs.playing', return_value=8), self.assertRaises(rules.GameFailed):
             adapter._check_beginning({0: row(0.0), 1: row(20.0)})
 

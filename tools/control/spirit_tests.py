@@ -167,7 +167,7 @@ def describe():
     played = f"{count:,} matches" + (f"   /   {now['rate']:g} an hour" if now.get('rate') else f'   /   expect about {USUAL} an hour')
     if not wanted['on']:
         return f"Off   /   {played}" + (f"   /   {wanted['error']}" if wanted.get('error') else '') + (f"   /   tries again at {time.strftime('%H:%M', time.localtime(wanted['retry']))}" if wanted.get('retry') else '')
-    left = (spirit_runs.PRICES_AT - count) / rate / 24
+    left = (spirit_runs.PRICES_AT - now.get('priced', count)) / rate / 24
     prices = 'prices are in the report' if left <= 0 else f'first prices in about {max(1, round(left))} day{"s" if left >= 1.5 else ""}'
     return f"On   /   {now.get('doing', 'Starting')}   /   {played}   /   {prices}"
 
@@ -271,14 +271,16 @@ class Worker:
         self.room, self.began = room, time.time()
         self.make_adapter, self.wanted, self.short, self.heavy, self.sleep = make_adapter, wanted, short, heavy, sleep
         self.failures, self.tries, self.versions, self.pace, self.slow = [], 0, dict, None, False
+        self.percents = 0  # matches in a row that ended for a wrong starting percent
         games = [(folder, plan[number]['match'], result) for folder in spirit_runs.rounds(ROOT) for plan in [spirit_runs.planned(folder)]
                  for number, result in sorted(spirit_runs.results(folder).items()) if result.get('winner') in (0, 1)]
         self.played, self.recent = len(games), [r['seconds'] for _, _, r in games[-20:]]
+        self.priced = sum(spirit_runs.fair(r) for _, _, r in games)
         self.tables = spirit_data.Tables(ROOT, games)
 
     def say(self, doing, **more):
         rate = round(3600 * len(self.recent) / sum(self.recent), 1) if sum(self.recent) else None
-        now = {**state(), 'doing': doing, 'played': self.played, 'rate': rate, **more}
+        now = {**state(), 'doing': doing, 'played': self.played, 'priced': self.priced, 'rate': rate, **more}
         if now != state():
             jobs.write_json(state_file(), now)
 
@@ -319,6 +321,7 @@ class Worker:
             return str(error)
         self.say('Playing', game=[folder.name, game['id']], since=round(time.time()))
         fast = ultimate_setup.FAST = not switch().get('old_menus')  # one start they spoil turns the faster menus off
+        adapter.strict_percents = not switch().get('percents_wrong')
         started, build = time.monotonic(), self.versions()
         try:
             with Guard(adapter, self.wanted) as guard:
@@ -336,6 +339,10 @@ class Worker:
             adapter.close()  # which keeps the logs of this launch
             if getattr(adapter, 'missed', None) or getattr(adapter, 'start_seconds', None) and getattr(adapter, 'fight', 1) > 1:
                 followed(adapter.missed or error)
+            self.percents = self.percents + 1 if ' begins at ' in str(error) else 0
+            if self.percents >= 2:  # the run must not stand still: such matches are played, marked, and set no prices
+                jobs.write_json(switch_file(), {**switch(), 'percents_wrong': str(error)[:300]})
+                note(f'starting percents wrong twice in a row, matches are only marked from now on: {error}')
             if fast and getattr(adapter, 'start_seconds', 0) is None:
                 jobs.write_json(switch_file(), {**switch(), 'old_menus': str(error)[:300]})
                 note(f'faster menus switched off: {error}')
@@ -357,7 +364,8 @@ class Worker:
                'menus': 'fast' if fast else 'old', 'start': start, 'fight': fight, 'emulator_gb': emulator_gb(adapter), 'trips': getattr(getattr(adapter, 'link', None), 'trips', None)}
         spirit_runs.keep(folder, row)
         self.tables.add(folder, game['match'], row)
-        self.failures, self.tries, self.played = [], 0, self.played + 1
+        self.failures, self.tries, self.percents, self.played = [], 0, 0, self.played + 1
+        self.priced += spirit_runs.fair(row)
         self.recent = [*self.recent[-19:], seconds]
         self.say('Playing', crashes=0)
 

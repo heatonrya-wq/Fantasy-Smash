@@ -113,7 +113,7 @@ It has the same switch as the command center, and starts the tests again if they
 - Everything is in `D:/Fantasy Smash Games/Trait tests`: the switch, the plans, one line for each match, the report and `log.txt`, which has a line for every start and stop, with the reason.
 
 - **Several matches in one launch** (December 23, 2026): up to 5, and up to 20 once 20 have followed another without a fault. Before each battle everything dealt is read back and compared: fighters, teams, levels, traits, items, Pokémon, Assist Trophies, rules and stage, then the percents and the song as the battle begins. Any difference means a fresh start, and that match doesn't count. After two failed starts in a row every match gets a launch of its own again. A launch also ends when the game slows down by 30%, or less than 1 GB is free. matches.csv has the fight of its launch, the seconds to the battle and the emulator's memory.
-- **Matches from before the starting percent was right** (U18 in game-modifications.md) stay on the page and in the data, but set no prices.
+- **Matches from before the starting percent was right** (U18 in game-modifications.md) stay on the page and in the data, but set no prices. matches.csv says so in `counts toward prices`, and has the mod's version in `plugin`. If the percents are wrong in two matches in a row, the run goes on, marks such matches the same way and writes it in its log (`percents_wrong` in switch.json).
 
 ## The data
 

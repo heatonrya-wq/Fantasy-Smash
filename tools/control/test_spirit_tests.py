@@ -101,6 +101,26 @@ class SpiritTests(unittest.TestCase):
             worker.step()
         self.assertEqual(st.switch()['missed'], 1)
 
+    def test_wrong_percents_twice_in_a_row_are_only_marked_from_then_on(self):
+        wrong = 'The battle did not begin as asked: fighter 1 begins at 0%, asked 40%'
+        worker = self.worker(lambda n: 'ok' if n == 2 or n > 4 else wrong)
+        for _ in range(3):
+            worker.step()
+        self.assertFalse(st.switch().get('percents_wrong'))  # a good one came between
+        worker.step()
+        self.assertIn('begins at', st.switch()['percents_wrong'])
+        made = []
+        make = worker.make_adapter
+        worker.make_adapter = lambda show: made.append(make(show)) or made[-1]
+        self.assertIsNone(worker.step())  # the run goes on
+        self.assertFalse(made[0].strict_percents)
+
+    def test_which_matches_count_toward_prices(self):
+        build = {'plugin': 'a11a'}
+        self.assertFalse(spirit_runs.fair({'build': build}))
+        self.assertTrue(spirit_runs.fair({'build': build, 'began': [0, 10], 'began_wrong': []}))
+        self.assertFalse(spirit_runs.fair({'build': build, 'began': [0, 0], 'began_wrong': ['fighter 2']}))
+
     def test_a_start_the_faster_menus_spoil_ends_them(self):
         self.addCleanup(setattr, st.ultimate_setup, 'FAST', False)
         for started, off in ((9.0, False), (None, True)):  # a battle that failed later says nothing about the menus

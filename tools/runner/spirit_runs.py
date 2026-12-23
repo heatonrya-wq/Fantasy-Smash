@@ -264,6 +264,14 @@ def played(root):
     return out
 
 
+def fair(result):
+    """Whether every fighter got the starting percent it was dealt. Before the mod gave it on the frame a battle begins, half of
+    them went without on their first stock (found December 23, 2026). Those matches stay on the page but set no prices."""
+    if (result.get('build') or {}).get('plugin') is None:  # not from the game: a test's
+        return True
+    return result.get('began') is not None and not result.get('began_wrong')
+
+
 def play(adapter, match, folder):
     """Plays one match. Returns everything the runner read about it. Raises GameFailed if it can't be counted."""
     shutil.rmtree(folder, ignore_errors=True)

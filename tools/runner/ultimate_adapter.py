@@ -74,7 +74,7 @@ class UltimateAdapter(GameAdapter):
         if needs:
             raise GameFailed(f"Ultimate still needs {', '.join(needs)} on this PC (tools/runner/ultimate_pc.py)")
         last, self.start_seconds, asked = self.settings if again else None, None, time.monotonic()
-        self.missed, self.began = None, None  # why another match in the same launch did not start; every fighter's percent as the battle began
+        self.missed, self.began, self.began_wrong = None, None, []  # why another match in the same launch did not start; every fighter's percent as the battle began
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
         self.pickups, self.refused, self.summons = [], [], []
@@ -192,7 +192,7 @@ class UltimateAdapter(GameAdapter):
                             self.frame.over()
                         self._tell(self.trace.end(last, ultimate_trace.reason(before, self.order, self.settings['fighters']),
                                                   pickups=self.pickups, refused=self.refused,
-                                                  began=self.began, appeared=sorted(self.appeared), gifts=sorted(self.gifts),
+                                                  began=self.began, began_wrong=self.began_wrong, appeared=sorted(self.appeared), gifts=sorted(self.gifts),
                                                   song=ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams),
                                                   **({'summons': self.summons} if self.settings.get('summons') else {})))
                         return
@@ -206,11 +206,15 @@ class UltimateAdapter(GameAdapter):
                 self.done = True
                 self.changed.notify_all()
 
+    strict_percents, began_wrong = True, ()  # a wrong starting percent ends the match; those it was played with
+
     def _check_beginning(self, now):
         """The frame the battle begins: the last things that can be read of what was asked, the percents and the song."""
         self.began = [round(now[entry][ultimate_trace.DAMAGE], 1) if entry in now else None for entry in self.order]
         wrong = [f'fighter {i + 1} {problem}' for i, (fighter, percent) in enumerate(zip(self.settings['fighters'], self.began))
                  if percent is not None and percent >= 0 and (problem := ultimate_spirits.wrong_beginning(fighter, percent))]
+        if not self.strict_percents:  # they were wrong twice in a row: the match is played and marked
+            self.began_wrong, wrong = wrong, []
         playing = ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams) if self.settings.get('stage') is not None else None
         if playing is not None and playing != self.link.song:
             wrong.append(f'song: asked {self.link.song}, the game plays {playing}')
