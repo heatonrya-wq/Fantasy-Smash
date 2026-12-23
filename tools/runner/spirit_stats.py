@@ -35,7 +35,6 @@ GROUP = {part: slice(COLUMN[part, ones[0]], COLUMN[part, ones[-1]] + 1) for part
 PULLED = [group for part, group in GROUP.items() if part != 'effect']
 ENOUGH, GROUPS_AT, PRICES_AT = spirit_runs.ENOUGH, spirit_runs.GROUPS_AT, spirit_runs.PRICES_AT
 BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
-GAME_BEATS = {(1, 2), (2, 3), (3, 1)}  # the same in the game's own numbers, where 2 is grab and 3 is shield (measured December 23, 2026)
 MIDDLE = 50  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
 
 
@@ -50,13 +49,12 @@ def effects_of(spirit):
     return [e for e in map(spirit_runs.effect_of, [spirit['id'], *spirit['supports']]) if ('effect', e) in COLUMN]
 
 
-def row(match, held=None):
-    """What sets the teams apart, as team 0 minus team 1. held: each fighter's type as the game had it. Until the runner sent grab
-    and shield in the game's own numbers, each advantage was the other way round in the battle, and it counts as it was played."""
+def row(match, result=None):
+    """What sets the teams apart, as team 0 minus team 1."""
     x = np.zeros(len(COLUMN))
     x[0] = 1
     types = [[], []]
-    for i, f in enumerate(match['fighters']):
+    for f in match['fighters']:
         side = 1 if f['team'] == 0 else -1
         x[1] += side * f['level']
         x[2] += side * f.get('start_percent', 0) / 10
@@ -67,7 +65,7 @@ def row(match, held=None):
             x[3] += side
             x[4] += side * attack / 1000
             x[5] += side * defense / 1000
-            types[f['team']].append(held[i] if held else spirits.SPIRITS[spirit['id']]['type'])
+            types[f['team']].append(spirits.SPIRITS[spirit['id']]['type'])
             for e in effects_of(spirit):
                 x[COLUMN['effect', e]] += side
                 x[COLUMN['growth', e]] += side * grown(spirit['level'])
@@ -77,8 +75,9 @@ def row(match, held=None):
         for team, side in (('0', 1), ('1', -1)):
             for number in teams[team]:
                 x[COLUMN[kind, number]] += side
-    beats = GAME_BEATS if held else BEATS
-    x[6] = sum(((a, b) in beats) - ((b, a) in beats) for a in types[0] for b in types[1])
+    x[6] = sum(((a, b) in BEATS) - ((b, a) in BEATS) for a in types[0] for b in types[1])
+    if result and spirits.types_turned(match, result.get('read')):
+        x[6] = -x[6]
     return x
 
 
@@ -219,7 +218,7 @@ def spirit_weights(number, level):
 
 def values(games):
     """(columns, fit) for the matches played, from the stocks the winner had left."""
-    x = np.array([row(m, spirit_runs.held_types(r)) for m, r in games])
+    x = np.array([row(m, r) for m, r in games])
     return x, fit_margin(x, np.array([lead(r) for _, r in games], float))
 
 

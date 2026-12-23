@@ -115,7 +115,7 @@ def tables(folder, match, result):
              'came out': ', '.join(out), 'stocks': match['stocks'], 'minutes': match['minutes'], 'item frequency': match['item_frequency'], 'plan seed': match['seed'],
              'plugin': build.get('plugin'), 'emulator': build.get('emulator'), 'plan code': build.get('plan'), 'seconds to play it': result.get('seconds'), 'bytes kept': result.get('bytes'),
              'fight of its launch': result.get('fight'), 'seconds to the battle': result.get('start'), 'emulator GB': result.get('emulator_gb'), 'counts toward prices': 'yes' if spirit_runs.fair(result) else 'no: starting percents were wrong',
-             'type advantages': {True: 'the wrong way round', False: 'right', None: ''}[spirit_runs.types_reversed(match, result)]}
+             'type advantages': 'the wrong way round' if spirits.types_turned(match, result.get('read')) else 'right'}
     each = []
     for i, (f, line) in enumerate(zip(fighters, lines)):
         spirit, more = f['spirit'], {}
