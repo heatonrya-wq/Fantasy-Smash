@@ -6,7 +6,7 @@ import { effectText, SPIRITS } from '../../api/src/domain/spiritCatalog';
 import { isOff, NEGATIVES, priceOf } from '../../api/src/domain/traitPoints';
 import { Menu } from '../components/menu';
 import { MobileNav } from '../components/mobile-nav';
-import { NegativeTable, SpiritTable } from '../components/spirit-table';
+import { TraitTabs } from '../components/spirit-table';
 import { TypesPlayed } from '../components/types-played';
 import { TraitCard, TraitText } from '../components/trait-card';
 import { spiritRows } from '../lib/spirits';
@@ -20,10 +20,10 @@ test('the page has every spirit on offer as a trait, with what each does in plai
   assert.deepEqual([1105, 1106].map(id => [effectText(SPIRITS.get(id)!), rows.find(r => r.id === id)!.effect]), [[null, null], [null, null]], 'an effect that can’t happen here is not promised');
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
   assert.equal(effectText({ effect: 'Unira Equipped' }), 'Begins with a Unira');
-  const html = renderToStaticMarkup(<SpiritTable rows={rows} />);
-  assert.match(html, />Lone Lamplighter<\/button><\/span><\/span><span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
-  assert.match(html, />Spare Jump<\/button><\/span><\/span><\/td><td><span class="type-sign extra"><svg.*?<\/svg>Extra<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">–<\/td>/);
-  assert.doesNotMatch(html, /negative/i);
+  const html = renderToStaticMarkup(<TraitTabs all={all} tab="positive" />);
+  assert.match(html, />Lone Lamplighter<\/button><\/span><\/span><span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">[^<]+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
+  assert.match(html, />Spare Jump<\/button><\/span><\/span><\/td><td><span class="type-sign extra"><svg.*?<\/svg>Extra<\/span><\/td><td class="n">Costs \d+<\/td><td class="n col-wide">–<\/td>/);
+  assert.doesNotMatch(html, /Glass Jaw/);
   assert.equal(new Set(all.map(r => r.name.toLowerCase())).size, all.length);
   // People see our own names only: never a spirit character's, nor the game's words for spirits.
   // Our Hothead is the word: it is no reference to Kirby's.
@@ -32,15 +32,25 @@ test('the page has every spirit on offer as a trait, with what each does in plai
   assert.doesNotMatch(html, /spirit|primar|support|Galeem|Ho-Oh/i);
 });
 
-test('every negative trait is on the page with its points, marked once while none is in matches and one by one after that', () => {
-  const html = (list: typeof bad) => renderToStaticMarkup(<NegativeTable rows={list} />), marks = (text: string) => text.match(/Not in matches yet/g)?.length ?? 0;
+test('negative traits have their own tab with what each gives, and each one not in matches yet says so', () => {
+  const html = (list: typeof all, find = '') => renderToStaticMarkup(<TraitTabs all={list} tab="negative" find={find} />), marks = (text: string) => text.match(/Not in matches yet/g)?.length ?? 0;
   assert.equal(bad.length, NEGATIVES.size);
-  for (const r of bad) assert.ok(r.price <= 0 && r.effect && html(bad).includes(`>${r.name.replace(/'/g, '&#x27;')}<`), r.name);
-  assert.match(html(bad), /Glass Jaw.*?<td class="n">8<\/td><td>Takes 30% more damage<\/td>/);
-  assert.equal(marks(html(bad.map(r => ({ ...r, off: true as const })))), 1);
-  assert.equal(marks(html(bad.map((r, i) => ({ ...r, off: i < 3 ? true as const : undefined })))), 3);
-  assert.equal(marks(html(bad.map(r => ({ ...r, off: undefined })))), 0);
-  assert.doesNotMatch(html(bad), /spirit|primar|support/i);
+  for (const r of bad) assert.ok(r.price <= 0 && r.effect && html(all).includes(`>${r.name.replace(/'/g, '&#x27;')}<`), r.name);
+  assert.match(html(all), /Glass Jaw.*?<td class="n"><span class="good">Gives 8<\/span><\/td><td>Takes 30% more damage/);
+  assert.match(html(all), /<a aria-current="page" href="\/traits\?tab=negative">Negative \(\d+\)<\/a>/);
+  assert.ok(html(all).includes(`>Positive (${rows.length})<`) && html(all).includes(`>Negative (${bad.length})<`));
+  assert.doesNotMatch(html(all), /Spare Jump/);
+  assert.equal(marks(html(all.map(r => ({ ...r, off: r.negative && bad.indexOf(r) < 3 ? true as const : undefined })))), 3);
+  assert.equal(marks(html(all.map(r => ({ ...r, off: undefined })))), 0);
+  assert.doesNotMatch(html(all), /spirit|primar|support/i);
+});
+
+test('a search looks at names and effects, and says what the other tab has when its own has nothing', () => {
+  const text = (tab: 'positive' | 'negative', find: string) => renderToStaticMarkup(<TraitTabs all={all} tab={tab} find={find} />);
+  assert.match(text('negative', 'takes 30% more'), /Glass Jaw/);
+  assert.match(text('positive', 'glass jaw'), /No positive traits found\. <a href="\/traits\?tab=negative&amp;find=glass%20jaw">1 negative<\/a>/);
+  assert.match(text('negative', 'spare jump'), /No negative traits found\. <a href="\/traits\?tab=positive&amp;find=spare%20jump">1 positive<\/a>/);
+  assert.match(text('positive', 'zzz'), /No positive traits found\.<\/p>/);
 });
 
 test('a trait has one card: its type and what it means, or that it is extra or negative, and points only once they are final', () => {
