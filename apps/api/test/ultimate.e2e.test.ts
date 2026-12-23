@@ -87,7 +87,7 @@ test('an Ultimate season: 32 trios, 384 matches after Brawl each night, the Smas
     await lock({ [Object.values<any>(settings.ports)[0]!.fighterId]: { id: 1, level: 1, supports: [10001] } });
     assert.equal((await tx(db.pool, c => claim(c, r, now))).kind, 'idle', 'a PC from before negative traits');
     assert.equal((await tx(db.pool, c => claim(c, r, now, null, ['ultimate'], [10002]))).kind, 'idle', 'another trait');
-    assert.equal((await tx(db.pool, c => claim(c, r, now, null, ['ultimate'], [10001]))).job?.set_id, first.id);
+    assert.equal((await tx(db.pool, c => claim(c, r, now, null, ['ultimate'], [10001])) as any).job.set_id, first.id);
     await lock(locked);
 
     // Play the match: three games, pairs AB, BC, CA, all three even after a sweep. The result reaches the standings.
