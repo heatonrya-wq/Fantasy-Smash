@@ -449,17 +449,27 @@ class ChangeRulesTest(unittest.TestCase):
 
             def send(self, verb, at, data):
                 assert verb == 'poke', verb
-                held[int(at, 16)] = bytes.fromhex(data)
+                held[at] = bytes.fromhex(data)
         return Link()
 
-    def test_every_known_copy_gets_the_new_rules(self):
-        held = {rules.PLACES[0]: rules.record(self.BEFORE), rules.PLACES[2]: rules.record(self.BEFORE), rules.PLACES[3]: bytes(60)}
-        self.assertEqual(rules.change(self.link(held), self.BEFORE, self.AFTER), 2)
-        self.assertEqual([held[rules.PLACES[i]] for i in (0, 2, 3)], [rules.record(self.AFTER)] * 2 + [bytes(60)])
+    def test_the_menus_get_the_new_rules(self):
+        held = {rules.MENU: rules.record(self.BEFORE)}
+        rules.change(self.link(held), self.BEFORE, self.AFTER)
+        self.assertEqual(held[rules.MENU], rules.record(self.AFTER))
 
     def test_moved_rules_ask_for_a_fresh_start(self):
         with self.assertRaises(rules.RulesMoved):
-            rules.change(self.link({rules.PLACES[1]: rules.record(self.BEFORE)}), self.BEFORE, self.AFTER)
+            rules.change(self.link({rules.MENU: bytes(60)}), self.BEFORE, self.AFTER)
+
+    def test_the_battle_must_have_the_rules(self):
+        # read from a running game on December 23, 2026
+        seen = bytes.fromhex('00010000e00102050000020000010a0000010100000100010000000001000000000000ff000000000000000002000000')
+        new = rules.record(self.AFTER)
+        size = len(rules.RULES)
+        self.assertEqual(seen[size + rules.BETWEEN:], bytes([2, 0, 0, 0]))
+        held = {rules.BATTLE: new[:size] + bytes(rules.BETWEEN) + new[size:]}
+        self.assertEqual(rules.battle_problems(self.link(held), self.AFTER), [])
+        self.assertEqual(len(rules.battle_problems(self.link(held), self.BEFORE)), 1)
 
 
 if __name__ == '__main__':

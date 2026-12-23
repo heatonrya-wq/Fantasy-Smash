@@ -86,10 +86,11 @@ def write(settings, eden=ultimate_eden.EDEN):
         os.replace(fresh, path)
 
 
-# Where the running game keeps the rules of the match, on version 13.0.5 (found December 23, 2026 by searching all its memory
-# after a battle): first the game's own data, then copies in its heap. Never search the whole memory in a launch that plays on:
-# from then on Eden draws only about 5 frames a second until it is closed.
-PLACES = (0x858B959C, 0x11C7BC7EC0, 0x11D1D8A758, 0x11D239AB18)
+# Where the running game keeps the rules, counted from the start of its code, on version 13.0.5 (found December 23, 2026 by
+# searching all its memory after a battle). MENU has the ruleset the menus use, as in the save. BATTLE has those of the match,
+# with BETWEEN more bytes before the item frequency. Never search the whole memory in a launch that plays on: from then on Eden
+# draws only about 5 frames a second until it is closed.
+MENU, BATTLE, BETWEEN = 't+530559c', 't+530a974', 20
 
 
 class RulesMoved(GameFailed):
@@ -97,19 +98,20 @@ class RulesMoved(GameFailed):
 
 
 def change(link, before, after):
-    """Changes the rules inside the running game, for another match in the same launch. Every copy of the last match's rules at
-    PLACES gets the new ones. Returns how many there were."""
+    """Changes the rules inside the running game, for another match in the same launch."""
     old, new = record(before), record(after)
-    if old == new:
-        return 0
-    places = [at for at in PLACES if link.peek(at, len(old)) == old]
-    if PLACES[0] not in places:
+    if link.peek(MENU, len(old)) != old:
         raise RulesMoved("The last match's rules are not where Ultimate keeps them")
-    for at in places:
-        link.send('poke', format(at, 'x'), new.hex())
-        if link.peek(at, len(new)) != new:
-            raise RulesMoved("Ultimate did not take the new match's rules")
-    return len(places)
+    link.send('poke', MENU, new.hex())
+    if link.peek(MENU, len(new)) != new:
+        raise RulesMoved("Ultimate did not take the new match's rules")
+
+
+def battle_problems(link, settings):
+    """Rules the running battle does not have."""
+    rules, size = record(settings), len(RULES)
+    found = link.peek(BATTLE, len(rules) + BETWEEN) or b''
+    return [] if found[:size] + found[size + BETWEEN:] == rules else ["the battle's rules are not the match's"]
 
 
 def problems(settings, eden=ultimate_eden.EDEN):

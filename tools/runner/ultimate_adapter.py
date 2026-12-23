@@ -119,7 +119,7 @@ class UltimateAdapter(GameAdapter):
             self.close()
             raise
         self.order = read.pop('order')
-        read['rules'] = rules.problems(self.settings)
+        read['rules'] = rules.battle_problems(self.link, self.settings)  # the save still has the first match's
         self._record(read)
 
     def _record(self, read):
