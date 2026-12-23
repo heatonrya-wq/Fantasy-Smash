@@ -1,6 +1,7 @@
 // Shapes returned by the public read API (apps/api/src/app.ts and services/queries.ts). Only fields the pages use.
 import type { ChemistryParams } from '../../api/src/domain/cpuLeague';
 import type { Pay } from '../../api/src/domain/traitPoints';
+import type { Matchup as TypeMatchup, TraitType } from '../../api/src/domain/traitTypes';
 
 export type Phase = 'setup' | 'drafting' | 'regular' | 'playoffs' | 'complete';
 export type SetStatus = 'scheduled' | 'voting' | 'locked' | 'live' | 'complete' | 'postponed' | 'void';
@@ -145,7 +146,7 @@ export interface StockEvent {
 export interface SetDetail extends ScheduledSet {
   season_id: string;
   summons?: Array<{ id: string; name: string; kind: SummonKind; owner: 'home' | 'away' }>;
-  settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; /** What each fighter holds, in a manager season. */ traits?: Record<string, { name: string; level: number; extras: string[]; /** Given up for points. */ pay?: Pay }>; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
+  settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; /** What each fighter holds, in a manager season. */ traits?: Record<string, { id: number; name: string; type: TraitType; level: number; extras: string[]; extraIds: number[]; /** Given up for points. */ pay?: Pay }>; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
   games: Array<{ id: string; game_number: number; stage: string; song?: string | null; winner_team_id: string; duration_frames: number | null; end_reason: string | null; lines: StatLine[]; events: StockEvent[] }>;
   points: MatchPoints[];
 }
@@ -166,7 +167,7 @@ export interface LiveVideo { delay: number; since: string; id?: string }
 export interface ShowTeam { id: string; name: string; shortName: string; color: string | null }
 export interface ShowMatch { id: string; scheduledAt: string; status: SetStatus; kind: ScheduledSet['kind']; homeGames: number; awayGames: number; home: ShowTeam; away: ShowTeam; winner: 'home' | 'away' | null; special?: string | null }
 export interface ShowFighter { id: string; name: string; slug: string; game?: string; side: 'home' | 'away'; points: number; kos: number; falls: number; team?: string; color?: string | null }
-interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chemistry: 'penalty' | 'neutral' | 'half' | 'full' | null }
+interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chemistry: 'penalty' | 'neutral' | 'half' | 'full' | null; /** Once the match has locked, in a season with traits. */ types?: TypeMatchup[] }
 /** Which screen of the match-night show is on, and what it needs (apps/api/src/services/show.ts). */
 export interface LiveShow {
   screen: 'opening' | 'pregame' | 'game' | 'break' | 'postgame' | 'wrapup'; until: string | null; stories: Array<{ kind: string; text: string }>;

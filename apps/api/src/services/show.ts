@@ -5,9 +5,11 @@ import { hasChemistry } from '../domain/cpuLeague.js';
 import { isSingles } from '../domain/singles.js';
 import { many, maybe, one, type Db } from '../db.js';
 import { gamePoints, V1_WEIGHTS } from '../domain/scoring.js';
+import { matchups } from '../domain/traitTypes.js';
 import { rulesetFor, teamChemistry } from './matches.js';
 import { setting } from './settings.js';
 import { billings, specialName } from './specials.js';
+import { shownSpirits } from './spirits.js';
 import { aroundMatch, linesOn, storiesFor, type NewStories } from './storylines.js';
 
 const PARTS = ['opening', 'pregame', 'break', 'postgame', 'between', 'wrapup'] as const;
@@ -119,14 +121,23 @@ async function table(db: Db, set: any) {
 
 const PLACE = (n: number) => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`;
 
+/** Home, then away: each fighter's main trait type and the opponents it hits harder. Null until the match locks, and without traits. */
+async function typesIn(db: Db, setId: string) {
+  const ls = await maybe(db, 'select home_fighters, away_fighters, spirits from set_locked_settings where set_id = $1', [setId]);
+  if (!Object.keys(ls?.spirits ?? {}).length) return null;
+  const traits = shownSpirits(ls!.spirits), names = new Map((await many(db, 'select f.id, coalesce(f.nickname, c.name) name from fighters f join characters c on c.id = f.character_id where f.id = any($1)', [[...ls!.home_fighters, ...ls!.away_fighters]])).map(f => [f.id, f.name as string]));
+  return matchups([ls!.home_fighters, ls!.away_fighters].map((ids: string[]) => ids.filter(f => traits[f]).map(f => ({ fighter: names.get(f)!, type: traits[f]!.type }))));
+}
+
 /** Each team's record, form and chemistry before a match. */
 async function cards(db: Db, set: any) {
   const season = await one(db, 'select config, regular_weeks from seasons where id = $1', [set.season_id]), week = Math.min(set.week_number, season.regular_weeks);
   const { rows } = (await aroundMatch(db, set.season_id, week, set, season.config)).before;
+  const types = await typesIn(db, set.id);
   const card = async (id: string) => {
     const r = rows.find(x => x.id === id)!, chem = (await teamChemistry(db, id, set.week_number, season.config))[0];
     const form = await many(db, `select winner_team_id = $1 won from sets where $1 in (home_team_id, away_team_id) and status = 'complete' and kind <> 'exhibition' and id <> $2 order by scheduled_at desc limit 5`, [id, set.id]);
-    return { record: `${r.wins}–${r.losses}`, place: r.wins + r.losses ? `${PLACE(r.divisionRank!)} in ${r.division}` : r.division, form: form.reverse().map(f => f.won ? 'W' : 'L'), chemistry: isSingles(season.config) || !hasChemistry(season.config.chemistry) ? null : chem?.state ?? 'neutral' };
+    return { record: `${r.wins}–${r.losses}`, place: r.wins + r.losses ? `${PLACE(r.divisionRank!)} in ${r.division}` : r.division, form: form.reverse().map(f => f.won ? 'W' : 'L'), chemistry: isSingles(season.config) || !hasChemistry(season.config.chemistry) ? null : chem?.state ?? 'neutral', ...(types ? { types: types[id === set.home_team_id ? 0 : 1] } : {}) };
   };
   return { home: await card(set.home_team_id), away: await card(set.away_team_id) };
 }

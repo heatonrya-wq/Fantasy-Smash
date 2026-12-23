@@ -8,7 +8,9 @@ import { lockSettings, scoreSet } from '../src/services/matches.js';
 import { lockWeek, secretsOf, teamsOf } from '../src/services/managerWeek.js';
 import { answerTrade, offerTrade } from '../src/services/managerTrades.js';
 import { saveWeek, saveWeekIn, weekView } from '../src/services/managerView.js';
+import { setDetail } from '../src/services/queries.js';
 import { jobSettings } from '../src/services/runner.js';
+import { details } from '../src/services/show.js';
 import { spiritList } from '../src/services/spirits.js';
 import { league } from './league.js';
 
@@ -72,6 +74,18 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     assert.equal(played[1]!.spirits[f1].level, levelAt(primary.id, 250), 'the next match has the new level');
     assert.equal(mine.unseen, undefined);
     assert.ok((await view(bob)).owners.find((o: any) => o.owner === ann).owns.traits.some((s: any) => s.id === mine.id), 'once played, everyone sees it');
+    // The type of a main trait: with the owner's copy, in a locked match, and on the show before it.
+    const locked = await setDetail(pool, played[0]!.id), night = await one(pool, 'select s.*, w.week_number, se.config from sets s join seasons se on se.id = s.season_id join season_weeks w on w.id = s.week_id where s.id = $1', [played[0]!.id]);
+    const cards = (await details(pool, { screen: 'pregame', set: night, until: null, night: [night] }, () => {}) as any).cards, shownTypes = [...cards.home.types, ...cards.away.types];
+    assert.deepEqual([mine.type, locked.settings.traits[f1].type], [primary.type, primary.type]);
+    assert.deepEqual(shownTypes.map((t: any) => t.type).sort(), Object.values(locked.settings.traits).map((t: any) => t.type).sort());
+    assert.ok(shownTypes.every((t: any) => t.fighter && Array.isArray(t.over)));
+    // What Bob sees of Ann: the types in her locked matches, each fighter once a week, and nothing of the week that is still open.
+    const scouted = (await view(bob)).owners.find((o: any) => o.owner === ann).typesPlayed, annTeams = await teamsOf(pool, ann);
+    const held = await many(pool, `select distinct x.key, x.value->>'id' id from set_locked_settings l join sets s on s.id = l.set_id join cpu_teams c on c.id in (s.home_team_id, s.away_team_id), jsonb_each(l.spirits) x where c.id = any($1) and (case when c.id = s.home_team_id then l.home_fighters else l.away_fighters end) ? x.key`, [annTeams]);
+    assert.deepEqual(scouted.map((w: any) => w.week), [1]);
+    assert.equal(Object.values(scouted[0].types as Record<string, number>).reduce((n, x) => n + x, 0), held.length);
+    assert.ok(scouted[0].types[primary.type!] >= 1);
     assert.deepEqual([mine.xp, mine.level], [250 * played.length, levelAt(primary.id, 250 * played.length)]);
     assert.deepEqual(w2.plan.traits.find((p: any) => p.fighter === f1), { fighter: f1, main: mine.id, extras: [support.id, hurt.id], pay }, 'it carries on');
     const job: any = await jobSettings(pool, played[0]!.id), port: any = Object.values(job.ports).find((p: any) => p.fighterId === f1);

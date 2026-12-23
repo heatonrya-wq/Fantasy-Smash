@@ -58,6 +58,9 @@ the points a step gives. They don't count toward the limit, only change that wee
    stocks: stocks fewer. The side that gives up more of them gets no Comeback points
 GET /v1/manager/traits lists every trait you can use, with price, effect, and for main ones type, attack and defense at level 99. Any owner can use any of
 them, and several can use the same one.
+Types: attack beats grab, grab beats shield, shield beats attack, and neutral has no part in it. A fighter's hits do more damage to an opponent
+whose type its own beats, and less to one whose type beats its own, at every level. "owners[].owns.traits" have a type too, and
+"owners[].typesPlayed" has how many main traits of each type an owner played in each week, from matches that have locked.
 A main trait you put in a plan by its number becomes your own copy when the week locks, at level 1. Its fighter's matches give it XP (xpPerMatch
 each), up to level 99. Each match uses the level it has then. "yours.traits" are your copies: put one in a plan by its id. A copy is held by
 one fighter at a time and keeps its XP when traded. Until its first match locks, nobody else sees a new copy ("unseen": true in yours) and it can't be traded. Extra traits have no level and belong to nobody.
