@@ -49,6 +49,13 @@ class PlanTest(unittest.TestCase):
                     carried += spirit_stats.effects_of(f['spirit'])
             self.assertEqual(len(carried), len(set(carried)), 'an effect on both teams would cancel out')
 
+    def test_a_fighter_keeps_a_way_to_attack(self):
+        held = [set(f['spirit']['supports']) for m in self.matches for f in m['fighters'] if f['spirit']]
+        self.assertTrue(any(10602 in h for h in held))
+        for h in held:
+            self.assertLess(set().union(*(spirit_runs.NO_USE.get(n, set()) for n in h)), spirit_runs.ATTACKS)
+        self.assertEqual({spirits.WEAKNESSES[n]['name'] for n in spirit_runs.NO_USE}, {'Nothing Special', 'One-Trick Pony', 'Gravity’s Favorite', 'Afraid of Flying', 'Commitment Issues', 'All or Nothing', 'Personal Space'})
+
     def test_a_trait_has_nothing_to_do_with_fighters_or_items(self):
         """Ryan, December 23, 2026: "traits should be completely independent from anything else"."""
         has = lambda m, i, effects: m['fighters'][i]['spirit'] and effects & set(spirit_stats.effects_of(m['fighters'][i]['spirit']))  # noqa: E731
@@ -69,8 +76,8 @@ class PlanTest(unittest.TestCase):
         for m in self.matches:
             for team in (0, 1):
                 own = {int(i) for i, owner in m['item_owners'].items() if owner == team}
-                self.assertEqual((len(own), own & {0, 6, 7, 104}), (2, set()))
-            self.assertEqual(len(m['items']), 6)
+                self.assertEqual((len(own), own & {0, 6, 7, 104}), (2 - (team in spirit_runs.controls(m)['item']), set()))
+            self.assertEqual(len(m['items']), 6 - len(spirit_runs.controls(m)['item']))
             for kind, teams in m['summons'].items():
                 self.assertNotEqual(teams['0'], teams['1'])
 
@@ -220,6 +227,23 @@ class PlanTest(unittest.TestCase):
             own = f['spirit']['supports']
             f['spirit']['supports'] = [n for n in own if n != two] + [two] * (one in own)
         self.assertIn('hardly be told', ' '.join(spirit_stats.check_independence(matches)))
+
+    def test_the_controls_catch_up_first_and_never_meet_themselves(self):
+        before = []
+        for m in self.matches[:140]:  # as before December 23, 2026: every team had two items, a Pokémon and a trophy
+            if not any(spirit_runs.controls(m).values()):
+                before.append(m)
+        before *= 3
+        plan = [g['match'] for g in spirit_runs.make_plan(60, 5, history=before)['matches']]
+        for kind, entries in {'item': spirit_runs.POOL, **spirit_runs.SUMMONS}.items():
+            sides = [spirit_runs.controls(m)[kind] for m in plan]
+            self.assertLessEqual(max(map(len, sides)), 1, kind)
+            read = (lambda m: map(int, m['item_owners'])) if kind == 'item' else (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers])
+            dealt = Counter(n for m in before for n in read(m))
+            usual = min(dealt[n] for n in entries if n not in catalog.BRINGS)
+            self.assertTrue(all(sides[:usual - 1]), (kind, usual))  # one in every match until it has as many as the others
+            self.assertLess(sum(map(len, sides)), usual + 12, kind)  # and then like all others
+            self.assertEqual({t for one in sides for t in one}, {0, 1}, kind)
 
     def test_a_run_can_stop_anywhere_and_still_be_even(self):
         planner = spirit_runs.Planner(1)

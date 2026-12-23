@@ -2,7 +2,7 @@
 // Every owner may use any spirit on offer. Only a primary has a level, so only primaries are copies that somebody owns.
 
 import { many, one, type Db } from '../db.js';
-import { ageIn, bringsItem, BUNDLES, carried, FINAL, GETTING_OLD, INJURY_PERCENT, INJURY_PRONE, isExtra, isOff, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, POINTS, priceOf, SLOW_LEARNER, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pay, type Pick, type Spirit, type Week, type Caught } from '../domain/spirits.js';
+import { ageIn, bringsItem, BUNDLES, carried, FINAL, GETTING_OLD, INJURY_PERCENT, INJURY_PRONE, isExtra, isOff, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, POINTS, priceOf, SLOW_LEARNER, SPIRITS, traitName, usableSpirits, xpNeeded, type Caught, type OwnedSpirits, type Pay, type Pick, type Spirit, type Week } from '../domain/spirits.js';
 import { against, ATTACKS, takesAttacks } from '../domain/traitPairs.js';
 import { effectText } from '../domain/spiritCatalog.js';
 import { TRAIT_TYPES as TYPES, type TraitType } from '../domain/traitTypes.js';

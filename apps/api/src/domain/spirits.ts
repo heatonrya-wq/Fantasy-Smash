@@ -4,7 +4,6 @@ import { SPIRITS, type Spirit } from './spiritCatalog.js';
 import { joins, together } from './traitPairs.js';
 import { BEFORE, BUNDLES, cheapMain, cleanPay, CONTAGIOUS, GAME_LIMIT, GETTING_OLD, isNegative, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 
-
 export { SPIRITS, type Spirit };
 export { BEFORE, BUNDLES, CONTAGIOUS, FINAL, GAME_LIMIT, GETTING_OLD, IN_GAME, isNegative, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 export const MAX_LEVEL = 99;

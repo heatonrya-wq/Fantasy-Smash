@@ -51,10 +51,10 @@ FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spiri
 BELOW = 5  # CPU levels under this are counted apart: a level there need not be worth the same
 OF_MAIN = FIXED[3:7]  # what comes with a main spirit
 FIGHTERS = list(catalog.FIGHTERS)
-PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS}
+PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spirit_runs.POOL, **spirit_runs.SUMMONS, 'none': tuple(spirit_runs.CONTROLS)}
 COLUMN = {name: i for i, name in enumerate(FIXED + [(part, one) for part, ones in PARTS.items() for one in ones])}
 GROUP = {part: slice(COLUMN[part, ones[0]], COLUMN[part, ones[-1]] + 1) for part, ones in PARTS.items()}
-PULLED = [group for part, group in GROUP.items() if part != 'effect']
+PULLED = [group for part, group in GROUP.items() if part not in ('effect', 'none')]
 DOWN = sorted({effect_of(n) for number in spirit_runs.NEGATIVE for n in GAME_HAS[number]})  # the effects of the negative traits
 # The columns the prices of the downsides come from: FIXED first, then the negative traits and the fighters. Everything else is dealt
 # independently of them, so leaving it out makes no downside cheaper or dearer, and leaves far less to learn from few matches.
@@ -97,36 +97,43 @@ def matters(match, fighter, effect):
     return ultimate_attacks.chance(match, fighter, kind, brought) / ultimate_attacks.usual(kind)
 
 
+def add_fighter(x, match, f, side):
+    """Adds one fighter to a match's row: side 1 for red, -1 for blue."""
+    x[1] += side * max(f['level'], BELOW)
+    x[9] += side * max(0, BELOW - f['level'])
+    x[2] += side * f.get('start_percent', 0) / 10
+    x[COLUMN['fighter', f['character']]] += side
+    spirit = f.get('spirit')
+    if spirit:
+        attack, defense = power(spirit['id'], spirit['level'])
+        x[3] += side
+        x[4] += side * attack
+        x[5] += side * defense
+        for e in effects_of(spirit):
+            size = side * matters(match, f, e)
+            x[COLUMN['effect', e]] += size
+            x[COLUMN['growth', e]] += size * grown(spirit['level'])
+    x[7] += side * f.get('launched', 0) / 20
+    x[8] += side * (match['stocks'] - f.get('stocks', match['stocks']))
+
+
 def row(match, result=None):
     """What sets the teams apart, as team 0 minus team 1."""
     x = np.zeros(len(COLUMN))
     x[0] = 1
     types = [[], []]
     for f in match['fighters']:
-        side = 1 if f['team'] == 0 else -1
-        x[1] += side * max(f['level'], BELOW)
-        x[9] += side * max(0, BELOW - f['level'])
-        x[2] += side * f.get('start_percent', 0) / 10
-        x[COLUMN['fighter', f['character']]] += side
-        spirit = f.get('spirit')
-        if spirit:
-            attack, defense = power(spirit['id'], spirit['level'])
-            x[3] += side
-            x[4] += side * attack
-            x[5] += side * defense
-            types[f['team']].append(spirits.SPIRITS[spirit['id']]['type'])
-            for e in effects_of(spirit):
-                size = side * matters(match, f, e)
-                x[COLUMN['effect', e]] += size
-                x[COLUMN['growth', e]] += size * grown(spirit['level'])
-        x[7] += side * f.get('launched', 0) / 20
-        x[8] += side * (match['stocks'] - f.get('stocks', match['stocks']))
+        add_fighter(x, match, f, 1 if f['team'] == 0 else -1)
+        if f.get('spirit'):
+            types[f['team']].append(spirits.SPIRITS[f['spirit']['id']]['type'])
     for item, team in match['item_owners'].items():
         x[COLUMN['item', int(item)]] += 1 if team == 0 else -1
     for kind, teams in match['summons'].items():
         for team, side in (('0', 1), ('1', -1)):
             for number in teams[team]:
                 x[COLUMN[kind, number]] += side
+    for kind, teams in spirit_runs.controls(match).items():
+        x[COLUMN['none', kind]] = teams.count(0) - teams.count(1)
     x[6] = sum(((a, b) in BEATS) - ((b, a) in BEATS) for a in types[0] for b in types[1])
     if result and spirits.types_turned(match, result.get('read')):
         x[6] = -x[6]

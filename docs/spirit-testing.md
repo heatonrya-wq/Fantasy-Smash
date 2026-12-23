@@ -9,6 +9,7 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 | spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
 | ../control/spirit_tests.py | The switch and the program that plays on and on |
 | spirit_stats.py | The report with prices, and the check on made-up matches |
+| spirit_finals.py | What each Final Smash did, worked out from the kept recordings |
 | spirit_points.py | The points that balance themselves, written to points.json in the data folder |
 | ../control/trait_page.py | The page to watch it on: http://localhost:3471 |
 | test_spirits.py, ../control/test_spirit_tests.py | Tests, no emulator |
@@ -195,14 +196,50 @@ Ryan, December 23, 2026: "Can there be a mechanism that auto balances positive a
 
 - **One scale:** 10 points are one stock at the end of a match, for good traits, negative traits and payments alike. A good trait costs what it gains and a negative one gives what it costs, so 4 and 4 cancel out.
 - **It starts at the site's test price** (`traitPoints.json`) and moves toward what the matches say as they get surer. The start is treated as a guess that is usually 3 points off. A trait that has hardly come up stays where it began.
-- **Whole numbers on the page, exact ones in the file.** Nothing goes below 0, so no price pays for an advantage. A trait that seems to do the opposite of what it is for is marked.
+- **Traits that are no longer dealt** have no row (Ryan, December 23, 2026: "delete not dealt ones"). Their matches still count, the files keep everything, and an opened match still names them. Dealt again, a trait has its row back.
+- **The Values tab** has every trait and payment with one decimal, what the last match changed, and what changed since the page was opened. It opens on what moved most. A value may cross 0. Once all of what it could be lies beyond 0, the trait changes sides there (Ryan, December 23, 2026: "anything can become positive or negative if the results bear it out"). Until then it stays where it is, with "may help" or "may hurt". A way to pay never costs. `points.json` has the turned ones with the other sign; the site needs a rule for them before it takes the prices over. A main trait at 0 is worth as much as the one that began weakest.
+  - The word stands with every number: "Gives 14.5" (red, it hurts the fighter) or "Costs 5.2" (green, it helps), because a bare 14.4 beside "Gives" was read as a good trait. "may help" or "may hurt" marks a value on the other side of 0 that is not certain. Points now sorts from the most helpful to the most harmful. Won % says of how many fighters. Last match is the change of the points shown, green when it is good for the fighter.
+- **Table or list** on the page depends on the window and the columns, never on the rows shown. `check_sorting.js` checks every column of every tab.
+- **It learns from more than who won** (Ryan, the same day: "the calculation should use more granular stuff like damage"). A match's result says how the two teams differ. What the three partners did apart from each other says how the traits among them differ, so nothing counts twice (`did` and `inside` in spirit_points.py). What a fighter did is the stocks its opponents lost, shared out by damage, less its partners' stocks lost to its damage, less its own, plus 0.8 for each tenth of the match it stayed in longer.
+  - For each effect this may be off by 2.5 points from what it does for the team, so with few matches it leans on what fighters did, and as they add up the results have the last word.
+  - Traits that work through others learn from results alone (`THROUGH_OTHERS`): Punching Bag, Public Enemy, Delicious, Drama Queen, Hasn't Showered, Gift Wrapped, Bad Trainer and the jammed meter. In made-up matches such traits came out wrong and too sure otherwise.
+  - 107 real matches, each foretold from others: a typical miss of 28.7 points against 30.5 from results alone, better by three times its error, and 95 of 100 fell in the range given for 95. Damage taken and knockouts instead of damage made it worse.
 - A main trait's points are its difference from the average main trait, because every fighter with traits has one.
 - **The balance line** on the page: how far ahead teams really ended for each stock the points put them ahead. 1 means the points balance. Each match is judged by prices from other matches only.
 - After 89 real matches: 10% gives 4 points (began at 1), a CPU level 1 (5), launched 20% further 4 (1), a stock 9 (10). Balance 0.8 (0.5 to 1.0). One match moved the price that moved most by 0.3 points in the middle case and by 1.4 at most. Most traits were still under 20% measured.
 - **Main traits begin at what they should be worth** (Ryan, December 23, 2026), 0 to 15 points and half of them above 10, and move with the matches from there. The game multiplies damage dealt by 1 + 0.4 for every 1,000 attack and divides damage taken by 1 + 0.6 for every 1,000 defense ([SmashWiki](https://www.ssbwiki.com/Spirit), [Smashboards](https://smashboards.com/threads/quantifying-the-effects-of-spirits.465379)). 105 of our matches agree: an average main trait deals 2.0 times the damage, 2.1 by the formula. Each 2.7-fold step begins at 10 points, at trait level 50, and the effect comes on top (`OF_MAINS` in spirit_points.py for those no extra trait has). Every fighter has a main trait, so only the difference costs: the weakest, Friendly Tinderbox, is 0.
 - In made-up matches with known worths, the payments came within 0.4 points on average after 1,000 matches. Extra traits were off by 1.8 where the start was off by 2.5, because each comes up so rarely.
+- **Traits that need an item or a kind of fighter** (`SOMETIMES` in spirit_points.py). Until round 11 such a trait always came with its item and mostly to fighters who could use it. Dealt freely, an eating trait has food in 3 of 100 matches, a battering or shooting trait its item in 21, Weird Powers a fighter with such attacks in 13. So the matches say what the trait is worth where it works, and its value is that times how often it works. Without this, old matches would show Weird Powers at 7.8 points instead of 0.3, and Eats for Two at 0.8 instead of 0.0.
+  - Before the site takes such a price over: an owner chooses freely and will give the trait to a fighter who can use it. For them it is worth the full value, not the average.
+- **How many matches it takes** (worked out on December 23, 2026 from the luck seen in 117 matches and 6,000 planned ones). The usual 95% range, in points either way:
+
+  | Matches | Extra and negative traits | Main traits |
+  |---|---|---|
+  | 110 | 5.1 | 6.4 |
+  | 1,000 | 3.4 | 3.9 |
+  | 2,000 | 2.8 | 3.1 |
+  | 3,000 | 2.5 | 2.7 |
+  | 4,000 | 2.3 | 2.4 |
+
+  At 2,000 matches 83% of the negative and 43% of the main traits are within 3 points; at 3,000 all and 87%. An earlier answer (2.8 and 3.1 at 3,000) planned only 1,000 matches, which leaves traits mixed up with each other and looks too slow. Plan at least 3,000 for such a question.
+- **More traits a fighter, or fewer stocks given up?** Not worth changing on what we know. Up to 8 extra traits instead of 5 would take 56 hours instead of 90 for the extra and negative traits and 102 instead of 115 for the main ones, but only if traits never got in each other's way. The gain is gone when each trait more adds about 50 (extra) or 10 (main) to the squared miss of a match, today about 590. The matches so far say -4, give or take 59, so they can't tell. Fewer fighters with fewer stocks makes matches longer: 104 hours instead of 90.
+- **Controls** (Ryan, December 23, 2026: "can we also have a control for each?"). "No item", "No Pokémon" and "No Assist Trophy" are one more entry in their decks, dealt like all others, so they came first until they had as many teams as the rest. "No item" takes the place of one of a team's two. Only one team in a match has the same control.
+  - A team without Pokémon (or trophies) can't have the balls: they belong to the other team, by the rule for team items. Its fighters can't pick one up, and CPUs don't go for one. No change to the mod. A match in which something comes out for that team doesn't count.
+  - As many balls appear as always, so the other team opens more of them. That is part of what the control measures. With one item fewer on the list, the others appear a little more often.
+  - Traits had their controls already: one fighter in ten has no trait at all ("No main trait"), and one in six of the others has a main trait only ("No extra trait").
+  - "Against none" on the page: how many stocks better a team ends with it than with the control, from the model, once both came up three times.
+- **No fighter is left without an attack:** One-Trick Pony never comes with Nothing Special (`NO_USE` in spirit_runs.py). Otherwise the 25 traits added in round 13 are dealt as freely as all others.
 - **It changes nothing by itself:** not what is dealt, not the site's prices. `points.json` has the shape of the site's file, for whoever takes the prices over.
 - Slow Starter, Out of Breath, Panics and Sore Loser weaken a fighter's own hits only, not its shots or items. Their price is for the average fighter, so they cost a shooter less.
+
+## Final Smashes
+
+Ryan, December 23, 2026: "can it start recording final smash stats too". `spirit_finals.py` works them out for every match with the meter, from round 10 on.
+
+- **On the page:** under More columns, Final Smashes, damage and knockouts of each, what partners took, and how often the meter filled. An opened match has whom each one hit, when the meter was full and how long the fighter waited. The list of knockouts says which came from one. Matches with Smash Balls (rounds 1 to 9) don't count here.
+- **Its damage is close, not exact.** The mod logs when a Final Smash starts, not when it ends, so everything the fighter dealt in the next 6.5 seconds counts. The longest one seen landed its hits after 6.1 seconds. A later mod can log `{"t":"final","n":..,"e":..,"on":0}`, which is used as soon as it is there.
+- **The meter is seen every 10 seconds**, so "full" can be up to 10 seconds late.
+- Sudden death has no part in it: a recording ends before.
 
 ## Speed
 

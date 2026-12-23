@@ -14,7 +14,7 @@ const why = (m: number, ...extras: string[]) => pickProblem({ fighter: 'f', main
 
 test('every name in the file is a trait’s, or one that is still coming', () => {
   assert.deepEqual(UNKNOWN, []);
-  assert.deepEqual(pairs.coming.filter(n => [...NEGATIVES.values()].some(t => t.trait === n) || [...SPIRITS.values()].some(s => s.offered && s.trait === n)), [], 'built now: take it out of "coming"');
+  assert.deepEqual((pairs.coming as string[]).filter(n => [...NEGATIVES.values()].some(t => t.trait === n) || [...SPIRITS.values()].some(s => s.offered && s.trait === n)), [], 'built now: take it out of "coming"');
   for (const n of Object.values<string[]>(pairs.without).flat()) assert.ok(ATTACKS.includes(n), n);
 });
 

@@ -16,7 +16,8 @@ class PointsTest(unittest.TestCase):
         cls.games = [g['match'] for g in spirit_runs.make_plan(700, 3)['matches']]
         cls.x = np.array([spirit_points.row(m) for m in cls.games])
         cls.true = np.zeros(spirit_points.SIZE)
-        cls.true[spirit_points.EFFECT] = rng.normal(2, 3, len(spirit_stats.EFFECTS))
+        start = spirit_points.beginning(*spirit_points.today())[0]
+        cls.true[spirit_points.EFFECT] = start[spirit_points.EFFECT] + rng.normal(0, 3, len(spirit_stats.EFFECTS))  # around what they begin with
         cls.true[spirit_stats.GROUP['fighter']] = rng.normal(0, 8, len(spirit_stats.FIGHTERS))
         cls.true[[1, 2, 7, 8, 9]] = [2, -3.4, -5.5, -8, 3]  # the last helps, though it is meant to cost
         cls.margin = cls.x @ cls.true / spirit_points.A_STOCK + rng.normal(0, 3.6, 700)
@@ -48,12 +49,27 @@ class PointsTest(unittest.TestCase):
             self.assertLess(abs(found[name]['exact'] - 2), 3 * found[name]['error'], name)  # began at 5
         extra = [(row, self.true @ spirit_points.weights_of(key, self.often)) for key, row in found.items() if row['kind'] == 'extra']
         self.assertGreater(np.mean([abs(row['exact'] - true) < 1.96 * row['error'] for row, true in extra]), 0.85)
-        self.assertLess(np.mean([abs(row['exact'] - true) for row, true in extra]), 0.9 * np.mean([abs(row['start'] - true) for row, true in extra]))
+        self.assertLess(np.mean([abs(row['exact'] - true) for row, true in extra]), 0.98 * np.mean([abs(row['start'] - true) for row, true in extra]))  # 0.77 to 0.95 over 16 draws
 
-    def test_nothing_pays_for_an_advantage(self):
+    def test_what_a_thing_is_worth_against_none(self):
+        true, rng = self.true.copy(), np.random.default_rng(5)
+        for kind in spirit_runs.CONTROLS:
+            true[spirit_stats.GROUP[kind]] = 6 + rng.normal(0, 3, len(spirit_stats.PARTS[kind]))  # a Pokémon is worth 0.6 stocks, give or take 0.3
+        margin = self.x @ true / spirit_points.A_STOCK + rng.normal(0, 3.6, len(self.x))
+        found = spirit_points.against_none(spirit_points.Balance(self.x, margin, None, self.often), self.often)
+        for kind in spirit_runs.CONTROLS:
+            near = [abs(found[kind, n][0] - true[spirit_points.COLUMN[kind, n]] / 10) < 1.96 * found[kind, n][1] for n in spirit_stats.PARTS[kind]]
+            self.assertGreater(np.mean(near), 0.85, kind)
+        for number in spirit_stats.MAIN:
+            value, error = found['trait', number]
+            self.assertLess(abs(value - true @ spirit_points.main_columns(self.often)[number] / 10), 4 * error)
+
+    def test_only_a_trait_that_is_clearly_beyond_0_turns(self):
         row = self.points(700)['A CPU level below 5']
         self.assertEqual((row['points'], row['mark']), (0, 'helps'))
-        self.assertTrue(all(row['points'] >= 0 for row in self.points(700).values()))
+        found = self.points(700)
+        self.assertTrue(all((row['points'] < 0) <= row['turned'] for row in found.values()))
+        self.assertFalse(any(row['turned'] for row in found.values() if row['kind'] == 'payment'))
 
     def test_one_match_moves_little(self):
         before, moves = self.points(300), []
@@ -68,6 +84,42 @@ class PointsTest(unittest.TestCase):
         best, low, high = spirit_points.balance(self.x, self.margin)
         self.assertTrue(low < 1 < high and 0.8 < best < 1.2, (best, low, high))
         self.assertIsNone(spirit_points.balance(self.x[:20], self.margin[:20]))
+
+    def test_what_partners_did_makes_it_closer(self):
+        """Made-up fighters whose own numbers differ as their worth does, with luck of their own."""
+        rng, few = np.random.default_rng(5), 100
+        fine = []
+        for match in self.games[:few]:
+            own = np.array([spirit_points.alone(match, f) for f in match['fighters']])
+            fine.append((np.concatenate([spirit_points.TEAM_OF @ own[t:t + 3] for t in (0, 3)]), np.concatenate([spirit_points.TEAM_OF @ (own[t:t + 3] @ self.true / 10 + rng.normal(0, 1.5, 3)) for t in (0, 3)])))
+        self.assertTrue(np.allclose(sum(spirit_points.alone(match, f) * (1 if f['team'] == 0 else -1) for f in match['fighters'])[spirit_points.EFFECT], self.x[few - 1][spirit_points.EFFECT]))
+        misses = []
+        for given in (None, fine, [None] * few):
+            found = spirit_points.Balance(self.x[:few], self.margin[:few], None, self.often, given)
+            misses.append(float(np.mean((self.x[few:][:, spirit_points.KEEP] @ (found.values - self.true[spirit_points.KEEP])) ** 2)) ** 0.5)
+        self.assertLess(misses[1], 0.9 * misses[0])
+        self.assertEqual(misses[0], misses[2])
+
+    def test_a_trait_about_an_item_is_worth_the_average_match(self):
+        eats, food = 'Stats ↑ ↑ after Eating', 12
+        self.assertAlmostEqual(spirit_points.SOMETIMES[eats], 2 / len(spirit_runs.POOL))
+        match = next(m for m in self.games if any(f['spirit'] and eats in spirit_stats.effects_of(f['spirit']) for f in m['fighters']))
+        f = next(f for f in match['fighters'] if f['spirit'] and eats in spirit_stats.effects_of(f['spirit']))
+        column = spirit_stats.COLUMN['effect', eats]
+        for owner, there in ((f['team'], 1), (1 - f['team'], 0)):
+            given = {**match, 'item_owners': {str(food): owner}}
+            self.assertEqual((abs(spirit_points.row(given)[column]), spirit_points.alone(given, f)[column]), (there, there))
+        found = self.points(0)
+        self.assertAlmostEqual(found[378]['exact'], spirit_points.today()[0][378] * spirit_points.SOMETIMES[eats])
+        self.assertLess(abs(np.mean([bool(spirit_runs.NEEDS['Shooting Items ↑'] & {int(i) for i, t in m['item_owners'].items() if t == 0}) for m in self.games]) - spirit_points.SOMETIMES['Shooting Items ↑']), 0.05)
+
+    def test_what_a_fighter_did(self):
+        match = {'stocks': 4, 'fighters': [{'team': t} for t in (0, 0, 0, 1, 1, 1)]}
+        hurt = np.zeros((6, 6))
+        hurt[0, 3], hurt[1, 3], hurt[2, 1], hurt[1, 1] = 75, 25, 40, 60  # the first two on the fourth, the third on its partner, the second on itself
+        lines = [{'stocks_lost': n, 'stocks_remaining': 4 - n} for n in (0, 1, 0, 4, 0, 0)]
+        got = spirit_points.did(match, {'hurt': hurt.tolist(), 'lines': lines, 'frames': 1000, 'events': [{'victim': 3, 'frame': n} for n in (100, 200, 300, 500)] + [{'victim': 1, 'frame': 50}]}) - spirit_points.ALIVE
+        self.assertEqual(got.round(2).tolist(), [3, 0, -1, -8, 0, 0])  # the fourth lost its last stock halfway: 4 stocks and half of ALIVE
 
     def test_the_file_has_the_shape_of_the_sites(self):
         site = json.loads(spirit_points.FILE.read_text(encoding='utf8'))

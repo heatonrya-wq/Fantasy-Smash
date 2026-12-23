@@ -272,7 +272,7 @@ Ryan approved fewer positive extra traits on December 23, 2026 ("Yes, they all l
 - **No change to the mod.** The match PC gets the game's separate effects. Each part strengthens something else, so they add up. A bundle takes three or four of a fighter's 59 places. The API counts them that way, and refuses a match over the limit.
 - **Into a stronger trait that covers all of it:** High Energy (757) and Energy Absorber (755) into Energy Expert, which has the same numbers. Heavy Hands (945) and Strong Kick (154) into All Muscle, whose ten kinds of hit are head, body, hip, punch, elbow, kick, knee, spin, bite and tail. Cornered Animal (553) and Hard to Finish (424) into Great in a Crisis, Weapon Expert (133) into Quicker Blade, Hits Harder Unhurt (491) into Perfect Start.
 - **Gone:** Never Sinks (452), the only one that depended on the stage.
-- **Seasons already running keep the old 26 and have no bundles.** `before` in `traitPoints.json` lists them, and migration 048 marks the Ultimate manager seasons that were past setup (`oldTraits`). The numbers below keep their names for that.
+- **Seasons already running keep the old 26 and have no bundles.** `before` in `traitPoints.json` lists them, and migration 048 marks the Ultimate manager seasons whose draft had begun (`oldTraits`). The numbers below keep their names for that.
 
 ### Supports
 

@@ -4,6 +4,7 @@ import json
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -52,7 +53,7 @@ class TraitPageTest(unittest.TestCase):
     def test_it_shows_the_run(self):
         data = json.loads(self.ask('/data'))
         self.assertEqual((data['count'], data['rate'], data['newest'][0]['left'], len(data['now']['fighters'])), (1, 12.5, [0, 2], 6))
-        self.assertEqual(len(data['tables']), 13)
+        self.assertEqual(len(data['tables']), 14)
         for kind, table in data['tables'].items():
             self.assertTrue(table['rows'], kind)
             self.assertTrue(all(len(row) == len(table['columns']) for row in table['rows']), kind)
@@ -123,14 +124,14 @@ class TraitPageTest(unittest.TestCase):
         self.assertEqual([len(t['rows']) for t in (one, table)], [9 + len(spirit_runs.NEGATIVE)] * 2)
         self.assertTrue(all(len(r) == len(t['columns']) for t in (one, early, table) for r in t['rows']))
         dealt = table['columns'].index('Damage dealt')
-        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[10] is None for r in one['rows']))  # plain numbers from the first match
-        self.assertTrue(all(r[10] is not None and r[12] == 'very rough' for r in early['rows'] if r[1]))
+        self.assertTrue(all((r[dealt] == 100) == bool(r[1]) and r[6] is None for r in one['rows']))  # plain numbers from the first match
+        self.assertTrue(all(r[6] is not None and r[8] == 'very rough' for r in early['rows'] if r[1]))
         self.assertEqual([r[0] for r in one['rows']], [r[0] for r in table['rows']])  # no row comes or goes
         names = [r[0] for r in table['rows']]
         self.assertEqual(names[5:9], ['CPU level 9 to 8', 'CPU level 8 to 7', 'CPU level 7 to 6', 'CPU level 6 to 5'])
         self.assertEqual(names[9:], sorted(spirit_runs.NEGATIVE.values()))
-        self.assertAlmostEqual(sum(r[10] for r in table['rows'][5:9]), 4 * table['rows'][0][10], delta=0.7)  # four steps from 9 to 5, from a calculation of their own, of fewer fighters since half are below 5
-        self.assertTrue(all((r[12] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
+        self.assertAlmostEqual(sum(r[6] for r in table['rows'][5:9]), 4 * table['rows'][0][6], delta=1)  # four steps from 9 to 5, from a calculation of their own: 0.3 apart over eight tries, give or take 0.3
+        self.assertTrue(all((r[8] == 'very rough') == (r[1] < spirit_stats.THIN) for r in table['rows']))
         json.dumps([one, early, table], allow_nan=False)
 
     def test_the_points_are_on_the_page_and_in_a_file(self):
@@ -140,14 +141,62 @@ class TraitPageTest(unittest.TestCase):
         kept = json.loads((self.root / 'points.json').read_text(encoding='utf8'))
         self.assertEqual(kept['matches'], fair)
         self.assertIn('10 points are one stock', data['balance'])
-        down, traits = data['tables']['Downsides'], data['tables']['Traits']
-        self.assertEqual((down['columns'][2:6], traits['columns'][4:8]), (list(trait_page.POINTS),) * 2)
-        shown = {r[0]: r[2:6] for r in down['rows']}
-        self.assertEqual(shown['Starting at 10%'][:2], [kept['pay']['percent']['gives'], 1])
-        self.assertTrue(all(points[0] is not None for points in shown.values()))  # the steps of a CPU level too
-        self.assertEqual(shown['Lead Shoes'][0], -kept['prices']['10001'])
-        self.assertTrue(all(r[4] is not None and r[4] >= 0 for r in traits['rows'] if r[1] != 'Not on offer now'))
+        self.assertEqual(next(iter(data['tables'])), 'Values')
+        table = data['tables']['Values']
+        shown = {r[0]: dict(zip(table['columns'], r)) for r in table['rows']}
+        self.assertEqual(len(shown), len(page.points))
+        self.assertEqual(shown['Starting at 10%']['Began at'], -1)  # below 0: it gives points
+        self.assertAlmostEqual(shown['Lead Shoes (204)']['Points now'], -page.points[10001]['exact'], delta=0.051)
+        self.assertLessEqual({n for n in shown if n.startswith(('A CPU level', 'Starting at', 'Bad With Elements'))}, {*table['negative']})
+        for row in shown.values():
+            self.assertEqual(row['Won %'] is None, not row['Fighters'], row)
+        self.assertTrue(any('Last match' in r and r['Last match'] for r in shown.values()))  # what the only match changed
         json.dumps(data, allow_nan=False)
+
+    def test_a_value_crosses_0_and_then_changes_sides(self):
+        row = lambda exact, kind: {'kind': kind, 'start': 2.0, 'exact': exact, 'points': 0, 'turned': kind != 'payment' and exact + 1.96 < 0, 'error': 1.0, 'known': 0.5, 'mark': None}  # noqa: E731
+        points = {10001: row(-1.5, 'negative'), 10002: row(-3.0, 'negative'), 82: row(-3.0, 'extra'), 113: row(-0.5, 'extra'), next(iter(spirit_stats.MAIN)): row(-3.0, 'main')}
+        table = trait_page.values(points, {**points, 82: row(-2.5, 'extra')}, {})
+        got = [[r[1], r[2], r[4], r[6], r[7]] for r in table['rows']]
+        self.assertEqual(got[0], [1.5, 'Gives 0.5 to costs 3.5', 0.0, -2.0, '50% measured, may help'])
+        self.assertEqual(got[1], [3.0, 'Costs 1.0 to 5.0', 0.0, -2.0, '50% measured, changed sides'])
+        self.assertEqual(got[2], [-3.0, 'Gives 1.0 to 5.0', -0.5, 2.0, '50% measured, changed sides'])
+        self.assertEqual([got[3][-1], got[4][0], got[4][-1]], ['50% measured, may hurt', -3.0, '50% measured, changed sides'])  # a main trait too
+        self.assertEqual([r[0] in table['negative'] for r in table['rows']], [True, False, True, False, True])
+        paid = trait_page.values({'Starting at 10%': row(-3.0, 'payment')}, None, {})['rows'][0]
+        self.assertEqual([paid[1], paid[2], paid[7]], [0, 'Gives 0.0 to 0.0', '50% measured, may help'])  # a way to pay never costs
+
+    def test_a_control_has_a_row_and_the_others_are_held_against_it(self):
+        match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
+        team = {'spirit': None}, {'spirit': {'id': next(iter(spirit_stats.MAIN)), 'level': 1, 'supports': []}}
+        match['fighters'] = [{**f, **team[i % 2]} for i, f in enumerate(match['fighters'])]
+        own = spirit_runs.SUMMONS['pokemon'][0]
+        match['summons']['pokemon'], match['item_owners'] = {'0': [own], '1': []}, {'12': 0, '27': 0, '29': 1}
+        counts, name = trait_page.Counts(), spirit_runs.SUMMON_NAMES[own]['name']
+        against = {('Pokémon', name): (0.5, 0.1), ('Traits', next(iter(spirit_stats.MAIN))): (1.0, 0.5)}
+        for times in range(1, trait_page.SOME + 1):
+            counts.add(match, {**self.result, 'frames': 6000})
+            tables = counts.tables(against)
+            rows = {kind: {r[0]: dict(zip(t['columns'], r)) for r in t['rows']} for kind, t in tables.items()}
+            self.assertEqual((rows['Pokémon']['No Pokémon']['Teams'], rows['Items']['No item']['Teams'], rows['Assist Trophies']['No Assist Trophy']['Teams']), (times, times, 0))
+            self.assertEqual((rows['Traits']['No main trait']['Fighters'], rows['Traits']['No extra trait']['Fighters']), (3 * times, 3 * times))
+            self.assertEqual(rows['Pokémon'][name]['Against none'], 0.5 if times == trait_page.SOME else None)
+        self.assertEqual(rows['Pokémon'][name]['Against none, could be'], '0.3 to 0.7')
+        self.assertIsNone(rows['Pokémon']['No Pokémon']['Against none'])
+        self.assertTrue(all(len(r) == len(t['columns']) for t in tables.values() for r in t['rows']))
+
+    def test_a_trait_no_longer_dealt_has_no_row_until_it_is_again(self):
+        match, old = spirit_runs.make_plan(1, 1)['matches'][0]['match'], 787
+        self.assertEqual(trait_page.deck(old), trait_page.GONE)
+        for f in match['fighters']:
+            f['spirit'] = {'id': old, 'level': 1, 'supports': []}
+        counts = trait_page.Counts()
+        counts.add(match, {**self.result, 'frames': 6000})
+        rows = lambda: {r[0]: r for r in counts.tables()['Traits']['rows']}  # noqa: E731
+        self.assertNotIn(spirit_runs.trait(old), rows())
+        self.assertEqual(sum(r[1] for r in counts.tables()['Fighters']['rows']), 6)  # the match still counts everywhere else
+        with unittest.mock.patch.object(spirit_runs, 'offered', return_value=spirit_runs.offered() | {old}):
+            self.assertEqual(rows()[spirit_runs.trait(old)][3], 6)
 
     def test_the_three_elements_are_one_row(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
