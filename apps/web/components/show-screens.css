@@ -1,6 +1,6 @@
 /* The screens of a match night. Sizes follow the window's height, like the rest of the live page, so the TV and the stream look the same. */
 .live-game:has(.show){place-content:stretch;align-content:center;padding:4vh 7vh}
-.show{--u:2.6vh;font-size:var(--u);line-height:1.35;display:grid;gap:2.4vh;text-align:left}
+.show{--u:2.6vh;font-size:var(--u);line-height:1.35;display:grid;gap:calc(var(--u)*.92);text-align:left}
 .show p,.show h1,.show h2,.show ul,.show ol{margin:0;padding:0;list-style:none}
 .show h2,.show-table h2{font:italic 900 1em/1.2 var(--display);color:var(--gold);letter-spacing:-.02em}
 .show-title p{color:var(--gold);font-weight:bold;font-size:1.15em}
@@ -27,6 +27,7 @@
 .show-form{display:flex;gap:.3em;min-height:1.6em}
 .show-form i{font:bold .85em/1.8 Arial,sans-serif;width:1.8em;text-align:center;background:#26336b;color:var(--light)}.show-form i.won{background:var(--gold);color:#12091f}
 
+.show .show-message{padding:.6em 1em;background:var(--gold);color:#12091f;font-weight:bold;overflow-wrap:anywhere}
 .show-stories{display:grid;gap:1.2vh}
 .show-stories li{display:grid;grid-template-columns:7.6em 1fr;gap:1em;padding-top:1.2vh;border-top:1px solid #26336b}
 .show-stories b{color:var(--gold);font-size:.9em;line-height:1.5}

@@ -8,7 +8,7 @@
 .run-facts dt{font-size:13px;color:#b9c6e4}
 .run-facts dd{margin:0;font-weight:bold}
 .run button{background:#13234a;color:#fff;border:1px solid #5f78d1;padding:8px 14px;font:bold 14px Arial;cursor:pointer}
-.run button.on{background:#ffbd23;color:#0c0c13;border-color:#ffbd23}
+.run button.on{background:var(--gold-lo);color:#0c0c13;border-color:var(--gold-lo)}
 .run button:disabled{opacity:.55;cursor:default}
 .run .actions{flex-wrap:wrap}
 .run select{background:#0a1128;color:#fff;border:1px solid #485785;padding:8px;font:16px Arial}

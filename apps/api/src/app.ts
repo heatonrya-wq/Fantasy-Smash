@@ -27,6 +27,7 @@ import * as q from './services/queries.js';
 import * as runner from './services/runner.js';
 import * as live from './services/live.js';
 import { liveStats } from './services/liveStats.js';
+import { look, setLook } from './services/look.js';
 import { videos } from './services/video.js';
 import { createSeason, setupSeason, currentWeek } from './services/season.js';
 import { tick } from './services/tick.js';
@@ -223,6 +224,7 @@ export function buildApp(opts: AppOptions) {
   // Test seasons and ones still being set up are for admins.
   app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','project-m','smash4','smash4-3ds','ultimate'], game_id), number desc`,
     [hasAdminToken(req) || !!(await user(req, false).catch(() => null))?.is_admin]));
+  app.get('/v1/look', async () => look(pool));
   app.get('/v1/announcement', async () => ({ announcement: await tools.announcement(pool, clock()) }));
   app.get('/v1/seasons/:id', async req => q.seasonSummary(pool, p(req).id, await timeOf('season', p(req).id)));
   app.get('/v1/seasons/:id/standings', async req => q.cpuStandings(pool, p(req).id, await timeOf('season', p(req).id)));
@@ -342,8 +344,8 @@ export function buildApp(opts: AppOptions) {
     const u = await user(req);
     const team = await one(pool, 'select t.id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.league_id = $1 and t.user_id = $2', [p(req).id, u.id]);
     // Read before the transaction: one that waits for a second connection can lock up the whole server when ten arrive together.
-    const week = await weekOf(team.season_id);
-    return tx(pool, c => fantasy.claimWaiver(c, u.id, team.id, body(req).add, body(req).drop ?? null, week));
+    const week = await weekOf(team.season_id), now = await timeOf('league', p(req).id);
+    return tx(pool, c => fantasy.claimWaiver(c, u.id, team.id, body(req).add, body(req).drop ?? null, week, now));
   });
   app.delete('/v1/waiver-claims/:id', async req => {
     const u = await user(req);
@@ -659,6 +661,8 @@ export function buildApp(opts: AppOptions) {
   // People and the site
   app.get('/admin/users', async req => { await admin(req); return { users: await tools.findUsers(pool, String(qs(req).q ?? '')), changes: await tools.siteChanges(pool) }; });
   app.patch('/admin/users/:id', async req => { const by = await admin(req); return tx(pool, c => tools.editUser(c, by, p(req).id, body(req))); });
+  app.put('/admin/look', async req => { const by = await admin(req); return tx(pool, c => setLook(c, by, body(req))); });
+  app.get('/admin/announcement', async req => { await admin(req); return tools.savedAnnouncement(pool); });
   app.put('/admin/announcement', async req => { const by = await admin(req); return tx(pool, c => tools.announce(c, by, body(req))); });
 
   return app;

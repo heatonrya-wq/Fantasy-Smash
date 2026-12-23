@@ -258,7 +258,7 @@ test('admins manage people and the announcement', { timeout: 60_000 }, async () 
   const L = await league(), { edit, refuse, call } = L;
   try {
     const me = await L.ok('GET', '/v1/me', 'boss'), pal = await L.ok('GET', '/v1/me', 'pal');
-    for (const who of [null, 'pal']) for (const [method, url] of [['GET', '/admin/users'], ['PATCH', `/admin/users/${me.id}`], ['PUT', '/admin/announcement'], ['POST', '/admin/seasons/new']]) assert.equal((await call(method!, url!, who)).b.error, 'admin_only');
+    for (const who of [null, 'pal']) for (const [method, url] of [['GET', '/admin/users'], ['GET', '/admin/announcement'], ['PATCH', `/admin/users/${me.id}`], ['PUT', '/admin/announcement'], ['POST', '/admin/seasons/new']]) assert.equal((await call(method!, url!, who)).b.error, 'admin_only');
     assert.deepEqual((await edit('GET', '/users?q=PA')).users.map((u: any) => u.handle), ['pal']);
     await refuse('PATCH', `/users/${me.id}`, { isAdmin: false }, 'not_yourself');
     await refuse('PATCH', `/users/${me.id}`, { status: 'suspended' }, 'not_yourself');
@@ -279,6 +279,17 @@ test('admins manage people and the announcement', { timeout: 60_000 }, async () 
     L.setNow(new Date(+L.at() + 2 * HOUR));
     assert.equal(await shown(), null);
     await refuse('PUT', '/announcement', { text: 'x'.repeat(301) }, 'bad_announcement');
-    assert.equal((await edit('GET', '/users')).changes.length, 4);
+    // One can wait for its time, and it can link to a page. Only admins see it before then.
+    const later = (h: number) => new Date(+L.at() + h * HOUR).toISOString();
+    for (const link of ['//evil.example', 'javascript:alert(1)', 'http://example.com', '/\\evil.example']) await refuse('PUT', '/announcement', { text: 'Hi', link }, 'bad_link');
+    await refuse('PUT', '/announcement', { text: 'Hi', from: later(3), until: later(2) }, 'bad_time');
+    await edit('PUT', '/announcement', { text: 'Finals tonight', link: '/schedule', from: later(1), until: later(2) });
+    assert.equal(await shown(), null);
+    assert.deepEqual(await edit('GET', '/announcement'), { text: 'Finals tonight', link: '/schedule', from: later(1), until: later(2) });
+    const start = L.at();
+    L.setNow(new Date(+start + 1.5 * HOUR));
+    assert.equal((await L.ok('GET', '/v1/announcement', null)).announcement.link, '/schedule');
+    L.setNow(start);
+    assert.equal((await edit('GET', '/users')).changes.length, 5);
   } finally { await L.close(); }
 });
