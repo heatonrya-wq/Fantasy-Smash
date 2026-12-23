@@ -476,6 +476,17 @@ class ChangeRulesTest(unittest.TestCase):
                         adapter._again(self.BEFORE)
             self.assertIsNone(adapter.process)
 
+    def test_player_two_leaves_its_card(self):
+        import ultimate_setup
+        mii, pyra = min(ultimate_setup.catalog.MII_BUILDS), min(ultimate_setup.SHARED_ENTRY)
+        order = lambda *ids, more=True: ultimate_setup.ports_for(  # noqa: E731
+            {'fighters': [{'character': c, 'team': i // 3} for i, c in enumerate(ids)]}, [0, 0, 0, 1, 1, 1], more)
+        self.assertEqual(order(0, mii, 2, 3, 4, 5), [1, 0, 2, 3, 4, 5])
+        self.assertEqual(order(mii, pyra, 2, 3, mii, 5), [0, 2, 1, 3, 4, 5])
+        self.assertEqual(order(mii, 1, pyra, 3, 4, 5), [0, 1, 2, 3, 4, 5])
+        self.assertEqual(order(0, mii, 2, 3, 4, 5, more=False), [0, 1, 2, 3, 4, 5])
+        self.assertEqual(order(mii, mii, pyra, 3, 4, 5), [0, 1, 2, 3, 4, 5])  # nobody else: the next match gets a fresh start
+
     def test_the_battle_must_have_the_rules(self):
         # read from a running game on December 23, 2026
         seen = bytes.fromhex('00010000e00102050000020000010a0000010100000100010000000001000000000000ff000000000000000002000000')

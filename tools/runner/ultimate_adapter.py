@@ -90,7 +90,7 @@ class UltimateAdapter(GameAdapter):
                 self.frame.hold(self.process.pid)
             try:
                 read = ultimate_setup.start(self.link, settings, alive=lambda: self.process.poll() is None and not eden.crashed(started),
-                                            seconds=START_SECONDS, frame=self.frame)
+                                            seconds=START_SECONDS, frame=self.frame, more=self.stay > 1)
                 self.order = read.pop('order')
                 read['rules'] = rules.problems(settings)
                 break
@@ -112,7 +112,7 @@ class UltimateAdapter(GameAdapter):
         try:
             rules.change(self.link, last, self.settings)
             # clears everything the last match sent, then presses A from the results to the character select
-            read = ultimate_setup.start(self.link, self.settings, alive=alive, seconds=START_SECONDS, frame=self.frame)
+            read = ultimate_setup.start(self.link, self.settings, alive=alive, seconds=START_SECONDS, frame=self.frame, more=True)
             read['rules'] = rules.battle_problems(self.link, self.settings)  # the save still has the first match's
         except Exception as error:
             fresh = isinstance(error, GameFailed) and alive()

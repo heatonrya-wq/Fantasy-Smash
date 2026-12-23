@@ -217,14 +217,31 @@ def card_teams(link, count=4):
     return [struct.unpack('<I', link.peek(card + CARD + 0x0C, 4))[0] for card in cards(link)[:count]]
 
 
-def ports_for(settings, teams):
-    """order[i]: the port index (from 0) fighter i plays from, so each fighter's team matches its card's color."""
+KEPT = 1  # P2's port index: the character select brings this CPU back from the game's own record, whatever its card says
+
+
+def stays(fighter):
+    """Whether this fighter stays on its card after a battle. The others are a Random card's pick and leave it Random."""
+    return fighter['character'] in SHARED_ENTRY or fighter['character'] in catalog.MII_BUILDS
+
+
+def ports_for(settings, teams, more=False):
+    """order[i]: the port index (from 0) fighter i plays from, so each fighter's team matches its card's color. When more
+    matches follow in this launch, P2 is a fighter that leaves its card, if its team has one: the next match's P2 could not
+    come otherwise (seen December 23, 2026)."""
     free = {team: [port for port, t in enumerate(teams) if t == team] for team in (0, 1)}
     order = []
     for fighter in settings['fighters']:
         if not free.get(fighter['team']):
             raise GameFailed(f'Ultimate teams on the cards are {teams}; the match needs ' + str([f['team'] for f in settings['fighters']]))
         order.append(free[fighter['team']].pop(0))
+    fighters = settings['fighters']
+    if more and KEPT in order and stays(fighters[order.index(KEPT)]):
+        i = order.index(KEPT)
+        for j, other in enumerate(fighters):
+            if other['team'] == fighters[i]['team'] and not stays(other):
+                order[i], order[j] = order[j], order[i]
+                break
     return order
 
 
@@ -275,8 +292,9 @@ def find_css(link, seconds=20):
         raise GameFailed('The plugin never saw the character select')
 
 
-def start(link, settings, alive, seconds, frame=None):
-    """Boot to a running battle. Returns what the game reports using (for the trace's start record)."""
+def start(link, settings, alive, seconds, frame=None, more=False):
+    """Boot, or the last match's results, to a running battle. Returns what the game reports using (for the trace's start
+    record). more: other matches follow in this launch."""
     miis, playing = {}, len(settings['fighters'])
     alone, sides = playing == 2, [fighter['team'] for fighter in settings['fighters']]
     wanted = sides if playing > 4 else None
@@ -299,7 +317,7 @@ def start(link, settings, alive, seconds, frame=None):
     back_and_return(link, alive)  # the CPU cards
     team_battle(link, not alone)
     seats = lambda: sides if alone else card_teams(link, playing)  # noqa: E731 - alone, the cards show no team
-    order = ports_for(settings, seats())
+    order = ports_for(settings, seats(), more)
     levels = [0] * playing
     for fighter, port in zip(settings['fighters'], order):
         levels[port] = fighter['level']
@@ -333,7 +351,7 @@ def start(link, settings, alive, seconds, frame=None):
         raise GameFailed('Ultimate cards are wrong: ' + '; '.join(wrong))
     check_levels(link, levels)
     teams = seats()
-    if order != ports_for(settings, teams):
+    if order != ports_for(settings, teams, more):
         raise GameFailed('Ultimate changed the teams on the cards')
     if frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
         frame.near()
