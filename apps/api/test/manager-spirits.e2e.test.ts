@@ -46,8 +46,10 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
       const first = async (t: string) => (await one(c, `select s.id from sets s join season_weeks w on w.id = s.week_id where $1 in (s.home_team_id, s.away_team_id) and w.week_number = 1 order by s.scheduled_at, s.id limit 1`, [t])).id;
       await lockSettings(c, await first(B!), at);
       assert.equal((await secret()).length, 3, 'her other team’s match shows nothing of this one');
+      assert.deepEqual((await secretsOf(c, ann, at)).paying.includes(f1), true, 'nor that a fighter of this one gives something up');
       await lockSettings(c, await first(A!), at);
       assert.deepEqual(await secret(), [], 'once shown, no secret');
+      assert.equal((await secretsOf(c, ann, at)).paying.includes(f1), false);
       throw undo;
     }), (e: any) => { if (e !== undo) throw e; return true; });
 
