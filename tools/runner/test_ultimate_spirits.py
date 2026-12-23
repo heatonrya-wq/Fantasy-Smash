@@ -58,10 +58,14 @@ class Offered(unittest.TestCase):
             key = (spirit['role'], effect, spirit['type'] if spirit['role'] == 'primary' else None)
             every.setdefault(key, []).append(number)
             offered += [key] if number in spirits.OFFERED else []
-        self.assertEqual(sorted(offered, key=str), sorted(every, key=str))
-        self.assertEqual(len(offered), 267)
+        import spirit_runs
+        gone = {n for held in map(spirit_runs.SETS.get, spirit_runs.BUNDLES) for n in held} | set(spirit_runs.MERGED)  # in another trait since December 23, 2026
+        self.assertEqual(len(gone), 26)
+        self.assertFalse(gone & spirits.OFFERED)
+        self.assertEqual(sorted(offered, key=str), sorted((key for key, numbers in every.items() if not gone & set(numbers)), key=str))
+        self.assertEqual(len(offered), 241)
         traits = {spirits.SPIRITS[number]['trait'].lower() for number in spirits.OFFERED}
-        self.assertEqual(len(traits), 267)  # the names people see
+        self.assertEqual(len(traits), 241)  # the names people see
         self.assertFalse(traits & {spirit['name'].lower() for spirit in spirits.SPIRITS.values()})
         total = lambda number: spirits.SPIRITS[number]['attack'][1] + spirits.SPIRITS[number]['defense'][1]  # noqa: E731
         for key, numbers in every.items():
@@ -106,13 +110,13 @@ class Settings(unittest.TestCase):
     def test_supports_that_bring_an_item_come_first(self):
         named = {spirits.EFFECTS[spirit['effect']]['name']: number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support'}
         kind = lambda name: spirits.EFFECTS[spirits.SPIRITS[named[name]]['effect']]['kind']
-        plain, items = ['Jump ↑', 'Magic Resist ↑', 'Great Autoheal'], ['Beam Sword Equipped', 'Ray Gun Equipped', 'Bunny Hood Equipped', 'Drill Equipped']
+        plain, items = ['Jump ↑', 'Weapon Resist ↑', 'Great Autoheal'], ['Beam Sword Equipped', 'Ray Gun Equipped', 'Bunny Hood Equipped', 'Drill Equipped']
         self.assertEqual(spirits.held(self.fighter([named[name] for name in [*plain, *items[:2]]]))[4:], [kind(name) for name in [*items[:2], *plain]])
         wrong = lambda names: [w for w in spirits.problems({'fighters': [self.fighter([named[name] for name in names])], 'items': [29, 33, 50, 97]}) if 'can bring' in w]
         self.assertEqual((wrong(items[:3]), len(wrong(items))), ([], 1))
 
     def test_as_many_supports_as_the_fighter_has_places(self):
-        by_effect = {spirit['effect']: number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support' and spirits.EFFECTS[spirit['effect']]['needs'] is None}
+        by_effect = {spirit['effect']: number for number, spirit in spirits.SPIRITS.items() if spirit.get('trait') and spirit['role'] == 'support' and spirits.EFFECTS[spirit['effect']]['needs'] is None}
         full = list(by_effect.values())[:spirits.MAX_SUPPORTS]
         self.assertEqual(len(full), 58)
         held = spirits.held(self.fighter(full))

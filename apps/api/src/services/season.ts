@@ -43,7 +43,8 @@ export async function createSeason(db: Db, input: {
   gameId: string; number: number; name: string; startsOn: string; regularWeeks?: number; playoffRounds?: number;
   config?: Partial<SeasonConfig>; scoringRulesetId?: string;
 }) {
-  const config = { ...DEFAULT_CONFIG, ...input.config, scoringRulesetId: input.scoringRulesetId };
+  const config: SeasonConfig = { ...DEFAULT_CONFIG, ...input.config, scoringRulesetId: input.scoringRulesetId };
+  delete config.oldTraits; // a new season made like an old one has today's traits (migration 048)
   const regularWeeks = input.regularWeeks ?? 12;
   const playoffRounds = input.playoffRounds ?? 3;
   const season = await one(db, `insert into seasons (game_id, number, name, phase, regular_weeks, playoff_rounds, starts_on, config)

@@ -274,7 +274,7 @@ The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/
 
 Spirits (step M.8) use these until Ryan says otherwise. The rules are in `domain/spirits.ts`, the database side in `services/spirits.ts`:
 
-- Every owner may use any of the 267 spirits on offer (143 primaries, 124 supports; docs/ultimate-spirits.md). One that brings an item needs that item on the season's list.
+- Every owner may use any of the 143 main and 103 positive extra traits on offer (docs/ultimate-spirits.md; five of the extra ones are several of the game's effects, `bundles` in `traitPoints.json`). One that brings an item needs that item on the season's list.
 - Only primaries have levels in the game, so only primaries are copies that an owner has and trades. Supports belong to nobody. A copy begins at level 1 when a week locks with it.
 - **A new copy is hidden from everyone else until its first match locks** (December 23, 2026), because the week locks for all owners at once and the list would show what is still to come. Its owner sees it marked `unseen`, and so does an admin who steps in. It can't be traded until then (`not_shown_yet`), and asking for one gives the same error as asking for something that isn't there. AI owners can't name it in a line either, nor the extra traits of a team that hasn't played its locked week. `unseenCopies` in `services/spirits.ts` decides, from the locked matches.
 - The API checks the points and limits above; `pickProblem` says what is wrong: `no_points`, `too_many_traits`, `too_many_items` or `bad_payment`.

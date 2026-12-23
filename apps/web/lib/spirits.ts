@@ -1,4 +1,4 @@
-import { isOff, NEGATIVES, priceOf } from '../../api/src/domain/traitPoints';
+import { BUNDLES, isOff, NEGATIVES, priceOf } from '../../api/src/domain/traitPoints';
 import { effectText, SPIRIT_TYPES, type Spirit } from '../../api/src/domain/spiritCatalog';
 
 export interface SpiritRow {
@@ -14,4 +14,5 @@ export const spiritRows = (spirits: Iterable<Spirit>): SpiritRow[] => [...[...sp
     attack: primary ? [s.attack1!, s.attack!] : null, defense: primary ? [s.defense1!, s.defense!] : null,
     effect: s.idle ? 'Does nothing in our matches' : effectText(s),
   };
-}), ...[...NEGATIVES.values()].map((n): SpiritRow => ({ id: n.id, name: n.trait, primary: false, type: null, negative: true, price: priceOf(n.id), attack: null, defense: null, effect: n.effect, ...(isOff(n.id) ? { off: true } : {}) }))];
+}), ...[...BUNDLES.values()].map((b): SpiritRow => ({ id: b.id, name: b.trait, primary: false, type: null, negative: false, price: priceOf(b.id), attack: null, defense: null, effect: b.effect })),
+...[...NEGATIVES.values()].map((n): SpiritRow => ({ id: n.id, name: n.trait, primary: false, type: null, negative: true, price: priceOf(n.id), attack: null, defense: null, effect: n.effect, ...(isOff(n.id) ? { off: true } : {}) }))];

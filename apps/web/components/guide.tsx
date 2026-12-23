@@ -76,7 +76,7 @@ function Summons({ r }: { r: GuideRules }) {
   return <>
     <h3>{names}</h3>
     <ul>
-      <li>Each {side(r)} is dealt {dealt} at random before the season. No two {side(r)}s have the same one.</li>
+      <li>Each {side(r)} gets {dealt} before the season. No two {side(r)}s have the same one.</li>
       <li><b>When a fighter opens {on.map(o => SUMMONS[o.kind].from).join(' or ')}, one of {alone(r) ? 'its own' : 'its own team’s'} comes out.</b></li>
       <li>{on.map(o => (o.kind === 'pokemon' ? 'Poké Balls' : 'Assist Trophies')).join(' and ')} appear in every match, and either {side(r)} can open them.</li>
     </ul>

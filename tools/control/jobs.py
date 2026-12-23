@@ -77,7 +77,7 @@ def start(script, *arguments):
         league_process = BackgroundProcess([Path(sys.executable).with_name('pythonw.exe'), '-B', '-s', '-E', script],
                                            window=True, folder=ROOT)
         return
-    subprocess.Popen([Path(sys.executable).with_name('pythonw.exe'), script, *arguments], cwd=ROOT, close_fds=True,
+    return subprocess.Popen([Path(sys.executable).with_name('pythonw.exe'), script, *arguments], cwd=ROOT, close_fds=True,
                      creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
 
 

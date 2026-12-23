@@ -2,7 +2,7 @@
 // Every owner may use any spirit on offer. Only a primary has a level, so only primaries are copies that somebody owns.
 
 import { many, one, type Db } from '../db.js';
-import { ageIn, bringsItem, carried, FINAL, INJURY_PERCENT, INJURY_PRONE, isExtra, isOff, GETTING_OLD, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, POINTS, priceOf, SLOW_LEARNER, SPIRITS, traitName, usableSpirits, xpNeeded, type Caught, type OwnedSpirits, type Pay, type Pick, type Spirit, type Week } from '../domain/spirits.js';
+import { ageIn, bringsItem, BUNDLES, carried, FINAL, GETTING_OLD, INJURY_PERCENT, INJURY_PRONE, isExtra, isOff, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, POINTS, priceOf, SLOW_LEARNER, SPIRITS, traitName, usableSpirits, xpNeeded, type Caught, type OwnedSpirits, type Pay, type Pick, type Spirit, type Week } from '../domain/spirits.js';
 import { against, ATTACKS, takesAttacks } from '../domain/traitPairs.js';
 import { effectText } from '../domain/spiritCatalog.js';
 import { TRAIT_TYPES as TYPES, type TraitType } from '../domain/traitTypes.js';
@@ -29,7 +29,7 @@ export async function ownedSpirits(db: Db, ownerId: string, week?: number): Prom
   const s = await seasonOf(db, ownerId);
   if (!hasSpirits(s as any)) return {};
   const items = await seasonItems(db, s.game_id, s.config), rules = ['regular', 'playoff'].map(kind => matchRules(s.config, { kind }));
-  return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, nowIs(c.spirit)])), usable: usableSpirits(items, { appear: rules.every(r => r.itemFrequency === 'off') ? new Set() : new Set([...items].filter(n => n !== 104 || setting(s.config, 'smashBalls') !== false)), teamAttack: rules.every(r => r.teamAttack) }),
+  return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, nowIs(c.spirit)])), usable: usableSpirits(items, { appear: rules.every(r => r.itemFrequency === 'off') ? new Set() : new Set([...items].filter(n => n !== 104 || setting(s.config, 'smashBalls') !== false)), teamAttack: rules.every(r => r.teamAttack) }, !!s.config.oldTraits),
     levels: Object.fromEntries((await many(db, 'select f.id, f.level from roster_entries r join fighters f on f.id = r.fighter_id where r.fantasy_team_id = $1 and r.released_at is null', [ownerId])).map(f => [f.id, f.level])),
     old: Object.fromEntries((await many(db, 'select a.fighter_id id, a.from_week from fighter_ages a join roster_entries r on r.fighter_id = a.fighter_id where r.fantasy_team_id = $1 and r.released_at is null', [ownerId])).map(a => [a.id, a.from_week])),
     stocks: Math.min(...rules.map(r => r.stocks)), ...(week === undefined ? {} : { week: await weekOf(db, ownerId, week) }) } };
@@ -120,7 +120,7 @@ export async function spiritList(db: Db, ownerId: string) {
   return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, testPrices: !FINAL, startPoints: POINTS.startPoints, limit: POINTS.limit, itemLimit: POINTS.itemTraits, attacks: ATTACKS,
     pay: Object.fromEntries(Object.entries(POINTS.pay).map(([k, p]) => [k, k === 'levels' ? p : { ...p, max: mostPay(1, spirits?.stocks ?? 1)[k as keyof Pay] }])),
     main: byName(usable.filter(id => !isExtra(id)).map(id => SPIRITS.get(id)!).map(x => ({ id: x.id, name: x.trait!, price: priceOf(x.id), item: bringsItem(x.id), class: x.class, type: typeof x.type === 'number' ? TYPES[x.type] : x.type, attack: x.attack, defense: x.defense, effect: does(x), xpAt99: x.xp }))),
-    extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id), item: bringsItem(id), effect: NEGATIVES.get(id)?.effect ?? does(SPIRITS.get(id)!), ...not(id) }))) };
+    extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id), item: bringsItem(id), effect: (NEGATIVES.get(id) ?? BUNDLES.get(id))?.effect ?? does(SPIRITS.get(id)!), ...not(id) }))) };
 }
 
 /** What a locked match shows. */
