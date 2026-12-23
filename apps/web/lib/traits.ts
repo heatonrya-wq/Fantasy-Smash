@@ -29,6 +29,11 @@ const SAYS: Record<Payment, (n: number, level?: number) => string> = {
 };
 /** What a fighter gives up, in words. */
 export const payText = (pay: Pay | undefined, level?: number) => PAYMENTS.flatMap(k => (pay?.[k] ? [SAYS[k](pay[k]!, level)] : []));
+/** Everything a fighter loses by its choices, negative traits too, each to go after its name: "jumps less high". */
+export const losses = (p: TraitPick, list: TraitList, level?: number) => [
+  ...payText(p.pay, level).map(x => (/^\d/.test(x) ? `has ${x}` : x.startsWith('launched') ? `is ${x}` : x)),
+  ...(p.extras ?? []).flatMap(id => { const s = list.extra.find(x => x.id === id && x.price < 0); return s ? [s.effect ? s.effect.replace(/^Easier/, 'is easier').replace(/^./, c => c.toLowerCase()) : `has ${s.name}`] : []; }),
+];
 /** Every amount of a payment, none first, with the words for a list. */
 export function payChoices(k: Payment, list: TraitList, level: number, stocks = list.pay?.stocks.max ?? 0) {
   if (!list.pay) return [];
