@@ -281,8 +281,10 @@ def play(adapter, match, folder):
     stats, wrong = adapter.extract_stats(recording), adapter.verify(recording, match)
     # The check for items off the list is new (December 23, 2026): here such a match counts and is marked, which shows whether it is right.
     unlisted = [w for w in wrong if 'was not on the list' in w]
-    if len(unlisted) < len(wrong):
-        raise batch.GameFailed(f'Wrong settings: {[w for w in wrong if w not in unlisted]}')
+    # Wrong percents get this far only when the run was told to go on with them. from_trace keeps them, and fair() sees them.
+    worse = [w for w in wrong if w not in unlisted and not w.startswith('as the battle began, ')]
+    if worse:
+        raise batch.GameFailed(f'Wrong settings: {worse}')
     left = [sum(line['stocks_remaining'] for line in stats['lines'] if line['teamId'] == team) for team in (0, 1)]
     return {**({'unlisted': unlisted} if unlisted else {}), 'winner': stats['winnerTeam'], 'stocksLeft': left, 'reason': stats['endReason'], 'frames': stats.get('durationFrames'),
             'lines': stats['lines'], 'events': stats.get('events', []), **spirit_data.from_trace(recording)}

@@ -451,6 +451,20 @@ class SuddenDeathTest(unittest.TestCase):
             self.follow(start + late)  # nothing changed at the start, and the hit at 260 is no starting percent
         self.assertEqual([call.args[0][0][4] for call in check.call_args_list], [30, 0])
 
+    def test_a_match_that_began_wrong_is_played_to_its_end_and_told(self):
+        """No live show ends for it: the runner sends what verify finds to the admin."""
+        from unittest import mock
+        import ultimate_setup
+        lines = self.battle() + [{'t': 'result', 'n': 4500}]
+        with mock.patch('ultimate_spirits.wrong_beginning', side_effect=lambda f, p: 'begins at 0%, asked 40%'), mock.patch('builtins.print'):
+            _, end = self.follow(lines)
+        self.assertEqual(len(end['began_wrong']), 4)
+        with mock.patch.object(match_trace, 'read', return_value=({}, None)), mock.patch.object(match_trace, 'end_record', return_value=end), \
+                mock.patch.object(ultimate_setup, 'mismatches', return_value=[]), mock.patch.object(ultimate_setup, 'unlisted', return_value=[]):
+            told = UltimateAdapter('none').verify('x', {'fighters': self.FIGHTERS})
+        self.assertEqual(told[0], 'as the battle began, fighter 1 begins at 0%, asked 40%')
+        self.assertEqual(len(told), 4)
+
     def test_nothing_after_a_tie_counts(self):
         stats, end = self.follow(self.battle(
             self.line(3800, False, (1, 40, 0, 0), (1, 10, 0, 0), (1, 30, 0, 0), (1, 5, 0, 0)),
@@ -564,17 +578,21 @@ class ChangeRulesTest(unittest.TestCase):
         adapter.settings, adapter.order = {'fighters': [{'start_percent': 20}, {}], 'stage': 0}, [1, 0]
         adapter.link = mock.Mock(song=7, streams=set())
         row = lambda percent: [0, 0, 0, 4, percent]  # noqa: E731
-        with mock.patch('ultimate_songs.playing', return_value=7):
-            adapter._check_beginning({0: row(0.0), 1: row(20.0)})
-            self.assertEqual(adapter.began, [20.0, 0.0])
-            with self.assertRaises(rules.GameFailed):
-                adapter._check_beginning({0: row(20.0), 1: row(0.0)})
-            adapter.strict_percents = False
-            adapter._check_beginning({0: row(20.0), 1: row(0.0)})
-            self.assertEqual(len(adapter.began_wrong), 2)
-            adapter.strict_percents = True
-        with mock.patch('ultimate_songs.playing', return_value=8), self.assertRaises(rules.GameFailed):
-            adapter._check_beginning({0: row(0.0), 1: row(20.0)})
+        right, wrong_way = {0: row(0.0), 1: row(20.0)}, {0: row(20.0), 1: row(0.0)}
+        for song, rows, problems in ((7, right, 0), (7, wrong_way, 2), (8, right, 1), (8, wrong_way, 3), (None, right, 0)):
+            with mock.patch('ultimate_songs.playing', return_value=song), mock.patch('builtins.print'):
+                adapter.ends_match = ()  # a league, Quick or practice match plays on, marked
+                adapter._check_beginning(rows)
+                self.assertEqual(len(adapter.began_wrong), problems)
+                for ends in (('percents', 'song'), ('song',)):
+                    adapter.ends_match = ends
+                    if 'song' in ends and song == 8 or 'percents' in ends and rows is wrong_way:
+                        with self.assertRaises(rules.GameFailed):
+                            adapter._check_beginning(rows)
+                    else:
+                        adapter._check_beginning(rows)
+        adapter._check_beginning(right)
+        self.assertEqual(adapter.began, [20.0, 0.0])
 
     def test_a_busy_pc_gets_more_time(self):
         import ultimate_setup
