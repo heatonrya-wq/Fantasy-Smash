@@ -1,6 +1,6 @@
 """Ultimate's spirits: what each one is (ultimate_spirits.json, read from the game's own files) and what a fighter gets.
 
-A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 3 ids}, and `start_percent`. `stocks` is
+A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 5 ids}, and `start_percent`. `stocks` is
 set only for a fighter that begins with fewer stocks than the match gives. An id is
 the number the game shows in its spirit list. The game has no level 0, so 0 plays as 1.
 
@@ -20,7 +20,8 @@ OFFERED = {number for number, spirit in SPIRITS.items() if spirit.get('offered')
 EFFECTS = DATA['effects']
 GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
 XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
-MAX_SUPPORTS = 3
+MAX_SUPPORTS = 5  # what the plugin has room for. A season's own limit is in the API
+MAX_BROUGHT = 3  # supports that bring an item: one in the fifth place brought none (December 23, 2026)
 NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
 
 
@@ -67,6 +68,8 @@ def problems(settings):
         for number in supports:
             if SPIRITS.get(number, {}).get('role') != 'support':
                 wrong.append(f'{who}: {number} is no support spirit')
+        if sum(number in SPIRITS and brings(number) for number in supports) > MAX_BROUGHT:
+            wrong.append(f'{who}: up to {MAX_BROUGHT} support spirits can bring an item')
         for number in [spirit['id'], *supports]:
             effect = EFFECTS.get(SPIRITS.get(number, {}).get('effect'), {})
             if isinstance(effect.get('needs'), int) and effect['needs'] not in listed:
@@ -74,12 +77,17 @@ def problems(settings):
     return wrong
 
 
+def brings(spirit_id):
+    """Whether the spirit brings an item of its own."""
+    return isinstance(EFFECTS[SPIRITS[spirit_id]['effect']]['needs'], int)
+
+
 def held(fighter):
-    """What the plugin is told for a fighter: attack, defense, type and four effects (0 for none), or None."""
+    """What the plugin is told for a fighter: attack, defense, type and six effects (0 for none), or None."""
     spirit = fighter.get('spirit')
     if not spirit:
         return None
-    ids = [spirit['id'], *(spirit.get('supports') or [])]
+    ids = [spirit['id'], *sorted(spirit.get('supports') or [], key=lambda number: not brings(number))]  # the order changes nothing else
     kinds = [EFFECTS[SPIRITS[number]['effect']]['kind'] for number in ids]
     return [*stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
             *kinds, *[0] * (MAX_SUPPORTS + 1 - len(kinds))]

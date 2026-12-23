@@ -21,6 +21,7 @@ import { picture, savePicture } from './services/pictures.js';
 import * as fantasy from './services/fantasy.js';
 import { MANAGER_GUIDE } from './domain/managerGuide.js';
 import * as aiOwners from './services/aiOwners.js';
+import { answerNamed, hideLine, sayInChat, sayOwn } from './services/aiTalk.js';
 import { computerTrades } from './services/managerComputers.js';
 import * as managerKeys from './services/managerKeys.js';
 import { ownerRecords } from './services/managerSeason.js';
@@ -379,21 +380,35 @@ export function buildApp(opts: AppOptions) {
     return t.id;
   };
   const asOwner = async <T>(req: FastifyRequest, f: (owner: string, now: Date) => Promise<T>) => { const owner = await ownerOf(req); return f(owner, await timeOf('fantasyTeam', owner)); };
+  // Nobody but the owner reads a Claude owner's memory or the lines it has written ahead, an admin in its place included.
+  const ownWords = (req: FastifyRequest, view: any) => {
+    if (qs(req).stepIn !== '1') return view;
+    const { memory: _, sayRefused: _s, ...rest } = view;
+    return { ...rest, matches: view.matches.map(({ say: _w, ...m }: any) => m) };
+  };
   app.get('/v1/manager/guide', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(MANAGER_GUIDE));
-  app.get('/v1/manager/week', async req => asOwner(req, (o, now) => managerView.weekView(pool, o, qs(req).week === undefined ? null : Number(qs(req).week), now)));
+  app.get('/v1/manager/week', async req => asOwner(req, async (o, now) => ownWords(req, await managerView.weekView(pool, o, qs(req).week === undefined ? null : Number(qs(req).week), now))));
   app.get('/v1/manager/traits', async req => asOwner(req, o => spiritList(pool, o)));
-  app.put('/v1/manager/week', async req => asOwner(req, (o, now) => managerView.saveWeek(pool, o, body(req), now)));
+  app.put('/v1/manager/week', async req => asOwner(req, async (o, now) => ownWords(req, await managerView.saveWeek(pool, o, body(req), now))));
   app.post('/v1/manager/trades', async req => asOwner(req, async (o, now) => {
-    const offer = await tx(pool, c => managerTrades.offerTrade(c, o, body(req), now)), { league_id: l } = await one(pool, 'select league_id from fantasy_teams where id = $1', [o]);
+    let sayRefused: string | null = null;
+    const offer = await tx(pool, async c => { const t = await managerTrades.offerTrade(c, o, body(req), now); sayRefused = await sayOwn(c, o, t.id, body(req).say, now); return t; }), { league_id: l } = await one(pool, 'select league_id from fantasy_teams where id = $1', [o]);
     await computerTrades(pool, l, now);
-    return one(pool, 'select id, status from manager_trades where id = $1', [offer.id]);
+    return { ...await one(pool, 'select id, status from manager_trades where id = $1', [offer.id]), ...(sayRefused ? { sayRefused } : {}) };
   }));
-  for (const action of ['accept', 'reject', 'cancel'] as const) app.post(`/v1/manager/trades/:id/${action}`, async req => asOwner(req, (o, now) => tx(pool, c => managerTrades.answerTrade(c, o, p(req).id, action, now))));
+  for (const action of ['accept', 'reject', 'cancel'] as const) app.post(`/v1/manager/trades/:id/${action}`, async req => asOwner(req, (o, now) => tx(pool, async c => {
+    const done = await managerTrades.answerTrade(c, o, p(req).id, action, now), sayRefused = await sayOwn(c, o, done.id, (req.body as any)?.say, now);
+    return { ...done, ...(sayRefused ? { sayRefused } : {}) };
+  })));
+  app.post('/v1/manager/messages', async req => asOwner(req, (o, now) => tx(pool, c => sayInChat(c, o, body(req).text, now))));
   app.put('/v1/manager/claims', async req => asOwner(req, (o, now) => tx(pool, c => managerTrades.setClaims(c, o, Array.isArray(req.body) ? req.body : body(req).claims, now))));
   app.get('/v1/manager/draft', async req => asOwner(req, (o, now) => managerView.draftView(pool, o, now)));
   app.put('/v1/manager/draft/list', async req => asOwner(req, (o, now) => tx(pool, c => managerView.saveDraft(c, o, body(req), now))));
   app.post('/v1/manager/draft/picks', async req => asOwner(req, (o, now) => tx(pool, c => managerView.pickNow(c, o, body(req).fighter, now))));
-  app.get('/v1/manager/memory', async req => asOwner(req, (o, now) => aiOwners.memoryPage(pool, o, qs(req).about, qs(req).before, now)));
+  app.get('/v1/manager/memory', async req => {
+    if (qs(req).stepIn === '1') throw new HttpError(403, 'not_your_team');
+    return asOwner(req, (o, now) => aiOwners.memoryPage(pool, o, qs(req).about, qs(req).before, now));
+  });
   app.get('/v1/manager/keys', async req => managerKeys.keysOf(pool, await ownerOf(req, false)));
   app.post('/v1/manager/keys', async req => { const o = await ownerOf(req, false); return tx(pool, c => managerKeys.makeKey(c, o, body(req).name)); });
   app.delete('/v1/manager/keys/:id', async req => { const o = await ownerOf(req, false); return managerKeys.revokeKey(pool, o, p(req).id); });
@@ -464,8 +479,8 @@ export function buildApp(opts: AppOptions) {
   });
   app.get('/v1/leagues/:id/messages', async req => {
     await league(req, p(req).id);
-    return many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle from league_messages m left join users u on u.id = m.user_id
-    where m.league_id = $1 order by m.created_at desc, m.id desc limit 200`, [p(req).id]);
+    return many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle, case when m.ai_line_id is not null then t.name end ai from league_messages m left join users u on u.id = m.user_id
+    left join ai_lines x on x.id = m.ai_line_id left join fantasy_teams t on t.id = x.fantasy_team_id where m.league_id = $1 order by m.created_at desc, m.id desc limit 200`, [p(req).id]);
   });
   app.post('/v1/leagues/:id/messages', async req => {
     const u = await user(req);
@@ -476,7 +491,12 @@ export function buildApp(opts: AppOptions) {
     const text = typeof raw === 'string' ? raw.trim() : '';
     if (text.length > 1000 || text.includes('\0')) throw new HttpError(400, 'invalid_message');
     if (!text) throw new HttpError(400, 'empty_message');
-    return one(pool, `insert into league_messages (league_id, user_id, kind, body, created_at) values ($1,$2,'chat',$3,clock_timestamp()) returning *`, [p(req).id, u.id, text]);
+    const now = await timeOf('league', p(req).id);
+    return tx(pool, async c => {
+      const m = await one(c, `insert into league_messages (league_id, user_id, kind, body, created_at) values ($1,$2,'chat',$3,clock_timestamp()) returning *`, [p(req).id, u.id, text]);
+      await answerNamed(c, p(req).id, u.id, text, now);
+      return m;
+    });
   });
 
   // Voting ------------------------------------------------------------------------
@@ -742,6 +762,7 @@ export function buildApp(opts: AppOptions) {
   change('post', '/admin/seasons/:id/delete', (c, by, at, b) => stepIn.deleteSeason(c, by, at.id, b.name));
   change('post', '/admin/leagues/:id/invite', (c, by, at) => stepIn.newInvite(c, by, at.id));
   change('post', '/admin/leagues/:id/messages', (c, by, at, b) => stepIn.tellLeague(c, by, at.id, b.body));
+  change('delete', '/admin/ai-lines/:id', (c, by, at) => hideLine(c, by, at.id));
   change('delete', '/admin/messages/:id', (c, by, at) => stepIn.deleteMessage(c, by, at.id));
   app.patch('/admin/matchups/:id', async req => { const by = await admin(req); return tx(pool, c => leagues.editMatchup(c, by, p(req).id, body(req))); });
 

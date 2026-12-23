@@ -77,7 +77,7 @@ class Settings(unittest.TestCase):
         check(self.fighter([flower]), items=[], season_items=[27])
         with self.assertRaises(GameFailed):
             check(self.fighter([flower]), items=[27], season_items=[])
-        for bad in (self.fighter([jump] * 4), self.fighter([first('primary')]), self.fighter(level=100), self.fighter([flower]),
+        for bad in (self.fighter([jump] * 6), self.fighter([first('primary')]), self.fighter(level=100), self.fighter([flower]),
                     self.fighter(start_percent=-1)):
             with self.assertRaises(GameFailed):
                 check(bad)
@@ -90,6 +90,24 @@ class Settings(unittest.TestCase):
     def test_the_growth_curve_is_the_games_own(self):
         self.assertEqual((len(spirits.GROWTH), spirits.GROWTH[0], spirits.GROWTH[-1]), (99, 0, 1))
         self.assertLess(spirits.GROWTH[49], 0.3)
+
+    def test_supports_that_bring_an_item_come_first(self):
+        named = {spirits.EFFECTS[spirit['effect']]['name']: number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support'}
+        kind = lambda name: spirits.EFFECTS[spirits.SPIRITS[named[name]]['effect']]['kind']
+        plain, items = ['Jump ↑', 'Magic Resist ↑', 'Autoheal'], ['Beam Sword Equipped', 'Ray Gun Equipped', 'Bunny Hood Equipped', 'Drill Equipped']
+        self.assertEqual(spirits.held(self.fighter([named[name] for name in [*plain, *items[:2]]]))[4:], [kind(name) for name in [*items[:2], *plain]])
+        wrong = lambda names: [w for w in spirits.problems({'fighters': [self.fighter([named[name] for name in names])], 'items': [29, 33, 50, 97]}) if 'can bring' in w]
+        self.assertEqual((wrong(items[:3]), len(wrong(items))), ([], 1))
+
+    def test_five_supports(self):
+        five = [number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support' and spirits.EFFECTS[spirit['effect']]['needs'] is None][:5]
+        held = spirits.held(self.fighter(five))
+        self.assertEqual((len(held), held[4:]), (9, [spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['kind'] for number in five]))
+        self.assertEqual(len(spirits.held(self.fighter())), 9)
+        row = [0, *held[:3], 0, [kind for kind in held[3:] if kind]]
+        self.assertIsNone(spirits.mismatch(self.fighter(five), row))
+        self.assertIsNotNone(spirits.mismatch(self.fighter(five), [*row[:5], row[5][:-1]]))  # the fifth missing
+        self.assertEqual(spirits.problems({'fighters': [self.fighter(five)], 'items': []}), [])
 
     def test_what_the_game_holds_is_compared(self):
         fighter = self.fighter([first('support', 'jump_plus')])

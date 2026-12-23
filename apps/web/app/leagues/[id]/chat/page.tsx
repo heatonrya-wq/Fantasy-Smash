@@ -6,7 +6,7 @@ import { PageHead } from '../../../../components/ui';
 import { Composer } from '../../../../components/messages';
 import '../../../messages.css';
 
-type Message = { id: string; kind: 'announcement' | 'chat'; handle: string | null; body: string; created_at: string };
+type Message = { id: string; kind: 'announcement' | 'chat'; handle: string | null; ai?: string | null; body: string; created_at: string };
 export const metadata = { title: 'League chat' };
 
 export default async function Chat({ params }: { params: Promise<{ id: string }> }) {
@@ -29,7 +29,7 @@ export default async function Chat({ params }: { params: Promise<{ id: string }>
     <div aria-live="polite" aria-relevant="additions">
       {messages.map(m => <article id={m.id} key={m.id} className={m.kind}>
         <div className="message-meta">
-          {m.kind === 'announcement' ? <strong className="pill">League announcement</strong> : <b>@{m.handle}</b>}
+          {m.kind === 'announcement' ? <strong className="pill">League announcement</strong> : m.ai ? <><b>{m.ai}</b><span className="pill">AI</span></> : <b>@{m.handle}</b>}
           <time dateTime={m.created_at}>{etDay(m.created_at)} · {etTime(m.created_at)}</time>
         </div>
         <p>{m.body}</p>

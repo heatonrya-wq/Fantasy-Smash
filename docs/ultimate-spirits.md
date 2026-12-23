@@ -56,10 +56,10 @@ Read from the game's code and spirit list, not watched in a battle. `ultimate_sp
 
 ## More than one primary, more than three supports
 
-- **Supports.** The limit of three is in the menus and the player's block. The fighter itself has 59 places for effects, and the game applies all 59 (`0x6f3624`). The same effect counts up to five times. The Spirit Board's skill tree uses the places after the fourth. So more than three supports should work by writing further places.
-- **Primaries.** A fighter has one attack, one defense and one type. Nothing in the game combines two primaries. We would have to choose a rule ourselves, such as adding their attack and defense (the game stops at 10000), keep one type, and put the other primaries' effects in the free places.
-
-Nothing is built for either yet.
+- **Supports, up to five.** Ryan approved five slots on December 23, 2026, the fourth and fifth bought with extra downsides. The limit of three is in the menus and the player's block. The fighter itself has 59 places for effects (`+3e0` of its own information, 0x18 bytes each: the kind, at `+8` the hash of its name, at `+10` a 0), and the game applies all 59 (`0x6f3624`). `0x25d0be0` fills the first four from the block and then lists which effects the fighter has. The plugin writes the fourth and fifth support into the next two places at `0x25d15c8`, just before that list is made. The same effect counts up to five times. The Spirit Board's skill tree uses the places after the fourth, which our matches never have. **Seen on December 23, 2026,** in two 3v3s in a window: three CPUs held all five and the runner's checks were clean. The fourth (Autoheal) healed its fighter 23 times in one battle, and the fifth (Trade-Off Ability) gave its 30% at the start and again after a lost stock.
+- **Supports that bring an item go first.** A Beam Sword in the fifth place never came. The runner now puts such supports in the first places, and then it came and its own team picked it up. A match refuses more than three. **Not settled:** a fighter with a Ray Gun, a Bunny Hood and a Beam Sword in the first three places got the first two only. Probably a fighter starts with one item in its hand.
+- **Seasons still allow three** (`MAX_SUPPORTS` in `apps/api/src/domain/spirits.ts`), until the extra ones have a price.
+- **Several primaries: later.** Ryan wants to try it after the planned testing (December 23, 2026), so nothing is built. A fighter has one attack, one defense and one type, and nothing in the game combines two primaries. We would have to choose a rule ourselves, such as adding their attack and defense (the game stops at 10000), keep one type, and put the other primaries' effects in the free places.
 
 ## Downsides that are possible
 
@@ -75,6 +75,8 @@ Nothing is built for either yet.
 ## Items from spirits
 
 Some spirits give an item at the start. A match refuses such a spirit unless the season has that item: `season_items` in the match settings, or the match's own `items` when that is left out. The plugin marks the item given, so only that fighter's team can pick it up.
+
+The item also comes when it is switched off for the match. **Seen on December 23, 2026,** in a 3v3 in a window with every item off: the Beam Sword came as the battle loaded, its fighter's team picked it up 4 times and the other team was refused twice. Nothing else was wrong in the runner's checks.
 
 ## Spirits on offer
 

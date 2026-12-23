@@ -153,6 +153,7 @@ interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chem
 /** Which screen of the match-night show is on, and what it needs (apps/api/src/services/show.ts). */
 export interface LiveShow {
   screen: 'opening' | 'pregame' | 'game' | 'break' | 'postgame' | 'wrapup'; until: string | null; stories: Array<{ kind: string; text: string }>;
+  /** What the AI owners of the two teams say. */ ai?: Array<{ side: 'home' | 'away'; by: string; text: string }>;
   tonight?: ShowMatch[]; next?: ShowMatch[]; standings?: Array<{ conference: string; teams: Array<ShowTeam & { wins: number; losses: number }> }>;
   message?: string | null; cards?: Record<'home' | 'away', ShowCard> | null; fighters?: ShowFighter[];
   votes?: { closesAt: string | null; open: Array<{ side: 'home' | 'away'; question: string }>; results: Array<{ side: 'home' | 'away'; question: string; won: string[] }> } | null;
@@ -265,6 +266,8 @@ export interface AdminVote {
   questions: Array<{ id: string; prompt: string; type: string; count: number; voters: number; options: Array<{ id: string; label: string; votes: number }>; decided: string[] | null; winners: string[] | null }>;
 }
 export interface LeagueEditor {
+  /** AI owners and what they said. A line without a body belongs to an offer that is still open. */
+  talk: { owners: Array<{ id: string; name: string; kind: 'computer' | 'claude'; character: string; silenced: boolean }>; characters: Array<{ id: string; name: string }>; lines: Array<{ id: string; by: string; place: 'offer' | 'chat' | 'show'; at: string; body: string | null }> };
   inviteCode: string | null;
   trades: Array<{ id: string; status: string; fromId: string; toId: string; at: string; vetoUntil: string | null; vetoes: number; items: Array<{ teamId: string; fighterId: string }> }>;
   claims: Array<{ id: string; teamId: string; add: string; drop: string | null; at: string }>;
