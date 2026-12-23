@@ -209,7 +209,18 @@ Ryan, December 23, 2026: "Can there be a mechanism that auto balances positive a
 - In made-up matches with known worths, the payments came within 0.4 points on average after 1,000 matches. Extra traits were off by 1.8 where the start was off by 2.5, because each comes up so rarely.
 - **Traits that need an item or a kind of fighter** (`SOMETIMES` in spirit_points.py). Until round 11 such a trait always came with its item and mostly to fighters who could use it. Dealt freely, an eating trait has food in 3 of 100 matches, a battering or shooting trait its item in 21, Weird Powers a fighter with such attacks in 13. So the matches say what the trait is worth where it works, and its value is that times how often it works. Without this, old matches would show Weird Powers at 7.8 points instead of 0.3, and Eats for Two at 0.8 instead of 0.0.
   - Before the site takes such a price over: an owner chooses freely and will give the trait to a fighter who can use it. For them it is worth the full value, not the average.
-- **How many matches it takes** (worked out from the luck seen in 113 matches, all 60 negative traits dealt): the usual range is 5 points either way after 110 matches, 3.6 after 1,000, 3.1 after 2,000, 2.8 after 3,000 and 2.5 after 4,000. Ways to pay are within 1 point after 300.
+- **How many matches it takes** (worked out on December 23, 2026 from the luck seen in 117 matches and 6,000 planned ones). The usual 95% range, in points either way:
+
+  | Matches | Extra and negative traits | Main traits |
+  |---|---|---|
+  | 110 | 5.1 | 6.4 |
+  | 1,000 | 3.4 | 3.9 |
+  | 2,000 | 2.8 | 3.1 |
+  | 3,000 | 2.5 | 2.7 |
+  | 4,000 | 2.3 | 2.4 |
+
+  At 2,000 matches 83% of the negative and 43% of the main traits are within 3 points; at 3,000 all and 87%. An earlier answer (2.8 and 3.1 at 3,000) planned only 1,000 matches, which leaves traits mixed up with each other and looks too slow. Plan at least 3,000 for such a question.
+- **More traits a fighter, or fewer stocks given up?** Not worth changing on what we know. Up to 8 extra traits instead of 5 would take 56 hours instead of 90 for the extra and negative traits and 102 instead of 115 for the main ones, but only if traits never got in each other's way. The gain is gone when each trait more adds about 50 (extra) or 10 (main) to the squared miss of a match, today about 590. The matches so far say -4, give or take 59, so they can't tell. Fewer fighters with fewer stocks makes matches longer: 104 hours instead of 90.
 - **No fighter is left without an attack:** One-Trick Pony never comes with Nothing Special (`NO_USE` in spirit_runs.py). Otherwise the 25 traits added in round 13 are dealt as freely as all others.
 - **It changes nothing by itself:** not what is dealt, not the site's prices. `points.json` has the shape of the site's file, for whoever takes the prices over.
 - Slow Starter, Out of Breath, Panics and Sore Loser weaken a fighter's own hits only, not its shots or items. Their price is for the average fighter, so they cost a shooter less.
