@@ -438,5 +438,29 @@ class Summons(unittest.TestCase):
         self.assertEqual(len(match_trace.wrong_summons({'summons': came}, self.SETTINGS)), 1)
 
 
+class Unlisted(unittest.TestCase):
+    """Nothing off the item list appears."""
+
+    def wrong(self, appeared, items, characters=(0, 1), gifts=()):
+        settings = {'items': items, 'fighters': [{'character': character, 'team': i} for i, character in enumerate(characters)]}
+        return setup.unlisted({'appeared': appeared, 'gifts': list(gifts)}, settings)
+
+    def test_an_item_off_the_list_is_wrong(self):
+        self.assertEqual(self.wrong([12, 8], [8]), ['item 12 (Food) appeared but was not on the list'])
+        self.assertEqual(len(self.wrong([1], [8])), 1)  # a barrel
+
+    def test_shots_and_characters_are_not_items_of_the_list(self):
+        self.assertEqual(self.wrong([27, 28, 120, 247, 311], [27]), [])
+
+    def test_what_traits_moves_and_listed_items_make_is_fine(self):
+        self.assertEqual(self.wrong([50], [], gifts=[50]), [])
+        self.assertEqual(self.wrong([66, 70], [], characters=(0x0D, 1)), [])
+        self.assertEqual(len(self.wrong([66, 70], [])), 2)
+        self.assertEqual(self.wrong([41, 65], [41]), [])
+
+    def test_a_trace_from_before_says_nothing(self):
+        self.assertEqual(setup.unlisted(None, {'items': [], 'fighters': []}), [])
+
+
 if __name__ == '__main__':
     unittest.main()

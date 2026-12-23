@@ -379,6 +379,20 @@ def read_start(link, alive, order, teams, seconds=90):  # a busy PC took over 30
     raise GameFailed('The battle never showed its fighters')
 
 
+def unlisted(end, settings):
+    """Items that appeared but aren't on the match's list. Items without a switch (shots, fighters' own) don't count."""
+    asked = {catalog.fighter_kind(fighter['character']) for fighter in settings['fighters']}
+    fine = set(settings.get('items') or []) | set((end or {}).get('gifts', []))
+    for character, kinds in catalog.MOVES_MAKE.items():
+        if character in asked:
+            fine.update(kinds)
+    for item in list(fine):
+        fine.update(catalog.LEAVES.get(item, ()))
+    switched = {kind for kind in catalog.SWITCH if kind is not None} | set(catalog.CONTAINERS)
+    return [f"item {kind} ({catalog.ITEMS.get(kind, 'not a league item')}) appeared but was not on the list"
+            for kind in (end or {}).get('appeared', []) if kind in switched and kind not in fine]
+
+
 def mismatches(start_record, settings):
     read, wrong = start_record.get('read') or {}, []
     for i, (asked, got) in enumerate(zip(settings['fighters'], read.get('fighters') or [])):
