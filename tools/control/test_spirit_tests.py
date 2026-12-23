@@ -100,6 +100,15 @@ class SpiritTests(unittest.TestCase):
         self.wanted = lambda: None
         self.assertEqual(spirit_runs.next_match(st.ROOT)[1]['id'], 0)  # played again
 
+    def test_says_what_to_expect(self):
+        st.jobs.write_json(st.switch_file(), {'on': True})
+        self.assertIn('expect about 6 an hour   /   first prices in about 21 days', st.describe())
+        st.jobs.write_json(st.state_file(), {'played': 2900, 'rate': 7.5, 'doing': 'Playing'})
+        self.assertIn('2,900 matches   /   7.5 an hour   /   first prices in about 1 day', st.describe())
+        self.assertLess(len(st.describe()), 110)
+        st.jobs.write_json(st.state_file(), {'played': 3000, 'rate': 7.5})
+        self.assertIn('prices are in the report', st.describe())
+
     def test_matches_are_shown_until_someone_says_otherwise(self):
         worker = self.worker()
         worker.step()

@@ -33,7 +33,7 @@ PARTS = {'fighter': FIGHTERS, 'effect': EFFECTS, 'growth': EFFECTS, 'item': spir
 COLUMN = {name: i for i, name in enumerate(FIXED + [(part, one) for part, ones in PARTS.items() for one in ones])}
 GROUP = {part: slice(COLUMN[part, ones[0]], COLUMN[part, ones[-1]] + 1) for part, ones in PARTS.items()}
 PULLED = [group for part, group in GROUP.items() if part != 'effect']
-ENOUGH, GROUPS_AT, PRICES_AT = 300, 1500, 3000  # matches before a report says anything, sorts effects, and prices them
+ENOUGH, GROUPS_AT, PRICES_AT = spirit_runs.ENOUGH, spirit_runs.GROUPS_AT, spirit_runs.PRICES_AT
 BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
 MIDDLE = 50  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
 

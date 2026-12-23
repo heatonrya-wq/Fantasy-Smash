@@ -32,6 +32,7 @@ ROOT = spirit_runs.ROOT
 SAME, ANY = 3, 6  # failures in a row, the same one or any, before it switches itself off
 MEMORY_GB, DISK_GB = 3, 5  # free before a match starts
 LONGEST = 30 * 60  # seconds a match may take before it counts as stuck
+USUAL = 6  # matches an hour, until this PC has timed its own (December 23, 2026: 581 seconds for the first one)
 WHAT = 'Trait tests, Ultimate'
 
 
@@ -92,10 +93,13 @@ def tend():
 def describe():
     """One line for the command center."""
     wanted, now = switch(), state()
-    played = f"{now.get('played', 0):,} matches" + (f"   /   {now['rate']} an hour" if now.get('rate') else '')
+    count, rate = now.get('played', 0), now.get('rate') or USUAL
+    played = f"{count:,} matches" + (f"   /   {now['rate']:g} an hour" if now.get('rate') else f'   /   expect about {USUAL} an hour')
     if not wanted['on']:
         return f"Off   /   {played}" + (f"   /   {wanted['error']}" if wanted.get('error') else '')
-    return f"On   /   {now.get('doing', 'Starting')}   /   {played}"
+    left = (spirit_runs.PRICES_AT - count) / rate / 24
+    prices = 'prices are in the report' if left <= 0 else f'first prices in about {max(1, round(left))} day{"s" if left >= 1.5 else ""}'
+    return f"On   /   {now.get('doing', 'Starting')}   /   {played}   /   {prices}"
 
 
 # The worker

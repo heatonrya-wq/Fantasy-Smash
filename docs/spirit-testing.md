@@ -1,6 +1,6 @@
 # Spirit testing (Ultimate)
 
-How we learn what each spirit effect and each spirit level is worth, so that every spirit gets a downside that matches it (Ryan, December 22, 2026). No match has been played yet. Ryan's answer on precision and hours, passed on by the coordinator: as exact as possible, and day and night with an easy way to turn it off. So there is one run without an end, behind a switch. The old nightly runs stay off.
+How we learn what each spirit effect and each spirit level is worth, so that every spirit gets a downside that matches it (Ryan, December 22, 2026). The first real match was played on December 23, 2026: every setting held. Ryan's answer on precision and hours, passed on by the coordinator: as exact as possible, and day and night with an easy way to turn it off. So there is one run without an end, behind a switch. The old nightly runs stay off.
 
 | File in tools/runner | What it does |
 | --- | --- |
@@ -82,7 +82,7 @@ Everything the runner reads is kept in `D:/Fantasy Smash Games/Trait tests`:
 
 The three tables are updated after every match. One that is open in Excel catches up after the next match. The report adds results by fighter, partner, stage, spirit level, CPU level, item, Pokémon and Assist Trophy, each with its number of matches and its range.
 
-@@DISK@@
+A match takes about 0.18 MB (the first real one, December 23, 2026: 0.11 for the plugin's log, 0.05 for the trace, 0.02 for the plan, result and tables). So 3,000 matches take about 0.5 GB and 10,000 about 1.8 GB. Nothing has to be left out.
 
 The runner can't read these today:
 
