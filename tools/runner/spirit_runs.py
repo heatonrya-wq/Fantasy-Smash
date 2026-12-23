@@ -1,8 +1,8 @@
 """Spirit tests: Ultimate matches with random spirits, to learn what each effect and each spirit level is worth.
 
 This file plans matches and plays one. tools/control/spirit_tests.py is the switch and the program that plays on and on;
-spirit_stats.py says what the matches show. Every match, for all six fighters: one shared random spirit level, and for each
-fighter a random CPU level and starting percent, so that spirits are priced in the same matches that show what a level and a
+spirit_stats.py says what the matches show. Every match, for all six fighters: for each fighter a random spirit level,
+CPU level and starting percent, so that spirits are priced in the same matches that show what a level and a
 percent are worth. One fighter in ten has no spirit. See docs/spirit-testing.md.
 """
 import json
@@ -118,7 +118,6 @@ class Planner:
         seen = {name: deck.seen for name, deck in self.even.items()}
         some = lambda name, options: min(options, key=lambda o: seen[name][o])  # noqa: E731
         seen['stage'][match['stage']] += 1
-        seen['spirit level'][match['spirit_level']] += 1
         if match.get('song'):
             seen['song'][int(match['song'])] += 1
         for f in match['fighters']:
@@ -128,6 +127,7 @@ class Planner:
             seen['plain'][some('plain', range(1, self.plain)) if f['spirit'] else 0] += 1
             if f['spirit']:
                 seen['main'][f['spirit']['id']] += 1
+                seen['spirit level'][f['spirit']['level']] += 1
                 seen['extras'][len(f['spirit']['supports'])] += 1
                 seen['extra'].update(f['spirit']['supports'])
         seen['item'].update(int(i) for i in match['item_owners'])
@@ -186,7 +186,7 @@ class Planner:
         return owners, brought
 
     def match(self):
-        level, fighters = self.even['spirit level'].take(range(1, 100)), []
+        fighters = []
         while len(fighters) < 2 * TEAM:
             fighters.append(self.even['fighter'].take([c for c in catalog.FIGHTERS if c not in fighters]))
         self.rng.shuffle(fighters)
@@ -198,7 +198,7 @@ class Planner:
         owners, brought = self.traits(rows)
         for row in rows:
             if row['spirit']:
-                row['spirit']['level'] = level
+                row['spirit']['level'] = self.even['spirit level'].take(range(1, 100))
         # Dealt as an Ultimate season deals them (apps/api/src/services/season.ts): two items, one Pokémon and one Assist Trophy
         # character for each team, none shared. Everyone gets the Smash Ball, Poké Balls and Assist Trophies.
         for team in self.rng.sample((0, 1), 2):
@@ -206,7 +206,7 @@ class Planner:
                 owners[self.even['item'].take([i for i in POOL if i not in owners and i not in brought])] = team
         picks = {kind: self.even[kind].pair(numbers) for kind, numbers in SUMMONS.items()}
         stage = self.even['stage'].take(dict(catalog.STAGES))
-        return {'fighters': rows, 'spirit_level': level, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
+        return {'fighters': rows, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
                 'stocks': STOCKS, 'minutes': 8, 'team_attack': True, 'items': sorted([*owners, *ALWAYS]), 'season_items': sorted([*POOL, *ALWAYS]),
                 'item_owners': {str(i): owners[i] for i in sorted(owners)},
                 'summons': {kind: {'0': [a], '1': [b]} for kind, (a, b) in picks.items()},

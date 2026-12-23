@@ -28,7 +28,7 @@ Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at 
 | Main trait | 147 | fighter |
 | Number of extra traits | None to five | fighter |
 | Extra traits | 124. Not tied to the main trait: there are no slots (Ryan, December 23, 2026) | fighter |
-| Trait level | 1 to 99, the same for everyone in the match | match |
+| Trait level | 1 to 99, its own for each fighter with traits | fighter |
 | Stage | All in the catalog, in their normal form | match |
 | Song | The one of the stage's songs heard least | match |
 | Team items | Two for each team out of 72, never the same. Only that team can take them | team |
@@ -90,7 +90,7 @@ A match counts only when the settings read back from the battle are right. One t
 
 http://localhost:3471, on this PC only. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026):
 
-- **Tables** for traits, fighters, items, Pokémon, Assist Trophies, CPU level, starting percent, number of traits, stages and trait level. Each has how often it came up, wins with their range, damage, knockouts, falls and place. Any column sorts, and a refresh keeps the order.
+- **Tables** for traits, fighters, items, Pokémon, Assist Trophies, CPU level, starting percent, number of traits, trait level and stages. Each has how often it came up, wins with their range, damage, knockouts, falls and place. Any column sorts, and a refresh keeps the order.
 - **These are plain averages.** They don't take out who else was in the match. The prices in the report do, from 750 matches in groups and from 1,500 one by one.
 - **Place** is our own order, since the game gives none in team battles: stocks left, then knockouts less falls, then damage dealt. A team's item, Pokémon or Assist Trophy counts for all three of its fighters.
 - **Every match opens** to its setup, each fighter's stats and every knockout.

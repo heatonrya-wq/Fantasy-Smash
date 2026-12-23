@@ -32,7 +32,7 @@ class PlanTest(unittest.TestCase):
             carried = []
             for f in m['fighters']:
                 if f['spirit']:
-                    self.assertEqual(f['spirit']['level'], m['spirit_level'])
+                    self.assertIn(f['spirit']['level'], range(1, 100))
                     self.assertLessEqual({f['spirit']['id'], *f['spirit']['supports']}, spirits.OFFERED)
                     self.assertLessEqual(len(f['spirit']['supports']), spirit_runs.EXTRAS)
                     carried += spirit_stats.effects_of(f['spirit'])
@@ -94,7 +94,7 @@ class PlanTest(unittest.TestCase):
                  'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']], set(planner.extra) - few, 1),
                  'number of extras': (lambda m: [len(f['spirit']['supports']) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
                  'fighter': (lambda m: [f['character'] for f in m['fighters']], catalog.FIGHTERS, 1), 'stage': (lambda m: [m['stage']], dict(catalog.STAGES), 1),
-                 'trait level': (lambda m: [m['spirit_level']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], spirit_runs.CPU_LEVELS, 1),
+                 'trait level': (lambda m: [f['spirit']['level'] for f in m['fighters'] if f['spirit']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], spirit_runs.CPU_LEVELS, 1),
                  'percent': (lambda m: [f['start_percent'] for f in m['fighters'] if f['start_percent']], spirit_runs.PERCENTS, 1),
                  'item': (lambda m: map(int, m['item_owners']), set(spirit_runs.POOL) - needed, 1),
                  **{kind: (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers], numbers, 1) for kind, numbers in spirit_runs.SUMMONS.items()}}

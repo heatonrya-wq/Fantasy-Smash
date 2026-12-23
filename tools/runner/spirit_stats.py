@@ -257,9 +257,10 @@ def counted_text(games):
     for match, r in games:
         row = (r['winner'] == 0, (r.get('frames') or 0) / 60, spirit_runs.TEAM * match['stocks'] * 2 - sum(r['stocksLeft']), r['reason'] == 'time')
         stages.setdefault(dict(catalog.STAGES)[match['stage']], []).append(row)
-        levels.setdefault((match['spirit_level'] - 1) // 10, []).append(row)
         for f in match['fighters']:
             cpu.setdefault(f['level'], []).append(r['winner'] == f['team'])
+            if f['spirit']:
+                levels.setdefault((f['spirit']['level'] - 1) // 10, []).append(r['winner'] == f['team'])
         for team in (0, 1):
             names = sorted(catalog.FIGHTERS[f['character']] for f in match['fighters'] if f['team'] == team)
             for i, a in enumerate(names):
@@ -268,7 +269,7 @@ def counted_text(games):
     describe = lambda name, rows: (f'{name:<34}{len(rows):>5} matches, {np.mean([x[1] for x in rows]):4.0f} s, {np.mean([x[2] for x in rows]):4.1f} stocks lost, '
                                    f'{np.mean([x[3] for x in rows]):4.0%} by the clock, red won {share(sum(x[0] for x in rows), len(rows))}')
     lines = ['', 'STAGES (red should win about half everywhere)', *(describe(name, rows) for name, rows in sorted(stages.items())),
-             '', 'TRAIT LEVELS', *(describe(f'{10 * n + 1} to {min(99, 10 * n + 10)}', rows) for n, rows in sorted(levels.items())),
+             '', 'TRAIT LEVELS', *(f'{10 * n + 1} to {min(99, 10 * n + 10)}: won {share(sum(rows), len(rows))}, {len(rows)} fighters' for n, rows in sorted(levels.items())),
              '', 'CPU LEVELS', *(f'Level {level}: won {share(sum(rows), len(rows))}, {len(rows)} fighters' for level, rows in sorted(cpu.items()))]
     known = sorted(((sum(rows) / len(rows), names, rows) for names, rows in pairs.items() if len(rows) >= THIN), reverse=True)
     lines += ['', 'PARTNERS'] + [f"{' + '.join(names):<50}won {share(sum(rows), len(rows))}, {len(rows)} matches" for _, names, rows in known]
@@ -284,7 +285,7 @@ def dependent(a, b):
     if 'growth' in one:
         one['effect'] = one.pop('growth')
     kinds, need, few = set(one), spirit_runs.NEEDS, spirit_runs.FITS
-    if kinds <= {'spirit', 'effect'}:
+    if kinds <= {'spirit', 'effect', 'spirit level'}:
         return True  # on the same fighter: an effect comes with a spirit, its power, and effects that share its slots
     if kinds == {'effect', 'item'}:
         return any(one['item'][1] in need[e] for e in [one['effect'][1]] if e in need)
@@ -303,7 +304,7 @@ def check_independence(matches, alarm=0.001):
     whole = np.ones((len(matches), 2 + len(stages)))  # the first: whether either side gets more of anything
     whole[:, 2:] = 0
     for i, m in enumerate(matches):
-        whole[i, 1] = (m['spirit_level'] - MIDDLE) / 49
+        whole[i, 1] = sum((1 if f['team'] == 0 else -1) * (f['spirit']['level'] - MIDDLE) / 49 for f in m['fighters'] if f['spirit'])
         whole[i, 2 + stages.index(m['stage'])] = 1
     names = [*COLUMN][1:] + ['side', 'spirit level'] + [('stage', s) for s in stages]
     x = np.hstack([np.array([row(m) for m in matches])[:, 1:], whole])

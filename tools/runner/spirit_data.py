@@ -83,7 +83,7 @@ def throw_away(root, folder, number, why, evidence=None):
 LINE = ('kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaining', 'damage_dealt', 'damage_to_partner', 'damage_taken', 'spike_kos',
         'item_kos', 'last_standing', 'shutout', 'comeback')
 COLUMNS = {
-    'matches': ['round', 'match', 'date', 'winner', 'stocks left red', 'stocks left blue', 'ended by', 'seconds of play', 'stage', 'song', 'trait level',
+    'matches': ['round', 'match', 'date', 'winner', 'stocks left red', 'stocks left blue', 'ended by', 'seconds of play', 'stage', 'song',
                 'red fighters', 'blue fighters', 'red items', 'blue items', 'red Pokémon', 'blue Pokémon', 'red Assist Trophy', 'blue Assist Trophy',
                 'came out', 'stocks', 'minutes', 'item frequency', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept'],
     'fighters': ['round', 'match', 'date', 'player', 'team', 'fighter', 'partners', 'opponents', 'won', 'costume', 'CPU level', 'starts at %', 'main trait',
@@ -109,7 +109,7 @@ def tables(folder, match, result):
     out = [f"{TEAMS[fighters[who]['team']] if who is not None else 'nobody'}: {spirit_runs.SUMMON_NAMES.get(number, {}).get('name', number)}"
            for _, who, _, number in result.get('summons', [])]
     whole = {**key, 'winner': TEAMS[result['winner']], 'stocks left red': left[0], 'stocks left blue': left[1], 'ended by': result['reason'],
-             'seconds of play': round((result.get('frames') or 0) / 60), 'stage': stage, 'song': result.get('song'), 'trait level': match['spirit_level'],
+             'seconds of play': round((result.get('frames') or 0) / 60), 'stage': stage, 'song': result.get('song'),
              **{f'{TEAMS[t]} {what}': value(t) for t in (0, 1) for what, value in (('fighters', side), ('items', owned),
                 ('Pokémon', lambda t: pick('pokemon', t)), ('Assist Trophy', lambda t: pick('assist', t)))},
              'came out': ', '.join(out), 'stocks': match['stocks'], 'minutes': match['minutes'], 'item frequency': match['item_frequency'], 'plan seed': match['seed'],
@@ -126,7 +126,7 @@ def tables(folder, match, result):
         read = (result.get('read') or {}).get('fighters') or []
         each.append({**key, 'player': i + 1, 'team': TEAMS[f['team']], 'fighter': name(f), 'partners': ', '.join(name(o) for o in fighters if o['team'] == f['team'] and o is not f),
                      'opponents': side(1 - f['team']), 'won': int(result['winner'] == f['team']), 'costume': read[i].get('costume') if i < len(read) else None,
-                     'CPU level': f['level'], 'starts at %': f['start_percent'], 'trait level': match['spirit_level'] if spirit else None, **more, 'stage': stage,
+                     'CPU level': f['level'], 'starts at %': f['start_percent'], 'trait level': spirit['level'] if spirit else None, **more, 'stage': stage,
                      'team items': owned(f['team']), **{k: line.get(k) for k in LINE}, 'healed': (result.get('healed') or [None] * 6)[i],
                      'items taken': took('pickups'), "kept from the other team's items": took('refused'),
                      'damage to each player': ' / '.join(map(str, result['hurt'][i])) if result.get('hurt') else None})

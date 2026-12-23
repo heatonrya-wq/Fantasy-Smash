@@ -30,9 +30,9 @@ STAGES = dict(catalog.STAGES)
 
 def setup(match):
     """A planned match as the page shows it."""
-    fighters = [{'name': catalog.FIGHTERS[f['character']], 'team': f['team'], 'cpu': f['level'], 'start': f['start_percent'],
+    fighters = [{'name': catalog.FIGHTERS[f['character']], 'team': f['team'], 'cpu': f['level'], 'level': f['spirit'] and f['spirit']['level'], 'start': f['start_percent'],
                  'traits': [spirit_runs.trait(n) for n in ([f['spirit']['id'], *f['spirit']['supports']] if f['spirit'] else [])]} for f in match['fighters']]
-    return {'stage': STAGES[match['stage']], 'level': match['spirit_level'], 'fighters': fighters}
+    return {'stage': STAGES[match['stage']], 'fighters': fighters}
 
 
 def sums():
@@ -53,14 +53,15 @@ def deck(number):
 
 class Counts:
     """Plain averages for everything that was drawn. Nothing else about the match is taken out. One match is added at a time."""
-    KINDS = ('Traits', 'Fighters', 'Items', 'Pokémon', 'Assist Trophies', 'CPU level', 'Starting percent', 'Number of traits')
+    KINDS = ('Traits', 'Fighters', 'Items', 'Pokémon', 'Assist Trophies', 'CPU level', 'Starting percent', 'Number of traits', 'Trait level')
 
     def __init__(self):
         self.rows = {kind: {} for kind in self.KINDS}
-        self.whole = {'Stages': {}, 'Trait level': {}}
+        self.whole = {'Stages': {}}
         # Everything there is to deal is on the page from the start, at 0.
         for kind, names in {'Traits': sorted(spirit_runs.spirits.OFFERED), 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
                             'CPU level': spirit_runs.CPU_LEVELS, 'Starting percent': (0, *spirit_runs.PERCENTS), 'Number of traits': range(spirit_runs.EXTRAS + 2),
+                            'Trait level': [f'{low} to {min(99, low + 9)}' for low in range(1, 100, 10)],
                             **{title: [spirit_runs.SUMMON_NAMES[n]['name'] for n in spirit_runs.SUMMONS[kind]] for kind, title in (('pokemon', 'Pokémon'), ('assist', 'Assist Trophies'))}}.items():
             self.rows[kind] = {name: sums() for name in names}
         self.whole['Stages'] = {name: self.none() for name in STAGES.values()}
@@ -79,14 +80,14 @@ class Counts:
                 own.setdefault(int(team), []).extend((title, spirit_runs.SUMMON_NAMES[n]['name']) for n in numbers)
         for i, (f, line) in enumerate(zip(match['fighters'], lines)):
             ids = [f['spirit']['id'], *f['spirit']['supports']] if f['spirit'] else []
+            low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), ('CPU level', f['level']), ('Starting percent', f['start_percent']), ('Number of traits', len(ids)),
-                               *(('Traits', n) for n in ids), *own.get(f['team'], [])]:
+                               *(('Traits', n) for n in ids), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
                 row = self.rows[kind].setdefault(name, sums())
                 for key, value in (('count', 1), ('won', result['winner'] == f['team']), ('dealt', line['damage_dealt']), ('taken', line['damage_taken']), ('kos', line['kos']),
                                    ('falls', line['stocks_lost']), ('place', place[i])):
                     row[key] += value
-        low = (match['spirit_level'] - 1) // 10 * 10 + 1
-        for kind, name in (('Stages', STAGES[match['stage']]), ('Trait level', f'{low} to {min(99, low + 9)}')):
+        for kind, name in (('Stages', STAGES[match['stage']]),):
             row = self.whole[kind].setdefault(name, self.none())
             for key, value in (('count', 1), ('won', result['winner'] == 0), ('seconds', (result.get('frames') or 0) / 60), ('falls', sum(line['stocks_lost'] for line in lines)), ('clock', result['reason'] == 'time')):
                 row[key] += value
@@ -191,7 +192,7 @@ td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;fo
 <script>
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},put=(id,rows)=>$(id).replaceChildren(...rows)
 const time=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s',tr=(...c)=>{const r=el('tr');r.append(...c);return r}
-const team=(m,t)=>{const d=el('div');for(const f of m.fighters.filter(f=>f.team==t)){const b=el('div','f');b.append(el('div',t?'blue':'red',f.name),el('small','',(f.traits.join(', ')||'No traits')+' · CPU '+f.cpu+(f.start?' · starts at '+f.start+'%':'')));d.append(b)}return d}
+const team=(m,t)=>{const d=el('div');for(const f of m.fighters.filter(f=>f.team==t)){const b=el('div','f');b.append(el('div',t?'blue':'red',f.name),el('small','',(f.traits.join(', ')||'No traits')+(f.level?' · trait level '+f.level:'')+' · CPU '+f.cpu+(f.start?' · starts at '+f.start+'%':'')));d.append(b)}return d}
 const teams=m=>{const t=el('div','teams');t.append(team(m,0),team(m,1));return t}
 let on=null,seen=-1,tables={},{kind='Traits',sorts={},y=0}=JSON.parse(sessionStorage.kept||'{}'),cards=new Map(),version=null
 delete sessionStorage.kept
@@ -206,13 +207,13 @@ function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{con
 const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','scroll');h.append(tr(...keys.map(k=>el('th','',k))));b.append(...rows.map(r=>tr(...keys.map(k=>el('td','',r[k])))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
 const facts=m=>{const d=el('div'),t=el('table'),b=el('tbody');for(const[k,v]of Object.entries(m))if(!['round','match','date'].includes(k)&&v!=null&&v!=='')b.append(tr(el('td','soft',k),el('td','',v)));t.append(b);d.append(el('h3','','The match'),t);return d}
 function card(m){const d=el('details'),s=el('summary'),box=el('div'),names=t=>m.fighters.filter(f=>f.team==t).map(f=>f.name).join(', ')
- s.append(el('span','red',names(0)),' against ',el('span','blue',names(1)),el('div','soft',(m.winner?'Blue':'Red')+' won, '+m.left[m.winner]+' to '+m.left[1-m.winner]+' stocks left'+(m.clock?', by the clock':'')+' · '+m.stage+' · trait level '+m.level+' · '+time(m.play)+' of play'+(m.at?' · '+new Date(m.at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')))
+ s.append(el('span','red',names(0)),' against ',el('span','blue',names(1)),el('div','soft',(m.winner?'Blue':'Red')+' won, '+m.left[m.winner]+' to '+m.left[1-m.winner]+' stocks left'+(m.clock?', by the clock':'')+' · '+m.stage+' · '+time(m.play)+' of play'+(m.at?' · '+new Date(m.at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')))
  d.append(s,teams(m),box);d.ontoggle=async()=>{if(!d.open||box.childElementCount)return;const r=await fetch('/match?'+m.id).catch(()=>0);if(!r.ok){box.textContent='Could not read this match';return}const x=await r.json();box.replaceChildren(facts(x.matches[0]),sheet('Fighters',x.fighters),sheet('Knockouts',x.knockouts))};return d}
 async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw 0;const d=await r.json(),now=Date.now()/1000;on=d.on
  if(version&&version!=d.version){sessionStorage.kept=JSON.stringify({kind,sorts,y:scrollY});return location.reload()}version=d.version
  $('doing').textContent=d.doing||'';$('count').textContent=d.count.toLocaleString('en');$('today').textContent=d.today;$('rate').textContent=d.rate??'–';$('lost').textContent=d.lost;put('reasons',d.reasons.length?d.reasons.map(r=>tr(el('td','soft',typeof r.at=='number'?new Date(r.at*1000).toLocaleString():r.at),el('td','',r.why))):[tr(el('td','soft','None'))]);$('error').textContent=d.on?'':d.error||''
  const b=$('switch');b.hidden=false;b.disabled=false;b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
- if(d.now)put('now',[el('div','',d.now.stage+' · trait level '+d.now.level+' · '+time(Math.max(0,now-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
+ if(d.now)put('now',[el('div','',d.now.stage+' · '+time(Math.max(0,now-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
  if(d.newest){seen=d.count;tables=d.tables;table();$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
 }catch(e){$('doing').textContent=e===0?'The page could not read the data':'This page is no longer running'}}
 $('switch').onclick=async()=>{const b=$('switch');b.disabled=true;b.textContent=on?'Stopping':'Starting';await fetch('/switch',{method:'POST',headers:{'Content-Type':'application/json','X-Trait-Tests':'1'},body:JSON.stringify({on:!on})}).catch(()=>0);load()}
