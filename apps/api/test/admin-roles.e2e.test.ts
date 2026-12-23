@@ -45,13 +45,16 @@ test('a limited admin changes only their parts, and nobody but the owner changes
   } finally { await L.close(); }
 });
 
-test('on a site that already has admins, the first real one becomes the owner', { timeout: 120_000 }, async () => {
+test('on a site that already has admins, only a lone one becomes the owner', { timeout: 120_000 }, async () => {
   const db = await freshDb(), q = async (s: string) => (await db.pool.query(s)).rows;
   try {
-    await q('drop index one_owner; alter table users drop column is_owner, drop column admin_parts');
-    await q(`insert into users (auth_subject, handle, display_name, is_admin, created_at) values ('test:1','bot','b',true,'2026-01-01'),('u1','first','f',true,'2026-02-01'),('u2','second','s',true,'2026-03-01'),('u3','player','p',false,'2026-01-02')`);
-    await q(readFileSync(new URL('../../../db/migrations/033_admin_parts.sql', import.meta.url), 'utf8'));
+    await q(`insert into users (auth_subject, handle, display_name, is_admin, created_at) values ('test:1','bot','b',true,'2026-01-01'),('u1','first','f',true,'2026-02-01'),('u2','second','s',false,'2026-03-01'),('u3','player','p',false,'2026-01-02')`);
+    const migrate = async () => { await q('drop index one_owner; alter table users drop column is_owner, drop column admin_parts'); await q(readFileSync(new URL('../../../db/migrations/034_admin_parts.sql', import.meta.url), 'utf8')); };
+    await migrate();
     assert.deepEqual(await q('select handle, admin_parts from users where is_owner'), [{ handle: 'first', admin_parts: null }]);
+    await q(`update users set is_admin = true where handle = 'second'`);
+    await migrate();
+    assert.deepEqual(await q('select handle from users where is_owner'), []);
     await assert.rejects(q(`update users set admin_parts = '{}' where handle = 'second'`));
   } finally { await db.drop(); }
 });
