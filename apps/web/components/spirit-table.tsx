@@ -13,8 +13,8 @@ export function SpiritTable({ rows }: { rows: SpiritRow[] }) {
   const [query, setQuery] = useState(''), [kind, setKind] = useState(''), [slots, setSlots] = useState('');
   const q = query.trim().toLowerCase(), types = [...new Set(rows.flatMap(r => (r.type ? [r.type] : [])))].sort();
   const list = rows
-    .filter(r => [r.name, r.effect, r.named].some(t => t?.toLowerCase().includes(q)))
-    .filter(r => !kind || (kind === 'support' ? !r.primary : r.primary && (kind === 'primary' || r.type === kind)))
+    .filter(r => [r.name, r.effect].some(t => t?.toLowerCase().includes(q)))
+    .filter(r => !kind || (kind === 'extra' ? !r.primary : r.primary && (kind === 'main' || r.type === kind)))
     .filter(r => !slots || r.slots === Number(slots))
     .sort((a, b) => {
       const x = value(a, sort.key), y = value(b, sort.key);
@@ -28,18 +28,18 @@ export function SpiritTable({ rows }: { rows: SpiritRow[] }) {
   };
   return (
     <>
-      <input className="search" type="search" placeholder="Find a spirit or effect" aria-label="Find a spirit or effect" value={query} onChange={e => setQuery(e.target.value)} />
+      <input className="search" type="search" placeholder="Find a trait or effect" aria-label="Find a trait or effect" value={query} onChange={e => setQuery(e.target.value)} />
       <div className="col-switch">
-        <label>Show <select value={kind} onChange={e => setKind(e.target.value)}><option value="">All spirits</option><option value="primary">Primaries</option>
-          {types.map(t => <option key={t} value={t}>{t} primaries</option>)}<option value="support">Supports</option></select></label>
+        <label>Show <select value={kind} onChange={e => setKind(e.target.value)}><option value="">All traits</option><option value="main">Main traits</option>
+          {types.map(t => <option key={t} value={t}>{t} main traits</option>)}<option value="extra">Extra traits</option></select></label>
         <label>Slots <select value={slots} onChange={e => setSlots(e.target.value)}><option value="">Any</option>{[0, 1, 2, 3].map(n => <option key={n}>{n}</option>)}</select></label>
-        <span className="small muted" role="status">{list.length} {list.length === 1 ? 'spirit' : 'spirits'}</span>
+        <span className="small muted" role="status">{list.length} {list.length === 1 ? 'trait' : 'traits'}</span>
       </div>
       <div className="table-wrap"><table>
-        <thead><tr>{th('name', 'Spirit', null)}{th('type', 'Type', null)}{th('slots', 'Slots', 'A primary’s room for supports, or how many a support takes.', 'n')}
+        <thead><tr>{th('name', 'Trait', null)}{th('type', 'Type', null)}{th('slots', 'Slots', 'A main trait’s room for extra traits, or how many an extra trait takes.', 'n')}
           {th('attack', 'Attack', 'At level 1 and level 99.', 'n col-wide')}{th('defense', 'Defense', 'At level 1 and level 99.', 'n col-wide')}{th('effect', 'Effect', null)}</tr></thead>
         <tbody>{list.map(r => (
-          <tr key={r.id}><td>{r.name}{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td>{r.type ?? 'Support'}</td><td className="n">{r.primary ? r.slots : `Takes ${r.slots}`}</td>
+          <tr key={r.id}><td>{r.name}{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td>{r.type ?? 'Extra'}</td><td className="n">{r.primary ? r.slots : `Takes ${r.slots}`}</td>
             <td className="n col-wide">{range(r.attack)}</td><td className="n col-wide">{range(r.defense)}</td>
             <td>{r.effect ?? '–'}</td></tr>
         ))}</tbody>
