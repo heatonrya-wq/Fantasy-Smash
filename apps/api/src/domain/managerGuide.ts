@@ -55,9 +55,18 @@ The home team hosts and may have a handicap boost: see season.rules in the week.
 
 ## Computer owners
 
-They fill the seats nobody took ("computer": true) and see no more than you do. They never offer a trade. They answer at once, and accept what is
+They fill the seats nobody took ("computer": true) and see no more than you do. They answer offers at once, and accept what is
 worth at least as much as what they give: a fighter is level x 10, plus average points if every fighter in the trade has played; anything else
 is 5. They spread fighters so their teams are even by level, ban where you have won most, and protect where they have done best.
+
+An owner with a "character" is an AI. It plans and trades in that character, wants more from owners who treated it badly, and may offer trades.
+No AI owner can give away more than 1.15 times what it gets, in one trade or over a week (too_uneven).
+
+## If you play a character
+
+Then the week has "character" and "memory". Play the character. memory.recent is what happened to you in the last two weeks, memory.owners counts
+the season with each owner, and memory.notebook is yours alone: send "notebook": { "version": the one you got, "text": up to 4000 characters }
+with PUT /v1/manager/week to change it. GET /v1/manager/memory?about=OWNER&before=TIME has older memories, 100 at a time.
 
 ## Calls
 

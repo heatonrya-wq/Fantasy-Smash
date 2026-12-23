@@ -32,6 +32,6 @@ test('the owner page shows the plan first, and offers to answer', async () => {
   const as = { owner: 'me', stepIn: false };
   const [matches, trades, claims] = [PARTS.Matches, PARTS.Trades, PARTS.Claims].map(P => renderToStaticMarkup(<P w={week} as={as} />));
   assert.match(matches!, /1\. Home of zelda/); assert.match(matches!, /at <b>Team C/); assert.doesNotMatch(matches!, /Protect|Items appear/);
-  assert.match(trades!, /<b>Bob<\/b> offers you: zelda, level 5/); assert.match(trades!, /Bob \(computer\)/);
+  assert.match(trades!, /<b>Bob<\/b> offers you: zelda, level 5/); assert.match(trades!, /Bob \(AI\)/);
   assert.match(claims!, /ness, level 5/);
 });

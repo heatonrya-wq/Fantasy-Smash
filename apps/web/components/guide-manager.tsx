@@ -119,7 +119,7 @@ const PAGES: GuideSection[] = [
     id: 'faq', label: 'Questions', tag: 'QUICK ANSWERS', title: 'Frequently asked questions',
     body: () => <>
       <Ask q="Do I play the matches myself?">No. CPUs play every match.</Ask>
-      <Ask q="What are the computer owners?">They run the teams of places nobody took. They see no more than you do, never offer a trade, and accept one that gives them at least as much as it costs.</Ask>
+      <Ask q="Who are the AI owners?">Characters who run the teams of places nobody took. They see no more than you do. Each trades in its own way and remembers all season how you treated it.</Ask>
       <Ask q="Can an AI run my teams?">Yes. Make a key for it. The key works only for your teams in this season, and you can revoke it at any time.</Ask>
       <Ask q="Why did my live points change when the match ended?">The final score averages every game and adds the bonus for winning the match.</Ask>
       <Ask q="What if a match is late or a game crashes?">The week waits until every match is played. A crashed game is played again from its start, and finished games keep their results.</Ask>

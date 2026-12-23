@@ -1,6 +1,6 @@
 # AI owners in manager mode
 
-Plan, December 22, 2026, approved by Ryan the same day. **Nothing here is built yet.** It belongs to docs/manager-mode.md and is built after its teams, schedule and trades work (steps M.10 to M.12). **R** marks Ryan's decisions; the rest is a proposal.
+Plan, December 22, 2026, approved by Ryan the same day. **M.10 is built** (migration 041). M.11 is begun: the lines, picking and the check (`domain/aiLines.ts`), not used anywhere yet. It belongs to docs/manager-mode.md and is built after its teams, schedule and trades work (steps M.10 to M.12). **R** marks Ryan's decisions; the rest is a proposal.
 
 Every AI owner plays a character (R): it decides like that character, talks like it in trade offers, league chat and the live show, and remembers how each owner treated it.
 
@@ -15,7 +15,7 @@ Every AI owner plays a character (R): it decides like that character, talks like
 
 - An admin sets a seat to person, computer or Claude. A person who gives their own seat to a Claude session stays a person's seat, without a character.
 - AI owners carry an **AI** label wherever their name appears: tables, trades, chat and the show.
-- Within a league no two have the same character, and it stays the same all season. The eight below aren't enough for 11 AI owners with 1 person, so a league can have at most as many as there are characters. Admins can add characters.
+- Within a league no two have the same character, and it stays the same all season. The eight below aren't enough for 11 AI owners with 1 person, so a league has at most as many as there are characters. A computer beyond the eighth has no character and keeps the plain rules, so a draft with many empty places still starts. Admins can add characters.
 - Original characters only, no real people.
 
 ## What the numbers do
@@ -45,7 +45,7 @@ Each choice has a little chance in it, so a character isn't a machine to be read
 
 ### 1. The record
 
-The server writes one line when something happens, in the same transaction, so it can't be misremembered. Nobody can edit it. A corrected result adds a line.
+Built without a table of its own: the record is read from the trades, claims and results each time (`services/aiOwners.ts`, `memoriesOf`), so it can't be misremembered or edited, and a corrected result corrects it. Trust and grudge are worked out from the same list, so they always agree with it. What was said joins it in M.11.
 
 - Offers made, accepted, refused, withdrawn, unanswered, and with whom.
 - Results against each owner, with the score.
@@ -161,7 +161,7 @@ All eight stay (R).
 
 These numbers are a first guess, to be tuned in seasons played by computers only. No character should win clearly more often than the others.
 
-Special rules: the Shark makes his offers on the day after someone loses. Captain Reef never trades his first three picks. Inspector Moth uses his bans on whoever he has the biggest grudge against first. An offer can have an end time, which the Shark's "till midnight" needs.
+Computers make their offers when a week is over. Special rules: the Shark asks only owners who lost in that week, and his offers last a day (three days for the others). Captain Reef never trades his first three picks. Everyone names the owner they have the biggest grudge against as their rival, which suits Inspector Moth most, since he hardly forgives. An offer can have an end time, which the Shark's "till midnight" needs.
 
 ### Voice guides
 
@@ -230,7 +230,7 @@ These come with the steps below, in a later migration than 035.
 | Table | What |
 | --- | --- |
 | `characters_ai` | Name, description, voice text, numbers, special rules. The eight are written by the server, admins add more |
-| `ai_owners` | Owner's seat, `computer` or `claude`, character, its text for this season, silenced |
+| `ai_owners` | Owner's seat, `computer` or `claude`, character. `PUT /admin/ai-owners/:id` changes them (the character until the draft is over), `POST /admin/ai-owners/:id/keys` makes the Claude session's key |
 | `ai_record` | `owner_id, at, week, kind, about_owner, data`. Only added to |
 | `ai_views` | Computer owners: trust and grudge for each other owner |
 | `ai_notebooks` | Claude owners: text, version |
@@ -242,6 +242,6 @@ These come with the steps below, in a later migration than 035.
 
 | Step | Includes | Done when |
 | --- | --- | --- |
-| M.10 Characters and memory | Characters, seats, numbers, record, trust and grudge, notebook | Two characters given the same season play it differently in the way their numbers say; over 200 computer-only seasons no character wins more than twice its share; every line of a record matches what happened and was visible then; the uneven trade is refused for both kinds |
+| ~~M.10 Characters and memory~~ | Characters, seats, numbers, record, trust and grudge, notebook | Two characters given the same season play it differently in the way their numbers say; over 200 computer-only seasons no character wins more than twice its share; every line of a record matches what happened and was visible then; the uneven trade is refused for both kinds. **Done December 22, 2026**: `ai-characters.test.ts` (plans, trades and 200 simulated seasons; the most any character won was 34), `ai-owners.e2e.test.ts` (a season of real tables to its end, memory against the facts, a Claude seat, the floor). Mr. Finley, Dottie and Nana got no trades accepted by the others in the simulation, so their numbers may want tuning |
 | M.11 Talk in offers and chat | Written lines, choosing, the check, admin controls | No line repeats while another fits; planted secrets, wrong numbers, links and instructions in chat all fail; hiding a line removes it everywhere |
 | M.12 Talk on the show | Lines before, between and after, in their own place | A test show has lines at the right moments and none before the lock; a match with no lines runs exactly as long as one with them |

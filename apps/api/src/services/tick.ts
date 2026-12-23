@@ -5,6 +5,7 @@ import type pg from 'pg';
 import { many, maybe, one, tx, type Db } from '../db.js';
 import { createPlayoffRound, lockSettings, snapshotStandings, teamChemistry } from './matches.js';
 import { claimsDue, completeTrade, finishByNow, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs, tickDrafts } from './fantasy.js';
+import { computerOffers } from './managerComputers.js';
 import { runClaims } from './managerTrades.js';
 import { applyWeekly, closeWindow, openGameDayWindows, openWeeklyWindows } from './votes.js';
 import { queueSetJob, requeueStale } from './runner.js';
@@ -122,4 +123,5 @@ export async function finalizeWeek(db: Db, season: any, week: number, now: Date)
   else if (!regular && week < season.regular_weeks + season.playoff_rounds) await createPlayoffRound(db, season.id, week - season.regular_weeks + 1);
   else if (week === season.regular_weeks + season.playoff_rounds) await db.query(`update seasons set phase = 'complete' where id = $1`, [season.id]);
   await db.query('update season_weeks set finalized_at = $3 where season_id = $1 and week_number = $2', [season.id, week, now]);
+  if (week < season.regular_weeks + season.playoff_rounds) for (const l of await many(db, 'select id from leagues where season_id = $1 and manager', [season.id])) await computerOffers(db, l.id, week, now);
 }

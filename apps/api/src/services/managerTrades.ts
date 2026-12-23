@@ -4,6 +4,7 @@
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { processWaivers } from '../domain/voting.js';
 import { record, type Editor } from './admin.js';
+import { checkFloor } from './aiOwners.js';
 import { holdable } from './summons.js';
 import { ownerRecords } from './managerSeason.js';
 import { fightersLockAt, openWeekOf, ownedBy } from './managerWeek.js';
@@ -45,6 +46,7 @@ export async function offerTrade(db: Db, ownerId: string, input: any, now: Date)
   const wrong = gives.find(x => !mine.all.has(x)) ?? gets.find(x => !theirs.all.has(x));
   if (wrong) throw new HttpError(400, 'not_on_roster', wrong);
   await fightersMayMove(db, l, gives.filter(x => mine.fighters.has(x)).length, gets.filter(x => theirs.fighters.has(x)).length, now);
+  await checkFloor(db, [me.id], me.id, gives, gets, now);
   return one(db, `insert into manager_trades (league_id, from_id, to_id, gives, gets, status, offered_at, until) values ($1,$2,$3,$4,$5,'offered',$6,$7) returning id, status`,
     [l.id, me.id, to.id, JSON.stringify(gives), JSON.stringify(gets), now, until]);
 }
@@ -69,6 +71,7 @@ export async function answerTrade(db: Db, ownerId: string, tradeId: string, acti
   running(l);
   const { fighters } = await everything(db, t.from_id), other = await everything(db, t.to_id);
   await fightersMayMove(db, l, t.gives.filter((x: string) => fighters.has(x)).length, t.gets.filter((x: string) => other.fighters.has(x)).length, now);
+  await checkFloor(db, [t.from_id, t.to_id], t.from_id, t.gives, t.gets, now);
   const week = await openWeekOf(db, l.id, now);
   await db.query(`update manager_trades set status = 'accepted', answered_at = $2, from_week = $3 where id = $1`, [t.id, now, week]);
   await move(db, l.id, t.gives, t.from_id, t.to_id, 'trade', now);

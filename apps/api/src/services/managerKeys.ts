@@ -28,7 +28,7 @@ export function keyring() {
   let started = Date.now(); const counts = new Map<string, number>();
   return async (db: Db, key: string): Promise<string> => {
     const k = KEY.test(key) ? await maybe(db, `select k.id, k.fantasy_team_id owner from owner_keys k join fantasy_teams t on t.id = k.fantasy_team_id join leagues l on l.id = t.league_id
-      where k.hash = $1 and k.revoked_at is null and l.manager and not t.computer`, [hashOf(key)]) : null;
+      where k.hash = $1 and k.revoked_at is null and l.manager and (not t.computer or exists (select 1 from ai_owners a where a.fantasy_team_id = t.id and a.kind = 'claude'))`, [hashOf(key)]) : null;
     if (!k) throw new HttpError(401, 'bad_key');
     if (Date.now() - started >= 60_000) { counts.clear(); started = Date.now(); }
     const n = (counts.get(k.id) ?? 0) + 1;
