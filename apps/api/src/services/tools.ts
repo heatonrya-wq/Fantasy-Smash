@@ -671,6 +671,8 @@ export async function newSeason(db: Db, by: Editor, input: any) {
   if (input.mode !== undefined && !['fantasy', 'manager'].includes(input.mode)) throw new HttpError(400, 'bad_mode');
   if (manager) return newManager(db, by, input, { gameId, name, number, test, config: rules, calendar });
   if (rules.manager) throw new HttpError(409, 'manager_teams', 'a manager season has no teams a fantasy season could copy');
+  delete rules.homeStagesPicked; // those were given to the season it copies
+  delete rules.thingsPicked;
   const shaped = [input.teams, input.teamSize, input.characterIds].some(v => v !== undefined && v !== null);
   const all = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [gameId]), had = source && new Set(source.teams.flatMap(t => t.fighters.map(f => f.slug)));
   if (input.characterIds && (!ids(input.characterIds) || !input.characterIds.every((c: string) => all.some(x => x.id === c)))) throw new HttpError(400, 'bad_character');

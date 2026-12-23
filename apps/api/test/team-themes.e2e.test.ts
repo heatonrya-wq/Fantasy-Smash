@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
-import { HOME_STAGES, THEMES } from '../src/seed/themes.js';
+import { HOME_STAGES, THEMES, THINGS } from '../src/seed/themes.js';
 import { ULTIMATE_CONFERENCES, ULTIMATE_DIVISION_TEAMS, ULTIMATE_DIVISIONS, ULTIMATE_TEAMS, ultimateConfig } from '../src/seed/teams.js';
 import { createSeason, setupSeason } from '../src/services/season.js';
-import { giveHomeStages, themeTeams } from '../src/services/teamThemes.js';
+import { giveHomeStages, giveThings, giveThingsOnce, themeTeams } from '../src/services/teamThemes.js';
+import { undo } from '../src/services/admin.js';
 import { newSeason } from '../src/services/tools.js';
 import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
 
@@ -84,6 +85,42 @@ test('a season that has played keeps its fighters, and an admin’s names stay',
     await tx(db.pool, c => setupSeason(c, own.id, scheduleFile(), TEAM_SPECS as any, { seed: 7 }));
     await db.pool.query(`update cpu_teams set name = 'Mine' where season_id = $1 and name = 'Riptide'`, [own.id]);
     assert.equal(await tx(db.pool, c => themeTeams(c, by, own.id)), null);
+  } finally {
+    await db.drop();
+  }
+});
+
+test('Ultimate teams get the items, Pokémon and Assist Trophies picked for them, once', { timeout: 120_000 }, async () => {
+  const db = await freshDb();
+  try {
+    const owned = async (id: string) => Object.fromEntries((await many(db.pool, `select t.short_name, array_agg(i.slug order by i.slug) slugs from cpu_teams t join item_ownerships o on o.cpu_team_id = t.id and o.to_week is null
+      join items i on i.id = o.item_id where t.season_id = $1 group by t.id`, [id])).map(r => [r.short_name, r.slugs]));
+    const want = Object.fromEntries(Object.entries(THINGS.ultimate!).map(([t, [i, p, a]]) => [t, [...i.split(' '), `pokemon-${p}`, `assist-${a}`].sort()]));
+    const made = await tx(db.pool, c => newSeason(c, by, { name: 'New', gameId: 'ultimate', test: true, regularWeeks: 4 }));
+    const sorted = (o: Record<string, string[]>) => Object.fromEntries(Object.entries(o).map(([t, l]) => [t, [...l].sort()]));
+    assert.deepEqual(sorted(await owned(made.id)), want, 'a new season has them');
+    const copy = await tx(db.pool, c => newSeason(c, by, { name: 'Copy', fromSeason: made.id, test: true, keepTeams: false }));
+    assert.deepEqual(sorted(await owned(copy.id)), want, 'so does a copy with new teams');
+
+    // A season from before the list: everything somewhere else, and one Pokémon left out.
+    await db.pool.query(`update seasons set config = (config - 'thingsPicked') || jsonb_build_object('summons', jsonb_set(config->'summons', '{pokemon,leftOut}', '["pokemon-mew"]')) where id = $1`, [made.id]);
+    await db.pool.query(`update item_ownerships o set cpu_team_id = x.next from (select id, lead(id, 1, first_value(id) over (order by id)) over (order by id) next from cpu_teams where season_id = $1) x where o.cpu_team_id = x.id`, [made.id]);
+    await db.pool.query(`update item_ownerships set item_id = (select id from items where game_id = 'ultimate' and slug = 'pokemon-lugia') where season_id = $1 and item_id = (select id from items where game_id = 'ultimate' and slug = 'pokemon-mew')`, [made.id]);
+    const before = await owned(made.id), lines: string[] = [];
+    await giveThingsOnce(db.pool, l => lines.push(l), [made.id, '00000000-0000-0000-0000-000000000000']);
+    assert.equal(lines.length, 1);
+    const after = sorted(await owned(made.id));
+    for (const t of Object.keys(want)) if (t !== 'BOSS') assert.deepEqual(after[t], want[t], t);
+    assert.ok(after.BOSS!.length === 4 && !after.BOSS!.includes('pokemon-mew'), 'nobody has what the season leaves out');
+    const change = await one(db.pool, `select id from audit_log where season_id = $1 and action = 'season.items'`, [made.id]);
+    await tx(db.pool, c => undo(c, by, change.id));
+    assert.deepEqual(await owned(made.id), before, 'an admin can undo it');
+    await giveThingsOnce(db.pool, l => lines.push(l), [made.id]);
+    assert.deepEqual(await owned(made.id), before, 'and it never happens again');
+
+    await db.pool.query(`update seasons set config = config - 'thingsPicked' where id = $1`, [made.id]);
+    await db.pool.query(`update sets set status = 'locked' where id = (select id from sets where season_id = $1 limit 1)`, [made.id]);
+    assert.equal(await tx(db.pool, c => giveThings(c, by, made.id)), false, 'not once a match has locked');
   } finally {
     await db.drop();
   }

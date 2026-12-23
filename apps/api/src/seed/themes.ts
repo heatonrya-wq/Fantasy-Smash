@@ -195,3 +195,47 @@ export const HOME_STAGES: Record<string, Record<string, string>> = {
     DEMO: 'minecraft-world wrecking-crew garden-of-hope', GOLD: 'warioware-inc golden-plains tortimer-island',
   },
 };
+
+/**
+ * Items, Pokémon and Assist Trophies that suit each team (Ryan, December 23, 2026), best first, for the game's first list of teams.
+ * None twice. Not here: the four Assist Trophies that leave items (BRINGS in summons/index.ts), and Sandbag, which may drop some.
+ * Pokémon and Assist Trophies are without "pokemon-" and "assist-". Where a season needs more, a team keeps one it had.
+ */
+export const THINGS: Record<string, Record<string, [items: string, pokemon: string, assist: string]>> = {
+  ultimate: {
+    MUSH: ['super-mushroom fire-flower', 'gardevoir', 'waluigi'],
+    GLXY: ['super-launch-star super-star', 'togepi', 'starfy'],
+    KOOP: ['spiny-shell bullet-bill', 'chespin', 'hammer-bro'],
+    DOC: ['team-healer maxim-tomato', 'snorlax', 'dr-kawashima'],
+    TIME: ['fairy-bottle cucco', 'gogoat', 'skull-kid'],
+    TRI: ['heart-container deku-nut', 'zoroark', 'midna'],
+    KONG: ['banana-peel banana-gun', 'alolan-exeggutor', 'klaptrap'],
+    SUIT: ['screw-attack super-scope', 'genesect', 'metroid'],
+    BOSS: ['boss-galaga black-hole', 'mew', 'mother-brain'],
+    DRM: ['warp-star star-rod', 'ditto', 'nightmare'],
+    DOG: ['ray-gun smart-bomb', 'latias-latios', 'andross'],
+    TINY: ['lightning poison-mushroom', 'alolan-raichu', 'nintendog'],
+    KAN: ['superspicy-curry green-shell', 'vulpix', 'dillon'],
+    EVO: ['smoke-ball unira', 'eevee', 'sukapon'],
+    FALC: ['killing-edge back-shield', 'keldeo', 'lyn'],
+    SWRD: ['beam-sword ore-club', 'scizor', 'black-knight'],
+    DRGN: ['dragoon gust-bellows', 'kyurem', 'tiki'],
+    SKY: ['daybreak staff', 'arceus', 'phosphora'],
+    MEGA: ['mr-saturn franklin-badge', 'abra', 'jeff'],
+    NBR: ['pitfall beehive', 'fletchling', 'kappn'],
+    XENO: ['fire-bar timer', 'solgaleo', 'riki'],
+    WAR: ['rage-blaster hothead', 'marshadow', 'guile'],
+    PNCH: ['pow-block food', 'bewear', 'spring-man'],
+    RPG: ['metal-box ramblin-evil-mushroom', 'victini', 'isaac'],
+    STYL: ['lips-stick bunny-hood', 'meloetta', 'devil'],
+    GHL: ['deaths-scythe killer-eye', 'mimikyu', 'alucard'],
+    MASC: ['special-flag bumper', 'togedemaru', 'knuckles'],
+    GUN: ['steel-diver rocket-belt', 'metagross', 'zero'],
+    LOAD: ['motion-sensor-bomb gooey-bomb', 'inkay', 'gray-fox'],
+    RTRO: ['hammer freezie', 'abomasnow', 'color-tv-game-15'],
+    DEMO: ['bob-omb x-bomb', 'electrode', 'bomberman'],
+    GOLD: ['golden-hammer drill', 'meowth', 'ashley'],
+  },
+};
+/** Seasons made before this list. Each gets it once, when the API starts (services/teamThemes.ts). */
+export const THINGS_ONCE = ['80d9a93f-a512-4920-a788-218d4528d327']; // Test Ultimate
