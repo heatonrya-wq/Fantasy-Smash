@@ -53,12 +53,18 @@ export async function createSeason(db: Db, input: {
   return season;
 }
 
-/** Weeks run Monday 00:00 to Sunday 23:59:59 America/New_York. `startsOn` is the first week's Wednesday. Weeks that exist are left alone. */
+/** When a season begins: with its first week, or when the first match's votes open if that is sooner, as for a match at midnight. */
+export async function seasonBegins(db: Db, season: any): Promise<Date> {
+  return (await one(db, `select least(min(w.starts_at), (select min(s.scheduled_at) from sets s where s.season_id = $1 and s.kind <> 'exhibition' and s.status <> 'void') - make_interval(mins => $2)) at
+    from season_weeks w where w.season_id = $1 and w.week_number = 1`, [season.id, season.config.gameDayVote.opensMinutesBefore])).at;
+}
+
+/** Weeks run Monday 00:00 to Sunday 23:59:59 America/New_York. `startsOn` is any date in the first week. The seasons admins make store the day of their first match. Weeks that exist are left alone. */
 export async function insertWeeks(db: Db, seasonId: string, startsOn: string, regularWeeks: number, playoffRounds: number) {
   await db.query(`insert into season_weeks (season_id, week_number, phase, starts_at, ends_at)
     select $1, w, case when w <= $2 then 'regular' else 'playoffs' end,
-      ((($3::date - 2) + (w - 1) * 7)::timestamp) at time zone 'America/New_York',
-      ((($3::date - 2) + (w - 1) * 7 + 7)::timestamp) at time zone 'America/New_York' - interval '1 second'
+      ((date_trunc('week', $3::date)::date + (w - 1) * 7)::timestamp) at time zone 'America/New_York',
+      ((date_trunc('week', $3::date)::date + (w - 1) * 7 + 7)::timestamp) at time zone 'America/New_York' - interval '1 second'
     from generate_series(1, $4::int) w on conflict (season_id, week_number) do nothing`, [seasonId, regularWeeks, startsOn, regularWeeks + playoffRounds]);
 }
 
