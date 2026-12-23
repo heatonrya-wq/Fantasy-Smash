@@ -181,6 +181,17 @@ export async function saveChoices(db: Db, ownerId: string, setId: string, versio
     on conflict (set_id, cpu_team_id) do update set choices = excluded.choices, version = match_choices.version + 1, saved_at = excluded.saved_at, played = null`, [setId, teamId, next, now]);
   return choicesOf(db, setId, teamId);
 }
+/** What a Claude owner wants to say on the show around a match, written ahead. Hidden like the choices, and refused as late. `lines` replaces what was there. */
+export async function saveSay(db: Db, ownerId: string, setId: string, lines: Record<string, string>, now: Date, team?: unknown) {
+  const set = await matchRow(db, setId), mine = await teamsOf(db, ownerId), sides = [set.home_team_id, set.away_team_id].filter(t => mine.includes(t)), teamId = team === undefined ? sides[0] : sides.find(t => t === team);
+  if (!teamId) throw new HttpError(403, 'not_your_match');
+  await db.query('select 1 from sets where id = $1 for update', [setId]);
+  if (!['scheduled', 'voting'].includes(set.status) || +now >= +set.scheduled_at - setting(set.config, 'gameDayVote.closesMinutesBefore') * MINUTE) throw new HttpError(409, 'match_locked');
+  await db.query('insert into match_choices (set_id, cpu_team_id, say) values ($1,$2,$3) on conflict (set_id, cpu_team_id) do update set say = excluded.say', [setId, teamId, lines]);
+}
+/** For its owner, and for the show once the match has locked. */
+export const sayOf = async (db: Db, setId: string, teamId: string): Promise<Record<string, string>> => (await maybe(db, 'select say from match_choices where set_id = $1 and cpu_team_id = $2', [setId, teamId]))?.say ?? {};
+
 const areStages = async (db: Db, gameId: string, list: unknown[]) => list.every(x => typeof x === 'string') && (await many(db, 'select id from stages where game_id = $1 and id::text = any($2)', [gameId, list])).length === list.length;
 async function areSongs(db: Db, songs: Record<string, unknown>) {
   const uuids = Object.keys(songs).filter(s => /^[0-9a-f-]{36}$/i.test(s));

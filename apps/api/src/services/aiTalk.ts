@@ -4,15 +4,15 @@
 import { createHash, randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { CHARACTERS } from '../domain/aiCharacters.js';
-import { fill, lineProblem, pickLine, type Hidden, type Occasion, type Slots } from '../domain/aiLines.js';
+import { fill, lineProblem, LONGEST, pickLine, type Hidden, type Occasion, type Slots } from '../domain/aiLines.js';
 import { rng } from '../domain/odds.js';
 import { SPIRITS } from '../domain/spirits.js';
 import { record, type Change, type Editor } from './admin.js';
-import { secretsOf } from './managerWeek.js';
+import { saveSay, sayOf, secretsOf } from './managerWeek.js';
 import { setting } from './settings.js';
 
-type Place = 'offer' | 'chat';
-const SWITCH: Record<Place, string> = { offer: 'aiTalk.offers', chat: 'aiTalk.chat' };
+type Place = 'offer' | 'chat' | 'show';
+const SWITCH: Record<Place, string> = { offer: 'aiTalk.offers', chat: 'aiTalk.chat', show: 'aiTalk.show' };
 export const A_DAY = { computer: 1, claude: 5 };
 /** Days of the league's chat are days in New York, like the season's. */
 const DAY = `(%s at time zone 'America/New_York')::date`, dayOf = (sql: string) => DAY.replace('%s', sql);
@@ -134,6 +134,66 @@ export async function answerNamed(db: Db, leagueId: string, userId: string, text
   }
 }
 const TITLES = new Set(['professor', 'captain', 'inspector', 'applause']);
+
+// The show --------------------------------------------------------------------------------
+
+const AHEAD = ['before', 'gameWon', 'gameLost', 'won', 'lost'];
+/** Checks and keeps what a Claude owner will say around a match. Gives back the lines that can't be used, and why. */
+export async function sayAhead(db: Db, ownerId: string, setId: string, say: any, now: Date, team?: unknown) {
+  const a = await speaker(db, ownerId);
+  if (a?.kind !== 'claude') throw new HttpError(400, 'claude_owners_only');
+  if (say === null) say = {};
+  if (typeof say !== 'object' || Array.isArray(say) || Object.keys(say).some(k => !AHEAD.includes(k))) throw new HttpError(400, 'bad_say');
+  const m = await one(db, `select w.week_number week, mine.name team, o.name opponent from sets s join season_weeks w on w.id = s.week_id join cpu_teams mine on mine.id in (s.home_team_id, s.away_team_id) and mine.seat = $2 and ($3::text is null or mine.id::text = $3)
+    join cpu_teams theirs on theirs.id in (s.home_team_id, s.away_team_id) and theirs.id <> mine.id join fantasy_teams o on o.league_id = $4 and o.seat = theirs.seat where s.id = $1 limit 1`, [setId, a.seat, typeof team === 'string' ? team : null, a.league]).catch(() => { throw new HttpError(400, 'not_your_match'); });
+  const hidden = await hiddenOf(db, a, now), good: Record<string, string> = {}, refused: object[] = [];
+  for (const [when, text] of Object.entries(say)) {
+    if (text === null) continue;
+    const why = lineProblem(text, 'show', hidden, { opponent: m.opponent, team: m.team, week: m.week, ...(when === 'before' ? {} : { score: '0–0' }) });
+    if (why) refused.push({ match: setId, when, why }); else good[when] = (text as string).trim();
+  }
+  await saveSay(db, ownerId, setId, good, now, team);
+  return refused;
+}
+
+export interface Said { side: 'home' | 'away'; by: string; text: string }
+/** What the AI owners of a match say on one of the show's screens. Chosen when the screen first appears and then kept. Before a match it waits for the lock. */
+export async function showLines(db: Db, setId: string, screen: string, games: number, now: Date): Promise<Said[]> {
+  const part = screen === 'pregame' ? 'before' : screen === 'break' ? `game ${games}` : screen === 'postgame' ? 'result' : null;
+  if (!part) return [];
+  const s = await maybe(db, `select s.*, w.week_number week, se.config, l.id league, h.seat hs, h.name hn, v.seat vs, v.name vn from sets s join seasons se on se.id = s.season_id join leagues l on l.season_id = se.id and l.manager join season_weeks w on w.id = s.week_id
+    join cpu_teams h on h.id = s.home_team_id join cpu_teams v on v.id = s.away_team_id where s.id = $1 and s.kind <> 'exhibition'`, [setId]);
+  if (!s || s.hs === s.vs || setting(s.config, SWITCH.show) !== true || (part === 'before' && s.status !== 'locked' && s.status !== 'live')) return [];
+  const played = await many(db, 'select winner_team_id = $2 home from match_games where set_id = $1 order by game_number limit $3', [setId, s.home_team_id, games]), last = played.at(-1), h = played.filter(g => g.home).length;
+  const owners = await many(db, 'select t.id, t.name, t.seat, a.kind, a.character, a.silenced from fantasy_teams t left join ai_owners a on a.fantasy_team_id = t.id where t.league_id = $1 and t.seat = any($2)', [s.league, [s.hs, s.vs]]);
+  const kept = async () => many(db, 'select fantasy_team_id by, body, hidden_at from ai_lines where set_id = $1 and part = $2', [setId, part]);
+  const have = await kept();
+  let added = false;
+  for (const home of [true, false]) {
+    const a = owners.find(o => o.seat === (home ? s.hs : s.vs)), other = owners.find(o => o.seat === (home ? s.vs : s.hs));
+    if (!a?.kind || !other || a.silenced || have.some(l => l.by === a.id) || (part !== 'before' && !last)) continue;
+    const won = part === 'result' ? (s.winner_team_id === s.home_team_id) === home : last?.home === home, on = part === 'before' ? 'before' : part === 'result' ? (won ? 'won' : 'lost') : won ? 'gameWon' : 'gameLost';
+    const slots: Slots = { opponent: other.name, team: home ? s.hn : s.vn, week: s.week, ...(part === 'before' ? {} : { score: home ? `${h}–${played.length - h}` : `${played.length - h}–${h}` }) };
+    let line: { id: string | null; text: string } | null = null;
+    if (a.kind === 'claude') {
+      const own = (await sayOf(db, setId, home ? s.home_team_id : s.away_team_id))[on];
+      if (own) line = { id: null, text: fill(own, slots) };
+    } else {
+      // "Again" needs an earlier match that ended the same way. Before a match it is about having lost to them.
+      const { n } = await one(db, `select count(*)::int n from (${MATCHES} and l.id = $1 and mine.seat = $2) x where x.other = $3 and x.won = $4 and x.id <> $5 and x.completed_at < $6`, [s.league, a.seat, other.id, on === 'won', setId, now]);
+      const used = (await many(db, 'select line from ai_lines where league_id = $1 and fantasy_team_id = $2 and line is not null order by said_at, id', [s.league, a.id])).map(l => l.line);
+      line = pickLine(a.character, on === 'before' && s.kind === 'playoff' ? 'playoffs' : on, slots, used, rng(randomInt(2 ** 31)), n > 0, LONGEST.show);
+    }
+    if (!line) continue;
+    await db.query(`insert into ai_lines (league_id, fantasy_team_id, place, occasion, set_id, part, line, body, said_at) values ($1,$2,'show',$3,$4,$5,$6,$7,$8) on conflict do nothing`, [s.league, a.id, on, setId, part, line.id, line.text, now]);
+    added = true;
+  }
+  const lines = added ? await kept() : have;
+  return [true, false].flatMap(home => {
+    const a = owners.find(o => o.seat === (home ? s.hs : s.vs)), l = lines.find(x => x.by === a?.id && !x.hidden_at);
+    return a && l && !a.silenced ? [{ side: home ? 'home' as const : 'away' as const, by: a.name, text: l.body }] : [];
+  });
+}
 
 // Admins ----------------------------------------------------------------------------------
 

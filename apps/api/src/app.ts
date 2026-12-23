@@ -380,10 +380,16 @@ export function buildApp(opts: AppOptions) {
     return t.id;
   };
   const asOwner = async <T>(req: FastifyRequest, f: (owner: string, now: Date) => Promise<T>) => { const owner = await ownerOf(req); return f(owner, await timeOf('fantasyTeam', owner)); };
+  // Nobody but the owner reads a Claude owner's memory or the lines it has written ahead, an admin in its place included.
+  const ownWords = (req: FastifyRequest, view: any) => {
+    if (qs(req).stepIn !== '1') return view;
+    const { memory: _, sayRefused: _s, ...rest } = view;
+    return { ...rest, matches: view.matches.map(({ say: _w, ...m }: any) => m) };
+  };
   app.get('/v1/manager/guide', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(MANAGER_GUIDE));
-  app.get('/v1/manager/week', async req => asOwner(req, (o, now) => managerView.weekView(pool, o, qs(req).week === undefined ? null : Number(qs(req).week), now)));
+  app.get('/v1/manager/week', async req => asOwner(req, async (o, now) => ownWords(req, await managerView.weekView(pool, o, qs(req).week === undefined ? null : Number(qs(req).week), now))));
   app.get('/v1/manager/spirits', async req => asOwner(req, o => spiritList(pool, o)));
-  app.put('/v1/manager/week', async req => asOwner(req, (o, now) => managerView.saveWeek(pool, o, body(req), now)));
+  app.put('/v1/manager/week', async req => asOwner(req, async (o, now) => ownWords(req, await managerView.saveWeek(pool, o, body(req), now))));
   app.post('/v1/manager/trades', async req => asOwner(req, async (o, now) => {
     let sayRefused: string | null = null;
     const offer = await tx(pool, async c => { const t = await managerTrades.offerTrade(c, o, body(req), now); sayRefused = await sayOwn(c, o, t.id, body(req).say, now); return t; }), { league_id: l } = await one(pool, 'select league_id from fantasy_teams where id = $1', [o]);
@@ -399,7 +405,10 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/manager/draft', async req => asOwner(req, (o, now) => managerView.draftView(pool, o, now)));
   app.put('/v1/manager/draft/list', async req => asOwner(req, (o, now) => tx(pool, c => managerView.saveDraft(c, o, body(req), now))));
   app.post('/v1/manager/draft/picks', async req => asOwner(req, (o, now) => tx(pool, c => managerView.pickNow(c, o, body(req).fighter, now))));
-  app.get('/v1/manager/memory', async req => asOwner(req, (o, now) => aiOwners.memoryPage(pool, o, qs(req).about, qs(req).before, now)));
+  app.get('/v1/manager/memory', async req => {
+    if (qs(req).stepIn === '1') throw new HttpError(403, 'not_your_team');
+    return asOwner(req, (o, now) => aiOwners.memoryPage(pool, o, qs(req).about, qs(req).before, now));
+  });
   app.get('/v1/manager/keys', async req => managerKeys.keysOf(pool, await ownerOf(req, false)));
   app.post('/v1/manager/keys', async req => { const o = await ownerOf(req, false); return tx(pool, c => managerKeys.makeKey(c, o, body(req).name)); });
   app.delete('/v1/manager/keys/:id', async req => { const o = await ownerOf(req, false); return managerKeys.revokeKey(pool, o, p(req).id); });

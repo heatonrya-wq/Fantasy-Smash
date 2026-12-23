@@ -64,6 +64,7 @@ export const SETTINGS: Record<string, Setting> = {
   'spirits.xp': { group: 'Spirits', label: 'XP for each match played', type: 'number', min: 0, max: 40000, value: 250, note: 'At 250, the slowest spirits reach level 50 after about 18 matches.' },
 
   'aiTalk.offers': { group: 'AI owners', label: 'They say something with trade offers and answers', type: 'switch', value: true },
+  'aiTalk.show': { group: 'AI owners', label: 'They say something on the show', type: 'switch', value: true },
   'aiTalk.chat': { group: 'AI owners', label: 'They write in the league’s chat', type: 'switch', value: true },
 
   'show.opening': { group: 'Show', label: 'Opening before the first match (seconds)', type: 'number', min: 60, max: 3600, value: 600 },
