@@ -786,6 +786,7 @@ unsafe fn sample() {
         let dead: i64 = (0..slots).map(|i| FighterInformation::dead_count(info, i) as i64).sum();
         let sds: i64 = (0..slots).map(|i| FighterInformation::suicide_count(info, i) as i64).sum();
         let beat: i64 = (0..slots).map(|i| FighterInformation::total_beat_count(info, i) as i64).sum();
+        weak::beat(entry as usize, beat);
         // Who hit it last, while that hit is fresh enough to be what the damage came from: entry, item (0 or 1), or -1.
         let (by, item, at) = HITS.try_lock().map(|h| h[entry as usize]).unwrap_or((-1, false, 0));
         let fresh = !nobodys && at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES;
