@@ -19,6 +19,16 @@ import ultimate_songs
 import ultimate_spirits as spirits
 
 
+class TypeTest(unittest.TestCase):
+    def test_a_match_from_before_the_types_were_put_right_counts_the_other_way(self):
+        main = lambda kind: next(n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'primary' and spirits.SPIRITS[n]['type'] == kind)  # noqa: E731
+        match = copy.deepcopy(spirit_runs.make_plan(1, 3)['matches'][0]['match'])
+        for i, f in enumerate(match['fighters']):
+            f['spirit'] = {'id': main(3 if i < 3 else 2), 'level': 50, 'supports': []}  # three grabs into three shields
+        read = lambda grab, shield: {'read': {'fighters': [{'spirits': [i, 0, 0, grab if i < 3 else shield, 0, []]} for i in range(6)]}}  # noqa: E731
+        self.assertEqual([spirit_stats.row(match, r)[6] for r in (None, read(2, 3), read(3, 2))], [9, 9, -9])
+
+
 class PlanTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

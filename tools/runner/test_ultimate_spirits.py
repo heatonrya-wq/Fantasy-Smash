@@ -125,6 +125,13 @@ class Settings(unittest.TestCase):
         self.assertTrue(any('up to 58' in w for w in wrong([*full, full[0]])))
         self.assertEqual((wrong([full[0]] * 5), len(wrong([full[0]] * 6))), ([], 1))  # the game counts five of the same
 
+    def test_a_battle_has_its_own_numbers_for_the_types(self):
+        fighter = lambda kind: {'spirit': {'id': first('primary', type=kind), 'level': 50, 'supports': []}}  # noqa: E731
+        self.assertEqual([spirits.held(fighter(kind))[2] for kind in (0, 1, 2, 3)], [0, 1, 3, 2])
+        match = {'fighters': [fighter(1), {'spirit': None}, fighter(2)]}
+        read = lambda *kinds: {'fighters': [{'spirits': [i, 0, 0, kind, 0, []]} for i, kind in enumerate(kinds)]}  # noqa: E731
+        self.assertEqual([spirits.types_turned(match, r) for r in (read(1, 0, 2), read(1, 0, 3), None)], [True, False, False])
+
     def test_what_the_game_holds_is_compared(self):
         fighter = self.fighter([first('support', 'jump_plus')])
         attack, defense, kind, *effects = spirits.held(fighter)

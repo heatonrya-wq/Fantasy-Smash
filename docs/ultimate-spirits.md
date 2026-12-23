@@ -34,7 +34,7 @@ The first try, on December 22, wrote them at `0x33034f0`, where the game itself 
 |---|---|
 | `+18` | stocks to begin with (seen: 3 in a 3-stock battle) |
 | `+210` to `+224` | six powers as floats, -10000 to 10000. The third (`+218`) is attack and the sixth (`+224`) is defense, with the level already in them. The other four are not identified |
-| `+228` | type: 0 neutral, 1 attack, 2 shield, 3 grab |
+| `+228` | type: 0 neutral, 1 attack, **2 grab, 3 shield**. The menus and our data count shield 2 and grab 3 (docs/trait-types.md) |
 | `+22e` | the primary's effect |
 | `+232`, `+234`, `+236` | the three supports' effects. Nothing says which spirit gave one, so two supports with the same effect are the same in a battle, and no same-series bonus can apply to them |
 
