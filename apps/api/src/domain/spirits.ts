@@ -63,16 +63,15 @@ export const usableSpirits = (itemNumbers: Set<number>, matches: Matches = { app
   ...[...SPIRITS.values()].filter(s => s.offered && (typeof s.needs !== 'number' || itemNumbers.has(s.needs))).map(s => s.id),
   ...[...NEGATIVES.values()].filter(n => !isOff(n.id) && canHurt(n, matches)).map(n => n.id)]);
 
-// The three the site does itself (docs/negative-traits.md).
-export const SLOW_LEARNER = 10502, HOMEBODY = 10503, INJURY_PRONE = 10504;
-export const HOMEBODY_LEVELS = 2, INJURY_PERCENT = 30;
-/** What a week is like. `away`: the owner's teams whose every match can have a game on the other team's stage. `more`: whether the season has a later week. */
-export interface Week { away: string[]; teams: number; more: boolean; /** The owner's copies at the highest level. */ full: string[] }
-/** The traits of a fighter that can't hurt this week, so they can't be taken for points. `team`: where the fighter is, if it is placed. */
-export function harmless(p: Pick, o: OwnedSpirits, team?: string): number[] {
+// The two the site does itself (docs/negative-traits.md).
+export const SLOW_LEARNER = 10502, INJURY_PRONE = 10504;
+export const INJURY_PERCENT = 30;
+/** What a week is like. `more`: whether the season has a later week. */
+export interface Week { more: boolean; /** The owner's copies at the highest level. */ full: string[] }
+/** The traits of a fighter that can't hurt this week, so they can't be taken for points. */
+export function harmless(p: Pick, o: OwnedSpirits): number[] {
   const w = o.week;
-  return (Array.isArray(p.extras) ? p.extras : []).filter(x => (x === SLOW_LEARNER ? !w?.more || (typeof p.main === 'string' && w.full.includes(p.main)) : x === INJURY_PRONE ? !w?.more
-    : x === HOMEBODY && (!w || !(team ? w.away.includes(team) : w.teams > 0 && w.away.length === w.teams) || (o.levels[p.fighter] ?? 1) - (p.pay?.levels ?? 0) <= HOMEBODY_LEVELS)));
+  return (Array.isArray(p.extras) ? p.extras : []).filter(x => (x === SLOW_LEARNER ? !w?.more || (typeof p.main === 'string' && w.full.includes(p.main)) : x === INJURY_PRONE && !w?.more));
 }
 
 /** A plan's choice without the negative traits that are off now, so their points don't count either. */
@@ -84,7 +83,7 @@ export interface Pick { fighter: string; main?: string | number | null; extras?:
 export interface OwnedSpirits { copies: Record<string, number>; levels: Record<string, number>; usable: Set<number>; stocks: number; /** Left out where no week is meant. */ week?: Week }
 const numberOf = (p: Pick, o: OwnedSpirits) => (typeof p.main === 'string' ? (Object.hasOwn(o.copies, p.main) ? o.copies[p.main] : undefined) : p.main ?? undefined);
 
-/** The three that need the right week are only there when their owner chose them. */
+/** Those that need the right week are only there when their owner chose them. */
 const byChance = (id: number) => isExtra(id) && !NEGATIVES.get(id)?.outside;
 /** What a fighter gives up without being asked never includes a stock. */
 const unasked = (fighter: string, o: OwnedSpirits, p: Points) => ({ ...mostOf(fighter, o, p), stocks: 0 });
@@ -93,7 +92,7 @@ const mostOf = (fighter: string, o: OwnedSpirits, p: Points) => mostPay(o.levels
 const mostPoints = (fighter: string, o: OwnedSpirits, p: Points, pay: Pay = unasked(fighter, o, p)) => paid(pay, p.pay) + [...o.usable].filter(byChance).map(id => -priceOf(id, p)).filter(n => n > 0).sort((a, b) => b - a).slice(0, limitOf(p.limit)).reduce((a, b) => a + b, p.startPoints);
 
 /** Why a fighter can't hold this, or null. */
-export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS, team?: string): string | null {
+export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS): string | null {
   const { main: spirit, extras, pay } = p;
   if (extras !== undefined && (!Array.isArray(extras) || !extras.every(Number.isInteger))) return 'bad_trait';
   if (pay !== undefined) {
@@ -110,7 +109,7 @@ export function pickProblem(p: Pick, o: OwnedSpirits, points: Points = POINTS, t
   if (!extras) return priceOf(s.id, points) > mostPoints(p.fighter, o, points, pay) ? 'no_points' : null;
   if (new Set(extras).size !== extras.length) return 'same_trait_twice';
   if (!extras.every(x => o.usable.has(x) && isExtra(x))) return 'bad_trait';
-  if (harmless(p, o, team).length) return 'cant_hurt';
+  if (harmless(p, o).length) return 'cant_hurt';
   if (extras.length > limitOf(points.limit)) return 'too_many_traits';
   if ([s.id, ...extras].filter(bringsItem).length > points.itemTraits) return 'too_many_items';
   return balance(s.id, extras, points, pay) < 0 ? 'no_points' : null;

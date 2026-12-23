@@ -20,11 +20,9 @@ const XP = `(select coalesce(sum(x.xp), 0)::int from spirit_xp x join sets s on 
 
 const seasonOf = (db: Db, ownerId: string) => one(db, 'select s.id, s.game_id, s.config, l.id league from fantasy_teams t join leagues l on l.id = t.league_id join seasons s on s.id = l.season_id where t.id = $1', [ownerId]);
 async function weekOf(db: Db, ownerId: string, week: number): Promise<Week> {
-  const teams = await many(db, `select c.id, coalesce(bool_and(s.away_team_id = c.id or s.kind = 'playoff'), false) away from fantasy_teams t join leagues l on l.id = t.league_id join cpu_teams c on c.season_id = l.season_id and c.seat = t.seat
-    left join (sets s join season_weeks w on w.id = s.week_id and w.week_number = $2) on c.id in (s.home_team_id, s.away_team_id) and s.kind <> 'exhibition' and s.status <> 'void' where t.id = $1 group by c.id`, [ownerId, week]);
   const { more } = await one(db, 'select s.regular_weeks + s.playoff_rounds > $2 more from fantasy_teams t join leagues l on l.id = t.league_id join seasons s on s.id = l.season_id where t.id = $1', [ownerId, week]);
   const copies = await many(db, `select c.id, c.spirit, ${XP} xp from spirit_copies c where c.fantasy_team_id = $1`, [ownerId]);
-  return { away: teams.filter(t => t.away).map(t => t.id), teams: teams.length, more, full: copies.filter(c => levelAt(c.spirit, c.xp) >= MAX_LEVEL).map(c => c.id) };
+  return { more, full: copies.filter(c => levelAt(c.spirit, c.xp) >= MAX_LEVEL).map(c => c.id) };
 }
 export async function ownedSpirits(db: Db, ownerId: string, week?: number): Promise<{ spirits?: OwnedSpirits }> {
   const s = await seasonOf(db, ownerId);
@@ -56,12 +54,14 @@ export async function awardXp(db: Db, setId: string, held: Record<string, Held>,
   if (copies.length) await db.query('insert into spirit_xp (copy_id, set_id, xp) select c.id, $1, case when c.id = any($4) then $3::int / 2 else $3::int end from spirit_copies c where c.id = any($2) on conflict do nothing', [setId, copies, setting(config, 'spirits.xp'), slow]);
 }
 
-/** The fighters that begin their next match injured: Injury Prone in their last one, which their team lost without a win. Also when the trait is gone or the fighter was traded. */
+/** The fighters whose next match to lock starts them injured: they had Injury Prone in a match their team lost without a win, and no match has locked with that injury since.
+ *  So it waits when their next match had already locked, and it stays when the trait is gone or the fighter was traded. */
 export async function injured(db: Db, seasonId: string, fighters: string[]): Promise<Record<string, number>> {
-  const last = await many(db, `select distinct on (f.id) f.id, l.spirits->f.id::text->'supports' held, case when l.home_fighters ? f.id::text then s.home_games_won else s.away_games_won end won
-    from unnest($2::uuid[]) f(id) join sets s on s.season_id = $1 and s.status = 'complete' and s.kind <> 'exhibition' join set_locked_settings l on l.set_id = s.id and (l.home_fighters ? f.id::text or l.away_fighters ? f.id::text)
-    order by f.id, s.completed_at desc`, [seasonId, fighters]);
-  return Object.fromEntries(last.filter(f => f.won === 0 && f.held?.includes(INJURY_PRONE)).map(f => [f.id, INJURY_PERCENT]));
+  const hurt = await many(db, `select distinct f.id from unnest($2::uuid[]) f(id) join sets s on s.season_id = $1 and s.status = 'complete' and s.kind <> 'exhibition' join set_locked_settings l on l.set_id = s.id
+    where l.spirits->f.id::text->'supports' @> to_jsonb($3::int) and case when l.home_fighters ? f.id::text then s.home_games_won when l.away_fighters ? f.id::text then s.away_games_won end = 0
+      and not exists (select 1 from sets n join set_locked_settings k on k.set_id = n.id where n.season_id = $1 and n.status <> 'void' and n.kind <> 'exhibition' and n.id <> s.id
+        and k.fighter_mods->f.id::text ? 'injury' and k.locked_at >= s.completed_at)`, [seasonId, fighters, INJURY_PRONE]);
+  return Object.fromEntries(hurt.map(f => [f.id, INJURY_PERCENT]));
 }
 
 const typeOf = (id: number): TraitType => TYPES[SPIRITS.get(id)?.type ?? 0]!;

@@ -147,10 +147,19 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
       assert.deepEqual(await injured(c, id, [f1]), { [f1]: 30 });
       await won(1);
       assert.deepEqual(await injured(c, id, [f1]), {}, 'not after a win');
+      await won(0);
+      // Another match of the week that locked before the loss came in doesn't use the injury up. The first to lock after it does, unless it is cancelled.
+      const other = (await one(c, `select s.id from sets s join set_locked_settings l on l.set_id = s.id where s.season_id = $1 and s.id <> $2 and s.kind <> 'exhibition' and l.fighter_mods ? $3 limit 1`, [id, last, f1])).id;
+      const locks = (sooner: string, more: object) => c.query(`update set_locked_settings set locked_at = (select completed_at from sets where id = $2) + $3::interval, fighter_mods = jsonb_set(fighter_mods, array[$4], fighter_mods->$4 || $5::jsonb) where set_id = $1`, [other, last, sooner, f1, JSON.stringify(more)]);
+      await locks('-1 minute', {});
+      assert.deepEqual(await injured(c, id, [f1]), { [f1]: 30 }, 'it waits');
+      await locks('1 minute', { injury: 30 });
+      assert.deepEqual(await injured(c, id, [f1]), {}, 'once');
+      await c.query(`update sets set status = 'void' where id = $1`, [other]);
+      assert.deepEqual(await injured(c, id, [f1]), { [f1]: 30 }, 'a cancelled match uses nothing up');
       const week = async (w: number) => (await ownedSpirits(c, ann, w)).spirits!.week!;
-      assert.deepEqual([(await week(1)).teams, (await week(1)).more], [2, true]);
+      assert.equal((await week(1)).more, true);
       assert.equal((await week((await one(c, 'select regular_weeks + playoff_rounds n from seasons where id = $1', [id])).n)).more, false);
-      for (const t of [A!, B!]) assert.equal((await week(2)).away.includes(t), (await many(c, `select s.home_team_id h from sets s join season_weeks w on w.id = s.week_id where w.week_number = 2 and $1 in (s.home_team_id, s.away_team_id) and s.kind <> 'exhibition'`, [t])).every(s => s.h !== t));
       throw undo;
     }), (e: any) => { if (e !== undo) throw e; return true; });
 

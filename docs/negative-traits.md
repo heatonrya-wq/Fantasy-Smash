@@ -54,7 +54,6 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10404 | Hoarder | The game's own computer that goes for items (CPU_ITEM) | 1 | May be good |
 | 10405 | Grudge | Goes after whoever hit it last for 10 seconds | 2 | It leaves easier targets alone |
 | 10502 | Slow Learner | Its main trait gets half the XP of each match | 2 | Costs later weeks. Not for a main trait at the highest level, nor in the season's last week |
-| 10503 | Homebody | Two CPU levels lower in games on the other team's stage | 3 | Only at level 3 or more after what it gave up, and only when every match of its team that week can have a game on the other team's stage |
 | 10504 | Injury Prone | After a match its team lost without winning a game, it starts every stock of its next match at 30%, on top of a chosen starting percent | 2 | The injury stays when the trait goes or the fighter is traded. Not in the season's last week |
 
 Not built: weak to punches or kicks (the game doesn't say which attack is which, except for weapons), Food Allergy (needs a way to tell food from other healing), Afraid of Heights (the game has no computer that keeps off the edge, and one that won't leave the stage is hardly weaker), Selfish (first to see whether a computer ever takes a teammate's stock).
@@ -82,12 +81,12 @@ A match PC says which negative traits its mod can give when it asks for a match 
 
 Numbers 10007 to 10009 were payments once and must never be used again.
 
-## The three the site does itself
+## The two the site does itself
 
-The mod never hears of 10502 to 10504, so any match PC can play them. `harmless` in `domain/spirits.ts` says when one can't hurt: it is then refused (`cant_hurt`), and one that carried on from an earlier week drops out with its points. They are never dealt at random. What they do is settled when a match locks and is stored with it (`awayLevels` and `injury` in `fighter_mods`).
+The mod never hears of 10502 and 10504, so any match PC can play them. `harmless` in `domain/spirits.ts` says when one can't hurt: it is then refused (`cant_hurt`), and one that carried on from an earlier week drops out with its points. They are never dealt at random. What they do is settled when a match locks and is stored with it (`injury` in `fighter_mods`).
 
-- **Homebody is uneven.** In regular matches every game is on the home team's stage (`hostOf`), so a home team never plays away: the trait costs all of a match or none of it, and can only be taken in a week whose every match is away. In the playoffs the games alternate, so in a best of five the higher seed plays 2 of 5 away and the lower seed 3 of 5.
-- **An injury needs the match before it to be over when the next one locks.** If a fighter's next match locks while the lost one is still being played, it starts uninjured.
+- **An injury waits.** If the fighter's next match had already locked when the loss came in, the first match that locks after it starts injured. It is used up once, and a cancelled match doesn't use it up.
+- **Homebody (10503) was dropped, its number stays unused.** In regular matches every game is on the home team's stage (`hostOf`), so two levels lower away was only the level payment under another name.
 
 ## Why a match waits
 

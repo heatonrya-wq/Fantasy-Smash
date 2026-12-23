@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs';
 import { rng } from '../src/domain/odds.js';
 import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
-import { gameLevel } from '../src/services/matches.js';
 
 // Every negative trait is off for now (traitPoints.json). The rules for them are tested as if they weren't.
 const onOffer = usableSpirits(new Set()), usable = new Set([...onOffer, ...NEGATIVES.keys()]), all = [...usable].map(id => SPIRITS.get(id)!), mains = all.filter(s => s?.role === 'primary').map(s => s.id), good = all.filter(s => s?.role === 'support').map(s => s.id);
@@ -172,18 +171,11 @@ test('in a week plan spirits stay with their fighter, and one that was traded dr
 
 test('the traits the site does itself can only be taken where they can hurt', () => {
   const main = [...SPIRITS.values()].find(s => s.role === 'primary' && s.offered && priceOf(s.id) === 0)!.id;
-  const o = (week: object, level = 5): any => ({ copies: { c1: main }, levels: { f: level }, usable: new Set([main, 10502, 10503, 10504]), stocks: 3, week: { away: ['A'], teams: 2, more: true, full: [], ...week } });
-  const wrong = (extra: number, week: object, team?: string, more: object = {}, level = 5) => pickProblem({ fighter: 'f', main: 'c1', extras: [extra], ...more }, o(week, level), undefined, team);
+  const o = (week: object): any => ({ copies: { c1: main }, levels: { f: 5 }, usable: new Set([main, 10502, 10504]), stocks: 3, week: { more: true, full: [], ...week } });
+  const wrong = (extra: number, week: object) => pickProblem({ fighter: 'f', main: 'c1', extras: [extra] }, o(week));
   assert.equal(wrong(10502, {}), null);
   assert.equal(wrong(10502, { more: false }), 'cant_hurt', 'no later match for the XP');
   assert.equal(wrong(10502, { full: ['c1'] }), 'cant_hurt', 'nothing left to learn');
   assert.equal(wrong(10504, {}), null);
   assert.equal(wrong(10504, { more: false }), 'cant_hurt');
-  assert.equal(wrong(10503, {}, 'A'), null);
-  assert.equal(wrong(10503, {}, 'B'), 'cant_hurt', 'a team that plays at home');
-  assert.equal(wrong(10503, {}), 'cant_hurt', 'not placed, and one of the teams plays at home');
-  assert.equal(wrong(10503, { away: ['A', 'B'] }), null);
-  assert.equal(wrong(10503, {}, 'A', {}, 2), 'cant_hurt');
-  assert.equal(wrong(10503, {}, 'A', { pay: { levels: 3 } }), 'cant_hurt', 'level 2 after what it gave up');
-  assert.deepEqual([gameLevel({ effectiveLevel: 5, awayLevels: 2 }, true), gameLevel({ effectiveLevel: 5, awayLevels: 2 }, false), gameLevel({ effectiveLevel: 5 }, false)], [5, 3, 5]);
 });

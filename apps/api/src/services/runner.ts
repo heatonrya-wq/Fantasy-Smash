@@ -2,7 +2,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { gameHandicap, gameLevel, hostOf, ingestGame, mapParsed, playsAllGames, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
+import { gameHandicap, hostOf, ingestGame, mapParsed, playsAllGames, portAssignment, type IngestEvent, type IngestLine } from './matches.js';
 import { parseReplay } from '../parser/slp.js';
 import * as pcs from './matchPcs.js';
 import { record, type Editor } from './admin.js';
@@ -132,7 +132,7 @@ export async function jobSettings(db: Db, setId: string) {
       const team = ls.home_fighters.includes(f) ? 'home' : 'away';
       const mods = ls.fighter_mods[f], spirit = ls.spirits[f], { supports, ...given } = forMatch(spirit ?? { supports: [] }, rules.stocks);
       return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...mods, ...(spirit ? { ...given, spirit: { id: spirit.id, level: spirit.level, supports } } : {}),
-        ...(mods.injury ? { startPercent: (given.startPercent ?? 0) + mods.injury } : {}), effectiveLevel: gameLevel(mods, team === host),
+        ...(mods.injury ? { startPercent: (given.startPercent ?? 0) + mods.injury } : {}),
         handicap: gameHandicap(mods.handicap, team === host, ls.home_handicap) }];
     })),
     stagePoolByGame: ls.stage_pool.games,
