@@ -24,6 +24,8 @@ The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5)
   one is no team battle: the plugin and the trace already know whose side each fighter is on.
 """
 
+import json
+import random
 import struct
 import time
 import zlib
@@ -255,6 +257,10 @@ def knockback_taken(fighters):
     return ratios
 
 
+ASSISTS = sorted(int(number) for number, one in json.loads(Path(__file__).with_name('ultimate_summons.json').read_text(encoding='utf8')).items()
+                 if number != '_' and one['kind'] == 'assist')
+
+
 def summon_lists(settings):
     """'assist' and 'pokemon' -> team 0's, team 1's and the unowned item kinds, for the kinds the match gives teams."""
     spare = settings.get('summons_spare') or {}
@@ -262,6 +268,12 @@ def summon_lists(settings):
     for kind, picks in (settings.get('summons') or {}).items():
         picks = {int(team): numbers for team, numbers in picks.items()}
         lists[kind] = [sorted(numbers or []) for numbers in (picks.get(0), picks.get(1), spare.get(kind))]
+    items = settings.get('items') or []
+    if 'assist' not in lists and 0 in items and not all(catalog.can_come(number, items) for number in catalog.BRINGS):
+        # Nobody owns any here, but some would leave items off the list. The mod draws from a list for each team, so each gets half of the rest.
+        fine = [number for number in ASSISTS if catalog.can_come(number, items)]
+        random.Random(settings.get('seed') or 0).shuffle(fine)
+        lists['assist'] = [sorted(fine[::2]), sorted(fine[1::2]), []]
     return lists
 
 
