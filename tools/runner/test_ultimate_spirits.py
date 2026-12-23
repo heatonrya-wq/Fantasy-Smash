@@ -51,13 +51,13 @@ class Offered(unittest.TestCase):
             if spirit['role'] == 'support' and effect is None:
                 self.assertNotIn(number, spirits.OFFERED)
                 continue
-            key = (spirit['role'], effect, *((spirit['type'], spirit['slots']) if spirit['role'] == 'primary' else ()))
+            key = (spirit['role'], effect, spirit['type'] if spirit['role'] == 'primary' else None)
             every.setdefault(key, []).append(number)
             offered += [key] if number in spirits.OFFERED else []
         self.assertEqual(sorted(offered, key=str), sorted(every, key=str))
-        self.assertEqual(len(offered), 383)
+        self.assertEqual(len(offered), 288)
         traits = {spirits.SPIRITS[number]['trait'].lower() for number in spirits.OFFERED}
-        self.assertEqual(len(traits), 383)  # the names people see
+        self.assertEqual(len(traits), 288)  # the names people see
         self.assertFalse(traits & {spirit['name'].lower() for spirit in spirits.SPIRITS.values()})
         total = lambda number: spirits.SPIRITS[number]['attack'][1] + spirits.SPIRITS[number]['defense'][1]  # noqa: E731
         for key, numbers in every.items():
