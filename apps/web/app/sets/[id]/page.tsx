@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ColHead, MatchPointsCard, Tip, Word } from '../../../components/tip';
+import { ColHead, LinkTip, MatchPointsCard, Tip, Word } from '../../../components/tip';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
 import { clock, etDay, etTime, played, pts, setLabel, specialName, statusLabel } from '../../../lib/format';
@@ -29,21 +29,21 @@ export default async function SetPage({ params }: Props) {
   const color = (id: string) => teams.get(homeIds.includes(id) ? s.home_team_id : s.away_team_id)?.colors.primary;
   const items = s.settings && season ? (await getItems(season.game_id)).filter(i => s.settings!.item_ids.includes(i.id)) : home.items;
   const fixed = Object.entries(s.overrides.stages ?? {}), stages = fixed.length && season ? await getStages(season.game_id) : [];
-  const done = s.status === 'complete';
+  const done = s.status === 'complete', level = (f: string) => s.overrides.fighters?.[f]?.level ?? byId.get(f)?.level;
   // What each team has in this match, once it is locked, and until then what it has now.
   const summons = byKind(s.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small>
     {([['away', away], ['home', home]] as const).map(([which, t]) => <p key={which}>{t.name}: <b>{s.summons!.filter(x => x.kind === k.kind && x.owner === which).map(x => x.name).join(', ')}</b></p>)}</div>);
 
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>
-      <span className="pair">{alone ? `CPU level ${byId.get(ids[0]!)?.level}` : ids.map(f => `${name(f)} (L${byId.get(f)?.level})`).join(' & ')}</span></div>
+      <span className="pair">{alone ? `CPU level ${level(ids[0]!)}` : ids.map(f => `${name(f)} (L${level(f)})`).join(' & ')}</span></div>
   );
   const event = (e: StockEvent) => {
-    const victim = <b>{name(e.victim_fighter_id)}</b>;
+    const victim = <LinkTip kind="fighter" id={e.victim_fighter_id}><b>{name(e.victim_fighter_id)}</b></LinkTip>;
     const at = e.death_percent === null ? '' : ` at ${Math.round(e.death_percent)}%`;
     if (e.is_sd) return <>{victim} self-destructed{at}</>;
     if (!e.killer_fighter_id) return <>{victim} lost a stock{at}</>;
-    return <><b>{name(e.killer_fighter_id)}</b> {e.is_team_kill ? 'team-killed' : 'KO’d'} {victim}{at}{e.is_spike && ' with a spike'}</>;
+    return <><LinkTip kind="fighter" id={e.killer_fighter_id}><b>{name(e.killer_fighter_id)}</b></LinkTip> {e.is_team_kill ? 'team-killed' : 'KO’d'} {victim}{at}{e.is_spike && ' with a spike'}</>;
   };
 
   return (

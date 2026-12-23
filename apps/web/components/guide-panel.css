@@ -7,7 +7,7 @@
 .guide-entry p{margin:0 0 3px}
 .guide-next{border-top:1px solid var(--line);padding-top:10px}
 .guide-run button,.guide-new button{background:#13234a;color:#fff;border:1px solid #5f78d1;padding:8px 14px;font:bold 14px Arial;cursor:pointer}
-.guide-run button.on,.guide-new button.on{background:#ffbd23;color:#0c0c13;border-color:#ffbd23}
+.guide-run button.on,.guide-new button.on{background:var(--gold-lo);color:#0c0c13;border-color:var(--gold-lo)}
 .guide-run button:disabled,.guide-new button:disabled{opacity:.55;cursor:default}
 .guide-run button.link{background:none;border:0;padding:0;color:var(--gold);font:inherit;text-decoration:underline}
 .guide-run select,.guide-run input[type=number],.guide-new select,.guide-new input:not([type=checkbox]){background:#0a1128;color:#fff;border:1px solid #485785;padding:8px;font:15px Arial;min-width:0;max-width:100%}

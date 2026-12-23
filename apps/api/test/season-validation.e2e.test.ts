@@ -57,6 +57,11 @@ test('changes to a season', { timeout: 180_000 }, async () => {
     await edit('PATCH', `${S}/settings`, { 'playoffs.teams': 6 });
     await db.pool.query('update seasons set config = $2 where id = $1', [season.id, config]);
 
+    // One match's own handicaps follow the same rule.
+    const [own] = await many(db.pool, 'select id from sets where season_id = $1 order by scheduled_at', [season.id]);
+    await refuse('PATCH', `/sets/${own.id}`, { overrides: { baseHandicap: 9, homeHandicap: 1 } }, 'handicap_too_high');
+    await edit('PATCH', `/sets/${own.id}`, { overrides: { baseHandicap: 9, homeHandicap: 0 } });
+
     // Two teams trade divisions in one save.
     const { teams } = await L.view(), a = teams[0], b = teams.find((t: any) => t.divisionId !== a.divisionId);
     await edit('PATCH', `${S}/teams`, { teams: { [a.id]: { divisionId: b.divisionId }, [b.id]: { divisionId: a.divisionId } } });

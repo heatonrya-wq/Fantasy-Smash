@@ -182,6 +182,10 @@ test('trade veto majority and prediction payouts', () => {
   assert.equal(tradeVetoed(6, 3, true), true);
   assert.equal(tradeVetoed(6, 2, true), false);
   assert.equal(tradeVetoed(3, 1, false), false);
+  assert.equal(tradeVetoed(8, 1, true, 1), true, 'one veto is enough when a season says so');
+  assert.equal(tradeVetoed(8, 3, true, 4), false);
+  assert.equal(tradeVetoed(4, 2, true, 5), true, 'never more than the owners there are');
+  assert.equal(tradeVetoed(2, 0, true, 1), false);
   assert.equal(predictionPayout(100, 0.5, true), 200);
   assert.equal(predictionPayout(100, 0.5, false), 0);
   assert.equal(predictionPayout(100, 0.99, true), 105);

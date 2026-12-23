@@ -30,7 +30,7 @@ export interface ScheduledSet {
   home_games_won: number; away_games_won: number; winner_team_id: string | null; playoff_rounds: number; overrides: MatchRules;
 }
 /** What one match does differently from the game rules. `stages` is by game number. */
-export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack?: boolean; itemFrequencyDefault?: string; bestOf?: number; itemIds?: string[]; stages?: Record<string, string>; summons?: Partial<Record<SummonKind, { home: string[]; away: string[] }>> }
+export interface MatchRules { stocks?: number; timerMinutes?: number; teamAttack?: boolean; baseHandicap?: number; homeHandicap?: number; chemistry?: boolean; fighters?: Record<string, { level?: number; handicap?: number }>; itemFrequencyDefault?: string; bestOf?: number; itemIds?: string[]; stages?: Record<string, string>; summons?: Partial<Record<SummonKind, { home: string[]; away: string[] }>> }
 
 export interface BracketSlot { round: number; slot: number; cpu_team_id: string | null; seed: number | null; set_id: string | null; team_name: string | null }
 
@@ -60,6 +60,13 @@ export interface LogGame {
 export interface LogEntry {
   set_id: string; week: number; points: number; avg_game_points: number; set_win_bonus: number;
   games: LogGame[] | null;
+}
+/** What hover cards and the draft room know about a fighter (GET /v1/seasons/:id/fighter-cards, /v1/fighters/:id/card). Shared: add fields, never rename. */
+export interface FighterCard extends StatTotals {
+  id: string; name: string; character: string; slug: string; game?: string; level: number; picture_url: string | null; season_points: number;
+  team: { id: string; name: string; short_name: string; color: string | null; conference: string | null; division: string | null } | null;
+  partners: Array<{ id: string; name: string; slug: string; game?: string; level: number }>;
+  /** The whole team's: home games draw from all of them. fighter_id: the teammate who brought it, or null. */ home_stages: Array<{ id: string; name: string; fighter_id?: string | null }>; items: Array<{ id: string; name: string }>; summons: Array<{ id: string; name: string; kind: SummonKind }>;
 }
 export interface Foe { id: string; name: string; times: number }
 export interface Fighter {
@@ -139,7 +146,7 @@ interface ShowCard { record: string; place: string; form: Array<'W' | 'L'>; chem
 export interface LiveShow {
   screen: 'opening' | 'pregame' | 'game' | 'break' | 'postgame' | 'wrapup'; until: string | null; stories: Array<{ kind: string; text: string }>;
   tonight?: ShowMatch[]; next?: ShowMatch[]; standings?: Array<{ conference: string; teams: Array<ShowTeam & { wins: number; losses: number }> }>;
-  cards?: Record<'home' | 'away', ShowCard>; fighters?: ShowFighter[];
+  message?: string | null; cards?: Record<'home' | 'away', ShowCard> | null; fighters?: ShowFighter[];
   votes?: { closesAt: string | null; open: Array<{ side: 'home' | 'away'; question: string }>; results: Array<{ side: 'home' | 'away'; question: string; won: string[] }> } | null;
   moves?: Array<{ side: 'home' | 'away'; record: string; place: string; change: number; news: string | null }>;
 }
@@ -177,7 +184,7 @@ export interface LeagueChange { id: number; action: string; entityId: string; be
 
 /** Season-wide admin tools (apps/api/src/services/tools.ts). */
 export type SavedSetting = { key: string; label: string; group: string; note?: string; value: unknown; optional?: boolean } & (
-  | { type: 'number'; min: number; max: number; step?: number; options?: undefined } | { type: 'switch'; options?: undefined } | { type: 'choice'; options: Array<[string | number, string]> });
+  | { type: 'number'; min: number; max: number; step?: number; options?: undefined } | { type: 'switch'; options?: undefined } | { type: 'text'; max: number; options?: undefined } | { type: 'choice'; options: Array<[string | number, string]> });
 export interface Tools {
   settings: SavedSetting[]; levelRange: [number, number]; presets: Array<{ id: string; name: string }>;
   calendar: { startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[]; matchesPerWeek: number };
@@ -192,6 +199,7 @@ export interface Tools {
   summons: { locked: boolean; kinds: Array<{ kind: SummonKind; on: boolean; each: number; teams: number; leftOut: string[]; list: Array<{ id: string; name: string; slug: string }> }> } | null;
 }
 /** What a new season can be made of. Sources are named as in the form: season:id, preset:id or none:game. */
+export interface Announcement { text: string; from: string | null; until: string | null; link: string | null }
 export interface SeasonShapes {
   limits: { teams: [number, number]; singles?: [number, number]; size: [number, number]; fighters: number };
   games: Record<string, { characters: Array<{ id: string; name: string }>; /** Whether its matches can be one against one. */ singles?: boolean; stages: number; items: number }>;

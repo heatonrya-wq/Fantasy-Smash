@@ -6,7 +6,7 @@ import * as act from '../app/admin/actions';
 import { calendarIssues, clashNote, lengthNote, mostPerWeek, newIssues, SEASON_LIMITS, startIssues, weeksNote } from '../../api/src/domain/seasonRules';
 import { divisionStops, movedStops, nameStops, nowIn, settingMost, settingNotes, settingStops, settingValues, sharedName } from '../lib/season-checks';
 import { shapeNotes } from '../lib/season-shape';
-import type { Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
+import type { Announcement, Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
 import { etDay, etTime } from '../lib/format';
 import { Checks, Options, Status, useEdit, type Option } from './admin-forms';
 import { SUMMONS } from '../lib/summons';
@@ -41,7 +41,8 @@ export function SettingsForm({ data, tools, groups }: { data: Editor; tools: Too
   const field = (s: SavedSetting) => {
     const v = e.value[s.key], set = (x: unknown) => e.set({ [s.key]: x }), note = s.note && <span className="small muted">{s.note}</span>;
     if (s.type === 'switch' && !s.optional) return <label key={s.key} className="check"><input type="checkbox" checked={v as boolean} onChange={x => set(x.target.checked)} /> <Said k={settingTerm(s.key)}>{s.label}</Said></label>;
-    if (s.type === 'number') return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><input type="number" required={!s.optional} min={s.min} max={most(s)} step={s.step ?? 1} placeholder={s.optional ? 'Same as the regular season' : undefined} value={v === null ? '' : blank(v as number)} onChange={x => set(x.target.value === '' && s.optional ? null : x.target.valueAsNumber)} />{note}</label>;
+    if (s.type === 'text') return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><input maxLength={s.max} value={(v as string | null) ?? ''} onChange={x => set(x.target.value.trim() ? x.target.value : null)} />{note}</label>;
+    if (s.type === 'number') return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><input type="number" required={!s.optional} min={s.min} max={most(s)} step={s.step ?? 1} placeholder={s.optional && s.group === 'Playoffs' ? 'Same as the regular season' : undefined} value={v === null ? '' : blank(v as number)} onChange={x => set(x.target.value === '' && s.optional ? null : x.target.valueAsNumber)} />{note}</label>;
     const options: Array<[string | number | boolean, string]> = s.type === 'switch' ? [[true, 'Yes'], [false, 'No']] : s.options!.filter(([o]) => !/^fantasy\.sizes\..*\.playoffTeams$/.test(s.key) || Number(o) <= Number(s.key.split('.')[2]) || o === s.value);
     return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><select value={String(v)} onChange={x => set(x.target.value === 'null' ? null : options.find(([o]) => String(o) === x.target.value)![0])}>{s.optional && <option value="null">Same as the regular season</option>}{options.map(([o, l]) => <option key={String(o)} value={String(o)}>{l}</option>)}</select>{note}</label>;
   };
@@ -453,9 +454,17 @@ function UserLine({ u, me }: { u: UserRow; me: boolean }) {
   );
 }
 
-export function People({ users, changes, me, query, seasonId }: { users: UserRow[]; changes: SiteChange[]; me: string; query: string; seasonId: string }) {
+export function People({ users, changes, me, query, page = 1, more = false, seasonId }: { users: UserRow[]; changes: SiteChange[]; me: string; query: string; page?: number; more?: boolean; seasonId: string }) {
+  const at = (n: number) => `/admin/people?${new URLSearchParams({ season: seasonId, q: query, page: String(n) })}`;
   const say = (c: SiteChange) => {
     if (c.action === 'season.delete') return `${c.before.name} deleted`;
+    if (c.action === 'site.look') return 'Name, colors, menu or home page changed';
+    if (c.action === 'pc.pair') return `Match PC connected: ${c.after.name}`;
+    if (c.action === 'pc.rename') return `Match PC ${c.before.name} renamed ${c.after.name}`;
+    if (c.action === 'pc.remove') return `Match PC removed: ${c.before.name}`;
+    if (c.action === 'pc.priority') return `${c.target ?? 'Match PC'}: order changed`;
+    if (c.action === 'pc.order') return `${c.target ?? 'Match PC'}: ${({ league: 'season started', stop: 'stopped', practice: 'practice match', rehearsal: 'rehearsal', next: 'next part', settings: 'settings changed' } as Record<string, string>)[c.after.kind] ?? c.after.kind}`;
+    if (c.action === 'site.video') return c.after.id ? 'Live video set' : 'Live video removed';
     if (c.action === 'site.announcement') return c.after.text ? `Announcement: ${c.after.text}` : 'Announcement removed';
     const what = { handle: 'handle', displayName: 'display name', status: 'status', isAdmin: 'admin', muted: 'muted in chat' } as Record<string, string>, show = (x: unknown) => (typeof x === 'boolean' ? (x ? 'yes' : 'no') : String(x));
     return `${c.target}: ${Object.keys(c.after).map(k => `${what[k]} from ${show(c.before[k])} to ${show(c.after[k])}`).join(', ')}`;
@@ -463,15 +472,18 @@ export function People({ users, changes, me, query, seasonId }: { users: UserRow
   return (<>
     <form className="row actions" action="/admin/people"><input type="hidden" name="season" value={seasonId} /><input name="q" type="search" aria-label="Find a person" placeholder="Name or handle" defaultValue={query} /><button>Find</button></form>
     {users.length ? <div className="table-wrap"><table className="bulk"><thead><tr><th>Name</th><th>Handle</th><th>Role</th><th aria-label="Actions" /></tr></thead><tbody>{users.map(u => <UserLine key={u.id} u={u} me={u.id === me} />)}</tbody></table></div> : <p className="notice">Nobody matches that.</p>}
+    {(page > 1 || more) && <p className="row actions">{page > 1 && <Link href={at(page - 1)}>Previous page</Link>}{more && <Link href={at(page + 1)}>Next page</Link>}</p>}
     {changes.length > 0 && <><div className="sec"><h2>Recent changes</h2></div><ul className="feed">{changes.map(c => <li key={c.id}><When at={c.at} /> {say(c)} <span className="muted">by {c.by ?? 'Script'}</span></li>)}</ul></>}
   </>);
 }
 
-export function AnnouncementForm({ now }: { now: { text: string; until: string | null } | null }) {
-  const e = useEdit({ text: now?.text ?? '', until: now?.until ?? '' }), v = e.value;
+export function AnnouncementForm({ now }: { now: Partial<Announcement> | null }) {
+  const e = useEdit({ text: now?.text ?? '', link: now?.link ?? '', from: now?.from ?? '', until: now?.until ?? '' }), v = e.value;
   return (
-    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveAnnouncement({ text: v.text, until: v.until || null })); }}>
+    <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveAnnouncement({ text: v.text, link: v.link || null, from: v.from || null, until: v.until || null })); }}>
       <label>Announcement on every page<input maxLength={300} value={v.text} onChange={x => e.set({ text: x.target.value })} /></label>
+      <label>Link (optional)<input maxLength={500} placeholder="/schedule or https://…" value={v.link} onChange={x => e.set({ link: x.target.value })} /></label>
+      <LocalTime label="Show from (optional, your time zone)" value={v.from} onChange={from => e.set({ from })} />
       <LocalTime label="Show until (optional, your time zone)" value={v.until} onChange={until => e.set({ until })} />
       <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save announcement'}</button></Why>
       <Status state={e.state} />

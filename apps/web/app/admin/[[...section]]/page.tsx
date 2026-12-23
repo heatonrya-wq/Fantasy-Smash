@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
 import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
+import { LookForm } from '../../../components/admin-look';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
 import { NewRun, RunPanel } from '../../../components/run-panel';
 import { HeadlinerEditor, AddMatch, FighterList, MatchEditor, MatchRulesForm, RulesForm, TeamForm, UndoButton } from '../../../components/admin-forms';
@@ -11,7 +12,7 @@ import { SummonsForm } from '../../../components/admin-summons';
 import { AdminFrame, Picker } from '../../../components/admin-frame';
 import { SeasonList } from '../../../components/season-list';
 import { Section } from '../../../components/ui';
-import { findUsers, getAdminLeagues, getAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getRun, getSchedule, getSeasonRows, getSeasons, getSet, getShapes, getTest, getTools, getVotes, currentSeason, requireSeason } from '../../../lib/api';
+import { findUsers, getAdminLeagues, getSavedAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getLook, getRun, getSchedule, getSeasonRows, getSeasons, getSet, getShapes, getTest, getTools, getVotes, currentSeason, requireSeason } from '../../../lib/api';
 import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
@@ -102,9 +103,10 @@ export default async function Admin({ params, searchParams }: Props) {
         <Section title="Empty test season" />{await newSeason()}
       </>);
     }
+    if (section === 'look') return <LookForm look={await getLook()} />;
     if (section === 'people') {
-      const q = one('q') ?? '', { users, changes } = await findUsers(q);
-      return <><AnnouncementForm now={await getAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} seasonId={seasonId} /></>;
+      const q = one('q') ?? '', page = Math.max(1, Math.trunc(Number(one('page') ?? 1)) || 1), { users, more, changes } = await findUsers(q, page);
+      return <><AnnouncementForm now={await getSavedAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} page={page} more={!!more} seasonId={seasonId} /></>;
     }
     if (section === 'leagues') {
       const room = { fighters: data.fighters.length, opens: data.weeks[0]!.startsAt, testNow: data.season.testNow };
@@ -148,7 +150,7 @@ export default async function Admin({ params, searchParams }: Props) {
     if (section === 'schedule') {
       const open = data.weeks.find(w => !w.final)?.number ?? data.weeks.at(-1)!.number;
       const week = data.weeks.find(w => String(w.number) === one('week')) ?? data.weeks.find(w => w.number === (seasonId === current.id ? Math.max(open, current.currentWeek) : open))!;
-      const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number), clock = clockOf(data), lengths = lengthsFor({ data, tools }), playoffItems = settingValues(tools)['playoffRules.itemFrequencyDefault'] as string | null;
+      const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number), clock = clockOf(data), lengths = lengthsFor({ data, tools }), values = settingValues(tools), playoffItems = values['playoffRules.itemFrequencyDefault'] as string | null, own = (kind: string, key: string): number | null => (kind === 'playoff' ? values[`playoffRules.${key}`] : null);
       return (<>
         <nav className="seg weeks" aria-label="Week">{data.weeks.map(w => <Link key={w.number} aria-current={w.number === week.number ? 'page' : undefined} href={to('schedule', `&week=${w.number}`)}>{label(w)}</Link>)}</nav>
         <HeadlinerEditor key={seasonId + ':' + week.number} season={seasonId} week={week.number} sets={sets} holidays={data.holidays?.map(h => ({ ...h, href: to('schedule', `&week=${h.week}`) }))} />
@@ -157,7 +159,7 @@ export default async function Admin({ params, searchParams }: Props) {
           <details key={s.id} className="card match">
             <summary><b><LinkTip kind="team" id={s.away_team_id}>{s.away_name}</LinkTip> at <LinkTip kind="team" id={s.home_team_id}>{s.home_name}</LinkTip></b> <span className="muted">{etDay(s.scheduled_at)}, {etTime(s.scheduled_at)}</span> <span className="pill">{statusLabel(s.status)}</span></summary>
             <MatchEditor s={s} teams={data.teams} final={week.final} clock={clock} sets={sets} />
-            {['scheduled', 'voting', 'locked'].includes(s.status) && <MatchRulesForm s={s} data={{ stages: data.stages, items: data.items, limits: data.limits, teams: data.teams, summons: tools.summons }} lengths={lengths} items={(s.kind === 'playoff' && playoffItems) || data.rules.itemFrequencyDefault} />}
+            {['scheduled', 'voting', 'locked'].includes(s.status) && <MatchRulesForm s={s} data={{ stages: data.stages, items: data.items, limits: data.limits, teams: data.teams, fighters: data.fighters.filter(f => f.teamId === s.home_team_id || f.teamId === s.away_team_id), summons: tools.summons }} lengths={lengths} items={(s.kind === 'playoff' && playoffItems) || data.rules.itemFrequencyDefault} handicaps={{ base: own(s.kind, 'baseHandicap') ?? data.rules.baseHandicap, home: own(s.kind, 'homeHandicap') ?? data.rules.homeHandicap }} />}
             {!['live', 'void'].includes(s.status) && s.kind !== 'exhibition' && <p><Link href={to('schedule', `&result=${s.id}`)}>{s.status === 'complete' ? 'Correct the result' : 'Enter a result without playing'}</Link></p>}
           </details>
         )) : <p className="notice">No matches this week yet.</p>}

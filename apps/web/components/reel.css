@@ -9,7 +9,7 @@ body:has(.reel)>*{visibility:hidden}
 
 /* The frame */
 .reel-board aside{position:absolute;top:0;right:0;bottom:0;left:133.334vh;box-sizing:border-box;padding:4vh 2.6vh;display:flex;flex-direction:column;background:linear-gradient(160deg,#101c5c,#050821 70%);border-left:.5vh solid var(--gold)}
-.reel-brand{font:italic 900 2.7vh/1 var(--display);letter-spacing:-.05em}.reel-brand strong{color:#ffcf48}
+.reel-brand{font:italic 900 2.7vh/1 var(--display);letter-spacing:-.05em}.reel-brand strong{color:var(--brand)}
 .reel-board h1{font-size:6.2vh;color:var(--gold);margin:1.4vh 0 2.4vh}
 .reel-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1.4vh}
 .reel-score .red{color:var(--red);text-align:right}.reel-score .blue{color:var(--blue);text-align:left}

@@ -717,9 +717,13 @@ export async function openToAll(db: Db, by: Editor, seasonId: string): Promise<C
 
 // People and the announcement -------------------------------------------------------------
 
-export async function findUsers(db: Db, search: string) {
-  return many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
-    and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_admin desc, created_at desc limit 50`, [search.trim().slice(0, 40)]);
+const PEOPLE = 50;
+/** One page of people, and whether there are more after it. */
+export async function findUsers(db: Db, search: string, page = 1) {
+  const from = Number.isInteger(page) && page > 1 && page < 10_000 ? (page - 1) * PEOPLE : 0;
+  const found = await many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
+    and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_admin desc, created_at desc, id limit ${PEOPLE + 1} offset $2`, [search.trim().slice(0, 40), from]);
+  return { users: found.slice(0, PEOPLE), more: found.length > PEOPLE };
 }
 
 export async function editUser(db: Db, by: Editor, id: string, change: any): Promise<Change> {
@@ -736,24 +740,29 @@ export async function editUser(db: Db, by: Editor, id: string, change: any): Pro
   return record(db, by, null, 'user.edit', 'users', id, edit.only(old, changed), edit.only(next, changed));
 }
 
-const savedAnnouncement = async (db: Db): Promise<{ text: string; until: string | null }> => (await maybe(db, `select value from site_settings where key = 'announcement'`))?.value ?? { text: '', until: null };
+export interface Announcement { text: string; from: string | null; until: string | null; link: string | null }
+/** The announcement as an admin saved it, also before and after it shows. */
+export const savedAnnouncement = async (db: Db): Promise<Announcement> => ({ text: '', from: null, until: null, link: null, ...(await maybe(db, `select value from site_settings where key = 'announcement'`))?.value });
 /** The announcement to show now, or null. */
 export async function announcement(db: Db, now: Date) {
   const a = await savedAnnouncement(db);
-  return a.text && (!a.until || new Date(a.until) > now) ? a : null;
+  return a.text && (!a.from || new Date(a.from) <= now) && (!a.until || new Date(a.until) > now) ? a : null;
 }
 export async function announce(db: Db, by: Editor, input: any): Promise<Change> {
-  const until = input.until ? new Date(input.until) : null, message = typeof input.text === 'string' ? input.text.trim() : '';
+  const from = input.from ? new Date(input.from) : null, until = input.until ? new Date(input.until) : null, link = typeof input.link === 'string' && input.link.trim() ? input.link.trim() : null, message = typeof input.text === 'string' ? input.text.trim() : '';
   if (message.length > 300) throw new HttpError(400, 'bad_announcement');
-  if (until && !(+until > +by.now)) throw new HttpError(400, 'bad_time');
-  const old = await savedAnnouncement(db), value = { text: message, until: until?.toISOString() ?? null };
+  if (until && !(+until > +by.now) || from && !Number.isFinite(+from) || from && until && from >= until) throw new HttpError(400, 'bad_time');
+  // A page of this site, or a secure address elsewhere.
+  if (link && (link.length > 500 || !/^(\/(?![\/\\])|https:\/\/)[^\s"'<>\\]*$/.test(link))) throw new HttpError(400, 'bad_link');
+  const old = await savedAnnouncement(db), value = { text: message, from: from?.toISOString() ?? null, until: until?.toISOString() ?? null, link };
   await db.query(`insert into site_settings values ('announcement', $1) on conflict (key) do update set value = excluded.value`, [value]);
   return record(db, by, null, 'site.announcement', 'site_settings', null, old, value);
 }
 
 /** Changes to people and the site, which belong to no season. */
-export const siteChanges = (db: Db) => many(db, `select a.id, a.action, a.before, a.after, a.at, u.handle "by", t.handle target from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.entity_id and a.entity = 'users'
-  where a.season_id is null and a.action in ('user.edit','site.announcement','season.delete') order by a.id desc limit 50`);
+export const siteChanges = (db: Db) => many(db, `select a.id, a.action, a.before, a.after, a.at, u.handle "by", coalesce(t.handle, r.name) target from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.entity_id and a.entity = 'users'
+  left join runners r on r.id = a.entity_id and a.entity = 'runner'
+  where a.season_id is null and a.action in ('user.edit','site.announcement','site.look','site.video','season.delete','pc.priority','pc.order','pc.rename','pc.remove','pc.pair') order by a.id desc limit 50`);
 
 // What the admin pages show --------------------------------------------------------------------
 

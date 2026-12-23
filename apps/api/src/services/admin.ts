@@ -12,7 +12,7 @@ import { bracketShape, overallSeedOrder, playoffSeeds } from '../domain/cpuLeagu
 import { computeStandings, lockSettings } from './matches.js';
 import { refundPredictions } from './predictions.js';
 import { insertWeeks, type SeasonConfig } from './season.js';
-import { allSettings, matchLength, cutFor, refuseIssues, setting } from './settings.js';
+import { allSettings, matchLength, matchRules, cutFor, refuseIssues, setting } from './settings.js';
 import { cutIssues, handicapIssues, matchTimeIssues, settingsIssues, turnIssues, type Issue, type Turns } from '../domain/seasonRules.js';
 import { holdable, kindsOn, SUMMON_KINDS } from './summons.js';
 import { holidaysAhead, slotTaken } from './specials.js';
@@ -384,6 +384,21 @@ export async function unlock(db: Db, set: any) {
   await db.query(`update sets set status = 'scheduled' where id = $1`, [set.id]);
 }
 
+/** Fighters with their own level or handicap for one match, by id. */
+async function cleanFighters(db: Db, season: any, input: unknown) {
+  if (typeof input !== 'object' || !input || Array.isArray(input) || Object.keys(input).length > 12) throw new HttpError(400, 'bad_rule', 'fighters');
+  const { level_min, level_max } = await one(db, 'select level_min, level_max from games where id = $1', [season.game_id]);
+  const known = new Set((await many(db, 'select id from fighters where season_id = $1 and id::text = any($2)', [season.id, Object.keys(input)])).map(f => f.id)), out: Record<string, { level?: number; handicap?: number }> = {};
+  for (const [id, v] of Object.entries(input as Record<string, any>)) {
+    if (!known.has(id)) throw new HttpError(400, 'bad_rule', 'fighters');
+    const level = v?.level ?? null, handicap = v?.handicap ?? null;
+    if (level !== null && !whole(level, [level_min, level_max])) throw new HttpError(400, 'bad_level', `levels run from ${level_min} to ${level_max}`);
+    if (handicap !== null && !sixteenths(handicap, RULE_LIMITS.baseHandicap)) throw new HttpError(400, 'bad_rule', 'handicap');
+    if (level !== null || handicap !== null) out[id] = { ...(level !== null && { level }), ...(handicap !== null && { handicap }) };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 /** The rules one match can have of its own. Anything left out follows the season. */
 async function cleanOverrides(db: Db, season: any, kind: string, input: unknown) {
   if (typeof input !== 'object' || !input || Array.isArray(input)) throw new HttpError(400, 'bad_rule');
@@ -391,7 +406,9 @@ async function cleanOverrides(db: Db, season: any, kind: string, input: unknown)
   const bad = (key: string) => { throw new HttpError(400, 'bad_rule', key); };
   for (const [k, v] of Object.entries(o)) {
     if (k === 'stocks' || k === 'timerMinutes') { if (!whole(v, RULE_LIMITS[k])) bad(k); }
-    else if (k === 'teamAttack') { if (typeof v !== 'boolean') bad(k); }
+    else if (k === 'teamAttack' || k === 'chemistry') { if (typeof v !== 'boolean') bad(k); }
+    else if (k === 'baseHandicap' || k === 'homeHandicap') { if (!sixteenths(v, RULE_LIMITS[k])) bad(k); }
+    else if (k === 'fighters') o.fighters = await cleanFighters(db, season, v);
     else if (k === 'itemFrequencyDefault') { if (!RULE_LIMITS.itemFrequency.includes(v as any)) bad(k); }
     else if (k === 'bestOf') { if (!RULE_LIMITS.bestOf.includes(v as any)) bad(k); }
     else if (k === 'itemIds') {
@@ -412,6 +429,7 @@ async function cleanOverrides(db: Db, season: any, kind: string, input: unknown)
       if ((await many(db, 'select id from stages where id::text = any($1) and game_id = $2 and internal_id is not null', [used, season.game_id])).length !== used.length) throw new HttpError(400, 'bad_stages');
       if (stages.length) o.stages = Object.fromEntries(stages); else delete o.stages;
     } else bad(k);
+    if (o[k] === undefined) delete o[k];
   }
   return o;
 }
@@ -426,6 +444,8 @@ export async function editSet(db: Db, by: Editor, id: string, change: any) {
   next.overrides = await cleanOverrides(db, season, set.kind, next.overrides);
   if (isDeepStrictEqual(old, next)) return { id: null };
   if (set.kind === 'regular' && next.overrides.bestOf && next.overrides.bestOf !== old.overrides.bestOf) await checkTurns(db, season.id, { ...season.config, bestOfRegular: next.overrides.bestOf }, season.config);
+  const handicaps = (overrides: any) => { const r = matchRules(season.config, { kind: set.kind, overrides }); return handicapIssues(r.baseHandicap, r.homeHandicap); };
+  refuseIssues(handicaps(next.overrides), handicaps(old.overrides));
   await unlock(db, set);
   const teamsChanged = next.homeTeamId !== old.homeTeamId || next.awayTeamId !== old.awayTeamId;
   if (set.kind === 'playoff' && teamsChanged) await changePlayoffTeams(db, by, season, set, next);
