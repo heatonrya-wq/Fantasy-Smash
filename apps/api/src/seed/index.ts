@@ -67,7 +67,7 @@ await seedCatalog(pool);
 const season = await tx(pool, async c => {
   const { rowCount } = await c.query('insert into seeded_seasons (game_id, number) values ($1, $2) on conflict do nothing', [gameId, number]);
   if (!rowCount || (await many(c, 'select 1 from seasons where game_id = $1 and number = $2', [gameId, number])).length) return null;
-  const made = await createSeason(c, { gameId, number, name: `${NAMES[gameId] ?? 'Season'} ${number}`, startsOn, config });
+  const made = await createSeason(c, { gameId, number, name: `${NAMES[gameId] ?? 'Season'} ${number}`, startsOn: [startsOn, ...schedule.sets.map(x => x.date)].sort()[0]!, config });
   await c.query('update seeded_seasons set season_id = $3 where game_id = $1 and number = $2', [gameId, number, made.id]);
   return made;
 });

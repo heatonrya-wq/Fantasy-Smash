@@ -33,7 +33,7 @@ export function GameLog({ rows, alone }: { rows: LogRow[]; /** A season without 
         <th><ColHead tip="Week of the season, or the playoff round.">Wk</ColHead></th><th>Match</th><th>Result</th>
         <th className="n"><ColHead tip="Knockouts per game: opponents’ stocks they took.">KOs</ColHead></th>
         <th className="n col-wide"><ColHead tip="Self-destructs per game: stocks lost without being hit.">SDs</ColHead></th>
-        {!alone && <th className="n col-wide"><ColHead tip="Team kills per game: knocked out their own partner.">TKs</ColHead></th>}
+        {!alone && <th className="n col-wide"><ColHead tip="Team kills per game: knocked out a teammate.">TKs</ColHead></th>}
         <th className="n"><ColHead tip="Damage dealt per game, in percent.">Dmg</ColHead></th>
         <th className="n"><ColHead tip="Fantasy points for the match: the average per game plus the bonus for winning it. An opened game shows that game’s points.">Pts</ColHead></th>
       </tr></thead>

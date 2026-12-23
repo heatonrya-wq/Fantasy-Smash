@@ -109,12 +109,19 @@ Still untested in Brawl:
 - **Partner damage:** with Team Attack on, Knuckle Joe, Giratina, Lugia and Staryu hurt the opener's partner.
 - An earlier launch never got to a battle: its first start waited 120 seconds in vain and the second was still in the menus when its turn ran out. The cause was not found. In the passing launch the picks loaded within about 4 seconds.
 
+**Together with team-only items, December 23, 2026: passed.** Hidden 2v2, 13,646 frames, a normal end by stocks, no problems from the adapter's checks. Team 0 owned Fire Flower and Beam Sword, team 1 Ray Gun and Home-Run Bat.
+
+- 11 Pokémon and 6 Assist Trophies opened, all from the opener's own team's.
+- 15 owned items picked up, none by the other team. The fighters' hands, read directly, never held the other team's item. An earlier battle's readings said otherwise, but they came from an unreliable field.
+- It ran on 611d09c. Main has since changed `sm4sh_adapter.py`, `sm4sh_setup.py` and one line of `sm4sh_codes.py`; no battle has run on that version.
+- The patch and the runner know up to eight fighters (tested without the game). A 3v3 or 4v4 battle has not run: the runner can't start one yet, which branch `eight-player` works on. Until then no season puts more than two a side in a game (`TOGETHER` in `teamSize.ts` is empty).
+
 Still untested in Smash 4 (Wii U):
 
-- 20 Assist Trophy openings (8 so far), and every character once (8 of 79 so far).
+- 20 Assist Trophy openings (14 so far in these two battles), and every character once (8 of 79 so far).
 - A battle without our code for comparison.
 - A ball or trophy opened by nobody (only in the unit tests).
-- Teams' own Pokémon together with team-only items, 1 v 1, and a windowed look at normal speed.
+- 1 v 1, and a windowed look at normal speed.
 
 ### Ultimate: most tools, most characters
 

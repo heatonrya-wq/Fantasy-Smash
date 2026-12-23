@@ -37,6 +37,12 @@ class Xp(unittest.TestCase):
         self.assertLess(steps[49], steps[-1])
 
 
+class SiteCopy(unittest.TestCase):
+    def test_the_website_has_the_same_spirits(self):
+        import site_spirits
+        self.assertEqual(site_spirits.TARGET.read_text(encoding='utf8'), site_spirits.text(), 'run tools/runner/site_spirits.py')
+
+
 class Offered(unittest.TestCase):
     def test_no_two_do_the_same_and_none_is_missing(self):
         every, offered = {}, []
@@ -50,6 +56,9 @@ class Offered(unittest.TestCase):
             offered += [key] if number in spirits.OFFERED else []
         self.assertEqual(sorted(offered, key=str), sorted(every, key=str))
         self.assertEqual(len(offered), 383)
+        traits = {spirits.SPIRITS[number]['trait'].lower() for number in spirits.OFFERED}
+        self.assertEqual(len(traits), 383)  # the names people see
+        self.assertFalse(traits & {spirit['name'].lower() for spirit in spirits.SPIRITS.values()})
         total = lambda number: spirits.SPIRITS[number]['attack'][1] + spirits.SPIRITS[number]['defense'][1]  # noqa: E731
         for key, numbers in every.items():
             if key[0] == 'primary':
@@ -65,6 +74,9 @@ class Settings(unittest.TestCase):
         check = lambda fighter, **more: spirits.check({'fighters': [fighter], **more})  # noqa: E731
         check(self.fighter([jump]))
         check(self.fighter([flower]), items=[27])
+        check(self.fighter([flower]), items=[], season_items=[27])
+        with self.assertRaises(GameFailed):
+            check(self.fighter([flower]), items=[27], season_items=[])
         for bad in (self.fighter([jump] * 4), self.fighter([first('primary')]), self.fighter(level=100), self.fighter([flower]),
                     self.fighter(start_percent=-1)):
             with self.assertRaises(GameFailed):

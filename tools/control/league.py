@@ -408,6 +408,13 @@ class LeagueRunner(service.Runner):
         job, _ = self.post('/runner/practice', body={'homeTeamId': home, 'awayTeamId': away})
         self.practice = job['set']['id']
 
+    def drop_practice(self):
+        """Ends a practice match that is not over, so it doesn't stand in the way of the next one or of a rehearsal."""
+        try:
+            self.api.post('/runner/practice/drop', timeout=10)
+        except (service.ApiError, *service.CONNECTION_ERRORS) as error:
+            print(f'The site ends the practice match by itself in two minutes: {error}')
+
 
 def watch_stream(broadcast, save):
     """Keep the command center up to date about the stream."""
@@ -432,7 +439,7 @@ def main():
             status.update(changes)
             jobs.write_json(jobs.LEAGUE, status)
     save(pid=os.getpid(), created=jobs.created(os.getpid()))
-    turn = scoreboard = popups = adapter = broadcast = rehearsal = None
+    turn = scoreboard = popups = adapter = broadcast = rehearsal = runner = None
     try:
         link = connection.load(status.get('testSite') is True)
         turn = take_turn(TURN_SECONDS)
@@ -464,7 +471,7 @@ def main():
         files = game_files()
         if not files:
             raise GameFailed('Choose a game file in the app first')
-        made, runner = [], None
+        made = []
 
         def make_adapter(game):
             made.append(emulator(screen, scoreboard, broadcast, game, files.get(game), lambda: runner and runner.ready()))
@@ -509,6 +516,8 @@ def main():
     finally:
         for each in made if 'made' in locals() else ([adapter] if adapter else []):
             each.close()
+        if runner and runner.practice and status['state'] != 'finished':
+            runner.drop_practice()
         if scoreboard:
             scoreboard.close()
         if popups:
