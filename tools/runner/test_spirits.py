@@ -63,7 +63,7 @@ class PlanTest(unittest.TestCase):
                 for f in m['fighters']:
                     for e in spirit_stats.effects_of(f['spirit']) if f['spirit'] and f['team'] == team else []:
                         self.assertTrue(own & spirit_runs.NEEDS.get(e, own), f'{e} without its item')
-            self.assertEqual(len(m['items']), 7)
+            self.assertEqual(len(m['items']), 6)
             for kind, teams in m['summons'].items():
                 self.assertNotEqual(teams['0'], teams['1'])
 
@@ -237,6 +237,24 @@ class RoundsTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
+
+    def test_final_smashes_come_from_the_meter(self):
+        for g in spirit_runs.make_plan(60, 4)['matches']:
+            self.assertTrue(g['match']['final_smash_meter'])
+            self.assertNotIn(104, {*g['match']['items'], *g['match']['season_items'], *map(int, g['match']['item_owners'])})
+
+    def test_traits_about_final_smashes_begin_again_with_the_meter(self):
+        encore, gambler, other = 1028, 247, next(n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support' and n not in (1028, 1449))
+        new = json.loads(json.dumps(spirit_runs.make_plan(1, 1)['matches'][0]['match']))
+        for f in new['fighters']:
+            f['spirit'] = None
+        new['fighters'][0]['spirit'] = {'id': gambler, 'level': 50, 'supports': [encore, other]}
+        old = {k: v for k, v in new.items() if k != 'final_smash_meter'}
+        effects = lambda m: spirit_stats.effects_of(spirit_runs.as_played(m, {})['fighters'][0]['spirit'])  # noqa: E731
+        self.assertEqual(effects(new), [spirit_stats.effect_of(n) for n in (gambler, encore, other)])
+        self.assertEqual(effects(old), [spirit_stats.effect_of(other)])
+        planner = spirit_runs.Planner(1, history=[spirit_runs.as_played(old, {})])
+        self.assertEqual([planner.even['main'].seen[gambler], planner.even['extra'].seen[encore], planner.even['extra'].seen[other]], [0, 0, 1])
 
     def test_there_is_always_a_next_match(self):
         seen = []

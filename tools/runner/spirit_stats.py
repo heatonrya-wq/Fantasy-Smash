@@ -26,7 +26,7 @@ import ultimate_catalog as catalog
 import ultimate_groups
 import ultimate_spirits as spirits
 
-MAIN = [number for number, s in spirits.SPIRITS.items() if s['role'] == 'primary' and number in spirits.OFFERED]
+MAIN = [number for number, s in spirits.SPIRITS.items() if s['role'] == 'primary' and number in spirit_runs.offered()]
 APART = ' (main trait)'
 
 
@@ -38,7 +38,7 @@ def effect_of(number):
 
 
 GAME_HAS = {number: spirit_runs.SETS.get(number, (number,)) for number in spirit_runs.NEGATIVE}  # a negative trait -> what a fighter with it holds
-EFFECTS = sorted({effect_of(number) for number in [*spirits.OFFERED, *spirit_runs.ONCE, *(n for held in GAME_HAS.values() for n in held)]} - {None})
+EFFECTS = sorted({effect_of(number) for number in [*spirit_runs.offered(), *spirit_runs.ONCE, *(n for held in GAME_HAS.values() for n in held)]} - {None})
 FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage', 'launched further (per 20%)', 'a stock fewer', 'a level below 5']
 BELOW = 5  # CPU levels under this are counted apart: a level there need not be worth the same
 OF_MAIN = FIXED[3:7]  # what comes with a main spirit
@@ -65,7 +65,7 @@ def grown(level):
 
 def effects_of(spirit):
     """Its effects in the model. An early match may have one that is not tested any more."""
-    return [e for e in map(effect_of, [*[spirit['id']] * (not spirit.get('no_main_effect')), *spirit['supports']]) if ('effect', e) in COLUMN]
+    return [e for e in map(effect_of, [*[spirit['id']] * (not spirit.get('no_main_effect')), *(n for n in spirit['supports'] if n not in spirit.get('left_out', ()))]) if ('effect', e) in COLUMN]
 
 
 def matters(match, fighter, effect):

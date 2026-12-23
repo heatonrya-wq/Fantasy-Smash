@@ -96,7 +96,7 @@ def works(number):
 
 def deck(number):
     """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
-    return 'Not on offer now' if number not in spirit_runs.spirits.OFFERED else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
+    return 'Not on offer now' if number not in spirit_runs.offered() else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
 
 
 class Counts:
@@ -108,7 +108,7 @@ class Counts:
         self.fit = np.zeros((len(FIT),) * 2), np.zeros(len(FIT))  # least squares: red's lead in stocks, from the rest of FIT
         self.whole = {'Stages': {}}
         # Everything there is to deal is on the page from the start, at 0.
-        for kind, names in {'Traits': sorted(spirit_runs.spirits.OFFERED), 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
+        for kind, names in {'Traits': sorted(spirit_runs.offered()), 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
                             'CPU level': spirit_runs.CPU_LEVELS, 'Starting percent': (0, *spirit_runs.PERCENTS),
                             'Launched further': sorted({*spirit_runs.LAUNCHED}), 'Stocks': sorted({spirit_runs.STOCKS - n for n in spirit_runs.FEWER}), 'Number of traits': range(spirit_runs.EXTRAS + 2),
                             'Trait level': [f'{low} to {min(99, low + 9)}' for low in range(1, 100, 10)],
@@ -137,9 +137,9 @@ class Counts:
         for i, (f, line) in enumerate(zip(match['fighters'], lines)):
             ids = [f['spirit']['id'], *spirit_runs.as_dealt(f['spirit']['supports'])] if f['spirit'] else []
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
-            skipped = spirit_runs.main_effect_skipped(f['spirit'], result) == 'then'  # no row: it would not show what the trait does. The match and its report keep it
+            skipped = spirit_runs.main_effect_skipped(f['spirit'], result, match) == 'then'  # no row: it would not show what the trait does. The match and its report keep it
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), *zip(PAID, given[i]), ('Number of traits', len(ids)),
-                               *(('Traits', (n, 'negative') if place and n in {**spirit_runs.ONCE, **spirit_runs.NEGATIVE} else n) for place, n in enumerate(ids) if place or not skipped), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
+                               *(('Traits', (n, 'negative') if place and n in {**spirit_runs.ONCE, **spirit_runs.NEGATIVE} else n) for place, n in enumerate(ids) if (not spirit_runs.about_final_smashes(n) or match.get('final_smash_meter') if place else not skipped)), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else []), *own.get(f['team'], [])]:
                 row = self.rows[kind].setdefault(name, sums())
                 for key, value in (('count', 1), ('won', result['winner'] == f['team']), ('dealt', line['damage_dealt']), ('taken', line['damage_taken']), ('kos', line['kos']),
                                    ('falls', line['stocks_lost']), ('place', place[i]), *more[i].items(),

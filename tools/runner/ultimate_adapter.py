@@ -48,6 +48,7 @@ class UltimateAdapter(GameAdapter):
         self.appeared = set()  # every item kind seen in the battle, fighters' own items included
         self.gifts = set()  # the kinds that traits gave
         self.pickups, self.refused = [], []  # [frame, fighter, item], taken and stopped (team-only items)
+        self.finals = []  # [frame, fighter, 'fills' (once), 'ready' or 'used', the meter's highest since the last Final Smash]
         self.summons = []  # [frame, fighter or None, 'pokemon' or 'assist', item kind] that came out of a ball or trophy
 
     def launch(self):
@@ -83,7 +84,7 @@ class UltimateAdapter(GameAdapter):
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
         self.pickups, self.refused, self.summons = [], [], []
-        self.numbers = {}
+        self.numbers, self.finals = {}, []
         if again and self._again(last):
             self.start_seconds = round(time.monotonic() - asked, 1)
             return
@@ -104,6 +105,8 @@ class UltimateAdapter(GameAdapter):
                                             seconds=START_SECONDS, frame=self.frame, more=self.stay > 1)
                 self.order = read.pop('order')
                 read['rules'] = rules.problems(settings)
+                if settings.get('final_smash_meter'):  # and from the battle itself, not only the save
+                    read['rules'] += rules.battle_problems(self.link, settings)
                 break
             except Exception:
                 again = eden.crashed(started) and attempt + 1 < BOOT_TRIES
@@ -206,6 +209,8 @@ class UltimateAdapter(GameAdapter):
                         self.appeared.add(event['kind'])
                     elif kind == 'params' and event['e'] in fighter_of:
                         self.numbers[fighter_of[event['e']]] = {name: value for name, value in event.items() if name not in ('t', 'e')}
+                    elif kind == 'final' and event['e'] in fighter_of:  # what its meter did, and every Final Smash
+                        self.finals.append([max(0, event['n'] - first) if first is not None else 0, fighter_of[event['e']], event['what'], event['meter']])
                     elif kind == 'gift':
                         self.gifts.add(event['kind'])
                     elif kind in ('pickup', 'refused') and event['e'] in fighter_of:
@@ -224,6 +229,7 @@ class UltimateAdapter(GameAdapter):
                                                   began=self.began, began_wrong=self.began_wrong, appeared=sorted(self.appeared), gifts=sorted(self.gifts),
                                                   song=ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams),
                                                   **({'numbers': [self.numbers.get(i) for i in range(len(self.order))]} if self.numbers else {}),
+                                                  **({'finals': self.finals} if self.finals else {}),
                                                   **({'summons': self.summons} if self.settings.get('summons') else {})))
                         return
                 if not fresh and time.monotonic() - quiet > STALL_SECONDS:

@@ -136,6 +136,11 @@ class Rules(unittest.TestCase):
             self.assertEqual(rules.problems(self.SETTINGS, Path(folder)), [])
             self.assertTrue(rules.problems({**self.SETTINGS, 'items': []}, Path(folder)))
 
+    def test_the_final_smash_meter_is_on_only_when_asked(self):
+        off, on = rules.record(self.SETTINGS), rules.record({**self.SETTINGS, 'final_smash_meter': True})
+        self.assertEqual([(i, a, b) for i, (a, b) in enumerate(zip(off, on)) if a != b], [(rules.METER - rules.RULES_AT, 0, 1)])
+        self.assertEqual(off[:len(rules.RULES)][rules.METER - rules.RULES_AT], 0)  # league matches stay as they are
+
     def test_switch_holds_only_listed_items(self):
         bits = int.from_bytes(rules.switch({104, 66}), 'little')
         self.assertEqual([catalog.SWITCH[i] for i in range(len(catalog.SWITCH)) if bits >> i & 1], [104, 66])
@@ -542,7 +547,7 @@ class Summons(unittest.TestCase):
 
 class ChangeRulesTest(unittest.TestCase):
     """Another match in the same launch: its rules go into the running game, without searching the memory."""
-    BEFORE, AFTER = {'stocks': 4, 'items': [0, 6]}, {'stocks': 3, 'minutes': 5, 'items': [104]}
+    BEFORE, AFTER = {'stocks': 4, 'items': [0, 6]}, {'stocks': 3, 'minutes': 5, 'items': [104], 'final_smash_meter': True}
 
     def link(self, held):
         class Link:

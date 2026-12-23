@@ -5,8 +5,8 @@ set only for a fighter that begins with fewer stocks than the match gives. An id
 the number the game shows in its spirit list. The game has no level 0, so 0 plays as 1.
 
 An effect's `needs` says what it takes to matter in our matches: None (always), an item's number, 'items', 'food', 'hammer',
-'transformation', 'assist', 'smash-ball' or 'water', or something our matches never have ('hazard', 'stamina',
-'final-smash-meter', 'unlisted-item').
+'transformation', 'assist', 'smash-ball' or 'water', 'final-smash-meter' (only when a match
+has `final_smash_meter`), or something our matches never have ('hazard', 'stamina', 'unlisted-item').
 """
 
 import json
@@ -27,13 +27,13 @@ MAX_BROUGHT = 3  # supports that bring an item: one in the fifth place brought n
 # turns one into the other as it fills a fighter's block (0x17889f4). Without that, who beats whom is the wrong way round.
 BATTLE_TYPE = (0, 1, 3, 2)
 WEAK = {f'personal_{what}_down' for what in ('jump', 'speed', 'weight', 'fire_resist', 'water_resist', 'thunder_resist')}
-NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item', 'nothing'}  # nothing: seen to do nothing in our matches
+NEVER = {'hazard', 'stamina', 'unlisted-item', 'nothing'}  # nothing: seen to do nothing in our matches
 
 
-def works(spirit_id):
-    """Whether the spirit's effect can do anything in our matches. A primary's attack, defense and type always count."""
+def works(spirit_id, meter=False):
+    """Whether the spirit's effect can do anything in our matches. meter: in one with the Final Smash Meter. A primary's attack, defense and type always count."""
     effect = EFFECTS[SPIRITS[spirit_id]['effect']]
-    return effect['kind'] != 0 and effect['needs'] not in NEVER
+    return effect['kind'] != 0 and effect['needs'] not in NEVER and (meter or effect['needs'] != 'final-smash-meter')
 
 
 def stats(spirit_id, level):

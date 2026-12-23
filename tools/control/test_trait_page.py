@@ -161,13 +161,13 @@ class TraitPageTest(unittest.TestCase):
         self.assertIn('Lightweight (28)', trait_page.setup(match)['fighters'][1]['traits'])
 
     def test_a_main_trait_counts_only_with_its_effect(self):
-        skipped = lambda m: [f['spirit']['id'] for f in m['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD)]  # noqa: E731
+        skipped = lambda m: [f['spirit']['id'] for f in m['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD, m)]  # noqa: E731
         match = next(g['match'] for g in spirit_runs.make_plan(50, 1)['matches'] if skipped(g['match']))
         counts = trait_page.Counts()
         patch = mock.patch.object(spirit_runs, 'PERSONAL_WORKS', ('abcdef012345',))
         patch.start()
         self.addCleanup(patch.stop)
-        number = next(n for g in spirit_runs.make_plan(50, 1)['matches'] for f in g['match']['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD) == 'then' for n in [f['spirit']['id']])
+        number = next(n for g in spirit_runs.make_plan(50, 1)['matches'] for f in g['match']['fighters'] if spirit_runs.main_effect_skipped(f['spirit'], self.OLD, g['match']) == 'then' for n in [f['spirit']['id']])
         match = next(g['match'] for g in spirit_runs.make_plan(50, 1)['matches'] if number in skipped(g['match']))
         row = lambda: [(r[1], r[3]) for r in counts.tables()['Traits']['rows'] if r[0] == spirit_runs.trait(number)]  # noqa: E731
         counts.add(match, {**self.result, **self.OLD})
