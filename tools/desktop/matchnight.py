@@ -4,16 +4,18 @@ import queue
 import threading
 import time
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 import uuid
 
 import jobs
 import connection
+import lives
 import remote
 import server
 import service
 import stream
 import testsite
+import youtube
 
 BG, FG, GOLD = '#101a32', '#eef3ff', '#ffda69'
 DISPLAY = jobs.FOLDER / 'display.json'  # the last "Show on" choice
@@ -121,6 +123,9 @@ class Panel:
         self.parent.protocol('WM_DELETE_WINDOW', self.close)
         self.remote = remote.Remote(self)
         self.remote.start()
+        self.youtube = tk.StringVar(value='')
+        self.lives = lives.Worker()
+        self.lives.start()
         self.poll()
 
     def enabled(self):
@@ -139,6 +144,7 @@ class Panel:
 
     def poll(self):
         self.remote.poll()
+        self.youtube.set(self.lives.words())
         while not self.pending.empty():
             callback, value, problem = self.pending.get()
             if self.win and self.win.winfo_exists():
@@ -187,7 +193,7 @@ class Panel:
             raise ValueError('Pair this PC using a code from Admin → Match PC.')
         if form['screen']=='hidden' and (form['stream'] or form['record']):
             raise ValueError('Choose a display or Off screen for video.')
-        if form['stream'] and not (stream.view()['key'] and stream.view()['video']):
+        if form['stream'] and not (stream.view()['key'] and (stream.view()['video'] or youtube.connected())):
             raise ValueError('Save the YouTube credentials first.')
         if form['record']:
             server.refuse_video()
@@ -329,6 +335,25 @@ class Panel:
         r=row()
         self.games_only=toggle(r,'Games only (skip countdowns and breaks)')
         self.test_send=toggle(r,'Allow this rehearsal on YouTube')
+        r=row()
+        label(r,'YouTube')
+        def connected(name):
+            self.lives.now.set()
+            self.notice.set(f'Connected to {name}')
+        def sign_in():
+            self.available()
+            path=None if youtube.load().get('client') else filedialog.askopenfilename(parent=win,title='The file from Google',filetypes=[('Google client file','*.json')])
+            if path!='':
+                self.async_call(lambda:youtube.connect(path),connected)
+                self.notice.set('Sign in on the page that opened in your browser.')
+        def sign_out():
+            self.available()
+            if messagebox.askyesno('Disconnect YouTube?','Disconnect YouTube?',parent=win):
+                youtube.disconnect()
+                self.lives.now.set()
+        button(r,'Connect YouTube',sign_in)
+        button(r,'Disconnect',sign_out)
+        tk.Label(r,textvariable=self.youtube,bg=BG,fg=FG,wraplength=400,justify='left').pack(side='left',padx=4)
         r=row()
         kept=stream.view()
         label(r,'YouTube link')

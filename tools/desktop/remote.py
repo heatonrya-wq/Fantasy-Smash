@@ -10,6 +10,7 @@ import jobs
 import server
 import service
 import stream
+import youtube
 
 FILE = jobs.FOLDER / 'remote.json'
 SOUND = stream.SOUND
@@ -33,7 +34,7 @@ def report(panel):
         'job': {k: job.get(k) for k in ('state', 'error', 'match', 'cue', 'streaming', 'stopping', 'practice', 'testSeason', 'waitingFor')},
         'screens': [{'id': s['id'], 'name': f"Screen {n}{' (main)' if s['primary'] else ''}, {s['width']} × {s['height']}"} for n, s in enumerate(server.screens(), 1)],
         'screen': (jobs.read_json(jobs.FOLDER / 'display.json') or {}).get('screen'),
-        'stream': {'installed': kept['installed'], 'key': kept['key'], 'video': kept['video'], 'delay': kept['delay']},
+        'stream': {'installed': kept['installed'], 'key': kept['key'], 'video': kept['video'], 'delay': kept['delay'], 'auto': youtube.connected()},
         'room': stream.room(), 'musicVolume': sound['music'], 'loudness': sound['games'],
     }
 

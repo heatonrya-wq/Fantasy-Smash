@@ -763,7 +763,7 @@ export async function announce(db: Db, by: Editor, input: any): Promise<Change> 
 /** Changes to people and the site, which belong to no season. */
 export const siteChanges = (db: Db) => many(db, `select a.id, a.action, a.before, a.after, a.at, u.handle "by", coalesce(t.handle, r.name) target from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.entity_id and a.entity = 'users'
   left join runners r on r.id = a.entity_id and a.entity = 'runner'
-  where a.season_id is null and a.action in ('user.edit','site.announcement','site.look','site.video','season.delete','pc.priority','pc.order','pc.rename','pc.remove','pc.pair') order by a.id desc limit 50`);
+  where a.season_id is null and a.action in ('user.edit','site.announcement','site.look','site.video','site.youtube','season.delete','pc.priority','pc.order','pc.rename','pc.remove','pc.pair') order by a.id desc limit 50`);
 
 // What the admin pages show --------------------------------------------------------------------
 

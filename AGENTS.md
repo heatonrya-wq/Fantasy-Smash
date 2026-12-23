@@ -34,6 +34,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/game-parity.md for what each game still lacks compared with Melee, and what the site promises that a game does not do.
 - Read docs/pokemon-assists-plan.md for the proposed Pokémon and Assist Trophies dealt to teams: rules, each game's method, decisions and steps S.1 to S.8. All steps approved December 22, 2026.
 - Read docs/large-test-seasons.md for automatic test seasons with hundreds of leagues: the test site on the match PC, real matches by choice, the report and results.
+- Read docs/youtube-lives.md for the YouTube lives that make themselves: Ryan's one-time Google steps, where the sign-in is kept, and what the first real test must show.
 - Read docs/balance-testing.md for simulation speed, which match settings work in game, and how each setting's effect is measured.
 - The project is a local Git repository on main. Launch emulators through tools/runner/background.py so they never take focus from Ryan. League matches, Quick matches and balance games take the one-emulator lock (`take_turn`) and run one at a time. Development runs (probes, explorations and checks while building a game's support) take the heavy-work turn instead (`tools/runner/turn.py`, see Work fast below). Balance games and agents' development test battles run hidden at full speed (Ryan, December 22, 2026). League, Quick and practice matches, and one final look at each game before a feature is called done, open in a normal window at normal speed and full resolution.
 

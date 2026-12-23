@@ -44,7 +44,7 @@ export function PcControls({ pc, teams, tests }: { pc: MatchPc; teams: Array<{ s
   const [show, setShow] = useState({ screen: '', stream: false, record: false });
   const [season, setSeason] = useState(0), [home, setHome] = useState(''), [away, setAway] = useState(''), [test, setTest] = useState(tests[0]?.id ?? '');
   const screen = show.screen || state.screen || state.screens?.[1]?.id || state.screens?.[0]?.id || 'offscreen';
-  const video = show.stream || show.record, ready = !!state.stream?.key && !!state.stream.video;
+  const video = show.stream || show.record, ready = !!state.stream?.key && !!(state.stream.video || state.stream.auto);
   const wrong = screen === 'hidden' && video ? 'A hidden match has no video.' : screen === 'offscreen' && !video ? 'Off screen needs the stream or a saved video.'
     : show.stream && !ready ? 'Save the YouTube link and stream key first.' : '';
   const send = (order: object, done = 'Sent to the PC.') => s.run(() => orderPc(pc.id, order), done);

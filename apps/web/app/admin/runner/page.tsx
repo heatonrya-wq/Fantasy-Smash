@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ConnectPc, Priority } from '../../../components/connect-pc';
 import { KeepFresh, LiveVideo, PcControls, PcName, Retry } from '../../../components/pc-controls';
+import { YoutubeLives } from '../../../components/youtube-lives';
 import { AdminFrame } from '../../../components/admin-frame';
 import { Section } from '../../../components/ui';
 import { getRunner, getSeasons, getStandings, currentSeason } from '../../../lib/api';
@@ -42,6 +43,7 @@ export default async function RunnerPage({ searchParams }: { searchParams: Promi
       </div>
       {r.waiting.length > 0 && <><Section title="Waiting to be played" />
         {r.waiting.map(m => <p className="card" key={m.set_id}>{match(m)} <span className="muted">{when(m.scheduled_at)}</span></p>)}</>}
+      {r.youtube && <><Section title="YouTube lives" /><YoutubeLives now={r.youtube} /></>}
       <Section title="Video on the live page" /><LiveVideo key={r.video?.id ?? 'none'} now={r.video ?? null} />
       <Section title="Problems this week" />
       {r.problems.length === 0 ? <p className="muted">None.</p> : r.problems.map((p, i) => (

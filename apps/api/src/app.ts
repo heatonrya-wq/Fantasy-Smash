@@ -31,6 +31,7 @@ import * as live from './services/live.js';
 import { liveStats } from './services/liveStats.js';
 import { look, setLook } from './services/look.js';
 import { videos } from './services/video.js';
+import * as youtube from './services/youtube.js';
 import { createSeason, setupSeason, currentWeek } from './services/season.js';
 import { tick } from './services/tick.js';
 
@@ -447,7 +448,7 @@ export function buildApp(opts: AppOptions) {
   app.post('/runner/rehearsal/wait', async req => rehearsal.wait(pool,await runnerOf(req),body(req)));
   app.post('/runner/rehearsal/stop', async req => {
     const r = await runnerOf(req);
-    return tx(pool,c => rehearsal.end(c,r.id,body(req).season));
+    return tx(pool,async c => { await youtube.letGo(c,clock(),String(body(req).season)); return rehearsal.end(c,r.id,body(req).season); });
   });
   app.post('/runner/rehearsal/video', async req => {
     const b = await rehearsal.session(pool,(await runnerOf(req)).id,body(req).ticket);
@@ -507,9 +508,13 @@ export function buildApp(opts: AppOptions) {
           (await maybe(c,'select id from runners where pc_active and pc_until > $1',[clock()]) ||
            (body(req).videoId && !await maybe(c,`select 1 from runner_jobs where runner_id=$1 and kind='exhibition' and status in ('claimed','running') limit 1`,[r.id]))))
         throw new HttpError(403,'not_active_pc');
+      if (!body(req).videoId) await youtube.letGo(c,clock());
       return video.set(c,body(req),clock());
     });
   });
+  // Lives the PC makes, changes and ends on YouTube. The Google sign-in never leaves the PC.
+  app.post('/runner/youtube', async req => { const r = await runnerOf(req); return tx(pool, c => youtube.collect(c, r, body(req), clock())); });
+  app.post('/runner/youtube/show', async req => { const r = await runnerOf(req); return tx(pool, async c => body(req).kind !== 'test' && await video.byHand(c, clock()) ? { busy: false, live: null } : youtube.forShow(c, r, body(req), clock())); });
   app.post('/runner/practice', async req => { const r = await runnerOf(req); return tx(pool, c => live.startPractice(c, r, body(req).homeTeamId, body(req).awayTeamId, clock())); });
   app.post('/runner/practice/drop', async req => { const r = await runnerOf(req); return tx(pool, c => live.dropPractice(c, r)); });
   app.post('/runner/jobs/:id/fail', async req => { const r = await runnerOf(req); return tx(pool, c => runner.failJob(c, r, p(req).id, body(req).error ?? 'unknown', clock())); });
@@ -526,7 +531,7 @@ export function buildApp(opts: AppOptions) {
   app.get('/admin/runners/connection', async req => {
     await admin(req);
     const view = await runner.runnerView(pool, clock()), reports = await pcReports(pool, clock());
-    return { ...view, computers: view.computers.map(pc => ({ ...pc, ...reports[pc.id] })), video: await video.saved(pool, clock()) };
+    return { ...view, computers: view.computers.map(pc => ({ ...pc, ...reports[pc.id] })), video: await video.saved(pool, clock()), youtube: await youtube.youtubeView(pool, clock()) };
   });
   app.post('/admin/runners/connection', async req => {
     const by = await admin(req);
@@ -544,10 +549,11 @@ export function buildApp(opts: AppOptions) {
   app.put('/admin/video', async req => {
     const by = await admin(req), { link, delay } = body(req), before = await video.saved(pool, clock());
     const next = { videoId: link ? videoId(link) : null, delay: delay ?? 0 };
-    await video.set(pool, next, clock());
+    await video.set(pool, next, clock(), true);
     await edit.record(pool, by, null, 'site.video', 'site_settings', null, before ?? {}, next.videoId ? { id: next.videoId, delay: next.delay } : {});
     return { ok: true };
   });
+  app.put('/admin/youtube', async req => { const by = await admin(req); return tx(pool, c => youtube.saveYoutubeSettings(c, by, body(req))); });
   app.post('/admin/runners', async req => { await admin(req); return runner.registerRunner(pool, body(req)); });
   app.post('/admin/tick', async req => { await admin(req); const log: string[] = []; await tick(pool, clock(), m => log.push(m)); return { log }; });
   app.post('/admin/clock', async req => {

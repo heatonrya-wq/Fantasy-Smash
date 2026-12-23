@@ -17,6 +17,7 @@ import league
 import screen
 import server
 import stream
+import youtube
 from common import HEADERS
 
 
@@ -453,8 +454,8 @@ class Streaming(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        for name, value in (('SECRETS', league.Path(folder.name) / 'stream.bin'), ('FOLDER', league.Path(folder.name) / 'stream'), ('RECORDINGS', league.Path(folder.name) / 'videos')):
-            patch = mock.patch.object(stream, name, value)
+        for name, value in (('SECRETS', league.Path(folder.name) / 'stream.bin'), ('FOLDER', league.Path(folder.name) / 'stream'), ('RECORDINGS', league.Path(folder.name) / 'videos'), ('FILE', league.Path(folder.name) / 'youtube.bin')):
+            patch = mock.patch.object(youtube if name == 'FILE' else stream, name, value)
             patch.start()
             self.addCleanup(patch.stop)
 
