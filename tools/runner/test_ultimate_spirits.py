@@ -59,9 +59,9 @@ class Offered(unittest.TestCase):
             every.setdefault(key, []).append(number)
             offered += [key] if number in spirits.OFFERED else []
         self.assertEqual(sorted(offered, key=str), sorted(every, key=str))
-        self.assertEqual(len(offered), 271)
+        self.assertEqual(len(offered), 267)
         traits = {spirits.SPIRITS[number]['trait'].lower() for number in spirits.OFFERED}
-        self.assertEqual(len(traits), 271)  # the names people see
+        self.assertEqual(len(traits), 267)  # the names people see
         self.assertFalse(traits & {spirit['name'].lower() for spirit in spirits.SPIRITS.values()})
         total = lambda number: spirits.SPIRITS[number]['attack'][1] + spirits.SPIRITS[number]['defense'][1]  # noqa: E731
         for key, numbers in every.items():

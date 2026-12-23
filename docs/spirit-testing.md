@@ -4,7 +4,7 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 | File in tools/runner | What it does |
 | --- | --- |
-| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 271 on offer are tested (147 main, 124 extra), with 150 effects that can act in our matches |
+| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 267 on offer are tested (143 main, 124 extra), with 149 effects that can act in our matches |
 | ultimate_groups.py, ultimate_groups.json | The kinds of fighters the report compares. export_ultimate_groups.py reads weight and speed from the game |
 | spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
 | ../control/spirit_tests.py | The switch and the program that plays on and on |
@@ -25,7 +25,7 @@ Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at 
 | CPU level | 5 to 9 | fighter |
 | Starting percent | Half at 0, the rest 10, 20, 30, 40, 50 or 60. It comes back after every KO, so it counts on all four stocks | fighter |
 | No trait at all | 1 in 10. The zero point: what having any trait is worth | fighter |
-| Main trait | 147 | fighter |
+| Main trait | 143 | fighter |
 | Number of extra traits | None to five | fighter |
 | Extra traits | 124. Not tied to the main trait: there are no slots (Ryan, December 23, 2026) | fighter |
 | Trait level | 1 to 99, its own for each fighter with traits | fighter |

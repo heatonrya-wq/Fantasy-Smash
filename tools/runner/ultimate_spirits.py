@@ -27,7 +27,7 @@ MAX_BROUGHT = 3  # supports that bring an item: one in the fifth place brought n
 # turns one into the other as it fills a fighter's block (0x17889f4). Without that, who beats whom is the wrong way round.
 BATTLE_TYPE = (0, 1, 3, 2)
 WEAK = {f'personal_{what}_down' for what in ('jump', 'speed', 'weight', 'fire_resist', 'water_resist', 'thunder_resist')}
-NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
+NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item', 'nothing'}  # nothing: seen to do nothing in our matches
 
 
 def works(spirit_id):
@@ -127,7 +127,7 @@ def wrong_beginning(fighter, percent):
     which comes on top of its own."""
     spirit, own = fighter.get('spirit') or {}, fighter.get('start_percent') or 0
     names = [EFFECTS[SPIRITS[number]['effect']]['name'] or '' for number in [spirit['id'], *(spirit.get('supports') or [])]] if spirit else []
-    hurt = sum(name.startswith('Trade-Off') or name.startswith('Initial Damage') for name in names)
+    hurt = sum(name.startswith('Trade-Off') for name in names)
     if any(abs(percent - own - 30 * n) < 0.2 for n in range(hurt + 1)):
         return None
     return f'begins at {percent:g}%, asked {own}%' + (' and 30% from a trait' if hurt else '')
