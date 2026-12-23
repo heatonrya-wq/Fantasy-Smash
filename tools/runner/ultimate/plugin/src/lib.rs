@@ -234,6 +234,7 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
                 KNOCKBACK[port - 1].store(ratio.to_bits(), Relaxed);
             }
         }
+        "gift" => parity::set_gift(args.first().and_then(|x| x.parse().ok()).unwrap_or(0), args.get(1).and_then(|x| x.parse().ok()).unwrap_or(-1)),
         "team" | "owner" => {
             if let (Some(what), Some(team)) = (args.first().and_then(|x| x.parse::<i32>().ok()), args.get(1).and_then(|x| x.parse().ok())) {
                 if verb == "team" { parity::set_team(what as usize, team) } else { parity::set_owner(what, team) }
@@ -568,6 +569,7 @@ unsafe fn on_stage_init(ctx: &mut InlineCtx) {
     parity::report();
     summons::report();
     spirits::begin();
+    parity::begin();
     let (had, asked) = (ctx.registers[1].w(), STAGE.load(Relaxed));
     if asked != NO_STAGE {
         ctx.registers[1].set_w(asked);

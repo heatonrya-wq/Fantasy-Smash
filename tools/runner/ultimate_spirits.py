@@ -72,9 +72,18 @@ def held(fighter):
             *kinds, *[0] * (MAX_SUPPORTS + 1 - len(kinds))]
 
 
+def gifts(fighter):
+    """The items the fighter's spirits give it. Only its own team may pick them up."""
+    spirit = fighter.get('spirit') or {}
+    effects = [EFFECTS[SPIRITS[number]['effect']] for number in [spirit['id'], *(spirit.get('supports') or [])]] if spirit else []
+    return [effect['needs'] for effect in effects if isinstance(effect['needs'], int)]
+
+
 def send(link, port, fighter):
     if fighter.get('spirit'):
         link.send('spirit', port, *held(fighter))
+    for item in gifts(fighter):
+        link.send('gift', port, item)
     if fighter.get('start_percent'):
         link.send('start', port, fighter['start_percent'])
 
