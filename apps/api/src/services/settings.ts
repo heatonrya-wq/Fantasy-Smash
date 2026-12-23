@@ -75,6 +75,9 @@ export const SETTINGS: Record<string, Setting> = {
   'show.storiesWrapup': { group: 'Show', label: 'Storylines at the end of the night', type: 'number', min: 0, max: 2, value: 1 },
   'show.topFighters': { group: 'Show', label: 'Best fighters at the end of the night', type: 'number', min: 0, max: 5, value: 3 },
 
+  'managerDraft.earlyRounds': { group: 'Draft', label: 'Draft rounds with a longer clock', type: 'number', min: 0, max: 13, value: 3 },
+  'managerDraft.earlySeconds': { group: 'Draft', label: 'Seconds for a pick in those rounds', type: 'number', min: 10, max: 32000, value: 45 },
+  'managerDraft.laterSeconds': { group: 'Draft', label: 'Seconds for a pick after that', type: 'number', min: 10, max: 32000, value: 20 },
   'fantasy.pickSeconds': { group: 'Fantasy', label: 'Seconds for each draft pick', type: 'number', min: 10, max: 86400, value: 90 },
   'fantasy.waiverOrder': { group: 'Fantasy', label: 'Waiver order', type: 'choice', options: [['rolling', 'Rolling: a winning claim goes to the back'], ['standings', 'Worst record first, every week']], value: 'rolling' },
   'fantasy.waivers': { group: 'Fantasy', label: 'Waiver claims run', type: 'choice', options: [['week', 'When the week ends'], ['day', 'Every day, and when the week ends']], value: 'week' },

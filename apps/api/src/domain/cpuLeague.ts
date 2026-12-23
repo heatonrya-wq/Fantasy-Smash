@@ -1,9 +1,10 @@
 // CPU league standings, tiebreakers, playoff seeding and chemistry.
 
 export interface SetResult { home: string; away: string; homeGames: number; awayGames: number; week: number }
-export interface TeamInfo { id: string; division: string; conference: string }
+/** `points` are fantasy points, only in a manager season: there they break ties. */
+export interface TeamInfo { id: string; division: string; conference: string; points?: number }
 export interface Row {
-  id: string; division: string; conference: string;
+  id: string; division: string; conference: string; points?: number;
   wins: number; losses: number; gamesWon: number; gamesLost: number;
   divisionRank?: number; conferenceRank?: number;
 }
@@ -20,7 +21,7 @@ function h2h(results: SetResult[], a: string, b: string) {
 /** The tiebreakers an admin can order: head to head, game difference and games won. */
 export const TIEBREAKS = ['h2h,diff,won', 'h2h,won,diff', 'diff,h2h,won', 'diff,won,h2h', 'won,h2h,diff', 'won,diff,h2h'];
 
-/** Teams rank by set wins, then by the tiebreakers in the season's order, then by id for stability. */
+/** Teams rank by set wins, in a manager season then by fantasy points, then by the tiebreakers in the season's order, then by id for stability. */
 export function standings(teams: TeamInfo[], results: SetResult[], tiebreak = TIEBREAKS[0]!): Row[] {
   const rows = new Map<string, Row>(teams.map(t => [t.id, { ...t, wins: 0, losses: 0, gamesWon: 0, gamesLost: 0 }]));
   for (const r of results) {
@@ -33,7 +34,7 @@ export function standings(teams: TeamInfo[], results: SetResult[], tiebreak = TI
     h2h: (x, y) => h2h(results, y.id, x.id), diff: (x, y) => (y.gamesWon - y.gamesLost) - (x.gamesWon - x.gamesLost), won: (x, y) => y.gamesWon - x.gamesWon,
   };
   const order = tiebreak.split(',').map(k => by[k]!);
-  const cmp = (x: Row, y: Row) => y.wins - x.wins || order.reduce((d, f) => d || f(x, y), 0) || x.id.localeCompare(y.id);
+  const cmp = (x: Row, y: Row) => y.wins - x.wins || (y.points ?? 0) - (x.points ?? 0) || order.reduce((d, f) => d || f(x, y), 0) || x.id.localeCompare(y.id);
   const all = [...rows.values()].sort(cmp);
   for (const key of ['division', 'conference'] as const) {
     const groups = new Map<string, Row[]>();

@@ -1,6 +1,6 @@
 # AI owners in manager mode
 
-Plan, December 22, 2026. **Nothing here is built yet.** It belongs to docs/manager-mode.md and is built after its teams, schedule and trades work (steps M.10 to M.12). **R** marks Ryan's decisions; the rest is a proposal.
+Plan, December 22, 2026, approved by Ryan the same day. **Nothing here is built yet.** It belongs to docs/manager-mode.md and is built after its teams, schedule and trades work (steps M.10 to M.12). **R** marks Ryan's decisions; the rest is a proposal.
 
 Every AI owner plays a character (R): it decides like that character, talks like it in trade offers, league chat and the live show, and remembers how each owner treated it.
 
@@ -93,7 +93,7 @@ Together about 15,000 characters at most. `GET /v1/manager/memory?owner=&before=
 
 ### Next season
 
-It carries over when the same character plays in another manager season of the same game, and only about people and characters who are in both. Trust and grudge come back halved. Of the record, each owner's season line comes along. The notebook comes along whole. An admin can reset one character or all.
+Nothing carries over (R). The record, trust, grudge and notebook start empty each season.
 
 ## Talking
 
@@ -144,9 +144,9 @@ What this can't catch: a Claude owner could still hint at its own plan, or claim
 - They have their own place, so they don't push out a storyline.
 - The line is chosen when the screen first appears. If there is none, the show goes on without one and waits for nothing.
 
-## Eight characters to pick from
+## The eight characters
 
-Ryan has seen and liked the first five.
+All eight stay (R).
 
 | Character | Name | On the site | pile | stars | risk | form | margin | keep | offers | forgive | talk |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -242,6 +242,6 @@ These come with the steps below, in a later migration than 035.
 
 | Step | Includes | Done when |
 | --- | --- | --- |
-| M.10 Characters and memory | Characters, seats, numbers, record, trust and grudge, notebook, carrying over | Two characters given the same season play it differently in the way their numbers say; over 200 computer-only seasons no character wins more than twice its share; every line of a record matches what happened and was visible then; the uneven trade is refused for both kinds |
+| M.10 Characters and memory | Characters, seats, numbers, record, trust and grudge, notebook | Two characters given the same season play it differently in the way their numbers say; over 200 computer-only seasons no character wins more than twice its share; every line of a record matches what happened and was visible then; the uneven trade is refused for both kinds |
 | M.11 Talk in offers and chat | Written lines, choosing, the check, admin controls | No line repeats while another fits; planted secrets, wrong numbers, links and instructions in chat all fail; hiding a line removes it everywhere |
 | M.12 Talk on the show | Lines before, between and after, in their own place | A test show has lines at the right moments and none before the lock; a match with no lines runs exactly as long as one with them |
