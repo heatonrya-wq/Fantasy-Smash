@@ -49,7 +49,7 @@ test('a trait has one card: its type and what it means, or that it is extra or n
 
 test('the types an owner has played are listed by week, and nothing shows before the first match', () => {
   const text = (weeks: any) => renderToStaticMarkup(<TypesPlayed weeks={weeks} />).replace(/<svg.*?<\/svg>/g, '').replace(/<\/li>/g, '|').replace(/<[^>]+>/g, '');
-  assert.equal(text([{ week: 3, types: { grab: 2, attack: 1 } }, { week: 2, types: { neutral: 1 } }]), 'Week 3 1 Attack, 2 Grab|Week 2 1 Neutral|');
+  assert.equal(text([{ week: 3, types: { grab: 2, attack: 1 } }, { week: 2, types: { neutral: 1 } }]), 'Played in week 3: 1 Attack, 2 Grab|Played in week 2: 1 Neutral|');
   assert.equal(text([]) + text(undefined), '');
 });
 

@@ -46,12 +46,12 @@ One sign for each type (`apps/web/components/trait-type.tsx`): a sword, a shield
 
 **The numbers are off.** The site says "harder" and "weaker" until battle 12488 has shown that the bonus is on in our matches. Then set `SHOW_NUMBERS` in `traitTypes.ts`, and it says "30% harder" and "15% weaker".
 
-**Scouting:** `owners[].typesPlayed` in the owner's view counts main traits by type and week, from locked matches only, each fighter once a week. `types-played.tsx` shows it. **Still to do:** put it, and the card, into the owner's page and trades once `hide-new-traits` and `trait-payments` are on main.
+**Scouting:** `owners[].typesPlayed` in the owner's view counts main traits by type and week, from locked matches only, each fighter once a week. `types-played.tsx` shows it. `trait-rivals.tsx` puts it in the week plan, with the types the opponents own. **Still to do:** the card beside the chosen trait in the traits form, once `trait-payments` is on main.
 
 
 - **Traits page:** in the table, and in the rule about who hits whom harder. "Show" already filters by type.
-- **Owner's page:** next to each fighter's main trait, in the list of main traits, and below it the types this week's opponents own. The page only gets the copies the API sends, so new traits are hidden there as soon as branch `hide-new-traits` is merged. **Merge that one first or together.**
-- **Trades:** next to every main trait, in offers and in the form.
+- **Owner's page:** next to each fighter's main trait, in the list of main traits, and above the traits what this week's opponents own and have played. The page only gets the copies the API sends, and those leave out what no match has shown yet.
+- **Trades:** next to every main trait, in offers and in the form, with its card.
 - **Match page and the show before a match:** each fighter's type and one line such as "Hits Kirby harder, and Mario weaker". Both read the locked match, so there is nothing before the lock.
 - **League chat:** main traits named by AI owners get their sign and card. What people write is left as it is.
 - **How to Play:** the triangle, and that a team with one of each is never ahead or behind.

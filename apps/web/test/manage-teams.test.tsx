@@ -53,3 +53,13 @@ test('traits: what each fighter has, extra traits that fit, and everyone is sent
   assert.deepEqual(typesOwned([...copies, { ...copies[0]!, type: 'grab' }, { ...copies[0]!, type: 'grab' }]), [['grab', 2], ['attack', 1]]);
   assert.match(page, /Claus, level 12 \+ Big/); assert.doesNotMatch(page, /<select/, 'the long lists wait until one is opened');
 });
+
+test('the types this week’s opponents own and have played, and cards for traits in a trade', async () => {
+  const { TraitRivals } = await import('../components/trait-rivals'), { PARTS } = await import('../components/manage-teams'), copy = { level: 4, xp: 0, nextAt: 9 };
+  const w = { ...week, trades: [{ ...week.trades[0]!, gives: ['k'], said: [{ by: 'bob', text: 'My Savage Purist!' }] }], owners: week.owners.map(o => (o.owner === 'bob' ? { ...o, owns: { ...o.owns, traits: [{ ...copy, id: 'k', trait: 5, name: 'Savage Purist', type: 'attack' as const }] }, typesPlayed: [{ week: 1, types: { grab: 2 } }] } : o)) } as OwnerWeek;
+  const text = (x: string) => x.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+  assert.equal(text(renderToStaticMarkup(<TraitRivals w={w} />)), '|This week’s opponents|Bob|Owns:| |1 |Attack|Played in week 1:| |2 |Grab|');
+  assert.equal(renderToStaticMarkup(<TraitRivals w={week} />), '', 'nothing to say yet');
+  const trades = renderToStaticMarkup(<PARTS.Trades w={w} as={{ league: 'l', owner: 'me' } as any} />);
+  assert.match(text(trades), /offers you: \|Attack\| \|Savage Purist, level 4\|/); assert.match(trades, /“My <span class="trait-name"/); assert.match(text(trades), /\|What it does\|/);
+});
