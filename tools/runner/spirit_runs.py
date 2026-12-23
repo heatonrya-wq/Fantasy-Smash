@@ -21,7 +21,7 @@ from ultimate_groups import SWORDS
 ROOT = Path('D:/Fantasy Smash Games/Trait tests')  # C is nearly full
 TEAM, STOCKS = 3, 4
 WITHOUT = 0.1  # share of fighters with no spirit
-SUPPORTS = 3  # most support spirits on one fighter
+EXTRAS = 5  # most extra traits (support spirits) on one fighter: what the plugin takes
 CPU_LEVELS = range(5, 10)  # the league's
 PERCENTS = (10, 20, 30, 40, 50, 60)  # half the fighters start at 0. It comes back with every stock, so more would hardly be a stock
 # Only some fighters can use these effects at all, so they are only tested on those fighters. An owner would put them
@@ -96,18 +96,16 @@ class Least:
 
 
 class Planner:
-    def __init__(self, seed, without=WITHOUT, supports=SUPPORTS, stack=0):
-        """stack: give each fighter 1 to this many extra traits, whatever the main one has room for (Ryan, December 23, 2026: no limit)."""
-        self.rng, self.stack = random.Random(seed), stack
-        self.without, self.supports = without, supports
-        self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'spirit level', 'cpu level', 'percent', 'plain', 'effect', 'item', 'item an effect needs', *SUMMONS)}
+    def __init__(self, seed, without=WITHOUT, extras=EXTRAS):
+        self.rng = random.Random(seed)
+        self.without, self.extras = without, extras
+        self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'spirit level', 'cpu level', 'percent', 'plain', 'effect', 'main', 'item', 'item an effect needs', *SUMMONS)}
         self.on_main, self.on_support = {}, {}
         for number, s in sorted(spirits.SPIRITS.items()):
             if number not in spirits.OFFERED:
                 continue
             main = s['role'] == 'primary'
-            entry = {'id': number, 'slots': s['slots'] if main else s['cost']}
-            (self.on_main if main else self.on_support).setdefault(effect_of(number), []).append(entry)
+            (self.on_main if main else self.on_support).setdefault(effect_of(number), []).append(number)
         self.effects = sorted((set(self.on_main) | set(self.on_support)) - {None})
 
     def allowed(self, effect, name):
@@ -116,48 +114,37 @@ class Planner:
         return fits is None or (name in fits and self.rng.random() < 0.5)
 
     def spirit(self, name, level, used, team, items):
-        """One fighter's spirits, built around the effects tested least. No effect comes up twice in a match. An effect that
-        needs an item puts it on the team's list. A team has one such effect at most, and some have none: otherwise those effects
-        would always come together, and nothing could tell them apart. items[team] is None while the team may still get one."""
-        room = self.supports
+        """One fighter's traits: 0 to `extras` extra ones and a main one, drawn apart from each other, those tested least first.
+        No effect comes up twice in a match. An effect that needs an item puts it on the team's list. A team has one such effect
+        at most, and some have none: otherwise those effects would always come together, and nothing could tell them apart.
+        items[team] is None while the team may still get one."""
+        open_effects = {None, *(e for e in self.effects if e not in used and self.allowed(e, name))}
 
         def meets(effect):
-            return effect not in NEEDS or (items[team] is None and bool(NEEDS[effect] - {items[1 - team]}))
+            return effect in open_effects and effect not in used and (
+                effect not in NEEDS or (items[team] is None and bool(NEEDS[effect] - {items[1 - team]})))
 
         def add(effect):
-            used.add(effect)
+            if effect:
+                used.add(effect)
             if effect in NEEDS:
                 items[team] = self.even['item an effect needs'].take(sorted(NEEDS[effect] - {items[1 - team]}))
-            return effect
-        open_effects = [e for e in self.effects if e not in used and self.allowed(e, name)]
-        slot = lambda e, most: [s for s in self.on_support.get(e, []) if s['slots'] <= most]
-        if self.stack:
-            count, picked = self.rng.randint(1, self.stack), []
-            while len(picked) < count:
-                options = [e for e in open_effects if e not in used and meets(e) and slot(e, 3)]
-                if not options:
-                    break
-                picked.append(self.rng.choice(slot(add(self.even['effect'].take(options)), 3)))
-            mains = [s for e in [None, *open_effects] if e is None or (e not in used and meets(e)) for s in self.on_main.get(e, [])]
-            main = self.rng.choice(mains)
-            if effect_of(main['id']):
-                add(effect_of(main['id']))
-            return {'id': main['id'], 'level': level, 'supports': [s['id'] for s in picked]}
-        first = add(self.even['effect'].take([e for e in open_effects if meets(e) and (e in self.on_main or (room and slot(e, 3)))]))
-        carried, supports = self.on_main.get(first, []), slot(first, 3) if room else []
-        if carried and (not supports or self.rng.random() < 0.5):
-            main, picked = self.rng.choice(carried), []
-        else:
-            picked = [self.rng.choice(supports)]
-            main = self.rng.choice([s for s in self.on_main[None] if s['slots'] >= picked[0]['slots']])
-        left = main['slots'] - sum(s['slots'] for s in picked)
-        while left and len(picked) < room:
-            options = [e for e in open_effects if e not in used and meets(e) and slot(e, left)]
+
+        picked, brought = [], 0
+        for _ in range(self.rng.randint(0, self.extras)):
+            fits = lambda number: brought < spirits.MAX_BROUGHT or not spirits.brings(number)  # noqa: E731
+            options = [e for e in self.effects if meets(e) and any(map(fits, self.on_support.get(e, [])))]
             if not options:
                 break
-            picked.append(self.rng.choice(slot(add(self.even['effect'].take(options)), left)))
-            left -= picked[-1]['slots']
-        return {'id': main['id'], 'level': level, 'supports': [s['id'] for s in picked]}
+            effect = self.even['effect'].take(options)
+            picked.append(self.rng.choice([n for n in self.on_support[effect] if fits(n)]))
+            brought += spirits.brings(picked[-1])
+            add(effect)
+        # The main one goes to the effects tested least too: most are on main traits only, and a fighter has just one of those.
+        effect = self.even['effect'].take([e for e in self.on_main if e is None or meets(e)])
+        add(effect)
+        main = self.even['main'].take(self.on_main[effect])
+        return {'id': main, 'level': level, 'supports': picked}
 
     def match(self):
         level, used, items, fighters = self.even['spirit level'].take(range(1, 100)), set(), [None if self.rng.random() < NEEDING else 0 for _ in range(2)], []

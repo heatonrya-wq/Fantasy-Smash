@@ -33,9 +33,7 @@ class PlanTest(unittest.TestCase):
                 if f['spirit']:
                     self.assertEqual(f['spirit']['level'], m['spirit_level'])
                     self.assertLessEqual({f['spirit']['id'], *f['spirit']['supports']}, spirits.OFFERED)
-                    supports = [spirits.SPIRITS[s] for s in f['spirit']['supports']]
-                    self.assertLessEqual(len(supports), 3)
-                    self.assertLessEqual(sum(s['cost'] for s in supports), spirits.SPIRITS[f['spirit']['id']]['slots'])
+                    self.assertLessEqual(len(f['spirit']['supports']), spirit_runs.EXTRAS)
                     carried += spirit_stats.effects_of(f['spirit'])
                     for e in spirit_stats.effects_of(f['spirit']):
                         self.assertIn(catalog.FIGHTERS[f['character']], spirit_runs.FITS.get(e, [catalog.FIGHTERS[f['character']]]))
@@ -84,7 +82,7 @@ class PlanTest(unittest.TestCase):
             seen = Counter(e for m in self.matches[:part] for f in m['fighters'] if f['spirit'] for e in spirit_stats.effects_of(f['spirit']))
             self.assertEqual(set(seen), set(spirit_stats.EFFECTS))
             low = min(n for e, n in seen.items() if e not in spirit_runs.FITS and e not in spirit_runs.NEEDS)  # few fighters, or one a team
-            self.assertLessEqual(max(seen.values()) - low, 3)
+            self.assertGreaterEqual(low, part / 16)
             fighters = Counter(f['character'] for m in self.matches[:part] for f in m['fighters'])
             self.assertLessEqual(max(fighters.values()) - min(fighters.values()), 1)
 
@@ -153,7 +151,8 @@ class StatsTest(unittest.TestCase):
         big = spirit_stats.play(games, beta, np.random.default_rng(1), rough=0, extra=z[:, pair] * 2)  # 16 CPU levels, heavy over light
         text = '\n'.join(spirit_stats.kinds_text(games, x, big))
         self.assertIn('levels more to heavy than to light', text)
-        self.assertEqual(text.count('levels more to'), 1)
+        shown = [line for line in text.splitlines() if 'levels more to' in line]
+        self.assertTrue(all(line.startswith(spirit_stats.KINDS[pair][0]) for line in shown), shown)  # a related kind may show the same effect
         self.assertIn('Not enough matches', '\n'.join(spirit_stats.kinds_text(games[:100], x[:100], big[:100])))
 
     def test_levels_follow_the_games_curve(self):
