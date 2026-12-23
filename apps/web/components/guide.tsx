@@ -329,7 +329,7 @@ export const GUIDE: GuideSection[] = [
     body: r => <>
       <div className="guide-pair">
         <section><span className="guide-label">{r.weeks < 3 ? `WEEK ${r.weeks}` : `WEEKS ${r.weeks - 1} AND ${r.weeks}`}</span><h3>Your fantasy playoffs</h3><p>The best owners meet head to head. League sizes: <To s="getting-started">who gets in</To></p></section>
-        <section><span className="guide-label">{finals(r).rounds === 1 ? `WEEK ${r.weeks + 1}` : `WEEKS ${r.weeks + 1} ${finals(r).rounds === 2 ? 'AND' : 'TO'} ${r.weeks + finals(r).rounds}`}</span><h3>The fighter playoffs</h3><p>{capital(inWords(finals(r).teams))} {alone(r) ? 'fighters' : 'doubles teams'} play for the season’s title. These matches don’t count for fantasy.</p></section>
+        <section><span className="guide-label">{finals(r).rounds === 1 ? `WEEK ${r.weeks + 1}` : `WEEKS ${r.weeks + 1} ${finals(r).rounds === 2 ? 'AND' : 'TO'} ${r.weeks + finals(r).rounds}`}</span><h3>The fighter playoffs</h3><p>{capital(inWords(finals(r).teams))} {alone(r) ? 'fighters' : atOnce(r) > 2 ? 'teams' : 'doubles teams'} play for the season’s title. These matches don’t count for fantasy.</p></section>
       </div>
       <h3>Fantasy playoffs</h3>
       <p>If a playoff matchup is tied, the higher seed goes through.</p>

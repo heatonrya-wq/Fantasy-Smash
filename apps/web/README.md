@@ -146,7 +146,7 @@ Found while building. None blocks these pages, and the API was not changed.
 - No season-wide flag says whether results are simulated. The header checks the latest finished set.
 - A fighter's game log doesn't say which side they played on, so it shows both teams. This matters after a trade or blind swap.
 - Set details don't include each game's fantasy points, only the set average and total.
-- No fighter has a projection yet (Step 1.9), so that column stays hidden.
+- No odds, win chances or projections anywhere (Ryan). The projection fields in the API are never shown.
 
 ## Validation, December 18, 2026
 
