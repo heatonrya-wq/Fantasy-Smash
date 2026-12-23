@@ -49,7 +49,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
   return (
     <div className="page">
       <Link className="back" href="/leagues">‹ Leagues</Link>
-      <PageHead title={l.name}>{mine && drafted && <Link className="pill" href={`/leagues/${l.id}/${l.manager ? 'manage' : 'roster'}`}>{l.manager ? 'Manage teams' : 'Manage roster'}</Link>}<Link className="pill" href={`/leagues/${l.id}/chat`}>League chat</Link><span className="small muted">{LEAGUE_STATUS[l.status]} · {l.teams.length} teams · {l.roster_size} rostered, {l.starters} starting</span></PageHead>
+      <PageHead title={l.name}>{mine && drafted && <Link className="pill" href={`/leagues/${l.id}/${l.manager ? 'manage' : 'roster'}`}>{l.manager ? 'Manage teams' : 'Manage roster'}</Link>}<Link className="pill" href={`/leagues/${l.id}/chat`}>League chat</Link><span className="small muted">{LEAGUE_STATUS[l.status]} · {l.manager ? `${l.teams.length} owners · ${l.roster_size} fighters each` : `${l.teams.length} teams · ${l.roster_size} rostered, ${l.starters} starting`}</span></PageHead>
       {forming && <p className="notice">{l.draft_at ? `Draft: ${etDay(l.draft_at)}, ${etTime(l.draft_at)}` : 'No draft time yet.'}</p>}
       {forming && commissioner && (<>
         {l.invite_code && <Invite code={l.invite_code} />}

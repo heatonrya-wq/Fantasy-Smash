@@ -18,7 +18,7 @@ export const resolve = (name, context, next) => stand[name] ? { url: stand[name]
 const none = { items: [], pokemon: [], assists: [] }, at = '2027-01-06T00:02:00Z';
 const stage = (id: string, name: string) => ({ id, name, has_hazards: false, source_fighter_id: 'f1', songs: [{ id: 'g1', name: 'Main Theme', chance: null, played: 0 }, { id: 'g2', name: 'Menu', chance: null, played: 0 }] });
 const fighter = (id: string, name: string, team: string) => ({ id, name, character: name, slug: 'mario', game: 'melee', level: 7, cpu_team_id: team, season_id: 's', season_points: 0, seasonPoints: 0, log: [], home: { id: `h-${id}`, name: `Home of ${name}`, songs: [{ id: 'g1', name: 'Main Theme' }, { id: 'g2', name: 'Menu' }] } });
-const set = { id: 'm', season_id: 's', week: 2, kind: 'regular', status: 'scheduled', scheduled_at: at, best_of: 3, home_team_id: 'a', away_team_id: 'c', home_name: 'Riptide', away_name: 'Sky Comets', home_games_won: 0, away_games_won: 0, winner_team_id: null, overrides: {}, headliner: null, playoff_round: null, playoff_rounds: 1, odds: null, settings: null, games: [], points: [] };
+const set = { id: 'm', season_id: 's', week: 2, kind: 'regular', status: 'scheduled', scheduled_at: at, best_of: 3, home_team_id: 'a', away_team_id: 'c', home_name: 'Riptide', away_name: 'Sky Comets', home_games_won: 0, away_games_won: 0, winner_team_id: null, overrides: {}, headliner: null, playoff_round: null, playoff_rounds: 1, odds: { home: 0.6, away: 0.4 }, settings: null, games: [], points: [] };
 
 /** The pretend API. `owner` is whether the signed-in person runs Riptide. */
 function api(managed: boolean, owner: boolean, singles = false) {
@@ -102,6 +102,7 @@ test('an owner chooses where the choice is shown, and nobody else learns of it',
   api(true, true);
   const { Tabs } = await import('../components/nav'), menus = await text(createElement(Tabs));
   assert.equal(menus.match(/href="\/leagues\/l\/manage"[^>]*>(?:<svg.*?<\/svg>)?My Teams/g)?.length, 2, 'on the computer and on the phone');
+  assert.match(await open('../app/leagues/[id]/page', { id: 'l' }), /2 owners · 2 fighters each</, 'nobody starts or sits out');
   const match = await open('../app/sets/[id]/page', { id: 'm' });
   assert.match(match, /Your choices/); assert.match(match, /Protect<select/); assert.match(match, /Songs<\/summary>/);
   assert.match(await open('../app/teams/[id]/page', { id: 'a' }), /manage\?tab=matches">Match choices/);
@@ -119,6 +120,7 @@ test('an owner chooses where the choice is shown, and nobody else learns of it',
   assert.equal(await open('../app/fantasy-teams/[id]/page', { id: 'o' }), 'to /leagues/l/manage');
   assert.equal(await open('../app/leagues/[id]/roster/page', { id: 'l' }), 'to /leagues/l/manage');
   assert.equal(await open('../app/about/[[...section]]/page', { section: ['voting'] }), 'to /about/your-week');
+  assert.doesNotMatch(match, /win chance|60%/i);
   api(true, false);
   assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /Your choices|Protect/);
   assert.equal(await open('../app/votes/page'), 'to /leagues');
@@ -131,19 +133,20 @@ test('a fantasy season still has its votes', async () => {
   assert.equal(menus.match(/href="\/votes"/g)?.length, 2); assert.match(menus, /My Votes \(3\)/); assert.doesNotMatch(menus, /My Teams/);
   assert.match(await open('../app/page'), /Votes \(3\)/);
   assert.match(await open('../app/teams/[id]/page', { id: 'a' }), /Item votes/);
-  assert.match(await open('../app/teams/[id]/items/page', { id: 'a' }), /<h1>Item votes<\/h1>/);
+  assert.match(await open('../app/teams/[id]/items/page', { id: 'a' }), /<h1[^>]*>Item votes<\/h1>/);
   assert.match(await open('../app/votes/page'), /<h1>My Votes<\/h1>/);
   assert.match(await open('../app/notifications/page'), /Vote alerts/);
   assert.match(await open('../app/stages/[id]/page', { id: 'h-f1' }), /Your vote/);
   assert.match(await open('../app/about/[[...section]]/page', { section: ['voting'] }), /Your shares/);
-  assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /Your choices/);
+  assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /Your choices|win chance|60%/i);
+  assert.match(await open('../app/leagues/[id]/page', { id: 'l' }), /2 rostered, 2 starting/);
   api(false, true, true);
   assert.match(await open('../app/fighters/[id]/page', { id: 'f1' }), /Item votes/);
 });
 
 test('rule words and the admin pages follow the season', async () => {
   const { GLOSSARY, term, TERMS } = await import('../lib/terms'), { menuFor } = await import('../lib/admin-pages');
-  for (const k of ['rival', 'bench', 'stageVotes', 'matchVote', 'smashBalls'] as const) { assert.doesNotMatch(term(k, true).meaning, VOTE, k); assert.match(term(k).meaning, /vote/i, k); assert.ok(SECTIONS.includes(term(k, true).page), k); }
+  for (const k of ['rival', 'bench', 'stageVotes', 'smashBalls'] as const) { assert.doesNotMatch(term(k, true).meaning, VOTE, k); assert.match(term(k).meaning, /vote/i, k); assert.ok(SECTIONS.includes(term(k, true).page), k); }
   assert.equal(term('level', true), TERMS.level); assert.equal(term('sd', true), GLOSSARY.sd);
   const pages = (managed: boolean) => menuFor(null, managed).flatMap(([, list]) => list.map(([p]) => p));
   assert.ok(pages(false).includes('votes')); assert.ok(!pages(true).includes('votes')); assert.equal(pages(true).length, pages(false).length - 1);

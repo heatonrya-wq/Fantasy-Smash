@@ -194,9 +194,6 @@ export function WeekPointsCard({ name, week, sets, total }: { name: string; week
 /** Words that open as a rule word when the site explains them, else plain words. */
 export const Said = ({ k, children }: { k: TermKey | GlossaryKey | null | undefined; children: ReactNode }) => (k ? <Word k={k}>{children}</Word> : <>{children}</>);
 
-/** Why a save button is off: nothing to save yet. */
-export const unsaved = (e: { busy: boolean; changed: boolean }) => !e.busy && !e.changed && 'Nothing has changed yet.';
-
 /**
  * A column heading with a dotted underline that says what it means: by pointer, keyboard focus and tap.
  * With `sort`, the heading is also the button that sorts the column.

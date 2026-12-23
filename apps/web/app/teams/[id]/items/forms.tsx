@@ -19,7 +19,7 @@ function Ballot({ q, submit }: { q: ItemBoard['questions'][number]; submit: Subm
 }
 
 const WORDS = {
-  item: { title: 'Propose an exchange', own: 'Choose your item', none: 'Two assigned items are required to propose an exchange.' },
+  item: { title: 'Propose an exchange', own: 'Choose your item', none: 'This team needs two items to swap.' },
   pokemon: { title: 'Propose a Pokémon swap', own: 'Choose your Pokémon', none: 'This team has no Pokémon to swap.' },
   assist: { title: 'Propose an Assist Trophy swap', own: 'Choose your Assist Trophy', none: 'This team has no Assist Trophy to swap.' },
 };
