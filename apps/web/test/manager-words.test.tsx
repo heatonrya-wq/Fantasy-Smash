@@ -21,11 +21,11 @@ const fighter = (id: string, name: string, team: string) => ({ id, name, charact
 const set = { id: 'm', season_id: 's', week: 2, kind: 'regular', status: 'scheduled', scheduled_at: at, best_of: 3, home_team_id: 'a', away_team_id: 'c', home_name: 'Riptide', away_name: 'Sky Comets', home_games_won: 0, away_games_won: 0, winner_team_id: null, overrides: {}, headliner: null, playoff_round: null, playoff_rounds: 1, odds: null, settings: null, games: [], points: [] };
 
 /** The pretend API. `owner` is whether the signed-in person runs Riptide. */
-function api(managed: boolean, owner: boolean, singles = false) {
+function api(managed: boolean, owner: boolean, singles = false, secret = false) {
   const config = { bestOfPlayoff: 5, wildcardsPerConference: 1, gameDayVote: { opensMinutesBefore: 15, closesMinutesBefore: 2 }, ...(singles ? { singles: true } : {}), ...(managed ? { manager: { owners: 2, squads: 1 }, managerSize: singles ? 1 : 2 } : {}) };
   const season = { id: 's', game_id: 'melee', number: 1, name: 'Winter', phase: 'regular', starts_on: '2027-01-04', regular_weeks: 4, playoff_rounds: 1, currentWeek: 2, paused: false, test_now: null, config, mode: managed ? 'manager' : 'fantasy' };
   const fighters = [fighter('f1', 'Mario', 'a'), fighter('f2', 'Luigi', 'a'), fighter('f3', 'Peach', 'c'), fighter('f4', 'Bowser', 'c')].filter(f => !singles || ['f1', 'f3'].includes(f.id));
-  const team = (id: string, name: string) => ({ id, season_id: 's', name, short_name: name, colors: { primary: '#ff5a67' }, division: 'East', conference: 'North', week: 2, fighters: fighters.filter(f => f.cpu_team_id === id), homePool: [stage(`h-${id}`, `${name} Hall`)], items: [{ id: 'i1', name: 'Bat' }], rivals: [{ rival_team_id: 'c', name: 'Sky Comets', declared_week: 1 }], schedule: [set], logo_url: null });
+  const team = (id: string, name: string) => ({ id, season_id: 's', name, short_name: name, colors: { primary: '#ff5a67' }, division: 'East', conference: 'North', week: 2, fighters: secret ? [] : fighters.filter(f => f.cpu_team_id === id), homePool: secret ? [] : [stage(`h-${id}`, `${name} Hall`)], items: secret ? [] : [{ id: 'i1', name: 'Bat' }], rivals: [{ rival_team_id: 'c', name: 'Sky Comets', declared_week: 1 }], schedule: [set], logo_url: null });
   const rows = [['a', 'Riptide'], ['c', 'Sky Comets']].map(([id, name], i) => ({ id, name, short_name: name, colors: { primary: '#ff5a67' }, conference: 'North', division: 'East', wins: 1, losses: 0, gamesWon: 2, gamesLost: 0, divisionRank: i + 1, conferenceRank: i + 1, clinch: null }));
   const league = { id: 'l', season_id: 's', name: 'Big League', manager: managed, status: 'active', max_teams: 2, roster_size: 2, starters: 2, playoff_teams: 0, regular_weeks: 4, currentWeek: 2, commissioner_id: 'bob', draft_at: null, teams: [{ id: 'o', name: 'Ann’s teams', handle: 'ann', user_id: 'u' }, { id: 'p', name: 'Bob’s teams', handle: 'bob', user_id: 'bob' }], standings: [] };
   const things = (id: string) => ({ ...none, fighters: fighters.filter(f => f.cpu_team_id === id) });
@@ -132,6 +132,14 @@ test('a fantasy season still has its votes', async () => {
   assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /Your choices/);
   api(false, true, true);
   assert.match(await open('../app/fighters/[id]/page', { id: 'f1' }), /Item votes/);
+});
+
+test('what a team brings is left out until it is known, without empty boxes', async () => {
+  api(true, false, false, true);
+  assert.doesNotMatch(await open('../app/sets/[id]/page', { id: 'm' }), /undefined|CPU level|Possible stages|>Items</);
+  assert.doesNotMatch(await open('../app/teams/[id]/page', { id: 'c' }), /undefined|>Fighters<|Home stages|Team items/);
+  api(true, false);
+  assert.match(await open('../app/sets/[id]/page', { id: 'm' }), /Possible stages/); assert.match(await open('../app/teams/[id]/page', { id: 'c' }), /Home stages/);
 });
 
 test('rule words and the admin pages follow the season', async () => {
