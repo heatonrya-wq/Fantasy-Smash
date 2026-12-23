@@ -63,14 +63,19 @@ if (values.reset) {
 await migrate(pool);
 await seedCatalog(pool);
 
-const existing = await many(pool, `select id from seasons where game_id = $2 and number = $1`, [number, gameId]);
-if (existing.length) {
-  console.log(`season ${number} already exists; use --reset to rebuild`);
+// Each season is made once, so one an admin deleted stays deleted. A season already there with this number is left alone, for good.
+const season = await tx(pool, async c => {
+  const { rowCount } = await c.query('insert into seeded_seasons (game_id, number) values ($1, $2) on conflict do nothing', [gameId, number]);
+  if (!rowCount || (await many(c, 'select 1 from seasons where game_id = $1 and number = $2', [gameId, number])).length) return null;
+  const made = await createSeason(c, { gameId, number, name: `${NAMES[gameId] ?? 'Season'} ${number}`, startsOn, config });
+  await c.query('update seeded_seasons set season_id = $3 where game_id = $1 and number = $2', [gameId, number, made.id]);
+  return made;
+});
+if (!season) {
+  console.log(`season ${number} was made before; use --reset to rebuild`);
   await pool.end();
   process.exit(0);
 }
-
-const season = await tx(pool, c => createSeason(c, { gameId, number, name: `${NAMES[gameId] ?? 'Season'} ${number}`, startsOn, config }));
 await tx(pool, c => setupSeason(c, season.id, schedule, gameId === 'ultimate' ? ULTIMATE_TEAMS : TEAMS, gameId === 'ultimate'
   ? { seed: 7, conferenceNames: ULTIMATE_CONFERENCES, divisionNames: ULTIMATE_DIVISIONS }
   : { seed: 7, conferenceNames: { A: 'Sky Conference', B: 'Ground Conference' }, divisionNames: { A1: 'Gale Division', A2: 'Ember Division', B1: 'Tide Division', B2: 'Stone Division' } }));

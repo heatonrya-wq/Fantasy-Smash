@@ -2,7 +2,7 @@
 import { cache } from 'react';
 import { createHmac } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { Look } from '../../api/src/domain/look';
 import type { Announcement } from './types';
 import { AUTH_ON, sessionToken } from './auth';
@@ -55,7 +55,8 @@ export const currentSeason = cache(async (): Promise<Season | null> => {
   const s = (chosen && (await viewer())?.isAdmin && list.find(x => x.id === chosen)) || open.find(x => x.id === picked) || open[0];
   return s ? need<Season>(`/v1/seasons/${s.id}`) : null;
 });
-export const requireSeason = async () => (await currentSeason()) ?? notFound();
+/** Without a season, Home says so. */
+export const requireSeason = async () => (await currentSeason()) ?? redirect('/');
 
 export const getStandings = (season: string) => need<Standing[]>(`/v1/seasons/${id(season)}/standings`);
 export const getSchedule = (season: string) => need<ScheduledSet[]>(`/v1/seasons/${id(season)}/schedule`);

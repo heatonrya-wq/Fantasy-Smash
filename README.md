@@ -15,7 +15,7 @@ DATABASE_URL=postgres://app@localhost:5432/smash DEV_AUTH=1 ADMIN_TOKEN=dev-admi
 RUNNER_TOKEN=<printed by seed> npm run mock-runner   # plays mock games through the real Runner API
 ```
 
-`npm run seed` builds the Melee catalog, season 1 from `db/seed/demo-season.json` (start date configurable with `--start`), a 6-team league ("Smash Bros Since 2003", users ryan, kenji, maya_m, dre, t_lee, og_sam), drafts it, registers a mock runner and, with `--until`, simulates play up to that time. `--reset` drops everything first.
+`npm run seed` builds the Melee catalog, season 1 from `db/seed/demo-season.json` (start date configurable with `--start`), a 6-team league ("Smash Bros Since 2003", users ryan, kenji, maya_m, dre, t_lee, og_sam), drafts it, registers a mock runner and, with `--until`, simulates play up to that time. `--reset` drops everything first. Each season is made once per database (table `seeded_seasons`), so one an admin deletes stays deleted.
 
 Pass `--schedule <path>` to import a new file from `tools/schedule/generate.py`. The schedule's first Wednesday supplies the default start date. If you pass a different Wednesday with `--start`, the seed shifts the scheduled set dates along with the season. Each CPU team starts with two items, and unassigned catalog items make up the item waiver pool.
 
