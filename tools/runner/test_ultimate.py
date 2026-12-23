@@ -1,5 +1,7 @@
 """Ultimate's side of the runner without the emulator: the plugin's frame lines turned into samples, the fighter
 hashes the plugin forces, how fighters are seated by team color, and the check of what the game read back."""
+import json
+import re
 import struct
 import tempfile
 import unittest
