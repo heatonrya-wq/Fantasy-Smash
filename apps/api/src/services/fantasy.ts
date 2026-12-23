@@ -64,6 +64,24 @@ export async function joinLeague(db: Db, userId: string, leagueId: string, teamN
   return one(db, `insert into fantasy_teams (league_id, user_id, name, waiver_priority, seat) values ($1,$2,$3,$4,$5) returning *`, [leagueId, userId, cleanName(teamName, 'bad_team_name'), n + 1, seat]);
 }
 
+/** Joining, as a person does it. In a manager season one person with two seats would run two drafts, so an admin says who gets one: this only asks. `approved`: they are such an admin themselves. */
+export async function askToJoin(db: Db, userId: string, leagueId: string, teamName: string, inviteCode?: string, approved = false) {
+  const l = await one(db, 'select * from leagues where id = $1 for update', [leagueId]);
+  if (!l.manager || approved) return joinLeague(db, userId, leagueId, teamName, inviteCode);
+  if (l.status !== 'forming') throw new HttpError(409, 'league_closed');
+  if (l.visibility === 'private' && l.commissioner_id !== userId && inviteCode !== l.invite_code) throw new HttpError(403, 'invite_required');
+  const name = cleanName(teamName, 'bad_team_name'), was = await maybe(db, 'select status from league_asks where league_id = $1 and user_id = $2', [leagueId, userId]);
+  if (await maybe(db, 'select 1 from fantasy_teams where league_id = $1 and user_id = $2', [leagueId, userId])) throw new HttpError(409, 'conflict');
+  if (was?.status === 'waiting') throw new HttpError(409, 'already_asked');
+  if (was?.status === 'refused') throw new HttpError(403, 'not_let_in');
+  if ((await one(db, 'select count(*)::int n from fantasy_teams where league_id = $1', [leagueId])).n >= l.max_teams) throw new HttpError(409, 'league_full');
+  // Someone who was in and left asks again.
+  await db.query(`insert into league_asks (league_id, user_id, team_name) values ($1,$2,$3) on conflict (league_id, user_id) do update set team_name = excluded.team_name, status = 'waiting', asked_at = now(), answered_at = null, answered_by = null`, [leagueId, userId, name]);
+  const { handle } = await one(db, 'select handle from users where id = $1', [userId]);
+  await db.query(`insert into notifications (user_id, kind, data) select id, 'join_ask', $1 from users where is_admin and status = 'active' and (admin_parts is null or 'season' = any(admin_parts))`, [{ leagueId, leagueName: l.name, seasonId: l.season_id, handle, body: `wants to join as ${name}.` }]);
+  return { waiting: true, league_id: leagueId, league: l.name };
+}
+
 /** The commissioner changes settings before the draft. Roster, starter, veto and playoff rules follow the league size. */
 export async function updateLeague(db: Db, userId: string, leagueId: string, input: { name?: string; visibility?: string; maxTeams?: number; draftAt?: string | null }, now?: Date) {
   const l = await one(db, 'select l.*, s.regular_weeks season_weeks, s.config from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);

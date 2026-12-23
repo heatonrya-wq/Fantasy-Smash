@@ -7,7 +7,7 @@ import { standings } from '../domain/cpuLeague.js';
 import { datedGame, placeWeek } from '../domain/schedule.js';
 import { HOME_STAGES, THEMES } from '../seed/themes.js';
 import { cleanName, inviteCode } from './fantasy.js';
-import { seasonResults } from './matches.js';
+import { clinches, computeStandings, seasonResults } from './matches.js';
 
 export const isManager = (season: { mode?: string }) => season.mode === 'manager';
 export const gridOf = (season: any): Grid | null => (isManager(season) ? season.config.manager : null);
@@ -75,6 +75,19 @@ export async function refuseSameOwner(db: Db, season: any, setId: string | null,
 }
 /** What a team is made of is its owner's to decide. */
 export const refuseManager = (season: any) => { if (isManager(season)) throw new HttpError(409, 'owners_decide'); };
+
+/** Owners with no team that can still win the title: each lost in the playoffs, missed them, or can't reach them any more. They don't trade. */
+export async function ownersOut(db: Db, seasonId: string): Promise<Set<string>> {
+  const season = await one(db, 'select regular_weeks, phase from seasons where id = $1', [seasonId]), out = new Set<string>();
+  if (!['regular', 'playoffs', 'complete'].includes(season.phase)) return out;
+  const inside = await many(db, `select b.cpu_team_id id, exists (select 1 from sets s where s.season_id = $1 and s.kind = 'playoff' and s.status = 'complete' and b.cpu_team_id in (s.home_team_id, s.away_team_id) and s.winner_team_id <> b.cpu_team_id) lost
+    from playoff_bracket_slots b where b.season_id = $1 and b.round = 0`, [seasonId]);
+  const early = inside.length ? null : (await clinches(db, seasonId, await computeStandings(db, seasonId, season.regular_weeks), season.regular_weeks)).clinch, still = new Set(inside.filter(t => !t.lost).map(t => t.id));
+  for (const o of await many(db, `select t.id, array(select c.id from cpu_teams c where c.season_id = l.season_id and c.seat = t.seat) teams from fantasy_teams t join leagues l on l.id = t.league_id where l.season_id = $1 and l.manager`, [seasonId])) {
+    if (o.teams.every((t: string) => (early ? early.get(t) === 'eliminated' : !still.has(t)))) out.add(o.id);
+  }
+  return out;
+}
 
 export interface OwnerRow { id: string; name: string; computer: boolean; seat: number; wins: number; losses: number; points: number; gamesWon: number; gamesLost: number; teams: string[] }
 /** The owners of a season with the record of all their teams, best first: every match win counts, then fantasy points (R), then games. */

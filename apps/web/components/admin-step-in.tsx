@@ -83,6 +83,34 @@ export function Moves({ league, fighters }: { league: LeagueEditor; fighters: Op
   </>);
 }
 
+/** People who want to join a manager season. A young account can be someone's second one. */
+export function Asks({ league }: { league: LeagueEditor }) {
+  const e = useEdit({}), full = league.teams.length >= league.settings.maxTeams;
+  return (<>
+    {league.asks.length > 0 && <div className="table-wrap"><table><thead><tr><th>Who</th><th>Team name</th><th>Account since</th><th>Asked</th><th aria-label="Actions" /></tr></thead>
+      <tbody>{league.asks.map(a => (
+        <tr key={a.id}><td>{a.handle}</td><td>{a.teamName}</td><td>{etDay(a.accountSince)}</td><td>{when(a.at)}</td>
+          <td><span className="acts"><Why reason={!e.busy && full && 'The league is full.'}><button type="button" disabled={e.busy || full} onClick={() => e.run(() => act.answerAsk(a.id, true))}>Let in</button></Why>
+            <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Turn ${a.handle} down? They can’t ask again.`)) e.run(() => act.answerAsk(a.id, false)); }}>Turn down</button></span></td></tr>
+      ))}</tbody></table></div>}
+    <p><Status state={e.state} done="Done." /></p>
+  </>);
+}
+
+/** Trades between the owners of a manager season. */
+export function OwnerTrades({ trades }: { trades: NonNullable<LeagueEditor['managerTrades']> }) {
+  const e = useEdit({}), list = (names: string[]) => names.join(', ') || 'nothing';
+  return trades.length ? (<>
+    <div className="table-wrap"><table><thead><tr><th>Trade</th><th>Accepted</th><th aria-label="Actions" /></tr></thead>
+      <tbody>{trades.map(t => (
+        <tr key={t.id}><td>{t.from} gave {list(t.gives)}; {t.to} gave {list(t.gets)}</td><td>{when(t.at)}{t.fromWeek && <span className="small muted">, from week {t.fromWeek}</span>}</td>
+          <td>{t.undone ? <span className="small muted">Undone{t.undone.by && ` by ${t.undone.by}`}{t.undone.fromWeek && `, from week ${t.undone.fromWeek}`}</span>
+            : <><Why reason={!e.busy && t.stop}><button type="button" disabled={e.busy || !!t.stop} onClick={() => { if (confirm('Undo this trade? Weeks that have locked stay as they are.')) e.run(() => act.undoManagerTrade(t.id)); }}>Undo</button></Why>{t.stop && <span className="small muted"> {t.stop}</span>}</>}</td></tr>
+      ))}</tbody></table></div>
+    <p><Status state={e.state} done="Undone." /></p>
+  </>) : <p className="muted">No trades yet.</p>;
+}
+
 /** Points on top of what the starters score that week. */
 export function PointsLine({ t, week }: { t: LeagueTeam; week: number }) {
   const e = useEdit({ points: t.adjustment }), v = e.value.points;

@@ -32,10 +32,15 @@ export const BUNDLES = new Map<number, Bundle>((points.bundles as Bundle[]).map(
 export const BEFORE = new Set<number>(points.before);
 /** Negative traits nobody can choose or be dealt: "off" in the file. All six since December 23, 2026: the match PC's mod gave them to the game where it skips them (docs/ultimate-spirits.md). Take a number out of "off" to bring its trait back. */
 export const isOff = (id: number) => (points.off as number[]).includes(id);
+/** A fighter keeps it for the rest of the season once a week with it has locked. The website asks before a plan with it is saved. */
+export const GETTING_OLD = 10505;
+export const CONTAGIOUS = 10506;
 /** The negative traits the match PC's mod has to give. */
 export const IN_GAME = [...NEGATIVES.values()].filter(n => !n.outside).map(n => n.id);
 export const ANY_NEGATIVE = [...NEGATIVES.keys()].some(id => !isOff(id));
 export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
+/** What a main trait nobody chose costs at most: what one CPU level gives. A dearer one would make a fighter give up a lot without being asked. */
+export const cheapMain = (p: Points = POINTS) => p.startPoints + p.pay.levels.gives;
 /** The most of each a fighter can give up. One level and one stock always stay. */
 export const mostPay = (level: number, stocks: number, p: PayPrices = POINTS.pay): Record<Payment, number> => ({ levels: Math.max(0, level - 1), percent: p.percent.max!, launched: p.launched.max!, stocks: Math.max(0, stocks - 1) });
 /** The points it gives. */

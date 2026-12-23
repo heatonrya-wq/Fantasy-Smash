@@ -116,3 +116,28 @@ export function managerPairs(grid: Grid, weeks: number, perWeek: number, rand: (
   }
   return out;
 }
+
+/** The fewest home stages a team keeps in play, whatever its owner leaves out and the other side bans. A team whose fighters have only one between them keeps that. */
+export const MIN_STAGES = 2;
+
+/** Each team's fighters. */
+export type Sides = Record<string, string[]>;
+/** How many swaps between an owner's own teams it takes, at the least, to get from one week's teams to the next. A swap exchanges two fighters. Fighters who
+ *  are new to the owner don't count, nor does putting them in an empty place: they only fill what the others leave. */
+export function teamSwaps(before: Sides, after: Sides): number {
+  const from = new Map(Object.entries(before).flatMap(([t, ids]) => ids.map(f => [f, t] as const))), moves = new Map<string, number>(), key = (a: string, b: string) => `${a} ${b}`, teams = Object.keys(after);
+  let moved = 0;
+  for (const [t, ids] of Object.entries(after)) for (const f of ids) { const was = from.get(f); if (was !== undefined && was !== t) { moved++; moves.set(key(was, t), (moves.get(key(was, t)) ?? 0) + 1); } }
+  // Every closed round saves a swap: two fighters who change places are one swap, three in a round are two. The shortest rounds first.
+  const round = (): string[] | undefined => teams.flatMap(start => {
+    const reached = [[start]], seen = new Set<string>();
+    for (const path of reached) for (const t of teams) if ((moves.get(key(path.at(-1)!, t)) ?? 0) > 0) {
+      if (t === start) return [path];
+      if (!seen.has(t)) { seen.add(t); reached.push([...path, t]); }
+    }
+    return [];
+  }).sort((a, b) => a.length - b.length)[0];
+  let rounds = 0;
+  for (let r = round(); r; r = round()) { rounds++; for (const [i, t] of r.entries()) { const k = key(t, r[(i + 1) % r.length]!); moves.set(k, moves.get(k)! - 1); } }
+  return moved - rounds;
+}

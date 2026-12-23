@@ -40,7 +40,7 @@ test('two teams of one owner meet in the playoffs, and the owner chooses for eac
   const L = await league(), { db, edit, ok, call } = L, pool = db.pool;
   try {
     const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name: 'M', gameId: 'melee', owners: 2, squads: 2, teamSize: 2, regularWeeks: 3, startsOn: '2027-09-01', test: true });
-    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), ann = (await ok('POST', `/v1/leagues/${l.id}/join`, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
+    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), ann = (await L.join(l.id, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
     await ok('PUT', `/v1/fantasy-teams/${ann}/auto-pick`, 'ann', { on: true });
     await ok('POST', `/v1/leagues/${l.id}/draft/start`, 'boss');
     const [a, b] = (await many(pool, 'select c.id from cpu_teams c join fantasy_teams t on t.seat = c.seat where c.season_id = $1 and t.id = $2 order by c.squad', [id, ann])).map(t => t.id), week = `/v1/manager/week?owner=${ann}`;

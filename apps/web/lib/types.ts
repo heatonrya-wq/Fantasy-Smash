@@ -96,7 +96,7 @@ export interface FighterCard extends StatTotals {
 }
 export interface Foe { id: string; name: string; times: number }
 export interface Fighter {
-  injury?: number | null;
+  injury?: number | null; age?: number | null;
   id: string; season_id: string; level: number; name: string; character: string; picture_url: string | null; slug: string; game?: string; cpu_team_id: string | null; seasonPoints: number; projection: number | null;
   log: LogEntry[]; career: { games: number; kos: number; sds: number; team_kills: number };
   totals?: StatTotals; koMost?: Foe | null; koBy?: Foe | null;
@@ -105,6 +105,7 @@ export interface Fighter {
 export interface Me {
   id: string; handle: string; displayName: string; avatarUrl: string | null; isAdmin: boolean; adminParts?: string[] | null; isOwner?: boolean; emailVerified: boolean;
   teams: Array<{ id: string; name: string; league_id: string; league_name: string; season_id?: string; /** They run teams in a manager season. */ manager?: boolean }>;
+  /** Leagues they asked to join and no admin has answered. */ asking?: Array<{ league: string; team: string }>;
 }
 export interface LeagueListing { id: string; name: string; max_teams: number; status: LeagueStatus; teams: number }
 export type LeagueStatus = 'forming' | 'drafting' | 'active' | 'playoffs' | 'complete';
@@ -147,7 +148,7 @@ export interface StockEvent {
 export interface SetDetail extends ScheduledSet {
   season_id: string;
   summons?: Array<{ id: string; name: string; kind: SummonKind; owner: 'home' | 'away' }>;
-  settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; /** What each fighter holds, in a manager season. */ traits?: Record<string, { id: number; name: string; type: TraitType; level: number; extras: string[]; extraIds: number[]; /** Given up for points. */ pay?: Pay }>; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
+  settings: { item_frequency: string; item_ids: string[]; home_fighters: string[]; away_fighters: string[]; /** What each fighter holds, in a manager season. */ traits?: Record<string, { id: number; name: string; type: TraitType; level: number; extras: string[]; extraIds: number[]; /** The one it caught from a teammate. */ caught?: number; /** Given up for points. */ pay?: Pay }>; fighter_mods: Record<string, { level: number; effectiveLevel: number }> } | null;
   games: Array<{ id: string; game_number: number; stage: string; song?: string | null; winner_team_id: string; duration_frames: number | null; end_reason: string | null; lines: StatLine[]; events: StockEvent[] }>;
   points: MatchPoints[];
 }
@@ -288,6 +289,10 @@ export interface LeagueEditor {
   /** AI owners and what they said. A line without a body belongs to an offer that is still open. */
   talk: { owners: Array<{ id: string; name: string; kind: 'computer' | 'claude'; character: string; silenced: boolean }>; characters: Array<{ id: string; name: string }>; lines: Array<{ id: string; by: string; place: 'offer' | 'chat' | 'show'; at: string; body: string | null }> };
   inviteCode: string | null;
+  /** People who want to join a manager season. */
+  asks: Array<{ id: string; teamName: string; at: string; handle: string; accountSince: string }>;
+  /** Trades between the owners of a manager season. `stop`: why this one can't be undone now. */
+  managerTrades: Array<{ id: string; from: string; to: string; gives: string[]; gets: string[]; at: string; fromWeek: number | null; undone: { at: string | null; by: string | null; fromWeek: number | null } | null; stop: string | null }> | null;
   trades: Array<{ id: string; status: string; fromId: string; toId: string; at: string; vetoUntil: string | null; vetoes: number; items: Array<{ teamId: string; fighterId: string }> }>;
   claims: Array<{ id: string; teamId: string; add: string; drop: string | null; at: string }>;
   messages: Array<{ id: string; kind: string; body: string; at: string; handle: string | null; userId: string | null; muted: boolean | null }>;

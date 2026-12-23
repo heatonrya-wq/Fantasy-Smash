@@ -10,7 +10,7 @@ import { songPicks } from './managerWeek.js';
 import { stageVotes } from './voteInbox.js';
 export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
-import { injured, shownSpirits } from './spirits.js';
+import { agesOf, injured, shownSpirits } from './spirits.js';
 import { picksOf } from './summons.js';
 import { billings, FEATURED } from './specials.js';
 import { scoredCounts } from '../domain/scoring.js';
@@ -153,7 +153,8 @@ export async function fighter(db: Db, fighterId: string) {
   const [koMost, koBy] = await Promise.all([foe('killer_fighter_id', 'victim_fighter_id'), foe('victim_fighter_id', 'killer_fighter_id')]);
   const { phase } = await one(db, 'select phase from seasons where id = $1', [f.season_id]), injury = phase === 'complete' ? null : (await injured(db, f.season_id, [fighterId]))[fighterId]
     ?? (await maybe(db, `select l.fighter_mods->$1->'injury' percent from sets s join set_locked_settings l on l.set_id = s.id where s.season_id = $2 and s.status in ('locked','live') and s.kind <> 'exhibition' and l.fighter_mods->$1 ? 'injury' limit 1`, [fighterId, f.season_id]))?.percent ?? null;
-  return { ...f, injury, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, totals, koMost, koBy, projection: projection?.projected_pts ?? null };
+  const age = phase === 'complete' ? null : (await agesOf(db, [fighterId], (await one(db, 'select max(p.week) week from week_plans p join fantasy_teams t on t.id = p.fantasy_team_id join leagues l on l.id = t.league_id where l.season_id = $1 and p.locked_at is not null', [f.season_id])).week ?? 0))[fighterId] ?? null;
+  return { ...f, injury, age, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, totals, koMost, koBy, projection: projection?.projected_pts ?? null };
 }
 
 /**
