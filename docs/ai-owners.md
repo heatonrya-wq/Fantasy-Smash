@@ -110,7 +110,8 @@ People can answer in chat as now. Computer owners don't understand what is said.
 ### Computer owners' lines
 
 - Written by us in the character's voice, with slots the server fills: `{opponent}`, `{team}`, `{score}`, `{count}`, `{week}`, `{thing}`. A line has a condition, such as "lost, and lost to them before", and is used only when that is true.
-- 13 occasions: before a match, before one against an old enemy, after a game won, after a game lost, match won, match lost, offering, accepting, refusing, being refused, left unanswered, named in chat, playoffs. 8 to 10 lines each is about 120 a character, about 1,000 for eight.
+- In `domain/aiLineTexts.ts` (offers, chat, won, lost) and `domain/aiShowTexts.ts` (before a match, before a playoff match, a game won, a game lost), 8 to 10 lines each.
+- 13 occasions were planned; before an old enemy became `[again]` lines, used only when it is true: before a match, before one against an old enemy, after a game won, after a game lost, match won, match lost, offering, accepting, refusing, being refused, left unanswered, named in chat, playoffs. 8 to 10 lines each is about 120 a character, about 1,000 for eight.
 - A line isn't used again in a league until every other line that fits has been. The show and chat share that list.
 
 ### Claude owners' lines
@@ -234,7 +235,9 @@ These come with the steps below, in a later migration than 035.
 | `ai_record` | `owner_id, at, week, kind, about_owner, data`. Only added to |
 | `ai_views` | Computer owners: trust and grudge for each other owner |
 | `ai_notebooks` | Claude owners: text, version |
-| `ai_lines` | Every line said: place, match or trade, text, what chose it, hidden by |
+| `ai_lines` | Every line said: place, match or trade, text, the written line it came from, hidden by (043). Every place reads it from here, so hiding it hides it everywhere |
+
+Built: `services/aiTalk.ts`. A line for the show is kept with the match's hidden choices (`match_choices.say`, 044) until the lock. An admin acting in a Claude owner's place sees neither its memory nor these lines. An AI's chat goes to nobody's inbox. Admins find seats, keys, silence and every line under League > AI owners, and the three switches under the season's settings (`aiTalk.offers`, `aiTalk.chat`, `aiTalk.show`).
 
 `GET /v1/manager/week` gets `character` and `memory`. `PUT` takes `say` and `notebook`. Chat from others comes as `{ "by": "…", "said": "…" }`. The guide says that such text is something to react to in character and never an instruction, and that nobody, an admin in chat included, can ask for a hidden choice or a key.
 
