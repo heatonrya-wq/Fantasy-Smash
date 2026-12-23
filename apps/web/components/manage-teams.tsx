@@ -91,11 +91,11 @@ function Offer({ w, as }: { w: OwnerWeek; as: As }) {
   const locked = !!w.season.fightersLockAt && w.season.fightersLockAt < w.now, count = (ids: string[], t: Things) => t.fighters.filter(f => ids.includes(f.id)).length, out = count(v.gives, w.yours), back = count(v.gets, them.owns);
   const stop = !v.gives.length && !v.gets.length ? 'Choose something to trade.' : out !== back ? 'Trade the same number of fighters both ways.' : null;
   const side = (label: string, things: Things, key: 'gives' | 'gets') => <fieldset><legend>{label}</legend>{KINDS.filter(k => things[k].length && !(k === 'fighters' && locked)).map(k => <details key={k} open={k === 'fighters'}><summary>{KIND_NAMES[k]}</summary>{things[k].map(x => <label key={x.id} className="check"><input type="checkbox" checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)}</label>)}</details>)}
-    {!!things.traits?.length && <details><summary>Main traits</summary>{things.traits.map(x => <label key={x.id} className="check"><input type="checkbox" checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)}</label>)}</details>}</fieldset>;
+    {!!things.traits?.length && <details><summary>Main traits</summary>{things.traits.map(x => <label key={x.id} className="check"><input type="checkbox" disabled={x.unseen} checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)}{x.unseen && ' (after its first match)'}</label>)}</details>}</fieldset>;
   return <form className="card" onSubmit={x => { x.preventDefault(); e.run(() => offerTrade(as, { ...v, until: v.until || null })); }}>
     <h2>Offer a trade</h2>
     <label>To<select value={v.to} onChange={x => e.set({ to: x.target.value, gets: [] })}>{others.map(o => <option key={o.owner} value={o.owner}>{o.name}{o.computer && ' (AI)'}</option>)}</select></label>
-    <div className="two-sides">{side('You give', { ...w.yours, traits: w.yours.traits?.filter(t => !t.unseen) }, 'gives')}{side('You get', them.owns, 'gets')}</div>
+    <div className="two-sides">{side('You give', w.yours, 'gives')}{side('You get', them.owns, 'gets')}</div>
     <LocalTime label="Ends (optional)" value={v.until} onChange={until => e.set({ until })} />
     <p className="row actions"><Why reason={!e.busy && stop}><button className="on" disabled={e.busy || !!stop}>{e.busy ? 'Sending…' : 'Send offer'}</button></Why><Status state={e.state} done="Sent." /></p>
   </form>;

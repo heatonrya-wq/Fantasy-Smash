@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
 import { levelAt, SPIRITS } from '../src/domain/spirits.js';
-import { scoreSet } from '../src/services/matches.js';
-import { lockWeek, teamsOf } from '../src/services/managerWeek.js';
+import { lockSettings, scoreSet } from '../src/services/matches.js';
+import { lockWeek, secretsOf, teamsOf } from '../src/services/managerWeek.js';
 import { answerTrade, offerTrade } from '../src/services/managerTrades.js';
-import { saveWeek, weekView } from '../src/services/managerView.js';
+import { saveWeek, saveWeekIn, weekView } from '../src/services/managerView.js';
 import { jobSettings } from '../src/services/runner.js';
 import { spiritList } from '../src/services/spirits.js';
 import { league } from './league.js';
@@ -32,6 +32,23 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     await save(ann, { week: 1, version: 0, teams, traits: [{ fighter: f1, main: primary.id, extras: [support.id, hurt.id] }, { fighter: f2, main: null }] });
     assert.equal((await one(pool, 'select count(*)::int n from spirit_copies')).n, 0, 'a copy begins when it is played');
     assert.equal((await view(bob)).owners.find((o: any) => o.owner === ann).owns.traits.length, 0, 'and nobody sees it before');
+
+    // What an AI owner may not name: a locked week's traits until the team's first match, also when next week's plan drops them. Taken back after.
+    const undo = new Error('undo');
+    await assert.rejects(tx(pool, async c => {
+      const at = await clock(), none = [f1, f2, f3, f4].map(fighter => ({ fighter, main: null }));
+      await saveWeekIn(c, ann, { week: 1, version: 1, traits: none.slice(1) }, at);
+      await lockWeek(c, l.id, 1, at);
+      await saveWeekIn(c, ann, { week: 2, version: 0, traits: none }, at);
+      const secret = async () => [...new Set((await secretsOf(c, ann, at)).spirits)].sort((a, b) => a - b);
+      assert.deepEqual(await secret(), [primary.id, support.id, hurt.id].sort((a, b) => a - b));
+      const first = async (t: string) => (await one(c, `select s.id from sets s join season_weeks w on w.id = s.week_id where $1 in (s.home_team_id, s.away_team_id) and w.week_number = 1 order by s.scheduled_at, s.id limit 1`, [t])).id;
+      await lockSettings(c, await first(B!), at);
+      assert.equal((await secret()).length, 3, 'her other team’s match shows nothing of this one');
+      await lockSettings(c, await first(A!), at);
+      assert.deepEqual(await secret(), [], 'once shown, no secret');
+      throw undo;
+    }), (e: any) => { if (e !== undo) throw e; return true; });
 
     // The week locks for everyone before Ann's match shows anything: only she sees the new trait, and it can't change hands.
     await tx(pool, async c => lockWeek(c, l.id, 1, await clock()));
