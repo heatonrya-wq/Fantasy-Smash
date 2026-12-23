@@ -116,3 +116,6 @@ export function managerPairs(grid: Grid, weeks: number, perWeek: number, rand: (
   }
   return out;
 }
+
+/** The fewest home stages a team keeps in play, whatever its owner leaves out and the other side bans. A team whose fighters have only one between them keeps that. */
+export const MIN_STAGES = 2;

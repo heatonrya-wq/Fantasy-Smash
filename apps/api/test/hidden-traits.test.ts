@@ -25,6 +25,7 @@ function rows(more: Array<[RegExp, (p: any[]) => object[]]> = []) {
     [/select id from fantasy_teams where id::text/, ([o]) => [{ id: o }]],
     [/select \* from fantasy_teams where id/, ([o]) => [{ id: o, league_id: 'l' }]],
     [/select league_id from fantasy_teams/, () => [{ league_id: 'l' }]],
+    [/select regular_weeks, phase from seasons/, () => [{ regular_weeks: 4, phase: 'setup' }]],
     [/insert into manager_trades/, () => [{ id: 't', status: 'offered' }]]];
   const db = { query: async (sql: string, p: any[] = []) => { asked.push(sql); const r = known.find(([k]) => k.test(sql))?.[1](p) ?? []; return { rows: r, rowCount: r.length }; } };
   return { db: db as unknown as Db, asked };

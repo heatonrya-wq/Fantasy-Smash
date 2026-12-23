@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
-import { choicesOf, ownedBy, planOf, saveChoices, savePlan, teamsOf } from '../src/services/managerWeek.js';
+import { ownedBy, planOf, saveChoices, savePlan, teamsOf } from '../src/services/managerWeek.js';
 import { league } from './league.js';
 
 test('a week locks with a full plan, with no plan, and with things that were traded', { timeout: 300_000 }, async () => {
@@ -11,7 +11,7 @@ test('a week locks with a full plan, with no plan, and with things that were tra
   const fails = (what: Promise<unknown>, code: string) => assert.rejects(what, (e: any) => { assert.equal(e.code, code); return true; });
   try {
     const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name: 'M', gameId: 'melee', owners: 3, squads: 2, teamSize: 2, regularWeeks: 4, startsOn: '2027-09-01', test: true });
-    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), ann = (await ok('POST', `/v1/leagues/${l.id}/join`, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
+    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), ann = (await L.join(l.id, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
     const clock = async () => (await one(pool, 'select test_now from seasons where id = $1', [id])).test_now as Date;
     const save = async (week: number, version: number, input: any) => { const at = await clock(); return tx(pool, c => savePlan(c, ann, week, version, input, at)); };
     await fails(save(1, 0, { teams: {} }), 'draft_not_over');
@@ -21,9 +21,10 @@ test('a week locks with a full plan, with no plan, and with things that were tra
     // A full plan for the first team, nothing for the second.
     const own = await ownedBy(pool, ann), [A, B] = await teamsOf(pool, ann) as [string, string], other = (await one(pool, 'select id from fantasy_teams where league_id = $1 and seat = 2', [l.id])).id, theirs = await ownedBy(pool, other);
     assert.deepEqual([own.fighters.length, own.items.length], [4, 4]);
-    const [i1, i2, i3] = own.items as [string, string, string], team = { fighters: own.fighters.slice(0, 2), items: [i1, i2], homesOut: [own.fighters[1]!] };
+    const [i1, i2, i3] = own.items as [string, string, string], team = { fighters: own.fighters.slice(0, 2), items: [i1, i2] };
     await fails(save(1, 0, { teams: { [A]: { items: [theirs.items[0]] } } }), 'not_yours');
     await fails(save(1, 1, { teams: { [A]: team } }), 'changed_since');
+    await fails(save(1, 0, { teams: { [A]: { ...team, homesOut: [own.fighters[1]!] } } }), 'needs_a_home'); // two fighters, so both homes stay
     const saved = await save(1, 0, { teams: { [A]: team }, leftOut: [i3] });
     assert.deepEqual([saved.version, saved.plan.teams[A]!.fighters, saved.plan.teams[B]!.fighters], [1, team.fighters, []]);
     await fails(save(1, 1, { teams: { [B]: { fighters: [team.fighters[0]] } } }), 'used_twice');
@@ -32,11 +33,12 @@ test('a week locks with a full plan, with no plan, and with things that were tra
     const sets = await many(pool, `select s.* from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and w.week_number = 1 and $2 in (s.home_team_id, s.away_team_id) order by s.scheduled_at`, [id, A]);
     const home = sets.find(s => s.home_team_id === A)!, away = sets.find(s => s.away_team_id === A)!, stage = (await one(pool, 'select home_stage_id s from fighters where id = $1', [team.fighters[0]])).s;
     const choose = async (set: string, version: number, x: any) => { const at = await clock(); return tx(pool, c => saveChoices(c, ann, set, version, x, at)); };
-    assert.deepEqual((await choose(home.id, 0, { protect: stage, itemFrequency: 'high' })).can, ['songs', 'rival', 'protect', 'itemFrequency']);
+    assert.deepEqual((await choose(home.id, 0, { itemFrequency: 'high' })).can, ['songs', 'rival', 'itemFrequency']);
+    await fails(choose(home.id, 1, { protect: stage }), 'bad_choice');
     await fails(choose(home.id, 1, { ban: [stage] }), 'bad_choice');
     await fails(choose(home.id, 1, { itemFrequency: 'lots' }), 'bad_choice');
     const foes = (await many(pool, `select f.home_stage_id s from roster_entries r join fighters f on f.id = r.fighter_id join fantasy_teams t on t.id = r.fantasy_team_id join cpu_teams c on c.seat = t.seat where c.id = $1 and r.league_id = $2 and r.released_at is null order by f.id`, [away.home_team_id, l.id])).map(x => x.s);
-    await choose(away.id, 0, { ban: foes });
+    await fails(choose(away.id, 0, { ban: foes }), 'bad_choice'); // it would leave one stage
     const other1 = await one(pool, 'select id from sets where season_id = $1 and not $2 in (home_team_id, away_team_id) and not $3 in (home_team_id, away_team_id) limit 1', [id, A, B]).catch(() => null);
     if (other1) await fails(choose(other1.id, 0, {}), 'not_your_match');
 
@@ -74,8 +76,8 @@ test('a week locks with a full plan, with no plan, and with things that were tra
     assert.deepEqual(first.of(A), [...team.fighters].sort(), 'week 1 is as planned, whoever owns them now');
     assert.deepEqual(first.of(B), own.fighters.slice(2).sort(), 'the rest was drawn');
     assert.ok(first.items(A).includes(i1) && first.items(A).includes(i2) && ![...first.items(A), ...first.items(B)].includes(i3));
-    assert.deepEqual([h.item_frequency, h.stage_pool.games[1]], ['high', [stage]], 'one home was left out');
-    assert.ok(v.stage_pool.games[1].length >= 1 && !v.stage_pool.games[1].includes((await choicesOf(pool, away.id, A)).choices.ban![0]) || v.stage_pool.games[1].length === 2 || foes.length > 2);
+    assert.deepEqual([h.item_frequency, h.stage_pool.games[1].length, h.stage_pool.games[1].includes(stage)], ['high', 2, true], 'both homes are in play');
+    assert.equal(v.stage_pool.games[1].length, 2);
 
     while (!(await edit('POST', `/seasons/${id}/test/jump`, { to: 'week' })).done);
     const second = check(await locked(2)), now = await ownedBy(pool, ann);

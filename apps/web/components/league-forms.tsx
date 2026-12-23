@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { createLeague, joinLeague, removeTeam, startDraft, updateLeague, type Result } from '../app/leagues/actions';
 import { LocalTime } from './local-time';
 import { useForm } from './use-form';
@@ -38,13 +39,14 @@ export function CreateLeagueForm({ seasonId }: { seasonId: string }) {
 }
 
 /** With a league it joins that public league. Without one it asks for an invite code. */
-export function JoinLeagueForm({ leagueId, code }: { leagueId?: string; code?: string }) {
+export function JoinLeagueForm({ leagueId, code, ask }: { leagueId?: string; code?: string; /** An admin has to let people in. */ ask?: boolean }) {
   const { state, busy, onSubmit } = useForm<Result>(joinLeague);
+  if (state.asked) return <p className="notice" role="status">You asked to join {state.asked}. You’ll get an answer in your <Link href="/notifications">inbox</Link>.</p>;
   return (
     <form className="card profile" onSubmit={onSubmit}>
       {leagueId ? <input type="hidden" name="leagueId" value={leagueId} /> : <label>Invite code<input name="code" defaultValue={code} required autoCapitalize="none" spellCheck={false} /></label>}
       <label>Your team name<input name="teamName" required maxLength={40} /></label>
-      <button disabled={busy}>{busy ? 'Joining…' : 'Join league'}</button>
+      <button disabled={busy}>{ask ? (busy ? 'Asking…' : 'Ask to join') : busy ? 'Joining…' : 'Join league'}</button>
       <Status state={state} />
     </form>
   );

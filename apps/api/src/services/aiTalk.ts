@@ -49,7 +49,7 @@ async function say(db: Db, ownerId: string, place: Place, on: Occasion, slots: S
 // Offers -----------------------------------------------------------------------------
 
 /** The names of fighters, things and traits by id. */
-async function namesOf(db: Db, ids: string[]): Promise<Map<string, string>> {
+export async function namesOf(db: Db, ids: string[]): Promise<Map<string, string>> {
   const rows = await many(db, `select f.id::text, coalesce(f.nickname, c.name) name from fighters f join characters c on c.id = f.character_id where f.id::text = any($1)
     union all select id::text, name from items where id::text = any($1) union all select id::text, spirit::text from spirit_copies where id::text = any($1)`, [ids]);
   return new Map(rows.map(r => [r.id, SPIRITS.get(nowIs(Number(r.name)))?.trait ?? r.name]));

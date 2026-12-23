@@ -18,9 +18,11 @@ test('a plan goes back as it came, and only real mistakes stop it', () => {
   assert.deepEqual(at, { fox: 'a', marth: 'a', samus: 'b', link: '', bat: 'a', fan: OUT });
   const sent = planOf(week, at, ['fox']);
   assert.deepEqual([sent.version, sent.leftOut, sent.teams[0]], [3, ['fan'], { team: 'a', fighters: ['fox', 'marth'], items: ['bat'], pokemon: [], assists: [], homesOut: ['fox'] }]);
-  assert.deepEqual(planStops(week, at, ['fox']), [], 'an empty place is fine');
+  assert.deepEqual(planStops(week, at, []), [], 'an empty place is fine');
   assert.deepEqual(planStops(week, { ...at, link: 'a' }, []), ['Team A has 3 fighters. The most is 2.']);
-  assert.deepEqual(planStops(week, at, ['fox', 'marth']), ['Team A needs at least one home stage.']);
+  assert.deepEqual(planStops(week, at, ['fox']), ['Team A needs at least two home stages.']);
+  assert.deepEqual(planStops({ ...week, season: { ...week.season, teamSize: 3 } }, { ...at, link: 'a' }, ['fox']), [], 'one of three can stay out');
+  assert.deepEqual(planStops(week, at, ['samus']), ['Team B needs at least one home stage.']);
   assert.deepEqual(planOf(week, { ...at, fox: 'b' }, ['fox']).teams.map(t => t.homesOut), [[], ['fox']], 'a home left out moves with its fighter');
 });
 

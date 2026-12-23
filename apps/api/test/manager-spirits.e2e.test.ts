@@ -18,7 +18,7 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
   const L = await league(), { db, edit, ok } = L, pool = db.pool;
   try {
     const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name: 'S', gameId: 'ultimate', owners: 3, squads: 2, teamSize: 2, regularWeeks: 4, startsOn: '2027-09-01', test: true });
-    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), join = async (who: string) => (await ok('POST', `/v1/leagues/${l.id}/join`, who, { teamName: who, inviteCode: l.invite_code })).id as string;
+    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), join = async (who: string) => (await L.join(l.id, who, { teamName: who, inviteCode: l.invite_code })).id as string;
     const ann = await join('ann'), bob = await join('bob');
     for (const [who, t] of [['ann', ann], ['bob', bob]] as const) await ok('PUT', `/v1/fantasy-teams/${t}/auto-pick`, who, { on: true });
     await ok('POST', `/v1/leagues/${l.id}/draft/start`, 'boss');

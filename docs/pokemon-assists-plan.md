@@ -9,6 +9,7 @@ Each team is dealt its own Pokémon and Assist Trophies. When a fighter opens a 
 Ryan decided:
 
 - They are assigned at random, not drafted. An admin can change them.
+- **Ultimate, December 23, 2026 (Ryan):** its 32 standard teams get items, Pokémon and Assist Trophies that suit them instead: `THINGS` in `apps/api/src/seed/themes.ts`. New Ultimate seasons deal by it. Test Ultimate gets it once, when the API starts, as one change an admin can undo under Changes. It stops for good once a match locks or the change was made (`giveThings` in `services/teamThemes.ts`). "Deal again" is still random. No team has one of the four Assist Trophies that leave items, or Sandbag.
 - Legendaries come out of ordinary Poké Balls. They are dealt from the same pool as every other Pokémon, with no separate Master Ball picks.
 
 Approved with the plan:

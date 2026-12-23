@@ -10,7 +10,7 @@ test('AI owners speak before a match, between its games and after it', { timeout
   const L = await league(), { db, edit, ok, call } = L, pool = db.pool;
   try {
     const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name: 'M', gameId: 'melee', owners: 4, squads: 2, teamSize: 2, regularWeeks: 4, startsOn: '2027-09-01', test: true });
-    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), ann = (await ok('POST', `/v1/leagues/${l.id}/join`, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
+    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), ann = (await L.join(l.id, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
     await ok('PUT', `/v1/fantasy-teams/${ann}/auto-pick`, 'ann', { on: true });
     await ok('POST', `/v1/leagues/${l.id}/draft/start`, 'boss');
     const claude = (await one(pool, `select a.fantasy_team_id id from ai_owners a where a.league_id = $1 limit 1`, [l.id])).id;

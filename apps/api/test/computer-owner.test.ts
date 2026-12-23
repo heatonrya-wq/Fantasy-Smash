@@ -27,5 +27,9 @@ test('after the deadline its fighters stay where they are', () => {
 test('it takes what is worth at least as much', () => {
   const offer = (gives: string[], gets: string[]) => decideTrades(view({ trades: [{ id: 't', from: 'you', to: 'me', status: 'offered', gives, gets }] }))[0]!.accept;
   assert.deepEqual([offer(['q'], ['a']), offer(['q'], ['c']), offer(['p'], ['c']), offer(['p', 'j'], ['d']), offer([], ['i1']), offer(['j'], ['i1'])], [true, true, false, true, false, true]);
+  // A main trait is worth something when it gives one away, and nothing when it gets one, however many and however good.
+  const v = view(), traits = [{ id: 'k1', level: 99 }, { id: 'k2', level: 99 }], has = (o: OwnView, who: 'me' | 'you', t: typeof traits) => { const all = o.owners.find(x => x.owner === who)!; all.owns = { ...all.owns, traits: t }; if (who === 'me') o.yours = all.owns; return o; };
+  const deal = (o: OwnView, gives: string[], gets: string[]) => decideTrades({ ...o, trades: [{ id: 't', from: 'you', to: 'me', status: 'offered', gives, gets }] })[0]!.accept;
+  assert.deepEqual([deal(has(v, 'you', traits), ['p', 'k1', 'k2'], ['c']), deal(v, ['k1', 'k2'], ['i1']), deal(v, ['q', 'k1'], ['c']), deal(has(view(), 'me', traits), ['j'], ['k1'])], [false, false, true, false]);
   assert.deepEqual(decideTrades(view({ trades: [{ id: 't', from: 'me', to: 'you', status: 'offered', gives: [], gets: ['j'] }] })), [], 'its own offers are not its to answer');
 });

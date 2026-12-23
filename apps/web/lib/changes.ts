@@ -86,6 +86,8 @@ export function describeChange(c: LeagueChange, data: Editor, schedule: Schedule
     case 'league.draft_step': return `${leagues.get(c.entityId) ?? 'A league'}: ${{ start: 'draft started', restart: 'draft started over', clock: `pick clock set to ${c.after.seconds} seconds`, pick: `pick ${c.after.pick} made by an admin`, undo: `pick ${c.after.pick} taken back` }[c.after.action as string] ?? 'draft changed'}`;
     case 'league.create': return `League ${c.after.name} made for ${c.after.commissioner}`;
     case 'league.delete': return `League ${c.before.name} deleted`;
+    case 'league.ask': return c.after.letIn ? `${c.after.owner} let in as ${c.after.name}` : `${c.after.owner} not let in`;
+    case 'trade.undo': return c.after.from ? `Trade between ${c.after.from} and ${c.after.to} undone` : 'Trade undone';
     case 'league.invite': return `${leagues.get(c.entityId) ?? 'A league'}: new invite code`;
     case 'league.ai': return `${c.after.kind === 'claude' ? 'Gave a computer’s teams to Claude' : 'Let the server run a computer’s teams'}`;
     case 'league.ai_silence': return `${c.after.name} ${c.after.silenced ? 'silenced' : 'may talk again'}`;

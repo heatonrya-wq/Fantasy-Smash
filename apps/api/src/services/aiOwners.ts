@@ -61,17 +61,18 @@ export async function keyForClaude(db: Db, by: Editor, ownerId: string, name: un
 // Memory ----------------------------------------------------------------------------
 
 export interface Memory { at: Date; kind: string; about: string | null; deed?: Deed; data: Record<string, unknown> }
-/** What a list of things is worth by the public table, by level alone. A spirit counts as it was at that time, so a deed is judged the same whenever it is looked at. */
+/** What a list of things is worth by the public table, by level alone. A spirit counts as it was at that time, so a deed is judged the same whenever it is looked at.
+ *  `got`: they came to the owner who judges, to whom a trait is worth nothing then. */
 async function levelsOf(db: Db, seasonId: string) {
   const by = new Map((await many(db, 'select id, level from fighters where season_id = $1', [seasonId])).map(f => [f.id, f.level * WORTH.level])), spirits = await spiritLevels(db, seasonId);
-  return (ids: string[], at: Date) => ids.reduce((n, id) => { const level = spirits(id, at); return n + (by.get(id) ?? (level === null ? WORTH.thing : level * WORTH.trait)); }, 0);
+  return (ids: string[], at: Date, got = false) => ids.reduce((n, id) => { const level = spirits(id, at); return n + (by.get(id) ?? (level === null ? WORTH.thing : got ? 0 : level * WORTH.trait)); }, 0);
 }
 
 /** Everything that happened to an owner up to now, oldest first. A playoff match between two teams of their own is no memory of anybody. */
 export async function memoriesOf(db: Db, ownerId: string, now: Date): Promise<Memory[]> {
   const me = await one(db, 'select t.id, t.league_id, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.id = $1', [ownerId]), value = await levelsOf(db, me.season_id), out: Memory[] = [];
   for (const t of await many(db, `select * from manager_trades where league_id = $1 and offered_at <= $3 and ($2 in (from_id, to_id) or status in ('accepted','undone'))`, [me.league_id, me.id, now])) {
-    const answered = t.answered_at && t.answered_at <= now, ran = !answered && t.until && t.until <= now, mine = t.from_id === me.id, data = { trade: t.id, gives: t.gives, gets: t.gets }, g = value(t.gives, t.answered_at ?? t.offered_at), r = value(t.gets, t.answered_at ?? t.offered_at);
+    const answered = t.answered_at && t.answered_at <= now, ran = !answered && t.until && t.until <= now, mine = t.from_id === me.id, data = { trade: t.id, gives: t.gives, gets: t.gets }, g = value(t.gives, t.answered_at ?? t.offered_at, !mine), r = value(t.gets, t.answered_at ?? t.offered_at, mine);
     if (!mine && t.to_id !== me.id) { if (answered) out.push({ at: t.answered_at, kind: 'others_traded', about: null, data: { ...data, from: t.from_id, to: t.to_id } }); continue; }
     const other = mine ? t.to_id : t.from_id, fair = !tooUneven(g, r) && !tooUneven(r, g);
     out.push({ at: t.offered_at, kind: mine ? 'offered' : 'was_offered', about: other, data, ...(!mine && g < r / 2 ? { deed: 'lowball' as const } : {}) });
@@ -111,15 +112,15 @@ export function feelingsFrom(memories: Memory[], weekEnds: Date[], forgive: numb
 async function tradedThisWeek(db: Db, ownerId: string, seasonId: string, now: Date) {
   const value = await levelsOf(db, seasonId), since = (await one(db, 'select max(ends_at) at from season_weeks where season_id = $1 and ends_at <= $2', [seasonId, now])).at ?? new Date(0), sum = { gives: 0, gets: 0 };
   for (const t of await many(db, `select * from manager_trades where status = 'accepted' and $1 in (from_id, to_id) and answered_at > $2 and answered_at <= $3`, [ownerId, since, now])) {
-    const [g, r] = [value(t.gives, t.answered_at), value(t.gets, t.answered_at)];
-    sum.gives += t.from_id === ownerId ? g : r; sum.gets += t.from_id === ownerId ? r : g;
+    const [out, back] = t.from_id === ownerId ? [t.gives, t.gets] : [t.gets, t.gives];
+    sum.gives += value(out, t.answered_at); sum.gets += value(back, t.answered_at, true);
   }
   return sum;
 }
 /** Stops an AI owner, computer or Claude, from giving things away, whatever it was told. */
 export async function checkFloor(db: Db, ownerIds: string[], from: string, gives: string[], gets: string[], now: Date) {
   for (const { id, season_id } of await many(db, 'select a.fantasy_team_id id, l.season_id from ai_owners a join leagues l on l.id = a.league_id where a.fantasy_team_id = any($1)', [ownerIds])) {
-    const value = await levelsOf(db, season_id), [out, in_] = id === from ? [value(gives, now), value(gets, now)] : [value(gets, now), value(gives, now)];
+    const value = await levelsOf(db, season_id), [out, in_] = id === from ? [value(gives, now), value(gets, now, true)] : [value(gets, now), value(gives, now, true)];
     if (tooUneven(out, in_, await tradedThisWeek(db, id, season_id, now))) throw new HttpError(409, 'too_uneven');
   }
 }
