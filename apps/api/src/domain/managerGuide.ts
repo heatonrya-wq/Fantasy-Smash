@@ -53,7 +53,7 @@ The home team hosts and may have a handicap boost: see season.rules in the week.
 ## Traits
 
 A fighter can have one main trait, and extra traits with it. Every trait has a "price" in points. A price below 0 is a negative trait: it hurts
-the fighter and gives points. While "testPrices" is true, every price is a test price. startPoints minus all the fighter's prices can't be below 0. "limit" is the most extra traits, negative ones
+the fighter and gives points. New results can turn a trait's price around, main traits too, so go by its price now, not by its name. While "testPrices" is true, every price is a test price. startPoints minus all the fighter's prices can't be below 0. "limit" is the most extra traits, negative ones
 included. A fighter can't have the same extra trait twice,
 nor two traits that rule each other out: an extra trait's "not" lists the ids (main traits too) it can't be with (traits_clash). "stops" lists the ways to attack it takes away, and one of
 "attacks" has to be left (no_attack_left). At most itemLimit of a fighter's traits, the main one included, can have "item": true.

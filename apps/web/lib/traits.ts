@@ -1,7 +1,7 @@
 // Traits on an owner's page in a manager season (GET /v1/manager/traits, apps/api/src/services/spirits.ts).
 
 import type { TraitType } from '../../api/src/domain/traitTypes';
-import { limitOf, paid, PAYMENTS, type Pay, type Payment, type PayPrices } from '../../api/src/domain/traitPoints';
+import { isNegative, limitOf, NEGATIVES, paid, PAYMENTS, type Pay, type Payment, type PayPrices } from '../../api/src/domain/traitPoints';
 
 export type { Thing } from './manager';
 export type { Pay };
@@ -11,12 +11,14 @@ export interface TraitPick { fighter: string; main?: string | number | null; ext
 export interface TraitList {
   on: boolean; xpPerMatch: number; /** The prices aren't final. */ testPrices: boolean; startPoints: number; /** The most extra traits. An older API can send null. */ limit: number | null; itemLimit: number; /** What each step of a payment gives. `max` is left out for levels: the fighter's own set it. Missing from an older API. */ pay?: PayPrices;
   main: Array<{ id: number; name: string; /** In points. */ price: number; item: boolean; class: number; type: TraitType; attack: number; defense: number; effect: string | null; xpAt99: number }>;
-  extra: Array<{ id: number; name: string; /** Below 0 for a negative trait, which gives points. */ price: number; item: boolean; effect: string | null;
+  extra: Array<{ id: number; name: string; /** Below 0 when it gives points. */ price: number; item: boolean; effect: string | null;
     /** Traits it can't be with, main ones too: it covers them, they cover it, or one takes away what the other does. */ not?: Array<{ id: number; why: 'covers' | 'covered' | 'opposite' }>; /** The ways to attack it takes away. */ stops?: string[] }>;
   /** Every way to attack. */ attacks?: string[];
 }
 export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
 export const priceText = (price: number) => (price < 0 ? `gives ${points(-price)}` : points(price));
+/** The same with its verb. */
+export const costText = (price: number) => (price < 0 ? priceText(price) : `costs ${points(price)}`);
 type Main = TraitList['main'][number];
 /** The points left with these traits. */
 export const left = (list: TraitList, main: Main, held: number[], pay?: Pay) => held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), list.startPoints + paid(pay, list.pay) - main.price);
@@ -27,6 +29,8 @@ export function fits(list: TraitList, main: Main, held: number[], pay?: Pay) {
   return list.extra.filter(s => !held.includes(s.id) && (s.price < 0 || s.price <= has) && (!s.item || items < list.itemLimit) && !barred(list, main, held, s));
 }
 type Extra = TraitList['extra'][number];
+/** Which side of the form a trait stands on. */
+export const givesPoints = (x: { id: number; price: number }) => isNegative(x.id, x.price);
 /** Why an extra trait can't join what a fighter has, or null. */
 export function barred(list: TraitList, main: Main, held: number[], s: Extra): string | null {
   const clash = s.not?.find(x => x.id === main.id || held.includes(x.id));
@@ -46,7 +50,7 @@ export const payText = (pay: Pay | undefined, level?: number) => PAYMENTS.flatMa
 /** Everything a fighter loses by its choices, negative traits too, each to go after its name: "jumps less high". */
 export const losses = (p: TraitPick, list: TraitList, level?: number) => [
   ...payText(p.pay, level).map(x => (/^\d/.test(x) ? `has ${x}` : x.startsWith('launched') ? `is ${x}` : x)),
-  ...(p.extras ?? []).flatMap(id => { const s = list.extra.find(x => x.id === id && x.price < 0); return s ? [s.effect ? s.effect.replace(/^Easier/, 'is easier').replace(/^./, c => c.toLowerCase()) : `has ${s.name}`] : []; }),
+  ...(p.extras ?? []).flatMap(id => { const s = list.extra.find(x => x.id === id && x.price < 0); return s ? [s.effect && NEGATIVES.has(id) ? s.effect.replace(/^Easier/, 'is easier').replace(/^./, c => c.toLowerCase()) : `has ${s.name}`] : []; }),
 ];
 /** Every amount of a payment, none first, with the words for a list. */
 export function payChoices(k: Payment, list: TraitList, level: number, stocks = list.pay?.stocks.max ?? 0) {

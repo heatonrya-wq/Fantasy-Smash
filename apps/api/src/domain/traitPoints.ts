@@ -3,7 +3,7 @@
 
 import points from './traitPoints.json' with { type: 'json' };
 
-/** A negative trait: another trait's effect in the game (`does`), or one of our own that the match PC's mod gives (tools/runner/ultimate_weaknesses.json, docs/negative-traits.md). */
+/** A trait written down as negative, whatever its price says now (`isNegative`): another trait's effect in the game (`does`), or one of our own that the match PC's mod gives (tools/runner/ultimate_weaknesses.json, docs/negative-traits.md). */
 export interface Negative { id: number; trait: string; effect: string; does?: { spirit?: number; spirits?: number[] };
   /** Only on offer in a season where it can hurt: any item appears, one of these items is on the list (the game's numbers), teammates can hit each other, Final Smashes are on, or they come from the meter. */
   needs?: 'item' | 'mates' | 'final' | 'meter' | number[];
@@ -37,8 +37,10 @@ export const GETTING_OLD = 10505;
 export const CONTAGIOUS = 10506;
 /** The negative traits the match PC's mod has to give. */
 export const IN_GAME = [...NEGATIVES.values()].filter(n => !n.outside).map(n => n.id);
-export const ANY_NEGATIVE = [...NEGATIVES.keys()].some(id => !isOff(id));
 export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
+/** Whether a trait counts as negative: its price says so, wherever it is written down, so a new price moves it. At 0 points it stays where it was. */
+export const isNegative = (id: number, price = priceOf(id)) => price < 0 || (price === 0 && NEGATIVES.has(id));
+export const ANY_NEGATIVE = Object.entries(POINTS.prices).some(([id, price]) => price < 0 && !isOff(Number(id)));
 /** What a main trait nobody chose costs at most: what one CPU level gives. A dearer one would make a fighter give up a lot without being asked. */
 export const cheapMain = (p: Points = POINTS) => p.startPoints + p.pay.levels.gives;
 /** The most of each a fighter can give up. One level and one stock always stay. */

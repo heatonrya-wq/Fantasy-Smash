@@ -2,11 +2,11 @@
 
 import { SPIRITS, type Spirit } from './spiritCatalog.js';
 import { joins, together } from './traitPairs.js';
-import { BEFORE, BUNDLES, cheapMain, cleanPay, CONTAGIOUS, GAME_LIMIT, GETTING_OLD, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
+import { BEFORE, BUNDLES, cheapMain, cleanPay, CONTAGIOUS, GAME_LIMIT, GETTING_OLD, isNegative, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 
 
 export { SPIRITS, type Spirit };
-export { BEFORE, BUNDLES, CONTAGIOUS, FINAL, GAME_LIMIT, GETTING_OLD, IN_GAME, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
+export { BEFORE, BUNDLES, CONTAGIOUS, FINAL, GAME_LIMIT, GETTING_OLD, IN_GAME, isNegative, isOff, limitOf, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 export const MAX_LEVEL = 99;
 
 /** The name people see. */
@@ -59,12 +59,14 @@ export function levelAt(id: number, xp: number) {
 const SMASH_BALL = 104;
 /** What a season's matches are like, for the negative traits that need something to hurt. */
 export interface Matches { /** The items that appear, by the game's numbers. */ appear: Set<number>; teamAttack: boolean; /** Final Smashes come from a meter, without a ball. */ meter?: boolean }
-const canHurt = ({ needs }: Negative, { appear, teamAttack, meter }: Matches) => !needs || (needs === 'mates' ? teamAttack : needs === 'meter' ? !!meter : needs === 'final' ? !!meter || appear.has(SMASH_BALL) : needs === 'item' ? [...appear].some(n => n !== SMASH_BALL) : needs.some(n => appear.has(n)));
-/** Those a season has. `old`: it ran before the bundles. One that brings an item needs that item on the season's list, and a negative trait has to be able to hurt. */
+const matters = ({ needs }: { needs?: Negative['needs'] }, { appear, teamAttack, meter }: Matches) => !needs || (needs === 'mates' ? teamAttack : needs === 'meter' ? !!meter : needs === 'final' ? !!meter || appear.has(SMASH_BALL) : needs === 'item' ? [...appear].some(n => n !== SMASH_BALL) : needs.some(n => appear.has(n)));
+/** The same for the game's own extra traits, which say what their effect takes in other words. */
+const needOf = (s: Spirit): Negative['needs'] => (typeof s.needs !== 'string' ? undefined : s.needs === 'smash-ball' ? 'final' : s.needs === 'final-smash-meter' ? 'meter' : 'item');
+/** Those a season has. `old`: it ran before the bundles. One that brings an item needs that item on the season's list. One written down as negative, or an extra trait that gives points, has to be able to do something: nobody is paid for nothing. */
 export const usableSpirits = (itemNumbers: Set<number>, matches: Matches = { appear: itemNumbers, teamAttack: true }, old = false) => new Set([
   ...(old ? [] : BUNDLES.keys()),
-  ...[...SPIRITS.values()].filter(s => (s.offered || (old && BEFORE.has(s.id))) && (typeof s.needs !== 'number' || itemNumbers.has(s.needs))).map(s => s.id),
-  ...[...NEGATIVES.values()].filter(n => !isOff(n.id) && canHurt(n, matches)).map(n => n.id)]);
+  ...[...SPIRITS.values()].filter(s => (s.offered || (old && BEFORE.has(s.id))) && (typeof s.needs !== 'number' || itemNumbers.has(s.needs)) && (s.role === 'primary' || !isNegative(s.id) || matters({ needs: needOf(s) }, matches))).map(s => s.id),
+  ...[...NEGATIVES.values()].filter(n => !isOff(n.id) && matters(n, matches)).map(n => n.id)]);
 
 // Those the site does itself (docs/negative-traits.md).
 export const SLOW_LEARNER = 10502, INJURY_PRONE = 10504;
@@ -106,7 +108,8 @@ export interface Caught { fighter: string; trait: number; from: string }
 export function catchable(from: Pick, to: Pick, o: OwnedSpirits): number[] {
   const main = numberOf(to, o), has = to.extras ?? [];
   if (!main || !from.extras?.includes(CONTAGIOUS)) return [];
-  return from.extras.filter(x => NEGATIVES.has(x) && x !== CONTAGIOUS && x !== GETTING_OLD && !has.includes(x) && joins([main, ...has], x) && !harmless({ ...to, extras: [x] }, o).length && forMatch({ supports: [...has, x] }, 1).supports.length <= GAME_LIMIT);
+  const room = [main, ...has].filter(bringsItem).length < POINTS.itemTraits;
+  return from.extras.filter(x => isNegative(x) && (room || !bringsItem(x)) && x !== CONTAGIOUS && x !== GETTING_OLD && !has.includes(x) && joins([main, ...has], x) && !harmless({ ...to, extras: [x] }, o).length && forMatch({ supports: [...has, x] }, 1).supports.length <= GAME_LIMIT);
 }
 /** What spreads in a team this week: each contagious fighter passes one trait to one teammate, who catches one at most. */
 export function spread(team: string[], picks: Pick[], o: OwnedSpirits, rand: () => number): Caught[] {
@@ -119,7 +122,7 @@ export function spread(team: string[], picks: Pick[], o: OwnedSpirits, rand: () 
 }
 /** The contagious fighters nobody can catch anything from, so they can't be paid for it. A place or a choice that is still open counts as somebody who can. */
 export const idleContagion = (teams: string[][], picks: Pick[], o: OwnedSpirits, size: number): string[] => picks.filter(p => p.extras?.includes(CONTAGIOUS)).filter(p => {
-  if (size < 2 || !p.extras!.some(x => NEGATIVES.has(x) && x !== CONTAGIOUS && x !== GETTING_OLD)) return true;
+  if (size < 2 || !p.extras!.some(x => isNegative(x) && x !== CONTAGIOUS && x !== GETTING_OLD)) return true;
   const team = teams.find(t => t.includes(p.fighter));
   return !!team && team.length >= size && !team.some(f => { if (f === p.fighter) return false; const to = picks.find(x => x.fighter === f); return !to || to.main === undefined || (!!to.main && !to.extras) || catchable(p, to, o).length > 0; });
 }).map(p => p.fighter);
@@ -131,8 +134,8 @@ const unasked = (fighter: string, o: OwnedSpirits, p: Points) => ({ ...mostOf(fi
 const mostOf = (fighter: string, o: OwnedSpirits, p: Points) => mostPay(o.levels[fighter] ?? 1, o.stocks, p.pay);
 /** The points a fighter could have at most before it buys anything: what it gives up, or all it can without a stock, and the negative traits that give the most and go together. */
 function mostPoints(main: number, fighter: string, o: OwnedSpirits, p: Points, pay: Pay = unasked(fighter, o, p)) {
-  const held: number[] = [];
-  for (const id of [...o.usable].filter(id => byChance(id) && priceOf(id, p) < 0).sort((a, b) => priceOf(a, p) - priceOf(b, p))) if (held.length < limitOf(p.limit) && joins([main, ...held], id)) held.push(id);
+  const held = lasting(fighter, o), items = () => [main, ...held].filter(bringsItem).length;
+  for (const id of [...o.usable].filter(id => byChance(id) && priceOf(id, p) < 0).sort((a, b) => priceOf(a, p) - priceOf(b, p))) if (held.length < limitOf(p.limit) && (!bringsItem(id) || items() < p.itemTraits) && joins([main, ...held], id)) held.push(id);
   return held.reduce((n, id) => n - priceOf(id, p), p.startPoints + paid(pay, p.pay));
 }
 
@@ -169,7 +172,7 @@ export const FEW = 3;
 /** Extra traits at random: up to two things that give points, negative traits or a step or two of a payment, or as many as the main trait's price takes, and then what the points buy. A `chosen` payment stays as it is. What turns out not to be needed isn't given up. */
 function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: OwnedSpirits, points: Points, rand: () => number): { extras: number[]; pay?: Pay } {
   const any = <T>(list: T[]) => list[Math.floor(rand() * list.length)], all = [...o.usable].filter(byChance), kept = lasting(fighter, o), held: number[] = [...kept], few = Math.min(FEW, limitOf(points.limit)), want = Math.floor(rand() * 3), pay: Pay = { ...chosen }, most = unasked(fighter, o, points);
-  const free = () => all.filter(x => !held.includes(x) && joins([main, ...held], x)), room = () => held.length < limitOf(points.limit), left = () => balance(main, held, points, pay);
+  const free = () => { const full = [main, ...held].filter(bringsItem).length >= points.itemTraits; return all.filter(x => !held.includes(x) && !(full && bringsItem(x)) && joins([main, ...held], x)); }, room = () => held.length < limitOf(points.limit), left = () => balance(main, held, points, pay);
   const more = (k: keyof Pay) => { pay[k] = (pay[k] ?? 0) + points.pay[k].step; }, canGive = () => (chosen ? [] : PAYMENTS.filter(k => points.pay[k].gives > 0 && (pay[k] ?? 0) + points.pay[k].step <= most[k]));
   for (let k; left() < 0 && (k = any(canGive()));) more(k);
   while (room() && left() < 0) {
@@ -183,8 +186,7 @@ function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: O
     if (k) { more(k); if (rand() < 0.5 && canGive().includes(k)) more(k); } else if (x !== undefined) held.push(x);
   }
   while (held.length < few) {
-    const items = [main, ...held].filter(bringsItem).length;
-    const x = any(free().filter(g => priceOf(g, points) > 0 && priceOf(g, points) <= left() && (!bringsItem(g) || items < points.itemTraits)));
+    const x = any(free().filter(g => priceOf(g, points) > 0 && priceOf(g, points) <= left()));
     if (x === undefined) break;
     held.push(x);
   }
@@ -197,7 +199,7 @@ function drawExtras(fighter: string, main: number, chosen: Pay | undefined, o: O
 export function drawSpirits(picks: Pick[], fighters: string[], o: OwnedSpirits, rand: () => number, points: Points = POINTS): Pick[] {
   const any = <T>(list: T[]) => list[Math.floor(rand() * list.length)], used = new Set(picks.flatMap(p => (typeof p.main === 'string' ? [p.main] : [])));
   return fighters.map(fighter => {
-    const p = keeping(picks.find(x => x.fighter === fighter) ?? { fighter }, o), can = (id: number) => o.usable.has(id) && (priceOf(id, points) <= points.startPoints || priceOf(id, points) <= mostPoints(id, fighter, o, points)), mains = [...o.usable].filter(id => SPIRITS.get(id)?.role === 'primary' && can(id));
+    const p = keeping(picks.find(x => x.fighter === fighter) ?? { fighter }, o), can = (id: number) => o.usable.has(id) && ((priceOf(id, points) <= points.startPoints && !lasting(fighter, o).length) || priceOf(id, points) <= mostPoints(id, fighter, o, points)), mains = [...o.usable].filter(id => SPIRITS.get(id)?.role === 'primary' && can(id));
     let { main: spirit } = p;
     if (spirit === null) return { fighter, main: spirit };
     if (spirit === undefined) {

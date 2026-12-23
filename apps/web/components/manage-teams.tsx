@@ -5,7 +5,7 @@ import { etDay, etTime } from '../lib/format';
 import { KIND_NAMES, KINDS, OUT, placedIn, planOf, planStops, swapsIn, type Choices, type Kind, type OwnerKey, type OwnerMatch, type OwnerWeek, type Thing, type Things } from '../lib/manager';
 import { MIN_STAGES } from '../../api/src/domain/managerRules';
 import { GETTING_OLD } from '../../api/src/domain/traitPoints';
-import { points, type TraitCopy, type TraitList } from '../lib/traits';
+import { costText, points, type TraitCopy, type TraitList } from '../lib/traits';
 import { Checks, Status, useEdit } from './admin-forms';
 import { LocalTime } from './local-time';
 import { TraitName, TraitText } from './trait-card';
@@ -17,7 +17,7 @@ import { Why } from './tip';
 
 const when = (at: string) => `${etDay(at)}, ${etTime(at)}`;
 const title = (x: Thing) => (x.level ? `${x.name}, level ${x.level}${x.age ? `, getting old: starts at ${x.age}%` : ''}` : x.name);
-const traitTitle = (x: TraitCopy) => `${x.name}, level ${x.level}${x.price ? `, costs ${points(x.price)}` : ''}`;
+const traitTitle = (x: TraitCopy) => `${x.name}, level ${x.level}${x.price ? `, ${costText(x.price)}` : ''}`;
 const flat = (t: Things): Thing[] => [...KINDS.flatMap(k => t[k]), ...(t.traits ?? [])];
 const TABS = { plan: 'Week plan', matches: 'Matches', trades: 'Trades', claims: 'Claims', keys: 'AI access' } as const;
 type Tab = keyof typeof TABS;
@@ -81,7 +81,7 @@ function Match({ m, w, as }: { m: OwnerMatch; w: OwnerWeek; as: As }) {
 const TRADE_STATUS: Record<string, string> = { accepted: 'Accepted', undone: 'Undone by an admin', rejected: 'Turned down', cancelled: 'Taken back', dead: 'Ended' };
 function Trades({ w, as }: { w: OwnerWeek; as: As }) {
   const [busy, start] = useTransition(), [state, setState] = useState<Done>({}), names = new Map([...w.owners.flatMap(o => flat(o.owns)), ...flat(w.free)].map(x => [x.id, title(x)])), owner = new Map(w.owners.map(o => [o.owner, o.name])), traits = new Map([...w.owners.flatMap(o => o.owns.traits ?? []), ...(w.yours.traits ?? [])].map(x => [x.id, x])), known = [...traits.values()].map(x => ({ id: x.trait, name: x.name, type: x.type }));
-  const trait = (x: TraitCopy) => <><TraitName id={x.trait} name={x.name} type={x.type} level={x.level} price={x.price} />{!!x.price && ` (costs ${points(x.price)})`}</>;
+  const trait = (x: TraitCopy) => <><TraitName id={x.trait} name={x.name} type={x.type} level={x.level} price={x.price} />{!!x.price && ` (${costText(x.price)})`}</>;
   const list = (ids: string[]) => (ids.length ? ids.map((id, i) => <Fragment key={id}>{i > 0 && ', '}{traits.has(id) ? trait(traits.get(id)!) : names.get(id) ?? 'something'}</Fragment>) : 'nothing'), act = (id: string, answer: 'accept' | 'reject' | 'cancel') => start(async () => setState(await answerTrade(as, id, answer)));
   const offers = w.trades.filter(t => t.status === 'offered'), past = w.trades.filter(t => t.status !== 'offered');
   const said = (t: OwnerWeek['trades'][number]) => t.said?.map((s, i) => <p key={i}>“<TraitText text={s.text} traits={known} />” <span className="small muted">{owner.get(s.by)}, AI</span></p>);

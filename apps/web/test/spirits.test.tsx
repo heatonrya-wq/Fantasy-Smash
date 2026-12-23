@@ -15,7 +15,7 @@ import { traitTip } from '../lib/trait-tip';
 const all = spiritRows(SPIRITS.values()), rows = all.filter(r => !r.negative), bad = all.filter(r => r.negative);
 
 test('the page has every spirit on offer as a trait, with what each does in plain words', () => {
-  assert.deepEqual(rows.length, [...SPIRITS.values()].filter(s => s.offered).length + BUNDLES.size);
+  assert.equal(all.length, [...SPIRITS.values()].filter(s => s.offered).length + BUNDLES.size + NEGATIVES.size);
   for (const s of SPIRITS.values()) if (s.offered && s.effect) assert.doesNotMatch(effectText(s) ?? '', /[↑↓]|Equipped/, `${s.name}: ${s.effect}`);
   assert.deepEqual([1105, 1106].map(id => [effectText(SPIRITS.get(id)!), rows.find(r => r.id === id)!.effect]), [[null, null], [null, null]], 'an effect that can’t happen here is not promised');
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
@@ -34,8 +34,8 @@ test('the page has every spirit on offer as a trait, with what each does in plai
 
 test('negative traits have their own tab with what each gives, and each one not in matches yet says so', () => {
   const html = (list: typeof all, find = '') => renderToStaticMarkup(<TraitTabs all={list} tab="negative" find={find} />), marks = (text: string) => text.match(/Not in matches yet/g)?.length ?? 0;
-  assert.equal(bad.length, NEGATIVES.size);
-  for (const r of bad) assert.ok(r.price <= 0 && r.effect && html(all).includes(`>${r.name.replace(/'/g, '&#x27;')}<`), r.name);
+  assert.ok(bad.length > 0);
+  for (const r of bad) assert.ok(r.price <= 0 && html(all).includes(`>${r.name.replace(/'/g, '&#x27;')}<`), r.name);
   assert.match(html(all), /Glass Jaw.*?<td class="n"><span class="good">Gives 8<\/span><\/td><td>Takes 30% more damage/);
   assert.match(html(all), /<a aria-current="page" href="\/traits\?tab=negative">Negative \(\d+\)<\/a>/);
   assert.ok(html(all).includes(`>Positive (${rows.length})<`) && html(all).includes(`>Negative (${bad.length})<`));
