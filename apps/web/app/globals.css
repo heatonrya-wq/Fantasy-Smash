@@ -402,6 +402,7 @@ button.season-row:hover:not(:disabled,[class*=cl-]){background:var(--lift,#13234
 /* Tables never scroll sideways: words wrap, and a table with many columns (.fit > .stack) turns each row into a small labelled block when its box is narrow. */
 .table-wrap td:not(.n){white-space:normal;overflow-wrap:break-word}
 .table-wrap .name a{overflow-wrap:anywhere}
+.table-wrap td>.dot+.name{max-width:calc(100% - 16px)}
 .fit{container-type:inline-size}
 .fit .always{display:block}
 .fit .always thead{display:none}

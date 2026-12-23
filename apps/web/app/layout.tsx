@@ -22,9 +22,10 @@ const startDay = (date: string) => new Date(`${date.slice(0, 10)}T00:00:00Z`).to
 
 export const dynamic = 'force-dynamic';
 export const generateViewport = async () => ({ themeColor: (await getLook()).background ?? '#080e2b' });
+/** The version is a tag people don't see: the commit Render built this site from. */
 export async function generateMetadata(): Promise<Metadata> {
-  const look = await getLook(), name = siteName(look), icon = look.logoUrl ?? '/fs-192.png';
-  return { icons: { icon, apple: icon }, title: { default: name, template: `%s · ${name.replaceAll('%', '')}` }, description: look.description ?? SITE_DESCRIPTION };
+  const look = await getLook(), name = siteName(look), icon = look.logoUrl ?? '/fs-192.png', version = process.env.RENDER_GIT_COMMIT;
+  return { icons: { icon, apple: icon }, title: { default: name, template: `%s · ${name.replaceAll('%', '')}` }, description: look.description ?? SITE_DESCRIPTION, ...(version && { other: { version } }) };
 }
 
 const curves = (n: number, d: (i: number) => string) => Array.from({ length: n }, (_, i) => <path key={i} d={d(i)} />);

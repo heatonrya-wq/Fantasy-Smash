@@ -167,7 +167,7 @@ export function buildApp(opts: AppOptions) {
     return fantasy.draftState(pool, leagueId, now);
   };
 
-  app.get('/health', async () => ({ ok: true, now: clock().toISOString(), matchPcVersion: 2 }));
+  app.get('/health', async () => ({ ok: true, now: clock().toISOString(), matchPcVersion: 2, version: process.env.RENDER_GIT_COMMIT || null }));
 
   // Account ---------------------------------------------------------------
   app.get('/v1/me', async req => {
