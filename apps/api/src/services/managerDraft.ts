@@ -26,6 +26,7 @@ export async function fillSeats(db: Db, league: { id: string; max_teams: number 
 export async function emptySeats(db: Db, leagueId: string) {
   await db.query('delete from holdings where league_id = $1', [leagueId]);
   await db.query('delete from spirit_copies where league_id = $1', [leagueId]);
+  await db.query('delete from fighter_ages where fighter_id in (select f.id from fighters f join leagues l on l.season_id = f.season_id where l.id = $1)', [leagueId]);
   for (const table of ['week_plans', 'manager_claims']) await db.query(`delete from ${table} where fantasy_team_id in (select id from fantasy_teams where league_id = $1)`, [leagueId]);
   const gone = (await many(db, 'delete from fantasy_teams where league_id = $1 and computer returning user_id', [leagueId])).map(t => t.user_id);
   await db.query(`delete from users where id = any($1) and auth_subject ${CPU}`, [gone]);

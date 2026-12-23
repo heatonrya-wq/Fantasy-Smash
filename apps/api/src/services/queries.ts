@@ -153,7 +153,8 @@ export async function fighter(db: Db, fighterId: string) {
   const [koMost, koBy] = await Promise.all([foe('killer_fighter_id', 'victim_fighter_id'), foe('victim_fighter_id', 'killer_fighter_id')]);
   const { phase } = await one(db, 'select phase from seasons where id = $1', [f.season_id]), injury = phase === 'complete' ? null : (await injured(db, f.season_id, [fighterId]))[fighterId]
     ?? (await maybe(db, `select l.fighter_mods->$1->'injury' percent from sets s join set_locked_settings l on l.set_id = s.id where s.season_id = $2 and s.status in ('locked','live') and s.kind <> 'exhibition' and l.fighter_mods->$1 ? 'injury' limit 1`, [fighterId, f.season_id]))?.percent ?? null;
-  return { ...f, injury, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, totals, koMost, koBy, projection: projection?.projected_pts ?? null };
+  const age = phase === 'complete' ? null : (await maybe(db, `select (select (k.fighter_mods->f.id::text->>'age')::int from set_locked_settings k join sets z on z.id = k.set_id where z.season_id = f.season_id and z.status <> 'void' and z.kind <> 'exhibition' and k.fighter_mods->f.id::text ? 'age' order by k.locked_at desc limit 1) age from fighters f where f.id = $1`, [fighterId]))?.age ?? null;
+  return { ...f, injury, age, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, totals, koMost, koBy, projection: projection?.projected_pts ?? null };
 }
 
 /**

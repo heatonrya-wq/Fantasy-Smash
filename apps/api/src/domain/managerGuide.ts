@@ -57,6 +57,11 @@ the fighter and gives points. While "testPrices" is true, every price is a test 
 included. A fighter can't have the same extra trait twice,
 nor two traits that rule each other out: an extra trait's "not" lists the ids (main traits too) it can't be with (traits_clash). "stops" lists the ways to attack it takes away, and one of
 "attacks" has to be left (no_attack_left). At most itemLimit of a fighter's traits, the main one included, can have "item": true.
+Getting Old is for good: once a week with it has locked, the fighter keeps it and its points for the season, also after a trade, and it is added to every plan of
+yours. In its first week the fighter starts each stock at 3%, then 3% more each week, up to 60%. That comes on top of "pay", and also with "main": null. "age" on a fighter
+is that percent. It can be chosen while three more weeks are to come.
+Contagious: when a week locks, a random teammate catches one of its other negative traits for that week, for no points. Never Getting Old, never one that can't go with what the
+teammate has, and never two in a week. "caught" in GET /v1/manager/week has what your fighters caught in the last week that locked.
 A fighter can also give things up for points with "pay", whole numbers, all optional. In GET /v1/manager/traits, "pay" has for each its step, its max, and
 the points a step gives. They don't count toward the limit, only change that week's matches, and others see them when a match locks:
    levels: CPU levels lower, down to level 1 (no max is given: it is the fighter's level minus 1)
@@ -151,7 +156,7 @@ too_long, not_plain, has_link, not_allowed, has_number, bad_slot, gives_away   W
 talk_off, enough_for_today (409)  No more talk now
 bad_week_plan        with "problems": every mistake at once, each with "at", "code" and "value"
   not_yours, not_your_team, used_twice, team_too_big, needs_a_home, bad_choice, not_your_match
-  no_points, same_trait_twice, traits_clash, no_attack_left, cant_hurt (a negative trait that can't hurt this week), too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
+  no_points, same_trait_twice, traits_clash, no_attack_left, cant_hurt (a negative trait that can't hurt this week), nothing_to_catch (nobody on its team can catch anything from a contagious fighter), too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
 out_of_playoffs (409)  One of the two has no team left to win the title with

@@ -7,8 +7,8 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { MIN_STAGES, teamSwaps, type Sides } from '../domain/managerRules.js';
 import { rng } from '../domain/odds.js';
 import { emptyTeam, fillPlan, keepHomes, planProblems, stillOwned, withTeams, type Homes, type Owned, type Plan, type Problem, type TeamPlan } from '../domain/weekPlan.js';
-import { copiesFor, heldIn, ownedSpirits, unseenCopies, type Held } from './spirits.js';
-import { carried } from '../domain/spirits.js';
+import { copiesFor, growOld, heldIn, ownedSpirits, unseenCopies, type Held } from './spirits.js';
+import { carried, keeping, spread } from '../domain/spirits.js';
 import { computerWeeks } from './managerComputers.js';
 import { songsOf } from './music.js';
 import { setting } from './settings.js';
@@ -125,7 +125,8 @@ export async function savePlan(db: Db, ownerId: string, week: number, version: u
   if (!input || typeof input !== 'object' || (input.teams !== undefined && (typeof input.teams !== 'object' || !input.teams || Array.isArray(input.teams)))) throw new HttpError(400, 'bad_plan');
   // A fighter that isn't sent keeps its traits. One sent without any gets them at random.
   const sent = input.traits, traits = !Array.isArray(sent) ? sent ?? was.plan.traits : [...(was.plan.traits ?? []).filter(p => !sent.some(x => x?.fighter === p.fighter)), ...sent.filter(x => !x || typeof x !== 'object' || x.main !== undefined || x.extras !== undefined || x.pay !== undefined || Object.keys(x).length !== 1)];
-  const next = { ...(traits === undefined ? {} : { traits }), leftOut: input.leftOut ?? was.plan.leftOut, teams: { ...was.plan.teams, ...Object.fromEntries(Object.entries<any>(input.teams ?? {}).map(([t, p]) => {
+  const kept = owned.spirits && Array.isArray(traits) ? traits.map(p => (p && typeof p === 'object' && typeof p.fighter === 'string' ? keeping(p, owned.spirits!) : p)) : traits;
+  const next = { ...(kept === undefined ? {} : { traits: kept }), leftOut: input.leftOut ?? was.plan.leftOut, teams: { ...was.plan.teams, ...Object.fromEntries(Object.entries<any>(input.teams ?? {}).map(([t, p]) => {
     const merged = { ...(was.plan.teams[t] ?? emptyTeam()), ...p };
     // A fighter who leaves takes their home along, unless the owner says what stays out.
     return [t, p?.homesOut === undefined && Array.isArray(merged.fighters) ? { ...merged, homesOut: merged.homesOut.filter((f: string) => merged.fighters.includes(f)) } : merged];
@@ -151,7 +152,12 @@ export async function lockWeek(db: Db, leagueId: string, week: number, now: Date
   if (at) await computerWeeks(db, leagueId, week, new Date(+at - 1000));
   for (const { id } of await many(db, 'select id from fantasy_teams where league_id = $1 order by seat', [leagueId])) {
     const { plan } = await planOf(db, id, week), owned = await ownedBy(db, id, week), played = fillPlan(plan, owned, sizeOf(season), rand, await homesOf(db, owned.fighters), (await swapsFrom(db, id, season, week))?.before);
-    if (played.traits) played.traits = await copiesFor(db, leagueId, id, played.traits, now);
+    if (played.traits) {
+      const caught = Object.values(played.teams).flatMap(t => spread(t.fighters, played.traits!, owned.spirits!, rand));
+      if (caught.length) played.caught = caught;
+      await growOld(db, played.traits, week);
+      played.traits = await copiesFor(db, leagueId, id, played.traits, now);
+    }
     await db.query(`insert into week_plans (fantasy_team_id, week, played, locked_at) values ($1,$2,$3,$4) on conflict (fantasy_team_id, week) do update set played = excluded.played, locked_at = excluded.locked_at`, [id, week, played, now]);
   }
 }
@@ -166,7 +172,7 @@ export async function secretsOf(db: Db, ownerId: string, now: Date) {
   const coming = owned.spirits ? await maybe(db, `select p.played, array(select c.id from cpu_teams c join sets s on c.id in (s.home_team_id, s.away_team_id) join season_weeks w on w.id = s.week_id join set_locked_settings k on k.set_id = s.id
     where c.id = any($2) and w.week_number = p.week) shown from week_plans p where p.fantasy_team_id = $1 and p.played is not null order by p.week desc limit 1`, [ownerId, teams]) : null;
   const waiting = coming ? teams.filter(t => !coming.shown.includes(t)).flatMap(t => coming.played.teams[t]?.fighters ?? []) : [], unseen = owned.spirits ? await unseenCopies(db, league_id) : new Set<string>();
-  const spirits = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).filter((p: any) => waiting.includes(p.fighter)), ...Object.keys(owned.spirits?.copies ?? {}).filter(c => unseen.has(c)).map(main => ({ main, extras: [] }))].flatMap((p: { main?: string | number | null; extras?: number[] }) => [...(typeof p.main === 'string' ? [owned.spirits!.copies[p.main] ?? []].flat() : p.main ? [p.main] : []), ...(p.extras ?? [])]);
+  const spirits = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).filter((p: any) => waiting.includes(p.fighter)), ...Object.keys(owned.spirits?.copies ?? {}).filter(c => unseen.has(c)).map(main => ({ main, extras: [] })), ...(coming?.played.caught ?? []).filter((c: any) => waiting.includes(c.fighter)).map((c: any) => ({ extras: [c.trait] }))].flatMap((p: { main?: string | number | null; extras?: number[] }) => [...(typeof p.main === 'string' ? [owned.spirits!.copies[p.main] ?? []].flat() : p.main ? [p.main] : []), ...(p.extras ?? [])]);
   const paying = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).map(carried).filter((p: any) => waiting.includes(p.fighter))].filter(p => Object.values(p.pay ?? {}).some(Boolean)).map(p => p.fighter as string);
   return { things: [...owned.items, ...owned.pokemon, ...owned.assists], fighters: owned.fighters, spirits, paying: [...new Set(paying)], stages: [...new Set([...homes.map(h => h.id as string), ...open.flatMap(o => [...(o.choices?.ban ?? []), ...(o.choices?.protect ? [o.choices.protect] : [])])])] };
 }
@@ -310,7 +316,7 @@ export async function lockMatch(db: Db, setId: string, now: Date, rand: () => nu
   for (const team of [set.home_team_id, set.away_team_id]) {
     const { played } = await one(db, `select p.played from week_plans p join fantasy_teams t on t.id = p.fantasy_team_id join cpu_teams c on c.seat = t.seat where t.league_id = $1 and c.id = $2 and p.week = $3`, [league.id, team, set.week_number]);
     await reveal(db, set.season_id, team, set.week_number, played.teams[team]);
-    Object.assign(held, await heldIn(db, played.traits ?? [], played.teams[team].fighters));
+    Object.assign(held, await heldIn(db, played.traits ?? [], played.teams[team].fighters, played.caught));
     pools[team] = (await many(db, 'select stage_id from home_stage_pool_entries where cpu_team_id = $1 and to_week is null order by stage_id', [team])).map(s => s.stage_id);
   }
   const out: MatchPlan = { banned: [], protected: [], frequency: 'medium', smashBall: true, songs: { home: {}, away: {} }, spirits: held, owned: (await many(db, 'select item_id from holdings where league_id = $1 and released_at is null', [league.id])).map(r => r.item_id) };

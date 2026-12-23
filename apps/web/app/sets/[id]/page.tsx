@@ -54,7 +54,7 @@ export default async function SetPage({ params }: Props) {
   const traits = Object.keys(s.settings?.traits ?? {}).length > 0 && ([['away', away, awayIds], ['home', home, homeIds]] as const).map(([which, t, ids]) => <div key={which} className="card"><small className="label">{t.name}</small>
     {ids.map(f => { const x = s.settings!.traits![f]; return <div key={f} className="held"><p>{name(f)}: {x ? <b><TraitName id={x.id} name={x.name} type={x.type} level={x.level} /></b> : 'no traits'}</p>
       {edges.get(f) && <p><b>{edges.get(f)}</b></p>}
-      {!!x?.extras.length && <p className="small"><span className="muted">Extra: </span>{x.extras.map((n, i) => <Fragment key={i}>{i > 0 && ', '}{x.extraIds?.[i] ? <TraitName id={x.extraIds[i]} name={n} /> : n}</Fragment>)}</p>}
+      {!!x?.extras.length && <p className="small"><span className="muted">Extra: </span>{x.extras.map((n, i) => <Fragment key={i}>{i > 0 && ', '}{x.extraIds?.[i] ? <TraitName id={x.extraIds[i]} name={n} /> : n}{x.caught && x.extraIds?.[i] === x.caught && ' (caught)'}</Fragment>)}</p>}
       {x?.pay && <p className="small muted">{payText(x.pay, s.settings!.fighter_mods[f]?.level).join(', ')}</p>}</div>; })}</div>);
 
   const side = (id: string, label: string, ids: string[]) => (

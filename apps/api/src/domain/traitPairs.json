@@ -5,7 +5,7 @@
     "Hothead": ["Flimsy Shield"],
     "All Thumbs": ["Butterfingers", "Poké-phobic", "Bad Trainer"],
     "Nothing Special": ["Forgot How to Fly"],
-    "Gravity’s Favorite": ["No Double Jump"],
+    "Gravity’s Favorite": ["No Double Jump", "Hiccups"],
     "One-Trick Pony": ["Nothing Special", "Personal Space", "Afraid of Flying", "Commitment Issues", "All or Nothing", "Weak Grip"],
     "Personal Space": ["Weak Grip"],
     "Mall Walker": ["Out of Shape"],
@@ -57,5 +57,5 @@
     "All or Nothing": ["jabs and tilts"],
     "Personal Space": ["grabs"]
   },
-  "coming": ["Nothing Special", "One-Trick Pony", "Forgot How to Fly", "Gravity’s Favorite", "Can’t Turn Left", "Greasy Fingers", "Afraid of Flying", "Commitment Issues", "Mall Walker", "Stiff as a Board", "All or Nothing", "Faceplant", "Personal Space", "Public Enemy", "Delicious", "Contagious", "Drama Queen", "Gift Wrapped", "Getting Old", "Shrinking Violet", "Hiccups", "Hasn’t Showered", "Bad Trainer", "Has a Crush", "Walking Weather", "Weatherproof", "Weird Powers", "Total Skeptic"]
+  "coming": ["Nothing Special", "One-Trick Pony", "Forgot How to Fly", "Gravity’s Favorite", "Can’t Turn Left", "Greasy Fingers", "Afraid of Flying", "Commitment Issues", "Mall Walker", "Stiff as a Board", "All or Nothing", "Faceplant", "Personal Space", "Public Enemy", "Delicious", "Drama Queen", "Gift Wrapped", "Shrinking Violet", "Hiccups", "Hasn’t Showered", "Bad Trainer", "Has a Crush", "Walking Weather", "Weatherproof", "Weird Powers", "Total Skeptic"]
 }
