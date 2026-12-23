@@ -84,6 +84,11 @@ def turn_off(error=None):
             spirit_data.throw_away(ROOT, ROOT / worker['game'][0], worker['game'][1], error or 'Turned off during the match')
 
 
+def renew():
+    """New code is in place: the worker ends itself after the match it is playing, and the command center starts it again."""
+    jobs.write_json(switch_file(), {**switch(), 'renew': time.time()})
+
+
 def shown():
     """Whether matches are played in a window (the default) or hidden."""
     return switch().get('show', True)
@@ -215,7 +220,7 @@ class Guard:
 
 class Worker:
     def __init__(self, make_adapter, wanted=match_wanted, short=short_of, heavy=HeavyTurn, sleep=time.sleep, room=turn.free_gb):
-        self.room = room
+        self.room, self.began = room, time.time()
         self.make_adapter, self.wanted, self.short, self.heavy, self.sleep = make_adapter, wanted, short, heavy, sleep
         self.failures, self.tries, self.versions = [], 0, dict
         games = [(folder, plan[number]['match'], result) for folder in spirit_runs.rounds(ROOT) for plan in [spirit_runs.planned(folder)]
@@ -253,7 +258,7 @@ class Worker:
                 error = self.one(adapter, show)
                 if error or self.played == count or not getattr(adapter, 'process', None) or getattr(self.turn, 'wanted', bool)():
                     return error
-                if not switch()['on'] or (shown(), normal_speed()) != (show, normal) or self.wanted() or self.room() < ROOM:
+                if not switch()['on'] or switch().get('renew', 0) > self.began or (shown(), normal_speed()) != (show, normal) or self.wanted() or self.room() < ROOM:
                     return None
         finally:
             adapter.close()
@@ -326,6 +331,9 @@ def main():
     worker.versions = lambda: {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
                                'plan': hashlib.sha256(code).hexdigest()[:16]}
     while switch()['on']:
+        if switch().get('renew', 0) > worker.began:
+            jobs.write_json(state_file(), {**state(), 'pid': None, 'crashes': 0, 'started': 0, 'doing': 'Starting'})
+            return note('starting again with newer code')
         error = worker.step()
         if error:
             jobs.write_json(switch_file(), {**switch(), 'on': False, 'error': error})
