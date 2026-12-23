@@ -1,0 +1,122 @@
+"""Ultimate's spirits: what each one is (ultimate_spirits.json, read from the game's own files) and what a fighter gets.
+
+A fighter's settings hold `spirit`: None or {'id', 'level' 0 to 99, 'supports': up to 3 ids}, and `start_percent`. `stocks` is
+set only for a fighter that begins with fewer stocks than the match gives. An id is
+the number the game shows in its spirit list. The game has no level 0, so 0 plays as 1.
+
+An effect's `needs` says what it takes to matter in our matches: None (always), an item's number, 'items', 'food', 'hammer',
+'transformation', 'assist', 'smash-ball' or 'water', or something our matches never have ('hazard', 'stamina',
+'final-smash-meter', 'unlisted-item').
+"""
+
+import json
+from pathlib import Path
+
+from adapter import GameFailed
+
+DATA = json.loads(Path(__file__).with_name('ultimate_spirits.json').read_text(encoding='utf8'))
+SPIRITS = {int(number): spirit for number, spirit in DATA['spirits'].items()}
+OFFERED = {number for number, spirit in SPIRITS.items() if spirit.get('offered')}  # no two do the same thing; the rest still play
+EFFECTS = DATA['effects']
+GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
+XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
+MAX_SUPPORTS = 3
+NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
+
+
+def works(spirit_id):
+    """Whether the spirit's effect can do anything in our matches. A primary's attack, defense and type always count."""
+    effect = EFFECTS[SPIRITS[spirit_id]['effect']]
+    return effect['kind'] != 0 and effect['needs'] not in NEVER
+
+
+def stats(spirit_id, level):
+    """(attack, defense) of a primary spirit at a level."""
+    spirit, level = SPIRITS[spirit_id], min(max(level, 1), 99)
+    share = GROWTH[level - 1] if GROWTH else (level - 1) / 98
+    return tuple(int(low + (high - low) * share) for low, high in (spirit['attack'], spirit['defense']))
+
+
+def xp_needed(spirit_id, level):
+    """The XP a primary spirit has gathered in all when it reaches a level, from 0 at level 1 to its `xp` at 99, as the game counts."""
+    spirit, level = SPIRITS[spirit_id], min(max(level, 1), 99)
+    step = XP_STEP[spirit['class']]
+    return round(spirit['xp'] * (step ** (level - 1) - 1) / (step ** 98 - 1))
+
+
+def problems(settings):
+    """What is wrong with the spirits asked for. The item a spirit brings has to be in the season: `season_items`, or without it the match's own `items`."""
+    season = settings.get('season_items')
+    wrong, listed = [], set((settings.get('items') if season is None else season) or [])
+    for i, fighter in enumerate(settings['fighters']):
+        who, spirit = f'fighter {i + 1}', fighter.get('spirit')
+        if not 0 <= (fighter.get('start_percent') or 0) <= 300:
+            wrong.append(f'{who} starts with 0 to 300 percent')
+        if fighter.get('stocks') is not None and not 1 <= fighter['stocks'] <= (settings.get('stocks') or 0):
+            wrong.append(f"{who} begins with 1 stock up to the match's own number")
+        if not spirit:
+            continue
+        supports = spirit.get('supports') or []
+        if SPIRITS.get(spirit['id'], {}).get('role') != 'primary':
+            wrong.append(f"{who}: {spirit['id']} is no primary spirit")
+            continue
+        if not 0 <= spirit['level'] <= 99:
+            wrong.append(f'{who}: a spirit is level 0 to 99')
+        if len(supports) > MAX_SUPPORTS:
+            wrong.append(f'{who}: a fighter holds up to {MAX_SUPPORTS} support spirits')
+        for number in supports:
+            if SPIRITS.get(number, {}).get('role') != 'support':
+                wrong.append(f'{who}: {number} is no support spirit')
+        for number in [spirit['id'], *supports]:
+            effect = EFFECTS.get(SPIRITS.get(number, {}).get('effect'), {})
+            if isinstance(effect.get('needs'), int) and effect['needs'] not in listed:
+                wrong.append(f"{who}: {SPIRITS[number]['name']} brings an item that is not on the list")
+    return wrong
+
+
+def held(fighter):
+    """What the plugin is told for a fighter: attack, defense, type and four effects (0 for none), or None."""
+    spirit = fighter.get('spirit')
+    if not spirit:
+        return None
+    ids = [spirit['id'], *(spirit.get('supports') or [])]
+    kinds = [EFFECTS[SPIRITS[number]['effect']]['kind'] for number in ids]
+    return [*stats(spirit['id'], spirit['level']), SPIRITS[spirit['id']]['type'],
+            *kinds, *[0] * (MAX_SUPPORTS + 1 - len(kinds))]
+
+
+def gifts(fighter):
+    """The items the fighter's spirits give it. Only its own team may pick them up."""
+    spirit = fighter.get('spirit') or {}
+    effects = [EFFECTS[SPIRITS[number]['effect']] for number in [spirit['id'], *(spirit.get('supports') or [])]] if spirit else []
+    return [effect['needs'] for effect in effects if isinstance(effect['needs'], int)]
+
+
+def send(link, port, fighter):
+    if fighter.get('spirit'):
+        link.send('spirit', port, *held(fighter))
+    for item in gifts(fighter):
+        link.send('gift', port, item)
+    if fighter.get('stocks'):
+        link.send('stocks', port, fighter['stocks'])
+    if fighter.get('start_percent'):
+        link.send('start', port, fighter['start_percent'])
+
+
+def mismatch(fighter, row):
+    """Compares what the game says a fighter holds ([entry, attack, defense, type, amiibo, [effects]]) with what was asked."""
+    want = held(fighter)
+    if want is None:
+        return f'has spirits {row[1:]}' if row and any(row[1:]) else None
+    if not row:
+        return "the game didn't say what spirits it holds"
+    attack, defense, kind, amiibo, effects = row[1:6]
+    if amiibo or [attack, defense, kind] != want[:3] or sorted(effects) != sorted(k for k in want[3:] if k):
+        return f'asked spirits {want}, the game has {row[1:]}'
+    return None
+
+
+def check(settings):
+    wrong = problems(settings)
+    if wrong:
+        raise GameFailed('; '.join(wrong))

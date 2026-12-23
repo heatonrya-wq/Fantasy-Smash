@@ -3,6 +3,7 @@ hashes the plugin forces, how fighters are seated by team color, and the check o
 import struct
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import match_trace
@@ -213,6 +214,22 @@ class Seating(unittest.TestCase):
 
     def test_alternating_colors(self):
         self.assertEqual(setup.ports_for(self.SETTINGS, [0, 1, 0, 1]), [0, 2, 1, 3])
+
+    def test_one_a_side_and_up_to_four(self):
+        for a_side in (1, 3, 4):
+            sides = [0] * a_side + [1] * a_side
+            self.assertEqual(setup.ports_for({'fighters': [{'team': team} for team in sides]}, sides), list(range(2 * a_side)))
+
+    def test_cards_are_written_for_everyone_who_plays(self):
+        class Link:
+            css, written = 0x1000, {}
+            def poke(self, at, data): self.written[at] = data
+        link, spots = Link(), [0x10000 * (i + 1) for i in range(8)]
+        with mock.patch.object(setup, 'cards', lambda _: spots):
+            setup.write_cards(link, [9, 8, 7, 6, 5, 4], [0, 0, 0, 1, 1, 1])
+        self.assertEqual(link.written[link.css + setup.CSS_PLAYERS][0], 6)
+        self.assertEqual([link.written[at + setup.CARD + 0x0C][0] for at in spots[:6]], [0, 0, 0, 1, 1, 1])
+        self.assertNotIn(spots[6] + setup.CARD, link.written)
 
     def test_three_on_one_card_colors_fail(self):
         with self.assertRaises(GameFailed):
