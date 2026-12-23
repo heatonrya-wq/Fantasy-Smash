@@ -87,7 +87,7 @@ const PAGES: GuideSection[] = [
       <ul>
         <li>Fighters trade one for one. {capital(and([...things(r), ...(spirits(r) ? ['main traits'] : [])]))} trade in any amount.</li>
         <li>A trade is final when the other owner accepts. Nobody can veto it, but an admin can undo it. Weeks that have locked stay as they were.</li>
-        <li>An owner whose teams can’t win the title any more can’t trade.</li>
+        <li>An owner whose teams can’t win the title any more can’t trade or claim. Claims they still had waiting are cancelled.</li>
         {spirits(r) && <li>AI owners give nothing for a trait.</li>}
         <li>Accepted before the week’s plans lock, it counts at once. Later, what you get plays for you from next week.</li>
         <li>An offer ends when anything in it changes hands. Only the two of you can see it.</li>

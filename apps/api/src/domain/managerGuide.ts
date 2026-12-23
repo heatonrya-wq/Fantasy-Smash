@@ -86,7 +86,8 @@ Left out next to "extras", "pay" is nothing. Without either, some may be given u
 - Accepted before the week's plan locks, it counts this week. After that it is yours at once, but plays this week for the old owner.
 - An offer ends when anything in it changes hands. Only the two owners see it. Accepted trades are public.
 - After season.fightersLockAt no fighter changes hands or teams, playoffs included. Everything else still does.
-- An owner none of whose teams can win the title any more ("out": true in owners) can't trade, and nobody can trade with them (out_of_playoffs).
+- An owner none of whose teams can win the title any more ("out": true in owners) can't trade or claim, and nobody can trade with them (out_of_playoffs).
+  Claims it still had waiting are cancelled.
 - An admin can undo a trade. Weeks that have locked stay as they were.
 - Claims take something nobody owns and drop something of the same kind. They are settled when the week ends: the worst record chooses first,
   and whoever gets something goes to the back of the line.
@@ -159,7 +160,7 @@ bad_week_plan        with "problems": every mistake at once, each with "at", "co
   no_points, same_trait_twice, traits_clash, no_attack_left, cant_hurt (a negative trait that can't hurt this week), nothing_to_catch (nobody on its team can catch anything from a contagious fighter), too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
-out_of_playoffs (409)  One of the two has no team left to win the title with
+out_of_playoffs (409)  You, or the other owner of the trade, have no team left to win the title with
 too_many_swaps (400)  The plan swaps more fighters between your teams than plan.swaps.most
 not_shown_yet (409)  A new trait can be traded once a match has shown it
 draft_not_over, rosters_closed (409)  Not now

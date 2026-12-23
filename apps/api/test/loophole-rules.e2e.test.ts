@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
 import { TOGETHER } from '../src/domain/teamSize.js';
 import { ownersOut } from '../src/services/managerSeason.js';
-import { answerTrade, freeThings, offerTrade, setClaims, tradesForAdmin, undoTrade } from '../src/services/managerTrades.js';
+import { answerTrade, dropClaims, freeThings, offerTrade, setClaims, tradesForAdmin, undoTrade } from '../src/services/managerTrades.js';
 import { ownedBy, planOf, savePlan, teamsOf } from '../src/services/managerWeek.js';
 import { league } from './league.js';
 
@@ -98,6 +98,13 @@ test('two home stages stay in play, owners who are out can’t trade, and undo s
     const gone = [...out][0]!, still = owners.find(o => !out.has(o))!, gift = await thing(gone);
     await fails(at((c, now) => offerTrade(c, gone, { to: still, gives: [gift], gets: [] }, now)), 'out_of_playoffs');
     await fails(at((c, now) => offerTrade(c, still, { to: gone, gives: [], gets: [gift] }, now)), 'out_of_playoffs');
+    // No claims either, unless an admin makes them. What was waiting from before is cancelled, an admin's stays.
+    const want = async (n: number) => [{ get: (await freeThings(pool, l)).items[n]!, drop: gift }];
+    await fails(at(async (c, now) => setClaims(c, gone, await want(0), now)), 'out_of_playoffs');
+    await at(async (c, now) => setClaims(c, gone, await want(0), now, true));
+    await pool.query(`insert into manager_claims (league_id, fantasy_team_id, position, get_id, drop_id, created_at) values ($1,$2,1,$3,$4,now())`, [l.id, gone, (await want(1))[0]!.get, gift]);
+    await at((c, now) => dropClaims(c, id, now));
+    assert.deepEqual((await many(pool, `select status, by_admin from manager_claims where fantasy_team_id = $1 and status in ('pending', 'cancelled') order by position`, [gone])).map(c => [c.status, c.by_admin]), [['pending', true], ['cancelled', false]]);
     if ((await one(pool, 'select status from leagues where id = $1', [l.id])).status === 'playoffs' || (await one(pool, 'select status from leagues where id = $1', [l.id])).status === 'active') for (const t of [t5, t4]) if (!(await tradesForAdmin(pool, l.id)).find(x => x.id === t)!.stop) await undo(t);
 
     // Every match, with bans drawn for whoever chose none, was on one of at least two stages for each host.

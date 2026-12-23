@@ -33,7 +33,7 @@ export const overHttp = (base: string): Ask => async (method, path, owner, body)
 };
 
 /** Answers that are part of the game, such as a rule refusing a trade. Anything else counts as an error. */
-const EXPECTED = new Set(['fighter_unavailable', 'not_your_pick', 'draft_not_live', 'pick_time_expired', 'fighter_locked', 'window_closed', 'not_a_shareholder', 'trade_deadline_passed', 'already_proposed', 'conflict', 'not_a_free_agent', 'claim_pending', 'not_pending', 'veto_closed']);
+const EXPECTED = new Set(['out_of_playoffs', 'fighter_unavailable', 'not_your_pick', 'draft_not_live', 'pick_time_expired', 'fighter_locked', 'window_closed', 'not_a_shareholder', 'trade_deadline_passed', 'already_proposed', 'conflict', 'not_a_free_agent', 'claim_pending', 'not_pending', 'veto_closed']);
 
 /** Response times and errors for each kind of request. */
 class Meter {

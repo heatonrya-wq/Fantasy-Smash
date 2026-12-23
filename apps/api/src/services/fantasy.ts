@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
-import { fantasyPlayoffWeeks, fitPlayoffs, leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
+import { fantasyPlayoffWeeks, fitPlayoffs, leagueDefaults, missedPlayoffs, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
 import { processWaivers, tradeVetoed, vetoesNeeded } from '../domain/voting.js';
 import { currentWeek } from './season.js';
 import { refuseIssues, setting, sizesFor } from './settings.js';
@@ -457,9 +457,21 @@ export async function transactions(db: Db, leagueId: string, userId: string, now
     exists(select 1 from owner_trade_vetoes where trade_id=o.id and fantasy_team_id=$2) voted
     from owner_trades o where league_id=$1 and (status in ('accepted','completed','vetoed','expired')
       or proposer_id=$2 or counterparty_id=$2) order by proposed_at desc,id`, [leagueId,mine.id]);
-  return { mine: mine.id, now, week, order, priority: priority.map(t => t.id), teams, claims, trades,
+  return { mine: mine.id, out: (await teamsOut(db, l as any)).has(mine.id), now, week, order, priority: priority.map(t => t.id), teams, claims, trades,
     deadline: l.trade_deadline_week, vetoHours: l.trade_veto ? setting(l.config, 'fantasy.vetoHours') : 0,
     vetoesNeeded: vetoesNeeded(teams.length, setting(l.config, 'fantasy.vetoes')), claimHour: setting(l.config, 'fantasy.waivers') === 'day' ? setting(l.config, 'fantasy.waiverHour') : null };
+}
+
+/** Teams that are out of the playoffs: they missed them, can't reach them any more, or lost there. They don't claim. */
+export async function teamsOut(db: Db, l: { id: string; status: string; regular_weeks: number; playoff_teams: number }): Promise<Set<string>> {
+  if (!['active', 'playoffs', 'complete'].includes(l.status) || !l.playoff_teams) return new Set();
+  const left = new Map<string, number>(), out = new Set<string>();
+  for (const m of await many(db, 'select kind, home_team_id h, away_team_id a, home_points hp, away_points ap, winner_id from fantasy_matchups where league_id = $1', [l.id])) {
+    if (m.kind === 'regular' && m.hp === null) for (const t of [m.h, m.a]) left.set(t, (left.get(t) ?? 0) + 1);
+    if (m.kind === 'playoff' && m.hp !== null) out.add((m.winner_id ?? (m.hp >= m.ap ? m.h : m.a)) === m.h ? m.a : m.h);
+  }
+  for (const t of missedPlayoffs(await fantasyStandingsRows(db, l.id, l.regular_weeks), left, l.playoff_teams)) out.add(t);
+  return out;
 }
 
 // Waivers ---------------------------------------------------------------------
@@ -467,9 +479,10 @@ export async function transactions(db: Db, leagueId: string, userId: string, now
 export async function claimWaiver(db: Db, userId: string, teamId: string, add: string, drop: string | null, week: number, now: Date) {
   const t = await one(db, 'select * from fantasy_teams where id = $1', [teamId]);
   if (t.user_id !== userId) throw new HttpError(403, 'not_your_team');
-  const l = await one(db, 'select status, roster_size, manager from leagues where id=$1 for update', [t.league_id]);
+  const l = await one(db, 'select id, status, roster_size, manager, regular_weeks, playoff_teams from leagues where id=$1 for update', [t.league_id]);
   if (l.manager) throw new HttpError(409, 'manager_league');
   if (!['active','playoffs'].includes(l.status)) throw new HttpError(409, 'rosters_closed');
+  if ((await teamsOut(db, l as any)).has(teamId)) throw new HttpError(409, 'out_of_playoffs');
   if (!drop && (await roster(db, teamId)).length >= l.roster_size) throw new HttpError(400, 'choose_drop');
   const fa = await freeAgents(db, t.league_id);
   if (!fa.some(f => f.id === add)) throw new HttpError(409, 'not_a_free_agent');
@@ -489,6 +502,8 @@ export const claimsDue = async (db: Db, now: Date, hour: number): Promise<Date> 
 export async function runWaivers(db: Db, leagueId: string, now: Date, during?: { until?: Date }) {
   const l = await one(db, 'select * from leagues where id = $1 for update', [leagueId]);
   const { config } = await one(db, 'select config from seasons where id = $1', [l.season_id]);
+  // Whoever has just gone out gets nothing more.
+  await db.query(`update waiver_claims set status = 'cancelled', processed_at = $2 where league_id = $1 and status = 'pending' and fantasy_team_id = any($3::uuid[])`, [leagueId, now, [...await teamsOut(db, l as any)]]);
   const teams = await waiverOrder(db, leagueId, l.regular_weeks, setting(config, 'fantasy.waiverOrder') === 'standings');
   const locked = during ? await lockedNow(db, l.season_id, now) : new Set<string>();
   const claims = (await many(db, `select * from waiver_claims where league_id = $1 and status = 'pending' and ($2::timestamptz is null or created_at <= $2) order by created_at,id for update`, [leagueId, during?.until ?? null]))

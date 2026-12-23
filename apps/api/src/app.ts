@@ -405,7 +405,7 @@ export function buildApp(opts: AppOptions) {
     return { ...done, ...(sayRefused ? { sayRefused } : {}) };
   })));
   app.post('/v1/manager/messages', async req => asOwner(req, (o, now) => tx(pool, c => sayInChat(c, o, body(req).text, now))));
-  app.put('/v1/manager/claims', async req => asOwner(req, (o, now) => tx(pool, c => managerTrades.setClaims(c, o, Array.isArray(req.body) ? req.body : body(req).claims, now))));
+  app.put('/v1/manager/claims', async req => asOwner(req, (o, now) => tx(pool, c => managerTrades.setClaims(c, o, Array.isArray(req.body) ? req.body : body(req).claims, now, qs(req).stepIn === '1'))));
   app.get('/v1/manager/draft', async req => asOwner(req, (o, now) => managerView.draftView(pool, o, now)));
   app.put('/v1/manager/draft/list', async req => asOwner(req, (o, now) => tx(pool, c => managerView.saveDraft(c, o, body(req), now))));
   app.post('/v1/manager/draft/picks', async req => asOwner(req, (o, now) => tx(pool, c => managerView.pickNow(c, o, body(req).fighter, now))));

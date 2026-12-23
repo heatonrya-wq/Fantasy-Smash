@@ -231,7 +231,7 @@ export const GUIDE: GuideSection[] = [
         {r.fantasy?.vetoHours !== 0 && <li>After they accept, the other owners have {r.fantasy?.vetoHours ?? 24} hours to object. The trade is blocked if {r.fantasy?.vetoes ? inWords(r.fantasy.vetoes) : 'more than half'} of them do. Leagues of two or three owners skip this.</li>}
         <li>If a fighter in the trade has already played this week, the trade waits until the week is over.</li>
         <li>A new fighter takes the lineup place of the one you gave up.</li>
-        <li>The last week for trades is normally <b>week {r.fantasy?.tradeDeadlineWeek ?? 8}</b>. Waivers stay open until your league’s season ends.</li>
+        <li>The last week for trades is normally <b>week {r.fantasy?.tradeDeadlineWeek ?? 8}</b>. You can claim until your team is out of the playoffs. Claims still waiting then are cancelled.</li>
       </ul>
     </>,
   },

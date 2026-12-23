@@ -92,7 +92,7 @@ export async function memoriesOf(db: Db, ownerId: string, now: Date): Promise<Me
       ...(!won && s.kind === 'playoff' ? { deed: 'knocked_out' as const } : first ? { deed: 'beat' as const } : {}) });
   }
   for (const c of await many(db, `select c.*, w.fantasy_team_id winner from manager_claims c left join manager_claims w on c.status <> 'won' and w.league_id = c.league_id and w.week = c.week and w.get_id = c.get_id and w.status = 'won'
-      where c.fantasy_team_id = $1 and c.status <> 'pending' and c.processed_at <= $2`, [me.id, now])) {
+      where c.fantasy_team_id = $1 and c.status not in ('pending', 'cancelled') and c.processed_at <= $2`, [me.id, now])) {
     const took = c.winner && c.winner !== me.id;
     out.push({ at: c.processed_at, kind: c.status === 'won' ? 'claimed' : 'claim_failed', about: took ? c.winner : null, data: { get: c.get_id, drop: c.drop_id }, ...(took ? { deed: 'took_claim' as const } : {}) });
   }

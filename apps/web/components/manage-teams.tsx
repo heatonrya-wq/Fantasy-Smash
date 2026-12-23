@@ -112,9 +112,12 @@ function Offer({ w, as }: { w: OwnerWeek; as: As }) {
 }
 
 function Claims({ w, as }: { w: OwnerWeek; as: As }) {
+  const shut = !as.stepIn && w.owners.find(o => o.owner === w.you.owner)?.out;
   const saved = w.claims.filter(c => c.status === 'pending').map(({ get, drop }) => ({ get, drop })), e = useEdit({ claims: saved }), { claims } = e.value, kinds = KINDS.filter(k => w.free[k].length && w.yours[k].length && !(k === 'fighters' && w.season.fightersLockAt && w.season.fightersLockAt < w.now));
   const [kind, setKind] = useState<Kind | undefined>(kinds[0]), [get, setGet] = useState(''), [drop, setDrop] = useState(''), name = new Map([...flat(w.free), ...flat(w.yours)].map(x => [x.id, title(x)])), won = w.claims.filter(c => c.status === 'won');
   const move = (i: number, by: number) => { const next = [...claims], [c] = next.splice(i, 1); next.splice(i + by, 0, c!); e.set({ claims: next }); };
+  const before = won.length > 0 && <details><summary>Won before</summary><ul>{won.map(c => <li key={c.id}>Week {c.week}: {name.get(c.get) ?? 'something since traded'}</li>)}</ul></details>;
+  if (shut) return <div className="card"><p className="notice">None of your teams can win the title any more, so you can’t claim.</p>{before}</div>;
   return <div className="card">
     <p className="small muted">Settled in this order when the week ends.</p>
     {claims.length > 0 && <ol>{claims.map((c, i) => <li key={`${c.get}${c.drop}`}>{name.get(c.get) ?? 'Somebody owns this now'} for {name.get(c.drop) ?? 'something you no longer own'} <button type="button" disabled={!i} aria-label="Move up" onClick={() => move(i, -1)}>↑</button> <button type="button" onClick={() => e.set({ claims: claims.filter((_, n) => n !== i) })}>Remove</button></li>)}</ol>}
@@ -125,7 +128,7 @@ function Claims({ w, as }: { w: OwnerWeek; as: As }) {
       <p className="row actions"><button type="button" disabled={!get || !drop || claims.some(c => c.get === get && c.drop === drop)} onClick={() => { e.set({ claims: [...claims, { get, drop }] }); setGet(''); setDrop(''); }}>Add</button></p>
     </> : <p className="notice">There is nothing to claim.</p>}
     <p className="row actions"><Why reason={!e.busy && !e.changed && 'Nothing has changed.'}><button type="button" className="on" disabled={e.busy || !e.changed} onClick={() => e.run(() => saveClaims(as, claims))}>{e.busy ? 'Saving…' : 'Save claims'}</button></Why><Status state={e.state} /></p>
-    {won.length > 0 && <details><summary>Won before</summary><ul>{won.map(c => <li key={c.id}>Week {c.week}: {name.get(c.get) ?? 'something since traded'}</li>)}</ul></details>}
+    {before}
   </div>;
 }
 
