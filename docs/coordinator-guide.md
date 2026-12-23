@@ -38,7 +38,7 @@ Ryan especially likes this ("I LOVE how you are communicating screenshots back a
 1. Read the diff. Merge without committing, then run the types and the website's small tests.
 2. A production build of exactly these site files must have passed. Skipping it broke the site on December 23, 2026.
 3. Commit, sync, push both repositories. Never during a live show.
-4. **Live** means the website and the server both serve something only the new version has. Then open a real page.
+4. **Live** means both show the pushed commit: `version` in the server's `/health` and the hidden `version` tag of the website (three commands in apps/web/README.md). Then open a real page. Don't search a page for words: React splits numbers with hidden marks, and the page's data holds words nobody sees. Both fooled us on December 23, 2026.
 5. Tell Ryan what is live, what is not, and what hasn't been checked.
 
 ## Talking to Ryan
@@ -48,6 +48,8 @@ Ryan especially likes this ("I LOVE how you are communicating screenshots back a
 - Own mistakes in the first line, with what changes now.
 - One question at a time, at the end. Don't repeat one they left open.
 - Check a claim before making it, also one from another session.
+- When something does nothing in the game, ask at once whether everything of its kind does nothing. Two weak traits led to 73 that our mod skipped.
+- Prove an effect with the numbers the game itself uses, next to the same fighter without it. Ten matches by eye prove less.
 
 ## Limits
 
