@@ -45,7 +45,7 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10310 | Tiny | Small | 2 | Lighter and shorter reach, but harder to hit |
 | 10312 | All Thumbs | Can't pick up items | 3 | Items decide a lot of matches |
 | 10314 | Poké-phobic | Can't open Poké Balls or Assist Trophies | 2 | Its teammates still can |
-| 10315 | Pacifist | No Final Smashes: no ball works, and its meter never fills | 4 | With the meter every fighter gets some, so it gives up more than with a ball that one fighter takes (2 before). Has to be seen with the meter on |
+| 10315 | Pacifist | No Final Smashes: no ball works, and its meter never fills | 2 | With the meter an ordinary computer player uses well under one Final Smash in 3 stocks (three matches, December 23, 2026: 0 by five fighters, 1 by six, 4 by six). It was 4 before that was counted. Has to be seen with the meter on |
 | 10316 | Punching Bag | Teammates hit it harder | 3 | The same, but only what is done to it |
 | 10317 | Codependent | Hurt when a teammate loses a stock | 2 | Up to six times a match |
 | 10318 | Selfish | Can't take a teammate's spare stock | 1 | Only at the end |
