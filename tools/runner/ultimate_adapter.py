@@ -29,9 +29,8 @@ STALL_SECONDS = 60
 BOOT_TRIES = 3
 
 
-# What the game builds a battle's fighters from, a block for each port (plugin/src/spirits.rs). The CPU level's place in it is not known
-# yet: the trait tests keep the blocks to find it (December 23, 2026).
-PLAYERS, PLAYER_SIZE = 0x52c5730, 0x260
+# What the game builds a battle's fighters from, a block for each port (plugin/src/spirits.rs), and where it holds how strong its CPU is
+PLAYERS, PLAYER_SIZE, STRENGTH = 0x52c5730, 0x260, 0x79
 
 
 class UltimateAdapter(GameAdapter):
@@ -146,16 +145,19 @@ class UltimateAdapter(GameAdapter):
         self._record(read)
         return True
 
-    def _blocks(self):
-        """Each fighter's block, or None. Only to learn from, so nothing that goes wrong here may stop a match."""
+    def _strengths(self, read):
+        """Adds how strong each CPU is to what was read, for `mismatches`. A strength that can't be read is left out: that alone may
+        not stop a match."""
         try:
-            return [(self.link.peek(f't+{PLAYERS + entry * PLAYER_SIZE:x}', 0x200) or b'').hex() for entry in self.order]
+            for entry, fighter in zip(self.order, read['fighters']):
+                if got := self.link.peek(f't+{PLAYERS + entry * PLAYER_SIZE + STRENGTH:x}', 1):
+                    fighter['strength'] = got[0]
         except Exception as error:
-            print(f'The blocks could not be read, the match goes on: {error!r}', flush=True)
+            print(f'The CPU strengths could not be read, the match goes on: {error!r}', flush=True)
 
     def _record(self, read):
         if self.ask_numbers:  # before the log is followed: a read waits for its answer in the same log
-            read['blocks'] = self._blocks()
+            self._strengths(read)
         self.played += 1
         self.fight = self.played  # of this launch
         self.trace = trace.TraceWriter(self.folder / 'Game.trace.jsonl', self.game_id, self.settings, read, FPS, measures=('item', 'zone', 'spike'))
