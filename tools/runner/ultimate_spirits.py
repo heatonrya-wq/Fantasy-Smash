@@ -26,7 +26,7 @@ MAX_BROUGHT = 3  # supports that bring an item: one in the fifth place brought n
 # turns one into the other as it fills a fighter's block (0x17889f4). Without that, who beats whom is the wrong way round.
 BATTLE_TYPE = (0, 1, 3, 2)
 WEAK = {f'personal_{what}_down' for what in ('jump', 'speed', 'weight', 'fire_resist', 'water_resist', 'thunder_resist')}
-NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
+NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item', 'nothing'}  # nothing: seen to do nothing in our matches
 
 
 def works(spirit_id):

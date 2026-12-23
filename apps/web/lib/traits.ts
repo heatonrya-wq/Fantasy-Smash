@@ -10,7 +10,7 @@ export interface TraitCopy { id: string; trait: number; name: string; type: Trai
 export interface TraitPick { fighter: string; main?: string | number | null; extras?: number[]; pay?: Pay }
 export interface TraitList {
   on: boolean; xpPerMatch: number; /** The prices aren't final. */ testPrices: boolean; startPoints: number; /** The most extra traits, or null. */ limit: number | null; itemLimit: number; /** What each step of a payment gives. `max` is left out for levels: the fighter's own set it. Missing from an older API. */ pay?: PayPrices;
-  main: Array<{ id: number; name: string; /** In points. */ price: number; item: boolean; class: number; type: TraitType; attack: number; defense: number; effect: string | null; xpAt99: number }>;
+  main: Array<{ id: number; name: string; /** In points. */ price: number; item: boolean; class: number; type: TraitType; attack: number; defense: number; effect: string | null; xpAt99: number; /** Off the list: only as the copy the owner has. */ old?: true }>;
   extra: Array<{ id: number; name: string; /** Below 0 for a negative trait, which gives points. */ price: number; item: boolean; effect: string | null }>;
 }
 export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;

@@ -80,13 +80,14 @@ The item also comes when it is switched off for the match. **Seen on December 23
 
 ## Spirits on offer
 
-Ryan wants no two spirits that do the same thing (December 22, 2026). The catalog keeps all 1,291, so an old number still reads, and `"offered": true` marks the 271 to choose from.
+Ryan wants no two spirits that do the same thing (December 22, 2026). The catalog keeps all 1,291, so an old number still reads, and `"offered": true` marks the 267 to choose from.
 
 - **Supports, 124.** One for each effect that can work in our matches. In a battle the game gets only the effect, so which character gives it changes nothing. Each pick is the best known character that fits. Any of them can be swapped for another with the same effect.
-- **Primaries, 147.** Of those with the same type and effect, only the one with the highest attack plus defense at level 99. An effect that can never work in our matches counts as no effect.
+- **Primaries, 143.** Of those with the same type and effect, only the one with the highest attack plus defense at level 99. An effect that can never work in our matches counts as no effect.
 - **Slots mean nothing here** (Ryan, December 23, 2026: "room means nothing in fantasy smash. They just have negatives."). Any extra traits go with any main trait, and negative traits pay for the good ones. The list had 251 primaries while slots counted. The 95 that differed only in strength left it; 45 of them beat the one kept in attack or in defense alone.
 - **Two strengths of one effect count as the same.** That took 9 more primaries and 8 supports off the list, such as Autoheal beside Great Autoheal and ↑ beside ↑ ↑. Of the supports the stronger effect stayed. Of the primaries the higher attack plus defense stayed, even where the other has the stronger effect: Calm Mage, Quiet Slugger and Steady Jumper.
-- **What left the list** keeps its trait name, for a season that has one.
+- **"Initial Damage 30%" does nothing** (December 23, 2026). None of the four recorded fighters with it got any percent from it. Three of them had been dealt a starting percent. The fourth had none and no Trade-Off: it began at 0% and came back at 0% on all three later stocks, while a Trade-Off gave another fighter its 30% in the same battle (round 4, match 31). Why is not known. Its text was untrue and nothing was left but a weaker Purist, so its four main traits left the list: Careful, Playful, Eager and Friendly Casualty (287, 505, 570, 1104; 570 was never played).
+- **What left the list** keeps its trait name, and whoever has one keeps it: it can still be played and keeps its level (`retired` in `spirits.ts`). Nobody can begin a new one, and it is not dealt at random.
 
 ### Trait names
 
@@ -262,7 +263,6 @@ Downsides are negative traits in the same list. They and every trait's price in 
 | 35 | Friendly Kicker | Waluigi | Neutral | Foot Attack ↑ | 5362 + 2887 |
 | 1076 | Friendly Giant Toppler | Soma Cruz | Neutral | Giant Killer | 6275 + 4734 |
 | 127 | Friendly Carpenter | Mini Mario & Hammers | Neutral | Hammer Duration ↑ | 4789 + 3468 |
-| 1104 | Friendly Casualty | Master Core | Neutral | Initial Damage 30% | 5405 + 4161 |
 | 829 | Friendly Magnet | Tom Nook (Nookington's) | Neutral | Item Gravitation | 2157 + 5546 |
 | 953 | Friendly Jumper | Mecha-Fiora | Neutral | Jump ↑ | 4404 + 5171 |
 | 1044 | Friendly Tin Can | Octobot King | Neutral | Made of Metal | 4144 + 4963 |
@@ -306,7 +306,6 @@ Downsides are negative traits in the same list. They and every trait's price in 
 | 352 | Eager Demolitionist | Dark Daroach | Attack | Fire & Explosion Attack ↑ | 5763 + 4715 |
 | 1294 | Eager Puncher | Akira | Attack | Fist Attack ↑ | 5245 + 4292 |
 | 221 | Eager Steamroller | Beast Ganon | Attack | Impact Run | 6484 + 3974 |
-| 570 | Eager Casualty | Flying Man | Attack | Initial Damage 30% | 4822 + 3083 |
 | 594 | Eager Sprinter | Samurai Goroh | Attack | Speed ↑ | 6656 + 2852 |
 | 249 | Eager Shapeshifter | King of Hyrule | Attack | Transformation Duration ↑ | 4803 + 3930 |
 | 229 | Ironclad Plodder | The Imprisoned | Shield | Speed ↓ | 5413 + 3248 |
@@ -338,7 +337,6 @@ Downsides are negative traits in the same list. They and every trait's price in 
 | 483 | Steady Sugar Cube | Tyranitar | Shield | Water Weakness | 3799 + 3954 |
 | 1081 | Careful Purist | Dark Emperor | Shield | - | 6406 + 4183 |
 | 1460 | Careful Survivor | Rex (Master Driver) | Shield | Critical-Health Stats ↑ | 5436 + 5773 |
-| 287 | Careful Casualty | Mecha Ridley | Shield | Initial Damage 30% | 3176 + 2598 |
 | 1512 | Careful Mage | Aqua | Shield | Magic Attack ↑ | 2931 + 5565 |
 | 572 | Careful Mind Reader | Paula | Shield | PSI Attack ↑ | 3392 + 6164 |
 | 698 | Careful Wrestler | Octopus | Shield | Strong Throw | 4374 + 5135 |
@@ -374,7 +372,6 @@ Downsides are negative traits in the same list. They and every trait's price in 
 | 1169 | Playful Power Plant | Isaac (Dark Dawn) | Grab | Energy Shot Attack/Resistance ↑ | 6362 + 4154 |
 | 940 | Playful Puncher | Super Macho Man | Grab | Fist Attack ↑ | 5224 + 4361 |
 | 547 | Playful Mirror | Mega Diancie | Grab | Franklin Badge Equipped | 4202 + 6304 |
-| 505 | Playful Casualty | Mega Lucario | Grab | Initial Damage 30% | 4966 + 2979 |
 | 32 | Playful Magnet | Captain Toad | Grab | Item Gravitation | 4454 + 4636 |
 | 518 | Playful Jumper | Shaymin (Sky Forme) | Grab | Jump ↑ | 5415 + 5100 |
 | 281 | Playful Groundhog | Queen Metroid | Grab | Jump ↓ | 5645 + 4906 |

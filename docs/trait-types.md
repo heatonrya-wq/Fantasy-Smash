@@ -20,14 +20,14 @@ Every main trait in Ultimate has a type: attack, shield, grab or neutral. Ryan a
 
 **Proven the same day on the first 10 matches with the fix:** attack hits grab x1.30, shield hits attack x1.32, grab hits shield x1.31, shield hits grab x0.85, grab hits attack x0.85 (8 to 48 double hits each). Attack on shield had only 5 double hits, from 0.85 to 1.78 with other traits in play, so that pair is not measured by itself yet. It follows from the same rule in the game. The trait tests' report counts the type advantage of the older matches the other way round, which it sees from the number the game held. Not checked: thrown items, Assist Trophies, Final Smashes.
 
-### How the 147 main traits are spread
+### How the 143 main traits are spread
 
 | Type | Traits | Attack + defense at level 99: lowest, middle, highest | Strongest |
 | --- | --- | --- | --- |
-| Attack | 36 | 6,035, 9,537, 13,235 | Savage Purist |
-| Shield | 38 | 5,774, 9,509, 12,132 | Ironclad Fencer |
-| Grab | 39 | 5,716, 9,534, 11,570 | Crafty Scrapper |
-| Neutral | 34 | 4,762, 9,240, 12,400 | Lone Lamplighter, Lone Candle Snuffer |
+| Attack | 35 | 6,035, 9,537, 13,235 | Savage Purist |
+| Shield | 37 | 6,041, 9,509, 12,132 | Ironclad Fencer |
+| Grab | 38 | 5,716, 9,540, 11,570 | Crafty Scrapper |
+| Neutral | 33 | 4,762, 9,107, 12,400 | Lone Lamplighter, Lone Candle Snuffer |
 
 No type is rare and none is clearly stronger. Attack traits lean to attack and shield traits to defense.
 

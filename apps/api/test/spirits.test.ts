@@ -27,6 +27,12 @@ test('only what is on offer, fits and is theirs', () => {
     ['no_points', 'no_points', 'used_twice', 'bad_trait', 'not_yours', 'not_yours', 'bad_trait', 'bad_trait', 'needs_a_main', 'bad_trait', 'bad_trait']);
 });
 
+test('a main trait that left the list stays playable for who has it, and nobody begins a new one', () => {
+  const gone = [287, 505, 570, 1104], has = { ...mine, copies: { ...mine.copies, old: 1104 } }, why = (main: string | number) => pickProblem({ fighter: 'f', main, extras: [] }, has, set());
+  for (const id of gone) assert.deepEqual([SPIRITS.get(id)!.offered, SPIRITS.get(id)!.idle, !!traitName(id), usable.has(id), why(id)], [undefined, true, true, false, 'bad_trait']);
+  assert.equal(why('old'), null);
+});
+
 test('the limits: how many extra traits, how many that bring an item, and points that are never below zero', () => {
   const items = [...SPIRITS.values()].filter(s => s.offered && bringsItem(s.id)), o: OwnedSpirits = { copies: {}, levels: {}, stocks: 1, usable: usableSpirits(new Set(items.map(s => s.needs as number))) };
   const givers = items.filter(s => s.role === 'support').map(s => s.id), itemMain = items.find(s => s.role === 'primary')?.id, plain = mains.find(m => !bringsItem(m))!;
