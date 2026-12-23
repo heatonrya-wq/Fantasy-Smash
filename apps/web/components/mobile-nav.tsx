@@ -7,7 +7,7 @@ import { menuOf, siteName } from '../lib/look';
 import { useLook } from './look';
 
 type InstallPrompt = Event & { prompt(): Promise<unknown> };
-type Props = { teamHref: string | null; live: boolean; showVotes: boolean; pending: number; unread: number };
+type Props = { teamHref: string | null; live: boolean; showVotes: boolean; pending: number; unread: number; /** The season's game has them. */ spirits?: boolean };
 
 const icons = {
   Home: 'M3 11 12 3l9 8v10h-6v-7H9v7H3Z',
@@ -23,7 +23,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
   return <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"><path d={icons[name]} /></svg>;
 }
 
-export function MobileNav({ teamHref, live, showVotes, pending, unread }: Props) {
+export function MobileNav({ teamHref, live, showVotes, pending, unread, spirits = false }: Props) {
   const path = usePathname(), look = useLook(), { label: named, shows } = menuOf(look);
   const sheet = useRef<HTMLDialogElement>(null);
   const [install, setInstall] = useState<InstallPrompt | null>(null);
@@ -54,6 +54,7 @@ export function MobileNav({ teamHref, live, showVotes, pending, unread }: Props)
   if (teamHref) all.push(['/standings']);
   if (live) all.push(['/schedule']);
   all.push(['/playoffs'], ['/fighters']);
+  if (spirits) all.push(['/traits']);
   if (showVotes) all.push(['/votes', pending], ['/notifications', unread]);
   all.push(['/about']);
   const extras = all.filter(([href]) => shows(href)).map(([href, count]) => [named(href), href, count] as const);

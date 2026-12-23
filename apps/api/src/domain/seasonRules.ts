@@ -97,11 +97,31 @@ const newYork = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Amer
 export const dayName = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 const ahead = (date: string, years: number) => `${Number(date.slice(0, 4)) + years}${date.slice(4)}`;
 
-/** A season's first week has to be one that hasn't begun. Weeks begin on Monday in New York. */
-export function startIssues(startsOn: unknown, now: Date): Issue[] {
-  const monday = mondayOf(startsOn), today = newYork(now);
+const shift = (date: string, days: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+
+/**
+ * The day of a week's first match, 0 for Monday. Matches fill the first time of every night, then the second (placeWeek in schedule.ts),
+ * and a match after midnight is the next morning: after a Sunday night, as the week's Monday begins (slotPlace).
+ */
+export function firstMatchDay(c: Pick<Times, 'matchDays' | 'slotTimesEt'>, matches: number): number {
+  const days = [...c.matchDays].sort((a, b) => a - b), places = [...c.slotTimesEt].sort().flatMap(t => days.map(d => (minutes(t) >= 24 * 60 ? (d + 1) % 7 : d)));
+  return Math.min(...places.slice(0, Math.max(1, matches)));
+}
+
+/** When a season really starts, if it is to start on a date: its first match day, in the first week with no match before that date. Null without a date or times. */
+export function firstMatchDate(asked: unknown, c: Pick<Times, 'matchDays' | 'slotTimesEt'>, matches: number): string | null {
+  const monday = mondayOf(asked);
+  if (!monday || !c.matchDays.length || !c.slotTimesEt.length) return null;
+  const first = shift(monday, firstMatchDay(c, matches));
+  return first < (asked as string) ? shift(first, 7) : first;
+}
+
+/** A season's first week has to be one that hasn't begun. Weeks begin on Monday in New York. `asked` is the date someone chose, if the season starts later than that. */
+export function startIssues(startsOn: unknown, now: Date, asked: unknown = startsOn): Issue[] {
+  const monday = mondayOf(asked) && mondayOf(startsOn), today = newYork(now);
   if (!monday) return [{ code: 'bad_date', text: 'Choose a date' }];
   if (monday <= today) return [{ code: 'start_in_past', text: `That week began on ${dayName(monday)}` }];
+  if ((asked as string) < today) return [{ code: 'start_in_past', text: `${dayName(asked as string)} has passed` }];
   return monday > ahead(today, SEASON_LIMITS.yearsAhead) ? [{ code: 'start_too_far', text: `That is more than ${SEASON_LIMITS.yearsAhead} years away` }] : [];
 }
 
@@ -118,6 +138,17 @@ export function timesIssues(c: Times): Issue[] {
   else if (times.length > SEASON_LIMITS.times) out.push({ code: 'bad_times', text: `${SEASON_LIMITS.times} match times at most` });
   if (!SEASON_LIMITS.matchesPerWeek.includes(c.matchesPerWeek)) out.push({ code: 'bad_matches_per_week', text: 'Matches a week are 2, 4, 6, 8, 10 or 12' });
   return out;
+}
+
+/** Adds match times, half an hour apart, until a week has room for every match. */
+export function fitTimes<T extends Times>(teams: number, c: T, most = mostPerWeek(teams)): T {
+  const matchesPerWeek = Math.min(c.matchesPerWeek, most), times = [...c.slotTimesEt].sort();
+  const time = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  while (times.length && times.length < SEASON_LIMITS.times && times.length * c.matchDays.length < teams * matchesPerWeek / 2) {
+    const later = minutes(times.at(-1)!) + 30, earlier = minutes(times[0]!) - 30;
+    if (later < 28 * 60) times.push(time(later)); else if (earlier >= 0) times.unshift(time(earlier)); else break;
+  }
+  return { ...c, matchesPerWeek, slotTimesEt: times };
 }
 
 /** Whether every match fits in the week. */
@@ -210,6 +241,9 @@ export const newIssues = (before: Issue[], after: Issue[]) => after.filter(a => 
 const minutes = (time: string) => { const [h, m] = time.split(':').map(Number); return h! * 60 + m!; };
 const clock = (time: string) => { const [h, m] = time.split(':').map(Number), hour = h! % 24; return `${hour % 12 || 12}:${String(m).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`; };
 type Playing = { startsOn: string; regularWeeks: number; matchDays: number[]; slotTimesEt: string[] };
+
+/** The first match isn't always on the date someone chose. */
+export const firstMatchNote = (asked: string, first: string | null): string | null => (first && first !== asked ? `First match: ${dayName(first)}` : null);
 
 /** One PC plays every season, so two seasons with matches at the same time run late. */
 export function clashNote(mine: Playing, others: Array<Playing & { name: string }>): string | null {

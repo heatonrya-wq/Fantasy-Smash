@@ -43,7 +43,7 @@ export const GLOSSARY = {
   stock: { word: 'Stock', meaning: 'One life. A fighter is out of the game after losing them all', page: 'faq' },
   set: { word: 'Set', meaning: 'A whole match: best of three or best of five games', page: 'faq' },
   sd: { word: 'Self-destruct (SD)', meaning: 'Losing a stock with no opponent to blame', page: 'faq' },
-  tk: { word: 'Team kill (TK)', meaning: 'Knocking out your own partner', page: 'faq' },
+  tk: { word: 'Team kill (TK)', meaning: 'Knocking out a teammate', page: 'faq' },
   spike: { word: 'Spike or meteor', meaning: 'A hit that sends someone downwards', page: 'faq' },
   handicap: { word: 'Handicap', meaning: 'A higher handicap hits harder and flies less far', page: 'faq' },
   share: { word: 'Share', meaning: 'One vote on a fighter’s matches, from owning that fighter or a teammate', page: 'faq' },

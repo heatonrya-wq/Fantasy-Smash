@@ -1,8 +1,8 @@
-"""One short, hidden one-against-one battle per game: the proof a game needs before a season can offer it.
+"""One short battle, in a window with sound, with other sides than two: the proof a game needs before a season can offer one against one, or three or four a side.
 
-Usage: singles_check.py <folder> <game> <image> [<game> <image> ...]
-Each side owns an item, has its own handicap, and two stocks. Exits with 1 if anything asked for isn't what was played.
-A game that passes can go in SINGLES_GAMES (apps/api/src/domain/singles.ts).
+Usage: singles_check.py [--hidden] [--a-side <1, 3 or 4>] <folder> <game> <image> [<game> <image> ...]
+Each side owns an item and has its own handicap, and each fighter two stocks. Exits with 1 if anything asked for isn't what was played.
+A game that passes can go in SINGLES_GAMES (apps/api/src/domain/singles.ts), or TOGETHER (teamSize.ts) for bigger sides.
 """
 
 import json
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import games
 
-# Two fighters, a stage, an item for each side, and Pokémon for each side where a game has them for teams.
+# The fighters by side in turn (two for one against one), a stage, an item for each side, and Pokémon for each side where a game has them for teams.
 BATTLES = {
     'melee': {'fighters': (2, 9), 'stage': 31, 'items': [11, 12, 34], 'owners': {'11': 0, '12': 1}, 'summons': {'pokemon': {'0': [161, 163], '1': [184, 187]}}},
     'ssb64': {'fighters': (1, 5), 'stage': 6, 'items': [7, 8, 19], 'owners': {'7': 0, '8': 1}, 'summons': {'pokemon': {'0': [32, 34], '1': [33, 35]}}},
@@ -20,16 +20,21 @@ BATTLES = {
               'summons': {'pokemon': {'0': [104, 123], '1': [106, 129]}, 'assist': {'0': [171, 142], '1': [175, 148]}}},
     'smash4': {'fighters': (3, 7), 'stage': 20, 'items': [1, 7, 37, 48], 'owners': {'37': 0, '48': 1},
                'summons': {'pokemon': {'0': [230, 241], '1': [237, 252]}, 'assist': {'0': [164, 169], '1': [205, 195]}}},
+    'ultimate': {'fighters': (0x00, 0x07, 0x09, 0x2F, 0x08, 0x3E, 0x24, 0x47), 'stage': 0, 'items': [0, 6, 50, 54, 66], 'owners': {'54': 0, '66': 1},
+                 'summons': {'pokemon': {'0': [287], '1': [293, 288]}, 'assist': {'0': [180], '1': [200]}}},
     'smash-remix': {'fighters': (1, 5), 'stage': 6, 'items': [7, 8, 19], 'owners': {'7': 0, '8': 1}, 'summons': {'pokemon': {'0': [32, 34], '1': [33, 35]}}},
 }
 
 
-def check(game_id, image, folder):
+def check(game_id, image, folder, a_side=1, hidden=False):
     battle, game = BATTLES[game_id], games.get(game_id)
-    settings = {'fighters': [{'character': c, 'level': level, 'team': i, 'handicap': handicap} for i, (c, level, handicap) in enumerate(zip(battle['fighters'], (9, 7), (5.25, 5)))],
+    playing = battle['fighters'][:2 * a_side]
+    if len(playing) < 2 * a_side:
+        raise ValueError(f'{game_id} has no {a_side} a side')
+    settings = {'fighters': [{'character': c, 'level': (9, 7)[team], 'team': team, 'handicap': (5.25, 5)[team]} for team in (0, 1) for c in playing[team::2]],
                 'stage': battle['stage'], 'items': battle['items'], 'item_owners': battle['owners'], 'summons': battle['summons'],
-                'item_frequency': 'high', 'stocks': 2, 'minutes': 8, 'team_attack': True}
-    adapter, began = game.adapter(image, speed=0, graphics=False, window=False), time.time()
+                'item_frequency': 'high', 'stocks': 2, 'minutes': 8 if hidden else 5, 'team_attack': True}
+    adapter, began = game.adapter(image, speed=0 if hidden else 1, graphics=not hidden, window=not hidden), time.time()
     try:
         adapter.launch()
         adapter.setup_match(settings, folder)
@@ -43,24 +48,31 @@ def check(game_id, image, folder):
     lines = stats.get('lines') or []
     if stats.get('winnerTeam') not in (0, 1):
         wrong.append(f"no winner: {stats.get('winnerTeam')}")
-    if len(lines) != 2:
-        wrong.append(f'{len(lines)} stat lines instead of 2')
-    for line in lines:
+    if len(lines) != len(playing):
+        wrong.append(f'{len(lines)} stat lines instead of {len(playing)}')
+    if sum(line['kos'] + line['team_kills'] + line['sds'] for line in lines) != sum(line['stocks_lost'] for line in lines):
+        wrong.append('knockouts, team kills and self-destructs do not add up to the stocks lost')
+    if any(not line['damage_taken'] for line in lines):
+        wrong.append('a fighter took no damage')
+    for line in lines if a_side == 1 else []:
         partner = {key: line[key] for key in ('ko_assists', 'team_kills', 'damage_to_partner', 'last_standing') if line.get(key)}
         if partner:
             wrong.append(f'points that need a partner: {partner}')
     print(game_id, 'FAILED' if wrong else 'passed', f'in {time.time() - began:.0f} s')
     for problem in wrong:
         print('  -', problem)
-    print('  ', json.dumps(lines)[:1200], flush=True)
+    print('  ', json.dumps([{key: value for key, value in line.items() if value} for line in lines])[:4000], flush=True)
     return not wrong
 
 
 def main():
-    folder, chosen, passed = Path(sys.argv[1]), sys.argv[2:], True
+    args = [a for a in sys.argv[1:] if a != '--hidden']
+    a_side = int(args[1]) if args[0] == '--a-side' else 1
+    folder, *chosen = args[2:] if args[0] == '--a-side' else args
+    folder, passed = Path(folder), True
     for game_id, image in zip(chosen[::2], chosen[1::2]):
         try:
-            passed &= check(game_id, image, folder / f'{game_id}-{time.strftime("%H%M%S")}')
+            passed &= check(game_id, image, folder / f'{game_id}-{a_side}v{a_side}-{time.strftime("%H%M%S")}', a_side, '--hidden' in sys.argv)
         except Exception as error:  # the next game is still worth checking
             print(game_id, 'FAILED', type(error).__name__, error, flush=True)
             passed = False

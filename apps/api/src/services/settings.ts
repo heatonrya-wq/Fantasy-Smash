@@ -56,9 +56,12 @@ export const SETTINGS: Record<string, Setting> = {
   'weeklyVote.closesHoursBefore': { group: 'Voting', label: 'Weekly votes close (hours before Sunday ends)', type: 'number', min: 0, max: 160, value: 0 },
 
   'lineup.who': { group: 'Matches', label: 'Who plays when a team is too big for one game', type: 'choice', options: [['turns', 'They take turns, so everyone plays'], ['first', 'The first in the order play every game']], value: 'turns', note: 'Fighters who never play score no fantasy points.' },
-  'lineup.together': { group: 'Matches', label: 'Up to four of a team fight at once', type: 'switch', value: false, note: 'Off means two a side.' },
+  'lineup.together': { group: 'Matches', label: 'More than two of a team fight at once', type: 'switch', value: false, note: 'Off means two a side.' },
   'lineup.playAll': { group: 'Matches', label: 'Teams that take turns play every game of a regular match', type: 'switch', value: true },
   'smashBalls': { group: 'Matches', label: 'Smash Balls in matches', type: 'switch', value: true },
+
+  'spirits.on': { group: 'Traits', label: 'Fighters have traits', type: 'switch', value: true },
+  'spirits.xp': { group: 'Traits', label: 'XP for each match played', type: 'number', min: 0, max: 40000, value: 250, note: 'At 250, the slowest traits reach level 50 after about 18 matches.' },
 
   'show.opening': { group: 'Show', label: 'Opening before the first match (seconds)', type: 'number', min: 60, max: 3600, value: 600 },
   'show.pregame': { group: 'Show', label: 'Pregame before a match (seconds)', type: 'number', min: 60, max: 1800, value: 300 },

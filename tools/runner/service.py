@@ -66,11 +66,13 @@ def game_settings(job, number):
     song = job.get('songsByGame', {}).get(str(number), {}).get(stage['id'])
     return {
         'fighters': [{'character': fighter['characterInternalId'], 'level': fighter['effectiveLevel'], 'handicap': fighter['handicap'],
-                      'team': 0 if fighter['team'] == 'home' else 1}
+                      'team': 0 if fighter['team'] == 'home' else 1,
+                      **({'spirit': fighter['spirit']} if fighter.get('spirit') else {})}  # a manager season's (docs/manager-mode.md)
                      for _, fighter in sorted(job['ports'].items(), key=lambda entry: int(entry[0]))],
         'stage': stage['internal_id'], 'items': [item['internal_id'] for item in job['items']],
         'item_owners': {str(item['internal_id']): 0 if item['owner'] == 'home' else 1 for item in job['items'] if item.get('owner')},
         **summons(job),
+        **({'spirits': True, 'season_items': job['seasonItems']} if 'seasonItems' in job else {}),
         'item_frequency': job['rules']['itemFrequency'], 'stocks': job['rules']['stocks'], 'minutes': job['rules']['timerMinutes'],
         'team_attack': job['rules']['teamAttack'], 'delay_frames': job['rngDelayFrames'], 'seed': secrets.randbits(32),
         **({'song': song['internalId']} if song else {}),  # drawn from the fans' votes; without one the game picks
@@ -306,7 +308,8 @@ class Runner:
                     stop.wait(poll_seconds)
         finally:
             stop.set()
-            self.adapter.close()
+            if self.adapter is not None:  # opening another game failed, and the last one was already closed
+                self.adapter.close()
 
 
 def main():

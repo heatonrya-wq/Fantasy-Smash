@@ -116,7 +116,7 @@ create table seasons (
   phase           text not null check (phase in ('setup','drafting','regular','playoffs','complete')),
   regular_weeks   smallint not null,         -- 12 for Melee S1
   playoff_rounds  smallint not null,
-  starts_on       date not null,
+  starts_on       date not null, -- the day of the first match
   config          jsonb not null,            -- format, stocks, timer, team_attack, level range,
                                              -- chemistry params, item frequency default, scoring_ruleset_id
   unique (game_id, number)

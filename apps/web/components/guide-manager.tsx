@@ -13,6 +13,8 @@ const things = (r: GuideRules) => ['items', ...summonsOf(r.season).map(o => (o.k
 const before = (r: GuideRules) => `${r.gameDayVote.closesMinutesBefore} minutes before it starts`;
 const deadline = (r: GuideRules) => r.fantasy?.tradeDeadlineWeek ?? Math.max(1, r.weeks - 2);
 
+const spirits = (r: GuideRules) => r.season?.game_id === 'ultimate' && r.season.config.spirits?.on !== false;
+
 const PAGES: GuideSection[] = [
   {
     id: 'overview', label: 'Overview', tag: 'START HERE', title: 'How a manager season works',
@@ -50,6 +52,13 @@ const PAGES: GuideSection[] = [
         <li>A team’s home stages are its fighters’ homes. You can leave some out, down to one.</li>
         <li><b>It locks for every owner when the week’s first match locks</b>, {before(r)}, and stays the same all week.</li>
       </ul>
+      {spirits(r) && <><h3>Traits</h3>
+      <ul>
+        <li>Each fighter can have one main trait. It has slots for up to three extra traits, depending on the main one.</li>
+        <li>Any owner can use any trait. A new main trait starts at level 1 and gets {r.season!.config.spirits?.xp ?? 250} XP for every match its fighter plays, up to level 99.</li>
+        <li>It stays yours, and keeps its level when you trade it. Extra traits have no level.</li>
+        <li>A fighter without a choice gets traits at random, your own first.</li>
+      </ul></>}
       <h3>Choices for each match</h3>
       <p>They stay open until that match locks.</p>
       <Table head={['Who', 'What']} rows={[
@@ -66,7 +75,7 @@ const PAGES: GuideSection[] = [
     body: r => <>
       <h3>Trades</h3>
       <ul>
-        <li>Fighters trade one for one. {capital(and(things(r)))} trade in any amount.</li>
+        <li>Fighters trade one for one. {capital(and([...things(r), ...(spirits(r) ? ['main traits'] : [])]))} trade in any amount.</li>
         <li>A trade is final when the other owner accepts. Nobody can veto it.</li>
         <li>Accepted before the week’s plans lock, it counts at once. Later, what you get plays for you from next week.</li>
         <li>An offer ends when anything in it changes hands. Only the two of you can see it.</li>
@@ -99,7 +108,7 @@ const PAGES: GuideSection[] = [
         <li>In the regular season every game is on one of the home team’s stages, drawn at random. It stays secret until the game loads.</li>
         <li>Home fighters send opponents a little farther and fly a little less far themselves.</li>
         <li>Only what the two teams brought appears in their match.</li>
-        <li><b>Only the team that brought an item can pick it up and use it.</b>{r.game.size > 1 && ' It can still hit anyone, partners included.'}</li>
+        <li><b>Only the team that brought an item can pick it up and use it.</b>{r.game.size > 1 && ' It can still hit anyone, teammates included.'}</li>
       </ul>
     </>,
   },
