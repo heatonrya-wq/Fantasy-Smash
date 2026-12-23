@@ -44,13 +44,13 @@ function Plan({ w, as }: { w: OwnerWeek; as: As }) {
 }
 
 function Matches({ w, as }: { w: OwnerWeek; as: As }) {
-  return w.matches.length ? <div className="grid">{w.matches.map(m => <Match key={`${m.id}:${m.version}`} m={m} w={w} as={as} />)}</div> : <p className="notice">No matches this week.</p>;
+  return w.matches.length ? <div className="grid">{w.matches.map(m => <Match key={`${m.id}:${m.team}:${m.version}`} m={m} w={w} as={as} />)}</div> : <p className="notice">No matches this week.</p>;
 }
 function Match({ m, w, as }: { m: OwnerMatch; w: OwnerWeek; as: As }) {
   const e = useEdit<Record<string, any>>({ ...m.choices }), v = e.value as Choices, can = (k: keyof Choices) => m.can.includes(k), name = w.owners.flatMap(o => o.teams).find(t => t.team === m.team)?.name;
   const stages = (fighters: Thing[]) => [...new Map(fighters.flatMap(f => (f.home ? [[f.home.id, f.home] as const] : []))).values()], ours = stages(w.yours.fighters), theirs = stages(w.owners.find(o => o.owner === m.against.owner)?.owns.fighters ?? []);
   const ban = (v.ban ?? []).filter(id => theirs.some(s => s.id === id)), songs = ours.filter(s => s.songs.length > 1), closed = m.locked, pick = (k: keyof Choices, to: unknown) => e.set({ [k]: to === '' ? null : to });
-  return <form className="card" onSubmit={x => { x.preventDefault(); e.run(() => saveWeek(as, { week: w.season.week, matches: [{ id: m.id, version: m.version, ...e.changes }] })); }}>
+  return <form className="card" onSubmit={x => { x.preventDefault(); e.run(() => saveWeek(as, { week: w.season.week, matches: [{ id: m.id, team: m.team, version: m.version, ...e.changes }] })); }}>
     <p><b>{name}</b> {m.home ? 'against' : 'at'} <b>{m.against.name}</b></p>
     <p className="small muted">{when(m.at)}{closed ? ' · locked' : ` · locks ${etTime(m.locksAt)}`}</p>
     <fieldset disabled={closed || e.busy}>

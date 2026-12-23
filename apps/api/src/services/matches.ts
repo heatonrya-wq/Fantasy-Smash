@@ -11,7 +11,6 @@ import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
 import { matchSummons, openers, outOfPool } from './summons.js';
 import { drawSong, songVotes } from './music.js';
-import { managerSeeds } from '../domain/managerRules.js';
 import { lockMatch } from './managerWeek.js';
 import { cutFor, matchLength, matchRules, setting } from './settings.js';
 
@@ -301,14 +300,9 @@ export async function computeStandings(db: Db, seasonId: string, throughWeek: nu
 
 /** Playoff seeds and what each team has clinched. Seeds are set once no regular sets are left. */
 export async function clinches(db: Db, seasonId: string, rows: Row[], throughWeek: number) {
-  const { config, mode } = await one(db, 'select config, mode from seasons where id = $1', [seasonId]);
+  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
   const left = await many(db, `select t.id, count(*)::int n from sets s join season_weeks w on w.id = s.week_id join cpu_teams t on t.id in (s.home_team_id, s.away_team_id)
     where s.season_id = $1 and s.kind = 'regular' and s.status <> 'void' and not (s.status = 'complete' and w.week_number <= $2) group by t.id`, [seasonId, throughWeek]);
-  if (mode === 'manager') {
-    if (left.length) return { order: [] as string[], clinch: new Map<string, Clinch>() };
-    const seat = new Map((await many(db, 'select id, seat from cpu_teams where season_id = $1', [seasonId])).map(t => [t.id, t.seat])), order = managerSeeds(rows, id => seat.get(id), config.manager.places), { byes } = bracketShape(order.length);
-    return { order, clinch: new Map<string, Clinch>(rows.map(r => { const seed = order.indexOf(r.id) + 1; return [r.id, !seed ? 'eliminated' : seed <= byes ? 'bye' : 'playoff']; })) };
-  }
   const cut = cutFor(config), seeds = playoffSeeds(rows, cut), order = overallSeedOrder(rows, seeds, cut), { byes } = bracketShape(order.length);
   if (left.length) return { order: [] as string[], clinch: earlyClinches(rows, new Map(left.map(r => [r.id, r.n])), cut, byes) };
   const clinch = new Map<string, Clinch>(rows.map(r => {

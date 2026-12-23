@@ -284,8 +284,7 @@ export async function divisionsOf(db: Db, seasonId: string): Promise<Conference[
 
 /** The playoffs need a winner from every division and enough other teams for the wildcards. */
 export async function divisionIssues(db: Db, seasonId: string): Promise<Issue[]> {
-  const { config, mode } = await one(db, 'select config, mode from seasons where id = $1', [seasonId]);
-  if (isManager({ mode })) return []; // places go to owners, not divisions
+  const { config } = await one(db, 'select config from seasons where id = $1', [seasonId]);
   return cutIssues(cutFor(config), (await divisionsOf(db, seasonId)).map(c => ({ name: c.name, divisions: c.divisions.map(d => ({ name: d.name, teams: d.teamIds.length })) })));
 }
 
@@ -330,7 +329,7 @@ export const turnsOf = (config: any, gameId: string): Turns => ({ atOnce: season
 /** Gives the season as many playoff weeks as its bracket needs. The bracket is drawn when the regular season ends, so nothing changes after that. */
 export async function fitPlayoffs(db: Db, seasonId: string) {
   const season = await one(db, 'select * from seasons where id = $1', [seasonId]);
-  const rows = isManager(season) ? [] : await computeStandings(db, seasonId, 0), teams = isManager(season) ? season.config.manager.places as number : overallSeedOrder(rows, playoffSeeds(rows, cutFor(season.config))).length;
+  const rows = await computeStandings(db, seasonId, 0), teams = overallSeedOrder(rows, playoffSeeds(rows, cutFor(season.config))).length;
   if (teams < 2) throw new HttpError(409, 'division_too_small');
   const { rounds, byes } = bracketShape(teams);
   if (rounds !== season.playoff_rounds) {
@@ -368,7 +367,7 @@ async function weekAt(db: Db, season: any, value: unknown, now: Date, stay?: { w
 async function checkTeams(db: Db, season: any, setId: string | null, home: unknown, away: unknown, at: Date) {
   if (typeof home !== 'string' || typeof away !== 'string' || home === away) throw new HttpError(400, 'bad_teams');
   if ((await many(db, 'select id from cpu_teams where season_id = $1 and id = any($2)', [season.id, [home, away]])).length !== 2) throw new HttpError(400, 'bad_teams');
-  await refuseSameOwner(db, season, home, away);
+  await refuseSameOwner(db, season, setId, home, away);
   if (await maybe(db, `select 1 from sets where season_id = $1 and scheduled_at = $2 and status <> 'void' and ($3::uuid is null or id <> $3) and (home_team_id = any($4) or away_team_id = any($4))`,
     [season.id, at, setId, [home, away]])) throw new HttpError(409, 'team_busy');
 }

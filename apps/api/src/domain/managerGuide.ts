@@ -36,6 +36,7 @@ Two kinds of choices. Nobody else can see them, or whether you have made them, u
    - songs: { stageId: songId } for your homes that have several.
    - rival: a team id. It changes nothing in a match.
    In the regular season the home team's pool is used and only the visitor bans. In the playoffs both teams host games, so both protect and ban.
+   Two of your own teams can meet in the playoffs. Then the match is in the list twice, once for each side: send its "team" with its choices.
 
 If you send nothing, last week's plan and choices carry on. Things you no longer own drop out. Whatever is still unset is drawn at random when
 it locks: empty places get your unplaced fighters, and unplaced things go to your teams with the fewest. Put things in leftOut to keep them

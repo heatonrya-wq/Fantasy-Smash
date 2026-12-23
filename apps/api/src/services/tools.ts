@@ -3,7 +3,7 @@
 
 import { ADMIN_PARTS } from '../domain/adminParts.js';
 import { entryLimits, isSingles, SINGLES_GAMES } from '../domain/singles.js';
-import { deadlineWeek, managerCalendarIssues, managerIssues, managerMostPerWeek, placesFor, type Grid } from '../domain/managerRules.js';
+import { conferenceOf, deadlineWeek, divisionOf, managerCalendarIssues, managerIssues, managerMostPerWeek, type Grid } from '../domain/managerRules.js';
 import { bracketShape } from '../domain/cpuLeague.js';
 import { fightersAtOnce, TOGETHER } from '../domain/teamSize.js';
 import { calendarIssues, fitRoster, mondayOf, mostPerWeek, playInMatch, SEASON_LIMITS, shapeIssues, startIssues, timesIssues, type Issue } from '../domain/seasonRules.js';
@@ -733,7 +733,7 @@ async function newManager(db: Db, by: Editor, input: any, s: { gameId: string; n
   const all = await many(db, 'select id, slug from characters where game_id = $1 and cpu_allowed order by slug', [gameId]) as any[];
   if (input.characterIds && (!ids(input.characterIds) || !input.characterIds.every((c: string) => all.some(x => x.id === c)))) throw new HttpError(400, 'bad_character');
   const characters = all.filter(c => !input.characterIds || input.characterIds.includes(c.id)), owners = input.owners ?? had?.owners ?? 8, squads = input.squads ?? had?.squads ?? 4;
-  const places = input.places ?? (had?.owners === owners ? had.places : placesFor(owners)), grid = { owners, squads, places }, teams = owners * squads;
+  const grid: Grid = { owners, squads }, teams = owners * squads;
   refuseIssues(managerIssues({ ...grid, size, characters: characters.length, atOnce: fightersAtOnce(gameId), singlesReady: SINGLES_GAMES.has(gameId) }));
   const asked = { ...s.calendar, ...(input.matchesPerWeek !== undefined ? { matchesPerWeek: input.matchesPerWeek } : {}) };
   refuseIssues(timesIssues(asked));
@@ -742,15 +742,19 @@ async function newManager(db: Db, by: Editor, input: any, s: { gameId: string; n
   refuseIssues(managerCalendarIssues(grid, plan));
   const commissioner = by.id ?? (await maybe(db, `select id from users where lower(handle) = lower($1) and status = 'active'`, [String(input.commissioner ?? '')]))?.id;
   if (!commissioner) throw new HttpError(400, 'unknown_user', 'name the commissioner');
-  const names = layoutFor(teams), letters = squads === 4 ? ['A1', 'A2', 'B1', 'B2'] as const : ['A1', 'B1', 'A2'] as const;
+  // Divisions are counted across conferences, and named by their place in their own.
+  const divisions = Array.from({ length: divisionOf(grid, teams - 1) + 1 }, (_, d) => ({ c: conferenceOf(grid, d), d })), conferenceNames = Object.values(ULTIMATE_CONFERENCES);
+  const divisionNames = divisions.map(({ c, d }) => ULTIMATE_DIVISIONS[`${'AB'[c]}${divisions.filter(x => x.c === c && x.d <= d).length}` as keyof typeof ULTIMATE_DIVISIONS]);
+  const names = layoutFor(teams).map((t, n) => { const d = divisionOf(grid, n); return { ...t, division: divisionNames[d]!, conference: conferenceNames[conferenceOf(grid, d)]! }; });
   delete config.singles;
   if (size > 2) config.lineup = { ...config.lineup, together: true }; // nobody sits out
-  const settings = withSettings({ ...config, manager: grid, managerSize: size, fighterCount: characters.length }, { 'fantasy.tradeDeadlineWeek': deadlineWeek(plan.regularWeeks) });
-  const season = await createSeason(db, { gameId, number: s.number, name: s.name, startsOn: plan.startsOn, regularWeeks: plan.regularWeeks, playoffRounds: bracketShape(places).rounds, scoringRulesetId: config.scoringRulesetId,
+  const settings = withSettings({ ...fitSettings(config, names, characters.length), manager: grid, managerSize: size }, { 'fantasy.tradeDeadlineWeek': deadlineWeek(plan.regularWeeks) });
+  const season = await createSeason(db, { gameId, number: s.number, name: s.name, startsOn: plan.startsOn, regularWeeks: plan.regularWeeks, scoringRulesetId: config.scoringRulesetId,
     config: { ...settings, matchDays: plan.matchDays, slotTimesEt: plan.slotTimesEt, matchesPerWeek: plan.matchesPerWeek } });
   await db.query(`update seasons set mode = 'manager', phase = 'drafting', test_now = $2 where id = $1`, [season.id, by.now]);
   await setupManager(db, { ...season, mode: 'manager' }, { plan, characters, size, teams: names, commissioner, visibility: input.visibility ?? 'private', rand: rng(randomInt(2 ** 31)),
-    divisionNames: letters.map(k => ULTIMATE_DIVISIONS[k]), conferenceNames: [...Object.values(ULTIMATE_CONFERENCES), 'Sea Conference'] });
+    divisionNames, conferenceNames });
+  await edit.fitPlayoffs(db, season.id);
   await record(db, by, season.id, 'season.create', 'seasons', season.id, {}, { name: s.name });
   return { id: season.id as string };
 }

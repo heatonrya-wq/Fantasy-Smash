@@ -29,7 +29,7 @@ export function decideWeek(v: OwnView) {
   const record = (owner: string) => new Map(v.owners.find(o => o.owner === owner)?.stages.map(s => [s.stage, s]) ?? []), mine = record(v.you.owner);
   const by = (score: (stage: string) => number) => (a: string, b: string) => score(b) - score(a) || a.localeCompare(b);
   const matches = v.matches.filter(m => !m.locked).map(m => {
-    const out: Record<string, unknown> = { id: m.id, version: m.version }, theirs = record(m.against.owner);
+    const out: Record<string, unknown> = { id: m.id, team: m.team, version: m.version }, theirs = record(m.against.owner);
     const homes = (list: Fighter[]) => [...new Set(list.flatMap(f => f.home?.id ?? []))];
     // Their homes, the one they have won most on first; and of the team's own, the one with the best record.
     if (m.can.includes('ban')) out.ban = homes(v.owners.find(o => o.owner === m.against.owner)?.owns.fighters ?? []).sort(by(s => theirs.get(s)?.won ?? 0));

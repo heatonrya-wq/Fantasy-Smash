@@ -11,21 +11,20 @@ Words: an **owner** is a person or a computer in a manager season. An owner runs
 ### Season, divisions and schedule
 
 - Owners: 2 to 12. Teams per owner: 1 to 4, a season setting (R: about 4). Team size: how many fight at once for one side. There is no bench, so every fighter plays every match of their team.
-- **An owner's teams never meet** (R).
-- **Every division has exactly one team of every owner.** Squad 1 of each owner is in the first division, squad 2 in the second, and so on. Divisions are always the same size, odd numbers of owners work, and division rivals are always other owners.
-- **Conferences** (R: they stay): 4 teams each make two conferences of two divisions, 2 teams each make two of one, and 3 teams each make three of one. With 1 team each, the owners split into two conferences of one division (one conference below 4 owners).
-- This replaces the first idea, 2 conferences of 4 owners with 4 divisions of 4. There, with 8 owners, a conference has 4 owners and 4 division winners, so an owner who wins two divisions leaves places to fill, and half the owners meet only outside their conference.
+- **An owner's teams never meet in the regular season** (R). In the playoffs they can (R).
+- **No owner has two teams in one division** (R: a goal, so it would give way before a size is refused; every size manages it).
+- **Conferences and divisions are laid out like any season's** (R). From 6 owners on, half of the owners are in each of two conferences, with one team in each of its divisions: 8 owners with 4 teams make 2 conferences of 4 divisions of 4. Divisions then have 3 to 6 teams.
+- With 2 to 5 owners such divisions would be too small, so each has one team of every owner, and two conferences share the divisions out. Three teams each, or fewer than 6 teams in all, make one conference.
+- With 1 team each, 6 to 11 owners make 2 conferences of one division, 12 make 2 of two, and 4 or 5 make one division.
 - Matches per team per week: a season setting, default 2 (R), even numbers. Half are at home.
-- **The schedule is a rotation, not a search.** In a round, the owner `o` team in division `d` hosts owner `o + k` in division `d + s`, with `k` from 1 to owners − 1. Since `k` is never 0, nobody can meet themselves. Rounds inside the division come first, so rivals meet most.
+- **The schedule is a rotation, not a search.** In a round, the owner `o` team of squad `d` hosts owner `o + k` in squad `d + s`. `k` never leads back to the same owner, so nobody can meet themselves. Some rounds stay inside the conferences, some go between them. Each week takes the rounds whose teams have met least: division rivals meet most, and at least about a quarter of the matches are between the conferences.
 
-Checked with a script on every size from 2 to 12 owners and 1 to 4 teams, 12 weeks: never the same owner, always as many home as away matches. At 2 matches a week nobody meets the same team twice in a week or plays twice in a night over seven nights, except 2 owners with 1 team. Back-to-back weeks against the same team happen only in the smallest seasons. Checked again when built (`manager-rules.test.ts`), up to 6 matches a week: rivals meet most, and nobody meets the same team twice in a week.
+Checked when built (`manager-rules.test.ts`) on every size from 2 to 12 owners and 1 to 4 teams, 12 weeks, up to 6 matches a week: never the same owner, always as many home as away matches, and nobody meets the same team twice in a week. With 8 × 4 at 2 a week, a team meets each division rival twice on average, and 144 of 384 matches are between the conferences.
 
 ### Standings and playoffs
 
 - Every match win counts (R). The **owner table** adds up the wins of an owner's teams. Division and conference tables list teams. Fantasy points are stats and the first tiebreaker (R).
-- **Playoffs: each owner enters at most one team, their best by record** (R asked that owners can't meet themselves). Places go first to those teams that won their division, best record first, then to the best of the rest. Seeds follow that order.
-- Taking every division winner first was tried on 4,000 made-up seasons per size. With 4 teams each it sent an owner in with a team that wasn't their best in 18% to 35% of seasons. So the best team is chosen first.
-- Places: 2 with 2 or 3 owners, 4 with 4 to 7, 6 with 8 to 11, 8 with 12. An admin can change it, up to the number of owners.
+- **Playoffs: teams qualify as in any season** (R): division winners and wildcards on their record, by the season's own playoff settings, with **no limit per owner**. An owner's teams may meet there, as a normal match; the owner then chooses for each side.
 - **Teams go in as they are** (R): their fighters are fixed from the trade deadline on, see Trades and claims.
 - The playoff winner is the champion. The owner table names the regular season's best owner.
 
@@ -203,12 +202,12 @@ Each step is merged when its small tests pass. A manager season can only be made
 
 | Step | Includes | Done when |
 | --- | --- | --- |
-| ~~M.1 Season~~ | Migration 035, mode, owner seats, new season form's API, teams, divisions, conferences, schedule | Every size in the table can be made; the rest are refused with a reason; no match between two teams of one owner; a fantasy season still sets up as before. **Done December 22, 2026**: `manager-rules.test.ts`, `manager-season.e2e.test.ts` (Ultimate 8 × 4, refusals, a fantasy season as before) |
+| ~~M.1 Season~~ | Migration 035, mode, owner seats, new season form's API, teams, divisions, conferences, schedule | Every size in the table can be made; the rest are refused with a reason; no regular match between two teams of one owner; a fantasy season still sets up as before. **Done December 22, 2026**: `manager-rules.test.ts`, `manager-season.e2e.test.ts` (Ultimate 8 × 4, refusals, a fantasy season as before) |
 | ~~M.2 Draft and deal~~ | Places filled by computers, draft with two clocks, list, "Pick for me", dealing | 8 owners × 12 fighters draft to the end with one owner absent; everyone has the same number of each thing; nothing is owned twice. **Done December 22, 2026**: `item-kinds.test.ts`, `manager-draft.e2e.test.ts` |
 | ~~M.3 Weeks~~ | Plans, match choices, carrying on, random, both locks, copying into the match's settings | A week locks right with a full plan, no plan and a plan with traded things; a match's settings are what the match PC already reads. **Done December 22, 2026**: `week-plan.test.ts`, `manager-weeks.e2e.test.ts` |
 | ~~M.4 Trades and claims~~ | Both week rules, the fighters' deadline, undo, free things | A trade before and after the lock plays for the right owner, and undo puts everything back. After the deadline no call moves a fighter, and items still trade. **Done December 22, 2026**: `manager-trades.e2e.test.ts` |
 | ~~M.5 Keys and calls~~ | Keys, the calls above, the guide | A script with only a key and the guide drafts, plans and trades for two weeks. **The leak test:** another owner, a visitor and an admin call every GET address, before and after each lock, and never get a marked secret choice. Same for error messages and logs. **Done December 22, 2026**: `manager-keys.e2e.test.ts` (draft, two weeks and a trade with a key alone; the leak test over every GET address) |
-| ~~M.6 Standings, playoffs~~ | Owner table, tiebreaker, best team of each owner, bracket | A test season runs to a champion for 2, 3, 8 and 12 owners, and no owner is in the bracket twice. **Done December 22, 2026**: `manager-playoffs.e2e.test.ts` (2, 3, 8 and 12 owners to a champion) |
+| ~~M.6 Standings, playoffs~~ | Owner table, tiebreaker, bracket | A test season runs to a champion for 2, 3, 8 and 12 owners, with division winners and wildcards in the bracket and several teams of one owner allowed. **Done December 22, 2026**: `manager-playoffs.e2e.test.ts` (2, 3, 8 and 12 owners to a champion) |
 | ~~M.7 Computer owners~~ | Their rules | A season of computers only plays to the end, with no call to anything but their own owner's view. **Done December 22, 2026**: `computer-owner.test.ts`, and the same playoffs test |
 | M.8 Spirits | Copies, levels, XP, slots and downsides, from the spirits plan | XP counts once for each game, stays through a trade and a corrected result |
 | M.9 Off by default | Synergy, penalty and blind swaps off; How to Play, admin and docs | Seasons that had started keep their values. Built December 22, 2026: `synergy-off.e2e.test.ts`, `guide.test.tsx`, `manage-teams.test.tsx`. Open: manager seasons stay test seasons until M.8 is in |
@@ -219,5 +218,4 @@ The owner's page on the website is `/leagues/<id>/manage` (`apps/web/components/
 
 ## Open
 
-1. **Can an owner get more than one team into the playoffs?** The coordinator is asking Ryan. One each until then.
-2. Which spirits an owner starts with, how XP becomes levels, and how many slots there are: from the spirits plan.
+Spirits (step M.8) use these until Ryan says otherwise: every owner may use any spirit on offer, a new copy starts at level 1, earns XP every match its fighter plays and keeps its level when traded. Slots come from the primary, 0 to 3. How fast XP becomes levels is a season setting. Which are on offer: 383 (251 primaries, 132 supports), marked `"offered": true` in `tools/runner/ultimate_spirits.json`, keyed by the spirit's number in the game. A fighter's match settings take `spirit` as `{id, level 0-99, supports: up to 3 ids}`. A spirit that gives an item needs that item in the match. Still needed: the game's XP numbers, from the spirits session.

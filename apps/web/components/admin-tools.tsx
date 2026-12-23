@@ -7,7 +7,7 @@ import * as act from '../app/admin/actions';
 import { calendarIssues, clashNote, lengthNote, mostPerWeek, newIssues, SEASON_LIMITS, startIssues, weeksNote } from '../../api/src/domain/seasonRules';
 import { divisionStops, movedStops, nameStops, nowIn, settingMost, settingNotes, settingStops, settingValues, sharedName } from '../lib/season-checks';
 import { shapeNotes } from '../lib/season-shape';
-import { MANAGER_LIMITS, managerCalendarIssues, managerIssues, managerMostPerWeek, placesFor } from '../../api/src/domain/managerRules';
+import { MANAGER_LIMITS, managerCalendarIssues, managerIssues, managerMostPerWeek } from '../../api/src/domain/managerRules';
 import type { Announcement, Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
 import { etDay, etTime } from '../lib/format';
 import { Checks, Options, Status, useEdit, type Option } from './admin-forms';
@@ -271,20 +271,20 @@ function PickNumber({ label, value, from, onChange }: { label: string; value: nu
 const range = ([from, to]: readonly [number, number]) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 
 export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonListing[]; presets: Tools['presets']; /** The season to copy at first. None when there are no seasons. */ from?: string; shapes: SeasonShapes }) {
-  const start = (source: string) => { const s = shapes.sources[source]!; return { source, regularWeeks: s.regularWeeks, teams: s.teams, size: s.size, characterIds: s.characterIds, manager: !!s.manager, owners: s.manager?.owners ?? 8, squads: s.manager?.squads ?? 4, places: s.manager?.places ?? placesFor(8), squadSize: s.manager?.size ?? Math.min(s.size || 2, s.atOnce ?? 2), perWeek: 2 }; };
+  const start = (source: string) => { const s = shapes.sources[source]!; return { source, regularWeeks: s.regularWeeks, teams: s.teams, size: s.size, characterIds: s.characterIds, manager: !!s.manager, owners: s.manager?.owners ?? 8, squads: s.manager?.squads ?? 4, squadSize: s.manager?.size ?? Math.min(s.size || 2, s.atOnce ?? 2), perWeek: 2 }; };
   const e = useEdit({ name: '', startsOn: '', keepTeams: true, own: false, ...start(from ? `season:${from}` : 'none:melee') }), v = e.value, router = useRouter();
   const copied = shapes.sources[v.source]!, { gameId } = copied, alone = v.size === 1, canAlone = !!shapes.games[gameId]!.singles, characters = shapes.games[gameId]!.characters, shape = shapeNotes(shapes, gameId, v.teams, v.size, v.characterIds.length, copied), [least, most] = SEASON_LIMITS.weeks;
   const dates = v.startsOn ? startIssues(v.startsOn, new Date()).map(i => i.text) : [], weeks = v.regularWeeks >= least && v.regularWeeks <= most ? [] : [`${least} to ${most} weeks`];
-  const grid = { owners: v.owners, squads: v.squads, places: v.places }, times = { matchDays: copied.matchDays ?? [], slotTimesEt: copied.slotTimesEt ?? [], matchesPerWeek: v.perWeek, regularWeeks: v.regularWeeks };
+  const grid = { owners: v.owners, squads: v.squads }, times = { matchDays: copied.matchDays ?? [], slotTimesEt: copied.slotTimesEt ?? [], matchesPerWeek: v.perWeek, regularWeeks: v.regularWeeks };
   const managed = v.manager ? managerIssues({ ...grid, size: v.squadSize, characters: v.characterIds.length, atOnce: copied.atOnce ?? 2, singlesReady: canAlone }) : [];
   if (v.manager && !managed.length) managed.push(...managerCalendarIssues(grid, times).filter(i => i.code === 'bad_matches_per_week'));
-  const resize = (set: { owners?: number; squads?: number }) => { const g = { ...grid, ...set }; e.set({ ...set, ...(set.owners ? { places: placesFor(set.owners) } : {}), perWeek: Math.min(v.perWeek, managerMostPerWeek(g) || 1) }); };
+  const resize = (set: { owners?: number; squads?: number }) => { const g = { ...grid, ...set }; e.set({ ...set, perWeek: Math.min(v.perWeek, managerMostPerWeek(g) || 1) }); };
   const stops = [...dates, ...weeks, ...(v.manager ? managed.map(i => i.text) : v.own ? shape.stops : [])], blocked = stops.length > 0, testOnly = gameId === 'ssb64' || v.manager;
   const clash = !blocked && v.startsOn && copied.matchDays && copied.slotTimesEt && clashNote({ startsOn: v.startsOn, regularWeeks: v.regularWeeks, matchDays: copied.matchDays, slotTimesEt: copied.slotTimesEt }, shapes.playing ?? []);
   const create = async (test: boolean) => {
     const [kind, id] = v.source.split(':');
     const r = await act.createSeason({ name: v.name || 'Test season', ...(v.startsOn ? { startsOn: v.startsOn } : {}), ...(kind === 'season' ? { fromSeason: id } : kind === 'preset' ? { fromPreset: id } : id ? { gameId: id } : {}), keepTeams: v.keepTeams, regularWeeks: v.regularWeeks,
-      ...(v.manager ? { mode: 'manager', owners: v.owners, squads: v.squads, places: v.places, teamSize: v.squadSize, matchesPerWeek: v.perWeek, characterIds: v.characterIds } : v.own ? { teams: alone ? v.characterIds.length : v.teams, teamSize: v.size, characterIds: v.characterIds } : {}), test });
+      ...(v.manager ? { mode: 'manager', owners: v.owners, squads: v.squads, teamSize: v.squadSize, matchesPerWeek: v.perWeek, characterIds: v.characterIds } : v.own ? { teams: alone ? v.characterIds.length : v.teams, teamSize: v.size, characterIds: v.characterIds } : {}), test });
     if (r.id) router.push(`/admin/${test ? 'test' : 'season'}?season=${r.id}`);
     return r;
   };
@@ -310,7 +310,6 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
         <PickNumber label="Teams for each owner" value={v.squads} from={range(MANAGER_LIMITS.squads)} onChange={squads => resize({ squads })} />
         <PickNumber label="Fighters on each team" value={v.squadSize} from={range([canAlone ? 1 : 2, copied.atOnce ?? 2])} onChange={squadSize => e.set({ squadSize })} />
         <PickNumber label="Matches a week for each team" value={v.perWeek} from={range([1, managerMostPerWeek(grid)])} onChange={perWeek => e.set({ perWeek })} />
-        <PickNumber label="Places in the playoffs" value={v.places} from={range([2, v.owners])} onChange={places => e.set({ places })} />
         <details><summary>{v.characterIds.length} of {characters.length} characters are in</summary>
           <div className="row actions"><button type="button" onClick={() => e.set({ characterIds: characters.map(c => c.id) })}>Choose all</button><button type="button" onClick={() => e.set({ characterIds: [] })}>Clear</button></div>
           <div className="tick-grid">{characters.map(c => <label key={c.id} className="check"><input type="checkbox" checked={v.characterIds.includes(c.id)} onChange={x => e.set({ characterIds: x.target.checked ? [...v.characterIds, c.id] : v.characterIds.filter(y => y !== c.id) })} /> {c.name}</label>)}</div></details>
