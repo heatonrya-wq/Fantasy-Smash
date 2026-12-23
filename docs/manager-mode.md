@@ -77,6 +77,7 @@ Two kinds of choices, both hidden from everyone else until they are played (R):
 
 ### Trades and claims
 
+- An offer can have an end time.
 - Owner to owner. Final when the other accepts, with no veto (R). They close at the end of the week two weeks before the playoffs (R); an admin can move that.
 - **Agreed before the week plan locks:** it counts this week, and what was traded drops out of saved plans. **Agreed after:** it belongs to the new owner at once for planning and trading on, but plays this week for the old one and moves with the next week.
 - An offer dies when anything in it changes hands. Nobody but the two owners sees an offer. An accepted trade is public.
@@ -93,12 +94,12 @@ Fighters only, snake order, at a set time.
 
 ### Computer owners
 
-They fill the places nobody takes (R) and follow fixed rules that the guide lists. They get only what their own owner call returns, so they can't use anyone's hidden choices.
+They fill the places nobody takes (R). Each plays a character (R), which decides how it drafts, plans and trades: **docs/ai-owners.md**. Until that step they follow the plain rules below. They get only what their own owner call returns, so they can't use anyone's hidden choices.
 
 - Draft: highest level, then best average points.
 - Week plan: fighters spread so the teams' levels are as even as possible, things spread evenly. The same every week until something changes.
 - Match choices: ban the stages the home owner has won most on. Protect their own best one. The rest stays unset.
-- Trades: never offer. Accept if they gain at least as much as they give, by a public value table. Each owner can trade with a computer once a week, so they can't be emptied.
+- Trades: never offer. Accept if they gain at least as much as they give, by a public value table.
 - An admin can hand a computer's teams to a person at any time, and an absent owner's to a computer.
 
 ## Data: migration 035
@@ -141,7 +142,7 @@ The website and a Claude session use the same calls. A signed-in person names th
 | `GET /v1/manager/guide` | The guide as plain text. No key needed. The website shows the same at `/manager-guide` |
 | `GET /v1/manager/week` | Everything this owner may see and still has to decide. `?week=` for a later or past one |
 | `PUT /v1/manager/week` | The whole week at once: plan and match choices. All of it is saved, or none |
-| `POST /v1/manager/trades` | Offer: `{ to, gives, gets }` |
+| `POST /v1/manager/trades` | Offer: `{ to, gives, gets, until }` |
 | `POST /v1/manager/trades/:id/accept`, `/reject`, `/cancel` | |
 | `PUT /v1/manager/claims` | The owner's claims in order: `[{ get, drop }]` |
 | `GET /v1/manager/draft`, `PUT /v1/manager/draft/list`, `POST /v1/manager/draft/picks` | State and whose turn, the ranked list and "Pick for me", a pick |
@@ -204,6 +205,8 @@ Each step is merged when its small tests pass. A manager season can only be made
 | M.7 Computer owners | Their rules | A season of computers only plays to the end, with no call to anything but their own owner's view |
 | M.8 Spirits | Copies, levels, XP, slots and downsides, from the spirits plan | XP counts once for each game, stays through a trade and a corrected result |
 | M.9 Off by default | Synergy, penalty and blind swaps off; How to Play, admin and docs | Seasons that had started keep their values |
+
+AI owners come after these, as steps M.10 to M.12 in docs/ai-owners.md: characters and memory, talk in offers and chat, talk on the live show.
 
 The owner's pages on the website are their own piece of work, on the calls of M.5. The runner changes are in the spirits plan. A 3 v 3 season needs `TOGETHER` for its game: until that battle is proven, a team of three can't be offered in manager mode.
 

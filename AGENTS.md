@@ -35,6 +35,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/game-parity.md for what each game still lacks compared with Melee, and what the site promises that a game does not do.
 - Read docs/pokemon-assists-plan.md for the proposed Pokémon and Assist Trophies dealt to teams: rules, each game's method, decisions and steps S.1 to S.8. All steps approved December 22, 2026.
 - Read docs/manager-mode.md for the planned second kind of season, where owners run their own teams: rules, data, the API an owner or a Claude session uses, and steps M.1 to M.9.
+- Read docs/ai-owners.md for its AI owners: eight characters with voices, how computer and Claude owners decide, remember and talk, and steps M.10 to M.12.
 - Read docs/large-test-seasons.md for automatic test seasons with hundreds of leagues: the test site on the match PC, real matches by choice, the report and results.
 - Read docs/youtube-lives.md for the YouTube lives that make themselves: Ryan's one-time Google steps, where the sign-in is kept, and what the first real test must show.
 - Read docs/balance-testing.md for simulation speed, which match settings work in game, and how each setting's effect is measured.
