@@ -56,10 +56,8 @@ Read from the game's code and spirit list, not watched in a battle. `ultimate_sp
 
 ## More than one primary, more than three supports
 
-- **Supports.** The limit of three is in the menus and the player's block. The fighter itself has 59 places for effects, and the game applies all 59 (`0x6f3624`). The same effect counts up to five times. The Spirit Board's skill tree uses the places after the fourth. So more than three supports should work by writing further places.
-- **Primaries.** A fighter has one attack, one defense and one type. Nothing in the game combines two primaries. We would have to choose a rule ourselves, such as adding their attack and defense (the game stops at 10000), keep one type, and put the other primaries' effects in the free places.
-
-Nothing is built for either yet.
+- **Supports, up to five.** Ryan approved five slots on December 23, 2026, the fourth and fifth bought with extra downsides. The limit of three is in the menus and the player's block. The fighter itself has 59 places for effects (`+3e0` of its own information, 0x18 bytes each: the kind, at `+8` the hash of its name, at `+10` a 0), and the game applies all 59 (`0x6f3624`). `0x25d0be0` fills the first four from the block and then lists which effects the fighter has. The plugin writes the fourth and fifth support into the next two places at `0x25d15c8`, just before that list is made. The same effect counts up to five times. The Spirit Board's skill tree uses the places after the fourth, which our matches never have. **Built, but not seen in a battle yet**, so `MAX_SUPPORTS` in `ultimate_spirits.py` still refuses more than three.
+- **Several primaries: later.** Ryan wants to try it after the planned testing (December 23, 2026), so nothing is built. A fighter has one attack, one defense and one type, and nothing in the game combines two primaries. We would have to choose a rule ourselves, such as adding their attack and defense (the game stops at 10000), keep one type, and put the other primaries' effects in the free places.
 
 ## Downsides that are possible
 
