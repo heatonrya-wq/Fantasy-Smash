@@ -564,7 +564,7 @@ Checks so far: on five real recordings the live tracker gave the same stats and 
 
 ## YouTube lives that make themselves, December 22, 2026, waiting for Ryan's Google steps
 
-- Built on branch `claude/auto-streams-675fd7`, migration 033. A set time before each match night, and at the start of a streamed test season or practice match, the match PC makes the live itself. How it works, Ryan's steps, decisions and what only a real test can show: docs/youtube-lives.md.
+- Built on branch `claude/auto-streams-675fd7`, migration 034. A set time before each match night, and at the start of a streamed test season or practice match, the match PC makes the live itself. How it works, Ryan's steps, decisions and what only a real test can show: docs/youtube-lives.md.
 - Checked only against a pretend YouTube. No real live was made and nothing on the channel was changed.
 
 ## Live now banner and Live tab, December 19, 2026
