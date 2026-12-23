@@ -2,6 +2,8 @@
 // after Brawl's (11:30 pm to 1:30 am ET), the Smash Ball in every match, and a trio match's result in the standings.
 // Ryan, December 21, 2026. Needs the test Postgres.
 
+import { BRINGS } from '../src/seed/summons/index.js';
+import { matchSummons, seedSummons } from '../src/services/summons.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
@@ -80,6 +82,15 @@ test('an Ultimate season: 32 trios, 384 matches after Brawl each night, the Smas
     assert.ok(Object.values<any>(settings.ports).every(p => Number.isInteger(p.characterInternalId)));
     const ids = (await many(db.pool, `select internal_id from characters where game_id = 'ultimate'`)).map(c => c.internal_id);
     assert.ok([1001, 1002, 1011, 1012, 1021, 1022, 1023, 0x48, 0x49, 0x4A].every(id => ids.includes(id)), 'all ten Miis are fighters');
+
+    // An Assist Trophy that leaves items comes out only with all of them on the match's list.
+    await seedSummons(db.pool);
+    const things = await many(db.pool, `select id, slug, kind from items where game_id = 'ultimate'`), id = (slug: string) => things.find(t => t.slug === slug)!.id as string;
+    const comes = async (items: string[]) => new Set((await matchSummons(db.pool, { id: season.id, game_id: 'ultimate', config: { summons: { assist: { on: true, each: null, leftOut: [] } } } },
+      Object.keys(BRINGS.ultimate!).map(slug => ({ id: id(slug), kind: 'assist', owner: 'home' as const })), undefined, 1, () => 0, [], items.map(id))).map(o => `${o.owner} ${things.find(t => t.id === o.id)!.slug}`));
+    const few = await comes([]), rich = await comes([...new Set(Object.values(BRINGS.ultimate!).flat())]);
+    for (const who of Object.keys(BRINGS.ultimate!)) assert.deepEqual([[...few].some(o => o.endsWith(` ${who}`)), rich.has(`home ${who}`)], [false, true], who);
+    assert.deepEqual(['home', 'away'].map(side => [...few].filter(o => o.startsWith(side)).length), [1, 1], 'both teams still have one');
 
     // A negative trait goes only to a PC whose mod can give it. Until then the match waits.
     const locked = (await one(db.pool, 'select spirits from set_locked_settings where set_id = $1', [first.id])).spirits;

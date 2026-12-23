@@ -146,7 +146,15 @@ CONTAINERS = (1, 2, 3, 4, 5, 9)
 # (the character -> kinds), and what a listed item leaves behind (the item's kind -> kinds).
 MOVES_MAKE = {0x0D: (66, 70), 0x0E: (66, 70), 0x27: (65,)}  # Peach, Daisy: Bob-omb and Mr. Saturn. Diddy Kong: Banana Peel
 LEAVES = {41: (65,)}  # an empty Banana Gun is a peel
-COOKS, FOOD = 239, 12  # the Assist Trophy Chef Kawasaki turns fighters into food (seen December 23, 2026)
+# Assist Trophies that leave items: Chef Kawasaki, Shovel Knight, Rodin and Rathalos, and everything they can leave. One comes
+# out only in a match with all of it on its list. The same as BRINGS in apps/api/src/seed/summons/index.ts.
+BRINGS = {239: (12,), 244: (12, 10, 11), 247: (29, 35, 31, 33, 50, 60), 242: (76, 66)}
+
+
+def can_come(number, items):
+    """Whether a Pokémon or Assist Trophy may come out in a match with these items."""
+    return set(BRINGS.get(number, ())) <= set(items)
+
 
 # In every league match unless the home fans vote it off, and never owned by a team.
 ALWAYS_ON = ('smash-ball',)

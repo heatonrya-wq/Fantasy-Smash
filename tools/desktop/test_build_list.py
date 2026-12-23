@@ -33,7 +33,8 @@ class BuildList(unittest.TestCase):
         needed = {name for folder, names in packed.items() for module in names for name in imports(TOOLS / folder / f'{module}.py')}
         self.assertEqual((needed & ours) - every - NOT_SHIPPED, set())
         # The tables they read, too.
-        tables = {name for module in packed['runner'] for name in re.findall(r'(ultimate_\w+\.json)', (TOOLS / 'runner' / f'{module}.py').read_text(encoding='utf8')) if (TOOLS / 'runner' / name).exists()}
+        tables = {name for module in packed['runner'] for name in re.findall(r'((?:ultimate_\w+|traitPoints)\.json)', re.sub(r'#.*|"""(?:.|\n)*?"""', '', (TOOLS / 'runner' / f'{module}.py').read_text(encoding='utf8')))
+                  if (TOOLS / 'runner' / name).exists() or name == 'traitPoints.json'}
         self.assertEqual({name for name in tables if name not in '\n'.join(lines)}, set())
 
 
