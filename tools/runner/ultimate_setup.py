@@ -1,11 +1,11 @@
-"""Sets up an Ultimate battle through the plugin (ultimate/plugin): four CPUs, their fighters, levels and teams.
+"""Sets up an Ultimate battle through the plugin (ultimate/plugin): two to eight CPUs, their fighters, levels and teams.
 
 The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5):
 - From the title, A goes Smash, the rules (the save's last ruleset, which ultimate_rules.py writes), stage select and character select.
 - The character select's player cards are long-lived objects (CharaSelect+0x250: eight {vtable, card} pairs). Each card
   keeps its player from +0x1f0: port, 3, kind (0 human, 1 CPU, 3 none), 0 or 1, the chosen and the decided ui_chara
   hashes (+0x200, +0x208), costume (+0x210) and CPU level (+0x211). The character select builds its cards from them each
-  time it opens, so the runner writes four Random CPUs there, goes back to stage select (the Back button in the corner
+  time it opens, so the runner writes the Random CPUs there, goes back to stage select (the Back button in the corner
   the cursor is pushed into) and comes back.
 - Random picks each fighter when the battle starts (0x1a0d540); the plugin swaps in the fighter asked for (`force`)
   and its CPU level (`level`) in the game's player record, which the cards are built from.
@@ -19,7 +19,8 @@ The path, found live on 13.0.5 (December 21, 2026; docs/multi-game-plan.md, G.5)
   holds as the battle loads.
 - Teams' own Pokémon and Assist Trophies: `summon` lists each team's and the unowned ones (plugin/src/summons.rs).
 - Team battle: the banner at the top toggles it; the default teams are red for P1 and P2, blue for P3 and P4, which is
-  the runner's order (fighter i is on team i // 2).
+  the runner's order (fighter i is on team i // 2). With six or eight, the runner writes each card's team too. One against
+  one is no team battle: the plugin and the trace already know whose side each fighter is on.
 """
 
 import struct
@@ -152,14 +153,16 @@ def cards(link):
     return [u64(pairs, i * 16 + 8) for i in range(8)]
 
 
-def write_cards(link, levels):
-    """Four Random CPUs at these levels, port by port."""
+def write_cards(link, levels, teams=None):
+    """A Random CPU for each of these levels, port by port, on these teams (None leaves the teams to the game)."""
     random = struct.pack('<Q', 0xC100000000000000 | hash40(RANDOM))
     for port, (card, level) in enumerate(zip(cards(link), levels), 1):
         link.poke(card + CARD, struct.pack('<III', port, 3, 1))  # port, 3, CPU; the team word after is the game's
         link.poke(card + CARD + 0x10, random * 2)
         link.poke(card + 0x210, bytes([0, level]))
-    link.poke(link.css + CSS_PLAYERS, struct.pack('<I', 4))  # kept when the character select closes
+        if teams:
+            link.poke(card + CARD + 0x0C, struct.pack('<I', teams[port - 1]))
+    link.poke(link.css + CSS_PLAYERS, struct.pack('<I', len(levels)))  # kept when the character select closes
 
 
 def card_problems(link, settings, order, miis):
@@ -207,18 +210,18 @@ def summon_lists(settings):
     return lists
 
 
-def card_teams(link):
-    """Each port's team in team battle (0 red, 1 blue), as the character select shows them."""
-    return [struct.unpack('<I', link.peek(card + CARD + 0x0C, 4))[0] for card in cards(link)[:4]]
+def card_teams(link, count=4):
+    """Each of the first `count` ports' team in team battle (0 red, 1 blue), as the character select shows them."""
+    return [struct.unpack('<I', link.peek(card + CARD + 0x0C, 4))[0] for card in cards(link)[:count]]
 
 
 def ports_for(settings, teams):
-    """order[i]: the port index (0-3) fighter i plays from, so each fighter's team matches its card's color."""
+    """order[i]: the port index (from 0) fighter i plays from, so each fighter's team matches its card's color."""
     free = {team: [port for port, t in enumerate(teams) if t == team] for team in (0, 1)}
     order = []
     for fighter in settings['fighters']:
         if not free.get(fighter['team']):
-            raise GameFailed(f'Ultimate teams on the cards are {teams}; the match needs two fighters a team')
+            raise GameFailed(f'Ultimate teams on the cards are {teams}; the match needs ' + str([f['team'] for f in settings['fighters']]))
         order.append(free[fighter['team']].pop(0))
     return order
 
@@ -229,13 +232,13 @@ def home(link):
     time.sleep(150 / 60 + 0.4)
 
 
-def team_battle(link):
-    """Turns on team battle with the banner at the top, if it is off. The screen ignores presses during its opening."""
+def team_battle(link, on=True):
+    """Turns team battle on or off with the banner at the top, if it isn't already. The screen ignores presses during its opening."""
     for _ in range(3):
         flag = link.peek(link.css + CSS_TEAMS, 1)
         if flag is None:
             raise GameFailed('Could not read the character select')
-        if flag[0]:
+        if bool(flag[0]) == on:
             return
         time.sleep(1.5)
         home(link)
@@ -243,8 +246,8 @@ def team_battle(link):
         time.sleep(38 / 60 + 0.6)
         link.press(ul.A, 3)
         time.sleep(2.5)
-    if not link.peek(link.css + CSS_TEAMS, 1)[0]:
-        raise GameFailed('Team battle did not turn on')
+    if bool(link.peek(link.css + CSS_TEAMS, 1)[0]) != on:
+        raise GameFailed(f"Team battle did not turn {'on' if on else 'off'}")
 
 
 def back_and_return(link, alive):
@@ -272,7 +275,9 @@ def find_css(link, seconds=20):
 
 def start(link, settings, alive, seconds, frame=None):
     """Boot to a running battle. Returns what the game reports using (for the trace's start record)."""
-    miis = {}
+    miis, playing = {}, len(settings['fighters'])
+    alone, sides = playing == 2, [fighter['team'] for fighter in settings['fighters']]
+    wanted = sides if playing > 4 else None
     if any(fighter['character'] in catalog.MII_BUILDS for fighter in settings['fighters']):
         records = mii_records()
         miis = {f['character']: mii_record(f['character'], records) for f in settings['fighters'] if f['character'] in catalog.MII_BUILDS}
@@ -282,17 +287,18 @@ def start(link, settings, alive, seconds, frame=None):
     link.send('unforce')
     # Until the seats are known every card is a Mario: a Random card that lands on a Mii takes the Mii as the card's own
     # fighter too and stays it, so later passes would never pick again for that card (seen December 21, 2026).
-    for port in range(1, 5):
+    for port in range(1, playing + 1):
         link.send('force', port, format(hash40('ui_chara_mario'), 'x'), 0)
     if wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A) == 'StageSelectScene':
         time.sleep(1.5)
         wait_scene(link, ('CharaSelectScene',), alive, left(), press=ul.A, every=1.5)  # Random stage
     find_css(link)
-    write_cards(link, [fighter['level'] for fighter in settings['fighters']])
-    back_and_return(link, alive)  # four CPU cards
-    team_battle(link)
-    order = ports_for(settings, card_teams(link))
-    levels = [0] * 4
+    write_cards(link, [fighter['level'] for fighter in settings['fighters']], wanted)
+    back_and_return(link, alive)  # the CPU cards
+    team_battle(link, not alone)
+    seats = lambda: sides if alone else card_teams(link, playing)  # noqa: E731 - alone, the cards show no team
+    order = ports_for(settings, seats())
+    levels = [0] * playing
     for fighter, port in zip(settings['fighters'], order):
         levels[port] = fighter['level']
         key = format(chara_hash(catalog.fighter_kind(fighter['character'])), 'x')
@@ -314,16 +320,16 @@ def start(link, settings, alive, seconds, frame=None):
         # The menus draw a song for the stage they picked at random, so the runner always says which of this stage's to play.
         link.send('song', format(stage_songs.pick(ultimate_songs.SONGS[settings['stage']], settings), 'x'))
     for attempt in range(3):
-        write_cards(link, levels)
+        write_cards(link, levels, wanted)
         back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
-        team_battle(link)
+        team_battle(link, not alone)
         wrong = card_problems(link, settings, order, miis)
         if not wrong:
             break
     else:
         raise GameFailed('Ultimate cards are wrong: ' + '; '.join(wrong))
     check_levels(link, levels)
-    teams = card_teams(link)
+    teams = seats()
     if order != ports_for(settings, teams):
         raise GameFailed('Ultimate changed the teams on the cards')
     if frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
