@@ -89,6 +89,14 @@ test('a key drafts, plans and trades for two weeks, and nobody else learns a cho
     assert.deepEqual(differs(one1, await seen()).filter(k => !noise.has(k)), [], 'before the lock');
     for (const secret of ['week_plans', 'match_choices']) assert.ok([...one1.values()].every(v => !v.includes(secret)));
 
+    // An admin can take an owner's place, and the league hears of it. Nobody else can, and a key can't.
+    const stepped = async () => (await many(pool, `select body from league_messages where league_id = $1 and body like 'An admin %' order by created_at`, [l.id])).map(m => m.body);
+    for (const [who, headers] of [['bob', {}], [null, K]] as const) assert.ok((await call('GET', `/v1/manager/week?owner=${who ? ann : bob}&stepIn=1`, who, undefined, headers)).b.you?.owner !== (who ? ann : bob));
+    assert.deepEqual(await stepped(), []);
+    for (let i = 0; i < 2; i++) assert.equal((await ok('GET', `/v1/manager/week?owner=${ann}&stepIn=1`, 'boss')).plan.version, 2);
+    assert.equal((await ok('PUT', `/v1/manager/week?owner=${ann}&stepIn=1`, 'boss', { week: 1, check: true })).saved, false);
+    assert.deepEqual(await stepped(), ['An admin opened the plan of ann.', 'An admin is making choices for ann.']);
+
     // The first match locks. Unless it is ann's, her week is fixed and still nobody knows; a choice for a later match stays hidden too.
     let n = 0;
     const lockedSets = () => many(pool, `select s.id, s.home_team_id h, s.away_team_id a from set_locked_settings x join sets s on s.id = x.set_id where s.season_id = $1`, [id]);

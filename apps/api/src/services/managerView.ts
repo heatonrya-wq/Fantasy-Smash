@@ -4,6 +4,7 @@
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import type pg from 'pg';
 import { unplaced } from '../domain/weekPlan.js';
+import { record, type Editor } from './admin.js';
 import * as fantasy from './fantasy.js';
 import { ownerRecords } from './managerSeason.js';
 import { claimsOf, freeThings, tradesOf } from './managerTrades.js';
@@ -136,4 +137,16 @@ export async function pickNow(db: Db, ownerId: string, fighter: unknown, now: Da
   if (typeof fighter !== 'string') throw new HttpError(400, 'fighter_unavailable');
   await fantasy.makePick(db, l.user_id, l.id, fighter, now);
   return draftView(db, ownerId, now);
+}
+
+/** An admin takes an owner's place for a call. The league's chat says so, once a day for looking and once a day for changing. */
+export async function stepInFor(db: Db, by: Editor, ownerId: string, changing: boolean): Promise<string> {
+  const t = await maybe(db, 'select t.id, t.name, l.id league, l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.id::text = $1 and l.manager for update of t', [ownerId]);
+  if (!t) throw new HttpError(404, 'not_found');
+  const action = changing ? 'league.step_in' : 'league.look_in';
+  if (!await maybe(db, `select 1 from audit_log where entity_id = $1 and action = $2 and actor_id is not distinct from $3 and at > $4::timestamptz - interval '1 day'`, [t.id, action, by.id, by.now])) {
+    await db.query(`insert into league_messages (league_id, kind, body, created_at) values ($1,'announcement',$2,clock_timestamp())`, [t.league, changing ? `An admin is making choices for ${t.name}.` : `An admin opened the plan of ${t.name}.`]);
+    await record(db, by, t.season_id, action, 'fantasy_teams', t.id, {}, { owner: t.name });
+  }
+  return t.id;
 }

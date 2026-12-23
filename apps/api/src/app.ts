@@ -365,7 +365,14 @@ export function buildApp(opts: AppOptions) {
     const key = /^Bearer (fsk_.*)$/.exec(req.headers.authorization ?? '')?.[1];
     if (key && keys) return keyring(pool, key);
     if (key) throw new HttpError(403, 'sign_in_required');
-    const u = await user(req), t = await maybe(pool, 'select t.id from fantasy_teams t join leagues l on l.id = t.league_id where t.id::text = $1 and t.user_id = $2 and l.manager', [String(qs(req).owner ?? ''), u.id]);
+    const u = await user(req), id = String(qs(req).owner ?? '');
+    // An admin in an owner's place sees what is hidden, so the league is told. Keys stay the owner's own.
+    if (qs(req).stepIn === '1' && keys) {
+      const by = await admin(req);
+      if (!allows(u.admin_parts, 'season')) throw new HttpError(403, 'not_your_part');
+      return tx(pool, c => managerView.stepInFor(c, by, id, req.method !== 'GET'));
+    }
+    const t = await maybe(pool, 'select t.id from fantasy_teams t join leagues l on l.id = t.league_id where t.id::text = $1 and t.user_id = $2 and l.manager', [id, u.id]);
     if (!t) throw new HttpError(403, 'not_your_team');
     return t.id;
   };
