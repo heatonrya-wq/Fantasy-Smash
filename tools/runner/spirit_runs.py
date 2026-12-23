@@ -126,7 +126,8 @@ class Planner:
             seen['percent'][PERCENTS.index(f['start_percent']) if f['start_percent'] else some('percent', range(len(PERCENTS), 2 * len(PERCENTS)))] += 1
             seen['plain'][some('plain', range(1, self.plain)) if f['spirit'] else 0] += 1
             if f['spirit']:
-                seen['main'][f['spirit']['id']] += 1
+                if not f['spirit'].get('no_main_effect'):  # it still needs its full number of matches
+                    seen['main'][f['spirit']['id']] += 1
                 seen['spirit level'][f['spirit']['level']] += 1
                 seen['extras'][len(f['spirit']['supports'])] += 1
                 seen['extra'].update(f['spirit']['supports'])
@@ -242,7 +243,7 @@ def next_match(root, matches=ROUND):
                 return folders[-1], game
     number = len(folders) + 1
     folder = Path(root) / f'round-{number}'
-    before = [match for match, _ in played(root)]
+    before = [as_played(match, result) for match, result in played(root)]
     plan = make_plan(matches, number, history=before)
     import spirit_stats
     wrong = spirit_stats.check_independence(before + [g['match'] for g in plan['matches']])

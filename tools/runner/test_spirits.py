@@ -66,6 +66,16 @@ class PlanTest(unittest.TestCase):
             for kind, teams in m['summons'].items():
                 self.assertNotEqual(teams['0'], teams['1'])
 
+    def test_main_traits_whose_effect_was_missing_get_their_full_number_of_matches(self):
+        old = {'build': {'plugin': spirit_runs.SKIPPED_PERSONAL[0]}}
+        before = [spirit_runs.as_played(g['match'], old) for g in spirit_runs.make_plan(150, 3)['matches']]
+        after = [g['match'] for g in spirit_runs.make_plan(500, 4, history=before)['matches']]
+        worked = Counter(f['spirit']['id'] for m in before + after for f in m['fighters'] if f['spirit'] and not f['spirit'].get('no_main_effect'))
+        few = {n for n in self.mains() if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) < 6}
+        counts = [worked[n] for n in self.mains() if n not in few]
+        self.assertLessEqual(max(counts) - min(counts), 3, sorted(counts))
+        self.assertEqual(spirit_stats.check_independence(before + after), [])
+
     def test_a_trait_that_leaves_the_list_is_not_dealt_again_and_old_matches_still_count(self):
         gone = {n for n in self.mains() if n % 40 == 0}
         self.assertTrue(gone)
