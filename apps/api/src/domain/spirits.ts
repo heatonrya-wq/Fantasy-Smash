@@ -1,10 +1,10 @@
 // Ultimate's spirits in a manager season (docs/manager-mode.md, step M.8). Only rules here, no database.
 
 import { SPIRITS, type Spirit } from './spiritCatalog.js';
-import { cleanPay, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Pay, type Points } from './traitPoints.js';
+import { cleanPay, isOff, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Pay, type Points } from './traitPoints.js';
 
 export { SPIRITS, type Spirit };
-export { FINAL, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
+export { FINAL, isOff, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 export const MAX_LEVEL = 99;
 
 /** The name people see. */
@@ -57,7 +57,10 @@ export function levelAt(id: number, xp: number) {
 /** Those a season has. One that brings an item needs that item on the season's list. */
 export const usableSpirits = (itemNumbers: Set<number>) => new Set([
   ...[...SPIRITS.values()].filter(s => s.offered && (typeof s.needs !== 'number' || itemNumbers.has(s.needs))).map(s => s.id),
-  ...NEGATIVES.keys()]);
+  ...[...NEGATIVES.keys()].filter(id => !isOff(id))]);
+
+/** A plan's choice without the negative traits that are off now, so their points don't count either. */
+export const withoutOff = <T extends { extras?: number[] }>(p: T): T => (p.extras?.some(isOff) ? { ...p, extras: p.extras.filter(x => !isOff(x)) } : p);
 
 /** What a fighter holds, in the words people and Claude owners see: a main trait and extra traits. `main`: a copy's id, a trait's number for a new copy, or null for none. Left out, it is drawn, and so are `extras`. `pay`: what it gives up for points, drawn along with the extras when both are left out. */
 export interface Pick { fighter: string; main?: string | number | null; extras?: number[]; pay?: Pay }

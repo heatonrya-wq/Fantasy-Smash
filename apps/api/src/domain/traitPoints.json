@@ -3,6 +3,7 @@
   "limit": 3,
   "itemTraits": 3,
   "startPoints": 0,
+  "off": [10001, 10002],
   "negative": [
     {"id": 10001, "trait": "Lead Shoes", "effect": "Jumps less high", "does": {"spirit": 204}},
     {"id": 10002, "trait": "Slowpoke", "effect": "Moves slower", "does": {"spirit": 140}},

@@ -17,6 +17,8 @@ export const POINTS: Points = points;
 /** Whether the trait tests have given the prices. Until then only owners see them, marked as test prices. */
 export const FINAL: boolean = points.final;
 export const NEGATIVES = new Map<number, Negative>((points.negative as Negative[]).map(n => [n.id, n]));
+/** Negative traits nobody can choose or be dealt: "off" in the file. A battle on December 23, 2026 showed that lower jumps and slower speed do nothing (docs/ultimate-spirits.md). Take a number out of "off" to bring its trait back. */
+export const isOff = (id: number) => (points.off as number[]).includes(id);
 export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
 /** The most of each a fighter can give up. One level and one stock always stay. */
 export const mostPay = (level: number, stocks: number, p: PayPrices = POINTS.pay): Record<Payment, number> => ({ levels: Math.max(0, level - 1), percent: p.percent.max!, launched: p.launched.max!, stocks: Math.max(0, stocks - 1) });

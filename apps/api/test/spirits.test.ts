@@ -3,14 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from '../src/domain/odds.js';
-import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, isExtra, levelAt, NEGATIVES, nowIs, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, isExtra, isOff, levelAt, NEGATIVES, nowIs, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
 const usable = usableSpirits(new Set()), all = [...usable].map(id => SPIRITS.get(id)!), mains = all.filter(s => s?.role === 'primary').map(s => s.id), good = all.filter(s => s?.role === 'support').map(s => s.id);
 const mine: OwnedSpirits = { copies: { c1: mains[0]!, c2: mains[1]! }, usable, levels: { a: 5, b: 9, c: 1, d: 2, f: 3 }, stocks: 3 };
 // Prices of our own, so the real ones can change: 1 for every extra trait, and negative ones give 2.
 const set = (more: Partial<Points> = {}): Points => ({ limit: null, itemTraits: 3, startPoints: 0, pay: { levels: { step: 1, gives: 1 }, percent: { step: 10, max: 60, gives: 1 }, launched: { step: 10, max: 50, gives: 1 }, stocks: { step: 1, gives: 3 } }, prices: Object.fromEntries([...[...SPIRITS.values()].filter(s => s.role === 'support').map(s => [s.id, 1]), ...[...NEGATIVES.keys()].map(n => [n, -2])]), ...more });
-const [hurt, worse] = [...NEGATIVES.keys()] as [number, number];
+const [hurt, worse] = [...NEGATIVES.keys()].filter(id => !isOff(id)) as [number, number];
 
 test('levels take the XP the game asks for', () => {
   assert.deepEqual([1, 10, 25, 50, 75, 99].map(l => xpNeeded(590, l)), [0, 309, 1140, 4255, 12558, 33330]); // Claus, from the game
@@ -45,7 +45,7 @@ test('the limits: how many extra traits, how many that bring an item, and points
   assert.equal(why(plain, [hurt, worse, ...givers.slice(0, 4)], set()), 'too_many_items');
   if (itemMain) assert.equal(why(itemMain, [hurt, worse, ...givers.slice(0, 3)], set()), 'too_many_items', 'the main one counts');
   assert.equal(why(plain, [hurt, good[0]!, good[1]!, worse], set({ limit: 3 })), 'too_many_traits');
-  assert.equal(why(plain, [...NEGATIVES.keys(), ...good.filter(g => !bringsItem(g)).slice(0, 12)], set()), null, 'without a limit only the points count');
+  assert.equal(why(plain, [...[...NEGATIVES.keys()].filter(id => !isOff(id)), ...good.filter(g => !bringsItem(g)).slice(0, 2 * [...NEGATIVES.keys()].filter(id => !isOff(id)).length)], set()), null, 'without a limit only the points count');
   const dear = (price: number, more = {}) => { const p = set(more); return { ...p, prices: { ...p.prices, [plain]: price } }; };
   assert.deepEqual([why(plain, [], dear(2)), why(plain, [hurt], dear(2)), why(plain, undefined, dear(15)), why(plain, undefined, dear(14, { limit: 1 }))], ['no_points', null, null, 'no_points'], 'a main trait can cost points too');
 });
@@ -58,6 +58,13 @@ test('the shared file has a price for every trait, and today’s limit is 3', ()
   assert.deepEqual([POINTS.limit, POINTS.itemTraits], [3, 3]);
   const names = [...offered, ...NEGATIVES.keys()].map(id => traitName(id)!.toLowerCase());
   assert.equal(new Set(names).size, names.length);
+});
+
+test('a negative trait that is off can’t be chosen, and leaves a plan with its points', () => {
+  const pick = (extras: number[]) => ({ fighter: 'f', main: mains[0]!, extras });
+  assert.ok(!usable.has(10001) && !usable.has(10002) && usable.has(10003));
+  assert.equal(pickProblem(pick([10001]), mine, set()), 'bad_trait');
+  assert.deepEqual([withoutOff(pick([10001, hurt, 10002])), withoutOff<Pick>({ fighter: 'f' })], [pick([hurt]), { fighter: 'f' }]);
 });
 
 test('negative traits become the game’s effects, a start percent and a stock fewer', () => {
