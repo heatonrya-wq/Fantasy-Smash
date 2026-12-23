@@ -81,8 +81,6 @@ export default async function SetPage({ params }: Props) {
       {!played(s) && s.status !== 'void' && (<>
         <Section title="Before the set" />
         <div className="grid">
-          {s.odds && <div className="card"><small className="label">Estimated win chance</small>
-            <p>{away.name} <b>{Math.round(s.odds.away * 100)}%</b></p><p>{home.name} <b>{Math.round(s.odds.home * 100)}%</b></p></div>}
           {(home.homePool.length > 0 || fixed.length > 0 || s.kind === 'playoff') && <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b><StageName name={x.name} game={game} /></b></p>)}{fixed.map(([n, id]) => <p key={n}>Game {n}: <b><StageName name={stages.find(x => x.id === id)?.name ?? ''} game={game} /></b></p>)}
             {s.kind === 'playoff' && <p className="muted">{away.name} hosts games 2 and 4.</p>}</div>}
           {items.length > 0 && <div className="card"><small className="label">Items</small><Things kind="item" names={items.map(i => i.name)} game={game} /></div>}
@@ -117,7 +115,6 @@ export default async function SetPage({ params }: Props) {
           {g.events.length > 0 && <details><summary>Every stock ({g.events.length})</summary><ol className="feed">{g.events.map(e => <li key={e.id}><time>{clock(e.death_frame)}</time> {event(e)}</li>)}</ol></details>}
         </section>
       ))}
-      {s.games.length > 0 && <p className="small muted">SD: self-destruct.{!alone && ' TK: team-kill.'}</p>}
     </div>
   );
 }

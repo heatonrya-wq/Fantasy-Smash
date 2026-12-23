@@ -91,11 +91,11 @@ test('admin settings open the right rule word, and settings without one stay pla
   const { settingTerm, term } = await import('../lib/terms');
   const want: Record<string, string> = {
     'playoffRules.homeHandicap': 'Home boost', 'playoffRules.baseHandicap': 'Handicap', 'chemistry.halfHandicap': 'Chemistry', 'votes.stageBan': 'Stage bans and protects',
-    'votes.blindSwap': 'Blind swap', 'gameDayVote.opensMinutesBefore': 'Match votes', 'fantasy.waiverOrder': 'Waiver priority', 'fantasy.vetoHours': 'Veto',
-    'fantasy.sizes.6.starters': 'Starter', 'fantasy.sizes.6.playoffTeams': 'Fantasy playoffs', 'standings.tiebreak': 'Tiebreakers', 'wildcardsPerConference': 'Wildcard', 'smashBalls': 'Smash Balls',
+    'votes.blindSwap': 'Blind swap', 'fantasy.waiverOrder': 'Waiver priority', 'fantasy.vetoHours': 'Veto',
+    'fantasy.sizes.6.starters': 'Starter', 'wildcardsPerConference': 'Wildcard', 'smashBalls': 'Smash Balls',
   };
   for (const [key, word] of Object.entries(want)) assert.equal(term(settingTerm(key)!).word, word, key);
-  assert.equal(settingTerm('show.opening'), null);
+  for (const key of ['show.opening', 'standings.tiebreak', 'gameDayVote.opensMinutesBefore']) assert.equal(settingTerm(key), null, key);
 });
 
 test('a fighter’s card shows the team, partners with level, home stages, items, Pokémon and Assist Trophies', async () => {

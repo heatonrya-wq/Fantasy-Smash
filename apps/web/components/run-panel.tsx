@@ -22,8 +22,7 @@ export function NewRun({ seasons, from, canRun }: { seasons: Array<{ id: string;
       <label>Copy the teams and rules of<select value={v.fromSeason} onChange={x => e.set({ fromSeason: x.target.value })}>{seasons.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <fieldset><legend>Size</legend>{SIZES.map(([n, name, about]) => <label key={n} className="check"><input type="radio" name="size" checked={v.leagues === n} onChange={() => e.set({ leagues: n })} /> {name}: {about}</label>)}</fieldset>
       <fieldset><legend>Matches to play for real</legend>
-        {MOMENTS.map(([id, name]) => <label key={id} className="check"><input type="checkbox" checked={v.moments.includes(id)} onChange={x => e.set({ moments: x.target.checked ? [...v.moments, id] : v.moments.filter(m => m !== id) })} /> {name}</label>)}
-        <span className="small muted">The run waits at each of these until the match PC has played it.</span></fieldset>
+        {MOMENTS.map(([id, name]) => <label key={id} className="check"><input type="checkbox" checked={v.moments.includes(id)} onChange={x => e.set({ moments: x.target.checked ? [...v.moments, id] : v.moments.filter(m => m !== id) })} /> {name}</label>)}</fieldset>
       <fieldset><legend>Speed</legend>
         <label className="check"><input type="radio" name="speed" checked={!v.rush} onChange={() => e.set({ rush: false })} /> Fast</label>
         <label className="check"><input type="radio" name="speed" checked={v.rush} onChange={() => e.set({ rush: true })} /> Rush: the draft, opening match and final at real speed</label></fieldset>

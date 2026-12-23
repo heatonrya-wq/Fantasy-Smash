@@ -8,8 +8,8 @@ export function ConnectPc() {
   const [copied, setCopied] = useState(false);
   const [busy, start] = useTransition();
   return (<>
-    <label>PC name <input value={name} maxLength={40} placeholder="Match room" onChange={e=>{setName(e.target.value); setResult({});}} /></label>
-    <button className="btn" disabled={busy || !name.trim()} onClick={() => start(async () => { setCopied(false); setResult(await makeCode(name.trim())); })}>{busy ? 'Making a code…' : 'Make a code'}</button>
+    <div className="row"><label>PC name <input value={name} maxLength={40} placeholder="Match room" onChange={e=>{setName(e.target.value); setResult({});}} /></label>
+    <button className="btn" disabled={busy || !name.trim()} onClick={() => start(async () => { setCopied(false); setResult(await makeCode(name.trim())); })}>{busy ? 'Making a code…' : 'Make a code'}</button></div>
     {result.error && <p role="alert">{result.error}</p>}
     {result.code && (<>
       <p style={{ marginTop: 16 }}><b>Paste this in the command center, under League matches.</b> It won’t be shown again.</p>
