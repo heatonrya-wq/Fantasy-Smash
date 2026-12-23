@@ -4,11 +4,12 @@ How we learn what each spirit effect and each spirit level is worth, so that eve
 
 | File in tools/runner | What it does |
 | --- | --- |
-| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 383 on offer are tested (251 main, 132 support), with 154 effects that can act in our matches |
+| ultimate_spirits.py, ultimate_spirits.json | The game's own catalog, from the `spirits-ultimate` branch: 1,291 spirits. Only the 271 on offer are tested (147 main, 124 extra), with 150 effects that can act in our matches |
 | ultimate_groups.py, ultimate_groups.json | The kinds of fighters the report compares. export_ultimate_groups.py reads weight and speed from the game |
 | spirit_runs.py | Plans the matches, 500 at a time without end, and plays one |
 | ../control/spirit_tests.py | The switch and the program that plays on and on |
 | spirit_stats.py | The report with prices, and the check on made-up matches |
+| ../control/trait_page.py | The page to watch it on: http://localhost:3471 |
 | test_spirits.py, ../control/test_spirit_tests.py | Tests, no emulator |
 
 ## What each match gets
@@ -23,7 +24,8 @@ Six fighters, 3 against 3, four stocks, eight minutes, team attack on, items at 
 | Starting percent | Half at 0, the rest 10, 20, 30, 40, 50 or 60. It comes back after every KO, so it counts on all four stocks | fighter | Least used first |
 | No spirit at all | 1 in 10. The zero point: what having any spirit is worth | fighter | Least used first |
 | Spirit level | 1 to 99, the same for everyone in the match | match | Least used first |
-| Spirit effects | 154, on a main spirit or one of up to three supports that fit its slots. About ten a match, none twice | fighter | Least tested first |
+| Main trait | One of 147, evenly by effect | fighter | Least tested effect first |
+| Extra traits | None to five of 124, evenly by effect, none twice in a match. Not tied to the main trait: there are no slots (Ryan, December 23, 2026) | fighter | Least tested effect first |
 | Stage | All in the catalog, in their normal form | match | Least used first |
 | Team items | Two for each team out of 72, never the same. Only that team can take them | team | Least used first, after an item an effect needs |
 | Pokémon | One for each team out of 55 | team | Least used first |
@@ -38,7 +40,7 @@ Items, Pokémon and Assist Trophies follow the season's own code (apps/api/src/s
 | --- | --- | --- |
 | Effects that need an item (50 of them: a Super Scope at the start, stronger thrown items, food) and that item | The effect does nothing without it | The effect with its item. The item is also dealt without the effect about as often, so the model can tell them apart. A team has one such effect at most, and one team in five has none |
 | Effects only some fighters can use (sword, PSI, aura) and those fighters | Same | The effect with the fighter. Those fighters get it only half the time |
-| Effects that share a fighter | Supports must fit the slots, and no effect comes twice in a match | Little: the partners differ every time |
+| Effects that share a fighter | No effect comes twice in a match | Little: the partners differ every time |
 | Spirit, attack, defense, effects | They come on one spirit | What any spirit is worth, against its attack and defense. Fighters without a spirit and the 99 levels keep them apart |
 
 Which items count as battering, shooting or throwing items, food and so on is from general knowledge.
@@ -56,16 +58,28 @@ A match counts only when the settings read back from the battle are right. One t
 
 **Spirits are called traits wherever people see them**, as in Project Zomboid (Ryan, December 23, 2026): in the command center, the report and the tables. A trait is shown by its name and ID, never by the spirit character's name. Until the catalog has a trait's name, its effect stands in. The code and this page still say spirit.
 
+## The page
+
+http://localhost:3471, on this PC only. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026):
+
+- **Tables** for traits, fighters, items, Pokémon, Assist Trophies, CPU level, starting percent, number of traits, stages and trait level. Each has how often it came up, wins with their range, damage, knockouts, falls and place. Any column sorts, and a refresh keeps the order.
+- **These are plain averages.** They don't take out who else was in the match. The prices in the report do, from 1,500 matches in groups and from 3,000 one by one.
+- **Place** is our own order, since the game gives none in team battles: stocks left, then knockouts less falls, then damage dealt. A team's item, Pokémon or Assist Trophy counts for all three of its fighters.
+- **Every match opens** to its setup, each fighter's stats and every knockout.
+- **Not counted** is how many matches failed or were closed, with when and why.
+
+It has the same switch as the command center, and starts the tests again if they die while they are on.
+
 ## The switch
 
-"Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Show the matches** (on unless you turn it off) plays them in a window, without taking the keyboard or mouse. Off plays them hidden. Either way they run as fast as the PC can, about a quarter over normal speed on December 23, 2026. **At normal speed** (off unless you turn it on) slows the matches in the window to the game's own speed. Both count from the next match. **Open the data** opens the folder with everything.
+"Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Live page** opens the page above. **Files** opens the folder with the data. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Show the matches** (on unless you turn it off) plays them in a window, without taking the keyboard or mouse. Off plays them hidden. Either way they run as fast as the PC can, about a quarter over normal speed on December 23, 2026. **At normal speed** (off unless you turn it on) slows the matches in the window to the game's own speed. Both count from the next match. **Open the data** opens the folder with everything.
 
 - **Off is at once.** The match under way is closed with its emulator and thrown away. It stays off, also after a restart.
 - **On lasts.** It plays at low priority on four of the six cores, and goes on when the command center is closed. After a restart of the PC, or if it dies, it goes on when the command center opens, so tick "Open at sign-in" there. The PC does not go to sleep while it is on.
 - **It gives way.** When a league, Quick or practice match, show or rehearsal starts, it closes its own match within a second and goes on when that is over. For development jobs it holds the shared turn one match at a time, and only when nobody who may start is in line.
 - **It waits** while less than 3 GB of memory or 5 GB on C or D is free.
 - **It turns itself off** and says why after the same failure three times in a row, any six in a row, or three unexpected stops without a match in between. A match that takes over 30 minutes counts as a failure.
-- Everything is in `D:/Fantasy Smash Games/Trait tests`: the switch, the plans, one line for each match, the report and `log.txt`.
+- Everything is in `D:/Fantasy Smash Games/Trait tests`: the switch, the plans, one line for each match, the report and `log.txt`, which has a line for every start and stop, with the reason.
 
 ## The data
 
@@ -165,7 +179,7 @@ How many matches that takes, on made-up matches with known differences (December
 1. The `spirits-ultimate` branch makes spirits, starting percent and 3 against 3 work in the game, and reads them back. Spirits work for CPU fighters: in two battles an average hit on a fighter without a spirit did 12.8% from a level 99 spirit, 8.5% from level 1 and 3.8% without one (that session's figures, December 22, 2026).
 2. Time ten matches. That turns matches into hours.
 3. Turn the switch on. Groups come at 1,500 matches and first prices at 3,000. They get better after that for as long as it runs.
-4. Later, after the planned testing (Ryan, December 23, 2026): a run with several main spirits on one fighter. This run has one main spirit and up to three supports.
+4. Later, after the planned testing (Ryan, December 23, 2026): a run with several main spirits on one fighter. This run has one main trait and up to five extra traits.
 5. Before a price goes live: play the strongest spirits with their downsides on. They should win about half.
 
 ## Open
