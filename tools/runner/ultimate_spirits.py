@@ -23,8 +23,8 @@ WEAKNESSES = {int(number): weakness for number, weakness in
 GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
 XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
 # The site's numbers of every negative trait the mod can give. The site gives this PC no match with another one. The first six are
-# effects of the game (WEAK).
-NEGATIVES = [*range(10001, 10007), *WEAKNESSES]
+# effects of the game (WEAK), and a battle has shown the others.
+NEGATIVES = [*range(10001, 10007), *(number for number, weakness in WEAKNESSES.items() if weakness['final'])]
 MAX_SUPPORTS = 58  # a fighter has 59 places for effects and the primary's takes one. A season's own limit is in the API
 MAX_SAME = 5  # the game counts the same effect up to five times
 MAX_BROUGHT = 3  # supports that bring an item: one in the fifth place brought none (December 23, 2026)

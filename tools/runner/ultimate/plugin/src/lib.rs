@@ -748,6 +748,7 @@ unsafe fn sample() {
             continue;
         }
         let stocks = FighterInformation::stock_count(info) as i64;
+        weak::stocks(entry as usize, stocks);
         let color = FighterInformation::fighter_color(info) as i64;
         let cpu = FighterInformation::is_operation_cpu(info);
         let id = app::Fighter::get_id_from_entry_id(entry);

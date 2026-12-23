@@ -9,11 +9,21 @@
 //! - `weak <port> drop <percent>`: a hit of that much or more makes it drop what it holds.
 //! - `weak <port> jumps <n>`: how many jumps it has, the one from the ground included.
 //! - `weak <port> mates <factor>`: the damage its hits do to its teammates.
+//! - `weak <port> bag <factor>`: the damage its teammates' hits do to it.
+//! - `weak <port> from <throw|final|item> <factor>`: the damage it takes from throws, Final Smashes, or items.
+//! - `weak <port> bleed <percent> <more> <every frames> <times>`: after a hit of that much or more it loses more, bit by bit.
+//! - `weak <port> trip <seed> <at least> <at most>`: trips while it walks or runs, every so many frames.
+//! - `weak <port> grief <percent>`: takes damage when a teammate loses a stock.
+//! - `weak <port> when <start|over|last|alone|behind|late> <n> <power> <taken>`: does `power` times the damage and takes `taken`
+//!   times as much: the first n frames of each stock, from n percent, on its last stock, once a teammate is out, while its team has
+//!   fewer stocks than another, or more and more until frame n of the battle.
+//! - `weak <port> hands`: can't pick up items. `weak <port> peace`: no Final Smash. `weak <port> balls <kind>..`: lets go of those items.
+//! - `weak <port> size <factor>`: how big it is.
 //!
 //! Reports `{"t":"weak set","fighters":[[entry,strengths worked in,[what else]],..]}` once, at the battle's first frame, and
 //! `{"t":"weak","n":frame,"e":entry,"what":..}` for each thing one of them did, so the runner knows it was no fault.
 
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
 use smash::app::{self, lua_bind::*};
@@ -40,9 +50,22 @@ struct Weak {
     drop: f32,
     jumps: i32,
     mates: f32,
+    bag: f32,
+    from: [f32; 3], // throws, Final Smashes, items
+    bleed: (f32, f32, u32, u32),
+    trip: (u32, u32, u32),
+    grief: f32,
+    when: [(f32, f32, f32); 6], // in the order of WHEN: n, power, taken. Power 0 is none.
+    hands: bool,
+    peace: bool,
+    balls: [i32; 4],
+    size: f32,
 }
 
-const NONE: Weak = Weak { poison: (0.0, 0), sleep: (0, 0, 0, 0), drop: 0.0, jumps: 0, mates: 0.0 };
+const WHEN: [&str; 6] = ["start", "over", "last", "alone", "behind", "late"];
+
+const NONE: Weak = Weak { poison: (0.0, 0), sleep: (0, 0, 0, 0), drop: 0.0, jumps: 0, mates: 0.0, bag: 0.0, from: [0.0; 3], bleed: (0.0, 0.0, 0, 0),
+    trip: (0, 0, 0), grief: 0.0, when: [(0.0, 0.0, 0.0); 6], hands: false, peace: false, balls: [-1; 4], size: 0.0 };
 
 /// How it goes in this battle.
 #[derive(Clone, Copy)]
@@ -53,9 +76,16 @@ struct State {
     random: u32,
     sleep_in: u32,
     slept: u32, // frames since it was sent to sleep, 0 while awake
+    trip_random: u32,
+    trip_in: u32,
+    alive: u32, // frames since this stock began
+    bleeding: u32, // times it still loses some
+    lost: i32, // teammates' stocks it has grieved for
+    weaker: [bool; 6],
 }
 
-const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0 };
+const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0,
+    trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6] };
 
 static WEAK: Mutex<[Weak; 8]> = Mutex::new([NONE; 8]);
 static STATE: Mutex<[State; 8]> = Mutex::new([FRESH; 8]);
@@ -64,6 +94,37 @@ static RATES: Mutex<[Vec<Rate>; 8]> = Mutex::new([const { Vec::new() }; 8]);
 /// Each port's own information, where its effects are, and how many strengths were worked in the last time.
 static OWN: [AtomicUsize; 8] = [const { AtomicUsize::new(0) }; 8];
 static WORKED: [AtomicUsize; 8] = [const { AtomicUsize::new(0) }; 8];
+/// Everyone's stocks now, -1 for nobody, and how many they lost since the battle began.
+static STOCKS: [AtomicI32; 8] = [const { AtomicI32::new(-1) }; 8];
+static LOST: [AtomicI32; 8] = [const { AtomicI32::new(0) }; 8];
+
+/// Called every frame of a battle for everyone in it, also for who is out.
+pub fn stocks(entry: usize, now: i64) {
+    let before = STOCKS[entry].swap(now as i32, Relaxed);
+    if before > now as i32 {
+        LOST[entry].fetch_add(before - now as i32, Relaxed);
+    }
+}
+
+fn mates(entry: usize) -> impl Iterator<Item = usize> {
+    let team = parity::team_of(entry as i32);
+    (0..8).filter(move |&e| e != entry && team >= 0 && STOCKS[e].load(Relaxed) >= 0 && parity::team_of(e as i32) == team)
+}
+
+/// Whether another team has more stocks left than this fighter's.
+fn behind(entry: usize) -> bool {
+    let mut left = std::collections::BTreeMap::new();
+    for e in 0..8 {
+        let stocks = STOCKS[e].load(Relaxed);
+        if stocks >= 0 {
+            let team = parity::team_of(e as i32);
+            *left.entry(if team < 0 { 100 + e as i32 } else { team }).or_insert(0) += stocks;
+        }
+    }
+    let team = parity::team_of(entry as i32);
+    let own = left.get(&if team < 0 { 100 + entry as i32 } else { team }).copied().unwrap_or(0);
+    left.values().any(|&other| other > own)
+}
 
 pub fn clear() {
     if let Ok(mut weak) = WEAK.lock() {
@@ -81,6 +142,10 @@ pub fn clear() {
 pub fn begin() {
     if let Ok(mut state) = STATE.lock() {
         *state = [FRESH; 8];
+    }
+    for e in 0..8 {
+        STOCKS[e].store(-1, Relaxed);
+        LOST[e].store(0, Relaxed);
     }
 }
 
@@ -107,6 +172,26 @@ pub fn command(verb: &str, args: &[&str]) {
         "drop" => weak.drop = float(2),
         "jumps" => weak.jumps = whole(2) as i32,
         "mates" => weak.mates = float(2).clamp(0.0, 20.0),
+        "bag" => weak.bag = float(2).clamp(0.0, 20.0),
+        "from" => match ["throw", "final", "item"].iter().position(|x| Some(x) == args.get(2)) {
+            Some(i) => weak.from[i] = float(3).clamp(0.0, 20.0),
+            None => crate::log("unknown kind of hit"),
+        },
+        "bleed" => weak.bleed = (float(2).max(0.1), float(3).clamp(0.0, 100.0), whole(4).max(1), whole(5)),
+        "trip" => weak.trip = (whole(2), whole(3).max(1), whole(4).max(whole(3)).max(1)),
+        "grief" => weak.grief = float(2).clamp(0.0, 300.0),
+        "when" => match WHEN.iter().position(|x| Some(x) == args.get(2)) {
+            Some(i) => weak.when[i] = (float(3), float(4).clamp(0.0, 20.0), float(5).clamp(0.0, 20.0)),
+            None => crate::log("unknown time to be weaker"),
+        },
+        "hands" => weak.hands = true,
+        "peace" => weak.peace = true,
+        "balls" => {
+            for (i, ball) in weak.balls.iter_mut().enumerate() {
+                *ball = args.get(i + 2).and_then(|x| x.parse().ok()).unwrap_or(-1);
+            }
+        }
+        "size" => weak.size = float(2).clamp(0.0, 3.0),
         _ => crate::log(format!("unknown weakness {what}")),
     }
 }
@@ -136,7 +221,10 @@ pub fn report(count: usize) {
     let Ok(weak) = WEAK.lock() else { return };
     let rows: Vec<String> = (0..count.min(8)).map(|e| {
         let (w, mut what) = (&weak[e], Vec::new());
-        for (on, name) in [(w.poison.1 > 0, "poison"), (w.sleep.3 > 0, "sleep"), (w.drop > 0.0, "drop"), (w.jumps > 0, "jumps"), (w.mates > 0.0, "mates")] {
+        for (on, name) in [(w.poison.1 > 0, "poison"), (w.sleep.3 > 0, "sleep"), (w.drop > 0.0, "drop"), (w.jumps > 0, "jumps"), (w.mates > 0.0, "mates"),
+                           (w.bag > 0.0, "bag"), (w.from.iter().any(|f| *f > 0.0), "from"), (w.bleed.3 > 0, "bleed"), (w.trip.2 > 0, "trip"),
+                           (w.grief > 0.0, "grief"), (w.when.iter().any(|x| x.1 > 0.0), "when"), (w.hands, "hands"), (w.peace, "peace"),
+                           (w.balls[0] >= 0, "balls"), (w.size > 0.0, "size")] {
             if on {
                 what.push(format!("\"{name}\""));
             }
@@ -170,7 +258,7 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     let damage = DamageModule::damage(boma, 0);
     if !go || out {
         s.damage = damage;
-        s.slept = 0;
+        (s.slept, s.alive, s.bleeding) = (0, 0, 0);
         return false;
     }
     if weak.jumps > 0 && WorkModule::get_int(boma, *FIGHTER_INSTANCE_WORK_ID_INT_JUMP_COUNT_MAX) > weak.jumps {
@@ -179,15 +267,37 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     let rose = if s.damage < 0.0 { 0.0 } else { damage - s.damage };
     s.damage = damage;
     s.clock += 1;
-    let (by, _, at) = HITS.try_lock().map(|h| h[entry]).unwrap_or((-1, false, 0));
+    s.alive += 1;
+    always(entry, weak, s, stocks, damage, boma);
+    let (by, item, at) = HITS.try_lock().map(|h| h[entry]).unwrap_or((-1, false, 0));
     let by = if at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES { by } else { -1 };
     if rose > 0.05 && by >= 0 {
-        // A teammate that hits its own harder: the rest of the damage follows on the next frame at the latest, as that hit's.
-        if (0..8).contains(&by) && by as usize != entry && all[by as usize].mates > 0.0 && parity::team_of(by) >= 0 && parity::team_of(by) == parity::team_of(entry as i32) {
-            let more = rose * (all[by as usize].mates - 1.0);
+        // Hits that do more to this one: the rest of the damage follows at once, as that hit's.
+        let add = |who: usize, what: &str, factor: f32, about: String| if factor > 0.0 {
+            let more = rose * (factor - 1.0);
             DamageModule::add_damage(boma, more, 0);
-            s.damage = DamageModule::damage(boma, 0);
-            did(by as usize, "mates", &format!(",\"to\":{entry},\"hit\":{rose:.2},\"more\":{more:.2}"));
+            did(who, what, &format!("{about},\"hit\":{rose:.2},\"more\":{more:.2}"));
+        };
+        if (0..8).contains(&by) && by as usize != entry {
+            let other = by as usize;
+            if parity::team_of(by) >= 0 && parity::team_of(by) == parity::team_of(entry as i32) {
+                add(other, "mates", all[other].mates, format!(",\"to\":{entry}"));
+                add(entry, "bag", weak.bag, format!(",\"by\":{other}"));
+            }
+            if weak.from.iter().any(|f| *f > 0.0) {
+                let id = app::Fighter::get_id_from_entry_id(by);
+                let other = if id == 0x50000000 { std::ptr::null_mut() } else { app::sv_battle_object::module_accessor(id) };
+                let how = if item { 2 } else if other.is_null() { 3 } else if StatusModule::status_kind(other) == *FIGHTER_STATUS_KIND_THROW { 0 }
+                    else if WorkModule::is_flag(other, *FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL_STATUS) { 1 } else { 3 };
+                if how < 3 {
+                    add(entry, "from", weak.from[how], format!(",\"by\":{by},\"how\":{how}"));
+                }
+            }
+        }
+        s.damage = DamageModule::damage(boma, 0);
+        if weak.bleed.3 > 0 && rose >= weak.bleed.0 {
+            s.bleeding = weak.bleed.3;
+            did(entry, "bleed", &format!(",\"hit\":{rose:.2}"));
         }
         if weak.drop > 0.0 && rose >= weak.drop && ItemModule::is_have_item(boma, 0) {
             let kind = ItemModule::get_have_item_kind(boma, 0);
@@ -197,6 +307,25 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     }
     if weak.sleep.3 > 0 {
         sleep(entry, weak.sleep, s, status, boma);
+    }
+    if weak.trip.2 > 0 {
+        trip(entry, weak.trip, s, status, boma);
+    }
+    if weak.bleed.3 > 0 && s.bleeding > 0 && s.clock % weak.bleed.2 == 0 && rose.abs() < 0.01 {
+        s.bleeding -= 1;
+        DamageModule::add_damage(boma, weak.bleed.1, 0);
+        s.damage = DamageModule::damage(boma, 0);
+        return true;
+    }
+    if weak.grief > 0.0 && rose.abs() < 0.01 {
+        let lost: i32 = mates(entry).map(|e| LOST[e].load(Relaxed)).sum();
+        if lost > s.lost {
+            s.lost += 1;
+            DamageModule::add_damage(boma, weak.grief, 0);
+            s.damage = DamageModule::damage(boma, 0);
+            did(entry, "grief", "");
+            return true;
+        }
     }
     if weak.poison.1 > 0 {
         s.poison_due |= s.clock % weak.poison.1 == 0;
@@ -210,6 +339,74 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
         }
     }
     false
+}
+
+/// What holds all the time or while something is so.
+unsafe fn always(entry: usize, weak: &Weak, s: &mut State, stocks: i64, damage: f32, boma: *mut app::BattleObjectModuleAccessor) {
+    let keep = |id: i32| if WorkModule::get_int(boma, id) < 3 {
+        WorkModule::set_int(boma, 3, id);
+    };
+    if weak.hands {
+        keep(*FIGHTER_INSTANCE_WORK_ID_INT_NO_PICKUP_ITEM_FRAME);
+    }
+    if weak.peace {
+        keep(*FIGHTER_INSTANCE_WORK_ID_INT_NO_FINAL_FRAME);
+    }
+    if weak.balls[0] >= 0 && ItemModule::is_have_item(boma, 0) {
+        let kind = ItemModule::get_have_item_kind(boma, 0);
+        if weak.balls.contains(&kind) {
+            ItemModule::drop_item(boma, 90.0, 0.0, 0);
+            did(entry, "ball", &format!(",\"kind\":{kind},\"left\":{}", ItemModule::is_have_item(boma, 0)));
+        }
+    }
+    if weak.size > 0.0 {
+        // Only from its usual size, so a mushroom still does what it does.
+        let (usual, now) = (WorkModule::get_float(boma, *FIGHTER_INSTANCE_WORK_ID_FLOAT_INIT_SCALE), PostureModule::scale(boma));
+        if usual > 0.0 && (now - usual).abs() < 0.001 {
+            PostureModule::set_scale(boma, usual * weak.size, false);
+            did(entry, "size", &format!(",\"from\":{now:.3},\"to\":{:.3}", PostureModule::scale(boma)));
+        }
+    }
+    if weak.when.iter().all(|w| w.1 <= 0.0) {
+        return;
+    }
+    let (mut power, mut taken) = (1.0, 1.0);
+    for (i, &(n, less, more)) in weak.when.iter().enumerate() {
+        if less <= 0.0 {
+            continue;
+        }
+        let part = match WHEN[i] {
+            "start" => (s.alive as f32 <= n) as i32 as f32,
+            "over" => (damage >= n) as i32 as f32,
+            "last" => (stocks == 1) as i32 as f32,
+            "alone" => mates(entry).any(|e| STOCKS[e].load(Relaxed) == 0) as i32 as f32,
+            "behind" => behind(entry) as i32 as f32,
+            _ => (s.clock as f32 / n.max(1.0)).min(1.0),
+        };
+        power *= 1.0 + (less - 1.0) * part;
+        taken *= 1.0 + (more - 1.0) * part;
+        let on = if i == 5 { part >= 1.0 } else { part > 0.0 };
+        if on != s.weaker[i] {
+            s.weaker[i] = on;
+            did(entry, "weaker", &format!(",\"when\":\"{}\",\"on\":{on}", WHEN[i]));
+        }
+    }
+    AttackModule::set_power_mul_5th(boma, power);
+    DamageModule::set_damage_mul_2nd(boma, taken);
+}
+
+unsafe fn trip(entry: usize, (seed, least, most): (u32, u32, u32), s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
+    if s.trip_random == 0 {
+        s.trip_random = (seed.rotate_left(7) ^ (entry as u32 + 1).wrapping_mul(0x85EB_CA6B)).max(1);
+        s.trip_in = next(&mut s.trip_random, least, most);
+    }
+    if s.trip_in > 0 {
+        s.trip_in -= 1;
+    } else if [*FIGHTER_STATUS_KIND_WALK, *FIGHTER_STATUS_KIND_DASH, *FIGHTER_STATUS_KIND_RUN].contains(&status) && StatusModule::situation_kind(boma) == *SITUATION_KIND_GROUND {
+        StatusModule::change_status_request(boma, *FIGHTER_STATUS_KIND_SLIP, false);
+        s.trip_in = next(&mut s.trip_random, least, most);
+        did(entry, "trip", &format!(",\"next\":{}", s.trip_in));
+    }
 }
 
 unsafe fn sleep(entry: usize, (seed, least, most, length): (u32, u32, u32, u32), s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {

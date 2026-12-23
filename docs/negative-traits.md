@@ -28,9 +28,10 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10204 | Brick | Falls faster | 1 | Worse coming back, but harder to juggle |
 | 10205 | Clumsy in the Air | Slower in the air | 3 | Coming back and air attacks |
 | 10206 | Weak Grip | Weaker throws | 1 | Few throws |
-| 10211 | Weak to swords | Takes more damage from them | 3 | The most common weapon |
-| 10212, 10213 | Weak to punches, to kicks | The same | 3 each | Half the fighters |
-| 10214 to 10223 | Weak to throws, PSI, magic, ice, explosions, energy shots, thrown items, Final Smashes, Assist Trophies | The same | 2 for a set of three | Alone, most matches have none |
+| 10211 | Afraid of Blades | Takes 40% more damage from weapons | 3 | Swords, bats and hammers are the most common weapons |
+| 10214 | Superstitious | Takes 50% more damage from magic, PSI and aura | 2 | A set: alone, most matches have none |
+| 10215 | Handle With Care | Takes 50% more damage from explosions, energy shots and ice | 2 | A set |
+| 10216 | Easy Target | Takes 50% more damage from throws, items and Final Smashes | 3 | A set, but most matches have some of it. The game has no strength for these, so the mod adds the damage |
 | 10301 | Hemophiliac | Loses more health after a big hit | 3 | A few big hits a stock |
 | 10302 | Two Left Feet | Trips | 2 | Short, but in the middle of a fight |
 | 10303 | Slow Starter | Weak for 30 seconds of each stock | 4 | About half of a stock |
@@ -42,7 +43,6 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10309 | Easily Distracted | Level 1 for a few seconds | 4 | Like Narcoleptic, but it can still move |
 | 10310 | Tiny | Small | 2 | Lighter and shorter reach, but harder to hit |
 | 10312 | All Thumbs | Can't pick up items | 3 | Items decide a lot of matches |
-| 10313 | Food Allergy | Food hurts | set | Needs food in the match |
 | 10314 | Poké-phobic | Can't open Poké Balls or Assist Trophies | 2 | Its teammates still can |
 | 10315 | Pacifist | No Final Smashes | 2 | One or two a match at most |
 | 10316 | Punching Bag | Teammates hit it harder | 2 | Only accidents |
@@ -57,6 +57,8 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10503 | Homebody | Weaker away | 3 | Half its matches |
 | 10504 | Injury Prone | Weaker the week after a bad loss | 2 | |
 
+Not built: weak to punches or kicks (the game doesn't say which attack is which, except for weapons), Food Allergy (needs a way to tell food from other healing), Easily Distracted (needs the computer's level during a match, with batch 4), Selfish (first to see whether a computer ever takes a teammate's stock).
+
 Left out because computers wouldn't notice them (Ryan, December 23, 2026): Slow Windup, Rude Awakening and Open Book. Any other that a battle shows does nothing to a computer goes too.
 
 The old ones get their prices first, payments included (Ryan, December 23, 2026). The new ones are built meanwhile and join the trait tests after that.
@@ -70,7 +72,7 @@ Numbers 10007 to 10009 were payments once and must never be used again.
 ## How the mod gives them
 
 - **Strengths** (`rate`): the game multiplies about 230 named numbers of a fighter for its spirits. The mod hands it our own list with the same function, `0x77cc90`, in the same place as for the skipped "personal" effects (U14 in [game-modifications.md](game-modifications.md)). Any of those names works, so most weaknesses need a line in the table and no new build. A name the game doesn't know does nothing, so a battle has to show each.
-- **What happens in the match** (`weak`): sleep, damage over time, dropped items, jumps and damage to teammates, in `ultimate/plugin/src/weak.rs`. Anything random comes from the match's seed. Each event is a line in the log and in the match's record (`weak`), and damage a fighter takes from its own weakness is nobody's hit.
+- **What happens in the match** (`weak`): sleep, damage over time, dropped items, jumps damage to teammates, and everything of batch 3, in `ultimate/plugin/src/weak.rs`. Anything random comes from the match's seed. Each event is a line in the log and in the match's record (`weak`), and damage a fighter takes from its own weakness is nobody's hit.
 - A mod that doesn't know them doesn't report them, and the match's check says so.
 
 Public work looked at on December 23, 2026: skyline-smash (names of the game's functions) and HewDraw Remix, whose code is AGPL and was only read. Neither changes these strengths for one fighter of a match.
