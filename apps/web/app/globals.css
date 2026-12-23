@@ -241,7 +241,8 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .profile .check{display:flex;align-items:center;gap:10px}
 .profile input[type=color]{padding:3px;height:42px;width:80px}
 .teamhead h1 img{vertical-align:middle;margin-right:12px;object-fit:contain}
-.profile .slot{display:flex;flex-wrap:wrap;gap:8px}
+.profile .slot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.with-thing{display:flex;align-items:center;gap:8px;min-height:28px}
 .profile .slot select{flex:1;min-width:0}
 .bulk input:not([type=checkbox]):not([type=color]),.bulk select,.pick-grid select,.actions input,.actions select,.sec select{background:var(--field,#0a1128);color:#fff;border:1px solid #485785;padding:7px;font:14px Arial;width:100%;min-width:64px}
 .actions input,.actions select,.sec select{width:auto}
