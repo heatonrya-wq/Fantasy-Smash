@@ -192,7 +192,7 @@ async function step(pool: pg.Pool, seasonId: string, event: SeasonEvent, play = 
   if (event.kind === 'pick' && event.id) await pick(pool, event.id, now);
   const due = play ? await many(pool, `select id from sets where season_id = $1 and status in ('locked','live') and scheduled_at <= $2 order by scheduled_at, id ${oneGame ? 'limit 1' : ''}`, [seasonId, now]) : [];
   for (const m of due) await tx(pool, c => playMatch(c, m.id, now, oneGame));
-  if (due.length) await run(); // settle predictions and, if that was the last match of a week that is over, finish the week
+  if (due.length) await run(); // if that was the last match of a week that is over, finish the week
   await testOwnersPick(pool, seasonId, now);
 }
 
