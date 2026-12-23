@@ -7,6 +7,7 @@ import { parseReplay } from '../parser/slp.js';
 import * as pcs from './matchPcs.js';
 import { record, type Editor } from './admin.js';
 import { startsAt } from './show.js';
+import { seasonItems } from './spirits.js';
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 
@@ -112,14 +113,17 @@ export async function jobSettings(db: Db, setId: string) {
     ports: Object.fromEntries(Object.entries(ports).map(([port, f]) => {
       const fi = fighters.find(x => x.id === f)!;
       const team = ls.home_fighters.includes(f) ? 'home' : 'away';
-      return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...ls.fighter_mods[f],
+      const spirit = ls.spirits[f];
+      return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...ls.fighter_mods[f], ...(spirit ? { spirit: { id: spirit.id, level: spirit.level, supports: spirit.supports } } : {}),
         handicap: gameHandicap(ls.fighter_mods[f].handicap, team === host, ls.home_handicap) }];
     })),
     stagePoolByGame: ls.stage_pool.games,
     songsByGame: Object.fromEntries(Object.entries<any>(ls.songs).map(([g, by]) => [g, Object.fromEntries(Object.entries<string>(by).map(([stage, id]) => [stage, songs.get(id)!]))])) as Record<string, Record<string, { id: string; internalId: string; name: string }>>,
     stages, items: items.map(i => ({ ...i, owner: ls.item_owners[i.id] ?? null })),
     // What comes out of Poké Balls and Assist Trophies, by team. Nobody's are for when a team's own can't appear. Left out in a season without them.
-    ...(ls.summons.length ? { summons: ls.summons.map((s: any) => ({ ...summons.get(s.id)!, owner: s.owner })) } : {}), rngDelayFrames: ls.rng_delay_frames,
+    ...(ls.summons.length ? { summons: ls.summons.map((s: any) => ({ ...summons.get(s.id)!, owner: s.owner })) } : {}),
+    // A spirit may bring any item on the season's list, also one neither team has in this match.
+    ...(Object.keys(ls.spirits).length ? { seasonItems: [...await seasonItems(db, s.game_id, s.config)] } : {}), rngDelayFrames: ls.rng_delay_frames,
   };
 }
 

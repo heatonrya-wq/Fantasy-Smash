@@ -82,7 +82,7 @@ The fake clock: `POST /admin/clock {"at": "..."}` pins the API's clock (and `/ad
 - **Trades must be even** (same number of fighters each way) so rosters stay a fixed size.
 - **Auction drafts** return 501 (Tier 3).
 - **Dev auth** stands in for the managed provider; every user it creates is marked verified.
-- Weeks run Monday-Sunday in America/New_York; match days Wed-Sun.
+- Weeks run Monday-Sunday in America/New_York; match days Wed-Sun, every day in Ultimate. No match is before a season's start date (docs/season-rules.md).
 
 ## Not built yet
 

@@ -9,6 +9,7 @@ import { claudePart, characterOf, saveNotebook } from './aiOwners.js';
 import * as fantasy from './fantasy.js';
 import { ownerRecords } from './managerSeason.js';
 import { claimsOf, freeThings, tradesOf } from './managerTrades.js';
+import { copyCards } from './spirits.js';
 import { choicesOf, fightersLockAt, openWeekOf, ownedBy, planOf, PlanError, saveChoices, savePlan, teamsOf, weekLocksAt, type Problem } from './managerWeek.js';
 import { songsOf } from './music.js';
 import { matchRules, setting } from './settings.js';
@@ -32,7 +33,7 @@ async function catalog(db: Db, l: any) {
 const s = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 export async function weekView(db: Db, ownerId: string, asked: number | null, now: Date) {
-  const l = await leagueOf(db, ownerId), last = l.season_weeks + l.playoff_rounds, drafted = !['forming', 'drafting'].includes(l.status);
+  const l = await leagueOf(db, ownerId), cards = await copyCards(db, l.id), last = l.season_weeks + l.playoff_rounds, drafted = !['forming', 'drafting'].includes(l.status);
   if (asked !== null && (!Number.isInteger(asked) || asked < 1 || asked > last)) throw new HttpError(400, 'bad_week');
   const open = await openWeekOf(db, l.id, now), week = asked ?? open ?? last, name = await catalog(db, l), owned = await ownedBy(db, ownerId), mine = await teamsOf(db, ownerId);
   const records = await ownerRecords(db, l.sid, l.season_weeks), size: number = l.config.managerSize;
@@ -54,7 +55,8 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
   const plan = drafted ? await planOf(db, ownerId, week) : null, weekAt = await weekLocksAt(db, { id: l.sid, config: l.config }, week), todo: object[] = [];
   if (plan && !plan.locked && week === open) {
     const free = unplaced(plan.plan, owned), places = mine.length * size - Object.values(plan.plan.teams).reduce((n, t) => n + t.fighters.length, 0), things = free.items.length + free.pokemon.length + free.assists.length;
-    const random = [places ? s(places, 'empty place') : '', things ? s(things, 'thing') + ' on no team' : ''].filter(Boolean).join(' and ');
+    const bare = plan.plan.traits ? owned.fighters.filter(f => plan.plan.traits!.find(p => p.fighter === f)?.main === undefined).length : 0;
+    const random = [places ? s(places, 'empty place') : '', things ? s(things, 'thing') + ' on no team' : '', bare ? 'the traits of ' + s(bare, 'fighter') : ''].filter(Boolean).join(' and ');
     todo.push({ do: 'week', week, by: weekAt, ifNothing: random ? `The plan is played as it is here. At random: ${random}.` : 'The plan is played as it is here.' });
   }
   for (const m of matches) if (!m.locked) {
@@ -69,7 +71,7 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
   const owners = [];
   for (const [i, r] of records.entries()) {
     const t = r;
-    owners.push({ owner: t.id, name: t.name, computer: t.computer, place: i + 1, wins: r.wins, losses: r.losses, points: r.points, gamesWon: r.gamesWon, gamesLost: r.gamesLost, owns: name(await ownedBy(db, t.id)), stages: stages.filter(x => x.seat === t.seat).map(({ stage, won, lost }) => ({ stage, won, lost })),
+    owners.push({ owner: t.id, name: t.name, computer: t.computer, place: i + 1, wins: r.wins, losses: r.losses, points: r.points, gamesWon: r.gamesWon, gamesLost: r.gamesLost, owns: { ...name(await ownedBy(db, t.id)), ...(owned.spirits ? { traits: cards.get(t.id) ?? [] } : {}) }, stages: stages.filter(x => x.seat === t.seat).map(({ stage, won, lost }) => ({ stage, won, lost })),
       teams: teams.filter(x => x.owner === t.id).map(x => ({ team: x.id, name: x.name, division: x.division, lastPlayed: shown.filter(m => m.team === x.id).map(m => m.id) })) });
   }
   const cast = new Map((await many(db, 'select fantasy_team_id id, character from ai_owners where league_id = $1', [l.id])).map(a => [a.id, characterOf(a.character)]));
@@ -81,9 +83,9 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
     now, season: { id: l.sid, league: l.id, name: l.season_name, game: l.game_id, status: l.status, week, openWeek: open, weeks: l.season_weeks, playoffRounds: l.playoff_rounds, teamSize: size, fightersLockAt: await fightersLockAt(db, { id: l.sid, deadline: l.trade_deadline_week }),
       rules: { bestOf: l.config.bestOfRegular, ...matchRules(l.config, {} as any) } },
     you: { owner: ownerId, name: l.owner_name, wins: me?.wins ?? 0, losses: me?.losses ?? 0, place: me?.place ?? null, teams: mine },
-    todo, plan: plan && { version: plan.version, locked: plan.locked, locksAt: weekAt, teams: Object.entries(plan.plan.teams).map(([team, t]) => ({ team, name: teamName.get(team)?.name, ...t })), leftOut: plan.plan.leftOut, unplaced: unplaced(plan.plan, owned) },
+    todo, plan: plan && { version: plan.version, locked: plan.locked, locksAt: weekAt, teams: Object.entries(plan.plan.teams).map(([team, t]) => ({ team, name: teamName.get(team)?.name, ...t })), leftOut: plan.plan.leftOut, ...(plan.plan.traits ? { traits: plan.plan.traits } : {}), unplaced: unplaced(plan.plan, owned) },
     ...await claudePart(db, ownerId, now),
-    matches, yours: name(owned), owners, free: name(await freeThings(db, l)), trades, claims: await claimsOf(db, ownerId), results,
+    matches, yours: { ...name(owned), ...(owned.spirits ? { traits: cards.get(ownerId) ?? [] } : {}) }, owners, free: name(await freeThings(db, l)), trades, claims: await claimsOf(db, ownerId), results,
   };
 }
 
@@ -110,11 +112,11 @@ export async function saveWeekIn(c: Db, ownerId: string, input: any, now: Date) 
   };
   if (!input || typeof input !== 'object') throw new HttpError(400, 'bad_plan');
   if (!Number.isInteger(week)) throw new HttpError(400, 'bad_week');
-  const { teams, leftOut, matches } = input, list = (v: unknown): v is any[] => Array.isArray(v) && v.length <= 50 && v.every(x => x && typeof x === 'object' && !Array.isArray(x));
+  const { teams, leftOut, traits, matches } = input, list = (v: unknown): v is any[] => Array.isArray(v) && v.length <= 50 && v.every(x => x && typeof x === 'object' && !Array.isArray(x));
   if ((teams !== undefined && !list(teams)) || (matches !== undefined && !list(matches))) throw new HttpError(400, 'bad_plan');
   if (teams !== undefined && new Set(teams.map((t: any) => t.team)).size !== teams.length) throw new HttpError(400, 'bad_plan', 'teams');
-  if (teams !== undefined || leftOut !== undefined) {
-    try { await savePlan(c, ownerId, week, input.version, { teams: Object.fromEntries((teams ?? []).map(({ team, name: _n, ...t }: any) => [team, t])), leftOut }, now); } catch (e) { bad('teams', e); }
+  if (teams !== undefined || leftOut !== undefined || traits !== undefined) {
+    try { await savePlan(c, ownerId, week, input.version, { teams: Object.fromEntries((teams ?? []).map(({ team, name: _n, ...t }: any) => [team, t])), leftOut, traits }, now); } catch (e) { bad('teams', e); }
   }
   if (input.notebook !== undefined) await saveNotebook(c, ownerId, input.notebook, now);
   for (const [i, { id, version, team, ...choices }] of (matches ?? []).entries()) {

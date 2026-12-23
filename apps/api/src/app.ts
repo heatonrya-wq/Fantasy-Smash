@@ -24,6 +24,7 @@ import * as aiOwners from './services/aiOwners.js';
 import { computerTrades } from './services/managerComputers.js';
 import * as managerKeys from './services/managerKeys.js';
 import { ownerRecords } from './services/managerSeason.js';
+import { spiritList } from './services/spirits.js';
 import * as managerTrades from './services/managerTrades.js';
 import * as managerView from './services/managerView.js';
 import { PlanError } from './services/managerWeek.js';
@@ -380,6 +381,7 @@ export function buildApp(opts: AppOptions) {
   const asOwner = async <T>(req: FastifyRequest, f: (owner: string, now: Date) => Promise<T>) => { const owner = await ownerOf(req); return f(owner, await timeOf('fantasyTeam', owner)); };
   app.get('/v1/manager/guide', async (_req, reply) => reply.type('text/plain; charset=utf-8').send(MANAGER_GUIDE));
   app.get('/v1/manager/week', async req => asOwner(req, (o, now) => managerView.weekView(pool, o, qs(req).week === undefined ? null : Number(qs(req).week), now)));
+  app.get('/v1/manager/traits', async req => asOwner(req, o => spiritList(pool, o)));
   app.put('/v1/manager/week', async req => asOwner(req, (o, now) => managerView.saveWeek(pool, o, body(req), now)));
   app.post('/v1/manager/trades', async req => asOwner(req, async (o, now) => {
     const offer = await tx(pool, c => managerTrades.offerTrade(c, o, body(req), now)), { league_id: l } = await one(pool, 'select league_id from fantasy_teams where id = $1', [o]);

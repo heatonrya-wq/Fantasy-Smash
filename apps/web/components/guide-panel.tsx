@@ -213,7 +213,7 @@ function MatchCard({ m, busy, steer }: { m: GuideMatch; busy: boolean; steer: (c
       <label>Who wins <select value={value} disabled={busy} onChange={e => { const [winner, how] = e.target.value.split(' '); steer({ setId: m.id, winner: winner || null, sweep: how === 'sweep' }); }}>
         <option value="">Leave it to chance</option>
         {(['home', 'away'] as const).flatMap(side => [['sweep', 0], ['close', wins - 1]].map(([how, lost]) => <option key={`${side} ${how}`} value={`${side} ${how}`}>{side === 'home' ? m.home : m.away}, {wins}–{lost}</option>))}
-        <option value="underdog close">Upset: the weaker pair</option>
+        <option value="underdog close">Upset: the weaker team</option>
       </select></label>
     </div>
   );

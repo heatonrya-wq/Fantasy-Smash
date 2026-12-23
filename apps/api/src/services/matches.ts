@@ -11,6 +11,7 @@ import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
 import { matchSummons, openers, outOfPool } from './summons.js';
 import { drawSong, songVotes } from './music.js';
+import { awardXp } from './spirits.js';
 import { lockMatch } from './managerWeek.js';
 import { cutFor, matchLength, matchRules, setting } from './settings.js';
 
@@ -128,10 +129,10 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
     [Object.keys(mods)])).map(f => [f.id, { slug: f.slug, internalId: f.internal_id }]));
   const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters,
-    item_owners, home_handicap, rules, characters, songs, lineup, summons) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *`,
+    item_owners, home_handicap, rules, characters, songs, lineup, summons, spirits) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) returning *`,
     [setId, now, { games }, JSON.stringify(items), frequency, mods, randomInt(0, 600),
       JSON.stringify(homeOrder), JSON.stringify(awayOrder), itemOwners, rules.homeHandicap, { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack }, characters, songs,
-      lineup, JSON.stringify(summons)]);
+      lineup, JSON.stringify(summons), plan?.spirits ?? {}]);
   await db.query(`update sets set status = 'locked' where id = $1`, [setId]);
   await db.query(`update vote_windows set status = 'applied' where set_id = $1 and status = 'closed'`, [setId]);
   return row;
@@ -266,7 +267,8 @@ export async function scoreSet(db: Db, setId: string, useCurrent = false) {
     where g.set_id = $1 and g.status = 'complete' order by g.game_number`, [setId]);
   const byFighter = new Map<string, any[]>();
   for (const l of lines) byFighter.set(l.fighter_id, [...(byFighter.get(l.fighter_id) ?? []), l]);
-  const ls = await one(db, 'select home_fighters from set_locked_settings where set_id = $1', [setId]);
+  const ls = await one(db, 'select home_fighters, spirits from set_locked_settings where set_id = $1', [setId]);
+  await awardXp(db, setId, ls.spirits, [...byFighter.keys()], s.config);
   await db.query('delete from fighter_set_points where set_id = $1', [setId]);
   for (const [f, games] of byFighter) {
     const onHome = ls.home_fighters.includes(f);
