@@ -472,6 +472,7 @@ export function People({ users, changes, me, parts, owner = false, query, page =
     if (c.action === 'pc.priority') return `${c.target ?? 'Match PC'}: order changed`;
     if (c.action === 'pc.order') return `${c.target ?? 'Match PC'}: ${({ league: 'season started', stop: 'stopped', practice: 'practice match', rehearsal: 'rehearsal', next: 'next part', settings: 'settings changed' } as Record<string, string>)[c.after.kind] ?? c.after.kind}`;
     if (c.action === 'site.video') return c.after.id ? 'Live video set' : 'Live video removed';
+    if (c.action === 'site.youtube') return c.after.on ? `YouTube lives made ${c.after.hoursBefore} hours before` : 'YouTube lives turned off';
     if (c.action === 'site.announcement') return c.after.text ? `Announcement: ${c.after.text}` : 'Announcement removed';
     const what = { handle: 'handle', displayName: 'display name', status: 'status', isAdmin: 'admin', adminParts: 'can change', isOwner: 'owner', muted: 'muted in chat' } as Record<string, string>, show = (x: unknown) => (Array.isArray(x) ? x.join(', ') : x === null ? 'everything' : typeof x === 'boolean' ? (x ? 'yes' : 'no') : String(x));
     return `${c.target}: ${Object.keys(c.after).map(k => `${what[k]} from ${show(c.before[k])} to ${show(c.after[k])}`).join(', ')}`;

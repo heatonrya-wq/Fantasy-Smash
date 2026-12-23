@@ -22,7 +22,7 @@ export async function savePriority(id: string, priority: number) {
 const REFUSED: Record<string, string> = {
   pc_not_listening: 'That PC isn’t answering. Open the Fantasy Smash app on it.', bad_order: 'That isn’t possible. Check the screen and video choices.', bad_teams: 'Choose two different teams.',
   bad_video: 'That isn’t a link to a YouTube video.', bad_delay: 'The delay is 0 to 120 seconds.', bad_stream_key: 'That doesn’t look like a stream key. Copy it again from YouTube Studio.',
-  bad_pc_name: 'Names start with a letter or number and use up to 40 characters.', pc_name_taken: 'Another PC has that name.',
+  bad_youtube_settings: 'Choose 1 hour to 14 days.', bad_pc_name: 'Names start with a letter or number and use up to 40 characters.', pc_name_taken: 'Another PC has that name.',
   pc_still_playing: 'A PC is still playing that match.', not_waiting_to_play: 'Only a match that is locked or being played can be retried.', not_a_league_match: 'Only league matches can be retried.',
 };
 async function change(...args: Parameters<typeof send>) {
@@ -35,4 +35,5 @@ export const orderPc = async (pc: string, order: object) => (await change('POST'
 export const renamePc = async (pc: string, name: string) => (await change('PATCH', at(pc), { name })).error;
 export const removePc = async (pc: string) => (await change('DELETE', at(pc))).error;
 export const saveVideo = async (link: string | null, delay: number) => (await change('PUT', '/admin/video', { link, delay })).error;
+export const saveYoutube = async (on: boolean, hoursBefore: number) => (await change('PUT', '/admin/youtube', { on, hoursBefore })).error;
 export const retryMatch = async (set: string, takeBack: boolean) => change('POST', `/admin/sets/${encodeURIComponent(set)}/retry`, { takeBack });

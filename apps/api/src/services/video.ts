@@ -3,7 +3,7 @@
 import { HttpError, maybe, type Db } from '../db.js';
 
 const MAX_DELAY = 120, EXPIRES_MS = 12 * 60 * 60_000; // YouTube's own limit for one broadcast, in case the PC never says it ended
-type Saved = { id: string; delay: number; at: string };
+type Saved = { id: string; delay: number; at: string; hand?: true };
 
 export function videos() {
   let saved: Saved | null | undefined; // undefined until it is read
@@ -26,11 +26,14 @@ export function videos() {
     /** Seconds the video is behind. Only right after `about` was asked once. */
     delay: (now: Date) => known(now)?.delay ?? 0,
 
-    async set(db: Db, input: any, now: Date) {
+    /** Whether an admin pasted the link that is on now. */
+    byHand: async (db: Db, now: Date) => !!(await current(db, now))?.hand,
+
+    async set(db: Db, input: any, now: Date, hand = false) {
       const id = input?.videoId ?? null, delay = input?.delay ?? 0;
       if (id !== null && !(typeof id === 'string' && /^[\w-]{11}$/.test(id))) throw new HttpError(400, 'bad_video');
       if (!Number.isInteger(delay) || delay < 0 || delay > MAX_DELAY) throw new HttpError(400, 'bad_delay');
-      const value: Saved | null = id && { id, delay, at: now.toISOString() };
+      const value: Saved | null = id && { id, delay, at: now.toISOString(), ...(hand && { hand }) };
       if (value) await db.query(`insert into site_settings values ('video', $1) on conflict (key) do update set value = excluded.value`, [value]);
       else await db.query(`delete from site_settings where key = 'video'`);
       saved = value;

@@ -101,7 +101,7 @@ The smallest product that is still Fantasy Smash: the CPU league plays a full se
 - **Spoilers:** delay live points, knockout pop-ups, stocks, damage and results for everyone watching the video. The TV and the copy of the pop-ups that OBS captures stay immediate.
 - **Going public later:** keep the stream's destination a setting, so moving to Twitch doesn't change the scene or the overlays.
 - **Built December 19, 2026,** except the parts that need Ryan's YouTube account. Evidence and what is left are in docs/project-status.md.
-- **One link per night:** an unlisted video only plays by its own ID, and YouTube makes a new one for each broadcast, so Ryan pastes the link. Making the broadcast automatically needs a Google API sign-in, which can come later.
+- **One link per night:** an unlisted video only plays by its own ID, and YouTube makes a new one for each broadcast, so Ryan pastes the link. Since December 22, 2026 the app can make it by itself once Ryan has connected YouTube (docs/youtube-lives.md); it still has to be tried with the real channel.
 - **Still open:** whether recordings stay on YouTube after a match. YouTube keeps them as unlisted videos by default.
 
 ### Fantasy

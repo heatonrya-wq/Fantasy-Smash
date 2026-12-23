@@ -63,7 +63,7 @@ if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
     & "$Assets\.runner-venv\Scripts\python.exe" -m pip install --no-compile --only-binary=:all: --no-deps --target "$runtime\Lib\site-packages" tkinterdnd2==0.4.3
     if($LASTEXITCODE){throw 'Tk file drop dependency failed'}
 }
-foreach($file in 'jobs.py','common.py','make_music.py','connection.py','server.py','testsite.py','highlights.py','league.py','rehearsal.py','reports.py','play.py','screen.py','stream.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
+foreach($file in 'jobs.py','common.py','make_music.py','connection.py','server.py','testsite.py','highlights.py','league.py','rehearsal.py','reports.py','play.py','screen.py','stream.py','youtube.py','lives.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
 foreach($file in 'adapter','service','background','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog','ultimate_catalog','brawl_adapter','brawl_codes','brawl_items','brawl_songs','n64_codes','stage_songs','ultimate_songs','ultimate_costumes','sm4sh_codes','sm4sh_music','sm4sh_songs','sm4sh3ds_codes','sm4sh3ds_songs','projectm_adapter','projectm_files','dolphin_memory','ultimate_adapter','ultimate_setup','ultimate_rules','ultimate_trace','ultimate_link','ultimate_eden','ultimate_pc','sm4sh_adapter','sm4sh_setup','sm4sh_catalog','cemu_memory','cemu_pad','azahar','sm4sh3ds_adapter','sm4sh3ds_setup','sm4sh3ds_catalog'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
 New-Item -ItemType Directory -Force "$payload\tools\runner\ssb64" | Out-Null
 Copy-Item "$repo\tools\runner\ssb64\match.lua" "$payload\tools\runner\ssb64"
@@ -85,7 +85,7 @@ if($LASTEXITCODE){throw 'Launcher compilation failed'}
 & "$runtime\python.exe" -E -s -B "$payload\tools\desktop\desktop.py" --check
 if($LASTEXITCODE){throw 'Runtime validation failed'}
 if($StageOnly){return}
-if(Get-ChildItem $payload -Recurse -File -Include *.iso,*.wua,*.wud,*.wux,*.rvz,*.gcm,*.z64,*.n64,*.v64,*.slp,*.nsp,*.xci,*.nca,*.nsz,*.xcz,*.keys,*.mii,*.miis.zip,system_data*.bin,mii_*.bin,*.bin.secret,connection.bin,stream.bin,*.log,*.env,*.pyc,watch.json,history.jsonl){throw 'Unexpected state in installer'}
+if(Get-ChildItem $payload -Recurse -File -Include *.iso,*.wua,*.wud,*.wux,*.rvz,*.gcm,*.z64,*.n64,*.v64,*.slp,*.nsp,*.xci,*.nca,*.nsz,*.xcz,*.keys,*.mii,*.miis.zip,system_data*.bin,mii_*.bin,*.bin.secret,connection.bin,stream.bin,youtube.bin,*.log,*.env,*.pyc,watch.json,history.jsonl){throw 'Unexpected state in installer'}
 if(Get-ChildItem "$payload\.runner-local\eden-8aeb5cdd3d\app\user" -Recurse -File){throw 'Eden user files in installer'}
 if(Test-Path "$payload\.runner-local\azahar-2127.1.1\app\user"){throw 'Azahar user files in installer'}
 & $Compiler "/DStage=$Stage" "$PSScriptRoot\setup.iss"

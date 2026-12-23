@@ -19,6 +19,7 @@ import service
 import rehearsal
 import stream
 import testsite
+import youtube
 from match_codes import ITEM_FREQUENCY, Match
 from screen import screens
 
@@ -189,7 +190,7 @@ def start_league(form):
         refuse_video()
     if sending:
         kept = stream.view()
-        if not (kept['installed'] and kept['key'] and kept['video']):
+        if not (kept['installed'] and kept['key'] and (kept['video'] or youtube.connected())):
             raise Refused('Save the YouTube link and stream key first')
     elif screen == 'offscreen' and not record:
         raise Refused('Turn on the YouTube stream or the video, or choose a screen')
@@ -231,9 +232,14 @@ def take_video_down():
 def set_stream(form):
     if jobs.league_on():
         raise Refused('Turn off league matches first')
-    changes = {}
+    changes, itself = {}, youtube.connected()  # lives are made without anyone, unless a link is pasted
     try:
-        changes['video'] = stream.video_id(str(form.get('video', '')))
+        if itself and not str(form.get('video') or '').strip():
+            changes.update(video=None, hand=False)
+        else:
+            changes['video'] = stream.video_id(str(form.get('video', '')))
+            if itself and changes['video'] != stream.load().get('video'):
+                changes['hand'] = True
         changes['delay'] = int(form.get('delay', stream.DELAY))
     except ValueError as error:
         raise Refused('Copy the link from YouTube again' if 'video' not in changes else 'The delay is a number of seconds') from error

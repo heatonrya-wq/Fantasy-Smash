@@ -27,6 +27,8 @@ from screen import OFF_SCREEN, Frame, PopUps, Scoreboard, screens
 from highlights import Highlights
 from stream import Stream
 import stream
+import youtube
+from lives import ShowLive
 
 TURN_SECONDS = 60
 RESULT_SECONDS = 45  # how long a practice result stays up. On a match night the site decides
@@ -93,13 +95,15 @@ def show_popups(link, screen):
 class Broadcast:
     """The stream and what the site knows about it, and the videos kept on this PC. A match goes on whatever happens here."""
 
-    def __init__(self, link, api, kept=None, record=False, clips=None):
-        """kept is what the stream needs. Without it nothing goes to YouTube. A video of one match has every knockout in it, so it gets no clips."""
+    def __init__(self, link, api, kept=None, record=False, clips=None, make_live=lambda: None):
+        """kept is what the stream needs. Without it nothing goes to YouTube. make_live gives each show its own live on YouTube, or None to use the saved link. A video of one match has every knockout in it, so it gets no clips."""
         clips = bool(kept) if clips is None else clips
         self.api, self.kept, self.record, self.told = api, kept, record, False
         self.stream = Stream(link['web'], kept and kept['key'], clips=clips)
         self.highlights = Highlights(self.stream) if clips else None
-        self.warning = None  # a problem with the YouTube video that doesn't stop the stream
+        self.warning = self.unplayable = None  # a problem with the YouTube video that doesn't stop the stream
+        self.make_live, self.opened, self.live = make_live, False, None
+        self.checking = None
 
     def film(self, match):
         """Save a video of this match, if videos are on."""
@@ -119,10 +123,27 @@ class Broadcast:
             threading.Timer(TAIL_SECONDS, self.stream.keep).start()
 
     def start(self):
+        if self.kept and not self.opened:
+            self.opened, self.live = True, self.make_live()
+            if self.live:
+                self.open_live()  # before the video arrives, because that starts it
         if self.kept and not self.told:
-            self.told = self._tell({'videoId': self.kept['video'], 'delay': self.kept.get('delay', stream.DELAY)})
-            threading.Thread(target=self._check_video, daemon=True).start()
+            self.tell_video()
         self.stream.start()
+        if self.kept and not (self.checking and self.checking.is_alive()):
+            self.checking = threading.Thread(target=self._check_video, daemon=True)
+            self.checking.start()
+
+    def open_live(self):
+        video = self.live.open()
+        self.kept = {**self.kept, 'video': video}
+        self.warning = self.live.problem
+        if video:
+            stream.save(video=video)
+
+    def tell_video(self):
+        if self.kept.get('video'):
+            self.told = self._tell({'videoId': self.kept['video'], 'delay': self.kept.get('delay', stream.DELAY)})
 
     def _check_video(self):
         while True:
@@ -132,17 +153,26 @@ class Broadcast:
             time.sleep(CHECK_SECONDS)
 
     def check_video(self):
+        live = self.live
+        if live and live.live:
+            live.check(self.stream.on_air_for())
+        elif live and time.monotonic() >= live.next:
+            self.open_live()
+            self.tell_video()
         found = stream.embeddable(self.kept.get('video'))
-        warning = stream.NOT_EMBEDDABLE if found is False else None if found else self.warning  # offline: no change
+        if found is False and live:
+            live.fix_embedding()  # the next look says whether that helped
+        self.unplayable = stream.NOT_EMBEDDABLE if found is False else None if found else self.unplayable  # offline: no change
+        warning = live and live.problem or self.unplayable
         if warning != self.warning:
-            print(warning or 'YouTube plays the video on the site again')
+            print(warning or 'The YouTube video is fine again')
         self.warning = warning
 
     def on_air_long_enough(self):
         """Without a stream there is nothing to wait for."""
         if not (self.kept and self.kept.get('key')):
             return True
-        return self.stream.on_air_for() >= self.kept.get('delay', stream.DELAY) + ON_AIR_SECONDS and not self.warning
+        return self.stream.on_air_for() >= self.kept.get('delay', stream.DELAY) + ON_AIR_SECONDS and not self.warning and not (self.live and self.live.live and not self.live.started)
 
     def wait_on_air(self, stopping=lambda: False):
         """Hold a game until YouTube has had the video long enough that people watching on the site see it from the start.
@@ -171,15 +201,21 @@ class Broadcast:
         time.sleep(END_SECONDS)
 
     def stop(self):
-        if self.stream.state == 'off':
+        if self.stream.state != 'off':
+            self.let_clips_finish()
+            self.stream.stop()
+        elif not self.live:
             return
-        self.let_clips_finish()
-        self.stream.stop()
         if not self.kept:
             return
         time.sleep(self.kept.get('delay', stream.DELAY))  # people watching see the end this much later
+        if self.live:
+            self.live.close()
+        elif self.opened and self.kept.get('hand'):
+            stream.save(hand=False)  # a pasted link is for one show
         self._tell({'videoId': None})
-        self.told = False
+        self.told = self.opened = False
+        self.live = self.warning = self.unplayable = None
 
     def _tell(self, video):
         try:
@@ -192,8 +228,8 @@ class Broadcast:
 
 class ShowRecording(Broadcast):
     """One recording per show, including the opening, breaks, clips and wrap-up."""
-    def __init__(self, link, api, kept=None, record=False):
-        super().__init__(link, api, kept, record, clips=True)
+    def __init__(self, link, api, kept=None, record=False, make_live=lambda: None):
+        super().__init__(link, api, kept, record, clips=True, make_live=make_live)
 
     def start(self):
         super().start()
@@ -418,7 +454,12 @@ def main():
         api = rehearsal or service.Api(link['api'], link['token'])
         if status.get('stream') or status.get('record'):
             broadcaster = ShowRecording if rehearsal else Broadcast
-            broadcast = broadcaster(link, api, stream.load() if status.get('stream') else None, bool(status.get('record')))
+
+            def make_live():
+                if stream.load().get('hand') or not youtube.connected():
+                    return None  # someone pasted a link
+                return ShowLive(api, 'test' if rehearsal else 'practice' if status['practice'] else 'night', status.get('testSeason'))
+            broadcast = broadcaster(link, api, stream.load() if status.get('stream') else None, bool(status.get('record')), make_live=make_live)
             threading.Thread(target=watch_stream, args=(broadcast, save), daemon=True).start()
         files = game_files()
         if not files:

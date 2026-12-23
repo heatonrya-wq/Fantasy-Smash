@@ -562,6 +562,11 @@ Checks so far: on five real recordings the live tracker gave the same stats and 
   - The rejected 12:43 AM game was a practice match stopped part-way. The site refused the cut-off recording as designed.
 - **Still left:** measure the real delay and set it, watch on a friend's phone with a non-admin account, check the fixes with another practice match, and run a whole match night.
 
+## YouTube lives that make themselves, December 22, 2026, waiting for Ryan's Google steps
+
+- Built on branch `claude/auto-streams-675fd7`, migration 033. A set time before each match night, and at the start of a streamed test season or practice match, the match PC makes the live itself. How it works, Ryan's steps, decisions and what only a real test can show: docs/youtube-lives.md.
+- Checked only against a pretend YouTube. No real live was made and nothing on the channel was changed.
+
 ## Live now banner and Live tab, December 19, 2026
 
 - While a runner is playing a match or about to start one, including practice matches, the home page shows a banner linking to `/live`, and every other page has a Live tab. Otherwise neither is shown. Pages check every 30 seconds during a season.

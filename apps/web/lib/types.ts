@@ -281,12 +281,19 @@ export interface MatchPc {
   id: string; name: string; priority: number; role: 'off' | 'standby' | 'active'; lastSeen: string | null; listening: boolean; orders: PcOrder[];
   state: {
     role?: string; on?: boolean; screens?: Array<{ id: string; name: string }>; screen?: string | null; room?: boolean; musicVolume?: number; loudness?: Record<string, number>;
-    stream?: { installed: boolean; key: boolean; video: string | null; delay: number };
+    stream?: { installed: boolean; key: boolean; video: string | null; delay: number; auto?: boolean };
     job?: { state?: string | null; error?: string | null; match?: { game: number; home: string[]; away: string[] } | null; cue?: { label?: string; onAir?: boolean } | null;
       streaming?: { state: string; error: string | null; warning: string | null } | null; stopping?: boolean; practice?: string[] | null; testSeason?: string | null; waitingFor?: string | null };
   };
 }
+export interface YoutubeView {
+  on: boolean; hoursBefore: number;
+  pcs: Array<{ name: string; connected: boolean; channel: string | null; problem: string | null; open: boolean }>;
+  nights: Array<{ id: string; title: string; startsAt: string; madeAt: string; video: string | null; live: boolean; error: string | null }>;
+  problems: Array<{ id: string; title: string; video: string | null; error: string }>;
+}
 export interface RunnerView {
+  youtube?: YoutubeView;
   computers?: MatchPc[]; video?: { id: string; delay: number } | null;
   status: 'none' | 'offline' | 'online' | 'busy'; lastSeen: string | null;
   playing: (RunnerMatch & { home_games: number; away_games: number }) | null; waiting: RunnerMatch[];
