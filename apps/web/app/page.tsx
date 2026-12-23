@@ -4,7 +4,9 @@ import { AUTH_ON } from '../lib/auth';
 import Link from 'next/link';
 import { LiveBanner } from '../components/live-banner';
 import { Dot, teamMap } from '../components/ui';
-import { currentSeason, getOnNow, getSchedule, getStandings } from '../lib/api';
+import { Fragment, type ReactNode } from 'react';
+import { HOME_PARTS } from '../../api/src/domain/look';
+import { currentSeason, getLook, getOnNow, getSchedule, getStandings } from '../lib/api';
 import { comingSpecial, etDay, etTime, played } from '../lib/format';
 import type { ScheduledSet } from '../lib/types';
 
@@ -23,19 +25,19 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       <time dateTime={s.scheduled_at}>{played(s) ? `${s.status === 'live' ? 'Live ' : ''}${s.away_games_won}–${s.home_games_won}` : `${etDay(s.scheduled_at).split(',')[0]} ${etTime(s.scheduled_at)}`}</time>
     </Link>
   );
-  return (<>
-    {live && <LiveBanner live={live} />}
-    {AUTH_ON && <MyWeek selected={(await searchParams).team} />}
-    <section className="season-board">
-      <h1>Season overview</h1>
-      <Headliner sets={all} week={season.currentWeek} />
-      <Headliner sets={all} week={comingSpecial(all, season.currentWeek)} />
+  const mine = AUTH_ON && <MyWeek selected={(await searchParams).team} />;
+  const parts: Record<string, ReactNode> = {
+    mine: mine && <div className="wide-part">{mine}</div>,
+    headliner: <><Headliner sets={all} week={season.currentWeek} /><Headliner sets={all} week={comingSpecial(all, season.currentWeek)} /></>,
+    fixtures: (
       <div className="fixtures">
         <h2><Link href={next[0]?.week ? `/schedule?week=${next[0].week}` : '/schedule'}>Up next <span>Schedule →</span></Link></h2>
         {next.length ? next.map(fixture) : <p>No upcoming matches.</p>}
         <h2><Link href={results[0]?.week ? `/schedule?week=${results[0].week}` : '/schedule'}>Latest results <span>{results[0]?.week ? `Week ${results[0].week}` : 'Schedule'} →</span></Link></h2>
         {results.length ? results.map(fixture) : <p>No matches played yet.</p>}
       </div>
+    ),
+    leaders: (
       <div className="leaders">
         <h2><Link href="/standings">{season.config.singles ? 'Top fighters' : 'Top teams'} <span>Standings →</span></Link></h2>
         {rows.slice(0, 5).map((t, i) => <Link key={t.id} className="fixture" href={`/teams/${t.id}`}>
@@ -43,6 +45,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
         </Link>)}
         {!rows.length && <p>{season.config.singles ? 'No fighters yet.' : 'No teams yet.'}</p>}
       </div>
+    ),
+  };
+  // My week stands above the overview, unless an admin moved it.
+  const order = (await getLook()).home ?? Object.keys(HOME_PARTS), first = order[0] === 'mine';
+  return (<>
+    {live && <LiveBanner live={live} />}
+    {first && mine}
+    <section className="season-board">
+      <h1>Season overview</h1>
+      {order.slice(first ? 1 : 0).map(k => <Fragment key={k}>{parts[k]}</Fragment>)}
     </section>
   </>);
 }

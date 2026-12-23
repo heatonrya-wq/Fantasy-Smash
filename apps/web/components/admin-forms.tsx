@@ -220,15 +220,18 @@ export function MatchEditor({ s, teams, final }: { s: ScheduledSet; teams: Optio
 const OWN = (s: ScheduledSet) => ({
   stocks: s.overrides.stocks ?? null, timerMinutes: s.overrides.timerMinutes ?? null, teamAttack: s.overrides.teamAttack ?? null, itemFrequencyDefault: s.overrides.itemFrequencyDefault ?? null,
   bestOf: s.overrides.bestOf ?? null, itemIds: s.overrides.itemIds ?? null, summons: s.overrides.summons ?? null, stages: s.overrides.stages ?? {},
+  baseHandicap: s.overrides.baseHandicap ?? null, homeHandicap: s.overrides.homeHandicap ?? null, chemistry: s.overrides.chemistry ?? null, fighters: s.overrides.fighters ?? {},
 });
 
 /** Rules for one match. Anything left alone follows the game rules. */
-export function MatchRulesForm({ s, data }: { s: ScheduledSet; data: Pick<Editor, 'stages' | 'items' | 'limits' | 'teams'> & Pick<Tools, 'summons'> }) {
+export function MatchRulesForm({ s, data }: { s: ScheduledSet; data: Pick<Editor, 'stages' | 'items' | 'limits' | 'teams' | 'fighters'> & Pick<Tools, 'summons'> }) {
   const e = useEdit(OWN(s)), v = e.value, games = v.bestOf ?? s.best_of;
-  const num = (label: string, key: 'stocks' | 'timerMinutes') => <label>{label}<input type="number" min={data.limits[key][0]} max={data.limits[key][1]} placeholder="Same as the rules" value={v[key] ?? ''} onChange={x => e.set({ [key]: x.target.value === '' ? null : x.target.valueAsNumber })} /></label>;
+  const num = (label: ReactNode, key: 'stocks' | 'timerMinutes' | 'baseHandicap' | 'homeHandicap') => <label>{label}<input type="number" step={key.endsWith('Handicap') ? 0.0625 : 1} min={data.limits[key][0]} max={data.limits[key][1]} placeholder="Same as the rules" value={v[key] ?? ''} onChange={x => e.set({ [key]: x.target.value === '' ? null : x.target.valueAsNumber })} /></label>;
   const pick = (label: string, value: string, options: Array<[string, string]>, set: (v: string | null) => void) => <label>{label}<select value={value} onChange={x => set(x.target.value || null)}><option value="">Same as the rules</option>{options.map(([o, l]) => <option key={o} value={o}>{l}</option>)}</select></label>;
+  const own = (id: string) => v.fighters[id] ?? {};
+  const mine = (id: string, key: 'level' | 'handicap', x: string) => e.set({ fighters: { ...v.fighters, [id]: { ...own(id), [key]: x === '' ? undefined : Number(x) } } });
   const save = () => {
-    const stages = Object.fromEntries(Object.entries(v.stages).filter(([n, id]) => id && Number(n) <= games)), rest = Object.fromEntries(Object.entries({ ...v, stages: undefined }).filter(([, x]) => x !== null && x !== undefined));
+    const stages = Object.fromEntries(Object.entries(v.stages).filter(([n, id]) => id && Number(n) <= games)), rest = Object.fromEntries(Object.entries({ ...v, stages: undefined, chemistry: v.chemistry === false ? false : null, fighters: Object.fromEntries(data.fighters.flatMap(f => (own(f.id).level || own(f.id).handicap ? [[f.id, own(f.id)]] : []))) }).filter(([, x]) => x !== null && x !== undefined));
     return saveMatch(s.id, { overrides: { ...rest, ...(Object.keys(stages).length ? { stages } : {}) } });
   };
   return (
@@ -239,6 +242,11 @@ export function MatchRulesForm({ s, data }: { s: ScheduledSet; data: Pick<Editor
         {pick('Partners can hit each other', v.teamAttack === null ? '' : String(v.teamAttack), [['true', 'Yes'], ['false', 'No']], x => e.set({ teamAttack: x === null ? null : x === 'true' }))}
         {pick('Items appear', v.itemFrequencyDefault ?? '', data.limits.itemFrequency.map(f => [f, FREQUENCY[f]!]), itemFrequencyDefault => e.set({ itemFrequencyDefault }))}
         {pick('Length', v.bestOf === null ? '' : String(v.bestOf), data.limits.bestOf.map(n => [String(n), n === 1 ? 'One game' : `Best of ${n}`]), x => e.set({ bestOf: x === null ? null : Number(x) }))}
+        {num(<Word k="handicap">Handicap</Word>, 'baseHandicap')}{num(<Word k="homeBoost">Extra handicap at home</Word>, 'homeHandicap')}
+        {data.fighters.length > 2 && <label className="check"><input type="checkbox" checked={v.chemistry === false} onChange={x => e.set({ chemistry: x.target.checked ? false : null })} /> Leave chemistry out</label>}
+        <fieldset><legend>Fighters</legend>{data.fighters.map(f => <div key={f.id} className="own-rules"><b>{f.name}</b>
+          <label>Level<input type="number" min={data.limits.level[0]} max={data.limits.level[1]} placeholder={String(f.level)} value={own(f.id).level ?? ''} onChange={x => mine(f.id, 'level', x.target.value)} /></label>
+          <label>Handicap<input type="number" min={data.limits.baseHandicap[0]} max={data.limits.baseHandicap[1]} step={0.0625} placeholder="Usual" value={own(f.id).handicap ?? ''} onChange={x => mine(f.id, 'handicap', x.target.value)} /></label></div>)}</fieldset>
         <fieldset><legend>Stage for each game</legend>{Array.from({ length: games }, (_, i) => String(i + 1)).map(n => <label key={n}>Game {n}<select value={v.stages[n] ?? ''} onChange={x => e.set({ stages: { ...v.stages, [n]: x.target.value } })}><option value="">From the home stages</option><Options list={data.stages} /></select></label>)}</fieldset>
         <label className="check"><input type="checkbox" checked={v.itemIds !== null} onChange={x => e.set({ itemIds: x.target.checked ? [] : null })} /> Choose the items</label>
         {v.itemIds && <fieldset><legend>Items ({v.itemIds.length})</legend>{data.items.map(i => <label key={i.id} className="check"><input type="checkbox" checked={v.itemIds!.includes(i.id)} onChange={x => e.set({ itemIds: x.target.checked ? [...v.itemIds!, i.id].sort() : v.itemIds!.filter(y => y !== i.id) })} /> {i.name}</label>)}</fieldset>}

@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import { fantasyPlayoffWeeks, fitPlayoffs, leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
-import { processWaivers, tradeVetoed } from '../domain/voting.js';
+import { processWaivers, tradeVetoed, vetoesNeeded } from '../domain/voting.js';
 import { currentWeek } from './season.js';
 import { setting, sizesFor } from './settings.js';
 
@@ -390,12 +390,13 @@ export async function transactions(db: Db, leagueId: string, userId: string, now
     from owner_trades o where league_id=$1 and (status in ('accepted','completed','vetoed','expired')
       or proposer_id=$2 or counterparty_id=$2) order by proposed_at desc,id`, [leagueId,mine.id]);
   return { mine: mine.id, now, week, order, priority: priority.map(t => t.id), teams, claims, trades,
-    deadline: l.trade_deadline_week, vetoHours: l.trade_veto ? setting(l.config, 'fantasy.vetoHours') : 0 };
+    deadline: l.trade_deadline_week, vetoHours: l.trade_veto ? setting(l.config, 'fantasy.vetoHours') : 0,
+    vetoesNeeded: vetoesNeeded(teams.length, setting(l.config, 'fantasy.vetoes')), claimHour: setting(l.config, 'fantasy.waivers') === 'day' ? setting(l.config, 'fantasy.waiverHour') : null };
 }
 
 // Waivers ---------------------------------------------------------------------
 
-export async function claimWaiver(db: Db, userId: string, teamId: string, add: string, drop: string | null, week: number) {
+export async function claimWaiver(db: Db, userId: string, teamId: string, add: string, drop: string | null, week: number, now: Date) {
   const t = await one(db, 'select * from fantasy_teams where id = $1', [teamId]);
   if (t.user_id !== userId) throw new HttpError(403, 'not_your_team');
   const l = await one(db, 'select status, roster_size from leagues where id=$1 for update', [t.league_id]);
@@ -406,15 +407,23 @@ export async function claimWaiver(db: Db, userId: string, teamId: string, add: s
   if (await maybe(db, `select 1 from waiver_claims where fantasy_team_id=$1 and add_fighter_id=$2 and status='pending'`, [teamId,add]))
     throw new HttpError(409, 'claim_pending');
   if (drop && !(await roster(db, teamId)).some(r => r.fighter_id === drop)) throw new HttpError(400, 'drop_not_on_roster');
-  return one(db, `insert into waiver_claims (league_id, fantasy_team_id, add_fighter_id, drop_fighter_id, week_number, status) values ($1,$2,$3,$4,$5,'pending') returning *`,
-    [t.league_id, teamId, add, drop, week]);
+  // By the season's own clock, and always after the team's other claims: they are tried in the order they were made.
+  return one(db, `insert into waiver_claims (league_id, fantasy_team_id, add_fighter_id, drop_fighter_id, week_number, status, created_at) values ($1,$2,$3,$4,$5,'pending',
+    greatest($6::timestamptz, (select max(created_at) + interval '1 millisecond' from waiver_claims where fantasy_team_id = $2 and status = 'pending'))) returning *`, [t.league_id, teamId, add, drop, week, now]);
 }
 
-export async function runWaivers(db: Db, leagueId: string, now: Date) {
+/** The last time daily claims were due. Those made after it wait for the next day. */
+export const claimsDue = async (db: Db, now: Date, hour: number): Promise<Date> => (await one(db, `select max(at) at from (select
+  (($1::timestamptz at time zone 'America/New_York')::date - d + make_time($2, 0, 0)) at time zone 'America/New_York' at from generate_series(0, 1) d) x where at <= $1`, [now, hour])).at;
+
+/** With `during`, the week is still on: claims with a fighter who has played wait, and so do those made after `during.until`. */
+export async function runWaivers(db: Db, leagueId: string, now: Date, during?: { until?: Date }) {
   const l = await one(db, 'select * from leagues where id = $1 for update', [leagueId]);
   const { config } = await one(db, 'select config from seasons where id = $1', [l.season_id]);
   const teams = await waiverOrder(db, leagueId, l.regular_weeks, setting(config, 'fantasy.waiverOrder') === 'standings');
-  const claims = await many(db, `select * from waiver_claims where league_id = $1 and status = 'pending' order by created_at,id for update`, [leagueId]);
+  const locked = during ? await lockedNow(db, l.season_id, now) : new Set<string>();
+  const claims = (await many(db, `select * from waiver_claims where league_id = $1 and status = 'pending' and ($2::timestamptz is null or created_at <= $2) order by created_at,id for update`, [leagueId, during?.until ?? null]))
+    .filter(c => !locked.has(c.add_fighter_id) && !locked.has(c.drop_fighter_id));
   if (!claims.length) return { processed: 0 };
   const rosters = new Map<string, Set<string>>();
   for (const t of teams) rosters.set(t.id, new Set((await roster(db, t.id)).map(r => r.fighter_id)));
@@ -425,6 +434,7 @@ export async function runWaivers(db: Db, leagueId: string, now: Date) {
   for (const [id, status] of r.results) await db.query('update waiver_claims set status = $2, processed_at = $3 where id = $1', [id, status, now]);
   for (const [teamId, after] of rosters) {
     const prev = before.get(teamId)!;
+    if (during) await swapSlots(db, l.season_id, teamId, now, [...prev], [...prev].filter(f => !after.has(f)), [...after].filter(f => !prev.has(f)));
     for (const f of prev) if (!after.has(f)) await db.query('update roster_entries set released_at = $3 where fantasy_team_id = $1 and fighter_id = $2 and released_at is null', [teamId, f, now]);
     for (const f of after) if (!prev.has(f)) await db.query(`insert into roster_entries (league_id, fantasy_team_id, fighter_id, acquired_via, acquired_at) values ($1,$2,$3,'waiver',$4)`, [leagueId, teamId, f, now]);
   }
@@ -483,13 +493,22 @@ export async function vetoTrade(db: Db, userId: string, tradeId: string, now: Da
 }
 
 /** True if any of the fighters has played in a week that isn't finalized yet. */
-async function anyLocked(db: Db, seasonId: string, fighterIds: string[], now: Date) {
+/** Fighters who have played, or are about to, in a week that isn't final yet. */
+async function lockedNow(db: Db, seasonId: string, now: Date) {
+  const all = new Set<string>();
   const weeks = await many(db, 'select week_number from season_weeks where season_id = $1 and starts_at <= $2 and finalized_at is null', [seasonId, now]);
-  for (const w of weeks) {
-    const locked = await lockedFighters(db, seasonId, w.week_number, now);
-    if (fighterIds.some(f => locked.has(f))) return true;
-  }
-  return false;
+  for (const w of weeks) for (const f of await lockedFighters(db, seasonId, w.week_number, now)) all.add(f);
+  return all;
+}
+
+/** Each arriving fighter takes a departing fighter's slot this week, so a bench fighter who already played can't move up. One who replaces nobody sits on the bench. */
+async function swapSlots(db: Db, seasonId: string, teamId: string, now: Date, had: string[], out: string[], incoming: string[]) {
+  if (!out.length && !incoming.length) return;
+  const { week_number: week } = await currentWeek(db, seasonId, now);
+  if ((await one(db, 'select finalized_at from season_weeks where season_id = $1 and week_number = $2', [seasonId, week])).finalized_at) return;
+  const { starters } = await lineup(db, teamId, week), rows = had.map(f => [out.includes(f) ? incoming[out.indexOf(f)] : f, starters.includes(f) ? 'starter' : 'bench']);
+  await db.query('delete from lineup_slots where fantasy_team_id = $1 and week_number = $2', [teamId, week]);
+  for (const [f, slot] of [...rows, ...incoming.slice(out.length).map(f => [f, 'bench'])]) if (f) await db.query('insert into lineup_slots values ($1,$2,$3,$4)', [teamId, week, f, slot]);
 }
 
 /**
@@ -497,11 +516,11 @@ async function anyLocked(db: Db, seasonId: string, fighterIds: string[], now: Da
  * stays accepted and tick() retries it, so it goes through after the week is finalized and the points stay put.
  */
 export async function completeTrade(db: Db, tradeId: string, now: Date) {
-  const t = await one(db, `select o.*, (select count(*)::int from fantasy_teams where league_id = o.league_id) teams, l.trade_veto, l.season_id
-    from owner_trades o join leagues l on l.id = o.league_id where o.id = $1 for update of o`, [tradeId]);
+  const t = await one(db, `select o.*, (select count(*)::int from fantasy_teams where league_id = o.league_id) teams, l.trade_veto, l.season_id, s.config
+    from owner_trades o join leagues l on l.id = o.league_id join seasons s on s.id = l.season_id where o.id = $1 for update of o`, [tradeId]);
   if (t.status !== 'accepted') return { status: t.status };
   const { v } = await one(db, 'select count(*)::int v from owner_trade_vetoes where trade_id = $1', [tradeId]);
-  if (tradeVetoed(t.teams, v, t.trade_veto)) {
+  if (tradeVetoed(t.teams, v, t.trade_veto, setting(t.config, 'fantasy.vetoes'))) {
     await db.query(`update owner_trades set status = 'vetoed' where id = $1`, [tradeId]);
     return { status: 'vetoed' };
   }
@@ -512,23 +531,11 @@ export async function completeTrade(db: Db, tradeId: string, now: Date) {
     await db.query(`update owner_trades set status = 'expired' where id = $1`, [tradeId]);
     return { status: 'expired' };
   }
-  if (await anyLocked(db, t.season_id, items.map(it => it.fighter_id), now)) return { status: 'accepted', waitingForWeekEnd: true };
+  const locked = await lockedNow(db, t.season_id, now);
+  if (items.some(it => locked.has(it.fighter_id))) return { status: 'accepted', waitingForWeekEnd: true };
 
-  // Each arriving fighter takes a departing fighter's slot this week, so a bench fighter who already played can't move up.
-  const week = await currentWeek(db, t.season_id, now);
-  const { finalized_at } = await one(db, 'select finalized_at from season_weeks where season_id = $1 and week_number = $2', [t.season_id, week.week_number]);
-  if (!finalized_at) {
-    for (const teamId of [t.proposer_id, t.counterparty_id]) {
-      const { starters } = await lineup(db, teamId, week.week_number);
-      const out = items.filter(it => it.from_team_id === teamId).map(it => it.fighter_id);
-      const incoming = items.filter(it => it.from_team_id !== teamId).map(it => it.fighter_id);
-      await db.query('delete from lineup_slots where fantasy_team_id = $1 and week_number = $2', [teamId, week.week_number]);
-      for (const f of rosters.get(teamId)!) {
-        const i = out.indexOf(f);
-        await db.query('insert into lineup_slots values ($1,$2,$3,$4)', [teamId, week.week_number, i < 0 ? f : incoming[i], starters.includes(f) ? 'starter' : 'bench']);
-      }
-    }
-  }
+  for (const teamId of [t.proposer_id, t.counterparty_id]) await swapSlots(db, t.season_id, teamId, now, rosters.get(teamId)!,
+    items.filter(it => it.from_team_id === teamId).map(it => it.fighter_id), items.filter(it => it.from_team_id !== teamId).map(it => it.fighter_id));
   for (const it of items) {
     await db.query('update roster_entries set released_at = $3 where fantasy_team_id = $1 and fighter_id = $2 and released_at is null', [it.from_team_id, it.fighter_id, now]);
     const toTeam = it.from_team_id === t.proposer_id ? t.counterparty_id : t.proposer_id;
