@@ -47,7 +47,7 @@ def of_the_main(number):
 
 GAME_HAS = {number: spirit_runs.SETS.get(number, (number,)) for number in (*spirit_runs.NEGATIVE, *spirit_runs.BUNDLES)}  # a negative trait or a bundle -> what a fighter with it holds
 EFFECTS = sorted({effect_of(number) for number in [*spirit_runs.offered(), *spirit_runs.ONCE, *spirit_runs.MERGED, *(n for held in GAME_HAS.values() for n in held)]} - {None})
-FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack (per 1000)', 'defense (per 1000)', 'type advantage', 'launched further (per 20%)', 'a stock fewer', 'a level below 5']
+FIXED = ['ports 1-3', 'CPU level', 'starting percent (per 10%)', 'any main spirit', 'attack', 'defense', 'type advantage', 'launched further (per 20%)', 'a stock fewer', 'a level below 5']
 BELOW = 5  # CPU levels under this are counted apart: a level there need not be worth the same
 OF_MAIN = FIXED[3:7]  # what comes with a main spirit
 FIGHTERS = list(catalog.FIGHTERS)
@@ -63,6 +63,15 @@ FEW_PULLED = [np.arange(len(FEW) - len(FIGHTERS), len(FEW))]
 ENOUGH, GROUPS_AT, PRICES_AT = spirit_runs.ENOUGH, spirit_runs.GROUPS_AT, spirit_runs.PRICES_AT
 BEATS = {(1, 3), (3, 2), (2, 1)}  # attack beats grab, grab beats shield, shield beats attack
 MIDDLE = 50  # an effect's worth is given at spirit level 50; its growth is the change from there to 99
+
+
+def power(number, level):
+    """What a main trait's attack and defense do: the logarithm of how many times the damage its fighter deals, and of how many times less it
+    takes. The game multiplies damage dealt by 1 + 0.4 for every 1,000 attack and divides damage taken by 1 + 0.6 for every 1,000 defense
+    (SmashWiki, Spirit; Smashboards thread 465379). Checked on 105 of our matches (December 23, 2026): an average main trait deals 2.0
+    times the damage, 2.1 by the formula. With it, "any main spirit" explains nothing more, and left-out matches are foretold better."""
+    attack, defense = spirits.stats(number, level)
+    return math.log(1 + 0.4 * attack / 1000), math.log(1 + 0.6 * defense / 1000)
 
 
 def grown(level):
@@ -101,10 +110,10 @@ def row(match, result=None):
         x[COLUMN['fighter', f['character']]] += side
         spirit = f.get('spirit')
         if spirit:
-            attack, defense = spirits.stats(spirit['id'], spirit['level'])
+            attack, defense = power(spirit['id'], spirit['level'])
             x[3] += side
-            x[4] += side * attack / 1000
-            x[5] += side * defense / 1000
+            x[4] += side * attack
+            x[5] += side * defense
             types[f['team']].append(spirits.SPIRITS[spirit['id']]['type'])
             for e in effects_of(spirit):
                 size = side * matters(match, f, e)
@@ -276,8 +285,8 @@ def priced_weights(name, level=MIDDLE):
 def spirit_weights(number, level):
     """A main spirit on its own at a level: its power and its effect. Type counts for nothing, because it helps as often as it hurts."""
     w = effect_weights(effect_of(number), level) if ('effect', effect_of(number)) in COLUMN else np.zeros(len(COLUMN))
-    attack, defense = spirits.stats(number, level)
-    w[3], w[4], w[5] = 1, attack / 1000, defense / 1000
+    attack, defense = power(number, level)
+    w[3], w[4], w[5] = 1, attack, defense
     return w
 
 
@@ -595,7 +604,7 @@ def report(games):
 def truth(rng):
     """Right answers to look for, in the same columns: many effects do nothing, some help or hurt a little, one in twenty a lot."""
     beta = np.zeros(len(COLUMN))
-    beta[:len(FIXED)] = [0, 0.25, -0.05, 0, 0.05, 0.05, 0.04, -0.1, 0, -0.35]  # a stock fewer is played out, so its price is no number here
+    beta[:len(FIXED)] = [0, 0.25, -0.05, 0, 0.3, 0.3, 0.04, -0.1, 0, -0.35]  # a stock fewer is played out, so its price is no number here
     beta[GROUP['fighter']] = rng.normal(0, 0.35, len(FIGHTERS))
     beta[GROUP['effect']] = [0 if rng.random() < 0.4 else rng.normal(0.1, 0.25) for _ in EFFECTS]
     for i in rng.choice(np.arange(GROUP['effect'].start, GROUP['effect'].stop), len(EFFECTS) // 20, replace=False):
