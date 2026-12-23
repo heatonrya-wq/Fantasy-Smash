@@ -15,7 +15,8 @@ const rows = spiritRows(SPIRITS.values(), true);
 
 test('the page has every spirit on offer as a trait, with what each does in plain words', () => {
   assert.deepEqual([rows.length, rows.filter(r => r.negative && r.price! < 0).length], [[...SPIRITS.values()].filter(s => s.offered).length, 0]);
-  for (const s of SPIRITS.values()) if (s.offered && s.effect) assert.doesNotMatch(effectText(s)!, /[↑↓]|Equipped/, `${s.name}: ${s.effect}`);
+  for (const s of SPIRITS.values()) if (s.offered && s.effect) assert.doesNotMatch(effectText(s) ?? '', /[↑↓]|Equipped/, `${s.name}: ${s.effect}`);
+  assert.deepEqual([1105, 1106].map(id => [effectText(SPIRITS.get(id)!), rows.find(r => r.id === id)!.effect]), [[null, null], [null, null]], 'an effect that can’t happen here is not promised');
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
   assert.equal(effectText({ effect: 'Unira Equipped' }), 'Begins with a Unira');
   const html = renderToStaticMarkup(<SpiritTable rows={rows} />);
