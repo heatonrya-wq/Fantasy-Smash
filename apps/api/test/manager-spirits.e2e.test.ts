@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
-import { levelAt, SPIRITS } from '../src/domain/spirits.js';
+import { levelAt, SPIRITS, xpNeeded } from '../src/domain/spirits.js';
 import { lockSettings, scoreSet } from '../src/services/matches.js';
 import { lockWeek, secretsOf, teamsOf } from '../src/services/managerWeek.js';
 import { answerTrade, offerTrade } from '../src/services/managerTrades.js';
@@ -11,7 +11,7 @@ import { saveWeek, saveWeekIn, weekView } from '../src/services/managerView.js';
 import { setDetail } from '../src/services/queries.js';
 import { jobSettings } from '../src/services/runner.js';
 import { details } from '../src/services/show.js';
-import { spiritList } from '../src/services/spirits.js';
+import { copyCards, heldIn, spiritList } from '../src/services/spirits.js';
 import { league } from './league.js';
 
 test('a spirit earns XP once a match, keeps it through a trade, and loses what a cancelled match gave', { timeout: 300_000 }, async () => {
@@ -26,13 +26,13 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     const view = async (o: string) => weekView(pool, o, null, await clock()) as Promise<any>, save = async (o: string, x: object) => saveWeek(pool, o, x, await clock()), refuses = (p: Promise<unknown>, code: string) => assert.rejects(p, (e: any) => { assert.equal(e.code, code); return true; });
 
     // Ann picks a new spirit with supports for one fighter, and none for another.
-    const list = await spiritList(pool, ann), primary = list.main.find(p => !p.item)!, support = list.extra.find(s => s.price > 0 && !s.item)!, hurt = list.extra.find(s => s.price < 0)!;
+    const list = await spiritList(pool, ann), primary = list.main.find(p => !p.item)!, support = list.extra.find(s => s.price > 0 && !s.item)!, /** None while they are all off. */ hurt = list.extra.filter(s => s.price < 0).slice(0, 1).map(s => s.id);
     assert.ok(list.on && list.xpPerMatch === 250);
     const w1 = await view(ann), [f1, f2, f3, f4] = w1.yours.fighters.map((f: any) => f.id), own = w1.yours.fighters[0].level as number, pay = { levels: Math.min(2, own - 1), percent: 30, launched: 20, stocks: 1 }, [A, B] = await teamsOf(pool, ann), teams = [{ team: A, fighters: [f1, f2] }, { team: B, fighters: [f3, f4] }];
     assert.deepEqual([w1.plan.traits, w1.yours.traits], [[], []]);
     await refuses(save(ann, { week: 1, version: 0, traits: [{ fighter: f1, main: primary.id, extras: [support.id] }] }), 'no_points');
     await refuses(save(ann, { week: 1, version: 0, traits: [{ fighter: f1, main: primary.id, pay: { levels: own } }] }), 'bad_payment');
-    await save(ann, { week: 1, version: 0, teams, traits: [{ fighter: f1, main: primary.id, extras: [support.id, hurt.id], pay }, { fighter: f2, main: null }] });
+    await save(ann, { week: 1, version: 0, teams, traits: [{ fighter: f1, main: primary.id, extras: [support.id, ...hurt], pay }, { fighter: f2, main: null }] });
     assert.equal((await one(pool, 'select count(*)::int n from spirit_copies')).n, 0, 'a copy begins when it is played');
     assert.equal((await view(bob)).owners.find((o: any) => o.owner === ann).owns.traits.length, 0, 'and nobody sees it before');
 
@@ -44,14 +44,27 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
       await lockWeek(c, l.id, 1, at);
       await saveWeekIn(c, ann, { week: 2, version: 0, traits: none }, at);
       const secret = async () => [...new Set((await secretsOf(c, ann, at)).spirits)].sort((a, b) => a - b);
-      assert.deepEqual(await secret(), [primary.id, support.id, hurt.id].sort((a, b) => a - b));
+      assert.deepEqual(await secret(), [primary.id, support.id, ...hurt].sort((a, b) => a - b));
       const first = async (t: string) => (await one(c, `select s.id from sets s join season_weeks w on w.id = s.week_id where $1 in (s.home_team_id, s.away_team_id) and w.week_number = 1 order by s.scheduled_at, s.id limit 1`, [t])).id;
       await lockSettings(c, await first(B!), at);
-      assert.equal((await secret()).length, 3, 'her other team’s match shows nothing of this one');
+      assert.equal((await secret()).length, 2 + hurt.length, 'her other team’s match shows nothing of this one');
       assert.deepEqual((await secretsOf(c, ann, at)).paying.includes(f1), true, 'nor that a fighter of this one gives something up');
       await lockSettings(c, await first(A!), at);
       assert.deepEqual(await secret(), [], 'once shown, no secret');
       assert.equal((await secretsOf(c, ann, at)).paying.includes(f1), false);
+      throw undo;
+    }), (e: any) => { if (e !== undo) throw e; return true; });
+
+    // A copy of a main trait that left the list is the one without an effect now, with the level it had, and can be played.
+    await assert.rejects(tx(pool, async c => {
+      const at = await clock(), old = (await one(c, 'insert into spirit_copies (league_id, fantasy_team_id, spirit, created_at) values ($1,$2,505,$3) returning id', [l.id, ann, at])).id as string;
+      const done = (await one(c, `update sets set status = 'complete' where id = (select s.id from sets s where s.season_id = $1 order by s.scheduled_at, s.id limit 1) returning id`, [id])).id;
+      await c.query('insert into spirit_xp (copy_id, set_id, xp) values ($1,$2,$3)', [old, done, xpNeeded(505, 50)]);
+      const card = (await copyCards(c, l.id, ann)).get(ann)!.find(x => x.id === old)!;
+      assert.deepEqual([card.trait, card.name, card.type, card.level], [750, 'Grabby Purist', 'grab', 50]);
+      const held = (await heldIn(c, [{ fighter: f1, main: old, extras: [] }], [f1]))[f1]!;
+      assert.deepEqual([held.id, held.level], [750, 50]);
+      await saveWeekIn(c, ann, { week: 1, version: 1, traits: [{ fighter: f1, main: old, extras: [] }] }, at);
       throw undo;
     }), (e: any) => { if (e !== undo) throw e; return true; });
 
@@ -70,7 +83,7 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     assert.ok(played.length >= 2);
     assert.ok(rows.every(r => [...r.h, ...r.a].every((f: string) => f === f2 || r.spirits[f]?.level >= 1)), 'everyone else got one, computers too');
     assert.ok(rows.every(r => !r.spirits[f2]));
-    assert.deepEqual(played[0]!.spirits[f1], { copy: mine.id, id: primary.id, level: 1, supports: [support.id, hurt.id], pay });
+    assert.deepEqual(played[0]!.spirits[f1], { copy: mine.id, id: primary.id, level: 1, supports: [support.id, ...hurt], pay });
     assert.equal(played[1]!.spirits[f1].level, levelAt(primary.id, 250), 'the next match has the new level');
     assert.equal(mine.unseen, undefined);
     assert.ok((await view(bob)).owners.find((o: any) => o.owner === ann).owns.traits.some((s: any) => s.id === mine.id), 'once played, everyone sees it');
@@ -87,9 +100,25 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     assert.equal(Object.values(scouted[0].types as Record<string, number>).reduce((n, x) => n + x, 0), held.length);
     assert.ok(scouted[0].types[primary.type!] >= 1);
     assert.deepEqual([mine.xp, mine.level], [250 * played.length, levelAt(primary.id, 250 * played.length)]);
-    assert.deepEqual(w2.plan.traits.find((p: any) => p.fighter === f1), { fighter: f1, main: mine.id, extras: [support.id, hurt.id], pay }, 'it carries on');
+    assert.deepEqual(w2.plan.traits.find((p: any) => p.fighter === f1), { fighter: f1, main: mine.id, extras: [support.id, ...hurt], pay }, 'it carries on');
+    // A saved plan with a negative trait that is off now loses it and its points, and is drawn again if it then costs too much.
+    await assert.rejects(tx(pool, async c => {
+      const at = await clock(), item = (extras: number[], more: object = {}) => ({ fighter: f1, main: mine.id, extras, ...more });
+      const saved = async (t: object) => {
+        await c.query("update week_plans set plan = jsonb_set(plan, '{traits}', $2::jsonb) where fantasy_team_id = $1 and week = 2", [ann, JSON.stringify([t])]);
+        return ((await weekView(c, ann, 2, at)) as any).plan.traits.find((x: any) => x.fighter === f1);
+      };
+      await saveWeekIn(c, ann, { week: 2, version: w2.plan.version, traits: [item([])] }, at);
+      assert.deepEqual(await saved(item([10001, support.id], { pay })), item([support.id], { pay }), 'the rest stays when it fits');
+      assert.deepEqual(await saved(item([10001, 10002, support.id])), { fighter: f1, main: mine.id }, 'too dear without them');
+      await assert.rejects(saveWeekIn(c, ann, { week: 2, version: w2.plan.version + 1, traits: [item([10001])] }, at), (e: any) => e.code === 'bad_trait');
+      await lockWeek(c, l.id, 2, at);
+      const got = (await one(c, 'select played from week_plans where fantasy_team_id = $1 and week = 2', [ann])).played.traits;
+      assert.ok(got.length && got.every((x: any) => !(x.extras ?? []).some((n: number) => n === 10001 || n === 10002)));
+      throw undo;
+    }), (e: any) => { if (e !== undo) throw e; return true; });
     const job: any = await jobSettings(pool, played[0]!.id), port: any = Object.values(job.ports).find((p: any) => p.fighterId === f1);
-    assert.deepEqual([port.startPercent, port.launched, port.stocks, port.effectiveLevel, port.spirit.supports.length, job.seasonItems.length > 0], [30, 20, job.rules.stocks - 1, own - pay.levels, 2, true]);
+    assert.deepEqual([port.startPercent, port.launched, port.stocks, port.effectiveLevel, port.spirit.supports.length, job.seasonItems.length > 0], [30, 20, job.rules.stocks - 1, own - pay.levels, 1 + hurt.length, true]);
     assert.equal((await one(pool, 'select level from fighters where id = $1', [f1])).level, own, 'the fighter keeps its own level');
     assert.equal((await ok('GET', `/v1/sets/${played[0]!.id}`, null)).settings.traits[f1].name, SPIRITS.get(primary.id)!.trait);
     assert.deepEqual((await ok('GET', `/v1/sets/${played[0]!.id}`, null)).settings.traits[f1].pay, pay);

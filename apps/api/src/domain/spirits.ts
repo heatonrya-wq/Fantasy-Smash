@@ -1,10 +1,10 @@
 // Ultimate's spirits in a manager season (docs/manager-mode.md, step M.8). Only rules here, no database.
 
 import { SPIRITS, type Spirit } from './spiritCatalog.js';
-import { cleanPay, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Pay, type Points } from './traitPoints.js';
+import { cleanPay, isOff, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Pay, type Points } from './traitPoints.js';
 
 export { SPIRITS, type Spirit };
-export { FINAL, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
+export { FINAL, isOff, mostPay, NEGATIVES, paid, PAYMENTS, POINTS, priceOf, type Negative, type Pay, type Points } from './traitPoints.js';
 export const MAX_LEVEL = 99;
 
 /** The name people see. */
@@ -16,8 +16,13 @@ export const balance = (main: number, extras: number[], p: Points = POINTS, pay?
 
 /** Negative traits of before December 23, 2026 that are payments now: Bruised, Battered and Short-Lived. Saved plans and locked matches can still have them. */
 const WERE: Record<number, Pay> = { 10007: { percent: 30 }, 10008: { percent: 60 }, 10009: { stocks: 1 } };
-/** The same extra traits with those as payments. */
-export function carried<T extends { extras?: number[]; pay?: Pay }>(p: T): T {
+/** Main traits that left the list on December 23, 2026, because their effect does nothing, and the one of the same type without an effect that owners have instead.
+ *  A copy keeps its number in the database, its XP and the old one's steps between levels, so nobody loses a level. */
+const INSTEAD: Record<number, number> = { 287: 1081, 505: 750, 570: 994, 1104: 301 };
+export const nowIs = (id: number) => INSTEAD[id] ?? id;
+/** The same choice with those as payments, and with what a main trait is now. */
+export function carried<T extends { main?: string | number | null; extras?: number[]; pay?: Pay }>(p: T): T {
+  if (typeof p.main === 'number' && nowIs(p.main) !== p.main) p = { ...p, main: nowIs(p.main) };
   if (!p.extras?.some(x => WERE[x])) return p;
   const pay = { ...p.pay };
   for (const x of p.extras) for (const [k, n] of Object.entries(WERE[x] ?? {}) as Array<[keyof Pay, number]>) pay[k] = Math.min((pay[k] ?? 0) + n, POINTS.pay[k].max ?? Infinity);
@@ -52,7 +57,10 @@ export function levelAt(id: number, xp: number) {
 /** Those a season has. One that brings an item needs that item on the season's list. */
 export const usableSpirits = (itemNumbers: Set<number>) => new Set([
   ...[...SPIRITS.values()].filter(s => s.offered && (typeof s.needs !== 'number' || itemNumbers.has(s.needs))).map(s => s.id),
-  ...NEGATIVES.keys()]);
+  ...[...NEGATIVES.keys()].filter(id => !isOff(id))]);
+
+/** A plan's choice without the negative traits that are off now, so their points don't count either. */
+export const withoutOff = <T extends { extras?: number[] }>(p: T): T => (p.extras?.some(isOff) ? { ...p, extras: p.extras.filter(x => !isOff(x)) } : p);
 
 /** What a fighter holds, in the words people and Claude owners see: a main trait and extra traits. `main`: a copy's id, a trait's number for a new copy, or null for none. Left out, it is drawn, and so are `extras`. `pay`: what it gives up for points, drawn along with the extras when both are left out. */
 export interface Pick { fighter: string; main?: string | number | null; extras?: number[]; pay?: Pay }

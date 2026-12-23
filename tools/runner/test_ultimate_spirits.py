@@ -59,9 +59,9 @@ class Offered(unittest.TestCase):
             every.setdefault(key, []).append(number)
             offered += [key] if number in spirits.OFFERED else []
         self.assertEqual(sorted(offered, key=str), sorted(every, key=str))
-        self.assertEqual(len(offered), 271)
+        self.assertEqual(len(offered), 267)
         traits = {spirits.SPIRITS[number]['trait'].lower() for number in spirits.OFFERED}
-        self.assertEqual(len(traits), 271)  # the names people see
+        self.assertEqual(len(traits), 267)  # the names people see
         self.assertFalse(traits & {spirit['name'].lower() for spirit in spirits.SPIRITS.values()})
         total = lambda number: spirits.SPIRITS[number]['attack'][1] + spirits.SPIRITS[number]['defense'][1]  # noqa: E731
         for key, numbers in every.items():
@@ -111,15 +111,19 @@ class Settings(unittest.TestCase):
         wrong = lambda names: [w for w in spirits.problems({'fighters': [self.fighter([named[name] for name in names])], 'items': [29, 33, 50, 97]}) if 'can bring' in w]
         self.assertEqual((wrong(items[:3]), len(wrong(items))), ([], 1))
 
-    def test_five_supports(self):
-        five = [number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support' and spirits.EFFECTS[spirit['effect']]['needs'] is None][:5]
-        held = spirits.held(self.fighter(five))
-        self.assertEqual((len(held), held[4:]), (9, [spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['kind'] for number in five]))
-        self.assertEqual(len(spirits.held(self.fighter())), 9)
+    def test_as_many_supports_as_the_fighter_has_places(self):
+        by_effect = {spirit['effect']: number for number, spirit in spirits.SPIRITS.items() if number in spirits.OFFERED and spirit['role'] == 'support' and spirits.EFFECTS[spirit['effect']]['needs'] is None}
+        full = list(by_effect.values())[:spirits.MAX_SUPPORTS]
+        self.assertEqual(len(full), 58)
+        held = spirits.held(self.fighter(full))
+        self.assertEqual(held[4:], [spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['kind'] for number in full])
         row = [0, *held[:3], 0, [kind for kind in held[3:] if kind]]
-        self.assertIsNone(spirits.mismatch(self.fighter(five), row))
-        self.assertIsNotNone(spirits.mismatch(self.fighter(five), [*row[:5], row[5][:-1]]))  # the fifth missing
-        self.assertEqual(spirits.problems({'fighters': [self.fighter(five)], 'items': []}), [])
+        self.assertIsNone(spirits.mismatch(self.fighter(full), row))
+        self.assertIsNotNone(spirits.mismatch(self.fighter(full), [*row[:5], row[5][:-1]]))  # the last one missing
+        wrong = lambda supports: spirits.problems({'fighters': [self.fighter(supports)], 'items': []})
+        self.assertEqual(wrong(full), [])
+        self.assertTrue(any('up to 58' in w for w in wrong([*full, full[0]])))
+        self.assertEqual((wrong([full[0]] * 5), len(wrong([full[0]] * 6))), ([], 1))  # the game counts five of the same
 
     def test_a_battle_has_its_own_numbers_for_the_types(self):
         fighter = lambda kind: {'spirit': {'id': first('primary', type=kind), 'level': 50, 'supports': []}}  # noqa: E731

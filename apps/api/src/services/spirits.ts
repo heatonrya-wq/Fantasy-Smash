@@ -2,7 +2,7 @@
 // Every owner may use any spirit on offer. Only a primary has a level, so only primaries are copies that somebody owns.
 
 import { many, one, type Db } from '../db.js';
-import { bringsItem, carried, FINAL, isExtra, levelAt, MAX_LEVEL, mostPay, NEGATIVES, POINTS, priceOf, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pay, type Pick, type Spirit } from '../domain/spirits.js';
+import { bringsItem, carried, FINAL, isExtra, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, POINTS, priceOf, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pay, type Pick, type Spirit } from '../domain/spirits.js';
 import { effectText } from '../domain/spiritCatalog.js';
 import { TRAIT_TYPES as TYPES, type TraitType } from '../domain/traitTypes.js';
 import { matchRules, setting } from './settings.js';
@@ -22,7 +22,7 @@ const seasonOf = (db: Db, ownerId: string) => one(db, 'select s.id, s.game_id, s
 export async function ownedSpirits(db: Db, ownerId: string): Promise<{ spirits?: OwnedSpirits }> {
   const s = await seasonOf(db, ownerId);
   if (!hasSpirits(s as any)) return {};
-  return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, c.spirit])), usable: usableSpirits(await seasonItems(db, s.game_id, s.config)),
+  return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, nowIs(c.spirit)])), usable: usableSpirits(await seasonItems(db, s.game_id, s.config)),
     levels: Object.fromEntries((await many(db, 'select f.id, f.level from roster_entries r join fighters f on f.id = r.fighter_id where r.fantasy_team_id = $1 and r.released_at is null', [ownerId])).map(f => [f.id, f.level])),
     stocks: Math.min(...['regular', 'playoff'].map(kind => matchRules(s.config, { kind }).stocks)) } };
 }
@@ -38,7 +38,7 @@ export async function copiesFor(db: Db, leagueId: string, ownerId: string, picks
 export async function heldIn(db: Db, picks: Pick[], fighters: string[]): Promise<Record<string, Held>> {
   const mine = picks.filter(p => fighters.includes(p.fighter) && typeof p.main === 'string');
   const copies = new Map((await many(db, `select c.id, c.spirit, ${XP} xp from spirit_copies c where c.id = any($1)`, [mine.map(p => p.main)])).map(c => [c.id, c]));
-  return Object.fromEntries(mine.flatMap(p => { const c = copies.get(p.main); return c ? [[p.fighter, { copy: c.id, id: c.spirit, level: levelAt(c.spirit, c.xp), supports: p.extras ?? [], ...(p.pay ? { pay: p.pay } : {}) }]] : []; }));
+  return Object.fromEntries(mine.flatMap(p => { const c = copies.get(p.main); return c ? [[p.fighter, { copy: c.id, id: nowIs(c.spirit), level: levelAt(c.spirit, c.xp), supports: p.extras ?? [], ...(p.pay ? { pay: p.pay } : {}) }]] : []; }));
 }
 
 /** Gives the copies in a finished match their XP. A match scored again keeps what it gave, and gives nothing twice. */
@@ -59,7 +59,7 @@ export async function copyCards(db: Db, leagueId: string, reader: string) {
   for (const c of await many(db, `select c.id, c.fantasy_team_id owner, c.spirit, ${XP} xp from spirit_copies c where c.league_id = $1 order by xp desc, c.created_at, c.id`, [leagueId])) {
     if (unseen.has(c.id) && c.owner !== reader) continue;
     const level = levelAt(c.spirit, c.xp);
-    out.set(c.owner, [...(out.get(c.owner) ?? []), { id: c.id, trait: c.spirit, name: SPIRITS.get(c.spirit)!.trait!, type: typeOf(c.spirit), level, xp: c.xp, nextAt: level < MAX_LEVEL ? xpNeeded(c.spirit, level + 1) : null, ...(unseen.has(c.id) ? { unseen: true as const } : {}) }]);
+    out.set(c.owner, [...(out.get(c.owner) ?? []), { id: c.id, trait: nowIs(c.spirit), name: SPIRITS.get(nowIs(c.spirit))!.trait!, type: typeOf(c.spirit), level, xp: c.xp, nextAt: level < MAX_LEVEL ? xpNeeded(c.spirit, level + 1) : null, ...(unseen.has(c.id) ? { unseen: true as const } : {}) }]);
   }
   for (const list of out.values()) list.sort((a, b) => b.level - a.level || b.xp - a.xp);
   return out;

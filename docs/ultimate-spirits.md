@@ -56,10 +56,158 @@ Read from the game's code and spirit list, not watched in a battle. `ultimate_sp
 
 ## More than one primary, more than three supports
 
-- **Supports, up to five.** Ryan approved five slots on December 23, 2026, the fourth and fifth bought with extra downsides. The limit of three is in the menus and the player's block. The fighter itself has 59 places for effects (`+3e0` of its own information, 0x18 bytes each: the kind, at `+8` the hash of its name, at `+10` a 0), and the game applies all 59 (`0x6f3624`). `0x25d0be0` fills the first four from the block and then lists which effects the fighter has. The plugin writes the fourth and fifth support into the next two places at `0x25d15c8`, just before that list is made. The same effect counts up to five times. The Spirit Board's skill tree uses the places after the fourth, which our matches never have. **Seen on December 23, 2026,** in two 3v3s in a window: three CPUs held all five and the runner's checks were clean. The fourth (Autoheal) healed its fighter 23 times in one battle, and the fifth (Trade-Off Ability) gave its 30% at the start and again after a lost stock.
+- **More than three supports.** Ryan approved five slots on December 23, 2026, the fourth and fifth bought with extra downsides. The limit of three is in the menus and the player's block. The fighter itself has 59 places for effects (`+3e0` of its own information, 0x18 bytes each: the kind, at `+8` the hash of its name, at `+10` a 0), and the game applies all 59 (`0x6f3624`). `0x25d0be0` fills the first four from the block and then lists which effects the fighter has. The plugin writes the fourth and fifth support into the next two places at `0x25d15c8`, just before that list is made. The same effect counts up to five times. The Spirit Board's skill tree uses the places after the fourth, which our matches never have. **Seen on December 23, 2026,** in two 3v3s in a window: three CPUs held all five and the runner's checks were clean. The fourth (Autoheal) healed its fighter 23 times in one battle, and the fifth (Trade-Off Ability) gave its 30% at the start and again after a lost stock.
 - **Supports that bring an item go first.** A Beam Sword in the fifth place never came. The runner now puts such supports in the first places, and then it came and its own team picked it up. A match refuses more than three. **Not settled:** a fighter with a Ray Gun, a Bunny Hood and a Beam Sword in the first three places got the first two only. Probably a fighter starts with one item in its hand.
+- **No limit but the fighter's own places.** Ryan asked for no limit on December 23, 2026, as in Project Zomboid, where traits balance each other. Read from the game's code (13.0.5):
+  - A fighter has 59 places (`+3e0`), and everything the game keeps for each place has room for 59. One is the primary's effect, so 58 supports fit.
+  - `0x25d0be0` fills only the first four in our battles. The other 55 are for Adventure's skills: `0x65eae0` writes skill n into place n + 4, and it only runs in those modes (`0x14ec704`, `0x24944f8`).
+  - Nothing in the game checks for a full list, because it only writes to fixed places. The plugin (`MOST`) and the runner (`MAX_SUPPORTS`) therefore stop at 58.
+  - The same effect counts up to five times (`0x6f32a8` counts it, and its strength is looked up by that count). The runner refuses a sixth (`MAX_SAME`).
+  - **Seen on December 23, 2026,** in a 3v3 in a window: stacks of 12 and 58 were held in full, and the match reached the victory screen. The fighter with 58 began at 120% (four Trade-Offs), got 50% back a frame later (Critical-Health Healing), and took 0.8 for each hit on average, where a fighter with the same stats and no extra trait took 2.7. Five Autoheals healed 9% each time, one healed 3%.
 - **Seasons still allow three** (`MAX_SUPPORTS` in `apps/api/src/domain/spirits.ts`), until the extra ones have a price.
 - **Several primaries: later.** Ryan wants to try it after the planned testing (December 23, 2026), so nothing is built. A fighter has one attack, one defense and one type, and nothing in the game combines two primaries. We would have to choose a rule ourselves, such as adding their attack and defense (the game stops at 10000), keep one type, and put the other primaries' effects in the free places.
+
+## Which effects work in our matches
+
+Checked on December 23, 2026, in the game's code, in 47 recorded trait matches and in two 3v3s in a window. The traits on offer have 157 effects, and every one was in at least one recorded match.
+
+**Seen working.**
+- An item at the start, 33 effects: Back Shield Equipped, Banana Gun Equipped, Beam Sword Equipped, Black Hole Equipped, Bob-omb Equipped, Bomber Equipped, Boomerang Equipped, Bunny Hood Equipped, Death's Scythe Equipped, Drill Equipped, Fairy Bottle Equipped, Fire Bar Equipped, Fire Flower Equipped, Franklin Badge Equipped, Freezie Equipped, Green Shell Equipped, Hothead Equipped, Killing Edge Equipped, Lip's Stick Equipped, Mr. Saturn Equipped, Ore Club Equipped, Rage Blaster Equipped, Ramblin' Evil Mushroom Equipped, Ray Gun Equipped, Rocket Belt Equipped, Screw Attack Equipped, Staff Equipped, Star Rod Equipped, Steel Diver Equipped, Super Launch Star Equipped, Super Leaf Equipped, Super Scope Equipped, Unira Equipped. The item came for all but two of the fighters that had one.
+- Damage at the start: Trade-Off Ability ↑, Trade-Off Attacks ↑, Trade-Off Defense ↑, Trade-Off Speed ↑. 30% each, on top of the fighter's own, and it adds up.
+- Healing: Great Autoheal (5% about every 5 seconds); Lifesteal (small amounts back, often); Critical-Health Healing (50% back, once); Critical Healing & Metal (30% back); Critical-Health Healing ↑ ↑ (100% back, once); KOs Heal Damage (20% back).
+
+**Did nothing until the fix below, 21 "personal" effects** (some share their name with an ordinary effect in the next list, which is a different one)**:** Battering Items Power ↑, Electric Attack ↑, Electric Weakness, Fire Attack ↑, Fire Weakness, Fist & Foot Attack ↑, Fist Attack ↑, Foot Attack ↑, Jump ↑, Jump ↓, Magic Attack ↑, PSI Attack ↑, Shooting Items Power ↑, Speed ↑, Speed ↓, Strong Throw, Sword Attack ↑, Water Attack ↑, Water Weakness, Weight ↑, Weight ↓. With the three that still do nothing, 73 of the 147 main traits had a personal effect (69 of the 143 since the four that began with 30% left the list), and so do all six negative traits. Their attack, defense and type always worked.
+- *Why.* The game keeps personal effects apart. It takes them from two places of their own on the fighter (`+3b0` and `+3c8`, from `+22c` and `+22a` of the player's block). We put them in the 59 places of ordinary effects, where the game's loop (`0x6f3624`) looks for strengths called `param_rate`. Theirs are called `param_rate_single`, so it skips them.
+- *Seen.* A Mario with lower jumps jumped 17.5 and 36.3 high, exactly like one without. Start damage never came for five fighters.
+- *The fix.* The mod hands each of them to the function the game uses for its own two (`0x77cc90`), every time the game works out a fighter's strengths (`on_strengths` in `spirits.rs`). 
+- *Shown on December 23, 2026,* with mod 0f9731e6979b in a 3v3 in a window. The mod's `params` command reports the numbers a fighter plays with. Next to a plain Mario, every number read was exactly what `spirits.prc` says, applied once:
+  - Jump ↓ ×0.9, as a main trait and as an extra. Speed ↓ as an extra ×0.9 on running and dashing.
+  - Weight ↓ with the fire, water and electric weaknesses, four on one fighter: weight ×0.8, damage from each ×1.2. Weight ↓ also gives ×1.4 on walking and running and ×1.1 on jumps, so it may be no drawback at all.
+  - Fist Attack ↑ ×1.1 as a main trait, and the ordinary one still ×1.1.
+  - The other personal effects go the same way through the code, but were not read one by one.
+  - Two matches in one launch, with the traits on other fighters in the second: every fighter had only its own match's numbers, and everybody began at 0%. Nothing is left over.
+  - Not measured: a harder hit or a longer launch itself. The hits in those two matches are too different to compare.
+
+**Still do nothing:** Bane of Darkness, Bane of Light, Initial Damage 30%. The game adds the damage only through the second of its own two places. The slayers are for fights against Galeem's or Dharkon's side; their strength would hold against everybody, so the mod leaves them out.
+
+**In the game's loop, but not seen in a match by themselves, 63 effects:** Air Attack ↑, Air Defense ↑, Armor Knight, Assist Killer, Aura Attack ↑, Aura Resist ↑, Battering Items ↑, Braking Ability ↑, Critical-Health Attack ↑, Critical-Health Defense ↑, Critical-Health Stats ↑, Critical-Health Stats ↑ ↑, Dash Attack ↑, Down Special ↑, Easier Dodging, Easier Perfect Shield, Electric Attack ↑, Electric Resist ↑, Energy Shot Attack/Resistance ↑, Energy-Shot Attack ↑, Energy-Shot Resist ↑, Final Smash ↑, Fire & Explosion Attack ↑, Fire/Explosion Resist ↑, Fist Attack ↑, Floaty Jumps, Foot Attack ↑, Hyper Smash Attacks, Improved Escape, Instadrop, Jump ↑, Landing Lag ↓, Lightweight, Magic Attack ↑, Magic Resist ↑, Move Speed ↑, Neutral Special ↑, PSI Attack ↑, PSI Resist ↑, Physical Attack ↑, Running Start, Shield Damage ↑, Shield Durability ↑, Shooting Attack ↑, Shooting Items ↑, Side Special ↑, Slow Super Armor, Special-Move Power ↑, Stats ↑ ↑ after Eating, Strong Throw, Thrown Items ↑, Transformation Duration ↑, Undamaged Attack & Speed ↑, Undamaged Attack ↑, Undamaged Speed ↑, Up Special ↑, Water & Ice Attack ↑, Water/Freezing Resist ↑, Weapon Attack & Move Speed ↑, Weapon Attack & Move Speed ↑↑, Weapon Attack ↑, Weapon Resist ↑, Weight ↑ ↑.
+
+**Not seen yet, and not looked up in the code, 27 effects:** Additional Midair Jump, Bury Immunity, Chance of Double Final Smash, Critical Hit ↑ ↑, Critical Immunity, Critical Super Giant, Double Final Smash, First-Strike Advantage, Giant, Giant Killer, Hammer Duration ↑, Healing Shield, Impact Run, Invincibility after Eating, Item Autograb, Item Gravitation, Made of Metal, Metal Killer, Metal and Giant, Mouthful of Curry, Mouthful of Curry ↑ ↑, Perfect-Shield Reflect, Super Armor, Swimmer, Team Power Up, Toss & Meteor, Unflinching Charged Smashes. The curry, metal and mushroom ones may work without an item being handed out: the recordings show none for many of their fighters.
+
+### What each further copy adds
+
+The game has its own number for one to five copies (`fighter/common/param/spirits.prc`). They match the battle: five Autoheals healed 9%, four Trade-Offs gave 120%. The fifth copy never adds anything, so four are the most worth having, and for some effects no copy after the first adds anything. Of an effect that changes many things, only the first three different strengths are here.
+
+| Effect | What it changes | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Additional Midair Jump | more jumps | 1 | 2 | 3 | 4 | 4 |
+| Air Attack ↑ | power attack air, throw attack power and 2 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Air Defense ↑ | defense | ×1.3 | ×1.38 | ×1.46 | ×1.5 | ×1.5 |
+| Armor Knight | power attack 1, power attack 3 and 16 more | ×1.15 | ×1.25 | ×1.35 | ×1.4 | ×1.4 |
+| Armor Knight | defense | ×1.8 | ×2.6 | ×3.4 | ×4.2 | ×4.2 |
+| Armor Knight | walk accel mul, walk accel add and 15 more | ×0.7 | ×0.7 | ×0.7 | ×0.7 | ×0.7 |
+| Assist Killer | attack power mul for assist | ×1.4 | ×1.45 | ×1.5 | ×1.55 | ×1.55 |
+| Aura Attack ↑ | attack power mul attr aura | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Aura Resist ↑ | damage mul attack attr aura | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Battering Items ↑ | item attack power, item attack dash power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Braking Ability ↑ | ground brake | ×2 | ×3 | ×4 | ×5 | ×5 |
+| Critical Healing & Metal | % healed | 30% | 40% | 50% | 50% | 50% |
+| Critical-Health Attack ↑ | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Critical-Health Defense ↑ | defense | ×1.3 | ×1.38 | ×1.46 | ×1.5 | ×1.5 |
+| Critical-Health Healing | % healed | 50% | 75% | 100% | 125% | 125% |
+| Critical-Health Healing ↑ ↑ | % healed | 100% | 150% | 150% | 150% | 150% |
+| Critical-Health Stats ↑ | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Critical-Health Stats ↑ | defense | ×1.3 | ×1.38 | ×1.46 | ×1.5 | ×1.5 |
+| Critical-Health Stats ↑ | walk accel mul, walk accel add and 14 more | ×1.3 | ×1.6 | ×1.9 | ×2.2 | ×2.2 |
+| Critical-Health Stats ↑ ↑ | power attack 1, power attack 3 and 16 more | ×1.18 | ×1.26 | ×1.3 | ×1.34 | ×1.34 |
+| Critical-Health Stats ↑ ↑ | defense | ×1.38 | ×1.46 | ×1.5 | ×1.53 | ×1.53 |
+| Critical-Health Stats ↑ ↑ | walk accel mul, walk accel add and 14 more | ×1.4 | ×1.8 | ×2.2 | ×2.6 | ×2.6 |
+| Dash Attack ↑ | dash speed | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Dash Attack ↑ | power attack dash, item attack dash power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Dash Attack ↑ | run accel mul, run accel add and 1 more | ×1.1 | ×1.2 | ×1.3 | ×1.4 | ×1.4 |
+| Down Special ↑ | power special lw | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Easier Dodging | escape invincible frame, escape air slide distance mul | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Easier Perfect Shield | just shield check frame | ×1.4 | ×1.6 | ×1.8 | ×2 | ×2 |
+| Electric Attack ↑ | attack power mul attr elec | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Electric Resist ↑ | damage mul attack attr elec | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Energy Shot Attack/Resistance ↑ | attack power mul region energy | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Energy Shot Attack/Resistance ↑ | damage mul attack region energy | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Energy-Shot Attack ↑ | attack power mul region energy | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Energy-Shot Resist ↑ | damage mul attack region energy | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Final Smash ↑ | power final | ×1.5 | ×1.5 | ×1.5 | ×1.5 | ×1.5 |
+| Fire & Explosion Attack ↑ | attack power mul attr fire, attack power mul attr purple | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Fire/Explosion Resist ↑ | damage mul attack attr fire, damage mul attack attr purple | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Fist Attack ↑ | attack power mul region punch, attack power mul region elbow | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Floaty Jumps | air accel y, dive speed y | ×0.8 | ×0.8 | ×0.8 | ×0.8 | ×0.8 |
+| Floaty Jumps | air speed y stable | ×0.65 | ×0.6 | ×0.55 | ×0.5 | ×0.5 |
+| Floaty Jumps | air brake y | ×0.9 | ×0.9 | ×0.9 | ×0.9 | ×0.9 |
+| Foot Attack ↑ | attack power mul region kick, attack power mul region knee | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Great Autoheal | % healed | 5% | 5% | 5% | 5% | 5% |
+| Hyper Smash Attacks | attack 4 hold frame | ×1.2 | ×1.35 | ×1.5 | ×1.6 | ×1.6 |
+| Hyper Smash Attacks | power attack 4 | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Improved Escape | 0x1583f01775 | ×0.6 | ×0.4 | ×0.2 | ×0.1 | ×0.1 |
+| Instadrop | dive speed y | ×3 | ×3 | ×3 | ×3 | ×3 |
+| Jump ↑ | jump y | ×1.4 | ×1.8 | ×2.2 | ×2.6 | ×2.6 |
+| Jump ↑ | jump initial speed y, mini jump speed y | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Jump ↑ | tread jump speed y, tread mini jump speed y | ×1.1 | ×1.2 | ×1.3 | ×1.4 | ×1.4 |
+| KOs Heal Damage | % healed | 20% | 30% | 40% | 50% | 50% |
+| Landing Lag ↓ | landing attack air frame n, landing attack air frame f and 6 more | ×0.7 | ×0.6 | ×0.5 | ×0.4 | ×0.4 |
+| Lightweight | weight, jostle weight | ×0.9 | ×0.8 | ×0.7 | ×0.6 | ×0.6 |
+| Lightweight | walk accel mul, walk accel add and 18 more | ×1.3 | ×1.6 | ×1.9 | ×2.2 | ×2.2 |
+| Lightweight | tread jump speed y, tread mini jump speed y | ×1.15 | ×1.3 | ×1.45 | ×1.6 | ×1.6 |
+| Magic Attack ↑ | attack power mul region magic | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Magic Resist ↑ | damage mul attack region magic | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Move Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Neutral Special ↑ | power special n | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| PSI Attack ↑ | attack power mul region psi | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| PSI Resist ↑ | damage mul attack region psi | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Physical Attack ↑ | attack power mul region head, attack power mul region body and 8 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Running Start | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Running Start | defense | ×1.3 | ×1.38 | ×1.46 | ×1.5 | ×1.5 |
+| Running Start | walk accel mul, walk accel add and 14 more | ×1.3 | ×1.4 | ×1.5 | ×1.6 | ×1.6 |
+| Shield Damage ↑ | sub shield mul | ×1.3 | ×1.45 | ×1.55 | ×1.6 | ×1.6 |
+| Shield Durability ↑ | shield max mul | ×1.4 | ×1.7 | ×1.9 | ×2 | ×2 |
+| Shield Durability ↑ | shield recovery | ×1.5 | ×1.5 | ×1.5 | ×1.5 | ×1.5 |
+| Shooting Attack ↑ | power shoot, item shoot power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Shooting Items ↑ | item shoot power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Shooting Items ↑ | item shoot bullet | ×1.2 | ×1.2 | ×1.2 | ×1.2 | ×1.2 |
+| Side Special ↑ | power special s | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Slow Super Armor | walk accel mul, walk accel add and 14 more | ×0.3 | ×0.4 | ×0.5 | ×0.6 | ×0.6 |
+| Slow Super Armor | jump y, jump speed y and 10 more | ×0.5 | ×0.6 | ×0.7 | ×0.85 | ×0.85 |
+| Slow Super Armor | fly speed y mul | ×0.8 | ×0.85 | ×0.9 | ×0.95 | ×0.95 |
+| Special-Move Power ↑ | power special n, power special hi and 2 more | ×1.05 | ×1.13 | ×1.17 | ×1.2 | ×1.2 |
+| Stats ↑ ↑ after Eating | power attack 1, power attack 3 and 16 more | ×1.18 | ×1.26 | ×1.3 | ×1.34 | ×1.34 |
+| Stats ↑ ↑ after Eating | defense | ×1.38 | ×1.46 | ×1.5 | ×1.53 | ×1.53 |
+| Stats ↑ ↑ after Eating | walk accel mul, walk accel add and 14 more | ×1.35 | ×1.5 | ×1.65 | ×1.8 | ×1.8 |
+| Strong Throw | throw attack power, catch attack power | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Thrown Items ↑ | throw item power mul | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Thrown Items ↑ | throw item speed mul, item throw power speed mul | ×1.3 | ×1.3 | ×1.3 | ×1.3 | ×1.3 |
+| Trade-Off Ability ↑ | power attack 1, power attack 3 and 16 more | ×1.18 | ×1.29 | ×1.36 | ×1.41 | ×1.41 |
+| Trade-Off Ability ↑ | defense, walk accel mul and 15 more | ×1.2 | ×1.4 | ×1.6 | ×1.8 | ×1.8 |
+| Trade-Off Ability ↑ | % at the start | 30% | 60% | 90% | 120% | 120% |
+| Trade-Off Attacks ↑ | power attack 1, power attack 3 and 16 more | ×1.23 | ×1.34 | ×1.41 | ×1.46 | ×1.46 |
+| Trade-Off Attacks ↑ | % at the start | 30% | 60% | 90% | 120% | 120% |
+| Trade-Off Defense ↑ | defense | ×1.4 | ×1.7 | ×2 | ×2.2 | ×2.2 |
+| Trade-Off Defense ↑ | % at the start | 30% | 60% | 90% | 120% | 120% |
+| Trade-Off Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.4 | ×1.8 | ×2.2 | ×2.6 | ×2.6 |
+| Trade-Off Speed ↑ | % at the start | 30% | 60% | 90% | 120% | 120% |
+| Transformation Duration ↑ | item state frame, item equipment frame | ×1.5 | ×1.8 | ×2 | ×2.2 | ×2.2 |
+| Undamaged Attack & Speed ↑ | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Undamaged Attack & Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.3 | ×1.6 | ×1.9 | ×2.2 | ×2.2 |
+| Undamaged Attack ↑ | power attack 1, power attack 3 and 16 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Undamaged Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.5 | ×2 | ×2.5 | ×3 | ×3 |
+| Up Special ↑ | power special hi | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Water & Ice Attack ↑ | attack power mul attr water, attack power mul attr ice | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Water/Freezing Resist ↑ | damage mul attack attr water, damage mul attack attr ice | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Weapon Attack & Move Speed ↑ | attack power mul region object, attack power mul region sword and 6 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Weapon Attack & Move Speed ↑ | walk accel mul, walk accel add and 15 more | ×1.1 | ×1.2 | ×1.3 | ×1.4 | ×1.4 |
+| Weapon Attack & Move Speed ↑↑ | attack power mul region object, attack power mul region sword and 6 more | ×1.2 | ×1.28 | ×1.36 | ×1.4 | ×1.4 |
+| Weapon Attack & Move Speed ↑↑ | walk accel mul, walk accel add and 15 more | ×1.28 | ×1.36 | ×1.4 | ×1.44 | ×1.44 |
+| Weapon Attack ↑ | attack power mul region object, attack power mul region sword and 6 more | ×1.1 | ×1.18 | ×1.26 | ×1.3 | ×1.3 |
+| Weapon Resist ↑ | damage mul attack region object, damage mul attack region sword and 6 more | ×0.6 | ×0.55 | ×0.5 | ×0.5 | ×0.5 |
+| Weight ↑ ↑ | weight, jostle weight | ×1.2 | ×1.2 | ×1.2 | ×1.2 | ×1.2 |
+| Weight ↑ ↑ | walk accel mul, walk accel add and 14 more | ×0.6 | ×0.6 | ×0.6 | ×0.6 | ×0.6 |
+| Weight ↑ ↑ | jump y, jump initial speed y and 9 more | ×0.8 | ×0.8 | ×0.8 | ×0.8 | ×0.8 |
 
 ## Downsides that are possible
 
@@ -80,12 +228,15 @@ The item also comes when it is switched off for the match. **Seen on December 23
 
 ## Spirits on offer
 
-Ryan wants no two spirits that do the same thing (December 22, 2026). The catalog keeps all 1,291, so an old number still reads, and `"offered": true` marks the 271 to choose from.
+Ryan wants no two spirits that do the same thing (December 22, 2026). The catalog keeps all 1,291, so an old number still reads, and `"offered": true` marks the 267 to choose from.
 
 - **Supports, 124.** One for each effect that can work in our matches. In a battle the game gets only the effect, so which character gives it changes nothing. Each pick is the best known character that fits. Any of them can be swapped for another with the same effect.
-- **Primaries, 147.** Of those with the same type and effect, only the one with the highest attack plus defense at level 99. An effect that can never work in our matches counts as no effect.
+- **Primaries, 143.** Of those with the same type and effect, only the one with the highest attack plus defense at level 99. An effect that can never work in our matches counts as no effect.
 - **Slots mean nothing here** (Ryan, December 23, 2026: "room means nothing in fantasy smash. They just have negatives."). Any extra traits go with any main trait, and negative traits pay for the good ones. The list had 251 primaries while slots counted. The 95 that differed only in strength left it; 45 of them beat the one kept in attack or in defense alone.
 - **Two strengths of one effect count as the same.** That took 9 more primaries and 8 supports off the list, such as Autoheal beside Great Autoheal and ↑ beside ↑ ↑. Of the supports the stronger effect stayed. Of the primaries the higher attack plus defense stayed, even where the other has the stronger effect: Calm Mage, Quiet Slugger and Steady Jumper.
+- **Bane of Darkness and Bane of Light can't work either** (December 23, 2026). The game's code gives their bonus only against Galeem's or Dharkon's side. Lone Lamplighter and Lone Candle Snuffer have the highest attack plus defense of the neutral primaries, so they stay on offer, and the site shows them without an effect.
+- **"Initial Damage 30%" does nothing** (December 23, 2026). None of the four recorded fighters with it got any percent from it. Three of them had been dealt a starting percent. The fourth had none and no Trade-Off: it began at 0% and came back at 0% on all three later stocks, while a Trade-Off gave another fighter its 30% in the same battle (round 4, match 31). A battle on December 23 showed it a fifth time, with Friendly Casualty (1104). Why is not known. Its text was untrue and nothing was left but a weaker Purist, so its four main traits left the list: Careful, Playful, Eager and Friendly Casualty (287, 505, 570, 1104; 570 was never played).
+- **Whoever has one of those four** has the Purist of the same type instead, at the same level (`nowIs` in `spirits.ts`). It happens as a copy is read: the database keeps the old number, and levels go on by the old trait's steps. A plan that asked for a new one gets the Purist. Matches that locked keep what they were played with.
 - **What left the list** keeps its trait name, for a season that has one.
 
 ### Trait names
@@ -262,7 +413,6 @@ Downsides are negative traits in the same list. They and every trait's price in 
 | 35 | Friendly Kicker | Waluigi | Neutral | Foot Attack ↑ | 5362 + 2887 |
 | 1076 | Friendly Giant Toppler | Soma Cruz | Neutral | Giant Killer | 6275 + 4734 |
 | 127 | Friendly Carpenter | Mini Mario & Hammers | Neutral | Hammer Duration ↑ | 4789 + 3468 |
-| 1104 | Friendly Casualty | Master Core | Neutral | Initial Damage 30% | 5405 + 4161 |
 | 829 | Friendly Magnet | Tom Nook (Nookington's) | Neutral | Item Gravitation | 2157 + 5546 |
 | 953 | Friendly Jumper | Mecha-Fiora | Neutral | Jump ↑ | 4404 + 5171 |
 | 1044 | Friendly Tin Can | Octobot King | Neutral | Made of Metal | 4144 + 4963 |
@@ -306,7 +456,6 @@ Downsides are negative traits in the same list. They and every trait's price in 
 | 352 | Eager Demolitionist | Dark Daroach | Attack | Fire & Explosion Attack ↑ | 5763 + 4715 |
 | 1294 | Eager Puncher | Akira | Attack | Fist Attack ↑ | 5245 + 4292 |
 | 221 | Eager Steamroller | Beast Ganon | Attack | Impact Run | 6484 + 3974 |
-| 570 | Eager Casualty | Flying Man | Attack | Initial Damage 30% | 4822 + 3083 |
 | 594 | Eager Sprinter | Samurai Goroh | Attack | Speed ↑ | 6656 + 2852 |
 | 249 | Eager Shapeshifter | King of Hyrule | Attack | Transformation Duration ↑ | 4803 + 3930 |
 | 229 | Ironclad Plodder | The Imprisoned | Shield | Speed ↓ | 5413 + 3248 |
@@ -338,7 +487,6 @@ Downsides are negative traits in the same list. They and every trait's price in 
 | 483 | Steady Sugar Cube | Tyranitar | Shield | Water Weakness | 3799 + 3954 |
 | 1081 | Careful Purist | Dark Emperor | Shield | - | 6406 + 4183 |
 | 1460 | Careful Survivor | Rex (Master Driver) | Shield | Critical-Health Stats ↑ | 5436 + 5773 |
-| 287 | Careful Casualty | Mecha Ridley | Shield | Initial Damage 30% | 3176 + 2598 |
 | 1512 | Careful Mage | Aqua | Shield | Magic Attack ↑ | 2931 + 5565 |
 | 572 | Careful Mind Reader | Paula | Shield | PSI Attack ↑ | 3392 + 6164 |
 | 698 | Careful Wrestler | Octopus | Shield | Strong Throw | 4374 + 5135 |
@@ -374,7 +522,6 @@ Downsides are negative traits in the same list. They and every trait's price in 
 | 1169 | Playful Power Plant | Isaac (Dark Dawn) | Grab | Energy Shot Attack/Resistance ↑ | 6362 + 4154 |
 | 940 | Playful Puncher | Super Macho Man | Grab | Fist Attack ↑ | 5224 + 4361 |
 | 547 | Playful Mirror | Mega Diancie | Grab | Franklin Badge Equipped | 4202 + 6304 |
-| 505 | Playful Casualty | Mega Lucario | Grab | Initial Damage 30% | 4966 + 2979 |
 | 32 | Playful Magnet | Captain Toad | Grab | Item Gravitation | 4454 + 4636 |
 | 518 | Playful Jumper | Shaymin (Sky Forme) | Grab | Jump ↑ | 5415 + 5100 |
 | 281 | Playful Groundhog | Queen Metroid | Grab | Jump ↓ | 5645 + 4906 |

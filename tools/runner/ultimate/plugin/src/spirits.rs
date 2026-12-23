@@ -1,7 +1,7 @@
 //! Spirits on fighters in a normal battle, and the percent a fighter starts each stock with.
 //!
 //! The runner says what each port has: `spirit <port> <attack> <defense> <type> <kind> ..`, the primary's
-//! effect first, then up to five supports' (0 for none; the numbers are the game's own, spirits.json). The spirit's level
+//! effect first, then up to 58 supports' (the numbers are the game's own, spirits.json). The spirit's level
 //! is already in its attack and defense. `tweak <port> <n> <value>` sets one of the game's six powers (-10000 to 10000; 2 is
 //! attack and 5 defense), `start <port> <percent>` the percent to start each stock with, and `stocks <port> <n>` is for a
 //! fighter that begins with fewer stocks than the rules give.
@@ -11,7 +11,13 @@
 //! fighters are given what their block says. This writes the blocks and that byte just before the game reads them, so
 //! nothing has to be owned in the save. The game's own code does everything after that.
 //! A block has room for three supports. The fighter itself has 59 places for effects, of which the game fills the first four
-//! from its block, so the fourth and fifth support go straight into the next two as it does that.
+//! from its block, so the fourth support and later ones go straight into the next places as it does that. The game fills
+//! those only with Adventure's skills, which our battles never have.
+//!
+//! "Personal" effects (kinds 237 to 268 and 283: jump, speed and weight, single kinds of attacks, weaknesses) do nothing in
+//! those 59 places: the game's loop over them wants strengths named `param_rate`, and theirs are `param_rate_single`. The game
+//! takes them from two places of their own (+0x3b0, +0x3c8), too few for a main trait and several negative ones. So they stay
+//! in the 59, where they are read back like the rest, and on_strengths gives each to the game's own function for them.
 //!
 //! Reports `{"t":"spirits","fighters":[[entry,attack,defense,type,amiibo,[kinds]],..]}` with what the fighters really
 //! hold, once, at the battle's first frame.
@@ -51,7 +57,15 @@ const FILL: usize = 0x25d15c8;
 const BLOCK: usize = 0x5b0;
 const PLACE: usize = 0x18; // a place: u16 the kind, +8 the hash of its name, +0x10 a u32 that is 0
 const NAMES: usize = 0x4547dc0; // each kind's hash
-const MOST: usize = 6; // the primary's effect and five supports'
+/// Inline, where the game works out a fighter's strengths, after its own two personal places and before the 59. x19 is that
+/// part of the fighter, x28 the table of every effect.
+const STRENGTHS: usize = 0x6f3214;
+/// The game's own: applies strengths without levels (from, to) to what is being worked out.
+const APPLY_SINGLE: usize = 0x77cc90;
+const PARAM_RATE_SINGLE: u64 = 0x11_819d_fe79; // the name's length and crc32
+/// Only against Galeem's or Dharkon's side, which nobody is on in our battles. Their strength holds against everybody, so never apply it.
+const SLAYERS: [u16; 2] = [267, 268];
+const MOST: usize = 59; // the primary's effect and 58 supports': every place there is. The game never checks for more
 
 #[derive(Clone, Copy)]
 struct Spirit {
@@ -88,6 +102,10 @@ pub fn clear() {
 
 pub fn command(verb: &str, args: &[&str]) {
     let number = |i: usize| args.get(i).and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
+    if verb == "params" {
+        ASKED.store(0xff, Relaxed);
+        return;
+    }
     let port = number(0) as usize;
     if !(1..=8).contains(&port) {
         return;
@@ -192,6 +210,47 @@ unsafe fn on_fill(ctx: &mut InlineCtx) {
     }
 }
 
+/// What the game's getters return: a thing and its type, whose functions take a pointer to the pair.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Found {
+    kind: *const usize,
+    at: *const usize,
+}
+
+/// A place in the 59 whose effect the game's loop will skip is applied here.
+#[skyline::hook(offset = STRENGTHS, inline)]
+unsafe fn on_strengths(ctx: &mut InlineCtx) {
+    let (part, table) = (ctx.registers[19].x() as usize, ctx.registers[28].x() as *const *const usize);
+    let own = *((*((part + 0x50) as *const usize) + 8) as *const usize);
+    let sums = *((*((part + 0x38) as *const usize) + 8) as *const usize);
+    if own == 0 || sums == 0 {
+        return;
+    }
+    let get: extern "C" fn(*const *const usize, u64) -> Found = core::mem::transmute(*(*table).add(2));
+    let apply: extern "C" fn(usize, usize, usize) = core::mem::transmute(text_base() + APPLY_SINGLE);
+    for n in 0..MOST {
+        let place = own + OWN_EFFECTS + n * PLACE;
+        let kind = *(place as *const u16);
+        if kind == 0 || SLAYERS.contains(&kind) {
+            continue;
+        }
+        let effect = get(table, *((place + 8) as *const u64));
+        if effect.at.is_null() {
+            continue;
+        }
+        let has_parts: extern "C" fn(*const Found) -> bool = core::mem::transmute(*effect.kind.add(4));
+        if !has_parts(&effect) {
+            continue;
+        }
+        let part_named: extern "C" fn(*const Found, u64) -> Found = core::mem::transmute(*effect.kind.add(10));
+        let rates = part_named(&effect, PARAM_RATE_SINGLE);
+        if !rates.at.is_null() {
+            apply(sums, *rates.at, *rates.at.add(1));
+        }
+    }
+}
+
 /// Reads back what every fighter holds. Call once a battle frame, with the fighter manager.
 pub unsafe fn report(manager: usize, count: i32) {
     if REPORTED.swap(true, Relaxed) {
@@ -215,11 +274,24 @@ pub unsafe fn report(manager: usize, count: i32) {
         if own == 0 || !readable(own, OWN_POWERS + 0x18) {
             continue;
         }
-        let kinds: Vec<String> = (0..59).map(|n| *((own + OWN_EFFECTS + n * PLACE) as *const u16)).filter(|k| *k != 0).map(|k| k.to_string()).collect();
+        let kinds: Vec<String> = (0..MOST).map(|n| *((own + OWN_EFFECTS + n * PLACE) as *const u16)).filter(|k| *k != 0).map(|k| k.to_string()).collect();
         out.push(format!("[{entry},{:.0},{:.0},{},{},[{}]]", *((own + OWN_POWERS + ATTACK * 4) as *const f32),
                          *((own + OWN_POWERS + DEFENSE * 4) as *const f32), *((own + OWN_TYPE) as *const u8), *((own + OWN_AMIIBO) as *const u8), kinds.join(",")));
     }
     emit(format!("{{\"t\":\"spirits\",\"fighters\":[{}]}}", out.join(",")));
+}
+
+/// Entries whose strengths were asked for with `params`, for checks: a fighter's own numbers after its spirit's effects.
+static ASKED: AtomicU32 = AtomicU32::new(0);
+const PARAMS: [&str; 14] = ["run_speed_max", "dash_speed", "walk_speed_max", "jump_y", "jump_initial_y", "jump_initial_speed_y", "mini_jump_y", "jump_aerial_y",
+                            "weight", "damage_mul_attack_attr_fire", "damage_mul_attack_attr_water", "damage_mul_attack_attr_elec", "attack_power_mul_region_sword", "attack_power_mul_region_punch"];
+
+unsafe fn tell_params(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
+    if boma.is_null() || ASKED.fetch_and(!(1 << entry), Relaxed) & 1 << entry == 0 {
+        return;
+    }
+    let values: Vec<String> = PARAMS.iter().map(|name| format!("\"{name}\":{:.4}", WorkModule::get_param_float(boma, smash::hash40(name), 0))).collect();
+    emit(format!("{{\"t\":\"params\",\"e\":{entry},{}}}", values.join(",")));
 }
 
 static WAITS: [AtomicBool; 8] = [const { AtomicBool::new(true) }; 8]; // for the battle to begin
@@ -228,6 +300,7 @@ static WAITS: [AtomicBool; 8] = [const { AtomicBool::new(true) }; 8]; // for the
 /// Not before it begins: the entrance puts the damage back to 0 for some fighters (seen December 23, 2026). A spirit that
 /// starts its fighter with damage has done so by then, and this comes on top, as it does on every later stock.
 pub unsafe fn start_percent(entry: usize, stocks: i64, boma: *mut app::BattleObjectModuleAccessor, go: bool) {
+    tell_params(entry, boma);
     if !go {
         WAITS[entry].store(true, Relaxed);
         return;
@@ -256,5 +329,5 @@ pub unsafe fn start_percent(entry: usize, stocks: i64, boma: *mut app::BattleObj
 }
 
 pub fn install() {
-    skyline::install_hooks!(on_preload, on_create, on_create_one, on_fill);
+    skyline::install_hooks!(on_preload, on_create, on_create_one, on_fill, on_strengths);
 }
