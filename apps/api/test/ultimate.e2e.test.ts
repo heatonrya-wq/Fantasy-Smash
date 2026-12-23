@@ -2,6 +2,7 @@
 // after Brawl's (11:30 pm to 1:30 am ET), the Smash Ball in every match, and a trio match's result in the standings.
 // Ryan, December 21, 2026. Needs the test Postgres.
 
+import { BRINGS } from '../src/seed/summons/index.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
@@ -80,6 +81,12 @@ test('an Ultimate season: 32 trios, 384 matches after Brawl each night, the Smas
     assert.ok(Object.values<any>(settings.ports).every(p => Number.isInteger(p.characterInternalId)));
     const ids = (await many(db.pool, `select internal_id from characters where game_id = 'ultimate'`)).map(c => c.internal_id);
     assert.ok([1001, 1002, 1011, 1012, 1021, 1022, 1023, 0x48, 0x49, 0x4A].every(id => ids.includes(id)), 'all ten Miis are fighters');
+
+    // An Assist Trophy that leaves items comes out only with all of them on the match's list.
+    const out = new Set((settings.summons as any[]).map(s => s.internal_id)), listed = new Set(settings.items.map((i: any) => i.slug));
+    for (const [n, who] of [[239, 'assist-chef-kawasaki'], [242, 'assist-rathalos'], [244, 'assist-shovel-knight'], [247, 'assist-rodin']] as const)
+      if (!BRINGS.ultimate![who]!.every(x => listed.has(x))) assert.ok(!out.has(n), who);
+    assert.ok(['home', 'away'].every(side => (settings.summons as any[]).some(s => s.kind === 'assist' && s.owner === side)), 'both teams still have one');
 
     // A negative trait goes only to a PC whose mod can give it. Until then the match waits.
     const locked = (await one(db.pool, 'select spirits from set_locked_settings where set_id = $1', [first.id])).spirits;

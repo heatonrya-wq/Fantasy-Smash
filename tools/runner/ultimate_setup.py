@@ -511,9 +511,6 @@ def unlisted(end, settings):
             fine.update(kinds)
     for item in list(fine):
         fine.update(catalog.LEAVES.get(item, ()))
-    came = (end or {}).get('summons')  # only recorded in a match that says who comes out
-    if any(row[3] == catalog.COOKS for row in came) if came is not None else 0 in fine:
-        fine.add(catalog.FOOD)
     switched = {kind for kind in catalog.SWITCH if kind is not None} | set(catalog.CONTAINERS)
     return [f"item {kind} ({catalog.ITEMS.get(kind, 'not a league item')}) appeared but was not on the list"
             for kind in (end or {}).get('appeared', []) if kind in switched and kind not in fine]

@@ -784,8 +784,17 @@ class Unlisted(unittest.TestCase):
 
     def test_a_trace_from_before_says_nothing(self):
         self.assertEqual(setup.unlisted(None, {'items': [], 'fighters': []}), [])
-        cooked = lambda items, **more: len(setup.unlisted({'appeared': [12], **more}, {'items': items, 'fighters': []}))
-        self.assertEqual([cooked([0], summons=[[9, 1, 'assist', 239]]), cooked([0], summons=[[9, 1, 'assist', 240]]), cooked([0]), cooked([29])], [0, 1, 0, 1], 'Chef Kawasaki makes food')
+        self.assertEqual(len(setup.unlisted({'appeared': [12], 'summons': [[9, 1, 'assist', 239]]}, {'items': [0], 'fighters': []})), 1, 'food from Chef Kawasaki too')
+
+    def test_trophies_that_leave_items(self):
+        """The same table as the site's, and one comes out only with all it can leave on the list."""
+        site = (Path(__file__).parents[2] / 'apps/api/src/seed/summons/index.ts').read_text(encoding='utf8')
+        names = json.loads((Path(__file__).parent / 'ultimate_summons.json').read_text(encoding='utf8'))
+        slug = lambda name: name.lower().replace(' ', '-')
+        there = {who: set(re.findall(r"'([a-z-]+)'", what)) for who, what in re.findall(r"'assist-([a-z-]+)': \[([^]]*)\]", site)}
+        self.assertEqual({slug(names[str(n)]['name']): {slug(catalog.ITEMS[i]) for i in items} for n, items in catalog.BRINGS.items()}, there)
+        self.assertEqual([catalog.can_come(244, items) for items in ([12], [10, 11, 12], [])], [False, True, False])
+        self.assertTrue(catalog.can_come(240, []))
 
 
 if __name__ == '__main__':

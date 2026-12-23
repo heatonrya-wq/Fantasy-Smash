@@ -3,7 +3,7 @@
 // has none of this and keeps Poké Balls and Assist Trophies as ordinary team items.
 
 import { HttpError, many, type Db } from '../db.js';
-import { OPENED_BY, SUMMONS, type SummonKind } from '../seed/summons/index.js';
+import { BRINGS, OPENED_BY, SUMMONS, type SummonKind } from '../seed/summons/index.js';
 
 export type { SummonKind };
 export const SUMMON_KINDS: SummonKind[] = ['pokemon', 'assist'];
@@ -85,15 +85,18 @@ export async function seedSummons(db: Db) {
 /**
  * What can come out in one match, for the lock. `picks` are the two teams' own, `own` is what an admin chose for this match.
  * Nobody's are the ones no team in the season has. A team left with none gets one of those, so its balls always open to something.
+ * One that leaves items stays away unless they are all in `items`, the match's own.
  */
 export async function matchSummons(db: Db, season: { id: string; game_id: string; config: WithSummons }, picks: Array<{ id: string; kind: string; owner: 'home' | 'away' }>,
-  own: Partial<Record<SummonKind, { home: string[]; away: string[] }>> | undefined, week: number, random: (below: number) => number, owned: string[] = []) {
+  own: Partial<Record<SummonKind, { home: string[]; away: string[] }>> | undefined, week: number, random: (below: number) => number, owned: string[] = [], items: string[] = []) {
+  const brings = BRINGS[season.game_id] ?? {}, there = new Set((await many(db, 'select slug from items where id = any($1)', [items])).map(r => r.slug as string));
+  const away = new Set((await many(db, 'select id, slug from items where game_id = $1 and slug = any($2)', [season.game_id, Object.keys(brings)])).filter(r => !brings[r.slug]!.every(x => there.has(x))).map(r => r.id as string));
   const out: Array<{ id: string; owner: 'home' | 'away' | null }> = [];
   for (const kind of kindsOn(season.config)) {
     const chosen = own?.[kind];
-    const held = chosen ? (['home', 'away'] as const).flatMap(owner => chosen[owner].map(id => ({ id, owner }))) : picks.filter(p => p.kind === kind).map(({ id, owner }) => ({ id, owner }));
+    const held = (chosen ? (['home', 'away'] as const).flatMap(owner => chosen[owner].map(id => ({ id, owner }))) : picks.filter(p => p.kind === kind).map(({ id, owner }) => ({ id, owner }))).filter(h => !away.has(h.id));
     const taken = new Set((await many(db, `select item_id from item_ownerships where season_id = $1 and from_week <= $2 and (to_week is null or to_week >= $2)`, [season.id, week])).map(r => r.item_id).concat(owned));
-    const spare = (await holdable(db, season.game_id, season.config, [kind])).map(i => i.id as string).filter(id => !taken.has(id) && !held.some(h => h.id === id));
+    const spare = (await holdable(db, season.game_id, season.config, [kind])).map(i => i.id as string).filter(id => !taken.has(id) && !away.has(id) && !held.some(h => h.id === id));
     for (const owner of ['home', 'away'] as const) {
       if (!held.some(h => h.owner === owner) && spare.length) held.push({ id: spare.splice(random(spare.length), 1)[0]!, owner });
     }
