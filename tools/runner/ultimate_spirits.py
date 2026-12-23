@@ -19,6 +19,7 @@ SPIRITS = {int(number): spirit for number, spirit in DATA['spirits'].items()}
 OFFERED = {number for number, spirit in SPIRITS.items() if spirit.get('offered')}  # no two do the same thing; the rest still play
 EFFECTS = DATA['effects']
 GROWTH = DATA.get('growth')  # how far from the lowest to the highest a stat is at levels 1 to 99
+XP_STEP = {1: 1.03, 2: 1.035, 3: 1.04, 4: 1.04}  # by class: how much more XP each level takes than the one before
 MAX_SUPPORTS = 3
 NEVER = {'hazard', 'stamina', 'final-smash-meter', 'unlisted-item'}
 
@@ -34,6 +35,13 @@ def stats(spirit_id, level):
     spirit, level = SPIRITS[spirit_id], min(max(level, 1), 99)
     share = GROWTH[level - 1] if GROWTH else (level - 1) / 98
     return tuple(int(low + (high - low) * share) for low, high in (spirit['attack'], spirit['defense']))
+
+
+def xp_needed(spirit_id, level):
+    """The XP a primary spirit has gathered in all when it reaches a level, from 0 at level 1 to its `xp` at 99, as the game counts."""
+    spirit, level = SPIRITS[spirit_id], min(max(level, 1), 99)
+    step = XP_STEP[spirit['class']]
+    return round(spirit['xp'] * (step ** (level - 1) - 1) / (step ** 98 - 1))
 
 
 def problems(settings):

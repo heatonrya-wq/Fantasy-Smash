@@ -28,6 +28,15 @@ class Catalog(unittest.TestCase):
         self.assertTrue(low[0] <= spirits.stats(spirit, 50)[0] <= high[0])
 
 
+class Xp(unittest.TestCase):
+    def test_every_level_takes_more_and_the_last_takes_the_total(self):
+        needed = [spirits.xp_needed(590, level) for level in range(1, 100)]
+        self.assertEqual((needed[0], needed[-1]), (0, spirits.SPIRITS[590]['xp']))
+        steps = [b - a for a, b in zip(needed, needed[1:])]
+        self.assertLess(steps[0], steps[49])
+        self.assertLess(steps[49], steps[-1])
+
+
 class Offered(unittest.TestCase):
     def test_no_two_do_the_same_and_none_is_missing(self):
         every, offered = {}, []

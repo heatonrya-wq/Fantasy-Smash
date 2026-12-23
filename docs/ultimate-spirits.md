@@ -44,6 +44,14 @@ At the first frame the plugin reads back what each fighter really holds, and a m
 
 Read from the running game on December 22: attack and defense grow slowly at first. Level 25 has 11% of the growth, level 50 has 29%, level 75 has 59% and level 99 all of it. The catalog has the share for each level (`growth`).
 
+## XP
+
+Read from the game's code and spirit list, not watched in a battle. `ultimate_spirits.xp_needed(id, level)` gives the total a spirit has at a level.
+
+- Every primary has its own total for level 99 (`xp` in the catalog). Each level takes a fixed share more than the one before: 3% for class 1, 3.5% for class 2, 4% for classes 3 and 4.
+- Example, Claus (class 4): level 10 at 309 XP, 25 at 1,140, 50 at 4,255, 75 at 12,558, 99 at 33,330.
+- The game's list also gives each spirit a `battle_exp`: 100, 150, 200 or 250 for classes 1 to 4. By its name that is what beating the spirit in its own spirit battle gives. What a normal match gives was not found.
+
 ## More than one primary, more than three supports
 
 - **Supports.** The limit of three is in the menus and the player's block. The fighter itself has 59 places for effects, and the game applies all 59 (`0x6f3624`). The same effect counts up to five times. The Spirit Board's skill tree uses the places after the fourth. So more than three supports should work by writing further places.
