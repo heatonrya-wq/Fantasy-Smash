@@ -27,7 +27,7 @@
 //! - `weak <port> daze <seed> <at least> <at most> <length>`: a computer of level 1 for `length`, every so many frames.
 //! - `weak <port> bare`: never shields.
 //! - `weak <port> cant <kind>..`: never starts those moves (KINDS). The game itself holds them back: `forbid`.
-//! - `weak <port> pony <seed>`: one special move, drawn anew each stock, and no other attack.
+//! - `weak <port> pony <seed>`: one special move, drawn anew each stock, and no other attack. The mod starts it near an opponent.
 //! - `weak <port> right`: turns to the right as an attack begins.
 //! - `weak <port> wanted`: every opponent's computer player goes for this one.
 //! - `weak <port> heals <share>`: who hits it gets that share of the damage back.
@@ -141,6 +141,7 @@ struct State {
     aloft: bool,
     pony_random: u32,
     only: i32, // the special it has this stock
+    trick_in: u32,
     crush: i32,
     mourned: i32, // stocks of others it paid for
     small: f32, // the size it was given
@@ -168,7 +169,7 @@ impl State {
 const FRESH: State = State { damage: -1.0, clock: 0, poison_due: false, random: 0, sleep_in: 0, slept: 0,
     trip_random: 0, trip_in: 0, alive: 0, bleeding: 0, lost: 0, weaker: [false; 6],
     mind_set: false, enemy: -1, grudge: 0, daze_random: 0, daze_in: 0, dazed: 0, rank: -1, show_random: 0, show_in: 0, taunting: 0, taunt: 0, fleeing: 0, met: false, smashing: false,
-    forbidden: 0, before: -1, aloft: false, pony_random: 0, only: -1, crush: -1, mourned: 0, small: 0.0, hiccup_random: 0, hiccup_in: 0, stunk: false, hunting: -1,
+    forbidden: 0, before: -1, aloft: false, pony_random: 0, only: -1, trick_in: 0, crush: -1, mourned: 0, small: 0.0, hiccup_random: 0, hiccup_in: 0, stunk: false, hunting: -1,
     owed: (0.0, 0.0, 0) };
 
 static WEAK: Mutex<[Weak; 8]> = Mutex::new([NONE; 8]);
@@ -587,6 +588,9 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     if weak.show.2 > 0 {
         show(entry, weak.show, s, status, boma);
     }
+    if weak.pony > 0 {
+        trick(entry, s, status, boma);
+    }
     if weak.hiccup.2 > 0 {
         hiccup(entry, weak.hiccup, s, status, boma);
     }
@@ -932,7 +936,13 @@ unsafe fn moves(entry: usize, weak: &Weak, s: &mut State, kind: u32, boma: *mut 
         }
         // Must never happen, so the log says when it does.
         if kind & held & s.forbidden != 0 {
-            did(entry, "broke", &format!(",\"kind\":\"{}\"", KINDS[(kind & held & s.forbidden).trailing_zeros() as usize]));
+            // One dodge in two matches got past the mark (December 23, 2026): it ends on its first frame.
+            let status = StatusModule::status_kind(boma);
+            let ground = StatusModule::situation_kind(boma) == *SITUATION_KIND_GROUND;
+            if ground || aloft {
+                StatusModule::change_status_request(boma, if ground { *FIGHTER_STATUS_KIND_WAIT } else { *FIGHTER_STATUS_KIND_FALL }, false);
+            }
+            did(entry, "broke", &format!(",\"kind\":\"{}\",\"status\":{status}", KINDS[(kind & held & s.forbidden).trailing_zeros() as usize]));
         }
         s.forbidden = held;
     }
@@ -982,6 +992,29 @@ unsafe fn stench(entry: usize, all: &[Weak; 8], s: &State, boma: *mut app::Battl
         did(entry, "stink", &format!(",\"on\":{}", left != 1.0));
     }
     left
+}
+
+/// How near an opponent has to be for the one trick, and how long it waits in between.
+const TRICK_REACH: (f32, f32) = (45.0, 25.0);
+const TRICK_WAIT: (u32, u32) = (40, 100);
+
+/// The computer hardly ever picks one certain special: with only that one left it didn't attack once in its first 57 seconds
+/// (December 23, 2026). So the mod starts it, towards an opponent close by.
+unsafe fn trick(entry: usize, s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
+    if s.trick_in > 0 {
+        s.trick_in -= 1;
+        return;
+    }
+    if s.only < 0 || !at_ease(status) || StatusModule::situation_kind(boma) != *SITUATION_KIND_GROUND {
+        return;
+    }
+    let Some((dx, _)) = nearest(entry, boma).filter(|(dx, dy)| dx.abs() < TRICK_REACH.0 && dy.abs() < TRICK_REACH.1) else { return };
+    PostureModule::set_lr(boma, if dx < 0.0 { -1.0 } else { 1.0 });
+    PostureModule::update_rot_y_lr(boma);
+    let special = [*FIGHTER_STATUS_KIND_SPECIAL_N, *FIGHTER_STATUS_KIND_SPECIAL_S, *FIGHTER_STATUS_KIND_SPECIAL_HI, *FIGHTER_STATUS_KIND_SPECIAL_LW][s.only as usize];
+    StatusModule::change_status_request(boma, special, false);
+    s.trick_in = next(&mut s.pony_random, TRICK_WAIT.0, TRICK_WAIT.1);
+    did(entry, "trick", "");
 }
 
 unsafe fn hiccup(entry: usize, (seed, least, most): (u32, u32, u32), s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
