@@ -101,7 +101,7 @@ People never see the word spirit, primary or support, or a spirit character's na
 
 Four pairs share type, slots and effect, so the second of each has another word: Mage and Sorcerer, Jumper and Leaper.
 
-Downsides become negative traits in the same list once they are measured.
+Downsides are negative traits in the same list. They and every trait's price in points are in `apps/api/src/domain/traitPoints.json`, with placeholder prices until the trait tests have measured them (docs/manager-mode.md, Points).
 
 ### Supports
 

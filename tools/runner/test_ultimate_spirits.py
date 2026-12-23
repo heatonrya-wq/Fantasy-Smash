@@ -73,6 +73,9 @@ class Settings(unittest.TestCase):
         jump, flower = first('support', 'jump_plus'), first('support', 'bringing_fireflower')
         check = lambda fighter, **more: spirits.check({'fighters': [fighter], **more})  # noqa: E731
         check(self.fighter([jump]))
+        for number in (204, 140, 28, 112, 94, 65):  # negative traits (apps/api/src/domain/traitPoints.json): a primary's weakness in an extra place
+            check(self.fighter([number]))
+            self.assertEqual(spirits.held(self.fighter([number]))[4], spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['kind'])
         check(self.fighter([flower]), items=[27])
         check(self.fighter([flower]), items=[], season_items=[27])
         with self.assertRaises(GameFailed):
