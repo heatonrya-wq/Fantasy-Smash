@@ -9,6 +9,6 @@ const SHAPES: Record<TraitKind, string> = {
   extra: 'M6.5 2h3v4.5h4.5v3H9.5V14h-3V9.5H2v-3h4.5z',
   negative: 'M2 6.5h12v3H2z',
 };
-/** A trait's type, or that it is an extra or negative one: its sign and its word. */
-export const TypeSign = ({ type, brief }: { type: TraitKind; /** The sign alone, inside somebody's own sentence. */ brief?: boolean }) => <span className={`type-sign ${type}`}><svg viewBox="0 0 16 16" width="12" height="12" {...(brief ? { role: 'img', 'aria-label': type } : { 'aria-hidden': true })}><path d={SHAPES[type]} fillRule="evenodd" fill="currentColor" /></svg>{!brief && type[0]!.toUpperCase() + type.slice(1)}</span>;
+/** A trait's type, or that it is an extra or negative one: its sign and its word. Nothing without a type, as from an older API. */
+export const TypeSign = ({ type, brief }: { type?: TraitKind; /** The sign alone, inside somebody's own sentence. */ brief?: boolean }) => type && <span className={`type-sign ${type}`}><svg viewBox="0 0 16 16" width="12" height="12" {...(brief ? { role: 'img', 'aria-label': type } : { 'aria-hidden': true })}><path d={SHAPES[type]} fillRule="evenodd" fill="currentColor" /></svg>{!brief && type[0]!.toUpperCase() + type.slice(1)}</span>;
 

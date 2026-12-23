@@ -34,7 +34,7 @@ async function catalog(db: Db, l: any) {
 const s = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 export async function weekView(db: Db, ownerId: string, asked: number | null, now: Date) {
-  const l = await leagueOf(db, ownerId), cards = await copyCards(db, l.id), last = l.season_weeks + l.playoff_rounds, drafted = !['forming', 'drafting'].includes(l.status);
+  const l = await leagueOf(db, ownerId), cards = await copyCards(db, l.id, ownerId), last = l.season_weeks + l.playoff_rounds, drafted = !['forming', 'drafting'].includes(l.status);
   if (asked !== null && (!Number.isInteger(asked) || asked < 1 || asked > last)) throw new HttpError(400, 'bad_week');
   const open = await openWeekOf(db, l.id, now), week = asked ?? open ?? last, name = await catalog(db, l), owned = await ownedBy(db, ownerId), mine = await teamsOf(db, ownerId);
   const records = await ownerRecords(db, l.sid, l.season_weeks), size: number = l.config.managerSize;

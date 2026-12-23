@@ -3,7 +3,7 @@
 import type { TraitType } from '../../api/src/domain/traitTypes';
 
 export type { Thing } from './manager';
-export interface TraitCopy { id: string; trait: number; name: string; type: TraitType; level: number; xp: number; nextAt: number | null }
+export interface TraitCopy { id: string; trait: number; name: string; type: TraitType; level: number; xp: number; nextAt: number | null; /** Only its owner sees it: no match has shown it yet, so it can’t be traded. */ unseen?: true }
 /** `main`: a copy's id, a trait's number for a new copy, null for none, or left out for one at random. */
 export interface TraitPick { fighter: string; main?: string | number | null; extras?: number[] }
 export interface TraitList {
@@ -33,6 +33,6 @@ export const picksOf = (fighters: Array<{ id: string }>, value: TraitPick[]) => 
 /** How many main traits of each type an owner has, most first. */
 export function typesOwned(copies: TraitCopy[]): Array<[TraitType, number]> {
   const n = new Map<TraitType, number>();
-  for (const c of copies) n.set(c.type, (n.get(c.type) ?? 0) + 1);
+  for (const c of copies) if (c.type) n.set(c.type, (n.get(c.type) ?? 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1]);
 }

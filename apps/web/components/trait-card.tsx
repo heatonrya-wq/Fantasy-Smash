@@ -18,9 +18,9 @@ export function TraitCard({ d, level, price = d.price }: { d: TraitTipData; leve
   </>;
 }
 
-export interface NamedTrait { id: number; name: string; type?: TraitKind; level?: number; price?: number | null; brief?: boolean }
+export interface NamedTrait { /** Missing from an older API: then there is no card. */ id?: number; name: string; type?: TraitKind; level?: number; price?: number | null; brief?: boolean }
 /** A trait's name with its mark in front and its card behind it. Without a type there is no mark, for a row that is already labelled. */
-export const TraitName = ({ id, name, type, level, price, brief }: NamedTrait) => <span className="trait-name">{type && <><TypeSign type={type} brief={brief} />{!brief && ' '}</>}<Tip button card={() => <Loaded<TraitTipData> kind="trait" id={String(id)} show={d => <TraitCard d={d} level={level} price={price} />} />}>{name}{level !== undefined && `, level ${level}`}</Tip></span>;
+export const TraitName = ({ id, name, type, level, price, brief }: NamedTrait) => <span className="trait-name">{type && <><TypeSign type={type} brief={brief} />{!brief && ' '}</>}{id === undefined ? <>{name}{level !== undefined && `, level ${level}`}</> : <Tip button card={() => <Loaded<TraitTipData> kind="trait" id={String(id)} show={d => <TraitCard d={d} level={level} price={price} />} />}>{name}{level !== undefined && `, level ${level}`}</Tip>}</span>;
 
 /** Words somebody wrote, with the main traits in them marked. */
 export function TraitText({ text, traits }: { text: string; traits: NamedTrait[] }) {
