@@ -405,7 +405,7 @@ class LeagueRunner(service.Runner):
                 self.stop.set()
 
     def play_practice(self, home, away):
-        job, _ = self.post('/runner/practice', body={'homeTeamId': home, 'awayTeamId': away})
+        job, _ = self.post('/runner/practice', body={'homeTeamId': home, 'awayTeamId': away, 'finalSmashMeter': True})
         self.practice = job['set']['id']
 
     def drop_practice(self):

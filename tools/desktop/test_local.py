@@ -43,6 +43,12 @@ class LocalTests(unittest.TestCase):
             boost = 5 if game in desktop.NO_HOME_BOOST else 5.1875
             self.assertEqual([f['handicap'] for f in match['fighters']], [boost,boost,5,5], game)
 
+    def test_quick_matches_of_ultimate_use_the_final_smash_meter(self):
+        for game in ('brawl', 'ultimate'):
+            match = desktop.settings([(1,9),(2,8),(3,7),(4,6)], 8, 3, 0, [None]*4, 'off', game)
+            self.assertEqual(match.get('final_smash_meter'), True if game == 'ultimate' else None)
+        self.assertEqual(desktop.games.get('ultimate').items[desktop.FINAL_SMASH_METER['ultimate']], 'Smash Ball')
+
     def test_startup(self):
         with patch.object(desktop, 'winreg') as registry:
             registry.OpenKey.side_effect = FileNotFoundError
