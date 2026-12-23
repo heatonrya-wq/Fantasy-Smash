@@ -99,7 +99,9 @@ test('a test season runs from draft to champion, and corrections reach everythin
     assert.ok((await E()).teams[0].roster.includes(y.roster[0]));
     await edit('POST', `/changes/${(await edit('GET', `${T}/changes`))[0].id}/undo`);
     assert.deepEqual((await E()).teams.map((t: any) => t.roster), e.teams.map((t: any) => t.roster));
-    await refuse('PATCH', `/leagues/${l.id}`, { rosterSize: 3 }, 'draft_started');
+    // After the draft a roster can get bigger, or smaller only while everyone still fits.
+    await refuse('PATCH', `/leagues/${l.id}`, { rosterSize: 3 }, 'roster_too_big');
+    await refuse('PATCH', `/leagues/${l.id}`, { maxTeams: 4 }, 'draft_started');
     await refuse('PATCH', `/fantasy-teams/${x.id}`, { owner: 'nobody_here' }, 'unknown_user');
     await ok('GET', '/v1/me', 'newowner');
     await edit('PATCH', `/fantasy-teams/${mine}`, { owner: '@newowner', name: 'Taken over', waiverPriority: 1 });
