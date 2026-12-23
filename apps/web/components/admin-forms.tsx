@@ -133,7 +133,7 @@ export function RulesForm({ seasonId, rules, limits }: { seasonId: string; rules
       <label>Items appear<select value={v.itemFrequencyDefault} onChange={x => e.set({ itemFrequencyDefault: x.target.value })}>{limits.itemFrequency.map(f => <option key={f} value={f}>{FREQUENCY[f]}</option>)}</select></label>
       {best('Regular season matches', v.bestOfRegular, bestOfRegular => e.set({ bestOfRegular }))}
       {best('Playoff matches', v.bestOfPlayoff, bestOfPlayoff => e.set({ bestOfPlayoff }))}
-      {num(<><Word k="handicap" /> (5 is even)</>, v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), undefined, 0.0625)}
+      {num(<Word k="handicap">Handicap (5 is even)</Word>, v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), undefined, 0.0625)}
       {num(<Word k="homeBoost">Extra handicap at home</Word>, v.homeHandicap, limits.homeHandicap, homeHandicap => e.set({ homeHandicap }), 'At 1, the home team won about 81% of test games. At 0.1875, about 57%.', 0.0625)}
       {num(<Word k="chemistry">Matches together for half chemistry</Word>, v.chemistry.halfAtSets, limits.chemistrySets, halfAtSets => chem({ halfAtSets }))}
       {num(<Word k="chemistry">Matches together for full chemistry</Word>, v.chemistry.fullAtSets, limits.chemistrySets, fullAtSets => chem({ fullAtSets }))}

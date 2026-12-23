@@ -28,7 +28,7 @@ export default async function ItemVotes({ params }: { params: Promise<{ id: stri
 
   return <div className="page">
     <Link className="back" href={path}>‹ {team.name}</Link>
-    <h1>{more ? 'Swap votes' : 'Item votes'}</h1>
+    <h1 className="page-head">{more ? 'Swap votes' : 'Item votes'}</h1>
     <div className="grid">
       <div className="card"><small className="label">{team.name}</small>
         {names(team.id, 'No items assigned')}</div>

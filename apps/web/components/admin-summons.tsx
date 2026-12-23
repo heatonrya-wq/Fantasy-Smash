@@ -32,11 +32,11 @@ export function SummonsForm({ seasonId, summons }: { seasonId: string; summons: 
             <label className="check"><input type="checkbox" checked={rule.on} onChange={x => set(k.kind, { on: x.target.checked, each: Math.max(1, Math.min(rule.each || 2, most)) })} /> Teams have their own {many}</label>
             {rule.on && (<>
               <label>How many {many} each team gets<input type="number" required min={1} max={Math.max(1, most)} value={Number.isNaN(rule.each) ? '' : rule.each} onChange={x => set(k.kind, { each: x.target.valueAsNumber })} />
-                <span className="small muted">{most ? `Up to ${most} each.` : 'Too many are left out: there isn’t one for every team.'} A new number deals them all again.</span></label>
+                <span className="small muted">{most ? `Up to ${most} each.` : 'Too many are left out: there isn’t one for every team.'}{!summons.locked && ' A new number deals them all again.'}</span></label>
               <details><summary>Leave some out ({rule.leftOut.length})</summary>
                 <div className="pick-grid">{k.list.map(s => <label key={s.id} className="check"><input type="checkbox" checked={rule.leftOut.includes(s.slug)}
                   onChange={x => set(k.kind, { leftOut: x.target.checked ? [...rule.leftOut, s.slug].sort() : rule.leftOut.filter(y => y !== s.slug) })} /> {s.name}</label>)}</div>
-                <span className="small muted">A team that has one now gets another at random.</span></details>
+                {!summons.locked && <span className="small muted">A team that has one now gets another at random.</span>}</details>
             </>)}
           </fieldset>
         );
