@@ -14,6 +14,11 @@
 //! from its block, so the fourth support and later ones go straight into the next places as it does that. The game fills
 //! those only with Adventure's skills, which our battles never have.
 //!
+//! "Personal" effects (kinds 237 to 268 and 283: jump, speed and weight, single kinds of attacks, weaknesses) do nothing in
+//! those 59 places: the game's loop over them wants strengths named `param_rate`, and theirs are `param_rate_single`. The game
+//! takes them from two places of their own (+0x3b0, +0x3c8), too few for a main trait and several negative ones. So they stay
+//! in the 59, where they are read back like the rest, and on_strengths gives each to the game's own function for them.
+//!
 //! Reports `{"t":"spirits","fighters":[[entry,attack,defense,type,amiibo,[kinds]],..]}` with what the fighters really
 //! hold, once, at the battle's first frame.
 
@@ -52,6 +57,14 @@ const FILL: usize = 0x25d15c8;
 const BLOCK: usize = 0x5b0;
 const PLACE: usize = 0x18; // a place: u16 the kind, +8 the hash of its name, +0x10 a u32 that is 0
 const NAMES: usize = 0x4547dc0; // each kind's hash
+/// Inline, where the game works out a fighter's strengths, after its own two personal places and before the 59. x19 is that
+/// part of the fighter, x28 the table of every effect.
+const STRENGTHS: usize = 0x6f3214;
+/// The game's own: applies strengths without levels (from, to) to what is being worked out.
+const APPLY_SINGLE: usize = 0x77cc90;
+const PARAM_RATE_SINGLE: u64 = 0x11_819d_fe79; // the name's length and crc32
+/// Only against Galeem's or Dharkon's side, which nobody is on in our battles. Their strength holds against everybody, so never apply it.
+const SLAYERS: [u16; 2] = [267, 268];
 const MOST: usize = 59; // the primary's effect and 58 supports': every place there is. The game never checks for more
 
 #[derive(Clone, Copy)]
@@ -193,6 +206,47 @@ unsafe fn on_fill(ctx: &mut InlineCtx) {
     }
 }
 
+/// What the game's getters return: a thing and its type, whose functions take a pointer to the pair.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Found {
+    kind: *const usize,
+    at: *const usize,
+}
+
+/// A place in the 59 whose effect the game's loop will skip is applied here.
+#[skyline::hook(offset = STRENGTHS, inline)]
+unsafe fn on_strengths(ctx: &mut InlineCtx) {
+    let (part, table) = (ctx.registers[19].x() as usize, ctx.registers[28].x() as *const *const usize);
+    let own = *((*((part + 0x50) as *const usize) + 8) as *const usize);
+    let sums = *((*((part + 0x38) as *const usize) + 8) as *const usize);
+    if own == 0 || sums == 0 {
+        return;
+    }
+    let get: extern "C" fn(*const *const usize, u64) -> Found = core::mem::transmute(*(*table).add(2));
+    let apply: extern "C" fn(usize, usize, usize) = core::mem::transmute(text_base() + APPLY_SINGLE);
+    for n in 0..MOST {
+        let place = own + OWN_EFFECTS + n * PLACE;
+        let kind = *(place as *const u16);
+        if kind == 0 || SLAYERS.contains(&kind) {
+            continue;
+        }
+        let effect = get(table, *((place + 8) as *const u64));
+        if effect.at.is_null() {
+            continue;
+        }
+        let has_parts: extern "C" fn(*const Found) -> bool = core::mem::transmute(*effect.kind.add(4));
+        if !has_parts(&effect) {
+            continue;
+        }
+        let part_named: extern "C" fn(*const Found, u64) -> Found = core::mem::transmute(*effect.kind.add(10));
+        let rates = part_named(&effect, PARAM_RATE_SINGLE);
+        if !rates.at.is_null() {
+            apply(sums, *rates.at, *rates.at.add(1));
+        }
+    }
+}
+
 /// Reads back what every fighter holds. Call once a battle frame, with the fighter manager.
 pub unsafe fn report(manager: usize, count: i32) {
     if REPORTED.swap(true, Relaxed) {
@@ -257,5 +311,5 @@ pub unsafe fn start_percent(entry: usize, stocks: i64, boma: *mut app::BattleObj
 }
 
 pub fn install() {
-    skyline::install_hooks!(on_preload, on_create, on_create_one, on_fill);
+    skyline::install_hooks!(on_preload, on_create, on_create_one, on_fill, on_strengths);
 }
