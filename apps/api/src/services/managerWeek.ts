@@ -6,7 +6,7 @@ import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { rng } from '../domain/odds.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned, type Owned, type Plan, type Problem, type TeamPlan } from '../domain/weekPlan.js';
-import { copiesFor, heldIn, ownedSpirits, type Held } from './spirits.js';
+import { copiesFor, heldIn, ownedSpirits, unseenCopies, type Held } from './spirits.js';
 import { carried } from '../domain/spirits.js';
 import { computerWeeks } from './managerComputers.js';
 import { songsOf } from './music.js';
@@ -127,8 +127,13 @@ export async function secretsOf(db: Db, ownerId: string, now: Date) {
   const plan = week === null || !owned.fighters.length ? null : (await planOf(db, ownerId, week)).plan;
   const open = await many(db, `select m.choices from match_choices m join sets s on s.id = m.set_id where m.cpu_team_id = any($1) and s.status in ('scheduled','voting')`, [teams]);
   const homes = await many(db, 'select home_stage_id id from fighters where id = any($1) and home_stage_id is not null', [owned.fighters]);
-  const spirits = (plan?.traits ?? []).flatMap(p => [...(typeof p.main === 'string' ? [owned.spirits!.copies[p.main]!] : p.main ? [p.main] : []), ...(p.extras ?? [])]);
-  return { things: [...owned.items, ...owned.pokemon, ...owned.assists], fighters: owned.fighters, spirits, stages: [...new Set([...homes.map(h => h.id as string), ...open.flatMap(o => [...(o.choices?.ban ?? []), ...(o.choices?.protect ? [o.choices.protect] : [])])])] };
+  // A locked week's traits too, until each team's first match shows them. A new plan for the next week doesn't have them any more.
+  const coming = owned.spirits ? await maybe(db, `select p.played, array(select c.id from cpu_teams c join sets s on c.id in (s.home_team_id, s.away_team_id) join season_weeks w on w.id = s.week_id join set_locked_settings k on k.set_id = s.id
+    where c.id = any($2) and w.week_number = p.week) shown from week_plans p where p.fantasy_team_id = $1 and p.played is not null order by p.week desc limit 1`, [ownerId, teams]) : null;
+  const waiting = coming ? teams.filter(t => !coming.shown.includes(t)).flatMap(t => coming.played.teams[t]?.fighters ?? []) : [], unseen = owned.spirits ? await unseenCopies(db, league_id) : new Set<string>();
+  const spirits = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).filter((p: any) => waiting.includes(p.fighter)), ...Object.keys(owned.spirits?.copies ?? {}).filter(c => unseen.has(c)).map(main => ({ main, extras: [] }))].flatMap((p: { main?: string | number | null; extras?: number[] }) => [...(typeof p.main === 'string' ? [owned.spirits!.copies[p.main] ?? []].flat() : p.main ? [p.main] : []), ...(p.extras ?? [])]);
+  const paying = [...(plan?.traits ?? []), ...(coming?.played.traits ?? []).map(carried).filter((p: any) => waiting.includes(p.fighter))].filter(p => Object.values(p.pay ?? {}).some(Boolean)).map(p => p.fighter as string);
+  return { things: [...owned.items, ...owned.pokemon, ...owned.assists], fighters: owned.fighters, spirits, paying: [...new Set(paying)], stages: [...new Set([...homes.map(h => h.id as string), ...open.flatMap(o => [...(o.choices?.ban ?? []), ...(o.choices?.protect ? [o.choices.protect] : [])])])] };
 }
 
 // Match choices --------------------------------------------------------------------

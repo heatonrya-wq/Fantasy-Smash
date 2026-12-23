@@ -181,7 +181,7 @@ There is a second leak. When the week locks, every owner's new traits appear in 
 8. **Weakest and strongest fighters separately.** Short-Lived may cost a level 5 much less than a level 9.
 9. **What each CPU level is worth**, step by step (9 to 8, and also 4 to 3): one price for every level is only fair if they are close. The tests deal levels 5 to 9, and an owner can go down to 1. Levels 1 to 4, and points 11 to 13, are not in the running matches.
 10. **Ten percent at the start, at 10 to 20 and at 50 to 60**, for the same reason, and apart for fighters with fewer stocks.
-11. **Being launched 20% to 60% further**, alone, for light and heavy fighters, and with percent.
+11. **Being launched 20% to 60% further**, alone, for light and heavy fighters, with percent, and with armor (Unshakable, Slow and Steady, Walking Fortress), which may cancel it.
 12. **A stock fewer**, alone and with percent or being launched further on the same fighter.
 13. **A low CPU level with traits that need no skill:** healing, armor, attack and defense from a high main trait level.
 
@@ -201,6 +201,8 @@ There is a second leak. When the week locks, every owner's new traits appear in 
 | 10 | Who may join a manager season? | Only people the admin approves |
 | 11 | In fantasy seasons, what does a trade between teams need? | Proposed a day ahead, with two people in favor on each side |
 | 12 | May an admin who owns a team open a rival's plan? | No, another admin does it |
+| 13 | Is there a most points a fighter can get by giving things up? | Yes, about 15 at test prices, which is three levels. A level 9 can sell itself down to level 1 for 40 points today. The limit of three extra traits hides this; decide before that limit goes |
+| 14 | May an owner give things up and buy nothing with it? | No, unused points of a payment make no sense except to lose on purpose (loophole 7). The form could ask for it back, up to the smallest step. Bad traits and empty teams still allow losing, so this helps only a little |
 
 ## How this was checked
 

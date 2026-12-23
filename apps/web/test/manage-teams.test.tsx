@@ -34,6 +34,9 @@ test('the owner page shows the plan first, and offers to answer', async () => {
   assert.match(matches!, /1\. Home of zelda/); assert.match(matches!, /at <b>Team C/); assert.doesNotMatch(matches!, /Protect|Items appear/);
   assert.match(trades!, /<b>Bob<\/b> offers you: zelda, level 5/); assert.match(trades!, /Bob \(AI\)/);
   assert.match(claims!, /ness, level 5/);
+  const copy = { trait: 1, level: 1, xp: 0, nextAt: 9 }, own = { ...week, yours: { ...week.yours, traits: [{ ...copy, id: 'x', name: 'Shown' }, { ...copy, id: 'y', name: 'Brand New', unseen: true }] } } as OwnerWeek;
+  const offer = renderToStaticMarkup(<PARTS.Trades w={own} as={as} />);
+  assert.match(offer, /<input type="checkbox"\/> Shown, level 1<\/label>/); assert.match(offer, /<input type="checkbox" disabled=""\/> Brand New, level 1 \(after its first match\)/, 'a trait no match has shown can’t be offered');
 });
 
 test('traits: what each fighter has, extra traits that fit, and everyone is sent', async () => {

@@ -5,6 +5,7 @@ import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { bracketShape, chemistry, earlyClinches, fixedPairs, roundPairs, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
 import { setPoints, V1_SET_WIN_BONUS, V1_WEIGHTS, type StatLine, type Weights } from '../domain/scoring.js';
+import { behindByPay } from '../domain/spirits.js';
 import { setOdds } from '../domain/odds.js';
 import { slotPlace } from '../domain/schedule.js';
 import type { ParsedGame } from '../parser/slp.js';
@@ -228,12 +229,13 @@ export async function ingestGame(db: Db, setId: string, input: {
       [g.id, f, homeF.includes(f) ? s.home_team_id : s.away_team_id, i + 1, mods[f].effectiveLevel,
         gameHandicap(mods[f].handicap, homeF.includes(f) === (host === 'home'), ls.home_handicap)]);
   }
+  const behind = behindByPay(homeF, awayF, ls.spirits ?? {}, (ls.rules ?? s.config).stocks);
   for (const l of input.lines) {
     await db.query(`insert into game_stat_lines (game_id, fighter_id, kos, ko_assists, stocks_lost, sds, team_kills, stocks_remaining, damage_dealt,
       damage_to_partner, damage_taken, spike_kos, item_kos, last_standing, game_win, extras, source)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
       [g.id, l.fighterId, l.kos, l.ko_assists, l.stocks_lost, l.sds, l.team_kills, l.stocks_remaining, l.damage_dealt, l.damage_to_partner,
-        l.damage_taken ?? 0, l.spike_kos, l.item_kos, l.last_standing && expected.size > 2, l.game_win, { shutout: !!l.shutout, comeback: !!l.comeback }, input.source]);
+        l.damage_taken ?? 0, l.spike_kos, l.item_kos, l.last_standing && expected.size > 2, l.game_win, { shutout: !!l.shutout, comeback: !!l.comeback && !behind.includes(l.fighterId) }, input.source]);
   }
   for (const e of input.events) {
     await db.query(`insert into stock_events (game_id, victim_fighter_id, stock_number, death_frame, death_percent, blast_zone, killer_fighter_id, kill_move_id, is_sd, is_team_kill, is_spike)

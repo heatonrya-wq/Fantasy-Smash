@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from '../src/domain/odds.js';
-import { balance, bringsItem, carried, drawSpirits, forMatch, isExtra, levelAt, NEGATIVES, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { balance, behindByPay, bringsItem, carried, drawSpirits, forMatch, isExtra, levelAt, NEGATIVES, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
 const usable = usableSpirits(new Set()), all = [...usable].map(id => SPIRITS.get(id)!), mains = all.filter(s => s?.role === 'primary').map(s => s.id), good = all.filter(s => s?.role === 'support').map(s => s.id);
@@ -79,6 +79,22 @@ test('no payment is an obvious pick: a level is worth five times 10%, a stock mo
   const p = POINTS.pay, per = (k: 'percent' | 'launched') => p[k].gives / p[k].step;
   assert.equal(p.levels.gives, 5 * p.percent.gives);
   assert.ok(p.stocks.gives > p.percent.max! * per('percent') && per('launched') < per('percent'));
+});
+
+test('nobody gives up a stock without asking, nor clearly more than their traits cost', () => {
+  const price = (id: number) => POINTS.prices[id] ?? 0;
+  for (let seed = 1; seed < 300; seed++) for (const got of drawSpirits([], ['a', 'b', 'c', 'd'], mine, rng(seed))) {
+    const spare = balance(typeof got.main === 'string' ? mine.copies[got.main]! : got.main as number, got.extras!, POINTS, got.pay);
+    assert.equal(got.pay?.stocks, undefined);
+    assert.ok(spare >= 0 && spare < 5, `${spare} points unused`);
+    if (got.pay?.percent || got.pay?.launched) assert.equal(spare, 0);
+    assert.ok(got.extras!.every(x => price(x) > 0 || spare < -price(x)));
+  }
+});
+
+test('fewer stocks by choice is no comeback, for the side that gave up more', () => {
+  const held = { a: { supports: [], pay: { stocks: 1 } }, b: { supports: [] }, c: { supports: [10009] }, d: { supports: [], pay: { stocks: 2 } } };
+  assert.deepEqual([behindByPay(['a'], ['b'], held, 3), behindByPay(['b'], ['a'], held, 3), behindByPay(['a'], ['c'], held, 3), behindByPay(['a', 'b'], ['d', 'b'], held, 3), behindByPay(['a'], ['b'], held, 1), behindByPay(['x'], ['y'], {}, 3)], [['a'], ['a'], [], ['d', 'b'], [], []]);
 });
 
 test('a payment that is chosen stays, and the rest is drawn with it', () => {
