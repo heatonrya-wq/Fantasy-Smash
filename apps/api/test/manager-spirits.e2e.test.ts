@@ -11,7 +11,7 @@ import { saveWeek, saveWeekIn, weekView } from '../src/services/managerView.js';
 import { setDetail } from '../src/services/queries.js';
 import { jobSettings } from '../src/services/runner.js';
 import { details } from '../src/services/show.js';
-import { copyCards, heldIn, spiritList } from '../src/services/spirits.js';
+import { copyCards, heldIn, injured, ownedSpirits, spiritList } from '../src/services/spirits.js';
 import { league } from './league.js';
 
 test('a spirit earns XP once a match, keeps it through a trade, and loses what a cancelled match gave', { timeout: 300_000 }, async () => {
@@ -131,6 +131,28 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     await pool.query(`update sets set status = 'void' where id = $1`, [played[0]!.id]);
     assert.equal(await xp(ann), mine.xp - 250);
     await pool.query(`update sets set status = 'complete' where id = $1`, [played[0]!.id]);
+
+    // The traits the site does itself: half the XP, and an injury from a match lost without a win, until the next one is played. Taken back after.
+    await assert.rejects(tx(pool, async c => {
+      const last = (await one(c, `select s.id from sets s join set_locked_settings l on l.set_id = s.id where s.season_id = $1 and s.status = 'complete' and s.kind <> 'exhibition' and l.spirits ? $2 order by s.completed_at desc limit 1`, [id, f1])).id;
+      const holds = (extras: number[]) => c.query(`update set_locked_settings set spirits = jsonb_set(spirits, array[$2, 'supports'], $3::jsonb) where set_id = $1`, [last, f1, JSON.stringify(extras)]);
+      const won = (n: number) => c.query('update sets set home_games_won = $2, away_games_won = $2 where id = $1', [last, n]);
+      await holds([10502]);
+      await c.query('delete from spirit_xp where set_id = $1', [last]);
+      await scoreSet(c, last);
+      assert.equal((await one(c, 'select xp from spirit_xp where set_id = $1 and copy_id = $2', [last, mine.id])).xp, 499, 'a slow learner');
+      await won(0);
+      assert.deepEqual(await injured(c, id, [f1]), {}, 'only with the trait');
+      await holds([10504]);
+      assert.deepEqual(await injured(c, id, [f1]), { [f1]: 30 });
+      await won(1);
+      assert.deepEqual(await injured(c, id, [f1]), {}, 'not after a win');
+      const week = async (w: number) => (await ownedSpirits(c, ann, w)).spirits!.week!;
+      assert.deepEqual([(await week(1)).teams, (await week(1)).more], [2, true]);
+      assert.equal((await week((await one(c, 'select regular_weeks + playoff_rounds n from seasons where id = $1', [id])).n)).more, false);
+      for (const t of [A!, B!]) assert.equal((await week(2)).away.includes(t), (await many(c, `select s.home_team_id h from sets s join season_weeks w on w.id = s.week_id where w.week_number = 2 and $1 in (s.home_team_id, s.away_team_id) and s.kind <> 'exhibition'`, [t])).every(s => s.h !== t));
+      throw undo;
+    }), (e: any) => { if (e !== undo) throw e; return true; });
 
     // Traded, it keeps its level, leaves Ann's plan and plays for Bob.
     const at = await clock(), t = await tx(pool, c => offerTrade(c, ann, { to: bob, gives: [mine.id], gets: [] }, at));
