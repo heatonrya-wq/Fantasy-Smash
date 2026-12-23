@@ -434,6 +434,7 @@ class SuddenDeathTest(unittest.TestCase):
             adapter = UltimateAdapter('none')
             adapter.settings, adapter.order, adapter.frame = {'fighters': self.FIGHTERS, 'stage': 98}, [0, 1, 2, 3], None
             adapter.pickups, adapter.refused, adapter.summons, adapter.appeared, adapter.gifts = [], [], [], set(), set()
+            adapter.numbers = {}
             adapter.process = mock.Mock(**{'poll.return_value': None})
             adapter.link = mock.Mock(song=None, streams=set(), **{'poll.side_effect': [lines]})
             recording = Path(folder) / 'Game.trace.jsonl'
@@ -451,6 +452,12 @@ class SuddenDeathTest(unittest.TestCase):
                 self.line(3799, True, (1, 40, 0, 0), (1, 10, 0, 0), (1, 30, 0, 0), (1, 5, 0, 0)), *last]
 
     AFTER = [{'t': 'pickup', 'n': 3900, 'e': 0, 'kind': 6}, {'t': 'result', 'n': 4500}]
+
+    def test_the_fighters_own_numbers_are_kept(self):
+        battle = self.battle({'t': 'result', 'n': 4500})
+        self.assertNotIn('numbers', self.follow(battle)[1])
+        end = self.follow([*battle[:3], {'t': 'params', 'e': 2, 'weight': 107.8}, *battle[3:]])[1]
+        self.assertEqual(end['numbers'], [None, None, {'weight': 107.8}, None])
 
     def test_the_percents_are_read_a_moment_after_the_start(self):
         from unittest import mock
@@ -605,6 +612,10 @@ class ChangeRulesTest(unittest.TestCase):
                         adapter._check_beginning(rows)
         adapter._check_beginning(right)
         self.assertEqual(adapter.began, [20.0, 0.0])
+        adapter.link.send.assert_not_called()
+        adapter.ask_numbers = True  # only the trait tests
+        adapter._check_beginning(right)
+        adapter.link.send.assert_called_once_with('params')
 
     def test_a_busy_pc_gets_more_time(self):
         import ultimate_setup
