@@ -7,6 +7,7 @@
 //!   (only when something changed), `{"t":"ack","id":n}`, `{"t":"peek","id":n,"addr":a,"hex":...}`, `{"t":"pad",...}`, `{"t":"force",...}`, `{"t":"log","msg":...}`.
 //! - `sd:/fantasy/cmd.txt`, written by the runner, one command a line: `<id> <verb> <args..>`. Lines are run once, in id order:
 //!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
+//!   `wait <frames>` sends `{"t":"waited","id":n}` that many frames after the presses before it are done;
 //!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume> [card ui_chara]`
 //!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `song <ui_bgm_id hex>` plays that song in the battle (music.rs); `knockback <port> <ratio>` scales the knockback that fighter takes; `team <port> <0|1>` and `owner <item kind> <0|1>` make items one team's (parity.rs); `summon <assist|pokemon> <0|1|spare> <item kind>..` gives teams their own Pokémon and Assist Trophies (summons.rs); `spirit`, `tweak` and `start` give a fighter spirits, stat changes and a starting percent (spirits.rs); `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
 //!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
@@ -107,6 +108,7 @@ struct Press {
     mask: u32,
     stick: Option<(f32, f32)>,
     frames: u32,
+    tell: u64, // a `wait`: the command to answer when it is over, or 0
 }
 
 struct Pad {
@@ -190,12 +192,14 @@ fn readable(addr: usize, len: usize) -> bool {
 
 fn run_command(id: u64, verb: &str, args: &[&str]) {
     match verb {
-        "press" | "stick" => {
-            let press = if verb == "press" {
-                Press { mask: u32::from_str_radix(args.first().unwrap_or(&"0").trim_start_matches("0x"), 16).unwrap_or(0), stick: None,
+        "press" | "stick" | "wait" => {
+            let press = if verb == "wait" {
+                Press { mask: 0, stick: None, tell: id, frames: args.first().and_then(|x| x.parse().ok()).unwrap_or(1) }
+            } else if verb == "press" {
+                Press { mask: u32::from_str_radix(args.first().unwrap_or(&"0").trim_start_matches("0x"), 16).unwrap_or(0), stick: None, tell: 0,
                         frames: args.get(1).and_then(|x| x.parse().ok()).unwrap_or(2) }
             } else {
-                Press { mask: 0, stick: Some((args.first().and_then(|x| x.parse().ok()).unwrap_or(0.0), args.get(1).and_then(|x| x.parse().ok()).unwrap_or(0.0))),
+                Press { mask: 0, tell: 0, stick: Some((args.first().and_then(|x| x.parse().ok()).unwrap_or(0.0), args.get(1).and_then(|x| x.parse().ok()).unwrap_or(0.0))),
                         frames: args.get(2).and_then(|x| x.parse().ok()).unwrap_or(2) }
             };
             if let Ok(mut pad) = PAD.lock() {
@@ -480,6 +484,9 @@ unsafe fn on_controller_update(ctrl: *mut Controller, a1: u64, a2: u64, a3: u64)
             if pad.left > 0 {
                 pad.left -= 1;
             } else {
+                if let Some(Press { tell: id @ 1.., .. }) = pad.active {
+                    emit(format!("{{\"t\":\"waited\",\"id\":{id}}}"));
+                }
                 pad.active = None;
                 pad.gap = 4; // let go, so the next press is a new press
             }
@@ -590,7 +597,9 @@ unsafe fn set_stage(info: *mut u16, at: &str) {
     if asked != NO_STAGE && had != RESULTS_STAGE {
         *info = asked as u16;
     }
-    music::in_stage_info(info);
+    if had != RESULTS_STAGE {
+        music::in_stage_info(info);
+    }
     emit(format!("{{\"t\":\"stage\",\"at\":\"{at}\",\"had\":{had},\"set\":{},\"raw\":\"{raw}\"}}", *info));
 }
 

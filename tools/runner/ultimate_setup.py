@@ -128,11 +128,13 @@ def mii_record(fighter_id, records):
 def wait_scene(link, names, alive, seconds, press=None, every=0.7):
     """Waits for one of the scenes, pressing `press` every `every` seconds meanwhile. Returns the scene."""
     end = time.monotonic() + seconds
-    pressed = 0.0
+    pressed, waiting = 0.0, None
     while time.monotonic() < end:
         if not alive():
             raise GameFailed('Eden closed during match setup')
         for event in link.poll():
+            if event.get('t') == 'waited' and event.get('id') == waiting:
+                pressed = 0.0
             if event.get('t') == 'scene' and event.get('to') in names:
                 return event['to']
             if event.get('t') == 'css':
@@ -140,7 +142,9 @@ def wait_scene(link, names, alive, seconds, press=None, every=0.7):
         if press is not None and time.monotonic() - pressed >= every:
             link.press(press, 3)
             pressed = time.monotonic()
-        time.sleep(0.1)
+            if FAST:
+                waiting, pressed = link.send('wait', round(every * 60)), pressed + 5
+        time.sleep(0.02 if FAST else 0.1)
     raise GameFailed(f'Ultimate never reached {" or ".join(names)}')
 
 
@@ -245,10 +249,21 @@ def ports_for(settings, teams, more=False):
     return order
 
 
+FAST = False  # menus timed by the game's frames, and the fighters picked on the first visit. Off until tested
+
+
+def pause(link, seconds, held=0):
+    """Lets the menus go on for this long at normal speed, after `held` frames of a stick or button sent just before."""
+    if FAST:
+        link.frames(round(seconds * 60))
+    else:
+        time.sleep(held / 60 + seconds)
+
+
 def home(link):
     """Pushes the cursor into the top left corner (the Back button)."""
     link.stick(-1, 1, 150)
-    time.sleep(150 / 60 + 0.4)
+    pause(link, 0.4, 150)
 
 
 def team_battle(link, on=True):
@@ -259,12 +274,12 @@ def team_battle(link, on=True):
             raise GameFailed('Could not read the character select')
         if bool(flag[0]) == on:
             return
-        time.sleep(1.5)
+        pause(link, 1.5)
         home(link)
         link.stick(1, 0, 38)
-        time.sleep(38 / 60 + 0.6)
+        pause(link, 0.6, 38)
         link.press(ul.A, 3)
-        time.sleep(2.5)
+        pause(link, 2.5)
     if bool(link.peek(link.css + CSS_TEAMS, 1)[0]) != on:
         raise GameFailed(f"Team battle did not turn {'on' if on else 'off'}")
 
@@ -274,7 +289,7 @@ def back_and_return(link, alive):
     home(link)
     link.press(ul.A, 3)
     wait_scene(link, ('StageSelectScene',), alive, 30)
-    time.sleep(1.5)
+    pause(link, 1.5)
     link.css = None
     wait_scene(link, ('CharaSelectScene',), alive, 30, press=ul.A, every=1.5)  # Random stage
     find_css(link)
@@ -310,14 +325,16 @@ def start(link, settings, alive, seconds, frame=None, more=False):
     for port in range(1, playing + 1):
         link.send('force', port, format(hash40('ui_chara_mario'), 'x'), 0)
     if wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A) == 'StageSelectScene':
-        time.sleep(1.5)
+        pause(link, 1.5)
         wait_scene(link, ('CharaSelectScene',), alive, left(), press=ul.A, every=1.5)  # Random stage
     find_css(link)
-    write_cards(link, [fighter['level'] for fighter in settings['fighters']], wanted)
-    back_and_return(link, alive)  # the CPU cards
-    team_battle(link, not alone)
+    known = FAST and (alone or bool(wanted))  # which port gets which team, before the cards are there
+    if not known:
+        write_cards(link, [fighter['level'] for fighter in settings['fighters']], wanted)
+        back_and_return(link, alive)  # the CPU cards
+        team_battle(link, not alone)
     seats = lambda: sides if alone else card_teams(link, playing)  # noqa: E731 - alone, the cards show no team
-    order = ports_for(settings, seats(), more)
+    order = ports_for(settings, sides if known else seats(), more)
     levels = [0] * playing
     for fighter, port in zip(settings['fighters'], order):
         levels[port] = fighter['level']
@@ -347,6 +364,8 @@ def start(link, settings, alive, seconds, frame=None, more=False):
         back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
         team_battle(link, not alone)
         wrong = card_problems(link, settings, order, miis)
+        if known and order != ports_for(settings, seats(), more):
+            wrong.append('teams')
         if not wrong or wrong == before:  # the same cards wrong twice: another pass costs 12 seconds and changes nothing
             break
     if wrong:
@@ -357,7 +376,7 @@ def start(link, settings, alive, seconds, frame=None, more=False):
         raise GameFailed('Ultimate changed the teams on the cards')
     if frame:  # a stream needs a moment to get hold of the game, so before it leaves the menus
         frame.near()
-    time.sleep(2)
+    pause(link, 2)
     wait_scene(link, ('IngameCallSequenceScene', 'MeleeScene'), alive, 60, press=ul.PLUS)
     if frame:  # in the picture from the versus screen on, so the countdown is seen
         frame.show()

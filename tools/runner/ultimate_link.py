@@ -111,6 +111,12 @@ class Link:
     def stick(self, x, y, frames):
         return self.send('stick', f'{x:.3f}', f'{y:.3f}', frames)
 
+    def frames(self, count):
+        """Waits until the presses sent so far are done and this many more frames were drawn. The menus run on frames, and an
+        emulator without a speed limit draws several times 60 a second."""
+        command_id = self.send('wait', count)
+        self.wait(lambda e: e.get('t') == 'waited' and e.get('id') == command_id, 5 + count / 30)
+
     def peek(self, address, length=0x40, seconds=5):
         """Bytes at address ("t+hex" for the game's code, or a number). None if it wasn't readable."""
         where = address if isinstance(address, str) else f'{address:x}'
