@@ -16,7 +16,7 @@ test('the page has every spirit on offer as a trait, with what each does in plai
   assert.equal(effectText({ effect: 'Ore Club Equipped' }), 'Begins with an Ore Club');
   assert.equal(effectText({ effect: 'Unira Equipped' }), 'Begins with a Unira');
   const html = renderToStaticMarkup(<SpiritTable rows={rows} />);
-  assert.match(html, /<td>Lone Lamplighter<span[^>]*>.*?<\/span><\/td><td>Neutral<\/td><td class="n">\d+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
+  assert.match(html, /<td>Lone Lamplighter<span[^>]*>.*?<\/span><\/td><td><span class="type-sign neutral"><svg.*?<\/svg>Neutral<\/span><\/td><td class="n">\d+<\/td><td class="n col-wide">2,480–6,200<\/td>/);
   assert.match(html, /<td>Spare Jump<\/td><td>Extra<\/td><td class="n">\d+<\/td><td class="n col-wide">–<\/td>/);
   assert.match(html, /<td>Lead Shoes<\/td><td>Negative<\/td><td class="n">Gives \d+<\/td>/);
   assert.equal(new Set(rows.map(r => r.name.toLowerCase())).size, rows.length);

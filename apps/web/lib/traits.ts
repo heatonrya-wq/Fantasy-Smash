@@ -1,12 +1,14 @@
 // Traits on an owner's page in a manager season (GET /v1/manager/traits, apps/api/src/services/spirits.ts).
 
+import type { TraitType } from '../../api/src/domain/traitTypes';
+
 export type { Thing } from './manager';
-export interface TraitCopy { id: string; trait: number; name: string; level: number; xp: number; nextAt: number | null }
+export interface TraitCopy { id: string; trait: number; name: string; type: TraitType; level: number; xp: number; nextAt: number | null }
 /** `main`: a copy's id, a trait's number for a new copy, null for none, or left out for one at random. */
 export interface TraitPick { fighter: string; main?: string | number | null; extras?: number[] }
 export interface TraitList {
   on: boolean; xpPerMatch: number; /** The prices aren't final. */ testPrices: boolean; startPoints: number; /** The most extra traits, or null. */ limit: number | null; itemLimit: number;
-  main: Array<{ id: number; name: string; /** In points. */ price: number; item: boolean; class: number; type: string; attack: number; defense: number; effect: string | null; xpAt99: number }>;
+  main: Array<{ id: number; name: string; /** In points. */ price: number; item: boolean; class: number; type: TraitType; attack: number; defense: number; effect: string | null; xpAt99: number }>;
   extra: Array<{ id: number; name: string; /** Below 0 for a negative trait, which gives points. */ price: number; item: boolean; effect: string | null }>;
 }
 export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
@@ -28,3 +30,9 @@ export function pickText(p: TraitPick, list: TraitList, copies: TraitCopy[]) {
 }
 /** What is sent: every fighter, so one set back to random is sent without a trait. */
 export const picksOf = (fighters: Array<{ id: string }>, value: TraitPick[]) => fighters.map(f => value.find(p => p.fighter === f.id) ?? { fighter: f.id });
+/** How many main traits of each type an owner has, most first. */
+export function typesOwned(copies: TraitCopy[]): Array<[TraitType, number]> {
+  const n = new Map<TraitType, number>();
+  for (const c of copies) n.set(c.type, (n.get(c.type) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1]);
+}

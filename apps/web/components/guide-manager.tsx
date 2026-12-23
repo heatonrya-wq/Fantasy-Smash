@@ -59,6 +59,8 @@ const PAGES: GuideSection[] = [
         <li>Good traits cost points. Negative traits give points, but hurt the fighter. A fighter {POINTS.startPoints ? `begins with ${POINTS.startPoints} points and` : ''} can’t spend more than it has.{!FINAL && ' Prices come once the tests have measured them.'}</li>
         <li>At most {POINTS.itemTraits} of a fighter’s traits can bring an item.</li>
         <li>Any owner can use any trait. A new main trait starts at level 1 and gets {r.season!.config.spirits?.xp ?? 250} XP for every match its fighter plays, up to level 99.</li>
+        <li>Main traits have a type. Attack hits grab harder, grab hits shield harder, and shield hits attack harder. The other way round, hits are weaker. Neutral has no part in it, and trait levels don’t change it.</li>
+        <li>A team with one attack, one shield and one grab is never ahead or behind on types.</li>
         <li>It stays yours, and keeps its level when you trade it. Extra traits have no level.</li>
         <li>A fighter without a choice gets traits at random, your own first.</li>
       </ul></>}

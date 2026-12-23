@@ -1,11 +1,12 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { Fragment, useState, useTransition } from 'react';
 import { answerTrade, makeKey, offerTrade, revokeKey, saveClaims, saveWeek, type As, type Done } from '../app/leagues/[id]/manage/actions';
 import { etDay, etTime } from '../lib/format';
 import { KIND_NAMES, KINDS, OUT, placedIn, planOf, planStops, type Choices, type Kind, type OwnerKey, type OwnerMatch, type OwnerWeek, type Thing, type Things } from '../lib/manager';
 import type { TraitList } from '../lib/traits';
 import { Checks, Status, useEdit } from './admin-forms';
 import { LocalTime } from './local-time';
+import { TypeSign } from './trait-type';
 import { Traits } from './traits';
 import { Why } from './tip';
 
@@ -40,7 +41,7 @@ function Plan({ w, as, list }: { w: OwnerWeek; as: As; list?: TraitList }) {
       <span><b>{x.name}</b>{x.level && <span className="small muted"> level {x.level}{x.averagePoints != null && `, ${x.averagePoints} points a match`}</span>}</span>
       {x.home && <label className="check small"><input type="checkbox" disabled={closed} checked={!homesOut.includes(x.id)} onChange={c => e.set({ homesOut: c.target.checked ? homesOut.filter(f => f !== x.id) : [...homesOut, x.id] })} /> Use {x.home.name}</label>}
       <select aria-label={`Team for ${x.name}`} disabled={k === 'fighters' ? fixed : closed} value={at[x.id]} onChange={c => put(x.id, c.target.value)}><option value="">At random</option>{plan.teams.map(t => <option key={t.team} value={t.team}>{t.name}</option>)}{(k !== 'fighters' || at[x.id] === OUT) && <option value={OUT}>Left out</option>}</select></li>)}</ul></section>)}
-    {list?.on && plan.traits && <Traits fighters={w.yours.fighters} list={list} copies={w.yours.traits ?? []} value={e.value.traits} closed={closed} onChange={next => e.set({ traits: next })} />}
+    {list?.on && plan.traits && <Traits fighters={w.yours.fighters} list={list} copies={w.yours.traits ?? []} value={e.value.traits} closed={closed} rivals={[...new Set(w.matches.map(m => m.against.owner))].flatMap(id => w.owners.filter(o => o.owner === id && id !== w.you.owner)).map(o => ({ name: o.name, traits: o.owns.traits ?? [] }))} onChange={next => e.set({ traits: next })} />}
     <Checks stops={stops} />
     {!closed && <p className="row actions"><Why reason={!e.busy && (stops[0] ?? (!e.changed && 'Nothing has changed.'))}><button className="on" disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save plan'}</button></Why><Status state={e.state} /></p>}
   </form>;
@@ -70,8 +71,8 @@ function Match({ m, w, as }: { m: OwnerMatch; w: OwnerWeek; as: As }) {
 
 const TRADE_STATUS: Record<string, string> = { accepted: 'Accepted', undone: 'Undone by an admin', rejected: 'Turned down', cancelled: 'Taken back', dead: 'Ended' };
 function Trades({ w, as }: { w: OwnerWeek; as: As }) {
-  const [busy, start] = useTransition(), [state, setState] = useState<Done>({}), names = new Map([...w.owners.flatMap(o => flat(o.owns)), ...flat(w.free)].map(x => [x.id, title(x)])), owner = new Map(w.owners.map(o => [o.owner, o.name]));
-  const list = (ids: string[]) => ids.map(id => names.get(id) ?? 'something').join(', ') || 'nothing', act = (id: string, answer: 'accept' | 'reject' | 'cancel') => start(async () => setState(await answerTrade(as, id, answer)));
+  const [busy, start] = useTransition(), [state, setState] = useState<Done>({}), names = new Map([...w.owners.flatMap(o => flat(o.owns)), ...flat(w.free)].map(x => [x.id, title(x)])), owner = new Map(w.owners.map(o => [o.owner, o.name])), types = new Map(w.owners.flatMap(o => o.owns.traits ?? []).map(x => [x.id, x.type]));
+  const list = (ids: string[]) => (ids.length ? ids.map((id, i) => <Fragment key={id}>{i > 0 && ', '}{names.get(id) ?? 'something'}{types.has(id) && <> <TypeSign type={types.get(id)!} /></>}</Fragment>) : 'nothing'), act = (id: string, answer: 'accept' | 'reject' | 'cancel') => start(async () => setState(await answerTrade(as, id, answer)));
   const offers = w.trades.filter(t => t.status === 'offered'), past = w.trades.filter(t => t.status !== 'offered');
   const said = (t: OwnerWeek['trades'][number]) => t.said?.map((s, i) => <p key={i}>“{s.text}” <span className="small muted">{owner.get(s.by)}, AI</span></p>);
   return <>
@@ -91,7 +92,7 @@ function Offer({ w, as }: { w: OwnerWeek; as: As }) {
   const locked = !!w.season.fightersLockAt && w.season.fightersLockAt < w.now, count = (ids: string[], t: Things) => t.fighters.filter(f => ids.includes(f.id)).length, out = count(v.gives, w.yours), back = count(v.gets, them.owns);
   const stop = !v.gives.length && !v.gets.length ? 'Choose something to trade.' : out !== back ? 'Trade the same number of fighters both ways.' : null;
   const side = (label: string, things: Things, key: 'gives' | 'gets') => <fieldset><legend>{label}</legend>{KINDS.filter(k => things[k].length && !(k === 'fighters' && locked)).map(k => <details key={k} open={k === 'fighters'}><summary>{KIND_NAMES[k]}</summary>{things[k].map(x => <label key={x.id} className="check"><input type="checkbox" checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)}</label>)}</details>)}
-    {!!things.traits?.length && <details><summary>Main traits</summary>{things.traits.map(x => <label key={x.id} className="check"><input type="checkbox" checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)}</label>)}</details>}</fieldset>;
+    {!!things.traits?.length && <details><summary>Main traits</summary>{things.traits.map(x => <label key={x.id} className="check"><input type="checkbox" checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)} <TypeSign type={x.type} /></label>)}</details>}</fieldset>;
   return <form className="card" onSubmit={x => { x.preventDefault(); e.run(() => offerTrade(as, { ...v, until: v.until || null })); }}>
     <h2>Offer a trade</h2>
     <label>To<select value={v.to} onChange={x => e.set({ to: x.target.value, gets: [] })}>{others.map(o => <option key={o.owner} value={o.owner}>{o.name}{o.computer && ' (AI)'}</option>)}</select></label>

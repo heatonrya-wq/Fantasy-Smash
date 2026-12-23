@@ -1,6 +1,7 @@
 import { SPIRITS } from '../../../api/src/domain/spiritCatalog';
 import { FINAL, POINTS } from '../../../api/src/domain/traitPoints';
 import { SpiritTable } from '../../components/spirit-table';
+import { TypeSign } from '../../components/trait-type';
 import { PageHead } from '../../components/ui';
 import { spiritRows } from '../../lib/spirits';
 
@@ -14,7 +15,7 @@ export default function Traits() {
         <li>A fighter has one main trait and {POINTS.limit === null ? 'any number of' : `up to ${POINTS.limit}`} extra ones.</li>
         <li>Good traits cost points. Negative traits give points, but hurt the fighter.{!FINAL && ' Prices come once the tests have measured them.'}</li>
         <li>At most {POINTS.itemTraits} of a fighter’s traits can bring an item.</li>
-        <li>Attack beats grab, grab beats shield, and shield beats attack.</li>
+        <li><TypeSign type="attack" /> hits <TypeSign type="grab" /> harder, <TypeSign type="grab" /> hits <TypeSign type="shield" /> harder, and <TypeSign type="shield" /> hits <TypeSign type="attack" /> harder. The other way round, hits are weaker. Trait levels don’t change this.</li>
         <li>Only main traits have levels, from 1 to 99. Most of the growth comes late: a level 50 trait has 29% of it.</li>
         <li>A trait that brings an item is only in seasons with that item.</li>
       </ul>

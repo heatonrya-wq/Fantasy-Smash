@@ -443,3 +443,5 @@ tr.log-game td:first-child{padding-left:22px}
 .holder{flex:1 1 100%}.holder label{display:grid;gap:4px;margin:8px 0;max-width:420px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.two-sides{display:grid;grid-template-columns:1fr 1fr;gap:14px}.secret{overflow-wrap:anywhere;user-select:all}
 .manage form.card label:not(.check),.manage div.card label:not(.check){display:grid;gap:4px;margin:8px 0;max-width:340px}.manage .check{display:flex;gap:8px;align-items:center;padding:4px 0}
 @media(max-width:620px){.two-sides{grid-template-columns:1fr}}
+/* The type of a main trait: shape, word and colour. */
+.type-sign{white-space:nowrap;font-weight:bold}.type-sign svg{width:.9em;height:.9em;margin-right:4px;vertical-align:-.08em}.type-sign.attack{color:#ff9a94}.type-sign.shield{color:#8cc4ff}.type-sign.grab{color:#7fe3a4}.type-sign.neutral{color:var(--light)}
