@@ -38,6 +38,7 @@ class UltimateAdapter(GameAdapter):
         self.process = self.thread = self.trace = self.link = self.order = None
         self.states, self.changed, self.done, self.error = [], threading.Condition(), False, None
         self.appeared = set()  # every item kind seen in the battle, fighters' own items included
+        self.gifts = set()  # the kinds that traits gave
         self.pickups, self.refused = [], []  # [frame, fighter, item], taken and stopped (team-only items)
         self.summons = []  # [frame, fighter or None, 'pokemon' or 'assist', item kind] that came out of a ball or trophy
 
@@ -71,7 +72,7 @@ class UltimateAdapter(GameAdapter):
         eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed)
         rules.write(settings)
         self.settings, self.folder = settings, folder
-        self.states, self.done, self.error, self.appeared = [], False, None, set()
+        self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
         self.pickups, self.refused, self.summons = [], [], []
         # The game sometimes crashes in its first seconds (a file read out of range, seen twice on December 21, 2026) and
         # starts fine the next time.
@@ -117,6 +118,8 @@ class UltimateAdapter(GameAdapter):
                         before = now
                     elif kind == 'item':
                         self.appeared.add(event['kind'])
+                    elif kind == 'gift':
+                        self.gifts.add(event['kind'])
                     elif kind in ('pickup', 'refused') and event['e'] in fighter_of:
                         took = [max(0, event['n'] - first) if first is not None else 0, fighter_of[event['e']], event['kind']]
                         (self.pickups if kind == 'pickup' else self.refused).append(took)
@@ -128,6 +131,7 @@ class UltimateAdapter(GameAdapter):
                             self.frame.over()
                         self._tell(self.trace.end(last, ultimate_trace.reason(before, self.order, self.settings['fighters']),
                                                   pickups=self.pickups, refused=self.refused,
+                                                  appeared=sorted(self.appeared), gifts=sorted(self.gifts),
                                                   song=ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams),
                                                   **({'summons': self.summons} if self.settings.get('summons') else {})))
                         return
@@ -180,7 +184,8 @@ class UltimateAdapter(GameAdapter):
         start, _ = trace.read(recording)
         import ultimate_setup
         end = trace.end_record(recording)
-        return ultimate_setup.mismatches(start, settings) + trace.wrong_pickups(end, settings) + trace.wrong_summons(end, settings)
+        return ultimate_setup.mismatches(start, settings) + trace.wrong_pickups(end, settings) + trace.wrong_summons(end, settings) \
+            + ultimate_setup.unlisted(end, settings)
 
     def close(self):
         if self.process is not None:

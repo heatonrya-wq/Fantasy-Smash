@@ -140,6 +140,13 @@ SWITCH = (
     73, 70, 72, 67, 93, 89, 86, 80, 88, 87, 91, 95, 100, 96, 98, 101, 114, 90, 18, 62, 65, 77, 94, 112, 81, 83, 92,
 )
 
+# Crates, barrels, capsules, carrier crates, party balls and grass: never in a match.
+CONTAINERS = (1, 2, 3, 4, 5, 9)
+# Items with a switch that come out of something else, whatever the switch says: what fighters pull out as part of a move
+# (the character -> kinds), and what a listed item leaves behind (the item's kind -> kinds).
+MOVES_MAKE = {0x0D: (66, 70), 0x0E: (66, 70), 0x27: (65,)}  # Peach, Daisy: Bob-omb and Mr. Saturn. Diddy Kong: Banana Peel
+LEAVES = {41: (65,)}  # an empty Banana Gun is a peel
+
 # In every league match unless the home fans vote it off, and never owned by a team.
 ALWAYS_ON = ('smash-ball',)
 
