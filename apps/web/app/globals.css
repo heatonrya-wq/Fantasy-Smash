@@ -338,7 +338,7 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .tip-host{display:inline}
 .tip-why-host{display:inline-block}
 .tip-why-host :disabled{pointer-events:none}
-.tip-host button.tip-btn,.tip-host button.tip-btn:hover{background:none;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit;cursor:help;border-bottom:1px dotted currentColor}
+.tip-host button.tip-btn,.tip-host button.tip-btn:hover{background:none;text-align:inherit;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit;cursor:help;border-bottom:1px dotted currentColor}
 .tip-host button.tip-btn:hover{color:var(--gold)}
 .tip-card{position:fixed;z-index:1000;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:10px 12px;background:var(--pop,#0b1631);border:1px solid var(--line);box-shadow:0 8px 24px #000a;font:14px/1.4 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:normal;color:#fff;text-align:left;text-transform:none;font-style:normal;pointer-events:auto}
 .tip-card p{margin:2px 0 6px}
@@ -454,6 +454,7 @@ tr.log-game td:first-child{padding-left:22px}
 .log-toggle{all:unset;cursor:pointer;margin-right:4px}
 .log-toggle:focus-visible{outline:3px solid #fff887}
 @media(max-width:760px){.col-wide{display:none}}
+.manage section>h2{margin:24px 0 12px}
 .owned{list-style:none;margin:0;padding:0}.owned li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.owned li>span:first-child{flex:1 1 200px}
 .holder{flex:1 1 100%}.points-left{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:8px 0;padding:8px 0;background:var(--pop,#0b1631);border-bottom:1px solid var(--line)}.points-left b{font-size:28px;line-height:1.2}.payments{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:end}.holder label{display:grid;gap:4px;margin:8px 0;max-width:420px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.two-sides{display:grid;grid-template-columns:1fr 1fr;gap:14px}.secret{overflow-wrap:anywhere;user-select:all}
 .manage form.card label:not(.check),.manage div.card label:not(.check){display:grid;gap:4px;margin:8px 0;max-width:340px}.manage .check{display:flex;gap:8px;align-items:center;padding:4px 0}
