@@ -79,7 +79,14 @@ Checked on December 23, 2026, in the game's code, in 47 recorded trait matches a
 **Did nothing until the fix below, 21 "personal" effects** (some share their name with an ordinary effect in the next list, which is a different one)**:** Battering Items Power ↑, Electric Attack ↑, Electric Weakness, Fire Attack ↑, Fire Weakness, Fist & Foot Attack ↑, Fist Attack ↑, Foot Attack ↑, Jump ↑, Jump ↓, Magic Attack ↑, PSI Attack ↑, Shooting Items Power ↑, Speed ↑, Speed ↓, Strong Throw, Sword Attack ↑, Water Attack ↑, Water Weakness, Weight ↑, Weight ↓. With the three that still do nothing, 73 main traits have a personal effect, and so do all six negative traits. Their attack, defense and type always worked.
 - *Why.* The game keeps personal effects apart. It takes them from two places of their own on the fighter (`+3b0` and `+3c8`, from `+22c` and `+22a` of the player's block). We put them in the 59 places of ordinary effects, where the game's loop (`0x6f3624`) looks for strengths called `param_rate`. Theirs are called `param_rate_single`, so it skips them.
 - *Seen.* A Mario with lower jumps jumped 17.5 and 36.3 high, exactly like one without. Start damage never came for five fighters.
-- *The fix.* The mod hands each of them to the function the game uses for its own two (`0x77cc90`), every time the game works out a fighter's strengths (`on_strengths` in `spirits.rs`). **Not shown in a battle yet.**
+- *The fix.* The mod hands each of them to the function the game uses for its own two (`0x77cc90`), every time the game works out a fighter's strengths (`on_strengths` in `spirits.rs`). 
+- *Shown on December 23, 2026,* with mod 0f9731e6979b in a 3v3 in a window. The mod's `params` command reports the numbers a fighter plays with. Next to a plain Mario, every number read was exactly what `spirits.prc` says, applied once:
+  - Jump ↓ ×0.9, as a main trait and as an extra. Speed ↓ as an extra ×0.9 on running and dashing.
+  - Weight ↓ with the fire, water and electric weaknesses, four on one fighter: weight ×0.8, damage from each ×1.2. Weight ↓ also gives ×1.4 on walking and running and ×1.1 on jumps, so it may be no drawback at all.
+  - Fist Attack ↑ ×1.1 as a main trait, and the ordinary one still ×1.1.
+  - The other personal effects go the same way through the code, but were not read one by one.
+  - Two matches in one launch, with the traits on other fighters in the second: every fighter had only its own match's numbers, and everybody began at 0%. Nothing is left over.
+  - Not measured: a harder hit or a longer launch itself. The hits in those two matches are too different to compare.
 
 **Still do nothing:** Bane of Darkness, Bane of Light, Initial Damage 30%. The game adds the damage only through the second of its own two places. The slayers are for fights against Galeem's or Dharkon's side; their strength would hold against everybody, so the mod leaves them out.
 
