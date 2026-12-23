@@ -108,6 +108,28 @@ Built from main 381a173 with the Ultimate plugin already in the root (SHA-256 12
 
 The installer is `.runner-local/releases/local-0.5.0/FantasySmashSetup.exe` (652,560,120 bytes), SHA-256 990C84E3E94249EF94ACDEA85BD016AD3A197A47D6D4412B2B2D3FB2A130A9D6. Checked in the staged app: `FantasySmash.exe --check` passes, the packed plugin is the one above, `youtube.py`, `lives.py` and `league.py` are the same as main's, and League matches has the **Connect YouTube** button. Unverified: installing it, signing in to YouTube, and a match in any game played from this build. The Ultimate smoke test was stopped before its battle, because all tests were on hold.
 
+## Version 0.6.0 (December 23, 2026): traits, payments and 3 against 3 in Ultimate
+
+What is new for Ryan:
+
+- **Traits work in Ultimate matches**, up to 1 main and 58 extra ones for a fighter. The main traits that did nothing before, such as heavier or faster, now count.
+- **Paying for traits works**: a lower level, a starting percent (it comes back after every KO), being launched further, and fewer stocks.
+- **Attack beats grab, grab beats shield, shield beats attack**, as in the real game. It was partly the wrong way round.
+- **3 against 3 in Ultimate.**
+- **An item that isn't on the list is reported**, and so is a wrong starting percent or song. The match plays on.
+- **Trait tests** have a switch in the app: on or off, in a window or hidden, with a report and a live page.
+- **A practice match in a game without its file says so**, and a practice match that failed no longer blocks a rehearsal.
+
+Built from main 60e7e8e plus the version number, in the worktree of `app-060`, with the Ultimate mod already in the root (SHA-256 0f9731e6979b64e43f073429281940bd6cbb7ef32beed8d2a64d80b196e84229), not rebuilt. The mod and the runner files belong together: an older one of either doesn't fit the other.
+
+The switch for the trait tests is shared by every copy of the app, and only one copy plays them at a time; if the installed app starts a stopped run again, it plays with this version's code.
+
+The installer is `.runner-local/releases/local-0.6.0/FantasySmashSetup.exe` (652,661,343 bytes), SHA-256 2543B35B892578E808F0743F14AA4868A2641BF06656EDEB76735298BFC01833. Checked in the staged app: the app's own window check passes, the 83 packed source files equal the commit, and the mod is the one above.
+
+One Ultimate match, 3 against 3 for 2 minutes in a window, was played from a copy of the packed app through the runner's league steps (claim, play, check, send), with a stand-in for the website. The game reported Weight ↑ as weight x1.1, ground speed x0.8 and jump x0.9 of a plain Mario, and Water Weakness as x1.2 water damage and nothing else. The payments held: 30% and 60% as it began, launched x1.4 and x1.6, one stock fewer, level 6. So did 12 extra traits on one fighter, the team items, Pokémon and Assist Trophies, and the song. The runner found nothing wrong.
+
+Unverified: installing it, a match from the real website with this mod, the percent after a lost stock in this build, the switch for the trait tests from the packed app, and every other game.
+
 ## Which app to open (December 20, 2026)
 
 Ryan's desktop has one icon, **Fantasy Smash**. It runs this source app (`tools/desktop/desktop.py` with `.runner-venv`), which has Melee, Smash 64 and Smash Remix. The installed Fantasy Smash Local 0.3.1 is Melee only. Its two desktop icons were moved to the Recycle Bin, and its Start menu entry is kept until G.6 rebuilds the installer with every game.
