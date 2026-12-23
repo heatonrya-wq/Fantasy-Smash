@@ -146,6 +146,7 @@ CONTAINERS = (1, 2, 3, 4, 5, 9)
 # (the character -> kinds), and what a listed item leaves behind (the item's kind -> kinds).
 MOVES_MAKE = {0x0D: (66, 70), 0x0E: (66, 70), 0x27: (65,)}  # Peach, Daisy: Bob-omb and Mr. Saturn. Diddy Kong: Banana Peel
 LEAVES = {41: (65,)}  # an empty Banana Gun is a peel
+COOKS, FOOD = 239, 12  # the Assist Trophy Chef Kawasaki turns fighters into food (seen December 23, 2026)
 
 # In every league match unless the home fans vote it off, and never owned by a team.
 ALWAYS_ON = ('smash-ball',)
