@@ -1,7 +1,7 @@
 // What GET /v1/manager/week answers (apps/api/src/services/managerView.ts), and the small decisions of the owner's page.
 
 import type { TraitType } from '../../api/src/domain/traitTypes';
-import { MIN_STAGES } from '../../api/src/domain/managerRules';
+import { MIN_STAGES, teamSwaps } from '../../api/src/domain/managerRules';
 import { picksOf, type TraitCopy, type TraitPick } from './traits';
 
 export const KINDS = ['fighters', 'items', 'pokemon', 'assists'] as const;
@@ -19,7 +19,7 @@ export interface OwnerWeek {
   season: { id: string; name: string; game?: string; status: string; week: number; openWeek: number | null; weeks: number; playoffRounds: number; teamSize: number; fightersLockAt: string | null };
   now: string; you: { owner: string; name: string; wins: number; losses: number; place: number | null; teams: string[] };
   todo: Array<{ do: 'week' | 'match' | 'trade'; by: string | null; match?: string; trade?: string; ifNothing: string }>;
-  plan: { version: number; locked: boolean; locksAt: string | null; teams: PlanTeam[]; leftOut: string[]; traits?: TraitPick[]; unplaced: Record<Kind, string[]> } | null;
+  plan: { version: number; locked: boolean; locksAt: string | null; teams: PlanTeam[]; leftOut: string[]; traits?: TraitPick[]; unplaced: Record<Kind, string[]>; /** Swaps of fighters between the owner's own teams, counted from last week's. */ swaps?: { most: number; made: number; before: Record<string, string[]> } } | null;
   matches: OwnerMatch[]; yours: Things; free: Things; trades: OwnerTrade[]; claims: Array<{ id: string; get: string; drop: string; status: string; week: number | null }>;
   owners: Array<{ owner: string; name: string; computer: boolean; /** No team left in the playoffs, so no more trades. */ out?: boolean; place: number; wins: number; losses: number; points: number; owns: Things; /** Main traits of each type in its locked matches, the newest week first. */ typesPlayed?: Array<{ week: number; types: Partial<Record<TraitType, number>> }>; teams: Array<{ team: string; name: string }> }>;
 }
@@ -36,13 +36,16 @@ export function placedIn(w: OwnerWeek): Placed {
   for (const id of w.plan?.leftOut ?? []) at[id] = OUT;
   return at;
 }
+/** How many swaps between the owner's own teams a plan makes. Null while there is no limit. */
+export const swapsIn = (w: OwnerWeek, at: Placed): number | null => (w.plan?.swaps ? teamSwaps(w.plan.swaps.before, Object.fromEntries(w.plan.teams.map(t => [t.team, w.yours.fighters.filter(f => at[f.id] === t.team).map(f => f.id)]))) : null);
 /** Why a plan can't be saved. Teams with an empty place are fine: it is filled at random. */
 export function planStops(w: OwnerWeek, at: Placed, homesOut: string[]): string[] {
-  return (w.plan?.teams ?? []).flatMap(t => {
+  const made = swapsIn(w, at), most = w.plan?.swaps?.most ?? 0;
+  return [...(made !== null && made > most ? [`This plan makes ${made} swaps between your teams. The most is ${most} a week.`] : []), ...(w.plan?.teams ?? []).flatMap(t => {
     const fighters = w.yours.fighters.filter(f => at[f.id] === t.team), size = w.season.teamSize, stages = (from: Thing[]) => new Set(from.flatMap(f => f.home?.id ?? [])).size, least = Math.min(MIN_STAGES, stages(fighters));
     return [...(fighters.length > size ? [`${t.name} has ${fighters.length} fighters. The most is ${size}.`] : []),
       ...(fighters.some(f => homesOut.includes(f.id)) && stages(fighters.filter(f => !homesOut.includes(f.id))) < least ? [`${t.name} needs at least ${least === 1 ? 'one home stage' : 'two home stages'}.`] : [])];
-  });
+  })];
 }
 /** What PUT /v1/manager/week takes for a plan. */
 export const planOf = (w: OwnerWeek, at: Placed, homesOut: string[], traits?: TraitPick[]) => ({

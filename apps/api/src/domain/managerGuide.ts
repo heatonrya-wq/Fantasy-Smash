@@ -27,6 +27,9 @@ Two kinds of choices. Nobody else can see them, or whether you have made them, u
 
 1. The plan: which fighters and things each of your teams has this week. It locks for all owners at once, when the week's first match locks.
    Every team needs season.teamSize fighters. Nothing can be on two teams.
+   plan.swaps, when it is there, is how many swaps of fighters between your own teams you can still plan: "most" a week, "made" in this plan, counted from
+   "before", last week's teams. A swap is two fighters changing places. Only the difference when the week locks counts, so changing your mind is
+   free. Fighters you got in a trade or claim don't count. Too many: too_many_swaps. There is no limit before the first week locks.
    A team's home pool is its fighters' homes. homesOut lists fighters whose home you leave out. At least two different
    stages have to stay (one, if the team's fighters have only one between them).
 2. Choices for each match, until that match locks shortly before it starts (locksAt). "can" lists the ones you have:
@@ -150,6 +153,7 @@ bad_week_plan        with "problems": every mistake at once, each with "at", "co
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
 out_of_playoffs (409)  One of the two has no team left to win the title with
+too_many_swaps (400)  The plan swaps more fighters between your teams than plan.swaps.most
 not_shown_yet (409)  A new trait can be traded once a match has shown it
 draft_not_over, rosters_closed (409)  Not now
 uneven_trade         Fighters go one for one

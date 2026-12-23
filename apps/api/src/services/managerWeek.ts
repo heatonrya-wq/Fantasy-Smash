@@ -4,9 +4,9 @@
 
 import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { MIN_STAGES } from '../domain/managerRules.js';
+import { MIN_STAGES, teamSwaps, type Sides } from '../domain/managerRules.js';
 import { rng } from '../domain/odds.js';
-import { emptyTeam, fillPlan, keepHomes, planProblems, stillOwned, type Homes, type Owned, type Plan, type Problem, type TeamPlan } from '../domain/weekPlan.js';
+import { emptyTeam, fillPlan, keepHomes, planProblems, stillOwned, withTeams, type Homes, type Owned, type Plan, type Problem, type TeamPlan } from '../domain/weekPlan.js';
 import { copiesFor, heldIn, ownedSpirits, unseenCopies, type Held } from './spirits.js';
 import { carried } from '../domain/spirits.js';
 import { computerWeeks } from './managerComputers.js';
@@ -89,6 +89,15 @@ async function swappedBack(db: Db, ownerId: string, plan: Plan | null, fighters:
   return { ...plan, teams };
 }
 
+/** How many swaps of fighters between their own teams an owner may make for a week, and the teams they count from: those of the week before. None
+ *  before the first lock, and after the deadline, when no fighter moves at all. */
+export async function swapsFrom(db: Db, ownerId: string, season: any, week: number): Promise<{ most: number; before: Sides } | null> {
+  if (week <= 1 || (season.deadline && week > season.deadline + 1) || (season.config.manager?.squads ?? 1) < 2) return null;
+  const { plan } = await planOf(db, ownerId, week - 1);
+  return { most: setting(season.config, 'managerPlan.teamSwaps') as number, before: Object.fromEntries(Object.entries(plan.teams).map(([t, p]) => [t, p.fighters])) };
+}
+const sidesOf = (plan: Plan): Sides => Object.fromEntries(Object.entries(plan.teams).map(([t, p]) => [t, p.fighters]));
+
 /** An owner's plan for a week as it stands: what carries on, without what they no longer own. Only for that owner. */
 export async function planOf(db: Db, ownerId: string, week: number) {
   const { league_id } = await one(db, 'select league_id from fantasy_teams where id = $1', [ownerId]), season = await seasonOf(db, league_id), b = await basis(db, ownerId, week);
@@ -96,7 +105,9 @@ export async function planOf(db: Db, ownerId: string, week: number) {
   const fixed = await fixedTeams(db, ownerId, season, week), teams = await teamsOf(db, ownerId);
   const plan: Plan | null = fixed ? { traits: b.plan?.traits, leftOut: b.plan?.leftOut ?? [], teams: Object.fromEntries(teams.map(t => [t, { ...(b.plan?.teams[t] ?? emptyTeam()), fighters: fixed[t] ?? [] }])) } : b.plan;
   const owned = await ownedBy(db, ownerId), homes = await homesOf(db, owned.fighters), now = stillOwned(await swappedBack(db, ownerId, plan, owned.fighters, await fightersLockAt(db, season)), teams, owned, sizeOf(season));
-  return { version: b.version, locked: false, plan: { ...now, teams: Object.fromEntries(Object.entries(now.teams).map(([t, p]) => [t, keepHomes(p, homes)])) } };
+  // Only a saved plan can have more swaps than allowed: when the week before it, or the season's limit, changed afterwards. Then last week's teams stay.
+  const swaps = b.version ? await swapsFrom(db, ownerId, season, week) : null, kept = swaps && teamSwaps(swaps.before, sidesOf(now)) > swaps.most ? withTeams(now, swaps.before, owned.fighters, sizeOf(season)) : now;
+  return { version: b.version, locked: false, plan: { ...kept, teams: Object.fromEntries(Object.entries(kept.teams).map(([t, p]) => [t, keepHomes(p, homes)])) } };
 }
 
 /** Saves an owner's plan. `version` is the one it was made from, so two people or sessions can't overwrite each other unseen. */
@@ -120,6 +131,8 @@ export async function savePlan(db: Db, ownerId: string, week: number, version: u
   })) } } as Plan;
   const wrong = planProblems(next, teams, owned, size, await homesOf(db, owned.fighters));
   if (wrong.length) throw new PlanError(wrong);
+  const swaps = await swapsFrom(db, ownerId, season, week), made = swaps ? teamSwaps(swaps.before, sidesOf(next)) : 0;
+  if (swaps && made > swaps.most) throw new PlanError([{ at: 'teams', code: 'too_many_swaps', value: `${made} of ${swaps.most}` }]);
   const until = await fightersLockAt(db, season);
   if (until && now > until && teams.some(t => [...next.teams[t]!.fighters].sort().join() !== [...was.plan.teams[t]!.fighters].sort().join())) throw new HttpError(409, 'fighters_locked');
   await db.query(`insert into week_plans (fantasy_team_id, week, plan, version, saved_at) values ($1,$2,$3,1,$4)
@@ -136,7 +149,7 @@ export async function lockWeek(db: Db, leagueId: string, week: number, now: Date
   const at = await weekLocksAt(db, season, week);
   if (at) await computerWeeks(db, leagueId, week, new Date(+at - 1000));
   for (const { id } of await many(db, 'select id from fantasy_teams where league_id = $1 order by seat', [leagueId])) {
-    const { plan } = await planOf(db, id, week), owned = await ownedBy(db, id), played = fillPlan(plan, owned, sizeOf(season), rand, await homesOf(db, owned.fighters));
+    const { plan } = await planOf(db, id, week), owned = await ownedBy(db, id), played = fillPlan(plan, owned, sizeOf(season), rand, await homesOf(db, owned.fighters), (await swapsFrom(db, id, season, week))?.before);
     if (played.traits) played.traits = await copiesFor(db, leagueId, id, played.traits, now);
     await db.query(`insert into week_plans (fantasy_team_id, week, played, locked_at) values ($1,$2,$3,$4) on conflict (fantasy_team_id, week) do update set played = excluded.played, locked_at = excluded.locked_at`, [id, week, played, now]);
   }

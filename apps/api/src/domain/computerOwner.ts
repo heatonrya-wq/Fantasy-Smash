@@ -1,6 +1,7 @@
 // The plain rules of a computer owner (docs/manager-mode.md, Computer owners). It decides from its own week view and nothing else, so it
 // can't use a choice someone else has hidden. With a character (docs/ai-owners.md) the same decisions follow its numbers, with a little chance.
 
+import { teamSwaps, type Sides } from './managerRules.js';
 import { NEUTRAL, tooUneven, wants, type Character, type Feeling } from './aiCharacters.js';
 
 interface Fighter { id: string; level: number; averagePoints: number | null; home: { id: string } | null }
@@ -8,7 +9,7 @@ type Things = { fighters: Fighter[]; items: Array<{ id: string }>; pokemon: Arra
 export interface OwnView {
   now: Date; season: { week: number; teamSize: number; fightersLockAt: Date | null };
   you: { owner: string; teams: string[] };
-  plan: { version: number; teams: Array<{ team: string; fighters: string[] }> } | null;
+  plan: { version: number; teams: Array<{ team: string; fighters: string[] }>; /** Swaps between its own teams this week, and the teams they count from. */ swaps?: { most: number; before: Sides } } | null;
   yours: Things;
   owners: Array<{ owner: string; /** No team left in the playoffs, so no more trades. */ out?: boolean; teams?: Array<{ team: string }>; owns: Things; stages: Array<{ stage: string; won: number; lost: number }> }>;
   matches: Array<{ id: string; version: number; locked: boolean; can: string[]; team: string; against: { owner: string } }>;
@@ -24,6 +25,22 @@ const thing = (all: Things, id: string, got: boolean) => { const s = all.traits?
 /** `got`: the things would come to the computer. */
 const worth = (all: Things, ids: string[], points: boolean, got = false) => ids.reduce((n, id) => { const f = all.fighters.find(x => x.id === id); return n + (f ? f.level * WORTH.level + (points ? f.averagePoints! : 0) : thing(all, id, got)); }, 0);
 
+/** The way from last week's teams to the ones it wants, as far as its swaps go. The best fighters move first. */
+function within(swaps: { most: number; before: Sides }, sides: Array<{ team: string; fighters: string[] }>, ranked: string[], size: number): Sides {
+  const goal = new Map(sides.flatMap(s => s.fighters.map(f => [f, s.team] as const))), mine = ranked.filter(f => goal.has(f));
+  const now: Sides = Object.fromEntries(sides.map(s => [s.team, (swaps.before[s.team] ?? []).filter(f => mine.includes(f))])), at = (f: string) => Object.keys(now).find(t => now[t]!.includes(f));
+  const free = mine.filter(f => !at(f)), room = (t: string) => now[t]!.length < size;
+  for (const f of free.filter(f => !(room(goal.get(f)!) && now[goal.get(f)!]!.push(f)))) now[Object.keys(now).find(room)!]!.push(f);
+  for (const f of mine) {
+    const to = goal.get(f)!, from = at(f)!;
+    if (from === to) continue;
+    const others = now[to]!.filter(x => goal.get(x) !== to), other = others.find(x => goal.get(x) === from) ?? others[0]!;
+    const next = { ...now, [from]: now[from]!.map(x => (x === f ? other : x)), [to]: now[to]!.map(x => (x === other ? f : x)) };
+    if (teamSwaps(swaps.before, next) <= swaps.most) Object.assign(now, next);
+  }
+  return now;
+}
+
 /** The same every week until something changes: teams as even as they get by level, and things dealt around. */
 export function decideWeek(v: OwnView, mind?: Mind) {
   const { teamSize: size } = v.season, { teams } = v.you, fixed = !!v.season.fightersLockAt && v.now > v.season.fightersLockAt;
@@ -34,6 +51,11 @@ export function decideWeek(v: OwnView, mind?: Mind) {
     // A character that likes stars fills its first teams with the best, one after the other.
     const open = sides.slice(0, together).find(s => s.fighters.length < size) ?? sides.filter(s => s.fighters.length < size).sort((a, b) => a.level - b.level)[0];
     if (open) { open.fighters.push(f.id); open.level += f.level; }
+  }
+  const swaps = v.plan?.swaps;
+  if (!fixed && swaps) {
+    const placed = within(swaps, sides, ranked.map(f => f.id), size), level = new Map(ranked.map(f => [f.id, f.level]));
+    for (const s of sides) { s.fighters = placed[s.team]!; s.level = s.fighters.reduce((n, f) => n + level.get(f)!, 0); }
   }
   for (const k of ['items', 'pokemon', 'assists'] as const) [...v.yours[k]].sort((a, b) => a.id.localeCompare(b.id)).forEach((x, i, all) => {
     const piled = c ? Math.round(c.pile * all.length) : 0;

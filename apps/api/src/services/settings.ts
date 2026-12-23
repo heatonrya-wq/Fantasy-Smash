@@ -82,6 +82,7 @@ export const SETTINGS: Record<string, Setting> = {
   'show.storiesWrapup': { group: 'Show', label: 'Storylines at the end of the night', type: 'number', min: 0, max: 2, value: 1 },
   'show.topFighters': { group: 'Show', label: 'Best fighters at the end of the night', type: 'number', min: 0, max: 5, value: 3 },
 
+  'managerPlan.teamSwaps': { group: 'Matches', label: 'Team swaps a week', type: 'number', min: 0, max: 24, value: 2 },
   'managerDraft.earlyRounds': { group: 'Draft', label: 'Draft rounds with a longer clock', type: 'number', min: 0, max: 13, value: 3 },
   'managerDraft.earlySeconds': { group: 'Draft', label: 'Seconds for a pick in those rounds', type: 'number', min: 10, max: 32000, value: 45 },
   'managerDraft.laterSeconds': { group: 'Draft', label: 'Seconds for a pick after that', type: 'number', min: 10, max: 32000, value: 20 },

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { OUT, placedIn, planOf, planStops, type OwnerWeek } from '../lib/manager';
+import { OUT, placedIn, planOf, planStops, swapsIn, type OwnerWeek } from '../lib/manager';
 
 const none = { items: [], pokemon: [], assists: [] }, fighter = (id: string) => ({ id, name: id, slug: id, level: 5, home: { id: `s-${id}`, name: `Home of ${id}`, songs: [] } });
 const week = {
@@ -24,6 +24,14 @@ test('a plan goes back as it came, and only real mistakes stop it', () => {
   assert.deepEqual(planStops({ ...week, season: { ...week.season, teamSize: 3 } }, { ...at, link: 'a' }, ['fox']), [], 'one of three can stay out');
   assert.deepEqual(planStops(week, at, ['samus']), ['Team B needs at least one home stage.']);
   assert.deepEqual(planOf(week, { ...at, fox: 'b' }, ['fox']).teams.map(t => t.homesOut), [[], ['fox']], 'a home left out moves with its fighter');
+});
+
+test('the page counts swaps between the owner’s teams before saving', async () => {
+  const swaps = { most: 1, made: 0, before: { a: ['fox', 'marth'], b: ['samus', 'link'] } }, w = { ...week, plan: { ...week.plan!, swaps } }, at = { ...placedIn(week), link: 'b' };
+  assert.deepEqual([swapsIn(week, at), swapsIn(w, at), swapsIn(w, { ...at, fox: 'b', link: 'a' })], [null, 0, 1]);
+  assert.deepEqual(planStops(w, { ...at, fox: 'b', marth: 'b', samus: 'a', link: 'a' }, []), ['This plan makes 2 swaps between your teams. The most is 1 a week.']);
+  const { ManageTeams } = await import('../components/manage-teams');
+  assert.match(renderToStaticMarkup(<ManageTeams w={w} as={{ owner: 'me', stepIn: false }} keys={[]} />), /Team swaps left this week: <b>1<\/b> of 1/);
 });
 
 test('the owner page shows the plan first, and offers to answer', async () => {

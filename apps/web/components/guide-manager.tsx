@@ -51,6 +51,7 @@ const PAGES: GuideSection[] = [
       <h3>The plan</h3>
       <ul>
         <li>Choose which fighters and {and(things(r))} each of your teams has. Nothing can be on two teams.</li>
+        {grid(r).squads > 1 && <li>You can make {count(r.managerPlan?.teamSwaps ?? 2, 'swap')} a week between your own teams. Two fighters changing places is one swap. Before the first week locks there is no limit, and fighters from a trade or claim don’t count.</li>}
         <li>A team’s home stages are its fighters’ homes. {r.game.size > MIN_STAGES && `You can leave some out, down to ${inWords(MIN_STAGES)}.`}</li>
         <li><b>It locks for every owner when the week’s first match locks</b>, {before(r)}, and stays the same all week.</li>
       </ul>

@@ -3,6 +3,7 @@
 
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import type pg from 'pg';
+import { teamSwaps } from '../domain/managerRules.js';
 import { unplaced } from '../domain/weekPlan.js';
 import { record, type Editor } from './admin.js';
 import { claudePart, characterOf, saveNotebook } from './aiOwners.js';
@@ -11,7 +12,7 @@ import { ownerRecords, ownersOut } from './managerSeason.js';
 import { claimsOf, freeThings, tradesOf } from './managerTrades.js';
 import { copyCards, typesPlayed } from './spirits.js';
 import { sayAhead } from './aiTalk.js';
-import { choicesOf, fightersLockAt, openWeekOf, ownedBy, planOf, PlanError, saveChoices, savePlan, sayOf, teamsOf, weekLocksAt, type Problem } from './managerWeek.js';
+import { choicesOf, fightersLockAt, openWeekOf, ownedBy, swapsFrom, planOf, PlanError, saveChoices, savePlan, sayOf, teamsOf, weekLocksAt, type Problem } from './managerWeek.js';
 import { songsOf } from './music.js';
 import { matchRules, setting } from './settings.js';
 
@@ -54,6 +55,7 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
     matches.push({ id: m.id, at: m.scheduled_at, locksAt, locked, status: m.status, kind: m.kind, team, home: m.home_team_id === team, against: { team: other.id, name: other.name, owner: other.owner }, version: c.version, choices: c.choices, can: c.can, ...(claude.character ? { say: await sayOf(db, m.id, team) } : {}) });
   }
   const plan = drafted ? await planOf(db, ownerId, week) : null, weekAt = await weekLocksAt(db, { id: l.sid, config: l.config }, week), todo: object[] = [];
+  const swaps = plan && !plan.locked ? await swapsFrom(db, ownerId, { config: l.config, deadline: l.trade_deadline_week }, week) : null;
   if (plan && !plan.locked && week === open) {
     const free = unplaced(plan.plan, owned), places = mine.length * size - Object.values(plan.plan.teams).reduce((n, t) => n + t.fighters.length, 0), things = free.items.length + free.pokemon.length + free.assists.length;
     const bare = plan.plan.traits ? owned.fighters.filter(f => plan.plan.traits!.find(p => p.fighter === f)?.main === undefined).length : 0;
@@ -85,7 +87,8 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
     now, season: { id: l.sid, league: l.id, name: l.season_name, game: l.game_id, status: l.status, week, openWeek: open, weeks: l.season_weeks, playoffRounds: l.playoff_rounds, teamSize: size, fightersLockAt: await fightersLockAt(db, { id: l.sid, deadline: l.trade_deadline_week }),
       rules: { bestOf: l.config.bestOfRegular, ...matchRules(l.config, {} as any) } },
     you: { owner: ownerId, name: l.owner_name, wins: me?.wins ?? 0, losses: me?.losses ?? 0, place: me?.place ?? null, teams: mine },
-    todo, plan: plan && { version: plan.version, locked: plan.locked, locksAt: weekAt, teams: Object.entries(plan.plan.teams).map(([team, t]) => ({ team, name: teamName.get(team)?.name, ...t })), leftOut: plan.plan.leftOut, ...(plan.plan.traits ? { traits: plan.plan.traits } : {}), unplaced: unplaced(plan.plan, owned) },
+    todo, plan: plan && { version: plan.version, locked: plan.locked, locksAt: weekAt, teams: Object.entries(plan.plan.teams).map(([team, t]) => ({ team, name: teamName.get(team)?.name, ...t })), leftOut: plan.plan.leftOut, ...(plan.plan.traits ? { traits: plan.plan.traits } : {}), unplaced: unplaced(plan.plan, owned),
+      ...(swaps ? { swaps: { most: swaps.most, made: teamSwaps(swaps.before, Object.fromEntries(Object.entries(plan.plan.teams).map(([t, p]) => [t, p.fighters]))), before: swaps.before } } : {}) },
     ...claude,
     matches, yours: { ...name(owned), ...(owned.spirits ? { traits: cards.get(ownerId) ?? [] } : {}) }, owners, free: name(await freeThings(db, l)), trades, claims: await claimsOf(db, ownerId), results,
   };
