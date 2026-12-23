@@ -302,6 +302,12 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual([second[k] for k in ('start_percent', 'launched', 'stocks')], [30, 20, 2])
         self.assertFalse({'start_percent', 'launched', 'stocks'} & set(first))
 
+    def test_the_final_smash_meter_reaches_the_game_only_when_the_match_has_it(self):
+        job = FakeApi().post('/claim')
+        self.assertNotIn('final_smash_meter', service.game_settings(job, 1)[0])
+        job['rules'] = {**job['rules'], 'finalSmashMeter': True}
+        self.assertIs(service.game_settings(job, 1)[0]['final_smash_meter'], True)
+
     def test_the_drawn_song_is_played_and_reported(self):
         class Songs(FakeApi):
             def __init__(self):

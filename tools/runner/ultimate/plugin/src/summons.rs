@@ -396,6 +396,13 @@ unsafe fn on_open(ctx: &mut InlineCtx) {
             ctx.registers[9].set_w(EMPTY_LOT);
         }
     }
+    // A bad trainer's Pokémon is an opponent's from its first frame, as if that one had opened the ball.
+    if let Some(to) = if content == NONE { None } else { crate::weak::trained_for(entry) } {
+        let id = smash::app::Fighter::get_id_from_entry_id(to as i32);
+        if id != 0x50000000 {
+            ctx.registers[19].set_w(id);
+        }
+    }
     OPENING.store((entry as i64 & 0xFFFF) << 48 | (ball as i64) << 32 | content as u32 as i64, Relaxed);
 }
 

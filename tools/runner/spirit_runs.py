@@ -10,7 +10,7 @@ import os
 import random
 import shutil
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import batch
@@ -59,8 +59,12 @@ NAME_NEEDS = {'Battering Items Power ↑': BATTERING, 'Battering Items ↑': BAT
 # 2026: "they should be added to the existing positive batch. all of them"). Named as in apps/api/src/domain/traitPoints.json.
 # NEW: those of our own mod (ultimate_spirits.WEAKNESSES), only once a battle has shown them. To add some: load the build of the mod
 # that has them, add its hash to PERSONAL_WORKS and their numbers here, and call new_round.
-NEW = (*range(10101, 10109), *range(10201, 10207), 10211, *range(10214, 10217), *range(10301, 10311), 10312, *range(10314, 10318), 10402, 10405)
+NEW = (*range(10101, 10109), *range(10201, 10207), 10211, *range(10214, 10217), *range(10301, 10311), 10312, *range(10314, 10318), *range(10401, 10403), *range(10404, 10407), *range(10601, 10614), *range(10621, 10630))
 NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 10011: 'Bad With Elements', **{n: spirits.WEAKNESSES[n]['name'] for n in NEW}}
+# What a fighter can't attack with any more. Traits are dealt without regard to each other, except that a fighter keeps one way to attack:
+# without any, its match would say nothing about the others in it. The site's own rule is stricter (traitPairs.json).
+ATTACKS = {'tilt', 'smash', 'air', 'special', 'grab'}
+NO_USE = {10601: {'special'}, 10602: ATTACKS - {'special'}, 10604: {'air'}, 10607: {'air'}, 10608: {'smash'}, 10611: {'tilt'}, 10613: {'grab'}}
 # One trait on the site, several for the game: a match holds the game's numbers, a deck and a page the site's.
 SETS = {10011: (112, 94, 65), 11001: (448, 157, 295), 11002: (197, 102, 432), 11003: (118, 434, 626), 11004: (317, 473, 623), 11005: (85, 720, 777, 732)}
 # Positive traits that are a set (Ryan, December 23, 2026). The game's own effects, so each part of an earlier match still counts for the whole.
@@ -206,10 +210,10 @@ class Planner:
         """Deals the traits to one match's fighters. Any trait goes to any fighter, whatever its team has (Ryan, December 23, 2026: "traits
         should be completely independent from anything else"). No effect comes up twice in a match: on both teams it would cancel
         out. A trait that gives an item gives it on top of the team's own, and the item may be one that a team owns."""
-        used, carried = set(), Counter()
+        used, carried, gone = set(), Counter(), defaultdict(set)
 
         def works(number, i):
-            return not used & effects(number) and not (item_of(number) is not None and carried[i] >= BROUGHT)
+            return not used & effects(number) and not (item_of(number) is not None and carried[i] >= BROUGHT) and not ATTACKS <= gone[i] | NO_USE.get(number, set())
 
         def effects(number):
             return {effect_of(n) for n in SETS.get(number, (number,))} - {None}
@@ -218,6 +222,7 @@ class Planner:
             number = self.even[deck].take([n for n in options if works(n, i)])
             used.update(effects(number))
             carried[i] += item_of(number) is not None
+            gone[i] |= NO_USE.get(number, set())
             return number
 
         order = [i for i in self.rng.sample(range(len(rows)), len(rows)) if self.even['plain'].take(range(self.plain))]  # so neither side gets the first choice
@@ -341,7 +346,7 @@ def fair(result):
 # Builds of our mod (the first 12 characters of the hash) proven in a battle to give main traits their `personal_` effects. Every
 # build before wrote them where the game skips them (found December 23, 2026). One that isn't here counts as without them, so a
 # new build has to be added when it is loaded.
-PERSONAL_WORKS = ('0f9731e6979b', '5834587ec666', 'f1654df693ff')
+PERSONAL_WORKS = ('0f9731e6979b', '5834587ec666', 'f1654df693ff', '1a9438abb072')
 NEVER_WORKS = ('personal_default_damage_up', 'personal_dark_slayer', 'personal_light_slayer')  # with any build (docs/ultimate-spirits.md)
 
 

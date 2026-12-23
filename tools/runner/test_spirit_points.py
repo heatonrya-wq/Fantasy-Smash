@@ -16,7 +16,8 @@ class PointsTest(unittest.TestCase):
         cls.games = [g['match'] for g in spirit_runs.make_plan(700, 3)['matches']]
         cls.x = np.array([spirit_points.row(m) for m in cls.games])
         cls.true = np.zeros(spirit_points.SIZE)
-        cls.true[spirit_points.EFFECT] = rng.normal(2, 3, len(spirit_stats.EFFECTS))
+        start = spirit_points.beginning(*spirit_points.today())[0]
+        cls.true[spirit_points.EFFECT] = start[spirit_points.EFFECT] + rng.normal(0, 3, len(spirit_stats.EFFECTS))  # around what they begin with
         cls.true[spirit_stats.GROUP['fighter']] = rng.normal(0, 8, len(spirit_stats.FIGHTERS))
         cls.true[[1, 2, 7, 8, 9]] = [2, -3.4, -5.5, -8, 3]  # the last helps, though it is meant to cost
         cls.margin = cls.x @ cls.true / spirit_points.A_STOCK + rng.normal(0, 3.6, 700)

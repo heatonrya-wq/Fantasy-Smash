@@ -49,6 +49,13 @@ class PlanTest(unittest.TestCase):
                     carried += spirit_stats.effects_of(f['spirit'])
             self.assertEqual(len(carried), len(set(carried)), 'an effect on both teams would cancel out')
 
+    def test_a_fighter_keeps_a_way_to_attack(self):
+        held = [set(f['spirit']['supports']) for m in self.matches for f in m['fighters'] if f['spirit']]
+        self.assertTrue(any(10602 in h for h in held))
+        for h in held:
+            self.assertLess(set().union(*(spirit_runs.NO_USE.get(n, set()) for n in h)), spirit_runs.ATTACKS)
+        self.assertEqual({spirits.WEAKNESSES[n]['name'] for n in spirit_runs.NO_USE}, {'Nothing Special', 'One-Trick Pony', 'Gravity’s Favorite', 'Afraid of Flying', 'Commitment Issues', 'All or Nothing', 'Personal Space'})
+
     def test_a_trait_has_nothing_to_do_with_fighters_or_items(self):
         """Ryan, December 23, 2026: "traits should be completely independent from anything else"."""
         has = lambda m, i, effects: m['fighters'][i]['spirit'] and effects & set(spirit_stats.effects_of(m['fighters'][i]['spirit']))  # noqa: E731

@@ -54,6 +54,28 @@ The points are test prices, guesses on today's scale (a CPU level gives 5, 10% a
 | 10401 | Coward | Turns and runs from an opponent within 35 units, while there is floor ahead | 4 | Cornered or in the air it fights. Wanted by Ryan, December 23, 2026 |
 | 10404 | Hoarder | Goes for items before anything else | 2 | Only with items on. Wanted by Ryan, December 23, 2026 |
 | 10406 | Show-Off | Stops to taunt every 8 to 15 seconds, when it next stands or moves on the ground | 3 | Open to a hit each time, but often far from anyone. Ryan, December 23, 2026 |
+| 10601 | Nothing Special | Can't use special moves | 14 | No way back from a deep fall, and a third of a fighter's attacks. Hurts a shooter far more than a sword fighter |
+| 10602 | One-Trick Pony | One special, a random other one each stock, and no other attacks | 16 | Some specials do no damage; that is part of the joke |
+| 10603 | Forgot How to Fly | Can't use its up special in the air | 12 | Falls it would have come back from |
+| 10604 | Gravity's Favorite | Can't jump | 12 | No Double Jump gives 8, and this also takes the ground jump |
+| 10605 | Can't Turn Left | Turns to the right as an attack begins | 10 | Half its attacks go the wrong way |
+| 10606 | Greasy Fingers | Can't grab ledges | 8 | It has to land on the stage |
+| 10607 | Afraid of Flying | No attacks in the air, except specials | 8 | Computers attack a lot in the air |
+| 10608 | Commitment Issues | No smash attacks | 7 | Its knockouts |
+| 10609 | Mall Walker | Can't run or dash | 6 | Twice Out of Shape |
+| 10610 | Stiff as a Board | Can't dodge | 5 | Ledge rolls too. Getting up with a roll stays |
+| 10611 | All or Nothing | No jabs or tilts | 5 | The quick attacks |
+| 10612 | Faceplant | Never catches itself when it hits the ground | 3 | One more hit now and then |
+| 10613 | Personal Space | Can't grab | 3 | Few grabs |
+| 10621 | Public Enemy | All opponents go after it first | 10 | Three against one |
+| 10622 | Delicious | Whoever hits it heals half the damage | 8 | Teammates' hits count too |
+| 10623 | Drama Queen | Teammates take 20% when it loses a stock | 5 | Codependent the other way round, for two teammates |
+| 10624 | Gift Wrapped | Whoever knocks it out has a full Final Smash Meter | 5 | Only offered with the meter on |
+| 10625 | Shrinking Violet | A fifth smaller with every stock it loses | 4 | Tiny, later |
+| 10626 | Hiccups | Jumps by accident every 6 to 12 seconds | 4 | Two Left Feet, but away from the ground |
+| 10627 | Hasn't Showered | Teammates within 30 units do 25% less damage | 4 | They are often near |
+| 10628 | Bad Trainer | What comes out of its Poké Balls and Assist Trophies is an opponent's | 4 | Only where those appear |
+| 10629 | Has a Crush | Half damage to one opponent, drawn from the match's seed | 3 | A third of its damage at most |
 | 10502 | Slow Learner | Its main trait gets half the XP of each match | 2 | Costs later weeks. Not for a main trait at the highest level, nor in the season's last week |
 | 10504 | Injury Prone | After a match its team lost without winning a game, it starts every stock of its next match at 30%, on top of a chosen starting percent | 2 | The injury stays when the trait goes or the fighter is traded. Not in the season's last week |
 
@@ -97,6 +119,9 @@ A match with a negative trait that the asking match PC doesn't list stays in lin
 
 - **Strengths** (`rate`): the game multiplies about 230 named numbers of a fighter for its spirits. The mod hands it our own list with the same function, `0x77cc90`, in the same place as for the skipped "personal" effects (U14 in [game-modifications.md](game-modifications.md)). Any of those names works, so most weaknesses need a line in the table and no new build. A name the game doesn't know does nothing, so a battle has to show each.
 - **What happens in the match** (`weak`): sleep, damage over time, dropped items, jumps damage to teammates, and everything of batch 3, in `ultimate/plugin/src/weak.rs`. Anything random comes from the match's seed. Each event is a line in the log and in the match's record (`weak`), and damage a fighter takes from its own weakness is nobody's hit.
+- **Moves it can't start** (`weak cant`, 10601 to 10613): before a move the game asks one function (`0x4e4c90`) whether it may begin. It reads one byte for the move: bit 0 or 1 allows it, and any of three others (`0x38`) holds it back. The mod sets the last of those (`0x20`, `enable_transition_term_forbid_indivi`) every frame, so the move never begins and nothing has to be cancelled. The log has a `broke` when one begins anyway.
+- **What tells whether a computer freezes:** `habit`, every ten seconds for every fighter: how often it began each of 15 kinds of moves (`did`, in the order of KINDS in weak.rs), its attacks to the left (`left`) and the longest it stood still (`still`, in frames).
+- **Bad Trainer:** as a ball opens, the game holds its owner's number in one register (`0x15c0e7c`, w19). The mod puts the first opponent there who is still in, so the game itself treats what comes out as that opponent's.
 - **How the computer thinks** (batch 4): the game keeps the names of its own computer functions, so no guessing was needed. `*(0x52b6fd8)` is its manager; the first thing in it is a list of one `FighterAI` for each fighter. In that: its own number at `0x160`, its kind at `0xc08` (the `CPU_` numbers of skyline-smash: 7 keeps away, 11 goes for items, 28 shields, 27 taunts), its level as 0 to 100 at `0xc0c` (level 1 is 0, level 9 is 100), eleven switches of its kind at `0xc12`, its target at `0xc50`. An amiibo's character is at `0x98c`, on when `0xc24` is. Changing the kind hardly changes how a fighter plays (Coward and Hoarder, above). The mod writes the kind, the level and the target from there, after checking that every field it uses looks right.
 - A mod that doesn't know them doesn't report them, and the match's check says so.
 
@@ -138,3 +163,25 @@ A match with a negative trait that the asking match PC doesn't list stays in lin
 Not shown yet: whether Slippery Shoes and Flimsy Shield make a computer play worse. Their numbers change; the trait tests say what they cost.
 
 Public work looked at on December 23, 2026: skyline-smash (names of the game's functions) and HewDraw Remix, whose code is AGPL and was only read. Neither changes these strengths for one fighter of a match.
+
+**Coward, Hoarder and Show-Off, a battle of 6.7 minutes (December 23, 2026, mod 2e3c06534a13, six Marios of level 9, items on high):**
+
+- **Coward works:** the two ran 34 and 38 times, 0.9 seconds on average and 3.3 at most, 8 to 10% of the battle. Damage 700 and 571, the plain fighter 778.
+- **Hoarder works, but it seems to help:** 5.8 and 4.8 items a minute, the others 1.1 to 2.0, and 1459 and 1278 damage, the others 409 to 778. Not a negative trait unless the trait matches say otherwise.
+- **Show-Off not yet:** a taunt the mod started had no animation and only a hit ended it, once after 34 seconds. The mod now sets the animation as the game does (`FIGHTER_STATUS_APPEAL_WORK_INT_MOTION_KIND_R` and `_L`) and ends a taunt after 4 seconds at most. Waits for a battle.
+
+**The 22 new ones, Show-Off and Bad Trainer (December 23, 2026, two launches of six Marios of level 9, items on high, meter on).** Mod 255c6b50fabc for the first (two matches of 3 minutes), 1a9438abb072 for the second (one minute with all of them at once, a match without traits, two minutes for the ones that were changed).
+
+- **Nothing carries over:** the match without traits, second in the same launch, had no trait event, every kind of move began again and nobody stood still for more than 10 frames. Gift Wrapped, Drama Queen and Shrinking Violet had nothing to do in the minute before it, since nobody with them lost a stock.
+- **Moves it can't start:** none began in either launch, except one dodge in the first, which now ends on its first frame; none in the second. The other fighters did all of them, but techs, grabs and ledge grabs are rare for everybody (about one a minute).
+- **Do they still fight?** Attacks a minute: Nothing Special 11, Afraid of Flying 11, Gravity's Favorite 10, fighters who keep most of their moves 19 to 31. Nobody froze. Gravity's Favorite stood still for up to 9.6 seconds with everybody far away. It is now sent to the nearest opponent after 2 seconds, if that one is on its level; that never came up in the second launch, so it isn't seen yet.
+- **One-Trick Pony** didn't attack once in its first 57 seconds, because the computer hardly ever picks one certain special. The mod now starts it near an opponent: 16 and 17 attacks a minute.
+- **Can't Turn Left:** 34 attacks turned to the right, none to the left.
+- **Public Enemy:** 50 to 60% of its opponents' damage to the other team; an even share is 33%.
+- **Delicious:** half of each hit came off the attacker's percent, a frame later. It is nobody's damage and nobody's healing in the numbers. **Drama Queen:** both teammates took 20%, both times, and nobody is credited with it.
+- **Gift Wrapped:** both who knocked it out went to a full meter and used the Final Smash.
+- **Shrinking Violet:** 1.0, 0.8, 0.6. **Hiccups:** a jump about every 10 seconds.
+- **Hasn't Showered:** the same hits did 7.4 away and 5.5 near, 14.7 and 11.0, 20.5 and 15.4.
+- **Has a Crush:** half damage to one opponent. The log first showed the full hit and took half back a frame later, so its fighter was credited with all of it. Since 1a9438abb072 only the half is reported.
+- **Bad Trainer:** two balls opened, both creatures belonged to an opponent and one hit the fighter who opened it 7 times. With teammates able to hit each other, a creature hits everyone but its owner, so the other team suffers from it too.
+- **Show-Off:** 8 taunts in 2 minutes, 10 to 24 seconds apart, none longer than 49 frames.

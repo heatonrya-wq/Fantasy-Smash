@@ -90,7 +90,7 @@ FINE_FROM = 20  # matches
 APART = 2.5  # points by which doing better than the partners and helping the team to win usually differ, for an effect or a payment ..
 APART_FIGHTER = 1.5  # .. and for a character
 # What these do shows in what others do, so their fighter's own numbers say nothing of what they are worth: they are learned from results alone.
-THROUGH_OTHERS = ('Punching Bag', 'Public Enemy', 'Delicious', 'Drama Queen', 'Hasn\u2019t Showered', "Hasn't Showered", 'Jam FS Charge')
+THROUGH_OTHERS = ('Punching Bag', 'Public Enemy', 'Delicious', 'Drama Queen', 'Hasn’t Showered', 'Gift Wrapped', 'Bad Trainer', 'Jam FS Charge')
 TEAM_OF = np.array([[1, -1, 0], [1, 1, -2]], float) / np.sqrt([[2], [6]])  # what sets three partners apart, in two numbers
 
 
