@@ -570,6 +570,24 @@ class ChangeRulesTest(unittest.TestCase):
         with self.assertRaises(rules.GameFailed):
             ultimate_setup.cards(link)
 
+    def test_the_players_records(self):
+        import struct
+        import ultimate_setup
+        held = {}
+        for base, step in ultimate_setup.RECORDS:
+            for port in range(8):
+                held[f't+{int(base[2:], 16) + port * step:x}'] = struct.pack('<I', port + 1)
+        link = self.link(held)
+        type(link).poke = lambda self, at, data: held.__setitem__(at, data)
+        self.assertTrue(ultimate_setup.write_records(link, [9, 8, 7, 6, 5, 4], [0, 0, 0, 1, 1, 1]))
+        random = 0xC100000000000000 | ultimate_setup.hash40(ultimate_setup.RANDOM)
+        self.assertEqual(struct.unpack('<4I2Q2B', held['t+5308ec8'.replace('ec8', 'eb8')]), (5, 3, 1, 1, random, random, 0, 5))  # player 5, as the game had it
+        self.assertEqual(struct.unpack('<3I', held['t+5309248']), (7, 0, 3))
+        held['t+5309638'] = bytes(4)
+        written = dict(held)
+        self.assertFalse(ultimate_setup.write_records(link, [1], None))
+        self.assertEqual(held, written)
+
     def test_an_address_belongs_to_one_visit(self):
         import tempfile
         import ultimate_link

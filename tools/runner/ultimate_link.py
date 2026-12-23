@@ -29,6 +29,7 @@ class Link:
         self.out, self.cmd = self.folder / 'out.jsonl', self.folder / 'cmd.txt'
         self.position, self.partial, self.events = 0, b'', []
         self.next_id = 1
+        self.trips = None  # how often the last start went back to the stage select for its cards
         self.scene = None  # the screen the game opened last
         self.css = None  # the character select's address, while it is open
         self.song, self.streams = None, set()  # the song put in the battle's info, and the files the game has opened to stream since

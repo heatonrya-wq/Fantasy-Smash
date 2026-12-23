@@ -88,7 +88,7 @@ A match counts only when the settings read back from the battle are right. One t
 
 ## The page
 
-http://localhost:3471, on this PC only. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026):
+http://localhost:3471. Phones and other devices on the home network can look at it too, at the address the page shows on this PC (Ryan, December 23, 2026). They can look only: the switch works on this PC alone. It answers there only while Windows calls the network Private and `network` is on in switch.json. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026):
 
 - **Tables** for traits, fighters, items, Pokémon, Assist Trophies, CPU level, starting percent, number of traits, trait level and stages. Each has how often it came up, wins with their range, damage, knockouts, falls and place. Any column sorts, and a refresh keeps the order.
 - **These are plain averages.** They don't take out who else was in the match. The prices in the report do, from 750 matches in groups and from 1,500 one by one.
@@ -233,4 +233,5 @@ How many matches that takes, on made-up matches with known differences (December
 
 - The game has no level 0: a new spirit plays as level 1.
 - How attack and defense grow between level 1 and 99 is far from a straight line: level 25 has 11% of the growth, level 50 has 29%, level 75 has 59% (first battle, December 22, 2026). The report uses the game's curve once the catalog holds it. The figures above were made with a straight line; that changes what a spirit's power is worth, hardly the effects.
+- **Prices for what a fighter gives up** (asked by the session that builds trait payments, December 23, 2026; list in docs/loopholes.md on trait-payments). We measure CPU levels 5 to 9 and starting percent. Still unknown: levels 1 to 4, whether every step is worth the same, being launched further (`launched`), one stock fewer, pairs that could pay for nothing (percent with healing or low-health traits, a low CPU level with traits that need no skill), and all of it for weak, strong, light and heavy fighters apart. None of it is planned into the matches yet.
 - 22 effects can never act in our matches (floor hazards, stamina, the Final Smash meter), so they are not tested and those spirits are worth only their attack, defense and type.

@@ -310,7 +310,7 @@ class Worker:
         seconds = round(time.monotonic() - started, 1)
         size = spirit_data.keep_raw(folder, game['id'], {'jsonl': adapter.plugin_log(ROOT / 'match' / 'plugin.jsonl') if hasattr(adapter, 'plugin_log') else None, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
         row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': build, 'bytes': size, 'shown': show,
-               'menus': 'fast' if fast else 'old', 'start': getattr(adapter, 'start_seconds', None)}
+               'menus': 'fast' if fast else 'old', 'start': getattr(adapter, 'start_seconds', None), 'trips': getattr(getattr(adapter, 'link', None), 'trips', None)}
         spirit_runs.keep(folder, row)
         self.tables.add(folder, game['match'], row)
         self.failures, self.tries, self.played = [], 0, self.played + 1

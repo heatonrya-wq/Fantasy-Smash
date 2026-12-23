@@ -189,6 +189,32 @@ def write_cards(link, levels, teams=None):
     link.poke(link.css + CSS_PLAYERS, struct.pack('<I', len(levels)))  # kept when the character select closes
 
 
+# The game's own records of the players, both kept from one visit to the next: (player 1's, bytes from one to the next).
+# Each is as on a card from CARD on. Opening the character select fills the cards from them, and a Mii fighter, Pyra or
+# Mythra stays in them after a battle whatever a card says after that (read and tried on December 23, 2026).
+RECORDS = (('t+5308798', 0x1C8), ('t+5309638', 0x240))
+NOBODY = 0xC1FFFF0000000000
+
+
+def write_records(link, levels, teams):
+    """The same as write_cards, before the character select opens: it then picks the forced fighters on that visit.
+    Returns whether the records were where they should be; nothing is written otherwise."""
+    random, places = 0xC100000000000000 | hash40(RANDOM), []
+    for base, step in RECORDS:
+        for port in range(8):
+            at = f't+{int(base[2:], 16) + port * step:x}'
+            if port in (0, 7) and link.peek(at, 4) != struct.pack('<I', port + 1):
+                return False
+            places.append((port, at))
+    for port, at in places:
+        if port < len(levels):
+            link.poke(at, struct.pack('<4I2Q2B', port + 1, 3, 1, teams[port] if teams else 0, random, random, 0, levels[port]))
+        else:
+            link.poke(at, struct.pack('<3I', port + 1, 0, 3))
+            link.poke(f't+{int(at[2:], 16) + 0x10:x}', struct.pack('<2Q', NOBODY, NOBODY))
+    return True
+
+
 def card_problems(link, settings, order, miis):
     """What the cards hold that the match didn't ask for: each port's fighter, and a Mii build's saved Mii fighter."""
     found, every = [], cards(link)
@@ -302,12 +328,13 @@ def team_battle(link, on=True):
         raise GameFailed(f"Team battle did not turn {'on' if on else 'off'}")
 
 
-def back_and_return(link, alive):
-    """Back to stage select through the Back button, then Random stage back to the character select."""
+def back_and_return(link, alive, ready=lambda: None):
+    """Back to stage select through the Back button, then Random stage back to the character select. ready: done in between."""
     home(link)
     link.press(ul.A, 3)
     wait_scene(link, ('StageSelectScene',), alive, 30)
     pause(link, 1.5)
+    ready()
     wait_scene(link, ('CharaSelectScene',), alive, 30, press=ul.A, every=1.5)  # Random stage
     find_css(link)
 
@@ -333,57 +360,74 @@ def start(link, settings, alive, seconds, frame=None, more=False):
         miis = {f['character']: mii_record(f['character'], records) for f in settings['fighters'] if f['character'] in catalog.MII_BUILDS}
     end = time.monotonic() + seconds
     left = lambda: max(5, end - time.monotonic())  # noqa: E731
+    known = FAST and (alone or bool(wanted))  # which port gets which team, before the cards are there
+    seats = lambda: sides if alone else card_teams(link, playing)  # noqa: E731 - alone, the cards show no team
+    levels, order, primed = [0] * playing, None, False
+
+    def tell():
+        """Everything the plugin has to know about this match."""
+        for fighter, port in zip(settings['fighters'], order):
+            levels[port] = fighter['level']
+            key = format(chara_hash(catalog.fighter_kind(fighter['character'])), 'x')
+            card = [key] if fighter['character'] in SHARED_ENTRY else []
+            if fighter['character'] in miis:
+                card = [key, miis[fighter['character']].hex()]
+            link.send('force', port + 1, key, costume(fighter), *card)
+            link.send('level', port + 1, fighter['level'])
+            link.send('team', port + 1, fighter['team'])
+            ultimate_spirits.send(link, port + 1, fighter)
+        for item, team in (settings.get('item_owners') or {}).items():
+            link.send('owner', item, team)
+        for kind, lists in summon_lists(settings).items():
+            for name, numbers in zip(('0', '1', 'spare'), lists):
+                link.send('summon', kind, name, *numbers)
+        for ratio, port in zip(knockback_taken(settings['fighters']), order):
+            link.send('knockback', port + 1, f'{ratio:.4f}')
+        if settings.get('stage') is not None:
+            link.send('stage', catalog.STAGE_IDS[settings['stage']])
+            # The menus draw a song for the stage they picked at random, so the runner always says which of this stage's to play.
+            link.send('song', format(stage_songs.pick(ultimate_songs.SONGS[settings['stage']], settings), 'x'))
+
+    def ready():
+        """On the stage select, before the character select opens."""
+        nonlocal primed
+        primed = known and write_records(link, levels, wanted)
+
     link.send('unforce')
-    # Until the seats are known every card is a Mario: a Random card that lands on a Mii takes the Mii as the card's own
-    # fighter too and stays it, so later passes would never pick again for that card (seen December 21, 2026).
-    for port in range(1, playing + 1):
-        link.send('force', port, format(hash40('ui_chara_mario'), 'x'), 0)
+    if known:
+        order = ports_for(settings, sides, more)
+        tell()
+    else:
+        # Until the seats are known every card is a Mario: a Random card that lands on a Mii takes the Mii as the card's own
+        # fighter too and stays it, so later passes would never pick again for that card (seen December 21, 2026).
+        for port in range(1, playing + 1):
+            link.send('force', port, format(hash40('ui_chara_mario'), 'x'), 0)
     if link.scene == 'CharaSelectScene':  # already here: out and in again, so the cards let go of what they had
         find_css(link)
-        back_and_return(link, alive)
+        back_and_return(link, alive, ready)
     elif (link.scene if link.scene == 'StageSelectScene' else wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A)) == 'StageSelectScene':
         pause(link, 1.5)
+        ready()
         wait_scene(link, ('CharaSelectScene',), alive, left(), press=ul.A, every=1.5)  # Random stage
     find_css(link)
-    known = FAST and (alone or bool(wanted))  # which port gets which team, before the cards are there
     if not known:
         write_cards(link, [fighter['level'] for fighter in settings['fighters']], wanted)
         back_and_return(link, alive)  # the CPU cards
         team_battle(link, not alone)
-    seats = lambda: sides if alone else card_teams(link, playing)  # noqa: E731 - alone, the cards show no team
-    order = ports_for(settings, sides if known else seats(), more)
-    levels = [0] * playing
-    for fighter, port in zip(settings['fighters'], order):
-        levels[port] = fighter['level']
-        key = format(chara_hash(catalog.fighter_kind(fighter['character'])), 'x')
-        card = [key] if fighter['character'] in SHARED_ENTRY else []
-        if fighter['character'] in miis:
-            card = [key, miis[fighter['character']].hex()]
-        link.send('force', port + 1, key, costume(fighter), *card)
-        link.send('level', port + 1, fighter['level'])
-        link.send('team', port + 1, fighter['team'])
-        ultimate_spirits.send(link, port + 1, fighter)
-    for item, team in (settings.get('item_owners') or {}).items():
-        link.send('owner', item, team)
-    for kind, lists in summon_lists(settings).items():
-        for name, numbers in zip(('0', '1', 'spare'), lists):
-            link.send('summon', kind, name, *numbers)
-    for ratio, port in zip(knockback_taken(settings['fighters']), order):
-        link.send('knockback', port + 1, f'{ratio:.4f}')
-    if settings.get('stage') is not None:
-        link.send('stage', catalog.STAGE_IDS[settings['stage']])
-        # The menus draw a song for the stage they picked at random, so the runner always says which of this stage's to play.
-        link.send('song', format(stage_songs.pick(ultimate_songs.SONGS[settings['stage']], settings), 'x'))
-    wrong = None
-    for attempt in range(3):
+        order = ports_for(settings, seats(), more)
+        tell()
+    wrong, link.trips = None, 0
+    for attempt in range(4 if primed else 3):
         before = wrong
-        write_cards(link, levels, wanted)
-        back_and_return(link, alive)  # the cards pick their (forced) fighters as the character select opens
+        if attempt or not primed:
+            write_cards(link, levels, wanted)
+            back_and_return(link, alive, ready)  # the cards pick their (forced) fighters as the character select opens
+            link.trips += 1
         team_battle(link, not alone)
         wrong = card_problems(link, settings, order, miis)
         if known and order != ports_for(settings, seats(), more):
             wrong.append('teams')
-        if not wrong or wrong == before:  # the same cards wrong twice: another pass costs 12 seconds and changes nothing
+        if not wrong or attempt and wrong == before:  # the same cards wrong twice: another pass costs 12 seconds and changes nothing
             break
     if wrong:
         raise GameFailed('Ultimate cards are wrong: ' + '; '.join(wrong))
