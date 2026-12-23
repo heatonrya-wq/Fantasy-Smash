@@ -210,7 +210,7 @@ class Center:
         button(balance, 'Stop', self.stop_balance)
         self.count = label(balance, '', '#b6caf0')
         spirits = row()
-        label(spirits, 'SPIRIT TESTS')
+        label(spirits, 'TRAIT TESTS')
         self.spirits = button(spirits, 'Turn on', self.switch_spirits)
         self.show_spirits = toggle(spirits, 'Show the matches', spirit_tests.shown(), lambda: self.guard(lambda: spirit_tests.show_matches(self.show_spirits.get())))
         button(spirits, 'Report', self.report_spirits)

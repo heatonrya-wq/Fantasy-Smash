@@ -267,7 +267,7 @@ def counted_text(games):
     describe = lambda name, rows: (f'{name:<34}{len(rows):>5} matches, {np.mean([x[1] for x in rows]):4.0f} s, {np.mean([x[2] for x in rows]):4.1f} stocks lost, '
                                    f'{np.mean([x[3] for x in rows]):4.0%} by the clock, red won {share(sum(x[0] for x in rows), len(rows))}')
     lines = ['', 'STAGES (red should win about half everywhere)', *(describe(name, rows) for name, rows in sorted(stages.items())),
-             '', 'SPIRIT LEVELS', *(describe(f'{10 * n + 1} to {min(99, 10 * n + 10)}', rows) for n, rows in sorted(levels.items())),
+             '', 'TRAIT LEVELS', *(describe(f'{10 * n + 1} to {min(99, 10 * n + 10)}', rows) for n, rows in sorted(levels.items())),
              '', 'CPU LEVELS', *(f'Level {level}: won {share(sum(rows), len(rows))}, {len(rows)} fighters' for level, rows in sorted(cpu.items()))]
     known = sorted(((sum(rows) / len(rows), names, rows) for names, rows in pairs.items() if len(rows) >= THIN), reverse=True)
     lines += ['', 'PARTNERS'] + [f"{' + '.join(names):<50}won {share(sum(rows), len(rows))}, {len(rows)} matches" for _, names, rows in known]
@@ -341,7 +341,7 @@ def report(games):
     lines += ['WHAT ONE FIGHTER GETS FROM', show('One CPU level', unit[1]), show('Starting at 10%', unit[2]), show('Type advantage over one opponent', unit[6])]
     for level in (1, 25, 50, 75, 99):
         middle = np.mean([spirit_weights(n, level) * [i < len(FIXED) for i in range(len(COLUMN))] for n in MAIN], 0)
-        lines.append(show(f'An average main spirit at level {level}', middle))
+        lines.append(show(f'An average main trait at level {level}', middle))
     in_percent = prices.ready('starting percent (per 10%)')
     if not prices.ready('CPU level'):
         return '\n'.join(lines + ['', 'No prices yet: what a CPU level is worth is not clear enough to price anything in it.'])
@@ -356,7 +356,7 @@ def report(games):
         return '\n'.join(lines + [f'\n{name} ({len(found)}), best first: ' + ', '.join(found) for name, found in groups.items()]
                          + ['', f'Prices come from {PRICES_AT} matches.'] + tail)
     more = kinds_text([m for m, _ in games], x, np.array([lead(r) for _, r in games], float))
-    lines += ['', 'EFFECTS at spirit level 50, best first, with the downside that cancels each and its range in CPU levels'
+    lines += ['', 'EFFECTS at trait level 50, best first, with the downside that cancels each and its range in CPU levels'
               + ('' if in_percent else '. No prices in percent yet: what a starting percent is worth is not clear')]
     rows = []
     for e in EFFECTS:
@@ -365,7 +365,11 @@ def report(games):
         growth = prices.value(unit[COLUMN['growth', e]])
         grows = f', {growth[0]:+.1f} more at level 99' if growth[1] * growth[2] > 0 else ''
         rows.append((levels[0], show(e, w, (f'{percent:+4.0f}% or ' if in_percent else '') + f'{levels[0]:+.1f} levels ({levels[1]:+.1f} to {levels[2]:+.1f}), {seen[COLUMN["effect", e]]:.0f} times{grows}')))
-    return '\n'.join(lines + [text for _, text in sorted(rows, reverse=True)] + more + tail)
+    lines += [text for _, text in sorted(rows, reverse=True)]
+    lines += ['', 'MAIN TRAITS, with their attack and defense: CPU levels that cancel each at trait level 50, and at 99']
+    traits = [(prices.per(spirit_weights(n, 50), 'CPU level'), prices.per(spirit_weights(n, 99), 'CPU level'), spirit_runs.trait(n)) for n in MAIN]
+    lines += [f'{name:<48}{a[0]:+5.1f} ({a[1]:+.1f} to {a[2]:+.1f})   at 99: {b[0]:+5.1f} ({b[1]:+.1f} to {b[2]:+.1f})' for a, b, name in sorted(traits, reverse=True)]
+    return '\n'.join(lines + more + tail)
 
 
 # Made-up matches ----------------------------------------------------------------

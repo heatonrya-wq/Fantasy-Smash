@@ -6,7 +6,7 @@ Choose or drop your own unmodified Melee NTSC 1.02 ISO. Keep the file in place. 
 
 Choose two fighters per side, levels, items, home advantage, stocks and stage. Play match opens a game window. Save video needs 5 GB free and records through a private OBS copy. Replays and recordings have separate folder buttons. Balance runs hidden games until the local time shown. Enter a 24-hour time such as 08:00. A manual game pauses balance games, which resume afterwards. Stop games explicitly before quitting or uninstalling, as the workers can outlive the window.
 
-### Spirit tests
+### Trait tests
 
 One switch for the Ultimate matches that measure spirits, day and night. How it behaves and where it keeps its files: [docs/spirit-testing.md](../../docs/spirit-testing.md), "The switch". The program is `tools/control/spirit_tests.py`.
 

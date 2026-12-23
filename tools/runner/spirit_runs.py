@@ -18,7 +18,7 @@ import ultimate_catalog as catalog
 import ultimate_spirits as spirits
 from ultimate_groups import SWORDS
 
-ROOT = Path('D:/Fantasy Smash Games/Spirit tests')  # C is nearly full
+ROOT = Path('D:/Fantasy Smash Games/Trait tests')  # C is nearly full
 TEAM, STOCKS = 3, 4
 WITHOUT = 0.1  # share of fighters with no spirit
 SUPPORTS = 3  # most support spirits on one fighter
@@ -55,6 +55,11 @@ def needs():
         elif effect and need in KIND_NEEDS:
             out[effect] = KIND_NEEDS[need]
     return out
+
+
+def trait(number):
+    """What Ryan sees for a spirit: its trait's name and ID, never the spirit character's name (Ryan, December 23, 2026)."""
+    return f"{spirits.SPIRITS[number].get('trait') or effect_of(number) or 'Attack and defense only'} ({number})"
 
 
 ROUND = 500  # matches planned at a time. Each round is even by itself, and there is always a next one

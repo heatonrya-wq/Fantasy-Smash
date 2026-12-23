@@ -168,7 +168,7 @@ class StatsTest(unittest.TestCase):
         self.assertNotIn('EFFECTS at', early)
         text = spirit_stats.report(rows)
         self.assertIn('12.0 an hour', text)
-        self.assertIn('EFFECTS at spirit level 50', text)
+        self.assertIn('EFFECTS at trait level 50', text)
         self.assertIn('KINDS OF FIGHTERS', text)
         self.assertTrue(all(e in text for e in spirit_stats.EFFECTS))
 

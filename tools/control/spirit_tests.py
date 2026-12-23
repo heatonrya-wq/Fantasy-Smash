@@ -32,7 +32,7 @@ ROOT = spirit_runs.ROOT
 SAME, ANY = 3, 6  # failures in a row, the same one or any, before it switches itself off
 MEMORY_GB, DISK_GB = 3, 5  # free before a match starts
 LONGEST = 30 * 60  # seconds a match may take before it counts as stuck
-WHAT = 'Spirit tests, Ultimate'
+WHAT = 'Trait tests, Ultimate'
 
 
 def switch_file():
