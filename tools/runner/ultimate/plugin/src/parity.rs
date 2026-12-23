@@ -45,6 +45,9 @@ const FREE: i32 = -1;
 
 static TEAMS: [AtomicI32; 8] = [const { AtomicI32::new(FREE) }; 8];
 static OWNERS: Mutex<Vec<(i32, i32)>> = Mutex::new(Vec::new());
+/// The (entry, item kind) pairs spirits give, and the items given so far as (the item's ID, its team).
+static GIFTS: Mutex<Vec<(i32, i32)>> = Mutex::new(Vec::new());
+static GIVEN: Mutex<Vec<(u32, i32)>> = Mutex::new(Vec::new());
 /// The module accessor of the fighter taking an item right now, or 0.
 static CPU_SKIPS: AtomicU32 = AtomicU32::new(0);
 static TAKING: AtomicUsize = AtomicUsize::new(0);
@@ -56,6 +59,20 @@ static DEATHS: Mutex<[(i32, i32, i32); 8]> = Mutex::new([(-1, 0, 0); 8]);
 pub fn set_team(port: usize, team: i32) {
     if (1..=8).contains(&port) {
         TEAMS[port - 1].store(team, Relaxed);
+    }
+}
+
+/// The item a port's spirit gives it (`gift <port> <item kind>`): only its own team may pick that one up.
+pub fn set_gift(port: usize, kind: i32) {
+    if let Ok(mut gifts) = GIFTS.lock() {
+        gifts.push((port as i32 - 1, kind));
+    }
+}
+
+/// A battle is loading: item IDs start over.
+pub fn begin() {
+    if let Ok(mut given) = GIVEN.lock() {
+        given.clear();
     }
 }
 
@@ -74,6 +91,9 @@ pub fn set_owner(kind: i32, team: i32) {
 pub fn clear() {
     for team in &TEAMS {
         team.store(FREE, Relaxed);
+    }
+    if let Ok(mut gifts) = GIFTS.lock() {
+        gifts.clear();
     }
     if let Ok(mut owners) = OWNERS.lock() {
         owners.clear();
@@ -98,6 +118,35 @@ fn refuses(entry: i32, kind: i32) -> bool {
     let team = TEAMS[entry as usize].load(Relaxed);
     let owner = OWNERS.lock().ok().and_then(|o| o.iter().find(|(k, _)| *k == kind).map(|(_, t)| *t)).unwrap_or(FREE);
     team != FREE && owner != FREE && owner != team
+}
+
+/// The same for one item, which may be the other team's because a spirit gave it.
+unsafe fn refuses_item(entry: i32, item: usize) -> bool {
+    if item == 0 || !(0..8).contains(&entry) {
+        return false;
+    }
+    let (id, team) = (*((item + 8) as *const u32), TEAMS[entry as usize].load(Relaxed));
+    let giver = GIVEN.lock().ok().and_then(|g| g.iter().find(|(i, _)| *i == id).map(|(_, t)| *t));
+    match giver {
+        Some(owner) => team != FREE && owner != team,
+        None => refuses(entry, kind_of(item)),
+    }
+}
+
+/// An item that came to a fighter without being taken: its spirit's, when it is the kind that spirit gives.
+unsafe fn note_gift(module: usize, item: usize) {
+    let boma = *((module + 8) as *const *mut app::BattleObjectModuleAccessor);
+    let (entry, kind) = (entry_of(boma), kind_of(item));
+    if !(0..8).contains(&entry) || kind < 0 || !GIFTS.lock().map(|g| g.contains(&(entry, kind))).unwrap_or(false) {
+        return;
+    }
+    let id = *((item + 8) as *const u32);
+    if let Ok(mut given) = GIVEN.lock() {
+        if !given.iter().any(|(i, _)| *i == id) {
+            given.push((id, TEAMS[entry as usize].load(Relaxed)));
+            emit(format!("{{\"t\":\"gift\",\"n\":{},\"e\":{entry},\"kind\":{kind}}}", FRAME.load(Relaxed)));
+        }
+    }
 }
 
 unsafe fn entry_of(boma: *mut app::BattleObjectModuleAccessor) -> i32 {
@@ -133,7 +182,7 @@ unsafe fn on_find_pickable(module: usize) -> u64 {
     let item = *((module + 0x48) as *const usize);
     if item != 0 {
         let entry = entry_of(*((module + 8) as *const *mut app::BattleObjectModuleAccessor));
-        if refuses(entry, *((module + 0x40) as *const i32)) {
+        if refuses_item(entry, item) {
             // As when nothing is in reach, so the fighter attacks instead of bending down.
             *((module + 0x40) as *mut i32) = -1;
             *((module + 0x48) as *mut usize) = 0;
@@ -162,9 +211,10 @@ unsafe fn taker(module: usize) -> i32 {
 unsafe fn gate(module: usize, item: usize, how: &str, take: impl FnOnce() -> u64) -> u64 {
     let (entry, kind) = (taker(module), kind_of(item));
     if entry < 0 {
+        note_gift(module, item);
         return take();
     }
-    if refuses(entry, kind) {
+    if refuses_item(entry, item) {
         refused(entry, kind, how);
         return 0;
     }
@@ -192,9 +242,10 @@ unsafe fn on_attach(module: usize, item: usize, a2: u64) -> u64 {
 
 #[skyline::hook(offset = TOUCH_ITEM)]
 unsafe fn on_touch(fighter: usize, message: usize) {
-    let kind = kind_of(*((message + 0x30) as *const usize));
+    let item = *((message + 0x30) as *const usize);
+    let kind = kind_of(item);
     let entry = entry_of(app::sv_battle_object::module_accessor(*((fighter + 8) as *const u32)));
-    if refuses(entry, kind) {
+    if refuses_item(entry, item) {
         refused(entry, kind, "touch");
         return; // not accepted, so the item stays
     }
