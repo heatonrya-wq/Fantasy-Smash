@@ -5,6 +5,7 @@ import type pg from 'pg';
 import { HttpError, many, tx, type Db } from '../db.js';
 import { decideOffers, decideTrades, decideWeek, type OwnView } from '../domain/computerOwner.js';
 import { mindOf } from './aiOwners.js';
+import { sayInTrade, sayUnanswered } from './aiTalk.js';
 import { answerTrade, offerTrade } from './managerTrades.js';
 import { saveWeekIn, weekView } from './managerView.js';
 
@@ -35,12 +36,16 @@ const DAY = 86_400_000;
 /** When a week is over, computers with a character make their offers for the next one, and other computers answer them. Mr. Finley only asks those who have just lost, and only for a day. */
 export async function computerOffers(db: Db, leagueId: string, week: number, now: Date) {
   await safely(db, 'offers', async () => {
+    await sayUnanswered(db, leagueId, now);
     const lost = new Set((await many(db, `select distinct t.id from sets s join season_weeks w on w.id = s.week_id join cpu_teams c on c.id in (s.home_team_id, s.away_team_id) and c.id <> s.winner_team_id join fantasy_teams t on t.league_id = $1 and t.seat = c.seat
       where c.season_id = s.season_id and s.season_id = (select season_id from leagues where id = $1) and w.week_number = $2 and s.status = 'complete' and s.kind <> 'exhibition'`, [leagueId, week])).map(t => t.id));
     for (const { id } of await many(db, `select fantasy_team_id id from ai_owners where league_id = $1 and kind = 'computer' order by fantasy_team_id`, [leagueId])) await safely(db, 'offer', async () => {
       const mind = await mindOf(db, id, now), view = await weekView(db, id, null, now) as unknown as OwnView, shark = mind?.character.slug === 'shark';
       if (!mind) return;
-      for (const o of decideOffers(shark ? { ...view, owners: view.owners.filter(x => x.owner === id || lost.has(x.owner)) } : view, mind)) await safely(db, 'offer', () => offerTrade(db, id, { ...o, until: new Date(+now + (shark ? 1 : 3) * DAY) }, now));
+      for (const o of decideOffers(shark ? { ...view, owners: view.owners.filter(x => x.owner === id || lost.has(x.owner)) } : view, mind)) await safely(db, 'offer', async () => {
+        const { id: trade } = await offerTrade(db, id, { ...o, until: new Date(+now + (shark ? 1 : 3) * DAY) }, now);
+        await sayInTrade(db, { id: trade, from_id: id, to_id: o.to, gives: o.gives, gets: o.gets }, 'offering', now);
+      });
       await answerAll(db, leagueId, now);
     });
   });

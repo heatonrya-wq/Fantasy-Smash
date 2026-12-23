@@ -2,15 +2,18 @@
 // The server fills the slots, so a name, score or count is always right.
 
 import { TEXTS } from './aiLineTexts.js';
+import { SHOW_TEXTS } from './aiShowTexts.js';
 
 export const OCCASIONS = ['offering', 'accepting', 'refusing', 'refused', 'unanswered', 'named', 'won', 'lost'] as const;
-export type Occasion = typeof OCCASIONS[number];
+/** Only on the show. After the result it uses `won` and `lost`. */
+export const SHOW_OCCASIONS = ['before', 'playoffs', 'gameWon', 'gameLost'] as const;
+export type Occasion = typeof OCCASIONS[number] | typeof SHOW_OCCASIONS[number];
 export const SLOTS = ['opponent', 'team', 'score', 'count', 'week', 'thing'] as const;
 export type Slots = Partial<Record<typeof SLOTS[number], string | number>>;
 
 export interface Line { id: string; text: string; again: boolean }
 /** Every line of a character for an occasion. Its id stays the same while the text does, so what has been said is known by it. */
-export const linesFor = (character: string, on: Occasion): Line[] => (TEXTS[character]?.[on] ?? '').split(/\r?\n/).filter(Boolean).map(raw => {
+export const linesFor = (character: string, on: Occasion): Line[] => (TEXTS[character]?.[on as typeof OCCASIONS[number]] ?? SHOW_TEXTS[character]?.[on as typeof SHOW_OCCASIONS[number]] ?? '').split(/\r?\n/).filter(Boolean).map(raw => {
   const again = raw.startsWith('[again] '), text = again ? raw.slice(8) : raw;
   let h = 5381;
   for (const c of text) h = (Math.imul(h, 33) ^ c.codePointAt(0)!) >>> 0;
@@ -20,8 +23,8 @@ export const linesFor = (character: string, on: Occasion): Line[] => (TEXTS[char
 export const fill = (text: string, slots: Slots) => text.replace(/\{(\w+)\}/g, (whole, k) => String(slots[k as keyof Slots] ?? whole));
 
 /** Picks a line whose slots can all be filled. None comes again before every other one that fits. `used` is what was said in the league, oldest first. */
-export function pickLine(character: string, on: Occasion, slots: Slots, used: string[], rand: () => number, again = false): { id: string; text: string } | null {
-  const fits = linesFor(character, on).filter(l => (!l.again || again) && [...l.text.matchAll(/\{(\w+)\}/g)].every(([, k]) => slots[k as keyof Slots] !== undefined));
+export function pickLine(character: string, on: Occasion, slots: Slots, used: string[], rand: () => number, again = false, longest = Infinity): { id: string; text: string } | null {
+  const fits = linesFor(character, on).filter(l => (!l.again || again) && [...l.text.matchAll(/\{(\w+)\}/g)].every(([, k]) => slots[k as keyof Slots] !== undefined) && [...fill(l.text, slots)].length <= longest);
   if (!fits.length) return null;
   const times = new Map(fits.map(l => [l.id, used.filter(u => u === l.id).length])), least = Math.min(...times.values());
   const left = fits.filter(l => times.get(l.id) === least && (fits.length === 1 || l.id !== used.at(-1))), l = left[Math.floor(rand() * left.length)] ?? fits[0]!;

@@ -1,9 +1,9 @@
 // What computer owners say, one line of text for each line here (docs/ai-owners.md). domain/aiLines.ts picks from it and fills the slots.
 // [again] is only for someone who has beaten them, or whom they have beaten, before.
 
-import type { Occasion } from './aiLines.js';
+import type { OCCASIONS } from './aiLines.js';
 
-export const TEXTS: Record<string, Record<Occasion, string>> = {
+export const TEXTS: Record<string, Record<typeof OCCASIONS[number], string>> = {
   shark: {
     offering: `I'm basically losing money here. Look it over, friend.
 For you, {opponent}. I wouldn't show this to just anybody.
