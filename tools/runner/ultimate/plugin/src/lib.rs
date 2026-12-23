@@ -9,7 +9,7 @@
 //!   `press <mask hex> <frames>` holds menu buttons on the first connected controller, then lets go for a few frames;
 //!   `wait <frames>` sends `{"t":"waited","id":n}` that many frames after the presses before it are done;
 //!   `stick <x> <y> <frames>` holds the left stick (-1.0 to 1.0); `force <port 1-8> <ui_chara hash hex> <costume> [card ui_chara]`
-//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `song <ui_bgm_id hex>` plays that song in the battle (music.rs); `knockback <port> <ratio>` scales the knockback that fighter takes; `team <port> <0|1>` and `owner <item kind> <0|1>` make items one team's (parity.rs); `summon <assist|pokemon> <0|1|spare> <item kind>..` gives teams their own Pokémon and Assist Trophies (summons.rs); `spirit`, `tweak` and `start` give a fighter spirits, stat changes and a starting percent (spirits.rs); `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
+//!   makes that port's Random pick this fighter (and, given, puts that fighter on the card, as Pyra/Mythra need); `stage <StageID>` loads that stage whatever the menus picked; `song <ui_bgm_id hex>` plays that song in the battle (music.rs); `knockback <port> <ratio>` scales the knockback that fighter takes; `team <port> <0|1>` and `owner <item kind> <0|1>` make items one team's (parity.rs); `summon <assist|pokemon> <0|1|spare> <item kind>..` gives teams their own Pokémon and Assist Trophies (summons.rs); `spirit`, `tweak` and `start` give a fighter spirits, stat changes and a starting percent (spirits.rs); `rate` and `weak` give a fighter weaknesses of our own (weak.rs); `unforce` clears all of these; `peek <addr> <len>` and `poke <addr> <hex bytes>`, where addr is hex and
 //!   `t+` means from the start of the game's code. A new `session <token>` line starts the ids again.
 //!
 //! Stats use only functions the game exports by name (lua_bind), so they don't depend on this build. The fixed code offsets
@@ -28,6 +28,7 @@ mod music;
 mod parity;
 mod spirits;
 mod throws;
+mod weak;
 mod summons;
 
 const DIR: &str = "sd:/fantasy";
@@ -250,10 +251,12 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
         }
         "summon" => summons::command(args),
         "spirit" | "tweak" | "start" | "stocks" | "params" => spirits::command(verb, args),
+        "rate" | "weak" => weak::command(verb, args),
         "unforce" => {
             parity::clear();
             summons::clear();
             spirits::clear();
+            weak::clear();
             if let Ok(mut forced) = FORCED.lock() {
                 *forced = [None; 8];
             }
@@ -580,6 +583,7 @@ unsafe fn on_stage_init(ctx: &mut InlineCtx) {
     parity::report();
     summons::report();
     spirits::begin();
+    weak::begin();
     parity::begin();
     let (had, asked) = (ctx.registers[1].w(), STAGE.load(Relaxed));
     if asked != NO_STAGE {
@@ -748,7 +752,7 @@ unsafe fn sample() {
         let cpu = FighterInformation::is_operation_cpu(info);
         let id = app::Fighter::get_id_from_entry_id(entry);
         let mut own = std::ptr::null_mut();
-        let (mut kind, mut damage, mut team) = (-1, -1.0f32, -1i64);
+        let (mut kind, mut damage, mut team, mut nobodys) = (-1, -1.0f32, -1i64, false);
         if id != 0x50000000 {
             let boma = app::sv_battle_object::module_accessor(id);
             own = boma;
@@ -770,6 +774,7 @@ unsafe fn sample() {
                 }
                 loaded += 1;
                 spirits::start_percent(entry as usize, stocks, boma, go);
+                nobodys = weak::frame(entry as usize, stocks, boma, go);
                 if kind != NANA {
                     damage = DamageModule::damage(boma, 0);
                 }
@@ -782,12 +787,14 @@ unsafe fn sample() {
         let beat: i64 = (0..slots).map(|i| FighterInformation::total_beat_count(info, i) as i64).sum();
         // Who hit it last, while that hit is fresh enough to be what the damage came from: entry, item (0 or 1), or -1.
         let (by, item, at) = HITS.try_lock().map(|h| h[entry as usize]).unwrap_or((-1, false, 0));
-        let fresh = at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES;
+        let fresh = !nobodys && at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES;
         let (by, item) = if fresh { (by, item as u8) } else { (-1, 0) };
         players.push(format!("[{entry},{kind},{color},{stocks},{damage:.1},{dead},{sds},{beat},{},{team},{by},{item},{}]", cpu as u8, parity::row(entry as usize, own)));
     }
     if loaded == count {
-        spirits::report(mgr as usize, count);
+        if spirits::report(mgr as usize, count) {
+            weak::report(count as usize);
+        }
     }
     note_items();
     let stage = app::stage::get_stage_id();

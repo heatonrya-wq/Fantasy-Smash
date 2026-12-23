@@ -1,0 +1,23 @@
+{
+  "about": "Weaknesses of our own for Ultimate, given by the plugin (ultimate/plugin/src/weak.rs). rates: the game's own strengths and what each is multiplied by. does: what the plugin does itself; 'seed' stands for the match's seed. Times are in frames, 60 a second. A strength is changed here, without a new build. shows: the numbers of a fighter that tell whether it is on (type_check of the battle). final: a battle showed it and it can go to the trait tests.",
+  "weaknesses": {
+    "10101": {"key": "glass-jaw", "name": "Glass Jaw", "effect": "Takes 30% more damage", "final": false,
+      "rates": {"defense": 0.77}},
+    "10102": {"key": "noodle-arms", "name": "Noodle Arms", "effect": "Does 20% less damage", "final": false,
+      "rates": {"power_attack_1": 0.8, "power_attack_3": 0.8, "power_attack_4": 0.8, "power_attack_air": 0.8, "power_attack_dash": 0.8, "power_attack_cliff": 0.8, "power_attack_down_stand": 0.8,
+                "power_special_attr": 0.8, "power_special_n": 0.8, "power_special_s": 0.8, "power_special_hi": 0.8, "power_special_lw": 0.8, "throw_attack_power": 0.8, "catch_attack_power": 0.8,
+                "item_attack_power": 0.8, "item_attack_dash_power": 0.8, "item_shoot_power": 0.8, "throw_item_power_mul": 0.8}},
+    "10103": {"key": "flimsy-shield", "name": "Flimsy Shield", "effect": "Its shield is smaller and breaks sooner", "final": false,
+      "rates": {"shield_scale": 0.75, "shield_max_mul": 0.6}},
+    "10104": {"key": "no-double-jump", "name": "No Double Jump", "effect": "Can't jump in the air", "final": false,
+      "does": [["jumps", 1]]},
+    "10105": {"key": "food-poisoning", "name": "Food Poisoning", "effect": "Takes 1% damage every 3 seconds", "final": false,
+      "does": [["poison", 1, 180]]},
+    "10106": {"key": "narcoleptic", "name": "Narcoleptic", "effect": "Falls asleep now and then", "final": false,
+      "does": [["sleep", "seed", 900, 1800, 150]]},
+    "10107": {"key": "butterfingers", "name": "Butterfingers", "effect": "Drops its item when hit", "final": false,
+      "does": [["drop", 1]]},
+    "10108": {"key": "friendly-fire", "name": "Friendly Fire", "effect": "Does 50% more damage to teammates", "final": false,
+      "does": [["mates", 1.5]]}
+  }
+}

@@ -125,6 +125,27 @@ class Settings(unittest.TestCase):
         self.assertTrue(any('up to 58' in w for w in wrong([*full, full[0]])))
         self.assertEqual((wrong([full[0]] * 5), len(wrong([full[0]] * 6))), ([], 1))  # the game counts five of the same
 
+    def test_weaknesses_of_our_own(self):
+        """They are supports without a place in the game: the plugin gives them, with every number from the table."""
+        jump, glass, sleepy = first('support', 'jump_plus'), 10101, 10106
+        self.assertFalse(set(spirits.WEAKNESSES) & set(spirits.SPIRITS))
+        for number, weakness in spirits.WEAKNESSES.items():
+            self.assertTrue(weakness.get('rates') or weakness.get('does'), number)
+            self.assertTrue(all(0 < factor < 10 for factor in weakness.get('rates', {}).values()), number)
+            spirits.check({'fighters': [self.fighter([number])]})
+        fighter = self.fighter([jump, glass, sleepy])
+        self.assertEqual(spirits.held(fighter), spirits.held(self.fighter([jump])))
+        self.assertEqual((spirits.gifts(fighter), spirits.wrong_beginning(fighter, 0)), ([], None))
+        sent = []
+        spirits.send(type('Link', (), {'send': lambda self, *words: sent.append(words)})(), 3, fighter, 77)
+        self.assertEqual(sent[1:], [('rate', 3, 'defense', 0.77), ('weak', 3, 'sleep', 77, 900, 1800, 150)])
+        self.assertIsNone(spirits.weak_mismatch(fighter, [2, 1, ['sleep']]))
+        self.assertIsNone(spirits.weak_mismatch(self.fighter([jump]), None))
+        for row in (None, [2, 0, ['sleep']], [2, 1, []]):  # None: a plugin from before them
+            self.assertTrue(spirits.weak_mismatch(fighter, row))
+        self.assertTrue(spirits.weak_mismatch(self.fighter([jump]), [2, 1, []]), 'left from the match before')
+        self.assertTrue(spirits.problems({'fighters': [self.fighter([glass, glass])]}))
+
     def test_a_battle_has_its_own_numbers_for_the_types(self):
         fighter = lambda kind: {'spirit': {'id': first('primary', type=kind), 'level': 50, 'supports': []}}  # noqa: E731
         self.assertEqual([spirits.held(fighter(kind))[2] for kind in (0, 1, 2, 3)], [0, 1, 3, 2])

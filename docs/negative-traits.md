@@ -1,0 +1,71 @@
+# Negative traits
+
+Ryan, December 23, 2026: "Let's get an agent working on all of these, then we'll get data on them. Also dole out points to the negative traits".
+
+The points are test prices, guesses on today's scale (a CPU level gives 5, 10% at the start of every stock 1, a stock 10, an extra trait costs mostly 2 to 6). Nothing here is measured. The trait tests' numbers replace them.
+
+**When one counts as working:** a battle showed it, by the fighter's own numbers next to the same fighter without it, or by the event itself in the log; and nothing of it is left in the next match of the launch. Only then `final` becomes true in `tools/runner/ultimate_weaknesses.json` and it can go on offer.
+
+**"Set"** means it hardly ever matters alone, because few fighters attack that way: it gives its points only together with others, as one trait against several kinds.
+
+| Id | Name | What it does | Points | Why |
+|---|---|---|---|---|
+| 10001 | Lead Shoes | Jumps less high | 2 | A tenth less jump: matters when coming back to the stage |
+| 10002 | Slowpoke | Moves slower | 3 | A tenth less speed all match, but computers fight close |
+| 10003 | Lightweight | Easier to launch, but faster | 0 | Read from the game: weight -20%, walking and running +40%. May be good |
+| 10004 to 10006 | Flammable, Afraid of Water, Bad Wiring | Takes more damage from one element | 1 each | 20% more, and many matches have no such attack |
+| 10101 | Glass Jaw | Takes 30% more damage | 8 | Works on every hit: a stock ends about a quarter sooner |
+| 10102 | Noodle Arms | Does 20% less damage | 6 | Every hit, but its teammates still do theirs |
+| 10103 | Flimsy Shield | Smaller shield that breaks sooner | 2 | Computers shield little |
+| 10104 | No Double Jump | Can't jump in the air | 8 | Many falls it would have come back from |
+| 10105 | Food Poisoning | 1% every 3 seconds | 3 | About 15 to 20% a stock, and later than a starting percent |
+| 10106 | Narcoleptic | Sleeps 2.5 seconds, every 15 to 30 | 4 | About a tenth of the match, open to one free hit each time |
+| 10107 | Butterfingers | Drops its item when hit | 1 | Only while it holds one |
+| 10108 | Friendly Fire | 50% more damage to teammates | 2 | Only accidents |
+| 10201 | Out of Shape | Runs slower | 3 | Like Slowpoke, more but only when running |
+| 10202 | Bad Knees | Longer landings | 3 | After almost every jump, a few frames each |
+| 10203 | Slippery Shoes | Slides | 1 | Awkward, rarely costs a stock |
+| 10204 | Brick | Falls faster | 1 | Worse coming back, but harder to juggle |
+| 10205 | Clumsy in the Air | Slower in the air | 3 | Coming back and air attacks |
+| 10206 | Weak Grip | Weaker throws | 1 | Few throws |
+| 10207 | Slow Windup | Slower smash charge | 1 | Computers rarely charge |
+| 10211 | Weak to swords | Takes more damage from them | 3 | The most common weapon |
+| 10212, 10213 | Weak to punches, to kicks | The same | 3 each | Half the fighters |
+| 10214 to 10223 | Weak to throws, PSI, magic, ice, explosions, energy shots, thrown items, Final Smashes, Assist Trophies | The same | 2 for a set of three | Alone, most matches have none |
+| 10301 | Hemophiliac | Loses more health after a big hit | 3 | A few big hits a stock |
+| 10302 | Two Left Feet | Trips | 2 | Short, but in the middle of a fight |
+| 10303 | Slow Starter | Weak for 30 seconds of each stock | 4 | About half of a stock |
+| 10304 | Out of Breath | Slower as the match goes on | 3 | Nothing at first |
+| 10305 | Cracks Under Pressure | Weaker on its last stock | 3 | A third of its match, the one that decides |
+| 10306 | Panics | Weaker above 100% | 3 | The end of each stock |
+| 10307 | Lost Without You | Weaker once a teammate is out | 2 | Late, and only if one is |
+| 10308 | Sore Loser | Weaker while behind | 2 | Half the matches |
+| 10309 | Easily Distracted | Level 1 for a few seconds | 4 | Like Narcoleptic, but it can still move |
+| 10310 | Tiny | Small | 2 | Lighter and shorter reach, but harder to hit |
+| 10311 | Rude Awakening | No safe time after coming back | 1 | One hit a stock at most |
+| 10312 | All Thumbs | Can't pick up items | 3 | Items decide a lot of matches |
+| 10313 | Food Allergy | Food hurts | set | Needs food in the match |
+| 10314 | Poké-phobic | Can't open Poké Balls or Assist Trophies | 2 | Its teammates still can |
+| 10315 | Pacifist | No Final Smashes | 2 | One or two a match at most |
+| 10316 | Punching Bag | Teammates hit it harder | 2 | Only accidents |
+| 10317 | Codependent | Hurt when a teammate loses a stock | 2 | Up to six times a match |
+| 10318 | Selfish | Can't take a teammate's spare stock | 1 | Only at the end |
+| 10401 | Coward | Runs away | 4 | To be looked into: how a computer decides |
+| 10402 | Hothead | Never shields | 2 | Computers shield little |
+| 10403 | Afraid of Heights | Stays off the edge and out of the air | 4 | |
+| 10404 | Hoarder | Goes for items first | 1 | May be good |
+| 10405 | Grudge | Goes only for who hit it last | 2 | |
+| 10501 | Open Book | Opponents see its plan before the lock | 1 | |
+| 10502 | Slow Learner | Its main trait gets half the XP | 2 | Costs later weeks, not this one |
+| 10503 | Homebody | Weaker away | 3 | Half its matches |
+| 10504 | Injury Prone | Weaker the week after a bad loss | 2 | |
+
+Numbers 10007 to 10009 were payments once and must never be used again.
+
+## How the mod gives them
+
+- **Strengths** (`rate`): the game multiplies about 230 named numbers of a fighter for its spirits. The mod hands it our own list with the same function, `0x77cc90`, in the same place as for the skipped "personal" effects (U14 in [game-modifications.md](game-modifications.md)). Any of those names works, so most weaknesses need a line in the table and no new build. A name the game doesn't know does nothing, so a battle has to show each.
+- **What happens in the match** (`weak`): sleep, damage over time, dropped items, jumps and damage to teammates, in `ultimate/plugin/src/weak.rs`. Anything random comes from the match's seed. Each event is a line in the log and in the match's record (`weak`), and damage a fighter takes from its own weakness is nobody's hit.
+- A mod that doesn't know them doesn't report them, and the match's check says so.
+
+Public work looked at on December 23, 2026: skyline-smash (names of the game's functions) and HewDraw Remix, whose code is AGPL and was only read. Neither changes these strengths for one fighter of a match.
