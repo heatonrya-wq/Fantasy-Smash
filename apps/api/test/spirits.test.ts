@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rng } from '../src/domain/odds.js';
 import { balance, behindByPay, bringsItem, carried, drawSpirits, FEW, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { joins } from '../src/domain/traitPairs.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
 // Every negative trait is off for now (traitPoints.json). The rules for them are tested as if they weren't.
@@ -47,7 +48,9 @@ test('the limits: how many extra traits, how many that bring an item, and points
   assert.equal(why(plain, [hurt, worse, ...givers.slice(0, 4)], set()), 'too_many_items');
   if (itemMain) assert.equal(why(itemMain, [hurt, worse, ...givers.slice(0, 3)], set()), 'too_many_items', 'the main one counts');
   assert.equal(why(plain, [hurt, good[0]!, good[1]!, worse], set({ limit: 3 })), 'too_many_traits');
-  assert.equal(why(plain, [...IN_GAME, ...good.filter(g => !bringsItem(g)).slice(0, 12)], set()), null, 'without a limit only the points count');
+  const fitting = [...IN_GAME, ...good.filter(g => !bringsItem(g)).slice(0, 14)].reduce<number[]>((held, x) => (joins([plain, ...held], x) ? [...held, x] : held), []);
+  assert.ok(fitting.length > 35);
+  assert.equal(why(plain, fitting, set()), null, 'without a limit only the points count');
   const free = set({ limit: null, prices: {} }), many = good.filter(g => !bringsItem(g));
   assert.deepEqual([GAME_LIMIT, limitOf(null), limitOf(99), limitOf(3)], [58, 58, 58, 3]);
   assert.ok(many.length > GAME_LIMIT);

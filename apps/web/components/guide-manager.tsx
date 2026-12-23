@@ -60,6 +60,7 @@ const PAGES: GuideSection[] = [
         <li>Each fighter can have one main trait and up to {POINTS.limit} extra ones, negative ones included, none of them twice.</li>
         <li>Positive traits cost points. Negative traits give points, but hurt the fighter{!ANY_NEGATIVE && ', and aren’t in matches yet'}. A fighter {POINTS.startPoints ? `begins with ${POINTS.startPoints} points and` : ''} can’t spend more than it has.{!FINAL && ' All points are test prices.'}</li>
         <li>A fighter also gets points for playing at a lower CPU level, with fewer stocks, starting every stock at up to {POINTS.pay.percent.max}%, or being launched up to {POINTS.pay.launched.max}% further. It only counts in that week’s matches. The team that gave up more stocks can’t get Comeback points.</li>
+        {ANY_NEGATIVE && <li>A negative trait can’t go with one that already includes it, or with one that cancels it. A fighter always keeps a way to attack.</li>}
         <li>At most {POINTS.itemTraits} of a fighter’s traits can bring an item.</li>
         <li>Any owner can use any trait. A new main trait starts at level 1 and gets {r.season!.config.spirits?.xp ?? 250} XP for every match its fighter plays, up to level 99.</li>
         <li>Main traits have a type. Attack hits grab harder, grab hits shield harder, and shield hits attack harder, by {HITS.harder}%. The other way round, hits are {HITS.weaker}% weaker. Neutral has no part in it, and trait levels don’t change it.</li>

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { PAYMENTS } from '../../api/src/domain/traitPoints';
 import { TraitName } from './trait-card';
 import { TypeSign } from './trait-type';
-import { fits, left, losses, payChoices, pickText, points, priceText, type TraitList, type TraitPick, type Thing, type TraitCopy } from '../lib/traits';
+import { barred, fits, left, losses, payChoices, pickText, points, priceText, type TraitList, type TraitPick, type Thing, type TraitCopy } from '../lib/traits';
 
 const PAY_NAMES = { levels: 'CPU level', percent: 'Starts every stock at', launched: 'Launched further', stocks: 'Stocks' };
 type Props = { fighters: Thing[]; list: TraitList; copies: TraitCopy[]; value: TraitPick[]; closed: boolean; onChange: (next: TraitPick[]) => void };
@@ -31,12 +31,12 @@ function Holder({ fighter, list, copies, value, closed, onChange }: Props & { fi
         <label>Extra traits<select value={extras ? 'own' : ''} onChange={x => set({ fighter: fighter.id, main, ...(x.target.value ? { extras: [] } : {}) })}><option value="">At random</option><option value="own">My choice</option></select></label>
         {extras && <><p className="points-left" role="status"><b className={has < 0 ? 'bad' : 'good'}>{has < 0 ? `${points(-has)} short` : `${points(has)} left`}</b>{list.testPrices && <span className="small muted">test prices</span>}</p>
         <div className="two-sides">{(['Gives points', 'Takes points'] as const).map((name, takes) => {
-          const mine = extras.flatMap(id => list.extra.find(x => x.id === id && (x.price >= 0) === !!takes) ?? []), can = more.filter(s => (s.price >= 0) === !!takes);
+          const mine = extras.flatMap(id => list.extra.find(x => x.id === id && (x.price >= 0) === !!takes) ?? []), can = more.filter(s => (s.price >= 0) === !!takes), out = list.extra.flatMap(s => { const why = (s.price >= 0) === !!takes && !extras.includes(s.id) && barred(list, primary, extras, s); return why ? [{ ...s, why }] : []; });
           return <div key={name}><h3>{name}</h3>
             {!takes && <div className="payments">{PAYMENTS.map(k => ({ k, choices: payChoices(k, list, fighter.level ?? 1) })).filter(x => x.choices.length > 1).map(({ k, choices }) => <label key={k}>{PAY_NAMES[k]}<select value={pay[k] ?? 0} onChange={x => set({ ...pick, pay: { ...pay, [k]: Number(x.target.value) } })}>{choices.map(c => <option key={c.value} value={c.value}>{c.text}</option>)}</select></label>)}</div>}
             {!!takes && primary.price !== 0 && <p className="small">{primary.name} · {priceText(primary.price)}</p>}
             <div className="chips">{mine.map(s => <span key={s.id} className="chip"><TraitName id={s.id} name={s.name} price={s.price} /> · {priceText(s.price)} <button type="button" aria-label={`Remove ${s.name}`} onClick={() => set({ ...pick, extras: extras.filter(x => x !== s.id) })}>×</button></span>)}</div>
-            {can.length > 0 && <label>{takes ? 'Add a positive trait' : 'Add a negative trait'}<select value="" onChange={x => set({ ...pick, extras: [...extras, Number(x.target.value)] })}><option value="">Choose</option>{can.map(s => <option key={s.id} value={s.id}>{s.name}{s.effect && ` · ${s.effect}`} · {priceText(s.price)}</option>)}</select></label>}</div>; })}</div>
+            {can.length + out.length > 0 && <label>{takes ? 'Add a positive trait' : 'Add a negative trait'}<select value="" onChange={x => set({ ...pick, extras: [...extras, Number(x.target.value)] })}><option value="">Choose</option>{can.map(s => <option key={s.id} value={s.id}>{s.name}{s.effect && ` · ${s.effect}`} · {priceText(s.price)}</option>)}{out.map(s => <option key={s.id} disabled>{s.name} · {s.why}</option>)}</select></label>}</div>; })}</div>
           {lost.length > 0 && <p><b>This week {fighter.name} {lost.join(', ')}.</b></p>}</>}
       </>}
     </div>}

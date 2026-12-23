@@ -3,6 +3,7 @@
 
 import { many, one, type Db } from '../db.js';
 import { bringsItem, carried, FINAL, INJURY_PERCENT, INJURY_PRONE, isExtra, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, POINTS, priceOf, SLOW_LEARNER, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pay, type Pick, type Spirit, type Week } from '../domain/spirits.js';
+import { against, ATTACKS, takesAttacks } from '../domain/traitPairs.js';
 import { effectText } from '../domain/spiritCatalog.js';
 import { TRAIT_TYPES as TYPES, type TraitType } from '../domain/traitTypes.js';
 import { matchRules, setting } from './settings.js';
@@ -106,11 +107,11 @@ export async function spiritLevels(db: Db, seasonId: string) {
 /** Every trait an owner can choose from, for GET /v1/manager/traits. */
 export async function spiritList(db: Db, ownerId: string) {
   const { spirits } = await ownedSpirits(db, ownerId), s = await seasonOf(db, ownerId), byName = <T extends { name: string }>(rows: T[]) => rows.sort((a, b) => a.name.localeCompare(b.name));
-  const usable = [...spirits?.usable ?? []], does = (x: Spirit) => (x.idle ? 'Does nothing in our matches' : effectText(x));
-  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, testPrices: !FINAL, startPoints: POINTS.startPoints, limit: POINTS.limit, itemLimit: POINTS.itemTraits,
+  const usable = [...spirits?.usable ?? []], offered = new Set(usable), not = (id: number) => { const list = against(id).filter(x => offered.has(x.id)), stops = takesAttacks(id); return { ...(list.length ? { not: list } : {}), ...(stops.length ? { stops } : {}) }; }, does = (x: Spirit) => (x.idle ? 'Does nothing in our matches' : effectText(x));
+  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, testPrices: !FINAL, startPoints: POINTS.startPoints, limit: POINTS.limit, itemLimit: POINTS.itemTraits, attacks: ATTACKS,
     pay: Object.fromEntries(Object.entries(POINTS.pay).map(([k, p]) => [k, k === 'levels' ? p : { ...p, max: mostPay(1, spirits?.stocks ?? 1)[k as keyof Pay] }])),
     main: byName(usable.filter(id => !isExtra(id)).map(id => SPIRITS.get(id)!).map(x => ({ id: x.id, name: x.trait!, price: priceOf(x.id), item: bringsItem(x.id), class: x.class, type: typeof x.type === 'number' ? TYPES[x.type] : x.type, attack: x.attack, defense: x.defense, effect: does(x), xpAt99: x.xp }))),
-    extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id), item: bringsItem(id), effect: NEGATIVES.get(id)?.effect ?? does(SPIRITS.get(id)!) }))) };
+    extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id), item: bringsItem(id), effect: NEGATIVES.get(id)?.effect ?? does(SPIRITS.get(id)!), ...not(id) }))) };
 }
 
 /** What a locked match shows. */
