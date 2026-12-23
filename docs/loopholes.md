@@ -68,6 +68,8 @@ Averages of 60 made-up rosters with levels 5 to 9. The computers' limit on bad t
 - **How bad:** unfair to whoever doesn't, and dull once everyone does.
 - **Smallest fix:** the three "takes more damage from" downsides give points only as a set: all three for 1 point. Price Lightweight at 0 until it is tested. **Fun lost:** a little guessing about the opponent.
 
+**Since then (December 23, 2026):** levels, percent, being launched further and stocks are payments (docs/manager-mode.md, Payments). They hurt in every match, and a level 1 fighter has no level to give. Some still cost less than they pay: percent and being launched further hurt a fighter with fewer stocks less, and a trait that heals or protects by itself doesn't care about the CPU level. The trait tests have these on their list below.
+
 ### 5. Turn a downside into a strength
 
 **How:** "Battered" starts every stock at 60% damage and gives 3 points. "Miracle Healer" costs exactly 3 and heals all the time. The healing pays back the damage. Or start at 60% on purpose with traits that work when badly hurt, such as "Great in a Crisis" or "Back From the Brink".
@@ -177,6 +179,11 @@ There is a second leak. When the week locks, every owner's new traits appear in 
 6. **How often time runs out** with healing traits, and who wins then.
 7. **Traits that help computer fighters more than people would expect,** such as armor, automatic healing, or anything that works without being aimed. I found no measurements of this yet.
 8. **Weakest and strongest fighters separately.** Short-Lived may cost a level 5 much less than a level 9.
+9. **What each CPU level is worth**, step by step (9 to 8, and also 4 to 3): one price for every level is only fair if they are close. The tests deal levels 5 to 9, and an owner can go down to 1.
+10. **Ten percent at the start, at 10 to 20 and at 50 to 60**, for the same reason, and apart for fighters with fewer stocks.
+11. **Being launched 10% to 50% further**, alone, for light and heavy fighters, and with percent.
+12. **A stock fewer**, alone and with percent or being launched further on the same fighter.
+13. **A low CPU level with traits that need no skill:** healing, armor, attack and defense from a high main trait level.
 
 ## Decisions for Ryan
 

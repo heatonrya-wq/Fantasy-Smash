@@ -68,8 +68,9 @@ def game_settings(job, number):
         'fighters': [{'character': fighter['characterInternalId'], 'level': fighter['effectiveLevel'], 'handicap': fighter['handicap'],
                       'team': 0 if fighter['team'] == 'home' else 1,
                       **({'spirit': fighter['spirit']} if fighter.get('spirit') else {}),  # a manager season's (docs/manager-mode.md)
-                      # what its negative traits do that is no effect of the game's
+                      # what it gives up for points (its CPU level is lower already)
                       **({'start_percent': fighter['startPercent']} if fighter.get('startPercent') else {}),
+                      **({'launched': fighter['launched']} if fighter.get('launched') else {}),
                       **({'stocks': fighter['stocks']} if fighter.get('stocks') else {})}
                      for _, fighter in sorted(job['ports'].items(), key=lambda entry: int(entry[0]))],
         'stage': stage['internal_id'], 'items': [item['internal_id'] for item in job['items']],

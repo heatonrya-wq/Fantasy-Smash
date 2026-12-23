@@ -3,13 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from '../src/domain/odds.js';
-import { balance, bringsItem, drawSpirits, forMatch, isExtra, levelAt, NEGATIVES, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Points } from '../src/domain/spirits.js';
+import { balance, bringsItem, carried, drawSpirits, forMatch, isExtra, levelAt, NEGATIVES, paid, pickProblem, POINTS, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
 const usable = usableSpirits(new Set()), all = [...usable].map(id => SPIRITS.get(id)!), mains = all.filter(s => s?.role === 'primary').map(s => s.id), good = all.filter(s => s?.role === 'support').map(s => s.id);
-const mine: OwnedSpirits = { copies: { c1: mains[0]!, c2: mains[1]! }, usable };
+const mine: OwnedSpirits = { copies: { c1: mains[0]!, c2: mains[1]! }, usable, levels: { a: 5, b: 9, c: 1, d: 2, f: 3 }, stocks: 3 };
 // Prices of our own, so the real ones can change: 1 for every extra trait, and negative ones give 2.
-const set = (more: Partial<Points> = {}): Points => ({ limit: null, itemTraits: 3, startPoints: 0, prices: Object.fromEntries([...[...SPIRITS.values()].filter(s => s.role === 'support').map(s => [s.id, 1]), ...[...NEGATIVES.keys()].map(n => [n, -2])]), ...more });
+const set = (more: Partial<Points> = {}): Points => ({ limit: null, itemTraits: 3, startPoints: 0, pay: { levels: { step: 1, gives: 1 }, percent: { step: 10, max: 60, gives: 1 }, launched: { step: 10, max: 50, gives: 1 }, stocks: { step: 1, gives: 3 } }, prices: Object.fromEntries([...[...SPIRITS.values()].filter(s => s.role === 'support').map(s => [s.id, 1]), ...[...NEGATIVES.keys()].map(n => [n, -2])]), ...more });
 const [hurt, worse] = [...NEGATIVES.keys()] as [number, number];
 
 test('levels take the XP the game asks for', () => {
@@ -28,16 +28,16 @@ test('only what is on offer, fits and is theirs', () => {
 });
 
 test('the limits: how many extra traits, how many that bring an item, and points that are never below zero', () => {
-  const items = [...SPIRITS.values()].filter(s => s.offered && bringsItem(s.id)), o: OwnedSpirits = { copies: {}, usable: usableSpirits(new Set(items.map(s => s.needs as number))) };
+  const items = [...SPIRITS.values()].filter(s => s.offered && bringsItem(s.id)), o: OwnedSpirits = { copies: {}, levels: {}, stocks: 1, usable: usableSpirits(new Set(items.map(s => s.needs as number))) };
   const givers = items.filter(s => s.role === 'support').map(s => s.id), itemMain = items.find(s => s.role === 'primary')?.id, plain = mains.find(m => !bringsItem(m))!;
   const why = (main: number, extras: number[] | undefined, p: Points) => pickProblem({ fighter: 'f', main, extras }, o, p);
   assert.equal(why(plain, [hurt, worse, ...givers.slice(0, 3)], set()), null);
   assert.equal(why(plain, [hurt, worse, ...givers.slice(0, 4)], set()), 'too_many_items');
   if (itemMain) assert.equal(why(itemMain, [hurt, worse, ...givers.slice(0, 3)], set()), 'too_many_items', 'the main one counts');
   assert.equal(why(plain, [hurt, good[0]!, good[1]!, worse], set({ limit: 3 })), 'too_many_traits');
-  assert.equal(why(plain, [...NEGATIVES.keys(), ...good.filter(g => !bringsItem(g)).slice(0, 18)], set()), null, 'without a limit only the points count');
+  assert.equal(why(plain, [...NEGATIVES.keys(), ...good.filter(g => !bringsItem(g)).slice(0, 12)], set()), null, 'without a limit only the points count');
   const dear = (price: number, more = {}) => { const p = set(more); return { ...p, prices: { ...p.prices, [plain]: price } }; };
-  assert.deepEqual([why(plain, [], dear(2)), why(plain, [hurt], dear(2)), why(plain, undefined, dear(4)), why(plain, undefined, dear(4, { limit: 1 }))], ['no_points', null, null, 'no_points'], 'a main trait can cost points too');
+  assert.deepEqual([why(plain, [], dear(2)), why(plain, [hurt], dear(2)), why(plain, undefined, dear(15)), why(plain, undefined, dear(14, { limit: 1 }))], ['no_points', null, null, 'no_points'], 'a main trait can cost points too');
 });
 
 test('the shared file has a price for every trait, and today’s limit is 3', () => {
@@ -51,23 +51,49 @@ test('the shared file has a price for every trait, and today’s limit is 3', ()
 });
 
 test('negative traits become the game’s effects, a start percent and a stock fewer', () => {
-  const by = (name: string) => [...NEGATIVES.values()].find(n => n.trait === name)!.id;
-  assert.deepEqual(forMatch([good[0]!, by('Lead Shoes'), by('Bruised'), by('Battered'), by('Short-Lived')], 3), { supports: [good[0], 204], startPercent: 90, stocks: 2 });
-  assert.deepEqual(forMatch([good[0]!, by('Short-Lived')], 1), { supports: [good[0]] });
-  assert.ok(usableSpirits(new Set(), 2).has(by('Short-Lived')) && !usableSpirits(new Set(), 1).has(by('Short-Lived')), 'no points for a stock that can’t be taken');
+  const leadShoes = [...NEGATIVES.values()].find(n => n.trait === 'Lead Shoes')!.id;
+  assert.deepEqual(forMatch({ supports: [good[0]!, leadShoes], pay: { levels: 2, percent: 30, launched: 20, stocks: 1 } }, 3), { supports: [good[0], 204], startPercent: 30, launched: 20, stocks: 2 });
+  assert.deepEqual(forMatch({ supports: [good[0]!], pay: { stocks: 2 } }, 1), { supports: [good[0]] });
+  assert.deepEqual(forMatch({ supports: [good[0]!, 10008, 10009] }, 3), { supports: [good[0]], startPercent: 60, stocks: 2 }, 'a match locked before December 23, 2026');
+});
+
+test('what a fighter gives up: only what it has, in whole steps, and it buys traits', () => {
+  const why = (fighter: string, pay: any, extras: number[] | undefined = [], o = mine) => pickProblem({ fighter, main: 'c1', extras, pay }, o, set()), [one, two, three] = good as [number, number, number];
+  assert.deepEqual([why('a', { levels: 4 }), why('a', { levels: 5 }), why('c', { levels: 1 }), why('nobody', { levels: 1 })], [null, 'bad_payment', 'bad_payment', 'bad_payment'], 'never below level 1');
+  assert.deepEqual([why('a', { percent: 60 }), why('a', { percent: 70 }), why('a', { percent: 15 }), why('a', { percent: -10 }), why('a', { stocks: 2 }), why('a', { stocks: 3 }), why('a', { stocks: 1 }, [], { ...mine, stocks: 1 }), why('a', { speed: 1 }), why('a', null), why('a', { levels: '1' })],
+    [null, 'bad_payment', 'bad_payment', 'bad_payment', null, 'bad_payment', 'bad_payment', 'bad_payment', 'bad_payment', 'bad_payment']);
+  assert.deepEqual([why('a', { levels: 1, percent: 10 }, [one, two]), why('a', { levels: 1, percent: 10 }, [one, two, three]), why('c', {}, [one])], [null, 'no_points', 'no_points']);
+  assert.deepEqual([pickProblem({ fighter: 'a', pay: { levels: 1 } }, mine, set()), pickProblem({ fighter: 'a', main: null, pay: {} }, mine, set())], ['needs_a_main', null]);
+  assert.equal(paid({ levels: 2, percent: 30, launched: 10, stocks: 1 }, set().pay), 9);
+});
+
+test('Bruised, Battered and Short-Lived became payments, and every saved choice still fits', () => {
+  assert.deepEqual(carried({ fighter: 'a', main: 'c1', extras: [good[0]!, 10007, 10008] }), { fighter: 'a', main: 'c1', extras: [good[0]], pay: { percent: 60 } });
+  const plain = { fighter: 'a', extras: [good[0]!] }; assert.equal(carried(plain), plain);
+  const old: Record<number, number> = { 10007: 2, 10008: 3, 10009: 3 };
+  for (const [id, gave] of Object.entries(old)) assert.ok(paid(carried<Pick>({ fighter: 'a', extras: [Number(id)] }).pay) >= gave);
+  assert.ok(paid(carried<Pick>({ fighter: 'a', extras: [10007, 10008] }).pay) >= 5);
+});
+
+test('a payment that is chosen stays, and the rest is drawn with it', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const got = drawSpirits([{ fighter: 'a', main: 'c1', pay: { levels: 3 } }, { fighter: 'b', main: 'c2', pay: {} }], ['a', 'b'], mine, rng(seed));
+    assert.deepEqual([got[0]!.pay, got[1]!.pay], [{ levels: 3 }, undefined]);
+    for (const p of got) assert.equal(pickProblem(p, mine), null);
+  }
 });
 
 test('what is drawn always fits, whatever the prices and limits', () => {
-  const o: OwnedSpirits = { copies: mine.copies, usable: usableSpirits(new Set([...SPIRITS.values()].flatMap(s => (typeof s.needs === 'number' ? [s.needs] : [])))) };
-  const dear = set({ limit: 3 }); for (const [i, m] of mains.entries()) dear.prices[m] = i % 9; // some cost more than three negative traits give
-  let negative = 0, plenty = 0;
+  const o: OwnedSpirits = { ...mine, usable: usableSpirits(new Set([...SPIRITS.values()].flatMap(s => (typeof s.needs === 'number' ? [s.needs] : [])))) };
+  const dear = set({ limit: 3 }); for (const [i, m] of mains.entries()) dear.prices[m] = i % 30; // some cost more than a fighter can ever have
+  let negative = 0, plenty = 0, gave = 0;
   for (const p of [POINTS, set(), set({ limit: 3 }), set({ startPoints: 4 }), dear]) for (let seed = 1; seed < 60; seed++) for (const got of drawSpirits([], ['a', 'b', 'c', 'd'], o, rng(seed), p)) {
     assert.equal(pickProblem(got, o, p), null);
     const main = typeof got.main === 'string' ? o.copies[got.main]! : got.main as number;
-    assert.ok(balance(main, got.extras!, p) >= 0 && got.extras!.every(isExtra));
-    negative += got.extras!.filter(x => NEGATIVES.has(x)).length; plenty += +(got.extras!.length > 3);
+    assert.ok(balance(main, got.extras!, p, got.pay) >= 0 && got.extras!.every(isExtra));
+    negative += got.extras!.filter(x => NEGATIVES.has(x)).length; plenty += +(got.extras!.length > 3); gave += +!!got.pay;
   }
-  assert.ok(negative > 100 && plenty > 10);
+  assert.ok(negative > 100 && plenty > 10 && gave > 100);
 });
 
 test('what is left open is drawn: their own copies first, and extra traits that fit', () => {
@@ -87,6 +113,7 @@ test('in a week plan spirits stay with their fighter, and one that was traded dr
   assert.equal(planProblems(plan([{ fighter: 'a', main: 'c1' }]), ['A', 'B'], { ...owned, spirits: undefined }, 1)[0]!.code, 'no_traits');
   assert.deepEqual(stillOwned(plan([{ fighter: 'a', main: 'gone' }, { fighter: 'b', main: 'c2' }]), ['A', 'B'], owned, 1).traits, [{ fighter: 'b', main: 'c2' }]);
   assert.deepEqual(stillOwned(plan([{ fighter: 'b', main: 'c2', extras: good.slice(0, 5) }]), ['A', 'B'], owned, 1).traits, [{ fighter: 'b', main: 'c2' }], 'extra traits that no longer fit go, the main one stays');
+  assert.deepEqual(stillOwned(plan([{ fighter: 'b', main: 'c2', extras: [], pay: { levels: 9 } }, { fighter: 'a', main: 'c1', extras: [10007], pay: { levels: 1 } }]), ['A', 'B'], owned, 1).traits, [{ fighter: 'b', main: 'c2' }, { fighter: 'a', main: 'c1', extras: [], pay: { levels: 1, percent: 30 } }]);
   const full = fillPlan(plan([{ fighter: 'b', main: 'c2', extras: [] }]), owned, 1, rng(1));
   assert.deepEqual([full.teams.B!.fighters, full.traits!.find(p => p.fighter === 'b')], [['b'], { fighter: 'b', main: 'c2', extras: [] }]);
   assert.equal(full.traits!.length, 2);

@@ -1,11 +1,14 @@
 // Traits on an owner's page in a manager season (GET /v1/manager/traits, apps/api/src/services/spirits.ts).
 
+import { paid, PAYMENTS, type Pay, type Payment, type PayPrices } from '../../api/src/domain/traitPoints';
+
 export type { Thing } from './manager';
+export type { Pay };
 export interface TraitCopy { id: string; trait: number; name: string; level: number; xp: number; nextAt: number | null }
-/** `main`: a copy's id, a trait's number for a new copy, null for none, or left out for one at random. */
-export interface TraitPick { fighter: string; main?: string | number | null; extras?: number[] }
+/** `main`: a copy's id, a trait's number for a new copy, null for none, or left out for one at random. `pay`: what the fighter gives up for points. */
+export interface TraitPick { fighter: string; main?: string | number | null; extras?: number[]; pay?: Pay }
 export interface TraitList {
-  on: boolean; xpPerMatch: number; /** The prices aren't final. */ testPrices: boolean; startPoints: number; /** The most extra traits, or null. */ limit: number | null; itemLimit: number;
+  on: boolean; xpPerMatch: number; /** The prices aren't final. */ testPrices: boolean; startPoints: number; /** The most extra traits, or null. */ limit: number | null; itemLimit: number; /** What each step of a payment gives. `max` is left out for levels: the fighter's own set it. Missing from an older API. */ pay?: PayPrices;
   main: Array<{ id: number; name: string; /** In points. */ price: number; item: boolean; class: number; type: string; attack: number; defense: number; effect: string | null; xpAt99: number }>;
   extra: Array<{ id: number; name: string; /** Below 0 for a negative trait, which gives points. */ price: number; item: boolean; effect: string | null }>;
 }
@@ -13,18 +16,31 @@ export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
 export const priceText = (price: number, test: boolean) => `${test ? 'test price: ' : ''}${price < 0 ? `gives ${points(-price)}` : points(price)}`;
 type Main = TraitList['main'][number];
 /** The points left with these traits. */
-export const left = (list: TraitList, main: Main, held: number[]) => held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), list.startPoints - main.price);
+export const left = (list: TraitList, main: Main, held: number[], pay?: Pay) => held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), list.startPoints + paid(pay, list.pay) - main.price);
 /** The extra traits that can still be added: negative ones, and those the points buy. */
-export function fits(list: TraitList, main: Main, held: number[]) {
+export function fits(list: TraitList, main: Main, held: number[], pay?: Pay) {
   if (list.limit !== null && held.length >= list.limit) return [];
-  const has = left(list, main, held), items = [main, ...list.extra.filter(x => held.includes(x.id))].filter(x => x.item).length;
+  const has = left(list, main, held, pay), items = [main, ...list.extra.filter(x => held.includes(x.id))].filter(x => x.item).length;
   return list.extra.filter(s => !held.includes(s.id) && (s.price < 0 || s.price <= has) && (!s.item || items < list.itemLimit));
+}
+const SAYS: Record<Payment, (n: number, level?: number) => string> = {
+  levels: (n, level) => (level ? `CPU level ${level} to ${Math.max(1, level - n)}` : `${n} CPU ${n === 1 ? 'level' : 'levels'} lower`),
+  percent: n => `starts at ${n}%`, launched: n => `launched ${n}% further`, stocks: n => `${n} ${n === 1 ? 'stock' : 'stocks'} fewer`,
+};
+/** What a fighter gives up, in words. */
+export const payText = (pay: Pay | undefined, level?: number) => PAYMENTS.flatMap(k => (pay?.[k] ? [SAYS[k](pay[k]!, level)] : []));
+/** Every amount of a payment, none first, with the words for a list. */
+export function payChoices(k: Payment, list: TraitList, level: number, stocks = list.pay?.stocks.max ?? 0) {
+  if (!list.pay) return [];
+  const { step, gives } = list.pay[k], most = k === 'levels' ? level - 1 : k === 'stocks' ? stocks : list.pay[k].max!;
+  const says = { levels: (n: number) => `${level - n}`, percent: (n: number) => `${n}%`, launched: (n: number) => (n ? `${n}%` : 'No'), stocks: (n: number) => (n ? `${n} fewer` : 'All') }[k];
+  return Array.from({ length: Math.floor(most / step) + 1 }, (_, i) => ({ value: i * step, text: says(i * step) + (i ? ` · ${priceText(-i * gives, list.testPrices)}` : '') }));
 }
 export function pickText(p: TraitPick, list: TraitList, copies: TraitCopy[]) {
   if (p.main === null) return 'no traits';
   if (p.main === undefined) return 'at random';
   const own = copies.find(c => c.id === p.main), name = own ? `${own.name}, level ${own.level}` : `${list.main.find(x => x.id === p.main)?.name ?? 'a trait'}, new`;
-  return [name, ...(p.extras ?? []).map(id => list.extra.find(s => s.id === id)?.name ?? 'a trait')].join(' + ') + (p.extras ? '' : ' + random extra traits');
+  return [name, ...(p.extras ?? []).map(id => list.extra.find(s => s.id === id)?.name ?? 'a trait')].join(' + ') + (p.extras ? '' : ' + random extra traits') + payText(p.pay).map(x => `, ${x}`).join('');
 }
 /** What is sent: every fighter, so one set back to random is sent without a trait. */
 export const picksOf = (fighters: Array<{ id: string }>, value: TraitPick[]) => fighters.map(f => value.find(p => p.fighter === f.id) ?? { fighter: f.id });

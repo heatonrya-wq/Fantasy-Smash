@@ -7,6 +7,7 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { rng } from '../domain/odds.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned, type Owned, type Plan, type Problem, type TeamPlan } from '../domain/weekPlan.js';
 import { copiesFor, heldIn, ownedSpirits, type Held } from './spirits.js';
+import { carried } from '../domain/spirits.js';
 import { computerWeeks } from './managerComputers.js';
 import { songsOf } from './music.js';
 import { setting } from './settings.js';
@@ -71,7 +72,7 @@ async function fixedTeams(db: Db, ownerId: string, season: any, week: number): P
 /** An owner's plan for a week as it stands: what carries on, without what they no longer own. Only for that owner. */
 export async function planOf(db: Db, ownerId: string, week: number) {
   const { league_id } = await one(db, 'select league_id from fantasy_teams where id = $1', [ownerId]), season = await seasonOf(db, league_id), b = await basis(db, ownerId, week);
-  if (b.played) return { version: b.version, locked: true, plan: b.played };
+  if (b.played) return { version: b.version, locked: true, plan: b.played.traits ? { ...b.played, traits: b.played.traits.map(carried) } : b.played };
   const fixed = await fixedTeams(db, ownerId, season, week), teams = await teamsOf(db, ownerId);
   const plan: Plan | null = fixed ? { traits: b.plan?.traits, leftOut: b.plan?.leftOut ?? [], teams: Object.fromEntries(teams.map(t => [t, { ...(b.plan?.teams[t] ?? emptyTeam()), fighters: fixed[t] ?? [] }])) } : b.plan;
   return { version: b.version, locked: false, plan: stillOwned(plan, teams, await ownedBy(db, ownerId), sizeOf(season)) };
@@ -90,7 +91,7 @@ export async function savePlan(db: Db, ownerId: string, week: number, version: u
   // A team that isn't sent keeps what it has, and so does a part of a team.
   if (!input || typeof input !== 'object' || (input.teams !== undefined && (typeof input.teams !== 'object' || !input.teams || Array.isArray(input.teams)))) throw new HttpError(400, 'bad_plan');
   // A fighter that isn't sent keeps its traits. One sent without any gets them at random.
-  const sent = input.traits, traits = !Array.isArray(sent) ? sent ?? was.plan.traits : [...(was.plan.traits ?? []).filter(p => !sent.some(x => x?.fighter === p.fighter)), ...sent.filter(x => !x || typeof x !== 'object' || x.main !== undefined || x.extras !== undefined || Object.keys(x).length !== 1)];
+  const sent = input.traits, traits = !Array.isArray(sent) ? sent ?? was.plan.traits : [...(was.plan.traits ?? []).filter(p => !sent.some(x => x?.fighter === p.fighter)), ...sent.filter(x => !x || typeof x !== 'object' || x.main !== undefined || x.extras !== undefined || x.pay !== undefined || Object.keys(x).length !== 1)];
   const next = { ...(traits === undefined ? {} : { traits }), leftOut: input.leftOut ?? was.plan.leftOut, teams: { ...was.plan.teams, ...Object.fromEntries(Object.entries<any>(input.teams ?? {}).map(([t, p]) => {
     const merged = { ...(was.plan.teams[t] ?? emptyTeam()), ...p };
     // A fighter who leaves takes their home along, unless the owner says what stays out.

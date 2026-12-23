@@ -7,6 +7,7 @@ import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../component
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
 import { clock, etDay, etTime, played, pts, setLabel, specialName, statusLabel } from '../../../lib/format';
 import { byKind } from '../../../lib/summons';
+import { payText } from '../../../lib/traits';
 import type { StockEvent } from '../../../lib/types';
 
 type Props = { params: Promise<{ id: string }> };
@@ -31,14 +32,14 @@ export default async function SetPage({ params }: Props) {
   const color = (id: string) => teams.get(homeIds.includes(id) ? s.home_team_id : s.away_team_id)?.colors.primary;
   const items = s.settings && season ? (await getItems(season.game_id)).filter(i => s.settings!.item_ids.includes(i.id)) : home.items;
   const fixed = Object.entries(s.overrides.stages ?? {}), stages = fixed.length && season ? await getStages(season.game_id) : [];
-  const done = s.status === 'complete', level = (f: string) => s.overrides.fighters?.[f]?.level ?? byId.get(f)?.level;
+  const done = s.status === 'complete', level = (f: string) => (s.settings?.traits?.[f]?.pay?.levels ? s.settings.fighter_mods[f]?.effectiveLevel : undefined) ?? s.overrides.fighters?.[f]?.level ?? byId.get(f)?.level;
   const game = byId.get(order[0]!)?.game;
   // What each team has in this match, once it is locked, and until then what it has now.
   const summons = byKind(s.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small>
     {([['away', away], ['home', home]] as const).map(([which, t]) => <div key={which}><p>{t.name}</p><Things kind={k.kind} names={s.summons!.filter(x => x.kind === k.kind && x.owner === which).map(x => x.name)} game={game} /></div>)}</div>);
 
   const traits = Object.keys(s.settings?.traits ?? {}).length > 0 && ([['away', away, awayIds], ['home', home, homeIds]] as const).map(([which, t, ids]) => <div key={which} className="card"><small className="label">{t.name}</small>
-    {ids.map(f => { const x = s.settings!.traits![f]; return <p key={f}>{name(f)}: <b>{x ? [`${x.name}, level ${x.level}`, ...x.extras].join(' + ') : 'no traits'}</b></p>; })}</div>);
+    {ids.map(f => { const x = s.settings!.traits![f]; return <p key={f}>{name(f)}: <b>{x ? [`${x.name}, level ${x.level}`, ...x.extras].join(' + ') : 'no traits'}</b>{x?.pay && <span className="small muted"> {payText(x.pay, s.settings!.fighter_mods[f]?.level).join(', ')}</span>}</p>; })}</div>);
 
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>

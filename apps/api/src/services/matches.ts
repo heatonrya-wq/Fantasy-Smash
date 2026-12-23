@@ -120,10 +120,10 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   }
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
   const summons = await matchSummons(db, { id: s.season_id, game_id: s.game_id, config: cfg }, held.map(r => ({ id: r.item_id, kind: r.kind, owner: r.cpu_team_id === s.home_team_id ? 'home' : 'away' })), own.summons, week, n => randomInt(0, n), plan?.owned);
-  // A match can leave chemistry out, and give a fighter a level or handicap of its own. The home boost comes on top.
+  // A match can leave chemistry out, and give a fighter a level or handicap of its own. The home boost comes on top, and CPU levels its owner gave up for points come off.
   const mods = Object.fromEntries([...home, ...away].map(f => {
     const mine = own.fighters?.[f.fighterId], plain = own.chemistry === false;
-    return [f.fighterId, { level: f.level, effectiveLevel: mine?.level ?? (plain ? f.level : f.effectiveLevel),
+    return [f.fighterId, { level: f.level, effectiveLevel: Math.max(1, (mine?.level ?? (plain ? f.level : f.effectiveLevel)) - (plan?.spirits[f.fighterId]?.pay?.levels ?? 0)),
       handicap: mine?.handicap ?? rules.baseHandicap + (plain ? 0 : f.handicapMod), chemistry: plain ? 'neutral' : f.state }];
   }));
   const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
