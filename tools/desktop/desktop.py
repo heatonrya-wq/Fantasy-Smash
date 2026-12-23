@@ -215,7 +215,7 @@ class Center:
         self.show_spirits = toggle(spirits, 'Show the matches', spirit_tests.shown(), lambda: self.guard(lambda: spirit_tests.show_matches(self.show_spirits.get())))
         button(spirits, 'Report', self.report_spirits)
         button(spirits, 'Open the data', lambda: self.open_folder(spirit_tests.ROOT))
-        self.spirits_line = label(spirits, '', '#b6caf0')
+        self.spirits_line = label(row(), '', '#b6caf0')
         views = row()
         button(views, 'Recent matches', lambda: library.show(window, 'Recent matches', self.game.id))
         button(views, 'Results', lambda: library.show(window, 'Fighters', self.game.id))
