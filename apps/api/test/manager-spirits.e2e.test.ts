@@ -8,7 +8,9 @@ import { scoreSet } from '../src/services/matches.js';
 import { teamsOf } from '../src/services/managerWeek.js';
 import { answerTrade, offerTrade } from '../src/services/managerTrades.js';
 import { saveWeek, weekView } from '../src/services/managerView.js';
+import { setDetail } from '../src/services/queries.js';
 import { jobSettings } from '../src/services/runner.js';
+import { details } from '../src/services/show.js';
 import { spiritList } from '../src/services/spirits.js';
 import { league } from './league.js';
 
@@ -42,6 +44,12 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     assert.ok(rows.every(r => !r.spirits[f2]));
     assert.deepEqual(played[0]!.spirits[f1], { copy: mine.id, id: primary.id, level: 1, supports: [support.id, hurt.id] });
     assert.equal(played[1]!.spirits[f1].level, levelAt(primary.id, 250), 'the next match has the new level');
+    // The type of a main trait: with the owner's copy, in a locked match, and on the show before it.
+    const locked = await setDetail(pool, played[0]!.id), night = await one(pool, 'select s.*, w.week_number, se.config from sets s join seasons se on se.id = s.season_id join season_weeks w on w.id = s.week_id where s.id = $1', [played[0]!.id]);
+    const cards = (await details(pool, { screen: 'pregame', set: night, until: null, night: [night] }, () => {}) as any).cards, shownTypes = [...cards.home.types, ...cards.away.types];
+    assert.deepEqual([mine.type, locked.settings.traits[f1].type], [primary.type, primary.type]);
+    assert.deepEqual(shownTypes.map((t: any) => t.type).sort(), Object.values(locked.settings.traits).map((t: any) => t.type).sort());
+    assert.ok(shownTypes.every((t: any) => t.fighter && Array.isArray(t.over)));
     assert.deepEqual([mine.xp, mine.level], [250 * played.length, levelAt(primary.id, 250 * played.length)]);
     assert.deepEqual(w2.plan.traits.find((p: any) => p.fighter === f1), { fighter: f1, main: mine.id, extras: [support.id, hurt.id] }, 'it carries on');
     const job: any = await jobSettings(pool, played[0]!.id), port: any = Object.values(job.ports).find((p: any) => p.fighterId === f1);
