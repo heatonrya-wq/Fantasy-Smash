@@ -11,7 +11,7 @@
     {"id": 10005, "trait": "Afraid of Water", "effect": "Takes more damage from water", "does": {"spirit": 94}},
     {"id": 10006, "trait": "Bad Wiring", "effect": "Takes more damage from electricity", "does": {"spirit": 65}}
   ],
-  "payNote": "Placeholders. 10% is a fifth of a level: the trait tests' working guess. Launched and stocks: no measurement at all, set low on purpose. Trait prices: twice their old slots.",
+  "payNote": "Placeholders. 10% as a fifth of a level is made up, not measured: a number from the simulated matches that check the trait tests' statistics. Launched and stocks: no measurement at all, set low on purpose. Trait prices: twice their old slots.",
   "pay": {
     "levels": {"step": 1, "gives": 5},
     "percent": {"step": 10, "max": 60, "gives": 1},

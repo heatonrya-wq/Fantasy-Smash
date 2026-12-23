@@ -179,7 +179,7 @@ There is a second leak. When the week locks, every owner's new traits appear in 
 6. **How often time runs out** with healing traits, and who wins then.
 7. **Traits that help computer fighters more than people would expect,** such as armor, automatic healing, or anything that works without being aimed. I found no measurements of this yet.
 8. **Weakest and strongest fighters separately.** Short-Lived may cost a level 5 much less than a level 9.
-9. **What each CPU level is worth**, step by step (9 to 8, and also 4 to 3): one price for every level is only fair if they are close. The tests deal levels 5 to 9, and an owner can go down to 1.
+9. **What each CPU level is worth**, step by step (9 to 8, and also 4 to 3): one price for every level is only fair if they are close. The tests deal levels 5 to 9, and an owner can go down to 1. Levels 1 to 4, and points 11 to 13, are not in the running matches.
 10. **Ten percent at the start, at 10 to 20 and at 50 to 60**, for the same reason, and apart for fighters with fewer stocks.
 11. **Being launched 20% to 60% further**, alone, for light and heavy fighters, and with percent.
 12. **A stock fewer**, alone and with percent or being launched further on the same fighter.
