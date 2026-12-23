@@ -89,10 +89,8 @@ export async function claim(db: Db, runner: any, now: Date, rehearsalSet: string
         and not exists (select 1 from set_locked_settings l, jsonb_each(l.spirits) held, jsonb_array_elements_text(held.value->'supports') extra where l.set_id = j.set_id and extra::int = any($5))
         order by (j.kind = 'league_set') desc, s.scheduled_at nulls last limit 1 for update of j skip locked) returning *`, [runner.id, now,rehearsalSet,games,IN_GAME.filter(id => !traits.includes(id))]);
   }
-  if (!job) {
-    if (!rehearsalSet) await sayWhy(db, traits);
-    return { kind: 'idle' as const };
-  }
+  if (!rehearsalSet) await sayWhy(db, traits);
+  if (!job) return { kind: 'idle' as const };
   await db.query(`update runners set status = 'busy', last_heartbeat_at = $2 where id = $1`, [runner.id, now]);
   return { kind: job.kind, job, ...(job.set_id ? await jobSettings(db, job.set_id) : {}) };
 }
