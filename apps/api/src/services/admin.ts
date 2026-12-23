@@ -11,7 +11,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { HttpError, many, maybe, one, RuleError, type Db } from '../db.js';
 import { bracketShape, overallSeedOrder, playoffSeeds } from '../domain/cpuLeague.js';
 import { computeStandings, lockSettings } from './matches.js';
-import { refundPredictions } from './predictions.js';
 import { insertWeeks, type SeasonConfig } from './season.js';
 import { allSettings, matchLength, matchRules, cutFor, refuseIssues, setting } from './settings.js';
 import { cutIssues, handicapIssues, matchTimeIssues, settingsIssues, turnIssues, type Issue, type Turns } from '../domain/seasonRules.js';
@@ -456,7 +455,6 @@ export async function editSet(db: Db, by: Editor, id: string, change: any) {
   const teamsChanged = next.homeTeamId !== old.homeTeamId || next.awayTeamId !== old.awayTeamId;
   if (set.kind === 'playoff' && teamsChanged) await changePlayoffTeams(db, by, season, set, next);
   await checkTeams(db, season, id, next.homeTeamId, next.awayTeamId, at);
-  if (teamsChanged) await refundPredictions(db, id);
   await db.query('update sets set home_team_id = $2, away_team_id = $3, scheduled_at = $4, week_id = $5, best_of = $6, overrides = $7 where id = $1',
     [id, next.homeTeamId, next.awayTeamId, at, week.id, matchLength(season.config, { kind: set.kind, overrides: next.overrides }), next.overrides]);
   const changed = Object.keys(old).filter(k => !isDeepStrictEqual((old as any)[k], next[k]));
@@ -474,7 +472,6 @@ async function changePlayoffTeams(db: Db, by: Editor, season: any, set: any, nex
     if (!other) continue;
     const side = other.home_team_id === team ? 'home_team_id' : 'away_team_id', before = setFields(other);
     await unlock(db, other);
-    await refundPredictions(db, other.id);
     await db.query(`update sets set ${side} = $2 where id = $1`, [other.id, replaced]);
     other[side] = replaced;
     await db.query('update playoff_bracket_slots set cpu_team_id = $2 where set_id = $1', [other.id, other.home_team_id]);
@@ -507,7 +504,6 @@ export async function cancelSet(db: Db, by: Editor, id: string) {
   if (set.status === 'void') return { id: null };
   if (set.kind === 'playoff') throw new HttpError(409, 'playoff_needs_winner');
   if (set.status === 'locked') await unlock(db, set);
-  if (!['live', 'complete'].includes(set.status)) await refundPredictions(db, id); // the match may be restored, and people can then pick again
   await voidSet(db, set);
   return record(db, by, season.id, 'set.cancel', 'sets', id, { status: set.status === 'voting' || set.status === 'locked' ? 'scheduled' : set.status }, { status: 'void' });
 }

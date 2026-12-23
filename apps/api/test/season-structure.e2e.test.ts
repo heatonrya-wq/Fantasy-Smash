@@ -111,7 +111,7 @@ test('the calendar changes after the season has started', { timeout: 180_000 }, 
     await refuse('PATCH', `${S}/calendar`, { startsOn: '2027-01-06' }, 'season_has_started');
     assert.equal((await edit('GET', `${S}/tools`)).openWeek, 2);
 
-    // New days and times: this week stays, and later matches keep their teams and predictions.
+    // New days and times: this week stays, and later matches keep their teams. An old prediction, from when the site took them, is left alone.
     const later = before.find(s => s.week === 5)!, fan = await ok('GET', '/v1/me', 'fan');
     await db.pool.query(`insert into predictions (user_id, set_id, pick_team_id, stake, status) values ($1,$2,$3,5,'open')`, [fan.id, later.id, later.home_team_id]);
     await edit('PATCH', `${S}/calendar`, { matchDays: [5, 6], slotTimesEt: ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'] });
@@ -136,7 +136,7 @@ test('the calendar changes after the season has started', { timeout: 180_000 }, 
     assert.equal(await weeks(), 'r'.repeat(4) + 'p'.repeat(rounds));
     assert.equal((await sets()).length, 4 * 13);
     assert.deepEqual((await matchups()).filter(([w]) => w > 3), []);
-    assert.equal((await many(db.pool, 'select 1 from predictions')).length, 0, 'the match is gone, so its prediction was paid back');
+    assert.equal((await many(db.pool, 'select 1 from predictions')).length, 0, 'the match is gone, and an old prediction didn’t block that');
 
     // More matches a week, only from next week on.
     await edit('PATCH', `${S}/calendar`, { matchesPerWeek: 4, matchDays: [2, 3, 4, 5, 6], slotTimesEt: ['17:00', '18:00', '19:00', '20:00', '21:00', '22:00'] });

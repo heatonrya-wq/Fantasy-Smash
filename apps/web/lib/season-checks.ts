@@ -1,4 +1,5 @@
 import { cutIssues, matchTimeIssues, newIssues, settingsIssues, turnIssues, type Issue, type Turns } from '../../api/src/domain/seasonRules';
+import { CHEMISTRY_EFFECTS, hasChemistry } from '../../api/src/domain/cpuLeague';
 import { seasonAtOnce } from '../../api/src/domain/teamSize';
 import type { Editor, ScheduledSet, Tools } from './types';
 
@@ -6,6 +7,8 @@ type Values = Record<string, any>;
 /** What the forms need to know about a season to check a change to it. */
 export type Checked = { data: Editor; tools: Tools };
 
+/** Whether playing together does anything, by these settings. */
+export const chemistryOn = (v: Values) => hasChemistry(Object.fromEntries(Object.keys(CHEMISTRY_EFFECTS).map(k => [k, v[`chemistry.${k}`]])));
 export const settingValues = (tools: Tools): Values => Object.fromEntries(tools.settings.map(s => [s.key, s.value]));
 const texts = (before: Issue[], after: Issue[]) => newIssues(before, after).map(i => i.text);
 

@@ -1,14 +1,12 @@
 // Admin corrections to results and scoring (B.18). Everything that follows from a result is worked out again:
-// fighter points, standings, predictions, fantasy matchups and playoff pairs, also for weeks that were already final.
+// fighter points, standings, fantasy matchups and playoff pairs, also for weeks that were already final.
 
 import { isDeepStrictEqual } from 'node:util';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { V1_SET_WIN_BONUS, V1_WEIGHTS } from '../domain/scoring.js';
-import { predictionPayout } from '../domain/voting.js';
 import { only, openSeason, record, setOf, undoers, unlock, type Change, type Editor } from './admin.js';
 import { fantasyPlayoffPairs, scoreLeagueWeek } from './fantasy.js';
-import { computeStandings, clinches, oddsForSet, roundTeams, rulesetFor, scoreSet, snapshotStandings } from './matches.js';
-import { refundPredictions } from './predictions.js';
+import { computeStandings, clinches, roundTeams, rulesetFor, scoreSet, snapshotStandings } from './matches.js';
 import { saveWeekPoints } from './tick.js';
 
 const COUNTS = ['kos', 'ko_assists', 'stocks_lost', 'sds', 'team_kills', 'stocks_remaining', 'spike_kos', 'item_kos'];
@@ -29,7 +27,6 @@ async function redraw(db: Db, season: any, round: number) {
     if (isDeepStrictEqual([set.home_team_id, set.away_team_id].sort(), [hi, lo].sort())) continue;
     if (!['scheduled', 'voting', 'locked'].includes(set.status)) throw new HttpError(409, 'next_round_played');
     await unlock(db, set);
-    await refundPredictions(db, set.id);
     await db.query('update sets set home_team_id = $2, away_team_id = $3 where id = $1', [set.id, hi, lo]);
     await db.query('update playoff_bracket_slots set cpu_team_id = $2 where set_id = $1', [set.id, hi]);
   }
@@ -66,21 +63,6 @@ export async function recalculateLeague(db: Db, l: any, fromWeek: number) {
     if (isDeepStrictEqual(before, after)) continue;
     await db.query(`delete from fantasy_matchups where league_id = $1 and week_number = $2 and kind = 'playoff'`, [l.id, week + 1]);
     for (const [h, a] of after) await db.query(`insert into fantasy_matchups (league_id, week_number, kind, home_team_id, away_team_id) values ($1,$2,'playoff',$3,$4)`, [l.id, week + 1, h, a]);
-  }
-}
-
-/** Pays predictions again after a match got a different winner. */
-async function settleAgain(db: Db, seasonId: string, setId: string) {
-  const s = await one(db, 'select * from sets where id = $1', [setId]);
-  const done = await many(db, `select * from predictions where set_id = $1 and status in ('won','lost')`, [setId]);
-  if (!done.length) return;
-  const odds = await oddsForSet(db, setId);
-  for (const p of done) {
-    const won = p.pick_team_id === s.winner_team_id, payout = predictionPayout(p.stake, p.pick_team_id === s.home_team_id ? odds.home : odds.away, won), delta = payout - (p.payout ?? 0);
-    if (!delta) continue;
-    await db.query('update predictions set status = $2, payout = $3 where id = $1', [p.id, won ? 'won' : 'lost', payout]);
-    await db.query('update prediction_balances set balance = balance + $3 where user_id = $1 and season_id = $2', [p.user_id, seasonId, delta]);
-    await db.query(`insert into prediction_ledger (user_id, season_id, delta, reason, ref_id) values ($1,$2,$3,'payout',$4)`, [p.user_id, seasonId, delta, p.id]);
   }
 }
 
@@ -145,7 +127,6 @@ export async function correctResult(db: Db, by: Editor, setId: string, input: an
   const winner = score![0]! > score![1]! ? set.home_team_id : set.away_team_id;
   await db.query(`update sets set home_games_won = $2, away_games_won = $3, winner_team_id = $4, status = 'complete', completed_at = coalesce(completed_at, $5) where id = $1`, [setId, score![0], score![1], winner, season.test_now ?? by.now]);
   if (Object.keys(before.games).length) await scoreSet(db, setId);
-  if (winner !== set.winner_team_id) await settleAgain(db, season.id, setId);
   await recalculate(db, season.id, set.week_number);
   const after = await resultOf(db, setId);
   // The history keeps only what changed.
