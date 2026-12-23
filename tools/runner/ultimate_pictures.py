@@ -1,14 +1,15 @@
 """Make the website's pictures of Ultimate (apps/web/public/art/ultimate) from the game's own menu art: every fighter's
-full body, and every item, Pokémon and Assist Trophy character.
+full body, every item, Pokémon and Assist Trophy character, and every stage.
 
-    python ultimate_pictures.py GAMES [--miis FOLDER] [KIND ...]    KIND is fighters, items, pokemon or assist; all without one
+    python ultimate_pictures.py GAMES [--miis FOLDER] [KIND ...]    KIND is fighters, items, pokemon, assist or stages; all without one
 
 Each picture is written twice, as KIND/<name>.webp and KIND/<name>-s.webp (small, for lists). GAMES holds base and update.
 The files are read one by one out of data.arc as ultimate_faces.py does it: ui/replace/chara/chara_5 for the fighters (the
-only set that shows the whole body), ui/replace/item/item_0 for the rest (ui/replace_patch for what came as DLC). The
+only set that shows the whole body), ui/replace/item/item_0 for things and ui/replace/stage/stage_2 for stages (ui/replace_patch
+for what came as DLC). stage_2 is the stage as it is, stage_3 its Omega form and stage_4 its Battlefield form. The
 Miis' come from --miis, the folder mii_shot_pictures.py wrote; without it they are left as they are.
 
-docs/ultimate-pictures.md has the sources. Needs what ultimate_faces.py needs.
+docs/ultimate-pictures.md and docs/stage-pages.md have the sources. Needs what ultimate_faces.py needs.
 """
 import argparse
 from pathlib import Path
@@ -18,9 +19,10 @@ from PIL import Image
 import ultimate_catalog as catalog
 import ultimate_faces as faces
 import ultimate_setup as setup
+from export_brawl_catalog import slug as slug_of
 
 ART = Path(__file__).resolve().parents[2] / 'apps/web/public/art/ultimate'
-SIZES = {'fighters': (480, 160), 'items': (192, 64), 'pokemon': (192, 64), 'assist': (192, 64)}  # the longest side: large, small
+SIZES = {'fighters': (480, 160), 'items': (192, 64), 'pokemon': (192, 64), 'assist': (192, 64), 'stages': (512, 160)}  # the longest side: large, small
 QUALITY = 84
 # Pyra and Mythra share a select screen entry, whose picture shows both. These show one.
 ALONE = {0x5A: 'eflame_only', 0x5B: 'elight_only'}
@@ -67,6 +69,29 @@ ASSISTS = {
     'yuri-kozukata': 'kozukata', 'sukapon': 'sukapon', 'arcade-bunny': 'baito', 'klaptrap': 'claptrap', 'kappn': 'driver', 'thwomp': 'dossun',
     'spring-man': 'springman', 'wily-capsule': 'wilycapsule', 'flies-hand': 'flyandhand', 'vince': 'vince', 'tiki': 'tiki', 'nikki': 'nikki',
 }
+# The game's own name for each stage, in catalog.STAGES order.
+STAGES = '''
+battlefield battlefields battlefieldl end mario_castle64 dk_jungle
+zelda_hyrule yoshi_cartboard kirby_pupupu64 poke_yamabuki mario_past64 mario_castledx
+mario_rainbow dk_waterfall dk_lodge zelda_greatbay zelda_temple metroid_zebesdx yoshi_yoster
+yoshi_story kirby_fountain kirby_greens fox_corneria fox_venom poke_stadium mother_onett
+mario_pastusa metroid_kraid fzero_bigblue mother_fourside mario_dolpic mario_pastx
+kart_circuitx wario_madein zelda_oldin metroid_norfair metroid_orpheon yoshi_island
+kirby_halberd fox_lylatcruise poke_stadium2 fzero_porttown fe_siege pikmin_planet
+animal_village mother_newpork ice_top icarus_skyworld mg_shadowmoses luigimansion zelda_pirates
+poke_tengam 75m mariobros plankton sonic_greenhill mario_3dland mario_newbros2 mario_paper
+zelda_gerudo zelda_train kirby_gameboy poke_unova poke_tower fzero_mutecity3ds
+mother_magicant fe_arena icarus_uprising animal_island balloonfight nintendogs streetpass
+tomodachi pictochat2 mario_uworld mario_galaxy kart_circuitfor zelda_skyward
+kirby_cave poke_kalos fe_colloseum flatzonex icarus_angeland wario_gamer
+pikmin_garden animal_city wiifit punchoutsb xeno_gaur duckhunt wreckingcrew
+pilotwings wufuisland sonic_windyhill rock_wily pac_land mario_maker sf_suzaku
+ff_midgar bayo_clock mario_odyssey zelda_tower spla_parking dracula_castle
+jack_mementoes brave_altar buddy_spiral dolly_stadium fe_shrine
+tantan_spring pickel_world ff_cave xeno_alst demon_dojo trail_castle
+'''.split()
+# The menu art holds linear brightness, and the game brightens it when it draws. Shown as it is, it is much too dark.
+SCREEN = [round(255 * (12.92 * v / 255 if v <= 0.8 else 1.055 * (v / 255) ** (1 / 2.4) - 0.055)) for v in range(256)]
 THINGS = {'items': (ITEMS, ''), 'pokemon': (POKEMON, 'poke_'), 'assist': (ASSISTS, 'assist_')}
 
 
@@ -74,11 +99,16 @@ def read(archive, path):
     data = next(filter(None, (archive.read(f'ui/{folder}/{path}.bntx') for folder in ('replace', 'replace_patch'))), None)
     if not data:
         raise SystemExit(f'No {path} in the game')
-    return faces.picture(data)
+    *colours, alpha = faces.picture(data).split()
+    return Image.merge('RGBA', [c.point(SCREEN) for c in colours] + [alpha])
 
 
 def pictures(archive, kind, miis):
     """(slug, picture) for everything of a kind."""
+    if kind == 'stages':
+        for (_, title), name in zip(catalog.STAGES, STAGES, strict=True):
+            yield slug_of(title), read(archive, f'stage/stage_2/stage_2_{name}')
+        return
     if kind != 'fighters':
         names, prefix = THINGS[kind]
         for slug, name in names.items():

@@ -9,7 +9,7 @@ import type { Look } from '../../api/src/domain/look';
 import { openSeasons } from './season-choice';
 import type { Announcement } from './types';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterCard, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Standing, Team, TeamSheet, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterCard, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Stage, Standing, Team, TeamSheet, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -90,7 +90,8 @@ export async function getVideo(): Promise<{ id: string | null } | { why: 'sign-i
   throw new Error(`API ${r.status} for /v1/live/video`);
 }
 export const getItems = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/items`);
-export const getStages = (game: string) => need<Array<{ id: string; name: string }>>(`/v1/games/${id(game)}/stages`);
+export const getStages = (game: string) => need<Array<{ id: string; slug: string; name: string }>>(`/v1/games/${id(game)}/stages`);
+export const getStage = (stage: string, season: string) => need<Stage>(`/v1/seasons/${id(season)}/stages/${id(stage)}`);
 
 export const getLeagues = (season: string) => need<LeagueListing[]>(`/v1/leagues?season=${id(season)}`);
 export const getLeague = (league: string) => need<League>(`/v1/leagues/${id(league)}`);

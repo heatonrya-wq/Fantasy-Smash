@@ -69,6 +69,12 @@ export interface LogEntry {
   set_id: string; week: number; points: number; avg_game_points: number; set_win_bonus: number;
   games: LogGame[] | null;
 }
+type StageSong = { id: string; name: string; chance: number | null; played: number };
+/** GET /v1/seasons/:id/stages/:stage */
+export interface Stage {
+  id: string; slug: string; name: string; game_id: string; songs: Array<{ id: string; name: string }>; homes: Array<{ team_id: string; songs: StageSong[] }>;
+  games: Array<Pick<ScheduledSet, 'week' | 'kind' | 'playoff_round' | 'playoff_rounds' | 'scheduled_at' | 'home_team_id' | 'away_team_id'> & { id: string; set_id: string; game_number: number; winner_team_id: string }>;
+}
 /** What hover cards and the draft room know about a fighter (GET /v1/seasons/:id/fighter-cards, /v1/fighters/:id/card). Shared: add fields, never rename. */
 export interface FighterCard extends StatTotals {
   id: string; name: string; character: string; slug: string; game?: string; level: number; picture_url: string | null; season_points: number;

@@ -11,6 +11,6 @@ export function Songs({ songs }: { songs: Song[] }) {
   return <div className="small">
     <span className="muted">{voted ? 'Songs' : 'Songs · no votes yet'}</span>
     {shown.length > 0 && <ul>{shown.map(row)}</ul>}
-    {rest.length > 0 && <details><summary>{rest.length} more songs</summary><ul>{rest.map(row)}</ul></details>}
+    {rest.length > 0 && <details><summary>{rest.length} {shown.length ? 'more ' : ''}songs</summary><ul>{rest.map(row)}</ul></details>}
   </div>;
 }

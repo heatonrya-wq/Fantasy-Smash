@@ -43,6 +43,21 @@ export async function schedule(db: Db, seasonId: string, week?: number, teamId?:
     order by s.scheduled_at`, [seasonId, week ?? null, teamId ?? null]);
 }
 
+/** A stage's page: who has it as a home stage this week, its songs, and the games played on it this season. */
+export async function stagePage(db: Db, seasonId: string, stageId: string, now: Date) {
+  const s = await one(db, 'select id, slug, name, game_id from stages where id = $1', [stageId]);
+  const w = (await currentWeek(db, seasonId, now)).week_number;
+  const homes = await many(db, `select distinct t.id, t.name from home_stage_pool_entries p join cpu_teams t on t.id = p.cpu_team_id
+    where t.season_id = $1 and p.stage_id = $2 and p.from_week <= $3 and (p.to_week is null or p.to_week >= $3) order by t.name`, [seasonId, stageId, w]);
+  return {
+    ...s, songs: await many(db, 'select id, name from stage_songs where stage_id = $1 order by position', [stageId]),
+    homes: await Promise.all(homes.map(async t => ({ team_id: t.id, songs: (await stageMusic(db, t.id, [stageId], w)).get(stageId) ?? [] }))),
+    games: await many(db, `select g.id, g.set_id, g.game_number, g.winner_team_id, w.week_number week, s.kind, s.playoff_round, n.playoff_rounds, s.scheduled_at, s.home_team_id, s.away_team_id
+      from match_games g join sets s on s.id = g.set_id join seasons n on n.id = s.season_id join season_weeks w on w.id = s.week_id
+      where s.season_id = $1 and g.stage_id = $2 and s.kind <> 'exhibition' and s.status = 'complete' and g.winner_team_id is not null order by s.scheduled_at desc, g.game_number desc`, [seasonId, stageId]),
+  };
+}
+
 /** Practice matches have no week, so the schedule leaves them out. Same shape, newest first. */
 export async function practiceMatches(db: Db, seasonId: string) {
   return many(db, `select s.id, null week, s.kind, s.playoff_round, s.scheduled_at, s.status, s.best_of, s.home_team_id, s.away_team_id,
