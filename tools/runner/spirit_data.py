@@ -49,7 +49,7 @@ def from_trace(path):
                             hurt[new['hitBy']][i] += change
                 before = now
     return {'read': read, 'healed': [round(h, 1) for h in healed or []], 'hurt': [[round(d, 1) for d in row] for row in hurt or []],
-            **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song', 'began', 'began_wrong') if end.get(key) is not None}}
+            **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song', 'began', 'began_wrong', 'numbers') if end.get(key) is not None}}
 
 
 def keep_raw(folder, number, sources):

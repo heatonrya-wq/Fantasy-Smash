@@ -79,6 +79,7 @@ class UltimateAdapter(GameAdapter):
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
         self.pickups, self.refused, self.summons = [], [], []
+        self.numbers = {}
         if again and self._again(last):
             self.start_seconds = round(time.monotonic() - asked, 1)
             return
@@ -187,6 +188,8 @@ class UltimateAdapter(GameAdapter):
                         going = going or bool(event.get('go'))
                     elif kind == 'item':
                         self.appeared.add(event['kind'])
+                    elif kind == 'params' and event['e'] in fighter_of:
+                        self.numbers[fighter_of[event['e']]] = {name: value for name, value in event.items() if name not in ('t', 'e')}
                     elif kind == 'gift':
                         self.gifts.add(event['kind'])
                     elif kind in ('pickup', 'refused') and event['e'] in fighter_of:
@@ -204,6 +207,7 @@ class UltimateAdapter(GameAdapter):
                                                   pickups=self.pickups, refused=self.refused,
                                                   began=self.began, began_wrong=self.began_wrong, appeared=sorted(self.appeared), gifts=sorted(self.gifts),
                                                   song=ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams),
+                                                  **({'numbers': [self.numbers.get(i) for i in range(len(self.order))]} if self.numbers else {}),
                                                   **({'summons': self.summons} if self.settings.get('summons') else {})))
                         return
                 if not fresh and time.monotonic() - quiet > STALL_SECONDS:
@@ -219,6 +223,7 @@ class UltimateAdapter(GameAdapter):
     # What ends the match when it is wrong as the battle begins: 'percents', 'song'. Only the trait tests set it. Any other match
     # may have people watching: it plays on, and verify tells the admin afterwards.
     ends_match, began, began_wrong, mod = (), None, (), None
+    ask_numbers, numbers = False, {}  # each fighter's own jump, speed, weight and so on, after its traits. Only the trait tests ask
 
     def _check_beginning(self, now):
         """As the battle begins: the last things that can be read of what was asked, the percents and the song."""
@@ -232,6 +237,8 @@ class UltimateAdapter(GameAdapter):
             raise GameFailed('The battle did not begin as asked: ' + '; '.join(self.began_wrong))
         if self.began_wrong:
             print('The battle did not begin as asked, and plays on: ' + '; '.join(self.began_wrong), flush=True)
+        if self.ask_numbers:
+            self.link.send('params')
 
     def _tell(self, state):
         with self.changed:
