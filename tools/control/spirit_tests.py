@@ -56,21 +56,32 @@ def state():
     return jobs.read_json(state_file()) or {}
 
 
+def note(text):
+    """One line in log.txt."""
+    ROOT.mkdir(parents=True, exist_ok=True)
+    with (ROOT / 'log.txt').open('a', encoding='utf8') as log:
+        log.write(f'{time.strftime("%d %H:%M:%S")} {text}\n')
+
+
 # The command center's side
 
 def turn_on(image):
     if not ROOT.parent.is_dir():
         raise ValueError(f'{ROOT.parent} is not on this PC.')
     jobs.write_json(switch_file(), {**switch(), 'on': True, 'image': str(image), 'error': None})
-    jobs.write_json(state_file(), {**state(), 'crashes': 0})
+    jobs.write_json(state_file(), {**state(), 'crashes': 0, 'pid': None})
+    note('turned on')
     tend()
 
 
 def turn_off(error=None):
     jobs.write_json(switch_file(), {**switch(), 'on': False, 'error': error})
+    note(f'turned off{f": {error}" if error else ""}')
     worker = state()
     if jobs.alive(worker):
         jobs.stop(worker)
+        if worker.get('doing') == 'Playing' and worker.get('game'):
+            spirit_data.throw_away(ROOT, ROOT / worker['game'][0], worker['game'][1], error or 'Turned off during the match')
 
 
 def shown():
@@ -98,6 +109,8 @@ def tend():
     now, wanted = state(), switch()
     if not wanted['on'] or jobs.alive(now) or time.time() - now.get('started', 0) < 15:
         return
+    if now.get('pid') or now.get('crashes', 0):
+        note(f'the program ended by itself at "{now.get("doing")}". An error would be above this line; without one it was closed or the PC went off')
     if now.get('crashes', 0) >= SAME:
         return turn_off(f'It stopped unexpectedly {SAME} times in a row. See log.txt')
     jobs.write_json(state_file(), {**now, 'pid': None, 'started': time.time(), 'crashes': now.get('crashes', 0) + 1, 'doing': 'Starting'})
@@ -308,6 +321,7 @@ def main():
     image = switch()['image']
     code = b''.join((Path(spirit_runs.__file__).with_name(name)).read_bytes() for name in ('spirit_runs.py', 'ultimate_spirits.json'))
     worker = Worker(lambda show: UltimateAdapter(image, speed=1 if show and normal_speed() else 0, graphics=show, window=show, stay=STAY))
+    print(f'{time.strftime("%d %H:%M:%S")} started', flush=True)
     worker.versions = lambda: {'emulator': ultimate_eden.EDEN_SHA256[:16], 'plugin': ultimate_eden.file_sha256(ultimate_eden.BUILT)[:16] if ultimate_eden.BUILT.is_file() else None,
                                'plan': hashlib.sha256(code).hexdigest()[:16]}
     while switch()['on']:

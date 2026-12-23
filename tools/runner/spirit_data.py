@@ -79,8 +79,8 @@ COLUMNS = {
                 'red fighters', 'blue fighters', 'red items', 'blue items', 'red Pokémon', 'blue Pokémon', 'red Assist Trophy', 'blue Assist Trophy',
                 'came out', 'stocks', 'minutes', 'item frequency', 'plan seed', 'plugin', 'emulator', 'plan code', 'seconds to play it', 'bytes kept'],
     'fighters': ['round', 'match', 'date', 'player', 'team', 'fighter', 'partners', 'opponents', 'won', 'costume', 'CPU level', 'starts at %', 'main trait',
-                 'type', 'trait level', 'attack', 'defense', 'extra trait 1', 'extra trait 2', 'extra trait 3', 'effects', 'stage', 'team items', *LINE,
-                 'healed', 'items taken', 'items refused', 'damage to each player'],
+                 'type', 'trait level', 'attack', 'defense', *(f'extra trait {n + 1}' for n in range(spirits.MAX_SUPPORTS)), 'effects', 'stage', 'team items', *LINE,
+                 'healed', 'items taken', "kept from the other team's items", 'damage to each player'],
     'knockouts': ['round', 'match', 'date', 'second', 'who fell', 'their stock', 'at %', 'by', 'own team', 'self-destruct', 'helped by', 'side', 'edge', 'by an item', 'spike']}
 TEAMS = ('red', 'blue')
 
@@ -120,7 +120,7 @@ def tables(folder, match, result):
                      'opponents': side(1 - f['team']), 'won': int(result['winner'] == f['team']), 'costume': read[i].get('costume') if i < len(read) else None,
                      'CPU level': f['level'], 'starts at %': f['start_percent'], 'trait level': match['spirit_level'] if spirit else None, **more, 'stage': stage,
                      'team items': owned(f['team']), **{k: line.get(k) for k in LINE}, 'healed': (result.get('healed') or [None] * 6)[i],
-                     'items taken': took('pickups'), 'items refused': took('refused'),
+                     'items taken': took('pickups'), "kept from the other team's items": took('refused'),
                      'damage to each player': ' / '.join(map(str, result['hurt'][i])) if result.get('hurt') else None})
     who = lambda n: None if n is None else f'{n + 1} {name(fighters[n])}'
     fell = [{**key, 'second': round(e['frame'] / 60, 1), 'who fell': who(e['victim']), 'their stock': e['stockNumber'], 'at %': e['percent'], 'by': who(e['killer']),
