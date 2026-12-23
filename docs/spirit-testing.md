@@ -217,6 +217,22 @@ What was compared, on the plan before teams had their own items:
 - Counting the stocks the winner had left, not only who won, is worth about 40% more matches (1.4 levels against 1.7).
 - A second round aimed at the effects that looked strongest gained nothing over the same number of even matches (1.4 both ways), so it was dropped.
 
+### The ten downsides
+
+How exact their prices are, in CPU levels up or down (95% range; made-up matches, December 23, 2026, three worlds). A level is 5 points on the site. Matches count from round 8, the first with all ten over their whole range.
+
+| Matches | 10% at the start | Launched 20% further | A stock | A level below 5 | Flammable, Bad Wiring | Lead Shoes, Slowpoke, Lightweight | Afraid of Water |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 150 | 0.8 | 1.3 | 6.2 | 3.5 | 4 to 6 | 5 to 6 | 9 |
+| 300 | 0.35 | 0.5 | 2.0 | 1.2 | 1.8 to 2.3 | 2.4 to 2.6 | 4.6 |
+| 500 | 0.2 | 0.4 | 1.4 | 0.8 | 1.2 to 1.5 | 1.6 to 1.8 | 3.0 |
+| 1,000 | 0.15 | 0.3 | 0.8 | 0.5 | 0.9 to 1.0 | 1.1 to 1.2 | 1.9 |
+| 1,500 | 0.13 | 0.25 | 0.7 | 0.45 | 0.7 to 0.9 | 0.9 to 1.1 | 1.6 |
+
+- **The percent and being launched are usable from 300 matches, stocks and low levels from 500, the negative traits from about 1,000** (to within a level, 5 points). Afraid of Water stays vague: only 16% of matches say anything about it. Its price per match in which it matters should be close to Flammable's and Bad Wiring's, which raise damage by the same 20%.
+- **Forty new negative traits, added after 500 matches** and dealt three times as often as ordinary extras while the old ones go back to an even share: each is known to within 2.1 levels after 500 more matches, 1.6 after 1,000 more and 1.4 after 1,500 more (two worlds).
+- Other shares were not compared.
+
 ## Kinds of fighters
 
 The report also says when an effect is worth clearly more to one kind of fighter than to another. This is for information, and to spot a spirit that breaks one kind of fighter: **a price is the same for everyone.** The kinds were fixed before the first match:
