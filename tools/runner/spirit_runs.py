@@ -30,7 +30,7 @@ PERCENTS = (10, 20, 30, 40, 50, 60)  # half the fighters start at 0. It comes ba
 FITS = {'Sword Attack ↑': SWORDS, 'Weapon Attack ↑': SWORDS, 'Weapon Attack & Move Speed ↑': SWORDS, 'Weapon Attack & Move Speed ↑↑': SWORDS,
         'PSI Attack ↑': ('Ness', 'Lucas', 'Mewtwo'), 'Aura Attack ↑': ('Lucario',)}
 BROUGHT = 2  # traits on one fighter that bring an item: of three, one fighter got only the first two (docs/ultimate-spirits.md)
-ENOUGH, GROUPS_AT, PRICES_AT = 300, 1500, 3000  # matches before a report says anything, sorts effects, and prices them
+ENOUGH, GROUPS_AT, PRICES_AT = 300, 750, 1500  # matches before a report says anything, sorts effects, and prices them
 ITEMS_EACH = 2  # a team's own, as in an Ultimate season
 ALWAYS = (0, 6, 104)  # Assist Trophy, Poké Ball and Smash Ball are in every match and belong to nobody
 POOL = tuple(i for i in catalog.ITEMS if i not in (*ALWAYS, 7))  # no Master Ball while teams have their own Pokémon

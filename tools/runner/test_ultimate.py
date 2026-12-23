@@ -464,17 +464,22 @@ class ChangeRulesTest(unittest.TestCase):
     def test_a_fresh_start_only_when_the_game_still_runs(self):
         from ultimate_adapter import UltimateAdapter
         from unittest import mock
-        for ended in (None, 1):
+        for ended, crashed in ((None, False), (None, True), (1, False)):
             adapter = UltimateAdapter('game.xci', stay=5)
             adapter.process, adapter.settings, adapter.booted = mock.Mock(**{'poll.return_value': ended}), self.AFTER, 0
             adapter.link = mock.Mock(position=0, partial=b'', **{'peek.return_value': None})
-            with mock.patch('ultimate_adapter.eden.crashed', return_value=False), mock.patch('builtins.print'):
+            with mock.patch('ultimate_adapter.eden.crashed', return_value=crashed), mock.patch('builtins.print'), \
+                    mock.patch('ultimate_setup.wait_scene', side_effect=lambda link, names, alive, *a, **k: names[0] if alive() else self.fail_match()):
                 if ended is None:
                     self.assertFalse(adapter._again(self.BEFORE))
                 else:
                     with self.assertRaises(rules.GameFailed):
                         adapter._again(self.BEFORE)
             self.assertIsNone(adapter.process)
+
+    @staticmethod
+    def fail_match():
+        raise rules.GameFailed('Eden closed during match setup')
 
     def test_player_two_leaves_its_card(self):
         import ultimate_setup

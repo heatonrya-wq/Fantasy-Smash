@@ -91,7 +91,7 @@ A match counts only when the settings read back from the battle are right. One t
 http://localhost:3471, on this PC only. It shows the match being played, and everything from the first match on, however few there are (Ryan, December 23, 2026):
 
 - **Tables** for traits, fighters, items, Pokémon, Assist Trophies, CPU level, starting percent, number of traits, stages and trait level. Each has how often it came up, wins with their range, damage, knockouts, falls and place. Any column sorts, and a refresh keeps the order.
-- **These are plain averages.** They don't take out who else was in the match. The prices in the report do, from 1,500 matches in groups and from 3,000 one by one.
+- **These are plain averages.** They don't take out who else was in the match. The prices in the report do, from 750 matches in groups and from 1,500 one by one.
 - **Place** is our own order, since the game gives none in team battles: stocks left, then knockouts less falls, then damage dealt. A team's item, Pokémon or Assist Trophy counts for all three of its fighters.
 - **Every match opens** to its setup, each fighter's stats and every knockout.
 - **Not counted** is how many matches failed or were closed, with when and why.
@@ -100,7 +100,7 @@ It has the same switch as the command center, and starts the tests again if they
 
 ## The switch
 
-"Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Live page** opens the page above. **Files** opens the folder with the data. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 1,500, prices from 3,000. **Show the matches** (on unless you turn it off) plays them in a window, without taking the keyboard or mouse. Off plays them hidden. Either way they run as fast as the PC can, about a quarter over normal speed on December 23, 2026. **At normal speed** (off unless you turn it on) slows the matches in the window to the game's own speed. Both count from the next match. **Open the data** opens the folder with everything.
+"Trait tests" in the command center: **Turn on** or **Turn off**, what it is doing, matches played and matches an hour. **Live page** opens the page above. **Files** opens the folder with the data. **Report** opens what the matches show so far: general figures from 300 matches, effects in groups from 750, prices from 1,500. **Show the matches** (on unless you turn it off) plays them in a window, without taking the keyboard or mouse. Off plays them hidden. Either way they run as fast as the PC can, about a quarter over normal speed on December 23, 2026. **At normal speed** (off unless you turn it on) slows the matches in the window to the game's own speed. Both count from the next match. **Open the data** opens the folder with everything.
 
 - **Off is at once.** The match under way is closed with its emulator and thrown away. It stays off, also after a restart.
 - **On lasts.** It plays at low priority on four of the six cores, and goes on when the command center is closed. After a restart of the PC, or if it dies, it goes on when the command center opens, so tick "Open at sign-in" there. The PC does not go to sleep while it is on.
@@ -161,16 +161,16 @@ Checked on made-up matches where the right answers are known (`spirit_stats.py c
 
 | Matches | Hours at 11 an hour | 95% of prices are right to within | Traits worth 2 levels or more shown to be good or bad |
 | --- | --- | --- | --- |
-| 750 | 68 | 3.1 CPU levels | 48% |
-| 1,500 | 136 | 2.1 | 62% |
-| 3,000 | 273 (11 days) | 1.6 | 76% |
-| 6,000 | 545 (23 days) | 1.1 | 86% |
+| 750 | 68 (3 days) | 2.5 CPU levels | 57% |
+| 1,500 | 136 (6 days) | 1.5 | 90% |
+| 3,000 | 273 (11 days) | 1.1 | 95% |
+| 6,000 | 545 (23 days) | 0.8 | 100% |
 
 11 an hour is the first two matches, 309 and 333 seconds from start to finish, with nothing else in line. Other sessions' jobs take turns with the run, so for now it is less.
 
-**3,000 matches is the smallest run worth pricing from**, and then in steps of about two levels; 6,000 allows steps of about one. After 1,500 the report can only sort traits into strong, ordinary and weak. The right answer was inside the stated range 92% to 96% of the time, where 95% is the aim. For the strongest traits it was 95% from 1,500 matches on, and 81% at 750. With two made-up worlds a row these shares are rough.
+**1,500 matches is the smallest run worth pricing from**, in steps of about two levels; 3,000 allows steps of about one. From 750 the report sorts traits into strong, ordinary and weak. The right answer was inside the stated range 94% to 97% of the time, where 95% is the aim. For the strongest traits it was 86% to 95%, so their ranges may be a little too narrow. With two made-up worlds a row, and 21 such traits in all, these shares are rough.
 
-The table was made with the plan before the even deal, and is made again when that has been checked the same way.
+Dealing everything evenly halved the matches needed. With the plan before it, prices were right to within 3.1, 2.1, 1.6 and 1.1 levels in the same four rows.
 
 What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. If a level is worth more, the prices come out sharper.
 
@@ -208,7 +208,7 @@ How many matches that takes, on made-up matches with known differences (December
 
 1. The `spirits-ultimate` branch makes spirits, starting percent and 3 against 3 work in the game, and reads them back. Spirits work for CPU fighters: in two battles an average hit on a fighter without a spirit did 12.8% from a level 99 spirit, 8.5% from level 1 and 3.8% without one (that session's figures, December 22, 2026).
 2. Time ten matches. That turns matches into hours.
-3. Turn the switch on. Groups come at 1,500 matches and first prices at 3,000. They get better after that for as long as it runs.
+3. Turn the switch on. Groups come at 750 matches and first prices at 1,500. They get better after that for as long as it runs.
 4. Later, after the planned testing (Ryan, December 23, 2026): a run with several main spirits on one fighter. This run has one main trait and up to five extra traits.
 5. Before a price goes live: play the strongest spirits with their downsides on. They should win about half.
 

@@ -104,18 +104,22 @@ class UltimateAdapter(GameAdapter):
     def _again(self, last):
         """Another match in the same launch, from the results screen of the last one. False if the game would not take it: it is
         closed then, for a fresh start. A game that someone closed meanwhile stays closed."""
+        import ultimate_link
         import ultimate_setup
         self.link.poll()
         self.log_from, self.link.events = self.link.position - len(self.link.partial), []
         self.link.song, self.link.streams = None, set()  # nothing read for the last match counts for this one
         alive = lambda: self.process.poll() is None and not eden.crashed(self.booted)  # noqa: E731
         try:
+            # The victory screen belongs to the battle's scene and still loads the winners: with their fighters changed under
+            # it the game crashed (December 23, 2026). So nothing is changed before the scene after it.
+            ultimate_setup.wait_scene(self.link, ('UnlockSequenceScene', 'StageSelectScene'), alive, 60, press=ultimate_link.A)
             rules.change(self.link, last, self.settings)
-            # clears everything the last match sent, then presses A from the results to the character select
+            # clears everything the last match sent, then presses A on to the character select
             read = ultimate_setup.start(self.link, self.settings, alive=alive, seconds=START_SECONDS, frame=self.frame, more=True)
             read['rules'] = rules.battle_problems(self.link, self.settings)  # the save still has the first match's
         except Exception as error:
-            fresh = isinstance(error, GameFailed) and alive()
+            fresh = isinstance(error, GameFailed) and (alive() or eden.crashed(self.booted))  # a crash is nobody closing it
             self.close()
             if not fresh:
                 raise

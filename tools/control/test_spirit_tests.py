@@ -126,9 +126,9 @@ class SpiritTests(unittest.TestCase):
 
     def test_says_what_to_expect(self):
         st.jobs.write_json(st.switch_file(), {'on': True})
-        self.assertIn('expect about 6 an hour   /   first prices in about 21 days', st.describe())
-        st.jobs.write_json(st.state_file(), {'played': 2900, 'rate': 7.5, 'doing': 'Playing'})
-        self.assertIn('2,900 matches   /   7.5 an hour   /   first prices in about 1 day', st.describe())
+        self.assertIn('expect about 6 an hour   /   first prices in about 10 days', st.describe())
+        st.jobs.write_json(st.state_file(), {'played': 1400, 'rate': 7.5, 'doing': 'Playing'})
+        self.assertIn('1,400 matches   /   7.5 an hour   /   first prices in about 1 day', st.describe())
         self.assertLess(len(st.describe()), 110)
         st.jobs.write_json(st.state_file(), {'played': 3000, 'rate': 7.5})
         self.assertIn('prices are in the report', st.describe())

@@ -194,7 +194,7 @@ class StatsTest(unittest.TestCase):
         games = [g['match'] for g in spirit_runs.make_plan(3000, 5)['matches']]
         margin = spirit_stats.play(games, spirit_stats.truth(np.random.default_rng(1)), np.random.default_rng(1))
         rows = [(m, {'winner': int(d < 0), 'stocksLeft': [max(0, d), max(0, -d)], 'reason': 'stocks', 'seconds': 300}) for m, d in zip(games, margin)]
-        early = spirit_stats.report(rows[:1600])
+        early = spirit_stats.report(rows[:1000])
         self.assertIn('HELPS', early)
         self.assertNotIn('EFFECTS at', early)
         text = spirit_stats.report(rows)
