@@ -41,12 +41,16 @@ export default async function SetPage({ params }: Props) {
   const items = s.settings && season ? (await getItems(season.game_id)).filter(i => s.settings!.item_ids.includes(i.id)) : home.items;
   const fixed = Object.entries(s.overrides.stages ?? {}), stages = fixed.length && season ? await getStages(season.game_id) : [];
   const done = s.status === 'complete', level = (f: string) => (s.settings?.traits?.[f]?.pay?.levels ? s.settings.fighter_mods[f]?.effectiveLevel : undefined) ?? s.overrides.fighters?.[f]?.level ?? byId.get(f)?.level;
+  /** A fighter at the level they have in this match. */
+  const inMatch = (f: string) => ({ ...byId.get(f)!, level: level(f)! });
   const game = byId.get(order[0]!)?.game;
   // What each team has in this match, once it is locked, and until then what it has now.
   const summons = byKind(s.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small>
     {([['away', away], ['home', home]] as const).map(([which, t]) => <div key={which}><p>{t.name}</p><Things kind={k.kind} names={s.summons!.filter(x => x.kind === k.kind && x.owner === which).map(x => x.name)} game={game} /></div>)}</div>);
 
   const held = s.settings?.traits ?? {}, edges = new Map(matchups([awayIds, homeIds].map(ids => ids.flatMap(f => (held[f]?.type ? [{ fighter: f, type: held[f]!.type }] : [])))).flat().map(m => [m.fighter, edgeText({ over: m.over.map(name), under: m.under.map(name) })]));
+  const pool = home.homePool.length > 0 || fixed.length > 0 || s.kind === 'playoff', before = !played(s) && s.status !== 'void' && (pool || items.length > 0 || summons.length > 0);
+
   const traits = Object.keys(s.settings?.traits ?? {}).length > 0 && ([['away', away, awayIds], ['home', home, homeIds]] as const).map(([which, t, ids]) => <div key={which} className="card"><small className="label">{t.name}</small>
     {ids.map(f => { const x = s.settings!.traits![f]; return <div key={f} className="held"><p>{name(f)}: {x ? <b><TraitName id={x.id} name={x.name} type={x.type} level={x.level} /></b> : 'no traits'}</p>
       {edges.get(f) && <p><b>{edges.get(f)}</b></p>}
@@ -85,10 +89,10 @@ export default async function SetPage({ params }: Props) {
       {choices.length > 0 && <><Section title="Your choices"><Link className="small" href={`/leagues/${own!.league_id}/manage?week=${s.week}`}>Week plan ›</Link></Section>
         <div className="manage"><MatchChoices w={{ ...mine!, matches: choices }} as={as!} /></div></>}
 
-      {!played(s) && s.status !== 'void' && (<>
+      {before && (<>
         <Section title="Before the set" />
         <div className="grid">
-          {(home.homePool.length > 0 || fixed.length > 0 || s.kind === 'playoff') && <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b><StageName name={x.name} game={game} /></b></p>)}{fixed.map(([n, id]) => <p key={n}>Game {n}: <b><StageName name={stages.find(x => x.id === id)?.name ?? ''} game={game} /></b></p>)}
+          {pool && <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b><StageName name={x.name} game={game} /></b></p>)}{fixed.map(([n, id]) => <p key={n}>Game {n}: <b><StageName name={stages.find(x => x.id === id)?.name ?? ''} game={game} /></b></p>)}
             {s.kind === 'playoff' && <p className="muted">{away.name} hosts games 2 and 4.</p>}</div>}
           {items.length > 0 && <div className="card"><small className="label">Items</small><Things kind="item" names={items.map(i => i.name)} game={game} /></div>}
           {summons}
@@ -103,7 +107,7 @@ export default async function SetPage({ params }: Props) {
         <div className="table-wrap"><table>
           <thead><tr><th>Fighter</th><th className="n"><Word k="average" /></th><th className="n"><Word k="bonus" /></th><th className="n">Total</th></tr></thead>
           <tbody>{s.points.toSorted((a, b) => b.total - a.total).map(p => (
-            <tr key={p.fighter_id}><td><Dot color={color(p.fighter_id)} /><FighterLink f={byId.get(p.fighter_id)!} /></td>
+            <tr key={p.fighter_id}><td><Dot color={color(p.fighter_id)} /><FighterLink f={inMatch(p.fighter_id)} /></td>
               <td className="n">{pts(p.avg_game_points)}</td><td className="n">{p.set_win_bonus ? `+${p.set_win_bonus}` : '–'}</td><td className="n"><b>{p.games?.length ? <Tip button card={<MatchPointsCard p={p} title={name(p.fighter_id)} />}>{pts(p.total)}</Tip> : pts(p.total)}</b></td></tr>
           ))}</tbody>
         </table></div></>)}
@@ -115,7 +119,7 @@ export default async function SetPage({ params }: Props) {
             <thead><tr><th>Fighter</th><th className="n"><ColHead tip="Knockouts: opponents’ stocks they took.">KOs</ColHead></th>{!alone && <th className="n">Assists</th>}<th className="n"><Word k="sd">SDs</Word></th>{!alone && <th className="n"><Word k="tk">TKs</Word></th>}<th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
             <tbody>{order.map(id => {
               const l = g.lines.find(x => x.fighter_id === id);
-              return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={byId.get(id)!} /></td><td className="n" data-label="KOs">{l.kos}</td>{!alone && <td className="n" data-label="Assists">{l.ko_assists}</td>}<td className="n" data-label="SDs">{l.sds}</td>
+              return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={inMatch(id)} /></td><td className="n" data-label="KOs">{l.kos}</td>{!alone && <td className="n" data-label="Assists">{l.ko_assists}</td>}<td className="n" data-label="SDs">{l.sds}</td>
                 {!alone && <td className="n" data-label="TKs">{l.team_kills}</td>}<td className="n" data-label="Stocks left">{l.stocks_remaining}</td><td className="n" data-label="Damage">{Math.round(l.damage_dealt)}%</td></tr>;
             })}</tbody>
           </table></div>

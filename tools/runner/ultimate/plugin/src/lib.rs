@@ -249,7 +249,7 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
             }
         }
         "summon" => summons::command(args),
-        "spirit" | "tweak" | "start" | "stocks" => spirits::command(verb, args),
+        "spirit" | "tweak" | "start" | "stocks" | "params" => spirits::command(verb, args),
         "unforce" => {
             parity::clear();
             summons::clear();

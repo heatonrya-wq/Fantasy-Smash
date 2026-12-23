@@ -33,11 +33,11 @@ export function SpiritTable({ rows }: { rows: SpiritRow[] }) {
       <input className="search" type="search" placeholder="Find a trait or effect" aria-label="Find a trait or effect" value={query} onChange={e => setQuery(e.target.value)} />
       <div className="col-switch">
         <label>Show <select value={kind} onChange={e => setKind(e.target.value)}><option value="">All traits</option><option value="main">Main traits</option>
-          {types.map(t => <option key={t} value={t}>{t} main traits</option>)}<option value="extra">Extra traits</option><option value="negative">Negative traits</option></select></label>
+          {types.map(t => <option key={t} value={t}>{t} main traits</option>)}<option value="extra">Extra traits</option>{rows.some(r => r.negative) && <option value="negative">Negative traits</option>}</select></label>
         <span className="small muted" role="status">{list.length} {list.length === 1 ? 'trait' : 'traits'}</span>
       </div>
       <div className="table-wrap"><table>
-        <thead><tr>{th('name', 'Trait', null)}{th('type', 'Type', null)}{priced && th('price', 'Points', 'What it costs. A negative trait gives points.', 'n')}
+        <thead><tr>{th('name', 'Trait', null)}{th('type', 'Type', null)}{priced && th('price', 'Points', rows.some(r => r.negative) ? 'What it costs. A negative trait gives points.' : 'What it costs.', 'n')}
           {th('attack', 'Attack', 'At level 1 and level 99.', 'n col-wide')}{th('defense', 'Defense', 'At level 1 and level 99.', 'n col-wide')}{th('effect', 'Effect', null)}</tr></thead>
         <tbody>{list.map(r => (
           <tr key={r.id}><td><TraitName id={r.id} name={r.name} />{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td><TypeSign type={r.type ? r.type.toLowerCase() as TraitType : r.negative ? 'negative' : 'extra'} /></td>{priced && <td className="n">{r.price! < 0 ? `Gives ${-r.price!}` : r.price}</td>}

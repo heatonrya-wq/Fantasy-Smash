@@ -22,7 +22,6 @@ import { gameConfig, TEAMS, ULTIMATE_CONFERENCES, ULTIMATE_DIVISIONS, ULTIMATE_T
 import * as edit from './admin.js';
 import { divisionIssues, divisionsOf, editWeek, ids, openSeason, record, undoers, whole, type Change, type Conference, type Editor } from './admin.js';
 import { rulesetFor, TEAM_SIZES, teamChemistry } from './matches.js';
-import { refundPredictions } from './predictions.js';
 import { setScoring } from './results.js';
 import { createSeason, currentWeek, DEFAULT_CONFIG, fightersIn, insertWeeks, setupSeason, type SeasonConfig } from './season.js';
 import { allSettings, checkSettings, cutFor, managerSetting, refuseIssues, SETTINGS, sizesFor, TABLE_SETTINGS, withSettings } from './settings.js';
@@ -328,9 +327,9 @@ function scheduleFor(teams: number, c: Calendar, grid: Grid | null = null) {
 /** Ultimate's 32 teams use ring offsets 1 to 12, as approved (docs/season-options.md). Other sizes take any offset. */
 const gapsFor = (teams: number) => (teams === 32 ? Array.from({ length: 12 }, (_, i) => i + 1) : undefined);
 
-/** Takes matches that haven't been played off the schedule for good. Predictions on them are paid back. */
+/** Takes matches that haven't been played off the schedule for good. */
 async function dropSets(db: Db, sets: string[]) {
-  for (const id of sets) await refundPredictions(db, id);
+  await db.query('delete from predictions where set_id = any($1)', [sets]); // from when the site took them; the rows would block the delete
   await db.query('delete from vote_eligibility where window_id in (select id from vote_windows where set_id = any($1))', [sets]);
   await db.query('delete from vote_options where question_id in (select q.id from vote_questions q join vote_windows w on w.id = q.window_id where w.set_id = any($1))', [sets]);
   await db.query('delete from vote_questions where window_id in (select id from vote_windows where set_id = any($1))', [sets]);
@@ -362,7 +361,7 @@ export async function openWeek(db: Db, season: any, now: Date): Promise<number> 
 }
 
 /**
- * Changes the weeks that haven't begun. New days and times move their matches, which keep their teams, votes and predictions.
+ * Changes the weeks that haven't begun. New days and times move their matches, which keep their teams and votes.
  * More or fewer weeks add or drop matches at the end. A different number of matches a week makes new ones.
  */
 async function replan(db: Db, by: Editor, season: any, old: Calendar, next: Calendar) {
@@ -446,7 +445,6 @@ export async function setCalendar(db: Db, by: Editor, seasonId: string, input: a
     await db.query(`update season_weeks set ${move('starts_at')}, ${move('ends_at')}, ${move('primetime_at')}, ${move('primetime_from')} where season_id = $1`, [seasonId, days]);
     await db.query(`update sets set ${move('scheduled_at')} where season_id = $1`, [seasonId, days]);
   } else {
-    if (await maybe(db, 'select 1 from predictions p join sets s on s.id = p.set_id where s.season_id = $1', [seasonId])) throw new HttpError(409, 'season_has_picks');
     const teams = await teamOrder(db, seasonId), games = scheduleFor(teams.length, next, gridOf(season));
     await dropSets(db, (await many(db, 'select id from sets where season_id = $1', [seasonId])).map(s => s.id));
     await db.query('delete from season_weeks where season_id = $1', [seasonId]);

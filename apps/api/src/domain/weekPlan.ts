@@ -1,6 +1,6 @@
 // An owner's plan for a week: what each of their teams has (docs/manager-mode.md, A week). Only rules here, no database.
 
-import { carried, drawSpirits, pickProblem, type OwnedSpirits, type Pick } from './spirits.js';
+import { carried, drawSpirits, pickProblem, withoutOff, type OwnedSpirits, type Pick } from './spirits.js';
 
 export const THINGS = ['items', 'pokemon', 'assists'] as const;
 export type Thing = (typeof THINGS)[number];
@@ -25,7 +25,7 @@ export function stillOwned(plan: Plan | null, teams: string[], owned: Owned, siz
   if (owned.spirits) {
     const copies = new Set<string>();
     // Extra traits and payments that no longer fit, because a price, a limit or the fighter's level changed, are drawn again. The main one stays.
-    out.traits = (plan?.traits ?? []).map(carried).map(p => ((p.extras || p.pay) && pickProblem(p, owned.spirits!) && p.main ? { fighter: p.fighter, main: p.main } : p)).filter(p => owned.fighters.includes(p.fighter) && !pickProblem(p, owned.spirits!) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
+    out.traits = (plan?.traits ?? []).map(p => withoutOff(carried(p))).map(p => ((p.extras || p.pay) && pickProblem(p, owned.spirits!) && p.main ? { fighter: p.fighter, main: p.main } : p)).filter(p => owned.fighters.includes(p.fighter) && !pickProblem(p, owned.spirits!) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
   }
   return out;
 }

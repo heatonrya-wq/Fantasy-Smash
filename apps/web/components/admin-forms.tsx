@@ -8,7 +8,7 @@ import { saveHeadliner, addMatch, cancelMatch, relockMatch, replayMatch, saveFig
 import type { Editor, EditorFighter, EditorRules, EditorTeam, ScheduledSet, SeasonHoliday, Tools } from '../lib/types';
 import { SUMMONS } from '../lib/summons';
 import { handicapIssues, lengthNote, newIssues, settingsIssues } from '../../api/src/domain/seasonRules';
-import { lengthsFor, matchNote, matchStops, movedStops, nameStops, settingValues, type Clock } from '../lib/season-checks';
+import { chemistryOn, lengthsFor, matchNote, matchStops, movedStops, nameStops, settingValues, type Clock } from '../lib/season-checks';
 import { ThingIcon } from './art';
 import { SummonSlots } from './admin-summons';
 import { LocalTime } from './local-time';
@@ -109,7 +109,7 @@ export function TeamForm({ team, data, chemistry, partners, pair }: { team: Edit
       <label>Division<select value={v.divisionId} onChange={x => e.set({ divisionId: x.target.value })}>{data.divisions.map(d => <option key={d.id} value={d.id}>{d.conference} · {d.name}</option>)}</select></label>
       <fieldset><legend><Word k="homeStages" /> ({v.stageIds.length})</legend>{list('stageIds', 'Home stage', data.stages, 1)}</fieldset>
       <fieldset><legend>Whose home each stage is</legend>{v.stageIds.map(s => <label key={s}>{data.stages.find(x => x.id === s)?.name}<select value={v.partners[s] ?? ''} onChange={x => e.set({ partners: { ...v.partners, [s]: x.target.value || null } })}><option value="">Both</option><Options list={pair} /></select></label>)}</fieldset>
-      <label><Word k="chemistry">Matches together</Word><input type="number" required min={0} max={100} value={Number.isNaN(v.chemistryMatches) ? '' : v.chemistryMatches} onChange={x => e.set({ chemistryMatches: x.target.valueAsNumber })} /><span className="small muted">Now: {chemistry.state}</span></label>
+      {chemistryOn(settingValues(data.tools)) && <label><Word k="chemistry">Matches together</Word><input type="number" required min={0} max={100} value={Number.isNaN(v.chemistryMatches) ? '' : v.chemistryMatches} onChange={x => e.set({ chemistryMatches: x.target.valueAsNumber })} /><span className="small muted">Now: {chemistry.state}</span></label>}
       <fieldset><legend><Word k="teamItems">Items</Word> ({v.itemIds.length})</legend>{list('itemIds', 'Item', items, 0)}</fieldset>
       {summons.map(({ kind, options }) => {
         const own = v.summonIds.filter(x => options.some(o => o.id === x));
@@ -149,9 +149,9 @@ export function RulesForm({ data, tools }: { data: Editor; tools: Tools }) {
       {best('Playoff matches', v.bestOfPlayoff, limits.bestOf, bestOfPlayoff => e.set({ bestOfPlayoff }))}
       {num(<Word k="handicap">Handicap (5 is even)</Word>, v.baseHandicap, limits.baseHandicap, baseHandicap => e.set({ baseHandicap }), undefined, 0.0625)}
       {num(<Word k="homeBoost">Extra handicap at home</Word>, v.homeHandicap, limits.homeHandicap, homeHandicap => e.set({ homeHandicap }), 'At 1, the home team won about 81% of test games. At 0.1875, about 57%.', 0.0625)}
-      {num(<Word k="chemistry">Matches together for half chemistry</Word>, v.chemistry.halfAtSets, limits.chemistrySets, halfAtSets => chem({ halfAtSets }))}
+      {chemistryOn(set) && <>{num(<Word k="chemistry">Matches together for half chemistry</Word>, v.chemistry.halfAtSets, limits.chemistrySets, halfAtSets => chem({ halfAtSets }))}
       {num(<Word k="chemistry">Matches together for full chemistry</Word>, v.chemistry.fullAtSets, limits.chemistrySets, fullAtSets => chem({ fullAtSets }))}
-      {num(<Word k="chemistry">Matches a new pair plays a level lower</Word>, v.chemistry.penaltySets, limits.chemistrySets, penaltySets => chem({ penaltySets }))}
+      {num(<Word k="chemistry">Matches a new pair plays a level lower</Word>, v.chemistry.penaltySets, limits.chemistrySets, penaltySets => chem({ penaltySets }))}</>}
       <Checks stops={stops} notes={[long]} />
       <Why reason={stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save rules'}</button></Why>
       <Status state={e.state} />
@@ -243,7 +243,7 @@ const OWN = (s: ScheduledSet) => ({
 });
 
 /** Rules for one match. Anything left alone follows the game rules. */
-export function MatchRulesForm({ s, data, lengths, items, handicaps }: { s: ScheduledSet; data: Pick<Editor, 'stages' | 'items' | 'limits' | 'teams' | 'fighters'> & Pick<Tools, 'summons'>; /** The lengths that give everyone a turn. */ lengths: number[]; /** How often items appear unless this match says otherwise. */ items: string; /** What this match's handicaps are otherwise. */ handicaps: { base: number; home: number } }) {
+export function MatchRulesForm({ s, data, lengths, items, handicaps, chemistry }: { s: ScheduledSet; /** Whether the season has it. */ chemistry: boolean; data: Pick<Editor, 'stages' | 'items' | 'limits' | 'teams' | 'fighters'> & Pick<Tools, 'summons'>; /** The lengths that give everyone a turn. */ lengths: number[]; /** How often items appear unless this match says otherwise. */ items: string; /** What this match's handicaps are otherwise. */ handicaps: { base: number; home: number } }) {
   const e = useEdit(OWN(s)), v = e.value, games = v.bestOf ?? s.best_of, long = data.limits.bestOf.filter(n => s.kind !== 'regular' || lengths.includes(n) || n === s.overrides.bestOf);
   const boost = (m: { baseHandicap: number | null; homeHandicap: number | null }) => handicapIssues(m.baseHandicap ?? handicaps.base, m.homeHandicap ?? handicaps.home), stops = newIssues(boost(OWN(s)), boost(v)).map(i => i.text);
   const num = (label: ReactNode, key: 'stocks' | 'timerMinutes' | 'baseHandicap' | 'homeHandicap') => <label>{label}<input type="number" step={key.endsWith('Handicap') ? 0.0625 : 1} min={data.limits[key][0]} max={data.limits[key][1]} placeholder="Same as the rules" value={v[key] ?? ''} onChange={x => e.set({ [key]: x.target.value === '' ? null : x.target.valueAsNumber })} /></label>;
@@ -263,7 +263,7 @@ export function MatchRulesForm({ s, data, lengths, items, handicaps }: { s: Sche
         {pick('Items appear', v.itemFrequencyDefault ?? '', data.limits.itemFrequency.map(f => [f, FREQUENCY[f]!]), itemFrequencyDefault => e.set({ itemFrequencyDefault }))}
         {pick('Length', v.bestOf === null ? '' : String(v.bestOf), long.map(n => [String(n), n === 1 ? 'One game' : `Best of ${n}`]), x => e.set({ bestOf: x === null ? null : Number(x) }))}
         {num(<Word k="handicap">Handicap</Word>, 'baseHandicap')}{num(<Word k="homeBoost">Extra handicap at home</Word>, 'homeHandicap')}
-        {data.fighters.length > 2 && <label className="check"><input type="checkbox" checked={v.chemistry === false} onChange={x => e.set({ chemistry: x.target.checked ? false : null })} /> Leave chemistry out</label>}
+        {chemistry && data.fighters.length > 2 && <label className="check"><input type="checkbox" checked={v.chemistry === false} onChange={x => e.set({ chemistry: x.target.checked ? false : null })} /> Leave chemistry out</label>}
         <fieldset><legend>Fighters</legend>{data.fighters.map(f => <div key={f.id} className="own-rules"><b>{f.name}</b>
           <label>Level<input type="number" min={data.limits.level[0]} max={data.limits.level[1]} placeholder={String(f.level)} value={own(f.id).level ?? ''} onChange={x => mine(f.id, 'level', x.target.value)} /></label>
           <label>Handicap<input type="number" min={data.limits.baseHandicap[0]} max={data.limits.baseHandicap[1]} step={0.0625} placeholder="Usual" value={own(f.id).handicap ?? ''} onChange={x => mine(f.id, 'handicap', x.target.value)} /></label></div>)}</fieldset>

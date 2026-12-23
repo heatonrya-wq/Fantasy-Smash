@@ -23,8 +23,6 @@ const WORDS: Record<string, string> = {
   'Aura Attack ↑': 'Stronger aura attacks',
   'Aura Resist ↑': 'Takes less damage from aura attacks',
   'Autoheal': 'Heals a little all the time',
-  'Bane of Darkness': 'Hits dark enemies harder',
-  'Bane of Light': 'Hits light enemies harder',
   'Battering Items Power ↑': 'Hits harder with swung items',
   'Battering Items ↑': 'Hits harder with swung items',
   'Braking Ability ↑': 'Stops faster, and doesn’t slip on ice',
@@ -139,9 +137,11 @@ const WORDS: Record<string, string> = {
   'Weight ↑ ↑': 'Much harder to launch',
   'Weight ↓': 'Easier to launch, but faster on the ground',
 };
-/** A spirit's effect in plain words, or null when it has none. */
+/** Only count against Galeem's or Dharkon's side in the game's own story, so our matches never see them. The traits keep their attack and defense. */
+const NEVER = ['Bane of Darkness', 'Bane of Light'];
+/** A spirit's effect in plain words, or null when it has none that can happen in our matches. */
 export function effectText(s: Pick<Spirit, 'effect'>): string | null {
-  if (!s.effect) return null;
+  if (!s.effect || NEVER.includes(s.effect)) return null;
   const item = / Equipped$/.test(s.effect) ? s.effect.replace(/ Equipped$/, '') : null;
   return item ? `Begins with ${/^[AEIOU](?!ni)/.test(item) ? 'an' : 'a'} ${item}` : WORDS[s.effect] ?? s.effect;
 }

@@ -5,7 +5,8 @@ import { ADMIN_PAGES } from '../lib/admin-pages';
 import { useState, useTransition } from 'react';
 import * as act from '../app/admin/actions';
 import { calendarIssues, clashNote, firstMatchDate, firstMatchNote, fitTimes, lengthNote, mostPerWeek, newIssues, SEASON_LIMITS, startIssues, weeksNote } from '../../api/src/domain/seasonRules';
-import { divisionStops, movedStops, nameStops, nowIn, settingMost, settingNotes, settingStops, settingValues, sharedName } from '../lib/season-checks';
+import { USUAL_CHEMISTRY } from '../../api/src/domain/cpuLeague';
+import { chemistryOn, divisionStops, movedStops, nameStops, nowIn, settingMost, settingNotes, settingStops, settingValues, sharedName } from '../lib/season-checks';
 import { shapeNotes } from '../lib/season-shape';
 import { MANAGER_LIMITS, managerCalendarIssues, managerIssues, managerMostPerWeek } from '../../api/src/domain/managerRules';
 import type { Announcement, Editor, SavedSetting, SeasonListing, SeasonShapes, SetDetail, SiteChange, TestView, Tools, UserRow } from '../lib/types';
@@ -42,8 +43,14 @@ export function SettingsForm({ data, tools, groups }: { data: Editor; tools: Too
   const e = useEdit<Record<string, unknown>>(settingValues(tools)), stops = settingStops(checked, e.value), notes = settingNotes(checked, e.changes, e.value);
   // A number that depends on the season stops at what fits, or at what was saved if that is more.
   const most = (s: SavedSetting & { type: 'number' }) => { const n = settingMost(checked, s.key, e.value); return n === undefined || Number.isNaN(n) ? s.max : Math.min(s.max, Math.max(s.min, n, Number(s.value) || 0)); };
+  // Chemistry has no switch of its own in the API: it is on when any of its effects is above 0.
+  const saved = settingValues(tools), [chemistry, setChemistry] = useState(() => chemistryOn(saved));
+  const switchChemistry = (on: boolean) => { setChemistry(on); e.set(Object.fromEntries(Object.entries(USUAL_CHEMISTRY).map(([k, usual]) => [`chemistry.${k}`, !on ? 0 : chemistryOn(saved) ? saved[`chemistry.${k}`] : usual]))); };
+  const hidden = (key: string) => (key === 'playoffs.perConference' ? e.value['playoffs.from'] !== 'conferences' : key === 'playoffs.teams' ? e.value['playoffs.from'] !== 'season' : key.startsWith('chemistry.') && !chemistry);
+  // A box that disappears keeps what was saved, so a half-typed number in it can't stop the save.
+  const chosen = (key: string, x: unknown) => e.set({ [key]: x, ...(key === 'playoffs.from' ? { 'playoffs.perConference': saved['playoffs.perConference'], 'playoffs.teams': saved['playoffs.teams'] } : {}) });
   const field = (s: SavedSetting) => {
-    const v = e.value[s.key], set = (x: unknown) => e.set({ [s.key]: x }), note = s.note && <span className="small muted">{s.note}</span>;
+    const v = e.value[s.key], set = (x: unknown) => chosen(s.key, x), note = s.note && <span className="small muted">{s.note}</span>;
     if (s.type === 'switch' && !s.optional) return <label key={s.key} className="check"><input type="checkbox" checked={v as boolean} onChange={x => set(x.target.checked)} /> <Said k={settingTerm(s.key)}>{s.label}</Said></label>;
     if (s.type === 'text') return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><input maxLength={s.max} value={(v as string | null) ?? ''} onChange={x => set(x.target.value.trim() ? x.target.value : null)} />{note}</label>;
     if (s.type === 'number') return <label key={s.key}><Said k={settingTerm(s.key)}>{s.label}</Said><input type="number" required={!s.optional} min={s.min} max={most(s)} step={s.step ?? 1} placeholder={s.optional && s.group === 'Playoffs' ? 'Same as the regular season' : undefined} value={v === null ? '' : blank(v as number)} onChange={x => set(x.target.value === '' && s.optional ? null : x.target.valueAsNumber)} />{note}</label>;
@@ -52,7 +59,7 @@ export function SettingsForm({ data, tools, groups }: { data: Editor; tools: Too
   };
   return (
     <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveSettings(seasonId, e.changes)); }}>
-      {groups.map(g => <fieldset key={g}><legend>{g}</legend>{settings.filter(s => s.group === g).map(field)}</fieldset>)}
+      {groups.map(g => <fieldset key={g}><legend>{g}</legend>{g === 'Chemistry' && <label className="check"><input type="checkbox" checked={chemistry} onChange={x => switchChemistry(x.target.checked)} /> <Word k="chemistry">Chemistry</Word></label>}{settings.filter(s => s.group === g && !hidden(s.key)).map(field)}</fieldset>)}
       <Checks stops={stops} notes={notes} />
       <Why reason={stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save settings'}</button></Why>
       <Status state={e.state} />

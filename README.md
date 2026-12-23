@@ -44,7 +44,7 @@ The fake clock: `POST /admin/clock {"at": "..."}` pins the API's clock (and `/ad
 | `tools/schedule/generate.py` | OR-Tools schedule solver (12 weeks, 13 teams, rivalry weights, home/away balance, Wed-Sun slots) |
 | `apps/api/src/domain/` | Pure rules: scoring, league sizes, snake order, round robin, CPU standings and tiebreaks, playoff seeding, chemistry, tallies, blind swap derangement, rolling waivers, trade veto, odds |
 | `apps/api/src/parser/slp.ts` | Frame-based Slippi parser with doubles attribution (KO credit, assists, team-kills, partner damage, SDs, spikes, comebacks, shutouts, last standing) |
-| `apps/api/src/services/` | DB-backed services: season setup, matches (settings lock, ingest, scoring, standings, playoffs), fantasy, votes, predictions, runner, tick (time-driven state machine), queries |
+| `apps/api/src/services/` | DB-backed services: season setup, matches (settings lock, ingest, scoring, standings, playoffs), fantasy, votes, runner, tick (time-driven state machine), queries |
 | `apps/api/src/app.ts` | HTTP routes |
 | `apps/api/src/sim/` | Mock game generator and an HTTP mock runner |
 | `apps/api/test/` | Unit, parser and end-to-end tests |
@@ -60,13 +60,13 @@ The fake clock: `POST /admin/clock {"at": "..."}` pins the API's clock (and `/ad
 3. Game-day windows open 15 min before each set (home: protect a stage + item frequency; away: ban a home stage) and close 2 min before.
 4. At close the set's settings lock (stage pools after bans/protects, home items, item frequency, effective levels and handicaps from chemistry, secret RNG delay, fighters per side) and a runner job is queued.
 5. The runner claims the job, plays, and posts each game (stat lines or the raw `.slp`); the set completes and is scored when a side reaches the needed wins.
-6. Accepted owner trades complete after the 24 h veto window; predictions settle when sets finish.
+6. Accepted owner trades complete after the 24 h veto window.
 7. When a week has ended and all its sets are done: CPU standings snapshot, weekly fighter points, chemistry snapshots, each league's matchups and standings, rolling waivers, fantasy playoff scheduling, weekly votes applied (blind swaps execute with 2+ entries, CPU trades, rivals), fighter playoff rounds created after week 12.
 8. Stale runner jobs go back to the queue (crash recovery resumes mid-set).
 
 ## Verified here (no game needed)
 
-- Full season end to end through HTTP: setup, private league with invite code, 6-team snake draft with autopick, lineups, every regular week, a runner crash and resume, game-day votes, a forced blind swap (no fighter returns to its team, chemistry penalty applied), predictions, a waiver claim, an owner trade with one veto (not a majority), the 6-team fighter playoff (Bo5), and the fantasy final.
+- Full season end to end through HTTP: setup, private league with invite code, 6-team snake draft with autopick, lineups, every regular week, a runner crash and resume, game-day votes, a forced blind swap (no fighter returns to its team, chemistry penalty applied), a waiver claim, an owner trade with one veto (not a majority), the 6-team fighter playoff (Bo5), and the fantasy final.
 - A real doubles `.slp` uploaded through the runner endpoint becomes stat lines, stock events and points; duplicate uploads are rejected.
 - Parser invariants on real replays (every death credited once; team-kills credited to a partner), KO credit matching slippi-js on 1v1 replays, Ice Climbers handled, no-contest detection.
 
@@ -74,7 +74,6 @@ The fake clock: `POST /admin/clock {"at": "..."}` pins the API's clock (and `/ad
 
 - **9-team leagues roster 2, not 3.** 9 x 3 = 27 exceeds the 26 fighters; the spec table was wrong.
 - **No BullMQ yet.** A DB-polling `tick` covers everything idempotently; move to a queue when load requires it.
-- **Prediction payout:** a winning pick returns stake / probability of the pick (probability clamped 5-95%). Odds are a placeholder logistic calibrated to the balance targets until the simulation harness exists.
 - **Handicap baseline** is a season config value (`baseHandicap: 5`) pending how Melee's handicap behaves for CPUs.
 - **SD rule:** a death is an SD if the victim wasn't hit in the last 10 s of that stock. **Spike rule:** bottom blast zone within 1 s of the hit. Both are constants in the parser to tune on real CPU replays.
 - **Item KOs** are not detected from replays yet (needs item ownership on hit); mock data fills them.
@@ -143,9 +142,6 @@ Web app sign-in, drafting, lineups and voting (the read-only pages are in `apps/
 | GET | `/v1/vote-questions/:id/tally` |
 | PUT | `/v1/vote-questions/:id/ballot` |
 | POST | `/v1/cpu-teams/:id/trade-proposals` |
-| POST | `/v1/sets/:id/predictions` |
-| GET | `/v1/me/predictions` |
-| GET | `/v1/leaderboards/predictions` |
 | POST | `/runner/heartbeat` |
 | POST | `/runner/jobs/claim` |
 | GET | `/runner/jobs/:id/settings` |

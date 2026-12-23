@@ -35,7 +35,7 @@ Everything the system stores, grouped by domain. Each item maps to a table in th
 | Transactions | Waiver claims (add, drop, priority, status); owner trades, traded fighters and veto votes |
 | Voting | Vote windows (team, set, type, open/close times); questions (stage ban, stage protect, item roster, item frequency, trade approval, force trade, rival, identity, walkout music, stage song); options; ballots with weight; eligibility snapshot of each user’s shares at open; applied results |
 | CPU trades | Proposed trades between CPU teams with linked approval votes, status and effective week; weekly blind swap rounds (force trades) with each entering team’s fighter, its entry vote and the team it was shuffled to |
-| Predictions | Free prediction points ledger and balances per season; picks per set or exhibition; settlement |
+| Predictions | Removed (Ryan, December 2026). The tables stay, and nothing writes to them |
 | Exhibitions | Exhibition sets and chat-vote polls (characters, stage, items) with results |
 | Awards and social | Trophies, rings, badges, titles and flair per user; unlocked stickers and emotes; league chat and system announcements; notifications |
 | Broadcast | Broadcast blocks per set with segment timings; overlay state |
@@ -856,8 +856,6 @@ All routes are under `/v1`, return JSON and use the auth provider’s session to
 | Voting | `GET /vote-windows/{id}` | Questions, options, the user’s weight, live tallies (tallies only if shown on stream) |
 | Voting | `PUT /vote-questions/{id}/ballot` | Cast or change a ballot until close |
 | Voting | `POST /cpu-teams/{id}/trade-proposals` | Use `{toTeamId, give, get}` with two fighter IDs. Both teams need an open weekly window in the same season. Proposing is separate from voting. |
-| Predictions | `GET /me/predictions`, `POST /sets/{id}/predictions` | Pick and stake free points before the set locks |
-| Leaderboards | `GET /leaderboards/predictions?season=` | Prediction points ranking |
 | Leaderboards | `GET /leaderboards/champions?season=` | Cross-league ranking weighted by league size |
 | Awards | `GET /users/{handle}` | Public profile, trophy case, rings, titles, flair |
 
@@ -952,7 +950,6 @@ Run by the worker from a queue, triggered by events or a schedule.
 | `finalize_week` | Week’s last set | Weekly points, fantasy matchup results, both standings, chemistry snapshots, CPU trade effects |
 | `process_waivers` | After finalize\_week | Rolling-priority claims |
 | `complete_owner_trade` | Veto deadline | Moves roster entries and shares, or marks vetoed |
-| `settle_predictions` | Set complete | Payouts to the ledger |
 | `award_perks` | Playoff rounds, season end | Trophies, rings, badges, unlocks, league announcements |
 | `refresh_projections` | Sim batch complete | Fighter projections and draft rankings |
 | `runner_watchdog` | Every minute | Flags stale heartbeats, re-queues stuck jobs |
