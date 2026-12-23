@@ -146,7 +146,7 @@ function Details({ f, facts, team, mates, taken, mine, view }: { f: DraftFighter
       {mates.length > 0 && <><dt>{mates.length === 1 ? 'Partner' : 'Partners'}</dt><dd>{mates.map(m => <div key={m.id} className="draft-mate"><button type="button" className="draft-name" onClick={() => view(m.id)}><Mark slug={m.slug} game={m.game} /><b>{m.name}</b><Level n={m.level} /></button>
         {taken[m.id] ? taken[m.id]!.id === mine ? <span className="pill yours">Yours</span> : <small className="muted">{taken[m.id]!.name}</small> : <small className="muted">Available</small>}</div>)}</dd></>}
       {s?.chemistry && (s.chemistry.setsTogether > 0 || s.chemistry.state === 'penalty') && <><dt><Word k="chemistry" /></dt><dd>{CHEMISTRY[s.chemistry.state]}</dd></>}
-      {own?.plays && own.plays !== 'all' && <><dt><Word k="whoPlays" /></dt><dd>{own.plays === 'out' ? 'Never plays' : 'Takes turns'}</dd></>}
+      {own?.plays && own.plays !== 'all' && <><dt>Who plays</dt><dd>{own.plays === 'out' ? 'Never plays' : 'Takes turns'}</dd></>}
       {f.points !== null && <><dt>Points per game</dt><dd><b>{pts(f.points)}</b>{own && ` in ${games(own.games)}`}</dd></>}
       {own?.last && <><dt>{own.last.season}, per game</dt><dd><b>{pts(own.last.points)}</b> points in {games(own.last.games)}</dd></>}
       {own && own.stats.length > 0 && <><dt>Per game</dt><dd>{own.stats.map(([label, v]) => <span key={label} className="draft-stat">{label} <b>{v}</b></span>)}</dd></>}

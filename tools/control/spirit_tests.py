@@ -321,7 +321,7 @@ class Worker:
             return str(error)
         self.say('Playing', game=[folder.name, game['id']], since=round(time.time()))
         fast = ultimate_setup.FAST = not switch().get('old_menus')  # one start they spoil turns the faster menus off
-        adapter.strict_percents = not switch().get('percents_wrong')
+        adapter.ends_match = ('song',) if switch().get('percents_wrong') else ('percents', 'song')
         started, build = time.monotonic(), self.versions()
         try:
             with Guard(adapter, self.wanted) as guard:

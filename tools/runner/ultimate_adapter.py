@@ -213,20 +213,22 @@ class UltimateAdapter(GameAdapter):
                 self.done = True
                 self.changed.notify_all()
 
-    strict_percents, began, began_wrong = True, None, ()  # a wrong starting percent ends the match; those it was played with
+    # What ends the match when it is wrong as the battle begins: 'percents', 'song'. Only the trait tests set it. Any other match
+    # may have people watching: it plays on, and verify tells the admin afterwards.
+    ends_match, began, began_wrong = (), None, ()
 
     def _check_beginning(self, now):
         """As the battle begins: the last things that can be read of what was asked, the percents and the song."""
         self.began = [round(now[entry][ultimate_trace.DAMAGE], 1) if entry in now else None for entry in self.order]
-        wrong = [f'fighter {i + 1} {problem}' for i, (fighter, percent) in enumerate(zip(self.settings['fighters'], self.began))
-                 if percent is not None and percent >= 0 and (problem := ultimate_spirits.wrong_beginning(fighter, percent))]
-        if not self.strict_percents:  # they were wrong twice in a row: the match is played and marked
-            self.began_wrong, wrong = wrong, []
+        percents = [f'fighter {i + 1} {problem}' for i, (fighter, percent) in enumerate(zip(self.settings['fighters'], self.began))
+                    if percent is not None and percent >= 0 and (problem := ultimate_spirits.wrong_beginning(fighter, percent))]
         playing = ultimate_songs.playing(self.settings['stage'], self.link.song, self.link.streams) if self.settings.get('stage') is not None else None
-        if playing is not None and playing != self.link.song:
-            wrong.append(f'song: asked {self.link.song}, the game plays {playing}')
-        if wrong:
-            raise GameFailed('The battle did not begin as asked: ' + '; '.join(wrong))
+        song = [f'song: asked {self.link.song}, the game plays {playing}'] if playing is not None and playing != self.link.song else []
+        self.began_wrong = percents + song
+        if percents and 'percents' in self.ends_match or song and 'song' in self.ends_match:
+            raise GameFailed('The battle did not begin as asked: ' + '; '.join(self.began_wrong))
+        if self.began_wrong:
+            print('The battle did not begin as asked, and plays on: ' + '; '.join(self.began_wrong), flush=True)
 
     def _tell(self, state):
         with self.changed:
@@ -278,7 +280,7 @@ class UltimateAdapter(GameAdapter):
         import ultimate_setup
         end = trace.end_record(recording)
         return ultimate_setup.mismatches(start, settings) + trace.wrong_pickups(end, settings) + trace.wrong_summons(end, settings) \
-            + ultimate_setup.unlisted(end, settings)
+            + ultimate_setup.unlisted(end, settings) + [f'as the battle began, {problem}' for problem in (end or {}).get('began_wrong', [])]
 
     def _keep_evidence(self, code):
         """How this launch ended: Eden's exit code, its own log and the plugin's, next to the match."""

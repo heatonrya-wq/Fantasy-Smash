@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Fragment } from 'react';
 import { Render } from '../../../components/art';
+import { edgeText, matchups } from '../../../../api/src/domain/traitTypes';
 import { StageName } from '../../../components/stages';
 import { Things } from '../../../components/things';
 import { ColHead, LinkTip, MatchPointsCard, Tip, Word } from '../../../components/tip';
+import { TraitName } from '../../../components/trait-card';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getOwnerWeek, getTeam, isManaged, isMock, myOwner } from '../../../lib/api';
 import { clock, etDay, etTime, played, pts, setLabel, specialName, statusLabel } from '../../../lib/format';
@@ -43,8 +46,12 @@ export default async function SetPage({ params }: Props) {
   const summons = byKind(s.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small>
     {([['away', away], ['home', home]] as const).map(([which, t]) => <div key={which}><p>{t.name}</p><Things kind={k.kind} names={s.summons!.filter(x => x.kind === k.kind && x.owner === which).map(x => x.name)} game={game} /></div>)}</div>);
 
+  const held = s.settings?.traits ?? {}, edges = new Map(matchups([awayIds, homeIds].map(ids => ids.flatMap(f => (held[f]?.type ? [{ fighter: f, type: held[f]!.type }] : [])))).flat().map(m => [m.fighter, edgeText({ over: m.over.map(name), under: m.under.map(name) })]));
   const traits = Object.keys(s.settings?.traits ?? {}).length > 0 && ([['away', away, awayIds], ['home', home, homeIds]] as const).map(([which, t, ids]) => <div key={which} className="card"><small className="label">{t.name}</small>
-    {ids.map(f => { const x = s.settings!.traits![f]; return <p key={f}>{name(f)}: <b>{x ? [`${x.name}, level ${x.level}`, ...x.extras].join(' + ') : 'no traits'}</b>{x?.pay && <span className="small muted"> {payText(x.pay, s.settings!.fighter_mods[f]?.level).join(', ')}</span>}</p>; })}</div>);
+    {ids.map(f => { const x = s.settings!.traits![f]; return <div key={f} className="held"><p>{name(f)}: {x ? <b><TraitName id={x.id} name={x.name} type={x.type} level={x.level} /></b> : 'no traits'}</p>
+      {edges.get(f) && <p><b>{edges.get(f)}</b></p>}
+      {!!x?.extras.length && <p className="small"><span className="muted">Extra: </span>{x.extras.map((n, i) => <Fragment key={i}>{i > 0 && ', '}{x.extraIds?.[i] ? <TraitName id={x.extraIds[i]} name={n} /> : n}</Fragment>)}</p>}
+      {x?.pay && <p className="small muted">{payText(x.pay, s.settings!.fighter_mods[f]?.level).join(', ')}</p>}</div>; })}</div>);
 
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>
@@ -81,8 +88,6 @@ export default async function SetPage({ params }: Props) {
       {!played(s) && s.status !== 'void' && (<>
         <Section title="Before the set" />
         <div className="grid">
-          {s.odds && <div className="card"><small className="label">Estimated win chance</small>
-            <p>{away.name} <b>{Math.round(s.odds.away * 100)}%</b></p><p>{home.name} <b>{Math.round(s.odds.home * 100)}%</b></p></div>}
           {(home.homePool.length > 0 || fixed.length > 0 || s.kind === 'playoff') && <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b><StageName name={x.name} game={game} /></b></p>)}{fixed.map(([n, id]) => <p key={n}>Game {n}: <b><StageName name={stages.find(x => x.id === id)?.name ?? ''} game={game} /></b></p>)}
             {s.kind === 'playoff' && <p className="muted">{away.name} hosts games 2 and 4.</p>}</div>}
           {items.length > 0 && <div className="card"><small className="label">Items</small><Things kind="item" names={items.map(i => i.name)} game={game} /></div>}
@@ -117,7 +122,6 @@ export default async function SetPage({ params }: Props) {
           {g.events.length > 0 && <details><summary>Every stock ({g.events.length})</summary><ol className="feed">{g.events.map(e => <li key={e.id}><time>{clock(e.death_frame)}</time> {event(e)}</li>)}</ol></details>}
         </section>
       ))}
-      {s.games.length > 0 && <p className="small muted">SD: self-destruct.{!alone && ' TK: team-kill.'}</p>}
     </div>
   );
 }

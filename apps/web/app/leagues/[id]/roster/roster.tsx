@@ -140,7 +140,7 @@ export function Roster({ board: b, fighters, size, open, submit }: {
             {outgoing && <button disabled={busy} onClick={() => act({action:'cancel',id:t.id},'Offer withdrawn.')}>Withdraw offer</button>}
           </div> : review ? <div className="move-row">
             <span>Review ends {date(t.veto_deadline!)} · {t.vetoes} of {needed} vetoes needed</span>
-            {!incoming && !outgoing && <Why reason={!busy && t.voted && 'You already vetoed this trade.'}><button disabled={busy || t.voted} onClick={() => act({action:'veto',id:t.id},'Veto recorded.')}>{t.voted ? 'Veto recorded' : 'Veto'}</button></Why>}
+            {!incoming && !outgoing && <button disabled={busy || t.voted} onClick={() => act({action:'veto',id:t.id},'Veto recorded.')}>{t.voted ? 'Veto recorded' : 'Veto'}</button>}
           </div> : null}
         </article>;
       })}
@@ -150,7 +150,7 @@ export function Roster({ board: b, fighters, size, open, submit }: {
         <label>Trade with <select value={partner} onChange={e => {setPartner(e.target.value); setGet([]);}}>
           {others.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         <div className="swap">{picks('You send',me.roster,give,setGive)}{picks('You receive',other.roster,get,setGet)}</div>
-        <div className="move-row"><Why reason={!busy && (!give.length ? 'Choose who you send first.' : give.length !== get.length && `Choose the same number on each side. You send ${give.length} and receive ${get.length}.`)}><button className="btn" disabled={busy || !give.length || give.length !== get.length ||
+        <div className="move-row"><Why reason={!busy && give.length !== get.length && 'Choose the same number on each side.'}><button className="btn" disabled={busy || !give.length || give.length !== get.length ||
             give.some(id => !me.roster.includes(id)) || get.some(id => !other.roster.includes(id))}
             onClick={() => act({action:'offer',toTeamId:partner,give,get},'Offer sent to '+other.name+'.')}>Send offer</button></Why></div>
       </>}

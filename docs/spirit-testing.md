@@ -115,6 +115,8 @@ It has the same switch as the command center, and starts the tests again if they
 - **Several matches in one launch** (December 23, 2026): up to 5, and up to 20 once 20 have followed another without a fault. Before each battle everything dealt is read back and compared: fighters, teams, levels, traits, items, Pokémon, Assist Trophies, rules and stage, then the percents and the song as the battle begins. Any difference means a fresh start, and that match doesn't count. After two failed starts in a row every match gets a launch of its own again. A launch also ends when the game slows down by 30%, or less than 1 GB is free. matches.csv has the fight of its launch, the seconds to the battle and the emulator's memory.
 - **Matches from before the starting percent was right** (U18 in game-modifications.md) stay on the page and in the data, but set no prices. matches.csv says so in `counts toward prices`, and has the mod's version in `plugin`. If the percents are wrong in two matches in a row, the run goes on, marks such matches the same way and writes it in its log (`percents_wrong` in switch.json).
 
+- **Type advantages were the wrong way round** until the runner sent grab and shield in the game's own numbers (found December 23, 2026). Those matches still count: each result has the type the game held, and the report tells an old match by that (`types_turned` in `ultimate_spirits.py`) and turns the sign of its type advantage. Nothing else in the model changes. The plain win rates on the page are not corrected: types are dealt at random, so on average it cancels out there. `tools/runner/type_check.py` measures the bonus in the recordings. matches.csv says which way a match was played in `type advantages`, and the page counts them.
+
 ## The data
 
 Everything the runner reads is kept in `D:/Fantasy Smash Games/Trait tests`:
@@ -171,7 +173,7 @@ Ultimate uses only about 2.5 of the 6 cores and a third of the graphics card, so
 
 The same night Ryan restarted the PC, with a page file on the SSD, and the game files moved there. After that a start took 90 to 92 seconds (156 the first time), battles ran at 84 and 97 frames a second, and 2 to 3 GB stayed free.
 
-Seconds from the start of a match's setup to its battle, December 23, 2026: 97 and 104 with the old menus, 87 and 86 with the faster ones, and 24 to 26 for another match in the same launch. In a test of six short fights the emulator grew from 9.9 to 10.3 GB and free memory fell from 1.1 to 0.5 GB, with no slower starts.
+Seconds from the start of a match's setup to its battle, December 23, 2026: 97 and 104 with the old menus, 87 and 86 with the faster ones, and 24 to 26 for another match in the same launch. In the trait run itself, matches 2 to 4 of the first longer launch took 25, 29 and 31, all as dealt, while the emulator grew from 8.4 to 9.5 GB. In a test of six short fights the emulator grew from 9.9 to 10.3 GB and free memory fell from 1.1 to 0.5 GB, with no slower starts.
 
 **Never search the whole memory of a running game** (the plugin's `scan` over everything). From then on Ultimate drew about 5 frames a second until it was closed: a slow victory screen, and menus too slow for the runner's steps. The likely reason is that Eden then copies graphics memory back every frame. That is not proven.
 

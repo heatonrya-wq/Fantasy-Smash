@@ -28,6 +28,14 @@ test('the show has only what the admin chose', () => {
   assert.doesNotMatch(draw('bare', live('wrapup', { tonight: [match('a')], fighters: [], standings: [], next: [] })), /Best fighters|show-message/);
 });
 
+test('before a match each fighter has its type and who it hits harder, once the API sends them', () => {
+  const card = (types?: object[]) => ({ record: '3–1', place: '1st in East', form: ['W'], chemistry: null, types });
+  const html = draw('types', live('pregame', { votes: null, cards: { away: card([{ fighter: 'Fox', type: 'attack', over: ['Kirby', 'Luigi'], under: [] }]), home: card([{ fighter: 'Kirby', type: 'grab', over: [], under: ['Fox'] }, { fighter: 'Luigi', type: 'grab', over: [], under: ['Fox'] }, { fighter: 'Mario', type: 'neutral', over: [], under: [] }]) } }));
+  assert.match(html, /Fox <span class="type-sign attack"><svg.*?<\/svg>Attack<\/span> <b>Hits Kirby and Luigi harder<\/b>/);
+  assert.equal(html.match(/Hits/g)!.length, 3);
+  assert.doesNotMatch(draw('no-types', live('pregame', { votes: null, cards: { away: card(), home: card() } })), /type-sign/);
+});
+
 test('AI owners have their own place on three screens, and none without a line', () => {
   const ai = [{ side: 'home', by: 'Mr. Finley', text: 'Lovely match, friend.' }, { side: 'away', by: 'Jinx', text: 'x'.repeat(110) }];
   for (const [name, show] of [['pregame', { cards: null, votes: null }], ['break', { fighters: [0, 1].map(fighter) }], ['postgame', { fighters: [0, 1].map(fighter), moves: [] }]] as const) {

@@ -15,7 +15,7 @@ import type { ThingKind } from '../lib/art';
 import { ThingIcon } from './art';
 import { SUMMONS } from '../lib/summons';
 import { LocalTime } from './local-time';
-import { ColHead, LinkTip, Said, unsaved, Why, Word } from './tip';
+import { ColHead, LinkTip, Said, Why, Word } from './tip';
 import { settingTerm } from '../lib/terms';
 
 const blank = (n: number) => (Number.isNaN(n) ? '' : n);
@@ -54,7 +54,7 @@ export function SettingsForm({ data, tools, groups }: { data: Editor; tools: Too
     <form className="card profile" onSubmit={x => { x.preventDefault(); e.run(() => act.saveSettings(seasonId, e.changes)); }}>
       {groups.map(g => <fieldset key={g}><legend>{g}</legend>{settings.filter(s => s.group === g).map(field)}</fieldset>)}
       <Checks stops={stops} notes={notes} />
-      <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save settings'}</button></Why>
+      <Why reason={stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save settings'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -89,7 +89,7 @@ export function AllTeams({ data, tools }: { data: Editor; tools: Tools }) {
   const save = (
     <div className="row actions">
       <Checks stops={stops} />
-      <Why reason={!e.busy && (!changed ? 'Nothing has changed yet.' : stops[0])}><button type="button" className="on" disabled={e.busy || !changed || stops.length > 0} onClick={() => e.run(() => act.saveTeams(data.season.id, changes))}>{e.busy ? 'Saving…' : 'Save all teams'}</button></Why>
+      <Why reason={!e.busy && stops[0]}><button type="button" className="on" disabled={e.busy || !changed || stops.length > 0} onClick={() => e.run(() => act.saveTeams(data.season.id, changes))}>{e.busy ? 'Saving…' : 'Save all teams'}</button></Why>
       <Status state={e.state} />
     </div>
   );
@@ -140,8 +140,8 @@ export function LevelTools({ seasonId, limits, range }: { seasonId: string; limi
   return (
     <div className="row actions">
       {pick('Levels from', 'from')}{pick('to', 'to')}
-      <Why reason={!e.busy && v.from > v.to && 'The lowest level is above the highest.'}><button type="button" disabled={e.busy || v.from > v.to} onClick={() => go('reroll', 'Give every fighter a new random level?')}>Reroll all levels</button></Why>
-      <Why reason={!e.busy && v.from > v.to && 'The lowest level is above the highest.'}><button type="button" disabled={e.busy || v.from > v.to} onClick={() => go('balance', 'Give every fighter a new level, with the same total for every team?')}>Balance the teams</button></Why>
+      <button type="button" disabled={e.busy || v.from > v.to} onClick={() => go('reroll', 'Give every fighter a new random level?')}>Reroll all levels</button>
+      <button type="button" disabled={e.busy || v.from > v.to} onClick={() => go('balance', 'Give every fighter a new level, with the same total for every team?')}>Balance the teams</button>
       <Status state={e.state} done="Done." />
     </div>
   );
@@ -175,6 +175,7 @@ export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
         <label>First week<Why reason={open && begun && 'The season has started.'}><input type="date" required disabled={begun} value={v.startsOn} onChange={x => e.set({ startsOn: x.target.value })} /></Why></label>
         <label>Regular season weeks<input type="number" required min={begun ? played : SEASON_LIMITS.weeks[0]} max={SEASON_LIMITS.weeks[1]} value={blank(v.regularWeeks)} onChange={x => e.set({ regularWeeks: x.target.valueAsNumber })} /></label>
         <label>Matches a week for each team<select value={v.matchesPerWeek} onChange={x => e.set({ matchesPerWeek: Number(x.target.value) })}>{perWeek.map(x => <option key={x}>{x}</option>)}</select></label>
+        <b>Match days</b>
         <div>{DAYS.map((d, i) => <label key={d} className="check"><input type="checkbox" checked={v.matchDays.includes(i)} onChange={x => e.set({ matchDays: x.target.checked ? [...v.matchDays, i].sort() : v.matchDays.filter(y => y !== i) })} /> {d}</label>)}</div>
         <b>Match times (ET)</b>
         {v.slotTimesEt.map((t, i) => <div key={i} className="slot"><SlotTime n={i + 1} value={t} onChange={time => e.set({ slotTimesEt: v.slotTimesEt.map((y, j) => (j === i ? time : y)) })} />
@@ -182,7 +183,7 @@ export function SeasonForm({ data, tools }: { data: Editor; tools: Tools }) {
         <button type="button" disabled={v.slotTimesEt.length >= SEASON_LIMITS.times} onClick={() => e.set({ slotTimesEt: [...v.slotTimesEt, ''] })}>Add a time</button>
       </fieldset>
       <Checks stops={stops} notes={notes} />
-      <Why reason={unsaved(e) || stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save season'}</button></Why>
+      <Why reason={stops[0]}><button disabled={e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save season'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -219,7 +220,7 @@ export function DivisionsForm({ data, tools }: { data: Editor; tools: Tools }) {
           {v.conferences.map((c, ci) => <optgroup key={ci} label={c.name || 'New conference'}>{c.divisions.map(d => <option key={d.key} value={d.key}>{d.name || 'New division'}</option>)}</optgroup>)}</select></label>;
       })}</fieldset>
       <Checks stops={stops} />
-      <Why reason={!fixed && (unsaved(e) || stops[0])}><button disabled={fixed || e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save divisions'}</button></Why>
+      <Why reason={!fixed && (stops[0])}><button disabled={fixed || e.busy || !e.changed || stops.length > 0}>{e.busy ? 'Saving…' : 'Save divisions'}</button></Why>
       <Status state={e.state} />
     </form>
   );
@@ -252,13 +253,13 @@ export function Presets({ seasonId, presets }: { seasonId: string; presets: Tool
   return (
     <div className="card profile">
       <label>Save this season’s setup as<input maxLength={40} value={v.name} placeholder="Name" onChange={x => e.set({ name: x.target.value })} /></label>
-      <Why reason={!e.busy && !v.name.trim() && 'Name the preset first.'}><button type="button" disabled={e.busy || !v.name.trim()} onClick={() => { if (!presets.some(p => p.name === v.name.trim()) || confirm(`Replace the preset ${v.name.trim()}?`)) e.run(() => act.savePreset(seasonId, v.name)); }}>Save preset</button></Why>
+      <button type="button" disabled={e.busy || !v.name.trim()} onClick={() => { if (!presets.some(p => p.name === v.name.trim()) || confirm(`Replace the preset ${v.name.trim()}?`)) e.run(() => act.savePreset(seasonId, v.name)); }}>Save preset</button>
       {presets.length > 0 && (<>
         <label>Load a preset<select value={chosen ? v.preset : ''} onChange={x => e.set({ preset: x.target.value })}><option value="">Choose one</option><Options list={presets} /></select></label>
         {pick('settings', 'Rules, settings and points')}{pick('teams', 'Teams, fighters, levels, stages and items')}
         <div className="row actions">
-          <Why reason={!e.busy && (!chosen ? 'Choose a preset first.' : !(v.settings || v.teams) && 'Tick what to load first.')}><button type="button" disabled={e.busy || !chosen || !(v.settings || v.teams)} onClick={() => { if (confirm(`Load ${chosen!.name} into this season?`)) e.run(() => act.loadPreset(seasonId, chosen!.id, { settings: v.settings, teams: v.teams })); }}>Load preset</button></Why>
-          <Why reason={!e.busy && !chosen && 'Choose a preset first.'}><button type="button" disabled={e.busy || !chosen} onClick={() => { if (confirm(`Delete the preset ${chosen!.name}?`)) e.run(() => act.deletePreset(chosen!.id)); }}>Delete preset</button></Why>
+          <button type="button" disabled={e.busy || !chosen || !(v.settings || v.teams)} onClick={() => { if (confirm(`Load ${chosen!.name} into this season?`)) e.run(() => act.loadPreset(seasonId, chosen!.id, { settings: v.settings, teams: v.teams })); }}>Load preset</button>
+          <button type="button" disabled={e.busy || !chosen} onClick={() => { if (confirm(`Delete the preset ${chosen!.name}?`)) e.run(() => act.deletePreset(chosen!.id)); }}>Delete preset</button>
         </div>
       </>)}
       <Status state={e.state} done="Done." />
@@ -332,7 +333,7 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
         <Checks stops={shape.stops} notes={shape.notes} />
       </fieldset>}
       <div className="row actions">
-        <Why reason={!e.busy && (blocked ? stops[0] : !v.name.trim() ? 'Name the season first.' : !v.startsOn ? 'Choose its first week first.' : testOnly && (v.manager ? 'Ultimate manager seasons are test seasons until traits work in league matches.' : 'Smash 64 only has test seasons.'))}><button disabled={blocked || e.busy || !v.name.trim() || !v.startsOn || testOnly}>{e.busy ? 'Creating…' : 'Create season'}</button></Why>
+        <Why reason={!e.busy && (blocked ? stops[0] : testOnly && (v.manager ? 'Ultimate manager seasons are test seasons until traits work in league matches.' : 'Smash 64 only has test seasons.'))}><button disabled={blocked || e.busy || !v.name.trim() || !v.startsOn || testOnly}>{e.busy ? 'Creating…' : 'Create season'}</button></Why>
         <Why reason={!e.busy && blocked && stops[0]}><button type="button" disabled={blocked || e.busy} onClick={() => e.run(() => create(true))}>Create test season</button></Why>
       </div>
       <Status state={e.state} done="Created." />
@@ -475,7 +476,7 @@ function UserLine({ u, me, full, owner }: { u: UserRow; me: boolean; full: boole
       <td className="full">{u.isOwner ? <span className="pill gold">Owner</span> : u.isAdmin && <span className="pill gold">Admin</span>} {u.status === 'suspended' && <span className="pill red">Suspended</span>} {u.muted && <span className="pill">Muted</span>}
         {u.isAdmin && !u.isOwner && !me && full && <fieldset className="parts" disabled={e.busy}><legend>Can change</legend>{PART_NAMES.map(([k, name]) => <label key={k} className="check"><input type="checkbox" checked={parts.includes(k)} disabled={parts.length === 1 && parts.includes(k)} onChange={() => e.run(() => act.saveUser(u.id, { adminParts: flip(k) }))} /> {name}</label>)}</fieldset>}</td>
       <td className="full"><span className="acts">
-        <Why reason={unsaved(e)}><button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveUser(u.id, e.changes))}>Save</button></Why>
+        <button type="button" disabled={e.busy || !e.changed} onClick={() => e.run(() => act.saveUser(u.id, e.changes))}>Save</button>
         {!me && full && !u.isOwner && <button type="button" disabled={e.busy} onClick={() => { if (confirm(u.isAdmin ? `Remove ${u.handle} as an admin?` : `Make ${u.handle} an admin?`)) e.run(() => act.saveUser(u.id, { isAdmin: !u.isAdmin })); }}>{u.isAdmin ? 'Remove admin' : 'Make admin'}</button>}
         {owner && !me && u.isAdmin && u.status === 'active' && <button type="button" disabled={e.busy} onClick={() => { if (confirm(`Make ${u.handle} the owner? You stay an admin, and only they can undo this.`)) e.run(() => act.saveUser(u.id, { isOwner: true })); }}>Make owner</button>}
         {!me && mine && <button type="button" disabled={e.busy} onClick={() => { if (u.status === 'suspended' || confirm(`Suspend ${u.handle}?`)) e.run(() => act.saveUser(u.id, { status: u.status === 'suspended' ? 'active' : 'suspended' })); }}>{u.status === 'suspended' ? 'Lift suspension' : 'Suspend'}</button>}
@@ -517,7 +518,7 @@ export function AnnouncementForm({ now }: { now: Partial<Announcement> | null })
       <label>Link (optional)<input maxLength={500} placeholder="/schedule or https://…" value={v.link} onChange={x => e.set({ link: x.target.value })} /></label>
       <LocalTime label="Show from (optional, your time zone)" value={v.from} onChange={from => e.set({ from })} />
       <LocalTime label="Show until (optional, your time zone)" value={v.until} onChange={until => e.set({ until })} />
-      <Why reason={unsaved(e)}><button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save announcement'}</button></Why>
+      <button disabled={e.busy || !e.changed}>{e.busy ? 'Saving…' : 'Save announcement'}</button>
       <Status state={e.state} />
     </form>
   );

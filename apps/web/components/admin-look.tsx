@@ -4,7 +4,7 @@ import { ALWAYS_SHOWN, colorProblem, HOME_PARTS, MENU, SITE_DESCRIPTION, SITE_NA
 import { colorsOf } from '../lib/look';
 import { Status, useEdit } from './admin-forms';
 import { PictureField } from './picture-field';
-import { unsaved, Why } from './tip';
+import { Why } from './tip';
 
 const COLORS = [['accent', 'Links and buttons'], ['background', 'Background'], ['panel', 'Boxes']] as const;
 
@@ -49,7 +49,7 @@ export function LookForm({ look }: { look: Look }) {
         {off.length > 0 && <div className="row actions">{off.map(k => <button key={k} type="button" onClick={() => e.set({ home: [...v.home, k] })}>Show {HOME_PARTS[k]}</button>)}</div>}
       </fieldset>
       <div className="row actions">
-        <Why reason={problem ?? unsaved(e)}><button disabled={e.busy || !e.changed || !!problem}>{e.busy ? 'Saving…' : 'Save'}</button></Why>
+        <Why reason={problem}><button disabled={e.busy || !e.changed || !!problem}>{e.busy ? 'Saving…' : 'Save'}</button></Why>
         {Object.keys(look).length > 0 && <button type="button" disabled={e.busy} onClick={() => { if (confirm('Go back to the standard name, logo, colors, menu and home page?')) e.run(() => act.saveLook({})); }}>Reset everything</button>}
       </div>
       <Status state={e.state} />
