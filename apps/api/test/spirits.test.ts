@@ -48,10 +48,10 @@ test('the limits: how many extra traits, how many that bring an item, and points
   assert.equal(why(plain, [hurt, worse, ...givers.slice(0, 4)], set()), 'too_many_items');
   if (itemMain) assert.equal(why(itemMain, [hurt, worse, ...givers.slice(0, 3)], set()), 'too_many_items', 'the main one counts');
   assert.equal(why(plain, [hurt, good[0]!, good[1]!, worse], set({ limit: 3 })), 'too_many_traits');
-  const fitting = [...IN_GAME, ...good.filter(g => !bringsItem(g)).slice(0, 14)].reduce<number[]>((held, x) => (joins([plain, ...held], x) ? [...held, x] : held), []);
-  assert.ok(fitting.length > 35);
+  const fitting = [...IN_GAME, ...good.filter(g => !bringsItem(g))].reduce<number[]>((held, x) => (held.length < 55 && joins([plain, ...held], x) ? [...held, x] : held), []);
+  assert.equal(fitting.length, 55);
   assert.equal(why(plain, fitting, set()), null, 'without a limit only the points count');
-  const free = set({ limit: null, prices: {} }), many = good.filter(g => !bringsItem(g));
+  const free = set({ limit: null, prices: {} }), many = good.filter(g => !bringsItem(g) && joins([plain, 10011], g));
   assert.deepEqual([GAME_LIMIT, limitOf(null), limitOf(99), limitOf(3)], [58, 58, 58, 3]);
   assert.ok(many.length > GAME_LIMIT);
   assert.deepEqual([why(plain, many.slice(0, 58), free), why(plain, many.slice(0, 59), free), why(plain, many.slice(0, 59), { ...free, limit: 99 })], [null, 'too_many_traits', 'too_many_traits'], 'never more than the game holds');
