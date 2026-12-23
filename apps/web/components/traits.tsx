@@ -22,7 +22,7 @@ function Holder({ fighter, list, copies, value, closed, onChange }: Props & { fi
     {open && !closed && <div className="holder">
       <label>Main trait<select value={main === null ? 'none' : String(main ?? '')} onChange={x => choose(x.target.value)}><option value="">At random</option><option value="none">None</option>
         {copies.length > 0 && <optgroup label="Yours">{copies.map(c => <option key={c.id} value={c.id} disabled={taken.has(c.id)}>{c.name}, level {c.level}</option>)}</optgroup>}
-        <optgroup label="New, from level 1">{list.main.map(x => <option key={x.id} value={x.id}>{x.name}{x.effect && ` · ${x.effect}`}{x.price !== 0 && ` · ${priceText(x.price, list.testPrices)}`}</option>)}</optgroup></select></label>
+        <optgroup label="New, from level 1">{list.main.map(x => <option key={x.id} value={x.id}>{x.name}{x.effect && ` · ${x.effect}`}{x.price !== 0 && ` · ${priceText(x.price)}`}</option>)}</optgroup></select></label>
       {primary && <p className="small muted">{primary.type[0]!.toUpperCase() + primary.type.slice(1)} type. At level 99: attack {primary.attack}, defense {primary.defense}.</p>}
       {primary && <>
         <label>Extra traits<select value={extras ? 'own' : ''} onChange={x => set({ fighter: fighter.id, main, ...(x.target.value ? { extras: [] } : {}) })}><option value="">At random</option><option value="own">My choice</option></select></label>
@@ -30,11 +30,11 @@ function Holder({ fighter, list, copies, value, closed, onChange }: Props & { fi
           const mine = extras.flatMap(id => list.extra.find(x => x.id === id && (x.price >= 0) === !!takes) ?? []), can = more.filter(s => (s.price >= 0) === !!takes);
           return <div key={name}><h3>{name}</h3>
             {!takes && PAYMENTS.map(k => ({ k, choices: payChoices(k, list, fighter.level ?? 1) })).filter(x => x.choices.length > 1).map(({ k, choices }) => <label key={k}>{PAY_NAMES[k]}<select value={pay[k] ?? 0} onChange={x => set({ ...pick, pay: { ...pay, [k]: Number(x.target.value) } })}>{choices.map(c => <option key={c.value} value={c.value}>{c.text}</option>)}</select></label>)}
-            {!!takes && primary.price !== 0 && <p className="small">{primary.name} · {priceText(primary.price, list.testPrices)}</p>}
-            <div className="chips">{mine.map(s => <button key={s.id} type="button" aria-label={`Remove ${s.name}`} onClick={() => set({ ...pick, extras: extras.filter(x => x !== s.id) })}>{s.name} · {priceText(s.price, list.testPrices)} ×</button>)}</div>
-            {can.length > 0 && <label>{takes ? 'Add a good trait' : 'Add a negative trait'}<select value="" onChange={x => set({ ...pick, extras: [...extras, Number(x.target.value)] })}><option value="">Choose</option>{can.map(s => <option key={s.id} value={s.id}>{s.name}{s.effect && ` · ${s.effect}`} · {priceText(s.price, list.testPrices)}</option>)}</select></label>}</div>; })}</div>
+            {!!takes && primary.price !== 0 && <p className="small">{primary.name} · {priceText(primary.price)}</p>}
+            <div className="chips">{mine.map(s => <button key={s.id} type="button" aria-label={`Remove ${s.name}`} onClick={() => set({ ...pick, extras: extras.filter(x => x !== s.id) })}>{s.name} · {priceText(s.price)} ×</button>)}</div>
+            {can.length > 0 && <label>{takes ? 'Add a good trait' : 'Add a negative trait'}<select value="" onChange={x => set({ ...pick, extras: [...extras, Number(x.target.value)] })}><option value="">Choose</option>{can.map(s => <option key={s.id} value={s.id}>{s.name}{s.effect && ` · ${s.effect}`} · {priceText(s.price)}</option>)}</select></label>}</div>; })}</div>
           {payText(pay).length > 0 && <p className="small"><b>This week {fighter.name} {payText(pay, fighter.level).map(x => (/^\d/.test(x) ? `has ${x}` : /^launched/.test(x) ? `is ${x}` : x)).join(', ')}.</b></p>}
-          <p className={has < 0 ? 'small bad' : 'small muted'} role="status">{has < 0 ? `${points(-has)} short` : `${points(has)} left`}</p></>}
+          <p className={has < 0 ? 'small bad' : 'small muted'} role="status">{has < 0 ? `${points(-has)} short` : `${points(has)} left`}{list.testPrices && ' · test prices'}</p></>}
       </>}
     </div>}
   </li>;

@@ -43,10 +43,10 @@ test('traits: what each fighter has, extra traits that fit, and everyone is sent
   assert.deepEqual([text({}), text({ main: null }), text({ main: 590, extras: [1] }), text({ main: 'c' })], ['at random', 'no traits', 'Claus, new + Small', 'Claus, level 12 + random extra traits']);
   const main = list.main[0]!, can = (held: number[], l = list) => fits(l, main, held).map(x => x.id);
   assert.deepEqual([left(list, main, []), can([]), left(list, main, [3]), can([3]), can([3, 1]), can([3, 1], { ...list, itemLimit: 3 }), can([3, 1], { ...list, itemLimit: 3, limit: 2 })], [-1, [3], 3, [1, 2], [], [2], []]);
-  assert.deepEqual([priceText(-1, false), priceText(-4, true), priceText(1, false), priceText(2, true)], ['gives 1 point', 'test price: gives 4 points', '1 point', 'test price: 2 points']);
+  assert.deepEqual([priceText(-1), priceText(-4), priceText(1), priceText(2)], ['gives 1 point', 'gives 4 points', '1 point', '2 points']);
   assert.deepEqual(picksOf(week.yours.fighters, [{ fighter: 'fox', main: null }]).slice(0, 2), [{ fighter: 'fox', main: null }, { fighter: 'marth' }]);
   assert.deepEqual([left(list, main, [], { levels: 2, percent: 20 }), fits(list, main, [], { levels: 2 }).map(x => x.id)], [5, [1, 3]], 'what is given up buys traits');
-  assert.deepEqual([payChoices('levels', list, 3).map(x => x.text), payChoices('percent', list, 3).map(x => x.value), payChoices('levels', list, 1).length, payChoices('stocks', list, 9).length], [['3', '2 · test price: gives 1 point', '1 · test price: gives 2 points'], [0, 10, 20], 1, 1]);
+  assert.deepEqual([payChoices('levels', list, 3).map(x => x.text), payChoices('percent', list, 3).map(x => x.value), payChoices('levels', list, 1).length, payChoices('stocks', list, 9).length], [['3', '2 · gives 1 point', '1 · gives 2 points'], [0, 10, 20], 1, 1]);
   assert.deepEqual([payText({ levels: 2, percent: 30, launched: 10, stocks: 1 }, 9), payText({ levels: 1 }), text({ main: 590, extras: [1], pay: { percent: 10 } })], [['plays at level 7 instead of 9', 'starts every stock at 30%', 'launched 10% further', '1 stock fewer'], ['1 CPU level lower'], 'Claus, new + Small, starts every stock at 10%']);
   const page = renderToStaticMarkup(<Traits fighters={week.yours.fighters} list={list} copies={copies} value={[{ fighter: 'fox', main: 'c', extras: [2] }]} closed={false} onChange={() => {}} />);
   assert.match(page, /Claus, level 12 \+ Big/); assert.doesNotMatch(page, /<select/, 'the long lists wait until one is opened');

@@ -13,7 +13,7 @@ export interface TraitList {
   extra: Array<{ id: number; name: string; /** Below 0 for a negative trait, which gives points. */ price: number; item: boolean; effect: string | null }>;
 }
 export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
-export const priceText = (price: number, test: boolean) => `${test ? 'test price: ' : ''}${price < 0 ? `gives ${points(-price)}` : points(price)}`;
+export const priceText = (price: number) => (price < 0 ? `gives ${points(-price)}` : points(price));
 type Main = TraitList['main'][number];
 /** The points left with these traits. */
 export const left = (list: TraitList, main: Main, held: number[], pay?: Pay) => held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), list.startPoints + paid(pay, list.pay) - main.price);
@@ -34,7 +34,7 @@ export function payChoices(k: Payment, list: TraitList, level: number, stocks = 
   if (!list.pay) return [];
   const { step, gives } = list.pay[k], most = k === 'levels' ? level - 1 : k === 'stocks' ? stocks : list.pay[k].max!;
   const says = { levels: (n: number) => `${level - n}`, percent: (n: number) => `${n}%`, launched: (n: number) => (n ? `${n}%` : 'No'), stocks: (n: number) => (n ? `${n} fewer` : 'All') }[k];
-  return Array.from({ length: Math.floor(most / step) + 1 }, (_, i) => ({ value: i * step, text: says(i * step) + (i ? ` · ${priceText(-i * gives, list.testPrices)}` : '') }));
+  return Array.from({ length: Math.floor(most / step) + 1 }, (_, i) => ({ value: i * step, text: says(i * step) + (i ? ` · ${priceText(-i * gives)}` : '') }));
 }
 export function pickText(p: TraitPick, list: TraitList, copies: TraitCopy[]) {
   if (p.main === null) return 'no traits';
