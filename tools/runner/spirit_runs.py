@@ -63,6 +63,16 @@ def trait(number):
     return f"{spirits.SPIRITS[number].get('trait') or effect_of(number) or 'Attack and defense only'} ({number})"
 
 
+# The six negative traits: a main spirit's weakness in an extra trait's place. Named as in apps/api/src/domain/traitPoints.json.
+NEGATIVE = {204: 'Lead Shoes', 140: 'Slowpoke', 28: 'Lightweight', 112: 'Flammable', 94: 'Afraid of Water', 65: 'Bad Wiring'}
+DEAL_NEGATIVE = False  # Ryan wanted no downsides in the first pass and decides whether these join. After a yes: True, and a new round
+
+
+def extra_trait(number):
+    """The name of an extra trait. The spirit of a negative one can also be a main trait, with another name."""
+    return f'{NEGATIVE[number]} ({number})' if number in NEGATIVE else trait(number)
+
+
 ROUND = 500  # matches planned at a time. Each round is even by itself, and there is always a next one
 
 
@@ -110,7 +120,7 @@ class Planner:
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', *SUMMONS)}
         self.main = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'primary']
-        self.extra = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support']
+        self.extra = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support'] + (sorted(NEGATIVE) if DEAL_NEGATIVE else [])
         for match in history:
             self.count(match)
 
