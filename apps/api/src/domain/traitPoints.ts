@@ -5,8 +5,8 @@ import points from './traitPoints.json' with { type: 'json' };
 
 /** A negative trait: another trait's effect in the game (`does`), or one of our own that the match PC's mod gives (tools/runner/ultimate_weaknesses.json, docs/negative-traits.md). */
 export interface Negative { id: number; trait: string; effect: string; does?: { spirit?: number; spirits?: number[] };
-  /** Only on offer in a season where it can hurt: any item appears, one of these items is on the list (the game's numbers), or teammates can hit each other. */
-  needs?: 'item' | 'mates' | 'final' | number[];
+  /** Only on offer in a season where it can hurt: any item appears, one of these items is on the list (the game's numbers), teammates can hit each other, Final Smashes are on, or they come from the meter. */
+  needs?: 'item' | 'mates' | 'final' | 'meter' | number[];
   /** The site does it: the match PC never hears of it. */
   outside?: true }
 /** What a fighter gives up for points besides negative traits: CPU levels, percent at the start of every stock, how much further it is launched (in percent), and stocks. */
