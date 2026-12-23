@@ -56,7 +56,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
         {l.teams.length > 1 ? <p className="row actions"><StartDraft leagueId={l.id} teams={l.teams.length} /></p> : <p className="small muted">The draft needs one more team.</p>}
         <LeagueSettings league={l} />
       </>)}
-      {forming && me && !mine && l.teams.length < l.max_teams && <JoinLeagueForm leagueId={l.id} />}
+      {forming && me && !mine && l.teams.length < l.max_teams && <JoinLeagueForm leagueId={l.id} ask={l.manager} />}
       {draft && onClock && (
         <LiveDraft pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
           owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} stopped={!!season?.test_now && season.id === l.season_id} />

@@ -10,7 +10,7 @@ import '../messages.css';
 
 type Alert = {
   id: string; created_at: string; read_at: string | null; kind: string;
-  data: { team?: string; leagueId?: string; leagueName?: string; messageId?: string; handle?: string; body?: string };
+  data: { team?: string; leagueId?: string; leagueName?: string; messageId?: string; handle?: string; body?: string; seasonId?: string };
 };
 export const metadata = { title: 'Inbox' };
 
@@ -40,8 +40,8 @@ export default async function Inbox() {
     </details>
     {!alerts.length && <p className="notice">No notifications yet.</p>}
     {alerts.map(({ id, kind, data, created_at, read_at }) => {
-      const vote = kind === 'vote_open';
-      const href = vote ? '/votes?inbox=1' : `/leagues/${data.leagueId}` + (data.messageId ? `/chat#${data.messageId}` : '');
+      const vote = kind === 'vote_open', ask = kind === 'join_ask';
+      const href = vote ? '/votes?inbox=1' : ask ? `/admin/leagues?season=${data.seasonId}&league=${data.leagueId}` : !data.leagueId ? '/leagues' : `/leagues/${data.leagueId}` + (data.messageId ? `/chat#${data.messageId}` : '');
       return <article key={id} className={read_at ? '' : 'unread'}>
         <div className="message-meta">
           {!read_at && <strong className="pill">New</strong>}

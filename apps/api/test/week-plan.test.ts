@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rng } from '../src/domain/odds.js';
-import { emptyTeam, fillPlan, planProblems, stillOwned, unplaced, type Plan } from '../src/domain/weekPlan.js';
+import { emptyTeam, fillPlan, keepHomes, planProblems, stillOwned, unplaced, type Plan } from '../src/domain/weekPlan.js';
 
 const owned = { fighters: ['a', 'b', 'c', 'd'], items: ['i1', 'i2', 'i3', 'i4', 'i5'], pokemon: ['p1'], assists: [] };
 const plan = (x: Partial<Plan['teams'][string]> = {}, leftOut: string[] = []): Plan => ({ teams: { A: { ...emptyTeam(), ...x }, B: emptyTeam() }, leftOut });
@@ -24,9 +24,18 @@ test('what is no longer owned drops out', () => {
   assert.deepEqual([p.teams.A, p.leftOut], [{ ...emptyTeam(), fighters: ['a'], items: ['i1'] }, ['i2']]);
 });
 
+test('a team keeps two home stages', () => {
+  const homes = { a: 's1', b: 's2', c: 's3', d: 's2' }, out = (fighters: string[], homesOut: string[]) => keepHomes({ fighters, homesOut }, homes).homesOut;
+  assert.deepEqual([out(['a', 'b', 'c'], ['a']), out(['a', 'b', 'c'], ['a', 'b']), out(['a', 'b', 'c'], ['a', 'b', 'c']), out(['a', 'b', 'd'], ['b']), out(['a', 'b', 'd'], ['b', 'd']), out(['a'], ['a'])], [['a'], ['a'], ['a'], ['b'], ['b'], []]);
+  const three = { ...owned, fighters: ['a', 'b', 'c'] };
+  for (let seed = 1; seed < 50; seed++) assert.ok(fillPlan(plan({ fighters: ['a', 'b'], homesOut: ['a', 'b'] }), three, 3, rng(seed), homes).teams.A!.homesOut.length <= 1);
+});
+
 test('a wrong plan is refused with a reason', () => {
-  const code = (p: unknown) => planProblems(p, ['A', 'B'], owned, 2)[0]?.code ?? null;
-  assert.equal(code(plan({ fighters: ['a', 'b'], homesOut: ['a'] })), null);
+  const code = (p: unknown) => planProblems(p, ['A', 'B'], owned, 2, { a: 's1', b: 's2', c: 's3', d: 's2' })[0]?.code ?? null;
+  assert.equal(code(plan({ fighters: ['a', 'b'], homesOut: [] })), null);
+  assert.equal(code(plan({ fighters: ['b', 'd'], homesOut: ['b'] })), null, 'two fighters with the same home');
+  assert.equal(code(plan({ fighters: ['a', 'b'], homesOut: ['a'] })), 'needs_a_home', 'two stages stay');
   assert.equal(code(plan({ fighters: ['a', 'b'], homesOut: ['a', 'b'] })), 'needs_a_home');
   assert.equal(code(plan({ fighters: ['a', 'b', 'c'] })), 'team_too_big');
   assert.equal(code(plan({ fighters: ['x'] })), 'not_yours');

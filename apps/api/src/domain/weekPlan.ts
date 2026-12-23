@@ -1,5 +1,6 @@
 // An owner's plan for a week: what each of their teams has (docs/manager-mode.md, A week). Only rules here, no database.
 
+import { MIN_STAGES } from './managerRules.js';
 import { carried, drawSpirits, harmless, pickProblem, withoutOff, type OwnedSpirits, type Pick } from './spirits.js';
 
 export const THINGS = ['items', 'pokemon', 'assists'] as const;
@@ -11,6 +12,18 @@ export interface Plan { teams: Record<string, TeamPlan>; leftOut: string[]; trai
 export interface Owned { fighters: string[]; items: string[]; pokemon: string[]; assists: string[]; spirits?: OwnedSpirits }
 
 export const emptyTeam = (): TeamPlan => ({ fighters: [], items: [], pokemon: [], assists: [], homesOut: [] });
+
+/** Each fighter's home stage. */
+export type Homes = Record<string, string | null | undefined>;
+const stagesOf = (fighters: string[], homes: Homes) => new Set(fighters.flatMap(f => homes[f] ?? [])).size;
+type Placed = { fighters: string[]; homesOut: string[] };
+const enoughHomes = (t: Placed, homes: Homes) => !t.homesOut.length || stagesOf(t.fighters.filter(f => !t.homesOut.includes(f)), homes) >= Math.min(MIN_STAGES, stagesOf(t.fighters, homes));
+/** Puts homes back in play, the last one left out first, until the team has enough stages. */
+export function keepHomes<T extends Placed>(t: T, homes: Homes): T {
+  const homesOut = [...t.homesOut];
+  while (!enoughHomes({ ...t, homesOut }, homes)) homesOut.pop();
+  return { ...t, homesOut };
+}
 
 /** A plan with only what is still owned and still theirs to place. A team with too many fighters keeps its first ones. */
 export function stillOwned(plan: Plan | null, teams: string[], owned: Owned, size: number): Plan {
@@ -38,7 +51,7 @@ export function unplaced(plan: Plan, owned: Owned): Owned {
 }
 
 /** Draws whatever is unset (R): empty places get free fighters, and unplaced things go to the teams with the fewest of that kind. */
-export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => number): Plan {
+export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => number, homes: Homes = {}): Plan {
   const free = unplaced(plan, owned), mixed = (ids: string[]) => ids.map(id => ({ id, at: rand() })).sort((a, b) => a.at - b.at).map(x => x.id);
   const teams = Object.fromEntries(Object.entries(plan.teams).map(([id, t]) => [id, { ...t, fighters: [...t.fighters], items: [...t.items], pokemon: [...t.pokemon], assists: [...t.assists] }]));
   const fighters = mixed(free.fighters);
@@ -47,7 +60,7 @@ export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => num
     const least = Math.min(...Object.values(teams).map(t => t[k].length)), few = Object.values(teams).filter(t => t[k].length === least);
     few[Math.floor(rand() * few.length)]![k].push(id);
   }
-  for (const t of Object.values(teams)) if (t.homesOut.length >= t.fighters.length) t.homesOut = []; // somewhere to play is left
+  for (const [id, t] of Object.entries(teams)) teams[id] = keepHomes(t, homes);
   // A spirit planned for a fighter who doesn't play this week is free for the others.
   const playing = Object.values(teams).flatMap(t => t.fighters);
   return { teams, leftOut: [...plan.leftOut], ...(owned.spirits ? { traits: drawSpirits((plan.traits ?? []).filter(p => playing.includes(p.fighter)), playing, owned.spirits, rand) } : {}) };
@@ -56,7 +69,7 @@ export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => num
 export interface Problem { at: string; code: string; value?: string }
 
 /** Everything wrong with a plan someone wants to save. Unfilled places are fine: they are drawn. */
-export function planProblems(input: unknown, teams: string[], owned: Owned, size: number): Problem[] {
+export function planProblems(input: unknown, teams: string[], owned: Owned, size: number, homes: Homes = {}): Problem[] {
   const p = input as Plan, list = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string'), out: Problem[] = [];
   if (!p || typeof p !== 'object' || !p.teams || typeof p.teams !== 'object' || Array.isArray(p.teams) || !list(p.leftOut)) return [{ at: 'plan', code: 'bad_plan' }];
   const used = new Set<string>(), take = (at: string, value: string) => { if (used.has(value)) out.push({ at, code: 'used_twice', value }); used.add(value); };
@@ -67,7 +80,7 @@ export function planProblems(input: unknown, teams: string[], owned: Owned, size
       if (!owned[k].includes(x)) out.push({ at: `teams ${id} ${k}`, code: 'not_yours', value: x }); else take(`teams ${id} ${k}`, x);
     }
     if (t.fighters.length > size) out.push({ at: `teams ${id} fighters`, code: 'team_too_big' });
-    if (t.homesOut.some(f => !t.fighters.includes(f)) || (t.homesOut.length > 0 && t.homesOut.length >= t.fighters.length)) out.push({ at: `teams ${id} homesOut`, code: 'needs_a_home' });
+    if (t.homesOut.some(f => !t.fighters.includes(f)) || !enoughHomes(t, homes)) out.push({ at: `teams ${id} homesOut`, code: 'needs_a_home' });
   }
   const things = [...owned.items, ...owned.pokemon, ...owned.assists];
   for (const x of p.leftOut) { if (!things.includes(x)) out.push({ at: 'leftOut', code: 'not_yours', value: x }); else take('leftOut', x); }

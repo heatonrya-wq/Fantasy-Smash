@@ -3,6 +3,7 @@ import { Fragment, useState, useTransition } from 'react';
 import { answerTrade, makeKey, offerTrade, revokeKey, saveClaims, saveWeek, type As, type Done } from '../app/leagues/[id]/manage/actions';
 import { etDay, etTime } from '../lib/format';
 import { KIND_NAMES, KINDS, OUT, placedIn, planOf, planStops, type Choices, type Kind, type OwnerKey, type OwnerMatch, type OwnerWeek, type Thing, type Things } from '../lib/manager';
+import { MIN_STAGES } from '../../api/src/domain/managerRules';
 import type { TraitCopy, TraitList } from '../lib/traits';
 import { Checks, Status, useEdit } from './admin-forms';
 import { LocalTime } from './local-time';
@@ -42,7 +43,7 @@ function Plan({ w, as, list }: { w: OwnerWeek; as: As; list?: TraitList }) {
       <tbody>{plan.teams.map(t => <tr key={t.team}><td>{t.name}</td>{KINDS.filter(k => w.yours[k].length).map(k => <td key={k} className="n" data-label={KIND_NAMES[k]}>{w.yours[k].filter(x => at[x.id] === t.team).length}{k === 'fighters' && ` of ${w.season.teamSize}`}</td>)}</tr>)}</tbody></table></div>
     {KINDS.filter(k => w.yours[k].length).map(k => <section key={k}><h2>{KIND_NAMES[k]}</h2><ul className="owned">{w.yours[k].map(x => <li key={x.id}>
       <span><b>{x.name}</b>{x.level && <span className="small muted"> level {x.level}{x.averagePoints != null && `, ${x.averagePoints} points a match`}</span>}</span>
-      {x.home && <label className="check small"><input type="checkbox" disabled={closed} checked={!homesOut.includes(x.id)} onChange={c => e.set({ homesOut: c.target.checked ? homesOut.filter(f => f !== x.id) : [...homesOut, x.id] })} /> Use <StageName name={x.home.name} game={w.season.game} link={false} /></label>}
+      {x.home && w.season.teamSize > MIN_STAGES && <label className="check small"><input type="checkbox" disabled={closed} checked={!homesOut.includes(x.id)} onChange={c => e.set({ homesOut: c.target.checked ? homesOut.filter(f => f !== x.id) : [...homesOut, x.id] })} /> Use <StageName name={x.home.name} game={w.season.game} link={false} /></label>}
       <select aria-label={`Team for ${x.name}`} disabled={k === 'fighters' ? fixed : closed} value={at[x.id]} onChange={c => put(x.id, c.target.value)}><option value="">At random</option>{plan.teams.map(t => <option key={t.team} value={t.team}>{t.name}</option>)}{(k !== 'fighters' || at[x.id] === OUT) && <option value={OUT}>Left out</option>}</select></li>)}</ul></section>)}
     {list?.on && !closed && <TraitRivals w={w} />}
     {list?.on && plan.traits && <Traits fighters={w.yours.fighters} list={list} copies={w.yours.traits ?? []} value={e.value.traits} closed={closed} onChange={next => e.set({ traits: next })} />}
@@ -87,12 +88,12 @@ function Trades({ w, as }: { w: OwnerWeek; as: As }) {
       <p className="row actions">{mine ? <button type="button" disabled={busy} onClick={() => act(t.id, 'cancel')}>Take back</button> : <><button type="button" className="on" disabled={busy} onClick={() => { if (confirm('Accept this trade? It is final.')) act(t.id, 'accept'); }}>Accept</button><button type="button" disabled={busy} onClick={() => act(t.id, 'reject')}>Turn down</button></>}</p>
     </div>; })}
     <Status state={state} done="Done." />
-    <Offer w={w} as={as} />
-    {past.length > 0 && <details><summary>Past trades</summary><ul>{past.map(t => <li key={t.id}>{owner.get(t.from)} gave {list(t.gives)}. {owner.get(t.to)} gave {list(t.gets)}. {TRADE_STATUS[t.status] ?? t.status}{t.status === 'accepted' && t.fromWeek && `, from week ${t.fromWeek}`}.{said(t)}</li>)}</ul></details>}
+    {w.owners.find(o => o.owner === w.you.owner)?.out ? <p className="notice">None of your teams can win the title any more, so you can’t trade.</p> : <Offer w={w} as={as} />}
+    {past.length > 0 && <details><summary>Past trades</summary><ul>{past.map(t => <li key={t.id}>{owner.get(t.from)} gave {list(t.gives)}. {owner.get(t.to)} gave {list(t.gets)}. {TRADE_STATUS[t.status] ?? t.status}{t.status === 'accepted' && t.fromWeek && `, from week ${t.fromWeek}`}{t.status === 'undone' && t.undoneFromWeek && `, from week ${t.undoneFromWeek}`}.{said(t)}</li>)}</ul></details>}
   </>;
 }
 function Offer({ w, as }: { w: OwnerWeek; as: As }) {
-  const others = w.owners.filter(o => o.owner !== w.you.owner), e = useEdit({ to: others[0]?.owner ?? '', gives: [] as string[], gets: [] as string[], until: '' }), v = e.value, them = others.find(o => o.owner === v.to);
+  const others = w.owners.filter(o => o.owner !== w.you.owner && !o.out), e = useEdit({ to: others[0]?.owner ?? '', gives: [] as string[], gets: [] as string[], until: '' }), v = e.value, them = others.find(o => o.owner === v.to);
   if (!them) return null;
   const locked = !!w.season.fightersLockAt && w.season.fightersLockAt < w.now, count = (ids: string[], t: Things) => t.fighters.filter(f => ids.includes(f.id)).length, out = count(v.gives, w.yours), back = count(v.gets, them.owns);
   const stop = !v.gives.length && !v.gets.length ? 'Choose something to trade.' : out !== back ? 'Trade the same number of fighters both ways.' : null;

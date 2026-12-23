@@ -60,6 +60,7 @@ const REFUSED: Record<string, string> = {
   bad_extra_points: 'Use a number from -1000 to 1000.', bad_draft_order: 'The league has changed. Reload the page and set the order again.', league_has_moves: 'This league has trades or waiver claims already, so its draft can’t start over.',
   already_started: 'This draft has already started.', need_two_teams: 'A draft needs at least two teams.', fighter_unavailable: 'That fighter is taken.', draft_not_live: 'The draft isn’t running.',
   wrong_name: 'That isn’t the league’s name.', wrong_season_name: 'That isn’t the season’s name.', only_season: 'This is the only open season, so the site needs it. Open another one first.', season_played_out: 'This season was played to its end, so there is nothing to reopen.', bad_message: 'Messages use 1 to 1,000 characters.', season_started: 'Leagues are made before the season starts.', bad_name: 'League names use 1 to 40 characters.',
+  ask_settled: 'Someone already answered that. Reload the page.', league_full: 'This league is full.', rosters_closed: 'The season is over.',
   cannot_undo: 'That can’t be undone.', already_undone: 'That was already undone.', changed_since: 'This was changed again later. Undo the later change first.',
 };
 
@@ -185,6 +186,8 @@ export const adjustPoints = async (team: string, week: number, points: number) =
 export const runDraft = async (league: string, step: object) => change('POST', `/admin/leagues/${id(league)}/draft`, step);
 export const makeLeague = async (s: string, league: object) => change('POST', `${season(s)}/leagues`, league);
 export const deleteLeague = async (league: string, name: string) => change('POST', `/admin/leagues/${id(league)}/delete`, { name });
+export const answerAsk = async (ask: string, letIn: boolean) => change('POST', `/admin/league-asks/${id(ask)}`, { letIn });
+export const undoManagerTrade = async (trade: string) => change('POST', `/admin/manager-trades/${id(trade)}/undo`);
 export const newInvite = async (league: string) => change('POST', `/admin/leagues/${id(league)}/invite`);
 export const tellLeague = async (league: string, body: string) => change('POST', `/admin/leagues/${id(league)}/messages`, { body });
 export const setAiOwner = async (owner: string, edit: object) => change('PUT', `/admin/ai-owners/${id(owner)}`, edit);

@@ -10,7 +10,7 @@ test('computers and a Claude owner talk, give nothing away, and an admin can sto
   const L = await league(), { db, edit, ok, call } = L, pool = db.pool;
   try {
     const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name: 'M', gameId: 'melee', owners: 6, squads: 2, teamSize: 2, regularWeeks: 4, startsOn: '2027-09-01', test: true });
-    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), ann = (await ok('POST', `/v1/leagues/${l.id}/join`, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
+    const l = await one(pool, 'select * from leagues where season_id = $1', [id]), ann = (await L.join(l.id, 'ann', { teamName: 'ann', inviteCode: l.invite_code })).id;
     await ok('PUT', `/v1/fantasy-teams/${ann}/auto-pick`, 'ann', { on: true });
     await ok('POST', `/v1/leagues/${l.id}/draft/start`, 'boss');
     const seats = await many(pool, 'select a.fantasy_team_id id, a.character, t.name from ai_owners a join fantasy_teams t on t.id = a.fantasy_team_id where a.league_id = $1 order by t.seat', [l.id]), [claude, bot, other] = seats as [any, any, any];

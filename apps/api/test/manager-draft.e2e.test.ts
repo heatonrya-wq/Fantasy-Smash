@@ -10,7 +10,7 @@ import { league } from './league.js';
 test('owners, an absent one and computers draft to the end, and everyone is dealt the same', { timeout: 300_000 }, async () => {
   const L = await league(), { db, edit, refuse, ok, call } = L, pool = db.pool, had = [...TOGETHER];
   const make = async (x: object) => { const { id } = await edit('POST', '/seasons/new', { mode: 'manager', startsOn: '2027-09-01', test: true, regularWeeks: 1, name: 'M', ...x }); return { id, l: await one(pool, 'select * from leagues where season_id = $1', [id]) }; };
-  const join = async (l: any, who: string) => (await ok('POST', `/v1/leagues/${l.id}/join`, who, { teamName: who, inviteCode: l.invite_code })).id as string;
+  const join = async (l: any, who: string) => (await L.join(l.id, who, { teamName: who, inviteCode: l.invite_code })).id as string;
   const dealt = async (l: any, owners: number) => {
     for (const kind of ['item', 'pokemon', 'assist']) {
       const n = (await many(pool, `select t.id, count(i.id)::int n from fantasy_teams t left join holdings h on h.fantasy_team_id = t.id left join items i on i.id = h.item_id and i.kind = $2 where t.league_id = $1 group by t.id`, [l.id, kind])).map(r => r.n);

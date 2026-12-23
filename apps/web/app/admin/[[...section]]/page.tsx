@@ -3,7 +3,7 @@ import { LinkTip } from '../../../components/tip';
 import { notFound, redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
-import { AiOwners, DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
+import { AiOwners, Asks, DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, OwnerTrades, PointsLine, VoteCard } from '../../../components/admin-step-in';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
 import { LookForm } from '../../../components/admin-look';
 import { GuidePanel, NewGuided } from '../../../components/guide-panel';
@@ -131,6 +131,7 @@ export default async function Admin({ params, searchParams }: Props) {
       return (<>
         <Link className="back" href={to('leagues')}>‹ All leagues</Link>
         <Section title={league.settings.name} /><LeagueSettingsForm key={league.id} league={league} room={room} />
+        {league.asks.length > 0 && <><Section title="Wants to join" /><Asks key={`w${league.id} ${league.asks.length}`} league={league} /></>}
         <Section title="Teams" /><LeagueTeams key={`t${league.id}`} league={league} />
         {(league.draft || league.status === 'forming') && <Section title="Draft" />}{league.draft && <DraftEditor key={`d${league.id}`} league={league} fighters={fighters} />}
         {['setup', 'drafting'].includes(data.season.phase) && <DraftControls key={`c${league.id} ${league.teams.map(t => t.id)} ${league.draft?.currentPick}`} league={league} fighters={fighters} />}
@@ -142,7 +143,7 @@ export default async function Admin({ params, searchParams }: Props) {
           {league.matchups.length > 0 && <div className="table-wrap fit"><table className="bulk stack"><thead><tr><th>Team</th><th>Team</th><th className="n">Points</th><th aria-label="Save" /></tr></thead><tbody>{league.matchups.map(m => <MatchupLine key={m.id} m={m} teams={league.teams} />)}</tbody></table></div>}
           <Section title={`Extra points: ${label(data.weeks.find(w => w.number === league.week)!)}`} />
           {league.teams.map(t => <PointsLine key={`${key} p ${t.id}`} t={t} week={league.week} />)}
-          <Section title="Trades and waivers" /><Moves key={`m${league.id}`} league={league} fighters={fighters} />
+          {league.managerTrades ? <><Section title="Trades" /><OwnerTrades key={`o${league.id}`} trades={league.managerTrades} /></> : <><Section title="Trades and waivers" /><Moves key={`m${league.id}`} league={league} fighters={fighters} /></>}
         </>)}
         {league.talk.owners.length > 0 && <><Section title="AI owners" /><AiOwners key={`a${league.id}`} league={league} /></>}
         <Section title="Chat" /><LeagueChat key={`h${league.id}`} league={league} />

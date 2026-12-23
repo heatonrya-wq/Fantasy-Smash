@@ -1,7 +1,7 @@
 // How to Play for a manager season, where a few owners run every team (docs/manager-mode.md). Pages that are the same in both modes come from guide.tsx.
 
 import Link from 'next/link';
-import { conferenceOf, divisionOf } from '../../api/src/domain/managerRules';
+import { conferenceOf, divisionOf, MIN_STAGES } from '../../api/src/domain/managerRules';
 import { ANY_NEGATIVE, FINAL, POINTS } from '../../api/src/domain/traitPoints';
 import { HITS } from '../../api/src/domain/traitTypes';
 import { inWords } from '../lib/seeds';
@@ -25,7 +25,7 @@ const PAGES: GuideSection[] = [
       <ol>
         <li><b>Draft your fighters.</b> <To s="getting-started">The draft</To></li>
         <li><b>Plan each week:</b> who and what goes on which team. <To s="your-week">Your week</To></li>
-        <li><b>Choose for each match:</b> bans, protected stages, items and songs.</li>
+        <li><b>Choose for each match:</b> {r.game.size > MIN_STAGES && 'bans, protected stages, '}items and songs.</li>
         <li><b>Trade</b> with other owners, and claim what nobody owns. <To s="roster-moves">Trades and claims</To></li>
         <li><b>Win the playoffs</b> with your best team. <To s="playoffs">Playoffs</To></li>
       </ol>
@@ -36,7 +36,7 @@ const PAGES: GuideSection[] = [
     id: 'getting-started', label: 'The draft', tag: 'BEFORE THE SEASON', title: 'Joining and drafting',
     body: r => <>
       <ul>
-        <li>Join from <Link href="/leagues">Leagues</Link>. When the draft starts, computers take the places nobody has.</li>
+        <li>Ask to join from <Link href="/leagues">Leagues</Link>. An admin lets people in. When the draft starts, computers take the places nobody has.</li>
         <li>You draft fighters only. The order is drawn at random and reverses each round.</li>
         <li>You have {r.managerDraft?.earlySeconds ?? 45} seconds for each of the first {inWords(r.managerDraft?.earlyRounds ?? 3)} rounds, then {r.managerDraft?.laterSeconds ?? 20}.</li>
         <li>If your time runs out, you get the first fighter left on your list, or the highest level still free. With <b>Pick for me</b> that happens at once.</li>
@@ -51,7 +51,7 @@ const PAGES: GuideSection[] = [
       <h3>The plan</h3>
       <ul>
         <li>Choose which fighters and {and(things(r))} each of your teams has. Nothing can be on two teams.</li>
-        <li>A team’s home stages are its fighters’ homes. You can leave some out, down to one.</li>
+        <li>A team’s home stages are its fighters’ homes. {r.game.size > MIN_STAGES && `You can leave some out, down to ${inWords(MIN_STAGES)}.`}</li>
         <li><b>It locks for every owner when the week’s first match locks</b>, {before(r)}, and stays the same all week.</li>
       </ul>
       {spirits(r) && <><h3>Traits</h3>
@@ -69,8 +69,8 @@ const PAGES: GuideSection[] = [
       <h3>Choices for each match</h3>
       <p>They stay open until that match locks.</p>
       <Table head={['Who', 'What']} rows={[
-        ['Home team', 'A stage to protect, how often items appear, and Smash Balls in games that have them'],
-        ['Visitors', 'Stages to ban, in order. The first one that is among the home team’s stages is gone, unless it is protected'],
+        ['Home team', `${r.game.size > MIN_STAGES ? 'A stage to protect, how' : 'How'} often items appear, and Smash Balls in games that have them`],
+        ...(r.game.size > MIN_STAGES ? [['Visitors', 'Stages to ban, in order. The first one that is among the home team’s stages is gone, unless it is protected or the team has only two']] : []),
         ['Both', 'Songs for your stages, and a rival. A rival changes nothing in the match'],
       ]} />
       <h3>If you do nothing</h3>
@@ -83,7 +83,9 @@ const PAGES: GuideSection[] = [
       <h3>Trades</h3>
       <ul>
         <li>Fighters trade one for one. {capital(and([...things(r), ...(spirits(r) ? ['main traits'] : [])]))} trade in any amount.</li>
-        <li>A trade is final when the other owner accepts. Nobody can veto it.</li>
+        <li>A trade is final when the other owner accepts. Nobody can veto it, but an admin can undo it. Weeks that have locked stay as they were.</li>
+        <li>An owner whose teams can’t win the title any more can’t trade.</li>
+        {spirits(r) && <li>AI owners give nothing for a trait.</li>}
         <li>Accepted before the week’s plans lock, it counts at once. Later, what you get plays for you from next week.</li>
         <li>An offer ends when anything in it changes hands. Only the two of you can see it.</li>
       </ul>
@@ -126,7 +128,7 @@ const PAGES: GuideSection[] = [
         {whoPlays(r)}
         {grid(r).squads > 1 && <li>An owner can have several teams in, and they can meet.</li>}
         {deadline(r) > 0 && <li>Teams go in as they are. Their fighters are fixed after week {deadline(r)}.</li>}
-        <li>Matches are best of {r.bestOfPlayoff}. The higher seed hosts games 1, 3 and 5, the lower one games 2 and 4. Both can ban and protect.</li>
+        <li>Matches are best of {r.bestOfPlayoff}. The higher seed hosts games 1, 3 and 5, the lower one games 2 and 4. {r.game.size > MIN_STAGES && 'Both can ban and protect.'}</li>
         <li>The champion is the owner whose team wins the final.</li>
       </ul>
     </>,

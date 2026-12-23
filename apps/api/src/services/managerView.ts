@@ -7,7 +7,7 @@ import { unplaced } from '../domain/weekPlan.js';
 import { record, type Editor } from './admin.js';
 import { claudePart, characterOf, saveNotebook } from './aiOwners.js';
 import * as fantasy from './fantasy.js';
-import { ownerRecords } from './managerSeason.js';
+import { ownerRecords, ownersOut } from './managerSeason.js';
 import { claimsOf, freeThings, tradesOf } from './managerTrades.js';
 import { copyCards, typesPlayed } from './spirits.js';
 import { sayAhead } from './aiTalk.js';
@@ -42,7 +42,7 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
   const teamName = new Map(teams.map(t => [t.id, t]));
   // What a team last played with. It is written when a match locks, so nothing here is a plan.
   const shown = await many(db, `select m.cpu_team_id team, m.fighter_id id, m.from_week from cpu_team_memberships m join cpu_teams c on c.id = m.cpu_team_id where c.season_id = $1 and m.to_week is null order by m.position`, [l.sid]);
-  const trades = await tradesOf(db, l.id, ownerId, now), before = setting(l.config, 'gameDayVote.closesMinutesBefore') * 60_000;
+  const out = await ownersOut(db, l.sid), trades = await tradesOf(db, l.id, ownerId, now, out), before = setting(l.config, 'gameDayVote.closesMinutesBefore') * 60_000;
 
   const sets = await many(db, `select s.*, w.week_number from sets s join season_weeks w on w.id = s.week_id where s.season_id = $1 and w.week_number = $2 and s.kind <> 'exhibition' and s.status <> 'void'
     and (s.home_team_id = any($3) or s.away_team_id = any($3)) order by s.scheduled_at, s.id`, [l.sid, week, mine]);
@@ -72,7 +72,7 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
   const owners = [], played = owned.spirits ? await typesPlayed(db, l.sid) : null;
   for (const [i, r] of records.entries()) {
     const t = r;
-    owners.push({ owner: t.id, name: t.name, computer: t.computer, place: i + 1, wins: r.wins, losses: r.losses, points: r.points, gamesWon: r.gamesWon, gamesLost: r.gamesLost, owns: { ...name(await ownedBy(db, t.id)), ...(owned.spirits ? { traits: cards.get(t.id) ?? [] } : {}) }, stages: stages.filter(x => x.seat === t.seat).map(({ stage, won, lost }) => ({ stage, won, lost })),
+    owners.push({ owner: t.id, name: t.name, computer: t.computer, ...(out.has(t.id) ? { out: true } : {}), place: i + 1, wins: r.wins, losses: r.losses, points: r.points, gamesWon: r.gamesWon, gamesLost: r.gamesLost, owns: { ...name(await ownedBy(db, t.id)), ...(owned.spirits ? { traits: cards.get(t.id) ?? [] } : {}) }, stages: stages.filter(x => x.seat === t.seat).map(({ stage, won, lost }) => ({ stage, won, lost })),
       ...(played ? { typesPlayed: played.get(t.seat) ?? [] } : {}),
       teams: teams.filter(x => x.owner === t.id).map(x => ({ team: x.id, name: x.name, division: x.division, lastPlayed: shown.filter(m => m.team === x.id).map(m => m.id) })) });
   }
