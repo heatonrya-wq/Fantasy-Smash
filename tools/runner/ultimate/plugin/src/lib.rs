@@ -26,6 +26,7 @@ use smash::app::{self, lua_bind::*};
 mod music;
 mod parity;
 mod spirits;
+mod throws;
 mod summons;
 
 const DIR: &str = "sd:/fantasy";
@@ -832,6 +833,7 @@ pub fn main() {
         parity::install();
         summons::install();
         spirits::install();
+        throws::install();
     } else {
         log(format!("game {version} is not {GAME_VERSION}: no hooks"));
     }
