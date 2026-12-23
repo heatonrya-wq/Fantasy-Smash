@@ -659,7 +659,7 @@ export function buildApp(opts: AppOptions) {
   app.patch('/admin/matchups/:id', async req => { const by = await admin(req); return tx(pool, c => leagues.editMatchup(c, by, p(req).id, body(req))); });
 
   // People and the site
-  app.get('/admin/users', async req => { await admin(req); return { users: await tools.findUsers(pool, String(qs(req).q ?? '')), changes: await tools.siteChanges(pool) }; });
+  app.get('/admin/users', async req => { await admin(req); return { ...await tools.findUsers(pool, String(qs(req).q ?? ''), Number(qs(req).page ?? 1)), changes: await tools.siteChanges(pool) }; });
   app.patch('/admin/users/:id', async req => { const by = await admin(req); return tx(pool, c => tools.editUser(c, by, p(req).id, body(req))); });
   app.put('/admin/look', async req => { const by = await admin(req); return tx(pool, c => setLook(c, by, body(req))); });
   app.get('/admin/announcement', async req => { await admin(req); return tools.savedAnnouncement(pool); });

@@ -712,9 +712,13 @@ export async function openToAll(db: Db, by: Editor, seasonId: string): Promise<C
 
 // People and the announcement -------------------------------------------------------------
 
-export async function findUsers(db: Db, search: string) {
-  return many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
-    and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_admin desc, created_at desc limit 50`, [search.trim().slice(0, 40)]);
+const PEOPLE = 50;
+/** One page of people, and whether there are more after it. */
+export async function findUsers(db: Db, search: string, page = 1) {
+  const from = Number.isInteger(page) && page > 1 && page < 10_000 ? (page - 1) * PEOPLE : 0;
+  const found = await many(db, `select id, handle, display_name "displayName", status, is_admin "isAdmin", muted, created_at "createdAt" from users where status <> 'deleted' and auth_subject not like 'test:%'
+    and ($1 = '' or position(lower($1) in lower(handle)) > 0 or position(lower($1) in lower(display_name)) > 0) order by is_admin desc, created_at desc, id limit ${PEOPLE + 1} offset $2`, [search.trim().slice(0, 40), from]);
+  return { users: found.slice(0, PEOPLE), more: found.length > PEOPLE };
 }
 
 export async function editUser(db: Db, by: Editor, id: string, change: any): Promise<Change> {
@@ -751,8 +755,9 @@ export async function announce(db: Db, by: Editor, input: any): Promise<Change> 
 }
 
 /** Changes to people and the site, which belong to no season. */
-export const siteChanges = (db: Db) => many(db, `select a.id, a.action, a.before, a.after, a.at, u.handle "by", t.handle target from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.entity_id and a.entity = 'users'
-  where a.season_id is null and a.action in ('user.edit','site.announcement','site.look','site.video','season.delete') order by a.id desc limit 50`);
+export const siteChanges = (db: Db) => many(db, `select a.id, a.action, a.before, a.after, a.at, u.handle "by", coalesce(t.handle, r.name) target from audit_log a left join users u on u.id = a.actor_id left join users t on t.id = a.entity_id and a.entity = 'users'
+  left join runners r on r.id = a.entity_id and a.entity = 'runner'
+  where a.season_id is null and a.action in ('user.edit','site.announcement','site.look','site.video','season.delete','pc.priority','pc.order','pc.rename','pc.remove','pc.pair') order by a.id desc limit 50`);
 
 // What the admin pages show --------------------------------------------------------------------
 

@@ -426,10 +426,16 @@ function UserLine({ u, me }: { u: UserRow; me: boolean }) {
   );
 }
 
-export function People({ users, changes, me, query, seasonId }: { users: UserRow[]; changes: SiteChange[]; me: string; query: string; seasonId: string }) {
+export function People({ users, changes, me, query, page = 1, more = false, seasonId }: { users: UserRow[]; changes: SiteChange[]; me: string; query: string; page?: number; more?: boolean; seasonId: string }) {
+  const at = (n: number) => `/admin/people?${new URLSearchParams({ season: seasonId, q: query, page: String(n) })}`;
   const say = (c: SiteChange) => {
     if (c.action === 'season.delete') return `${c.before.name} deleted`;
     if (c.action === 'site.look') return 'Name, colors, menu or home page changed';
+    if (c.action === 'pc.pair') return `Match PC connected: ${c.after.name}`;
+    if (c.action === 'pc.rename') return `Match PC ${c.before.name} renamed ${c.after.name}`;
+    if (c.action === 'pc.remove') return `Match PC removed: ${c.before.name}`;
+    if (c.action === 'pc.priority') return `${c.target ?? 'Match PC'}: order changed`;
+    if (c.action === 'pc.order') return `${c.target ?? 'Match PC'}: ${({ league: 'season started', stop: 'stopped', practice: 'practice match', rehearsal: 'rehearsal', next: 'next part', settings: 'settings changed' } as Record<string, string>)[c.after.kind] ?? c.after.kind}`;
     if (c.action === 'site.video') return c.after.id ? 'Live video set' : 'Live video removed';
     if (c.action === 'site.announcement') return c.after.text ? `Announcement: ${c.after.text}` : 'Announcement removed';
     const what = { handle: 'handle', displayName: 'display name', status: 'status', isAdmin: 'admin', muted: 'muted in chat' } as Record<string, string>, show = (x: unknown) => (typeof x === 'boolean' ? (x ? 'yes' : 'no') : String(x));
@@ -438,6 +444,7 @@ export function People({ users, changes, me, query, seasonId }: { users: UserRow
   return (<>
     <form className="row actions" action="/admin/people"><input type="hidden" name="season" value={seasonId} /><input name="q" type="search" aria-label="Find a person" placeholder="Name or handle" defaultValue={query} /><button>Find</button></form>
     {users.length ? <div className="table-wrap"><table className="bulk"><thead><tr><th>Name</th><th>Handle</th><th>Role</th><th aria-label="Actions" /></tr></thead><tbody>{users.map(u => <UserLine key={u.id} u={u} me={u.id === me} />)}</tbody></table></div> : <p className="notice">Nobody matches that.</p>}
+    {(page > 1 || more) && <p className="row actions">{page > 1 && <Link href={at(page - 1)}>Previous page</Link>}{more && <Link href={at(page + 1)}>Next page</Link>}</p>}
     {changes.length > 0 && <><div className="sec"><h2>Recent changes</h2></div><ul className="feed">{changes.map(c => <li key={c.id}><When at={c.at} /> {say(c)} <span className="muted">by {c.by ?? 'Script'}</span></li>)}</ul></>}
   </>);
 }
