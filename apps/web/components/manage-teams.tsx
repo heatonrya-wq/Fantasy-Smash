@@ -95,7 +95,7 @@ function Offer({ w, as }: { w: OwnerWeek; as: As }) {
   return <form className="card" onSubmit={x => { x.preventDefault(); e.run(() => offerTrade(as, { ...v, until: v.until || null })); }}>
     <h2>Offer a trade</h2>
     <label>To<select value={v.to} onChange={x => e.set({ to: x.target.value, gets: [] })}>{others.map(o => <option key={o.owner} value={o.owner}>{o.name}{o.computer && ' (AI)'}</option>)}</select></label>
-    <div className="two-sides">{side('You give', w.yours, 'gives')}{side('You get', them.owns, 'gets')}</div>
+    <div className="two-sides">{side('You give', { ...w.yours, traits: w.yours.traits?.filter(t => !t.unseen) }, 'gives')}{side('You get', them.owns, 'gets')}</div>
     <LocalTime label="Ends (optional)" value={v.until} onChange={until => e.set({ until })} />
     <p className="row actions"><Why reason={!e.busy && stop}><button className="on" disabled={e.busy || !!stop}>{e.busy ? 'Sending…' : 'Send offer'}</button></Why><Status state={e.state} done="Sent." /></p>
   </form>;
