@@ -532,6 +532,30 @@ class ChangeRulesTest(unittest.TestCase):
                         adapter._again(self.BEFORE)
             self.assertIsNone(adapter.process)
 
+    def test_the_cards_are_read_when_they_are_there(self):
+        import struct
+        import ultimate_setup
+        table = struct.pack('<16Q', *(v for i in range(8) for v in (1, 0x20000 + i)))
+        answers = iter([None, struct.pack('<Q', 1), struct.pack('<Q', 0x30000), table])  # not readable, half made, ready
+        link = type('Link', (), {'css': 0x10000, 'peek': lambda self, at, length: next(answers)})()
+        self.assertEqual(ultimate_setup.cards(link), [0x20000 + i for i in range(8)])
+        link.css = None
+        with self.assertRaises(rules.GameFailed):
+            ultimate_setup.cards(link)
+
+    def test_an_address_belongs_to_one_visit(self):
+        import tempfile
+        import ultimate_link
+        with tempfile.TemporaryDirectory() as folder:
+            link = ultimate_link.Link(folder)
+            link.out.write_text('{"t":"scene","to":"CharaSelectScene"}\n{"t":"css","addr":"0x5000"}\n')
+            link.poll()
+            self.assertEqual((link.scene, link.css), ('CharaSelectScene', 0x5000))
+            with link.out.open('a') as out:
+                out.write('{"t":"scene","to":"StageSelectScene"}\n{"t":"scene","to":"CharaSelectScene"}\n')
+            link.poll()
+            self.assertIsNone(link.css)
+
     @staticmethod
     def fail_match():
         raise rules.GameFailed('Eden closed during match setup')

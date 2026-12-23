@@ -29,6 +29,7 @@ class Link:
         self.out, self.cmd = self.folder / 'out.jsonl', self.folder / 'cmd.txt'
         self.position, self.partial, self.events = 0, b'', []
         self.next_id = 1
+        self.scene = None  # the screen the game opened last
         self.css = None  # the character select's address, while it is open
         self.song, self.streams = None, set()  # the song put in the battle's info, and the files the game has opened to stream since
         try:  # lines from an earlier session would read as this one's (the plugin only clears the file when the game boots)
@@ -84,7 +85,11 @@ class Link:
                 continue
         self.events.extend(fresh)
         for event in fresh:
-            if event.get('t') == 'song':
+            if event.get('t') == 'scene':
+                self.scene, self.css = event.get('to'), None  # each visit has an address of its own
+            elif event.get('t') == 'css':
+                self.css = int(event['addr'], 16)
+            elif event.get('t') == 'song':
                 self.song, self.streams = event['set'], set()
             elif event.get('t') == 'stream':
                 self.streams.add(event['hash'])

@@ -73,11 +73,12 @@ class UltimateAdapter(GameAdapter):
         needs = ultimate_pc.missing()
         if needs:
             raise GameFailed(f"Ultimate still needs {', '.join(needs)} on this PC (tools/runner/ultimate_pc.py)")
-        last = self.settings if again else None
+        last, self.start_seconds, asked = self.settings if again else None, None, time.monotonic()
         self.settings, self.folder = settings, folder
         self.states, self.done, self.error, self.appeared, self.gifts = [], False, None, set(), set()
         self.pickups, self.refused, self.summons = [], [], []
         if again and self._again(last):
+            self.start_seconds = round(time.monotonic() - asked, 1)
             return
         eden.install()
         eden.configure(fullscreen=self.window and self.fullscreen, image=self.image, speed=self.speed, tune=self.tune)
@@ -103,6 +104,7 @@ class UltimateAdapter(GameAdapter):
                 if not again:
                     raise
         self._record(read)
+        self.start_seconds = round(time.monotonic() - asked, 1)
 
     def _again(self, last):
         """Another match in the same launch, from the results screen of the last one. False if the game would not take it: it is
@@ -115,7 +117,8 @@ class UltimateAdapter(GameAdapter):
         alive = lambda: self.process.poll() is None and not eden.crashed(self.booted)  # noqa: E731
         try:
             # The victory screen still belongs to the battle's scene, so nothing is changed before the scene after it.
-            ultimate_setup.wait_scene(self.link, ('UnlockSequenceScene', 'StageSelectScene'), alive, 60, press=ultimate_link.A)
+            if self.link.scene not in ('StageSelectScene', 'CharaSelectScene'):
+                ultimate_setup.wait_scene(self.link, ('UnlockSequenceScene', 'StageSelectScene'), alive, 60, press=ultimate_link.A)
             rules.change(self.link, last, self.settings)
             # clears everything the last match sent, then presses A on to the character select
             read = ultimate_setup.start(self.link, self.settings, alive=alive, seconds=START_SECONDS, frame=self.frame, more=True)

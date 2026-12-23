@@ -74,6 +74,26 @@ class SpiritTests(unittest.TestCase):
         self.assertEqual((st.state()['played'], len(spirit_runs.played(st.ROOT))), (3, 3))
         self.assertEqual(self.worker().played, 3)  # after a restart
 
+    def test_the_faster_menus_take_turns_and_a_spoiled_start_ends_them(self):
+        self.addCleanup(setattr, st.ultimate_setup, 'FAST', False)
+        worker, fast = self.worker(), []
+        for _ in range(4):
+            worker.step()
+            fast.append(st.ultimate_setup.FAST)
+        self.assertEqual(fast, [False, True, False, True])
+        self.assertEqual([r['menus'] for r in spirit_runs.results(spirit_runs.rounds(st.ROOT)[0]).values()], ['old', 'fast', 'old', 'fast'])
+        for started, off in ((9.0, False), (None, True)):  # a battle that failed later says nothing about the menus
+            st.jobs.write_json(st.switch_file(), {**st.switch(), 'old_menus': None})
+            worker = self.worker(lambda n: 'cards are wrong')
+            worker.played = 1
+            with mock.patch.object(Stub, 'start_seconds', started, create=True):
+                worker.step()
+            self.assertEqual(bool(st.switch().get('old_menus')), off)
+        worker = self.worker()
+        worker.played = 1
+        worker.step()
+        self.assertFalse(st.ultimate_setup.FAST)
+
     def test_a_match_without_a_winner_is_played_again(self):
         worker = self.worker()
         with mock.patch.object(Stub, 'extract_stats', lambda self, recording: {'winnerTeam': None, 'endReason': 'stocks', 'lines': []}):

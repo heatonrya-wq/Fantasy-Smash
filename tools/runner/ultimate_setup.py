@@ -137,8 +137,6 @@ def wait_scene(link, names, alive, seconds, press=None, every=0.7):
                 pressed = 0.0
             if event.get('t') == 'scene' and event.get('to') in names:
                 return event['to']
-            if event.get('t') == 'css':
-                link.css = int(event['addr'], 16)
         if press is not None and time.monotonic() - pressed >= every:
             link.press(press, 3)
             pressed = time.monotonic()
@@ -152,11 +150,20 @@ def u64(data, offset):
     return struct.unpack_from('<Q', data, offset)[0]
 
 
-def cards(link):
-    """The eight player cards' addresses."""
-    table = u64(link.peek(link.css + CSS_CARDS, 8), 0)
-    pairs = link.peek(table, 0x80)
-    return [u64(pairs, i * 16 + 8) for i in range(8)]
+def cards(link, seconds=5):
+    """The eight player cards' addresses. The table fills in while the screen opens, so it waits a moment for it."""
+    if link.css is None:
+        raise GameFailed('The character select is not open, so its cards cannot be read')
+    deadline = time.monotonic() + seconds
+    while True:
+        table = link.peek(link.css + CSS_CARDS, 8)
+        pairs = link.peek(u64(table, 0), 0x80) if table and u64(table, 0) > 0x10000 else None
+        found = [u64(pairs, i * 16 + 8) for i in range(8)] if pairs and len(pairs) == 0x80 else []
+        if found and min(found) > 0x10000:
+            return found
+        if time.monotonic() > deadline:
+            raise GameFailed("The character select's cards could not be read")
+        time.sleep(0.1)
 
 
 def write_cards(link, levels, teams=None):
@@ -290,7 +297,6 @@ def back_and_return(link, alive):
     link.press(ul.A, 3)
     wait_scene(link, ('StageSelectScene',), alive, 30)
     pause(link, 1.5)
-    link.css = None
     wait_scene(link, ('CharaSelectScene',), alive, 30, press=ul.A, every=1.5)  # Random stage
     find_css(link)
 
@@ -299,9 +305,7 @@ def find_css(link, seconds=20):
     """The plugin reports the character select's address once per visit, when it first checks who is ready."""
     deadline = time.monotonic() + seconds
     while link.css is None and time.monotonic() < deadline:
-        for event in link.poll():
-            if event.get('t') == 'css':
-                link.css = int(event['addr'], 16)
+        link.poll()
         time.sleep(0.1)
     if link.css is None:
         raise GameFailed('The plugin never saw the character select')
@@ -318,13 +322,15 @@ def start(link, settings, alive, seconds, frame=None, more=False):
         miis = {f['character']: mii_record(f['character'], records) for f in settings['fighters'] if f['character'] in catalog.MII_BUILDS}
     end = time.monotonic() + seconds
     left = lambda: max(5, end - time.monotonic())  # noqa: E731
-    link.css = None
     link.send('unforce')
     # Until the seats are known every card is a Mario: a Random card that lands on a Mii takes the Mii as the card's own
     # fighter too and stays it, so later passes would never pick again for that card (seen December 21, 2026).
     for port in range(1, playing + 1):
         link.send('force', port, format(hash40('ui_chara_mario'), 'x'), 0)
-    if wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A) == 'StageSelectScene':
+    if link.scene == 'CharaSelectScene':  # already here: out and in again, so the cards let go of what they had
+        find_css(link)
+        back_and_return(link, alive)
+    elif (link.scene if link.scene == 'StageSelectScene' else wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A)) == 'StageSelectScene':
         pause(link, 1.5)
         wait_scene(link, ('CharaSelectScene',), alive, left(), press=ul.A, every=1.5)  # Random stage
     find_css(link)

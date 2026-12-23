@@ -26,6 +26,7 @@ import nightly
 import spirit_data
 import spirit_runs
 import turn
+import ultimate_setup
 import win32api
 import win32event
 import win32process
@@ -282,6 +283,8 @@ class Worker:
         except ValueError as error:  # the plan is not random enough
             return str(error)
         self.say('Playing', game=[folder.name, game['id']], since=round(time.time()))
+        # The faster menus on every other match, to compare them with the old ones. One start they spoil turns them off.
+        fast = ultimate_setup.FAST = self.played % 2 == 1 and not switch().get('old_menus')
         started, build = time.monotonic(), self.versions()
         try:
             with Guard(adapter, self.wanted) as guard:
@@ -297,13 +300,17 @@ class Worker:
             return self.say(guard.reason)
         except (batch.GameFailed, OSError) as error:
             adapter.close()  # which keeps the logs of this launch
+            if fast and getattr(adapter, 'start_seconds', 0) is None:
+                jobs.write_json(switch_file(), {**switch(), 'old_menus': str(error)[:300]})
+                note(f'faster menus switched off: {error}')
             return self.failed(folder, game, str(error))
         if row['winner'] not in (0, 1):  # as in the leagues: no winner, so the same match is played again
             spirit_data.throw_away(ROOT, folder, game['id'], 'No winner: both teams lost their last stock at the same moment', ROOT / 'match')
             return None
         seconds = round(time.monotonic() - started, 1)
         size = spirit_data.keep_raw(folder, game['id'], {'jsonl': adapter.plugin_log(ROOT / 'match' / 'plugin.jsonl') if hasattr(adapter, 'plugin_log') else None, 'trace': next((ROOT / 'match').glob('*.trace.jsonl'), None)})
-        row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': build, 'bytes': size, 'shown': show}
+        row = {'id': game['id'], **row, 'seconds': seconds, 'at': round(time.time()), 'build': build, 'bytes': size, 'shown': show,
+               'menus': 'fast' if fast else 'old', 'start': getattr(adapter, 'start_seconds', None)}
         spirit_runs.keep(folder, row)
         self.tables.add(folder, game['match'], row)
         self.failures, self.tries, self.played = [], 0, self.played + 1
