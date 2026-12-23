@@ -700,7 +700,7 @@ unsafe fn habit(entry: usize, status: i32, boma: *mut app::BattleObjectModuleAcc
         *frames += 1;
     }
     if *frames >= 600 {
-        emit(format!("{{\"t\":\"habit\",\"n\":{},\"e\":{entry},\"frames\":{frames},\"near\":{:.1},\"attacks\":{attacks}}}", FRAME.load(Relaxed), *sum / *frames as f32));
+        emit(format!("{{\"t\":\"habit\",\"n\":{},\"e\":{entry},\"frames\":{frames},\"near\":{:.1},\"attacks\":{attacks},\"meter\":{:.2}}}", FRAME.load(Relaxed), *sum / *frames as f32, gauge(entry).map_or(0.0, |g| *g)));
         (*sum, *frames, *attacks) = (0.0, 0, 0);
     }
 }
