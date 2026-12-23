@@ -15,6 +15,7 @@ from pathlib import Path
 import batch
 import spirit_data
 import ultimate_catalog as catalog
+import ultimate_songs
 import ultimate_spirits as spirits
 from ultimate_groups import SWORDS
 
@@ -28,7 +29,7 @@ PERCENTS = (10, 20, 30, 40, 50, 60)  # half the fighters start at 0. It comes ba
 # there too. From general knowledge of the game, not from its data: check before a price is final.
 FITS = {'Sword Attack ↑': SWORDS, 'Weapon Attack ↑': SWORDS, 'Weapon Attack & Move Speed ↑': SWORDS, 'Weapon Attack & Move Speed ↑↑': SWORDS,
         'PSI Attack ↑': ('Ness', 'Lucas', 'Mewtwo'), 'Aura Attack ↑': ('Lucario',)}
-NEEDING = 0.8  # the share of teams that get an effect that needs an item
+BROUGHT = 2  # traits on one fighter that bring an item: of three, one fighter got only the first two (docs/ultimate-spirits.md)
 ENOUGH, GROUPS_AT, PRICES_AT = 300, 1500, 3000  # matches before a report says anything, sorts effects, and prices them
 ITEMS_EACH = 2  # a team's own, as in an Ultimate season
 ALWAYS = (0, 6, 104)  # Assist Trophy, Poké Ball and Smash Ball are in every match and belong to nobody
@@ -45,13 +46,11 @@ NAME_NEEDS = {'Battering Items Power ↑': BATTERING, 'Battering Items ↑': BAT
 
 
 def needs():
-    """Effect -> the items of which its team must have one. Effects that need nothing, or something every match has, are not in it."""
+    """Effect -> the items of which its team must have one. Not in it: effects that need nothing or something every match has, and traits that bring their item."""
     out = {}
     for number in spirits.OFFERED:
         effect, need = effect_of(number), spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['needs']
-        if effect and isinstance(need, int):
-            out[effect] = {need}
-        elif effect and need == 'items':
+        if effect and need == 'items':
             out[effect] = NAME_NEEDS.get(effect, BATTERING | SHOOTING | THROWN)
         elif effect and need in KIND_NEEDS:
             out[effect] = KIND_NEEDS[need]
@@ -74,8 +73,14 @@ def effect_of(number):
 NEEDS = needs()
 
 
+def item_of(number):
+    """The item a trait brings, or None."""
+    return spirits.EFFECTS[spirits.SPIRITS[number]['effect']]['needs'] if spirits.brings(number) else None
+
+
 class Least:
-    """Hands out whatever has come up least so far, ties at random, so a run can stop anywhere and still be even."""
+    """Deals like a shuffled deck: everything once, then everything again. What can't be used now stays in front for the next
+    place that fits, because it is still what came up least. Ties are drawn at random, so who comes together is random."""
 
     def __init__(self, rng):
         self.rng, self.seen = rng, Counter()
@@ -96,58 +101,92 @@ class Least:
 
 
 class Planner:
-    def __init__(self, seed, without=WITHOUT, extras=EXTRAS):
+    """Every kind of thing has a deck of its own (Ryan, December 23, 2026: "We go through all of them once, then again"), and the
+    counts go on from the matches in `history`. What stands in the way of an even count is in docs/spirit-testing.md."""
+
+    def __init__(self, seed, without=None, extras=None, history=()):
         self.rng = random.Random(seed)
-        self.without, self.extras = without, extras
-        self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'spirit level', 'cpu level', 'percent', 'plain', 'effect', 'main', 'item', 'item an effect needs', *SUMMONS)}
-        self.on_main, self.on_support = {}, {}
-        for number, s in sorted(spirits.SPIRITS.items()):
-            if number not in spirits.OFFERED:
-                continue
-            main = s['role'] == 'primary'
-            (self.on_main if main else self.on_support).setdefault(effect_of(number), []).append(number)
-        self.effects = sorted((set(self.on_main) | set(self.on_support)) - {None})
+        self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
+        self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', *SUMMONS)}
+        self.main = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'primary']
+        self.extra = [n for n in sorted(spirits.OFFERED) if spirits.SPIRITS[n]['role'] == 'support']
+        for match in history:
+            self.count(match)
 
-    def allowed(self, effect, name):
-        """An effect for a few fighters only goes to them, and only half the time: always would hide whether it's the fighter or the effect."""
-        fits = FITS.get(effect)
-        return fits is None or (name in fits and self.rng.random() < 0.5)
+    def count(self, match):
+        """Adds a match that was played to the decks."""
+        seen = {name: deck.seen for name, deck in self.even.items()}
+        some = lambda name, options: min(options, key=lambda o: seen[name][o])  # noqa: E731
+        seen['stage'][match['stage']] += 1
+        seen['spirit level'][match['spirit_level']] += 1
+        if match.get('song'):
+            seen['song'][int(match['song'])] += 1
+        for f in match['fighters']:
+            seen['fighter'][f['character']] += 1
+            seen['cpu level'][f['level']] += 1
+            seen['percent'][PERCENTS.index(f['start_percent']) if f['start_percent'] else some('percent', range(len(PERCENTS), 2 * len(PERCENTS)))] += 1
+            seen['plain'][some('plain', range(1, self.plain)) if f['spirit'] else 0] += 1
+            if f['spirit']:
+                seen['main'][f['spirit']['id']] += 1
+                seen['extras'][len(f['spirit']['supports'])] += 1
+                seen['extra'].update(f['spirit']['supports'])
+        seen['item'].update(int(i) for i in match['item_owners'])
+        for kind in SUMMONS:
+            seen[kind].update(n for numbers in match['summons'][kind].values() for n in numbers)
 
-    def spirit(self, name, level, used, team, items):
-        """One fighter's traits: 0 to `extras` extra ones and a main one, drawn apart from each other, those tested least first.
-        No effect comes up twice in a match. An effect that needs an item puts it on the team's list. A team has one such effect
-        at most, and some have none: otherwise those effects would always come together, and nothing could tell them apart.
-        items[team] is None while the team may still get one."""
-        open_effects = {None, *(e for e in self.effects if e not in used and self.allowed(e, name))}
+    def traits(self, rows):
+        """Deals the traits to one match's fighters. Returns {item: team} for the items that traits need from their team.
+        No effect comes up twice in a match. A trait that brings its own item needs none from the team: as in a season, the item
+        only has to be in the season. Nobody owns that item then, so what it is worth is part of that trait and of nothing else."""
+        used, owners, brought = set(), {}, set()
+        carried = Counter()
+        fits = {}
+        for i, row in enumerate(rows):  # an effect for one to three fighters goes to them two times in three: always would hide whether it's the fighter or the effect
+            name = catalog.FIGHTERS[row['character']]
+            fits[i] = {e for e, names in FITS.items() if name in names and (len(names) > 5 or self.rng.random() < 2 / 3)}
 
-        def meets(effect):
-            return effect in open_effects and effect not in used and (
-                effect not in NEEDS or (items[team] is None and bool(NEEDS[effect] - {items[1 - team]})))
+        def choices(effect, team):
+            """The items that would do for this effect: one its team has already, else any that is free."""
+            need = NEEDS[effect]
+            mine = [i for i, t in owners.items() if t == team]
+            return sorted(need & set(mine)) or (sorted(need - set(owners) - brought) if len(mine) < ITEMS_EACH else [])
 
-        def add(effect):
+        def works(number, i):
+            effect = effect_of(number)
+            if effect in used or (effect in FITS and effect not in fits[i]):
+                return False
+            if effect in FITS and number in self.main and any(self.even['extra'].seen[n] < self.even['main'].seen[number] for n in self.extra if effect_of(n) == effect):
+                return False  # main traits are dealt first, and would leave none of the few fighters to an extra one with the same effect
+            if spirits.brings(number):
+                return carried[i] < BROUGHT and item_of(number) not in owners
+            return effect not in NEEDS or bool(choices(effect, rows[i]['team']))
+
+        def deal(deck, options, i):
+            number = self.even[deck].take([n for n in options if works(n, i)])
+            effect = effect_of(number)
             if effect:
                 used.add(effect)
-            if effect in NEEDS:
-                items[team] = self.even['item an effect needs'].take(sorted(NEEDS[effect] - {items[1 - team]}))
+            if spirits.brings(number):
+                carried[i] += 1
+                brought.add(item_of(number))
+            elif effect in NEEDS:
+                options = choices(effect, rows[i]['team'])
+                if options[0] not in owners:
+                    owners[self.even['item'].take(options)] = rows[i]['team']
+            return number
 
-        picked, brought = [], 0
-        for _ in range(self.rng.randint(0, self.extras)):
-            fits = lambda number: brought < spirits.MAX_BROUGHT or not spirits.brings(number)  # noqa: E731
-            options = [e for e in self.effects if meets(e) and any(map(fits, self.on_support.get(e, [])))]
-            if not options:
-                break
-            effect = self.even['effect'].take(options)
-            picked.append(self.rng.choice([n for n in self.on_support[effect] if fits(n)]))
-            brought += spirits.brings(picked[-1])
-            add(effect)
-        # The main one goes to the effects tested least too: most are on main traits only, and a fighter has just one of those.
-        effect = self.even['effect'].take([e for e in self.on_main if e is None or meets(e)])
-        add(effect)
-        main = self.even['main'].take(self.on_main[effect])
-        return {'id': main, 'level': level, 'supports': picked}
+        order = [i for i in self.rng.sample(range(len(rows)), len(rows)) if self.even['plain'].take(range(self.plain))]  # so neither side gets the first choice
+        for i in order:
+            rows[i]['spirit'] = {'id': deal('main', self.main, i), 'level': None, 'supports': []}
+        wanted = {i: self.even['extras'].take(range(self.extras + 1)) for i in order}
+        for turn in range(self.extras):
+            for i in order:
+                if turn < wanted[i]:
+                    rows[i]['spirit']['supports'].append(deal('extra', self.extra, i))
+        return owners, brought
 
     def match(self):
-        level, used, items, fighters = self.even['spirit level'].take(range(1, 100)), set(), [None if self.rng.random() < NEEDING else 0 for _ in range(2)], []
+        level, fighters = self.even['spirit level'].take(range(1, 100)), []
         while len(fighters) < 2 * TEAM:
             fighters.append(self.even['fighter'].take([c for c in catalog.FIGHTERS if c not in fighters]))
         self.rng.shuffle(fighters)
@@ -156,18 +195,20 @@ class Planner:
             percent = self.even['percent'].take(range(2 * len(PERCENTS)))
             rows.append({'character': character, 'team': i // TEAM, 'level': self.even['cpu level'].take(CPU_LEVELS), 'handicap': 5,
                          'start_percent': PERCENTS[percent] if percent < len(PERCENTS) else 0, 'spirit': None})
-        for i in self.rng.sample(range(2 * TEAM), 2 * TEAM):  # in any order, so neither side gets the first choice of effects
-            if self.even['plain'].take(range(1000)) >= 1000 * self.without:
-                rows[i]['spirit'] = self.spirit(catalog.FIGHTERS[rows[i]['character']], level, used, i // TEAM, items)
+        owners, brought = self.traits(rows)
+        for row in rows:
+            if row['spirit']:
+                row['spirit']['level'] = level
         # Dealt as an Ultimate season deals them (apps/api/src/services/season.ts): two items, one Pokémon and one Assist Trophy
         # character for each team, none shared. Everyone gets the Smash Ball, Poké Balls and Assist Trophies.
-        owners = {item: team for team, item in enumerate(items) if item}
         for team in self.rng.sample((0, 1), 2):
             while list(owners.values()).count(team) < ITEMS_EACH:
-                owners[self.even['item'].take([i for i in POOL if i not in owners])] = team
+                owners[self.even['item'].take([i for i in POOL if i not in owners and i not in brought])] = team
         picks = {kind: self.even[kind].pair(numbers) for kind, numbers in SUMMONS.items()}
-        return {'fighters': rows, 'spirit_level': level, 'spirits': True, 'stage': self.even['stage'].take(dict(catalog.STAGES)), 'stocks': STOCKS,
-                'minutes': 8, 'team_attack': True, 'items': sorted([*owners, *ALWAYS]), 'item_owners': {str(i): owners[i] for i in sorted(owners)},
+        stage = self.even['stage'].take(dict(catalog.STAGES))
+        return {'fighters': rows, 'spirit_level': level, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
+                'stocks': STOCKS, 'minutes': 8, 'team_attack': True, 'items': sorted([*owners, *ALWAYS]), 'season_items': sorted([*POOL, *ALWAYS]),
+                'item_owners': {str(i): owners[i] for i in sorted(owners)},
                 'summons': {kind: {'0': [a], '1': [b]} for kind, (a, b) in picks.items()},
                 'summons_spare': {kind: [n for n in numbers if n not in picks[kind]] for kind, numbers in SUMMONS.items()},
                 'item_frequency': 'medium', 'seed': self.rng.getrandbits(32)}
@@ -201,9 +242,10 @@ def next_match(root, matches=ROUND):
                 return folders[-1], game
     number = len(folders) + 1
     folder = Path(root) / f'round-{number}'
-    plan = make_plan(matches, number)
+    before = [match for match, _ in played(root)]
+    plan = make_plan(matches, number, history=before)
     import spirit_stats
-    wrong = spirit_stats.check_independence([g['match'] for f in folders for g in planned(f)] + [g['match'] for g in plan['matches']])
+    wrong = spirit_stats.check_independence(before + [g['match'] for g in plan['matches']])
     if wrong:
         raise ValueError(f'The next round is not random enough, so it was not started: {"; ".join(wrong[:3])}')
     draft = Path(root) / 'plan.tmp'

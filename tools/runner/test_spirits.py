@@ -15,6 +15,7 @@ import spirit_runs
 import spirit_stats
 import ultimate_catalog as catalog
 import ultimate_groups
+import ultimate_songs
 import ultimate_spirits as spirits
 
 
@@ -74,17 +75,39 @@ class PlanTest(unittest.TestCase):
         self.assertIn('CPU level and starting percent', spoil(lambda m, f: f.update(level=9 if f['start_percent'] else 5)))
         self.assertIn('CPU level and any main spirit', spoil(lambda m, f: f.update(level=5 if f['spirit'] else 9)))
         self.assertIn('CPU level and side', spoil(lambda m, f: f.update(level=9 - 4 * f['team'])))
-        with mock.patch.object(spirit_runs, 'NEEDING', 1):  # every team with an effect that needs an item: none can be told from the item itself
-            self.assertIn('hardly be told', ' '.join(spirit_stats.check_independence([g['match'] for g in spirit_runs.make_plan(1500, 3)['matches']])))
+        matches = copy.deepcopy(self.matches)
+        deck = spirit_runs.Planner(1)
+        one, two = [n for n in deck.extra if not spirits.brings(n) and spirit_runs.effect_of(n) not in {*spirit_runs.NEEDS, *spirit_runs.FITS, *map(spirit_runs.effect_of, deck.main)}][:2]
+        for f in (f for m in matches for f in m['fighters'] if f['spirit']):  # two traits that always come together
+            own = f['spirit']['supports']
+            f['spirit']['supports'] = [n for n in own if n != two] + [two] * (one in own)
+        self.assertIn('hardly be told', ' '.join(spirit_stats.check_independence(matches)))
 
     def test_a_run_can_stop_anywhere_and_still_be_even(self):
-        for part in (200, 400):
-            seen = Counter(e for m in self.matches[:part] for f in m['fighters'] if f['spirit'] for e in spirit_stats.effects_of(f['spirit']))
-            self.assertEqual(set(seen), set(spirit_stats.EFFECTS))
-            low = min(n for e, n in seen.items() if e not in spirit_runs.FITS and e not in spirit_runs.NEEDS)  # few fighters, or one a team
-            self.assertGreaterEqual(low, part / 16)
-            fighters = Counter(f['character'] for m in self.matches[:part] for f in m['fighters'])
-            self.assertLessEqual(max(fighters.values()) - min(fighters.values()), 1)
+        planner = spirit_runs.Planner(1)
+        few = {n for n in spirits.OFFERED if len(spirit_runs.FITS.get(spirit_runs.effect_of(n), range(99))) < 5}  # PSI and Aura: one to three fighters
+        self.assertEqual(len(few), 6)
+        needed = {i for items in spirit_runs.NEEDS.values() if len(items) < 3 for i in items}  # food, hammers, Metal Box and Super Mushroom
+        self.assertEqual(len(needed), 5)
+        songs = lambda m: [song for song, _, _ in ultimate_songs.SONGS[m['stage']]]  # noqa: E731
+        kinds = {'main': (lambda m: [f['spirit']['id'] for f in m['fighters'] if f['spirit']], set(planner.main) - few, 1),
+                 'extra': (lambda m: [n for f in m['fighters'] if f['spirit'] for n in f['spirit']['supports']], set(planner.extra) - few, 1),
+                 'number of extras': (lambda m: [len(f['spirit']['supports']) for f in m['fighters'] if f['spirit']], range(spirit_runs.EXTRAS + 1), 1),
+                 'fighter': (lambda m: [f['character'] for f in m['fighters']], catalog.FIGHTERS, 1), 'stage': (lambda m: [m['stage']], dict(catalog.STAGES), 1),
+                 'trait level': (lambda m: [m['spirit_level']], range(1, 100), 1), 'cpu level': (lambda m: [f['level'] for f in m['fighters']], spirit_runs.CPU_LEVELS, 1),
+                 'percent': (lambda m: [f['start_percent'] for f in m['fighters'] if f['start_percent']], spirit_runs.PERCENTS, 1),
+                 'item': (lambda m: map(int, m['item_owners']), set(spirit_runs.POOL) - needed, 1),
+                 **{kind: (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers], numbers, 1) for kind, numbers in spirit_runs.SUMMONS.items()}}
+        going_on = [g['match'] for g in spirit_runs.make_plan(200, 9, history=self.matches[:130])['matches']]  # another round, after matches already played
+        for matches in (self.matches, self.matches[:130] + going_on):
+            for name, (read, everything, most) in kinds.items():
+                seen = Counter()
+                for i, m in enumerate(matches):
+                    seen.update(read(m))
+                    counts = [seen[x] for x in everything]
+                    self.assertLessEqual(max(counts) - min(counts), most + (name in ('main', 'extra', 'item')), f'{name} after {i + 1}')  # one laggard may wait for its place
+            for m in matches:
+                self.assertIn(m['song'], songs(m))
 
 
 class RoundsTest(unittest.TestCase):

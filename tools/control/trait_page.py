@@ -52,6 +52,16 @@ class Counts:
     def __init__(self):
         self.rows = {kind: {} for kind in self.KINDS}
         self.whole = {'Stages': {}, 'Trait level': {}}
+        # Everything there is to deal is on the page from the start, at 0.
+        for kind, names in {'Traits': sorted(spirit_runs.spirits.OFFERED), 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
+                            'CPU level': spirit_runs.CPU_LEVELS, 'Starting percent': (0, *spirit_runs.PERCENTS), 'Number of traits': range(spirit_runs.EXTRAS + 2),
+                            **{title: [spirit_runs.SUMMON_NAMES[n]['name'] for n in spirit_runs.SUMMONS[kind]] for kind, title in (('pokemon', 'Pokémon'), ('assist', 'Assist Trophies'))}}.items():
+            self.rows[kind] = {name: sums() for name in names}
+        self.whole['Stages'] = {name: self.none() for name in STAGES.values()}
+
+    @staticmethod
+    def none():
+        return {'count': 0, 'won': 0, 'seconds': 0, 'falls': 0, 'clock': 0}
 
     def add(self, match, result):
         lines, own = result['lines'], {}
@@ -71,7 +81,7 @@ class Counts:
                     row[key] += value
         low = (match['spirit_level'] - 1) // 10 * 10 + 1
         for kind, name in (('Stages', STAGES[match['stage']]), ('Trait level', f'{low} to {min(99, low + 9)}')):
-            row = self.whole[kind].setdefault(name, {'count': 0, 'won': 0, 'seconds': 0, 'falls': 0, 'clock': 0})
+            row = self.whole[kind].setdefault(name, self.none())
             for key, value in (('count', 1), ('won', result['winner'] == 0), ('seconds', (result.get('frames') or 0) / 60), ('falls', sum(line['stocks_lost'] for line in lines)), ('clock', result['reason'] == 'time')):
                 row[key] += value
 
@@ -86,14 +96,16 @@ class Counts:
         for kind, rows in self.rows.items():
             named = [(spirit_runs.trait(n), spirit_runs.effect_of(n) or 'Attack and defense only') for n in rows] if kind == 'Traits' else [(n,) for n in rows]
             out[kind] = {'columns': [ONE.get(kind, kind), *(['Effect'] if kind == 'Traits' else []), 'Fighters', 'Won %', 'Could be', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place'],
-                         'rows': [[*name, r['count'], *self.shown(r), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) for k in ('dealt', 'taken', 'kos', 'falls', 'place'))]
+                         'rows': [[*name, r['count'], *self.shown(r), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place'))]
                                   for name, r in zip(named, rows.values())]}
         for kind, rows in self.whole.items():
             out[kind] = {'columns': [ONE.get(kind, kind), 'Matches', 'Red won %', 'Could be', 'Seconds of play', 'Stocks lost', 'By the clock %'],
-                         'rows': [[name, r['count'], *self.shown(r), round(r['seconds'] / r['count']), round(r['falls'] / r['count'], 1), round(100 * r['clock'] / r['count'])] for name, r in rows.items()]}
+                         'rows': [[name, r['count'], *self.shown(r), *((round(r['seconds'] / r['count']), round(r['falls'] / r['count'], 1), round(100 * r['clock'] / r['count'])) if r['count'] else (None,) * 3)] for name, r in rows.items()]}
         return out
 
     def shown(self, row):
+        if not row['count']:
+            return None, None
         points, low, high = self.share(row)
         return points, f'{low} to {high}'
 
@@ -168,7 +180,7 @@ button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{ou
 td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;font-size:13px}
 </style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span>Matches <b id="count"></b></span><span>Last 24 hours <b id="today"></b></span><span>An hour <b id="rate"></b></span><span>Not counted <b id="lost"></b></span><button id="switch" hidden></button></header>
 <p id="error" class="warn"></p><h2>Playing now</h2><div class="card" id="now"></div>
-<h2>Findings</h2><div id="tabs"></div><div class="scroll tall"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><pre id="report"></pre>
+<h2>Findings</h2><div id="tabs"></div><p id="even" class="soft"></p><div class="scroll tall"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><pre id="report"></pre>
 <h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main>
 <script>
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},put=(id,rows)=>$(id).replaceChildren(...rows)
@@ -180,8 +192,9 @@ function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{con
  if(!t)return
  const first=t.columns.findIndex(c=>c=='Fighters'||c=='Matches'),s=sorts[kind]??=[first,-1]
  put('head',[tr(...t.columns.map((c,i)=>{const h=el('th'),b=el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':''));b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:typeof t.rows[0]?.[i]=='number'?-1:1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
- const by=(a,b)=>typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
- put('rows',[...t.rows].sort((a,b)=>s[1]*by(a[s[0]],b[s[0]])||by(a[0],b[0])).map(r=>tr(...r.map(x=>el('td','',x)))))}
+ const by=(a,b)=>a==null||b==null?0:typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
+ const c=t.rows.map(r=>r[first]);$('even').textContent=c.length?'Each came up '+Math.min(...c)+' to '+Math.max(...c)+' times.':''
+ put('rows',[...t.rows].sort((a,b)=>(a[s[0]]==null)-(b[s[0]]==null)||s[1]*by(a[s[0]],b[s[0]])||by(a[0],b[0])).map(r=>tr(...r.map(x=>el('td','',x??'–')))))}
 const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','scroll');h.append(tr(...keys.map(k=>el('th','',k))));b.append(...rows.map(r=>tr(...keys.map(k=>el('td','',r[k])))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
 const facts=m=>{const d=el('div'),t=el('table'),b=el('tbody');for(const[k,v]of Object.entries(m))if(!['round','match','date'].includes(k)&&v!=null&&v!=='')b.append(tr(el('td','soft',k),el('td','',v)));t.append(b);d.append(el('h3','','The match'),t);return d}
 function card(m){const d=el('details'),s=el('summary'),box=el('div'),names=t=>m.fighters.filter(f=>f.team==t).map(f=>f.name).join(', ')
