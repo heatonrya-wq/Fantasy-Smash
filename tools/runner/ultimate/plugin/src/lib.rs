@@ -289,6 +289,7 @@ fn run_command(id: u64, verb: &str, args: &[&str]) {
                 list.push((from.to_string(), to.to_string()));
             }
         }
+        "ending" => spirits::ENDING.store(args.first().and_then(|x| x.parse().ok()).unwrap_or(0), Relaxed),
         "dumplen" => DUMP_LEN.store(args.first().and_then(|x| usize::from_str_radix(x.trim_start_matches("0x"), 16).ok()).unwrap_or(0x200), Relaxed),
         "scan" => {
             // scan <start|data|bss|heap> <len> <u32 value>: addresses (up to 400) whose u32 equals value
@@ -719,6 +720,7 @@ unsafe fn sample() {
         let mut last = LAST.lock().unwrap();
         if !last.starts_with("result") {
             *last = String::from("result");
+            spirits::over(mgr as usize, count);
             emit(format!("{{\"t\":\"result\",\"n\":{}}}", FRAME.load(Relaxed)));
         }
         return;

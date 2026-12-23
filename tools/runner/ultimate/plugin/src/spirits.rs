@@ -222,6 +222,57 @@ pub unsafe fn report(manager: usize, count: i32) {
     emit(format!("{{\"t\":\"spirits\",\"fighters\":[{}]}}", out.join(",")));
 }
 
+/// What the victory screen no longer gets, as bits: 1 the places past the game's own four, 2 every place, 4 the byte that says
+/// anybody has a spirit, 8 the blocks. The runner can choose with `ending <bits>`.
+pub static ENDING: AtomicU32 = AtomicU32::new(0);
+
+/// Takes the spirits away again once the battle is over: the victory screen makes the winners anew, and the game crashed there
+/// after a battle with five effects on a fighter (December 23, 2026).
+pub unsafe fn over(manager: usize, count: i32) {
+    let bits = ENDING.load(Relaxed);
+    if bits == 0 || !WROTE.load(Relaxed) {
+        return;
+    }
+    let (base, mut cleared) = (text_base(), 0);
+    let entries = *(manager as *const usize);
+    if bits & 3 != 0 && readable(entries, 0x60) {
+        for entry in 0..count as usize {
+            let object = *((entries + 0x20 + entry * 8) as *const usize);
+            if object == 0 || !readable(object + 0xf8, 8) {
+                continue;
+            }
+            let own = *((object + 0xf8) as *const usize);
+            if own == 0 || !readable(own, OWN_POWERS + 0x18) {
+                continue;
+            }
+            for n in (if bits & 2 != 0 { 0 } else { EFFECTS.len() })..59 {
+                let place = own + OWN_EFFECTS + n * PLACE;
+                if *(place as *const u16) != 0 {
+                    *(place as *mut u16) = 0;
+                    *((place + 8) as *mut u64) = *((base + NAMES) as *const u64);
+                    cleared += 1;
+                }
+            }
+        }
+    }
+    if bits & 4 != 0 {
+        *((base + SPIRITS_ON) as *mut u8) = 0;
+    }
+    if bits & 8 != 0 {
+        for i in 0..8 {
+            let player = base + PLAYERS + i * PLAYER_SIZE;
+            *((player + TYPE) as *mut u8) = 0;
+            for at in EFFECTS {
+                *((player + at) as *mut i16) = 0;
+            }
+            for n in 0..6 {
+                *((player + POWERS + n * 4) as *mut f32) = 0.0;
+            }
+        }
+    }
+    emit(format!("{{\"t\":\"spirits over\",\"bits\":{bits},\"cleared\":{cleared}}}"));
+}
+
 /// Gives the entry its starting percent at the start and each time it comes back with no damage.
 pub unsafe fn start_percent(entry: usize, stocks: i64, boma: *mut app::BattleObjectModuleAccessor) {
     let start = f32::from_bits(START[entry].load(Relaxed));
