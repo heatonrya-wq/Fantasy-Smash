@@ -15,7 +15,7 @@ test('team sheets agree with the team pages, and follow the schedule, chemistry 
       assert.deepEqual([ids(t.fighters), t.chemistry.state], [ids(page.fighters), page.fighters[0].chemistry.state]);
       assert.deepEqual([t.sets, t.homeSets], [own.length, own.filter((s: any) => s.home_team_id === t.id).length]);
       assert.deepEqual(t.next.map((n: any) => [n.id, n.opponentId]), own.slice(0, 3).map((s: any) => [s.id, s.home_team_id === t.id ? s.away_team_id : s.home_team_id]));
-      assert.ok(t.fighters.every((f: any) => f.plays === 'all' && f.playsAt === f.level && f.last === null));
+      assert.ok(t.fighters.every((f: any) => f.plays === 'all' && f.playsAt === page.fighters.find((x: any) => x.id === f.id).level && f.last === null));
     }
     assert.equal((await l.call('GET', '/v1/seasons/00000000-0000-0000-0000-000000000000/team-sheets', null)).s, 404);
 
