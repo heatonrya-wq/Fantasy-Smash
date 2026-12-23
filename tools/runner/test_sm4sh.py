@@ -545,6 +545,18 @@ class Summons(unittest.TestCase):
         self.assertEqual(len(codes.wrong_summons({**self.SETTINGS, 'summons': {'pokemon': {'0': [227]}}})), 1)
         self.assertEqual(len(codes.wrong_summons({})), 1)
 
+    def test_four_a_side(self):
+        eight = {**self.SETTINGS, 'fighters': [{'team': i // 4} for i in range(8)]}
+        for fighter in range(8):
+            picks = [226, 243] if fighter < 4 else [260]
+            self.assertEqual([self.opens(6, fighter << 16, lambda most: min(most, i), eight) for i in range(len(picks))], picks)
+        cpu = self.cpu({self.THING + 4: 0, 0x2000005C: 208, sm4sh_codes.FRAMES: 900}, eight)
+        codes = sm4sh_codes.Codes(SimpleNamespace(u32=cpu.load, read=lambda at, size: b''.join(cpu.load(at + i).to_bytes(4, 'big') for i in range(0, size, 4))))
+        codes.summons = cpu.labels['summons']
+        for holder in (7 << 16, 8 << 16, 0x50000000):
+            cpu.run('opened', {3: 3, 26: holder, 30: self.THING})
+        self.assertEqual([opener for _, opener, *_ in codes.opened()], [7, None, None])
+
     def test_other_games_numbers(self):
         for wrong in ({'pokemon': {'0': [155]}}, {'assist': {'0': [226]}}, {'pokemon': {'2': [226]}}):
             self.assertRaises(ValueError, sm4sh_codes.patch, {**self.SETTINGS, 'summons': wrong})
