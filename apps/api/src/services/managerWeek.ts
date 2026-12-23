@@ -120,6 +120,16 @@ export async function lockWeek(db: Db, leagueId: string, week: number, now: Date
   }
 }
 
+/** What an owner's words may not give away: everything in a plan or choice of theirs that hasn't been played. For checking a Claude owner's lines. */
+export async function secretsOf(db: Db, ownerId: string, now: Date) {
+  const { league_id } = await one(db, 'select league_id from fantasy_teams where id = $1', [ownerId]), week = await openWeekOf(db, league_id, now), owned = await ownedBy(db, ownerId), teams = await teamsOf(db, ownerId);
+  const plan = week === null || !owned.fighters.length ? null : (await planOf(db, ownerId, week)).plan;
+  const open = await many(db, `select m.choices from match_choices m join sets s on s.id = m.set_id where m.cpu_team_id = any($1) and s.status in ('scheduled','voting')`, [teams]);
+  const homes = await many(db, 'select home_stage_id id from fighters where id = any($1) and home_stage_id is not null', [owned.fighters]);
+  const spirits = (plan?.spirits ?? []).flatMap(p => [...(typeof p.spirit === 'string' ? [owned.spirits!.copies[p.spirit]!] : p.spirit ? [p.spirit] : []), ...(p.supports ?? [])]);
+  return { things: [...owned.items, ...owned.pokemon, ...owned.assists], fighters: owned.fighters, spirits, stages: [...new Set([...homes.map(h => h.id as string), ...open.flatMap(o => [...(o.choices?.ban ?? []), ...(o.choices?.protect ? [o.choices.protect] : [])])])] };
+}
+
 // Match choices --------------------------------------------------------------------
 
 interface MatchRow { id: string; season_id: string; home_team_id: string; away_team_id: string; kind: string; week_number: number; game_id: string; config: any }

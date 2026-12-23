@@ -845,7 +845,7 @@ export async function toolsView(db: Db, seasonId: string, now: Date) {
   const values = allSettings(season.config);
   return {
     // Settings about teammates mean nothing when every fighter is alone.
-    settings: Object.entries(SETTINGS).filter(([key]) => (isManager(season) ? key !== 'fantasy.pickSeconds' && !key.startsWith('fantasy.sizes.') && (season.game_id === 'ultimate' || !key.startsWith('spirits.')) : !key.startsWith('managerDraft.') && !key.startsWith('spirits.')) && (key !== 'lineup.together' || TOGETHER.has(season.game_id)) && (!isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key))).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
+    settings: Object.entries(SETTINGS).filter(([key]) => (isManager(season) ? key !== 'fantasy.pickSeconds' && !key.startsWith('fantasy.sizes.') && (season.game_id === 'ultimate' || !key.startsWith('spirits.')) : !key.startsWith('managerDraft.') && !key.startsWith('spirits.') && !key.startsWith('aiTalk.')) && (key !== 'lineup.together' || TOGETHER.has(season.game_id)) && (!isSingles(season.config) || !/^(chemistry|lineup)\.|^votes\.(blindSwap|trades)$|\.teamAttack$/.test(key))).map(([key, s]) => ({ key, ...s, default: s.value, value: values[key] })),
     playing: season.test_now ? [] : (await playingSeasons(db)).filter(s => s.id !== seasonId),
     calendar: calendarOf(season), openWeek: await openWeek(db, season, now), conferences: await divisionsOf(db, seasonId), levelRange: season.config.levelRange, chemistry, partners, summons: await summonsView(db, season),
     scoring: { weights: { ...V1_WEIGHTS, ...rs.weights }, setWinBonus: rs.set_win_bonus ?? V1_SET_WIN_BONUS }, presets: await presets(db, season.game_id),

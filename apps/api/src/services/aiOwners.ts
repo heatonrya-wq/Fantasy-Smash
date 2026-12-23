@@ -8,6 +8,7 @@ import { WORTH, type Mind } from '../domain/computerOwner.js';
 import { rng } from '../domain/odds.js';
 import { record, type Change, type Editor } from './admin.js';
 import { spiritLevels } from './spirits.js';
+import { chatFor } from './aiTalk.js';
 import { makeKey } from './managerKeys.js';
 
 export const characterOf = (slug: string | null | undefined): Character | undefined => CHARACTERS.find(c => c.slug === slug);
@@ -30,11 +31,16 @@ async function play(db: Db, leagueId: string, t: { id: string; user_id: string }
 
 /** An admin says who runs a computer's seat: the server or a Claude session. The character can change until the draft is over. */
 export async function setAi(db: Db, by: Editor, ownerId: string, input: any): Promise<Change> {
-  const t = await maybe(db, `select t.id, t.user_id, t.league_id, l.status, l.season_id, a.kind, a.character from fantasy_teams t join leagues l on l.id = t.league_id join ai_owners a on a.fantasy_team_id = t.id where t.id::text = $1 for update of t`, [ownerId]);
+  const t = await maybe(db, `select t.id, t.user_id, t.league_id, l.status, l.season_id, a.kind, a.character, a.silenced from fantasy_teams t join leagues l on l.id = t.league_id join ai_owners a on a.fantasy_team_id = t.id where t.id::text = $1 for update of t`, [ownerId]);
   if (!t) throw new HttpError(404, 'not_found');
   const kind = input?.kind ?? t.kind, c = characterOf(input?.character ?? t.character);
   if (!['computer', 'claude'].includes(kind)) throw new HttpError(400, 'bad_kind');
   if (!c) throw new HttpError(400, 'bad_character');
+  if (input?.silenced !== undefined) {
+    if (typeof input.silenced !== 'boolean') throw new HttpError(400, 'bad_kind');
+    await db.query('update ai_owners set silenced = $2 where fantasy_team_id = $1', [t.id, input.silenced]);
+    if (input.kind === undefined && input.character === undefined) return record(db, by, t.season_id, 'league.ai_silence', 'fantasy_teams', t.id, { silenced: t.silenced }, { silenced: input.silenced, name: c.name });
+  }
   if (c.slug !== t.character && !['forming', 'drafting'].includes(t.status)) throw new HttpError(409, 'season_started');
   if (await maybe(db, 'select 1 from ai_owners where league_id = $1 and character = $2 and fantasy_team_id <> $3', [t.league_id, c.slug, t.id])) throw new HttpError(409, 'character_taken');
   await play(db, t.league_id, t, c, kind);
@@ -133,11 +139,11 @@ export async function mindOf(db: Db, ownerId: string, now: Date, rand?: () => nu
 const RECENT = 14 * 86_400_000, LINES = 60;
 /** The character and memory that come with a Claude owner's week: two weeks in full, one line for each other owner, and the notebook. */
 export async function claudePart(db: Db, ownerId: string, now: Date) {
-  const a = await maybe(db, `select character from ai_owners where fantasy_team_id = $1 and kind = 'claude'`, [ownerId]), c = characterOf(a?.character);
-  if (!c) return {};
+  const a = await maybe(db, `select character, league_id from ai_owners where fantasy_team_id = $1 and kind = 'claude'`, [ownerId]), c = characterOf(a?.character);
+  if (!a || !c) return {};
   const all = await memoriesOf(db, ownerId, now), book = await maybe(db, 'select body, version from ai_notebooks where fantasy_team_id = $1', [ownerId]);
   const count = (about: string, kind: string, own?: boolean) => all.filter(m => m.about === about && m.kind === kind && (own === undefined || (m.data.by === ownerId) === own)).length;
-  return { character: { name: c.name, title: c.title, about: c.about }, memory: {
+  return { character: { name: c.name, title: c.title, about: c.about }, chat: await chatFor(db, a.league_id), memory: {
     recent: all.filter(m => +now - +m.at <= RECENT).slice(-LINES).map(({ deed: _, ...m }) => m),
     owners: [...new Set(all.flatMap(m => m.about ?? []))].map(o => ({ owner: o, youWon: count(o, 'won'), youLost: count(o, 'lost'), youOffered: count(o, 'offered'), theyAccepted: count(o, 'accepted', false), theyRefused: count(o, 'rejected', false), theyOffered: count(o, 'was_offered'), youAccepted: count(o, 'accepted', true), youRefused: count(o, 'rejected', true) })),
     notebook: { text: book?.body ?? '', version: book?.version ?? 0 } } };
