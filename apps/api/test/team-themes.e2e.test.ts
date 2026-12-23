@@ -104,7 +104,7 @@ test('Ultimate teams get the items, Pokémon and Assist Trophies picked for them
 
     // A season from before the list: everything somewhere else, and one Pokémon left out.
     await db.pool.query(`update seasons set config = (config - 'thingsPicked') || jsonb_build_object('summons', jsonb_set(config->'summons', '{pokemon,leftOut}', '["pokemon-mew"]')) where id = $1`, [made.id]);
-    await db.pool.query(`update item_ownerships o set cpu_team_id = x.next from (select id, lead(id, 1, first_value(id) over (order by id)) over (order by id) next from cpu_teams where season_id = $1) x where o.cpu_team_id = x.id`, [made.id]);
+    await db.pool.query(`update item_ownerships o set cpu_team_id = x.next from (select id, coalesce(lead(id) over (order by id), first_value(id) over (order by id)) next from cpu_teams where season_id = $1) x where o.cpu_team_id = x.id`, [made.id]);
     await db.pool.query(`update item_ownerships set item_id = (select id from items where game_id = 'ultimate' and slug = 'pokemon-lugia') where season_id = $1 and item_id = (select id from items where game_id = 'ultimate' and slug = 'pokemon-mew')`, [made.id]);
     const before = await owned(made.id), lines: string[] = [];
     await giveThingsOnce(db.pool, l => lines.push(l), [made.id, '00000000-0000-0000-0000-000000000000']);
@@ -112,7 +112,7 @@ test('Ultimate teams get the items, Pokémon and Assist Trophies picked for them
     const after = sorted(await owned(made.id));
     for (const t of Object.keys(want)) if (t !== 'BOSS') assert.deepEqual(after[t], want[t], t);
     assert.ok(after.BOSS!.length === 4 && !after.BOSS!.includes('pokemon-mew'), 'nobody has what the season leaves out');
-    const change = await one(db.pool, `select id from audit_log where season_id = $1 and action = 'season.items'`, [made.id]);
+    const change = await one(db.pool, `select id from audit_log where season_id = $1 and action = 'season.items' order by id desc limit 1`, [made.id]);
     await tx(db.pool, c => undo(c, by, change.id));
     assert.deepEqual(await owned(made.id), before, 'an admin can undo it');
     await giveThingsOnce(db.pool, l => lines.push(l), [made.id]);
