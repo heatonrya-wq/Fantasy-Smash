@@ -266,9 +266,9 @@ function PickNumber({ label, value, from, onChange }: { label: string; value: nu
   return <label>{label}<select value={value} onChange={x => onChange(Number(x.target.value))}>{[...new Set([...from, value])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n}</option>)}</select></label>;
 }
 
-export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonListing[]; presets: Tools['presets']; from: string; shapes: SeasonShapes }) {
+export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonListing[]; presets: Tools['presets']; /** The season to copy at first. None when there are no seasons. */ from?: string; shapes: SeasonShapes }) {
   const start = (source: string) => { const s = shapes.sources[source]!; return { source, regularWeeks: s.regularWeeks, teams: s.teams, size: s.size, characterIds: s.characterIds }; };
-  const e = useEdit({ name: '', startsOn: '', keepTeams: true, own: false, ...start(`season:${from}`) }), v = e.value, router = useRouter();
+  const e = useEdit({ name: '', startsOn: '', keepTeams: true, own: false, ...start(from ? `season:${from}` : 'none:melee') }), v = e.value, router = useRouter();
   const copied = shapes.sources[v.source]!, { gameId } = copied, alone = v.size === 1, canAlone = !!shapes.games[gameId]!.singles, characters = shapes.games[gameId]!.characters, shape = shapeNotes(shapes, gameId, v.teams, v.size, v.characterIds.length, copied), [least, most] = SEASON_LIMITS.weeks;
   const dates = v.startsOn ? startIssues(v.startsOn, new Date()).map(i => i.text) : [], weeks = v.regularWeeks >= least && v.regularWeeks <= most ? [] : [`${least} to ${most} weeks`];
   const stops = [...dates, ...weeks, ...(v.own ? shape.stops : [])], blocked = stops.length > 0, testOnly = gameId === 'ssb64';
@@ -285,7 +285,7 @@ export function NewSeason({ seasons, presets, from, shapes }: { seasons: SeasonL
       <label>Name<input maxLength={40} value={v.name} placeholder="Season 3" onChange={x => e.set({ name: x.target.value })} /></label>
       <label>First week<input type="date" value={v.startsOn} onChange={x => e.set({ startsOn: x.target.value })} /></label>
       <label>Start from<select value={v.source} onChange={x => e.set(start(x.target.value))}>
-        <optgroup label="Copy a season">{seasons.map(s => <option key={s.id} value={`season:${s.id}`}>{s.name}</option>)}</optgroup>
+        {seasons.length > 0 && <optgroup label="Copy a season">{seasons.map(s => <option key={s.id} value={`season:${s.id}`}>{s.name}</option>)}</optgroup>}
         {presets.length > 0 && <optgroup label="Use a preset">{presets.map(p => <option key={p.id} value={`preset:${p.id}`}>{p.name}</option>)}</optgroup>}
         <optgroup label="Start fresh with the standard settings">
           <option value="none:melee">Melee: 13 pairs</option>

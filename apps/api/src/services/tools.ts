@@ -627,6 +627,7 @@ export async function seasonShapes(db: Db) {
       rosters: Array.from({ length: 11 }, (_, i) => sizesFor(c, i + 2).rosterSize) };
   }
   return {
+    presets: await many(db, 'select id, name from presets order by name'),
     playing: await playingSeasons(db),
     limits: { teams: entryLimits(2), singles: entryLimits(1), size: [2, TEAM_SIZES[1]], fighters: SEASON_LIMITS.fighters },
     games: Object.fromEntries(games.map(g => [g.id, { characters: g.characters, singles: SINGLES_GAMES.has(g.id), stages: g.stages, items: items.get(g.id)! }])),

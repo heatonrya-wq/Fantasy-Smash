@@ -212,6 +212,8 @@ export interface SeasonShapes {
   games: Record<string, { characters: Array<{ id: string; name: string }>; /** Whether its matches can be one against one. */ singles?: boolean; stages: number; items: number }>;
   /** Real seasons that aren't over. This and what `CopiedRules` holds are missing while the API is older than the website. */
   playing?: PlayingSeason[];
+  /** Every game's presets, for when there is no season to read them from. Missing from an older API. */
+  presets?: Array<{ id: string; name: string }>;
   sources: Record<string, { gameId: string; regularWeeks: number; teams: number; size: number; characterIds: string[] } & Partial<CopiedRules>>;
 }
 /** `rosters` are the fantasy roster sizes of leagues with 2 to 12 owners. */

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { LinkTip } from '../../../components/tip';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { DraftEditor, LeagueSettingsForm, LeagueTeams, LineupCard, MatchupLine, Rosters } from '../../../components/admin-leagues';
 import { DraftControls, LeagueChat, LeagueDoor, Moves, NewLeague, PointsLine, VoteCard } from '../../../components/admin-step-in';
 import { AllTeams, AnnouncementForm, DivisionsForm, LevelTools, NewSeason, People, Presets, ResultForm, ScoringForm, SeasonForm, SeasonSwitches, SettingsForm, TestPanel } from '../../../components/admin-tools';
@@ -12,7 +13,7 @@ import { SummonsForm } from '../../../components/admin-summons';
 import { AdminFrame, Picker } from '../../../components/admin-frame';
 import { SeasonList } from '../../../components/season-list';
 import { Section } from '../../../components/ui';
-import { findUsers, getAdminLeagues, getSavedAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getLook, getRun, getSchedule, getSeasonRows, getSeasons, getSet, getShapes, getTest, getTools, getVotes, currentSeason, requireSeason } from '../../../lib/api';
+import { findUsers, getAdminLeagues, getSavedAnnouncement, getCanRun, getChanges, getEditor, getGuide, getLeagueEditor, getLook, getRun, getSchedule, getSeasonRows, getSeasons, getSet, getShapes, getTest, getTools, getVotes, currentSeason } from '../../../lib/api';
 import { isAdminPage } from '../../../lib/admin-pages';
 import { describeChange } from '../../../lib/changes';
 import { CHEMISTRY, etDay, etTime, LEAGUE_STATUS, roundLabel, statusLabel } from '../../../lib/format';
@@ -21,6 +22,7 @@ import { clockOf, lengthsFor, settingValues } from '../../../lib/season-checks';
 import { signedIn } from '../../../lib/signed-in';
 
 export const metadata = { title: 'Admin' };
+const UPDATING = <p className="notice">The site is being updated. Try again in a few minutes.</p>;
 
 type Props = { params: Promise<{ section?: string[] }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -31,24 +33,33 @@ export default async function Admin({ params, searchParams }: Props) {
   const query = await searchParams, one = (k: string) => (typeof query[k] === 'string' ? query[k] : undefined);
   if (section === 'seasons') { // on its own, so it opens whatever happened to the other seasons
     const [rows, shown] = [await getSeasonRows(), await currentSeason()], on = rows.find(s => s.id === one('season')) ?? rows.find(s => s.id === shown?.id) ?? rows[0];
-    return <AdminFrame page={section} seasonId={on?.id ?? ''} seasons={[]}><SeasonList seasons={rows} shown={shown?.id ?? null} open={one('delete') ?? null} /></AdminFrame>;
+    return <AdminFrame page={section} seasonId={on?.id ?? ''} seasons={[]}><SeasonList seasons={rows} shown={shown?.id ?? null} open={one('delete') ?? null} />{!rows.length && await firstSeason()}</AdminFrame>;
   }
-  const current = await requireSeason();
-  const seasons = await getSeasons();
-  const seasonId = seasons.find(s => s.id === one('season'))?.id ?? current.id;
+  // Every season can be hidden, a test or deleted, and an admin still has to get in.
+  const current = await currentSeason(), seasons = await getSeasons();
+  const seasonId = seasons.find(s => s.id === one('season'))?.id ?? current?.id ?? seasons[0]?.id ?? '';
+  const frame = (body: ReactNode) => <AdminFrame page={section} seasonId={seasonId} seasons={seasons.map(({ id, name, phase, test }) => ({ id, name, phase, test: Boolean(test) }))}>{body}</AdminFrame>;
+  // These two are about the whole site.
+  if (section === 'look') return frame(<LookForm look={await getLook()} />);
+  if (section === 'people') {
+    const q = one('q') ?? '', page = Math.max(1, Math.trunc(Number(one('page') ?? 1)) || 1), { users, more, changes } = await findUsers(q, page);
+    return frame(<><AnnouncementForm now={await getSavedAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} page={page} more={!!more} seasonId={seasonId} /></>);
+  }
+  if (!seasonId) return frame(<><p className="notice">There are no seasons.</p>{await firstSeason()}</>);
   const to = (s: string, more = '') => `/admin${s && `/${s}`}?season=${seasonId}${more}`;
   const [data, tools] = await Promise.all([getEditor(seasonId), getTools(seasonId)]);
   const label = (w: (typeof data.weeks)[number]) => { const regular = data.weeks.filter(x => x.phase === 'regular').length; return w.phase === 'playoffs' ? roundLabel(w.number - regular, data.weeks.length - regular) : `Week ${w.number}`; };
 
-  return (
-    <AdminFrame page={section} seasonId={seasonId} seasons={seasons.map(({ id, name, phase, test }) => ({ id, name, phase, test: Boolean(test) }))}>
-      {await body()}
-    </AdminFrame>
-  );
+  return frame(await body());
 
   async function newSeason() {
     const shapes = await getShapes();
-    return shapes?.sources[`season:${seasonId}`] ? <NewSeason seasons={seasons} presets={tools.presets} from={seasonId} shapes={shapes} /> : <p className="notice">The site is being updated. Try again in a few minutes.</p>;
+    return shapes?.sources[`season:${seasonId}`] ? <NewSeason seasons={seasons} presets={tools.presets} from={seasonId} shapes={shapes} /> : UPDATING;
+  }
+
+  async function firstSeason() {
+    const shapes = await getShapes();
+    return <><Section title="New season" />{shapes ? <NewSeason seasons={[]} presets={shapes.presets ?? []} shapes={shapes} /> : UPDATING}</>;
   }
 
   async function body() {
@@ -92,7 +103,7 @@ export default async function Admin({ params, searchParams }: Props) {
     if (section === 'test') {
       const tests = seasons.filter(s => s.test);
       if (data.season.testNow) {
-        const [test, run] = await Promise.all([getTest(seasonId), getRun(seasonId)]), viewing = current.id === seasonId;
+        const [test, run] = await Promise.all([getTest(seasonId), getRun(seasonId)]), viewing = current?.id === seasonId;
         if (run) return <RunPanel key={seasonId} seasonId={seasonId} initial={run} viewing={viewing} />;
         return test.guided ? <GuidePanel key={seasonId} seasonId={seasonId} initial={await getGuide(seasonId)} viewing={viewing} /> : <TestPanel key={seasonId} seasonId={seasonId} test={test} viewing={viewing} />;
       }
@@ -102,11 +113,6 @@ export default async function Admin({ params, searchParams }: Props) {
         <Section title="Guided run-through" /><NewGuided fromSeason={seasonId} />
         <Section title="Empty test season" />{await newSeason()}
       </>);
-    }
-    if (section === 'look') return <LookForm look={await getLook()} />;
-    if (section === 'people') {
-      const q = one('q') ?? '', page = Math.max(1, Math.trunc(Number(one('page') ?? 1)) || 1), { users, more, changes } = await findUsers(q, page);
-      return <><AnnouncementForm now={await getSavedAnnouncement()} /><Section title="Accounts" /><People users={users} changes={changes} me={me.id} query={q} page={page} more={!!more} seasonId={seasonId} /></>;
     }
     if (section === 'leagues') {
       const room = { fighters: data.fighters.length, opens: data.weeks[0]!.startsAt, testNow: data.season.testNow };
@@ -149,7 +155,7 @@ export default async function Admin({ params, searchParams }: Props) {
     }
     if (section === 'schedule') {
       const open = data.weeks.find(w => !w.final)?.number ?? data.weeks.at(-1)!.number;
-      const week = data.weeks.find(w => String(w.number) === one('week')) ?? data.weeks.find(w => w.number === (seasonId === current.id ? Math.max(open, current.currentWeek) : open))!;
+      const week = data.weeks.find(w => String(w.number) === one('week')) ?? data.weeks.find(w => w.number === (seasonId === current?.id ? Math.max(open, current.currentWeek) : open))!;
       const sets = (await getSchedule(seasonId)).filter(s => s.week === week.number), clock = clockOf(data), lengths = lengthsFor({ data, tools }), values = settingValues(tools), playoffItems = values['playoffRules.itemFrequencyDefault'] as string | null, own = (kind: string, key: string): number | null => (kind === 'playoff' ? values[`playoffRules.${key}`] : null);
       return (<>
         <nav className="seg weeks" aria-label="Week">{data.weeks.map(w => <Link key={w.number} aria-current={w.number === week.number ? 'page' : undefined} href={to('schedule', `&week=${w.number}`)}>{label(w)}</Link>)}</nav>
