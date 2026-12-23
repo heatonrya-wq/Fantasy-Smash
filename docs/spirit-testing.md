@@ -131,16 +131,18 @@ The same night Ryan restarted the PC, with a page file on the SSD, and the game 
 
 Checked on made-up matches where the right answers are known (`spirit_stats.py check`, December 23, 2026, the plan above, two made-up worlds a row):
 
-| Matches | Hours at @@SPEED@@ | 95% of prices are right to within | Effects worth 2 levels or more shown to be good or bad |
+| Matches | Hours at 11 an hour | 95% of prices are right to within | Traits worth 2 levels or more shown to be good or bad |
 | --- | --- | --- | --- |
-| 750 | @@H750@@ | 3.6 CPU levels | 29% |
-| 1,500 | @@H1500@@ | 2.5 | 62% |
-| 3,000 | @@H3000@@ | 1.8 | 81% |
-| 6,000 | @@H6000@@ | 1.3 | 100% |
+| 750 | 68 | 3.1 CPU levels | 48% |
+| 1,500 | 136 | 2.1 | 62% |
+| 3,000 | 273 (11 days) | 1.6 | 76% |
+| 6,000 | 545 (23 days) | 1.1 | 86% |
 
-**3,000 matches is the smallest run worth pricing from**, and then in steps of about two levels; 6,000 allows steps of about one. After 1,500 the report can only sort spirits into strong, ordinary and weak. The stated ranges hold: the right answer was inside them 94% to 96% of the time, and 86% to 95% for the strongest effects.
+11 an hour is the first two matches, 309 and 333 seconds from start to finish, with nothing else in line. Other sessions' jobs take turns with the run, so for now it is less.
 
-Effects that need an item come up less than half as often as the others (about 97 times against 264 in 3,000 matches), so their prices are less sharp: their ranges are nearly twice as wide.
+**3,000 matches is the smallest run worth pricing from**, and then in steps of about two levels; 6,000 allows steps of about one. After 1,500 the report can only sort traits into strong, ordinary and weak. The right answer was inside the stated range 92% to 96% of the time, where 95% is the aim. For the strongest traits it was 95% from 1,500 matches on, and 81% at 750. With two made-up worlds a row these shares are rough.
+
+Effects that need an item come up less often than the others, so their prices are less sharp.
 
 What the table rests on: a CPU level worth about 5 points of win chance, and 10% of starting percent worth a fifth of a level. Both are guesses for Ultimate until matches are played. If a level is worth more, the prices come out sharper.
 
