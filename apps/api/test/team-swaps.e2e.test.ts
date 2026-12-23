@@ -1,4 +1,4 @@
-// Two swaps a week between an owner's own teams, through the owner's calls (docs/manager-mode.md, Team swaps).
+// Swaps between an owner's own teams, through the owner's calls (docs/manager-mode.md, Team swaps).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { answerTrade, offerTrade } from '../src/services/managerTrades.js';
 import { weekView } from '../src/services/managerView.js';
 import { league } from './league.js';
 
-test('two team swaps a week, and any number of trades', { timeout: 420_000 }, async () => {
+test('one team swap a week or the season’s own number, and any number of trades', { timeout: 420_000 }, async () => {
   const L = await league(), { db, edit, ok, call } = L, pool = db.pool;
   try {
     const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name: 'M', gameId: 'melee', owners: 4, squads: 3, teamSize: 2, regularWeeks: 6, startsOn: '2027-09-01', test: true }), l = await one(pool, 'select * from leagues where season_id = $1', [id]);
@@ -26,10 +26,13 @@ test('two team swaps a week, and any number of trades', { timeout: 420_000 }, as
     assert.equal((await put(1, { [A]: [F[0]!, F[1]!], [B]: [F[2]!, F[3]!], [C]: [F[4]!, F[5]!] })).s, 200);
     await jump();
 
-    // Two in the second week, however often the plan is saved.
+    // One a week unless the season says otherwise, however often the plan is saved.
     const second = await week();
-    assert.deepEqual([second.season.week, second.plan.swaps], [2, { most: 2, made: 0, before: { [A]: [F[0], F[1]], [B]: [F[2], F[3]], [C]: [F[4], F[5]] } }]);
+    assert.deepEqual([second.season.week, second.plan.swaps], [2, { most: 1, made: 0, before: { [A]: [F[0], F[1]], [B]: [F[2], F[3]], [C]: [F[4], F[5]] } }]);
     const round: Sides = { [A]: [F[4]!, F[1]!], [B]: [F[0]!, F[3]!], [C]: [F[2]!, F[5]!] };
+    assert.equal((await put(2, { [A]: [F[2]!, F[1]!], [B]: [F[0]!, F[3]!], [C]: [F[4]!, F[5]!] })).b.plan.swaps.made, 1);
+    assert.deepEqual((await put(2, round)).b.problems.map((x: any) => [x.code, x.value]), [['too_many_swaps', '2 of 1']]);
+    await edit('PATCH', `/seasons/${id}/settings`, { 'managerPlan.teamSwaps': 2 });
     assert.equal((await put(2, round)).b.plan.swaps.made, 2);
     const three = await put(2, { [A]: [F[4]!, F[2]!], [B]: [F[0]!, F[5]!], [C]: [F[1]!, F[3]!] });
     assert.deepEqual([three.s, three.b.error, three.b.problems.map((x: any) => x.code)], [400, 'bad_week_plan', ['too_many_swaps']]);

@@ -71,13 +71,14 @@ Two kinds of choices, both hidden from everyone else until they are played (R):
    - Visitor: a **ranked** list of stages to ban. The first one that is in the home team's pool is banned, unless that pool has only two stages. A list is needed because the pool is hidden; the visitor sees only the homes of all the home owner's fighters.
    - Home (R): stage to protect, item frequency, Smash Balls.
 
-**Team swaps** (Ryan, December 23, 2026: "Limit team swaps to 2 a week. Inter-owner trades are unlimited based on demand"). An owner can make two swaps of fighters a week between their own teams, all teams together. The setting is Team swaps a week (`managerPlan.teamSwaps`).
+**Team swaps** (Ryan, December 23, 2026: "Limit team swaps to 2 a week. Inter-owner trades are unlimited based on demand", then "one a week"). An owner can make one swap of fighters a week between their own teams, all teams together. The setting is Team swaps a week (`managerPlan.teamSwaps`).
 
 - What counts is the difference between the teams at the last lock and at the next one, so trying things out is free. A swap is two fighters changing places; three in a round are two swaps. `teamSwaps` in `managerRules.ts` finds the fewest that explain the difference, and the site, the API and computer owners all use it.
 - Fighters who are new to the owner don't count, nor does the place they take. If the new one goes somewhere else than where the old one left, the own fighter who moved counts as one.
 - No limit before the first week locks, and none is needed after the fighters' deadline.
 - At the lock, fighters nobody placed go back to last week's team, so chance makes no extra swap. A plan made ahead that has too many swaps by then, because the week before it changed, plays with last week's teams.
-- Computer owners make their two best swaps toward the teams they want.
+- Putting the same two back the next week uses that week's swap.
+- Computer owners swap toward the teams they want, the best fighters first.
 - Not closed: trading a fighter to a friend and back a week later makes them new. Within the same week it doesn't, since last week's team still counts.
 
 **Nothing has to be sent.** Last week's plan carries on (R). What is no longer owned drops out. Anything still unset is drawn at random at the lock (R): missing fighters from the owner's unplaced ones, and unplaced things spread over the owner's teams. A thing the owner sets aside on purpose (`leftOut`) isn't dealt out.
