@@ -63,7 +63,7 @@ export function LiveChat({ leagues, readAction, postAction }: Props) {
       {leagues.length > 1 ? <select aria-label="Chat league" value={league.id} onChange={e => select(e.target.value)}>
         {leagues.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
       </select> : <strong>{league.name}</strong>}
-      <p className="small muted">Newest first · Public league chats are visible to everyone.</p>
+      <p className="small muted">Public league chats are visible to everyone.</p>
       <Thread key={league.id} id={league.id} readAction={readAction} postAction={postAction} />
     </section>}
   </div>;

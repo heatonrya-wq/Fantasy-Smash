@@ -32,7 +32,7 @@ export default async function Leagues() {
             <tr key={l.id}><td><Link href={`/leagues/${l.id}`}>{l.name}</Link></td><td className="n">{l.teams} of {l.max_teams}</td><td>{LEAGUE_STATUS[l.status]}</td></tr>
           ))}</tbody>
         </table></div>
-      ) : <p className="notice">There are no public leagues this season. Private leagues aren’t listed.</p>}
+      ) : <p className="notice">No public leagues this season.</p>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gameLineup, playsAllGames, TEAM_SIZES } from '../src/services/matches.js';
+import { gameLineup, movedOn, playsAllGames, TEAM_SIZES } from '../src/services/matches.js';
 
 test('a trio sends its pairs in turn: AB, BC, CA, then again', () => {
   const trio = ['a', 'b', 'c'];
@@ -76,6 +76,21 @@ test('the Smash 4 catalog matches the runner: 39 fighters, 40 stages and the gam
   assert.ok(!SMASH4_ITEMS.some(i => [2, 3, 4, 6].includes(i[0]))); // no containers
   assert.deepEqual(SMASH4_ALWAYS_ON_ITEMS, ['smash-ball']);
   assert.equal(SMASH4_ITEMS.find(i => i[1] === 'smash-ball')?.[0], 102);
+});
+
+test('playing time is even for every size, in every game and every match length', () => {
+  const most: Record<string, number> = { ssb64: 2, 'smash-remix': 2, melee: 2, brawl: 2, 'project-m': 2, 'smash4-3ds': 2, smash4: 4, ultimate: 4 };
+  for (const [game, atOnce] of Object.entries(most)) for (let size = 1; size <= TEAM_SIZES[1]; size++) for (const games of [1, 3, 5, 7]) {
+    const team = [...'abcdef'].slice(0, size), lineup = { who: 'turns', playAll: true, atOnce }, what = `${game}, ${size} fighters, ${games} games`, season = team.map(() => 0);
+    for (let match = 0; match < size; match++) {
+      const order = movedOn(team, match), played = Array.from({ length: games }, (_, i) => gameLineup(order, i + 1, lineup)), turns = team.map(f => played.flat().filter(x => x === f).length);
+      assert.ok(played.every(p => p.length === Math.min(size, atOnce) && new Set(p).size === p.length), what);
+      assert.ok(Math.max(...turns) - Math.min(...turns) <= 1, `${what}: ${turns} in one match`);
+      if (games * atOnce >= size) assert.ok(Math.min(...turns) >= 1, `${what}: everyone plays`);
+      turns.forEach((n, i) => { season[i]! += n; });
+    }
+    assert.equal(new Set(season).size, 1, `${what}: ${season} over ${size} matches`);
+  }
 });
 
 test('teams of any size send everyone within a best of three, and take equal turns', () => {

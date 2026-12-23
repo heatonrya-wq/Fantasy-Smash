@@ -1,4 +1,5 @@
 'use client';
+import { ColHead } from './tip';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { pickFighter, saveQueue, type Result } from '../app/leagues/actions';
 import { FighterLink } from './ui';
@@ -34,7 +35,7 @@ export function DraftRoom({ leagueId, teamId, myTurn, fighters, queue }: { leagu
   return (
     <section className={`card draftroom ${myTurn ? 'turn' : ''}`} aria-label="Your draft">
       <h3>{myTurn ? 'Your pick' : 'Your queue'}</h3>
-      <p role="status" className={state.error ? 'bad' : 'small muted'}>{state.error ?? (myTurn ? 'Choose a fighter below.' : 'If your time runs out, you get the first fighter left in your queue, or the highest level left.')}</p>
+      <p role="status" className={state.error ? 'bad' : 'small muted'}>{state.error ?? (myTurn ? '' : 'If your time runs out, you get the first fighter in your queue.')}</p>
       {waiting.length > 0 && (
         <ol>{waiting.map((id, i) => (
           <li key={id}><FighterLink f={left.get(id)!} />
@@ -47,7 +48,7 @@ export function DraftRoom({ leagueId, teamId, myTurn, fighters, queue }: { leagu
       )}
       <input className="search" type="search" placeholder="Find a fighter or team" aria-label="Find a fighter or team" value={query} onChange={e => setQuery(e.target.value)} />
       <div className="table-wrap pool"><table>
-        <thead><tr><th>Fighter</th><th className="wide">CPU team</th><th className="n">Level</th><th aria-label="Actions" /></tr></thead>
+        <thead><tr><th>Fighter</th><th className="wide">CPU team</th><th className="n"><ColHead tip="CPU level: how strong the computer plays this fighter.">Level</ColHead></th><th aria-label="Actions" /></tr></thead>
         <tbody>{shown.map(f => (
           <tr key={f.id}><td><FighterLink f={f} level={false} /></td><td className="wide">{f.team ?? 'No team'}</td><td className="n">{f.level}</td>
             <td className="n"><span className="acts">

@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { MatchPointsCard, Tip, Word } from '../../../components/tip';
+import { ColHead, MatchPointsCard, Tip, Word } from '../../../components/tip';
 import { Dot, FighterLink, Section, TeamLink, teamMap } from '../../../components/ui';
 import { currentSeason, getFighters, getItems, getSet, getStages, getStandings, getTeam, isMock } from '../../../lib/api';
 import { clock, etDay, etTime, played, pts, setLabel, specialName, statusLabel } from '../../../lib/format';
+import { byKind } from '../../../lib/summons';
 import type { StockEvent } from '../../../lib/types';
 
 type Props = { params: Promise<{ id: string }> };
@@ -29,6 +30,9 @@ export default async function SetPage({ params }: Props) {
   const items = s.settings && season ? (await getItems(season.game_id)).filter(i => s.settings!.item_ids.includes(i.id)) : home.items;
   const fixed = Object.entries(s.overrides.stages ?? {}), stages = fixed.length && season ? await getStages(season.game_id) : [];
   const done = s.status === 'complete', level = (f: string) => s.overrides.fighters?.[f]?.level ?? byId.get(f)?.level;
+  // What each team has in this match, once it is locked, and until then what it has now.
+  const summons = byKind(s.summons).map(k => <div key={k.kind} className="card"><small className="label">{k.label}</small>
+    {([['away', away], ['home', home]] as const).map(([which, t]) => <p key={which}>{t.name}: <b>{s.summons!.filter(x => x.kind === k.kind && x.owner === which).map(x => x.name).join(', ')}</b></p>)}</div>);
 
   const side = (id: string, label: string, ids: string[]) => (
     <div><small className="label">{label}</small><span className="tname"><TeamLink t={teams.get(id)!} /></span>
@@ -66,10 +70,13 @@ export default async function SetPage({ params }: Props) {
           <div className="card"><small className="label">Possible stages</small>{home.homePool.map(x => <p key={x.id}><b>{x.name}</b></p>)}{fixed.map(([n, id]) => <p key={n}>Game {n}: <b>{stages.find(x => x.id === id)?.name}</b></p>)}
             {s.kind === 'playoff' && <p className="muted">{away.name} hosts games 2 and 4.</p>}</div>
           <div className="card"><small className="label">Items</small>{items.map(i => <p key={i.id}><b>{i.name}</b></p>)}</div>
+          {summons}
         </div></>)}
 
+      {played(s) && summons.length > 0 && <><Section title="Pokémon and Assist Trophies" /><div className="grid">{summons}</div></>}
+
       {done && (<>
-        <Section title="Fantasy points"><span className="small muted">Average per game, plus the set-win bonus</span></Section>
+        <Section title="Fantasy points" />
         <div className="table-wrap"><table>
           <thead><tr><th>Fighter</th><th className="n"><Word k="average" /></th><th className="n"><Word k="bonus" /></th><th className="n">Total</th></tr></thead>
           <tbody>{s.points.toSorted((a, b) => b.total - a.total).map(p => (
@@ -82,7 +89,7 @@ export default async function SetPage({ params }: Props) {
         <section key={g.id}>
           <Section title={`Game ${g.game_number}: ${g.stage}`}><span className="small muted">{teams.get(g.winner_team_id)?.name} won{g.duration_frames ? ` in ${clock(g.duration_frames)}` : ''}{g.song && ` · Song: ${g.song}`}</span></Section>
           <div className="table-wrap"><table>
-            <thead><tr><th>Fighter</th><th className="n">KOs</th>{!alone && <th className="n">Assists</th>}<th className="n"><Word k="sd">SDs</Word></th>{!alone && <th className="n"><Word k="tk">TKs</Word></th>}<th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
+            <thead><tr><th>Fighter</th><th className="n"><ColHead tip="Knockouts: opponents’ stocks they took.">KOs</ColHead></th>{!alone && <th className="n">Assists</th>}<th className="n"><Word k="sd">SDs</Word></th>{!alone && <th className="n"><Word k="tk">TKs</Word></th>}<th className="n">Stocks left</th><th className="n">Damage</th></tr></thead>
             <tbody>{order.map(id => {
               const l = g.lines.find(x => x.fighter_id === id);
               return l && <tr key={id}><td><Dot color={color(id)} /><FighterLink f={byId.get(id)!} /></td><td className="n">{l.kos}</td>{!alone && <td className="n">{l.ko_assists}</td>}<td className="n">{l.sds}</td>

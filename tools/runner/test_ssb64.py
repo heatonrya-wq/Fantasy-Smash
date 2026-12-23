@@ -86,7 +86,7 @@ class Requests(unittest.TestCase):
         self.assertIn('rate 0', request_lines(settings, 'o', fast=False).splitlines())
 
 
-def run(words, base, regs, memory):
+def run(words, base, regs, memory, random=None):
     """A tiny MIPS machine, enough for the ownership checks: where the code jumps out to, and the registers then."""
     names = {number: name for name, number in n64_codes.REG.items() if name not in ('fp',)}
     regs, at = {'zero': 0, **regs}, 0
@@ -96,6 +96,10 @@ def run(words, base, regs, memory):
         signed = low - 0x10000 if low & 0x8000 else low
         if op in (0x20, 0x21, 0x23, 0x24):
             regs[rt] = memory[regs[rs] + signed]
+        elif op == 0x2B:
+            memory[regs[rs] + signed] = regs[rt]
+        elif word == 0x44800000:  # mtc1 zero, f0
+            pass
         elif op == 0x09:
             regs[rt] = regs[rs] + signed
         elif op == 0x0B:
@@ -114,6 +118,11 @@ def run(words, base, regs, memory):
         if op == 0x02:
             step(words[at + 1])
             return (word & 0x3FFFFFF) << 2 | 0x80000000, regs
+        if op == 0x03:
+            assert (word & 0x3FFFFFF) << 2 | 0x80000000 == n64_codes.RANDOM and words[at + 1] == 0
+            regs.update({'v0': random(regs['a0']), 'a0': 1, 't0': 1, 't8': 1, 't9': 1, 'at': 1})  # a call may change these
+            at += 2
+            continue
         if op in (0x01, 0x04, 0x05):
             a, b = regs[names[word >> 21 & 31]], regs.get(names[word >> 16 & 31])
             taken = a >= 0 if op == 0x01 else (a == b) == (op == 0x04)
@@ -150,6 +159,43 @@ class Codes(unittest.TestCase):
             self.assertEqual(self.ask(hook, 7, 0, free=False), leave)  # the game's own answer stands
         self.assertEqual(self.ask(2, 7, 1, touch=3), 0x800E5680)  # a thrown item still hits the other team
         self.assertEqual(n64_codes.item_codes({}), ({}, []))
+
+    def test_a_ball_releases_one_of_its_teams_pokemon(self):
+        from collections import Counter
+        memory, changes = n64_codes.pokemon_codes({'0': [32, 44], '1': [33, 40, 41]})
+        table = {a + i: memory[a] >> 24 - 8 * i & 0xFF for a in memory if a < n64_codes.RELEASE for i in range(4)}
+        for (address, old, new), end in zip(changes, (0x8017CA6C, 0x8017CCE0)):
+            self.assertEqual(old, (0x3C028019, 0x8C429450))
+            base = (new[0] & 0x3FFFFFF) << 2 | 0x80000000
+            words = [memory[a] for a in range(base, max(memory) + 4, 4) if a in memory]
+
+            def release(team):
+                came, sizes = Counter(), set()
+                for number in range(12):
+                    if sizes and number >= max(sizes):
+                        break
+                    ram = {self.ITEM + 0x14: team, **table}
+                    out, regs = run(words, base, {'a0': 0x80500000, 't0': self.ITEM, 'sp': 0x80400000}, ram, lambda size: sizes.add(size) or number)
+                    self.assertEqual((out, regs['a0'], regs['t0']), (end, 0x80500000, self.ITEM))
+                    came[regs['v0'] + 31] += 1
+                return came
+            self.assertEqual(release(0), {32: 3, 44: 3})
+            self.assertEqual(release(1), {33: 2, 40: 2, 41: 2})
+            self.assertEqual(release(4), {32: 3, 44: 3, 33: 2, 40: 2, 41: 2})
+        self.assertEqual(n64_codes.pokemon_codes(None), ({}, []))
+        self.assertRaises(ValueError, n64_codes.pokemon_codes, {'0': [32], '1': []})
+        both = n64_codes.match_codes({'item_owners': {'7': 0}, 'summons': {'pokemon': {'0': [32], '1': [33]}}})
+        self.assertEqual((len(both[1]), len(both[0])), (5, len(n64_codes.item_codes({'7': 0})[0]) + len(n64_codes.pokemon_codes({0: [32], 1: [33]})[0])))
+
+    def test_remix_chansey_lays_no_eggs_unless_they_are_listed(self):
+        from ssb64_adapter import RemixAdapter, Ssb64Adapter
+        remix, plain = RemixAdapter('x'), Ssb64Adapter('x')
+        self.assertEqual(remix.changes({'items': [19]}), (n64_codes.NO_EGGS,))
+        self.assertEqual((remix.changes({'items': [3, 19]}), plain.changes({'items': [19]})), ((), ()))
+        settings = {'fighters': [], 'stage': 0, 'stocks': 1, 'items': [19], 'item_frequency': 'high'}
+        line = f'change {0x8018124C} {0x31CF0008} {0x51E00039} {0x31CF0000} {0x51E00039}'
+        self.assertIn(line, request_lines(settings, 'o', False, extra=remix.changes(settings)).splitlines())
+        self.assertNotIn(line, request_lines(settings, 'o', False).splitlines())
 
     def test_handicaps_use_the_leagues_table(self):
         import struct

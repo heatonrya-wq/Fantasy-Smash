@@ -5,11 +5,20 @@ import { AUTH_ON } from '../../../lib/auth';
 import { FighterLink, Mark, Section, SetCard, Stat, teamMap } from '../../../components/ui';
 import { getFighter, getFighters, getSchedule, getStandings, getTeam } from '../../../lib/api';
 import { CHEMISTRY, pts, setLabel } from '../../../lib/format';
+import { GameLog } from '../../../components/game-log';
+import { count, perGame, show } from '../../../lib/stats';
+import type { LogEntry, StatTotals } from '../../../lib/types';
 
 type Props = { params: Promise<{ id: string }> };
 export const generateMetadata = async ({ params }: Props): Promise<Metadata> => ({ title: (await getFighter((await params).id)).name });
 
-const total = <K extends string>(games: Array<Record<K, number>> | null, key: K) => (games ?? []).reduce((a, g) => a + g[key], 0);
+/** Totals over the games in a fighter's log. A stat an older API doesn't send stays out. */
+function totals(log: LogEntry[]): StatTotals {
+  const games = log.flatMap(e => e.games ?? []);
+  const sum = (f: (g: (typeof games)[number]) => number | boolean | undefined) => (games.length && games.every(g => f(g) !== undefined) ? games.reduce((a, g) => a + Number(f(g)), 0) : null);
+  return { games: games.length, sets: log.length, games_won: games.filter(g => g.win).length, kos: sum(g => g.kos), ko_assists: sum(g => g.ko_assists), sds: sum(g => g.sds), team_kills: sum(g => g.team_kills),
+    stocks_lost: sum(g => g.stocks_lost), stocks_left: sum(g => g.stocks_left), damage_dealt: sum(g => g.damage), damage_taken: sum(g => g.damage_taken), spike_kos: sum(g => g.spike_kos), item_kos: sum(g => g.item_kos) };
+}
 
 export default async function FighterPage({ params }: Props) {
   const f = await getFighter((await params).id);
@@ -23,7 +32,7 @@ export default async function FighterPage({ params }: Props) {
   const chem = team?.fighters.find(x => x.id === f.id)?.chemistry;
   const homeStages = team?.homePool.filter(s => alone || s.source_fighter_id === f.id) ?? [];
   const upcoming = team?.schedule.filter(s => s.status !== 'complete' && s.status !== 'void') ?? [];
-  const sum = (key: 'kos' | 'sds' | 'team_kills') => f.log.reduce((a, e) => a + total(e.games, key), 0);
+  const t = { ...totals(f.log), season_points: f.seasonPoints }, games = t.games ?? 0, per = (k: Parameters<typeof perGame>[1]) => show(k, perGame(t, k));
   return (
     <div className="page">
       <Link className="back" href="/fighters">‹ Fighters</Link>
@@ -34,34 +43,26 @@ export default async function FighterPage({ params }: Props) {
       </div>
       <br />
       <div className="grid">
-        <Stat label="Season points" value={pts(f.seasonPoints)} note={f.log.length ? `${rank} of ${all.length} fighters` : 'No sets played yet'} />
-        <Stat label="Average per set" value={f.log.length ? pts(f.seasonPoints / f.log.length) : '–'} note={`${f.log.length} sets`} />
-        <Stat label="KOs this season" value={sum('kos')} note={`${sum('sds')} self-destructs${alone ? '' : ` · ${sum('team_kills')} team-kills`}`} />
-        {f.projection !== null && <Stat label="Projected points" value={pts(f.projection)} />}
+        <Stat label="Season points" value={pts(f.seasonPoints)} note={f.log.length ? `Rank ${rank} of ${all.length}` : 'No matches played yet'} />
+        <Stat label="Points per game" value={per('points')} note={games ? `${count(games, 'game')} in ${count(f.log.length, 'match', 'matches')}` : undefined} />
+        <Stat label="KOs per game" value={per('kos')} note={games ? `${per('sds')} self-destructs${alone ? '' : ` · ${per('team_kills')} team kills`}` : undefined} />
+        <Stat label="Damage per game" value={per('damage_dealt')} note={t.damage_taken === null ? undefined : `${per('damage_taken')} taken`} />
+        <Stat label="Games won" value={per('win_rate')} note={games ? `${t.games_won} of ${games}` : undefined} />
+        {f.koMost && <div className="card stat"><small>Knocks out most</small><span className="big"><Link href={`/fighters/${f.koMost.id}`}>{f.koMost.name}</Link></span><small>{count(f.koMost.times, 'time')}</small></div>}
+        {f.koBy && <div className="card stat"><small>Knocked out most by</small><span className="big"><Link href={`/fighters/${f.koBy.id}`}>{f.koBy.name}</Link></span><small>{count(f.koBy.times, 'time')}</small></div>}
         {!alone && <div className="card"><small className="label">Partner</small><p>{partner ? <FighterLink f={partner} /> : 'None'}</p></div>}
         {alone && <div className="card"><small className="label">Items</small><p>{team.items.map(i => i.name).join(' · ') || 'None'}</p>{AUTH_ON && <Link href={`/teams/${team.id}/items`}>Item votes &amp; waivers ›</Link>}</div>}
         {alone && team.rivals.length > 0 && <div className="card"><small className="label">Rivals</small>{team.rivals.map(x => <p key={x.rival_team_id + x.declared_week}><Link href={`/teams/${x.rival_team_id}`}>{x.name}</Link> <span className="muted">since week {x.declared_week}</span></p>)}</div>}
         <div className="card"><small className="label">Home stages for {f.name}</small><p>{homeStages.map(s => s.name).join(' · ') || 'None'}</p>{alone && <Songs songs={homeStages.flatMap(s => s.songs ?? [])} />}</div>
       </div>
       {alone && upcoming.length > 0 && <><Section title="Upcoming" /><div className="grid">{upcoming.map(s => <SetCard key={s.id} s={s} teams={teams} showDay />)}</div></>}
-      <Section title="Game log" />
+      <Section title="Game log, per game" />
       {f.log.length ? (
-        <div className="table-wrap"><table>
-          <thead><tr><th>Week</th><th>Set</th><th>Result</th><th className="n">KOs</th><th className="n">SDs</th>{!alone && <th className="n">TKs</th>}<th className="n">Damage</th><th className="n">Points</th></tr></thead>
-          <tbody>{f.log.toReversed().map(e => {
-            const s = sets.find(x => x.id === e.set_id);
-            const won = (e.games ?? []).filter(g => g.win).length;
-            const lost = (e.games ?? []).length - won;
-            return (
-              <tr key={e.set_id}><td>{s ? setLabel(s).replace('Week ', '') : e.week}</td>
-                {/* A traded fighter's side in an old set is not in this response, so show both teams. */}
-                <td><Link href={`/sets/${e.set_id}`}>{s ? `${teams.get(s.away_team_id)?.short_name} at ${teams.get(s.home_team_id)?.short_name}` : 'View set'}</Link></td>
-                <td>{won > lost ? <b className="good">W</b> : 'L'} {won}–{lost}</td>
-                <td className="n">{total(e.games, 'kos')}</td><td className="n">{total(e.games, 'sds')}</td>{!alone && <td className="n">{total(e.games, 'team_kills')}</td>}
-                <td className="n">{Math.round(total(e.games, 'damage'))}%</td><td className="n"><b>{pts(e.points)}</b></td></tr>
-            );
-          })}</tbody>
-        </table></div>
+        <GameLog alone={alone} rows={f.log.toReversed().map(e => {
+          const s = sets.find(x => x.id === e.set_id);
+          // A traded fighter's side in an old match is not in this response, so show both teams.
+          return { entry: e, week: s ? setLabel(s).replace('Week ', '') : String(e.week), match: s ? `${teams.get(s.away_team_id)?.short_name} at ${teams.get(s.home_team_id)?.short_name}` : 'View match' };
+        })} />
       ) : <p className="notice">{f.name} hasn’t played this season.</p>}
     </div>
   );

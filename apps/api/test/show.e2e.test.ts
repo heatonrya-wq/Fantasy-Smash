@@ -171,7 +171,7 @@ test('storylines: changes first, limits kept, and every line true', { timeout: 4
     const [a1] = await roster(teamA), [x1] = await roster(c1!);
     const qa = await ask(teamA, 'cpu_trade_approve', YES, 1, { week: wk }), qb = await ask(c1!, 'cpu_trade_approve', YES, 1, { week: wk });
     await pool.query(`insert into cpu_trades (season_id, team_a_id, team_b_id, fighter_a_id, fighter_b_id, approval_a_question_id, approval_b_question_id, status) values ($1,$2,$3,$4,$5,$6,$7,'proposed')`, [id, teamA, c1, a1, x1, qa, qb]);
-    const own = await one(pool, 'select * from item_ownerships where cpu_team_id = $1 and to_week is null limit 1', [teamB]), free = await one(pool, `select i.id, i.name from items i where i.game_id = 'melee' and not exists (select 1 from item_ownerships o where o.item_id = i.id and o.season_id = $1 and o.to_week is null) limit 1`, [id]);
+    const own = await one(pool, 'select * from item_ownerships where cpu_team_id = $1 and to_week is null limit 1', [teamB]), free = await one(pool, `select i.id, i.name from items i where i.game_id = 'melee' and i.kind = 'item' and not exists (select 1 from item_ownerships o where o.item_id = i.id and o.season_id = $1 and o.to_week is null) limit 1`, [id]);
     await ask(teamB, 'item_roster', YES, 1, { week: wk, proposal: 'p1', primary: true, give: own.item_id, get: free.id, other: null, source: own.id, target: null });
     await pool.query('insert into rivalries (season_id, cpu_team_id, rival_team_id, declared_week) values ($1,$2,$3,$4)', [id, teamB, teamA, wk]);
     await week();

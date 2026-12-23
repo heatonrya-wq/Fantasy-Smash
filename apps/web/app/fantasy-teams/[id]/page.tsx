@@ -2,8 +2,8 @@ import { saveLineup } from '../../leagues/actions';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LineupForm } from '../../../components/lineup-form';
-import { LiveNote, LivePoints, LiveScores } from '../../../components/live-scores';
-import { Tip, WeekPointsCard, Word } from '../../../components/tip';
+import { LivePoints, LiveScores } from '../../../components/live-scores';
+import { ColHead, Tip, WeekPointsCard, Word } from '../../../components/tip';
 import { FighterLink, PageHead } from '../../../components/ui';
 import { getFantasyTeam, getFighters, getLeague, viewer } from '../../../lib/api';
 import { pts } from '../../../lib/format';
@@ -27,16 +27,14 @@ export default async function FantasyTeamPage({ params }: Props) {
     <div className="page"><LiveScores>
       <Link className="back" href={`/leagues/${league.id}`}>‹ {league.name}</Link>
       <PageHead title={team.name}>{mine && <Link className="pill" href={`/leagues/${league.id}/roster`}>Manage roster</Link>}<span className="small muted">{team.handle} · week {team.week}: {pts(team.weekPoints)} points <LivePoints week={team.week} fighters={starters} /></span></PageHead>
-      <LiveNote week={team.week} fighters={starters} />
       {mine ? (<>
-        <p className="small muted">Choose {league.starters} starters. A fighter locks when their first set of the week starts.</p>
         <LineupForm saveAction={saveLineup} key={team.id + team.week} teamId={team.id} week={team.week} starters={league.starters} rows={roster.map(r => {
           const f = byId.get(r.fighter_id);
           return { id: r.fighter_id, name: r.name, slug: f?.slug ?? '', level: r.level, starter: r.starter, locked: r.locked, week: r.weekPoints, season: f?.season_points ?? 0, sets: r.weekSets ?? [] };
         })} />
       </>) : roster.length ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>Fighter</th><th>Slot</th><th>Lineup</th><th className="n">Week {team.week}</th><th className="n">Season</th></tr></thead>
+          <thead><tr><th>Fighter</th><th><ColHead tip="Starter or bench: which of their fighters they are.">Slot</ColHead></th><th>Lineup</th><th className="n"><ColHead tip="Fantasy points this week.">Week {team.week}</ColHead></th><th className="n"><ColHead tip="Fantasy points this season.">Season</ColHead></th></tr></thead>
           <tbody>{roster.map(r => {
             const f = byId.get(r.fighter_id);
             return <tr key={r.fighter_id}><td>{f ? <FighterLink f={f} /> : r.name}</td><td>{r.starter ? <Word k="starter" /> : <Word k="bench" />}</td><td>{r.locked ? <Word k="locked" /> : 'Open'}</td>

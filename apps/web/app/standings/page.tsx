@@ -1,4 +1,5 @@
 import { LiveScores } from '../../components/live-scores';
+import { ColHead } from '../../components/tip';
 import { PageHead, Section, TeamLink } from '../../components/ui';
 import { getStandings, requireSeason } from '../../lib/api';
 import { groupBy } from '../../lib/format';
@@ -18,18 +19,18 @@ export default async function Standings() {
     <div className="page">
       <LiveScores />
       <PageHead title="Standings" />
-      <p className="lede">In the playoffs: {whoGetsIn(cutFor(season.config)).replace(/^The/, 'the')}. {started && season.phase === 'regular' && `Seeds show where ${season.config.singles ? 'fighters' : 'teams'} stand today.`}</p>
+      <p className="lede">In the playoffs: {whoGetsIn(cutFor(season.config)).replace(/^The/, 'the')}.</p>
       {groupBy(rows, r => r.conference).sort(([a], [b]) => a.localeCompare(b)).map(([conference, inConf]) => (
         <section key={conference} className="conf">
           <Section title={conference} />
-          <div className="grid">
+          <div className="divisions" data-count={new Set(inConf.map(r => r.division)).size}>
             {groupBy(inConf, r => r.division).sort(([a], [b]) => a.localeCompare(b)).map(([division, teams]) => (
               <div key={division} className="table-wrap"><table>
                 <caption>{division}</caption>
-                <thead><tr><th>{season.config.singles ? 'Fighter' : 'Team'}</th><th className="n">W–L</th><th className="n">Games</th><th className="n">Seed</th><th>Status</th></tr></thead>
+                <thead><tr><th>{season.config.singles ? 'Fighter' : 'Team'}</th><th className="n"><ColHead tip="Matches won and lost.">W–L</ColHead></th><th className="n"><ColHead tip="Games won and lost, over all their matches.">Games</ColHead></th><th className="n"><ColHead tip="Playoff seed if the season ended today.">Seed</ColHead></th></tr></thead>
                 <tbody>{teams.map(t => (
-                  <tr key={t.id}><td><TeamLink t={t} /></td><td className="n"><b>{t.wins}–{t.losses}</b></td><td className="n">{t.gamesWon}–{t.gamesLost}</td>
-                    <td className="n">{started && seeds.has(t.id) ? <span className="pill gold">{seeds.get(t.id)}</span> : '–'}</td><td>{t.clinch ? CLINCHED[t.clinch] : '–'}</td></tr>
+                  <tr key={t.id}><td><TeamLink t={t} />{t.clinch && <span className="small muted">{CLINCHED[t.clinch]}</span>}</td><td className="n"><b>{t.wins}–{t.losses}</b></td><td className="n">{t.gamesWon}–{t.gamesLost}</td>
+                    <td className="n">{started && seeds.has(t.id) ? <span className="pill gold">{seeds.get(t.id)}</span> : '–'}</td></tr>
                 ))}</tbody>
               </table></div>
             ))}

@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { ColHead } from '../../../components/tip';
 import Link from 'next/link';
 import { DraftRoom } from '../../../components/draft-room';
 import { Invite, JoinLeagueForm, LeagueSettings, RemoveTeam, StartDraft } from '../../../components/league-forms';
 import { LiveDraft } from '../../../components/live-draft';
-import { LiveNote, LivePoints, LiveScores, LiveStarters } from '../../../components/live-scores';
+import { LivePoints, LiveScores, LiveStarters } from '../../../components/live-scores';
 import { FantasyLink, FighterLink, PageHead, Section } from '../../../components/ui';
 import { currentSeason, getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getStandings, viewer } from '../../../lib/api';
 import { etDay, etTime, LEAGUE_STATUS, pts } from '../../../lib/format';
@@ -47,10 +48,10 @@ export default async function LeaguePage({ params, searchParams }: Props) {
     <div className="page">
       <Link className="back" href="/leagues">‹ Leagues</Link>
       <PageHead title={l.name}>{mine && drafted && <Link className="pill" href={`/leagues/${l.id}/roster`}>Manage roster</Link>}<Link className="pill" href={`/leagues/${l.id}/chat`}>League chat</Link><span className="small muted">{LEAGUE_STATUS[l.status]} · {l.teams.length} teams · {l.roster_size} rostered, {l.starters} starting</span></PageHead>
-      {forming && <p className="notice">{l.draft_at ? `The draft is set for ${etDay(l.draft_at)}, ${etTime(l.draft_at)}. It needs at least two teams.` : 'The draft hasn’t been scheduled yet.'}</p>}
+      {forming && <p className="notice">{l.draft_at ? `Draft: ${etDay(l.draft_at)}, ${etTime(l.draft_at)}` : 'No draft time yet.'}</p>}
       {forming && commissioner && (<>
         {l.invite_code && <Invite code={l.invite_code} />}
-        {l.teams.length > 1 ? <p className="row actions"><StartDraft leagueId={l.id} teams={l.teams.length} /></p> : <p className="small muted">You can start the draft once another team joins.</p>}
+        {l.teams.length > 1 ? <p className="row actions"><StartDraft leagueId={l.id} teams={l.teams.length} /></p> : <p className="small muted">The draft needs one more team.</p>}
         <LeagueSettings league={l} />
       </>)}
       {forming && me && !mine && l.teams.length < l.max_teams && <JoinLeagueForm leagueId={l.id} />}
@@ -61,7 +62,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
       {!forming && room}
       {!drafted && board}
       <div className="table-wrap"><table>
-        <thead><tr><th>Team</th><th>Owner</th><th className="n">W–L–T</th><th className="n">For</th><th className="n">Against</th>{forming && mine && <th aria-label="Actions" />}</tr></thead>
+        <thead><tr><th>Team</th><th>Owner</th><th className="n"><ColHead tip="Wins, losses and ties in head-to-head weeks.">W–L–T</ColHead></th><th className="n"><ColHead tip="Fantasy points their starters scored.">For</ColHead></th><th className="n"><ColHead tip="Fantasy points scored against them.">Against</ColHead></th>{forming && mine && <th aria-label="Actions" />}</tr></thead>
         <tbody>{l.standings.map((r, i) => (
           <tr key={r.id} className={i + 1 === l.playoff_teams ? 'cut' : ''}><td><FantasyLink t={{ id: r.id, name: teams.get(r.id)?.name ?? '' }} /></td><td>{teams.get(r.id)?.handle}</td>
             <td className="n"><b>{r.wins}–{r.losses}–{r.ties}</b></td><td className="n">{pts(r.pointsFor)}</td><td className="n">{pts(r.pointsAgainst)}</td>
@@ -87,8 +88,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
             </div>))}
           </div>
         ))}</div>
-        <LiveNote week={week} fighters={matchups.flatMap(m => [...m.home_starters ?? [], ...m.away_starters ?? []]).map(f => f.id)} />
-      </LiveScores>) : <p className="notice">No matchups are set for this week.</p>}
+      </LiveScores>) : <p className="notice">No matchups this week.</p>}
       {board}</>)}
     </div>
   );

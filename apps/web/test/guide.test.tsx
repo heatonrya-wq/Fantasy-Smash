@@ -50,6 +50,16 @@ test('the guide describes the game of the season it is for', () => {
   assert.match(text('playoffs', late), /eight division winners/);
 });
 
+test('the guide explains teams’ own Pokémon and Assist Trophies only in seasons that have them', () => {
+  const pages = (config: object) => GUIDE.map(({ id }) => text(id, season(config))).join(' ');
+  assert.doesNotMatch(pages({}), /Pokémon|team is dealt|undefined/);
+  const one = pages({ summons: { pokemon: { on: true, each: 2 }, assist: { on: false, each: null } } });
+  assert.match(one, /dealt two Pokémon at random.*opens a Poké Ball, one of its own team’s comes out/);
+  assert.match(one, /Pokémon swap/);
+  assert.doesNotMatch(one, /Assist Troph|undefined|NaN/);
+  assert.match(pages({ summons: { pokemon: { on: true, each: 1 }, assist: { on: true, each: 1 } } }), /dealt one Pokémon and one Assist Trophy at random.*opens a Poké Ball or an Assist Trophy/);
+});
+
 test('the guide follows a season an admin shaped', () => {
   const s = { ...season({ playoffs: { from: 'season', teams: 5, seeding: 'record', bracket: 'fixed' }, standings: { tiebreak: 'won,diff,h2h' }, matchDays: [5, 6], matchesPerWeek: 4, slotTimesEt: ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00'] }), game_id: 'melee', regular_weeks: 8,
     shape: { teams: 6, size: 4, stages: 3, items: 1, conferences: [[3], [3]] } } as unknown as Season;

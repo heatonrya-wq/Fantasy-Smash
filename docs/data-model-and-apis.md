@@ -45,6 +45,10 @@ Everything the system stores, grouped by domain. Each item maps to a table in th
 
 Season setup creates two active item ownership rows per CPU team. Items without an active ownership row for the season are on waivers. Planned item trades and waiver swaps will close and create ownership records in one transaction, preserving the two-item roster. Resolve competing waiver claims in reverse CPU standings order. Direct trades require both teams’ shareholder approval. The item voting and settlement endpoints are part of Step 2.8.
 
+**Teams' own Pokémon and Assist Trophies** (migration 029, `services/summons.ts`, docs/pokemon-assists-plan.md) are rows in `items` with `kind` `pokemon` or `assist`, written from `apps/api/src/seed/summons` whenever the API starts. Ownership, swap votes, waivers and history use `item_ownerships`, so every query over items has to ask for the kind it wants. `seasons.config.summons` is `{pokemon: {on, each, leftOut}, assist: {...}}`; a season without it has none, and its Poké Balls and Assist Trophies are ordinary team items. While a kind is on, the item that brings it out is in every match and belongs to nobody. `set_locked_settings.summons` is `[{id, owner}]`, and the runner's job has `summons` only when that list isn't empty. Each team keeps at least one of each kind that is on.
+- `PATCH /admin/seasons/{id}/summons` takes any of `{pokemon: {on, each, leftOut}, assist: {...}, redeal: true}` until the season's first match locks. `GET /admin/seasons/{id}/tools` shows them under `summons`.
+- `PATCH /admin/cpu-teams/{id}` takes `summonIds`. `PATCH /admin/seasons/{id}/teams` moves them in `owners`, like items. One match's own are `overrides.summons.{kind}.{home, away}` in `PATCH /admin/sets/{id}`.
+
 ## Schema: game catalog and season setup
 
 Catalog tables are seeded per game and rarely change. A season picks one game and holds its full rules config.

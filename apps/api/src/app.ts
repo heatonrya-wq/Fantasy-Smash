@@ -14,6 +14,7 @@ import * as rehearsal from './services/rehearsal.js';
 import * as testing from './services/testSeason.js';
 import * as runs from './services/testRuns.js';
 import * as tools from './services/tools.js';
+import { setSummons } from './services/summonAdmin.js';
 import { picture, savePicture } from './services/pictures.js';
 import * as fantasy from './services/fantasy.js';
 import { pastVotes, voteCount } from './services/voteInbox.js';
@@ -218,7 +219,7 @@ export function buildApp(opts: AppOptions) {
   // Catalog & season --------------------------------------------------------
   app.get('/v1/games', async () => many(pool, 'select id, name, level_min, level_max from games order by id'));
   for (const kind of ['characters', 'stages', 'items'] as const) {
-    app.get(`/v1/games/:game/${kind}`, async req => many(pool, `select * from ${kind} where game_id = $1 order by name`, [p(req).game]));
+    app.get(`/v1/games/:game/${kind}`, async req => many(pool, `select * from ${kind} where game_id = $1 ${kind === 'items' ? `and kind = 'item'` : ''} order by name`, [p(req).game]));
   }
   // Test seasons and ones still being set up are for admins.
   app.get('/v1/seasons', async req => many(pool, `select id, game_id, number, name, phase, starts_on, test_now is not null test from seasons where $1 or (test_now is null and phase <> 'setup') order by starts_on desc, array_position(array['melee','smash-remix','ssb64','brawl','project-m','smash4','smash4-3ds','ultimate'], game_id), number desc`,
@@ -230,11 +231,7 @@ export function buildApp(opts: AppOptions) {
   app.get('/v1/seasons/:id/practice', async req => q.practiceMatches(pool, p(req).id));
   app.get('/v1/seasons/:id/schedule', async req => q.schedule(pool, p(req).id, qs(req).week ? +qs(req).week : undefined, qs(req).team));
   app.get('/v1/seasons/:id/bracket', async req => many(pool, `select b.*, t.name team_name from playoff_bracket_slots b left join cpu_teams t on t.id = b.cpu_team_id where b.season_id = $1 order by round, slot`, [p(req).id]));
-  app.get('/v1/seasons/:id/fighters', async req => many(pool, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug, c.game_id game, f.picture_url, m.cpu_team_id,
-      coalesce((select sum(total) from fighter_set_points sp where sp.fighter_id = f.id), 0) season_points,
-      (select projected_pts from fighter_projections fp where fp.fighter_id = f.id order by week_number desc limit 1) projection
-    from fighters f join characters c on c.id = f.character_id left join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null
-    where f.season_id = $1 order by season_points desc`, [p(req).id]));
+  app.get('/v1/seasons/:id/fighters', async req => q.fighters(pool, p(req).id));
   app.get('/v1/cpu-teams/:id', async req => q.cpuTeam(pool, p(req).id, await timeOf('cpuTeam', p(req).id)));
   app.get('/v1/fighters/:id', async req => q.fighter(pool, p(req).id));
   // Read-only, short-lived browser source. No runner credentials or video links in OBS.
@@ -570,11 +567,12 @@ export function buildApp(opts: AppOptions) {
   });
   app.post('/admin/fighters/:id/swap', async req => { const by = await admin(req); return tx(pool, c => edit.swapTeams(c, by, p(req).id, body(req).with)); });
   app.patch('/admin/cpu-teams/:id', async req => {
-    const by = await admin(req), { stageIds, itemIds, partners, chemistryMatches, ...b } = body(req);
+    const by = await admin(req), { stageIds, itemIds, summonIds, partners, chemistryMatches, ...b } = body(req);
     return tx(pool, async c => {
       await edit.editTeam(c, by, p(req).id, b);
       if (stageIds !== undefined) await edit.setStages(c, by, p(req).id, stageIds);
       if (itemIds !== undefined) await edit.setItems(c, by, p(req).id, itemIds);
+      if (summonIds !== undefined) await edit.setItems(c, by, p(req).id, summonIds, undefined, 'summons');
       if (partners !== undefined) await tools.setPartners(c, by, p(req).id, partners);
       if (chemistryMatches !== undefined) await tools.setChemistry(c, by, p(req).id, chemistryMatches);
       return { ok: true };
@@ -598,7 +596,7 @@ export function buildApp(opts: AppOptions) {
   app.post('/admin/seasons/:id/open', async req => { const by = await admin(req); return tx(pool, c => tools.openToAll(c, by, p(req).id)); });
   app.post('/admin/seasons/:id/pause', async req => { const by = await admin(req); return tx(pool, c => tools.setPaused(c, by, p(req).id, body(req).paused)); });
   app.post('/admin/seasons/:id/levels', async req => { const by = await admin(req); return tx(pool, c => tools.shuffleLevels(c, by, p(req).id, body(req))); });
-  for (const [path, save] of [['settings', tools.setSettings], ['calendar', tools.setCalendar], ['teams', tools.editTeams]] as const) {
+  for (const [path, save] of [['settings', tools.setSettings], ['calendar', tools.setCalendar], ['teams', tools.editTeams], ['summons', setSummons]] as const) {
     app.patch(`/admin/seasons/:id/${path}`, async req => { const by = await admin(req); return tx<unknown>(pool, c => save(c, by, p(req).id, body(req))); });
   }
   app.put('/admin/seasons/:id/divisions', async req => { const by = await admin(req); return tx(pool, c => tools.setDivisions(c, by, p(req).id, body(req).conferences)); });

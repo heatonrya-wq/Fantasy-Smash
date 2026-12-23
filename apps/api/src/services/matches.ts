@@ -1,6 +1,6 @@
 // CPU league runtime: rosters per week, chemistry, settings lock, game ingest, set completion, standings, playoffs.
 
-import { fightersAtOnce } from '../domain/teamSize.js';
+import { seasonAtOnce } from '../domain/teamSize.js';
 import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { bracketShape, chemistry, earlyClinches, fixedPairs, roundPairs, standings as rankStandings, playoffSeeds, overallSeedOrder, type Clinch, type Row } from '../domain/cpuLeague.js';
@@ -9,6 +9,7 @@ import { setOdds } from '../domain/odds.js';
 import { slotPlace } from '../domain/schedule.js';
 import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
+import { matchSummons, openers, outOfPool } from './summons.js';
 import { drawSong, songVotes } from './music.js';
 import { cutFor, matchLength, matchRules, setting } from './settings.js';
 
@@ -53,7 +54,7 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const week = s.week_number ?? 1;
   const home = await teamChemistry(db, s.home_team_id, week, cfg);
   const away = await teamChemistry(db, s.away_team_id, week, cfg);
-  const lineup = { who: setting(cfg, 'lineup.who'), playAll: setting(cfg, 'lineup.playAll'), atOnce: fightersAtOnce(s.game_id) };
+  const lineup = { who: setting(cfg, 'lineup.who'), playAll: setting(cfg, 'lineup.playAll'), atOnce: seasonAtOnce(cfg, s.game_id) };
   const homeOrder = await turnOrder(db, setId, s.home_team_id, home.map(f => f.fighterId), lineup), awayOrder = await turnOrder(db, setId, s.away_team_id, away.map(f => f.fighterId), lineup);
   const pool = async (teamId: string) => many(db, `select stage_id, protected_through_week from home_stage_pool_entries
     where cpu_team_id = $1 and from_week <= $2 and (to_week is null or to_week >= $2)`, [teamId, week]);
@@ -86,16 +87,23 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
       if (drawn.length) songs[g] = Object.fromEntries(drawn);
     }
   }
-  const owned = await many(db, `select item_id, cpu_team_id from item_ownerships where cpu_team_id = any($1) and from_week <= $2 and (to_week is null or to_week >= $2)`,
+  const held = await many(db, `select item_id, cpu_team_id, (select kind from items i where i.id = item_id) kind from item_ownerships where cpu_team_id = any($1) and from_week <= $2 and (to_week is null or to_week >= $2)`,
     [[s.home_team_id, s.away_team_id], week]);
-  const items: string[] = own.itemIds ?? owned.map(r => r.item_id);
+  const owned = held.filter(r => r.kind === 'item'), outside = outOfPool(cfg);
+  let items: string[] = own.itemIds ?? owned.map(r => r.item_id);
+  if (own.itemIds && outside.length) { // chosen for this match before teams had their own Pokémon
+    const gone = new Set((await many(db, 'select id from items where game_id = $1 and slug = any($2)', [s.game_id, outside])).map(r => r.id));
+    items = items.filter(i => !gone.has(i));
+  }
   // Items every match of the season has, such as Brawl's Smash Ball. Nobody owns them. The home fans can vote the Smash Ball off.
-  const always = (cfg.alwaysItems ?? []).filter(slug => slug !== 'smash-ball' || (setting(cfg, 'smashBalls') && smashBall));
+  // Poké Balls and Assist Trophies are among them once teams have their own Pokémon and Assist Trophies.
+  const always = [...(cfg.alwaysItems ?? []), ...openers(cfg)].filter(slug => slug !== 'smash-ball' || (setting(cfg, 'smashBalls') && smashBall));
   if (always.length) {
     const rows = await many(db, 'select id from items where game_id = $1 and slug = any($2)', [s.game_id, always]);
     for (const a of rows) if (!items.includes(a.id)) items.push(a.id);
   }
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
+  const summons = await matchSummons(db, { id: s.season_id, game_id: s.game_id, config: cfg }, held.map(r => ({ id: r.item_id, kind: r.kind, owner: r.cpu_team_id === s.home_team_id ? 'home' : 'away' })), own.summons, week, n => randomInt(0, n));
   // A match can leave chemistry out, and give a fighter a level or handicap of its own. The home boost comes on top.
   const mods = Object.fromEntries([...home, ...away].map(f => {
     const mine = own.fighters?.[f.fighterId], plain = own.chemistry === false;
@@ -105,10 +113,10 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
     [Object.keys(mods)])).map(f => [f.id, { slug: f.slug, internalId: f.internal_id }]));
   const row = await one(db, `insert into set_locked_settings (set_id, locked_at, stage_pool, item_ids, item_frequency, fighter_mods, rng_delay_frames, home_fighters, away_fighters,
-    item_owners, home_handicap, rules, characters, songs, lineup) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *`,
+    item_owners, home_handicap, rules, characters, songs, lineup, summons) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *`,
     [setId, now, { games }, JSON.stringify(items), frequency, mods, randomInt(0, 600),
       JSON.stringify(homeOrder), JSON.stringify(awayOrder), itemOwners, rules.homeHandicap, { stocks: rules.stocks, timerMinutes: rules.timerMinutes, teamAttack: rules.teamAttack }, characters, songs,
-      lineup]);
+      lineup, JSON.stringify(summons)]);
   await db.query(`update sets set status = 'locked' where id = $1`, [setId]);
   await db.query(`update vote_windows set status = 'applied' where set_id = $1 and status = 'closed'`, [setId]);
   return row;
@@ -154,11 +162,11 @@ export function gameLineup(fighters: string[], gameNumber: number, lineup?: Line
 }
 
 /** The order a team takes its turns in. It moves on by one fighter each match, so the extra game in a match isn't always the same fighter's. */
+export const movedOn = (fighters: string[], matches: number) => [...fighters.slice(matches % fighters.length), ...fighters.slice(0, matches % fighters.length)];
 async function turnOrder(db: Db, setId: string, teamId: string, fighters: string[], lineup: NonNullable<Lineup>) {
   if (fighters.length <= lineup.atOnce! || lineup.who === 'first') return fighters;
   const { n } = await one(db, 'select count(*)::int n from set_locked_settings l join sets s on s.id = l.set_id where (s.home_team_id = $1 or s.away_team_id = $1) and s.id <> $2', [teamId, setId]);
-  const by = n % fighters.length;
-  return [...fighters.slice(by), ...fighters.slice(0, by)];
+  return movedOn(fighters, n);
 }
 
 /** Teams that take turns play every regular-season game, so everyone gets their turn; playoffs stop when a side has won. */

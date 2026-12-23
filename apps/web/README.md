@@ -108,13 +108,20 @@ They expect simulated data, because they check the "Simulated result" label. Run
 - **Locked controls** (`Why`): a disabled lineup box or roster button says why, such as a fighter who has already played this week or a full roster.
 - **Admin center**: team and fighter names in lists and pickers open the same cards; setting labels open a rule word (`settingTerm` in `lib/terms.ts` maps setting keys to words, and settings with no word stay plain); disabled buttons say why, such as nothing changed yet, a missing date or name, or a stage that is a team’s only home stage. Rule words avoid fixed numbers, because team size, items, playoff places and weeks vary by season.
 
+## Fighter stats
+
+- **Fighters list** (`components/fighter-table.tsx`): conference, division, games played, season points and per-game stats in switchable groups (Points, Knockouts, Stocks, Damage). Every column sorts. Filter by conference or division. Phones show the first two stats of a group, and wider screens show the rest. Fighters who haven't played show a dash.
+- **A fighter's page**: boxes give per-game averages, their rank in points, and who they knock out most and are knocked out most by. The game log (`components/game-log.tsx`) averages each match per game, and each match opens into its games with stage, result, the game's own points and the rest of its stat line. "Open all games" opens every match.
+- Totals come from `fighters()` in `apps/api/src/services/queries.ts`: one query over the season, counting only games in matches that scored the fighter. The pages divide by games played. All seven games' runners measure every stat shown (`tools/runner/match_trace.py` measures). The pages still open with an older API, showing dashes for what it doesn't send.
+- **Column headings**: short or unclear headings use `ColHead` from `components/tip.tsx`, a dotted underline whose card opens on hover, keyboard focus or tap. A sortable heading sorts and explains at once.
+
 ## League pages
 
 They show public leagues only: standings, weekly matchups, the draft board and each team's roster. Private leagues need sign-in (B.7) and show as not found. The seed creates only a private league, so its league list is empty; to see the pages, set `leagues.visibility` to `public` in a local test database.
 
 ## Admin pages
 
-`/admin` edits everything about the league: fighters, teams, rules, votes, points, schedule, results, the season’s calendar and divisions, fantasy leagues, people and the announcement. It also shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Teams can have any number of items and one or more home stages. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
+`/admin` edits everything about the league: fighters, teams, rules, votes, points, schedule, results, the season’s calendar and divisions, fantasy leagues, people and the announcement. It also shows the change history. Only signed-in admins can open it; anyone else gets a 404. The API checks every change again. Teams can have any number of items and one or more home stages. In games that have them, Setup and calendar also turns teams' own Pokémon and Assist Trophies on or off, sets how many each team gets, leaves some out and deals them again, until the season's first match locks. One team, All teams and each match's rules can change them after that. Forms send only the fields that changed, so a page left open can't overwrite another admin's work.
 
 Most season settings come from one list, `apps/api/src/services/settings.ts`. Adding a setting there makes the API check it and the page show it.
 

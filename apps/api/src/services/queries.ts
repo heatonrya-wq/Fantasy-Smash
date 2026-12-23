@@ -7,6 +7,7 @@ import { clinches, computeStandings, oddsForSet, teamChemistry } from './matches
 import { stageMusic } from './music.js';
 export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
+import { picksOf } from './summons.js';
 import { billings, FEATURED } from './specials.js';
 import { scoredCounts } from '../domain/scoring.js';
 
@@ -16,7 +17,7 @@ export async function seasonSummary(db: Db, seasonId: string, now: Date) {
   // How the season is made up, for the guide. Stages and items are what each team started with.
   const shape = await one(db, `select count(*)::int teams, coalesce(max(n), 0)::int size, coalesce(round(avg(stages)), 0)::int stages, coalesce(round(avg(items)), 0)::int items from (select
       (select count(*) from cpu_team_memberships m where m.cpu_team_id = t.id and m.to_week is null) n, (select count(*) from home_stage_pool_entries p where p.cpu_team_id = t.id and p.from_week = 1) stages,
-      (select count(*) from item_ownerships o where o.cpu_team_id = t.id and o.from_week = 1) items from cpu_teams t where t.season_id = $1) x`, [seasonId]);
+      (select count(*) from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.from_week = 1 and i.kind = 'item') items from cpu_teams t where t.season_id = $1) x`, [seasonId]);
   const divisions = await many(db, `select d.conference_id c, (select count(*)::int from cpu_teams t where t.division_id = d.id) n from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]);
   return { ...s, currentWeek: w.week_number, shape: shape.teams ? { ...shape, conferences: [...new Set(divisions.map(d => d.c))].map(c => divisions.filter(d => d.c === c).map(d => d.n)) } : null };
 }
@@ -57,25 +58,54 @@ export async function cpuTeam(db: Db, teamId: string, now: Date) {
   const pool = await many(db, `select s.id, s.name, s.has_hazards, p.source_fighter_id from home_stage_pool_entries p join stages s on s.id = p.stage_id
     where p.cpu_team_id = $1 and p.from_week <= $2 and (p.to_week is null or p.to_week >= $2)`, [teamId, w]);
   const music = await stageMusic(db, teamId, pool.map(s => s.id), w);
-  const items = await many(db, `select i.id, i.name from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, w]);
+  const held = await many(db, `select i.id, i.name, i.kind from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = $1 and o.from_week <= $2 and (o.to_week is null or o.to_week >= $2)`, [teamId, w]);
+  const items = held.filter(i => i.kind === 'item').map(({ id, name }) => ({ id, name }));
+  const summons = held.filter(i => i.kind !== 'item').sort((a, b) => b.kind.localeCompare(a.kind) || a.name.localeCompare(b.name)); // Pokémon first
   const rivals = await many(db, `select r.rival_team_id, t.name, r.declared_week from rivalries r join cpu_teams t on t.id = r.rival_team_id where r.cpu_team_id = $1 order by r.declared_week desc`, [teamId]);
-  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: isSingles(season.config) ? undefined : chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, rivals,
+  return { ...t, week: w, fighters: fighters.map(f => ({ ...f, chemistry: isSingles(season.config) ? undefined : chem.find(c => c.fighterId === f.id) })), homePool: pool.map(s => ({ ...s, songs: music.get(s.id) ?? [] })), items, summons, rivals,
     schedule: await schedule(db, t.season_id, undefined, teamId) };
+}
+
+/** Game stats a fighter's list and page average, by game. Every game's runner measures all of them (docs/game-parity.md). */
+const STAT_SUMS = `count(l.game_id)::int games, count(distinct g.set_id)::int sets, count(*) filter (where l.game_win)::int games_won,
+      sum(l.kos)::int kos, sum(l.ko_assists)::int ko_assists, sum(l.sds)::int sds, sum(l.team_kills)::int team_kills, sum(l.stocks_lost)::int stocks_lost,
+      sum(l.stocks_remaining)::int stocks_left, sum(l.damage_dealt)::float damage_dealt, sum(l.damage_taken)::float damage_taken,
+      sum(l.spike_kos)::int spike_kos, sum(l.item_kos)::int item_kos, count(*) filter (where l.last_standing)::int last_standing`;
+/** A fighter's games in matches that scored them, so exhibitions and cancelled matches stay out. */
+const SCORED_GAMES = `game_stat_lines l join match_games g on g.id = l.game_id join fighter_set_points sp on sp.set_id = g.set_id and sp.fighter_id = l.fighter_id`;
+
+/** Every fighter in a season with their team's conference and division and their totals, in one query. Pages divide by games. */
+export async function fighters(db: Db, seasonId: string) {
+  return many(db, `select f.id, f.level, coalesce(f.nickname, c.name) name, c.slug, c.game_id game, f.picture_url, m.cpu_team_id, co.name conference, d.name division,
+      coalesce(pt.points, 0)::float season_points, pt.sets_won, st.*
+    from fighters f join characters c on c.id = f.character_id left join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null
+    left join cpu_teams t on t.id = m.cpu_team_id left join divisions d on d.id = t.division_id left join conferences co on co.id = d.conference_id
+    left join (select fighter_id, sum(total) points, count(*) filter (where set_win_bonus > 0)::int sets_won from fighter_set_points group by fighter_id) pt on pt.fighter_id = f.id
+    left join lateral (select ${STAT_SUMS} from ${SCORED_GAMES} where l.fighter_id = f.id) st on true
+    where f.season_id = $1 order by season_points desc, name`, [seasonId]);
 }
 
 export async function fighter(db: Db, fighterId: string) {
   const f = await one(db, `select f.*, coalesce(f.nickname, c.name) name, c.name "character", c.slug, c.game_id game, m.cpu_team_id from fighters f join characters c on c.id = f.character_id
     left join cpu_team_memberships m on m.fighter_id = f.id and m.to_week is null where f.id = $1`, [fighterId]);
   const log = await many(db, `select s.id set_id, w.week_number week, p.total points, p.avg_game_points, p.set_win_bonus,
-      (select json_agg(json_build_object('game', g.game_number, 'kos', l.kos, 'sds', l.sds, 'team_kills', l.team_kills, 'stocks_lost', l.stocks_lost, 'damage', l.damage_dealt, 'win', l.game_win) order by g.game_number)
-       from game_stat_lines l join match_games g on g.id = l.game_id where g.set_id = s.id and l.fighter_id = f.id) games
+      (select json_agg(json_build_object('game', g.game_number, 'kos', l.kos, 'sds', l.sds, 'team_kills', l.team_kills, 'stocks_lost', l.stocks_lost, 'damage', l.damage_dealt, 'win', l.game_win,
+          'ko_assists', l.ko_assists, 'stocks_left', l.stocks_remaining, 'damage_taken', l.damage_taken, 'spike_kos', l.spike_kos, 'item_kos', l.item_kos, 'last_standing', l.last_standing,
+          'stage', st.name, 'points', (select (b->>'total')::float from jsonb_array_elements(coalesce(p.breakdown, '[]')) b where (b->>'game')::int = g.game_number limit 1)) order by g.game_number)
+       from game_stat_lines l join match_games g on g.id = l.game_id left join stages st on st.id = g.stage_id where g.set_id = s.id and l.fighter_id = f.id) games
     from fighter_set_points p join sets s on s.id = p.set_id join season_weeks w on w.id = s.week_id join fighters f on f.id = p.fighter_id
     where p.fighter_id = $1 order by s.scheduled_at`, [fighterId]);
   const career = await one(db, `select count(*)::int games, coalesce(sum(l.kos),0)::int kos, coalesce(sum(l.sds),0)::int sds, coalesce(sum(l.team_kills),0)::int team_kills
     from game_stat_lines l join fighters f on f.id = l.fighter_id join seasons se on se.id = f.season_id join match_games g on g.id = l.game_id join sets s on s.id = g.set_id
     where f.character_id = $1 and (se.test_now is null or se.id = $2) and s.kind <> 'exhibition'`, [f.character_id, f.season_id]);
   const projection = await maybe(db, 'select projected_pts from fighter_projections where fighter_id = $1 order by week_number desc limit 1', [fighterId]);
-  return { ...f, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, projection: projection?.projected_pts ?? null };
+  const totals = await one(db, `select ${STAT_SUMS} from ${SCORED_GAMES} where l.fighter_id = $1`, [fighterId]);
+  // Who they knock out most, and who knocks them out most. Team kills and self-destructs aren't rivalries.
+  const foe = (mine: string, theirs: string) => maybe(db, `select e.${theirs} id, coalesce(x.nickname, c.name) name, count(*)::int times from stock_events e
+      join match_games g on g.id = e.game_id join fighter_set_points sp on sp.set_id = g.set_id and sp.fighter_id = $1 join fighters x on x.id = e.${theirs} join characters c on c.id = x.character_id
+      where e.${mine} = $1 and not e.is_sd and not e.is_team_kill and e.killer_fighter_id is not null group by 1, 2 order by 3 desc, 2 limit 1`, [fighterId]);
+  const [koMost, koBy] = await Promise.all([foe('killer_fighter_id', 'victim_fighter_id'), foe('victim_fighter_id', 'killer_fighter_id')]);
+  return { ...f, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, totals, koMost, koBy, projection: projection?.projected_pts ?? null };
 }
 
 /**
@@ -98,13 +128,13 @@ export async function pointDetails(db: Db, setIds: string[], fighterIds: string[
 export async function setDetail(db: Db, setId: string) {
   const s = await one(db, `select s.*, n.playoff_rounds, h.name home_name, a.name away_name, w.week_number week from sets s join seasons n on n.id = s.season_id join cpu_teams h on h.id = s.home_team_id
     join cpu_teams a on a.id = s.away_team_id left join season_weeks w on w.id = s.week_id where s.id = $1`, [setId]);
-  const ls = await maybe(db, 'select locked_at, stage_pool, item_ids, item_frequency, fighter_mods, home_fighters, away_fighters from set_locked_settings where set_id = $1', [setId]);
+  const ls = await maybe(db, 'select locked_at, stage_pool, item_ids, item_frequency, fighter_mods, home_fighters, away_fighters, summons from set_locked_settings where set_id = $1', [setId]);
   const games = await many(db, `select g.id, g.game_number, g.stage_id, st.name stage, so.name song, g.winner_team_id, g.duration_frames, g.end_reason from match_games g
     join stages st on st.id = g.stage_id left join stage_songs so on so.id = g.song_id where g.set_id = $1 order by g.game_number`, [setId]);
   const lines = await many(db, `select l.* from game_stat_lines l where l.game_id = any($1) order by array_position($2::uuid[], l.fighter_id), l.fighter_id`, [games.map(g => g.id), [...(ls?.away_fighters ?? []), ...(ls?.home_fighters ?? [])]]);
   const events = await many(db, `select * from stock_events where game_id = any($1) order by death_frame`, [games.map(g => g.id)]);
   const points = await pointDetails(db, [setId]);
-  return { ...s, headliner: s.kind === 'exhibition' ? null : (await billings(db, s.season_id, [setId])).get(setId) ?? null, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls, games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
+  return { ...s, headliner: s.kind === 'exhibition' ? null : (await billings(db, s.season_id, [setId])).get(setId) ?? null, odds: s.kind === 'exhibition' ? null : await oddsForSet(db, setId), settings: ls && { ...ls, summons: undefined }, summons: await picksOf(db, s as any, s.week ?? 1, ls?.summons), games: games.map(g => ({ ...g, lines: lines.filter(l => l.game_id === g.id), events: events.filter(e => e.game_id === g.id) })), points };
 }
 
 /** The league, or 403 if it is private and the user is neither a member nor the commissioner. */

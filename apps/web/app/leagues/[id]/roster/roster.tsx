@@ -95,13 +95,13 @@ export function Roster({ board: b, fighters, size, open, submit }: {
       <Section title="Available fighters"><label>Sort by <select value={sort} onChange={e => setSort(e.target.value)}>
         <option value="points">Season points</option><option value="level">Level</option><option value="name">Name</option>
       </select></label></Section>
-      <p className="small muted">Open a fighter for game stats. {b.claimHour == null ? 'Claims settle after the last set of the week.' : `Claims settle every day at ${etHour(b.claimHour)}. With a fighter who has played this week, they wait until it ends.`}</p>
+      {b.claimHour != null && <p className="small muted">Claims settle every day at {etHour(b.claimHour)}.</p>}
       {!available.length && <p className="notice">All fighters are rostered.</p>}
       {available.map(f => {
         const claimed = pending.some(c => c.add_fighter_id === f.id);
         return <article className="card" key={f.id}>
           <div className="move-row"><FighterLink f={f} /><span>{pts(f.season_points)} pts</span>
-            {open && <Why reason={!busy && claimed && `You already claimed ${f.name}. Cancel it under Waivers to change it.`}><button disabled={busy || claimed} aria-expanded={add === f.id} onClick={() => {
+            {open && <Why reason={!busy && claimed && `You already claimed ${f.name}.`}><button disabled={busy || claimed} aria-expanded={add === f.id} onClick={() => {
               setAdd(add === f.id ? '' : f.id); setDrop(''); setNotice('');
             }}>{claimed ? 'Pending' : add === f.id ? 'Close' : 'Claim'}</button></Why>}</div>
           {open && !claimed && selected?.id === f.id && <div className="move-row claim">
@@ -116,19 +116,18 @@ export function Roster({ board: b, fighters, size, open, submit }: {
     </>}
     {tab === 'Waivers' && <>
       <Section title="My claims" />
-      <p className="small muted">Private until awarded. Claims are considered in submission order. If two claims drop the same fighter, only one can succeed.</p>
-      {!pending.length && <p className="notice">No pending claims. Choose a fighter under Free agents.</p>}
+      {!pending.length && <p className="notice">No pending claims.</p>}
       {pending.map((c,i) => <article className="card move-row" key={c.id}>
         <span>#{i+1} · {claimText(c)}</span>
         <button disabled={busy} onClick={() => act({action:'withdraw',id:c.id},'Claim cancelled.')}>Cancel claim</button>
       </article>)}
       <Section title="Waiver order" />
-      <p>{b.order === 'standings' ? 'Lowest record goes first. The order updates after weekly results.' : 'Rolling priority. A winning team moves to the back.'}</p>
+      {b.order !== 'standings' && <p>A winning claim moves you to the back.</p>}
       <ol>{b.priority.map(id => <li key={id}>{team(id)} {id === me.id && <strong className="pill">You</strong>}</li>)}</ol>
     </>}
     {tab === 'Trades' && <>
       <Section title="Open trades" />
-      {!active.length && <p className="notice">No offers or trades under review.</p>}
+      {!active.length && <p className="notice">No open trades.</p>}
       {active.map(t => {
         const incoming = t.counterparty_id === me.id, outgoing = t.proposer_id === me.id;
         const review = t.veto_deadline && Date.parse(t.veto_deadline) > Date.parse(b.now);
@@ -142,25 +141,22 @@ export function Roster({ board: b, fighters, size, open, submit }: {
           </div> : review ? <div className="move-row">
             <span>Review ends {date(t.veto_deadline!)} · {t.vetoes} of {needed} vetoes needed</span>
             {!incoming && !outgoing && <Why reason={!busy && t.voted && 'You already vetoed this trade.'}><button disabled={busy || t.voted} onClick={() => act({action:'veto',id:t.id},'Veto recorded.')}>{t.voted ? 'Veto recorded' : 'Veto'}</button></Why>}
-          </div> : <p className="small muted">Locked fighters move after the week closes.</p>}
+          </div> : null}
         </article>;
       })}
       <Section title="Propose a trade" />
-      <p>{canTrade ? 'Trade through week '+b.deadline+'. ' : 'Trading is closed. '}
-        {b.vetoHours ? 'Other owners have '+b.vetoHours+' hours to veto. '+needed+(needed === 1 ? ' veto blocks' : ' vetoes block')+' a trade.' : 'This league has no veto period.'}</p>
+      <p>{canTrade ? 'Last week for trades: '+b.deadline : 'Trading is closed.'}</p>
       {canTrade && other && <>
         <label>Trade with <select value={partner} onChange={e => {setPartner(e.target.value); setGet([]);}}>
           {others.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         <div className="swap">{picks('You send',me.roster,give,setGive)}{picks('You receive',other.roster,get,setGet)}</div>
-        <div className="move-row"><span>Select the same number on each side.</span>
-          <Why reason={!busy && (!give.length ? 'Choose who you send first.' : give.length !== get.length && `Choose the same number on each side. You send ${give.length} and receive ${get.length}.`)}><button className="btn" disabled={busy || !give.length || give.length !== get.length ||
+        <div className="move-row"><Why reason={!busy && (!give.length ? 'Choose who you send first.' : give.length !== get.length && `Choose the same number on each side. You send ${give.length} and receive ${get.length}.`)}><button className="btn" disabled={busy || !give.length || give.length !== get.length ||
             give.some(id => !me.roster.includes(id)) || get.some(id => !other.roster.includes(id))}
             onClick={() => act({action:'offer',toTeamId:partner,give,get},'Offer sent to '+other.name+'.')}>Send offer</button></Why></div>
       </>}
     </>}
     {tab === 'History' && <>
       <Section title="Transaction history" />
-      <p className="small muted">League moves and your closed requests. Dates show completion when available, otherwise acceptance or submission.</p>
       {!history.length && <p className="notice">No transactions yet.</p>}
       {history.map(h => <article key={h.id} className="card"><div className="move-row">
         <strong className="pill">{h.label} · {h.status}</strong><time className="small muted">{date(h.when)}</time>

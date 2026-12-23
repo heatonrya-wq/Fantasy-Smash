@@ -23,12 +23,9 @@ export default async function Chat({ params }: { params: Promise<{ id: string }>
   }
   return <div className="page messages">
     <Link className="back" href={path}>{league.name}</Link>
-    <PageHead title="League chat"><span className="small muted">
-      {league.visibility === 'public' ? 'Anyone can read this chat.' : 'Only league members can read this chat.'}
-    </span></PageHead>
+    <PageHead title="League chat">{league.visibility === 'public' && <span className="small muted">Anyone can read this chat.</span>}</PageHead>
     {member ? <Composer post={post} /> : <p className="notice">Join this league to send messages.</p>}
-    <p className="small muted">Newest first · Updates every 8 seconds while open</p>
-    {!messages.length && <p className="notice">Messages and league announcements will appear here.</p>}
+    {!messages.length && <p className="notice">No messages yet.</p>}
     <div aria-live="polite" aria-relevant="additions">
       {messages.map(m => <article id={m.id} key={m.id} className={m.kind}>
         <div className="message-meta">

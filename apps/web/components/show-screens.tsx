@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CHEMISTRY, etTime } from '../lib/format';
 import { steadyClock, untilNextSecond } from '../lib/show-clock';
+import { byKind } from '../lib/summons';
 import { facePath } from '../lib/faces';
 import type { Live, LiveShow, ShowFighter, ShowMatch, ShowTeam } from '../lib/types';
 import { points as shown } from './live-feed';
@@ -101,7 +102,7 @@ function Votes({ live, now }: { live: On; now: number | null }) {
   return (
     <section className="show-votes">
       <h2>The votes are in</h2>
-      {won.length ? won.map(r => <p key={r.side + r.question}><b className={colour(r.side)}>{live[r.side].name}</b> {decided(r)}</p>) : <p>Nobody voted on this one, so nothing changes.</p>}
+      {won.length ? won.map(r => <p key={r.side + r.question}><b className={colour(r.side)}>{live[r.side].name}</b> {decided(r)}</p>) : <p>Nobody voted.</p>}
     </section>
   );
 }
@@ -114,6 +115,7 @@ function Card({ live, side }: { live: On; side: Side }) {
       <p><strong>{c.record}</strong><span>{c.place}</span></p>
       <div className="show-form">{c.form.length ? c.form.map((f, i) => <i key={i} className={f === 'W' ? 'won' : ''}>{f}</i>) : <small>No matches yet</small>}</div>
       {c.chemistry && <small>{CHEMISTRY[c.chemistry]}</small>}
+      {byKind(team.summons).map(k => <small key={k.kind}>{k.label}: <b>{k.names.join(', ')}</b></small>)}
     </section>
   );
 }

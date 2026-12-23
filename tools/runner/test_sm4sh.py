@@ -325,6 +325,9 @@ class TinyPowerPc:
                 self.labels.setdefault(line[:-1], len(self.lines))
             elif line and line[0] not in '.[0' and ' = ' not in line:
                 self.lines.append(line)
+        if 'summons' in self.labels:  # its words come after the first block's
+            self.labels['summons'] = self.BLOCK + sm4sh_codes.BLOCK
+        self.calls, self.random = [], lambda most: 0
         self.memory = {**memory, **{self.BLOCK + 4 * i: w for i, w in enumerate(words)}}
 
     def load(self, address, size=4):
@@ -340,8 +343,8 @@ class TinyPowerPc:
     def run(self, label, registers):
         """The address the code leaves for, or 'back' when it returned to its caller, and the registers then."""
         r = {i: 0 for i in range(32)} | {1: 0x20000000} | registers
-        at, compared = self.labels[label], 0
-        for _ in range(500):
+        at, compared, back, link = self.labels[label], 0, {}, 0
+        for _ in range(1000):
             name, _, rest = self.lines[at].partition(' ')
             a = [x.strip() for x in rest.split(',')]
             reg, at = [int(x[1:]) if x[:1] == 'r' and x[1:].isdigit() else None for x in a], at + 1
@@ -371,13 +374,26 @@ class TinyPowerPc:
                     if a[0] not in self.labels:
                         return int(a[0], 16), r
                     at = self.labels[a[0]]
+            elif name == 'bl' and a[0] in self.labels:
+                link, at = 0xCA110000 + at, self.labels[a[0]]
+                back[link] = link - 0xCA110000
             elif name == 'bl':
-                assert int(a[0], 16) == sm4sh_codes.OBJECT_OF_ID
+                place, given = int(a[0], 16), (r[3], r[4], r[5], r[6])
+                self.calls.append((place, *given))
                 r.update({i: 0xBAD for i in (0, *range(4, 13))})  # what a call may change
-                r[3] = 0x16000000 if 0x16000008 in self.memory else 0
+                r[3] = {sm4sh_codes.OBJECT_OF_ID: 0x16000000 if 0x16000008 in self.memory else 0, sm4sh_codes.KEEP_LOADED: 1,
+                        sm4sh_codes.RANDOM: self.random(given[0]) if place == sm4sh_codes.RANDOM else 0,
+                        sm4sh_codes.LOAD_AHEAD: 1, sm4sh_codes.AFTER_ITEMS: 0}[place]
+                link = 0xBAD
             elif name == 'blr':
-                return 'back', r
-            elif name not in ('mflr', 'mtlr'):
+                if link not in back:
+                    return 'back', r
+                at = back[link]
+            elif name == 'mflr':
+                r[reg[0]] = link
+            elif name == 'mtlr':
+                link = r[reg[0]]
+            else:
                 raise AssertionError(f'{name} is not known here')
         raise AssertionError('It never ends')
 
@@ -441,6 +457,88 @@ class PackRuns(unittest.TestCase):
             self.assertEqual(self.hit(ball, 0x10220000, owners, {0x16000008: 0xFFFFFFFF, 0x16000060: fighter << 16}), fighter < 2)
         self.assertFalse(self.hit(ball, 0x10220000, owners, {}))  # a shot the game no longer has
         self.assertTrue(all(self.hit(ball - 1, i << 16, owners) for i in range(4)))
+
+
+class Summons(unittest.TestCase):
+    """Teams' own Pokémon and Assist Trophies."""
+    SETTINGS = {'fighters': [{'team': t} for t in (0, 1, 1, 0)], 'summons': {'pokemon': {'0': [226, 243], '1': [260]}, 'assist': {'0': [155], '1': [208, 225]}}}
+    THING = 0x12000000
+
+    def cpu(self, memory=None, settings=None):
+        return TinyPowerPc(sm4sh_codes.patch(settings or self.SETTINGS), memory or {})
+
+    def opens(self, box, holder, roll, settings=None):
+        cpu = self.cpu({self.THING: 0x40010002, self.THING + 4: box, self.THING + 0x3AB0: 250}, settings)
+        cpu.random = roll
+        kept = {i: 0x100 + i for i in (27, 28, 29, 31)}
+        left, r = cpu.run('open', {30: self.THING, 26: holder, **kept})
+        self.assertEqual((left, r[0], r[1], r[26], r[30]), (sm4sh_codes.OPEN + 4, 0x40010002, 0x20000000, holder, self.THING))
+        self.assertEqual({i: r[i] for i in kept}, kept)
+        return r[11]
+
+    def test_nothing_changes_without_them(self):
+        plain = {'fighters': self.SETTINGS['fighters']}
+        self.assertEqual(sm4sh_codes.patch({**plain, 'summons': {}}), sm4sh_codes.patch(plain))
+        self.assertNotIn('summons', sm4sh_codes.patch(plain))
+        text = sm4sh_codes.patch(self.SETTINGS)
+        self.assertEqual(set(sm4sh_codes.patch(plain).splitlines()) - set(text.splitlines()), set())
+        self.assertLess(text.index('pin_end:'), text.index(' = b contact'))  # every jump comes after all the code
+
+    def test_opened_by_a_team(self):
+        for fighter, balls, trophies in ((0, [226, 243], [155]), (1, [260], [208, 225]), (2, [260], [208, 225]), (3, [226, 243], [155])):
+            for box, picks in ((6, balls), (7, balls), (0, trophies)):
+                self.assertEqual([self.opens(box, fighter << 16, lambda most: min(most, i)) for i in range(len(picks))], picks)
+        self.assertEqual(self.opens(11, 0, lambda most: 0), 250)  # a crate
+
+    def test_opened_by_nobody(self):
+        for holder in (0x50000000, 0x40020003, 0x00050000):
+            self.assertEqual({self.opens(6, holder, lambda most: min(most, roll)) for roll in (0, 1)}, {226, 260})
+
+    def test_kinds_left_alone(self):
+        only = {**self.SETTINGS, 'summons': {'pokemon': {'0': [226], '1': []}}}
+        self.assertEqual(self.opens(0, 0, lambda most: 0, only), 250)
+        self.assertEqual(self.opens(6, 1 << 16, lambda most: 0, only), 226)  # a team without any
+
+    def test_loaded_ahead(self):
+        for label, kind, picks in (('queue_assist', 0, [155, 208, 225]), ('queue_pokemon', 1, [226, 243, 260])):
+            cpu, got = self.cpu(), []
+            for i in range(3):
+                cpu.random = lambda most: i
+                left, r = cpu.run(label, {3: 0x111, 4: kind, 5: 6, 6: 250, 29: 0x222})
+                self.assertEqual((left, r[29], r[1]), (sm4sh_codes.QUEUED, 0x222, 0x20000000))
+                self.assertEqual(cpu.calls[-1][:4], (sm4sh_codes.LOAD_AHEAD, 0x111, kind, 6))
+                got.append(cpu.calls[-1][4])
+            self.assertEqual(got, picks)
+
+    def test_kept_loaded(self):
+        loader, records, groups, own = 0x13000000, 0x13100000, 0x13200000, 0x13300000
+        cpu = self.cpu({0x102E62E4: loader, loader: loader + 16, loader + 20: records, 0x102C29A8: groups, groups + 0x38: 0x777, records + 208 * 0x28 + 0x10: own})
+        self.assertEqual(cpu.run('pin', {})[0], sm4sh_codes.PIN + 4)
+        self.assertEqual([(place, kind) for place, _, kind, *_ in cpu.calls[:-1]], [(sm4sh_codes.KEEP_LOADED, k) for k in (226, 243, 260, 155, 208, 225)])
+        self.assertEqual(cpu.calls[-1][0], sm4sh_codes.AFTER_ITEMS)
+        self.assertEqual([cpu.load(records + k * 0x28 + 0x10) for k in (226, 208, 250)], [0x777, own, 0])
+        self.assertEqual(cpu.load(cpu.labels['summons'] + sm4sh_codes.KEPT), 6)
+
+    def test_notes(self):
+        cpu = self.cpu({self.THING + 4: 6, 0x2000005C: 243, sm4sh_codes.FRAMES: 900})
+        for answer in (3, 1):
+            left, r = cpu.run('opened', {3: answer, 26: 3 << 16, 30: self.THING})
+            self.assertEqual((left, r[3], r[8]), (sm4sh_codes.OPENED + 4, answer, 6))
+        block = cpu.labels['summons']
+        codes = sm4sh_codes.Codes(SimpleNamespace(u32=cpu.load, read=lambda at, size: b''.join(cpu.load(at + i).to_bytes(4, 'big') for i in range(0, size, 4))))
+        self.assertEqual(codes.opened(), [])
+        codes.summons = block
+        self.assertEqual(codes.opened(), [(900, 3, 'pokemon', 243, True), (900, 3, 'pokemon', 243, False)])
+        self.assertEqual(codes.opened(), [])
+        self.assertEqual(codes.wrong_summons(self.SETTINGS), ['the game loaded 0 of 6 Pokémon and Assist Trophies'])
+        cpu.memory[block + sm4sh_codes.KEPT] = 6
+        self.assertEqual(codes.wrong_summons(self.SETTINGS), [])
+        self.assertEqual(len(codes.wrong_summons({**self.SETTINGS, 'summons': {'pokemon': {'0': [227]}}})), 1)
+        self.assertEqual(len(codes.wrong_summons({})), 1)
+
+    def test_other_games_numbers(self):
+        for wrong in ({'pokemon': {'0': [155]}}, {'assist': {'0': [226]}}, {'pokemon': {'2': [226]}}):
+            self.assertRaises(ValueError, sm4sh_codes.patch, {**self.SETTINGS, 'summons': wrong})
 
 
 if __name__ == '__main__':
