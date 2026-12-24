@@ -123,8 +123,9 @@ class Link:
         command_id = self.send('wait', count)
         self.wait(lambda e: e.get('t') == 'waited' and e.get('id') == command_id, 5 + count / 30)
 
-    def peek(self, address, length=0x40, seconds=5):
-        """Bytes at address ("t+hex" for the game's code, or a number). None if it wasn't readable."""
+    def peek(self, address, length=0x40, seconds=20):
+        """Bytes at address ("t+hex" for the game's code, or a number). None if it wasn't readable. The game can stand still for 7 seconds as
+        a screen opens (December 24, 2026), and starting it again takes minutes."""
         where = address if isinstance(address, str) else f'{address:x}'
         command_id = self.send('peek', where, f'{length:x}')
         event = self.wait(lambda e: e.get('t') == 'peek' and e.get('id') == command_id, seconds)

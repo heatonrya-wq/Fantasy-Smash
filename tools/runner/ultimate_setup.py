@@ -163,7 +163,7 @@ def u64(data, offset):
     return struct.unpack_from('<Q', data, offset)[0]
 
 
-def cards(link, seconds=5):
+def cards(link, seconds=20):
     """The eight player cards' addresses. The table fills in while the screen opens, so it waits a moment for it."""
     if link.css is None:
         raise GameFailed('The character select is not open, so its cards cannot be read')
