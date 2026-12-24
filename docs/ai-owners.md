@@ -193,6 +193,14 @@ R, December 23, 2026: "i want it to properly reflect a player's attitude ... cur
 - It changes only how they talk. Picks and trades go by deeds.
 - They talk the same everywhere: draft, chat, trades, matches and show (R, December 23, 2026: the show isn't public). Samples: `ATTITUDE` in `apps/api/test/draft-samples.ts`.
 
+### Trying it in five minutes
+
+1. Admin, a season's page, **New season**: a name, a first week, start from "Ultimate: 32 teams of three", tick **Manager season**. 4 owners, 2 teams each and 2 fighters on each team make 16 picks. Press **Create test season**.
+2. Press **Show me this season**. Without it, Leagues shows the real season.
+3. **Leagues**, open its league, type a team name, **Join league**. An admin gets the seat at once; anybody else asks. Making the season gives you no seat, and a draft without a person is over at once.
+4. **Start the draft**. AI owners take the empty places and pick about 5 seconds after each other. Your own clock runs.
+5. Write in the chat and name somebody. Without the key the answer is a written line that fits the tone; with it, an answer to what you wrote.
+
 ### Turning Claude on (Ryan)
 
 1. Sign in at platform.claude.com, open **API keys** and create one named "Fantasy Smash". Under **Limits**, set a monthly limit there too, as a second lock.
