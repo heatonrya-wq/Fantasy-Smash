@@ -23,6 +23,8 @@ test('a fighter grows old and stays so, also after a trade, and a teammate catch
     await L.ok('POST', `/v1/leagues/${l.id}/draft/start`, 'boss');
     const now = (await one(pool, 'select test_now from seasons where id = $1', [id])).test_now as Date, view = (o: string, week: number | null = null) => weekView(pool, o, week, now) as Promise<any>;
     const main = [...SPIRITS.values()].find(s => s.offered && s.role === 'primary' && !s.effect)!.id, GLASS = 10101;
+    // What traits cost isn't tested here.
+    await pool.query(`update seasons set config = jsonb_set(jsonb_set(config, '{traitPoints,startPoints}', '0'), array['traitPoints', 'prices', $2], '0') where id = $1`, [id, String(main)]);
     const w = await view(ann), [a, b, c, d] = w.yours.fighters.map((f: any) => f.id), [A, B] = w.you.teams;
     await saveWeek(pool, ann, { week: 1, version: 0, teams: [{ team: A, fighters: [a, b] }, { team: B, fighters: [c, d] }], traits: [{ fighter: a, main, extras: [GETTING_OLD, CONTAGIOUS, GLASS] }, { fighter: b, main, extras: [] }] }, now);
     assert.equal((await one(pool, 'select count(*)::int n from fighter_ages')).n, 0, 'until the week locks it can still be taken back');

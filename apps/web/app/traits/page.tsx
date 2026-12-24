@@ -18,7 +18,8 @@ export default async function Traits({ searchParams }: { searchParams: Promise<{
       <PageHead title="Traits"><span className="small muted">Super Smash Bros. Ultimate</span></PageHead>
       <ul>
         <li>A fighter has one main trait and up to {POINTS.limit} extra ones, none of them twice.</li>
-        <li>Positive traits cost points. Negative traits give points, but hurt the fighter.{!FINAL && ' All points are test prices. Seasons still use older ones, with free main traits.'}</li>
+        <li>Positive traits cost points. Negative traits give points, but hurt the fighter.{!FINAL && ' All points are test prices, and each season keeps those it was made with.'}</li>
+        <li>A positive trait that gives points here is free in a season, and so is a negative one that costs them, until the tests are sure of it.</li>
       </ul>
       <TraitTabs key={`${tab} ${find}`} all={spiritRows(SPIRITS.values())} tab={tab} find={find}>
         {tab === 'negative' ? <div className="table-wrap"><table>

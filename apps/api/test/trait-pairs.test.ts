@@ -27,7 +27,7 @@ test('nobody is paid twice for one loss, or paid for one that is cancelled', () 
 
 test('chance never puts them together', () => {
   let negative = 0;
-  for (let seed = 1; seed < 400; seed++) for (const p of drawSpirits([], ['f'], o, rng(seed), POINTS)) {
+  for (let seed = 1; seed < 400; seed++) for (const p of drawSpirits([], ['f'], o, rng(seed), { ...POINTS, startPoints: 0 })) {
     assert.equal(pickProblem(p, o), null);
     assert.equal(together([p.main as number, ...p.extras!]), null);
     negative += p.extras!.filter(x => isExtra(x) && NEGATIVES.has(x)).length;

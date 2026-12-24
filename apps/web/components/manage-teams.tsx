@@ -5,10 +5,10 @@ import { etDay, etTime } from '../lib/format';
 import { KIND_NAMES, KINDS, OUT, placedIn, planOf, planStops, swapsIn, type Choices, type Kind, type OwnerKey, type OwnerMatch, type OwnerWeek, type Thing, type Things } from '../lib/manager';
 import { MIN_STAGES } from '../../api/src/domain/managerRules';
 import { GETTING_OLD } from '../../api/src/domain/traitPoints';
-import type { TraitCopy, TraitList } from '../lib/traits';
+import { points, priceText, type TraitCopy, type TraitList } from '../lib/traits';
 import { Checks, Status, useEdit } from './admin-forms';
 import { LocalTime } from './local-time';
-import { TraitName, TraitText } from './trait-card';
+import { Price, TraitName, TraitText } from './trait-card';
 import { TraitRivals } from './trait-rivals';
 import { TypeSign } from './trait-type';
 import { StageName } from './stages';
@@ -17,6 +17,7 @@ import { Why } from './tip';
 
 const when = (at: string) => `${etDay(at)}, ${etTime(at)}`;
 const title = (x: Thing) => (x.level ? `${x.name}, level ${x.level}${x.age ? `, getting old: starts at ${x.age}%` : ''}` : x.name);
+const traitTitle = (x: TraitCopy) => `${x.name}, level ${x.level}${x.price ? `, ${priceText(x.price)}` : ''}`;
 const flat = (t: Things): Thing[] => [...KINDS.flatMap(k => t[k]), ...(t.traits ?? [])];
 const TABS = { plan: 'Week plan', matches: 'Matches', trades: 'Trades', claims: 'Claims', keys: 'AI access' } as const;
 type Tab = keyof typeof TABS;
@@ -80,7 +81,7 @@ function Match({ m, w, as }: { m: OwnerMatch; w: OwnerWeek; as: As }) {
 const TRADE_STATUS: Record<string, string> = { accepted: 'Accepted', undone: 'Undone by an admin', rejected: 'Turned down', cancelled: 'Taken back', dead: 'Ended' };
 function Trades({ w, as }: { w: OwnerWeek; as: As }) {
   const [busy, start] = useTransition(), [state, setState] = useState<Done>({}), names = new Map([...w.owners.flatMap(o => flat(o.owns)), ...flat(w.free)].map(x => [x.id, title(x)])), owner = new Map(w.owners.map(o => [o.owner, o.name])), traits = new Map([...w.owners.flatMap(o => o.owns.traits ?? []), ...(w.yours.traits ?? [])].map(x => [x.id, x])), known = [...traits.values()].map(x => ({ id: x.trait, name: x.name, type: x.type }));
-  const trait = (x: TraitCopy) => <TraitName id={x.trait} name={x.name} type={x.type} level={x.level} />;
+  const trait = (x: TraitCopy) => <><TraitName id={x.trait} name={x.name} type={x.type} level={x.level} price={x.price} />{!!x.price && <> (<Price price={x.price}>{priceText(x.price)}</Price>)</>}</>;
   const list = (ids: string[]) => (ids.length ? ids.map((id, i) => <Fragment key={id}>{i > 0 && ', '}{traits.has(id) ? trait(traits.get(id)!) : names.get(id) ?? 'something'}</Fragment>) : 'nothing'), act = (id: string, answer: 'accept' | 'reject' | 'cancel') => start(async () => setState(await answerTrade(as, id, answer)));
   const offers = w.trades.filter(t => t.status === 'offered'), past = w.trades.filter(t => t.status !== 'offered');
   const said = (t: OwnerWeek['trades'][number]) => t.said?.map((s, i) => <p key={i}>“<TraitText text={s.text} traits={known} />” <span className="small muted">{owner.get(s.by)}, AI</span></p>);
@@ -101,7 +102,7 @@ function Offer({ w, as }: { w: OwnerWeek; as: As }) {
   const locked = !!w.season.fightersLockAt && w.season.fightersLockAt < w.now, count = (ids: string[], t: Things) => t.fighters.filter(f => ids.includes(f.id)).length, out = count(v.gives, w.yours), back = count(v.gets, them.owns);
   const stop = !v.gives.length && !v.gets.length ? 'Choose something to trade.' : out !== back ? 'Trade the same number of fighters both ways.' : null;
   const side = (label: string, things: Things, key: 'gives' | 'gets') => <fieldset><legend>{label}</legend>{KINDS.filter(k => things[k].length && !(k === 'fighters' && locked)).map(k => <details key={k} open={k === 'fighters'}><summary>{KIND_NAMES[k]}</summary>{things[k].map(x => <label key={x.id} className="check"><input type="checkbox" checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)}</label>)}</details>)}
-    {!!things.traits?.length && <details><summary>Main traits</summary>{things.traits.map(x => <div key={x.id} className="trait-pick"><label className="check"><input type="checkbox" disabled={x.unseen} checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {title(x)} <TypeSign type={x.type} />{x.unseen && ' (after its first match)'}</label> <small><TraitName id={x.trait} name="What it does" /></small></div>)}</details>}</fieldset>;
+    {!!things.traits?.length && <details><summary>Main traits</summary>{things.traits.map(x => <div key={x.id} className="trait-pick"><label className="check"><input type="checkbox" disabled={x.unseen} checked={v[key].includes(x.id)} onChange={c => e.set({ [key]: c.target.checked ? [...v[key], x.id] : v[key].filter(i => i !== x.id) })} /> {traitTitle(x)} <TypeSign type={x.type} />{x.unseen && ' (after its first match)'}</label> <small><TraitName id={x.trait} name="What it does" price={x.price} /></small></div>)}</details>}</fieldset>;
   return <form className="card" onSubmit={x => { x.preventDefault(); e.run(() => offerTrade(as, { ...v, until: v.until || null })); }}>
     <h2>Offer a trade</h2>
     <label>To<select value={v.to} onChange={x => e.set({ to: x.target.value, gets: [] })}>{others.map(o => <option key={o.owner} value={o.owner}>{o.name}{o.computer && ' (AI)'}</option>)}</select></label>

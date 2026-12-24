@@ -1,8 +1,8 @@
 // Spirits in a manager season (docs/manager-mode.md, step M.8): owners' copies, their XP and levels, and what a match has.
 // Every owner may use any spirit on offer. Only a primary has a level, so only primaries are copies that somebody owns.
 
-import { many, one, type Db } from '../db.js';
-import { ageIn, bringsItem, BUNDLES, carried, FINAL, GETTING_OLD, INJURY_PERCENT, INJURY_PRONE, isExtra, isOff, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, POINTS, priceOf, SLOW_LEARNER, SPIRITS, traitName, usableSpirits, xpNeeded, type Caught, type OwnedSpirits, type Pay, type Pick, type Spirit, type Week } from '../domain/spirits.js';
+import { many, maybe, one, type Db } from '../db.js';
+import { ageIn, bringsItem, BUNDLES, carried, FINAL, GETTING_OLD, INJURY_PERCENT, INJURY_PRONE, isExtra, isOff, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, pointsOf, priceOf, SLOW_LEARNER, SPIRITS, traitName, usableSpirits, xpNeeded, type Caught, type OwnedSpirits, type Pay, type Pick, type Spirit, type Week } from '../domain/spirits.js';
 import { against, ATTACKS, takesAttacks } from '../domain/traitPairs.js';
 import { effectText } from '../domain/spiritCatalog.js';
 import { TRAIT_TYPES as TYPES, type TraitType } from '../domain/traitTypes.js';
@@ -28,8 +28,8 @@ async function weekOf(db: Db, ownerId: string, week: number): Promise<Week> {
 export async function ownedSpirits(db: Db, ownerId: string, week?: number): Promise<{ spirits?: OwnedSpirits }> {
   const s = await seasonOf(db, ownerId);
   if (!hasSpirits(s as any)) return {};
-  const items = await seasonItems(db, s.game_id, s.config), rules = ['regular', 'playoff'].map(kind => matchRules(s.config, { kind }));
-  return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, nowIs(c.spirit)])), usable: usableSpirits(items, { appear: rules.every(r => r.itemFrequency === 'off') ? new Set() : new Set([...items].filter(n => n !== 104 || setting(s.config, 'smashBalls') !== false)), teamAttack: rules.every(r => r.teamAttack) }, !!s.config.oldTraits),
+  const points = pointsOf(s.config), items = await seasonItems(db, s.game_id, s.config), rules = ['regular', 'playoff'].map(kind => matchRules(s.config, { kind }));
+  return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, nowIs(c.spirit)])), usable: usableSpirits(items, { appear: rules.every(r => r.itemFrequency === 'off') ? new Set() : new Set([...items].filter(n => n !== 104 || setting(s.config, 'smashBalls') !== false)), teamAttack: rules.every(r => r.teamAttack) }, !!s.config.oldTraits, points), points,
     levels: Object.fromEntries((await many(db, 'select f.id, f.level from roster_entries r join fighters f on f.id = r.fighter_id where r.fantasy_team_id = $1 and r.released_at is null', [ownerId])).map(f => [f.id, f.level])),
     old: Object.fromEntries((await many(db, 'select a.fighter_id id, a.from_week from fighter_ages a join roster_entries r on r.fighter_id = a.fighter_id where r.fantasy_team_id = $1 and r.released_at is null', [ownerId])).map(a => [a.id, a.from_week])),
     stocks: Math.min(...rules.map(r => r.stocks)), ...(week === undefined ? {} : { week: await weekOf(db, ownerId, week) }) } };
@@ -81,11 +81,11 @@ export const unseenCopies = async (db: Db, leagueId: string): Promise<Set<string
 
 /** Every owner's copies in a league as `reader` may see them, the highest level first. Only their own can be `unseen`: the others' are left out. */
 export async function copyCards(db: Db, leagueId: string, reader: string) {
-  const unseen = await unseenCopies(db, leagueId), out = new Map<string, Array<{ id: string; trait: number; name: string; type: TraitType; level: number; xp: number; nextAt: number | null; unseen?: true }>>();
+  const points = pointsOf((await maybe(db, 'select s.config from leagues l join seasons s on s.id = l.season_id where l.id = $1', [leagueId]))?.config ?? {}), unseen = await unseenCopies(db, leagueId), out = new Map<string, Array<{ id: string; trait: number; name: string; type: TraitType; /** In points. */ price: number; level: number; xp: number; nextAt: number | null; unseen?: true }>>();
   for (const c of await many(db, `select c.id, c.fantasy_team_id owner, c.spirit, ${XP} xp from spirit_copies c where c.league_id = $1 order by xp desc, c.created_at, c.id`, [leagueId])) {
     if (unseen.has(c.id) && c.owner !== reader) continue;
     const level = levelAt(c.spirit, c.xp);
-    out.set(c.owner, [...(out.get(c.owner) ?? []), { id: c.id, trait: nowIs(c.spirit), name: SPIRITS.get(nowIs(c.spirit))!.trait!, type: typeOf(c.spirit), level, xp: c.xp, nextAt: level < MAX_LEVEL ? xpNeeded(c.spirit, level + 1) : null, ...(unseen.has(c.id) ? { unseen: true as const } : {}) }]);
+    out.set(c.owner, [...(out.get(c.owner) ?? []), { id: c.id, trait: nowIs(c.spirit), name: SPIRITS.get(nowIs(c.spirit))!.trait!, type: typeOf(c.spirit), price: priceOf(nowIs(c.spirit), points), level, xp: c.xp, nextAt: level < MAX_LEVEL ? xpNeeded(c.spirit, level + 1) : null, ...(unseen.has(c.id) ? { unseen: true as const } : {}) }]);
   }
   for (const list of out.values()) list.sort((a, b) => b.level - a.level || b.xp - a.xp);
   return out;
@@ -115,12 +115,12 @@ export async function spiritLevels(db: Db, seasonId: string) {
 
 /** Every trait an owner can choose from, for GET /v1/manager/traits. */
 export async function spiritList(db: Db, ownerId: string) {
-  const { spirits } = await ownedSpirits(db, ownerId), s = await seasonOf(db, ownerId), byName = <T extends { name: string }>(rows: T[]) => rows.sort((a, b) => a.name.localeCompare(b.name));
+  const { spirits } = await ownedSpirits(db, ownerId), s = await seasonOf(db, ownerId), points = pointsOf(s.config), byName = <T extends { name: string }>(rows: T[]) => rows.sort((a, b) => a.name.localeCompare(b.name));
   const usable = [...spirits?.usable ?? []], offered = new Set(usable), not = (id: number) => { const list = against(id).filter(x => offered.has(x.id)), stops = takesAttacks(id); return { ...(list.length ? { not: list } : {}), ...(stops.length ? { stops } : {}) }; }, does = (x: Spirit) => (x.idle ? 'Does nothing in our matches' : effectText(x));
-  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, testPrices: !FINAL, startPoints: POINTS.startPoints, limit: POINTS.limit, itemLimit: POINTS.itemTraits, attacks: ATTACKS,
-    pay: Object.fromEntries(Object.entries(POINTS.pay).map(([k, p]) => [k, k === 'levels' ? p : { ...p, max: mostPay(1, spirits?.stocks ?? 1)[k as keyof Pay] }])),
-    main: byName(usable.filter(id => !isExtra(id)).map(id => SPIRITS.get(id)!).map(x => ({ id: x.id, name: x.trait!, price: priceOf(x.id), item: bringsItem(x.id), class: x.class, type: typeof x.type === 'number' ? TYPES[x.type] : x.type, attack: x.attack, defense: x.defense, effect: does(x), xpAt99: x.xp }))),
-    extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id), item: bringsItem(id), effect: (NEGATIVES.get(id) ?? BUNDLES.get(id))?.effect ?? does(SPIRITS.get(id)!), ...not(id) }))) };
+  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, testPrices: !FINAL, startPoints: points.startPoints, limit: points.limit, itemLimit: points.itemTraits, attacks: ATTACKS,
+    pay: Object.fromEntries(Object.entries(points.pay).map(([k, p]) => [k, k === 'levels' ? p : { ...p, max: mostPay(1, spirits?.stocks ?? 1)[k as keyof Pay] }])),
+    main: byName(usable.filter(id => !isExtra(id)).map(id => SPIRITS.get(id)!).map(x => ({ id: x.id, name: x.trait!, price: priceOf(x.id, points), item: bringsItem(x.id), class: x.class, type: typeof x.type === 'number' ? TYPES[x.type] : x.type, attack: x.attack, defense: x.defense, effect: does(x), xpAt99: x.xp }))),
+    extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id, points), item: bringsItem(id), effect: (NEGATIVES.get(id) ?? BUNDLES.get(id))?.effect ?? does(SPIRITS.get(id)!), ...not(id) }))) };
 }
 
 /** What a locked match shows. */

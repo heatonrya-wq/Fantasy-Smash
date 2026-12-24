@@ -76,7 +76,7 @@ function NegativeTable({ rows }: { rows: SpiritRow[] }) {
     <div className="table-wrap"><table>
       <thead><tr><th>Trait</th><th className="n"><ColHead tip="What it gives or costs. 10 points are worth one stock.">Points</ColHead></th><th>Effect</th></tr></thead>
       <tbody>{[...rows].sort((a, b) => a.price - b.price || a.name.localeCompare(b.name)).map(r => (
-        <tr key={r.id}><td><TraitName id={r.id} name={r.name} type="negative" brief /></td><td className="n"><PointsNow n={r.price} /></td><td>{r.effect}{r.off && <> <span className="pill">Not in matches yet</span></>}</td></tr>
+        <tr key={r.id}><td>{r.primary && r.type ? <TraitName id={r.id} name={r.name} type={r.type.toLowerCase() as TraitType} /> : <TraitName id={r.id} name={r.name} type="negative" brief />}{r.attack && <span className="small muted"><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td className="n"><PointsNow n={r.price} /></td><td>{r.effect ?? '–'}{r.off && <> <span className="pill">Not in matches yet</span></>}</td></tr>
       ))}</tbody>
     </table></div>
   );

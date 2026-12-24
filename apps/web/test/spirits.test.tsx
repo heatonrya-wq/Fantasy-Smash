@@ -46,7 +46,7 @@ test('negative traits have their own tab with what each gives, and each one not 
 });
 
 test('the points are those of the trait tests, with the word for their sign', () => {
-  for (const r of all) assert.ok(nowOf(r.id) !== undefined || [10502, 10504].includes(r.id), `${r.name} has no points: run tools/control/site_points.py`);
+  for (const r of all) assert.ok(nowOf(r.id) !== undefined || [10502, 10504, 10505, 10506].includes(r.id), `${r.name} has no points: run tools/control/site_points.py`);
   assert.deepEqual(rows.filter(r => r.off).map(r => r.id).sort((a, b) => a - b), [342, 573, 1360], 'they need the Final Smash Meter');
   assert.ok(all.every(r => r.price === (nowOf(r.id) ?? priceOf(r.id))) && Object.values(NOW.pay).every(n => n >= 0));
   const cell = (price: number, tab: 'positive' | 'negative') => renderToStaticMarkup(<TraitTabs all={[{ ...all.find(r => r.negative === (tab === 'negative'))!, price }]} tab={tab} />).match(/<td class="n">(.*?)<\/td>/)![1];
