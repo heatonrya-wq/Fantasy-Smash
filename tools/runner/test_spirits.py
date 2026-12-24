@@ -229,22 +229,16 @@ class PlanTest(unittest.TestCase):
             f['spirit']['supports'] = [n for n in own if n != two] + [two] * (one in own)
         self.assertIn('hardly be told', ' '.join(spirit_stats.check_independence(matches)))
 
-    def test_the_controls_catch_up_first_and_never_meet_themselves(self):
-        before = []
-        for m in self.matches[:140]:  # as before December 23, 2026: every team had two items, a Pokémon and a trophy
-            if not any(spirit_runs.controls(m).values()):
-                before.append(m)
-        before *= 3
-        plan = [g['match'] for g in spirit_runs.make_plan(60, 5, history=before)['matches']]
-        for kind, entries in {'item': spirit_runs.POOL, **spirit_runs.SUMMONS}.items():
-            sides = [spirit_runs.controls(m)[kind] for m in plan]
-            self.assertLessEqual(max(map(len, sides)), 1, kind)
-            read = (lambda m: map(int, m['item_owners'])) if kind == 'item' else (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers])
-            dealt = Counter(n for m in before for n in read(m))
-            usual = min(dealt[n] for n in entries if n not in catalog.BRINGS)
-            self.assertTrue(all(sides[:usual - 1]), (kind, usual))  # one in every match until it has as many as the others
-            self.assertLess(sum(map(len, sides)), usual + 12, kind)  # and then like all others
-            self.assertEqual({t for one in sides for t in one}, {0, 1}, kind)
+    def test_one_team_in_ten_has_each_control(self):
+        for history in ([], self.matches[:130]):
+            plan = [g['match'] for g in spirit_runs.make_plan(200, 5, history=history)['matches']]
+            sides = {kind: [spirit_runs.controls(m)[kind] for m in plan] for kind in spirit_runs.CONTROLS}
+            for kind, teams in sides.items():
+                self.assertLessEqual(max(map(len, teams)), 1, kind)  # never both teams of a match
+                for start in range(0, 200, 10):  # even wherever a round is stopped
+                    self.assertEqual(sorted(t for one in teams[start:start + 10] for t in one), [0, 1], kind)
+                self.assertGreater(len({tuple(map(bool, teams[start:start + 10])) for start in range(0, 200, 10)}), 5, kind)  # which match is drawn
+            self.assertEqual(len({str(one) for one in sides.values()}), 3)  # each on its own
 
     def test_a_run_can_stop_anywhere_and_still_be_even(self):
         planner = spirit_runs.Planner(1)
