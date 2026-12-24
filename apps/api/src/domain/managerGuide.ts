@@ -27,6 +27,9 @@ Two kinds of choices. Nobody else can see them, or whether you have made them, u
 
 1. The plan: which fighters and things each of your teams has this week. It locks for all owners at once, when the week's first match locks.
    Every team needs season.teamSize fighters. Nothing can be on two teams.
+   plan.swaps, when it is there, is how many swaps of fighters between your own teams you can still plan: "most" a week, "made" in this plan, counted from
+   "before", last week's teams. A swap is two fighters changing places. Only the difference when the week locks counts, so changing your mind is
+   free. Fighters you got in a trade or claim don't count. Too many: too_many_swaps. There is no limit before the first week locks.
    A team's home pool is its fighters' homes. homesOut lists fighters whose home you leave out. At least two different
    stages have to stay (one, if the team's fighters have only one between them).
 2. Choices for each match, until that match locks shortly before it starts (locksAt). "can" lists the ones you have:
@@ -51,7 +54,14 @@ The home team hosts and may have a handicap boost: see season.rules in the week.
 
 A fighter can have one main trait, and extra traits with it. Every trait has a "price" in points. A price below 0 is a negative trait: it hurts
 the fighter and gives points. While "testPrices" is true, every price is a test price. startPoints minus all the fighter's prices can't be below 0. "limit" is the most extra traits, negative ones
-included. A fighter can't have the same extra trait twice. At most itemLimit of a fighter's traits, the main one included, can have "item": true.
+included. A fighter can't have the same extra trait twice,
+nor two traits that rule each other out: an extra trait's "not" lists the ids (main traits too) it can't be with (traits_clash). "stops" lists the ways to attack it takes away, and one of
+"attacks" has to be left (no_attack_left). At most itemLimit of a fighter's traits, the main one included, can have "item": true.
+Getting Old is for good: once a week with it has locked, the fighter keeps it and its points for the season, also after a trade, and it is added to every plan of
+yours. In its first week the fighter starts each stock at 3%, then 3% more each week, up to 60%. That comes on top of "pay", and also with "main": null. "age" on a fighter
+is that percent in the week you asked for. Everyone sees it once the week has locked, on every owner's fighters and the free ones, so look before you trade or claim. It can be chosen while three more weeks are to come.
+Contagious: when a week locks, a random teammate catches one of its other negative traits for that week, for no points. Never Getting Old, never one that can't go with what the
+teammate has, and never two in a week. "caught" in GET /v1/manager/week has what your fighters caught in the last week that locked.
 A fighter can also give things up for points with "pay", whole numbers, all optional. In GET /v1/manager/traits, "pay" has for each its step, its max, and
 the points a step gives. They don't count toward the limit, only change that week's matches, and others see them when a match locks:
    levels: CPU levels lower, down to level 1 (no max is given: it is the fighter's level minus 1)
@@ -76,7 +86,8 @@ Left out next to "extras", "pay" is nothing. Without either, some may be given u
 - Accepted before the week's plan locks, it counts this week. After that it is yours at once, but plays this week for the old owner.
 - An offer ends when anything in it changes hands. Only the two owners see it. Accepted trades are public.
 - After season.fightersLockAt no fighter changes hands or teams, playoffs included. Everything else still does.
-- An owner none of whose teams can win the title any more ("out": true in owners) can't trade, and nobody can trade with them (out_of_playoffs).
+- An owner none of whose teams can win the title any more ("out": true in owners) can't trade or claim, and nobody can trade with them (out_of_playoffs).
+  Claims it still had waiting are cancelled.
 - An admin can undo a trade. Weeks that have locked stay as they were.
 - Claims take something nobody owns and drop something of the same kind. They are settled when the week ends: the worst record chooses first,
   and whoever gets something goes to the back of the line.
@@ -146,10 +157,11 @@ too_long, not_plain, has_link, not_allowed, has_number, bad_slot, gives_away   W
 talk_off, enough_for_today (409)  No more talk now
 bad_week_plan        with "problems": every mistake at once, each with "at", "code" and "value"
   not_yours, not_your_team, used_twice, team_too_big, needs_a_home, bad_choice, not_your_match
-  no_points, same_trait_twice, cant_hurt (a negative trait that can't hurt this week), too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
+  no_points, same_trait_twice, traits_clash, no_attack_left, cant_hurt (a negative trait that can't hurt this week), nothing_to_catch (nobody on its team can catch anything from a contagious fighter), too_many_traits, too_many_items, bad_trait, bad_payment, needs_a_main, no_traits
 changed_since (409)  Someone saved it after your last GET. Get it again
 week_locked, match_locked, fighters_locked (409)  Too late
-out_of_playoffs (409)  One of the two has no team left to win the title with
+out_of_playoffs (409)  You, or the other owner of the trade, have no team left to win the title with
+too_many_swaps (400)  The plan swaps more fighters between your teams than plan.swaps.most
 not_shown_yet (409)  A new trait can be traded once a match has shown it
 draft_not_over, rosters_closed (409)  Not now
 uneven_trade         Fighters go one for one

@@ -32,6 +32,9 @@ export const BUNDLES = new Map<number, Bundle>((points.bundles as Bundle[]).map(
 export const BEFORE = new Set<number>(points.before);
 /** Negative traits nobody can choose or be dealt: "off" in the file. All six since December 23, 2026: the match PC's mod gave them to the game where it skips them (docs/ultimate-spirits.md). Take a number out of "off" to bring its trait back. */
 export const isOff = (id: number) => (points.off as number[]).includes(id);
+/** A fighter keeps it for the rest of the season once a week with it has locked. The website asks before a plan with it is saved. */
+export const GETTING_OLD = 10505;
+export const CONTAGIOUS = 10506;
 /** The negative traits the match PC's mod has to give. */
 export const IN_GAME = [...NEGATIVES.values()].filter(n => !n.outside).map(n => n.id);
 export const ANY_NEGATIVE = [...NEGATIVES.keys()].some(id => !isOff(id));

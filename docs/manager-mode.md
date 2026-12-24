@@ -71,6 +71,16 @@ Two kinds of choices, both hidden from everyone else until they are played (R):
    - Visitor: a **ranked** list of stages to ban. The first one that is in the home team's pool is banned, unless that pool has only two stages. A list is needed because the pool is hidden; the visitor sees only the homes of all the home owner's fighters.
    - Home (R): stage to protect, item frequency, Smash Balls.
 
+**Team swaps** (Ryan, December 23, 2026: "Limit team swaps to 2 a week. Inter-owner trades are unlimited based on demand", then "one a week"). An owner can make one swap of fighters a week between their own teams, all teams together. The setting is Team swaps a week (`managerPlan.teamSwaps`).
+
+- What counts is the difference between the teams at the last lock and at the next one, so trying things out is free. A swap is two fighters changing places; three in a round are two swaps. `teamSwaps` in `managerRules.ts` finds the fewest that explain the difference, and the site, the API and computer owners all use it.
+- Fighters who are new to the owner don't count, nor does the place they take. If the new one goes somewhere else than where the old one left, the own fighter who moved counts as one.
+- No limit before the first week locks, and none is needed after the fighters' deadline.
+- At the lock, fighters nobody placed go back to last week's team, so chance makes no extra swap. A plan made ahead that has too many swaps by then, because the week before it changed, plays with last week's teams.
+- Putting the same two back the next week uses that week's swap.
+- Computer owners swap toward the teams they want, the best fighters first.
+- Not closed: trading a fighter to a friend and back a week later makes them new. Within the same week it doesn't, since last week's team still counts.
+
 **Nothing has to be sent.** Last week's plan carries on (R). What is no longer owned drops out. Anything still unset is drawn at random at the lock (R): missing fighters from the owner's unplaced ones, and unplaced things spread over the owner's teams. A thing the owner sets aside on purpose (`leftOut`) isn't dealt out.
 
 **No page speaks of votes here** (Ryan, December 23, 2026): owners choose, nobody votes. In a manager season the menus have My Teams in place of My Votes, `/votes`, a team's `/items` and the fantasy team and roster pages lead to the owner's page, and an owner makes a match's choices on the match page too. `useManaged()` (`apps/web/components/managed.tsx`) and `isManaged()` say which kind of season a page is in; `apps/web/test/manager-words.test.tsx` fails when a page says "vote".
@@ -85,6 +95,7 @@ Two kinds of choices, both hidden from everyone else until they are played (R):
 - **Agreed before the week plan locks:** it counts this week, and what was traded drops out of saved plans. **Agreed after:** it belongs to the new owner at once for planning and trading on, but plays this week for the old one and moves with the next week.
 - An offer dies when anything in it changes hands. Nobody but the two owners sees an offer. An accepted trade is public.
 - **An owner who is out can't trade** (Ryan, December 23, 2026): neither offer nor accept, and nobody can trade with them. Out means that no team of theirs can win the title any more: each lost in the playoffs, missed them, or is already certain to miss them. Open offers with them end. Teams still in trade as before. `ownersOut` in `services/managerSeason.ts`.
+- **Nor claim** (Ryan, December 23, 2026), in either kind of season. Claims still waiting are cancelled: here within a minute of the match that put them out (`dropClaims`), in a fantasy season when the week that put them out is closed, before claims run (`teamsOut` in `services/fantasy.ts`). An admin can still do it for them: in their place here (`by_admin`), or by setting the roster in a fantasy league.
 - **An admin can undo any trade** (R; Ryan, December 23, 2026: also fighters after the deadline, and trades of owners who are out). The Undo button is on the league's page in the admin center.
   - Weeks that have locked, and their results, stay as they were played. The undo counts from the first week still open.
   - If something in it was traded on, the later trade has to be undone first. If something was given up in a claim or moved by an admin, the trade can't be undone, since whoever gave it up got something else for it. The page says which thing.

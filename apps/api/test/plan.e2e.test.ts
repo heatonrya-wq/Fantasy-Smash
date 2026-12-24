@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { buildApp } from '../src/app.js';
 import { many, maybe, one } from '../src/db.js';
 import { rng } from '../src/domain/odds.js';
+import { teamsOut } from '../src/services/fantasy.js';
 import { mockGame } from '../src/sim/mockGame.js';
 import { freshDb, scheduleFile, TEAM_SPECS } from './helpers.js';
 
@@ -61,10 +62,12 @@ test('plan evidence: locks, votes, head-to-head, waivers and fantasy playoffs ov
 
       if (claimed && set.week_number > claimed.week) {
         const won: any[] = await many(db.pool, `select fantasy_team_id from waiver_claims where league_id = $1 and week_number = $2 and status = 'won'`, [six.id, claimed.week]);
-        assert.deepEqual(won.map(w => w.fantasy_team_id), [expectedPriority[0]], `week ${claimed.week}: the first team in line wins`);
+        // Teams that went out of the playoffs by the end of that week are passed over.
+        const gone = await teamsOut(db.pool, await one(db.pool, 'select * from leagues where id = $1', [six.id]) as any), first = expectedPriority.find(t => !gone.has(t))!;
+        assert.deepEqual(won.map(w => w.fantasy_team_id), [first], `week ${claimed.week}: the first team in line wins`);
         const owner: any = await one(db.pool, 'select fantasy_team_id from roster_entries where league_id = $1 and fighter_id = $2 and released_at is null', [six.id, claimed.add]);
-        assert.equal(owner.fantasy_team_id, expectedPriority[0]);
-        expectedPriority = [...expectedPriority.slice(1), expectedPriority[0]!];
+        assert.equal(owner.fantasy_team_id, first);
+        expectedPriority = [...expectedPriority.filter(t => t !== first), first];
         assert.deepEqual(await priority(), expectedPriority, `week ${claimed.week}: the winner moves to the back`);
         claimed = null;
         waiverWeeks++;
@@ -72,9 +75,11 @@ test('plan evidence: locks, votes, head-to-head, waivers and fantasy playoffs ov
       // Skip week 4, when priority must not change.
       if (!claimed && set.week_number <= 8 && set.week_number !== 4) {
         const add = (await ok('GET', `/v1/leagues/${six.id}/free-agents`, null))[0].id;
+        const gone = await teamsOut(db.pool, await one(db.pool, 'select * from leagues where id = $1', [six.id]) as any);
         for (const [team, handle] of six.handle) {
           const roster = (await ok('GET', `/v1/fantasy-teams/${team}`, null)).roster;
-          await ok('POST', `/v1/leagues/${six.id}/waiver-claims`, handle, { add, drop: roster.at(-1).fighter_id });
+          const sent = ok('POST', `/v1/leagues/${six.id}/waiver-claims`, handle, { add, drop: roster.at(-1).fighter_id });
+          if (gone.has(team)) await assert.rejects(sent, /out_of_playoffs/); else await sent;
         }
         claimed = { week: set.week_number, add };
       }

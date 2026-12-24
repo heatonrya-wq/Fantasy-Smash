@@ -2,13 +2,14 @@
 // Every owner may use any spirit on offer. Only a primary has a level, so only primaries are copies that somebody owns.
 
 import { many, one, type Db } from '../db.js';
-import { bringsItem, BUNDLES, carried, FINAL, INJURY_PERCENT, INJURY_PRONE, isExtra, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, POINTS, priceOf, SLOW_LEARNER, SPIRITS, traitName, usableSpirits, xpNeeded, type OwnedSpirits, type Pay, type Pick, type Spirit, type Week } from '../domain/spirits.js';
+import { ageIn, bringsItem, BUNDLES, carried, FINAL, GETTING_OLD, INJURY_PERCENT, INJURY_PRONE, isExtra, isOff, levelAt, MAX_LEVEL, mostPay, NEGATIVES, nowIs, POINTS, priceOf, SLOW_LEARNER, SPIRITS, traitName, usableSpirits, xpNeeded, type Caught, type OwnedSpirits, type Pay, type Pick, type Spirit, type Week } from '../domain/spirits.js';
+import { against, ATTACKS, takesAttacks } from '../domain/traitPairs.js';
 import { effectText } from '../domain/spiritCatalog.js';
 import { TRAIT_TYPES as TYPES, type TraitType } from '../domain/traitTypes.js';
 import { matchRules, setting } from './settings.js';
 import { holdable } from './summons.js';
 
-export interface Held { copy: string; id: number; level: number; supports: number[]; /** What the fighter gives up for points. */ pay?: Pay }
+export interface Held { copy: string; id: number; level: number; supports: number[]; /** What the fighter gives up for points. */ pay?: Pay; /** The one of them it caught from a teammate, for no points. */ caught?: number }
 export const hasSpirits = (season: { game_id: string; config: any }) => season.game_id === 'ultimate' && !!season.config.manager && setting(season.config, 'spirits.on') === true;
 /** The game's numbers of the items this season can have. */
 export async function seasonItems(db: Db, gameId: string, config: any) {
@@ -20,9 +21,9 @@ const XP = `(select coalesce(sum(x.xp), 0)::int from spirit_xp x join sets s on 
 
 const seasonOf = (db: Db, ownerId: string) => one(db, 'select s.id, s.game_id, s.config, l.id league from fantasy_teams t join leagues l on l.id = t.league_id join seasons s on s.id = l.season_id where t.id = $1', [ownerId]);
 async function weekOf(db: Db, ownerId: string, week: number): Promise<Week> {
-  const { more } = await one(db, 'select s.regular_weeks + s.playoff_rounds > $2 more from fantasy_teams t join leagues l on l.id = t.league_id join seasons s on s.id = l.season_id where t.id = $1', [ownerId, week]);
+  const { left } = await one(db, 'select s.regular_weeks + s.playoff_rounds - $2::int as left from fantasy_teams t join leagues l on l.id = t.league_id join seasons s on s.id = l.season_id where t.id = $1', [ownerId, week]);
   const copies = await many(db, `select c.id, c.spirit, ${XP} xp from spirit_copies c where c.fantasy_team_id = $1`, [ownerId]);
-  return { more, full: copies.filter(c => levelAt(c.spirit, c.xp) >= MAX_LEVEL).map(c => c.id) };
+  return { more: left > 0, left, full: copies.filter(c => levelAt(c.spirit, c.xp) >= MAX_LEVEL).map(c => c.id) };
 }
 export async function ownedSpirits(db: Db, ownerId: string, week?: number): Promise<{ spirits?: OwnedSpirits }> {
   const s = await seasonOf(db, ownerId);
@@ -30,6 +31,7 @@ export async function ownedSpirits(db: Db, ownerId: string, week?: number): Prom
   const items = await seasonItems(db, s.game_id, s.config), rules = ['regular', 'playoff'].map(kind => matchRules(s.config, { kind }));
   return { spirits: { copies: Object.fromEntries((await many(db, 'select id, spirit from spirit_copies where fantasy_team_id = $1 order by created_at, id', [ownerId])).map(c => [c.id, nowIs(c.spirit)])), usable: usableSpirits(items, { appear: rules.every(r => r.itemFrequency === 'off') ? new Set() : new Set([...items].filter(n => n !== 104 || setting(s.config, 'smashBalls') !== false)), teamAttack: rules.every(r => r.teamAttack) }, !!s.config.oldTraits),
     levels: Object.fromEntries((await many(db, 'select f.id, f.level from roster_entries r join fighters f on f.id = r.fighter_id where r.fantasy_team_id = $1 and r.released_at is null', [ownerId])).map(f => [f.id, f.level])),
+    old: Object.fromEntries((await many(db, 'select a.fighter_id id, a.from_week from fighter_ages a join roster_entries r on r.fighter_id = a.fighter_id where r.fantasy_team_id = $1 and r.released_at is null', [ownerId])).map(a => [a.id, a.from_week])),
     stocks: Math.min(...rules.map(r => r.stocks)), ...(week === undefined ? {} : { week: await weekOf(db, ownerId, week) }) } };
 }
 
@@ -41,10 +43,10 @@ export async function copiesFor(db: Db, leagueId: string, ownerId: string, picks
 }
 
 /** What fighters hold in a match that locks now, each at its level of today. */
-export async function heldIn(db: Db, picks: Pick[], fighters: string[]): Promise<Record<string, Held>> {
+export async function heldIn(db: Db, picks: Pick[], fighters: string[], caught: Caught[] = []): Promise<Record<string, Held>> {
   const mine = picks.filter(p => fighters.includes(p.fighter) && typeof p.main === 'string');
   const copies = new Map((await many(db, `select c.id, c.spirit, ${XP} xp from spirit_copies c where c.id = any($1)`, [mine.map(p => p.main)])).map(c => [c.id, c]));
-  return Object.fromEntries(mine.flatMap(p => { const c = copies.get(p.main); return c ? [[p.fighter, { copy: c.id, id: nowIs(c.spirit), level: levelAt(c.spirit, c.xp), supports: p.extras ?? [], ...(p.pay ? { pay: p.pay } : {}) }]] : []; }));
+  return Object.fromEntries(mine.flatMap(p => { const c = copies.get(p.main), got = caught.find(x => x.fighter === p.fighter)?.trait; return c ? [[p.fighter, { copy: c.id, id: nowIs(c.spirit), level: levelAt(c.spirit, c.xp), supports: [...(p.extras ?? []), ...(got ? [got] : [])], ...(p.pay ? { pay: p.pay } : {}), ...(got ? { caught: got } : {}) }]] : []; }));
 }
 
 /** Gives the copies in a finished match their XP. A match scored again keeps what it gave, and gives nothing twice. */
@@ -63,6 +65,14 @@ export async function injured(db: Db, seasonId: string, fighters: string[]): Pro
         and k.fighter_mods->f.id::text ? 'injury' and k.locked_at >= s.completed_at)`, [seasonId, fighters, INJURY_PRONE]);
   return Object.fromEntries(hurt.map(f => [f.id, INJURY_PERCENT]));
 }
+
+/** Fighters whose week locks with Getting Old have it from then on. */
+export async function growOld(db: Db, picks: Pick[], week: number) {
+  const fighters = picks.filter(p => p.extras?.includes(GETTING_OLD)).map(p => p.fighter);
+  if (fighters.length) await db.query('insert into fighter_ages (fighter_id, from_week) select unnest($1::uuid[]), $2 on conflict do nothing', [fighters, week]);
+}
+/** What Getting Old adds to the percent each of them starts a stock at, in a week. It stays with the fighter, whoever owns it and whatever else it holds. */
+export const agesOf = async (db: Db, fighters: string[], week: number): Promise<Record<string, number>> => (isOff(GETTING_OLD) ? {} : Object.fromEntries((await many(db, 'select fighter_id id, from_week from fighter_ages where fighter_id = any($1)', [fighters])).map(a => [a.id, ageIn(week, a.from_week)])));
 
 const typeOf = (id: number): TraitType => TYPES[SPIRITS.get(id)?.type ?? 0]!;
 /** Copies no match has shown yet. They begin when the week locks for everyone, and what an owner will play stays hidden until their match locks. */
@@ -106,15 +116,15 @@ export async function spiritLevels(db: Db, seasonId: string) {
 /** Every trait an owner can choose from, for GET /v1/manager/traits. */
 export async function spiritList(db: Db, ownerId: string) {
   const { spirits } = await ownedSpirits(db, ownerId), s = await seasonOf(db, ownerId), byName = <T extends { name: string }>(rows: T[]) => rows.sort((a, b) => a.name.localeCompare(b.name));
-  const usable = [...spirits?.usable ?? []], does = (x: Spirit) => (x.idle ? 'Does nothing in our matches' : effectText(x));
-  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, testPrices: !FINAL, startPoints: POINTS.startPoints, limit: POINTS.limit, itemLimit: POINTS.itemTraits,
+  const usable = [...spirits?.usable ?? []], offered = new Set(usable), not = (id: number) => { const list = against(id).filter(x => offered.has(x.id)), stops = takesAttacks(id); return { ...(list.length ? { not: list } : {}), ...(stops.length ? { stops } : {}) }; }, does = (x: Spirit) => (x.idle ? 'Does nothing in our matches' : effectText(x));
+  return { on: !!spirits, xpPerMatch: setting(s.config, 'spirits.xp') as number, testPrices: !FINAL, startPoints: POINTS.startPoints, limit: POINTS.limit, itemLimit: POINTS.itemTraits, attacks: ATTACKS,
     pay: Object.fromEntries(Object.entries(POINTS.pay).map(([k, p]) => [k, k === 'levels' ? p : { ...p, max: mostPay(1, spirits?.stocks ?? 1)[k as keyof Pay] }])),
     main: byName(usable.filter(id => !isExtra(id)).map(id => SPIRITS.get(id)!).map(x => ({ id: x.id, name: x.trait!, price: priceOf(x.id), item: bringsItem(x.id), class: x.class, type: typeof x.type === 'number' ? TYPES[x.type] : x.type, attack: x.attack, defense: x.defense, effect: does(x), xpAt99: x.xp }))),
-    extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id), item: bringsItem(id), effect: (NEGATIVES.get(id) ?? BUNDLES.get(id))?.effect ?? does(SPIRITS.get(id)!) }))) };
+    extra: byName(usable.filter(isExtra).map(id => ({ id, name: traitName(id)!, price: priceOf(id), item: bringsItem(id), effect: (NEGATIVES.get(id) ?? BUNDLES.get(id))?.effect ?? does(SPIRITS.get(id)!), ...not(id) }))) };
 }
 
 /** What a locked match shows. */
 export const shownSpirits = (held: Record<string, Held>) => Object.fromEntries(Object.entries(held ?? {}).map(([f, h]) => {
   const { extras, pay } = carried({ extras: h.supports, pay: h.pay });
-  return [f, { id: h.id, name: SPIRITS.get(h.id)?.trait ?? '', type: typeOf(h.id), level: h.level, extras: extras.map(x => traitName(x) ?? ''), extraIds: extras, ...(pay ? { pay } : {}) }];
+  return [f, { id: h.id, name: SPIRITS.get(h.id)?.trait ?? '', type: typeOf(h.id), level: h.level, extras: extras.map(x => traitName(x) ?? ''), extraIds: extras, ...(pay ? { pay } : {}), ...(h.caught ? { caught: h.caught } : {}) }];
 }));

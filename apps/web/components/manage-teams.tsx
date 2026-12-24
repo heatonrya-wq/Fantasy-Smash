@@ -2,8 +2,9 @@
 import { Fragment, useState, useTransition } from 'react';
 import { answerTrade, makeKey, offerTrade, revokeKey, saveClaims, saveWeek, type As, type Done } from '../app/leagues/[id]/manage/actions';
 import { etDay, etTime } from '../lib/format';
-import { KIND_NAMES, KINDS, OUT, placedIn, planOf, planStops, type Choices, type Kind, type OwnerKey, type OwnerMatch, type OwnerWeek, type Thing, type Things } from '../lib/manager';
+import { KIND_NAMES, KINDS, OUT, placedIn, planOf, planStops, swapsIn, type Choices, type Kind, type OwnerKey, type OwnerMatch, type OwnerWeek, type Thing, type Things } from '../lib/manager';
 import { MIN_STAGES } from '../../api/src/domain/managerRules';
+import { GETTING_OLD } from '../../api/src/domain/traitPoints';
 import type { TraitCopy, TraitList } from '../lib/traits';
 import { Checks, Status, useEdit } from './admin-forms';
 import { LocalTime } from './local-time';
@@ -15,7 +16,7 @@ import { Traits } from './traits';
 import { Why } from './tip';
 
 const when = (at: string) => `${etDay(at)}, ${etTime(at)}`;
-const title = (x: Thing) => (x.level ? `${x.name}, level ${x.level}` : x.name);
+const title = (x: Thing) => (x.level ? `${x.name}, level ${x.level}${x.age ? `, getting old: starts at ${x.age}%` : ''}` : x.name);
 const flat = (t: Things): Thing[] => [...KINDS.flatMap(k => t[k]), ...(t.traits ?? [])];
 const TABS = { plan: 'Week plan', matches: 'Matches', trades: 'Trades', claims: 'Claims', keys: 'AI access' } as const;
 type Tab = keyof typeof TABS;
@@ -36,15 +37,17 @@ export function ManageTeams({ w, as, keys, traits, start = 'plan' }: { start?: T
 function Plan({ w, as, list }: { w: OwnerWeek; as: As; list?: TraitList }) {
   const plan = w.plan!, e = useEdit({ at: placedIn(w), homesOut: plan.teams.flatMap(t => t.homesOut), traits: plan.traits ?? [] }), { at, homesOut } = e.value, stops = planStops(w, at, homesOut), closed = plan.locked || w.season.week < (w.season.openWeek ?? Infinity);
   const fixed = closed || (!!w.season.fightersLockAt && w.season.fightersLockAt < w.now);
+  const made = fixed ? null : swapsIn(w, at), thing = new Map(w.yours.fighters.map(f => [f.id, f.name]));
   const put = (id: string, to: string) => e.set({ at: { ...at, [id]: to } });
-  return <form onSubmit={x => { x.preventDefault(); e.run(() => saveWeek(as, planOf(w, at, homesOut, e.value.traits))); }}>
+  return <form onSubmit={x => { x.preventDefault(); const aging = w.yours.fighters.filter(f => !f.age && e.value.traits.some(p => p.fighter === f.id && p.extras?.includes(GETTING_OLD))).map(f => f.name); if (!aging.length || confirm(`Save the plan? Once this week locks, ${aging.join(' and ')} will be Getting Old for the rest of the season.`)) e.run(() => saveWeek(as, planOf(w, at, homesOut, e.value.traits))); }}>
     <p className="small muted">{closed ? 'This week has locked.' : plan.locksAt && `Locks ${when(plan.locksAt)}. Empty places are filled at random.`}{!closed && fixed && ' Fighters stay where they are for the rest of the season.'}</p>
     <div className="table-wrap fit"><table className="stack"><thead><tr><th>Team</th>{KINDS.filter(k => w.yours[k].length).map(k => <th key={k} className="n">{KIND_NAMES[k]}</th>)}</tr></thead>
       <tbody>{plan.teams.map(t => <tr key={t.team}><td>{t.name}</td>{KINDS.filter(k => w.yours[k].length).map(k => <td key={k} className="n" data-label={KIND_NAMES[k]}>{w.yours[k].filter(x => at[x.id] === t.team).length}{k === 'fighters' && ` of ${w.season.teamSize}`}</td>)}</tr>)}</tbody></table></div>
-    {KINDS.filter(k => w.yours[k].length).map(k => <section key={k}><h2>{KIND_NAMES[k]}</h2><ul className="owned">{w.yours[k].map(x => <li key={x.id}>
+    {KINDS.filter(k => w.yours[k].length).map(k => <section key={k}><h2>{KIND_NAMES[k]}</h2>{k === 'fighters' && made !== null && <p className="small">Team swaps left this week: <b>{Math.max(0, w.plan!.swaps!.most - made)}</b> of {w.plan!.swaps!.most}</p>}<ul className="owned">{w.yours[k].map(x => <li key={x.id}>
       <span><b>{x.name}</b>{x.level && <span className="small muted"> level {x.level}{x.averagePoints != null && `, ${x.averagePoints} points a match`}</span>}</span>
       {x.home && w.season.teamSize > MIN_STAGES && <label className="check small"><input type="checkbox" disabled={closed} checked={!homesOut.includes(x.id)} onChange={c => e.set({ homesOut: c.target.checked ? homesOut.filter(f => f !== x.id) : [...homesOut, x.id] })} /> Use <StageName name={x.home.name} game={w.season.game} link={false} /></label>}
       <select aria-label={`Team for ${x.name}`} disabled={k === 'fighters' ? fixed : closed} value={at[x.id]} onChange={c => put(x.id, c.target.value)}><option value="">At random</option>{plan.teams.map(t => <option key={t.team} value={t.team}>{t.name}</option>)}{(k !== 'fighters' || at[x.id] === OUT) && <option value={OUT}>Left out</option>}</select></li>)}</ul></section>)}
+    {!!w.caught && <p className="small">Week {w.caught.week}: {w.caught.traits.map((c, i) => <Fragment key={c.fighter}>{i > 0 && ', '}{thing.get(c.fighter) ?? 'a fighter since traded'} caught <TraitName id={c.trait} name={c.name} /> from {thing.get(c.from) ?? 'a teammate since traded'}</Fragment>)}.</p>}
     {list?.on && !closed && <TraitRivals w={w} />}
     {list?.on && plan.traits && <Traits fighters={w.yours.fighters} list={list} copies={w.yours.traits ?? []} value={e.value.traits} closed={closed} onChange={next => e.set({ traits: next })} />}
     <Checks stops={stops} />
@@ -109,9 +112,12 @@ function Offer({ w, as }: { w: OwnerWeek; as: As }) {
 }
 
 function Claims({ w, as }: { w: OwnerWeek; as: As }) {
+  const shut = !as.stepIn && w.owners.find(o => o.owner === w.you.owner)?.out;
   const saved = w.claims.filter(c => c.status === 'pending').map(({ get, drop }) => ({ get, drop })), e = useEdit({ claims: saved }), { claims } = e.value, kinds = KINDS.filter(k => w.free[k].length && w.yours[k].length && !(k === 'fighters' && w.season.fightersLockAt && w.season.fightersLockAt < w.now));
   const [kind, setKind] = useState<Kind | undefined>(kinds[0]), [get, setGet] = useState(''), [drop, setDrop] = useState(''), name = new Map([...flat(w.free), ...flat(w.yours)].map(x => [x.id, title(x)])), won = w.claims.filter(c => c.status === 'won');
   const move = (i: number, by: number) => { const next = [...claims], [c] = next.splice(i, 1); next.splice(i + by, 0, c!); e.set({ claims: next }); };
+  const before = won.length > 0 && <details><summary>Won before</summary><ul>{won.map(c => <li key={c.id}>Week {c.week}: {name.get(c.get) ?? 'something since traded'}</li>)}</ul></details>;
+  if (shut) return <div className="card"><p className="notice">None of your teams can win the title any more, so you can’t claim.</p>{before}</div>;
   return <div className="card">
     <p className="small muted">Settled in this order when the week ends.</p>
     {claims.length > 0 && <ol>{claims.map((c, i) => <li key={`${c.get}${c.drop}`}>{name.get(c.get) ?? 'Somebody owns this now'} for {name.get(c.drop) ?? 'something you no longer own'} <button type="button" disabled={!i} aria-label="Move up" onClick={() => move(i, -1)}>↑</button> <button type="button" onClick={() => e.set({ claims: claims.filter((_, n) => n !== i) })}>Remove</button></li>)}</ol>}
@@ -122,7 +128,7 @@ function Claims({ w, as }: { w: OwnerWeek; as: As }) {
       <p className="row actions"><button type="button" disabled={!get || !drop || claims.some(c => c.get === get && c.drop === drop)} onClick={() => { e.set({ claims: [...claims, { get, drop }] }); setGet(''); setDrop(''); }}>Add</button></p>
     </> : <p className="notice">There is nothing to claim.</p>}
     <p className="row actions"><Why reason={!e.busy && !e.changed && 'Nothing has changed.'}><button type="button" className="on" disabled={e.busy || !e.changed} onClick={() => e.run(() => saveClaims(as, claims))}>{e.busy ? 'Saving…' : 'Save claims'}</button></Why><Status state={e.state} /></p>
-    {won.length > 0 && <details><summary>Won before</summary><ul>{won.map(c => <li key={c.id}>Week {c.week}: {name.get(c.get) ?? 'something since traded'}</li>)}</ul></details>}
+    {before}
   </div>;
 }
 

@@ -11,7 +11,7 @@ import type { ParsedGame } from '../parser/slp.js';
 import type { SeasonConfig } from './season.js';
 import { matchSummons, openers, outOfPool } from './summons.js';
 import { drawSong, songVotes } from './music.js';
-import { awardXp, injured } from './spirits.js';
+import { agesOf, awardXp, injured } from './spirits.js';
 import { lockMatch } from './managerWeek.js';
 import { cutFor, matchLength, matchRules, setting } from './settings.js';
 
@@ -121,12 +121,12 @@ export async function lockSettings(db: Db, setId: string, now: Date) {
   const itemOwners = Object.fromEntries(owned.filter(r => items.includes(r.item_id)).map(r => [r.item_id, r.cpu_team_id === s.home_team_id ? 'home' : 'away']));
   const summons = await matchSummons(db, { id: s.season_id, game_id: s.game_id, config: cfg }, held.map(r => ({ id: r.item_id, kind: r.kind, owner: r.cpu_team_id === s.home_team_id ? 'home' : 'away' })), own.summons, week, n => randomInt(0, n), plan?.owned, items);
   // A match can leave chemistry out, and give a fighter a level or handicap of its own. The home boost comes on top, and CPU levels its owner gave up for points come off.
-  const hurt = plan ? await injured(db, s.season_id, [...home, ...away].map(f => f.fighterId)) : {};
+  const hurt = plan ? await injured(db, s.season_id, [...home, ...away].map(f => f.fighterId)) : {}, aged = plan ? await agesOf(db, [...home, ...away].map(f => f.fighterId), week) : {};
   const mods = Object.fromEntries([...home, ...away].map(f => {
     const mine = own.fighters?.[f.fighterId], plain = own.chemistry === false;
     return [f.fighterId, { level: f.level, effectiveLevel: Math.max(1, (mine?.level ?? (plain ? f.level : f.effectiveLevel)) - (plan?.spirits[f.fighterId]?.pay?.levels ?? 0)),
       handicap: mine?.handicap ?? rules.baseHandicap + (plain ? 0 : f.handicapMod), chemistry: plain ? 'neutral' : f.state,
-      ...(hurt[f.fighterId] ? { injury: hurt[f.fighterId] } : {}) }];
+      ...(hurt[f.fighterId] ? { injury: hurt[f.fighterId] } : {}), ...(aged[f.fighterId] ? { age: aged[f.fighterId] } : {}) }];
   }));
   const characters = Object.fromEntries((await many(db, 'select f.id, c.slug, c.internal_id from fighters f join characters c on c.id = f.character_id where f.id = any($1)',
     [Object.keys(mods)])).map(f => [f.id, { slug: f.slug, internalId: f.internal_id }]));

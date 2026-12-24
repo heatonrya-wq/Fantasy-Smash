@@ -41,7 +41,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - tools/control/site_points.py copies the trait tests' newest points and facts to the Traits page of the site, in one command (docs/manager-mode.md, Points).
 - Read docs/trait-types.md for the types of main traits (attack, shield, grab): how strong the bonus is and where it was read, where the site shows it, and the proposed rules.
 - Read docs/ultimate-spirits.md for spirits in Ultimate: the catalog, how the plugin sets them, what the game allows (more supports, more primaries) and which downsides are possible.
-- Read docs/negative-traits.md for every negative trait: what it does, its test points and why, which ones a battle has shown, and how the mod gives them.
+- Read docs/negative-traits.md for every negative trait: what it does, its test points and why, which ones a battle has shown, how the mod gives them, and which traits can't be together (apps/api/src/domain/traitPairs.json).
 - Read docs/ai-owners.md for its AI owners: eight characters with voices, how computer and Claude owners decide, remember and talk, and steps M.10 to M.12.
 - Read docs/coordinator-guide.md if you coordinate the other sessions: handing over work, pictures, the line, merging, and talking to Ryan.
 - Read docs/loopholes.md for the ways players could game the league (December 23, 2026): the ten worst, the rest, what the trait tests should watch, and the decisions Ryan has to make.

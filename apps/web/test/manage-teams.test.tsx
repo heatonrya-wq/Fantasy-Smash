@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { OUT, placedIn, planOf, planStops, type OwnerWeek } from '../lib/manager';
+import { OUT, placedIn, planOf, planStops, swapsIn, type OwnerWeek } from '../lib/manager';
 
 const none = { items: [], pokemon: [], assists: [] }, fighter = (id: string) => ({ id, name: id, slug: id, level: 5, home: { id: `s-${id}`, name: `Home of ${id}`, songs: [] } });
 const week = {
@@ -26,6 +26,14 @@ test('a plan goes back as it came, and only real mistakes stop it', () => {
   assert.deepEqual(planOf(week, { ...at, fox: 'b' }, ['fox']).teams.map(t => t.homesOut), [[], ['fox']], 'a home left out moves with its fighter');
 });
 
+test('the page counts swaps between the owner’s teams before saving', async () => {
+  const swaps = { most: 1, made: 0, before: { a: ['fox', 'marth'], b: ['samus', 'link'] } }, w = { ...week, plan: { ...week.plan!, swaps } }, at = { ...placedIn(week), link: 'b' };
+  assert.deepEqual([swapsIn(week, at), swapsIn(w, at), swapsIn(w, { ...at, fox: 'b', link: 'a' })], [null, 0, 1]);
+  assert.deepEqual(planStops(w, { ...at, fox: 'b', marth: 'b', samus: 'a', link: 'a' }, []), ['This plan makes 2 swaps between your teams. The most is 1 a week.']);
+  const { ManageTeams } = await import('../components/manage-teams');
+  assert.match(renderToStaticMarkup(<ManageTeams w={w} as={{ owner: 'me', stepIn: false }} keys={[]} />), /Team swaps left this week: <b>1<\/b> of 1/);
+});
+
 test('the owner page shows the plan first, and offers to answer', async () => {
   const { ManageTeams, PARTS } = await import('../components/manage-teams');
   const page = renderToStaticMarkup(<ManageTeams w={week} as={{ owner: 'me', stepIn: false }} keys={[]} />);
@@ -36,6 +44,8 @@ test('the owner page shows the plan first, and offers to answer', async () => {
   assert.match(matches!, /1\. Home of zelda/); assert.match(matches!, /at <b>Team C/); assert.doesNotMatch(matches!, /Protect|Items appear/);
   assert.match(trades!, /<b>Bob<\/b> offers you: zelda, level 5/); assert.match(trades!, /Bob \(AI\)/);
   assert.match(claims!, /ness, level 5/);
+  const gone = { ...week, owners: week.owners.map(o => ({ ...o, out: true })) } as OwnerWeek, form = (stepIn: boolean) => renderToStaticMarkup(<PARTS.Claims w={gone} as={{ ...as, stepIn }} />);
+  assert.match(form(false), /so you can’t claim/); assert.doesNotMatch(form(false), /<button|<select/); assert.match(form(true), /<select/, 'an admin in their place still can');
   const copy = { trait: 1, level: 1, xp: 0, nextAt: 9 }, own = { ...week, yours: { ...week.yours, traits: [{ ...copy, id: 'x', name: 'Shown' }, { ...copy, id: 'y', name: 'Brand New', unseen: true }] } } as OwnerWeek;
   const offer = renderToStaticMarkup(<PARTS.Trades w={own} as={as} />).replace(/ (?=<\/label>| \(after)/g, '');
   assert.match(offer, /<input type="checkbox"\/> Shown, level 1<\/label>/); assert.match(offer, /<input type="checkbox" disabled=""\/> Brand New, level 1 \(after its first match\)/, 'a trait no match has shown can’t be offered');

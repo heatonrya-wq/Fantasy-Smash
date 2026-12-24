@@ -76,7 +76,7 @@ export async function refuseSameOwner(db: Db, season: any, setId: string | null,
 /** What a team is made of is its owner's to decide. */
 export const refuseManager = (season: any) => { if (isManager(season)) throw new HttpError(409, 'owners_decide'); };
 
-/** Owners with no team that can still win the title: each lost in the playoffs, missed them, or can't reach them any more. They don't trade. */
+/** Owners with no team that can still win the title: each lost in the playoffs, missed them, or can't reach them any more. They don't trade or claim. */
 export async function ownersOut(db: Db, seasonId: string): Promise<Set<string>> {
   const season = await one(db, 'select regular_weeks, phase from seasons where id = $1', [seasonId]), out = new Set<string>();
   if (!['regular', 'playoffs', 'complete'].includes(season.phase)) return out;

@@ -7,7 +7,7 @@ import { createPlayoffRound, lockSettings, snapshotStandings, teamChemistry } fr
 import { claimsDue, completeTrade, finishByNow, finalizeLeagueWeek, runWaivers, scheduleFantasyPlayoffs, tickDrafts } from './fantasy.js';
 import { talkAfterMatches } from './aiTalk.js';
 import { computerOffers } from './managerComputers.js';
-import { runClaims } from './managerTrades.js';
+import { dropClaims, runClaims } from './managerTrades.js';
 import { applyWeekly, closeWindow, openGameDayWindows, openWeeklyWindows } from './votes.js';
 import { queueSetJob, requeueStale } from './runner.js';
 import { seasonBegins } from './season.js';
@@ -72,7 +72,10 @@ export async function tick(pool: pg.Pool, now: Date, log: (m: string) => void = 
       if (processed) log(`ran ${processed} waiver claims in league ${l.id}`);
     }
   }
-  for (const l of await many(pool, `select l.id from leagues l join seasons se on se.id = l.season_id where l.manager and se.phase in ('regular','playoffs') and se.paused_at is null and ${mine(1)}`, [only])) await tx(pool, c => talkAfterMatches(c, l.id, now));
+  for (const l of await many(pool, `select l.id, l.season_id from leagues l join seasons se on se.id = l.season_id where l.manager and se.phase in ('regular','playoffs') and se.paused_at is null and ${mine(1)}`, [only])) {
+    await tx(pool, c => talkAfterMatches(c, l.id, now));
+    await tx(pool, c => dropClaims(c, l.season_id, now));
+  }
   // Finalize weeks that have ended with every set played.
   for (const season of await many(pool, `select * from seasons se where phase in ('regular','playoffs') and paused_at is null and ${mine(1)}`, [only])) {
     const open = await many(pool, `select w.* from season_weeks w where w.season_id = $1 and w.finalized_at is null and w.ends_at <= $2 order by w.week_number`, [season.id, now]);

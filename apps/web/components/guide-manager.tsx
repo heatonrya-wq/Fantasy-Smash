@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { conferenceOf, divisionOf, MIN_STAGES } from '../../api/src/domain/managerRules';
-import { ANY_NEGATIVE, FINAL, POINTS } from '../../api/src/domain/traitPoints';
+import { ANY_NEGATIVE, GETTING_OLD, isOff, FINAL, POINTS } from '../../api/src/domain/traitPoints';
 import { HITS } from '../../api/src/domain/traitTypes';
 import { inWords } from '../lib/seeds';
 import { summonsOf } from '../lib/summons';
@@ -51,6 +51,7 @@ const PAGES: GuideSection[] = [
       <h3>The plan</h3>
       <ul>
         <li>Choose which fighters and {and(things(r))} each of your teams has. Nothing can be on two teams.</li>
+        {grid(r).squads > 1 && <li>You can make {count(r.managerPlan?.teamSwaps ?? 1, 'swap')} a week between your own teams. Two fighters changing places is one swap. Before the first week locks there is no limit, and fighters from a trade or claim don’t count.</li>}
         <li>A team’s home stages are its fighters’ homes. {r.game.size > MIN_STAGES && `You can leave some out, down to ${inWords(MIN_STAGES)}.`}</li>
         <li><b>It locks for every owner when the week’s first match locks</b>, {before(r)}, and stays the same all week.</li>
       </ul>
@@ -59,6 +60,8 @@ const PAGES: GuideSection[] = [
         <li>Each fighter can have one main trait and up to {POINTS.limit} extra ones, negative ones included, none of them twice.</li>
         <li>Positive traits cost points. Negative traits give points, but hurt the fighter{!ANY_NEGATIVE && ', and aren’t in matches yet'}. A fighter {POINTS.startPoints ? `begins with ${POINTS.startPoints} points and` : ''} can’t spend more than it has.{!FINAL && ' All points are test prices.'}</li>
         <li>A fighter also gets points for playing at a lower CPU level, with fewer stocks, starting every stock at up to {POINTS.pay.percent.max}%, or being launched up to {POINTS.pay.launched.max}% further. It only counts in that week’s matches. The team that gave up more stocks can’t get Comeback points.</li>
+        {ANY_NEGATIVE && <li>A negative trait can’t go with one that already includes it, or with one that cancels it. A fighter always keeps a way to attack.</li>}
+        {!isOff(GETTING_OLD) && <li>A fighter who is Getting Old stays so for the rest of the season, also after a trade.</li>}
         <li>At most {POINTS.itemTraits} of a fighter’s traits can bring an item.</li>
         <li>Any owner can use any trait. A new main trait starts at level 1 and gets {r.season!.config.spirits?.xp ?? 250} XP for every match its fighter plays, up to level 99.</li>
         <li>Main traits have a type. Attack hits grab harder, grab hits shield harder, and shield hits attack harder, by {HITS.harder}%. The other way round, hits are {HITS.weaker}% weaker. Neutral has no part in it, and trait levels don’t change it.</li>
@@ -84,7 +87,7 @@ const PAGES: GuideSection[] = [
       <ul>
         <li>Fighters trade one for one. {capital(and([...things(r), ...(spirits(r) ? ['main traits'] : [])]))} trade in any amount.</li>
         <li>A trade is final when the other owner accepts. Nobody can veto it, but an admin can undo it. Weeks that have locked stay as they were.</li>
-        <li>An owner whose teams can’t win the title any more can’t trade.</li>
+        <li>An owner whose teams can’t win the title any more can’t trade or claim. Claims they still had waiting are cancelled.</li>
         {spirits(r) && <li>AI owners give nothing for a trait.</li>}
         <li>Accepted before the week’s plans lock, it counts at once. Later, what you get plays for you from next week.</li>
         <li>An offer ends when anything in it changes hands. Only the two of you can see it.</li>

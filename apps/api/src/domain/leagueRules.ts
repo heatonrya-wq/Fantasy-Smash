@@ -60,6 +60,14 @@ export function rankFantasy(records: FantasyRecord[]): FantasyRecord[] {
     (b.wins + b.ties / 2) - (a.wins + a.ties / 2) || b.pointsFor - a.pointsFor || a.id.localeCompare(b.id));
 }
 
+/** Teams that can't reach the playoffs any more. left: regular games each still has to play. Before the last one only sure cases count: points can still change a tie. */
+export function missedPlayoffs(records: FantasyRecord[], left: Map<string, number>, places: number): string[] {
+  if (!places) return [];
+  if (![...left.values()].some(n => n > 0)) return rankFantasy(records).slice(places).map(r => r.id);
+  const has = (r: FantasyRecord) => r.wins + r.ties / 2;
+  return records.filter(t => records.filter(r => has(r) > has(t) + (left.get(t.id) ?? 0)).length >= places).map(t => t.id);
+}
+
 /** Fantasy playoff bracket for the league's playoff size. Returns week -> pairings by seed (1-based). */
 export function fantasyPlayoffPlan(playoffTeams: number, firstPlayoffWeek: number) {
   if (playoffTeams === 0) return [];

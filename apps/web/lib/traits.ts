@@ -11,7 +11,9 @@ export interface TraitPick { fighter: string; main?: string | number | null; ext
 export interface TraitList {
   on: boolean; xpPerMatch: number; /** The prices aren't final. */ testPrices: boolean; startPoints: number; /** The most extra traits. An older API can send null. */ limit: number | null; itemLimit: number; /** What each step of a payment gives. `max` is left out for levels: the fighter's own set it. Missing from an older API. */ pay?: PayPrices;
   main: Array<{ id: number; name: string; /** In points. */ price: number; item: boolean; class: number; type: TraitType; attack: number; defense: number; effect: string | null; xpAt99: number }>;
-  extra: Array<{ id: number; name: string; /** Below 0 for a negative trait, which gives points. */ price: number; item: boolean; effect: string | null }>;
+  extra: Array<{ id: number; name: string; /** Below 0 for a negative trait, which gives points. */ price: number; item: boolean; effect: string | null;
+    /** Traits it can't be with, main ones too: it covers them, they cover it, or one takes away what the other does. */ not?: Array<{ id: number; why: 'covers' | 'covered' | 'opposite' }>; /** The ways to attack it takes away. */ stops?: string[] }>;
+  /** Every way to attack. */ attacks?: string[];
 }
 export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
 export const priceText = (price: number) => (price < 0 ? `gives ${points(-price)}` : points(price));
@@ -22,7 +24,18 @@ export const left = (list: TraitList, main: Main, held: number[], pay?: Pay) => 
 export function fits(list: TraitList, main: Main, held: number[], pay?: Pay) {
   if (held.length >= limitOf(list.limit)) return [];
   const has = left(list, main, held, pay), items = [main, ...list.extra.filter(x => held.includes(x.id))].filter(x => x.item).length;
-  return list.extra.filter(s => !held.includes(s.id) && (s.price < 0 || s.price <= has) && (!s.item || items < list.itemLimit));
+  return list.extra.filter(s => !held.includes(s.id) && (s.price < 0 || s.price <= has) && (!s.item || items < list.itemLimit) && !barred(list, main, held, s));
+}
+type Extra = TraitList['extra'][number];
+/** Why an extra trait can't join what a fighter has, or null. */
+export function barred(list: TraitList, main: Main, held: number[], s: Extra): string | null {
+  const clash = s.not?.find(x => x.id === main.id || held.includes(x.id));
+  if (clash) {
+    const name = clash.id === main.id ? main.name : list.extra.find(x => x.id === clash.id)?.name ?? 'another trait';
+    return clash.why === 'covered' ? `already part of ${name}` : clash.why === 'covers' ? `already includes ${name}` : s.price < 0 ? `${name} cancels it` : `cancels ${name}`;
+  }
+  const stopped = new Set([...held.flatMap(id => list.extra.find(x => x.id === id)?.stops ?? []), ...(s.stops ?? [])]);
+  return s.stops?.length && list.attacks?.length && list.attacks.every(a => stopped.has(a)) ? 'no attacks would be left' : null;
 }
 const SAYS: Record<Payment, (n: number, level?: number) => string> = {
   levels: (n, level) => (level ? `plays at level ${Math.max(1, level - n)} instead of ${level}` : `${n} CPU ${n === 1 ? 'level' : 'levels'} lower`),
