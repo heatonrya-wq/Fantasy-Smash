@@ -24,6 +24,8 @@ A_STOCK = 10  # points for one stock at the end of a match. Fixed, so no measure
 SPREAD = 3  # points a test price is usually off by. Larger: prices move sooner and jump more
 POWER = 10, 5  # points for each step of spirit_stats.power (2.7 times the damage dealt, or a 2.7th of it taken), and how far off that may be. From
 # the test prices of Glass Jaw and Noodle Arms, 27 to 30 for a step, and the first 105 matches, 7 for attack and 14 for defense
+OWN_SPREAD = 3.0  # points by which two main traits with the same effect, attack and defense usually differ, until the matches say it better. No two extra traits have the same effect, and one that shares it with a main trait is told from it by this too
+TYPE_SPREAD = 1.0  # and two types
 ANY = 1.5  # points a main trait may be worth beyond its attack, defense and effect
 # Effects that only main traits have, and what they may be worth at first. A judgment, on the same scale as the extra traits' test prices.
 OF_MAINS = {'Speed ↑': 4, 'Speed ↓': -3, 'Weight ↑': 2, 'Weight ↑ ↑': 3, 'Lifesteal': 5, 'Critical-Health Healing': 4, 'Critical-Health Stats ↑': 4, 'Metal and Giant': 4,
@@ -37,7 +39,9 @@ PAYMENTS = {'A CPU level, 9 to 5': ('levels', 1, -1), 'A CPU level below 5': ('l
             'Launched 20% further': ('launched', 7, 1), 'A stock fewer': ('stocks', 8, 1)}
 COLUMN, GROUP, EFFECT = spirit_stats.COLUMN, spirit_stats.GROUP, spirit_stats.GROUP['effect']
 STEPS = {spirit_stats.step_name(level): len(COLUMN) + k for k, level in enumerate(range(9, spirit_stats.BELOW, -1))}  # how far a step from 9 to 5 is from the usual one
-SIZE = len(COLUMN) + len(STEPS)
+OWN = {number: len(COLUMN) + len(STEPS) + k for k, number in enumerate(spirit_stats.MAIN)}  # what a main trait does beyond its attack, defense and effect
+TYPE = {kind: len(COLUMN) + len(STEPS) + len(OWN) + k for k, kind in enumerate(range(4))}  # and its type, beyond being strong against one: none, attack, shield, grab
+SIZE = len(COLUMN) + len(STEPS) + len(OWN) + len(TYPE)
 STEP_SPREAD = 1.5  # points the steps usually differ by
 KEEP = [i for i in range(SIZE) if not GROUP['growth'].start <= i < GROUP['growth'].stop]  # a price is for an average trait level
 PLACE = {column: i for i, column in enumerate(KEEP)}
@@ -75,7 +79,19 @@ def row(match, result=None):
     x = spirit_stats.row(match, result)
     for f in match['fighters']:
         quiet(x, match, f, 1 if f['team'] == 0 else -1)
-    return np.concatenate([x, [sum(own(f, level) for f in match['fighters']) for level in range(9, spirit_stats.BELOW, -1)]])
+    x = np.concatenate([x, [sum(own(f, level) for f in match['fighters']) for level in range(9, spirit_stats.BELOW, -1)], np.zeros(len(OWN) + len(TYPE))])
+    for f in match['fighters']:
+        its_own(x, f, 1 if f['team'] == 0 else -1)
+    return x
+
+
+def its_own(x, f, side):
+    """The part of a row that is the main trait itself, and its type. One from an early match that is not dealt any more has only a type."""
+    if f.get('spirit'):
+        number = f['spirit']['id']
+        x[TYPE[spirits.SPIRITS[number]['type']]] += side
+        if number in OWN:
+            x[OWN[number]] += side
 
 
 # First guesses for traits the site has at 0 or doesn't offer. 28 is Lightweight: launched further, but it falls out of combos sooner.
@@ -97,6 +113,7 @@ def beginning(prices, pay, often=None):
     guess, wide = np.zeros(SIZE), np.full(SIZE, 30.0)
     wide[list(STEPS.values())] = STEP_SPREAD
     wide[EFFECT], guess[EFFECT] = SPREAD, USUAL
+    wide[list(OWN.values())], wide[list(TYPE.values())] = OWN_SPREAD, TYPE_SPREAD
     guess[[4, 5]], wide[[4, 5]] = POWER
     wide[3], wide[6] = ANY, SPREAD
     wide[GROUP['none']] = A_STOCK  # a team without an item, a Pokémon or a trophy: a stock either way
@@ -125,7 +142,8 @@ def beginning(prices, pay, often=None):
 
 FINE_FROM = 20  # matches
 APART = 2.5  # points by which doing better than the partners and helping the team to win usually differ, for an effect or a payment ..
-APART_FIGHTER = 1.5  # .. and for a character
+APART_FIGHTER = 1.5  # .. and for a character ..
+APART_OWN = 1.0  # .. and for a main trait beyond its effect
 # What these do shows in what others do, so their fighter's own numbers say nothing of what they are worth: they are learned from results alone.
 THROUGH_OTHERS = ('Punching Bag', 'Public Enemy', 'Delicious', 'Drama Queen', 'Hasn’t Showered', 'Gift Wrapped', 'Bad Trainer', 'Jam FS Charge')
 TEAM_OF = np.array([[1, -1, 0], [1, 1, -2]], float) / np.sqrt([[2], [6]])  # what sets three partners apart, in two numbers
@@ -175,7 +193,8 @@ def alone(match, fighter, result=None):
         x[6] = sum((pair in spirit_stats.BEATS) - (pair[::-1] in spirit_stats.BEATS) for pair in met) / 2
         if result and spirits.types_turned(match, result.get('read')):
             x[6] = -x[6]
-    x[len(COLUMN):] = [fighter['level'] >= level for level in range(9, spirit_stats.BELOW, -1)]
+    x[list(STEPS.values())] = [fighter['level'] >= level for level in range(9, spirit_stats.BELOW, -1)]
+    its_own(x, fighter, 1)
     return x
 
 
@@ -184,11 +203,12 @@ class Inside:
     APART for each effect: so as matches add up, the results have the last word."""
 
     def __init__(self, rows, stocks):
-        rest = [i for i, c in enumerate(KEEP) if c < len(spirit_stats.FIXED) or EFFECT.start <= c < EFFECT.stop or c >= len(COLUMN)]
+        rest = [i for i, c in enumerate(KEEP) if c < len(spirit_stats.FIXED) or EFFECT.start <= c < EFFECT.stop or c in STEPS.values()]
+        own = [PLACE[c] for c in OWN.values()]
         fighters = [PLACE[c] for c in range(GROUP['fighter'].start, GROUP['fighter'].stop)]
-        self.free = np.array(rest + fighters)
+        self.free = np.array(rest + fighters + own)
         others = {PLACE[COLUMN['effect', e]] for e in THROUGH_OTHERS if ('effect', e) in COLUMN}
-        wide = np.array([1e3 if i in others else APART for i in rest] + [APART_FIGHTER] * len(fighters)) ** 2
+        wide = np.array([1e3 if i in others else APART for i in rest] + [APART_FIGHTER] * len(fighters) + [APART_OWN] * len(own)) ** 2
         self.tight, self.count, self.total = np.diag(1 / wide), len(stocks), float(stocks @ stocks)
         self.gram, self.aim = rows.T @ rows, rows.T @ stocks
         self.part, self.noise = self.gram[:, self.free], max(1.0, float(np.mean(stocks ** 2)))
@@ -218,6 +238,7 @@ class Balance:
         self.guess, first = guess[KEEP], wide[KEEP] ** 2
         self.first, size = first, first.copy()
         pulled = [[PLACE[c] for c in range(GROUP[part].start, GROUP[part].stop)] for part in GROUP if part not in ('effect', 'growth', 'none')]
+        own = [PLACE[c] for c in OWN.values()]
         for group in pulled:  # fighters, items, Pokémon, Assist Trophies: how much they differ is learned from the matches
             size[group] = 9.0
         x, y = np.asarray(x, float).reshape(-1, SIZE)[:, KEEP], A_STOCK * np.asarray(margin, float)
@@ -242,6 +263,8 @@ class Balance:
                 inner.settle(moved, float(np.sum(self.unsure * more)))
             for group in pulled:
                 size[group] = min(400.0, max(0.25, float(np.mean(moved[group] ** 2 + np.diag(self.unsure)[group]))))
+            seen = float(np.sum(moved[own] ** 2 + np.diag(self.unsure)[own]))
+            size[own] = (seen + OWN_SPREAD ** 2 * len(own) / 2) / (1.5 * len(own))  # the first width counts as half as many traits again
             if abs(math.log(noise / before)) < 1e-3:
                 break
         self.values, self.count, self.noise = self.guess + moved, len(y), noise
@@ -271,16 +294,9 @@ def main_columns(often=None):
         for effect in spirit_stats.ultimate_attacks.WEAK_TO:  # its own weakness counts as in an average match too
             w[COLUMN['effect', effect + spirit_stats.APART]] *= (often or {}).get(effect, 1)
         w[4], w[5] = spirit_stats.power(number, level)
-        w[3] = 1
+        w[3] = w[OWN[number]] = w[TYPE[spirits.SPIRITS[number]['type']]] = 1
         all_of[number] = w
     return all_of
-
-
-def main_weights(often=None):
-    """The same against the average main trait at the same level: everybody has one, so only the difference costs."""
-    all_of = main_columns(often)
-    average = np.mean(list(all_of.values()), 0)
-    return {number: w - average for number, w in all_of.items()}
 
 
 def against_none(found, often=None):
@@ -318,9 +334,11 @@ def points(x, margin, often=None, start=None, fine=None, found=None):
     for number in spirit_runs.NEGATIVE:
         value, error, known = found.worth(weights_of(number, often))
         add(ON_SITE.get(number, number), 'negative', -found.prices[number], -value, error, known)
-    mains = main_weights(often)
+    mains = main_columns(often)
     began = {number: float(w[KEEP] @ found.guess) for number, w in mains.items()}
-    weakest = min(began.values())  # everybody has a main trait, so only the difference costs: the one that begins weakest is 0
+    # Everybody has a main trait, so 0 is what the weakest began with against having none. It never moves. Until 182 matches it moved with the
+    # average main trait: that one lost 1.4 points, and so traits that lost all their matches rose.
+    weakest = min(began.values())
     for number, w in mains.items():
         value, error, known = found.worth(w)
         add(number, 'main', began[number] - weakest, value - weakest, error, known)
@@ -337,7 +355,7 @@ def balance(x, margin, often=None, start=None, fine=None):
     x, margin = np.asarray(x, float), np.asarray(margin, float)
     if len(margin) < 50:
         return None
-    ours = [PLACE[c] for c in [column for _, column, _ in PAYMENTS.values()] + [*STEPS.values()] + [4, 5] + list(range(EFFECT.start, EFFECT.stop))]
+    ours = [PLACE[c] for c in [column for _, column, _ in PAYMENTS.values()] + [*STEPS.values()] + [4, 5, *OWN.values(), *TYPE.values()] + list(range(EFFECT.start, EFFECT.stop))]
     ahead, rest = np.zeros(len(margin)), np.zeros(len(margin))
     for fold in range(FOLDS):
         out = np.arange(len(margin)) % FOLDS == fold

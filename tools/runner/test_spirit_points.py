@@ -64,6 +64,29 @@ class PointsTest(unittest.TestCase):
             value, error = found['trait', number]
             self.assertLess(abs(value - true @ spirit_points.main_columns(self.often)[number] / 10), 4 * error)
 
+    def test_two_main_traits_with_the_same_effect_can_come_apart(self):
+        """Careful Survivor and Crafty Survivor have the same effect and nearly the same attack and defense, and here one is much better."""
+        worse, better = 1460, 402
+        self.assertEqual(spirit_stats.effect_of(worse), spirit_stats.effect_of(better))
+        true, grab = self.true.copy(), spirit_points.TYPE[3]
+        true[spirit_points.OWN[better]], true[spirit_points.OWN[worse]], true[grab] = 8, -8, 5
+        x = np.concatenate([self.x] * 3)  # about 75 fighters with each
+        margin = x @ true / spirit_points.A_STOCK + np.random.default_rng(8).normal(0, 2.6, len(x))
+        before, found = self.points(0), spirit_points.Balance(x, margin, None, self.often)
+        after = spirit_points.points(x, margin, self.often, found=found)
+        self.assertLess(abs(before[better]['exact'] - before[worse]['exact']), 1)
+        self.assertGreater(after[better]['exact'] - after[worse]['exact'], 6)
+        self.assertGreater(found.values[spirit_points.PLACE[grab]], np.mean([found.values[spirit_points.PLACE[c]] for c in spirit_points.TYPE.values()]))
+        self.assertLess(after[better]['error'], before[better]['error'])
+
+    def test_a_main_trait_moves_only_by_what_it_is_worth_itself(self):
+        """Ryan, December 23, 2026: one that keeps losing must fall in price. Others getting worse must not lift it."""
+        found = spirit_points.Balance(self.x[:300], self.margin[:300], None, self.often)
+        before, after = self.points(0), spirit_points.points(self.x[:300], self.margin[:300], self.often, found=found)
+        for number, columns in spirit_points.main_columns(self.often).items():
+            moved = float(columns[spirit_points.KEEP] @ (found.values - found.guess))
+            self.assertAlmostEqual(after[number]['exact'] - before[number]['exact'], moved, places=6)
+
     def test_only_a_trait_that_is_clearly_beyond_0_turns(self):
         row = self.points(700)['A CPU level below 5']
         self.assertEqual((row['points'], row['mark']), (0, 'helps'))

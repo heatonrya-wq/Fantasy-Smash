@@ -204,24 +204,31 @@ Ryan, December 23, 2026: "Can there be a mechanism that auto balances positive a
   - For each effect this may be off by 2.5 points from what it does for the team, so with few matches it leans on what fighters did, and as they add up the results have the last word.
   - Traits that work through others learn from results alone (`THROUGH_OTHERS`): Punching Bag, Public Enemy, Delicious, Drama Queen, Hasn't Showered, Gift Wrapped, Bad Trainer and the jammed meter. In made-up matches such traits came out wrong and too sure otherwise.
   - 107 real matches, each foretold from others: a typical miss of 28.7 points against 30.5 from results alone, better by three times its error, and 95 of 100 fell in the range given for 95. Damage taken and knockouts instead of damage made it worse.
-- A main trait's points are its difference from the average main trait, because every fighter with traits has one.
+- **Main traits: 0 never moves.** A main trait's points are what it is worth against having no main trait, less what the weakest one began with. Until 182 matches they were its difference from the average main trait. That one lost 1.4 points against none, so every price had 1.4 added, and Careful Survivor rose while it lost all its matches. Ryan's rule (December 23, 2026): a trait that keeps losing more than its setups explain must fall in price itself.
+- **Each main trait, and each type, has a part of its own** (`OWN` and `TYPE` in spirit_points.py), beside its attack, defense and effect. 36 effects belong to two or more main traits, and before this those could differ by nothing but their stats, however many matches they played. Extra traits, negative traits and bundles never share an effect with each other. About 40 share one with a main trait, and the main trait's own part tells those apart.
+  - The parts start at 0 and are taken to be 3 points wide for a trait and 1 for a type. The matches chose that: of all widths from 0 to 14, 182 matches are likeliest with 3 (log likelihood 1.5 better than none and 2.0 better than 5; at 6 and above it falls off fast). For a type they prefer hardly any.
+  - The 3 is where it starts. As matches add up, the width follows how much the traits really differ. In made-up matches where they differed by 6, that found 81% of a difference instead of 65%, and it cost nothing where they differed by 3 or not at all.
+  - Tested on made-up matches, for pairs of traits with the same effect at about 50 fighters each (1,350 matches): 65 to 81% of a real difference shows in the prices, 0% before. The range given for 95 of 100 held 94 to 97 of them; before, with traits that differed, only 6 to 10. At 3,000 matches 80 to 89% shows.
+  - Left-out real matches are foretold as well as before: 3.00 stocks off against 2.99, far inside luck. The other traits' prices don't suffer.
+  - After 182 matches Careful Survivor went from 17.4 to 15.2 (it began at 15.3) and Crafty Survivor from 17.7 to 17.3 (15.2), give or take 8.
 - **The balance line** on the page: how far ahead teams really ended for each stock the points put them ahead. 1 means the points balance. Each match is judged by prices from other matches only.
 - After 89 real matches: 10% gives 4 points (began at 1), a CPU level 1 (5), launched 20% further 4 (1), a stock 9 (10). Balance 0.8 (0.5 to 1.0). One match moved the price that moved most by 0.3 points in the middle case and by 1.4 at most. Most traits were still under 20% measured.
 - **Main traits begin at what they should be worth** (Ryan, December 23, 2026), 0 to 15 points and half of them above 10, and move with the matches from there. The game multiplies damage dealt by 1 + 0.4 for every 1,000 attack and divides damage taken by 1 + 0.6 for every 1,000 defense ([SmashWiki](https://www.ssbwiki.com/Spirit), [Smashboards](https://smashboards.com/threads/quantifying-the-effects-of-spirits.465379)). 105 of our matches agree: an average main trait deals 2.0 times the damage, 2.1 by the formula. Each 2.7-fold step begins at 10 points, at trait level 50, and the effect comes on top (`OF_MAINS` in spirit_points.py for those no extra trait has). Every fighter has a main trait, so only the difference costs: the weakest, Friendly Tinderbox, is 0.
 - In made-up matches with known worths, the payments came within 0.4 points on average after 1,000 matches. Extra traits were off by 1.8 where the start was off by 2.5, because each comes up so rarely.
 - **Traits that need an item or a kind of fighter** (`SOMETIMES` in spirit_points.py). Until round 11 such a trait always came with its item and mostly to fighters who could use it. Dealt freely, an eating trait has food in 3 of 100 matches, a battering or shooting trait its item in 21, Weird Powers a fighter with such attacks in 13. So the matches say what the trait is worth where it works, and its value is that times how often it works. Without this, old matches would show Weird Powers at 7.8 points instead of 0.3, and Eats for Two at 0.8 instead of 0.0.
   - Before the site takes such a price over: an owner chooses freely and will give the trait to a fighter who can use it. For them it is worth the full value, not the average.
-- **How many matches it takes** (worked out on December 23, 2026 from the luck seen in 117 matches and 6,000 planned ones). The usual 95% range, in points either way:
+- **How many matches it takes** (worked out on December 23, 2026 from the luck seen in 182 matches and 6,000 planned ones, with a part of its own for each main trait). The usual 95% range, in points either way:
 
   | Matches | Extra and negative traits | Main traits |
   |---|---|---|
-  | 110 | 5.1 | 6.4 |
-  | 1,000 | 3.4 | 3.9 |
-  | 2,000 | 2.8 | 3.1 |
-  | 3,000 | 2.5 | 2.7 |
-  | 4,000 | 2.3 | 2.4 |
+  | 110 | 5.2 | 8.0 |
+  | 1,000 | 3.4 | 4.8 |
+  | 2,000 | 2.8 | 3.8 |
+  | 3,000 | 2.5 | 3.3 |
+  | 4,000 | 2.3 | 3.0 |
+  | 6,000 | 2.0 | 2.5 |
 
-  At 2,000 matches 83% of the negative and 43% of the main traits are within 3 points; at 3,000 all and 87%. An earlier answer (2.8 and 3.1 at 3,000) planned only 1,000 matches, which leaves traits mixed up with each other and looks too slow. Plan at least 3,000 for such a question.
+  At 2,000 matches 86% of the negative and none of the main traits are within 3 points, but 93% of the main ones within 4. At 4,000 all and 68%, at 6,000 all. The difference between two main traits is surer than 4 points only after about 4,000. Main traits took half as many (3.1 at 2,000) while two with the same effect could not differ, which was too sure of itself. An earlier answer (2.8 and 3.1 at 3,000) planned only 1,000 matches, which leaves traits mixed up with each other and looks too slow. Plan at least 3,000 for such a question.
 - **More traits a fighter, or fewer stocks given up?** Not worth changing on what we know. Up to 8 extra traits instead of 5 would take 56 hours instead of 90 for the extra and negative traits and 102 instead of 115 for the main ones, but only if traits never got in each other's way. The gain is gone when each trait more adds about 50 (extra) or 10 (main) to the squared miss of a match, today about 590. The matches so far say -4, give or take 59, so they can't tell. Fewer fighters with fewer stocks makes matches longer: 104 hours instead of 90.
 - **Controls** (Ryan, December 23, 2026: "can we also have a control for each?"). "No item", "No Pokémon" and "No Assist Trophy" are one more entry in their decks, dealt like all others, so they came first until they had as many teams as the rest. "No item" takes the place of one of a team's two. Only one team in a match has the same control.
   - A team without Pokémon (or trophies) can't have the balls: they belong to the other team, by the rule for team items. Its fighters can't pick one up, and CPUs don't go for one. No change to the mod. A match in which something comes out for that team doesn't count.
