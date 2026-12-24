@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import type { LeagueMessage } from '../../../lib/types';
 import { DraftRoom } from '../../../components/draft-room';
 import { Invite, JoinLeagueForm, LeagueSettings, RemoveTeam, StartDraft } from '../../../components/league-forms';
-import { DraftStage } from '../../../components/draft-voices';
+import { DraftChat, DraftStage } from '../../../components/draft-voices';
 import { LiveDraft } from '../../../components/live-draft';
 import '../../draft-stage.css';
 import '../../messages.css';
@@ -71,15 +71,15 @@ export default async function LeaguePage({ params, searchParams }: Props) {
       {forming && me && !mine && l.teams.length < l.max_teams && <JoinLeagueForm leagueId={l.id} ask={l.manager} />}
       {draft && onClock && (() => {
         const clock = <LiveDraft computer={!!onClock.character} pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
-          owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} stopped={!!season?.test_now && season.id === l.season_id} />;
-        return l.manager ? <DraftStage draft={draft} messages={messages} fighter={f => byId.get(f)?.name ?? ''} clock={clock} post={mine ? say : null} /> : clock;
+          owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} stopped={!!season?.test_now && season.id === l.season_id && !draft.real_time} />;
+        return l.manager ? <DraftStage draft={draft} messages={messages} fighter={f => byId.get(f)?.name ?? ''} clock={clock} /> : clock;
       })()}
       {owners && cpuNames && <div className="table-wrap"><table>
         <thead><tr><th>Owner</th><th>Teams</th><th className="n"><ColHead tip="Matches won and lost by all their teams.">W–L</ColHead></th><th className="n"><ColHead tip="Fantasy points of all their fighters. They break ties.">Points</ColHead></th></tr></thead>
         <tbody>{owners.map(o => <tr key={o.id}><td><b>{o.name}</b>{o.computer && <> <span className="pill">AI</span></>}{me?.isAdmin && o.id !== mine?.id && <> <Link className="small" href={`/leagues/${l.id}/manage?owner=${o.id}`}>Step in</Link></>}</td>
           <td>{o.teams.map((t, i) => <span key={t}>{i > 0 && ', '}<Link href={`/teams/${t}`}>{cpuNames.get(t)}</Link></span>)}</td><td className="n"><b>{o.wins}–{o.losses}</b></td><td className="n">{pts(o.points)}</td></tr>)}</tbody>
       </table></div>}
-      {!owners && <div className={forming ? 'draft-place last' : 'draft-place'}>{room}<div>
+      {!owners && <div className={`draft-place${forming ? ' last' : ''}${drafting && onClock?.fantasy_team_id === drafting.id ? ' turn' : ''}`}>{room}{l.manager && draft && onClock ? <DraftChat draft={draft} messages={messages} post={mine ? say : null} /> : null}<div className="rest">
       {!drafted && board}
       <div className="table-wrap"><table>
         <thead><tr><th>Team</th><th>Owner</th><th className="n"><ColHead tip="Wins, losses and ties in head-to-head weeks.">W–L–T</ColHead></th><th className="n"><ColHead tip="Fantasy points their starters scored.">For</ColHead></th><th className="n"><ColHead tip="Fantasy points scored against them.">Against</ColHead></th>{forming && mine && <th aria-label="Actions" />}</tr></thead>

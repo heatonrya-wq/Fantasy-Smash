@@ -17,7 +17,7 @@ export function onStage(draft: Draft, messages: LeagueMessage[]) {
   return last?.character ? { character: last.character, name: last.team_name, mood: 'calm', text: null, id: last.id } : null;
 }
 
-export function DraftStage({ draft, messages, fighter, clock, post }: { draft: Draft; messages: LeagueMessage[]; /** A fighter's name by id. */ fighter: (id: string) => string; clock: ReactNode; post: ((text: string) => Promise<string | null>) | null }) {
+export function DraftStage({ draft, messages, fighter, clock }: { draft: Draft; messages: LeagueMessage[]; /** A fighter's name by id. */ fighter: (id: string) => string; clock: ReactNode }) {
   const now = onStage(draft, messages), last = [...draft.picks].reverse().find(p => p.fighter_id);
   return (
     <section className="draft-stage">
@@ -27,13 +27,20 @@ export function DraftStage({ draft, messages, fighter, clock, post }: { draft: D
         <Portrait character={now.character} mood={now.mood} />
         <div><p className="who"><b>{now.name}</b> <span className="pill">AI</span></p>{now.text && <p className="bubble" aria-live="polite">{now.text}</p>}</div>
       </div>}
-      <div className="draft-chat">
+    </section>
+  );
+}
+
+/** The draft's chat. The line that stands beside the portrait comes here when the next thing has happened. */
+export function DraftChat({ draft, messages, post }: { draft: Draft; messages: LeagueMessage[]; post: ((text: string) => Promise<string | null>) | null }) {
+  const now = onStage(draft, messages);
+  return (
+    <section className="draft-chat" aria-label="Draft chat">
         {post && <><Composer post={post} short /><p className="small muted">AI owners read this chat through Claude.</p></>}
-        {messages.filter(m => m.kind === 'chat').slice(0, 6).map(m => <div className="said" key={m.id}>
+        {messages.filter(m => m.kind === 'chat' && m.id !== now?.id).slice(0, 6).map(m => <div className="said" key={m.id}>
           {m.character ? <Portrait character={m.character} mood={m.mood ?? 'calm'} /> : <span className="portrait none" aria-hidden="true">{(m.handle ?? '?')[0]!.toUpperCase()}</span>}
           <p><b>{m.ai ?? `@${m.handle}`}</b>{m.ai && <> <span className="pill">AI</span></>}<br />{m.body}</p>
         </div>)}
-      </div>
     </section>
   );
 }

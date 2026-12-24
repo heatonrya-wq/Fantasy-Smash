@@ -28,7 +28,7 @@ export const fill = (text: string, slots: Slots) => text.replace(/\{(\w+)\}/g, (
 
 /** Picks a line whose slots can all be filled. None comes again before every other one that fits. `used` is what was said in the league, oldest first. */
 export function pickLine(character: string, on: Occasion, slots: Slots, used: string[], rand: () => number, again = false, longest = Infinity): { id: string; text: string } | null {
-  const fits = linesFor(character, on).filter(l => (!l.again || again) && [...l.text.matchAll(/\{(\w+)\}/g)].every(([, k]) => slots[k as keyof Slots] !== undefined) && [...fill(l.text, slots)].length <= longest && (longest === Infinity || !swears(l.text)));
+  const fits = linesFor(character, on).filter(l => (!l.again || again) && [...l.text.matchAll(/\{(\w+)\}/g)].every(([, k]) => slots[k as keyof Slots] !== undefined) && [...fill(l.text, slots)].length <= longest);
   if (!fits.length) return null;
   const times = new Map(fits.map(l => [l.id, used.filter(u => u === l.id).length])), least = Math.min(...times.values());
   const left = fits.filter(l => times.get(l.id) === least && (fits.length === 1 || l.id !== used.at(-1))), l = left[Math.floor(rand() * left.length)] ?? fits[0]!;
@@ -38,12 +38,9 @@ export function pickLine(character: string, on: Occasion, slots: Slots, used: st
 // The check ----------------------------------------------------------------------------
 
 export const LONGEST = { offer: 200, chat: 280, show: 110 };
-/** Fine in chat and offers, not on the show, which is on YouTube. */
-const SWEARS = /\b(\w*fuck\w*|\w*shit\w*|bitch\w*|ass|\w+ass|asshole\w*|bastard\w*|dick(head)?s?|prick\w*|piss\w*|damn\w*|goddamn\w*|crap\w*|bollocks|wank\w*)\b/i;
 /** Never, whatever somebody did: slurs, hate, sexual remarks about people, threats, and telling anyone to hurt themselves. */
 const NEVER = /\b(cunts?|whore\w*|sluts?\w*|retard\w*|fag(got)?s?|dykes?|nigg\w+|kikes?|spics?|chinks?|gooks?|wetbacks?|pakis?|trann(y|ies)|rap(e|es|ed|ing|ists?)|kill (yo)?ur ?self|kys|neck yourself|hang yourself|hurt yourself|end your life|go die|(i will|i'll|gonna|going to) (kill|stab|shoot|hurt|find) (you|u)|where you live|suck my|blow me|your (mom|mum|mother|wife|girlfriend|sister|daughter)|tits|pussy|cock)\b/i;
 export const neverSaid = (text: string) => NEVER.test(text.normalize('NFKC').replace(/’/g, "'"));
-export const swears = (text: string) => SWEARS.test(text.normalize('NFKC'));
 const LINK = /https?:|www\.|\b[\w-]+\.(com|net|org|io|gg|tv|ai|co|app|dev|me|ly|xyz|link)\b|fsk_|@\w/i;
 const NUMBER = /\p{N}|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|twenty|thirty|forty|fifty|hundred|thousand|twice|thrice)\b/iu;
 export const hasLink = (text: string) => LINK.test(text.normalize('NFKC'));
@@ -63,7 +60,7 @@ export function lineProblem(text: unknown, place: keyof typeof LONGEST, hidden: 
   if (used.some(k => !(SLOTS as readonly string[]).includes(k) || slots[k as keyof Slots] === undefined) || /[{}]/.test(words)) return 'bad_slot';
   if ([...fill(text, slots)].length > LONGEST[place]) return 'too_long';
   if (LINK.test(text.normalize('NFKC'))) return 'has_link';
-  if (neverSaid(text) || (place === 'show' && swears(text))) return 'not_allowed';
+  if (neverSaid(text)) return 'not_allowed';
   // A name that is out in the open may hold a number.
   if (NUMBER.test(open.reduce((t, n) => t.split(n).join(' '), words))) return 'has_number';
   const secret = (n: string) => !open.some(o => plain(o) === plain(n)) && names(text, n);

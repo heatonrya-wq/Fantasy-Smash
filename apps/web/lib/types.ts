@@ -123,7 +123,7 @@ export interface Matchup {
   home_starters?: Array<{ id: string; name: string }>; away_starters?: Array<{ id: string; name: string }>;
 }
 export interface Draft {
-  status: string; current_pick: number; secondsLeft: number | null;
+  status: string; current_pick: number; secondsLeft: number | null; /** A test season's draft whose clock runs, because a person is in it. */ real_time?: boolean;
   picks: Array<{ id: string; round: number; pick_number: number; fantasy_team_id: string; team_name: string; fighter_id: string | null; autopicked: boolean; /** Of an AI owner. */ character?: string | null }>;
 }
 /** `ai` is the name of the AI owner who wrote it; `pick` the draft's newest pick at that time. */

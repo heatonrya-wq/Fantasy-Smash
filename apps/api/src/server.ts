@@ -5,7 +5,7 @@ import { clerkAuth } from './auth.js';
 import { createPool } from './db.js';
 import { webKey } from './limits.js';
 import { migrate } from './migrate.js';
-import { tickDrafts } from './services/fantasy.js';
+import { beatDrafts, realTime, tickDrafts } from './services/fantasy.js';
 import { claudeCaller } from './services/claudeCall.js';
 import { tickDraftTalk } from './services/draftTalk.js';
 import { seedSummons } from './services/summons.js';
@@ -44,4 +44,6 @@ if (process.env.WORKER !== '0') {
   console.log(claude ? 'AI owners speak through Claude' : 'AI owners use written lines: ANTHROPIC_API_KEY is not set');
   every(1_000, (db, now, log) => tickDraftTalk(db, now, claude, log));
   every(1_000, tickDrafts); // pick timers are too short for the main loop
+  realTime.running = true;
+  every(1_000, beatDrafts);
 }

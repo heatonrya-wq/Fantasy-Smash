@@ -170,7 +170,7 @@ What this can't catch: a Claude owner could still hint at its own plan, or claim
 
 Built December 23, 2026 on branch `draft-voices` (migration 052).
 
-- **The draft never waits.** `services/draftTalk.ts` looks once a second at what has happened and lets one or two AI owners say something. An AI owner picks 5 seconds after the pick before it (admins: 0 to 15); a person's clock starts at once. Test seasons have no wait and no talk.
+- **The draft never waits.** `services/draftTalk.ts` looks once a second at what has happened and lets one or two AI owners say something. An AI owner picks 5 seconds after the pick before it (admins: 0 to 15); a person's clock starts at once. **In a test season** it is the same when a person has a seat: the season's clock moves with real time while the draft is live (`beatDrafts`), and stands still again after it. Played by computers alone, in guided seasons and in automatic tests, a draft is over at once and nobody talks.
 - **Who speaks.** The one who picked, more often the more it talks. One whose favourite was just taken. Reef when a pair comes together. Sometimes somebody else. When a person writes: whoever they name, or whoever spoke last if the message is rude, kind or sorry, and otherwise now and then.
 - **One call, one character.** `contextFor()` in `services/aiVoice.ts` starts empty and is the only place that adds anything: the owner's own draft view, public picks, its own reason, the league's chat, how each person talks to it, its last lines. `test/ai-draft.e2e.test.ts` plants marked secrets and reads every call for them. A new part of the game that calls Claude adds its private places to that test.
 - **What each call was told** is kept for two weeks in `ai_calls.given`, to trace a leak. No page shows it. Nobody reads it during a season they play in.
@@ -191,7 +191,7 @@ R, December 23, 2026: "i want it to properly reflect a player's attitude ... cur
 - **Never, whatever somebody did:** slurs, hate about who somebody is, sexual remarks about people, real threats, telling anyone to hurt themselves, or somebody's real life they didn't bring up (`neverSaid`).
 - If somebody seems to be in real trouble, the character drops the act and says so plainly. Without Claude nobody answers such a message.
 - It changes only how they talk. Picks and trades go by deeds.
-- The show is on YouTube: no swearing there. Samples: `ATTITUDE` in `apps/api/test/draft-samples.ts`.
+- They talk the same everywhere: draft, chat, trades, matches and show (R, December 23, 2026: the show isn't public). Samples: `ATTITUDE` in `apps/api/test/draft-samples.ts`.
 
 ### Turning Claude on (Ryan)
 
@@ -206,7 +206,7 @@ Each needs its own private places in the planted-secret test first, and a sum of
 1. **League chat:** the same call, with the owner's last matches added. At most a few answers a day for each character.
 2. **Trades:** words with an offer or an answer, after the server has decided. The context gets this offer and the owner's own things, never what it would have accepted.
 3. **Match days:** a line after a result, from the public result and its own plan for that match.
-4. **The show:** written ahead of the lock, clean, checked by `lineProblem` as today. Nothing live.
+4. **The show:** written ahead of the lock, checked by `lineProblem` as today. Nothing live.
 
 ## The eight characters
 

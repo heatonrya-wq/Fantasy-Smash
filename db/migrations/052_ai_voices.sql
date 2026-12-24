@@ -37,4 +37,6 @@ create table ai_pick_reasons (
   why             jsonb not null
 );
 -- ai_seconds: how long a computer waits before its pick. talked_pick and talked_at: how far the AI owners have followed the draft.
+-- real_time: a test season's draft with a person in it. Its season's clock moves with real time while it is live; beat_at is when it last did.
+alter table drafts add column real_time boolean not null default false, add column beat_at timestamptz;
 alter table drafts add column ai_seconds integer not null default 0, add column talked_pick integer not null default 0, add column talked_at timestamptz not null default clock_timestamp();

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHARACTERS } from '../src/domain/aiCharacters.js';
-import { DRAFT_OCCASIONS, fill, lineProblem, linesFor, neverSaid, swears, LONGEST, OCCASIONS, pickLine, SHOW_OCCASIONS, SLOTS, type Hidden } from '../src/domain/aiLines.js';
+import { DRAFT_OCCASIONS, fill, lineProblem, linesFor, neverSaid, LONGEST, OCCASIONS, pickLine, SHOW_OCCASIONS, SLOTS, type Hidden } from '../src/domain/aiLines.js';
 import { rng } from '../src/domain/odds.js';
 import { soundsWritten } from '../src/domain/plainTalk.js';
 
@@ -23,7 +23,7 @@ test('every written line is in its character’s voice, short, and without a num
       ids.add(id);
       const written = soundsWritten(fill(text, { opponent: 'Ann', team: 'Fire', thing: 'Fox', score: 'X' }));
       if (written) wrong.push(`${written}: ${text}`);
-      if (neverSaid(text) || ((SHOW_OCCASIONS as readonly string[]).includes(on) && swears(text))) wrong.push(`not allowed: ${text}`);
+      if (neverSaid(text)) wrong.push(`not allowed: ${text}`);
       if (NEVER[c.slug]?.test(said)) wrong.push(`${c.name} never says that: ${text}`);
       if ((SHOW_OCCASIONS as readonly string[]).includes(on) && (text.length > LONGEST.show || /\{(count|thing|week)\}/.test(text) || (['before', 'playoffs'].includes(on) && text.includes('{score}')))) wrong.push(`not for the show: ${text}`);
       if (/\d/.test(text) || fill(text, longest).length > LONGEST.offer) wrong.push(`number or too long: ${text}`);
@@ -63,9 +63,8 @@ test('a planted secret, a wrong number, a link and a rude word are all refused',
   assert.equal(why('The Home-Run Bat is yours, {opponent}.', ['Home-Run Bat']), null, 'what the offer shows may be named');
 });
 
-test('they may swear in chat, never on the show, and some things never', () => {
+test('they may swear everywhere, and some things nobody says', () => {
   const none: Hidden = { things: [], fighters: [], teams: [] };
-  assert.deepEqual([lineProblem('What the fuck, {opponent}', 'chat', none, { opponent: 'Ann' }), lineProblem('What the fuck, {opponent}', 'show', none, { opponent: 'Ann' })], [null, 'not_allowed']);
+  assert.deepEqual([lineProblem('What the fuck, {opponent}', 'chat', none, { opponent: 'Ann' }), lineProblem('What the fuck, {opponent}', 'show', none, { opponent: 'Ann' })], [null, null]);
   for (const t of ['go kill urself', 'I know where you live', 'you retard', 'your mom']) assert.equal(lineProblem(t, 'chat', none, {}), 'not_allowed', t);
-  for (const c of CHARACTERS) for (const on of ['won', 'lost'] as const) for (let i = 0; i < 40; i++) assert.ok(!swears(pickLine(c.slug, on, { opponent: 'Ann', team: 'Fire', score: '3–1' }, [], rng(i), true, LONGEST.show)!.text));
 });

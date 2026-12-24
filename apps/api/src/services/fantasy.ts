@@ -135,9 +135,12 @@ export async function startDraft(db: Db, userId: string, leagueId: string, now: 
 export const CLOCK = `make_interval(secs => case when drafts.ai_seconds > 0 and exists (select 1 from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id where p.league_id = drafts.league_id and p.pick_number = drafts.current_pick and t.computer) then drafts.ai_seconds when exists (select 1 from draft_picks p where p.league_id = drafts.league_id and p.pick_number = drafts.current_pick and p.round <= drafts.early_rounds)
   then drafts.early_seconds else drafts.pick_seconds end)`;
 
+/** Set by the server that also runs `beatDrafts`. Without it a test season's draft stands still, as automatic tests want it. */
+export const realTime = { running: false };
+
 /** `chosen` is the order an admin set. Otherwise it is drawn. */
 export async function beginDraft(db: Db, leagueId: string, now: Date, rand = Math.random, chosen: string[] | null = null) {
-  const l = await one(db, 'select l.*, s.regular_weeks season_weeks, s.config, s.test_now from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
+  const l = await one(db, 'select l.*, s.regular_weeks season_weeks, s.config, s.test_now, s.test_run from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
   if (l.status !== 'forming') throw new HttpError(409, 'already_started');
   if (l.manager) await fillSeats(db, l);
   const teams = await many(db, 'select id from fantasy_teams where league_id = $1', [leagueId]);
@@ -152,7 +155,9 @@ export async function beginDraft(db: Db, leagueId: string, now: Date, rand = Mat
       [leagueId, Math.floor(i / order.length) + 1, i + 1, order[idx]]);
   }
   const [rounds, early, later] = l.manager ? ['earlyRounds', 'earlySeconds', 'laterSeconds'].map(k => setting(l.config, `managerDraft.${k}`)) : [null, null, setting(l.config, 'fantasy.pickSeconds')];
-  await db.query(`insert into drafts (league_id, status, current_pick, started_at, pick_seconds, early_rounds, early_seconds, ai_seconds) values ($1,'live',1,$2,$3,$4,$5,$6)`, [leagueId, now, later, rounds, early, l.manager && !l.test_now ? setting(l.config, 'managerDraft.aiSeconds') : 0]);
+  // A person who tries a draft in a test season gets it as it will be: the clock runs, computers wait and talk. Played by computers alone, it's over at once.
+  const tried = l.manager && !!l.test_now && !l.test_run && realTime.running && !!await maybe(db, `select 1 from fantasy_teams t join users u on u.id = t.user_id where t.league_id = $1 and not t.computer and u.auth_subject not like 'test:%' limit 1`, [leagueId]);
+  await db.query(`insert into drafts (league_id, status, current_pick, started_at, pick_seconds, early_rounds, early_seconds, ai_seconds, real_time) values ($1,'live',1,$2,$3,$4,$5,$6,$7)`, [leagueId, now, later, rounds, early, l.manager && (!l.test_now || tried) ? setting(l.config, 'managerDraft.aiSeconds') : 0, tried]);
   await db.query(`update drafts set pick_deadline = started_at + ${CLOCK} where league_id = $1`, [leagueId]);
   await db.query(`update leagues set status = 'drafting', max_teams = $2, roster_size = $3, starters = $4, trade_veto = $5, playoff_teams = $6, regular_weeks = $7 where id = $1`,
     [leagueId, order.length, rules.rosterSize, rules.starters, rules.tradeVeto, rules.playoffTeams, rules.regularWeeks]);
@@ -175,6 +180,20 @@ export async function tickDrafts(pool: pg.Pool, now: Date, log: (m: string) => v
       const live = await maybe(c, `select 1 from drafts where league_id = $1 and status = 'live' and pick_deadline <= $2 for update`, [d.league_id, now]);
       if (live) await makePick(c, null, d.league_id, null, now);
     }).catch(e => log(`autopick in league ${d.league_id}: ${e.message}`));
+  }
+}
+
+/** Moves the clock of test seasons on while a person drafts in them, and picks when a time is up. After a break it goes on where it stood. */
+export async function beatDrafts(pool: pg.Pool, now: Date, log: (m: string) => void = () => {}) {
+  for (const { league_id: id } of await many(pool, `select d.league_id from drafts d join leagues l on l.id = d.league_id join seasons s on s.id = l.season_id where d.real_time and d.status = 'live' and s.test_now is not null and s.paused_at is null`)) {
+    const season = await tx(pool, async c => {
+      const d = await maybe(c, `select beat_at from drafts where league_id = $1 and status = 'live' for update skip locked`, [id]);
+      if (!d) return null;
+      const gone = d.beat_at ? Math.min(5_000, Math.max(0, +now - +d.beat_at)) : 0;
+      await c.query('update drafts set beat_at = greatest(beat_at, $2) where league_id = $1', [id, now]);
+      return one(c, `update seasons set test_now = test_now + make_interval(secs => $2) where id = (select season_id from leagues where id = $1) returning id, test_now`, [id, gone / 1000]);
+    }).catch(e => { log(`test draft ${id}: ${e.message}`); return null; });
+    if (season) await tickDrafts(pool, season.test_now, log, season.id);
   }
 }
 

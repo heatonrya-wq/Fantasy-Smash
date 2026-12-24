@@ -23,10 +23,10 @@ const reason = (w: Why | null, name: (slug: string) => string): string | null =>
 })[w.kind];
 
 export async function tickDraftTalk(pool: pg.Pool, now: Date, call: Caller | null, log: (m: string) => void = () => {}, only: string | null = null) {
-  const drafts = await many(pool, `select d.league_id from drafts d join leagues l on l.id = d.league_id and l.manager join seasons s on s.id = l.season_id where s.paused_at is null and (case when $1::uuid is null then s.test_now is null else s.id = $1::uuid end)
-    and (d.status = 'live' or d.completed_at > $2::timestamptz - interval '2 minutes') and (exists (select 1 from draft_picks p where p.league_id = d.league_id and p.fighter_id is not null and p.pick_number > d.talked_pick)
-      or exists (select 1 from league_messages m where m.league_id = d.league_id and m.kind = 'chat' and m.ai_line_id is null and m.created_at > d.talked_at))`, [only, now]);
-  await Promise.all(drafts.map(d => follow(pool, d.league_id, now, call).catch(e => log(`draft talk in league ${d.league_id}: ${e.message}`))));
+  const drafts = await many(pool, `select d.league_id, s.test_now from drafts d join leagues l on l.id = d.league_id and l.manager join seasons s on s.id = l.season_id where s.paused_at is null and (case when $1::uuid is null then s.test_now is null or d.real_time else s.id = $1::uuid end)
+    and (d.status = 'live' or d.completed_at > coalesce(s.test_now, $2::timestamptz) - interval '2 minutes') and (exists (select 1 from draft_picks p where p.league_id = d.league_id and p.fighter_id is not null and p.pick_number > d.talked_pick)
+      or d.status = 'live' and exists (select 1 from league_messages m where m.league_id = d.league_id and m.kind = 'chat' and m.ai_line_id is null and m.created_at > d.talked_at))`, [only, now]);
+  await Promise.all(drafts.map(d => follow(pool, d.league_id, d.test_now ?? now, call).catch(e => log(`draft talk in league ${d.league_id}: ${e.message}`))));
 }
 
 async function follow(pool: pg.Pool, leagueId: string, now: Date, call: Caller | null) {
@@ -36,7 +36,8 @@ async function follow(pool: pg.Pool, leagueId: string, now: Date, call: Caller |
     if (!d) return null;
     const picks = await many(c, `select p.id, p.pick_number n, p.autopicked, p.fantasy_team_id owner, t.name, t.computer, f.level, ch.slug, coalesce(f.nickname, ch.name) fighter, r.why from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id
       join fighters f on f.id = p.fighter_id join characters ch on ch.id = f.character_id left join ai_pick_reasons r on r.pick_id = p.id where p.league_id = $1 order by p.pick_number`, [leagueId]);
-    const messages = await many(c, `select m.id, m.body, m.created_at, m.created_at::text stamp, t.id by_id, t.name from league_messages m join fantasy_teams t on t.league_id = m.league_id and t.user_id = m.user_id where m.league_id = $1 and m.kind = 'chat' and m.ai_line_id is null and m.created_at > $2 order by m.created_at, m.id`, [leagueId, d.talked_at]);
+    // Once the draft is over, the league's chat answers for itself (answerNamed).
+    const messages = d.status !== 'live' ? [] : await many(c, `select m.id, m.body, m.created_at, m.created_at::text stamp, t.id by_id, t.name from league_messages m join fantasy_teams t on t.league_id = m.league_id and t.user_id = m.user_id where m.league_id = $1 and m.kind = 'chat' and m.ai_line_id is null and m.created_at > $2 order by m.created_at, m.id`, [leagueId, d.talked_at]);
     // The time is kept as the database has it: a Date would lose its last digits and find the same message again.
     await c.query(`update drafts set talked_pick = $2, talked_at = coalesce($3::timestamptz, talked_at) where league_id = $1`, [leagueId, picks.at(-1)?.n ?? 0, messages.at(-1)?.stamp ?? null]);
     return { d, picks, messages };

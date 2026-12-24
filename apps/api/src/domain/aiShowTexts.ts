@@ -1,4 +1,4 @@
-// What computer owners say on the show, around a match (docs/ai-owners.md, step M.12, docs/not-like-ai.md). The show is on YouTube: no swearing here.
+// What computer owners say on the show, around a match (docs/ai-owners.md, step M.12, docs/not-like-ai.md). They talk here as they do everywhere.
 // [again] is only for someone they have lost to before.
 
 import type { SHOW_OCCASIONS } from './aiLines.js';
@@ -23,7 +23,8 @@ I'd like another one like that, please.
 {opponent}'s getting cheaper by the minute.
 Good. Now they'll listen to me.
 {team}! That's worth every bit.`,
-    gameLost: `{score}. Fine. I've still got something for that.
+    gameLost: `Shit. I paid good money for {team}.
+{score}. Fine. I've still got something for that.
 Who was that on your side, {opponent}? Asking for me.
 That one's yours, friend. Don't get used to it.
 {team}, we talked about this.
@@ -95,13 +96,15 @@ i should not be here and i love it
 if this works i'm never shutting up about it
 {team} it's all or nothing, i vote all
 [again] {opponent} it's happening this time trust me`,
-    gameWon: `{score} LMAO
+    gameWon: `get FUCKED {opponent}
+{score} LMAO
 DID YOU SEE THAT
 i have no idea how that worked
 {opponent} are you ok
 that's what i'm TALKING about
 {team} you maniacs, do it again`,
-    gameLost: `ok that was bad, we go again
+    gameLost: `what the FUCK was that {team}
+ok that was bad, we go again
 {score}. doesn't matter, i like it better from behind
 WHY did i pick that
 nooooo
@@ -127,7 +130,8 @@ Aye! Again, just like that.
 That's one, {opponent}. Yours are fighting well.
 Well done, {team}. Catch your breath.
 They looked after each other. That's how you do it.`,
-    gameLost: `{score}. Heads up, {team}.
+    gameLost: `Damn it. Up you get, {team}.
+{score}. Heads up, {team}.
 That's my mistake, not theirs.
 Well played, {opponent}. We're still here.
 Stay together out there, {team}.
@@ -147,13 +151,15 @@ Is that what you're wearing for this, {opponent}?
 My whole street is watching, {opponent}.
 I'm too old to wait for next year.
 [again] You knocked me about last time, {opponent}. Come here.`,
-    gameWon: `{score}! Oh, that was lovely.
+    gameWon: `Kicked your ass, {opponent} dear.
+{score}! Oh, that was lovely.
 There you go, {team}. That's my babies.
 Are you all right, {opponent}? Do you need to sit down?
 I felt bad for a second. It's gone.
 That was for me, wasn't it? Thank you, dears.
 More like that and there's cake.`,
-    gameLost: `{score}. Who didn't eat their breakfast?
+    gameLost: `Oh, shit. Sorry, dears.
+{score}. Who didn't eat their breakfast?
 Oh, {opponent}. And I made you a sandwich.
 Up you get, {team}. Tie your shoes.
 That wasn't very nice, dear.
@@ -179,7 +185,8 @@ Interesting. Is that all you've got, {opponent}?
 {team} saw it too. Good.
 I've been waiting for that mistake.
 You didn't practice that one, did you, {opponent}?`,
-    gameLost: `{score}. Who told you we'd do that?
+    gameLost: `Bullshit. Show me that again.
+{score}. Who told you we'd do that?
 That's not what you did last week, {opponent}.
 Interesting. Do that again.
 I saw how you did that. It won't work twice.
@@ -205,7 +212,8 @@ YES. That was gorgeous
 Do that again, everybody loved it
 {team}, that was almost as good as me
 I'm shaking. Somebody hold my hand`,
-    gameLost: `{score}. We're not showing that one again
+    gameLost: `WHO is directing this shit?
+{score}. We're not showing that one again
 That was the light. I couldn't see a thing
 {opponent}, that was rude
 I meant to do that, it makes the ending better

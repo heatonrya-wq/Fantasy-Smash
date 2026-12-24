@@ -8,11 +8,12 @@
 .speaker .who{margin:0 0 8px}
 .bubble{position:relative;margin:0;padding:16px 20px;max-width:560px;border-radius:16px;background:#fff;color:#14142b;font-size:21px;line-height:1.35}
 .bubble::before{content:"";position:absolute;left:-10px;top:24px;border:solid transparent;border-width:9px 12px 9px 0;border-right-color:#fff}
-.draft-chat{max-width:760px}
+/* The chat comes first, but while it is your pick the fighters do. Only the order changes, so what you are typing stays. */
+.draft-place>.draft-chat{order:-1;max-width:760px;margin-bottom:14px}.draft-place.turn>.draft-chat{order:1}.draft-place.turn>.rest{order:2}
 .draft-chat .composer{margin:10px 0 4px;padding:10px;flex-wrap:nowrap}.draft-chat .composer textarea{flex:1;min-width:0;width:auto;resize:none}
 .draft-chat .composer+p{margin:0 0 10px}
 .said{display:flex;gap:11px;margin:10px 0}
 .said p{margin:0;min-width:0;white-space:pre-wrap}
 @keyframes arrive{from{opacity:0;transform:translateY(6px)}}
 @media(prefers-reduced-motion:reduce){.speaker{animation:none}}
-@media(max-width:760px){.speaker{gap:14px;align-items:flex-start}.speaker>.portrait{width:112px;height:112px}.bubble{font-size:17px;padding:12px 14px}}
+@media(max-width:760px){.page:has(.draft-place.turn) .speaker{align-items:center;margin:8px 0 10px}.page:has(.draft-place.turn) .speaker>.portrait{width:72px;height:72px}.page:has(.draft-place.turn) .draft-stage,.page:has(.draft-place.turn) .draftroom{margin:8px 0}.speaker{gap:14px;align-items:flex-start}.speaker>.portrait{width:112px;height:112px}.bubble{font-size:17px;padding:12px 14px}}

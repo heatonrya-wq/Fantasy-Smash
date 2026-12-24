@@ -1,5 +1,5 @@
 // What computer owners say, one line of text for each line here (docs/ai-owners.md, docs/not-like-ai.md). domain/aiLines.ts picks from it and fills the slots.
-// [again] is only for someone who has beaten them, or whom they have beaten, before. A line that swears is never used on the show.
+// [again] is only for someone who has beaten them, or whom they have beaten, before.
 
 import type { OCCASIONS } from './aiLines.js';
 

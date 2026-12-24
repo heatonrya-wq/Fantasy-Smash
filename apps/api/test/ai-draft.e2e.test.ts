@@ -6,7 +6,7 @@ import { many, one, tx } from '../src/db.js';
 import { wakeUp } from '../src/services/aiVoice.js';
 import { claudeCaller, spending } from '../src/services/claudeCall.js';
 import { tickDraftTalk } from '../src/services/draftTalk.js';
-import { tickDrafts } from '../src/services/fantasy.js';
+import { beatDrafts, realTime, tickDrafts } from '../src/services/fantasy.js';
 import { fakeClaude, type Reply } from './fake-claude.js';
 import { league } from './league.js';
 
@@ -116,4 +116,32 @@ test('AI owners draft by taste and talk, and each call holds only its own charac
     await tx(pool, c => c.query('select 1'));
     assert.ok(await onClock());
   } finally { f.close(); await L.close(); }
+});
+
+test('a person who tries the draft in a test season gets the real pace and the talk; computers alone are done at once', { timeout: 420_000 }, async () => {
+  const L = await league(), { db, edit, ok } = L, pool = db.pool;
+  try {
+    const make = async (name: string) => { const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name, gameId: 'melee', owners: 4, squads: 2, teamSize: 2, regularWeeks: 4, startsOn: '2027-09-01', test: true }); return one(pool, 'select * from leagues where season_id = $1', [id]); };
+    realTime.running = true;
+    const l = await make('Try'), clock = async () => +(await one(pool, 'select test_now from seasons where id = $1', [l.season_id])).test_now, draft = () => one(pool, 'select * from drafts where league_id = $1', [l.id]);
+    await L.join(l.id, 'ann', { teamName: 'ann', inviteCode: l.invite_code });
+    await ok('POST', `/v1/leagues/${l.id}/draft/start`, 'boss');
+    const first = await draft(), began = await clock();
+    assert.deepEqual([first.real_time, first.ai_seconds, first.current_pick], [true, 5, 1]);
+    let real = Date.now();
+    await beatDrafts(pool, new Date(real));
+    assert.equal(await clock(), began, 'the first beat only starts the clock');
+    await beatDrafts(pool, new Date(real += 2_000));
+    assert.equal(await clock(), began + 2_000);
+    await beatDrafts(pool, new Date(real += 3_600_000));
+    assert.equal(await clock(), began + 7_000, 'an hour of the server asleep is not an hour of the draft');
+    for (let i = 0; i < 600 && (await draft()).status === 'live'; i++) { await beatDrafts(pool, new Date(real += 5_000)); await tickDraftTalk(pool, new Date(real), null); }
+    assert.equal((await draft()).status, 'complete');
+    const lines = await many(pool, `select * from ai_lines where league_id = $1 and place = 'draft'`, [l.id]);
+    assert.ok(lines.length > 0 && lines.every(x => x.line), 'written lines without a key');
+    const alone = await make('Alone');
+    await ok('POST', `/v1/leagues/${alone.id}/draft/start`, 'boss');
+    const over = await one(pool, 'select * from drafts where league_id = $1', [alone.id]);
+    assert.deepEqual([over.real_time, over.status], [false, 'complete']);
+  } finally { realTime.running = false; await L.close(); }
 });
