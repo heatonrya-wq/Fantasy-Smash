@@ -1,6 +1,8 @@
 """What is known about every trait beyond the site's one sentence, for its tip on the trait page (Ryan, December 23, 2026: "just give the FULL
 detail of the trait/downside to the tooltip"). Every number is from docs/ultimate-spirits.md (read from the game's own spirits.prc, one copy
 of the trait; a defense of x1.8 means damage divided by 1.8, as Glass Jaw's x0.77 made a battle's hits x1.30), docs/negative-traits.md or tools/runner/ultimate_weaknesses.json. Never guess one: what isn't known is left out and is in UNKNOWN."""
+import json
+from pathlib import Path
 
 HARDER = '10% more damage'
 _attack = lambda what: f'{what} do {HARDER}.'  # noqa: E731
@@ -80,19 +82,17 @@ FACTS = {
 INSTEAD = {'charge_final_jammer', 'pinch_highspeed_final_charge_plus', 'personal_dark_slayer', 'personal_light_slayer'}  # the site's sentence is about league matches or missing
 ITEM_COMES = 'Has it as the match begins. Only its own team can pick it up.'
 
-# What isn't known, so that it is on a list and not in a tip (Ryan gets the list).
-PINCH, LONG, BY = 'from what damage on it counts as badly hurt', 'how long it lasts', 'by how much'
+# The numbers read from the game's settings and the recorded matches (docs/ultimate-spirits.md, "Numbers for the tips"), as sentences.
+NUMBERS = json.loads((Path(__file__).resolve().parents[1] / 'runner/ultimate_effect_numbers.json').read_text(encoding='utf8'))['numbers']
+for _effect, _one in NUMBERS.items():
+    FACTS[_effect] = [*FACTS.get(_effect, ()), _one['text'].replace("'", '’')]
+
+# What isn't known, so that it is on a list and not in a tip (Ryan gets the list). The file's "open" has more about each.
 UNKNOWN = {
-    'quick_escape': 'how much faster',
-    'first_hitter': LONG, 'super_armor': 'how hard a hit must be to move it', 'item_attracted': 'from how far', 'bringing_mushroom': LONG, 'shield_heal': 'how much it heals',
-    'personal_leg_offense_up': BY, 'personal_fire_offense_up': BY, 'personal_throw_offense_up': BY, 'personal_speed_up_small': BY, 'personal_thunder_offense_up': BY, 'personal_sword_offense_up': BY,
-    'personal_weight_up_small': BY, 'personal_water_offense_up': BY, 'personal_jump_up_small': BY, 'personal_magic_offense_up': BY, 'personal_psi_offense_up': BY,
-    'personal_item_swing_offense_up': BY, 'personal_item_shoot_offense_up': BY, 'personal_arm_leg_offense_up': BY, 'bringing_curry': LONG, 'bringing_curry_plus': LONG + ' and by how much it is stronger',
-    'hammer_extended': 'how much longer', 'life_steal': 'what share of a hit it heals', 'high_speed_dash': 'how much damage it does', 'one_more_final': 'how often', 'eat_invincible': LONG,
-    'giant_killer': BY, 'metal_killer': BY, 'strong_upper_meteor': 'how much further', 'endure_smash_hold': 'how hard a hit must be to stop it', 'bringing_metalblock': LONG, 'metal_big': LONG,
-    'pinch_various_up_plus': PINCH, 'pinch_various_up': PINCH, 'pinch_offense_up': PINCH, 'pinch_heal': PINCH, 'pinch_heal_plus': PINCH, 'pinch_heal_metal': PINCH, 'pinch_invincible': PINCH + ', and ' + LONG,
-    'pinch_giant': PINCH + ', and ' + LONG, 'pinch_highspeed_final_charge_plus': PINCH + ', and how much faster', 'critical_hit_plus': 'how often, and how much more', 'auto_catch': 'from how far',
-    'team_offense_defense_up': BY, 'charge_final_jammer': BY, 'slow_super_armor': 'how hard a hit must be to move it', 'start_dash': LONG, 'eat_various_up_plus': LONG,
+    'super_armor': 'how hard a hit must be to move it', 'slow_super_armor': 'how hard a hit must be to move it', 'endure_smash_hold': 'how hard a hit must be to stop it',
+    'quick_escape': 'how much faster', 'bringing_curry': 'how long it lasts', 'auto_catch': 'from how far', 'team_offense_defense_up': 'by how much',
+    'pinch_highspeed_final_charge_plus': 'how much faster', 'pinch_offense_up': 'whether it wears off after 20 seconds',
+    'pinch_various_up': 'whether it wears off after 20 seconds', 'pinch_various_up_plus': 'whether it wears off after 25 seconds',
 }
 
 WEAKER = lambda out, more: f'Its own hits do {out}% less damage and it takes {more}% more. Its shots and items keep their damage.'  # noqa: E731

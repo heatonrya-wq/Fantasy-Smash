@@ -157,7 +157,7 @@ class TraitPageTest(unittest.TestCase):
             name, text = spirits.EFFECTS[key]['name'], ' '.join(facts.FACTS.get(key, ()))
             if key.startswith('personal') or name not in table:
                 continue
-            own = set().union(*(shown(*cell) for cell in table[name]))
+            own = set().union(*(shown(*cell) for cell in table[name]), re.findall(r'(\d+)%', facts.NUMBERS.get(key, {'text': ''})['text']))
             self.assertLessEqual(set(re.findall(r'(\d+)% ', text)) - {'0'}, own, name)  # nothing but the game's numbers
             missing += [(name, number) for number, defense, also in table[name] if number not in facts.LEFT_OUT.get(key, ()) and not any(f'{way}%' in text or way in text and not way.isdigit() for way in shown(number, defense, also))]
         self.assertEqual(missing, [])  # and none left out by mistake
