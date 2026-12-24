@@ -78,6 +78,7 @@ class PointsTest(unittest.TestCase):
         self.assertGreater(after[better]['exact'] - after[worse]['exact'], 6)
         self.assertGreater(found.values[spirit_points.PLACE[grab]], np.mean([found.values[spirit_points.PLACE[c]] for c in spirit_points.TYPE.values()]))
         self.assertLess(after[better]['error'], before[better]['error'])
+        self.assertLess(self.points(300)[better]['known'], 0.4)  # about 10 fighters with it: hardly measured, however well attack and defense are
 
     def test_a_main_trait_moves_only_by_what_it_is_worth_itself(self):
         """Ryan, December 23, 2026: one that keeps losing must fall in price. Others getting worse must not lift it."""

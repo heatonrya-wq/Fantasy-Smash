@@ -340,8 +340,10 @@ def points(x, margin, often=None, start=None, fine=None, found=None):
     # average main trait: that one lost 1.4 points, and so traits that lost all their matches rose.
     weakest = min(began.values())
     for number, w in mains.items():
-        value, error, known = found.worth(w)
-        add(number, 'main', began[number] - weakest, value - weakest, error, known)
+        value, error, _ = found.worth(w)
+        its = w.copy()
+        its[:len(spirit_stats.FIXED)] = 0  # what attack and defense do is learned from every main trait, so it says nothing of how well this one is known
+        add(number, 'main', began[number] - weakest, value - weakest, error, found.worth(its)[2])
     for number in sorted((spirit_runs.offered() | set(spirit_runs.BUNDLES)) - set(spirit_stats.MAIN)):
         w = weights_of(number, often)
         sometimes = any(spirit_stats.effect_of(n) in SOMETIMES for n in spirit_stats.GAME_HAS.get(number, (number,)))
