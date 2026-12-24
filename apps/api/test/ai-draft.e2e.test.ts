@@ -136,8 +136,16 @@ test('a person who tries the draft in a test season gets the real pace and the t
     assert.equal(await clock(), began + 2_000);
     await beatDrafts(pool, new Date(real += 3_600_000));
     assert.equal(await clock(), began + 7_000, 'an hour of the server asleep is not an hour of the draft');
+    // One insult gets one answer, before anybody has picked too, however often the talk is looked at and whatever is picked later.
+    const jinx = await one(pool, `select t.name from ai_owners a join fantasy_teams t on t.id = a.fantasy_team_id where a.league_id = $1 limit 1`, [l.id]), said = () => many(pool, `select pick, body from ai_lines where league_id = $1 and occasion = 'insulted'`, [l.id]);
+    if ((await draft()).current_pick === 1) {
+      await ok('POST', `/v1/leagues/${l.id}/messages`, 'ann', { body: `hey ${jinx.name.split(' ').pop()} fuck you, that was mine` });
+      for (let i = 0; i < 3; i++) await tickDraftTalk(pool, new Date(real), null);
+      assert.equal((await said()).length, 1);
+    }
     for (let i = 0; i < 600 && (await draft()).status === 'live'; i++) { await beatDrafts(pool, new Date(real += 5_000)); await tickDraftTalk(pool, new Date(real), null); }
     assert.equal((await draft()).status, 'complete');
+    assert.ok((await said()).length <= 1, JSON.stringify(await said()));
     const lines = await many(pool, `select * from ai_lines where league_id = $1 and place = 'draft'`, [l.id]);
     assert.ok(lines.length > 0 && lines.every(x => x.line), 'written lines without a key');
     const alone = await make('Alone');

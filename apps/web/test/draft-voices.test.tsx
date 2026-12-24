@@ -12,6 +12,7 @@ test('the picture shows who spoke about the newest pick, or else the AI owner wh
   assert.equal(onStage(draft, [said({})])?.text, 'NOOO <b>');
   assert.equal(onStage(draft, [said({ pick: 1 })]), null, 'an older line leaves with its pick');
   assert.deepEqual(onStage({ ...draft, picks: [draft.picks[0]!] }, [])?.name, 'Jinx');
+  assert.equal(onStage({ ...draft, current_pick: 1, picks: [] }, [said({ pick: 0 })])?.name, 'Jinx', 'an answer before the first pick');
 });
 
 test('a line stands beside its portrait, comes to the chat with the next thing, and is plain text marked as AI', () => {

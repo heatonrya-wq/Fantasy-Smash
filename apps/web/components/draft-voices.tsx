@@ -11,9 +11,9 @@ export function Portrait({ character, mood = 'calm', close = false }: { characte
   return p ? <svg className="portrait" viewBox={p.box} aria-hidden="true" dangerouslySetInnerHTML={{ __html: p.svg }} /> : <span className="portrait none" aria-hidden="true">{character[0]?.toUpperCase()}</span>;
 }
 
-/** Who is in the picture: whoever spoke last since the newest pick, or else the AI owner who made that pick. */
+/** Who is in the picture: whoever spoke last since the newest pick (0 before the first), or else the AI owner who made that pick. */
 export function onStage(draft: Draft, messages: LeagueMessage[]) {
-  const last = [...draft.picks].reverse().find(p => p.fighter_id), line = messages.find(m => m.ai && m.character && m.pick);
+  const last = [...draft.picks].reverse().find(p => p.fighter_id), line = messages.find(m => m.ai && m.character && m.pick != null);
   if (line && line.pick! >= (last?.pick_number ?? 0)) return { character: line.character!, name: line.ai!, mood: line.mood ?? 'calm', text: line.body, id: line.id };
   return last?.character ? { character: last.character, name: last.team_name, mood: 'calm', text: null, id: last.id } : null;
 }

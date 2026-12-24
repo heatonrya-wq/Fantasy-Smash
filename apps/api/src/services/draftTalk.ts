@@ -58,7 +58,7 @@ async function follow(pool: pg.Pool, leagueId: string, now: Date, call: Caller |
     if (messages.length - i > 3) continue;
     const trouble = inTrouble(m.body), answer = to.length ? to.slice(0, 2) : trouble || chance(m.id) < 0.35 ? [ais[Math.floor(chance(m.id, 'who') * ais.length)]!.id] : [];
     if (trouble && !call) continue;
-    for (const ownerId of trouble ? answer.slice(0, 1) : answer) await say({ ownerId, occasion: tone === 'rude' ? 'insulted' : tone === 'nice' ? 'thanked' : tone === 'sorry' ? 'apology' : to.length ? 'named' : 'chatting', happened: `${m.name} wrote in the chat.`, slots: { opponent: m.name }, pick: at || null, message: { id: m.id, by: m.name, byId: m.by_id, text: m.body } });
+    for (const ownerId of trouble ? answer.slice(0, 1) : answer) await say({ ownerId, occasion: tone === 'rude' ? 'insulted' : tone === 'nice' ? 'thanked' : tone === 'sorry' ? 'apology' : to.length ? 'named' : 'chatting', happened: `${m.name} wrote in the chat.`, slots: { opponent: m.name }, pick: at, message: { id: m.id, by: m.name, byId: m.by_id, text: m.body } });
   }
 
   const still = (n: number) => async () => !(await maybe(pool, 'select 1 from drafts where league_id = $1 and current_pick > $2', [leagueId, n + STALE]));
