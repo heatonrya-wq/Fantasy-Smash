@@ -98,6 +98,20 @@ test('push notifications only navigate to known pages and contain no payload tex
     assert.equal(opened, href);
   }
   assert.equal(title, 'Brawl House');
+  const league = '0f8b5a52-3c1e-4d0b-9a77-1b2c3d4e5f60', line = { kind: 'chat', league, by: 'Jinx', text: 'you again', quiet: false };
+  for (const quiet of [false, true]) {
+    handlers.push({ data: { text: () => JSON.stringify({ ...line, quiet }) }, waitUntil });
+    await work;
+    assert.deepEqual([title, shown.body, shown.tag, shown.renotify, shown.silent], ['Jinx', 'you again', 'fantasy-chat-' + league, !quiet, quiet]);
+    handlers.notificationclick({ notification: { data: shown.data, close() {} }, waitUntil });
+    await work;
+    assert.equal(opened, `/leagues/${league}/chat`);
+  }
+  handlers.push({ data: { text: () => JSON.stringify({ ...line, league: '../../evil' }) }, waitUntil });
+  await work;
+  assert.equal(shown.data.url, '/notifications', 'only a league’s own chat can be opened');
+  handlers.push({ data: { text: () => 'draft' }, waitUntil });
+  await work;
   online = false;
   handlers.push({ data: { text: () => 'draft' }, waitUntil });
   await work;

@@ -16,6 +16,8 @@ import { spending } from './claudeCall.js';
 export type Place = 'offer' | 'chat' | 'show' | 'draft';
 const SWITCH: Record<Place, string> = { offer: 'aiTalk.offers', chat: 'aiTalk.chat', show: 'aiTalk.show', draft: 'aiTalk.draft' };
 export const A_DAY = { computer: 1, claude: 5 };
+/** How often a computer answers its name, in a real hour: a test season's day can last for weeks. */
+export const ANSWERS_AN_HOUR = 20;
 /** Days of the league's chat are days in New York, like the season's. */
 const DAY = `(%s at time zone 'America/New_York')::date`, dayOf = (sql: string) => DAY.replace('%s', sql);
 
@@ -29,14 +31,16 @@ async function keep(db: Db, a: any, place: Place, on: string, body: string, line
   if (place === 'chat') await db.query(`insert into league_messages (league_id, user_id, kind, body, created_at, ai_line_id) values ($1,$2,'chat',$3,clock_timestamp(),$4)`, [a.league, a.userId, body, id]);
   return id as string;
 }
-const saidToday = async (db: Db, ownerId: string, now: Date): Promise<number> => (await one(db, `select count(*)::int n from ai_lines where fantasy_team_id = $1 and place = 'chat' and ${dayOf('said_at')} = ${dayOf('$2::timestamptz')}`, [ownerId, now])).n;
+const saidToday = async (db: Db, ownerId: string, now: Date): Promise<number> => (await one(db, `select count(*)::int n from ai_lines where fantasy_team_id = $1 and place = 'chat' and occasion <> 'named' and ${dayOf('said_at')} = ${dayOf('$2::timestamptz')}`, [ownerId, now])).n;
+
+const answersLately = async (db: Db, ownerId: string): Promise<number> => (await one(db, `select count(*)::int n from ai_lines x join league_messages m on m.ai_line_id = x.id where x.fantasy_team_id = $1 and x.place = 'chat' and x.occasion = 'named' and m.created_at > clock_timestamp() - interval '1 hour'`, [ownerId])).n;
 
 /** A computer says one of its written lines. Nothing that goes wrong here stops what it was said about. */
 async function say(db: Db, ownerId: string, place: Place, on: Occasion, slots: Slots, about: { trade?: string; set?: string }, now: Date, again = false) {
   await db.query('savepoint talk');
   try {
     const a = await speaker(db, ownerId);
-    if (a?.kind === 'computer' && maySpeak(a, place) && (place !== 'chat' || await saidToday(db, ownerId, now) < A_DAY.computer)) {
+    if (a?.kind === 'computer' && maySpeak(a, place) && (place !== 'chat' || (on === 'named' ? await answersLately(db, ownerId) < ANSWERS_AN_HOUR : await saidToday(db, ownerId, now) < A_DAY.computer))) {
       const used = (await many(db, 'select line from ai_lines where league_id = $1 and fantasy_team_id = $2 and line is not null order by said_at, id', [a.league, ownerId])).map(l => l.line);
       const l = pickLine(a.character, on, slots, used, rng(randomInt(2 ** 31)), again);
       if (l) await keep(db, a, place, on, l.text, l.id, about, now);

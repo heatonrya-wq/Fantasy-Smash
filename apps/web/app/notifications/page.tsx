@@ -6,6 +6,7 @@ import { signedIn } from '../../lib/signed-in';
 import { etDay, etTime } from '../../lib/format';
 import { PageHead } from '../../components/ui';
 import { MarkRead } from '../../components/messages';
+import { saveAlerts } from './actions';
 import '../messages.css';
 
 type Alert = {
@@ -17,11 +18,6 @@ export const metadata = { title: 'Inbox' };
 export default async function Inbox() {
   const me = await signedIn('/notifications');
   const push = await need<{ publicKey: string | null }>('/v1/me/votes/push').catch(() => null);
-  async function saveAlerts(enabled: boolean, subscription: PushSubscriptionJSON) {
-    'use server';
-    const result = await send(enabled ? 'PUT' : 'DELETE', '/v1/me/mobile-push', subscription);
-    return result.error ?? null;
-  }
   const alerts = await need<Alert[]>('/v1/me/notifications'), managed = !!(await currentSeason().catch(() => null))?.config.manager, runs = new Set(me.teams.filter(t => t.manager).map(t => t.league_id));
   const unread = alerts.filter(a => !a.read_at).map(a => a.id);
   async function mark(ids: string[]) {

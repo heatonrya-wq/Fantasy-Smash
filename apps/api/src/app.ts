@@ -21,6 +21,7 @@ import { picture, savePicture } from './services/pictures.js';
 import * as fantasy from './services/fantasy.js';
 import { MANAGER_GUIDE } from './domain/managerGuide.js';
 import * as aiOwners from './services/aiOwners.js';
+import { chatIsOpen } from './services/chatPush.js';
 import { answerNamed, hideLine, sayInChat, sayOwn } from './services/aiTalk.js';
 import { computerTrades } from './services/managerComputers.js';
 import * as managerKeys from './services/managerKeys.js';
@@ -152,7 +153,13 @@ export function buildApp(opts: AppOptions) {
   const body = (req: FastifyRequest) => (req.body ?? {}) as any;
   const p = (req: FastifyRequest) => req.params as any;
   const qs = (req: FastifyRequest) => req.query as any;
-  const league = async (req: FastifyRequest, id: string) => q.visibleLeague(pool, id, (await user(req, false))?.id ?? null);
+  /** Pages that show a league's chat ask these again and again while they are open. */
+  const CHAT_PAGES = ['/v1/leagues/:id/messages', '/v1/leagues/:id/draft'];
+  const league = async (req: FastifyRequest, id: string) => {
+    const u = await user(req, false), l = await q.visibleLeague(pool, id, u?.id ?? null);
+    if (u && CHAT_PAGES.includes(req.routeOptions.url ?? '')) await chatIsOpen(pool, u.id, l.id);
+    return l;
+  };
   /** The time in a season. Test seasons keep their own, so anything that depends on the time asks for it by what it belongs to. */
   const SEASON_OF = {
     season: '$1', league: '(select season_id from leagues where id = $1)', fantasyTeam: '(select l.season_id from fantasy_teams t join leagues l on l.id = t.league_id where t.id = $1)',
