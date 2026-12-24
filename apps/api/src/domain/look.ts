@@ -16,12 +16,12 @@ export const SITE_NAME = 'Fantasy Smash';
 export const SITE_DESCRIPTION = 'Standings, schedules, fighters and results for the CPU fighter league.';
 export const STANDARD_COLORS = { accent: '#ffda69', background: '#080e1d', panel: '#101c30' };
 export const MENU: Record<string, string> = {
-  '/': 'Home', '/live': 'Live', '/standings': 'Standings', '/schedule': 'Schedule', '/playoffs': 'Playoffs', '/fighters': 'Fighters', '/stages': 'Stages', '/traits': 'Traits', '/leagues': 'Leagues',
+  '/': 'Home', '/live': 'Live', '/standings': 'Standings', '/schedule': 'Schedule', '/playoffs': 'Playoffs', '/fighters': 'Fighters', '/stages': 'Stages', '/traits': 'Traits', '/leagues': 'Leagues', '/past-seasons': 'Past seasons',
   '/votes': 'My Votes', '/notifications': 'Inbox', '/about': 'How to Play',
 };
 /** People need these to get around, so they always show. */
 export const ALWAYS_SHOWN = ['/', '/live', '/leagues'];
-export const HOME_PARTS: Record<string, string> = { mine: 'My week', headliner: 'Match of the week', fixtures: 'Next matches and results', leaders: 'Standings leaders' };
+export const HOME_PARTS: Record<string, string> = { mine: 'My week', headliner: 'Match of the week', fixtures: 'Next matches and results', leaders: 'Standings leaders', past: 'From past seasons' };
 
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)) as [number, number, number];

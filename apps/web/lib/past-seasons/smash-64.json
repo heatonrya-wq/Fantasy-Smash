@@ -1,0 +1,1080 @@
+{
+ "id": "smash-64",
+ "game": "ssb64",
+ "name": "Smash 64",
+ "year": "2015",
+ "owners": [
+  "Cade",
+  "Corydon",
+  "Ryan"
+ ],
+ "champion": null,
+ "planned": 14,
+ "ended": "Cade’s asshole brother took the N64.",
+ "standings": [
+  {
+   "name": "Left",
+   "rows": [
+    {
+     "fighter": "ness",
+     "won": 5,
+     "lost": 1
+    },
+    {
+     "fighter": "yoshi",
+     "won": 3,
+     "lost": 3
+    },
+    {
+     "fighter": "luigi",
+     "won": 2,
+     "lost": 4
+    },
+    {
+     "fighter": "mario",
+     "won": 2,
+     "lost": 4
+    }
+   ]
+  },
+  {
+   "name": "Middle",
+   "rows": [
+    {
+     "fighter": "link",
+     "won": 5,
+     "lost": 1
+    },
+    {
+     "fighter": "fox",
+     "won": 4,
+     "lost": 2
+    },
+    {
+     "fighter": "donkey-kong",
+     "won": 1,
+     "lost": 5
+    },
+    {
+     "fighter": "kirby",
+     "won": 1,
+     "lost": 5
+    }
+   ]
+  },
+  {
+   "name": "Right",
+   "rows": [
+    {
+     "fighter": "captain-falcon",
+     "won": 5,
+     "lost": 1
+    },
+    {
+     "fighter": "samus",
+     "won": 4,
+     "lost": 2
+    },
+    {
+     "fighter": "pikachu",
+     "won": 3,
+     "lost": 3
+    },
+    {
+     "fighter": "jigglypuff",
+     "won": 1,
+     "lost": 5
+    }
+   ]
+  }
+ ],
+ "weeks": [
+  {
+   "id": "1",
+   "name": "Week 1",
+   "games": [
+    {
+     "away": "ness",
+     "home": "luigi",
+     "won": "away",
+     "score": [
+      21,
+      15
+     ],
+     "when": "Friday Night",
+     "words": "Tonight the season opens on a blue moon. We didn’t think that would affect the outcome of this game, but it certainly did as Ness snags what would’ve been hands-down the most unlikely win: one against last season’s champ. Ness devotes this game to the blue moon, and wins 21-15."
+    },
+    {
+     "away": "kirby",
+     "home": "donkey-kong",
+     "won": "away",
+     "score": [
+      27,
+      15
+     ],
+     "when": "Saturday Morning",
+     "words": "This level 6 Kirby was fighting like a level 9 this morning as he scored 4 KOs for 27 points against Donkey Kong. DK wasn’t able to compete as he only scored 15 points. Final score was 27-15."
+    },
+    {
+     "away": "jigglypuff",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      13,
+      24
+     ],
+     "when": "Saturday Morning",
+     "words": "Some traditions can never die out, and Captain Falcon agrees with that this morning as he beats Jigglypuff in Planet Zebes 24-13."
+    },
+    {
+     "away": "yoshi",
+     "home": "mario",
+     "won": "home",
+     "score": [
+      9,
+      16
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Opening day continues with quite the brawl. This one was a nail-biter, as Yoshi was only trailing by 1 KO. Mario ultimately toppled Yoshi at Peach’s Castle 16-9."
+    },
+    {
+     "away": "fox",
+     "home": "link",
+     "won": "home",
+     "score": [
+      0,
+      9
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Link held his head in embarrassment as he let Fox almost successfully drag him down to awfulness. Despite Fox’s successes at keeping Link’s score low, his score wasn’t even existent. Link defeats Fox 9-0 in what is the season’s lowest scoring game so far."
+    },
+    {
+     "away": "pikachu",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      21,
+      31
+     ],
+     "when": "Monday Night",
+     "words": "What an exciting week this has been! It seems to be the week of unexpected upsets, and the Monday night game helps that claim. The level 7 Samus rose up and earned the Super Smasher status against the level 9 Pikachu! Pikachu put up a fight, though, as it boasted 3 KOs. The final score here at Planet Zebes was 31-21."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 99,
+     "starters": [
+      {
+       "fighter": "luigi",
+       "points": 15,
+       "counted": 17
+      },
+      {
+       "fighter": "pikachu",
+       "points": 21,
+       "counted": 23
+      },
+      {
+       "fighter": "kirby",
+       "points": 27,
+       "counted": 28
+      },
+      {
+       "fighter": "samus",
+       "points": 31,
+       "counted": 31
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Corydon",
+     "points": 57,
+     "starters": [
+      {
+       "fighter": "captain-falcon",
+       "points": 24,
+       "counted": 27
+      },
+      {
+       "fighter": "link",
+       "points": 9,
+       "counted": 9
+      },
+      {
+       "fighter": "fox",
+       "points": 0,
+       "counted": 0
+      },
+      {
+       "fighter": "ness",
+       "points": 21,
+       "counted": 21
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Ryan",
+     "points": 56,
+     "starters": [
+      {
+       "fighter": "mario",
+       "points": 16,
+       "counted": 18
+      },
+      {
+       "fighter": "donkey-kong",
+       "points": 15,
+       "counted": 16
+      },
+      {
+       "fighter": "jigglypuff",
+       "points": 13,
+       "counted": 13
+      },
+      {
+       "fighter": "yoshi",
+       "points": 9,
+       "counted": 9
+      }
+     ],
+     "bench": []
+    }
+   ],
+   "best": [
+    "samus"
+   ],
+   "bestWords": "Samus scored a shocking 31 total points this week!",
+   "worst": [
+    "fox"
+   ],
+   "worstWords": "Fox didn’t score anything this week. 0 points."
+  },
+  {
+   "id": "2",
+   "name": "Week 2",
+   "games": [
+    {
+     "away": "fox",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      8,
+      18
+     ],
+     "when": "Friday Night",
+     "words": "Fox scores for the first time this season tonight at Yoshi’s Story, and it was from a lucky star KO! It was the only one tonight, as Yoshi held back a bit only winning 18-8."
+    },
+    {
+     "away": "ness",
+     "home": "kirby",
+     "won": "away",
+     "score": [
+      21,
+      2
+     ],
+     "when": "Saturday Morning",
+     "words": "Ness is good this time. Get used to seeing this kid score a multitude of points each game, whilst only allowing his opponent a few. Ness did exactly that this morning winning 21-2 against Kirby."
+    },
+    {
+     "away": "samus",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      15,
+      14
+     ],
+     "when": "Saturday Morning",
+     "words": "This was a stunningly heart-shattering matchup. Jigglypuff was in control of this game and was going to win! However, Samus won with a petty star KO in the final 10 seconds of the game. Samus gets everyone to hate her by winning 15-14 at Saffron City."
+    },
+    {
+     "away": "captain-falcon",
+     "home": "pikachu",
+     "won": "away",
+     "score": [
+      23,
+      2
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Today neither of the Pokemon won in their respective home stage, but who would have thought that Jigglypuff would be the better Pokemon? Pikachu, the ex-Super Smasher, shocks everyone by becoming the Punching bag of this week. Captain Falcon dominated winning 23-2."
+    },
+    {
+     "away": "luigi",
+     "home": "donkey-kong",
+     "won": "away",
+     "score": [
+      39,
+      9
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Now THIS is Luigi! Luigi was a real behemoth; an unstoppable machine in green today at Kongo Jungle. He broke the season record for most points in a game so far, and wait’ll you see the numbers...: 39 points from 6 KOs. This is how a real ex-champion should play! Luigi won 39-9."
+    },
+    {
+     "away": "link",
+     "home": "mario",
+     "won": "home",
+     "score": [
+      9,
+      27
+     ],
+     "when": "Monday Night",
+     "words": "Mario gave Link almost no mercy tonight at the castle. Link was thrown up and down and side to side until he was a pulp! Mario won against Link 27-9."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 61,
+     "starters": [
+      {
+       "fighter": "samus",
+       "points": 15,
+       "counted": 17
+      },
+      {
+       "fighter": "pikachu",
+       "points": 2,
+       "counted": 2
+      },
+      {
+       "fighter": "luigi",
+       "points": 39,
+       "counted": 40
+      },
+      {
+       "fighter": "kirby",
+       "points": 2,
+       "counted": 2
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Corydon",
+     "points": 66,
+     "starters": [
+      {
+       "fighter": "captain-falcon",
+       "points": 23,
+       "counted": 26
+      },
+      {
+       "fighter": "ness",
+       "points": 21,
+       "counted": 23
+      },
+      {
+       "fighter": "link",
+       "points": 9,
+       "counted": 9
+      },
+      {
+       "fighter": "fox",
+       "points": 8,
+       "counted": 8
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Ryan",
+     "points": 71,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "points": 18,
+       "counted": 20
+      },
+      {
+       "fighter": "donkey-kong",
+       "points": 9,
+       "counted": 9
+      },
+      {
+       "fighter": "mario",
+       "points": 27,
+       "counted": 28
+      },
+      {
+       "fighter": "jigglypuff",
+       "points": 14,
+       "counted": 14
+      }
+     ],
+     "bench": []
+    }
+   ],
+   "best": [
+    "luigi"
+   ],
+   "bestWords": "Luigi scored a season high of 39 points this week!",
+   "worst": [
+    "pikachu"
+   ],
+   "worstWords": "Pikachu scored a real nice 2 points this week."
+  },
+  {
+   "id": "3",
+   "name": "Week 3",
+   "games": [
+    {
+     "away": "link",
+     "home": "captain-falcon",
+     "won": "away",
+     "score": [
+      19,
+      15
+     ],
+     "when": "Friday Night",
+     "words": "This game was quite the upset (the average bet on Captain Falcon was 5.66)! Link slashed his way out of mediocrity and got himself a winning record once again. The final score was 19-15."
+    },
+    {
+     "away": "pikachu",
+     "home": "kirby",
+     "won": "away",
+     "score": [
+      16,
+      15
+     ],
+     "when": "Saturday Morning",
+     "words": "This matchup was a game-changer. The new sudden death rule was added immediately after this one turned into a sudden death game. Pikachu was able to KO Kirby in overtime, winning 16-15.",
+     "overtime": true
+    },
+    {
+     "away": "fox",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      14,
+      13
+     ],
+     "when": "Saturday Morning",
+     "words": "I gotta say Fox was really good at avoiding fatal blows when his percentage was high. Jigglypuff fought just as well too, since this game ended in sudden death (crazy coincidence). Fox won by a fraction of a fraction of a second in a big Electrode explosion. Final score was 14-13.",
+     "overtime": true
+    },
+    {
+     "away": "mario",
+     "home": "ness",
+     "won": "home",
+     "score": [
+      11,
+      25
+     ],
+     "when": "Saturday Afternoon",
+     "words": "You know what, this PK kid is alright. Ness was killer this game, nailing a total of 3 star KOs for 25 points. Mario froze in amazement. The final score here was 25-11."
+    },
+    {
+     "away": "samus",
+     "home": "donkey-kong",
+     "won": "home",
+     "score": [
+      19,
+      30
+     ],
+     "when": "Saturday Afternoon",
+     "words": "This game was another monster upset. Samus was dominated by Donkey Kong; she didn’t stand a chance. DK surprised everyone by beating someone 3 levels above him 30-19."
+    },
+    {
+     "away": "luigi",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      29,
+      30
+     ],
+     "when": "Monday Night",
+     "words": "The score was knotted up at the end of regulation, and both fighters vollied KOs back and forth like tennis balls. Yoshi knocked Luigi out in sudden death though, thus winning 30-29 tonight.",
+     "overtime": true
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 83,
+     "starters": [
+      {
+       "fighter": "samus",
+       "points": 19,
+       "counted": 21
+      },
+      {
+       "fighter": "luigi",
+       "points": 29,
+       "counted": 31
+      },
+      {
+       "fighter": "pikachu",
+       "points": 16,
+       "counted": 16
+      },
+      {
+       "fighter": "kirby",
+       "points": 15,
+       "counted": 15
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Corydon",
+     "points": 77,
+     "starters": [
+      {
+       "fighter": "captain-falcon",
+       "points": 15,
+       "counted": 17
+      },
+      {
+       "fighter": "ness",
+       "points": 25,
+       "counted": 27
+      },
+      {
+       "fighter": "link",
+       "points": 19,
+       "counted": 19
+      },
+      {
+       "fighter": "fox",
+       "points": 14,
+       "counted": 14
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Ryan",
+     "points": 87,
+     "starters": [
+      {
+       "fighter": "jigglypuff",
+       "points": 13,
+       "counted": 14
+      },
+      {
+       "fighter": "mario",
+       "points": 11,
+       "counted": 12
+      },
+      {
+       "fighter": "yoshi",
+       "points": 30,
+       "counted": 31
+      },
+      {
+       "fighter": "donkey-kong",
+       "points": 30,
+       "counted": 30
+      }
+     ],
+     "bench": []
+    }
+   ],
+   "best": [
+    "donkey-kong"
+   ],
+   "bestWords": "DK produced a nice sum of 30 points this week!",
+   "worst": [
+    "mario"
+   ],
+   "worstWords": "Mario’s score was a below-average 11 points."
+  },
+  {
+   "id": "4",
+   "name": "Week 4",
+   "games": [
+    {
+     "away": "donkey-kong",
+     "home": "fox",
+     "won": "home",
+     "score": [
+      8,
+      13
+     ],
+     "when": "Friday Night",
+     "words": "We headed back to Sector Z for a Friday night game once again, but this time Fox got the homefield advantage. He didn’t need it, as he defeated the previous week’s super smasher 13-8."
+    },
+    {
+     "away": "kirby",
+     "home": "link",
+     "won": "home",
+     "score": [
+      4,
+      21
+     ],
+     "when": "Saturday Morning",
+     "words": "This is Link’s new highest scoring game! Link now controls the Middle Division ever since The Hero of Time pummeled Kirby ending the game at 21-4."
+    },
+    {
+     "away": "yoshi",
+     "home": "jigglypuff",
+     "won": "home",
+     "score": [
+      10,
+      13
+     ],
+     "when": "Saturday Morning",
+     "words": "For Yoshi, this was just awful. Jigglypuff scored less KOs than Yoshi truly, but self-destructs are punishable. Yoshi hopefully learned this as he embarrassingly lost to Jigglypuff 10-13."
+    },
+    {
+     "away": "mario",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      1,
+      6
+     ],
+     "when": "Saturday Afternoon",
+     "words": "This was a strange game, and a disappointing thing to watch. I was worried about having to make a new rule for games that ended with no score, but thankfully in the end Captain Falcon won 6-1."
+    },
+    {
+     "away": "samus",
+     "home": "luigi",
+     "won": "away",
+     "score": [
+      16,
+      7
+     ],
+     "when": "Saturday Evening",
+     "words": "This brought back memories from the very big Melee season game where Samus beat Luigi 18-11 (Luigi’s only loss). Actually this was pretty close to being just like that, but there was a 9-point deficit instead of 7. Samus smashed her way to victory, winning 16-7."
+    },
+    {
+     "away": "pikachu",
+     "home": "ness",
+     "won": "away",
+     "score": [
+      34,
+      21
+     ],
+     "when": "Monday Night",
+     "words": "Pikachu stomped on Ness’ hopes and dreams of becoming undefeated tonight! Also everyone in the left division lost this week! A former-punching bag also became the super smasher! Signing off is Cade, and this has been the bizarro week of Fantasy 64. Pikachu won 34-21."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 63,
+     "starters": [
+      {
+       "fighter": "luigi",
+       "points": 7,
+       "counted": 8
+      },
+      {
+       "fighter": "samus",
+       "points": 16,
+       "counted": 17
+      },
+      {
+       "fighter": "kirby",
+       "points": 4,
+       "counted": 4
+      },
+      {
+       "fighter": "pikachu",
+       "points": 34,
+       "counted": 34
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Corydon",
+     "points": 65,
+     "starters": [
+      {
+       "fighter": "link",
+       "points": 21,
+       "counted": 24
+      },
+      {
+       "fighter": "captain-falcon",
+       "points": 6,
+       "counted": 6
+      },
+      {
+       "fighter": "ness",
+       "points": 21,
+       "counted": 22
+      },
+      {
+       "fighter": "fox",
+       "points": 13,
+       "counted": 13
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Ryan",
+     "points": 33,
+     "starters": [
+      {
+       "fighter": "jigglypuff",
+       "points": 13,
+       "counted": 14
+      },
+      {
+       "fighter": "mario",
+       "points": 1,
+       "counted": 1
+      },
+      {
+       "fighter": "yoshi",
+       "points": 10,
+       "counted": 10
+      },
+      {
+       "fighter": "donkey-kong",
+       "points": 8,
+       "counted": 8
+      }
+     ],
+     "bench": []
+    }
+   ],
+   "best": [
+    "pikachu"
+   ],
+   "bestWords": "Pikachu redeemed himself by scoring 34 points!",
+   "worst": [
+    "mario"
+   ],
+   "worstWords": "Mario won this award consecutively by gaining 1 point."
+  },
+  {
+   "id": "5",
+   "name": "Week 5",
+   "games": [
+    {
+     "away": "link",
+     "home": "luigi",
+     "won": "away",
+     "score": [
+      11,
+      10
+     ],
+     "when": "Saturday Night",
+     "words": "It doesn’t look like Luigi is going to come back from his multitude of losses, and it also looks like Link will go to even further distances after yet another win. After a game full of blunders and self-destructs, Link hardly beat Luigi in overtime 11-10.",
+     "overtime": true
+    },
+    {
+     "away": "donkey-kong",
+     "home": "ness",
+     "won": "home",
+     "score": [
+      5,
+      14
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Donkey Kong did a good job at keeping Ness at check and only allowing him a score below his average (this is the only positive thing I can say about his performance). Ness won 14-5."
+    },
+    {
+     "away": "mario",
+     "home": "fox",
+     "won": "home",
+     "score": [
+      12,
+      17
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Will Fox do the right thing with his winning record? Will McCloud fly into the playoffs? Can he take over his division? These are brand new questions we are asking after yet another win from the worst guy in the league-- his third consecutive actually. Fighting Mario, Fox won again 17-12."
+    },
+    {
+     "away": "yoshi",
+     "home": "kirby",
+     "won": "away",
+     "score": [
+      30,
+      9
+     ],
+     "when": "Sunday Evening",
+     "words": "Yoshi put himself back together for a big win. The score he earned this game rivals the one against Luigi in week 3: 30 points. Kirby only managed to nail 1 KO, too. Yoshi won 30-9."
+    },
+    {
+     "away": "jigglypuff",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      7,
+      33
+     ],
+     "when": "Sunday Evening",
+     "words": "Pikachu, the previous week’s super smasher totally killed it once again getting a total of 5 KOs. There was a huge difference between the two fighter’s scores today, as it was 33-7."
+    },
+    {
+     "away": "captain-falcon",
+     "home": "samus",
+     "won": "away",
+     "score": [
+      7,
+      5
+     ],
+     "when": "Monday Night",
+     "words": "This game was very low-scoring, but it was still very important. I also loved the subtle intensity in the last 30 seconds of the match; Captain Falcon was beautiful at defending himself. With a high percentage he jumped and dodged away from any danger, whether it was Samus or the stage’s rising lava. The final score put Captain Falcon on top of the right division, and it was 7-5."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 61,
+     "starters": [
+      {
+       "fighter": "pikachu",
+       "points": 33,
+       "counted": 37
+      },
+      {
+       "fighter": "samus",
+       "points": 5,
+       "counted": 5
+      },
+      {
+       "fighter": "luigi",
+       "points": 10,
+       "counted": 10
+      },
+      {
+       "fighter": "kirby",
+       "points": 9,
+       "counted": 9
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Corydon",
+     "points": 51,
+     "starters": [
+      {
+       "fighter": "link",
+       "points": 11,
+       "counted": 12
+      },
+      {
+       "fighter": "ness",
+       "points": 14,
+       "counted": 15
+      },
+      {
+       "fighter": "captain-falcon",
+       "points": 7,
+       "counted": 7
+      },
+      {
+       "fighter": "fox",
+       "points": 17,
+       "counted": 17
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Ryan",
+     "points": 59,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "points": 30,
+       "counted": 34
+      },
+      {
+       "fighter": "mario",
+       "points": 12,
+       "counted": 13
+      },
+      {
+       "fighter": "donkey-kong",
+       "points": 5,
+       "counted": 5
+      },
+      {
+       "fighter": "jigglypuff",
+       "points": 7,
+       "counted": 7
+      }
+     ],
+     "bench": []
+    }
+   ],
+   "best": [
+    "pikachu"
+   ],
+   "bestWords": "Pikachu won this award again, this time with 33 points!",
+   "worst": [
+    "donkey-kong"
+   ],
+   "worstWords": "DK fought for a pitiful score of 5 points this week."
+  },
+  {
+   "id": "6",
+   "name": "Week 6",
+   "games": [
+    {
+     "away": "mario",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      25,
+      28
+     ],
+     "when": "Friday Night",
+     "words": "I knew this would be a close game, but I didn’t see a high-scoring one coming. The sum of the two fighter’s scores exceed 50, and that garners the kind of excitement we always want on Friday night. Luigi won this game 28-25."
+    },
+    {
+     "away": "ness",
+     "home": "yoshi",
+     "won": "away",
+     "score": [
+      20,
+      19
+     ],
+     "when": "Saturday Morning",
+     "words": "This was more epic than I could ever guess. First of all, before this game occurred I knew whoever won it would take control of the Left division (wow), both fighters were level 9 (exciting!), and the game was set to be on a Saturday morning (what?). This is what should be called a pseudo-night game (nice name), and so this is the first one. Ness won in overtime 20-19.",
+     "overtime": true
+    },
+    {
+     "away": "pikachu",
+     "home": "fox",
+     "won": "home",
+     "score": [
+      0,
+      10
+     ],
+     "when": "Saturday Morning",
+     "words": "Kudos to Fox for still having a ridiculously strong defense! Now I know that being ranked 3 in APA wasn’t just an early season oddity. Fox completely blew Pikachu out 10-0."
+    },
+    {
+     "away": "kirby",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      4,
+      10
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Samus took this opportunity for a high score and pretty much flunked it. Still winning, she scored dismally 10-4 today against the worst fighter: Kirby."
+    },
+    {
+     "away": "donkey-kong",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      3,
+      20
+     ],
+     "when": "Saturday Afternoon",
+     "words": "I thought a lv9 going up against a lv5 would be more funny than this. Still, C. Falcon won 20-3."
+    },
+    {
+     "away": "jigglypuff",
+     "home": "link",
+     "won": "home",
+     "score": [
+      14,
+      40
+     ],
+     "when": "Wednesday Night",
+     "words": "Link obliterated Jigglypuff to end the league’s two year hiatus. Link additionally won the Super Smasher prize for this week. What a way to end the week and start the season again. 40-14."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 44,
+     "starters": [
+      {
+       "fighter": "samus",
+       "points": 10,
+       "counted": 11
+      },
+      {
+       "fighter": "pikachu",
+       "points": 0,
+       "counted": 0
+      },
+      {
+       "fighter": "luigi",
+       "points": 28,
+       "counted": 29
+      },
+      {
+       "fighter": "kirby",
+       "points": 4,
+       "counted": 4
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Corydon",
+     "points": 98,
+     "starters": [
+      {
+       "fighter": "link",
+       "points": 40,
+       "counted": 46
+      },
+      {
+       "fighter": "ness",
+       "points": 20,
+       "counted": 22
+      },
+      {
+       "fighter": "captain-falcon",
+       "points": 20,
+       "counted": 20
+      },
+      {
+       "fighter": "fox",
+       "points": 10,
+       "counted": 10
+      }
+     ],
+     "bench": []
+    },
+    {
+     "name": "Ryan",
+     "points": 63,
+     "starters": [
+      {
+       "fighter": "donkey-kong",
+       "points": 3,
+       "counted": 3
+      },
+      {
+       "fighter": "mario",
+       "points": 25,
+       "counted": 27
+      },
+      {
+       "fighter": "jigglypuff",
+       "points": 14,
+       "counted": 14
+      },
+      {
+       "fighter": "yoshi",
+       "points": 19,
+       "counted": 19
+      }
+     ],
+     "bench": []
+    }
+   ],
+   "best": [
+    "link"
+   ],
+   "bestWords": "Link clobbered Jigglypuff with 5 KOs this week! 40 pts!",
+   "worst": [
+    "pikachu"
+   ],
+   "worstWords": "Pikachu scored nothing this week! That’s right, 0.",
+   "extra": {
+    "title": "What to Expect! (Week 6 Edition)",
+    "words": "FOLDER NEWS\nFor Fantasy Smash Bros, the bonus points will increase pretty soon. 15% will upgrade to 25%, 10% will upgrade to 15%, and 5% will upgrade to 10%.\nThe Rankings document has a new feature: next to the fighters’ overalls are indicators for how much they’ve increased or decreased since the previous week.\nThe Rankings document will have a new feature added after week 6 as well: indicators for rises or descents in the rankings.\nIn the Races and Level Tracker document, the undefeated race will be omitted because I’m sure everyone knows by now that Ness went the furthest.\nIn the Races and Level Tracker document, the level tracker will be expanded to create room for the last 7 weeks of the season.\nI’d like for multiple opinions to be included in the Playoff Projections document. Maybe each of us could talk about who we think will make the cut and the playoffs will look like.\nIt should be noted that the Luigi and Donkey Kong images in the folder were designed by Nintendo. It doesn’t mean anything for the Donkey Kong one, but Luigi??! That image is messed up, and that’s probably why it didn’t appear in the final cut of Luigi’s Mansion; it was only in the trailer for the beta version.\nLEAGUE NEWS\nUnless Fox is in the championship, the championship stage will be Sector Z. If Fox is in the championship, the stage will be Kongo Jungle.\nThis week, Captain Falcon’s homestage will be Sector Z.\n Mario’s APG right now is almost exactly what it was at the end of last season. He went 8-8 last season.\nFIGHTER NEWS\nLuigi\nWHERE HE’S AT: 6th in overall, 3rd in APG, 8th, in APA, 10th in record, and 4th in the Left division.\nWHERE HE CAN GO: Luigi is only a level 7, so he can’t get very far off of that. However, he’s fighting an even worse Mario this week. An increased level could be just what he needs to climb out of this ridiculous slump.\nALSO: Hang in there, Luigi fans. It’s still early in the season, and what if Luigi wins the rest of his games? After all, we are talking about the guy who won 10 straight games last season.\n\nMario\nWHERE HE’S AT: 10th in overall, 8th in APG, 4th in APA, 8th in record, and 3rd in the Left division.\nWHERE HE CAN GO: Well Mario has a tough game against Luigi, but after that he gets to fight Jigglypuff and Kirby. The latter matchups seem to be extremely easy wins, so his level should increase. Perhaps Mario can clinch a winning record or even the playoffs.\nALSO: But Mario is a bit all-around. He even went 8-8 last season.\nNess\nWHERE HE’S AT: 2nd in overall, 2nd in APG, 5th in APA, 2nd in record, and 1st in the Left division.\nWHERE HE CAN GO: Ness is extremely good and can go anywhere. I seriously wouldn’t be surprised if he won the Super Pummel.\nALSO: Don’t kick back and relax yet, though. Ness has a tough schedule ahead of him for the time being (of course he could possibly win every single one of them).\n\nYoshi\nWHERE HE’S AT: 4th in overall, 4th in APG, 6th in APA, 5th in record, and 2nd in the Left division.\nWHERE HE CAN GO: Yoshi is a top-tier candidate for the wild card position in the playoffs. If he beats Ness next week, we could even expect him to clinch his division.\nADVICE TO FANS: Yoshi is literally the most fluctuating fighter in the league (still!), so brace yourselves for a possible plunge in quality.\n\nDonkey Kong\nWHERE HE’S AT: 9th in overall, 9th in APG, 12th in APA, 11th in record, and 4th in the Middle division.\nWHERE HE’S GOING: into the trash\nALSO: DK says you’re welcome for the only super smasher he got and will ever get.\nFOR REAL WHERE HE’S GOING: Okay there’s a possibility Kirby may be worse than this buffoon. He could be able to end in the 3rd place slot for his division-- which is better than last.\n\nLink\nWHERE HE’S AT: 7th in overall, 7th in APG, 2nd in APA, 2nd in record, and 1st in the Middle division.\nWHERE HE CAN GO: Sure his stats are mediocre, but his record isn’t. Link is in an easy, and he wins a lot. It seems as though he’ll make the playoffs.\nALSO: This guy is pretty much solid, and nobody has been a level 9 as frequently as him... don’t worry, fans.\n\nKirby\nWHERE HE’S AT: 12th in overall, 11th in APG, 11th in APA, 9th in record, and 3rd in the Middle division.\nWHERE HE CAN GO: Basically nowhere from this point. Kirby is royally screwed.\nALSO: 3rd time’s a charm, right? Let’s wait for the SSB4 season I guess.\n\nFox\nWHERE HE’S AT: 8th in overall, 12th in APG, 3rd in APA, 6th in record, and 2nd in the Middle division.\nWHERE HE CAN GO: After three consecutive wins, it looks like Fox could have a colossal comeback. Unfortunately, he has to battle his last place spot in APG and Link first.\nALSO: This win streak is cool right? It might end against Pikachu so brace yourselves.\n\nSamus\nWHERE SHE’S AT: 3rd in overall, 5th in APG, 7th in APA, 4th in record, and 2nd in the Right division.\nWHERE SHE CAN GO: After a crippling loss to Captain Falcon, she’ll have a difficult time clinching the division. I think she can only shoot for the wildcard spot now.\nALSO: By no means is this over, Samus fans. Cross your fingers and wait for a big win streak.\n\nCaptain Falcon\nWHERE HE’S AT: 5th in overall, 5th in APG, 1st in APA, 1st in record, and 1st in the Right division.\nWHERE HE CAN GO: This guy can go to the Super Pummel. There is nothing that can disprove this.\nALSO: that’s not a fanny pack\n\nPikachu\nWHERE HE’S AT: 1st in overall, 1st in APG, 10th in APA, 7th in record, and 3rd in the Right division.\nWHERE HE CAN GO: I think the fighter who’s first overall, and first in APG can go into the playoffs.\nALSO: Pikachu’s a great fighter, and he loves to get that Super Smasher award, so there isn’t anything to worry about right now.\n\nJigglypuff\nWHERE SHE’S AT: 11th in overall, 10th in APG, 9th in APA, 12th in record, and 4th in the Right division.\nWHERE SHE CAN GO: Well she’s a level 7 so there’s a possibility of her blossoming after a few easy games.\nALSO: Unfortunately fans, there are no easy games coming up so you’ll have to wait a long time, and by then it might be too late."
+   }
+  }
+ ]
+}

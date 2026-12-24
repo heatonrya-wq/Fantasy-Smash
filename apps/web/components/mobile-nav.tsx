@@ -57,7 +57,7 @@ export function MobileNav({ teamHref, live, showVotes, managed = false, manageHr
   if (spirits) all.push(['/stages'], ['/traits']);
   if (showVotes && !managed) all.push(['/votes', pending]);
   if (showVotes) all.push(['/notifications', unread]);
-  all.push(['/about']);
+  all.push(['/past-seasons'], ['/about']);
   const extras = all.filter(([href]) => shows(href)).map(([href, count]) => [named(href), href, count] as const);
   const section = '/' + path.split('/')[1];
   const active = path === teamHref ? path : section === '/teams' ? '/standings' : section === '/sets' ? '/schedule'

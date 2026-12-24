@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { menuOf } from '../lib/look';
 import { useLook } from './look';
 
-const TABS = ['/', '/standings', '/schedule', '/playoffs', '/fighters', '/stages', '/traits', '/leagues'];
+const TABS = ['/', '/standings', '/schedule', '/playoffs', '/fighters', '/stages', '/traits', '/leagues', '/past-seasons'];
 const ULTIMATE = ['/stages', '/traits'];
 export function Menu({ active = '/', showVotes = false, managed = false, manageHref = null, pending = 0, unread = 0, live = false, spirits = false }: {
   active?: string; showVotes?: boolean; /** A manager season, where nobody votes. */ managed?: boolean; /** Where the signed-in owner runs their teams in it. */ manageHref?: string | null; pending?: number; unread?: number; live?: boolean; /** The season's game has them. */ spirits?: boolean;
