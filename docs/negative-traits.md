@@ -204,3 +204,18 @@ Public work looked at on December 23, 2026: skyline-smash (names of the game's f
 - Attacks a minute stayed about the same. Those who know stood still for half a second at most, except Gravity's Favorite: up to 2.6 seconds, 2.4 without knowing.
 - **After lost stocks:** a match with Gift Wrapped, Drama Queen and Shrinking Violet, all three seen at work, and the match without traits right after it in the same launch had no trait event.
 - The value of a trait measured before this mod is not the same as after it: a computer that wastes no time loses less.
+
+**The last battle, mod abf583f82574 (December 24, 2026), levels 3 and 9.** Mario against Mario with the same trait on both sides, one of each. Without / with knowing, a minute:
+
+| Trait, level | Blocked presses | Attacks | Damage dealt | Stocks lost (falls on its own) | Longest stand, seconds |
+|---|---|---|---|---|---|
+| Nothing Special, level 3 | 13.5 / 0 | 6 / 8 | 17 / 38 | 4 (1) / 3 (0) | 1.6 / 1.0 |
+| Gravity's Favorite, level 3 | 23.5 / 0 | 9 / 22 | 67 / 107 | 3 (0) / 1 (0) | 1.0 / 1.0 |
+| Gravity's Favorite, level 9 | 60 / 0 | 14 / 18 | 178 / 159 | 4 (1) / 3 (0) | 1.2 / 1.0 |
+| Stiff as a Board, level 9 | 21.9 / 2.8 | 24 / 28 | 165 / 143 | 2 (0) / 1 (0) | under 0.1 / 0.5 |
+| Afraid of Flying, level 9 | 0 / 0 | 20 / 17 | 112 / 42 | 1 (0) / 1 (0) | 0.1 / 0.1 |
+| No Double Jump, level 9 | 31.1 / 2.7 | 25 / 27 | 167 / 194 | 0 (0) / 2 (0) | 1.1 / 1.0 |
+
+- Nothing Special, Gravity's Favorite at level 9 and Stiff as a Board played nearly 3 minutes, the others nearly 2. One fighter a side: enough for the presses and for standing still, not for damage or lost stocks.
+- What is left: 8 presses for a dodge, none of which began one, and 5 for a jump in the air. Why was not looked into.
+- Afraid of Flying: a script named an air attack itself 13 times within 10 seconds and was refused each time. The fighter kept attacking.
