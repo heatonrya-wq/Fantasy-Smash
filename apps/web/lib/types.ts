@@ -127,7 +127,8 @@ export interface Draft {
   picks: Array<{ id: string; round: number; pick_number: number; fantasy_team_id: string; team_name: string; fighter_id: string | null; autopicked: boolean; /** Of an AI owner. */ character?: string | null }>;
 }
 /** `ai` is the name of the AI owner who wrote it; `pick` the draft's newest pick at that time. */
-export interface LeagueMessage { id: string; kind: 'announcement' | 'chat'; handle: string | null; ai?: string | null; body: string; created_at: string; character?: string | null; mood?: string | null; pick?: number | null }
+export interface DraftNow extends Draft { messages: LeagueMessage[]; /** The visitor's own list. */ queue: string[] | null; /** Claude writes for the AI owners, so it gets the chat. */ claudeReads: boolean }
+export interface LeagueMessage { /** The writer's team in this league. */ team?: string | null; id: string; kind: 'announcement' | 'chat'; handle: string | null; ai?: string | null; body: string; created_at: string; character?: string | null; mood?: string | null; pick?: number | null }
 /** One game of a fighter's match points: each kind of point, how many of it (damage in percent) and what it was worth. */
 export interface PointGame { game: number; total: number; items: Array<{ key: string; count: number | null; points: number }> }
 export interface MatchPoints { fighter_id: string; avg_game_points: number; set_win_bonus: number; total: number; games: PointGame[] }

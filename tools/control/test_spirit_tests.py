@@ -131,10 +131,10 @@ class SpiritTests(unittest.TestCase):
 
     def test_a_start_the_faster_menus_spoil_ends_them(self):
         self.addCleanup(setattr, st.ultimate_setup, 'FAST', False)
-        for started, off in ((9.0, False), (None, True)):  # a battle that failed later says nothing about the menus
+        for started, tries, off in ((9.0, 1, False), (None, 0, False), (None, 1, True)):  # a battle that failed later says nothing about the menus, and one failed start little
             st.jobs.write_json(st.switch_file(), {**st.switch(), 'old_menus': None})
             worker = self.worker(lambda n: 'cards are wrong')
-            worker.played = 1
+            worker.played, worker.tries = 1, tries
             with mock.patch.object(Stub, 'start_seconds', started, create=True):
                 worker.step()
             self.assertEqual(bool(st.switch().get('old_menus')), off)
@@ -142,6 +142,7 @@ class SpiritTests(unittest.TestCase):
         worker.played = 1
         worker.step()
         self.assertFalse(st.ultimate_setup.FAST)
+        self.assertIsNone(st.switch()['old_menus'])  # a match was played, so the next start is a fast one again
 
     def test_a_match_without_a_winner_is_played_again(self):
         worker = self.worker()
@@ -330,6 +331,17 @@ class SpiritTests(unittest.TestCase):
         with mock.patch.object(background, 'take_turn', lambda seconds: None), mock.patch.object(st.jobs, 'league_on', lambda: False), \
                 mock.patch.object(st.jobs, 'is_watching', lambda: False):
             self.assertEqual(st.match_wanted(), 'Waiting for a match')
+
+    def test_a_window_can_give_way_to_other_programs(self):
+        import win32con
+        import win32process
+        for more, wanted in (({'window': True}, win32con.NORMAL_PRIORITY_CLASS), ({'window': True, 'low': True}, win32process.BELOW_NORMAL_PRIORITY_CLASS), ({}, win32process.BELOW_NORMAL_PRIORITY_CLASS)):
+            process = background.BackgroundProcess(SLEEPER, **more)
+            try:
+                self.assertEqual(win32process.GetPriorityClass(process._handle), wanted)
+            finally:
+                process.kill_all()
+                process.wait()
 
 
 if __name__ == '__main__':

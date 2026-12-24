@@ -42,6 +42,7 @@ import * as runner from './services/runner.js';
 import * as live from './services/live.js';
 import { liveStats } from './services/liveStats.js';
 import { look, setLook } from './services/look.js';
+import { setting } from './services/settings.js';
 import { videos } from './services/video.js';
 import * as youtube from './services/youtube.js';
 import { createSeason, setupSeason, currentWeek } from './services/season.js';
@@ -59,6 +60,8 @@ export interface AppOptions {
   adminToken?: string;
   /** Lets the website say which visitor a request is for. See limits.ts. */
   webKey?: string;
+  /** Claude writes for the AI owners, so a draft's chat goes to it. */
+  claude?: boolean;
   /** Starts a large test run in its own process. Only given where the database is on the same computer. */
   launchRun?: (seasonId: string) => void;
 }
@@ -352,7 +355,15 @@ export function buildApp(opts: AppOptions) {
     const l = await one(pool, 'select id from leagues where invite_code = $1', [body(req).inviteCode]);
     return tx(pool, c => fantasy.askToJoin(c, u.id, l.id, body(req).teamName, body(req).inviteCode, letsIn(u)));
   });
-  app.get('/v1/leagues/:id/draft', async req => { await league(req, p(req).id); return fantasy.draftState(pool, p(req).id, await timeOf('league', p(req).id)); });
+  app.get('/v1/leagues/:id/draft', async req => {
+    const l = await league(req, p(req).id), state = await fantasy.draftState(pool, l.id, await timeOf('league', l.id));
+    if (!qs(req).talk) return state;
+    // Everything on the draft page that changes, in one answer: the page asks for it every two seconds.
+    const u = await user(req, false), { config } = await one(pool, 'select config from seasons where id = $1', [l.season_id]);
+    const mine = u && await maybe(pool, 'select id from fantasy_teams where league_id = $1 and user_id = $2', [l.id, u.id]);
+    return { ...state, messages: l.manager ? await chatOf(l.id, 40, true) : [], queue: mine ? (await fantasy.draftQueue(pool, u.id, mine.id)).fighterIds : null,
+      claudeReads: !!opts.claude && setting(config, 'aiTalk.draft') === true && setting(config, 'aiVoice.on') === true };
+  });
   app.post('/v1/leagues/:id/draft/start', async req => {
     const u = await user(req);
     const now = await timeOf('league', p(req).id), started = await tx(pool, c => fantasy.startDraft(c, u.id, p(req).id, now));
@@ -488,10 +499,13 @@ export function buildApp(opts: AppOptions) {
     const l = await league(req, p(req).id);
     return fantasy.fantasyStandingsRows(pool, p(req).id, await weekOf(l.season_id));
   });
+  /** Newest first. `team` is the writer's team in this league. */
+  const chatOf = (leagueId: string, most: number, people = false) => many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle, (select w.name from fantasy_teams w where w.league_id = m.league_id and w.user_id = m.user_id limit 1) team,
+    case when m.ai_line_id is not null then t.name end ai, o.character, x.mood, x.pick from league_messages m left join users u on u.id = m.user_id left join ai_lines x on x.id = m.ai_line_id left join fantasy_teams t on t.id = x.fantasy_team_id
+    left join ai_owners o on o.fantasy_team_id = t.id where m.league_id = $1 and (m.kind = 'chat' or not $3) order by m.created_at desc, m.id desc limit $2`, [leagueId, most, people]);
   app.get('/v1/leagues/:id/messages', async req => {
     await league(req, p(req).id);
-    return many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle, case when m.ai_line_id is not null then t.name end ai, o.character, x.mood, x.pick from league_messages m left join users u on u.id = m.user_id
-    left join ai_lines x on x.id = m.ai_line_id left join fantasy_teams t on t.id = x.fantasy_team_id left join ai_owners o on o.fantasy_team_id = t.id where m.league_id = $1 order by m.created_at desc, m.id desc limit 200`, [p(req).id]);
+    return chatOf(p(req).id, 200);
   });
   app.post('/v1/leagues/:id/messages', async req => {
     const u = await user(req);

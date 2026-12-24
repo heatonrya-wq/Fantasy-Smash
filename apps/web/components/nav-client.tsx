@@ -12,7 +12,7 @@ export function ClientTabs({ showVotes, managed = false, manageHref = null, pend
   return <Menu active={active} live={live} pending={pending} unread={unread} showVotes={showVotes} managed={managed} manageHref={manageHref} spirits={spirits} />;
 }
 
-/** Re-reads the page's data every 8 seconds in chat or 30 seconds elsewhere while the tab is visible. */
+/** Re-reads the page's data every 8 seconds in chat or 30 seconds elsewhere while the tab is visible. A live draft (data-asks) asks for its own news. */
 export function AutoRefresh({ activeSeason }: { activeSeason: boolean }) {
   const router = useRouter();
   const path = usePathname();
@@ -20,7 +20,7 @@ export function AutoRefresh({ activeSeason }: { activeSeason: boolean }) {
   const enabled = activeSeason || chat || path === '/notifications';
   useEffect(() => {
     if (!enabled) return;
-    const t = setInterval(() => { if (document.visibilityState === 'visible') router.refresh(); }, chat ? 8_000 : 30_000);
+    const t = setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('[data-asks]')) router.refresh(); }, chat ? 8_000 : 30_000);
     return () => clearInterval(t);
   }, [router, chat, enabled]);
   return null;

@@ -133,10 +133,14 @@ def waiting(lock):
 
 def order(lock):
     """What the coordinator said: 'go' or 'hold' for a waiting job's process id."""
-    try:
-        return json.loads(line_of(lock).with_suffix('.order').read_text(encoding='utf8'))
-    except (OSError, ValueError):
-        return {}
+    for _ in range(50):  # the list can't be read while it is swapped. An empty answer then let a held Project M job start (December 24, 2026)
+        try:
+            return json.loads(line_of(lock).with_suffix('.order').read_text(encoding='utf8'))
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError):
+            time.sleep(0.05)
+    return {}
 
 
 def tell(lock, pid, word):

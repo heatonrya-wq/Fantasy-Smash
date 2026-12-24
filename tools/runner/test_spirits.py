@@ -1,4 +1,5 @@
 """The spirit test planner, its run loop and its report. No emulator."""
+import os
 import copy
 import json
 import re
@@ -8,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')  # numpy takes every core otherwise, and trait matches can't start beside it
 import numpy as np
 
 import spirit_data
@@ -202,6 +204,7 @@ class PlanTest(unittest.TestCase):
             after, game = spirit_runs.next_match(root, 200)
             self.assertEqual((after.name, game['id'], len(spirit_runs.played(root))), ('round-2', 0, 60))
             self.assertEqual(spirit_runs.next_match(root, 200)[0], after)
+            on = spirit_runs.planned_with(after)['main']
             matches = [spirit_runs.as_played(*g) for g in spirit_runs.played(root)] + [g['match'] for g in spirit_runs.planned(after)]
         worked, dealt = Counter(), Counter()
         for m in matches:
@@ -209,11 +212,11 @@ class PlanTest(unittest.TestCase):
                 if f['spirit']:
                     dealt[f['spirit']['id']] += 1
                     worked[f['spirit']['id']] += f['spirit'].get('no_main_effect') != 'then'
-        never = [n for n in self.mains() if spirits.SPIRITS[n]['effect'] in spirit_runs.NEVER_WORKS]
-        self.assertTrue(never)
-        counts = [worked[n] for n in self.mains()]
+        self.assertEqual(set(dealt) - set(on), set())
+        never = [n for n in on if spirits.SPIRITS[n]['effect'] in spirit_runs.NEVER_WORKS]
+        counts = [worked[n] for n in on]
         self.assertLessEqual(max(counts) - min(counts), 3)
-        self.assertLessEqual(max(dealt[n] for n in never), max(counts))
+        self.assertLessEqual(max((dealt[n] for n in never), default=0), max(counts))
 
     def test_a_trait_that_leaves_the_list_is_not_dealt_again_and_old_matches_still_count(self):
         gone = {n for n in self.mains() if n % 40 == 0}

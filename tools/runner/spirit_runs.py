@@ -131,8 +131,9 @@ def too_few(on):
 
 # A trait whose numbers began again: the deck from which it counts (`deck` in a match's plan; 1 where there is none). Older matches
 # keep counting for everything else in them. Bad With Elements: Ryan, December 23, 2026 ("set to 0"), after rounds that dealt its parts alone.
-DECK = 2
-AGAIN = {10011: 2}
+# The twelve of deck 3: since mod abf583f82574 (December 24, 2026) a computer no longer tries moves that its trait takes away, so they cost it less.
+DECK = 3
+AGAIN = {10011: 2, **dict.fromkeys((10104, 10402, 10601, 10602, 10603, 10604, 10606, 10607, 10608, 10610, 10611, 10613), 3)}
 
 
 def as_dealt(supports):
@@ -407,7 +408,7 @@ def fair(result):
 # Builds of our mod (the first 12 characters of the hash) proven in a battle to give main traits their `personal_` effects. Every
 # build before wrote them where the game skips them (found December 23, 2026). One that isn't here counts as without them, so a
 # new build has to be added when it is loaded.
-PERSONAL_WORKS = ('0f9731e6979b', '5834587ec666', 'f1654df693ff', '1a9438abb072')
+PERSONAL_WORKS = ('0f9731e6979b', '5834587ec666', 'f1654df693ff', '1a9438abb072', 'abf583f82574')
 NEVER_WORKS = ('personal_default_damage_up', 'personal_dark_slayer', 'personal_light_slayer')  # with any build (docs/ultimate-spirits.md)
 
 

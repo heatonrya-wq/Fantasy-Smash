@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import { choose, TASTES } from '../domain/draftTaste.js';
+import { readBy } from '../domain/readTime.js';
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import { fantasyPlayoffWeeks, fitPlayoffs, leagueDefaults, missedPlayoffs, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
 import { processWaivers, tradeVetoed, vetoesNeeded } from '../domain/voting.js';
@@ -165,6 +166,15 @@ export async function beginDraft(db: Db, leagueId: string, now: Date, rand = Mat
   return draftState(db, leagueId, now);
 }
 
+/** Seconds until people have read what the AI owners said, when an AI owner is up. It waits for lines that are there, never for one that may still come. */
+async function stillReading(db: Db, leagueId: string, now: Date): Promise<number> {
+  const ai = await maybe(db, `select 1 from drafts d join draft_picks p on p.league_id = d.league_id and p.pick_number = d.current_pick join fantasy_teams t on t.id = p.fantasy_team_id where d.league_id = $1 and d.ai_seconds > 0 and t.computer`, [leagueId]);
+  if (!ai) return 0;
+  // Nothing said more than two minutes ago is still being read.
+  const lines = await many(db, `select body, said_at from ai_lines where league_id = $1 and place = 'draft' and said_at > $2::timestamptz - interval '2 minutes' order by said_at, id`, [leagueId, now]);
+  return (readBy(lines.map(l => ({ at: +l.said_at, text: l.body }))) - +now) / 1000;
+}
+
 /** Start drafts whose time has come and pick for owners whose time ran out. Runs every couple of seconds. */
 export async function tickDrafts(pool: pg.Pool, now: Date, log: (m: string) => void = () => {}, only: string | null = null) {
   const mine = '(case when $2::uuid is null then s.test_now is null else s.id = $2::uuid end)';
@@ -178,7 +188,10 @@ export async function tickDrafts(pool: pg.Pool, now: Date, log: (m: string) => v
     await tx(pool, async c => {
       // The owner, or another worker, may have picked since the query above.
       const live = await maybe(c, `select 1 from drafts where league_id = $1 and status = 'live' and pick_deadline <= $2 for update`, [d.league_id, now]);
-      if (live) await makePick(c, null, d.league_id, null, now);
+      if (!live) return;
+      const wait = realTime.running ? await stillReading(c, d.league_id, now) : 0;
+      if (wait > 0) await c.query('update drafts set pick_deadline = $2::timestamptz + make_interval(secs => $3) where league_id = $1', [d.league_id, now, wait]);
+      else await makePick(c, null, d.league_id, null, now);
     }).catch(e => log(`autopick in league ${d.league_id}: ${e.message}`));
   }
 }

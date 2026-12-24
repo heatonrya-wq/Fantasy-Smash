@@ -163,7 +163,7 @@ def u64(data, offset):
     return struct.unpack_from('<Q', data, offset)[0]
 
 
-def cards(link, seconds=5):
+def cards(link, seconds=20):
     """The eight player cards' addresses. The table fills in while the screen opens, so it waits a moment for it."""
     if link.css is None:
         raise GameFailed('The character select is not open, so its cards cannot be read')
@@ -344,7 +344,7 @@ def home(link):
 
 def team_battle(link, on=True):
     """Turns team battle on or off with the banner at the top, if it isn't already. The screen ignores presses during its opening."""
-    for _ in range(3):
+    for _ in range(6):  # three were not enough on a full processor (December 24, 2026)
         flag = link.peek(link.css + CSS_TEAMS, 1)
         if flag is None:
             raise GameFailed('Could not read the character select')
@@ -370,14 +370,30 @@ def same_stage(link, settings):
     return settings.get('stage') is not None and drawn == catalog.STAGE_IDS[settings['stage']]
 
 
+def to_cards(link, alive, seconds, ready):
+    """From the stage select through Random stage to the character select. ready: done in between. Returns whether there was time for
+    it: a press that came late can open the character select first, and waiting for that screen again would never end (December 24, 2026)."""
+    pause(link, 1.5)
+    if link.scene != 'CharaSelectScene':
+        ready()
+    if link.scene == 'CharaSelectScene':
+        return False
+    wait_scene(link, ('CharaSelectScene',), alive, seconds, press=ul.A, every=1.5)  # Random stage
+    return True
+
+
 def back_and_return(link, alive, ready=lambda: None):
     """Back to stage select through the Back button, then Random stage back to the character select. ready: done in between."""
-    home(link)
-    link.press(ul.A, 3)
-    wait_scene(link, ('StageSelectScene',), alive, 30)
-    pause(link, 1.5)
-    ready()
-    wait_scene(link, ('CharaSelectScene',), alive, 30, press=ul.A, every=1.5)  # Random stage
+    for tries in range(3):  # the screen can miss a press on a busy PC (December 24, 2026)
+        home(link)
+        link.press(ul.A, 3)
+        try:
+            wait_scene(link, ('StageSelectScene',), alive, 15)
+            break
+        except GameFailed:
+            if tries == 2 or not alive():
+                raise
+    to_cards(link, alive, 30, ready)
     find_css(link)
 
 
@@ -448,9 +464,7 @@ def start(link, settings, alive, seconds, frame=None, more=False):
         find_css(link)
         back_and_return(link, alive, ready)
     elif (link.scene if link.scene == 'StageSelectScene' else wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A)) == 'StageSelectScene':
-        pause(link, 1.5)
-        ready()
-        wait_scene(link, ('CharaSelectScene',), alive, left(), press=ul.A, every=1.5)  # Random stage
+        primed = to_cards(link, alive, left(), ready) and primed
     find_css(link)
     if not known:
         write_cards(link, [fighter['level'] for fighter in settings['fighters']], wanted)

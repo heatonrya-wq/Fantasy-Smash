@@ -8,8 +8,10 @@ nobody who may start is in line, and it never holds the lock that matches people
 play, its own match is closed and played again later.
 """
 
+import contextlib
 import hashlib
 import json
+import os
 import re
 import shutil
 import socket
@@ -19,12 +21,14 @@ import time
 import traceback
 from pathlib import Path
 
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')  # before numpy loads, which takes every core otherwise. The page and the run start each other, and pass it on
 import jobs  # puts tools/runner on the path
 import background
 import batch
 import nightly
 import spirit_data
 import spirit_runs
+import spirit_weeding
 import turn
 import ultimate_setup
 import win32api
@@ -96,8 +100,55 @@ def new_round(why):
     note(f'a new round: {why}')
 
 
+@contextlib.contextmanager
+def only_one(root):
+    """The page and the run both change the list, and neither may lose what the other just wrote."""
+    lock = Path(root) / 'traits-on.lock'
+    for _ in range(100):
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+            break
+        except OSError:  # a lock that somebody left behind doesn't count for long
+            with contextlib.suppress(OSError):
+                if time.time() - lock.stat().st_mtime > 5:
+                    lock.unlink()
+            time.sleep(.1)
+    try:
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            lock.unlink()
+
+
 def choose(root, kind, number, on):
-    """Switches a trait on or off for the tests. The next match is already dealt from the new list. Returns why not, or None."""
+    """Switches a trait on or off by hand. The next match is already dealt from the new list. One switched on by hand is not removed
+    for losing stocks. Returns why not, or None."""
+    with only_one(root):
+        why = change(root, kind, number, on)
+        if not why:
+            known = spirit_weeding.record(root)
+            kept = [k for k in known['kept'] if k != [kind, number]] + ([[kind, number]] if on else [])
+            if kept != known['kept']:
+                jobs.write_json(Path(root) / 'removed.json', {**known, 'kept': kept})
+        return why
+
+
+def remove_losers(weeding):
+    """Switches off the main and extra traits that lose stocks (spirit_weeding), the lowest first. Returns their names."""
+    weeding.read()
+    names, root = [], weeding.root
+    for gained, kind, number, fighters in weeding.losers():
+        with only_one(root):
+            known = spirit_weeding.record(root)
+            if [kind, number] in known['kept'] or change(root, kind, number, False):  # too few would be left
+                continue
+            entry = {'kind': kind, 'number': number, 'gained': gained, 'fighters': fighters, 'at': time.strftime('%Y-%m-%dT%H:%M:%S%z')}
+            jobs.write_json(Path(root) / 'removed.json', {**known, 'removed': [r for r in known['removed'] if (r['kind'], r['number']) != (kind, number)] + [entry]})
+        names.append(f'{(spirit_runs.extra_trait if number in spirit_runs.BUNDLES else spirit_runs.trait)(number)} {gained:+.2f} from {fighters} fighters')
+    return names
+
+
+def change(root, kind, number, on):
     chosen = spirit_runs.traits_on(root)
     if type(on) is not bool or number not in spirit_runs.all_traits().get(kind, ()):
         return 'There is no such trait.'
@@ -140,7 +191,7 @@ def tend():
     now, wanted = state(), switch()
     if not wanted['on'] and wanted.get('retry') and time.time() > wanted['retry'] and wanted.get('image') and not jobs.alive(now):
         return turn_on(wanted['image'])  # it was not a person who switched it off
-    if not wanted['on'] or jobs.alive(now) or time.time() - now.get('started', 0) < 15:
+    if not wanted['on'] or jobs.alive(now) or time.time() - now.get('started', 0) < 90:  # on a full processor the program needs 40 seconds before it reports (December 24, 2026)
         return
     if now.get('pid') or now.get('crashes', 0):
         note(f'the program ended by itself at "{now.get("doing")}". An error would be above this line; without one it was closed or the PC went off')
@@ -297,6 +348,7 @@ class Worker:
         self.played, self.recent = len(games), [r['seconds'] for _, _, r in games[-20:]]
         self.priced = sum(spirit_runs.fair(r) for _, _, r in games)
         self.tables = spirit_data.Tables(ROOT, games)
+        self.weeding = spirit_weeding.Weeding(ROOT)
 
     def say(self, doing, **more):
         rate = round(3600 * len(self.recent) / sum(self.recent), 1) if sum(self.recent) else None
@@ -322,6 +374,7 @@ class Worker:
         any failure, when someone else needs the turn or the PC, and when matches are to be shown another way from now on."""
         show, normal = shown(), normal_speed()
         adapter = self.make_adapter(show)
+        adapter.low = True  # Ryan's own programs go first (December 24, 2026)
         self.pace = None
         try:
             while True:
@@ -336,11 +389,16 @@ class Worker:
 
     def one(self, adapter, show):
         try:
+            if removed := remove_losers(self.weeding):
+                note('removed for losing stocks: ' + ', '.join(removed))
+        except Exception:  # noqa: BLE001 - the run goes on with the traits it has
+            note('looking for traits that lose stocks failed: ' + traceback.format_exc(limit=-1).strip().replace('\n', ' '))
+        try:
             folder, game = spirit_runs.next_match(ROOT)
         except ValueError as error:  # the plan is not random enough
             return str(error)
         self.say('Playing', game=[folder.name, game['id']], since=round(time.time()))
-        fast = ultimate_setup.FAST = not switch().get('old_menus')  # one start they spoil turns the faster menus off
+        fast = ultimate_setup.FAST = not switch().get('old_menus')  # off after two failed starts in a row, until a match has been played
         adapter.ends_match = ('song',) if switch().get('percents_wrong') else ('percents', 'song')
         adapter.ask_numbers = True
         started, build = time.monotonic(), self.versions()
@@ -364,7 +422,7 @@ class Worker:
             if self.percents >= 2:  # the run must not stand still: such matches are played, marked, and set no prices
                 jobs.write_json(switch_file(), {**switch(), 'percents_wrong': str(error)[:300]})
                 note(f'starting percents wrong twice in a row, matches are only marked from now on: {error}')
-            if fast and getattr(adapter, 'start_seconds', 0) is None:
+            if fast and self.tries and getattr(adapter, 'start_seconds', 0) is None:  # one failed start is the busy PC (December 24, 2026)
                 jobs.write_json(switch_file(), {**switch(), 'old_menus': str(error)[:300]})
                 note(f'faster menus switched off: {error}')
             return self.failed(folder, game, str(error))
@@ -388,6 +446,9 @@ class Worker:
         spirit_runs.keep(folder, row)
         self.tables.add(folder, game['match'], row)
         self.failures, self.tries, self.percents, self.played = [], 0, 0, self.played + 1
+        if not fast:
+            jobs.write_json(switch_file(), {**switch(), 'old_menus': None})
+            note('faster menus are on again')
         self.priced += spirit_runs.fair(row)
         self.recent = [*self.recent[-19:], seconds]
         self.say('Playing', crashes=0)

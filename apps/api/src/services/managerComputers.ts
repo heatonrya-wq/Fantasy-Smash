@@ -4,10 +4,12 @@
 import type pg from 'pg';
 import { HttpError, many, tx, type Db } from '../db.js';
 import { decideOffers, decideTrades, decideWeek, type OwnView } from '../domain/computerOwner.js';
+import { chooseTraits } from '../domain/computerTraits.js';
 import { mindOf } from './aiOwners.js';
 import { sayInTrade, sayUnanswered } from './aiTalk.js';
 import { answerTrade, offerTrade } from './managerTrades.js';
 import { saveWeekIn, weekView } from './managerView.js';
+import { ownedBy } from './managerWeek.js';
 
 /** Runs `f`, and takes back what it did if it fails: a computer's mistake must never hold up a match. */
 async function safely(db: Db, what: string, f: () => Promise<unknown>) {
@@ -21,7 +23,10 @@ async function safely(db: Db, what: string, f: () => Promise<unknown>) {
 /** The computers' plans and match choices for a week, made just before it locks. `at` is still before the lock. */
 export async function computerWeeks(db: Db, leagueId: string, week: number, at: Date) {
   for (const { id } of await many(db, `select id from fantasy_teams where league_id = $1 and computer and not exists (select 1 from ai_owners a where a.fantasy_team_id = fantasy_teams.id and a.kind = 'claude') order by seat`, [leagueId])) {
-    await safely(db, `week ${week}`, async () => saveWeekIn(db, id, decideWeek(await weekView(db, id, week, at) as unknown as OwnView, await mindOf(db, id, at)), at));
+    await safely(db, `week ${week}`, async () => {
+      const view = await weekView(db, id, week, at) as any, mind = await mindOf(db, id, at), { spirits } = await ownedBy(db, id, week);
+      await saveWeekIn(db, id, { ...decideWeek(view as OwnView, mind), ...(spirits ? { traits: chooseTraits(mind?.character.slug, view.yours.fighters, view.plan.traits ?? [], view.yours.traits ?? [], spirits) } : {}) }, at);
+    });
   }
 }
 

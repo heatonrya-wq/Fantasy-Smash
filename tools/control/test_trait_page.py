@@ -1,6 +1,7 @@
 import http.client
 import ipaddress
 import json
+import os
 import re
 import tempfile
 import threading
@@ -12,11 +13,13 @@ from collections import defaultdict
 from pathlib import Path
 from unittest import mock
 
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')  # numpy takes every core otherwise, and trait matches can't start beside it
 import numpy as np
 import spirit_tests as st
 import spirit_points
 import spirit_runs
 import spirit_stats
+import spirit_weeding
 import trait_page
 
 
@@ -452,6 +455,61 @@ class TraitPageTest(unittest.TestCase):
             why = ask({**off, 'number': n})['why']
         self.assertIn('At least 20 main', why)
         self.assertIsNone(spirit_runs.too_few(spirit_runs.traits_on(self.root)))
+
+    def play(self, matches, leads):
+        """Results for the whole of round 2. leads: what team 0 wins by, for a match."""
+        (self.root / 'round-2').mkdir(exist_ok=True)
+        (self.root / 'round-2' / 'plan.json').write_text(json.dumps(matches))
+        for g in matches['matches']:
+            lead = leads(g['match'])
+            left = [max(lead, 0), max(-lead, 0)]
+            spirit_runs.keep(self.root / 'round-2', {**self.result, 'id': g['id'], 'winner': 0 if lead > 0 else 1, 'stocksLeft': left})
+
+    def test_traits_that_lose_stocks_are_removed(self):
+        weak = 485  # Spare Jump: whoever has it loses by 8
+        has = lambda m: next((f['team'] for f in m['fighters'] if f['spirit'] and weak in f['spirit']['supports']), None)  # noqa: E731
+        self.play(spirit_runs.make_plan(400, 3, on=spirit_runs.traits_on(self.root)), lambda m: {None: 1 if m['seed'] % 2 else -1, 0: -8, 1: 8}[has(m)])
+        weeding = spirit_weeding.Weeding(self.root)
+        weeding.read()
+        counts, page = trait_page.Counts(), trait_page.Page(self.root)
+        for match, result in spirit_runs.played(self.root):
+            counts.add(match, result)
+        rows = {r[0]: r for r in counts.tables()['Traits']['rows']}  # the same numbers as on the page
+        for kind in ('main', 'extra'):
+            for n in spirit_runs.traits_on(self.root)[kind]:
+                row = rows[trait_page.NAMES[kind, n]]
+                self.assertEqual((weeding.gained(kind, n), weeding.fighters[kind, n]), (row[1], row[4]), row[0])
+        self.assertEqual(weeding.losers()[0][1:3], ('extra', weak))
+        names = st.remove_losers(weeding)
+        self.assertIn('Spare Jump', names[0])
+        self.assertNotIn(weak, spirit_runs.traits_on(self.root)['extra'])
+        self.assertEqual(len(spirit_runs.traits_on(self.root)['negative']), 52)
+        self.assertEqual(st.remove_losers(weeding), [])
+        self.assertIn('Spare Jump (485)', [r[0] for r in page.switches()['removed']])
+        self.assertEqual(st.choose(self.root, 'extra', weak, True), None)  # by hand
+        self.assertEqual(st.remove_losers(weeding), [])  # it stays
+        self.assertIn(weak, spirit_runs.traits_on(self.root)['extra'])
+        self.assertNotIn('Spare Jump (485)', [r[0] for r in page.switches()['removed']])
+        self.assertEqual(st.choose(self.root, 'extra', weak, False), None)
+        self.assertEqual(spirit_weeding.record(self.root)['kept'], [])
+
+    def test_the_removal_leaves_enough_to_deal(self):
+        weeding = spirit_weeding.Weeding(self.root)
+        worst = [(-3.0, 'main', n, 30) for n in spirit_runs.traits_on(self.root)['main']]
+        with mock.patch.object(weeding, 'read'), mock.patch.object(weeding, 'losers', return_value=worst):
+            st.remove_losers(weeding)
+        self.assertIsNone(spirit_runs.too_few(spirit_runs.traits_on(self.root)))
+        self.assertLess(len(spirit_runs.traits_on(self.root)['main']), 23)
+
+    def test_the_steps_get_stricter(self):
+        self.assertEqual([spirit_weeding.limit(n) for n in (19, 20, 39, 40, 80, 150, 900)], [None, -1.5, -1.5, -1.0, -.5, 0, 0])
+
+    def test_a_lock_left_behind_does_not_stop_a_switch(self):
+        lock = self.root / 'traits-on.lock'
+        lock.write_text('')
+        os.utime(lock, (1, 1))
+        self.assertIsNone(st.choose(self.root, 'main', 1460, False))
+        self.assertFalse(lock.exists())
 
     def test_every_trait_row_has_a_switch(self):
         tables = json.loads(self.ask('/data'))['tables']

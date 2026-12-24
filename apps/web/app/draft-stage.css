@@ -1,19 +1,24 @@
-.draft-stage{margin:14px 0;overflow-wrap:anywhere}
+.draft-stage{overflow-wrap:anywhere}
+/* The chat stands beside the speaker, and both keep their place whoever speaks and whoever picks. */
+.draft-top{margin:14px 0}.draft-top .clock{margin:0 0 10px;min-height:92px}
+.stage-place{min-height:236px}
+@media(min-width:900px){.draft-top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start;min-height:392px}}
 .portrait{display:block;flex:none;width:44px;height:44px;border-radius:9px}
 .portrait.none{display:grid;place-items:center;background:var(--tab);font-weight:bold}
-.last-pick{margin:10px 0;font-size:18px}
-.speaker{display:flex;align-items:center;gap:22px;margin:14px 0 20px;animation:arrive .25s ease-out}
+.last-pick{margin:10px 0;font-size:18px;line-height:1.35;min-height:1.35em}
+.speaker{display:flex;align-items:center;gap:22px;margin:0;animation:arrive .25s ease-out}
 .speaker>.portrait{width:200px;height:200px;border-radius:16px}
 .speaker>div{min-width:0}
 .speaker .who{margin:0 0 8px}
 .bubble{position:relative;margin:0;padding:16px 20px;max-width:560px;border-radius:16px;background:#fff;color:#14142b;font-size:21px;line-height:1.35}
 .bubble::before{content:"";position:absolute;left:-10px;top:24px;border:solid transparent;border-width:9px 12px 9px 0;border-right-color:#fff}
-/* The chat comes first, but while it is your pick the fighters do. Only the order changes, so what you are typing stays. */
-.draft-place>.draft-chat{order:-1;max-width:760px;margin-bottom:14px}.draft-place.turn>.draft-chat{order:1}.draft-place.turn>.rest{order:2}
-.draft-chat .composer{margin:10px 0 4px;padding:10px;flex-wrap:nowrap}.draft-chat .composer textarea{flex:1;min-width:0;width:auto;resize:none}
+.bubble.long{font-size:17px}
+.draft-chat .composer{margin:0 0 4px;padding:10px;flex-wrap:nowrap}.draft-chat .composer textarea{flex:1;min-width:0;width:auto;resize:none}
 .draft-chat .composer+p{margin:0 0 10px}
 .said{display:flex;gap:11px;margin:10px 0}
 .said p{margin:0;min-width:0;white-space:pre-wrap}
 @keyframes arrive{from{opacity:0;transform:translateY(6px)}}
 @media(prefers-reduced-motion:reduce){.speaker{animation:none}}
-@media(max-width:760px){.page:has(.draft-place.turn) .speaker{align-items:center;margin:8px 0 10px}.page:has(.draft-place.turn) .speaker>.portrait{width:72px;height:72px}.page:has(.draft-place.turn) .draft-stage,.page:has(.draft-place.turn) .draftroom{margin:8px 0}.speaker{gap:14px;align-items:flex-start}.speaker>.portrait{width:112px;height:112px}.bubble{font-size:17px;padding:12px 14px}}
+@media(max-width:760px){.draft-top .clock{min-height:84px;margin-bottom:8px}.last-pick{font-size:16px;min-height:2.7em;margin:6px 0}.stage-place{min-height:212px}.speaker{gap:14px;align-items:flex-start}.speaker>.portrait{width:96px;height:96px}.bubble{font-size:17px;padding:12px 14px}.bubble.long{font-size:14px;padding:10px 12px}
+/* On your pick the fighters come right under the chat box. */
+.draft-top.turn .said{display:none}}

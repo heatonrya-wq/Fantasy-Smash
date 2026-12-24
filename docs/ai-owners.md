@@ -54,6 +54,27 @@ Each character drafts by its personality (R, December 23, 2026). The tastes are 
 - Every pick comes with its real reason, which is what the character may talk about.
 - `test/draft-taste.test.ts`, 1,000 made-up drafts of eight characters with 12 fighters each and random levels: the teams' summed levels average between 98.6% and 102.2% of an even share, and the weakest single team had 88%. A character gets 56% to 82% of its favourites; with no taste it would be 12.5%. This measures levels, not matches won.
 
+## Traits
+
+A computer owner chooses traits for its own fighters by written rules, without chance and without a Claude call (December 23, 2026). `domain/computerTraits.ts` has them, `computerWeeks` saves them with its plan just before the week locks, through the same check as a person's. Claude owners choose for themselves.
+
+| Character | Likes | Pays with, first what it minds least | At most | Who gets traits |
+| --- | --- | --- | --- | --- |
+| Mr. Finley | Living off hits, wearing down shields | What hurts his own teammates, then a starting percent | 14 points | 75%, the best first |
+| Dottie Crumb | Beginning with an item, two extra ones | Easily Distracted, Bad Knees, percent | 12 | 50%, the best first |
+| Professor Quill | What helps any fighter, the dearest first | Percent, then launch distance, never a negative trait | 17 | All |
+| Jinx | Luck, and being strong when badly hurt | A stock, then Glass Jaw, Hiccups, percent | 22 | 50%, the best first |
+| Captain Reef | Standing firm, less damage | Codependent, Lost Without You, Mall Walker, then CPU levels | 9 | All |
+| Nana Brisket | Healing and food | Narcoleptic, Out of Breath, Bad Knees, percent | 13 | 75%, the weakest first |
+| Inspector Moth | Not being caught | Coward, Personal Space, Grudge, then CPU levels | 13 | 50%, the best first |
+| Vivienne Applause | Being a giant, metal, high jumps | Show-Off, Drama Queen, Public Enemy, then launch distance, a stock | 16 | 50%, the best first |
+
+- A computer without a character likes speed, jumps and standing firm, pays with percent, 9 points at most, for half of its fighters.
+- Likes go by the words people read on the Traits page, so they follow when the list of traits changes. Negative traits are named, and count only once they are switched on. Until then everyone pays with the payments alone.
+- It gives up no more than it needs, never more than one stock or three CPU levels, and leaves a fighter without traits when nothing it likes can be paid for.
+- **The same choice stays** as long as it is allowed, also for a fighter whose person left the seat. Only a fighter without traits can get new ones, when another has gone: its owner's unused main traits first, then one no teammate has. Getting Old, Contagious, Slow Learner and Injury Prone are never chosen.
+- Nobody measured which character's choices win more.
+
 ## Limits a character can't cross
 
 - The server checks every move of an AI owner like a person's: only its own things, only legal teams, only before the lock.
@@ -173,6 +194,9 @@ What this can't catch: a Claude owner could still hint at its own plan, or claim
 Built December 23, 2026 on branch `draft-voices` (migration 052).
 
 - **The draft never waits.** `services/draftTalk.ts` looks once a second at what has happened and lets one or two AI owners say something. An AI owner picks 5 seconds after the pick before it (admins: 0 to 15); a person's clock starts at once. **In a test season** it is the same when a person has a seat: the season's clock moves with real time while the draft is live (`beatDrafts`), and stands still again after it. Played by computers alone, in guided seasons and in automatic tests, a draft is over at once and nobody talks.
+- **Time to read** (R, December 23, 2026). An AI owner's pick waits until every line that has been said could be read: 3 seconds and one more for each 15 letters (`domain/readTime.ts`), one line after the other. It never waits for a line that is still being written. The page shows two lines about one pick in turn, each for as long. A person can always pick at once.
+- **The page asks for little.** `components/draft-live.tsx` asks `/draft-now/<league>` every two seconds: one request to the API (`GET /v1/leagues/:id/draft?talk=1` has picks, chat and the visitor's queue). When no answer comes, everything stays on screen, the clock says "Reconnecting…" and it asks again. `components/keep-page.tsx` does the same for the whole league page.
+- **The inbox stays quiet.** Picks and chat during a live draft don't go to anyone's inbox (migration 053).
 - **Who speaks.** The one who picked, more often the more it talks. One whose favourite was just taken. Reef when a pair comes together. Sometimes somebody else. When a person writes: whoever they name, or whoever spoke last if the message is rude, kind or sorry, and otherwise now and then.
 - **One call, one character.** `contextFor()` in `services/aiVoice.ts` starts empty and is the only place that adds anything: the owner's own draft view, public picks, its own reason, the league's chat, how each person talks to it, its last lines. `test/ai-draft.e2e.test.ts` plants marked secrets and reads every call for them. A new part of the game that calls Claude adds its private places to that test.
 - **What each call was told** is kept for two weeks in `ai_calls.given`, to trace a leak. No page shows it. Nobody reads it during a season they play in.
@@ -200,7 +224,7 @@ R, December 23, 2026: "i want it to properly reflect a player's attitude ... cur
 1. Admin, a season's page, **New season**: a name, a first week, start from "Ultimate: 32 teams of three", tick **Manager season**. 4 owners, 2 teams each and 2 fighters on each team make 16 picks. Press **Create test season**.
 2. Press **Show me this season**. Without it, Leagues shows the real season.
 3. **Leagues**, open its league, type a team name, **Join league**. An admin gets the seat at once; anybody else asks. Making the season gives you no seat, and a draft without a person is over at once.
-4. **Start the draft**. AI owners take the empty places and pick about 5 seconds after each other. Your own clock runs.
+4. **Start the draft**. AI owners take the empty places and pick 5 seconds after each other, or later when there is a line to read. Your own clock runs.
 5. Write in the chat and name somebody. Without the key the answer is a written line that fits the tone; with it, an answer to what you wrote.
 
 ### Turning Claude on (Ryan)

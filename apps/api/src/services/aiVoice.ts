@@ -118,12 +118,12 @@ async function ask(pool: pg.Pool, m: Moment, call: Caller, now: Date): Promise<S
 }
 
 const MOOD: Partial<Record<Occasion, string>> = { drafted: 'pleased', gotFavourite: 'gloating', takenFromMe: 'annoyed', insulted: 'annoyed', thanked: 'pleased' };
-/** One AI owner says something, or doesn't. Never throws: nobody waits for a line. */
-export async function speak(pool: pg.Pool, m: Moment, call: Caller | null, now: Date): Promise<Spoken | null> {
+/** One AI owner says something, or doesn't. Never throws: nobody waits for a line. `now` is asked again when the words are there. */
+export async function speak(pool: pg.Pool, m: Moment, call: Caller | null, now: () => Date): Promise<Spoken | null> {
   try {
     const a = await speaker(pool, m.ownerId);
     if (!a || !maySpeak(a, m.place) || !characterOf(a.character)) return null;
-    let said = call && setting(a.config, 'aiVoice.on') === true ? await ask(pool, m, call, now) : null;
+    let said = call && setting(a.config, 'aiVoice.on') === true ? await ask(pool, m, call, now()) : null;
     if (said === 'silent') return null;
     if (!said) {
       const used = (await many(pool, 'select line from ai_lines where league_id = $1 and fantasy_team_id = $2 and line is not null order by said_at, id', [a.league, a.id])).map(l => l.line), l = pickLine(a.character, m.occasion, m.slots, used, rng(randomInt(2 ** 31)));
@@ -136,7 +136,7 @@ export async function speak(pool: pg.Pool, m: Moment, call: Caller | null, now: 
       // It may have been silenced while the words were on their way.
       const b = await speaker(c, m.ownerId);
       if (!b || !maySpeak(b, m.place)) return null;
-      const { id } = await one(c, `insert into ai_lines (league_id, fantasy_team_id, place, occasion, line, body, said_at, mood, pick) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`, [b.league, b.id, m.place, m.occasion, line, text, now, mood, m.pick ?? null]);
+      const { id } = await one(c, `insert into ai_lines (league_id, fantasy_team_id, place, occasion, line, body, said_at, mood, pick) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`, [b.league, b.id, m.place, m.occasion, line, text, now(), mood, m.pick ?? null]);
       await c.query(`insert into league_messages (league_id, user_id, kind, body, created_at, ai_line_id) values ($1,$2,'chat',$3,clock_timestamp(),$4)`, [b.league, b.userId, text, id]);
       return said as Spoken;
     });

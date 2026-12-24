@@ -9,7 +9,7 @@ import type { Look } from '../../api/src/domain/look';
 import { openSeasons } from './season-choice';
 import type { Announcement } from './types';
 import { AUTH_ON, sessionToken } from './auth';
-import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, Editor, LeagueChange, FantasyTeam, Fighter, FighterCard, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Stage, StageMine, Standing, Team, TeamSheet, TestView, Tools, UserRow, LeagueEditor } from './types';
+import type { AdminLeagueRow, AdminVote, BracketSlot, Draft, DraftNow, Editor, LeagueChange, FantasyTeam, Fighter, FighterCard, FighterRow, GuideView, RunView, League, LeagueListing, Live, RunnerView, Matchup, Me, ScheduledSet, Season, SeasonListing, SeasonRow, SeasonShapes, SetDetail, SiteChange, Stage, StageMine, Standing, Team, TeamSheet, TestView, Tools, UserRow, LeagueEditor } from './types';
 
 /** Longer where the API sleeps when idle and needs time to wake. */
 const TIMEOUT = Number(process.env.API_TIMEOUT_MS) || 10_000;
@@ -105,6 +105,11 @@ export const getLeague = (league: string) => need<League>(`/v1/leagues/${id(leag
 export const getMatchups = (league: string, week: number) => need<Matchup[]>(`/v1/leagues/${id(league)}/matchups?week=${week}`);
 /** Null until the draft has started. */
 export const getDraft = (league: string) => get(`/v1/leagues/${id(league)}/draft`) as Promise<Draft | null>;
+/** Everything on the draft page that changes, in one request. An API older than the website sends only the draft. */
+export async function getDraftNow(league: string): Promise<DraftNow | null> {
+  const d = (await get(`/v1/leagues/${id(league)}/draft?talk=1`)) as (Draft & Partial<DraftNow>) | null;
+  return d && { ...d, messages: d.messages ?? [], queue: d.queue ?? null, claudeReads: d.claudeReads ?? false };
+}
 export const getFantasyTeam = (team: string) => need<FantasyTeam>(`/v1/fantasy-teams/${id(team)}`);
 
 /** For admins only. */

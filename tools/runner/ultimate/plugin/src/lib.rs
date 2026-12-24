@@ -24,6 +24,7 @@ use std::sync::Mutex;
 use skyline::hooks::{getRegionAddress, InlineCtx, Region};
 use smash::app::{self, lua_bind::*};
 
+mod mind;
 mod music;
 mod parity;
 mod spirits;
@@ -854,6 +855,7 @@ pub fn main() {
         spirits::install();
         throws::install();
         weak::install();
+        mind::install();
     } else {
         log(format!("game {version} is not {GAME_VERSION}: no hooks"));
     }
