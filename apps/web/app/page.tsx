@@ -7,6 +7,8 @@ import { Dot, teamMap } from '../components/ui';
 import { Fragment, type ReactNode } from 'react';
 import { HOME_PARTS } from '../../api/src/domain/look';
 import { currentSeason, getLook, getOnNow, getSchedule, getStandings } from '../lib/api';
+import { topStories } from '../lib/past-seasons';
+import { TopStory } from '../components/top-story';
 import { comingSpecial, etDay, etTime, played } from '../lib/format';
 import type { ScheduledSet } from '../lib/types';
 
@@ -47,6 +49,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
       </div>
     ),
   };
+  const stories = topStories();
+  parts.past = <div className="wide-part"><TopStory stories={stories} start={Math.floor(Math.random() * stories.length)} /></div>;
   // My week stands above the overview, unless an admin moved it.
   const order = (await getLook()).home ?? Object.keys(HOME_PARTS), first = order[0] === 'mine';
   return (<>

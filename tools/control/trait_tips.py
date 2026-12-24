@@ -8,8 +8,11 @@ import re
 import unicodedata
 from pathlib import Path
 
+import trait_facts
+
 SITE = json.loads(Path(__file__).with_name('site_tips.json').read_text(encoding='utf8'))
 ART = Path(__file__).resolve().parents[2] / 'apps/web/public/art/ultimate'  # the site's pictures; the app has only the small ones
+PAIRS = Path(__file__).resolve().parents[2] / 'apps/api/src/domain/traitPairs.json'  # which traits don't go together, once the site has the rule
 FOLDER = {'item': 'items', 'pokemon': 'pokemon', 'assist': 'assist', 'stage': 'stages'}
 
 RANGE = 'The real number is very likely somewhere in this range. It gets narrower with more matches.'
@@ -44,7 +47,7 @@ FIRST = {
 }
 
 VALUES = {
-    'Points now': 'What it is worth after all matches so far. 10 points are one stock. Costs: it helps the fighter. Gives: it hurts the fighter.',
+    'Points now': 'What it is worth in points after all matches so far. 10 points are one stock. A main trait’s points begin at the weakest one. Costs: it helps the fighter. Gives: it hurts the fighter.',
     'Could be': RANGE,
     'Won %': 'How many of its fighters were on the winning team. 50% is usual and more is better. With few fighters it is mostly luck.',
     'Last match': 'How much the newest match changed the points. Green: it looks better for the fighter than before. Red: worse.',
@@ -57,12 +60,11 @@ VALUES = {
 DOWNSIDES = {
     'Fighters': 'How many fighters gave this up. The more, the surer the other numbers.',
     'Won %': 'How many of the fighters who gave this up were on the winning team. 50% is usual.',
-    'Stocks over expected': 'How many stocks better or worse their teams did than the other things both teams gave up explain. Below 0 is worse.',
-    'Costs in stocks': 'How many stocks a team loses by it. 0.5 is half a stock. Below 0 it would help instead.',
+    'Stocks won by': 'By how many stocks their teams won, on average. Below 0 they lost by that many.',
     'Price group': 'Cheap, middling or dear, once the matches are clear about it.',
-    'Win % it changes': 'How much it changes the chance to win. -5 means 5 fewer wins in 100 matches.',
-    'Damage dealt': 'Damage the fighter dealt in a match, on average. More is better.',
-    'Damage taken': 'Damage the fighter took in a match, on average. Less is better.',
+    'Win % it changes': 'From the calculation behind the prices, which takes out the other things in a match: how much it changes the chance to win. -5 means 5 fewer wins in 100 matches.',
+    'Damage dealt': 'Damage the fighter dealt in a match, on average. A high number mostly means a long life, not a good fighter.',
+    'Damage taken': 'Damage the fighter took in a match, on average. A high number mostly means a long life.',
     'Falls': 'Stocks the fighter lost in a match, on average. Fewer is better.',
     'When it could matter': 'How many of these fighters met an opponent with the kind of attack it is weak to. For the others it did nothing.',
 }
@@ -70,18 +72,17 @@ DOWNSIDES = {
 # {who}: "its fighter" or "its three fighters together"
 COUNTED = {
     'Deck': 'Which group it is dealt from. Point at the words below for what each means.',
-    'Effect': 'What it does in the game.',
     'Fighters': 'How many fighters had it. The more, the surer the other numbers.',
     'Teams': 'How many teams had it. The more, the surer the other numbers.',
     'Won %': 'How many of them won. 50% is usual and more is better. With few matches it is mostly luck.',
     'Could be': 'The real share of wins is very likely somewhere in this range. It gets narrower with more matches.',
-    'Stocks over expected': 'How much better or worse its teams did than the CPU levels, starting damage, launch distance and stocks of both teams explain. Above 0 is better. It doesn’t count fighters, other traits or items.',
-    'Damage dealt': 'Damage {who} dealt in a match, on average. More is better.',
-    'Damage taken': 'Damage {who} took in a match, on average. Less is better.',
+    'Stocks won by': 'By how many stocks its teams won, on average. Below 0 they lost by that many. Nothing is taken out.',
+    'Damage dealt': 'Damage {who} dealt in a match, on average. A high number mostly means a long life, not a good fighter. Damage a minute says more.',
+    'Damage taken': 'Damage {who} took in a match, on average. A high number mostly means a long life: whoever is knocked out early takes little.',
     'Knockouts': 'Opponents {who} knocked out in a match, on average. More is better.',
     'Falls': 'Stocks {who} lost in a match, on average. Fewer is better.',
-    'Place': 'Average place among the six fighters of a match. 1 is best, 6 is worst.',
-    'Damage a minute': 'Damage a fighter dealt for each minute it was still in the match. More is better.',
+    'Place': 'Average place among the six fighters of a match, by stocks taken less stocks lost. 1 is best, 6 is worst.',
+    'Damage a minute': 'Damage a fighter dealt for each minute it was still in the match. More is better. All its damage together would mislead: it is high for whoever lives longer.',
     'Seconds a stock': 'How long a stock lasted. Longer is better.',
     'Knockouts a fall': 'Knockouts for each stock lost. Above 1 it took more stocks than it lost.',
     'Falls at %': 'The damage at which it lost its stocks, on average. Higher is better: it survived longer.',
@@ -109,12 +110,23 @@ COUNTED = {
     'Meter filled %': 'In how many of 100 matches its Final Smash Meter became full. More is better.',
 }
 
-GAINED, GAINED_RANGE = 'Stocks gained', 'Stocks gained, could be'
+WON_BY, GAINED, GAINED_RANGE = 'Stocks won by', 'Stocks gained', 'Stocks gained, could be'
+MORE_THAN = 'By how many more stocks its teams won (or fewer they lost) than '
+RAW = ' Below 0 is worse. Nothing else is taken out.'
 GAINS = {
-    'Traits': 'How many more stocks a team ends with when one of its fighters has this, compared with having none. 2 is two stocks better. Below 0 is worse.',
-    'Items': 'How many more stocks a team ends with when this item is one of its two, compared with one item fewer. 2 is two stocks better. Below 0 is worse.',
-    'Pokémon': 'How many more stocks a team ends with when it has this Pokémon, compared with a team without any. 2 is two stocks better. Below 0 is worse.',
-    'Assist Trophies': 'How many more stocks a team ends with when it has this Assist Trophy, compared with a team without any. 2 is two stocks better. Below 0 is worse.',
+    'Values': MORE_THAN + 'those without it. The points beside it also take the other things in a match into account, so the two differ.',
+    'Downsides': MORE_THAN + 'fighters who gave up nothing of the kind, or for a negative trait those with a main trait only.' + RAW,
+    'Traits': MORE_THAN + 'fighters without any trait. For extra and negative traits, than fighters with a main trait only.' + RAW,
+    'Items': MORE_THAN + 'teams with one item fewer.' + RAW,
+    'Pokémon': MORE_THAN + 'teams without any Pokémon.' + RAW,
+    'Assist Trophies': MORE_THAN + 'teams without any Assist Trophy.' + RAW,
+    'Fighters': MORE_THAN + 'those of the fighter who did worst. That one is 0. Nothing else is taken out.',
+    'CPU level': MORE_THAN + 'those of a level 1.' + RAW,
+    'Starting percent': MORE_THAN + 'those of a fighter who begins at 0%.' + RAW,
+    'Launched further': MORE_THAN + 'those of a fighter who isn’t launched further.' + RAW,
+    'Stocks': MORE_THAN + 'those of a fighter who begins with all 4.' + RAW,
+    'Number of traits': MORE_THAN + 'those of a fighter without any.' + RAW,
+    'Trait level': MORE_THAN + 'those of a fighter whose main trait is at level 1 to 10.' + RAW,
 }
 
 STAGES = {
@@ -139,12 +151,12 @@ WORDS = {
     'No item': 'Teams with one item instead of two. Items are compared with them.',
     'No Pokémon': 'Teams whose fighters could not open Poké Balls. Pokémon are compared with them.',
     'No Assist Trophy': 'Teams whose fighters could not open Assist Trophies. The trophies are compared with them.',
-    'A CPU level, 9 to 5': 'One CPU level less, for any step from 9 down to 5. The fighter plays a little worse.',
-    'A CPU level below 5': 'One CPU level less, for the steps below 5.',
-    'Starting at 10%': 'The fighter begins every stock with 10% damage. 20% counts twice, and so on.',
-    'Launched 20% further': 'Every hit sends the fighter 20% further. 40% counts twice.',
-    'A stock fewer': 'The fighter begins with one stock less than the others.',
-    **{f'CPU level {n} to {n - 1}': f'What this one step costs: the computer plays at level {n - 1} instead of {n}.' for n in range(9, 5, -1)},
+    'A CPU level, 9 to 5': 'One CPU level less, for any step from 9 down to 5. The fighter plays a little worse. Stocks gained compares all levels below 9 with level 9.',
+    'A CPU level below 5': 'The points are for one CPU level less, for the steps below 5. Stocks gained compares levels 1 to 4 with level 9.',
+    'Starting at 10%': 'The fighter begins every stock with 10% damage, also after a lost one. 20% counts twice, and so on. It isn’t counted as damage taken.',
+    'Launched 20% further': 'Every hit sends the fighter 20% further, so it is knocked out sooner. 40% counts twice.',
+    'A stock fewer': 'The fighter begins with one stock less than the others, 3 instead of 4.',
+    **{f'CPU level {n} to {n - 1}': f'The points are for this one step, level {n - 1} instead of {n}. Stocks gained compares level {n - 1} with level 9.' for n in range(9, 5, -1)},
     'attack': 'One of three types. Attack traits hit fighters with a grab trait harder.',
     'grab': 'One of three types. Grab traits hit fighters with a shield trait harder.',
     'shield': 'One of three types. Shield traits hit fighters with an attack trait harder.',
@@ -162,6 +174,7 @@ ELSEWHERE = {
     'side All': 'Everything that has a price.',
     'side Positive': 'Only what helps a fighter and costs points.',
     'side Negative': 'Only what hurts a fighter and gives points.',
+    'Switched-off traits': 'Traits that aren’t dealt any more. Their matches still count for prices, and a trait that is switched on again has all it had.',
     'More columns': 'Shows every number there is about each row.',
     'balance': 'Whether the points tell how matches end. At 1, a team that is 10 points ahead ends one stock ahead. Below 1 the points promise too much, above 1 too little.',
 }
@@ -182,7 +195,7 @@ def of(kind, columns):
         elif name in (GAINED_RANGE, 'Could be'):
             tip = own.get(name, RANGE)
         elif name == 'without it':
-            tip = f'The same number ({columns[i - 1]}) for all fighters who did not give this up, to compare.'
+            tip = f'The same number ({columns[i - 1]}) for what it is compared with: fighters who gave up nothing of the kind. For a negative trait, those with a main trait only.'
         else:
             tip = own[name]
         out.append(tip.replace('{who}', who))
@@ -204,13 +217,51 @@ def thing(kind, name):
     return {'says': [SITE[kind][own]], 'art': f'{FOLDER[kind]}/{own}-s.webp'} if own in SITE[kind] else None
 
 
-def trait(number):
-    """The same for a trait, by its number on the site: what it does, its type, and for a main trait its attack and defense."""
+def needs(effect):
+    return trait_facts.NEEDS.get(effect)
+
+
+def clean(line):
+    return line[0].upper() + line[1:]
+
+
+def together(name, effects, same):
+    """The traits of other names that don't go together with this one (the site's rule, traitPairs.json), or None. same: {an effect: its extra traits}."""
+    if not PAIRS.exists():
+        return None
+    rules, others, mine = json.loads(PAIRS.read_text(encoding='utf8')), [], {name, *(f'= {e}' for e in effects)}
+    for part in ('covers', 'opposites'):
+        for one, many in rules[part].items():
+            if one in mine:
+                for other in many:
+                    others += same.get(other[2:], []) + [f'main traits with {other[2:]}'] if other.startswith('= ') else [other]
+            elif mine & set(many):
+                others.append(one)
+    return f"Doesn’t go together with {', '.join(dict.fromkeys(others))}." if others else None
+
+
+def trait(number, effect=None, name='', words=(), parts=(), middle=None, same=None):
+    """Everything known about a trait, by its number on the site: what it does with its numbers, what it needs, its deck and type, a main
+    trait's attack and defense, a bundle's parts, and what it can't be with. effect: the game's own name of what it does, words: what the
+    trait tests call its effects, parts: (name, the game's effect) of a bundle, middle: attack and defense at level 50."""
     own = SITE['traits'].get(str(number))
     if not own:
         return None
-    kind = own['kind']
-    says = [(own['does'] or 'Attack and defense only') + '.', f"{kind.capitalize()} trait. {SITE['types'].get(kind, 'No type hits it harder or weaker.' if kind == 'neutral' else '')}".strip()]
+    kind, facts = own['kind'], trait_facts.NEGATIVE.get(number) or trait_facts.FACTS.get(effect, [])
+    says = [*([] if effect in trait_facts.INSTEAD else [(own['does'] or 'Attack and defense only') + '.']), *facts]
+    if (effect or '').startswith('bringing_') and own['does'].startswith('Begins with'):
+        thing_, says = re.sub('^Begins with (an?|the) ', '', own['does']), [*says, trait_facts.ITEM_COMES]
+        says += [SITE['item'][slug('item', thing_)]] if slug('item', thing_) in SITE['item'] else []
+    says += [f"{part}: {' '.join(trait_facts.FACTS.get(does, []))}" for part, does in parts]
+    need = trait_facts.NEEDS_OF.get(number) or next(filter(None, map(needs, words)), None)
+    if need:
+        says.append(f"{'The stronger attacks work' if 'move_up' in (effect or '') else 'It works'} only when {need}.")
+    if kind in ('attack', 'shield', 'grab', 'neutral'):
+        says.append(f"Main trait, {kind if kind == 'neutral' else kind + ' type'}. {SITE['types'].get(kind, 'No type hits it harder or weaker.')}")
+    else:
+        says.append('Negative trait.' if number in trait_facts.NEGATIVE else 'Extra trait.')
     if 'stats' in own:
-        says.append('Attack {:,} and defense {:,} at level 1. Attack {:,} and defense {:,} at level 99.'.format(*own['stats']))
-    return {'says': says}
+        low, high = own['stats'][:2], own['stats'][2:]
+        says.append('Attack and defense: ' + ', '.join('{:,} and {:,} at level {}'.format(*two, level) for two, level in ((low, 1), (middle, 50), (high, 99)) if two) + '.')
+    not_with = together(name, words, same or {})
+    return {'says': [*says, *([not_with] if not_with else [])]}

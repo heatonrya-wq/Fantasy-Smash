@@ -4,6 +4,7 @@ import type { ChemistryParams } from '../domain/cpuLeague.js';
 import type pg from 'pg';
 import { HttpError, many, one, type Db } from '../db.js';
 import { rng } from '../domain/odds.js';
+import { measured } from '../domain/traitPoints.js';
 import { deal, holdable, kindsOn, outOfPool, readRules, type SummonRules } from './summons.js';
 
 export interface SeasonConfig {
@@ -45,6 +46,8 @@ export async function createSeason(db: Db, input: {
 }) {
   const config: SeasonConfig = { ...DEFAULT_CONFIG, ...input.config, scoringRulesetId: input.scoringRulesetId };
   delete config.oldTraits; // a new season made like an old one has today's traits (migration 048)
+  delete config.traitPoints; // and today's points, which it keeps
+  if (input.gameId === 'ultimate' && config.manager) config.traitPoints = measured();
   const regularWeeks = input.regularWeeks ?? 12;
   const playoffRounds = input.playoffRounds ?? 3;
   const season = await one(db, `insert into seasons (game_id, number, name, phase, regular_weeks, playoff_rounds, starts_on, config)

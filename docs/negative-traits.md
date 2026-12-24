@@ -98,15 +98,33 @@ Left out because computers wouldn't notice them (Ryan, December 23, 2026): Slow 
 
 The old ones get their prices first, payments included (Ryan, December 23, 2026). The new ones are built meanwhile and join the trait tests after that.
 
-A weakness worth more than 4 points is never dealt at random, only when its owner chose it, unless the main trait can't be paid otherwise.
+No trait is dealt at random: a fighter has what its owner chose.
 
 A match PC says which negative traits its mod can give when it asks for a match (`NEGATIVES` in `ultimate_spirits.py`). The site gives it no match with another one: that match waits for a PC that can.
 
 Numbers 10007 to 10009 were payments once and must never be used again.
 
-## The two the site does itself
+## Traits that can't be together
 
-The mod never hears of 10502 and 10504, so any match PC can play them. `harmless` in `domain/spirits.ts` says when one can't hurt: it is then refused (`cant_hurt`), and one that carried on from an earlier week drops out with its points. They are never dealt at random. What they do is settled when a match locks and is stored with it (`injury` in `fighter_mods`).
+`apps/api/src/domain/traitPairs.json` (December 23, 2026, Ryan: as in Project Zomboid). For owners only: the trait tests deal traits freely.
+
+- `covers`: the first already has the other's loss, so nobody is paid twice. `opposites`: the second takes the first's loss away. A line has names, or `= ` and a game effect for every trait with it, main ones too.
+- `without`: the ways to attack a trait takes away. One of `attacks` always has to be left.
+- A new trait only needs its lines there. `coming` has the names that aren't built yet: a test fails when one is built and still in it, or when a name belongs to no trait.
+- The server refuses such a choice (`traits_clash`, `no_attack_left`), the form shows the trait greyed out with the reason, chance never deals it, and a plan that carried on gets new extra traits.
+
+## Those the site does itself
+
+| Number | Trait | What it does | Points |
+|---|---|---|---|
+| 10505 | Getting Old | Starts each stock 3% higher every week: 3% in its first week, 60% at most | 5 |
+| 10506 | Contagious | Every week a random teammate catches one of its other negative traits, for no points | 6 |
+
+- **Getting Old is for good** from the first week that locks with it (`fighter_ages`). Before that it can be taken back. The website asks before it saves. It goes with the fighter in a trade, and the new owner gets its points too. It comes on top of a chosen starting percent and an injury, and works without a main trait. It can't be chosen with fewer than three weeks to come, or 5 points would cost next to nothing. Everyone sees it from the week's lock on, with the percent, on the fighter's page and in trades and claims: it is something an owner has, not something they will play.
+- **Contagious** is settled when the week locks (`caught` in the locked plan), and what was caught lasts that week. Nobody catches two in a week. Never passed on: itself, Getting Old, and what can't go with the teammate's own traits. It is refused (`nothing_to_catch`) when the fighter has nothing to pass on or no teammate could catch it.
+- Both are off, like all negative traits.
+
+The mod never hears of 10502, 10504, 10505 and 10506, so any match PC can play them. `harmless` in `domain/spirits.ts` says when one can't hurt: it is then refused (`cant_hurt`), and one that carried on from an earlier week drops out with its points. What they do is settled when a match locks and is stored with it (`injury` in `fighter_mods`).
 
 - **An injury waits.** If the fighter's next match had already locked when the loss came in, the first match that locks after it starts injured. It is used up once, and a cancelled match doesn't use it up.
 - **Homebody (10503) was dropped, its number stays unused.** In regular matches every game is on the home team's stage (`hostOf`), so two levels lower away was only the level payment under another name.

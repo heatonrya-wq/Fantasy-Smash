@@ -159,6 +159,37 @@ class PlanTest(unittest.TestCase):
             self.assertEqual((spirit_runs.effect_of(10101), spirit_stats.effect_of(10101), spirit_runs.item_of(10101), spirit_runs.extra_trait(10101)), ('Glass Jaw', 'Glass Jaw', None, 'Glass Jaw (10101)'))
             spirit_stats.row(games[0])
 
+    def test_only_the_traits_that_are_on_are_dealt(self):
+        everything, on = spirit_runs.all_traits(), spirit_runs.traits_on('nowhere')
+        self.assertEqual({kind: len(numbers) for kind, numbers in on.items()}, {'main': 50, 'extra': 50, 'negative': 52})
+        self.assertEqual({kind: sorted(numbers) for kind, numbers in json.loads(spirit_runs.ON_FILE.read_text(encoding='utf8')).items()}, {kind: sorted(numbers) for kind, numbers in on.items()})  # all of them exist
+        self.assertIsNone(spirit_runs.too_few(on))
+        self.assertIn('At least 20 main', spirit_runs.too_few({**on, 'main': on['main'][:19]}))
+        self.assertIn('At least 60 extra', spirit_runs.too_few({**on, 'negative': []}))
+        plan = [g['match'] for g in spirit_runs.make_plan(500, 7, history=self.matches[:130], on=on)['matches']]
+        with_traits = [f['spirit'] for m in plan for f in m['fighters'] if f['spirit']]
+        main, more = Counter(s['id'] for s in with_traits), Counter(n for s in with_traits for n in spirit_runs.as_dealt(s['supports']))
+        self.assertEqual((set(main), set(more)), (set(on['main']), {*on['extra'], *on['negative']}))
+        self.assertGreater(min(main.values()), 45)
+        self.assertLess(max(map(len, everything.values())), 3 * 52)
+        self.assertEqual(spirit_stats.check_independence(plan), [])
+        few = {'main': on['main'][:21], 'extra': on['extra'][:20], 'negative': on['negative'][:44]}  # hardly more than has to stay on
+        self.assertIsNone(spirit_runs.too_few(few))
+        spirit_runs.make_plan(300, 7, on=few)
+
+    def test_a_switch_begins_a_new_round(self):
+        with tempfile.TemporaryDirectory() as root:
+            first, game = spirit_runs.next_match(root, 20)
+            spirit_runs.keep(first, {'id': game['id'], 'winner': 0})
+            self.assertEqual(spirit_runs.next_match(root, 20)[0], first)
+            on = spirit_runs.traits_on(root)
+            gone = on['main'].pop(0)
+            (Path(root) / 'traits-on.json').write_text(json.dumps(on))
+            after, game = spirit_runs.next_match(root, 20)
+            self.assertEqual((after.name, game['id'], len(spirit_runs.played(root)), spirit_runs.planned_with(after)), ('round-2', 0, 1, on))
+            self.assertNotIn(gone, [f['spirit']['id'] for g in spirit_runs.planned(after) for f in g['match']['fighters'] if f['spirit']])
+            self.assertEqual(spirit_runs.next_match(root, 20)[0], after)
+
     def test_a_round_can_end_early(self):
         """The next one is planned from what was played, and traits that can never work are not dealt again and again."""
         build = {'build': {'plugin': '394b76b1e3105c4e'}}
@@ -205,9 +236,10 @@ class PlanTest(unittest.TestCase):
         percents = [(4, 0), (4, 90), (4, 80), (3, 80), (3, 80), (3, 10), (3, 30), (2, 10), (2, 5)]  # healed 10 and 5
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'x.jsonl'
-            path.write_text('\n'.join(json.dumps({'kind': 'sample', 'fighters': [{'stocks': s, 'percent': p, 'hitBy': 0}]}) for s, p in percents))
-            read = spirit_data.from_trace(path)
+            path.write_text('\n'.join(json.dumps({'kind': 'sample', 'frame': n, 'fighters': [{'stocks': s, 'percent': p, 'hitBy': 0}]}) for n, (s, p) in enumerate(percents)))
+            read = spirit_data.from_trace(path, [{'frame': 3, 'victim': 0}])
         self.assertEqual((read['healed'], read['hurt']), ([15.0], [[110.0]]))
+        self.assertEqual(read['falls'], [[0, [90.0]]])  # the second stock went to a partner
 
     def test_the_independence_check(self):
         self.assertEqual(spirit_stats.check_independence(self.matches), [])
@@ -228,22 +260,16 @@ class PlanTest(unittest.TestCase):
             f['spirit']['supports'] = [n for n in own if n != two] + [two] * (one in own)
         self.assertIn('hardly be told', ' '.join(spirit_stats.check_independence(matches)))
 
-    def test_the_controls_catch_up_first_and_never_meet_themselves(self):
-        before = []
-        for m in self.matches[:140]:  # as before December 23, 2026: every team had two items, a Pokémon and a trophy
-            if not any(spirit_runs.controls(m).values()):
-                before.append(m)
-        before *= 3
-        plan = [g['match'] for g in spirit_runs.make_plan(60, 5, history=before)['matches']]
-        for kind, entries in {'item': spirit_runs.POOL, **spirit_runs.SUMMONS}.items():
-            sides = [spirit_runs.controls(m)[kind] for m in plan]
-            self.assertLessEqual(max(map(len, sides)), 1, kind)
-            read = (lambda m: map(int, m['item_owners'])) if kind == 'item' else (lambda m, kind=kind: [n for numbers in m['summons'][kind].values() for n in numbers])
-            dealt = Counter(n for m in before for n in read(m))
-            usual = min(dealt[n] for n in entries if n not in catalog.BRINGS)
-            self.assertTrue(all(sides[:usual - 1]), (kind, usual))  # one in every match until it has as many as the others
-            self.assertLess(sum(map(len, sides)), usual + 12, kind)  # and then like all others
-            self.assertEqual({t for one in sides for t in one}, {0, 1}, kind)
+    def test_one_team_in_ten_has_each_control(self):
+        for history in ([], self.matches[:130]):
+            plan = [g['match'] for g in spirit_runs.make_plan(200, 5, history=history)['matches']]
+            sides = {kind: [spirit_runs.controls(m)[kind] for m in plan] for kind in spirit_runs.CONTROLS}
+            for kind, teams in sides.items():
+                self.assertLessEqual(max(map(len, teams)), 1, kind)  # never both teams of a match
+                for start in range(0, 200, 10):  # even wherever a round is stopped
+                    self.assertEqual(sorted(t for one in teams[start:start + 10] for t in one), [0, 1], kind)
+                self.assertGreater(len({tuple(map(bool, teams[start:start + 10])) for start in range(0, 200, 10)}), 5, kind)  # which match is drawn
+            self.assertEqual(len({str(one) for one in sides.values()}), 3)  # each on its own
 
     def test_a_run_can_stop_anywhere_and_still_be_even(self):
         planner = spirit_runs.Planner(1)

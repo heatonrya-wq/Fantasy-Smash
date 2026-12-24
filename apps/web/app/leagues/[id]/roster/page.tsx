@@ -31,6 +31,7 @@ export default async function Manage({ params }: { params: Promise<{ id: string 
       not_on_roster: 'The rosters have changed. Check the fighters and try again.',
       drop_not_on_roster: 'Choose a fighter currently on your roster.',
       rosters_closed: 'Roster changes are closed.',
+      out_of_playoffs: 'Your team is out of the playoffs, so you can’t claim.',
     };
     const result = action === 'claim' ? await send('POST', '/v1' + path + '/waiver-claims', { add: change.add, drop: change.drop })
       : action === 'withdraw' ? await send('DELETE', '/v1/waiver-claims/' + encodeURIComponent(change.id))

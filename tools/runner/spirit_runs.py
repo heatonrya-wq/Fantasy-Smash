@@ -47,8 +47,10 @@ SMASH_BALL = 104  # in every match until December 23, 2026. Since then Final Sma
 POOL = tuple(i for i in catalog.ITEMS if i not in (*ALWAYS, 7, SMASH_BALL))  # no Master Ball while teams have their own Pokémon
 SUMMON_NAMES = {int(n): s for n, s in json.loads(Path(__file__).with_name('ultimate_summons.json').read_text(encoding='utf8')).items() if n != '_'}
 SUMMONS = {kind: tuple(n for n, s in SUMMON_NAMES.items() if s['kind'] == kind) for kind in ('pokemon', 'assist')}
-# The controls (Ryan, December 23, 2026: "can we also have a control for each?"): one more entry in each of these decks, dealt like all others.
-# "No item" takes the place of one of a team's two. Only one team in a match has the same one: on both sides it would say nothing.
+# The controls (Ryan, December 23, 2026: "can we also have a control for each?"): one team in ten has each of them, whatever else it has,
+# because everything of the kind is compared with it (Ryan, the same day: "sure 1 in 10"). They are the one thing not dealt by what came up
+# least. "No item" takes the place of one of a team's two. Only one team in a match has the same one: on both sides it would say nothing.
+CONTROL_EVERY = 10  # teams
 NONE = 'none'
 CONTROLS = {'item': 'No item', 'pokemon': 'No Pokémon', 'assist': 'No Assist Trophy'}
 
@@ -94,6 +96,37 @@ METER = (342, 573, 1360)  # December 23, 2026: jamming (main and extra) and the 
 def offered():
     """The good traits in the matches: those the site offers, and METER."""
     return spirits.OFFERED | set(METER)
+
+
+# The traits that are tested (Ryan, December 23, 2026: "Let's make them toggleable in the UI and default to a list curated by you. The ones we
+# select will be the only ones tested"). The list to begin with is a file of its own, by kind and number. The first switch on the trait page
+# writes the whole list to `traits-on.json` beside the rounds, in the same shape, and that one counts from then on.
+ON_FILE = Path(__file__).resolve().parents[2] / 'apps/api/src/domain/traitsOn.json'
+FEWEST = {'main': 20, 'other': 60}  # different effects that must stay on: no effect comes up twice in a match, and six fighters can have thirty extra and negative ones
+
+
+def all_traits():
+    """{kind: the numbers of every trait there is}."""
+    good = {role: [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == role] for role in ('primary', 'support')}
+    return {'main': good['primary'], 'extra': good['support'] + sorted(BUNDLES), 'negative': sorted(NEGATIVE)}
+
+
+def traits_on(root):
+    """{kind: the numbers of the traits that are tested}."""
+    try:
+        kept = json.loads((Path(root) / 'traits-on.json').read_text(encoding='utf8'))
+    except (OSError, ValueError):
+        kept = json.loads(ON_FILE.read_text(encoding='utf8'))
+    return {kind: [n for n in numbers if n in set(kept.get(kind, ()))] for kind, numbers in all_traits().items()}
+
+
+def too_few(on):
+    """Why a match can't be dealt with these traits, or None."""
+    different = lambda kinds: len({effect_of(m) for kind in kinds for n in on[kind] for m in SETS.get(n, (n,))} - {None})  # noqa: E731
+    for name, kinds, few in (('main', ('main',), FEWEST['main']), ('extra and negative', ('extra', 'negative'), FEWEST['other'])):
+        if different(kinds) < few:
+            return f'At least {few} {name} traits that do different things must stay on.'
+    return None
 
 
 # A trait whose numbers began again: the deck from which it counts (`deck` in a match's plan; 1 where there is none). Older matches
@@ -183,12 +216,13 @@ class Planner:
     """Every kind of thing has a deck of its own (Ryan, December 23, 2026: "We go through all of them once, then again"), and the
     counts go on from the matches in `history`. What stands in the way of an even count is in docs/spirit-testing.md."""
 
-    def __init__(self, seed, without=None, extras=None, history=()):
+    def __init__(self, seed, without=None, extras=None, history=(), on=None):  # on: the traits to deal (traits_on), all of them without it
         self.rng = random.Random(seed)
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', 'launched', 'fewer', *SUMMONS)}
-        self.main = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'primary']
-        self.extra = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(BUNDLES) + sorted(NEGATIVE)
+        self.without = {kind: [] for kind in CONTROLS}  # the teams of the next matches that get none of it
+        on = on or all_traits()
+        self.main, self.extra = list(on['main']), [*on['extra'], *on['negative']]
         for match in history:
             self.count(match)
 
@@ -217,8 +251,13 @@ class Planner:
         seen['item'].update(int(i) for i in match['item_owners'])
         for kind in SUMMONS:
             seen[kind].update(n for numbers in match['summons'][kind].values() for n in numbers)
-        for kind, teams in controls(match).items():
-            seen[kind][NONE] += len(teams)
+
+    def control(self, kind):
+        """The team that gets none of it in this match, or None: in every ten matches once red and once blue, in which of them is drawn."""
+        if not self.without[kind]:
+            self.without[kind] = [0, 1] + [None] * (CONTROL_EVERY - 2)
+            self.rng.shuffle(self.without[kind])
+        return self.without[kind].pop()
 
     def traits(self, rows):
         """Deals the traits to one match's fighters. Any trait goes to any fighter, whatever its team has (Ryan, December 23, 2026: "traits
@@ -272,14 +311,13 @@ class Planner:
                 row['spirit']['level'] = self.even['spirit level'].take(range(1, 100))
         # Dealt as an Ultimate season deals them (apps/api/src/services/season.ts): two items, one Pokémon and one Assist Trophy
         # character for each team, none shared. Everyone gets Poké Balls and Assist Trophies.
-        owners = {}
+        owners, none = {}, {kind: self.control(kind) for kind in CONTROLS}
         for team in self.rng.sample((0, 1), 2):
-            for _ in range(ITEMS_EACH):
-                owners[self.even['item'].take([i for i in (*POOL, NONE) if i not in owners])] = team
-        owners.pop(NONE, None)
+            for _ in range(ITEMS_EACH - (team == none['item'])):
+                owners[self.even['item'].take([i for i in POOL if i not in owners])] = team
         items = sorted([*owners, *ALWAYS])  # a trophy that leaves items comes only when they are all on this list
         summons = {kind: [n for n in numbers if catalog.can_come(n, items)] for kind, numbers in SUMMONS.items()}
-        picks = {kind: self.even[kind].pair([*numbers, NONE]) for kind, numbers in summons.items()}
+        picks = {kind: self.even[kind].pair(numbers) if none[kind] is None else [NONE if team == none[kind] else self.even[kind].take(numbers) for team in (0, 1)] for kind, numbers in summons.items()}
         stage = self.even['stage'].take(dict(catalog.STAGES))
         return {'deck': DECK, 'fighters': rows, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
                 'stocks': STOCKS, 'minutes': 8, 'team_attack': True, 'final_smash_meter': True, 'items': items, 'season_items': sorted([*POOL, *ALWAYS]),
@@ -303,6 +341,11 @@ def results(folder):
     return {r['id']: r for r in batch.read_results(Path(folder) / 'results.jsonl')}
 
 
+def planned_with(folder):
+    """The traits that a round was dealt from, or None for one from before there was a list."""
+    return json.loads((Path(folder) / 'plan.json').read_text()).get('on')
+
+
 def planned(folder):
     return json.loads((Path(folder) / 'plan.json').read_text())['matches']
 
@@ -316,8 +359,11 @@ def end_round(root, why):
 
 
 def next_match(root, matches=ROUND, tries=5):
-    """(folder, match) of the first planned match without a result. Plans the next round when there is none."""
-    folders = rounds(root)
+    """(folder, match) of the first planned match without a result. Plans the next round when there is none, and when the traits that
+    are on have changed since the last one was planned."""
+    folders, on = rounds(root), traits_on(root)
+    if folders and planned_with(folders[-1]) != on:
+        end_round(root, 'other traits are on')
     if folders and not (folders[-1] / 'ended.txt').exists():
         done = results(folders[-1])
         for game in planned(folders[-1]):
@@ -328,14 +374,14 @@ def next_match(root, matches=ROUND, tries=5):
     before = [as_played(match, result) for match, result in played(root)]
     import spirit_stats
     for turn in range(tries):  # a good plan fails the check now and then by chance: another draw, before the run stands still for it
-        plan = make_plan(matches, number + 1000 * turn, history=before)
+        plan = make_plan(matches, number + 1000 * turn, history=before, on=on)
         wrong = spirit_stats.check_independence(before + [g['match'] for g in plan['matches']])
         if not wrong:
             break
     if wrong:
         raise ValueError(f'The next round is not random enough, so it was not started: {"; ".join(wrong[:3])}')
     draft = Path(root) / 'plan.tmp'
-    draft.write_text(json.dumps(plan))
+    draft.write_text(json.dumps({**plan, 'on': on}))
     folder.mkdir(parents=True, exist_ok=True)
     os.replace(draft, folder / 'plan.json')
     return folder, plan['matches'][0]
@@ -412,7 +458,7 @@ def play(adapter, match, folder):
         raise batch.GameFailed(f'Wrong settings: {worse}')
     left = [sum(line['stocks_remaining'] for line in stats['lines'] if line['teamId'] == team) for team in (0, 1)]
     return {**({'unlisted': unlisted} if unlisted else {}), 'winner': stats['winnerTeam'], 'stocksLeft': left, 'reason': stats['endReason'], 'frames': stats.get('durationFrames'),
-            'lines': stats['lines'], 'events': stats.get('events', []), **spirit_data.from_trace(recording)}
+            'lines': stats['lines'], 'events': stats.get('events', []), **spirit_data.from_trace(recording, stats.get('events', []))}
 
 
 def keep(folder, row):

@@ -1,6 +1,7 @@
 import './globals.css';
 import './mobile.css';
 import './navigation.css';
+import './past-seasons.css';
 import { ClerkProvider } from '@clerk/nextjs';
 import type { Metadata } from 'next';
 import Link from 'next/link';

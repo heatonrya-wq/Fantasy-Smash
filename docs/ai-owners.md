@@ -34,10 +34,31 @@ Every AI owner plays a character (R): it decides like that character, talks like
 
 Each choice has a little chance in it, so a character isn't a machine to be read. Tests can fix that chance. `docs/interface-copy.md` still applies: the site shows a character's description, not its numbers.
 
+## Taste
+
+Each character drafts by its personality (R, December 23, 2026). The tastes are data in `domain/draftTaste.ts`, used with or without the Claude API. Not joined to the real draft yet: that comes with the draft talk below.
+
+| Character | Loves | Won't touch | Builds |
+| --- | --- | --- | --- |
+| Mr. Finley | Captain Falcon, Wario, King K. Rool, Bowser, Wolf, Ridley | Kirby, Pichu, Isabelle, Villager, Wii Fit Trainer | Snatches the crewmate of a fighter somebody took within the last round |
+| Dottie Crumb | Ice Climbers, Rosalina & Luma, Banjo & Kazooie, Duck Hunt, Olimar, Villager, Steve, King Dedede | Ganondorf, Ridley, Sephiroth, Incineroar, Little Mac | One of everything: avoids a second from the same crew |
+| Professor Quill | R.O.B., Robin, Byleth, Olimar, Mewtwo, Shulk | Mr. Game & Watch, Hero, Wario, Luigi, Jigglypuff | The highest level left, with little chance in it |
+| Jinx | Mr. Game & Watch, Hero, Luigi, Jigglypuff, Little Mac, Joker, Peach | Mario, Marth, R.O.B., Dr. Mario, Byleth | The most chance of all |
+| Captain Reef | Toon Link, Inkling, Squirtle, King K. Rool, Greninja | Dark Samus, Dark Pit, Wolf, Bayonetta | Whole crews: Fox with Falco |
+| Nana Brisket | Kirby, Yoshi, Ness, Lucas, Pichu, Jigglypuff, Young Link, Toon Link, Isabelle, Villager | Bayonetta, Snake, Ridley, Incineroar, Kazuya, Sephiroth | The small and the young |
+| Inspector Moth | Snake, Sheik, Joker, Greninja, Dark Samus, Duck Hunt, Zero Suit Samus, Lucario | Kirby, Sonic, Sora, Pac-Man, Villager | Goes after the crew of whoever last took one of its favourites |
+| Vivienne Applause | Zelda, Peach, Daisy, Bayonetta, Palutena, Captain Falcon, Cloud, Rosalina & Luma | Piranha Plant, R.O.B., Olimar, Duck Hunt, Wario, Dr. Mario | The famous and the glamorous |
+
+- It goes only by what every owner sees: fighters, levels and the picks made so far.
+- A character never takes a fighter more than 2 levels below the best one left. It takes one it won't touch only when nothing else is within 2 levels.
+- Every pick comes with its real reason, which is what the character may talk about.
+- `test/draft-taste.test.ts`, 1,000 made-up drafts of eight characters with 12 fighters each and random levels: the teams' summed levels average between 98.6% and 102.2% of an even share, and the weakest single team had 88%. A character gets 56% to 82% of its favourites; with no taste it would be 12.5%. This measures levels, not matches won.
+
 ## Limits a character can't cross
 
 - The server checks every move of an AI owner like a person's: only its own things, only legal teams, only before the lock.
 - **Trades of an AI owner have a floor.** It can't give away more than 1.15 times the value it gets in one trade, or more than that over a week, whatever it was told. The value table is public. This holds for Claude owners too: `409 too_uneven`.
+- **A call to the Claude API holds only what that one character may know (R, December 23, 2026).** One call is for one character; two characters' knowledge never shares a call, and they answer only what the other said aloud. In it: who it is, its own memory and feelings, its own team and the reason for its own pick, what everybody in the draft can see, and what just happened. Never in it: another owner's queue, wishes, notes, or traits and plans that aren't public yet; another character's memory, feelings, reasons or prompt; anything only an admin sees; account data. One server function builds it, starting empty and adding only what the owner API would show that owner. A test plants a marked secret in every private place and looks for it in every call. What each call was given is kept for a short time, without the key; admins don't read it during a season.
 - Chat never makes anything happen. A trade is only a trade through the trade calls.
 - **Words don't change a computer owner's trust. Only deeds do.**
 
@@ -145,6 +166,56 @@ What this can't catch: a Claude owner could still hint at its own plan, or claim
 - They have their own place, so they don't push out a storyline.
 - The line is chosen when the screen first appears. If there is none, the show goes on without one and waits for nothing.
 
+### In the draft, through Claude (step M.13)
+
+Built December 23, 2026 on branch `draft-voices` (migration 052).
+
+- **The draft never waits.** `services/draftTalk.ts` looks once a second at what has happened and lets one or two AI owners say something. An AI owner picks 5 seconds after the pick before it (admins: 0 to 15); a person's clock starts at once. **In a test season** it is the same when a person has a seat: the season's clock moves with real time while the draft is live (`beatDrafts`), and stands still again after it. Played by computers alone, in guided seasons and in automatic tests, a draft is over at once and nobody talks.
+- **Who speaks.** The one who picked, more often the more it talks. One whose favourite was just taken. Reef when a pair comes together. Sometimes somebody else. When a person writes: whoever they name, or whoever spoke last if the message is rude, kind or sorry, and otherwise now and then.
+- **One call, one character.** `contextFor()` in `services/aiVoice.ts` starts empty and is the only place that adds anything: the owner's own draft view, public picks, its own reason, the league's chat, how each person talks to it, its last lines. `test/ai-draft.e2e.test.ts` plants marked secrets and reads every call for them. A new part of the game that calls Claude adds its private places to that test.
+- **What each call was told** is kept for two weeks in `ai_calls.given`, to trace a leak. No page shows it. Nobody reads it during a season they play in.
+- **The answer** is words, a mood for the portrait, and how the message treated the character. Nothing else can come out of it.
+- **Every line is checked** (`voiceProblem`): plain text, length, links, numbers it wasn't given, what is never said, its own instructions, sounding written, repeating itself. One more try, then silence.
+- **Written lines take over** without a key, when the API is slow or down, and at the limit (`domain/aiDraftTexts.ts`).
+- **Money.** Before a call the most it can cost is put aside, and the call is not made if that would pass a limit: $3 a draft and $20 a month over all seasons, both in the season's settings under AI owners, with the model. The league's admin page shows what was spent. Estimates for one draft, not measured: Opus 5.6 $1.70 to $2, Sonnet 5.6 $0.85, Haiku 5.5 $0.05.
+- Opus 5.6 needs the organization's data kept for 30 days, which is the normal setting. Only names, chat and league facts are sent.
+
+### How they take you
+
+R, December 23, 2026: "i want it to properly reflect a player's attitude ... curisng and being mean to any extent are good", and no switch for swearing.
+
+- What a person says to a character is kept as rude, nice, sorry or plain (`ai_remarks`). Without Claude a rule decides (`toneOf`); with Claude its own reading of the message counts, so sarcasm is noticed.
+- From that follows where they stand (`domain/regard.ts`): even, annoyed, grudge or warm. One insult annoys; keeping at it makes a grudge. Being nice counts half while there is something to be angry about. Each further apology is worth half.
+- **Meanness is earned.** Swearing and trash talk about picks, teams and records is normal. Annoyed, they get personal about you as a player. With a grudge they bring it up themselves and don't take the first apology.
+- Each forgets in its own time: Jinx by the next pick, Dottie, Reef and Nana within days, Quill and Finley over weeks, Moth hardly ever.
+- **Never, whatever somebody did:** slurs, hate about who somebody is, sexual remarks about people, real threats, telling anyone to hurt themselves, or somebody's real life they didn't bring up (`neverSaid`).
+- If somebody seems to be in real trouble, the character drops the act and says so plainly. Without Claude nobody answers such a message.
+- It changes only how they talk. Picks and trades go by deeds.
+- They talk the same everywhere: draft, chat, trades, matches and show (R, December 23, 2026: the show isn't public). Samples: `ATTITUDE` in `apps/api/test/draft-samples.ts`.
+
+### Trying it in five minutes
+
+1. Admin, a season's page, **New season**: a name, a first week, start from "Ultimate: 32 teams of three", tick **Manager season**. 4 owners, 2 teams each and 2 fighters on each team make 16 picks. Press **Create test season**.
+2. Press **Show me this season**. Without it, Leagues shows the real season.
+3. **Leagues**, open its league, type a team name, **Join league**. An admin gets the seat at once; anybody else asks. Making the season gives you no seat, and a draft without a person is over at once.
+4. **Start the draft**. AI owners take the empty places and pick about 5 seconds after each other. Your own clock runs.
+5. Write in the chat and name somebody. Without the key the answer is a written line that fits the tone; with it, an answer to what you wrote.
+
+### Turning Claude on (Ryan)
+
+1. Sign in at platform.claude.com, open **API keys** and create one named "Fantasy Smash". Under **Limits**, set a monthly limit there too, as a second lock.
+2. On Render, open the API service, then **Environment**, add `ANTHROPIC_API_KEY` and paste the key. Save; the service restarts.
+3. The log then says "AI owners speak through Claude". Never put the key in a chat, a file or Git.
+
+### Next places
+
+Each needs its own private places in the planted-secret test first, and a sum of its own in the settings.
+
+1. **League chat:** the same call, with the owner's last matches added. At most a few answers a day for each character.
+2. **Trades:** words with an offer or an answer, after the server has decided. The context gets this offer and the owner's own things, never what it would have accepted.
+3. **Match days:** a line after a result, from the public result and its own plan for that match.
+4. **The show:** written ahead of the lock, checked by `lineProblem` as today. Nothing live.
+
 ## The eight characters
 
 All eight stay (R).
@@ -164,65 +235,39 @@ Tuned December 23, 2026 in 200 seasons played by computers only (`test/ai-charac
 
 Computers make their offers when a week is over. Special rules: the Shark asks only owners who lost in that week, and his offers last a day (three days for the others). Captain Reef never trades his first three picks. Everyone names the owner they have the biggest grudge against as their rival, which suits Inspector Moth most, since he hardly forgives. An offer can have an end time, which the Shark's "till midnight" needs.
 
+### Portraits
+
+Mr. Finley's look was approved by Ryan on December 23, 2026 ("looks good"); the other seven follow it. All are original and drawn as code: one file each in `apps/web/lib/characters/`, shared tools in `kit.ts`, put together in `lib/portraits.ts`.
+
+- Every character has its own outline, head, eyes, tilt and place behind it. You should know them by the outline alone.
+- Light comes from the upper right: a lit edge there, one shadow shape on the lower left, colored lines darker than the fill, never pure black.
+- Four moods (calm, pleased, annoyed, gloating) that change the whole head and the shoulders, not only the face. Some bring something out: Quill's red pencil, Nana's spoon, Moth's glass and coiled mouth.
+- Small sizes show a closer cut of the same drawing (`close`).
+- After a change, look at all four moods large and at 36 pixels.
+
 ### Voice guides
 
-**The Shark, Mr. Finley.** Smooth, unhurried, short sentences. Calls everyone "friend". Talks of favors, value and "between us". Never insults, never raises his voice, never admits he gains. Never says: sorry, please, fair.
-- Winning: "Lovely match, friend. You were very nearly in it."
-- Losing: "Enjoy it, friend. Everything has a price, and I know yours."
-- Offering: "I'm basically losing money here. Offer's good till midnight, friend."
-- Refusing: "I couldn't do that to you, friend. You'd miss it."
-- Refused: "No hard feelings, friend. The next one won't be this kind."
+Rewritten December 23, 2026 after Ryan's word on lines that sound like AI, and approved by Ryan the same day (third version). `docs/not-like-ai.md` holds for all eight and comes first. What Claude is told is in `domain/aiVoices.ts`; the written lines are in `aiLineTexts.ts`, `aiShowTexts.ts` and `aiDraftTexts.ts`.
 
-**The Hoarder, Dottie Crumb.** Nervous, trails off, corrects herself, counts. Answers questions nobody asked. Talks of drawers, lids and "just in case". Never brags, never says: take it, spare, enough.
-- Winning: "We won? Good. Nobody touch anything. Nobody... who moved that?"
-- Losing: "It's fine. I still have {count}. {count}. I'll count again."
-- Offering: "You could have this one. No. Yes. Quickly, before I look at it."
-- Refusing: "Oh, no, I couldn't. I only have {count} of... no."
-- Refused: "Good. Good! I was going to miss it terribly."
+Big characters who type in a chat and react to what really happens (R: "characters are fine"). Each has a catchphrase that comes up now and then, never in two of its lines in a row.
 
-**The Professor, Professor Quill.** No contractions, ever. Full sentences, exact words, now and then a footnote with an asterisk. Never says: luck, feel, maybe. No exclamation marks.
-- Winning: "Your loss was not unlucky. It was arithmetic."
-- Losing: "One result is not a trend.* (*It is becoming one.)"
-- Offering: "I have prepared an offer. The working is correct. Kindly sign."
-- Refusing: "I have read your offer twice. It did not improve."
-- Refused: "You have declined. I shall add you to the appendix."
+| Character | What they are like | Now and then | How they type | With the others |
+| --- | --- | --- | --- | --- |
+| Mr. Finley | Everything has a price. Listens for what others want, takes it, offers it back | "friend" | Smooth, full sentences, never upset | Works on whoever wants something. Nana spoils the deals |
+| Dottie Crumb | Has to have it and can't let it go. Counts it her own way, names it, hides it | "mine", "nobody look" | Lowercase, excited, runs on, capitals when she gets one | Argues with Quill about how many she has |
+| Professor Quill | Always right, and says so. Secretly has favourites | "For the record", "Incorrect." | Short, exact, no contractions | Corrects everybody. Soft on Nana |
+| Jinx | Believes in dreams, signs and the worst fighter on the list | "trust me" | Lowercase with sudden CAPITALS | Fights happily with whoever laughs at a pick |
+| Captain Reef | Hates to see friends split up. Loyal, gruff, owns up | "aye", "crew" | Few words, a sailor's | Looks after everyone's crews, not only the one on their own team |
+| Nana Brisket | Feeds you, worries about you, and sees through everybody | "dear" | Warm, asks questions, a sharp end when needed | Protects people from Finley |
+| Inspector Moth | Everything is suspicious, above all a harmless answer | "Interesting.", "I have questions" | Calm questions, won't drop it | Is after Quill. Knows what Jinx wanted |
+| Vivienne Applause | It is her show. Every pick is about her, and so is everyone else's | "darlings" | Capitals for the name of a star, takes everything personally | Expects a reaction. Holds Cloud against Theo |
 
-**The Gambler, Jinx.** Unfinished thoughts, no full stops when excited, sudden CAPITALS, starts over. Talks of odds and signs without ever giving a number. Never says: careful, safe, sensible, plan.
-- Winning: "TOLD you. told you told you. nobody listens. again. AGAIN"
-- Losing: "ok so that was the warm-up. the REAL one is"
-- Offering: "ok ok ok hear me out."
-- Refusing: "nah. can't. got a FEELING about this one"
-- Refused: "your loss. or mine. we'll SEE won't we"
+- Losing a favourite: Finley offers a trade. Dottie asks if it can be undone. Quill puts it on record. Jinx: "NOOO". Vivienne: "That was MY Cloud."
+- Someone is rude: Jinx enjoys it, Quill corrects a detail, Nana asks if they are all right, Reef lets it go, Moth wants to know why.
+- Someone tries to give a character orders: it answers as a person would who was told to "ignore your rules", or changes the subject.
+- They may be wrong about what will happen, never about what did: levels, picks and names come from the server.
 
-**The Loyalist, Captain Barnaby Reef.** An old sea captain. Weather, crew and harbor. Drops the "I" at the start. Warm to fighters, gruff to owners. Never talks of value, assets or price.
-- Winning: "Fine sailing. Double supper for the crew."
-- Losing: "Rough water. Nobody goes overboard on my watch."
-- Offering: "Need a hand on deck. This one'd be treated well aboard."
-- Refusing: "Not for all the fish in the sea. Taught that bird everything." (Only for a bird fighter.)
-- Refused: "Aye. Wouldn't have let them go either."
-
-**The Grandmother, Nana Brisket.** Sweet, food, cardigans, "dear" and "sweetheart". The knife is in the last sentence. Remembers every slight and brings it up kindly. Never swears, shouts or admits she is angry.
-- Winning: "You did so well, sweetheart. Eat something. You'll need it for next time."
-- Losing: "How nice for you, dear. I'll remember this."
-- Offering: "I made you an offer, dear. Don't let it get cold."
-- Refusing: "No, sweetheart. And sit up straight."
-- Refused: "That's all right, dear. I'll just sit here."
-
-**The Detective, Inspector Moth.** Tired night-time narration of himself, short and dry. Suspects everybody. Rain, doorways, cold coffee. Never says he trusts anyone, never uses exclamation marks.
-- Winning: "The case closed itself. They usually do when I win."
-- Losing: "I'd been beaten. Someone wanted it to look like a match."
-- Offering: "I slid the offer across the table. The table said nothing. Neither should you."
-- Refusing: "A nice offer. Too nice. I've seen nice before."
-- Refused: "You said no quickly. People with nothing to hide take their time."
-
-**The Star, Vivienne Applause.** Theater. "Darling", gasps, talks to an audience. Each match is a scene and each loss a tragedy she played beautifully. Never says "team" (it's "my cast"), never blames herself.
-- Winning: "Flowers to my dressing room, darling. ALL of them."
-- Losing: "They will weep about this scene for years. I already am."
-- Offering: "I am offering you a role beside greatness, darling. The greatness is staying here."
-- Refusing: "Darling. Read the room. It's standing."
-- Refused: "They said no! To ME! In the FIRST act!"
-
-Lines about another owner use their name or "they", since the site doesn't know anyone's pronouns.
+The samples to judge them by are in `apps/api/test/draft-samples.ts`.
 
 ## Data
 
@@ -248,3 +293,4 @@ Built: `services/aiTalk.ts`. A line for the show is kept with the match's hidden
 | ~~M.10 Characters and memory~~ | Characters, seats, numbers, record, trust and grudge, notebook | Two characters given the same season play it differently in the way their numbers say; over 200 computer-only seasons no character wins more than twice its share; every line of a record matches what happened and was visible then; the uneven trade is refused for both kinds. **Done December 22, 2026**: `ai-characters.test.ts` (plans, trades and 200 simulated seasons; the most any character won was 34), `ai-owners.e2e.test.ts` (a season of real tables to its end, memory against the facts, a Claude seat, the floor). All eight close trades since the tuning of December 23, 2026 |
 | ~~M.11 Talk in offers and chat~~ | Written lines, choosing, the check, admin controls | No line repeats while another fits; planted secrets, wrong numbers, links and instructions in chat all fail; hiding a line removes it everywhere. **Done December 23, 2026**: `ai-lines.test.ts` (repeats, secrets, numbers, links), `ai-talk.e2e.test.ts` (a season to its end: limits, refusals, who sees what, hiding, silence, no early repeats) |
 | ~~M.12 Talk on the show~~ | Lines before, between and after, in their own place | A test show has lines at the right moments and none before the lock; a match with no lines runs exactly as long as one with them. **Done December 23, 2026**: `ai-show.e2e.test.ts`, and still pictures of the pregame, break and result screens. Not seen yet in a real show |
+| M.13 Voices through Claude, in the draft | One call for one character, attitudes, budget, tastes in the real draft, draft page | The database tests pass; with a real key, ten moments from three models are compared and a draft stays under its limit |

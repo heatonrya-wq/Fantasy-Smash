@@ -33,15 +33,19 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/fighter-icon-sources.md for where the fighter icons that were not read from the games came from.
 - Read docs/ultimate-pictures.md for the large pictures of Ultimate's fighters, items, Pokémon and Assist Trophies: sources, tools and where the site picks them.
 - Read docs/stage-pages.md for the stage pages (/stages): what they show, where the pictures and sentences came from, and how another game joins.
+- Read docs/past-seasons.md for the seasons played by hand before the website (/past-seasons): the documents, how they are read, the slips in them and how to correct something.
 - Read docs/game-modifications.md for everything we change in each base game and how: what it does in a match, the technique, the code and the proof. Update it when a change is added, changed or removed.
 - Read docs/game-parity.md for what each game still lacks compared with Melee, and what the site promises that a game does not do.
 - Read docs/pokemon-assists-plan.md for the proposed Pokémon and Assist Trophies dealt to teams: rules, each game's method, decisions and steps S.1 to S.8. All steps approved December 22, 2026.
 - Read docs/manager-mode.md for the second kind of season (Ultimate: test seasons only for now), where owners run their own teams: rules, data, the API an owner or a Claude session uses, and steps M.1 to M.9.
 - Trait prices, negative traits and the limit on extra traits are all in apps/api/src/domain/traitPoints.json (docs/manager-mode.md, Points).
+- The traits that are tested are listed in apps/api/src/domain/traitsOn.json (docs/spirit-testing.md, Which traits are tested).
+- tools/control/site_points.py copies the trait tests' newest points and facts to the Traits page of the site, in one command (docs/manager-mode.md, Points).
 - Read docs/trait-types.md for the types of main traits (attack, shield, grab): how strong the bonus is and where it was read, where the site shows it, and the proposed rules.
 - Read docs/ultimate-spirits.md for spirits in Ultimate: the catalog, how the plugin sets them, what the game allows (more supports, more primaries) and which downsides are possible.
-- Read docs/negative-traits.md for every negative trait: what it does, its test points and why, which ones a battle has shown, and how the mod gives them.
+- Read docs/negative-traits.md for every negative trait: what it does, its test points and why, which ones a battle has shown, how the mod gives them, and which traits can't be together (apps/api/src/domain/traitPairs.json).
 - Read docs/ai-owners.md for its AI owners: eight characters with voices, how computer and Claude owners decide, remember and talk, and steps M.10 to M.12.
+- Read docs/not-like-ai.md before writing any line a character says, or any prompt that makes one: the signs of AI writing, with our own bad lines beside better ones (Ryan, December 23, 2026).
 - Read docs/coordinator-guide.md if you coordinate the other sessions: handing over work, pictures, the line, merging, and talking to Ryan.
 - Read docs/loopholes.md for the ways players could game the league (December 23, 2026): the ten worst, the rest, what the trait tests should watch, and the decisions Ryan has to make.
 - Read docs/large-test-seasons.md for automatic test seasons with hundreds of leagues: the test site on the match PC, real matches by choice, the report and results.

@@ -1,20 +1,23 @@
 'use client';
 // One card for a trait, the same wherever a trait is named: point at it, focus it or tap it.
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { BEATS, beatenBy, harder, weaker, type TraitType } from '../../api/src/domain/traitTypes';
 import type { TraitKind, TraitTipData } from '../lib/trait-tip';
 import { Loaded, Tip } from './tip';
 import { TypeSign } from './trait-type';
 
 const amount = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
+/** A trait's points in the colour of what it means for the fighter: one that gives points hurts it. Lists of options can't have colours, there the words say it. */
+export const Price = ({ price, children }: { price: number; children: ReactNode }) => <span className={price < 0 ? 'bad' : price ? 'good' : undefined}>{children}</span>;
 /** `price` is for a reader who sees prices that aren't final. */
 export function TraitCard({ d, level, price = d.price }: { d: TraitTipData; level?: number; price?: number | null }) {
   const beats = BEATS[d.kind as TraitType], loses = beats && beatenBy(d.kind as TraitType);
   return <>
     <p className="tip-def"><b>{d.name}</b><TypeSign type={d.kind} />{level !== undefined && ` · level ${level}`}</p>
     {d.effect && <p>{d.effect}</p>}
+    {d.facts?.map(x => <p key={x}>{x}</p>)}
     {beats && loses && <p>Hits <TypeSign type={beats} /> {harder()}<br />Hits <TypeSign type={loses} /> {weaker()}</p>}
-    {!!price && <p>{price < 0 ? `Gives ${amount(-price)}` : `Costs ${amount(price)}`}</p>}
+    {!!price && <p><Price price={price}>{price < 0 ? `Gives ${amount(-price)}` : `Costs ${amount(price)}`}</Price></p>}
   </>;
 }
 

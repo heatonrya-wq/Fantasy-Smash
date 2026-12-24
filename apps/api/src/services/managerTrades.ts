@@ -160,10 +160,11 @@ export async function freeThings(db: Db, l: { id: string; game_id: string; confi
   return { fighters, items: of('item'), pokemon: of('pokemon'), assists: of('assist') };
 }
 
-/** Replaces an owner's claims. They are tried in this order when the week ends. */
-export async function setClaims(db: Db, ownerId: string, input: unknown, now: Date) {
+/** Replaces an owner's claims. They are tried in this order when the week ends. byAdmin: an admin in the owner's place, who may also claim for one that is out of the playoffs. */
+export async function setClaims(db: Db, ownerId: string, input: unknown, now: Date, byAdmin = false) {
   const me = await ownerRow(db, ownerId), l = await leagueOf(db, me.league_id);
   running(l);
+  if (!byAdmin) await bothIn(db, l, me.id);
   if (!Array.isArray(input) || input.length > 50 || input.some(c => !c || typeof c.get !== 'string' || typeof c.drop !== 'string')) throw new HttpError(400, 'bad_claims');
   const free = await freeThings(db, l as any), mine = await ownedBy(db, me.id), at = await deadline(db, l), kinds = ['fighters', 'items', 'pokemon', 'assists'] as const;
   for (const c of input) {
@@ -173,14 +174,22 @@ export async function setClaims(db: Db, ownerId: string, input: unknown, now: Da
     if (kind === 'fighters' && at && now > at) throw new HttpError(409, 'fighters_locked');
   }
   await db.query(`delete from manager_claims where fantasy_team_id = $1 and status = 'pending'`, [me.id]);
-  for (const [i, c] of input.entries()) await db.query('insert into manager_claims (league_id, fantasy_team_id, position, get_id, drop_id, created_at) values ($1,$2,$3,$4,$5,$6)', [l.id, me.id, i, c.get, c.drop, now]);
+  for (const [i, c] of input.entries()) await db.query('insert into manager_claims (league_id, fantasy_team_id, position, get_id, drop_id, created_at, by_admin) values ($1,$2,$3,$4,$5,$6,$7)', [l.id, me.id, i, c.get, c.drop, now, byAdmin]);
   return claimsOf(db, me.id);
 }
 export const claimsOf = (db: Db, ownerId: string) => many(db, `select id, get_id "get", drop_id "drop", status, week from manager_claims where fantasy_team_id = $1 order by processed_at desc nulls first, position limit 100`, [ownerId]);
 
+/** Cancels what owners who are out of the playoffs still had waiting. An admin's claims for them stay. */
+export async function dropClaims(db: Db, seasonId: string, now: Date) {
+  if (!await maybe(db, `select 1 from manager_claims c join leagues l on l.id = c.league_id where l.season_id = $1 and c.status = 'pending' and not c.by_admin limit 1`, [seasonId])) return;
+  await db.query(`update manager_claims set status = 'cancelled', processed_at = $2 where status = 'pending' and not by_admin and fantasy_team_id = any($1::uuid[])`, [[...await ownersOut(db, seasonId)], now]);
+}
+
 /** Settles the claims when a week ends: the worst record chooses first, and whoever gets something goes to the back. */
 export async function runClaims(db: Db, leagueId: string, week: number, now: Date) {
-  const l = await leagueOf(db, leagueId), claims = await many(db, `select * from manager_claims where league_id = $1 and status = 'pending' order by position, id for update`, [leagueId]);
+  const l = await leagueOf(db, leagueId);
+  await dropClaims(db, l.sid, now);
+  const claims = await many(db, `select * from manager_claims where league_id = $1 and status = 'pending' order by position, id for update`, [leagueId]);
   if (!claims.length) return { processed: 0 };
   const owners = (await ownerRecords(db, l.sid, Math.min(week, l.season_weeks))).reverse().map(o => o.id), rosters = new Map<string, Set<string>>();
   for (const id of owners) rosters.set(id, (await everything(db, id)).all);
