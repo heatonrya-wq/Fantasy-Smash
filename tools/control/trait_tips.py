@@ -1,5 +1,16 @@
 """What the trait page explains when a word is pointed at, or tapped on a phone (Ryan, December 23, 2026: "add tool tips to most things in the
-trait tests"). One or two plain sentences each, with which way is good. The page adds an example from the column itself."""
+trait tests"). One or two plain sentences each, with which way is good. The page adds an example from the column itself.
+
+What an item, Pokémon, Assist Trophy, stage or trait does is told in the site's own words. They are in site_tips.json, which
+apps/web/scripts/trait-page-tips.ts writes from the site's texts. Never change that file by hand."""
+import json
+import re
+import unicodedata
+from pathlib import Path
+
+SITE = json.loads(Path(__file__).with_name('site_tips.json').read_text(encoding='utf8'))
+ART = Path(__file__).resolve().parents[2] / 'apps/web/public/art/ultimate'  # the site's pictures; the app has only the small ones
+FOLDER = {'item': 'items', 'pokemon': 'pokemon', 'assist': 'assist', 'stage': 'stages'}
 
 RANGE = 'The real number is very likely somewhere in this range. It gets narrower with more matches.'
 
@@ -176,3 +187,30 @@ def of(kind, columns):
             tip = own[name]
         out.append(tip.replace('{who}', who))
     return out
+
+
+def slug(kind, name):
+    """The site's name for a thing's text and picture (fileName in lib/art.ts, stageSlug in lib/stages.ts)."""
+    if kind == 'stage':
+        plain = re.sub(r"[.']", '', unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode().lower().replace('&', 'and'))
+    else:
+        plain = re.sub(r"[\u0300-\u036f.'’]", '', unicodedata.normalize('NFKD', re.sub(r' \(.*$', '', name))).lower()
+    return re.sub('[^a-z0-9]+', '-', plain).strip('-')
+
+
+def thing(kind, name):
+    """{'says': [lines], 'art': its small picture} for an item, a Pokémon, an Assist Trophy character or a stage. None when the site says nothing."""
+    own = slug(kind, name)
+    return {'says': [SITE[kind][own]], 'art': f'{FOLDER[kind]}/{own}-s.webp'} if own in SITE[kind] else None
+
+
+def trait(number):
+    """The same for a trait, by its number on the site: what it does, its type, and for a main trait its attack and defense."""
+    own = SITE['traits'].get(str(number))
+    if not own:
+        return None
+    kind = own['kind']
+    says = [(own['does'] or 'Attack and defense only') + '.', f"{kind.capitalize()} trait. {SITE['types'].get(kind, 'No type hits it harder or weaker.' if kind == 'neutral' else '')}".strip()]
+    if 'stats' in own:
+        says.append('Attack {:,} and defense {:,} at level 1. Attack {:,} and defense {:,} at level 99.'.format(*own['stats']))
+    return {'says': says}

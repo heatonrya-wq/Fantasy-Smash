@@ -64,7 +64,7 @@ class TraitPageTest(unittest.TestCase):
         spirit_runs.keep(self.root / 'round-1', {**self.result, 'id': 2})
         self.assertEqual(json.loads(self.ask('/data?1'))['count'], 2)
         self.assertEqual(len(json.loads(self.ask('/match?round-1/2'))['fighters']), 6)
-        self.assertNotIn('spirit', self.ask('/').decode().lower())
+        self.assertNotIn('spirit', self.ask('/').decode().lower().replace('spirit train', '').replace('spirit-train', ''))  # that is a stage
 
     def test_other_devices_can_only_look(self):
         page = trait_page.Page(self.root)
@@ -122,6 +122,17 @@ class TraitPageTest(unittest.TestCase):
                 self.assertTrue(10 < len(tip) <= 220 and '{' not in tip, tip)
         named = {r[0] for r in tables['Downsides']['rows']} - set(spirit_runs.NEGATIVE.values())  # the payments
         self.assertLessEqual(named | set(trait_page.WITHOUT) | {'Costs', 'Gives'}, set(tips.WORDS))
+
+    def test_every_name_says_what_it_is(self):
+        tables, words = json.loads(self.ask('/data'))['tables'], trait_page.trait_tips.WORDS
+        for kind in ('Traits', 'Items', 'Pokémon', 'Assist Trophies', 'Stages', 'Downsides', *(['Values'] if 'Values' in tables else [])):
+            about = trait_page.ABOUT.get(kind) or trait_page.ABOUT['Traits']
+            self.assertEqual([r[0] for r in tables[kind]['rows'] if r[0] not in about and r[0] not in words], [], kind)
+        self.assertEqual([p for p in trait_page.PICTURES if not (trait_page.trait_tips.ART / p).is_file()], [])
+        self.assertEqual(self.ask('/art/items/hammer-s.webp')[8:12], b'WEBP')
+        for wrong in ('/art/items/hammer.webp', '/art/../../../package.json', '/art/fighters/mario-s.webp'):
+            with self.assertRaises(urllib.error.HTTPError):
+                self.ask(wrong)
 
     def test_the_downsides_get_prices_of_their_own(self):
         games = [g['match'] for g in spirit_runs.make_plan(150, 2)['matches']]
