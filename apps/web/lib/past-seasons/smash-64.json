@@ -2,7 +2,7 @@
  "id": "smash-64",
  "game": "ssb64",
  "name": "Smash 64",
- "year": "",
+ "year": "2015",
  "owners": [
   "Cade",
   "Corydon",
@@ -10,6 +10,7 @@
  ],
  "champion": null,
  "planned": 14,
+ "ended": "Cade’s asshole brother took the N64.",
  "standings": [
   {
    "name": "Left",

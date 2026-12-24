@@ -259,7 +259,8 @@ def smash_64():
     weeks[5]["extra"] = {"title": "What to Expect! (Week 6 Edition)", "words": re.sub(r"\n\s*\n+", "\n\n", clean(text("n64/What to Expect! (Week 6 Edition).docx.txt")))}
     left = [("Left", "ness yoshi luigi mario"), ("Middle", "link fox donkey-kong kirby"), ("Right", "captain-falcon samus pikachu jigglypuff")]
     groups = [(d, sorted(fs.split(), key=lambda f: -table[f][0])) for d, fs in left]
-    save({"id": "smash-64", "game": "ssb64", "name": "Smash 64", "year": "", "owners": ["Cade", "Corydon", "Ryan"], "champion": None, "planned": 14,
+    save({"id": "smash-64", "game": "ssb64", "name": "Smash 64", "year": "2015", "owners": ["Cade", "Corydon", "Ryan"], "champion": None, "planned": 14,
+          "ended": "Cade’s asshole brother took the N64.",  # The year and the ending were told by Ryan; no document has them.
           "standings": standings(groups, table), "weeks": weeks})
 
 

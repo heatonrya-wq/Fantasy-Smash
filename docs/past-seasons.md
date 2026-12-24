@@ -5,7 +5,7 @@ Asked for by Ryan on December 23, 2026: one place for the seasons played by hand
 | Season | Address | Documents | Where the words come from |
 |---|---|---|---|
 | Melee, 2012 | `melee-2012` | `weeks/` | the week papers |
-| Smash 64, year missing | `smash-64` | `n64/` | "Game Results with Cade's Comments", What to Expect |
+| Smash 64, 2015 | `smash-64` | `n64/` | "Game Results with Cade's Comments", What to Expect |
 | Ultimate, 2020 | `ultimate-2020` | `ultimate/` | Cade's State of the League, week 8 |
 | Melee fighters in Ultimate, 2023–24 | `melee-ultimate-2023` | `melee-ultimate/` | none by people |
 
@@ -26,6 +26,9 @@ The documents are in `D:/Fantasy Smash Games/Past seasons`, with an inventory in
 - 2012 winners come from the change in the printed standings, because games were won on fractions ("17-17"). The winners of week 15 were read by hand, because week 14 is lost.
 - In 2020 a team could win with fewer points. The rule isn't written down.
 - An owner's total stays as printed. Where the starters give another sum, the page says so.
+
+- Told by Ryan on December 23, 2026, and in no document: the Smash 64 season was in 2015, and it ended early because Cade's brother took the N64. The brother is not named.
+- `weeks/` holds every paper twice; the copies in `weeks/Weeks` are not read.
 
 ## Slips in the documents
 

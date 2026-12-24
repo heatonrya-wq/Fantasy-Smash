@@ -75,6 +75,8 @@ test('every season and week renders, gaps say Missing, and each game keeps its o
     }
   }
   assert.match(renderToStaticMarkup(<SeasonView season={pastSeason('melee-2012')!} />), /Luigi<\/b>, according to a later blog/);
+  assert.match(renderToStaticMarkup(<SeasonView season={pastSeason('smash-64')!} />), /Never finished: 6 of 14 weeks\. Cade’s asshole brother took the N64\./);
+  assert.deepEqual(PAST_SEASONS.map(s => s.year), ['2012', '2015', '2020', '2023–24']);
   assert.doesNotMatch(renderToStaticMarkup(<StoryList stories={STORIES} />), /club/i);
 });
 

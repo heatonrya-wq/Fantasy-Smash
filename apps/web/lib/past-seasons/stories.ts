@@ -27,6 +27,7 @@ export const STORIES: Story[] = [
     quote: 'Fox completely blew Pikachu out 10-0.' },
   { season: 'smash-64', week: '6', title: '“WHERE HE’S GOING: into the trash”', text: 'Donkey Kong, 1–5, in the week 6 preview.', fighters: ['donkey-kong'],
     quote: 'ALSO: DK says you’re welcome for the only super smasher he got and will ever get.' },
+  { season: 'smash-64', title: 'How the 2015 season ended', text: 'Cade’s asshole brother took the N64.', fighters: ['link', 'ness'] },
   { season: 'smash-64', week: '6', game: 'jigglypuff-link', title: 'The season stops at two wins each', text: 'Cade, Corydon and Ryan had each won two weeks. Week 7 was never played.', fighters: ['link', 'jigglypuff'], top: true,
     quote: 'What a way to end the week and start the season again.' },
   { season: 'ultimate-2020', title: 'Two teams at 10–2 when it stopped', text: 'Kirby had won nine in a row. Bowser Jr. led the other conference.', fighters: ['kirby', 'bowser-jr'] },

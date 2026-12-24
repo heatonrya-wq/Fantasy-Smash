@@ -26,7 +26,7 @@ export function PastFighter({ slug, season }: { slug: string; season: PastSeason
 
 export function Ending({ season }: { season: PastSeason }) {
   const c = season.champion;
-  return c ? <>Champion: <b>{pastName(c.fighter)}</b>{c.note && `, ${c.note}`}</> : <>Never finished: {played(season)} of {season.planned} weeks</>;
+  return c ? <>Champion: <b>{pastName(c.fighter)}</b>{c.note && `, ${c.note}`}</> : <>Never finished: {played(season)} of {season.planned} weeks{season.ended && `. ${season.ended}`}</>;
 }
 
 export function SeasonCard({ season }: { season: PastSeason }) {
@@ -34,7 +34,7 @@ export function SeasonCard({ season }: { season: PastSeason }) {
   const faces = season.champion ? [season.champion.fighter, ...best.filter(f => f !== season.champion!.fighter)] : best;
   return <Link className="card season-card" href={seasonHref(season)}>
     <span className="season-faces">{faces.slice(0, 5).map(f => <Mark key={f} slug={f} game={season.game} size="l" />)}</span>
-    <span className="season-words"><small>{season.year || 'Year missing'}</small><strong>{season.name}</strong><span><Ending season={season} /></span><small>{season.owners.join(', ')}</small></span>
+    <span className="season-words"><small>{season.year}</small><strong>{season.name}</strong><span><Ending season={season} /></span><small>{season.owners.join(', ')}</small></span>
   </Link>;
 }
 

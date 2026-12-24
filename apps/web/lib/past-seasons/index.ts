@@ -17,7 +17,7 @@ export interface PastWeek {
   best?: string[]; worst?: string[]; bestWords?: string; worstWords?: string; extra?: { title: string; words: string };
 }
 export interface PastSeason {
-  id: string; game: string; name: string; year: string; owners: string[]; champion: { fighter: string; note?: string } | null; planned?: number;
+  id: string; game: string; name: string; year: string; owners: string[]; champion: { fighter: string; note?: string } | null; planned?: number; /** Why it stopped. */ ended?: string;
   standings: { name: string; rows: { fighter: string; won: number; lost: number }[] }[]; weeks: PastWeek[];
 }
 
