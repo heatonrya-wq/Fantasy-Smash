@@ -188,7 +188,7 @@ export function LeagueDoor({ league }: { league: LeagueEditor }) {
   );
 }
 
-const PLACE = { offer: 'Trade', chat: 'Chat', show: 'Show' };
+const PLACE = { offer: 'Trade', chat: 'Chat', show: 'Show', draft: 'Draft' };
 
 /** Who runs each AI owner, and what they have said. */
 export function AiOwners({ league }: { league: LeagueEditor }) {
@@ -204,6 +204,7 @@ export function AiOwners({ league }: { league: LeagueEditor }) {
       </tr>))}</tbody></table></div>
     <Status state={e.state} />
     {made?.key && <div className="notice" role="status"><p><b>The key for {made.name}. Copy it now. It is shown only once.</b></p><p><code className="secret">{made.key}</code></p><button type="button" onClick={() => navigator.clipboard.writeText(made.key!)}>Copy</button> <a href="/manager-guide">What Claude needs to know</a></div>}
+    <p className="small">{t.spent.key ? `Claude has cost $${t.spent.draft.toFixed(2)} of $${t.spent.draftLimit} for this draft, and $${t.spent.month.toFixed(2)} of $${t.spent.monthLimit} this month in all seasons.${t.spent.failed ? ` ${t.spent.failed} of ${t.spent.calls} calls went wrong.` : ''}` : 'The server has no Claude key, so AI owners use written lines.'}</p>
     {t.lines.length > 0 && <details><summary>What they said</summary><div className="table-wrap"><table><thead><tr><th>Line</th><th>By</th><th>Where</th><th>When</th><th aria-label="Actions" /></tr></thead><tbody>{t.lines.map(l => (
       <tr key={l.id}><td>{l.body ?? <span className="muted">In an open offer</span>}</td><td>{l.by}</td><td>{PLACE[l.place]}</td><td>{when(l.at)}</td>
         <td><button type="button" disabled={e.busy} onClick={() => { if (confirm('Hide this line everywhere?')) e.run(() => act.hideAiLine(l.id)); }}>Hide</button></td></tr>))}</tbody></table></div></details>}

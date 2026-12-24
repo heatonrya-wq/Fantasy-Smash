@@ -135,7 +135,7 @@ export async function jobSettings(db: Db, setId: string) {
       const team = ls.home_fighters.includes(f) ? 'home' : 'away';
       const mods = ls.fighter_mods[f], spirit = ls.spirits[f], { supports, ...given } = forMatch(spirit ?? { supports: [] }, rules.stocks);
       return [port, { fighterId: f, character: fi.slug, characterInternalId: fi.internal_id, team, ...mods, ...(spirit ? { ...given, spirit: { id: spirit.id, level: spirit.level, supports } } : {}),
-        ...(mods.injury ? { startPercent: (given.startPercent ?? 0) + mods.injury } : {}),
+        ...(mods.injury || mods.age ? { startPercent: (given.startPercent ?? 0) + (mods.injury ?? 0) + (mods.age ?? 0) } : {}),
         handicap: gameHandicap(mods.handicap, team === host, ls.home_handicap) }];
     })),
     stagePoolByGame: ls.stage_pool.games,

@@ -4,14 +4,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rng } from '../src/domain/odds.js';
-import { balance, BEFORE, behindByPay, BUNDLES, bringsItem, carried, drawSpirits, FEW, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { balance, BEFORE, behindByPay, bringsItem, BUNDLES, carried, forMatch, GAME_LIMIT, IN_GAME, isExtra, isOff, levelAt, limitOf, NEGATIVES, nowIs, paid, pickProblem, POINTS, priceOf, settled, SPIRITS, traitName, usableSpirits, withoutOff, xpNeeded, type OwnedSpirits, type Pick, type Points } from '../src/domain/spirits.js';
+import { joins } from '../src/domain/traitPairs.js';
 import { emptyTeam, fillPlan, planProblems, stillOwned } from '../src/domain/weekPlan.js';
 
+for (const s of SPIRITS.values()) if (s.offered && s.role === 'primary') POINTS.prices[s.id] = 0; // what a main trait costs has a test of its own (main-prices.test.ts)
 // Every negative trait is off for now (traitPoints.json). The rules for them are tested as if they weren't.
 const onOffer = usableSpirits(new Set()), usable = new Set([...onOffer, ...NEGATIVES.keys()]), all = [...usable].map(id => SPIRITS.get(id)!), mains = all.filter(s => s?.role === 'primary').map(s => s.id), good = all.filter(s => s?.role === 'support').map(s => s.id);
 const mine: OwnedSpirits = { copies: { c1: mains[0]!, c2: mains[1]! }, usable, levels: { a: 5, b: 9, c: 1, d: 2, f: 3 }, stocks: 3 };
 // Prices of our own, so the real ones can change: 1 for every extra trait, and negative ones give 2.
-const set = (more: Partial<Points> = {}): Points => ({ limit: null, itemTraits: 3, startPoints: 0, pay: { levels: { step: 1, gives: 1 }, percent: { step: 10, max: 60, gives: 1 }, launched: { step: 10, max: 50, gives: 1 }, stocks: { step: 1, gives: 3 } }, prices: Object.fromEntries([...[...SPIRITS.values()].filter(s => s.role === 'support').map(s => [s.id, 1]), ...[...NEGATIVES.keys()].map(n => [n, -2])]), ...more });
+const set = (more: Partial<Points> = {}): Points => ({ limit: null, itemTraits: 3, pay: { levels: { step: 1, gives: 1 }, percent: { step: 10, max: 60, gives: 1 }, launched: { step: 10, max: 50, gives: 1 }, stocks: { step: 1, gives: 3 } }, prices: Object.fromEntries([...[...SPIRITS.values()].filter(s => s.role === 'support').map(s => [s.id, 1]), ...[...NEGATIVES.keys()].map(n => [n, -2])]), ...more });
 const [hurt, worse] = [...NEGATIVES.keys()] as [number, number];
 
 test('levels take the XP the game asks for', () => {
@@ -47,25 +49,25 @@ test('the limits: how many extra traits, how many that bring an item, and points
   assert.equal(why(plain, [hurt, worse, ...givers.slice(0, 4)], set()), 'too_many_items');
   if (itemMain) assert.equal(why(itemMain, [hurt, worse, ...givers.slice(0, 3)], set()), 'too_many_items', 'the main one counts');
   assert.equal(why(plain, [hurt, good[0]!, good[1]!, worse], set({ limit: 3 })), 'too_many_traits');
-  assert.equal(why(plain, [...IN_GAME.slice(0, 40), ...good.filter(g => !bringsItem(g)).slice(0, 8)], set()), null, 'without a limit only the points count');
-  const free = set({ limit: null, prices: {} }), many = good.filter(g => !bringsItem(g));
+  const fitting = [...IN_GAME, ...good.filter(g => !bringsItem(g))].reduce<number[]>((held, x) => (held.length < 55 && joins([plain, ...held], x) ? [...held, x] : held), []);
+  assert.equal(fitting.length, 55);
+  assert.equal(why(plain, fitting, set()), null, 'without a limit only the points count');
+  const free = set({ limit: null, prices: {} }), many = good.filter(g => !bringsItem(g) && joins([plain, 10011], g));
   assert.deepEqual([GAME_LIMIT, limitOf(null), limitOf(99), limitOf(3)], [58, 58, 58, 3]);
   assert.ok(many.length > GAME_LIMIT);
   assert.deepEqual([why(plain, many.slice(0, 58), free), why(plain, many.slice(0, 59), free), why(plain, many.slice(0, 59), { ...free, limit: 99 })], [null, 'too_many_traits', 'too_many_traits'], 'never more than the game holds');
   assert.deepEqual([why(plain, [10011, ...many.slice(0, 55)], free), why(plain, [10011, ...many.slice(0, 56)], free)], [null, 'too_many_traits'], 'one that is three in the game takes three places');
   const runner = readFileSync(new URL('../../../tools/runner/ultimate_spirits.py', import.meta.url), 'utf8');
   assert.equal(Number(/^MAX_SUPPORTS = (\d+)/m.exec(runner)![1]), GAME_LIMIT, 'the match PC has the same limit');
-  const cheap: Points = { ...free, startPoints: 1000, prices: Object.fromEntries(many.map(id => [id, 1])) };
-  assert.equal(drawSpirits([{ fighter: 'f', main: plain }], ['f'], o, Math.random, cheap)[0]!.extras!.length, FEW, 'the random draw keeps to a few');
   const dear = (price: number, more = {}) => { const p = set(more); return { ...p, prices: { ...p.prices, [plain]: price } }; };
-  assert.deepEqual([why(plain, [], dear(2)), why(plain, [hurt], dear(2)), why(plain, undefined, dear(15)), why(plain, undefined, dear(14, { limit: 1 }))], ['no_points', null, null, 'no_points'], 'a main trait can cost points too');
+  assert.deepEqual([why(plain, [], dear(2)), why(plain, [hurt], dear(2)), why(plain, undefined, dear(2)), why(plain, undefined, dear(0))], ['no_points', null, 'no_points', null], 'a main trait can cost points too');
 });
 
 test('the shared file has a price for every trait, and the only limit is the game’s', () => {
   const offered = [...SPIRITS.values()].filter(s => s.offered).map(s => s.id);
   assert.deepEqual(Object.keys(POINTS.prices).map(Number).sort((a, b) => a - b), [...offered, ...BUNDLES.keys(), ...BEFORE, ...NEGATIVES.keys()].sort((a, b) => a - b));
   assert.ok(Object.values(POINTS.prices).every(Number.isInteger));
-  for (const n of NEGATIVES.keys()) assert.ok(POINTS.prices[n]! <= 0 && !SPIRITS.has(n), `${n}`);
+  for (const n of NEGATIVES.keys()) assert.ok(!SPIRITS.has(n), `${n}`);
   assert.deepEqual([POINTS.limit, POINTS.itemTraits], [GAME_LIMIT, 3]);
   const names = [...offered, ...BUNDLES.keys(), ...NEGATIVES.keys()].map(id => traitName(id)!.toLowerCase());
   assert.equal(new Set(names).size, names.length);
@@ -86,7 +88,6 @@ test('a negative trait that is off can’t be chosen, and leaves a plan with its
   const pick = (extras: number[]) => ({ fighter: 'f', main: mains[0]!, extras }), offer = { ...mine, usable: onOffer };
   assert.ok([...NEGATIVES.keys()].every(id => isOff(id) !== onOffer.has(id)));
   assert.equal(pickProblem(pick([10001]), offer, set()), 'bad_trait');
-  assert.deepEqual(drawSpirits([], ['a', 'b'], offer, () => 0.4).filter(p => p.extras?.some(isOff)), []);
   assert.deepEqual([withoutOff(pick([10001, good[0]!, 10002])), withoutOff<Pick>({ fighter: 'f' })], [pick([good[0]!]), { fighter: 'f' }]);
 });
 
@@ -107,7 +108,7 @@ test('what a fighter gives up: only what it has, in whole steps, and it buys tra
   assert.equal(paid({ levels: 2, percent: 30, launched: 10, stocks: 1 }, set().pay), 9);
 });
 
-test('Bruised, Battered and Short-Lived became payments, and a choice that no longer fits keeps its main trait', () => {
+test('Bruised, Battered and Short-Lived became payments, and a choice that no longer fits keeps its main trait', t => {
   assert.deepEqual(carried({ fighter: 'a', main: 'c1', extras: [good[0]!, 10007, 10008] }), { fighter: 'a', main: 'c1', extras: [good[0]], pay: { percent: 60 } });
   const plain = { fighter: 'a', extras: [good[0]!] }; assert.equal(carried(plain), plain);
   const two = good.filter(g => POINTS.prices[g] === 4 && !bringsItem(g)).slice(0, 1), owned = { fighters: ['a'], items: [], pokemon: [], assists: [], spirits: mine };
@@ -121,50 +122,23 @@ test('no payment is an obvious pick: a level is worth five times 10%, a stock mo
   assert.ok(p.stocks.gives > p.percent.max! * per('percent') && per('launched') < per('percent'));
 });
 
-test('nobody gives up a stock without asking, nor clearly more than their traits cost', () => {
-  const price = (id: number) => POINTS.prices[id] ?? 0;
-  for (let seed = 1; seed < 300; seed++) for (const got of drawSpirits([], ['a', 'b', 'c', 'd'], mine, rng(seed))) {
-    const spare = balance(typeof got.main === 'string' ? mine.copies[got.main]! : got.main as number, got.extras!, POINTS, got.pay);
-    assert.equal(got.pay?.stocks, undefined);
-    assert.ok(spare >= 0 && spare < 5, `${spare} points unused`);
-    if (got.pay?.percent || got.pay?.launched) assert.equal(spare, 0);
-    assert.ok(got.extras!.every(x => price(x) > 0 || spare < -price(x)));
-  }
-});
-
 test('fewer stocks by choice is no comeback, for the side that gave up more', () => {
   const held = { a: { supports: [], pay: { stocks: 1 } }, b: { supports: [] }, c: { supports: [10009] }, d: { supports: [], pay: { stocks: 2 } } };
   assert.deepEqual([behindByPay(['a'], ['b'], held, 3), behindByPay(['b'], ['a'], held, 3), behindByPay(['a'], ['c'], held, 3), behindByPay(['a', 'b'], ['d', 'b'], held, 3), behindByPay(['a'], ['b'], held, 1), behindByPay(['x'], ['y'], {}, 3)], [['a'], ['a'], [], ['d', 'b'], [], []]);
 });
 
-test('a payment that is chosen stays, and the rest is drawn with it', () => {
-  for (let seed = 1; seed < 60; seed++) {
-    const got = drawSpirits([{ fighter: 'a', main: 'c1', pay: { levels: 3 } }, { fighter: 'b', main: 'c2', pay: {} }], ['a', 'b'], mine, rng(seed));
-    assert.deepEqual([got[0]!.pay, got[1]!.pay], [{ levels: 3 }, undefined]);
-    for (const p of got) assert.equal(pickProblem(p, mine), null);
-  }
+test('a fighter has exactly what its owner gave it, also nothing', () => {
+  const [one] = good as [number];
+  assert.deepEqual(settled([{ fighter: 'a', main: null }, { fighter: 'b', main: 'c2', extras: [one], pay: { levels: 1, percent: 0 } }, { fighter: 'c', main: mains[2]! }, { fighter: 'gone', main: 'c1' }], ['a', 'b', 'c', 'd'], mine, set()),
+    [{ fighter: 'a', main: null }, { fighter: 'b', main: 'c2', extras: [one], pay: { levels: 1 } }, { fighter: 'c', main: mains[2], extras: [] }, { fighter: 'd', main: null }]);
+  const owned = { fighters: ['a', 'b'], items: [], pokemon: [], assists: [], spirits: mine };
+  assert.deepEqual(fillPlan({ teams: { A: { ...emptyTeam(), fighters: ['a'] }, B: emptyTeam() }, leftOut: [] }, owned, 1, rng(3)).traits, [{ fighter: 'a', main: null }, { fighter: 'b', main: null }], 'nor is it given any with a place');
 });
 
-test('what is drawn always fits, whatever the prices and limits', () => {
-  const o: OwnedSpirits = { ...mine, usable: new Set([...usableSpirits(new Set([...SPIRITS.values()].flatMap(s => (typeof s.needs === 'number' ? [s.needs] : [])))), ...NEGATIVES.keys()]) };
-  const dear = set({ limit: 3 }); for (const [i, m] of mains.entries()) dear.prices[m] = i % 30; // some cost more than a fighter can ever have
-  let negative = 0, plenty = 0, gave = 0;
-  for (const p of [POINTS, set(), set({ limit: 3 }), set({ startPoints: 4 }), dear]) for (let seed = 1; seed < 60; seed++) for (const got of drawSpirits([], ['a', 'b', 'c', 'd'], o, rng(seed), p)) {
-    assert.equal(pickProblem(got, o, p), null);
-    const main = typeof got.main === 'string' ? o.copies[got.main]! : got.main as number;
-    assert.ok(balance(main, got.extras!, p, got.pay) >= 0 && got.extras!.every(isExtra));
-    negative += got.extras!.filter(x => NEGATIVES.has(x)).length; if (p !== dear) assert.ok(got.extras!.length <= FEW, 'a few at most'); plenty += +(got.extras!.length === FEW); gave += +!!got.pay;
-  }
-  assert.deepEqual([negative > 100, plenty > 10, gave > 100], [true, true, true]);
-});
-
-test('what is left open is drawn: their own copies first, and extra traits that fit', () => {
-  for (let seed = 1; seed < 100; seed++) {
-    const got = drawSpirits([{ fighter: 'a', main: null }, { fighter: 'b', main: 'c2', extras: [] }], ['a', 'b', 'c', 'd'], mine, rng(seed));
-    assert.deepEqual([got[0]!.main, got[1], got[2]!.main], [null, { fighter: 'b', main: 'c2', extras: [] }, 'c1']);
-    assert.equal(typeof got[3]!.main, 'number', 'and then a new one');
-    for (const p of got) assert.equal(pickProblem(p, mine), null);
-  }
+test('a main trait that costs points keeps what its owner gave up for it when its extra traits no longer fit', () => {
+  const dear = { ...set(), prices: { ...set().prices, [mains[0]!]: 2 } }, owned = { fighters: ['a'], items: [], pokemon: [], assists: [], spirits: { ...mine, points: dear } };
+  const kept = (pick: object) => stillOwned({ teams: {}, leftOut: [], traits: [{ fighter: 'a', main: 'c1', ...pick }] }, [], owned, 1).traits;
+  assert.deepEqual([kept({ extras: [good[0]!], pay: { levels: 2 } }), kept({ extras: [good[0]!], pay: { levels: 1 } }), kept({})], [[{ fighter: 'a', main: 'c1', pay: { levels: 2 } }], [], []]);
 });
 
 test('in a week plan spirits stay with their fighter, and one that was traded drops out', () => {

@@ -10,7 +10,7 @@ import { songPicks } from './managerWeek.js';
 import { stageVotes } from './voteInbox.js';
 export { openWindowsForUser } from './voteInbox.js';
 import { currentWeek } from './season.js';
-import { injured, shownSpirits } from './spirits.js';
+import { agesOf, injured, shownSpirits } from './spirits.js';
 import { picksOf } from './summons.js';
 import { billings, FEATURED } from './specials.js';
 import { scoredCounts } from '../domain/scoring.js';
@@ -23,6 +23,7 @@ export async function seasonSummary(db: Db, seasonId: string, now: Date) {
       (select count(*) from cpu_team_memberships m where m.cpu_team_id = t.id and m.to_week is null) n, (select count(*) from home_stage_pool_entries p where p.cpu_team_id = t.id and p.from_week = 1) stages,
       (select count(*) from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.from_week = 1 and i.kind = 'item') items from cpu_teams t where t.season_id = $1) x`, [seasonId]);
   const divisions = await many(db, `select d.conference_id c, (select count(*)::int from cpu_teams t where t.division_id = d.id) n from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]);
+  delete s.config.traitPoints; // hundreds of prices, which GET /v1/manager/traits has
   if (s.config.manager) Object.assign(shape, { size: s.config.managerSize, stages: s.config.managerSize }); // nobody is on a team before the first match
   return { ...s, currentWeek: w.week_number, shape: shape.teams ? { ...shape, conferences: [...new Set(divisions.map(d => d.c))].map(c => divisions.filter(d => d.c === c).map(d => d.n)) } : null };
 }
@@ -153,7 +154,8 @@ export async function fighter(db: Db, fighterId: string) {
   const [koMost, koBy] = await Promise.all([foe('killer_fighter_id', 'victim_fighter_id'), foe('victim_fighter_id', 'killer_fighter_id')]);
   const { phase } = await one(db, 'select phase from seasons where id = $1', [f.season_id]), injury = phase === 'complete' ? null : (await injured(db, f.season_id, [fighterId]))[fighterId]
     ?? (await maybe(db, `select l.fighter_mods->$1->'injury' percent from sets s join set_locked_settings l on l.set_id = s.id where s.season_id = $2 and s.status in ('locked','live') and s.kind <> 'exhibition' and l.fighter_mods->$1 ? 'injury' limit 1`, [fighterId, f.season_id]))?.percent ?? null;
-  return { ...f, injury, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, totals, koMost, koBy, projection: projection?.projected_pts ?? null };
+  const age = phase === 'complete' ? null : (await agesOf(db, [fighterId], (await one(db, 'select max(p.week) week from week_plans p join fantasy_teams t on t.id = p.fantasy_team_id join leagues l on l.id = t.league_id where l.season_id = $1 and p.locked_at is not null', [f.season_id])).week ?? 0))[fighterId] ?? null;
+  return { ...f, injury, age, seasonPoints: log.reduce((a, x) => a + x.points, 0), log, career, totals, koMost, koBy, projection: projection?.projected_pts ?? null };
 }
 
 /**

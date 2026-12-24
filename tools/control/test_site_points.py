@@ -1,5 +1,7 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 import site_points
 
@@ -27,6 +29,18 @@ class SitePoints(unittest.TestCase):
         old, new = json.loads(text), json.loads(once)
         self.assertEqual({k: v for k, v in old.items() if k != 'now'}, {k: v for k, v in new.items() if k != 'now'})
         self.assertEqual(new['now']['prices']['10101'], -7.3)
+
+    def test_what_was_switched_last_is_copied(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertIsNone(site_points.chosen(root), 'nobody has switched anything')
+            kept = json.loads(site_points.ON.read_text(encoding='utf8'))
+            (Path(root) / 'traits-on.json').write_text(json.dumps(kept))
+            self.assertEqual(site_points.chosen(root), site_points.ON.read_text(encoding='utf8'), 'the same list, written the same way')
+            kept['main'].remove(1460)
+            kept['negative'].append(204)
+            (Path(root) / 'traits-on.json').write_text(json.dumps(kept))
+            new = json.loads(site_points.chosen(root))
+            self.assertEqual((1460 in new['main'], 204 in new['negative']), (False, True))
 
     def test_the_site_has_the_newest_facts(self):
         self.assertEqual(site_points.FACTS.read_text(encoding='utf8'), site_points.facts_text(), 'run tools/control/site_points.py --facts')

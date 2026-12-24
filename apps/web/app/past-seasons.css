@@ -1,0 +1,85 @@
+/* Past seasons: the front page, a season and a week. The big story is also on the home page. */
+.top-story{display:grid;grid-template-columns:auto minmax(0,1fr);gap:26px;align-items:center;padding:22px 26px;background:var(--feature,linear-gradient(110deg,#1b2f63,#0f1a36));border:1px solid var(--line);border-left:4px solid var(--gold)}
+.top-story:hover{text-decoration:none;border-color:var(--gold)}
+.top-story .faces{display:flex;align-items:center}
+.top-story .faces img{width:128px;height:128px;object-fit:contain;filter:drop-shadow(0 6px 8px #0008)}
+.top-story .faces img+img{width:88px;height:88px;margin-left:-14px;opacity:.8}
+.top-story .told{display:grid;gap:8px;justify-items:start}
+.top-story strong{font:italic 900 clamp(23px,3.6vw,34px)/1.1 Arial}
+.top-story q{font:italic 18px/1.5 Georgia,serif;color:#e4ecff;white-space:pre-line}
+.top-story small{color:var(--light)}
+.season-cards{display:grid;gap:12px;margin-top:16px}
+.page .season-card{display:flex;align-items:center;gap:22px;padding:14px 20px;color:#fff;font-weight:normal}
+.page .season-card:hover{text-decoration:none;border-color:var(--gold)}
+.season-faces{display:flex;gap:4px;flex:none}
+.season-faces .mark.l{width:56px;height:56px;margin:0}
+.season-faces .mark.l:first-child{width:84px;height:84px}
+.season-faces{align-items:center}
+.season-words{display:grid;gap:3px}
+.season-words strong{font:italic 900 24px/1.15 Arial}
+.season-words small{color:var(--light)}
+.story-list{list-style:none;margin:0;padding:0}
+.story-list li{border-bottom:1px solid #29395d}
+.story-list a{display:grid;grid-template-columns:58px minmax(0,1fr);gap:14px;align-items:center;padding:12px 6px}
+.story-list a:hover{background:#192942;text-decoration:none}
+.story-list .faces{display:flex;gap:4px}
+.story-list .faces .mark{width:27px;height:27px}
+.story-list a>span:last-child{display:grid;gap:2px}
+.story-list small{color:var(--light)}
+.season-end{display:flex;align-items:center;gap:20px}
+.season-end>div{display:grid;gap:5px}
+.season-end strong{font-size:20px}
+.past-portrait{width:110px;height:110px;object-fit:contain}
+.tip-card .past-portrait{display:block;margin:6px auto}
+.past-weeks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
+.past-weeks li{display:grid}
+.page .past-weeks .card{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;color:#fff;font-weight:normal;font-size:14px}
+.page .past-weeks a.card:hover{text-decoration:none;border-color:var(--gold)}
+.past-standings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.past-standings th:last-child,.past-standings td:last-child{text-align:right;width:80px}
+.week-steps{display:flex;gap:18px}
+.past-awards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.past-award{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.past-award>small{width:100%;color:var(--gold);font-weight:bold}
+.past-award .award{display:flex;align-items:center;gap:12px}
+.past-award .award .mark{display:none}
+.past-award .past-portrait{width:64px;height:64px}
+.past-award q{font:italic 15px/1.4 Georgia,serif;flex:1 1 200px}
+.past-games{display:grid;gap:10px}
+.past-games.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.past-game{scroll-margin-top:12px}
+.past-game:target{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.past-game.told{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.page .past-game table{background:none;margin-top:4px}
+.page .past-game :is(td,th){padding:5px 4px;border:0;text-align:right;font-size:14px;width:1%}
+.page .past-game :is(td,th):first-child{text-align:left;width:auto;white-space:normal}
+.page .past-game th{background:none;color:var(--light);font-size:11px}
+.past-game .sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.past-game td>.name{display:inline-flex}
+.past-game .lvl{margin-left:6px}
+.past-game td b{font-size:17px}
+.past-game tr:not(.won){color:var(--light)}
+.past-game .won td b{color:var(--gold)}
+.past blockquote{margin:0;font:16px/1.6 Georgia,serif;color:#e4ecff;white-space:pre-line;overflow-wrap:anywhere}
+.past-rosters{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.past-roster h3 span{margin-left:auto}
+.past-roster.won h3 span{color:var(--gold)}
+.past-roster ul,.past-free ul{list-style:none;margin:6px 0;padding:0}
+.past-roster li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;font-size:14px}
+.past-roster .bench{opacity:.75}
+.past-free{margin-top:12px}
+.past-free ul{display:flex;flex-wrap:wrap;gap:6px 26px}
+.past-free li{display:flex;gap:8px;font-size:14px}
+.page .past-extra{padding:22px 26px;font:16px/1.6 Georgia,serif}
+@media(max-width:760px){
+  .top-story{grid-template-columns:1fr;gap:10px;padding:16px}
+  .top-story .faces img{width:92px;height:92px}
+  .top-story .faces img+img{width:66px;height:66px}
+  .top-story q{font-size:17px}
+  .page .season-card{flex-direction:column;align-items:flex-start;gap:8px;padding:14px}
+  .season-faces .mark.l{width:44px;height:44px}
+  .season-faces .mark.l:first-child{width:64px;height:64px}
+  .past-weeks,.past-standings,.past-games.two,.past-awards{grid-template-columns:minmax(0,1fr)}
+  .past-game.told{grid-template-columns:minmax(0,1fr);gap:10px}
+  .page .past-extra{padding:14px}
+}

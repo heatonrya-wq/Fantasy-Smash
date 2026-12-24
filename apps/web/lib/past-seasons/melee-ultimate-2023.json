@@ -1,0 +1,6357 @@
+{
+ "id": "melee-ultimate-2023",
+ "game": "ultimate",
+ "name": "Melee fighters in Ultimate",
+ "year": "2023–24",
+ "owners": [
+  "Andrew",
+  "Cade",
+  "Jacob",
+  "Ryan"
+ ],
+ "champion": {
+  "fighter": "bowser"
+ },
+ "standings": [
+  {
+   "name": "West",
+   "rows": [
+    {
+     "fighter": "dr-mario",
+     "won": 9,
+     "lost": 3
+    },
+    {
+     "fighter": "mario",
+     "won": 5,
+     "lost": 7
+    },
+    {
+     "fighter": "falco",
+     "won": 3,
+     "lost": 9
+    },
+    {
+     "fighter": "fox",
+     "won": 2,
+     "lost": 10
+    }
+   ]
+  },
+  {
+   "name": "Southwest",
+   "rows": [
+    {
+     "fighter": "pikachu",
+     "won": 10,
+     "lost": 2
+    },
+    {
+     "fighter": "mewtwo",
+     "won": 9,
+     "lost": 3
+    },
+    {
+     "fighter": "pichu",
+     "won": 4,
+     "lost": 8
+    },
+    {
+     "fighter": "jigglypuff",
+     "won": 3,
+     "lost": 9
+    }
+   ]
+  },
+  {
+   "name": "Central",
+   "rows": [
+    {
+     "fighter": "ness",
+     "won": 11,
+     "lost": 1
+    },
+    {
+     "fighter": "luigi",
+     "won": 7,
+     "lost": 5
+    },
+    {
+     "fighter": "samus",
+     "won": 7,
+     "lost": 5
+    },
+    {
+     "fighter": "kirby",
+     "won": 6,
+     "lost": 6
+    }
+   ]
+  },
+  {
+   "name": "North",
+   "rows": [
+    {
+     "fighter": "bowser",
+     "won": 10,
+     "lost": 2
+    },
+    {
+     "fighter": "yoshi",
+     "won": 8,
+     "lost": 4
+    },
+    {
+     "fighter": "donkey-kong",
+     "won": 7,
+     "lost": 5
+    },
+    {
+     "fighter": "peach",
+     "won": 0,
+     "lost": 12
+    }
+   ]
+  },
+  {
+   "name": "East",
+   "rows": [
+    {
+     "fighter": "link",
+     "won": 9,
+     "lost": 3
+    },
+    {
+     "fighter": "ganondorf",
+     "won": 6,
+     "lost": 6
+    },
+    {
+     "fighter": "captain-falcon",
+     "won": 5,
+     "lost": 7
+    },
+    {
+     "fighter": "sheik",
+     "won": 2,
+     "lost": 10
+    }
+   ]
+  },
+  {
+   "name": "Southeast",
+   "rows": [
+    {
+     "fighter": "young-link",
+     "won": 6,
+     "lost": 6
+    },
+    {
+     "fighter": "marth",
+     "won": 6,
+     "lost": 6
+    },
+    {
+     "fighter": "roy",
+     "won": 5,
+     "lost": 7
+    },
+    {
+     "fighter": "mr-game-and-watch",
+     "won": 4,
+     "lost": 8
+    }
+   ]
+  }
+ ],
+ "weeks": [
+  {
+   "id": "1",
+   "name": "Week 1",
+   "games": [
+    {
+     "away": "luigi",
+     "home": "donkey-kong",
+     "won": "home",
+     "score": [
+      23,
+      31
+     ],
+     "when": "Friday Night",
+     "stage": "Kongo Jungle",
+     "levels": [
+      "9",
+      "8"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 445,
+       "hit": 47
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 390,
+       "hit": 27
+      }
+     ]
+    },
+    {
+     "away": "roy",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      16,
+      21
+     ],
+     "when": "Saturday Morning",
+     "stage": "Pokémon Stadium 2",
+     "levels": [
+      "8",
+      "7"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 2,
+       "damage": 304,
+       "hit": 29
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 266,
+       "hit": 38
+      }
+     ]
+    },
+    {
+     "away": "jigglypuff",
+     "home": "pichu",
+     "won": "home",
+     "score": [
+      14,
+      22
+     ],
+     "when": "Saturday Morning",
+     "stage": "Pokémon Stadium",
+     "levels": [
+      "5",
+      "5"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 295,
+       "hit": 34
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 302,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "sheik",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      12,
+      40
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Port Town Aero Dive",
+     "levels": [
+      "5",
+      "6"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 215,
+       "hit": 43
+      },
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 488,
+       "hit": 42
+      }
+     ]
+    },
+    {
+     "away": "peach",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      0,
+      40
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Yoshi’s Story",
+     "levels": [
+      "3",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 5,
+       "damage": 48,
+       "hit": 13
+      },
+      {
+       "kos": 5,
+       "falls": 1,
+       "damage": 398,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "falco",
+     "home": "fox",
+     "won": "away",
+     "score": [
+      22,
+      15
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Corneria",
+     "levels": [
+      "4",
+      "5"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 243,
+       "hit": 40
+      },
+      {
+       "kos": 2,
+       "falls": 2,
+       "damage": 294,
+       "hit": 29
+      }
+     ]
+    },
+    {
+     "away": "samus",
+     "home": "mewtwo",
+     "won": "home",
+     "score": [
+      10,
+      35
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Prism Tower",
+     "levels": [
+      "5",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 226,
+       "hit": 28
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 459,
+       "hit": 41
+      }
+     ]
+    },
+    {
+     "away": "marth",
+     "home": "young-link",
+     "won": "home",
+     "score": [
+      15,
+      22
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Great Bay",
+     "levels": [
+      "7",
+      "7"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 297,
+       "hit": 35
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 296,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "ness",
+     "home": "mr-game-and-watch",
+     "won": "away",
+     "score": [
+      54,
+      16
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Flat Zone X",
+     "levels": [
+      "8",
+      "7"
+     ],
+     "stats": [
+      {
+       "kos": 7,
+       "falls": 3,
+       "damage": 489,
+       "hit": 54
+      },
+      {
+       "kos": 3,
+       "falls": 7,
+       "damage": 279,
+       "hit": 44
+      }
+     ]
+    },
+    {
+     "away": "ganondorf",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      14,
+      36
+     ],
+     "when": "Sunday Evening",
+     "stage": "Mushroom Kingdom U",
+     "levels": [
+      "7",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 353,
+       "hit": 33
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 619,
+       "hit": 47
+      }
+     ]
+    },
+    {
+     "away": "link",
+     "home": "mario",
+     "won": "home",
+     "score": [
+      22,
+      26
+     ],
+     "when": "Sunday Evening",
+     "stage": "Rainbow Cruise",
+     "levels": [
+      "9",
+      "8"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 340,
+       "hit": 31
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 233,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "dr-mario",
+     "home": "kirby",
+     "won": "home",
+     "score": [
+      17,
+      24
+     ],
+     "when": "Monday Night",
+     "stage": "Fountain of Dreams",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 2,
+       "damage": 335,
+       "hit": 34
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 284,
+       "hit": 34
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 134,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 40
+      },
+      {
+       "fighter": "ness",
+       "level": "8",
+       "points": 54
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": "6",
+       "points": 40
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7",
+       "points": 16
+      },
+      {
+       "fighter": "fox",
+       "level": "5",
+       "points": 15
+      }
+     ]
+    },
+    {
+     "name": "Andrew",
+     "points": 102,
+     "starters": [
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 35
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": "8",
+       "points": 31
+      },
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 36
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "ganondorf",
+       "level": "7",
+       "points": 14
+      },
+      {
+       "fighter": "samus",
+       "level": "5",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 72,
+     "starters": [
+      {
+       "fighter": "kirby",
+       "level": "9",
+       "points": 24
+      },
+      {
+       "fighter": "mario",
+       "level": "8",
+       "points": 26
+      },
+      {
+       "fighter": "young-link",
+       "level": "7",
+       "points": 22
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "luigi",
+       "level": "9",
+       "points": 23
+      },
+      {
+       "fighter": "pikachu",
+       "level": "7",
+       "points": 21
+      }
+     ]
+    },
+    {
+     "name": "Ryan",
+     "points": 55,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 17
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 22
+      },
+      {
+       "fighter": "roy",
+       "level": "8",
+       "points": 16
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": "7",
+       "points": 15
+      },
+      {
+       "fighter": "jigglypuff",
+       "level": "5",
+       "points": 14
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2",
+   "name": "Week 2",
+   "games": [
+    {
+     "away": "mr-game-and-watch",
+     "home": "young-link",
+     "won": "home",
+     "score": [
+      12,
+      27
+     ],
+     "when": "Friday Night",
+     "stage": "Jungle Japes",
+     "levels": [
+      "7",
+      "7+1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 199,
+       "hit": 21
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 357,
+       "hit": 40
+      }
+     ]
+    },
+    {
+     "away": "pichu",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      5,
+      44
+     ],
+     "when": "Saturday Morning",
+     "stage": "Pokémon Stadium 2",
+     "levels": [
+      "5+1",
+      "7+1"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 5,
+       "damage": 214,
+       "hit": 37
+      },
+      {
+       "kos": 5,
+       "falls": 1,
+       "damage": 418,
+       "hit": 45
+      }
+     ]
+    },
+    {
+     "away": "donkey-kong",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      33,
+      0
+     ],
+     "when": "Saturday Morning",
+     "stage": "Princess Peach’s Castle",
+     "levels": [
+      "8+1",
+      "3"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 0,
+       "damage": 546,
+       "hit": 35
+      },
+      {
+       "kos": 0,
+       "falls": 4,
+       "damage": 146,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "fox",
+     "home": "jigglypuff",
+     "won": "home",
+     "score": [
+      3,
+      34
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Saffron City",
+     "levels": [
+      "5+2",
+      "5"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 4,
+       "damage": 178,
+       "hit": 30
+      },
+      {
+       "kos": 4,
+       "falls": 1,
+       "damage": 249,
+       "hit": 53
+      }
+     ]
+    },
+    {
+     "away": "marth",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      13,
+      29
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Brinstar",
+     "levels": [
+      "7",
+      "5"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 234,
+       "hit": 31
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 351,
+       "hit": 38
+      }
+     ]
+    },
+    {
+     "away": "mario",
+     "home": "falco",
+     "won": "away",
+     "score": [
+      30,
+      14
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Venom",
+     "levels": [
+      "8+1",
+      "4+1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 401,
+       "hit": 26
+      },
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 224,
+       "hit": 35
+      }
+     ]
+    },
+    {
+     "away": "yoshi",
+     "home": "captain-falcon",
+     "won": "away",
+     "score": [
+      23,
+      12
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Port Town Aero Dive",
+     "levels": [
+      "9",
+      "6+1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 425,
+       "hit": 32
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 197,
+       "hit": 22
+      }
+     ]
+    },
+    {
+     "away": "link",
+     "home": "sheik",
+     "won": "away",
+     "score": [
+      27,
+      6
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Temple",
+     "levels": [
+      "9",
+      "5"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 1,
+       "damage": 389,
+       "hit": 45
+      },
+      {
+       "kos": 1,
+       "falls": 3,
+       "damage": 117,
+       "hit": 23
+      }
+     ]
+    },
+    {
+     "away": "dr-mario",
+     "home": "roy",
+     "won": "away",
+     "score": [
+      48,
+      18
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Coliseum",
+     "levels": [
+      "9",
+      "8"
+     ],
+     "stats": [
+      {
+       "kos": 6,
+       "falls": 3,
+       "damage": 618,
+       "hit": 47
+      },
+      {
+       "kos": 3,
+       "falls": 6,
+       "damage": 255,
+       "hit": 29
+      }
+     ]
+    },
+    {
+     "away": "luigi",
+     "home": "kirby",
+     "won": "home",
+     "score": [
+      15,
+      24
+     ],
+     "when": "Sunday Evening",
+     "stage": "Green Greens",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 317,
+       "hit": 37
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 312,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "ganondorf",
+     "home": "ness",
+     "won": "home",
+     "score": [
+      9,
+      50
+     ],
+     "when": "Sunday Evening",
+     "stage": "Onett",
+     "levels": [
+      "7",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 6,
+       "damage": 240,
+       "hit": 18
+      },
+      {
+       "kos": 6,
+       "falls": 2,
+       "damage": 549,
+       "hit": 40
+      }
+     ]
+    },
+    {
+     "away": "bowser",
+     "home": "mewtwo",
+     "won": "home",
+     "score": [
+      25,
+      30
+     ],
+     "when": "Monday Night",
+     "stage": "Kalos Pokémon League",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 356,
+       "hit": 31
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 445,
+       "hit": 40
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Andrew",
+     "points": 92,
+     "starters": [
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 30
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": "8+1",
+       "points": 33
+      },
+      {
+       "fighter": "samus",
+       "level": "5",
+       "points": 29
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "ganondorf",
+       "level": "7",
+       "points": 9
+      },
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 25
+      }
+     ]
+    },
+    {
+     "name": "Cade",
+     "points": 85,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 23
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 50
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7",
+       "points": 12
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "captain-falcon",
+       "level": "6+1",
+       "points": 12
+      },
+      {
+       "fighter": "fox",
+       "level": "5+2",
+       "points": 3
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 81,
+     "starters": [
+      {
+       "fighter": "kirby",
+       "level": "9",
+       "points": 24
+      },
+      {
+       "fighter": "mario",
+       "level": "8+1",
+       "points": 30
+      },
+      {
+       "fighter": "young-link",
+       "level": "7+1",
+       "points": 27
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "luigi",
+       "level": "9",
+       "points": 15
+      },
+      {
+       "fighter": "pikachu",
+       "level": "7+1",
+       "points": 44
+      }
+     ]
+    },
+    {
+     "name": "Ryan",
+     "points": 58,
+     "starters": [
+      {
+       "fighter": "roy",
+       "level": "8",
+       "points": 18
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 27
+      },
+      {
+       "fighter": "marth",
+       "level": "7",
+       "points": 13
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 48
+      },
+      {
+       "fighter": "falco",
+       "level": "4+1",
+       "points": 14
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "name": "Week 3",
+   "games": [
+    {
+     "away": "bowser",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      23,
+      24
+     ],
+     "when": "Friday Night",
+     "stage": "Super Happy Tree",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 375,
+       "hit": 33
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 249,
+       "hit": 29
+      }
+     ]
+    },
+    {
+     "away": "mewtwo",
+     "home": "ganondorf",
+     "won": "away",
+     "score": [
+      45,
+      30
+     ],
+     "when": "Saturday Morning",
+     "stage": "Gerudo Valley",
+     "levels": [
+      "9",
+      "7-1"
+     ],
+     "stats": [
+      {
+       "kos": 6,
+       "falls": 5,
+       "damage": 511,
+       "hit": 48
+      },
+      {
+       "kos": 5,
+       "falls": 6,
+       "damage": 323,
+       "hit": 35
+      }
+     ]
+    },
+    {
+     "away": "falco",
+     "home": "pichu",
+     "won": "away",
+     "score": [
+      21,
+      14
+     ],
+     "when": "Saturday Morning",
+     "stage": "Pokémon Stadium",
+     "levels": [
+      "4",
+      "5-2"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 239,
+       "hit": 30
+      },
+      {
+       "kos": 2,
+       "falls": 2,
+       "damage": 201,
+       "hit": 36
+      }
+     ]
+    },
+    {
+     "away": "sheik",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      19,
+      7
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Princess Peach’s Castle",
+     "levels": [
+      "5-2",
+      "3"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 1,
+       "damage": 294,
+       "hit": 32
+      },
+      {
+       "kos": 1,
+       "falls": 2,
+       "damage": 172,
+       "hit": 26
+      }
+     ]
+    },
+    {
+     "away": "fox",
+     "home": "dr-mario",
+     "won": "home",
+     "score": [
+      11,
+      41
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Mushroom Kingdom",
+     "levels": [
+      "5+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 256,
+       "hit": 29
+      },
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 439,
+       "hit": 35
+      }
+     ]
+    },
+    {
+     "away": "roy",
+     "home": "mr-game-and-watch",
+     "won": "home",
+     "score": [
+      32,
+      39
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Flat Zone X",
+     "levels": [
+      "8-1",
+      "7-1"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 6,
+       "damage": 465,
+       "hit": 40
+      },
+      {
+       "kos": 6,
+       "falls": 5,
+       "damage": 307,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "young-link",
+     "home": "marth",
+     "won": "home",
+     "score": [
+      26,
+      27
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Castle Siege",
+     "levels": [
+      "7+1",
+      "7-1"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 371,
+       "hit": 41
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 305,
+       "hit": 23
+      }
+     ]
+    },
+    {
+     "away": "jigglypuff",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      7,
+      41
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Mushroom Kingdom II",
+     "levels": [
+      "5+1",
+      "9-1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 155,
+       "hit": 23
+      },
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 413,
+       "hit": 52
+      }
+     ]
+    },
+    {
+     "away": "captain-falcon",
+     "home": "donkey-kong",
+     "won": "away",
+     "score": [
+      24,
+      21
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Kongo Falls",
+     "levels": [
+      "6",
+      "8+1"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 176,
+       "hit": 26
+      },
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 399,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "ness",
+     "home": "samus",
+     "won": "away",
+     "score": [
+      31,
+      22
+     ],
+     "when": "Sunday Evening",
+     "stage": "Brinstar",
+     "levels": [
+      "9",
+      "5+1"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 495,
+       "hit": 43
+      },
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 261,
+       "hit": 29
+      }
+     ]
+    },
+    {
+     "away": "pikachu",
+     "home": "mario",
+     "won": "away",
+     "score": [
+      21,
+      14
+     ],
+     "when": "Sunday Evening",
+     "stage": "Rainbow Cruise",
+     "levels": [
+      "7+1",
+      "8+1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 205,
+       "hit": 36
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 288,
+       "hit": 33
+      }
+     ]
+    },
+    {
+     "away": "kirby",
+     "home": "link",
+     "won": "home",
+     "score": [
+      24,
+      29
+     ],
+     "when": "Monday Night",
+     "stage": "Great Plateau Tower",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 371,
+       "hit": 35
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 370,
+       "hit": 38
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Ryan",
+     "points": 97,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 41
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 29
+      },
+      {
+       "fighter": "marth",
+       "level": "7-1",
+       "points": 27
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "roy",
+       "level": "8-1",
+       "points": 32
+      },
+      {
+       "fighter": "falco",
+       "level": "4",
+       "points": 21
+      }
+     ]
+    },
+    {
+     "name": "Cade",
+     "points": 94,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 24
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 31
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7-1",
+       "points": 39
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "captain-falcon",
+       "level": "6",
+       "points": 24
+      },
+      {
+       "fighter": "jigglypuff",
+       "level": "5+1",
+       "points": 7
+      }
+     ]
+    },
+    {
+     "name": "Andrew",
+     "points": 89,
+     "starters": [
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 45
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": "8+1",
+       "points": 21
+      },
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 23
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "ganondorf",
+       "level": "7-1",
+       "points": 30
+      },
+      {
+       "fighter": "samus",
+       "level": "5+1",
+       "points": 22
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 88,
+     "starters": [
+      {
+       "fighter": "pikachu",
+       "level": "7+1",
+       "points": 21
+      },
+      {
+       "fighter": "luigi",
+       "level": "9-1",
+       "points": 41
+      },
+      {
+       "fighter": "young-link",
+       "level": "7+1",
+       "points": 26
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "kirby",
+       "level": "9",
+       "points": 24
+      },
+      {
+       "fighter": "mario",
+       "level": "8+1",
+       "points": 14
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "4",
+   "name": "Week 4",
+   "games": [
+    {
+     "away": "dr-mario",
+     "home": "mario",
+     "won": "away",
+     "score": [
+      33,
+      13
+     ],
+     "when": "Thursday Morning",
+     "stage": "New Donk City",
+     "levels": [
+      "9",
+      "8"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 472,
+       "hit": 33
+      },
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 307,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "young-link",
+     "home": "roy",
+     "won": "home",
+     "score": [
+      15,
+      23
+     ],
+     "when": "Friday Night",
+     "stage": "Arena Ferox",
+     "levels": [
+      "7",
+      "8+1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 258,
+       "hit": 29
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 319,
+       "hit": 26
+      }
+     ]
+    },
+    {
+     "away": "pichu",
+     "home": "mewtwo",
+     "won": "home",
+     "score": [
+      6,
+      56
+     ],
+     "when": "Saturday Morning",
+     "stage": "Prism Tower",
+     "levels": [
+      "5-1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 7,
+       "damage": 181,
+       "hit": 32
+      },
+      {
+       "kos": 7,
+       "falls": 2,
+       "damage": 466,
+       "hit": 48
+      }
+     ]
+    },
+    {
+     "away": "pikachu",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      23,
+      11
+     ],
+     "when": "Saturday Morning",
+     "stage": "Saffron City",
+     "levels": [
+      "7+1",
+      "5-1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 266,
+       "hit": 39
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 194,
+       "hit": 33
+      }
+     ]
+    },
+    {
+     "away": "falco",
+     "home": "marth",
+     "won": "home",
+     "score": [
+      8,
+      47
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Coliseum",
+     "levels": [
+      "4+1",
+      "7+1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 173,
+       "hit": 31
+      },
+      {
+       "kos": 6,
+       "falls": 2,
+       "damage": 493,
+       "hit": 44
+      }
+     ]
+    },
+    {
+     "away": "peach",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      12,
+      30
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Gerudo Valley",
+     "levels": [
+      "3",
+      "7-1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 208,
+       "hit": 35
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 361,
+       "hit": 50
+      }
+     ]
+    },
+    {
+     "away": "samus",
+     "home": "fox",
+     "won": "away",
+     "score": [
+      23,
+      16
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Corneria",
+     "levels": [
+      "5",
+      "5-1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 379,
+       "hit": 38
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 217,
+       "hit": 41
+      }
+     ]
+    },
+    {
+     "away": "yoshi",
+     "home": "sheik",
+     "won": "away",
+     "score": [
+      27,
+      14
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Temple",
+     "levels": [
+      "9",
+      "5-1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 428,
+       "hit": 42
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 172,
+       "hit": 33
+      }
+     ]
+    },
+    {
+     "away": "captain-falcon",
+     "home": "link",
+     "won": "home",
+     "score": [
+      8,
+      30
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Hyrule Castle",
+     "levels": [
+      "6+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 3,
+       "damage": 179,
+       "hit": 23
+      },
+      {
+       "kos": 3,
+       "falls": 1,
+       "damage": 471,
+       "hit": 40
+      }
+     ]
+    },
+    {
+     "away": "bowser",
+     "home": "donkey-kong",
+     "won": "away",
+     "score": [
+      26,
+      16
+     ],
+     "when": "Sunday Evening",
+     "stage": "Kongo Falls",
+     "levels": [
+      "9-1",
+      "8"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 515,
+       "hit": 36
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 352,
+       "hit": 36
+      }
+     ]
+    },
+    {
+     "away": "ness",
+     "home": "kirby",
+     "won": "away",
+     "score": [
+      33,
+      11
+     ],
+     "when": "Sunday Evening",
+     "stage": "Green Greens",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 266,
+       "hit": 40
+      },
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 256,
+       "hit": 34
+      }
+     ]
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      19,
+      32
+     ],
+     "when": "Monday Night",
+     "stage": "Luigi’s Mansion",
+     "levels": [
+      "7+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 344,
+       "hit": 28
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 408,
+       "hit": 54
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Andrew",
+     "points": 102,
+     "starters": [
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 56
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": "8",
+       "points": 16
+      },
+      {
+       "fighter": "ganondorf",
+       "level": "7-1",
+       "points": 30
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "bowser",
+       "level": "9-1",
+       "points": 26
+      },
+      {
+       "fighter": "samus",
+       "level": "5",
+       "points": 23
+      }
+     ]
+    },
+    {
+     "name": "Ryan",
+     "points": 86,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 33
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 30
+      },
+      {
+       "fighter": "roy",
+       "level": "8+1",
+       "points": 23
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": "7+1",
+       "points": 47
+      },
+      {
+       "fighter": "falco",
+       "level": "4+1",
+       "points": 8
+      }
+     ]
+    },
+    {
+     "name": "Cade",
+     "points": 68,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 27
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 33
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": "6+1",
+       "points": 8
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7+1",
+       "points": 19
+      },
+      {
+       "fighter": "jigglypuff",
+       "level": "5-1",
+       "points": 11
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 56,
+     "starters": [
+      {
+       "fighter": "kirby",
+       "level": "9",
+       "points": 11
+      },
+      {
+       "fighter": "luigi",
+       "level": "9",
+       "points": 32
+      },
+      {
+       "fighter": "mario",
+       "level": "8",
+       "points": 13
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "pikachu",
+       "level": "7+1",
+       "points": 23
+      },
+      {
+       "fighter": "young-link",
+       "level": "7",
+       "points": 15
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "5",
+   "name": "Week 5",
+   "games": [
+    {
+     "away": "pichu",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      35,
+      3
+     ],
+     "when": "Friday Night",
+     "stage": "Delfino Plaza",
+     "levels": [
+      "7-2",
+      "4-1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 1,
+       "damage": 513,
+       "hit": 35
+      },
+      {
+       "kos": 1,
+       "falls": 4,
+       "damage": 145,
+       "hit": 34
+      }
+     ]
+    },
+    {
+     "away": "yoshi",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      27,
+      31
+     ],
+     "when": "Saturday Morning",
+     "stage": "Mushroom Kingdom U",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 571,
+       "hit": 35
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 548,
+       "hit": 35
+      }
+     ]
+    },
+    {
+     "away": "marth",
+     "home": "link",
+     "won": "home",
+     "score": [
+      12,
+      27
+     ],
+     "when": "Saturday Morning",
+     "stage": "Hyrule Temple",
+     "levels": [
+      "7+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 252,
+       "hit": 21
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 484,
+       "hit": 20
+      }
+     ]
+    },
+    {
+     "away": "fox",
+     "home": "sheik",
+     "won": "home",
+     "score": [
+      6,
+      25
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Temple",
+     "levels": [
+      "6-1",
+      "6"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 3,
+       "damage": 166,
+       "hit": 31
+      },
+      {
+       "kos": 3,
+       "falls": 1,
+       "damage": 361,
+       "hit": 35
+      }
+     ]
+    },
+    {
+     "away": "jigglypuff",
+     "home": "young-link",
+     "won": "away",
+     "score": [
+      22,
+      13
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Great Bay",
+     "levels": [
+      "5-1",
+      "7-1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 248,
+       "hit": 58
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 246,
+       "hit": 24
+      }
+     ]
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "roy",
+     "won": "away",
+     "score": [
+      34,
+      28
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Coliseum",
+     "levels": [
+      "7",
+      "7+1"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 347,
+       "hit": 29
+      },
+      {
+       "kos": 4,
+       "falls": 5,
+       "damage": 420,
+       "hit": 50
+      }
+     ]
+    },
+    {
+     "away": "dr-mario",
+     "home": "falco",
+     "won": "away",
+     "score": [
+      45,
+      9
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Venom",
+     "levels": [
+      "9",
+      "4"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 553,
+       "hit": 50
+      },
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 133,
+       "hit": 24
+      }
+     ]
+    },
+    {
+     "away": "donkey-kong",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      16,
+      54
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Gerudo Valley",
+     "levels": [
+      "8-1",
+      "7+1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 7,
+       "damage": 274,
+       "hit": 32
+      },
+      {
+       "kos": 7,
+       "falls": 3,
+       "damage": 679,
+       "hit": 45
+      }
+     ]
+    },
+    {
+     "away": "samus",
+     "home": "captain-falcon",
+     "won": "away",
+     "score": [
+      27,
+      11
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Port Town Aero Dive",
+     "levels": [
+      "5+1",
+      "6"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 422,
+       "hit": 45
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 214,
+       "hit": 25
+      }
+     ]
+    },
+    {
+     "away": "mario",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      13,
+      40
+     ],
+     "when": "Sunday Evening",
+     "stage": "Mushroom Kingdom II",
+     "levels": [
+      "8-1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 318,
+       "hit": 30
+      },
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 344,
+       "hit": 43
+      }
+     ]
+    },
+    {
+     "away": "kirby",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      29,
+      37
+     ],
+     "when": "Sunday Evening",
+     "stage": "Pokémon Stadium 2",
+     "levels": [
+      "9-1",
+      "8+1"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 4,
+       "damage": 452,
+       "hit": 34
+      },
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 358,
+       "hit": 40
+      }
+     ]
+    },
+    {
+     "away": "mewtwo",
+     "home": "ness",
+     "won": "home",
+     "score": [
+      5,
+      64
+     ],
+     "when": "Monday Night",
+     "stage": "Magicant",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 8,
+       "damage": 339,
+       "hit": 35
+      },
+      {
+       "kos": 8,
+       "falls": 2,
+       "damage": 770,
+       "hit": 37
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 125,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 27
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 64
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7",
+       "points": 34
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "captain-falcon",
+       "level": "6",
+       "points": 11
+      },
+      {
+       "fighter": "pichu",
+       "level": "7-2",
+       "points": 35
+      }
+     ]
+    },
+    {
+     "name": "Ryan",
+     "points": 100,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 45
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 27
+      },
+      {
+       "fighter": "roy",
+       "level": "7+1",
+       "points": 28
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": "7+1",
+       "points": 12
+      },
+      {
+       "fighter": "sheik",
+       "level": "6",
+       "points": 25
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 90,
+     "starters": [
+      {
+       "fighter": "luigi",
+       "level": "9",
+       "points": 40
+      },
+      {
+       "fighter": "pikachu",
+       "level": "8+1",
+       "points": 37
+      },
+      {
+       "fighter": "young-link",
+       "level": "7-1",
+       "points": 13
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "kirby",
+       "level": "9-1",
+       "points": 29
+      },
+      {
+       "fighter": "mario",
+       "level": "8-1",
+       "points": 13
+      }
+     ]
+    },
+    {
+     "name": "Andrew",
+     "points": 48,
+     "starters": [
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 5
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": "8-1",
+       "points": 16
+      },
+      {
+       "fighter": "samus",
+       "level": "5+1",
+       "points": 27
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 31
+      },
+      {
+       "fighter": "ganondorf",
+       "level": "7+1",
+       "points": 54
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "6",
+   "name": "Week 6",
+   "games": [
+    {
+     "away": "captain-falcon",
+     "home": "falco",
+     "won": "away",
+     "score": [
+      34,
+      4
+     ],
+     "when": "Friday Night",
+     "stage": "Lylat Cruise",
+     "levels": [
+      "6-1",
+      "4-1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 1,
+       "damage": 368,
+       "hit": 32
+      },
+      {
+       "kos": 1,
+       "falls": 4,
+       "damage": 129,
+       "hit": 22
+      }
+     ]
+    },
+    {
+     "away": "kirby",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      14,
+      49
+     ],
+     "when": "Saturday Morning",
+     "stage": "Mushroom Kingdom II",
+     "levels": [
+      "9-1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 7,
+       "damage": 286,
+       "hit": 36
+      },
+      {
+       "kos": 7,
+       "falls": 3,
+       "damage": 395,
+       "hit": 31
+      }
+     ]
+    },
+    {
+     "away": "young-link",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      22,
+      1
+     ],
+     "when": "Saturday Morning",
+     "stage": "Princess Peach’s Castle",
+     "levels": [
+      "7-1",
+      "4-1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 0,
+       "damage": 367,
+       "hit": 37
+      },
+      {
+       "kos": 0,
+       "falls": 2,
+       "damage": 140,
+       "hit": 25
+      }
+     ]
+    },
+    {
+     "away": "jigglypuff",
+     "home": "mewtwo",
+     "won": "home",
+     "score": [
+      12,
+      17
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Prism Tower",
+     "levels": [
+      "5+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 2,
+       "damage": 265,
+       "hit": 47
+      },
+      {
+       "kos": 2,
+       "falls": 1,
+       "damage": 268,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "marth",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      0,
+      38
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Yoshi’s Story",
+     "levels": [
+      "7",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 0,
+       "falls": 4,
+       "damage": 145,
+       "hit": 24
+      },
+      {
+       "kos": 4,
+       "falls": 0,
+       "damage": 448,
+       "hit": 40
+      }
+     ]
+    },
+    {
+     "away": "pichu",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      18,
+      44
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Brinstar",
+     "levels": [
+      "7+1",
+      "5+1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 6,
+       "damage": 356,
+       "hit": 50
+      },
+      {
+       "kos": 6,
+       "falls": 3,
+       "damage": 215,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "sheik",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      23,
+      31
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Gerudo Valley",
+     "levels": [
+      "6+1",
+      "7+1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 408,
+       "hit": 43
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 320,
+       "hit": 25
+      }
+     ]
+    },
+    {
+     "away": "mario",
+     "home": "fox",
+     "won": "away",
+     "score": [
+      30,
+      18
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Corneria",
+     "levels": [
+      "8-1",
+      "6-1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 395,
+       "hit": 43
+      },
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 228,
+       "hit": 19
+      }
+     ]
+    },
+    {
+     "away": "link",
+     "home": "roy",
+     "won": "away",
+     "score": [
+      46,
+      41
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Coliseum",
+     "levels": [
+      "9",
+      "7"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 7,
+       "falls": 6,
+       "damage": 512,
+       "hit": 43
+      },
+      {
+       "kos": 6,
+       "falls": 6,
+       "damage": 330,
+       "hit": 41
+      }
+     ]
+    },
+    {
+     "away": "bowser",
+     "home": "mr-game-and-watch",
+     "won": "away",
+     "score": [
+      37,
+      18
+     ],
+     "when": "Sunday Evening",
+     "stage": "Flat Zone X",
+     "levels": [
+      "9",
+      "7+1"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 3,
+       "damage": 425,
+       "hit": 34
+      },
+      {
+       "kos": 3,
+       "falls": 5,
+       "damage": 251,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "donkey-kong",
+     "home": "dr-mario",
+     "won": "away",
+     "score": [
+      30,
+      24
+     ],
+     "when": "Sunday Evening",
+     "stage": "Mushroom Kingdom",
+     "levels": [
+      "8-1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 361,
+       "hit": 28
+      },
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 490,
+       "hit": 42
+      }
+     ]
+    },
+    {
+     "away": "ness",
+     "home": "pikachu",
+     "won": "away",
+     "score": [
+      24,
+      13
+     ],
+     "when": "Monday Night",
+     "stage": "Spear Pillar",
+     "levels": [
+      "9",
+      "8+1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 331,
+       "hit": 28
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 279,
+       "hit": 36
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Ryan",
+     "points": 111,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 24
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 46
+      },
+      {
+       "fighter": "roy",
+       "level": "7",
+       "points": 41
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": "7",
+       "points": 0
+      },
+      {
+       "fighter": "sheik",
+       "level": "6+1",
+       "points": 23
+      }
+     ]
+    },
+    {
+     "name": "Andrew",
+     "points": 85,
+     "starters": [
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 17
+      },
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 37
+      },
+      {
+       "fighter": "ganondorf",
+       "level": "7+1",
+       "points": 31
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "donkey-kong",
+       "level": "8-1",
+       "points": 30
+      },
+      {
+       "fighter": "samus",
+       "level": "5+1",
+       "points": 44
+      }
+     ]
+    },
+    {
+     "name": "Cade",
+     "points": 80,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 38
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 24
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7+1",
+       "points": 18
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "captain-falcon",
+       "level": "6-1",
+       "points": 34
+      },
+      {
+       "fighter": "pichu",
+       "level": "7+1",
+       "points": 18
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 65,
+     "starters": [
+      {
+       "fighter": "mario",
+       "level": "8-1",
+       "points": 30
+      },
+      {
+       "fighter": "pikachu",
+       "level": "8+1",
+       "points": 13
+      },
+      {
+       "fighter": "young-link",
+       "level": "7-1",
+       "points": 22
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "kirby",
+       "level": "9-1",
+       "points": 14
+      },
+      {
+       "fighter": "luigi",
+       "level": "9",
+       "points": 49
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "7",
+   "name": "Week 7",
+   "games": [
+    {
+     "away": "mewtwo",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      7,
+      24
+     ],
+     "when": "Friday Night",
+     "stage": "Spear Pillar",
+     "levels": [
+      "9",
+      "8"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 3,
+       "damage": 206,
+       "hit": 39
+      },
+      {
+       "kos": 3,
+       "falls": 1,
+       "damage": 338,
+       "hit": 36
+      }
+     ]
+    },
+    {
+     "away": "kirby",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      25,
+      11
+     ],
+     "when": "Saturday Morning",
+     "stage": "Saffron City",
+     "levels": [
+      "9-1",
+      "5-2"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 395,
+       "hit": 48
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 140,
+       "hit": 28
+      }
+     ]
+    },
+    {
+     "away": "ness",
+     "home": "mario",
+     "won": "away",
+     "score": [
+      33,
+      10
+     ],
+     "when": "Saturday Morning",
+     "stage": "Rainbow Cruise",
+     "levels": [
+      "9",
+      "8+1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 349,
+       "hit": 41
+      },
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 196,
+       "hit": 29
+      }
+     ]
+    },
+    {
+     "away": "peach",
+     "home": "donkey-kong",
+     "won": "home",
+     "score": [
+      12,
+      30
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Kongo Falls",
+     "levels": [
+      "4-1",
+      "8+1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 195,
+       "hit": 39
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 427,
+       "hit": 37
+      }
+     ]
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "marth",
+     "won": "home",
+     "score": [
+      19,
+      29
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Castle Siege",
+     "levels": [
+      "7+2",
+      "6-2"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 307,
+       "hit": 32
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 327,
+       "hit": 36
+      }
+     ]
+    },
+    {
+     "away": "sheik",
+     "home": "pichu",
+     "won": "home",
+     "score": [
+      13,
+      27
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Pokémon Stadium",
+     "levels": [
+      "6",
+      "7"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 186,
+       "hit": 31
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 402,
+       "hit": 48
+      }
+     ]
+    },
+    {
+     "away": "yoshi",
+     "home": "fox",
+     "won": "home",
+     "score": [
+      28,
+      29
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Corneria",
+     "levels": [
+      "9",
+      "6-1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 5,
+       "damage": 386,
+       "hit": 36
+      },
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 177,
+       "hit": 22
+      }
+     ]
+    },
+    {
+     "away": "falco",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      9,
+      38
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Brinstar",
+     "levels": [
+      "4-1",
+      "5+1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 185,
+       "hit": 39
+      },
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 420,
+       "hit": 38
+      }
+     ]
+    },
+    {
+     "away": "roy",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      14,
+      33
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Mushroom Kingdom U",
+     "levels": [
+      "7-1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 300,
+       "hit": 24
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 535,
+       "hit": 47
+      }
+     ]
+    },
+    {
+     "away": "young-link",
+     "home": "captain-falcon",
+     "won": "away",
+     "score": [
+      40,
+      26
+     ],
+     "when": "Sunday Evening",
+     "stage": "Port Town Aero Dive",
+     "levels": [
+      "7+1",
+      "6+1"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 524,
+       "hit": 43
+      },
+      {
+       "kos": 4,
+       "falls": 4,
+       "damage": 327,
+       "hit": 28
+      }
+     ]
+    },
+    {
+     "away": "ganondorf",
+     "home": "link",
+     "won": "home",
+     "score": [
+      26,
+      33
+     ],
+     "when": "Sunday Evening",
+     "stage": "Hyrule Castle",
+     "levels": [
+      "7+1",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 477,
+       "hit": 30
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 462,
+       "hit": 42
+      }
+     ]
+    },
+    {
+     "away": "luigi",
+     "home": "dr-mario",
+     "won": "home",
+     "score": [
+      7,
+      34
+     ],
+     "when": "Monday Night",
+     "stage": "Mario Bros",
+     "levels": [
+      "9-1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 4,
+       "damage": 322,
+       "hit": 37
+      },
+      {
+       "kos": 4,
+       "falls": 1,
+       "damage": 361,
+       "hit": 40
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Andrew",
+     "points": 101,
+     "starters": [
+      {
+       "fighter": "donkey-kong",
+       "level": "8+1",
+       "points": 30
+      },
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 33
+      },
+      {
+       "fighter": "samus",
+       "level": "5+1",
+       "points": 38
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 7
+      },
+      {
+       "fighter": "ganondorf",
+       "level": "7+1",
+       "points": 26
+      }
+     ]
+    },
+    {
+     "name": "Cade",
+     "points": 88,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 28
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 33
+      },
+      {
+       "fighter": "pichu",
+       "level": "7",
+       "points": 27
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "captain-falcon",
+       "level": "6+1",
+       "points": 26
+      },
+      {
+       "fighter": "mario",
+       "level": "8+1",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "name": "Ryan",
+     "points": 80,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 34
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 33
+      },
+      {
+       "fighter": "sheik",
+       "level": "6",
+       "points": 13
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": "6-2",
+       "points": 29
+      },
+      {
+       "fighter": "roy",
+       "level": "7-1",
+       "points": 14
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 51,
+     "starters": [
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7+2",
+       "points": 19
+      },
+      {
+       "fighter": "kirby",
+       "level": "9-1",
+       "points": 25
+      },
+      {
+       "fighter": "luigi",
+       "level": "9-1",
+       "points": 7
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "pikachu",
+       "level": "8",
+       "points": 24
+      },
+      {
+       "fighter": "young-link",
+       "level": "7+1",
+       "points": 40
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "8",
+   "name": "Week 8",
+   "games": [
+    {
+     "away": "luigi",
+     "home": "fox",
+     "won": "away",
+     "score": [
+      39,
+      5
+     ],
+     "when": "Friday Night",
+     "stage": "Lylat Cruise",
+     "levels": [
+      "9-1",
+      "6+1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 1,
+       "damage": 511,
+       "hit": 42
+      },
+      {
+       "kos": 1,
+       "falls": 4,
+       "damage": 248,
+       "hit": 21
+      }
+     ]
+    },
+    {
+     "away": "peach",
+     "home": "jigglypuff",
+     "won": "home",
+     "score": [
+      9,
+      19
+     ],
+     "when": "Saturday Morning",
+     "stage": "Saffron City",
+     "levels": [
+      "4-1",
+      "5-1"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 2,
+       "damage": 163,
+       "hit": 37
+      },
+      {
+       "kos": 2,
+       "falls": 1,
+       "damage": 323,
+       "hit": 42
+      }
+     ]
+    },
+    {
+     "away": "young-link",
+     "home": "kirby",
+     "won": "home",
+     "score": [
+      21,
+      32
+     ],
+     "when": "Saturday Morning",
+     "stage": "Green Greens",
+     "levels": [
+      "8+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 406,
+       "hit": 37
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 337,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "donkey-kong",
+     "won": "home",
+     "score": [
+      7,
+      24
+     ],
+     "when": "Saturday Morning",
+     "stage": "Kongo Falls",
+     "levels": [
+      "7-1",
+      "8+1"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 3,
+       "damage": 223,
+       "hit": 35
+      },
+      {
+       "kos": 3,
+       "falls": 1,
+       "damage": 311,
+       "hit": 40
+      }
+     ]
+    },
+    {
+     "away": "sheik",
+     "home": "roy",
+     "won": "home",
+     "score": [
+      16,
+      43
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Coliseum",
+     "levels": [
+      "6+1",
+      "7-1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 6,
+       "damage": 344,
+       "hit": 36
+      },
+      {
+       "kos": 6,
+       "falls": 3,
+       "damage": 250,
+       "hit": 39
+      }
+     ]
+    },
+    {
+     "away": "mewtwo",
+     "home": "falco",
+     "won": "away",
+     "score": [
+      34,
+      5
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Venom",
+     "levels": [
+      "9-3",
+      "4-1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 1,
+       "damage": 362,
+       "hit": 39
+      },
+      {
+       "kos": 1,
+       "falls": 4,
+       "damage": 219,
+       "hit": 33
+      }
+     ]
+    },
+    {
+     "away": "samus",
+     "home": "ness",
+     "won": "home",
+     "score": [
+      10,
+      42
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Onett",
+     "levels": [
+      "5+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 205,
+       "hit": 30
+      },
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 487,
+       "hit": 41
+      }
+     ]
+    },
+    {
+     "away": "pikachu",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      14,
+      31
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Yoshi’s Story",
+     "levels": [
+      "8+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 298,
+       "hit": 34
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 317,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "pichu",
+     "home": "dr-mario",
+     "won": "home",
+     "score": [
+      25,
+      26
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Mushroom Kingdom",
+     "levels": [
+      "7+1",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 356,
+       "hit": 47
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 213,
+       "hit": 21
+      }
+     ]
+    },
+    {
+     "away": "ganondorf",
+     "home": "marth",
+     "won": "home",
+     "score": [
+      20,
+      24
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Castle Siege",
+     "levels": [
+      "7",
+      "6+1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 2,
+       "damage": 376,
+       "hit": 35
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 373,
+       "hit": 29
+      }
+     ]
+    },
+    {
+     "away": "mario",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      25,
+      29
+     ],
+     "when": "Sunday Night",
+     "stage": "Summit (Ω Form)",
+     "levels": [
+      "8",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 402,
+       "hit": 46
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 438,
+       "hit": 34
+      }
+     ]
+    },
+    {
+     "away": "link",
+     "home": "captain-falcon",
+     "won": "away",
+     "score": [
+      28,
+      17
+     ],
+     "when": "Monday Night",
+     "stage": "Big Blue",
+     "levels": [
+      "9",
+      "6"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 384,
+       "hit": 22
+      },
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 178,
+       "hit": 29
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 98,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 31
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 42
+      },
+      {
+       "fighter": "pichu",
+       "level": "7+1",
+       "points": 25
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "captain-falcon",
+       "level": "6",
+       "points": 17
+      },
+      {
+       "fighter": "mario",
+       "level": "8",
+       "points": 25
+      }
+     ]
+    },
+    {
+     "name": "Ryan",
+     "points": 97,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 26
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 28
+      },
+      {
+       "fighter": "roy",
+       "level": "7-1",
+       "points": 43
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": "6+1",
+       "points": 24
+      },
+      {
+       "fighter": "sheik",
+       "level": "6+1",
+       "points": 16
+      }
+     ]
+    },
+    {
+     "name": "Andrew",
+     "points": 87,
+     "starters": [
+      {
+       "fighter": "donkey-kong",
+       "level": "8+1",
+       "points": 24
+      },
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 29
+      },
+      {
+       "fighter": "mewtwo",
+       "level": "9-3",
+       "points": 34
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "samus",
+       "level": "5+1",
+       "points": 10
+      },
+      {
+       "fighter": "ganondorf",
+       "level": "7",
+       "points": 20
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 60,
+     "starters": [
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7-1",
+       "points": 7
+      },
+      {
+       "fighter": "pikachu",
+       "level": "8+1",
+       "points": 14
+      },
+      {
+       "fighter": "luigi",
+       "level": "9-1",
+       "points": 39
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "kirby",
+       "level": "9",
+       "points": 32
+      },
+      {
+       "fighter": "young-link",
+       "level": "8+1",
+       "points": 21
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "9",
+   "name": "Week 9",
+   "games": [
+    {
+     "away": "roy",
+     "home": "marth",
+     "won": "away",
+     "score": [
+      24,
+      15
+     ],
+     "when": "Friday Night",
+     "stage": "Arena Ferox",
+     "levels": [
+      "8+1",
+      "6+1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 384,
+       "hit": 38
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 296,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "pikachu",
+     "home": "pichu",
+     "won": "away",
+     "score": [
+      45,
+      10
+     ],
+     "when": "Saturday Morning",
+     "stage": "Pokémon Stadium",
+     "levels": [
+      "9",
+      "7"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 505,
+       "hit": 41
+      },
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 228,
+       "hit": 38
+      }
+     ]
+    },
+    {
+     "away": "bowser",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      42,
+      0
+     ],
+     "when": "Saturday Morning",
+     "stage": "Princess Peach’s Castle",
+     "levels": [
+      "9",
+      "3"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 1,
+       "damage": 524,
+       "hit": 44
+      },
+      {
+       "kos": 1,
+       "falls": 5,
+       "damage": 55,
+       "hit": 14
+      }
+     ]
+    },
+    {
+     "away": "captain-falcon",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      19,
+      36
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Gerudo Valley",
+     "levels": [
+      "6-1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 197,
+       "hit": 22
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 575,
+       "hit": 48
+      }
+     ]
+    },
+    {
+     "away": "fox",
+     "home": "falco",
+     "won": "home",
+     "score": [
+      6,
+      17
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Venom",
+     "levels": [
+      "5-2",
+      "3"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 2,
+       "damage": 135,
+       "hit": 29
+      },
+      {
+       "kos": 2,
+       "falls": 1,
+       "damage": 291,
+       "hit": 36
+      }
+     ]
+    },
+    {
+     "away": "luigi",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      11,
+      38
+     ],
+     "when": "Saturday Night",
+     "stage": "Frigate Orpheon",
+     "levels": [
+      "9",
+      "7+1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 253,
+       "hit": 28
+      },
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 289,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "link",
+     "home": "young-link",
+     "won": "away",
+     "score": [
+      30,
+      24
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Great Bay",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 366,
+       "hit": 40
+      },
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 315,
+       "hit": 37
+      }
+     ]
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "sheik",
+     "won": "away",
+     "score": [
+      12,
+      9
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Temple",
+     "levels": [
+      "7-1",
+      "6-1"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 1,
+       "damage": 206,
+       "hit": 33
+      },
+      {
+       "kos": 1,
+       "falls": 1,
+       "damage": 170,
+       "hit": 33
+      }
+     ]
+    },
+    {
+     "away": "jigglypuff",
+     "home": "ness",
+     "won": "home",
+     "score": [
+      0,
+      46
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Onett",
+     "levels": [
+      "5+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 6,
+       "damage": 104,
+       "hit": 20
+      },
+      {
+       "kos": 6,
+       "falls": 1,
+       "damage": 362,
+       "hit": 35
+      }
+     ]
+    },
+    {
+     "away": "dr-mario",
+     "home": "mewtwo",
+     "won": "home",
+     "score": [
+      20,
+      45
+     ],
+     "when": "Sunday Evening",
+     "stage": "Prism Tower",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 5,
+       "damage": 390,
+       "hit": 32
+      },
+      {
+       "kos": 5,
+       "falls": 3,
+       "damage": 456,
+       "hit": 48
+      }
+     ]
+    },
+    {
+     "away": "mario",
+     "home": "kirby",
+     "won": "home",
+     "score": [
+      22,
+      26
+     ],
+     "when": "Sunday Evening",
+     "stage": "Green Greens",
+     "levels": [
+      "9-1",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 323,
+       "hit": 39
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 361,
+       "hit": 38
+      }
+     ]
+    },
+    {
+     "away": "donkey-kong",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      19,
+      27
+     ],
+     "when": "Monday Night",
+     "stage": "Super Happy Tree",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 377,
+       "hit": 26
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 334,
+       "hit": 26
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Andrew",
+     "points": 97,
+     "starters": [
+      {
+       "fighter": "donkey-kong",
+       "level": "9",
+       "points": 19
+      },
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 42
+      },
+      {
+       "fighter": "ganondorf",
+       "level": "9",
+       "points": 36
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "samus",
+       "level": "7+1",
+       "points": 38
+      },
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 45
+      }
+     ]
+    },
+    {
+     "name": "Cade",
+     "points": 95,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 27
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 46
+      },
+      {
+       "fighter": "mario",
+       "level": "9-1",
+       "points": 22
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "captain-falcon",
+       "level": "6-1",
+       "points": 19
+      },
+      {
+       "fighter": "pichu",
+       "level": "7",
+       "points": 10
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 82,
+     "starters": [
+      {
+       "fighter": "kirby",
+       "level": "9",
+       "points": 26
+      },
+      {
+       "fighter": "pikachu",
+       "level": "9",
+       "points": 45
+      },
+      {
+       "fighter": "luigi",
+       "level": "9",
+       "points": 11
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7-1",
+       "points": 12
+      },
+      {
+       "fighter": "young-link",
+       "level": "9",
+       "points": 24
+      }
+     ]
+    },
+    {
+     "name": "Ryan",
+     "points": 74,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 20
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 30
+      },
+      {
+       "fighter": "roy",
+       "level": "8+1",
+       "points": 24
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": "6+1",
+       "points": 15
+      },
+      {
+       "fighter": "sheik",
+       "level": "6-1",
+       "points": 9
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "10",
+   "name": "Week 10",
+   "games": [
+    {
+     "away": "ganondorf",
+     "home": "sheik",
+     "won": "away",
+     "score": [
+      28,
+      20
+     ],
+     "when": "Friday Night",
+     "stage": "Bridge of Eldin",
+     "levels": [
+      "9",
+      "6-1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 421,
+       "hit": 29
+      },
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 295,
+       "hit": 28
+      }
+     ]
+    },
+    {
+     "away": "fox",
+     "home": "pichu",
+     "won": "away",
+     "score": [
+      24,
+      14
+     ],
+     "when": "Saturday Morning",
+     "stage": "Pokémon Stadium",
+     "levels": [
+      "5-1",
+      "7-1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 229,
+       "hit": 26
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 394,
+       "hit": 37
+      }
+     ]
+    },
+    {
+     "away": "samus",
+     "home": "kirby",
+     "won": "home",
+     "score": [
+      14,
+      23
+     ],
+     "when": "Saturday Morning",
+     "stage": "Green Greens",
+     "levels": [
+      "7+1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 198,
+       "hit": 35
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 417,
+       "hit": 44
+      }
+     ]
+    },
+    {
+     "away": "captain-falcon",
+     "home": "mr-game-and-watch",
+     "won": "home",
+     "score": [
+      29,
+      36
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Flat Zone X",
+     "levels": [
+      "6-1",
+      "7+1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 4,
+       "damage": 365,
+       "hit": 50
+      },
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 406,
+       "hit": 42
+      }
+     ]
+    },
+    {
+     "away": "peach",
+     "home": "marth",
+     "won": "home",
+     "score": [
+      9,
+      29
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Castle Siege",
+     "levels": [
+      "3",
+      "6"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 143,
+       "hit": 21
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 319,
+       "hit": 36
+      }
+     ]
+    },
+    {
+     "away": "mewtwo",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      34,
+      2
+     ],
+     "when": "Saturday Night",
+     "stage": "Kalos Pokémon League",
+     "levels": [
+      "9",
+      "4-1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 1,
+       "damage": 411,
+       "hit": 40
+      },
+      {
+       "kos": 1,
+       "falls": 4,
+       "damage": 112,
+       "hit": 14
+      }
+     ]
+    },
+    {
+     "away": "pikachu",
+     "home": "falco",
+     "won": "away",
+     "score": [
+      34,
+      15
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Venom",
+     "levels": [
+      "9",
+      "3+1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 351,
+       "hit": 42
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 250,
+       "hit": 27
+      }
+     ]
+    },
+    {
+     "away": "mario",
+     "home": "dr-mario",
+     "won": "home",
+     "score": [
+      14,
+      33
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Mushroom Kingdom",
+     "levels": [
+      "9-1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 280,
+       "hit": 37
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 424,
+       "hit": 33
+      }
+     ]
+    },
+    {
+     "away": "roy",
+     "home": "yoshi",
+     "won": "away",
+     "score": [
+      31,
+      20
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Yoshi’s Story",
+     "levels": [
+      "8+1",
+      "9-1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 416,
+       "hit": 38
+      },
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 289,
+       "hit": 26
+      }
+     ]
+    },
+    {
+     "away": "donkey-kong",
+     "home": "young-link",
+     "won": "away",
+     "score": [
+      30,
+      22
+     ],
+     "when": "Sunday Evening",
+     "stage": "Great Bay",
+     "levels": [
+      "9",
+      "9-1"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 401,
+       "hit": 37
+      },
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 455,
+       "hit": 35
+      }
+     ]
+    },
+    {
+     "away": "bowser",
+     "home": "link",
+     "won": "away",
+     "score": [
+      35,
+      15
+     ],
+     "when": "Sunday Evening",
+     "stage": "Hyrule Castle",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 510,
+       "hit": 51
+      },
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 262,
+       "hit": 25
+      }
+     ]
+    },
+    {
+     "away": "ness",
+     "home": "luigi",
+     "won": "away",
+     "score": [
+      27,
+      7
+     ],
+     "when": "Monday Night",
+     "stage": "Luigi’s Mansion",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 1,
+       "damage": 413,
+       "hit": 41
+      },
+      {
+       "kos": 1,
+       "falls": 3,
+       "damage": 194,
+       "hit": 36
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Jacob",
+     "points": 93,
+     "starters": [
+      {
+       "fighter": "kirby",
+       "level": "9",
+       "points": 23
+      },
+      {
+       "fighter": "pikachu",
+       "level": "9",
+       "points": 34
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "7+1",
+       "points": 36
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "luigi",
+       "level": "9",
+       "points": 7
+      },
+      {
+       "fighter": "young-link",
+       "level": "9-1",
+       "points": 22
+      }
+     ]
+    },
+    {
+     "name": "Ryan",
+     "points": 79,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 33
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 15
+      },
+      {
+       "fighter": "marth",
+       "level": "6",
+       "points": 31
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "roy",
+       "level": "8+1",
+       "points": 31
+      },
+      {
+       "fighter": "sheik",
+       "level": "6-1",
+       "points": 20
+      }
+     ]
+    },
+    {
+     "name": "Andrew",
+     "points": 76,
+     "starters": [
+      {
+       "fighter": "samus",
+       "level": "7+1",
+       "points": 14
+      },
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 34
+      },
+      {
+       "fighter": "ganondorf",
+       "level": "9",
+       "points": 28
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 35
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": "9",
+       "points": 30
+      }
+     ]
+    },
+    {
+     "name": "Cade",
+     "points": 61,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9-1",
+       "points": 20
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 27
+      },
+      {
+       "fighter": "pichu",
+       "level": "7-1",
+       "points": 14
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "captain-falcon",
+       "level": "6-1",
+       "points": 29
+      },
+      {
+       "fighter": "mario",
+       "level": "9-1",
+       "points": 14
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "11",
+   "name": "Week 11",
+   "games": [
+    {
+     "away": "marth",
+     "home": "mr-game-and-watch",
+     "won": "away",
+     "score": [
+      35,
+      24
+     ],
+     "when": "Friday Night",
+     "stage": "Pictochat 2",
+     "levels": [
+      "6+1",
+      "8+1"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 445,
+       "hit": 38
+      },
+      {
+       "kos": 4,
+       "falls": 5,
+       "damage": 313,
+       "hit": 26
+      }
+     ]
+    },
+    {
+     "away": "fox",
+     "home": "mario",
+     "won": "home",
+     "score": [
+      15,
+      23
+     ],
+     "when": "Saturday Morning",
+     "stage": "Rainbow Cruise",
+     "levels": [
+      "5+1",
+      "9-1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 293,
+       "hit": 26
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 270,
+       "hit": 43
+      }
+     ]
+    },
+    {
+     "away": "jigglypuff",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      6,
+      21
+     ],
+     "when": "Saturday Morning",
+     "stage": "Pokémon Stadium 2",
+     "levels": [
+      "4-1",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 2,
+       "damage": 119,
+       "hit": 30
+      },
+      {
+       "kos": 2,
+       "falls": 1,
+       "damage": 372,
+       "hit": 38
+      }
+     ]
+    },
+    {
+     "away": "falco",
+     "home": "dr-mario",
+     "won": "home",
+     "score": [
+      0,
+      57
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Mushroom Kingdom",
+     "levels": [
+      "3",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 7,
+       "damage": 115,
+       "hit": 17
+      },
+      {
+       "kos": 7,
+       "falls": 1,
+       "damage": 597,
+       "hit": 36
+      }
+     ]
+    },
+    {
+     "away": "captain-falcon",
+     "home": "sheik",
+     "won": "away",
+     "score": [
+      14,
+      9
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Temple",
+     "levels": [
+      "6-1",
+      "6-1"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 1,
+       "damage": 228,
+       "hit": 39
+      },
+      {
+       "kos": 1,
+       "falls": 1,
+       "damage": 202,
+       "hit": 38
+      }
+     ]
+    },
+    {
+     "away": "mewtwo",
+     "home": "pichu",
+     "won": "away",
+     "score": [
+      20,
+      13
+     ],
+     "when": "Saturday Night",
+     "stage": "Fourside",
+     "levels": [
+      "9",
+      "7-1"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 231,
+       "hit": 29
+      },
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 255,
+       "hit": 31
+      }
+     ]
+    },
+    {
+     "away": "yoshi",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      28,
+      0
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Princess Peach’s Castle",
+     "levels": [
+      "9",
+      "3"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 0,
+       "damage": 486,
+       "hit": 30
+      },
+      {
+       "kos": 0,
+       "falls": 3,
+       "damage": 119,
+       "hit": 18
+      }
+     ]
+    },
+    {
+     "away": "roy",
+     "home": "young-link",
+     "won": "home",
+     "score": [
+      15,
+      24
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Great Bay",
+     "levels": [
+      "8+1",
+      "9-1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 3,
+       "damage": 299,
+       "hit": 36
+      },
+      {
+       "kos": 3,
+       "falls": 2,
+       "damage": 277,
+       "hit": 35
+      }
+     ]
+    },
+    {
+     "away": "samus",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      6,
+      44
+     ],
+     "when": "Sunday Afternoon",
+     "stage": "Mushroom Kingdom II",
+     "levels": [
+      "7+2",
+      "9-1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 247,
+       "hit": 37
+      },
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 503,
+       "hit": 42
+      }
+     ]
+    },
+    {
+     "away": "kirby",
+     "home": "ness",
+     "won": "home",
+     "score": [
+      11,
+      31
+     ],
+     "when": "Sunday Evening",
+     "stage": "Onett",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 281,
+       "hit": 34
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 316,
+       "hit": 26
+      }
+     ]
+    },
+    {
+     "away": "donkey-kong",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      17,
+      44
+     ],
+     "when": "Sunday Evening",
+     "stage": "Mushroom Kingdom U",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 5,
+       "damage": 453,
+       "hit": 35
+      },
+      {
+       "kos": 5,
+       "falls": 3,
+       "damage": 675,
+       "hit": 47
+      }
+     ]
+    },
+    {
+     "away": "link",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      12,
+      39
+     ],
+     "when": "Monday Night",
+     "stage": "Brinstar Depths",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 331,
+       "hit": 33
+      },
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 481,
+       "hit": 39
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Ryan",
+     "points": 104,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 57
+      },
+      {
+       "fighter": "link",
+       "level": "9",
+       "points": 12
+      },
+      {
+       "fighter": "marth",
+       "level": "6+1",
+       "points": 35
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "roy",
+       "level": "8+1",
+       "points": 15
+      },
+      {
+       "fighter": "sheik",
+       "level": "6-1",
+       "points": 9
+      }
+     ]
+    },
+    {
+     "name": "Andrew",
+     "points": 103,
+     "starters": [
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 44
+      },
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 20
+      },
+      {
+       "fighter": "ganondorf",
+       "level": "9",
+       "points": 39
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "samus",
+       "level": "7+2",
+       "points": 6
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": "9",
+       "points": 17
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 89,
+     "starters": [
+      {
+       "fighter": "luigi",
+       "level": "9-1",
+       "points": 44
+      },
+      {
+       "fighter": "pikachu",
+       "level": "9",
+       "points": 21
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "8+1",
+       "points": 24
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "kirby",
+       "level": "9",
+       "points": 11
+      },
+      {
+       "fighter": "young-link",
+       "level": "9-1",
+       "points": 24
+      }
+     ]
+    },
+    {
+     "name": "Cade",
+     "points": 82,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 28
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 31
+      },
+      {
+       "fighter": "mario",
+       "level": "9-1",
+       "points": 23
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "pichu",
+       "level": "7-1",
+       "points": 13
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": "6-1",
+       "points": 14
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "12",
+   "name": "Week 12",
+   "games": [
+    {
+     "away": "pikachu",
+     "home": "mewtwo",
+     "won": "away",
+     "score": [
+      39,
+      11
+     ],
+     "when": "Friday Night",
+     "stage": "Kalos Pokémon League",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 2,
+       "damage": 380,
+       "hit": 33
+      },
+      {
+       "kos": 2,
+       "falls": 5,
+       "damage": 341,
+       "hit": 30
+      }
+     ]
+    },
+    {
+     "away": "falco",
+     "home": "mario",
+     "won": "home",
+     "score": [
+      2,
+      35
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Rainbow Cruise",
+     "levels": [
+      "3",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 4,
+       "damage": 94,
+       "hit": 21
+      },
+      {
+       "kos": 4,
+       "falls": 1,
+       "damage": 393,
+       "hit": 46
+      }
+     ]
+    },
+    {
+     "away": "dr-mario",
+     "home": "fox",
+     "won": "away",
+     "score": [
+      42,
+      16
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Corneria",
+     "levels": [
+      "9",
+      "5"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 3,
+       "damage": 509,
+       "hit": 52
+      },
+      {
+       "kos": 3,
+       "falls": 5,
+       "damage": 219,
+       "hit": 16
+      }
+     ]
+    },
+    {
+     "away": "pichu",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      17,
+      5
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Saffron City",
+     "levels": [
+      "7-1",
+      "4-1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 1,
+       "damage": 290,
+       "hit": 50
+      },
+      {
+       "kos": 1,
+       "falls": 2,
+       "damage": 104,
+       "hit": 24
+      }
+     ]
+    },
+    {
+     "away": "peach",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      0,
+      45
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Mushroom Kingdom U",
+     "levels": [
+      "3",
+      "9"
+     ],
+     "stats": [
+      {
+       "kos": 0,
+       "falls": 5,
+       "damage": 100,
+       "hit": 27
+      },
+      {
+       "kos": 5,
+       "falls": 0,
+       "damage": 647,
+       "hit": 39
+      }
+     ]
+    },
+    {
+     "away": "sheik",
+     "home": "link",
+     "won": "home",
+     "score": [
+      5,
+      34
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Hyrule Castle",
+     "levels": [
+      "6-1",
+      "9-1"
+     ],
+     "stats": [
+      {
+       "kos": 1,
+       "falls": 4,
+       "damage": 198,
+       "hit": 25
+      },
+      {
+       "kos": 4,
+       "falls": 1,
+       "damage": 355,
+       "hit": 35
+      }
+     ]
+    },
+    {
+     "away": "ganondorf",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      13,
+      31
+     ],
+     "when": "Saturday Afternoon",
+     "stage": "Port Town Aero Dive",
+     "levels": [
+      "9",
+      "6+1"
+     ],
+     "stats": [
+      {
+       "kos": 2,
+       "falls": 4,
+       "damage": 296,
+       "hit": 33
+      },
+      {
+       "kos": 4,
+       "falls": 2,
+       "damage": 308,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "marth",
+     "home": "roy",
+     "won": "home",
+     "score": [
+      25,
+      28
+     ],
+     "when": "Saturday Night",
+     "stage": "Arena Ferox",
+     "levels": [
+      "6+1",
+      "8"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 390,
+       "hit": 48
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 366,
+       "hit": 36
+      }
+     ]
+    },
+    {
+     "away": "luigi",
+     "home": "ness",
+     "won": "away",
+     "score": [
+      26,
+      25
+     ],
+     "when": "Sunday Evening",
+     "stage": "Onett",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 247,
+       "hit": 22
+      },
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 360,
+       "hit": 40
+      }
+     ]
+    },
+    {
+     "away": "yoshi",
+     "home": "donkey-kong",
+     "won": "home",
+     "score": [
+      30,
+      33
+     ],
+     "when": "Sunday Evening",
+     "stage": "Kongo Falls",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 4,
+       "damage": 419,
+       "hit": 40
+      },
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 387,
+       "hit": 22
+      }
+     ]
+    },
+    {
+     "away": "young-link",
+     "home": "mr-game-and-watch",
+     "won": "away",
+     "score": [
+      36,
+      17
+     ],
+     "when": "Sunday Evening",
+     "stage": "Flat Zone X",
+     "levels": [
+      "9",
+      "8"
+     ],
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 3,
+       "damage": 412,
+       "hit": 33
+      },
+      {
+       "kos": 3,
+       "falls": 5,
+       "damage": 198,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "kirby",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      25,
+      27
+     ],
+     "when": "Monday Night",
+     "stage": "Frigate Orpheon",
+     "levels": [
+      "9",
+      "7-1"
+     ],
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 429,
+       "hit": 43
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 378,
+       "hit": 31
+      }
+     ]
+    }
+   ],
+   "owners": [
+    {
+     "name": "Ryan",
+     "points": 104,
+     "starters": [
+      {
+       "fighter": "dr-mario",
+       "level": "9",
+       "points": 42
+      },
+      {
+       "fighter": "link",
+       "level": "9-1",
+       "points": 34
+      },
+      {
+       "fighter": "roy",
+       "level": "8",
+       "points": 28
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": "6+1",
+       "points": 25
+      },
+      {
+       "fighter": "sheik",
+       "level": "6-1",
+       "points": 5
+      }
+     ]
+    },
+    {
+     "name": "Cade",
+     "points": 90,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": "9",
+       "points": 30
+      },
+      {
+       "fighter": "ness",
+       "level": "9",
+       "points": 25
+      },
+      {
+       "fighter": "mario",
+       "level": "9",
+       "points": 35
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "pichu",
+       "level": "7-1",
+       "points": 17
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": "6+1",
+       "points": 31
+      }
+     ]
+    },
+    {
+     "name": "Jacob",
+     "points": 87,
+     "starters": [
+      {
+       "fighter": "luigi",
+       "level": "9",
+       "points": 26
+      },
+      {
+       "fighter": "kirby",
+       "level": "9",
+       "points": 25
+      },
+      {
+       "fighter": "young-link",
+       "level": "9",
+       "points": 36
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "pikachu",
+       "level": "9",
+       "points": 39
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": "8",
+       "points": 17
+      }
+     ]
+    },
+    {
+     "name": "Andrew",
+     "points": 69,
+     "starters": [
+      {
+       "fighter": "bowser",
+       "level": "9",
+       "points": 45
+      },
+      {
+       "fighter": "mewtwo",
+       "level": "9",
+       "points": 11
+      },
+      {
+       "fighter": "ganondorf",
+       "level": "9",
+       "points": 13
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "samus",
+       "level": "7-1",
+       "points": 27
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": "9",
+       "points": 33
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "playoffs",
+   "name": "Playoffs",
+   "games": [
+    {
+     "away": "luigi",
+     "home": "mewtwo",
+     "won": "away",
+     "score": [
+      33,
+      16
+     ],
+     "when": "Friday Night",
+     "stage": "Kalos Pokémon League",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Wild Card",
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 3,
+       "damage": 349,
+       "hit": 23
+      },
+      {
+       "kos": 3,
+       "falls": 5,
+       "damage": 414,
+       "hit": 39
+      }
+     ]
+    },
+    {
+     "away": "donkey-kong",
+     "home": "yoshi",
+     "won": "away",
+     "score": [
+      29,
+      23
+     ],
+     "when": "Saturday Night",
+     "stage": "Super Happy Tree",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Wild Card",
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 318,
+       "hit": 29
+      },
+      {
+       "kos": 4,
+       "falls": 5,
+       "damage": 443,
+       "hit": 32
+      }
+     ]
+    },
+    {
+     "away": "luigi",
+     "home": "ness",
+     "won": "away",
+     "score": [
+      33,
+      32
+     ],
+     "when": "Friday Night",
+     "stage": "Magicant",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Divisional",
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 6,
+       "falls": 5,
+       "damage": 610,
+       "hit": 27
+      },
+      {
+       "kos": 5,
+       "falls": 5,
+       "damage": 381,
+       "hit": 41
+      }
+     ]
+    },
+    {
+     "away": "donkey-kong",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      27,
+      34
+     ],
+     "when": "Saturday Night",
+     "stage": "Final Destination",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Divisional",
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 5,
+       "damage": 549,
+       "hit": 34
+      },
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 617,
+       "hit": 36
+      }
+     ]
+    },
+    {
+     "away": "dr-mario",
+     "home": "pikachu",
+     "won": "away",
+     "score": [
+      26,
+      24
+     ],
+     "when": "Sunday Night",
+     "stage": "Spear Pillar",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Divisional",
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 393,
+       "hit": 31
+      },
+      {
+       "kos": 3,
+       "falls": 4,
+       "damage": 519,
+       "hit": 46
+      }
+     ]
+    },
+    {
+     "away": "young-link",
+     "home": "link",
+     "won": "away",
+     "score": [
+      37,
+      28
+     ],
+     "when": "Monday Night",
+     "stage": "Great Plateau Tower",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Divisional",
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 6,
+       "falls": 5,
+       "damage": 590,
+       "hit": 34
+      },
+      {
+       "kos": 5,
+       "falls": 5,
+       "damage": 431,
+       "hit": 43
+      }
+     ]
+    },
+    {
+     "away": "young-link",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      22,
+      48
+     ],
+     "when": "Friday Night",
+     "stage": "Final Destination",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Conference",
+     "stats": [
+      {
+       "kos": 4,
+       "falls": 7,
+       "damage": 577,
+       "hit": 33
+      },
+      {
+       "kos": 7,
+       "falls": 4,
+       "damage": 638,
+       "hit": 47
+      }
+     ]
+    },
+    {
+     "away": "luigi",
+     "home": "dr-mario",
+     "won": "home",
+     "score": [
+      25,
+      26
+     ],
+     "when": "Sunday Night",
+     "stage": "Mario Bros",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Conference",
+     "overtime": true,
+     "stats": [
+      {
+       "kos": 3,
+       "falls": 3,
+       "damage": 454,
+       "hit": 53
+      },
+      {
+       "kos": 4,
+       "falls": 3,
+       "damage": 272,
+       "hit": 41
+      }
+     ]
+    },
+    {
+     "away": "bowser",
+     "home": "dr-mario",
+     "won": "away",
+     "score": [
+      35,
+      23
+     ],
+     "when": "Friday Night",
+     "stage": "Mario Bros (Btfd form)",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Championship",
+     "stats": [
+      {
+       "kos": 5,
+       "falls": 4,
+       "damage": 479,
+       "hit": 30
+      },
+      {
+       "kos": 4,
+       "falls": 5,
+       "damage": 535,
+       "hit": 38
+      }
+     ]
+    },
+    {
+     "away": "dr-mario",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      33,
+      44
+     ],
+     "when": "Sunday Night",
+     "stage": "Final Destination",
+     "levels": [
+      "9",
+      "9"
+     ],
+     "round": "Championship",
+     "stats": [
+      {
+       "kos": 6,
+       "falls": 6,
+       "damage": 469,
+       "hit": 29
+      },
+      {
+       "kos": 6,
+       "falls": 3,
+       "damage": 563,
+       "hit": 34
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

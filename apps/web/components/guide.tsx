@@ -41,7 +41,7 @@ const GAMES: Record<string, Game> = {
   'smash4-3ds': { name: 'Smash 4 for 3DS', ...TRIOS, stages: 2, smashBalls: true },
   ultimate: { name: 'Ultimate', teams: 32, size: 3, stages: 3, nights: [['Every night', 4], ['Four nights a week', 5]], smashBalls: true },
 };
-interface Own { matchDays?: number[]; managerDraft?: { earlyRounds?: number; earlySeconds?: number; laterSeconds?: number }; matchesPerWeek?: number; lineup?: { together?: boolean; who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { waivers?: string; waiverHour?: number; waiverOrder?: string; tradeDeadlineWeek?: number; vetoHours?: number; vetoes?: number | null; sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
+interface Own { matchDays?: number[]; managerPlan?: { teamSwaps?: number }; managerDraft?: { earlyRounds?: number; earlySeconds?: number; laterSeconds?: number }; matchesPerWeek?: number; lineup?: { together?: boolean; who?: string; playAll?: boolean }; playoffs?: { bracket?: string }; standings?: { tiebreak?: string }; fantasy?: { waivers?: string; waiverHour?: number; waiverOrder?: string; tradeDeadlineWeek?: number; vetoHours?: number; vetoes?: number | null; sizes?: Record<string, { rosterSize?: number; starters?: number; playoffTeams?: number }> } }
 export type GuideRules = typeof RULES & Own & { season: Season | null; game: Game; gameId: string; weeks: number; perWeek: number; days: number[]; items: number; conferences: number[][] };
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const USUAL: Record<string, number[][]> = { ultimate: [[4, 4, 4, 4], [4, 4, 4, 4]], ssb64: [[3], [3]] };
@@ -231,7 +231,7 @@ export const GUIDE: GuideSection[] = [
         {r.fantasy?.vetoHours !== 0 && <li>After they accept, the other owners have {r.fantasy?.vetoHours ?? 24} hours to object. The trade is blocked if {r.fantasy?.vetoes ? inWords(r.fantasy.vetoes) : 'more than half'} of them do. Leagues of two or three owners skip this.</li>}
         <li>If a fighter in the trade has already played this week, the trade waits until the week is over.</li>
         <li>A new fighter takes the lineup place of the one you gave up.</li>
-        <li>The last week for trades is normally <b>week {r.fantasy?.tradeDeadlineWeek ?? 8}</b>. Waivers stay open until your league’s season ends.</li>
+        <li>The last week for trades is normally <b>week {r.fantasy?.tradeDeadlineWeek ?? 8}</b>. You can claim until your team is out of the playoffs. Claims still waiting then are cancelled.</li>
       </ul>
     </>,
   },

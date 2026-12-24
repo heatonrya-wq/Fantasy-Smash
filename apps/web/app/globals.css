@@ -160,7 +160,7 @@ h2:has(.stage-name){display:flex;align-items:center;gap:8px}h2 .stage-name .stag
 .setcard .lost{color:#b6c3de}
 .setcard .top{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .table-wrap{overflow-x:auto;border:1px solid var(--line)}
-.table-wrap+.sec,.grid+.sec{margin-top:30px}
+.table-wrap+.sec,.grid+.sec{margin-top:30px}.table-wrap+.search{margin-top:14px}
 .conf{margin-bottom:26px}
 caption{text-align:left;padding:10px;background:var(--pop,#101a36);font:bold italic 16px Arial;color:var(--gold)}
 th[aria-sort] button{all:unset;cursor:pointer;font:inherit;text-transform:uppercase}
@@ -338,7 +338,7 @@ input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:v
 .tip-host{display:inline}
 .tip-why-host{display:inline-block}
 .tip-why-host :disabled{pointer-events:none}
-.tip-host button.tip-btn,.tip-host button.tip-btn:hover{background:none;text-align:inherit;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit;cursor:help;border-bottom:1px dotted currentColor}
+.tip-host button.tip-btn,.tip-host button.tip-btn:hover{background:none;text-align:inherit;border:0;padding:0;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:help;border-bottom:1px dotted currentColor}
 .tip-host button.tip-btn:hover{color:var(--gold)}
 .tip-card{position:fixed;z-index:1000;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:10px 12px;background:var(--pop,#0b1631);border:1px solid var(--line);box-shadow:0 8px 24px #000a;font:14px/1.4 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:normal;color:#fff;text-align:left;text-transform:none;font-style:normal;pointer-events:auto}
 .tip-card p{margin:2px 0 6px}

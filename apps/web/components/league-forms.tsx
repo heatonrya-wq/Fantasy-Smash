@@ -74,8 +74,8 @@ function ConfirmButton({ label, question, run }: { label: string; question: stri
     {state.error && <span role="status" className="bad">{state.error}</span>}
   </>);
 }
-export const StartDraft = ({ leagueId, teams }: { leagueId: string; teams: number }) =>
-  <ConfirmButton label="Start the draft" question={`Start the draft now with ${teams} teams? Nobody can join after this.`} run={() => startDraft(leagueId)} />;
+export const StartDraft = ({ leagueId, teams, manager = false }: { leagueId: string; teams: number; /** AI owners take the places nobody has. */ manager?: boolean }) =>
+  <ConfirmButton label="Start the draft" question={manager ? 'Start the draft now? AI owners take the empty places, and nobody can join after this.' : `Start the draft now with ${teams} teams? Nobody can join after this.`} run={() => startDraft(leagueId)} />;
 export const RemoveTeam = ({ leagueId, team, own }: { leagueId: string; team: { id: string; name: string }; own?: boolean }) =>
   <ConfirmButton label={own ? 'Leave league' : 'Remove'} question={own ? 'Leave this league?' : `Remove ${team.name} from the league?`} run={() => removeTeam(leagueId, team.id)} />;
 

@@ -27,6 +27,8 @@ export const CHARACTERS: Character[] = [
   make('star', 'The Star', 'Vivienne Applause', 'Lost the match, won the evening.', [0.8, 0.9, 0.7, 0.8, 0.1, 0.4, 0.6, 0.5, 1]),
 ];
 
+export const characterOf = (slug: string | null | undefined): Character | undefined => CHARACTERS.find(c => c.slug === slug);
+
 // What a computer owner thinks of another owner. Only deeds change it, never words.
 export interface Feeling { trust: number; grudge: number }
 export const DEEDS = {
