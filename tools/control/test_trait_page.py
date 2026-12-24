@@ -428,6 +428,48 @@ class TraitPageTest(unittest.TestCase):
             self.ask('/switch', b'{"on":true}', **{'X-Trait-Tests': '1'})
             self.assertTrue(st.switch()['on'])
 
+    def test_a_trait_is_switched_off_and_on(self):
+        ask = lambda body, **headers: json.loads(self.ask('/trait', json.dumps(body).encode(), **{'X-Trait-Tests': '1', **headers}))  # noqa: E731
+        first = json.loads(self.ask('/data'))
+        self.assertEqual((first['tested'], first['later']), (152, True))  # round 1 was dealt from all of them
+        off = {'kind': 'main', 'number': 1460, 'on': False}
+        name = spirit_runs.trait(1460)
+        self.assertNotIn(name, first['off'])
+        for headers in ({'X-Trait-Tests': '0'}, {'Origin': 'http://example.com'}, {'Host': 'example.com'}):  # another website can't do it
+            with self.assertRaises(urllib.error.HTTPError):
+                ask(off, **headers)
+        self.assertEqual(ask(off), {'why': None})
+        data = json.loads(self.ask('/data?1'))
+        self.assertIn(name, data['off'])
+        self.assertEqual(data['tested'], 151)
+        self.assertNotIn(1460, spirit_runs.traits_on(self.root)['main'])  # kept in a file, so over a restart too
+        self.assertIn(name, [r[0] for r in first['tables']['Traits']['rows']])  # its row and its results stay
+        self.assertEqual(ask({**off, 'on': True}), {'why': None})
+        self.assertNotIn(name, json.loads(self.ask('/data?1'))['off'])
+        for wrong in ({**off, 'number': 1}, {**off, 'kind': 'none'}, {**off, 'on': 'yes'}):
+            self.assertTrue(ask(wrong)['why'])
+        for n in spirit_runs.traits_on(self.root)['main']:
+            why = ask({**off, 'number': n})['why']
+        self.assertIn('At least 20 main', why)
+        self.assertIsNone(spirit_runs.too_few(spirit_runs.traits_on(self.root)))
+
+    def test_every_trait_row_has_a_switch(self):
+        tables = json.loads(self.ask('/data'))['tables']
+        for kind in ('Traits', 'Values', 'Downsides'):
+            known = {*trait_page.WITHOUT, *trait_page.spirit_points.PAYMENTS, *trait_page.spirit_points.STEPS}
+            self.assertEqual({r[0] for r in tables[kind]['rows']} - set(trait_page.SWITCHES) - known, set(), kind)
+
+    def test_devices_on_the_network_can_switch_nothing(self):
+        server = trait_page.serve(trait_page.Page(self.root), 0, ipaddress.ip_interface('127.0.0.1/8'))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        for path in ('/trait', '/switch'):
+            request = urllib.request.Request(f'http://127.0.0.1:{server.server_port}{path}', b'{"kind":"main","number":1460,"on":false}', {'X-Trait-Tests': '1'})
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(request, timeout=10)
+        self.assertEqual(len(spirit_runs.traits_on(self.root)['main']), 50)
+
 
 if __name__ == '__main__':
     unittest.main()

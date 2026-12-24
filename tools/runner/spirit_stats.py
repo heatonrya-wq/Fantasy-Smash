@@ -533,8 +533,9 @@ def with_the_meter(games):
     return [(name, prices.costs(sign * unit[len(FEW) + k])) for k, (name, _, sign) in enumerate(dealt)]
 
 
-def given_up_text(games):
+def given_up_text(games, hidden=()):
     rows, steps = given_up(games)
+    rows = [r for r in rows if r['name'] not in hidden]
     lines = ['', 'WHAT A FIGHTER CAN GIVE UP: win chance it changes, stocks it costs, how many CPU levels that is, and in points at ' + f'{A_LEVEL} a level',
              'A stock fewer has the missing stock itself in it, and the partner\'s spare one it may take: it is what the team loses in win chance.']
     for r in rows:
@@ -558,7 +559,11 @@ def given_up_text(games):
     return lines
 
 
-def report(games):
+def report(games, on=None):
+    """on: the traits that are tested (spirit_runs.traits_on). The others count, and aren't in the lists."""
+    on = on or spirit_runs.all_traits()
+    effects = {effect_of(part) for kind in ('extra', 'negative') for n in on[kind] for part in GAME_HAS.get(n, (n,))}
+    listed, hidden = [e for e in PRICED if e in effects], {name for n, name in spirit_runs.NEGATIVE.items() if n not in on['negative']}
     games = [(spirit_runs.as_played(match, result), result) for match, result in games if spirit_runs.fair(result)]
     if len(games) < ENOUGH:
         return f'{len(games)} matches count toward prices. The first report comes at {ENOUGH}'
@@ -577,7 +582,7 @@ def report(games):
     for level in (1, 25, 50, 75, 99):
         middle = np.mean([spirit_weights(n, level) * [i < len(FIXED) for i in range(len(COLUMN))] for n in MAIN], 0)
         lines.append(show(f'An average main trait at level {level}', middle))
-    lines += given_up_text(games)
+    lines += given_up_text(games, hidden)
     in_percent = prices.ready('starting percent (per 10%)')
     if not prices.ready('CPU level'):
         return '\n'.join(lines + ['', 'No prices yet: what a CPU level is worth is not clear enough to price anything in it.'])
@@ -586,7 +591,7 @@ def report(games):
         return '\n'.join(lines + ['', f'Effects are sorted into groups from {GROUPS_AT} matches, and priced from {PRICES_AT}.'] + tail)
     if len(games) < PRICES_AT:
         groups = {'HELPS': [], 'HURTS': [], 'NOT CLEAR YET': []}
-        for e in sorted(PRICED, key=lambda e: -beta @ priced_weights(e)):
+        for e in sorted(listed, key=lambda e: -beta @ priced_weights(e)):
             _, low, high = prices.value(priced_weights(e))
             groups['HELPS' if low > 0 else 'HURTS' if high < 0 else 'NOT CLEAR YET'].append(e)
         return '\n'.join(lines + [f'\n{name} ({len(found)}), best first: ' + ', '.join(found) for name, found in groups.items()]
@@ -595,7 +600,7 @@ def report(games):
     lines += ['', 'EFFECTS at trait level 50, best first, with the downside that cancels each and its range in CPU levels'
               + ('' if in_percent else '. No prices in percent yet: what a starting percent is worth is not clear')]
     rows = []
-    for e, held in PRICED.items():
+    for e, held in ((e, PRICED[e]) for e in listed):
         w = priced_weights(e)
         levels, percent = prices.per(w, 'CPU level'), 10 * prices.per(w, 'starting percent (per 10%)')[0]
         growth = prices.value(sum(unit[COLUMN['growth', part]] for part in held))
@@ -603,7 +608,7 @@ def report(games):
         rows.append((levels[0], show(e, w, (f'{percent:+4.0f}% or ' if in_percent else '') + f'{levels[0]:+.1f} levels ({levels[1]:+.1f} to {levels[2]:+.1f}), {max(seen[COLUMN["effect", part]] for part in held):.0f} times{grows}')))
     lines += [text for _, text in sorted(rows, reverse=True)]
     lines += ['', 'MAIN TRAITS, with their attack and defense: CPU levels that cancel each at trait level 50, and at 99']
-    traits = [(prices.per(spirit_weights(n, 50), 'CPU level'), prices.per(spirit_weights(n, 99), 'CPU level'), spirit_runs.trait(n)) for n in MAIN]
+    traits = [(prices.per(spirit_weights(n, 50), 'CPU level'), prices.per(spirit_weights(n, 99), 'CPU level'), spirit_runs.trait(n)) for n in on['main']]
     lines += [f'{name:<48}{a[0]:+5.1f} ({a[1]:+.1f} to {a[2]:+.1f})   at 99: {b[0]:+5.1f} ({b[1]:+.1f} to {b[2]:+.1f})' for a, b, name in sorted(traits, reverse=True)]
     return '\n'.join(lines + more + tail)
 

@@ -174,6 +174,7 @@ ELSEWHERE = {
     'side All': 'Everything that has a price.',
     'side Positive': 'Only what helps a fighter and costs points.',
     'side Negative': 'Only what hurts a fighter and gives points.',
+    'Switched-off traits': 'Traits that aren’t dealt any more. Their matches still count for prices, and a trait that is switched on again has all it had.',
     'More columns': 'Shows every number there is about each row.',
     'balance': 'Whether the points tell how matches end. At 1, a team that is 10 points ahead ends one stock ahead. Below 1 the points promise too much, above 1 too little.',
 }

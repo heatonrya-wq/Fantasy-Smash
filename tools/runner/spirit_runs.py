@@ -98,6 +98,37 @@ def offered():
     return spirits.OFFERED | set(METER)
 
 
+# The traits that are tested (Ryan, December 23, 2026: "Let's make them toggleable in the UI and default to a list curated by you. The ones we
+# select will be the only ones tested"). The list to begin with is a file of its own, by kind and number. The first switch on the trait page
+# writes the whole list to `traits-on.json` beside the rounds, in the same shape, and that one counts from then on.
+ON_FILE = Path(__file__).resolve().parents[2] / 'apps/api/src/domain/traitsOn.json'
+FEWEST = {'main': 20, 'other': 60}  # different effects that must stay on: no effect comes up twice in a match, and six fighters can have thirty extra and negative ones
+
+
+def all_traits():
+    """{kind: the numbers of every trait there is}."""
+    good = {role: [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == role] for role in ('primary', 'support')}
+    return {'main': good['primary'], 'extra': good['support'] + sorted(BUNDLES), 'negative': sorted(NEGATIVE)}
+
+
+def traits_on(root):
+    """{kind: the numbers of the traits that are tested}."""
+    try:
+        kept = json.loads((Path(root) / 'traits-on.json').read_text(encoding='utf8'))
+    except (OSError, ValueError):
+        kept = json.loads(ON_FILE.read_text(encoding='utf8'))
+    return {kind: [n for n in numbers if n in set(kept.get(kind, ()))] for kind, numbers in all_traits().items()}
+
+
+def too_few(on):
+    """Why a match can't be dealt with these traits, or None."""
+    different = lambda kinds: len({effect_of(m) for kind in kinds for n in on[kind] for m in SETS.get(n, (n,))} - {None})  # noqa: E731
+    for name, kinds, few in (('main', ('main',), FEWEST['main']), ('extra and negative', ('extra', 'negative'), FEWEST['other'])):
+        if different(kinds) < few:
+            return f'At least {few} {name} traits that do different things must stay on.'
+    return None
+
+
 # A trait whose numbers began again: the deck from which it counts (`deck` in a match's plan; 1 where there is none). Older matches
 # keep counting for everything else in them. Bad With Elements: Ryan, December 23, 2026 ("set to 0"), after rounds that dealt its parts alone.
 DECK = 2
@@ -185,13 +216,13 @@ class Planner:
     """Every kind of thing has a deck of its own (Ryan, December 23, 2026: "We go through all of them once, then again"), and the
     counts go on from the matches in `history`. What stands in the way of an even count is in docs/spirit-testing.md."""
 
-    def __init__(self, seed, without=None, extras=None, history=()):
+    def __init__(self, seed, without=None, extras=None, history=(), on=None):  # on: the traits to deal (traits_on), all of them without it
         self.rng = random.Random(seed)
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', 'launched', 'fewer', *SUMMONS)}
         self.without = {kind: [] for kind in CONTROLS}  # the teams of the next matches that get none of it
-        self.main = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'primary']
-        self.extra = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(BUNDLES) + sorted(NEGATIVE)
+        on = on or all_traits()
+        self.main, self.extra = list(on['main']), [*on['extra'], *on['negative']]
         for match in history:
             self.count(match)
 
@@ -310,6 +341,11 @@ def results(folder):
     return {r['id']: r for r in batch.read_results(Path(folder) / 'results.jsonl')}
 
 
+def planned_with(folder):
+    """The traits that a round was dealt from, or None for one from before there was a list."""
+    return json.loads((Path(folder) / 'plan.json').read_text()).get('on')
+
+
 def planned(folder):
     return json.loads((Path(folder) / 'plan.json').read_text())['matches']
 
@@ -323,8 +359,11 @@ def end_round(root, why):
 
 
 def next_match(root, matches=ROUND, tries=5):
-    """(folder, match) of the first planned match without a result. Plans the next round when there is none."""
-    folders = rounds(root)
+    """(folder, match) of the first planned match without a result. Plans the next round when there is none, and when the traits that
+    are on have changed since the last one was planned."""
+    folders, on = rounds(root), traits_on(root)
+    if folders and planned_with(folders[-1]) != on:
+        end_round(root, 'other traits are on')
     if folders and not (folders[-1] / 'ended.txt').exists():
         done = results(folders[-1])
         for game in planned(folders[-1]):
@@ -335,14 +374,14 @@ def next_match(root, matches=ROUND, tries=5):
     before = [as_played(match, result) for match, result in played(root)]
     import spirit_stats
     for turn in range(tries):  # a good plan fails the check now and then by chance: another draw, before the run stands still for it
-        plan = make_plan(matches, number + 1000 * turn, history=before)
+        plan = make_plan(matches, number + 1000 * turn, history=before, on=on)
         wrong = spirit_stats.check_independence(before + [g['match'] for g in plan['matches']])
         if not wrong:
             break
     if wrong:
         raise ValueError(f'The next round is not random enough, so it was not started: {"; ".join(wrong[:3])}')
     draft = Path(root) / 'plan.tmp'
-    draft.write_text(json.dumps(plan))
+    draft.write_text(json.dumps({**plan, 'on': on}))
     folder.mkdir(parents=True, exist_ok=True)
     os.replace(draft, folder / 'plan.json')
     return folder, plan['matches'][0]
