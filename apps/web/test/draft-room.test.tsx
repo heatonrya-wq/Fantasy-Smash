@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { DraftRoom, type DraftFighter } from '../components/draft-room';
+import { DraftRoom, openNext, type DraftFighter } from '../components/draft-room';
 import { draftFacts } from '../lib/draft-facts';
 import type { FighterCard, TeamSheet } from '../lib/types';
 
@@ -15,6 +15,17 @@ test('the draft list shows partners, marks your own, and leaves out drafted figh
   assert.ok(!html.includes('Draft Marth') && !html.includes('Draft Fox') && html.includes('Draft Falco'));
   assert.ok(!/Pts\/G|Last/.test(html), 'no points column before anyone has played');
   assert.match(room([f('Marth', 7, 't1', 8.25), f('Falco', 5, 't1')]), /Pts\/G/);
+});
+
+test('the open fighter moves on when it is drafted, and stays when it was picked to be read', () => {
+  const list = [{ id: 'A' }, { id: 'B' }, { id: 'C' }], me = { id: 'me', name: 'Mine' }, left = (gone: string[]) => list.filter(x => !gone.includes(x.id)), taken = (gone: string[]) => Object.fromEntries(gone.map(x => [x, me]));
+  const next = (id: string, was: boolean, gone: string[], shown = left(gone)) => openNext({ id, gone: was }, taken(gone), shown, list);
+  assert.equal(next('A', false, ['A']), 'B');
+  assert.equal(next('A', false, ['A', 'B']), 'C');
+  assert.equal(next('C', false, ['A']), null, 'still available');
+  assert.equal(next('A', true, ['A']), null, 'opened after it was drafted');
+  assert.equal(next('A', false, ['A'], []), 'B', 'nothing in the list fits the search');
+  assert.equal(next('A', false, ['A', 'B', 'C']), null);
 });
 
 test('a season without teams shows no partners or CPU teams', () => {
