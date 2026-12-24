@@ -65,10 +65,10 @@ export default async function LeaguePage({ params, searchParams }: Props) {
       {forming && <p className="notice">{l.draft_at ? `Draft: ${etDay(l.draft_at)}, ${etTime(l.draft_at)}` : 'No draft time yet.'}</p>}
       {forming && commissioner && (<>
         {l.invite_code && <Invite code={l.invite_code} />}
-        {l.teams.length > 1 ? <p className="row actions"><StartDraft leagueId={l.id} teams={l.teams.length} /></p> : <p className="small muted">The draft needs one more team.</p>}
+        {l.teams.length > 1 || l.manager ? <p className="row actions"><StartDraft leagueId={l.id} teams={l.teams.length} manager={!!l.manager} /></p> : <p className="small muted">The draft needs one more team.</p>}
         <LeagueSettings league={l} />
       </>)}
-      {forming && me && !mine && l.teams.length < l.max_teams && <JoinLeagueForm leagueId={l.id} ask={l.manager} />}
+      {forming && me && !mine && l.teams.length < l.max_teams && <JoinLeagueForm leagueId={l.id} ask={l.manager && !(me.isAdmin && (!me.adminParts || me.adminParts.includes('season')))} />}
       {draft && onClock && (() => {
         const clock = <LiveDraft computer={!!onClock.character} pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
           owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} stopped={!!season?.test_now && season.id === l.season_id && !draft.real_time} />;
