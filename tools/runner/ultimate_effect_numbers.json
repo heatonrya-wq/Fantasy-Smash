@@ -1,0 +1,266 @@
+{
+ "about": "What one copy of an effect does, by the game’s name of the effect. how: \"file\" = read from the game’s own settings (13.0.5), \"file and battles\" = recorded trait matches show it too. open: what is still not known. Explained in docs/ultimate-spirits.md, \"Numbers for the tips\". An effect can be in both.",
+ "numbers": {
+  "personal_leg_offense_up": {
+   "text": "Kicks and knees do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_fire_offense_up": {
+   "text": "Fire attacks do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_throw_offense_up": {
+   "text": "Throws, and hits while it holds somebody, do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_thunder_offense_up": {
+   "text": "Electric attacks do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_sword_offense_up": {
+   "text": "Sword attacks do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_water_offense_up": {
+   "text": "Water attacks do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_magic_offense_up": {
+   "text": "Magic attacks do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_psi_offense_up": {
+   "text": "PSI attacks do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_item_swing_offense_up": {
+   "text": "Items it swings do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_item_shoot_offense_up": {
+   "text": "Shooting items do 10% more damage.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_arm_leg_offense_up": {
+   "text": "Punches, elbows, kicks and knees do 20% more damage.",
+   "how": "file",
+   "times": 1.2
+  },
+  "personal_speed_up_small": {
+   "text": "Runs and dashes 10% faster.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_jump_up_small": {
+   "text": "Jumps 10% higher.",
+   "how": "file",
+   "times": 1.1
+  },
+  "personal_weight_up_small": {
+   "text": "Weighs 10% more, but is 20% slower on the ground and jumps 10% less high.",
+   "how": "file",
+   "weight": 1.1,
+   "ground": 0.8,
+   "jump": 0.9
+  },
+  "pinch_offense_up": {
+   "text": "Badly hurt means at 80% damage or more.",
+   "how": "file",
+   "from_damage": 80.0,
+   "seconds": 20.0
+  },
+  "pinch_various_up": {
+   "text": "Badly hurt means at 80% damage or more.",
+   "how": "file",
+   "from_damage": 80.0,
+   "seconds": 20.0
+  },
+  "pinch_various_up_plus": {
+   "text": "Badly hurt means at 80% damage or more.",
+   "how": "file",
+   "from_damage": 80.0,
+   "seconds": 25.0
+  },
+  "pinch_heal": {
+   "text": "Badly hurt means at 100% damage or more.",
+   "how": "file and battles",
+   "from_damage": 100.0
+  },
+  "pinch_heal_plus": {
+   "text": "Badly hurt means at 100% damage or more.",
+   "how": "file and battles",
+   "from_damage": 100.0
+  },
+  "pinch_heal_metal": {
+   "text": "Badly hurt means at 80% damage or more.",
+   "how": "file and battles",
+   "from_damage": 80.0,
+   "metal_seconds": 13.0
+  },
+  "pinch_highspeed_final_charge_plus": {
+   "text": "Badly hurt means at 80% damage or more.",
+   "how": "file",
+   "from_damage": 80.0,
+   "seconds": 25.0
+  },
+  "pinch_invincible": {
+   "text": "At 100% damage or more: can't be hurt for 7 seconds.",
+   "how": "file",
+   "from_damage": 100.0,
+   "seconds": 7.0
+  },
+  "pinch_giant": {
+   "text": "From 85% damage on: 2.4 times its size, for 11 to 13 seconds.",
+   "how": "file and battles",
+   "from_damage": 85.0,
+   "size": 2.4,
+   "seconds": [
+    11,
+    12.7
+   ]
+  },
+  "bringing_mushroom": {
+   "text": "1.7 times its size for the first 8 to 9 seconds of the match.",
+   "how": "file and battles",
+   "size": 1.7,
+   "seconds": [
+    8,
+    9.2
+   ]
+  },
+  "bringing_metalblock": {
+   "text": "Metal for 13 seconds.",
+   "how": "file",
+   "seconds": 13
+  },
+  "metal_big": {
+   "text": "Giant for the first 8 to 9 seconds of the match, 1.7 times its size.",
+   "how": "file and battles",
+   "size": 1.7,
+   "seconds": [
+    8.1,
+    8.7
+   ]
+  },
+  "bringing_curry_plus": {
+   "text": "Lasts 22 seconds.",
+   "how": "file",
+   "seconds": 22.0,
+   "attack_times": 2,
+   "size": 1.2
+  },
+  "hammer_extended": {
+   "text": "Hammers last twice as long: 17 seconds instead of 9.",
+   "how": "file",
+   "times": 2,
+   "hammer_seconds": 8.7
+  },
+  "life_steal": {
+   "text": "Heals 3% of the damage it does.",
+   "how": "file and battles",
+   "share": 0.03
+  },
+  "shield_heal": {
+   "text": "Heals 15% of the damage its shield stops.",
+   "how": "file",
+   "share": 0.15
+  },
+  "high_speed_dash": {
+   "text": "Running into somebody does 3% to 5% damage.",
+   "how": "file",
+   "damage": [
+    3,
+    5
+   ],
+   "after_seconds": 0.5
+  },
+  "one_more_final": {
+   "text": "A second Final Smash 40% of the time.",
+   "how": "file",
+   "chance": 0.4
+  },
+  "eat_invincible": {
+   "text": "Can't be hurt for 4 seconds after eating.",
+   "how": "file",
+   "seconds": 4.0
+  },
+  "eat_various_up_plus": {
+   "text": "Lasts 7 seconds after eating.",
+   "how": "file",
+   "seconds": 7.0
+  },
+  "start_dash": {
+   "text": "Lasts 20 seconds.",
+   "how": "file",
+   "seconds": 20.0
+  },
+  "first_hitter": {
+   "text": "Lasts 5 seconds.",
+   "how": "file",
+   "seconds": 5.0
+  },
+  "giant_killer": {
+   "text": "40% more damage to giant opponents.",
+   "how": "file",
+   "times": 1.4
+  },
+  "metal_killer": {
+   "text": "40% more damage to metal opponents.",
+   "how": "file",
+   "times": 1.4
+  },
+  "strong_upper_meteor": {
+   "text": "Attacks that launch upward are 10% stronger.",
+   "how": "file",
+   "times": 1.1,
+   "angles": [
+    60,
+    120
+   ]
+  },
+  "critical_hit_plus": {
+   "text": "12% of its hits do 30% more damage.",
+   "how": "file",
+   "chance": 0.12,
+   "times": 1.3
+  },
+  "charge_final_jammer": {
+   "text": "Their meters fill 40% slower.",
+   "how": "file",
+   "times": 0.6
+  },
+  "item_attracted": {
+   "text": "Pulls items from up to 45 units away.",
+   "how": "file",
+   "units": 45
+  }
+ },
+ "open": {
+  "super_armor": "The limit is 132 in the game’s own measure of a launch. What hit that is, is not worked out.",
+  "slow_super_armor": "The same 132.",
+  "endure_smash_hold": "The limit is 130 in the same measure.",
+  "quick_escape": "One strength, ×0.6, whose name can’t be read. The game’s tip says it is for grabs, being buried, shock, sleep, dizziness and ice. Whether that makes the time 40% shorter isn’t shown.",
+  "bringing_curry": "Not in the file, and the item’s own time wasn’t found.",
+  "bringing_metalblock": "Whether hits end the metal earlier: the item file has metal_cancel_damage 50, not worked out.",
+  "metal_big": "The file has a time ×2. The giant part didn’t last longer than with Giant in seven matches, so it may count for the metal only. How long the metal lasts isn’t shown.",
+  "one_more_final": "A second number, 70, has no readable name.",
+  "pinch_highspeed_final_charge_plus": "How much faster: ×50, ×5 and ×3, for strengths whose names can’t be read.",
+  "pinch_offense_up": "The file has a time of 20 seconds, for the stats below too (25 for ↑ ↑). That it wears off after that isn’t shown in a battle.",
+  "auto_catch": "Not in the file.",
+  "team_offense_defense_up": "Not in the file.",
+  "high_speed_dash": "Its time of 30 frames: probably how long it has to run first, not shown.",
+  "pinch_invincible": "Whether it comes once or each time.",
+  "strong_upper_meteor": "What the 10% is on: the damage or the launch. And what it does for meteors.",
+  "shield_heal": "The 15 is from the file. The heals seen fit it, but the blocked hits aren’t recorded."
+ }
+}
