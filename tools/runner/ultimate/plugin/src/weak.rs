@@ -573,6 +573,8 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     s.alive += 1;
     let kind = if status != s.before { kind_of(status, s.aloft) } else { 0 };
     moves(entry, weak, s, kind, boma);
+    crate::mind::reels(entry, [*FIGHTER_STATUS_KIND_DAMAGE_FLY, *FIGHTER_STATUS_KIND_DAMAGE_FLY_ROLL, *FIGHTER_STATUS_KIND_DAMAGE_FLY_METEOR, *FIGHTER_STATUS_KIND_DAMAGE_FLY_REFLECT_LR,
+        *FIGHTER_STATUS_KIND_DAMAGE_FLY_REFLECT_U, *FIGHTER_STATUS_KIND_DAMAGE_FLY_REFLECT_D, *FIGHTER_STATUS_KIND_DAMAGE_AIR, *FIGHTER_STATUS_KIND_DAMAGE_FALL].contains(&status));
     crate::mind::watch(entry, held, StatusModule::situation_kind(boma) == *SITUATION_KIND_AIR, boma);
     habit(entry, status, kind, boma);
     let stink = stench(entry, &all, s, boma);

@@ -7,6 +7,8 @@
 //! - MARKS works out, each frame, what the computer believes about a fighter. The game has "can't attack, use specials, jump, shield, hold the
 //!   ledge" there for rules of its own, and the computer's moving, shielding and coming back already go by them.
 //! - UP asks whether an up special is left to come back with.
+//! - THINK is one computer's whole frame: it empties its stick and buttons, runs its script and leaves them for the controls. Its moving and
+//!   dodging press buttons without choosing a move, and those presses are taken back there.
 use crate::weak::KINDS;
 use smash::app::{self, lua_bind::*};
 use smash::lib::lua_const::*;
@@ -16,6 +18,7 @@ const USABLE: usize = 0x2f12a0;
 const RESOLVE: usize = 0x2ef000;
 const MARKS: usize = 0x34b310;
 const UP: usize = 0x358c20;
+const THINK: usize = 0x2da180;
 const OWN_NAME: usize = 0x2f14e0; // (fighter kind, move): the number a fighter with special inputs has for it
 
 const N: u32 = 1;
@@ -27,7 +30,6 @@ const JUMP: u32 = 1 << 5;
 const LEDGE: u32 = 1 << 6;
 const AIR: u32 = 1 << 7;
 const SMASH: u32 = 1 << 8;
-const DASH: u32 = 1 << 9;
 const DODGE: u32 = 1 << 10;
 const TILT: u32 = 1 << 11;
 const GRAB: u32 = 1 << 13;
@@ -47,7 +49,7 @@ static TRIED: [[AtomicU32; 16]; 8] = [const { [const { AtomicU32::new(0) }; 16] 
 static PRESSED: [AtomicU32; 8] = [const { AtomicU32::new(0) }; 8];
 
 pub fn install() {
-    skyline::install_hooks!(on_usable, on_resolve, on_marks, on_up);
+    skyline::install_hooks!(on_usable, on_resolve, on_marks, on_up, on_think);
 }
 
 pub fn clear() {
@@ -166,6 +168,65 @@ unsafe fn on_up(marks: usize, weakened: u32) -> u32 {
     }
 }
 
+// The computer's buttons, as the controls read them: a bit for each of CONTROL_PAD_BUTTON (table at 0x4539fec).
+const ATTACKING: u32 = 0x1 | 0x200;
+const SPECIAL: u32 = 0x2 | 0x800;
+const JUMPING: u32 = 0x4 | 0x40 | 0x8000; // the button, a short hop, and that the stick jumps too
+const GUARDING: u32 = 0x8 | 0x10000;
+const GRABBING: u32 = 0x10;
+/// How far a stick is tilted to count for a direction.
+const TILTED: f32 = 0.5;
+
+/// Whether a fighter is flying from a hit: the shield button then only catches its fall (a tech), which is no dodge.
+static REELING: [AtomicBool; 8] = [const { AtomicBool::new(false) }; 8];
+pub fn reels(entry: usize, is: bool) {
+    REELING[entry].store(is, Relaxed);
+}
+
+#[skyline::hook(offset = THINK)]
+unsafe fn on_think(ai: usize) {
+    call_original!(ai);
+    let entry = *((ai + 0x160) as *const i32);
+    let held = if (0..8).contains(&entry) { HELD[entry as usize].load(Relaxed) } else { 0 };
+    let (pad, marks) = (*((ai + 8) as *const usize), *((ai + 0x168) as *const usize));
+    if held == 0 || pad == 0 || marks == 0 {
+        return;
+    }
+    let aloft = *((marks + 0x54) as *const u32) & 1 != 0;
+    let buttons = (pad + 0xc) as *mut u32;
+    let (x, y) = ((pad + 0x10) as *mut f32, (pad + 0x14) as *mut f32);
+    let mut drop = 0;
+    if held & JUMP != 0 {
+        drop |= JUMPING;
+    }
+    if held & GRAB != 0 {
+        drop |= GRABBING;
+        if *buttons & GUARDING != 0 {
+            drop |= ATTACKING; // out of a shield it grabs
+        }
+    }
+    let tilted = (*x).abs() > TILTED || *y < -TILTED;
+    if held & SHIELD != 0 && !aloft && !tilted {
+        drop |= GUARDING; // with the stick tilted it is a roll or a sidestep, which it may
+    }
+    if held & DODGE != 0 && *buttons & GUARDING != 0 {
+        if !aloft {
+            // It shields without tilting the stick, so nothing comes of the roll.
+            (*x, *y) = (0.0, (*y).max(0.0));
+        } else if !REELING[entry as usize].load(Relaxed) {
+            drop |= GUARDING;
+        }
+    }
+    if *buttons & SPECIAL != 0 {
+        let kind = if (*y).abs() >= (*x).abs() && *y > TILTED { if aloft { HI | AIR_HI } else { HI } } else if (*y).abs() >= (*x).abs() && *y < -TILTED { LW }
+            else if (*x).abs() > TILTED { S } else { N };
+        if kind & held != 0 {
+            drop |= SPECIAL;
+        }
+    }
+    *buttons &= !drop;
+}
+
 /// What a fighter presses for now though `held` holds it back, once for each press. The same count for a computer that knows and one that doesn't.
 pub unsafe fn watch(entry: usize, held: u32, aloft: bool, boma: *mut app::BattleObjectModuleAccessor) {
     let flags = ControlModule::get_command_flag_cat(boma, 0);
@@ -174,6 +235,7 @@ pub unsafe fn watch(entry: usize, held: u32, aloft: bool, boma: *mut app::Battle
     let guard = button(*CONTROL_PAD_BUTTON_GUARD);
     // A flick of the stick alone also sets the flags of a jump and a roll.
     let striking = button(*CONTROL_PAD_BUTTON_ATTACK) || button(*CONTROL_PAD_BUTTON_SPECIAL);
+    let rolls = on(*FIGHTER_PAD_CMD_CAT1_FLAG_ESCAPE) || on(*FIGHTER_PAD_CMD_CAT1_FLAG_ESCAPE_F) || on(*FIGHTER_PAD_CMD_CAT1_FLAG_ESCAPE_B);
     let mut now = 0;
     for (kind, is) in [
         (N, on(*FIGHTER_PAD_CMD_CAT1_FLAG_SPECIAL_N)), (S, on(*FIGHTER_PAD_CMD_CAT1_FLAG_SPECIAL_S)),
@@ -181,11 +243,9 @@ pub unsafe fn watch(entry: usize, held: u32, aloft: bool, boma: *mut app::Battle
         (AIR_HI, aloft && on(*FIGHTER_PAD_CMD_CAT1_FLAG_SPECIAL_HI)),
         (JUMP, on(*FIGHTER_PAD_CMD_CAT1_FLAG_JUMP_BUTTON) || !striking && on(*FIGHTER_PAD_CMD_CAT1_FLAG_JUMP)),
         (AIR, aloft && on(0xf80)), (SMASH, !aloft && on(0x70)), (TILT, !aloft && on(0xf)),
-        (DASH, !aloft && !striking && !guard && (on(*FIGHTER_PAD_CMD_CAT1_FLAG_DASH) || on(*FIGHTER_PAD_CMD_CAT1_FLAG_TURN_DASH))),
-        (DODGE, guard && (aloft && on(*FIGHTER_PAD_CMD_CAT1_FLAG_AIR_ESCAPE)
-            || !aloft && (on(*FIGHTER_PAD_CMD_CAT1_FLAG_ESCAPE) || on(*FIGHTER_PAD_CMD_CAT1_FLAG_ESCAPE_F) || on(*FIGHTER_PAD_CMD_CAT1_FLAG_ESCAPE_B)))),
+        (DODGE, guard && if aloft { !REELING[entry].load(Relaxed) && on(*FIGHTER_PAD_CMD_CAT1_FLAG_AIR_ESCAPE) } else { rolls }),
         (GRAB, !aloft && on(*FIGHTER_PAD_CMD_CAT1_FLAG_CATCH)),
-        (SHIELD, !aloft && guard),
+        (SHIELD, !aloft && guard && !rolls),
     ] {
         if is {
             now |= kind;
