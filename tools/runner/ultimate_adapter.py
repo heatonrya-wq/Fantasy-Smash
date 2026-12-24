@@ -163,11 +163,23 @@ class UltimateAdapter(GameAdapter):
     def _record(self, read):
         if self.ask_numbers:  # before the log is followed: a read waits for its answer in the same log
             self._strengths(read)
+        self.early = self._begun(self.link.events)
         self.played += 1
         self.fight = self.played  # of this launch
         self.trace = trace.TraceWriter(self.folder / 'Game.trace.jsonl', self.game_id, self.settings, read, FPS, measures=('item', 'zone', 'spike'))
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
+
+    early = ()  # what the game told of this battle before it was followed
+
+    @staticmethod
+    def _begun(events):
+        """The lines of a battle that began while something was still read from the game: everything from its first frame on. A read
+        waits for its answer in the same log, and what came meanwhile was lost: on December 23, 2026 a hit in the first half second
+        looked like a wrong starting percent."""
+        since = max((i for i, event in enumerate(events) if event.get('t') == 'scene'), default=-1) + 1
+        go = next((event['n'] for event in events[since:] if event.get('t') == 'f' and event.get('go')), None)
+        return [] if go is None else [event for event in events[since:] if event.get('n', -1) >= go]
 
     def _follow(self):
         players = len(self.settings['fighters'])
@@ -179,7 +191,7 @@ class UltimateAdapter(GameAdapter):
             while True:
                 if self.process.poll() is not None:
                     raise GameFailed('Eden closed before the battle ended')
-                fresh = self.link.poll()
+                fresh, self.early = [*self.early, *self.link.poll()], ()
                 for event in fresh:
                     kind = event.get('t')
                     if over and kind not in ('result', 'scene'):
