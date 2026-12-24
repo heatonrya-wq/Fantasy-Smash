@@ -30,6 +30,7 @@ export async function tickDraftTalk(pool: pg.Pool, now: Date, call: Caller | nul
 }
 
 async function follow(pool: pg.Pool, leagueId: string, now: Date, call: Caller | null) {
+  const began = Date.now();
   // Whoever moves the marks on has these events for itself, so two servers never both talk about them.
   const news = await tx(pool, async c => {
     const d = await maybe(c, `select d.*, d.talked_at::text heard_to, s.config from drafts d join leagues l on l.id = d.league_id join seasons s on s.id = l.season_id where d.league_id = $1 for update of d skip locked`, [leagueId]);
@@ -46,7 +47,7 @@ async function follow(pool: pg.Pool, leagueId: string, now: Date, call: Caller |
   const { d, picks, messages } = news, ais = (await many(pool, `select a.fantasy_team_id id, a.character, t.name from ai_owners a join fantasy_teams t on t.id = a.fantasy_team_id where a.league_id = $1 and a.kind = 'computer' and not a.silenced order by t.seat`, [leagueId])) as Array<{ id: string; character: string; name: string }>;
   if (!ais.length) return;
   const at = picks.at(-1)?.n ?? 0, name = (slug: string) => picks.find(p => p.slug === slug)?.fighter ?? slug;
-  const say = (m: Omit<Moment, 'place'>) => speak(pool, { ...m, place: 'draft' }, call, now);
+  const say = (m: Omit<Moment, 'place'>) => speak(pool, { ...m, place: 'draft' }, call, () => new Date(+now + Date.now() - began)); // Claude takes a few seconds, and a line counts from when it is there
 
   // What people wrote comes first. Everything said to a character is remembered; the newest three messages can get an answer.
   for (const [i, m] of messages.entries()) {

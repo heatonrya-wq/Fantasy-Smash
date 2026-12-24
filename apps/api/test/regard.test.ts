@@ -29,10 +29,10 @@ test('each forgives in its own way', () => {
 });
 
 test('tone by rule', () => {
-  for (const t of ['hey fuck you for taking fox', 'hey f*ck u for taking fox', 'shut up quill', 'sorry not sorry', 'you’re an idiot']) assert.equal(toneOf(t), 'rude', t);
+  for (const t of ['hey fuck you for taking fox', 'hey f*ck u for taking fox', 'shut up quill', 'sorry not sorry', 'you’re an idiot', 'Jinx, Roy is a terrible pick and you have no idea what you’re doing', 'moth your team is awful', 'you don’t know what you’re doing']) assert.equal(toneOf(t), 'rude', t);
   for (const t of ['my bad moth', 'I’m sorry nana']) assert.equal(toneOf(t), 'sorry', t);
   for (const t of ['thanks dottie', 'nice pick']) assert.equal(toneOf(t), 'nice', t);
-  for (const t of ['fuck I wanted fox', 'who is next', 'that fighter sucks']) assert.equal(toneOf(t), 'plain', t);
+  for (const t of ['fuck I wanted fox', 'who is next', 'that fighter sucks', 'I made a terrible pick', 'my team is awful', 'I have no idea what to pick', 'is Roy a good fighter']) assert.equal(toneOf(t), 'plain', t);
 });
 
 test('the attitude samples are written by the same rules', () => {

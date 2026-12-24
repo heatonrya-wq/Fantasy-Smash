@@ -58,7 +58,7 @@ test('league messages, event delivery and per-account read state', { timeout: 12
       const alerts = await ok('GET', inbox, user);
       assert.equal(alerts.filter((x: any) => x.kind === 'waiver').length, user === 'guest' ? 1 : 0);
       assert.deepEqual(alerts.filter((x: any) => x.kind === 'announcement').map((x: any) => x.data.messageId).sort(),
-        events.map((x: any) => x.id).sort());
+        events.filter((x: any) => !/^Pick \d+: /.test(x.body)).map((x: any) => x.id).sort(), 'every pick stays in the chat and out of the inbox');
     }
     assert.deepEqual(await ok('GET', inbox, 'visitor'), []);
 
