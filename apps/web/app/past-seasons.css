@@ -31,7 +31,8 @@
 .season-end strong{font-size:20px}
 .past-portrait{width:110px;height:110px;object-fit:contain}
 .tip-card .past-portrait{display:block;margin:6px auto}
-.past-weeks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.past-weeks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
+.past-weeks li{display:grid}
 .page .past-weeks .card{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:50px;color:#fff;font-weight:normal;font-size:14px}
 .page .past-weeks a.card:hover{text-decoration:none;border-color:var(--gold)}
 .past-standings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
