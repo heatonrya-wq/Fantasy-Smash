@@ -203,3 +203,37 @@ Public work looked at on December 23, 2026: skyline-smash (names of the game's f
 - **Has a Crush:** half damage to one opponent. The log first showed the full hit and took half back a frame later, so its fighter was credited with all of it. Since 1a9438abb072 only the half is reported.
 - **Bad Trainer:** two balls opened, both creatures belonged to an opponent and one hit the fighter who opened it 7 times. With teammates able to hit each other, a creature hits everyone but its owner, so the other team suffers from it too.
 - **Show-Off:** 8 taunts in 2 minutes, 10 to 24 seconds apart, none longer than 49 frames.
+
+**Computers that know what they can't do (December 23, 2026, level 9, meter on).** Ryan: computers "generally don't do what they're not supposed to do". One team knew, the other played as before (`weak <port> naive`, tests only), with the same fighters and traits. How: U20 in [game-modifications.md](game-modifications.md). Presses for a blocked move a minute, without and with knowing:
+
+| Blocked | Mod abef00fbbdf8 (choosing only) | Mod 864be9ec5eb4 (and presses taken back) |
+|---|---|---|
+| Specials | 10 / 0 | 22 / 0 |
+| Grabs | 12 / 0 | not tried by either |
+| Up special in the air | 3 / 0 | 1 / 0 |
+| Swapping (Mythra, Squirtle) | 4.6 / 0 to 0.6 | 3 to 5 / 0 |
+| Dodges | 26 / 30 | 13 / 0 |
+| Jumps | 78 / 35 | 53 / 11, counting a stick that only points up |
+| Shields (Hothead) | 15 / 10 | 13 / 4, and none of them began |
+| All but one special (One-Trick Pony) | – | 13 / 0 |
+| Tilts, air attacks, swapping | – | 9 / 1 |
+
+- One fighter a side for one or two minutes each, so these are rough. They say nothing sound about damage or falls.
+- Attacks a minute stayed about the same. Those who know stood still for half a second at most, except Gravity's Favorite: up to 2.6 seconds, 2.4 without knowing.
+- **After lost stocks:** a match with Gift Wrapped, Drama Queen and Shrinking Violet, all three seen at work, and the match without traits right after it in the same launch had no trait event.
+- The value of a trait measured before this mod is not the same as after it: a computer that wastes no time loses less.
+
+**The last battle, mod abf583f82574 (December 24, 2026), levels 3 and 9.** Mario against Mario with the same trait on both sides, one of each. Without / with knowing, a minute:
+
+| Trait, level | Blocked presses | Attacks | Damage dealt | Stocks lost (falls on its own) | Longest stand, seconds |
+|---|---|---|---|---|---|
+| Nothing Special, level 3 | 13.5 / 0 | 6 / 8 | 17 / 38 | 4 (1) / 3 (0) | 1.6 / 1.0 |
+| Gravity's Favorite, level 3 | 23.5 / 0 | 9 / 22 | 67 / 107 | 3 (0) / 1 (0) | 1.0 / 1.0 |
+| Gravity's Favorite, level 9 | 60 / 0 | 14 / 18 | 178 / 159 | 4 (1) / 3 (0) | 1.2 / 1.0 |
+| Stiff as a Board, level 9 | 21.9 / 2.8 | 24 / 28 | 165 / 143 | 2 (0) / 1 (0) | under 0.1 / 0.5 |
+| Afraid of Flying, level 9 | 0 / 0 | 20 / 17 | 112 / 42 | 1 (0) / 1 (0) | 0.1 / 0.1 |
+| No Double Jump, level 9 | 31.1 / 2.7 | 25 / 27 | 167 / 194 | 0 (0) / 2 (0) | 1.1 / 1.0 |
+
+- Nothing Special, Gravity's Favorite at level 9 and Stiff as a Board played nearly 3 minutes, the others nearly 2. One fighter a side: enough for the presses and for standing still, not for damage or lost stocks.
+- What is left: 8 presses for a dodge, none of which began one, and 5 for a jump in the air. Why was not looked into.
+- Afraid of Flying: a script named an air attack itself 13 times within 10 seconds and was refused each time. The fighter kept attacking.

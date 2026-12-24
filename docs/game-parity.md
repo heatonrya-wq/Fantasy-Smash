@@ -28,6 +28,22 @@ Also:
 - Fixed: Melee's FPS counter is gone. The BizHawk line under Smash 64 and Remix is switched off and still needs a look.
 - Smash 4 (Wii U): 20 stages started a battle in the stage check; the rest were not run. 3DS: no league set has been played through the runner service, and its stages have not all been checked.
 
+## Where computer players still try what they can't do (December 23, 2026)
+
+Ryan wants computers to leave alone what they can't do. Ultimate has it (U20 in [game-modifications.md](game-modifications.md)); nothing is built for the other games. This is read from how each change works, not counted in battles. The negative traits exist in Ultimate only, so in the others it comes down to changing form and the other team's items.
+
+| Game | Changing form | The other team's items |
+|---|---|---|
+| Melee | **Still tries.** Zelda and Sheik press down special and get their neutral special (M9). | Leaves them alone (M6) |
+| Smash 64 | Nobody changes form | Leaves them alone (N6) |
+| Remix | Not looked through | Leaves them alone |
+| Brawl | **Still tries.** Zelda, Sheik, Samus and Zero Suit Samus go through the whole change and come out the same (B6), which costs them the most time. | Leaves them alone (B7) |
+| Project M | **Still tries**, the same four through the same code | Same code as Brawl, unproven |
+| Smash 4 (Wii U) | We block nothing | **Probably still tries.** Taking one is refused, but the choice is not changed (W4): 3,632 refused reaches in one check |
+| Smash 4 (3DS) | We block nothing | Leaves them alone (D7) |
+
+If it is built, Brawl comes first, because a computer there loses the whole length of the change. Melee's loses nothing but its choice of move.
+
 ## Evidence, December 22, 2026
 
 Development battles on this PC, level 9 fighters. "Owned" gave each team half of the items at the highest frequency; "free" gave them to nobody, to show the rule makes the difference. "9 v 1" set one team's handicap to 9 and the other's to 1.
