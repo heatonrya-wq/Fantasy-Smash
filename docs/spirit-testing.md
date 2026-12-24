@@ -78,6 +78,7 @@ Which items count as battering, shooting or throwing items, food and so on is fr
 
 - **A bundle's parts always come together** (ultimate-spirits.md, Bundles), so the report, the points and the check before a round price them as one. Nothing played before is lost: a match with a single part says what that part is worth, and the bundle is worth the sum of its parts. A match with one part is not a match with the bundle: the page counts only fighters who had all of it.
 - **Bad With Elements began again** (Ryan, December 23, 2026: "set to 0"). Nothing before `deck` 2 counts for its row, its price or its place in the deck (`AGAIN` in spirit_runs.py). The matches still count for everything else in them. The small weakness that eleven main traits have is learned apart from it.
+- **Twelve negative traits began again on December 24, 2026** with mod abf583f82574, whose computers no longer try moves they can't do: 10104, 10402, 10601, 10602, 10603, 10604, 10606, 10607, 10608, 10610, 10611 and 10613. Nothing before `deck` 3 counts for them. Squirtle, Ivysaur, Charizard, Pyra and Mythra also play differently from then on, because they stop trying to swap; their older matches still count on the tab Fighters.
 
 ### The check before every round
 

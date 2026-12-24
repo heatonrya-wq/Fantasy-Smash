@@ -209,11 +209,12 @@ class PlanTest(unittest.TestCase):
                 if f['spirit']:
                     dealt[f['spirit']['id']] += 1
                     worked[f['spirit']['id']] += f['spirit'].get('no_main_effect') != 'then'
-        never = [n for n in self.mains() if spirits.SPIRITS[n]['effect'] in spirit_runs.NEVER_WORKS]
-        self.assertTrue(never)
-        counts = [worked[n] for n in self.mains()]
+        on = spirit_runs.planned_with(after)['main']
+        self.assertEqual(set(dealt) - set(on), set())
+        never = [n for n in on if spirits.SPIRITS[n]['effect'] in spirit_runs.NEVER_WORKS]
+        counts = [worked[n] for n in on]
         self.assertLessEqual(max(counts) - min(counts), 3)
-        self.assertLessEqual(max(dealt[n] for n in never), max(counts))
+        self.assertLessEqual(max((dealt[n] for n in never), default=0), max(counts))
 
     def test_a_trait_that_leaves_the_list_is_not_dealt_again_and_old_matches_still_count(self):
         gone = {n for n in self.mains() if n % 40 == 0}
