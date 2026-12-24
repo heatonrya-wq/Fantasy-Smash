@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { barred, fits, type TraitList } from '../lib/traits';
 
 const x = (id: number, name: string, price: number, more = {}) => ({ id, name, price, item: false, effect: null, ...more });
-const list = { on: true, xpPerMatch: 0, testPrices: true, startPoints: 9, limit: 58, itemLimit: 3, attacks: ['specials', 'grabs'], main: [{ id: 1, name: 'Sprinter', price: 0, item: false }],
+const list = { on: true, xpPerMatch: 0, testPrices: true, limit: 58, itemLimit: 3, attacks: ['specials', 'grabs'], main: [{ id: 1, name: 'Sprinter', price: 0, item: false }],
   extra: [x(2, 'Slowpoke', -2, { not: [{ id: 1, why: 'opposite' }, { id: 3, why: 'opposite' }] }), x(3, 'Quick Feet', 2, { not: [{ id: 2, why: 'opposite' }] }), x(4, 'Elements', -3, { not: [{ id: 5, why: 'covers' }] }), x(5, 'Flammable', -1, { not: [{ id: 4, why: 'covered' }] }),
     x(6, 'Nothing Special', -9, { stops: ['specials'] }), x(7, 'Personal Space', -3, { stops: ['grabs'] })] } as unknown as TraitList;
 

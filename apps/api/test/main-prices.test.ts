@@ -2,9 +2,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rng } from '../src/domain/odds.js';
-import { balance, BUNDLES, drawSpirits, pickProblem, POINTS, priceOf, SPIRITS, usableSpirits, type OwnedSpirits } from '../src/domain/spirits.js';
-import { cheapMain, isNegative, measured, nowOf, paid, pointsOf, tenths, NEGATIVES, NOW, ON } from '../src/domain/traitPoints.js';
+import { BUNDLES, pickProblem, POINTS, priceOf, SPIRITS, usableSpirits, type OwnedSpirits } from '../src/domain/spirits.js';
+import { isNegative, measured, nowOf, paid, pointsOf, tenths, NEGATIVES, NOW, ON } from '../src/domain/traitPoints.js';
 
 const season = measured(), mains = [...SPIRITS.values()].filter(s => s.offered && s.role === 'primary' && ON.has(s.id)).map(s => s.id), prices = mains.map(id => priceOf(id, season));
 const all = (): OwnedSpirits => ({ copies: {}, points: season, levels: { a: 9, b: 9, c: 9 }, stocks: 4, usable: usableSpirits(new Set(Array.from({ length: 200 }, (_, i) => i)), undefined, false, season), week: { more: true, left: 5, full: [] } });
@@ -12,14 +11,6 @@ const all = (): OwnedSpirits => ({ copies: {}, points: season, levels: { a: 9, b
 test('every main trait has a price', () => {
   assert.ok(mains.every(id => id in season.prices));
   assert.ok(Math.min(...prices) >= 0 && Math.max(...prices) > 10);
-});
-
-test('there are cheap ones to draw, and what is drawn is always legal', () => {
-  assert.ok(prices.filter(p => p <= cheapMain(season)).length >= 10);
-  for (let seed = 1; seed < 200; seed++) for (const got of drawSpirits([], ['a', 'b', 'c'], all(), rng(seed))) {
-    assert.equal(pickProblem(got, all()), null);
-    assert.ok(balance(got.main as number, got.extras!, season, got.pay, 9) >= 0);
-  }
 });
 
 test('the dearest main trait can be paid for', () => {
@@ -45,7 +36,7 @@ test('a CPU level gives more from 5 down, and points stay in tenths', () => {
 test('a season keeps the points it was made with, and one from before that the older ones with free main traits', () => {
   assert.equal(pointsOf({ traitPoints: season }), season);
   const old = pointsOf({});
-  assert.deepEqual([old.startPoints, old.pay, Math.max(...mains.map(id => priceOf(id, old)))], [0, POINTS.pay, 0]);
+  assert.deepEqual([old.pay, Math.max(...mains.map(id => priceOf(id, old)))], [POINTS.pay, 0]);
 });
 
 test('a new season offers only the traits that are tested and the few the tests don’t have, an older one all', () => {
@@ -56,9 +47,3 @@ test('a new season offers only the traits that are tested and the few the tests 
   assert.deepEqual([...ON].filter(id => !SPIRITS.has(id) && !NEGATIVES.has(id) && !BUNDLES.has(id)), []);
 });
 
-test('random main traits come in every type', () => {
-  const got = new Set<number>();
-  for (let seed = 1; seed < 400; seed++) for (const p of drawSpirits([], ['a', 'b', 'c'], all(), rng(seed))) got.add(p.main as number);
-  assert.equal(new Set([...got].map(id => SPIRITS.get(id)!.type)).size, 4);
-  assert.ok(got.size >= 12, `${got.size}`);
-});

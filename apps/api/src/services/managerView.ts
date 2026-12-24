@@ -60,8 +60,7 @@ export async function weekView(db: Db, ownerId: string, asked: number | null, no
   const swaps = plan && !plan.locked ? await swapsFrom(db, ownerId, { config: l.config, deadline: l.trade_deadline_week }, week) : null;
   if (plan && !plan.locked && week === open) {
     const free = unplaced(plan.plan, owned), places = mine.length * size - Object.values(plan.plan.teams).reduce((n, t) => n + t.fighters.length, 0), things = free.items.length + free.pokemon.length + free.assists.length;
-    const bare = plan.plan.traits ? owned.fighters.filter(f => plan.plan.traits!.find(p => p.fighter === f)?.main === undefined).length : 0;
-    const random = [places ? s(places, 'empty place') : '', things ? s(things, 'thing') + ' on no team' : '', bare ? 'the traits of ' + s(bare, 'fighter') : ''].filter(Boolean).join(' and ');
+    const random = [places ? s(places, 'empty place') : '', things ? s(things, 'thing') + ' on no team' : ''].filter(Boolean).join(' and ');
     todo.push({ do: 'week', week, by: weekAt, ifNothing: random ? `The plan is played as it is here. At random: ${random}.` : 'The plan is played as it is here.' });
   }
   for (const m of matches) if (!m.locked) {

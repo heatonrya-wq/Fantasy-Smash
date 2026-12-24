@@ -17,7 +17,7 @@ export type Pay = Partial<Record<Payment, number>>;
 /** The points for each step. `max` is left out where the fighter's own level or the season's stocks set it. */
 export type PayPrices = Record<Payment, { step: number; max?: number; gives: number; /** What a CPU level gives from 5 down, where it isn't the same. */ below5?: number }>;
 /** Every price, and the limits, in one file: traitPoints.json. A price below 0 gives points. `limit` null: as many extra traits as the game holds. */
-export interface Points { limit: number | null; itemTraits: number; startPoints: number; pay: PayPrices; prices: Record<string, number>; /** The traits it offers. Left out: all there are. */ on?: number[] }
+export interface Points { limit: number | null; itemTraits: number; pay: PayPrices; prices: Record<string, number>; /** The traits it offers. Left out: all there are. */ on?: number[] }
 /** The most extra traits a fighter can have in the game: it has 59 places and the main trait takes one. The same as MAX_SUPPORTS in tools/runner/ultimate_spirits.py, which refuses the match above it. */
 export const GAME_LIMIT = 58;
 /** The most extra traits, whatever the file says. */
@@ -42,9 +42,6 @@ export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
 /** Whether a trait counts as negative: its price says so, wherever it is written down, so a new price moves it. At 0 points it stays where it was. */
 export const isNegative = (id: number, price = priceOf(id)) => price < 0 || (price === 0 && NEGATIVES.has(id));
 export const ANY_NEGATIVE = [...NEGATIVES.keys()].some(id => !isOff(id));
-/** What a main trait nobody chose costs at most, beyond what a fighter begins with. A dearer one would make a fighter give up a lot without being asked. With the 50 main traits that are tested, 5 left eight to draw from and no attack one; 8 leaves 28 of all four types. */
-const CHEAP = 8;
-export const cheapMain = (p: Points = POINTS) => p.startPoints + CHEAP;
 /** The trait tests' newest points, for the Traits page: "now" in the file, which tools/control/site_points.py writes. Above 0 costs, below 0 gives, in tenths.
  *  Older seasons charge `prices`, which are also the tests' own first guess, so never write these over those. `turned`: those surely on the other side by now. */
 export const NOW: { date: string; matches: number; pay: Record<Payment | 'levelsBelow5', number>; turned: number[]; prices: Record<string, number> } = points.now;
@@ -62,11 +59,11 @@ export const ON = new Set<number>([...chosen.main, ...chosen.extra, ...chosen.ne
 export function measured(): Points {
   const fair = (id: number) => { const n = nowOf(id); return n === undefined ? priceOf(id) : NOW.turned.includes(id) ? n : NEGATIVES.has(id) ? Math.min(0, n) : Math.max(0, n); };
   const { levels, percent, launched, stocks } = POINTS.pay, { pay } = NOW;
-  return { limit: POINTS.limit, itemTraits: POINTS.itemTraits, startPoints: POINTS.startPoints, on: [...ON], prices: Object.fromEntries([...new Set([...Object.keys(POINTS.prices), ...Object.keys(NOW.prices)])].map(id => [id, fair(Number(id))])),
+  return { limit: POINTS.limit, itemTraits: POINTS.itemTraits, on: [...ON], prices: Object.fromEntries([...new Set([...Object.keys(POINTS.prices), ...Object.keys(NOW.prices)])].map(id => [id, fair(Number(id))])),
     pay: { levels: { ...levels, gives: pay.levels, below5: pay.levelsBelow5 }, percent: { ...percent, gives: pay.percent }, launched: { ...launched, gives: pay.launched }, stocks: { ...stocks, gives: pay.stocks } } };
 }
 /** What a season charges: what it was made with, or for one from before that was kept, the older points, with free main traits and nothing to begin with. */
-export const pointsOf = (config: { traitPoints?: unknown }): Points => (config.traitPoints as Points | undefined) ?? { ...POINTS, startPoints: 0 };
+export const pointsOf = (config: { traitPoints?: unknown }): Points => (config.traitPoints as Points | undefined) ?? POINTS;
 /** Points are in tenths. */
 export const tenths = (n: number) => Math.round(n * 10) / 10 || 0;
 /** The most of each a fighter can give up. One level and one stock always stay. */

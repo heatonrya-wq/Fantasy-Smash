@@ -98,7 +98,7 @@ Left out because computers wouldn't notice them (Ryan, December 23, 2026): Slow 
 
 The old ones get their prices first, payments included (Ryan, December 23, 2026). The new ones are built meanwhile and join the trait tests after that.
 
-A weakness worth more than 4 points is never dealt at random, only when its owner chose it, unless the main trait can't be paid otherwise.
+No trait is dealt at random: a fighter has what its owner chose.
 
 A match PC says which negative traits its mod can give when it asks for a match (`NEGATIVES` in `ultimate_spirits.py`). The site gives it no match with another one: that match waits for a PC that can.
 
@@ -122,9 +122,9 @@ Numbers 10007 to 10009 were payments once and must never be used again.
 
 - **Getting Old is for good** from the first week that locks with it (`fighter_ages`). Before that it can be taken back. The website asks before it saves. It goes with the fighter in a trade, and the new owner gets its points too. It comes on top of a chosen starting percent and an injury, and works without a main trait. It can't be chosen with fewer than three weeks to come, or 5 points would cost next to nothing. Everyone sees it from the week's lock on, with the percent, on the fighter's page and in trades and claims: it is something an owner has, not something they will play.
 - **Contagious** is settled when the week locks (`caught` in the locked plan), and what was caught lasts that week. Nobody catches two in a week. Never passed on: itself, Getting Old, and what can't go with the teammate's own traits. It is refused (`nothing_to_catch`) when the fighter has nothing to pass on or no teammate could catch it.
-- Both are never dealt at random, so computer owners never take them. Both are off, like all negative traits.
+- Both are off, like all negative traits.
 
-The mod never hears of 10502, 10504, 10505 and 10506, so any match PC can play them. `harmless` in `domain/spirits.ts` says when one can't hurt: it is then refused (`cant_hurt`), and one that carried on from an earlier week drops out with its points. They are never dealt at random. What they do is settled when a match locks and is stored with it (`injury` in `fighter_mods`).
+The mod never hears of 10502, 10504, 10505 and 10506, so any match PC can play them. `harmless` in `domain/spirits.ts` says when one can't hurt: it is then refused (`cant_hurt`), and one that carried on from an earlier week drops out with its points. What they do is settled when a match locks and is stored with it (`injury` in `fighter_mods`).
 
 - **An injury waits.** If the fighter's next match had already locked when the loss came in, the first match that locks after it starts injured. It is used up once, and a cancelled match doesn't use it up.
 - **Homebody (10503) was dropped, its number stays unused.** In regular matches every game is on the home team's stage (`hostOf`), so two levels lower away was only the level payment under another name.

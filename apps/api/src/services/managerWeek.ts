@@ -123,7 +123,7 @@ export async function savePlan(db: Db, ownerId: string, week: number, version: u
   if (version !== was.version) throw new HttpError(409, 'changed_since', `version ${was.version}`);
   // A team that isn't sent keeps what it has, and so does a part of a team.
   if (!input || typeof input !== 'object' || (input.teams !== undefined && (typeof input.teams !== 'object' || !input.teams || Array.isArray(input.teams)))) throw new HttpError(400, 'bad_plan');
-  // A fighter that isn't sent keeps its traits. One sent without any gets them at random.
+  // A fighter that isn't sent keeps its traits. One sent without any has none.
   const sent = input.traits, traits = !Array.isArray(sent) ? sent ?? was.plan.traits : [...(was.plan.traits ?? []).filter(p => !sent.some(x => x?.fighter === p.fighter)), ...sent.filter(x => !x || typeof x !== 'object' || x.main !== undefined || x.extras !== undefined || x.pay !== undefined || Object.keys(x).length !== 1)];
   const kept = owned.spirits && Array.isArray(traits) ? traits.map(p => (p && typeof p === 'object' && typeof p.fighter === 'string' ? keeping(p, owned.spirits!) : p)) : traits;
   const next = { ...(kept === undefined ? {} : { traits: kept }), leftOut: input.leftOut ?? was.plan.leftOut, teams: { ...was.plan.teams, ...Object.fromEntries(Object.entries<any>(input.teams ?? {}).map(([t, p]) => {
