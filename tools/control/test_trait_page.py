@@ -211,6 +211,11 @@ class TraitPageTest(unittest.TestCase):
         self.assertAlmostEqual(table['rows'][0][1], table['rows'][0][6] - table['rows'][0][7], delta=0.011)
         json.dumps([one, early, table], allow_nan=False)
 
+    def test_every_cpu_level_is_held_against_level_9(self):
+        has, level = spirit_stats.gives_up(), lambda n: {'level': n}
+        self.assertEqual([has['CPU level 7 to 6'](level(n)) for n in (6, 7, 9)], [True, None, False])
+        self.assertEqual([has['A CPU level below 5'](level(n)) for n in (4, 5, 9)], [True, None, False])
+
     def test_the_points_are_on_the_page_and_in_a_file(self):
         page = trait_page.Page(self.root)
         data = page.get()
@@ -346,7 +351,7 @@ class TraitPageTest(unittest.TestCase):
         lines = [{'damage_dealt': 10 * i, 'damage_taken': 5, 'stocks_lost': i} for i in range(6)]
         rows = trait_page.with_and_without([(match, {'winner': 0, 'stocksLeft': [3, 0], 'lines': lines})])
         self.assertEqual(rows['A CPU level, 9 to 5'], ([100, 40, 0, 30, 5, 5, 0, 3], {'results': 1, 'by': 3, 'square': 9}, {'results': 2, 'by': 0, 'square': 18}))
-        self.assertEqual(rows['CPU level 8 to 7'], ([None, 100, None, 0, None, 5, None, 0], trait_page.sums_of_teams(), {'results': 1, 'by': 3, 'square': 9}))  # a level 8, and no level 7
+        self.assertEqual(rows['CPU level 8 to 7'], ([None, 40, None, 30, None, 5, None, 3], trait_page.sums_of_teams(), {'results': 2, 'by': 0, 'square': 18}))  # no level 7, and the base is level 9
 
     def test_a_fighter_that_began_with_fewer_stocks_is_placed_by_what_it_lost(self):
         line = lambda left, lost: {'stocks_remaining': left, 'stocks_lost': lost, 'kos': 0, 'damage_dealt': 5 * left}  # noqa: E731
