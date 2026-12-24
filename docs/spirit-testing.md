@@ -243,7 +243,7 @@ Ryan, December 23, 2026: "Can there be a mechanism that auto balances positive a
   - Traits had their controls already: one fighter in ten has no trait at all ("No main trait"), and one in six of the others has a main trait only ("No extra trait").
   - **Stocks gained is raw, the first number and the order of every tab but Stages** (Ryan, December 23, 2026: "ALWAYS just compare to the BASE CASE or the LOWEST VALUE IN THE SET"). It is by how many stocks its teams won on average ("Stocks won by"), less the same average of what it is compared with. A team counts once. Nothing is adjusted ("they'll even out eventually"), so "Stocks over expected" is gone.
     - Base case: no main trait; for extra and negative traits a main trait only; no item, Pokémon or trophy of its own; 0%; not launched further; 4 stocks; no traits; CPU level 1 and trait level 1 to 10. A fighter is compared with the fighter whose teams did worst.
-    - On Downsides, a level below 9 is compared with 9, each step with the level above it, and a level below 5 with 5.
+    - On Downsides, every CPU level is compared with level 9, where nothing is given up. The points of a step are still for that one step.
     - A base with fewer than three teams gives a dash. The range beside it comes from the spread of both groups. The heading's tip names the base and its own average.
     - Damage dealt and taken are under More columns, because damage "usually means you lived longer". Damage a minute stays in sight.
     - The points on Values come from the calculation, which does take the other things in a match into account. So they can differ from the raw number beside them.

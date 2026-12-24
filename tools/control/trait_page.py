@@ -323,7 +323,7 @@ def only_main(f):
 
 def with_and_without(games):
     """name of a downside -> (the averages of PLAIN, each for fighters with it and then for its base case, the row of teams with it, the one
-    of the base case). The base case has none of it: nothing given up, level 5 for the levels below, and for a negative trait a main trait only."""
+    of the base case). The base case has none of it: nothing given up, which is level 9 for a CPU level, and for a negative trait a main trait only."""
     out = {}
     for name, has in spirit_stats.gives_up().items():
         negative, sums, teams = name in spirit_runs.NEGATIVE.values(), np.zeros((2, 1 + len(PLAIN))), (sums_of_teams(), sums_of_teams())
@@ -331,7 +331,7 @@ def with_and_without(games):
             sides, lead = (set(), set()), spirit_stats.lead(result)
             for f, line in zip(match['fighters'], result['lines']):
                 given = has(f)
-                if given is None or not given and (negative and not only_main(f) or name == 'A CPU level below 5' and f['level'] != spirit_stats.BELOW):
+                if given is None or not given and negative and not only_main(f):
                     continue
                 sums[int(not given)] += (1, 100 * (result['winner'] == f['team']), line['damage_dealt'], line['damage_taken'], line['stocks_lost'])
                 sides[int(not given)].add(f['team'])
