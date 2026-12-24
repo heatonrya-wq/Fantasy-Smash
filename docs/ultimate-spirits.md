@@ -94,6 +94,81 @@ Checked on December 23, 2026, in the game's code, in 47 recorded trait matches a
 
 **Not seen yet, and not looked up in the code, 27 effects:** Additional Midair Jump, Bury Immunity, Chance of Double Final Smash, Critical Hit ↑ ↑, Critical Immunity, Critical Super Giant, Double Final Smash, First-Strike Advantage, Giant, Giant Killer, Hammer Duration ↑, Healing Shield, Impact Run, Invincibility after Eating, Item Autograb, Item Gravitation, Made of Metal, Metal Killer, Metal and Giant, Mouthful of Curry, Mouthful of Curry ↑ ↑, Perfect-Shield Reflect, Super Armor, Swimmer, Team Power Up, Toss & Meteor, Unflinching Charged Smashes. The curry, metal and mushroom ones may work without an item being handed out: the recordings show none for many of their fighters.
 
+### Numbers for the tips
+
+Read on December 23, 2026, for the tips on the trait page, and kept for programs in `tools/runner/ultimate_effect_numbers.json`. They are for one copy. The sources are `spirits.prc` and `fighter/common/param/item.prc` (giant, metal, hammer), with 60 frames to a second.
+
+**Checked in the recorded trait matches:**
+- Lifesteal: 179 times it healed right after one hit of its own, typically 3.1% of the damage. The file says 3.
+- Critical-Health Healing, both kinds: from 100.1% damage on, never below. Critical Healing & Metal: 32 times, from 80.0% on.
+- Giant: 480 to 550 frames from the start of the match (15 fighters), and never again after a lost stock. Metal and Giant: 484 to 523 (7 fighters), so the ×2 in its settings doesn’t lengthen the giant part.
+- Critical Super Giant: 659 to 760 frames, three times. A fourth was over after a second.
+- Healing Shield: the usual heals of 0.5% and 0.6% fit 15% of a hit of 3 to 4%. The blocked hits themselves aren’t recorded.
+
+The rest is from the file only.
+
+| Effect | One copy | From |
+|---|---|---|
+| Battering Items Power ↑ | Items it swings do 10% more damage. | file |
+| Chance of Double Final Smash | A second Final Smash 40% of the time. | file |
+| Critical Fast Final Smash Meter ↑ ↑ | Badly hurt means at 80% damage or more. | file |
+| Critical Healing & Metal | Badly hurt means at 80% damage or more. | file and battles |
+| Critical Hit ↑ ↑ | 12% of its hits do 30% more damage. | file |
+| Critical Immunity | At 100% damage or more: can't be hurt for 7 seconds. | file |
+| Critical Super Giant | From 85% damage on: 2.4 times its size, for 11 to 13 seconds. | file and battles |
+| Critical-Health Attack ↑ | Badly hurt means at 80% damage or more. | file |
+| Critical-Health Healing | Badly hurt means at 100% damage or more. | file and battles |
+| Critical-Health Healing ↑ ↑ | Badly hurt means at 100% damage or more. | file and battles |
+| Critical-Health Stats ↑ | Badly hurt means at 80% damage or more. | file |
+| Critical-Health Stats ↑ ↑ | Badly hurt means at 80% damage or more. | file |
+| Electric Attack ↑ | Electric attacks do 10% more damage. | file |
+| Fire Attack ↑ | Fire attacks do 10% more damage. | file |
+| First-Strike Advantage | Lasts 5 seconds. | file |
+| Fist & Foot Attack ↑ | Punches, elbows, kicks and knees do 20% more damage. | file |
+| Foot Attack ↑ | Kicks and knees do 10% more damage. | file |
+| Giant | 1.7 times its size for the first 8 to 9 seconds of the match. | file and battles |
+| Giant Killer | 40% more damage to giant opponents. | file |
+| Hammer Duration ↑ | Hammers last twice as long: 17 seconds instead of 9. | file |
+| Healing Shield | Heals 15% of the damage its shield stops. | file |
+| Impact Run | Running into somebody does 3% to 5% damage. | file |
+| Invincibility after Eating | Can't be hurt for 4 seconds after eating. | file |
+| Item Gravitation | Pulls items from up to 45 units away. | file |
+| Jam FS Charge | Their meters fill 40% slower. | file |
+| Jump ↑ | Jumps 10% higher. | file |
+| Lifesteal | Heals 3% of the damage it does. | file and battles |
+| Made of Metal | Metal for 13 seconds. | file |
+| Magic Attack ↑ | Magic attacks do 10% more damage. | file |
+| Metal Killer | 40% more damage to metal opponents. | file |
+| Metal and Giant | Giant for the first 8 to 9 seconds of the match, 1.7 times its size. | file and battles |
+| Mouthful of Curry ↑ ↑ | Lasts 22 seconds. | file |
+| PSI Attack ↑ | PSI attacks do 10% more damage. | file |
+| Running Start | Lasts 20 seconds. | file |
+| Shooting Items Power ↑ | Shooting items do 10% more damage. | file |
+| Speed ↑ | Runs and dashes 10% faster. | file |
+| Stats ↑ ↑ after Eating | Lasts 7 seconds after eating. | file |
+| Strong Throw | Throws, and hits while it holds somebody, do 10% more damage. | file |
+| Sword Attack ↑ | Sword attacks do 10% more damage. | file |
+| Toss & Meteor | Attacks that launch upward are 10% stronger. | file |
+| Water Attack ↑ | Water attacks do 10% more damage. | file |
+| Weight ↑ | Weighs 10% more, but is 20% slower on the ground and jumps 10% less high. | file |
+
+**Still open:**
+- Critical Immunity: Whether it comes once or each time.
+- Impact Run: Its time of 30 frames, probably how long it has to run first, isn’t shown.
+- Toss & Meteor: What the 10% is on, the damage or the launch, and what it does for meteors.
+- Chance of Double Final Smash: A second number, 70, has no readable name.
+- Critical Fast Final Smash Meter ↑ ↑: How much faster: ×50, ×5 and ×3, for strengths whose names can’t be read.
+- Critical-Health Attack ↑: The file has a time of 20 seconds, for the stats below too (25 for ↑ ↑). That it wears off after that isn’t shown in a battle.
+- Improved Escape: One strength, ×0.6, whose name can’t be read. The game’s tip says it is for grabs, being buried, shock, sleep, dizziness and ice. Whether that makes the time 40% shorter isn’t shown.
+- Item Autograb: Not in the file.
+- Made of Metal: Whether hits end the metal earlier: the item file has metal_cancel_damage 50, not worked out.
+- Metal and Giant: The file has a time ×2. The giant part didn’t last longer than with Giant in seven matches, so it may count for the metal only. How long the metal lasts isn’t shown.
+- Mouthful of Curry: Not in the file, and the item’s own time wasn’t found.
+- Slow Super Armor: The same 132.
+- Super Armor: The limit is 132 in the game’s own measure of a launch. What hit that is, is not worked out.
+- Team Power Up: Not in the file.
+- Unflinching Charged Smashes: The limit is 130 in the same measure.
+
 ### What each further copy adds
 
 The game has its own number for one to five copies (`fighter/common/param/spirits.prc`). They match the battle: five Autoheals healed 9%, four Trade-Offs gave 120%. The fifth copy never adds anything, so four are the most worth having, and for some effects no copy after the first adds anything. Of an effect that changes many things, only the first three different strengths are here.

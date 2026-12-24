@@ -17,8 +17,8 @@ interface Trait { kind: string; does: string | null; stats?: number[] }
 function trait(id: number): Trait | null {
   const bad = NEGATIVES.get(id), s = SPIRITS.get(id), tip = traitTip(id);
   if (!tip) return null;
-  // The site adds "Not in matches yet" to some negative traits. On the trait page they are in matches.
-  return { kind: tip.kind, does: bad ? bad.effect : tip.effect, ...(!bad && s?.role === 'primary' ? { stats: [s.attack1!, s.defense1!, s.attack!, s.defense!] } : {}) };
+  // The site adds "Not in matches yet" to some traits. On the trait page they are in matches.
+  return { kind: tip.kind, does: bad ? bad.effect : tip.effect?.replace(/\. Not in matches yet$/, '') ?? null, ...(!bad && s?.role === 'primary' ? { stats: [s.attack1!, s.defense1!, s.attack!, s.defense!] } : {}) };
 }
 
 export function text() {
