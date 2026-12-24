@@ -26,6 +26,7 @@
 //! - `weak <port> show <seed> <at least> <at most>`: taunts when it next stands or moves on the ground, every so many frames.
 //! - `weak <port> daze <seed> <at least> <at most> <length>`: a computer of level 1 for `length`, every so many frames.
 //! - `weak <port> bare`: never shields.
+//! - `weak <port> naive`: only for tests. Its computer doesn't know what it can't do (mind.rs) and presses for it as before.
 //! - `weak <port> cant <kind>..`: never starts those moves (KINDS). The game itself holds them back: `forbid`.
 //! - `weak <port> pony <seed>`: one special move, drawn anew each stock, and no other attack. The mod starts it near an opponent.
 //! - `weak <port> right`: turns to the right as an attack begins.
@@ -259,6 +260,7 @@ pub fn clear() {
     if let Ok(mut weak) = WEAK.lock() {
         *weak = [NONE; 8];
     }
+    crate::mind::clear();
     if let Ok(mut rates) = RATES.lock() {
         for own in rates.iter_mut() {
             own.clear();
@@ -269,6 +271,7 @@ pub fn clear() {
 
 /// A battle is loading.
 pub fn begin() {
+    crate::mind::begin();
     if let Ok(mut state) = STATE.lock() {
         *state = [FRESH; 8];
     }
@@ -288,6 +291,11 @@ pub fn begin() {
         LOST_AT[e].store(0, Relaxed);
         BEAT_AT[e].store(0, Relaxed);
         BEATS[e].store(-1, Relaxed);
+        SMASHED[e].store(0, Relaxed);
+        FULL[e].store(false, Relaxed);
+        WAITING[e].0.store(0, Relaxed);
+        WAITING[e].1.store(-1, Relaxed);
+        WAITING[e].2.store(0, Relaxed);
     }
 }
 
@@ -347,6 +355,7 @@ pub fn command(verb: &str, args: &[&str]) {
         "show" => weak.show = (whole(2), whole(3).max(1), whole(4).max(whole(3)).max(1)),
         "bare" => weak.bare = true,
         "flee" => weak.flee = float(2).clamp(0.0, 200.0),
+        "naive" => crate::mind::naive(port - 1),
         "cant" => for word in args.iter().skip(2) {
             match KINDS.iter().position(|k| k == word) {
                 Some(i) => weak.cant |= 1 << i,
@@ -430,14 +439,51 @@ unsafe fn meter(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
     let now = gauge(entry).map_or(0.0, |g| *g);
     let smashing = WorkModule::is_flag(boma, *FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL_STATUS);
     *most = most.max(now);
+    if now >= 100.0 && !FULL[entry].swap(now >= 100.0, Relaxed) {
+        emit(format!("{{\"t\":\"full\",\"n\":{},\"e\":{entry}}}", FRAME.load(Relaxed)));
+    } else if now < 100.0 {
+        FULL[entry].store(false, Relaxed);
+    }
     let started = smashing && !*on;
-    *on = smashing;
+    if smashing != std::mem::replace(on, smashing) {
+        emit(format!("{{\"t\":\"final\",\"n\":{},\"e\":{entry},\"on\":{}}}", FRAME.load(Relaxed), smashing as u8));
+    }
+    if smashing {
+        SMASHED[entry].store(FRAME.load(Relaxed), Relaxed);
+    }
     *finals += started as u32;
     if started || (*most > 0.0 && *most >= *said * 1.1) {
         *said = *most;
         emit(format!("{{\"t\":\"meter\",\"n\":{},\"e\":{entry},\"most\":{most:.2},\"finals\":{finals}}}", FRAME.load(Relaxed)));
     }
 }
+/// When each was last in its Final Smash, whether its meter is full, and since when it has been out after losing a stock with one waiting.
+static SMASHED: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+static FULL: [AtomicBool; 8] = [const { AtomicBool::new(false) }; 8];
+static WAITING: [(AtomicU64, AtomicI32, AtomicU64); 8] = [const { (AtomicU64::new(0), AtomicI32::new(-1), AtomicU64::new(0)) }; 8];
+
+/// Whether a Final Smash that waited, or a full meter, is still there after its fighter lost a stock:
+/// `{"t":"full lost","e":entry,"kept":0 or 1}` once it is back, or at once when that was its last.
+unsafe fn waiting(entry: usize, stocks: i64, playing: bool, boma: *mut app::BattleObjectModuleAccessor) {
+    let (had, before, fell) = &WAITING[entry];
+    let now = FRAME.load(Relaxed);
+    let has = gauge(entry).map_or(false, |g| *g >= 100.0) || WorkModule::is_flag(boma, *FIGHTER_INSTANCE_WORK_ID_FLAG_FINAL);
+    let say = |kept: bool| emit(format!("{{\"t\":\"full lost\",\"n\":{now},\"e\":{entry},\"kept\":{}}}", kept as u8));
+    let last = before.swap(stocks as i32, Relaxed);
+    // The game may take it away some frames before the stock.
+    if (stocks as i32) < last && had.load(Relaxed) != 0 && now <= had.load(Relaxed) + 120 && SMASHED[entry].load(Relaxed) < had.load(Relaxed) {
+        if stocks > 0 { fell.store(now, Relaxed) } else { say(false) }
+        had.store(0, Relaxed);
+    }
+    if playing && fell.load(Relaxed) != 0 {
+        fell.store(0, Relaxed);
+        say(has);
+    }
+    if has {
+        had.store(now, Relaxed);
+    }
+}
+
 /// How big a fighter really is, every one of them: `{"t":"size","e":entry,"scale":..}` whenever it changes.
 unsafe fn size(entry: usize, boma: *mut app::BattleObjectModuleAccessor) {
     let now = (PostureModule::scale(boma) * 1000.0) as i32;
@@ -502,6 +548,10 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     let status = StatusModule::status_kind(boma);
     let out = stocks <= 0 || [*FIGHTER_STATUS_KIND_DEAD, *FIGHTER_STATUS_KIND_STANDBY, *FIGHTER_STATUS_KIND_REBIRTH].contains(&status);
     let damage = DamageModule::damage(boma, 0);
+    let held = weak.cant | if weak.pony > 0 && s.only >= 0 { ATTACKS & !(1 << s.only) } else { 0 } | if weak.bare { crate::mind::SHIELD } else { 0 }
+        | if crate::SWAPPERS.contains(&app::utility::get_kind(&mut *boma)) { crate::mind::LW } else { 0 };
+    crate::mind::hold(entry, held);
+    waiting(entry, stocks, go && !out, boma);
     if !go || out {
         s.damage = damage;
         (s.slept, s.alive, s.bleeding) = (0, 0, 0);
@@ -523,6 +573,7 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     s.alive += 1;
     let kind = if status != s.before { kind_of(status, s.aloft) } else { 0 };
     moves(entry, weak, s, kind, boma);
+    crate::mind::watch(entry, held, StatusModule::situation_kind(boma) == *SITUATION_KIND_AIR, boma);
     habit(entry, status, kind, boma);
     let stink = stench(entry, &all, s, boma);
     always(entry, weak, s, stocks, damage, stink, boma);
@@ -535,6 +586,13 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     s.aloft = StatusModule::situation_kind(boma) == *SITUATION_KIND_AIR;
     let (by, item, at) = HITS.try_lock().map(|h| h[entry]).unwrap_or((-1, false, 0));
     let by = if at != 0 && FRAME.load(Relaxed) <= at + HIT_FRAMES { by } else { -1 };
+    if rose > 0.05 && (0..8).contains(&by) && by as usize != entry {
+        // A hit by somebody in a Final Smash, or up to two seconds after: what it sent off may still be flying, and so may an ordinary hit.
+        let ago = FRAME.load(Relaxed) - SMASHED[by as usize].load(Relaxed);
+        if SMASHED[by as usize].load(Relaxed) != 0 && ago <= 120 {
+            emit(format!("{{\"t\":\"final hit\",\"n\":{},\"e\":{by},\"to\":{entry},\"hit\":{rose:.2},\"item\":{},\"ago\":{ago}}}", FRAME.load(Relaxed), item as u8));
+        }
+    }
     if rose > 0.05 && by >= 0 {
         // Hits that do more to this one: the rest of the damage follows at once, as that hit's.
         let mut all_more = 0.0;
@@ -844,16 +902,21 @@ unsafe fn always(entry: usize, weak: &Weak, s: &mut State, stocks: i64, damage: 
 
 /// Where the nearest opponent is, from here.
 unsafe fn nearest(entry: usize, boma: *mut app::BattleObjectModuleAccessor) -> Option<(f32, f32)> {
+    others(entry, boma).min_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))
+}
+
+/// Where its opponents are, seen from a fighter.
+unsafe fn others(entry: usize, boma: *mut app::BattleObjectModuleAccessor) -> impl Iterator<Item = (f32, f32)> {
     let (x, y) = (PostureModule::pos_x(boma), PostureModule::pos_y(boma));
-    (0..8).filter(|&e| e != entry && STOCKS[e].load(Relaxed) > 0 && !mates(entry).any(|m| m == e)).filter_map(|e| {
+    (0..8).filter(move |&e| e != entry && STOCKS[e].load(Relaxed) > 0 && !mates(entry).any(|m| m == e)).filter_map(move |e| {
         let id = app::Fighter::get_id_from_entry_id(e as i32);
         let other = if id == 0x50000000 { std::ptr::null_mut() } else { app::sv_battle_object::module_accessor(id) };
         if other.is_null() { None } else { Some((PostureModule::pos_x(other) - x, PostureModule::pos_y(other) - y)) }
-    }).min_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))
+    })
 }
 
 /// The kinds of moves a fighter can be kept from, as the runner names them. The last is every attack that is none of the others.
-const KINDS: [&str; 15] = ["n", "s", "hi", "lw", "airhi", "jump", "ledge", "air", "smash", "dash", "dodge", "tilt", "tech", "grab", "other"];
+pub const KINDS: [&str; 15] = ["n", "s", "hi", "lw", "airhi", "jump", "ledge", "air", "smash", "dash", "dodge", "tilt", "tech", "grab", "other"];
 const AIR_HI: u32 = 1 << 4;
 /// Every attack: what a fighter with one special goes without.
 const ATTACKS: u32 = 0b0110_1001_1000_1111;
@@ -1019,7 +1082,7 @@ unsafe fn approach(entry: usize, s: &mut State, status: i32, boma: *mut app::Bat
     if status != *FIGHTER_STATUS_KIND_WAIT {
         return;
     }
-    let near = nearest(entry, boma).filter(|(dx, dy)| dx.abs() > 25.0 && dy.abs() < 15.0);
+    let near = others(entry, boma).filter(|(dx, dy)| dx.abs() > 25.0 && dy.abs() < 15.0).min_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
     let Some((dx, _)) = near else { return };
     let (x, y, way) = (PostureModule::pos_x(boma), PostureModule::pos_y(boma), if dx < 0.0 { -1.0 } else { 1.0 });
     if GroundModule::ray_check(boma, &smash::phx::Vector2f { x: x + way * 20.0, y: y + 6.0 }, &smash::phx::Vector2f { x: 0.0, y: -16.0 }, true) == 0 {
@@ -1106,8 +1169,8 @@ unsafe fn habit(entry: usize, status: i32, kind: u32, boma: *mut app::BattleObje
     if h.frames >= 600 {
         // An up special in the air counts as one attack, not two.
         let attacks: u32 = (0..KINDS.len()).filter(|i| ATTACKS >> i & 1 != 0).map(|i| h.did[i]).sum();
-        emit(format!("{{\"t\":\"habit\",\"n\":{},\"e\":{entry},\"frames\":{},\"near\":{:.1},\"attacks\":{attacks},\"did\":{:?},\"left\":{},\"still\":{},\"meter\":{:.2}}}",
-                     FRAME.load(Relaxed), h.frames, h.sum / h.frames as f32, h.did, h.left, h.most, gauge(entry).map_or(0.0, |g| *g)));
+        emit(format!("{{\"t\":\"habit\",\"n\":{},\"e\":{entry},\"frames\":{},\"near\":{:.1},\"attacks\":{attacks},\"did\":{:?},\"left\":{},\"still\":{},{},\"meter\":{:.2}}}",
+                     FRAME.load(Relaxed), h.frames, h.sum / h.frames as f32, h.did, h.left, h.most, crate::mind::tried(entry), gauge(entry).map_or(0.0, |g| *g)));
         *h = Habit { still: h.still, swung: h.swung, ..HABIT };
     }
 }
