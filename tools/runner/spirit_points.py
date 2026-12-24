@@ -299,46 +299,6 @@ def main_columns(often=None):
     return all_of
 
 
-def level_of_main(level, often=None):
-    """The columns of an average main trait at a level, against having none."""
-    mains, w = main_columns(often), np.zeros(SIZE)
-    for number, own in mains.items():
-        own[4], own[5] = spirit_stats.power(number, level)
-        w += own / len(mains)
-    return w
-
-
-def gave_up(level=9, percent=0, launched=0, fewer=0):
-    """The columns of a fighter who gave this up, against one who gave up nothing."""
-    x = np.zeros(SIZE)
-    x[1], x[9] = max(level, spirit_stats.BELOW) - 9, max(0, spirit_stats.BELOW - level)
-    for k, column in enumerate(STEPS.values()):
-        x[column] = -(level < 9 - k)
-    x[2], x[7], x[8] = percent / 10, launched / 20, fewer
-    return x
-
-
-def against_none(found, often=None):
-    """{(kind, which): (stocks a team ends better with it than with none of the kind, standard error)}. kind: item, pokemon, assist or trait,
-    and a trait by its number in the matches. A fighter is compared with the average one, a CPU level with 9, and a starting percent, a
-    launch or a number of stocks with what a fighter has who gave up nothing. The level of a main trait: the average one, against none."""
-    one, rows = np.eye(SIZE), {('trait', number): w for number, w in main_columns(often).items()}
-    for kind in spirit_runs.CONTROLS:
-        rows.update({(kind, which): one[COLUMN[kind, which]] - one[COLUMN['none', kind]] for which in spirit_stats.PARTS[kind]})
-    for number in ({*spirit_runs.offered(), *spirit_runs.BUNDLES} - {*spirit_stats.MAIN}):
-        rows['trait', number] = weights_of(number, often)
-    for number in spirit_runs.NEGATIVE:  # apart, because the spirit of one can also be a main trait
-        rows['trait', (number, 'negative')] = weights_of(number, often)
-    average = one[GROUP['fighter']].mean(0)
-    rows.update({('fighter', name): one[COLUMN['fighter', name]] - average for name in spirit_stats.FIGHTERS})
-    rows.update({('CPU level', level): gave_up(level=level) for level in spirit_runs.CPU_LEVELS if level != 9})
-    rows.update({('Starting percent', n): gave_up(percent=n) for n in spirit_runs.PERCENTS if n})
-    rows.update({('Launched further', n): gave_up(launched=n) for n in spirit_runs.LAUNCHED if n})
-    rows.update({('Stocks', spirit_runs.STOCKS - n): gave_up(fewer=n) for n in spirit_runs.FEWER if n})
-    rows.update({('Trait level', f'{low} to {min(99, low + 9)}'): level_of_main(min(99, low + 4), often) for low in range(1, 100, 10)})
-    return {key: tuple(v / A_STOCK for v in found.worth(w)[:2]) for key, w in rows.items()}
-
-
 def points(x, margin, often=None, start=None, fine=None, found=None):
     """{key: {'kind', 'start', 'exact', 'points', 'error', 'known' (0 to 1), 'mark'}}, key: a trait's number on the site or a payment's name.
     points: what it costs, or for a negative trait and a payment what it gives. Below 0 only once it has turned: all of what it could be

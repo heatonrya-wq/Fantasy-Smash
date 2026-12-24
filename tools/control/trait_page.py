@@ -53,18 +53,16 @@ def setup(match):
 
 
 def sums():
-    return dict.fromkeys(('could', 'count', 'won', 'dealt', 'taken', 'kos', 'falls', 'place', 'results', *EXTRA, *FIT), 0)
+    return dict.fromkeys(('could', 'count', 'won', 'dealt', 'taken', 'kos', 'falls', 'place', 'results', 'by', 'square', *EXTRA), 0)  # results: teams, by: the stocks they won by, square: the same squared
 
 
 EXTRA = ('assists', 'sds', 'partner_kos', 'partner_damage', 'healed', 'spikes', 'item_kos', 'last', 'shutouts', 'comebacks', 'items', 'alive',
          'out_at', 'outs', 'takes_at', 'takes', 'side', 'top', 'bottom', 'first_ko', 'first_fall',
          'metered', 'finals', 'final_dealt', 'final_partners', 'final_kos', 'filled')
-FIT = ('lead', 'ahead_cpu', 'ahead_percent', 'ahead_launched', 'ahead_stocks')  # its team less the other: stocks left, CPU levels, starting percents, how much further launched, stocks to begin with
 PAID = ('CPU level', 'Starting percent', 'Launched further', 'Stocks')
-FIT_AT = 50  # matches before the page says what a match was expected to end like
 over = lambda a, b, digits=0, times=1: lambda r: round(times * r[a] / r[b], digits) if r[b] else None  # noqa: E731
 OF_A_TEAM = ('Items', 'Pokémon', 'Assist Trophies')  # dealt to a team: everything in their rows is the team's
-ONCE_A_TEAM = ('count', 'metered', 'filled', 'won', 'last', 'shutouts', 'comebacks', 'first_ko', 'first_fall', *FIT)
+ONCE_A_TEAM = ('count', 'metered', 'filled', 'won', 'last', 'shutouts', 'comebacks', 'first_ko', 'first_fall')
 each = lambda key, digits=2: over(key, 'count', digits)  # noqa: E731
 percent = lambda key, of='count': over(key, of, 0, 100)  # noqa: E731
 MORE = {'Damage a minute': over('dealt', 'alive', 0, 60), 'Seconds a stock': over('alive', 'falls'), 'Knockouts a fall': over('kos', 'falls', 2),
@@ -122,9 +120,9 @@ def deck(number):
 TABLE = {'item': 'Items', 'pokemon': 'Pokémon', 'assist': 'Assist Trophies'}
 # The controls of the traits were always dealt: one fighter in ten has no trait at all, and one in six of the others a main trait only.
 WITHOUT = {'No main trait': 'No extra ones either', 'No extra trait': 'A main trait only'}
-GAINING = ('Traits', 'Fighters', *OF_A_TEAM, *PAID, 'Trait level')  # tables with stocks gained
-BASE = {'CPU level': 9, 'Starting percent': 0, 'Launched further': 0, 'Stocks': spirit_runs.STOCKS}  # the row that the others of its table are compared with
-SOME = 3  # teams or fighters that a row and its control need before the page says what the one is worth against the other
+# The row that the others of its table are compared with: nothing given up, or the lowest level. More in Counts.base.
+BASE = {'CPU level': min(spirit_runs.CPU_LEVELS), 'Starting percent': 0, 'Launched further': 0, 'Stocks': spirit_runs.STOCKS, 'Number of traits': 0, 'Trait level': '1 to 10'}
+SOME = 3  # teams a row needs before others are compared with it
 
 
 class Counts:
@@ -133,7 +131,6 @@ class Counts:
 
     def __init__(self):
         self.rows = {kind: {} for kind in self.KINDS}
-        self.fit = np.zeros((len(FIT),) * 2), np.zeros(len(FIT))  # least squares: red's lead in stocks, from the rest of FIT
         self.whole = {'Stages': {}}
         # Everything there is to deal is on the page from the start, at 0.
         for kind, names in {'Traits': [*sorted(spirit_runs.offered()), *spirit_runs.BUNDLES, *((n, 'negative') for n in spirit_runs.NEGATIVE)], 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
@@ -153,12 +150,9 @@ class Counts:
     def add(self, match, result):
         lines, own, match = result['lines'], {}, spirit_runs.as_played(match, result)
         more = extras(match, result)
-        given, before = paid(match), ahead(match)
+        given = paid(match)
         place = places(lines, [own[3] for own in given])
         lead = spirit_stats.lead(result)
-        known = np.array([1, *before], float)
-        self.fit[0][:] += np.outer(known, known)
-        self.fit[1][:] += known * lead
         for item, team in match['item_owners'].items():
             own.setdefault(team, []).append(('Items', catalog.ITEMS.get(int(item), item)))
         for kind, teams in spirit_runs.controls(match).items():
@@ -167,8 +161,7 @@ class Counts:
         for kind, title in (('pokemon', 'Pokémon'), ('assist', 'Assist Trophies')):
             for team, numbers in match['summons'][kind].items():
                 own.setdefault(int(team), []).extend((title, spirit_runs.SUMMON_NAMES[n]['name']) for n in numbers)
-        mine = [{'count': 1, 'won': result['winner'] == f['team'], 'dealt': line['damage_dealt'], 'taken': line['damage_taken'], 'kos': line['kos'], 'falls': line['stocks_lost'], 'place': place[i], **more[i],
-                 **{key: value if f['team'] == 0 else -value for key, value in zip(FIT, (lead, *before))}} for i, (f, line) in enumerate(zip(match['fighters'], lines))]
+        mine = [{'count': 1, 'won': result['winner'] == f['team'], 'dealt': line['damage_dealt'], 'taken': line['damage_taken'], 'kos': line['kos'], 'falls': line['stocks_lost'], 'place': place[i], **more[i]} for i, (f, line) in enumerate(zip(match['fighters'], lines))]
         shared = defaultdict(set)
         for i, f in enumerate(match['fighters']):
             ids = [f['spirit']['id'], *spirit_runs.as_dealt(f['spirit']['supports'])] if f['spirit'] else []
@@ -185,15 +178,16 @@ class Counts:
                     row[key] += value
                 row['could'] += kind == 'Traits' and not isinstance(name, str) and could(match, f, name[0] if isinstance(name, tuple) else name)
         for (kind, name), sides in shared.items():
-            self.rows[kind][name]['results'] += len(sides)
+            won_by(self.rows[kind][name], [lead if side == 0 else -lead for side in sides])
         for side, things in own.items():
             members = [mine[i] for i, f in enumerate(match['fighters']) if f['team'] == side]
             whole = {key: sum(m[key] for m in members) for key in members[0]}
-            whole.update({key: max(m[key] for m in members) for key in ONCE_A_TEAM}, place=whole['place'] / len(members), results=1)
+            whole.update({key: max(m[key] for m in members) for key in ONCE_A_TEAM}, place=whole['place'] / len(members))
             for kind, name in things:
                 row = self.rows[kind].setdefault(name, sums())
                 for key, value in whole.items():
                     row[key] += value
+                won_by(row, [lead if side == 0 else -lead])
         for kind, name in (('Stages', STAGES[match['stage']]),):
             row = self.whole[kind].setdefault(name, self.none())
             for key, value in (('count', 1), ('won', result['winner'] == 0), ('seconds', (result.get('frames') or 0) / 60), ('falls', sum(line['stocks_lost'] for line in lines)), ('clock', result['reason'] == 'time')):
@@ -205,28 +199,21 @@ class Counts:
         rate = spirit_runs.batch.wilson(row['won'] / row['count'] * alone, alone)
         return [round(rate[k]) for k in ('points', 'low', 'high')]
 
-    def unexpected(self, row, kind, worth):
-        """Stocks its team won by beyond what the CPU levels, starting percents, launches and stocks of both teams led to expect."""
-        if worth is None or not row['count'] or kind in PAID:
-            return None
-        return round((row['lead'] - sum(worth[k + 1] * row[key] for k, key in enumerate(FIT[1:]))) / row['count'], 2)
-
-    def tables(self, against=None):
+    def tables(self):
         """Each table: its columns, then its rows as plain values. A team's items, Pokémon and Assist Trophy count once for the team, with what its three fighters did together."""
         out = {}
-        worth = np.linalg.lstsq(*self.fit, rcond=None)[0] if self.fit[0][0, 0] >= FIT_AT else None
         for kind, rows in self.rows.items():
             if kind == 'Traits':  # one that is no longer dealt has no row (Ryan, December 23, 2026: "delete not dealt ones"). Dealt again, its row is back with all it had
                 rows = {n: r for n, r in rows.items() if isinstance(n, (tuple, str)) or deck(n) != GONE}
             named = [(n, 'Control') if n in WITHOUT else (spirit_runs.extra_trait(n[0]), 'Negative') if isinstance(n, tuple) and n[1] == 'negative'
                      else (spirit_runs.extra_trait(n) if n in spirit_runs.BUNDLES else spirit_runs.trait(n), deck(n))
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]
-            compared = kind in GAINING
-            out[kind] = {'columns': [ONE.get(kind, kind), *([trait_tips.GAINED, trait_tips.GAINED_RANGE] if compared else []), *(['Deck'] if kind == 'Traits' else []), 'Teams' if kind in OF_A_TEAM else 'Fighters', 'Won %', 'Could be', 'Stocks over expected', 'Damage a minute', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *(name for name in MORE if name != 'Damage a minute')],
+            bases = {n: self.base(kind, n, rows) for n in rows}
+            out[kind] = {'columns': [ONE.get(kind, kind), trait_tips.GAINED, trait_tips.GAINED_RANGE, *(['Deck'] if kind == 'Traits' else []), 'Teams' if kind in OF_A_TEAM else 'Fighters', 'Won %', 'Could be', trait_tips.WON_BY, 'Damage a minute', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *(name for name in MORE if name != 'Damage a minute')],
                          # Damage in all mostly says how long a fighter lived, so it is out of sight (Ryan, December 23, 2026). So are others, to stay a table on a computer.
                          'more': ['Damage dealt', 'Damage taken', *(['Knockouts', 'Falls', 'Place'] if kind == 'Traits' or kind in OF_A_TEAM else []), *(name for name in MORE if name != 'Damage a minute')],
-                         **({'sort': 1} if compared else {}), **({'needs': needs(rows)} if kind == 'Traits' else {}),
-                         'rows': [[name[0], *(self.compared(kind, n, rows, against or {}) if compared else ()), *name[1:], r['count'], *self.shown(r), self.unexpected(r, kind, worth), MORE['Damage a minute'](r), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
+                         'sort': 1, 'base': [against(f'{kind} {n}' if kind in BASE else n, rows[n]) for n in dict.fromkeys(bases.values()) if n is not None], **({'needs': needs(rows)} if kind == 'Traits' else {}),
+                         'rows': [[name[0], *gained(r, rows.get(bases[n]), n == bases[n]), *name[1:], r['count'], *self.shown(r), round(r['by'] / r['results'], 2) if r['results'] else None, MORE['Damage a minute'](r), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
                                    *(value(r) for name, value in MORE.items() if name != 'Damage a minute')]
                                   for name, (n, r) in zip(named, rows.items())]}
         for kind, rows in self.whole.items():
@@ -235,16 +222,18 @@ class Counts:
         return out
 
     @staticmethod
-    def compared(kind, name, rows, against):
-        """(stocks its team ends better than with none of the kind, 'low to high') from the model, once both came up a few times. What
-        GAINS in trait_tips says each kind is compared with."""
-        if name == BASE.get(kind, ()):
-            return 0.0, None
-        none = BASE[kind] if kind in BASE else name if kind in ('Fighters', 'Trait level') else 'No extra trait' if isinstance(name, tuple) or kind == 'Traits' and deck(name) == 'Extra' else 'No main trait' if kind == 'Traits' else spirit_runs.CONTROLS[next(k for k, title in TABLE.items() if title == kind)]
-        found = against.get((kind, name))
-        if not found or min(rows[name]['count'], rows[none]['count']) < SOME:
-            return None, None
-        return round(found[0], 2) + 0.0, spread(*found)
+    def base(kind, name, rows):
+        """The row that this one is compared with (Ryan, December 23, 2026: "ALWAYS just compare to the BASE CASE or the LOWEST VALUE IN THE
+        SET"), or None until one came up in SOME matches."""
+        if kind in OF_A_TEAM:
+            found = spirit_runs.CONTROLS[next(k for k, title in TABLE.items() if title == kind)]
+        elif kind == 'Traits':
+            found = name if name in WITHOUT else 'No extra trait' if isinstance(name, tuple) or deck(name) == 'Extra' else 'No main trait'
+        elif kind == 'Fighters':  # there is no fighter "without", so the one whose teams did worst
+            found = min((n for n, r in rows.items() if r['results'] >= SOME), key=lambda n: rows[n]['by'] / rows[n]['results'], default=None)
+        else:
+            found = BASE[kind]
+        return found if found is not None and rows[found]['results'] >= SOME else None
 
     def shown(self, row):
         if not row['count']:
@@ -256,11 +245,6 @@ class Counts:
 def paid(match):
     """What each fighter gave up, in the order of PAID."""
     return [(f['level'], f['start_percent'], f.get('launched', 0), f.get('stocks', match['stocks'])) for f in match['fighters']]
-
-
-def ahead(match):
-    """The same, red's less blue's."""
-    return [sum((1 if f['team'] == 0 else -1) * own[k] for f, own in zip(match['fighters'], paid(match))) for k in range(len(PAID))]
 
 
 VALUES = ('Trait', trait_tips.GAINED, trait_tips.GAINED_RANGE, 'Points now', 'Could be', 'Won %', 'Last match', 'Since opened', 'Began at', 'How sure', 'Fighters')
@@ -299,12 +283,12 @@ def in_words(low, high):
     return f'Gives {-high + 0.0} to {-low + 0.0}' if high <= 0 else f'Costs {low} to {high}' if low >= 0 else f'Gives {-low} to costs {high}'
 
 
-def values(points, before, times, won=None, against=None):
+def values(points, before, times, won=None, raw=None):
     """The table of what every trait and payment is worth (Ryan, December 23, 2026). Every number of points is above 0 where it helps the
     fighter and so costs, below 0 where it hurts and so gives; the page puts the word to it. A value may cross 0. Once the whole of what it
     could be lies beyond 0, the trait changes sides; a payment never costs. before: the points without the newest match, times: {key: fighters
-    who had it}, won: {key: % of them who won}, against: {a main trait: (stocks gained against having none, standard error)}. For anything
-    else that is its points: 10 are one stock. The points of a main trait begin at the weakest one."""
+    who had it}, won: {key: % of them who won}, raw: {a name: [stocks gained, their range]} from the other tabs. The points come from a
+    calculation that takes the other things in a match into account, so the two differ."""
     rows, negative = [], []
     for key, row in points.items():
         gives = row['kind'] in ('negative', 'payment')
@@ -315,8 +299,7 @@ def values(points, before, times, won=None, against=None):
         ends = sorted(helps(row['exact'] + k * 1.96 * row['error']) for k in (-1, 1))
         if gives != row['turned']:
             negative.append(name)
-        gained, error = (against or {}).get(key, (0, 0)) if row['kind'] == 'main' else ((-1 if gives else 1) * row['exact'] / spirit_points.A_STOCK, row['error'] / spirit_points.A_STOCK)
-        rows.append([name, round(gained, 2) + 0.0, spread(gained, error), round(now, 1) + 0.0, in_words(*ends), (won or {}).get(key), round(now - was, 2) + 0.0, None, round(began, 1) + 0.0, f"{row['known']:.0%} measured{text}", times.get(key, 0)])
+        rows.append([name, *(raw or {}).get(name, (None, None)), round(now, 1) + 0.0, in_words(*ends), (won or {}).get(key), round(now - was, 2) + 0.0, None, round(began, 1) + 0.0, f"{row['known']:.0%} measured{text}", times.get(key, 0)])
     return {'columns': list(VALUES), 'negative': negative, 'words': ['Points now', 'Began at'], 'moves': ['Last match', 'Since opened'], 'sort': 1, 'rows': rows}
 
 
@@ -329,31 +312,63 @@ def balance_text(found):
     return line if not found else line + ' Teams that the points put one stock ahead ended {:.1f} ahead ({:.1f} to {:.1f}). 1 means the points balance.'.format(*found)
 
 
-PLAIN = ('Won %', 'Damage dealt', 'Damage taken', 'Falls', 'Stocks over expected')
+PLAIN = ('Won %', 'Damage dealt', 'Damage taken', 'Falls')
+
+
+def only_main(f):
+    return bool(f.get('spirit')) and not f['spirit']['supports']
 
 
 def with_and_without(games):
-    """name of a downside -> the averages of PLAIN, each for fighters with it and then for those without. What it is itself worth stays in
-    "stocks over expected": only the other three payments are taken out there."""
-    known, leads = np.array([[1, *ahead(m)] for m, _ in games], float), np.array([spirit_stats.lead(r) for _, r in games], float)
-    worth = np.linalg.lstsq(known, leads, rcond=None)[0] if len(games) > len(PAID) + 1 else None
-    of = lambda name: next((k for k, words in enumerate(('level', 'Starting', 'Launched', 'stock')) if words in name), None)  # noqa: E731 - which of PAID it is
+    """name of a downside -> (the averages of PLAIN, each for fighters with it and then for its base case, the row of teams with it, the one
+    of the base case). The base case has none of it: nothing given up, level 5 for the levels below, and for a negative trait a main trait only."""
     out = {}
     for name, has in spirit_stats.gives_up().items():
-        own, sums = of(name), np.zeros((2, 1 + len(PLAIN)))
-        for (match, result), row, lead in zip(games, known, leads):
-            rest = lead - sum(worth[k + 1] * row[k + 1] for k in range(len(PAID)) if k != own) if worth is not None else 0
+        negative, sums, teams = name in spirit_runs.NEGATIVE.values(), np.zeros((2, 1 + len(PLAIN))), (sums_of_teams(), sums_of_teams())
+        for match, result in games:
+            sides, lead = (set(), set()), spirit_stats.lead(result)
             for f, line in zip(match['fighters'], result['lines']):
-                if (given := has(f)) is not None:
-                    sums[int(not given)] += (1, 100 * (result['winner'] == f['team']), line['damage_dealt'], line['damage_taken'], line['stocks_lost'], rest if f['team'] == 0 else -rest)
-        digits = (0, 0, 0, 2, 2)
-        out[name] = [round(float(s[k + 1] / s[0]), digits[k]) if s[0] and (k < 4 or worth is not None) else None for k in range(len(PLAIN)) for s in sums]
+                given = has(f)
+                if given is None or not given and (negative and not only_main(f) or name == 'A CPU level below 5' and f['level'] != spirit_stats.BELOW):
+                    continue
+                sums[int(not given)] += (1, 100 * (result['winner'] == f['team']), line['damage_dealt'], line['damage_taken'], line['stocks_lost'])
+                sides[int(not given)].add(f['team'])
+            for row, own in zip(teams, sides):
+                won_by(row, [lead if side == 0 else -lead for side in own])
+        out[name] = [round(float(s[k + 1] / s[0]), 2 if k == 3 else 0) if s[0] else None for k in range(len(PLAIN)) for s in sums], *teams
     return out
 
 
-def spread(value, error):
+def sums_of_teams():
+    return {'results': 0, 'by': 0, 'square': 0}
+
+
+def won_by(row, leads):
+    """Adds teams to a row: the stocks each won by, below 0 if it lost."""
+    row['results'] += len(leads)
+    row['by'] += sum(leads)
+    row['square'] += sum(lead ** 2 for lead in leads)
+
+
+def gained(row, base, same=False):
+    """(stocks its teams won by, less the same of its base case, 'low to high'). Nothing else is taken out (Ryan, December 23, 2026: "just using
+    the raw value. they'll even out eventually"). The range is there once both have SOME teams."""
+    if not row['results'] or not base or base['results'] < SOME:
+        return None, None
+    if same:
+        return 0.0, None
+    n, value = (row['results'], base['results']), row['by'] / row['results'] - base['by'] / base['results']
+    if min(n) < SOME:
+        return round(value, 2) + 0.0, None
+    error = sum(max(0, r['square'] / k - (r['by'] / k) ** 2) / (k - 1) for r, k in zip((row, base), n)) ** 0.5
     low, high = (round(value + k * 1.96 * error, 1) + 0.0 for k in (-1, 1))
-    return f'{low} to {high}'
+    return round(value, 2) + 0.0, f'{low} to {high}'
+
+
+def against(name, row):
+    """What others are compared with, in words, with its own average."""
+    value = round(row['by'] / row['results'], 1) + 0.0
+    return f"Compared with {name}: {'won' if value > 0 else 'lost' if value < 0 else 'came out even'}{f' by {abs(value)}' if value else ''}."
 
 
 def needs(rows):
@@ -385,7 +400,7 @@ def could(match, f, number):
                                        and (e not in spirit_runs.FITS or catalog.FIGHTERS[f['character']] in spirit_runs.FITS[e]) for e in NEEDED[number])
 
 
-def downsides(games, against=None):
+def downsides(games):
     """The table of what a fighter can give up: priced before anything else (Ryan, December 23, 2026). It shows whatever there is from
     the first match on, and says when that is very rough (Ryan, the same day: "show data even with just one test")."""
     games = [(spirit_runs.as_played(m, x), x) for m, x in games if spirit_runs.fair(x)]
@@ -398,15 +413,16 @@ def downsides(games, against=None):
         win = r['win']
         name, sure = r['group'] or (None, 0)
         rough = win and (len(games) < spirit_stats.GIVE_UP_AT or r['count'] < spirit_stats.THIN)
-        won, damage, taken, falls, over = (plain[r['name']][k:k + 2] for k in range(0, 2 * len(PLAIN), 2))
-        gained = (against or {}).get(r['name'])
-        rows.append([r['name'], *((round(gained[0], 2) + 0.0, spread(*gained)) if gained and r['count'] else (None, None)), r['count'], *won, *over,
+        averages, own, base = plain[r['name']]
+        won, damage, taken, falls = (averages[k:k + 2] for k in range(0, 2 * len(PLAIN), 2))
+        by = [round(row['by'] / row['results'], 2) + 0.0 if row['results'] else None for row in (own, base)]
+        rows.append([r['name'], *gained(own, base), r['count'], *won, *by,
                      'no price yet' if not win else 'very rough' if rough else name and (f'{name}, {sure:.0%} sure' if sure >= spirit_stats.SURE else 'not clear yet'),
                      *((round(win[0], 1), text(win[1], win[2], 1)) if win else (None, None)), *damage, *taken, *falls, r['could']])
     # The payments, then the steps from level 9 down, then the negative traits by name.
     steps, traits = [r for r in rows if r[0].startswith('CPU level')], sorted((r for r in rows if r[0] in spirit_runs.NEGATIVE.values()), key=lambda r: r[0])
     rows = [r for r in rows if r not in steps and r not in traits] + steps + traits
-    columns = ['Given up', trait_tips.GAINED, trait_tips.GAINED_RANGE, 'Fighters', 'Won %', 'without it', 'Stocks over expected', 'without it',
+    columns = ['Given up', trait_tips.GAINED, trait_tips.GAINED_RANGE, 'Fighters', 'Won %', 'without it', trait_tips.WON_BY, 'without it',
                'Price group', 'Win % it changes', 'Could be', 'Damage dealt', 'without it', 'Damage taken', 'without it', 'Falls', 'without it', 'When it could matter']
     return {'columns': columns, 'more': list(range(8, len(columns))), 'sort': 1, 'rows': rows}
 
@@ -418,8 +434,7 @@ class Page:
         self.games, self.counts, self.tables, self.places, self.plans, self.report, self.reported, self.priced, self.costs = {}, Counts(), {}, {}, {}, None, 0, -9, None
         self.keep_points = True
         self.unread = set()  # matches this code can't read
-        self.lost = {}  # what each thing to give up costs in stocks, as in against
-        self.known, self.points, self.before, self.balance, self.against = {}, None, None, None, {}  # each match as the model sees it: (its row, the lead, itself, what partners did apart)
+        self.known, self.points, self.before, self.balance = {}, None, None, None  # each match as the model sees it: (its row, the lead, itself, what partners did apart)
 
     def log(self, text):
         with (self.root / 'page.log').open('a', encoding='utf8') as log:
@@ -450,8 +465,9 @@ class Page:
             count = len(self.games)
             if count - self.priced >= (1 if count < 500 else 5):
                 self.weigh()
-                self.costs, self.priced = downsides(list(self.games.values()), self.lost), count
-            self.tables = {**self.worths(), 'Downsides': self.costs, **self.counts.tables(self.against)}
+                self.costs, self.priced = downsides(list(self.games.values())), count
+            counted = self.counts.tables()
+            self.tables = {**self.worths(counted['Traits']), 'Downsides': self.costs, **counted}
             for kind, table in self.tables.items():
                 table['tips'] = trait_tips.of(kind, table['columns'])
             if sum(spirit_runs.fair(r) for _, r in self.games.values()) >= spirit_stats.ENOUGH and count - self.reported >= 25:  # the whole model takes a moment
@@ -470,16 +486,11 @@ class Page:
         # What the newest match changed is seen against the points without it. After a start of the page those have to be worked out.
         self.before = self.points if self.points and self.weighed == len(margin) - 1 else spirit_points.points(x[:-1], margin[:-1], often, fine=fine[:-1])
         found = spirit_points.Balance(x, margin, None, often, fine)
-        named = {'item': catalog.ITEMS.get, 'fighter': catalog.FIGHTERS.get, 'pokemon': lambda n: spirit_runs.SUMMON_NAMES[n]['name'], 'assist': lambda n: spirit_runs.SUMMON_NAMES[n]['name'], 'trait': lambda n: n}
-        titles = {**TABLE, 'trait': 'Traits', 'fighter': 'Fighters'}
-        self.against = {(titles.get(kind, kind), named.get(kind, lambda n: n)(which)): v for (kind, which), v in spirit_points.against_none(found, often).items()}
-        stocks = lambda row: (-row['exact'] / spirit_points.A_STOCK, row['error'] / spirit_points.A_STOCK)  # noqa: E731
         self.points, self.balance, self.weighed = spirit_points.points(x, margin, often, fine=fine, found=found), spirit_points.balance(x, margin, often, fine=fine), len(margin)
-        self.lost = {**{name: stocks(row) for name, row in self.points.items() if row['kind'] == 'payment'}, **{name: self.against['Traits', (n, 'negative')] for n, name in spirit_runs.NEGATIVE.items()}}
         if self.keep_points:
             tests.jobs.write_json(self.root / 'points.json', spirit_points.as_file(self.points, len(margin)))
 
-    def worths(self):
+    def worths(self, traits):
         """The table Values."""
         if not self.points:
             return {}
@@ -487,7 +498,7 @@ class Page:
         given, won_by = ({r[0]: r[columns.index(c)] for r in self.costs['rows']} for c in ('Fighters', 'Won %'))
         times = {spirit_points.ON_SITE.get(n[0], n[0]) if isinstance(n, tuple) else n: r['count'] for n, r in self.counts.rows['Traits'].items()}
         won = {spirit_points.ON_SITE.get(n[0], n[0]) if isinstance(n, tuple) else n: round(100 * r['won'] / r['count']) for n, r in self.counts.rows['Traits'].items() if r['count']}
-        return {'Values': values(self.points, self.before, {**times, **given}, {**won, **won_by}, {n: v for (kind, n), v in self.against.items() if kind == 'Traits'})}
+        return {'Values': values(self.points, self.before, {**times, **given}, {**won, **won_by}, {r[0]: r[1:3] for r in [*self.costs['rows'], *traits['rows']]})}
 
     def plan(self, name):
         if name not in self.plans:
@@ -542,7 +553,7 @@ td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;fo
 <h2>Findings</h2><div id="tabs"></div><div class="pick" id="sides"></div><div class="pick"><button id="more" data-tip="@More columns" hidden>More columns</button></div><p id="balance" class="soft"></p><p id="even" class="soft"></p><div class="tall" id="found"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pick"><button id="all" hidden></button></div><pre id="report"></pre>
 <h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main><div id="tip" role="tooltip" hidden></div>
 <script>
-const GAINED='Stocks gained',TIPS=/*TIPS*/{},ABOUT=/*ABOUT*/{}
+const GAINED='Stocks gained',WON_BY='Stocks won by',TIPS=/*TIPS*/{},ABOUT=/*ABOUT*/{}
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},put=(id,rows)=>$(id).replaceChildren(...rows)
 const time=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s',tr=(...c)=>{const r=el('tr');r.append(...c);return r}
 // Tips: an element with data-tip has a dotted line and says more when pointed at, reached by keyboard or tapped. "@name" is a text of TIPS.
@@ -569,7 +580,7 @@ const FEW=40,fit=w=>{w.classList.remove('cards');if(w.scrollWidth>w.clientWidth+
 const PHONE=600,ARROW=20,LONG=20,wraps=(t,i)=>i==0||Math.max(...t.rows.map(r=>show(t,r,i).length))>LONG
 const costs=(t,r,x)=>x>0||!x&&!t.negative.includes(r[0]) // whether it helps the fighter, so an owner pays for it
 function show(t,r,i){const x=r[i],c=t.columns[i];if(x==null)return '–';if(t.words?.includes(c))return (costs(t,r,x)?'Costs ':'Gives ')+Math.abs(x).toFixed(1)
- if(moves(t,i)){const by=t.negative&&!costs(t,r,r[t.columns.indexOf('Points now')])?-x:x;return (by>0?'+':'')+(by||0)}if(c==GAINED)return (x>0?'+':'')+x.toFixed(2);return t.negative&&c=='Won %'?x+'%':String(x)} // a move is that of the points shown
+ if(moves(t,i)){const by=t.negative&&!costs(t,r,r[t.columns.indexOf('Points now')])?-x:x;return (by>0?'+':'')+(by||0)}if(c==GAINED||c==WON_BY)return (x>0?'+':'')+x.toFixed(2);return t.negative&&c=='Won %'?x+'%':String(x)} // a move is that of the points shown
 function look(t,r,i){const x=r[i];return t.columns[i]==GAINED?(x>0?'up':x<0?'down':''):moves(t,i)&&x?(x>0?'up':'down')+(fresh?' fresh':''):''}
 // Table or list, by the window and the columns alone: measured with every column's three longest texts, whatever rows are shown and however they are sorted.
 function layout(t,shows){const w=$('found');w.classList.remove('cards');let list=document.documentElement.clientWidth<=PHONE;if(!list){const top=t.columns.map((_,i)=>t.rows.map(r=>show(t,r,i)).sort((a,b)=>b.length-a.length))
@@ -589,7 +600,7 @@ function table(){const t=tables[kind],focused=document.activeElement?.dataset.at
  $('balance').hidden=!t.columns.includes('Points now');$('even').textContent=t.negative?'':kind=='Traits'?'Each main trait came up '+range(t.rows.filter(r=>r.includes('Main')))+', each extra one '+range(t.rows.filter(r=>r.includes('Extra')))+'.':'Each came up '+range(t.rows)+'.'
  const mine=t.negative&&side!='All'?t.rows.filter(r=>t.negative.includes(r[0])==(side=='Negative')):t.rows,at=/ould be$/.test(t.columns[s[0]])?s[0]-1:s[0],size=x=>moves(t,s[0])&&x!=null?Math.abs(x):x // the biggest move first, up or down
  const sorted=s[0]<0?mine:[...mine].sort((a,b)=>(a[at]==null)-(b[at]==null)||s[1]*by(size(a[at]),size(b[at]))||by(a[0],b[0]))
- put('head',[tr(...t.columns.map((c,i)=>{if(!shows(i))return '';const h=el('th',t.columns.indexOf(c)<i?'again':''),b=tipped(el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':'')),t.tips[i]),one=i&&sorted.find(r=>r[i]!=null);b.dataset.at='h'+i;if(one)b.dataset.example='For example, '+one[0]+': '+show(t,one,i);b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:['Place','Falls'].includes(c)||!t.rows.some(r=>typeof r[i]=='number')?1:-1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
+ put('head',[tr(...t.columns.map((c,i)=>{if(!shows(i))return '';const h=el('th',t.columns.indexOf(c)<i?'again':''),b=tipped(el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':'')),t.tips[i]),one=i&&sorted.find(r=>r[i]!=null);b.dataset.at='h'+i;const eg=[...(c==GAINED&&t.base||[]),...(one?['For example, '+one[0]+': '+show(t,one,i)+(c==WON_BY&&one[i]<0?', so its teams lost by '+Math.abs(one[i])+' on average':'')+'.']:[])].join(' ');if(eg)b.dataset.example=eg;b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:['Place','Falls'].includes(c)||!t.rows.some(r=>typeof r[i]=='number')?1:-1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
  const named=x=>{const a=(ABOUT[kind]||ABOUT.Traits)[x];if(!a)return x;const e=tipped(el('span','',x),a.says[0],true);e.about=a;return e}
  const met=new Set(),once=w=>!met.has(w)&&!!met.add(w) // the keyboard stops at each word once
  const said=(t,r,i)=>{const x=show(t,r,i),c=t.columns[i];if(r[i]!=null&&t.words?.includes(c)){const[w,n]=x.split(' ');return [word(w,w,once(w)),' '+n]}return [(i==0||c=='Deck'||c=='Price group')&&TIPS[x]?word(x,x,once(x)):i==0?named(x):x]}

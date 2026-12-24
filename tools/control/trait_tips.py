@@ -60,9 +60,9 @@ VALUES = {
 DOWNSIDES = {
     'Fighters': 'How many fighters gave this up. The more, the surer the other numbers.',
     'Won %': 'How many of the fighters who gave this up were on the winning team. 50% is usual.',
-    'Stocks over expected': 'How many stocks better or worse their teams did than the other things both teams gave up explain. Below 0 is worse.',
+    'Stocks won by': 'By how many stocks their teams won, on average. Below 0 they lost by that many.',
     'Price group': 'Cheap, middling or dear, once the matches are clear about it.',
-    'Win % it changes': 'How much it changes the chance to win. -5 means 5 fewer wins in 100 matches.',
+    'Win % it changes': 'From the calculation behind the prices, which takes out the other things in a match: how much it changes the chance to win. -5 means 5 fewer wins in 100 matches.',
     'Damage dealt': 'Damage the fighter dealt in a match, on average. A high number mostly means a long life, not a good fighter.',
     'Damage taken': 'Damage the fighter took in a match, on average. A high number mostly means a long life.',
     'Falls': 'Stocks the fighter lost in a match, on average. Fewer is better.',
@@ -76,7 +76,7 @@ COUNTED = {
     'Teams': 'How many teams had it. The more, the surer the other numbers.',
     'Won %': 'How many of them won. 50% is usual and more is better. With few matches it is mostly luck.',
     'Could be': 'The real share of wins is very likely somewhere in this range. It gets narrower with more matches.',
-    'Stocks over expected': 'How much better or worse its teams did than the CPU levels, starting damage, launch distance and stocks of both teams explain. Above 0 is better. It doesn’t count fighters, other traits or items.',
+    'Stocks won by': 'By how many stocks its teams won, on average. Below 0 they lost by that many. Nothing is taken out.',
     'Damage dealt': 'Damage {who} dealt in a match, on average. A high number mostly means a long life, not a good fighter. Damage a minute says more.',
     'Damage taken': 'Damage {who} took in a match, on average. A high number mostly means a long life: whoever is knocked out early takes little.',
     'Knockouts': 'Opponents {who} knocked out in a match, on average. More is better.',
@@ -110,20 +110,23 @@ COUNTED = {
     'Meter filled %': 'In how many of 100 matches its Final Smash Meter became full. More is better.',
 }
 
-GAINED, GAINED_RANGE = 'Stocks gained', 'Stocks gained, could be'
+WON_BY, GAINED, GAINED_RANGE = 'Stocks won by', 'Stocks gained', 'Stocks gained, could be'
+MORE_THAN = 'By how many more stocks its teams won (or fewer they lost) than '
+RAW = ' Below 0 is worse. Nothing else is taken out.'
 GAINS = {
-    'Values': 'How many more stocks a team ends with when one of its fighters has this, compared with not having it. 2 is two stocks better. Below 0 is worse.',
-    'Downsides': 'How many more stocks a team ends with when one of its fighters gives this up. Below 0 it costs stocks: -0.5 is half a stock.',
-    'Fighters': 'How many more stocks a team ends with when it has this fighter, compared with an average one. Below 0 is worse.',
-    'CPU level': 'How many more stocks a team ends with when one of its fighters plays at this level, compared with level 9. Below 0 is worse.',
-    'Starting percent': 'How many more stocks a team ends with when one of its fighters begins like this, compared with 0%. Below 0 is worse.',
-    'Launched further': 'How many more stocks a team ends with when one of its fighters is launched this much further, compared with not at all. Below 0 is worse.',
-    'Stocks': 'How many more stocks a team ends with when one of its fighters begins with this many, compared with 4. Below 0 is worse.',
-    'Trait level': 'How many more stocks a team ends with when a fighter has an average main trait of this level, compared with none. Only attack and defense grow here.',
-    'Traits': 'How many more stocks a team ends with when one of its fighters has this, compared with having none. 2 is two stocks better. Below 0 is worse.',
-    'Items': 'How many more stocks a team ends with when this item is one of its two, compared with one item fewer. 2 is two stocks better. Below 0 is worse.',
-    'Pokémon': 'How many more stocks a team ends with when it has this Pokémon, compared with a team without any. 2 is two stocks better. Below 0 is worse.',
-    'Assist Trophies': 'How many more stocks a team ends with when it has this Assist Trophy, compared with a team without any. 2 is two stocks better. Below 0 is worse.',
+    'Values': MORE_THAN + 'those without it. The points beside it also take the other things in a match into account, so the two differ.',
+    'Downsides': MORE_THAN + 'fighters who gave up nothing of the kind, or for a negative trait those with a main trait only.' + RAW,
+    'Traits': MORE_THAN + 'fighters without any trait. For extra and negative traits, than fighters with a main trait only.' + RAW,
+    'Items': MORE_THAN + 'teams with one item fewer.' + RAW,
+    'Pokémon': MORE_THAN + 'teams without any Pokémon.' + RAW,
+    'Assist Trophies': MORE_THAN + 'teams without any Assist Trophy.' + RAW,
+    'Fighters': MORE_THAN + 'those of the fighter who did worst. That one is 0. Nothing else is taken out.',
+    'CPU level': MORE_THAN + 'those of a level 1.' + RAW,
+    'Starting percent': MORE_THAN + 'those of a fighter who begins at 0%.' + RAW,
+    'Launched further': MORE_THAN + 'those of a fighter who isn’t launched further.' + RAW,
+    'Stocks': MORE_THAN + 'those of a fighter who begins with all 4.' + RAW,
+    'Number of traits': MORE_THAN + 'those of a fighter without any.' + RAW,
+    'Trait level': MORE_THAN + 'those of a fighter whose main trait is at level 1 to 10.' + RAW,
 }
 
 STAGES = {
@@ -191,7 +194,7 @@ def of(kind, columns):
         elif name in (GAINED_RANGE, 'Could be'):
             tip = own.get(name, RANGE)
         elif name == 'without it':
-            tip = f'The same number ({columns[i - 1]}) for all fighters who did not give this up, to compare.'
+            tip = f'The same number ({columns[i - 1]}) for what it is compared with: fighters who gave up nothing of the kind. For a negative trait, those with a main trait only.'
         else:
             tip = own[name]
         out.append(tip.replace('{who}', who))

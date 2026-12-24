@@ -62,7 +62,7 @@ class TraitPageTest(unittest.TestCase):
             self.assertTrue(all(len(row) == len(table['columns']) for row in table['rows']), kind)
         fighters = {row[0]: row[1:] for row in data['tables']['Fighters']['rows']}
         last = fighters[data['newest'][0]['fighters'][5]['name']]
-        self.assertEqual((last[2], last[3], last[5:12]), (1, 100, [None, 63.0, 105.0, 50.0, 5.0, 2.0, 1.0]))  # won, and first of six
+        self.assertEqual((last[2], last[3], last[5:12]), (1, 100, [2.0, 63.0, 105.0, 50.0, 5.0, 2.0, 1.0]))  # won, and first of six
         self.assertNotIn('tables', json.loads(self.ask('/data?1')))
         spirit_runs.keep(self.root / 'round-1', {**self.result, 'id': 2})
         self.assertEqual(json.loads(self.ask('/data?1'))['count'], 2)
@@ -188,9 +188,7 @@ class TraitPageTest(unittest.TestCase):
         costs = {r['name']: r['stocks'][0] for r in spirit_stats.given_up(played, rough=True)[0]}
         self.assertAlmostEqual(sum(costs[name] for name in names[5:9]), 4 * costs[names[0]], delta=1)  # four steps from 9 to 5, from a calculation of their own: 0.3 apart over eight tries, give or take 0.3
         self.assertTrue(all((r[8] == 'very rough') == (r[3] < spirit_stats.THIN) for r in table['rows']))
-        self.assertEqual({r[1] for r in table['rows']}, {None})  # stocks gained come from the points
-        shown = trait_page.downsides(played, {'Glass Jaw': (-1.0, 0.5)})['rows'][names.index('Glass Jaw')]
-        self.assertEqual(shown[1:3], [-1.0, '-2.0 to -0.0'.replace('-0.0', '0.0')])
+        self.assertAlmostEqual(table['rows'][0][1], table['rows'][0][6] - table['rows'][0][7], delta=0.011)
         json.dumps([one, early, table], allow_nan=False)
 
     def test_the_points_are_on_the_page_and_in_a_file(self):
@@ -217,8 +215,9 @@ class TraitPageTest(unittest.TestCase):
         points = {10001: row(-1.5, 'negative'), 10002: row(-3.0, 'negative'), 82: row(-3.0, 'extra'), 113: row(-0.5, 'extra'), next(iter(spirit_stats.MAIN)): row(-3.0, 'main')}
         table = trait_page.values(points, {**points, 82: row(-2.5, 'extra')}, {})
         got = [[r[3], r[4], r[6], r[8], r[9]] for r in table['rows']]
-        self.assertEqual([r[1] for r in table['rows']], [0.15, 0.3, -0.3, -0.05, 0.0])  # 10 points are one stock. A main trait's are told apart
-        self.assertEqual(table['rows'][0][2], '0.0 to 0.3')
+        self.assertEqual({tuple(r[1:3]) for r in table['rows']}, {(None, None)})
+        raw = trait_page.values({10001: points[10001]}, None, {}, raw={table['rows'][0][0]: [-0.4, '-1.0 to 0.2']})
+        self.assertEqual(raw['rows'][0][1:3], [-0.4, '-1.0 to 0.2'])  # as on the tab Traits
         self.assertEqual(got[0], [1.5, 'Gives 0.5 to costs 3.5', 0.0, -2.0, '50% measured, may help'])
         self.assertEqual(got[1], [3.0, 'Costs 1.0 to 5.0', 0.0, -2.0, '50% measured, changed sides'])
         self.assertEqual(got[2], [-3.0, 'Gives 1.0 to 5.0', -0.5, 2.0, '50% measured, changed sides'])
@@ -234,16 +233,15 @@ class TraitPageTest(unittest.TestCase):
         own = spirit_runs.SUMMONS['pokemon'][0]
         match['summons']['pokemon'], match['item_owners'] = {'0': [own], '1': []}, {'12': 0, '27': 0, '29': 1}
         counts, name = trait_page.Counts(), spirit_runs.SUMMON_NAMES[own]['name']
-        against = {('Pokémon', name): (0.5, 0.1), ('Traits', next(iter(spirit_stats.MAIN))): (1.0, 0.5)}
         for times in range(1, trait_page.SOME + 1):
             counts.add(match, {**self.result, 'frames': 6000})
-            tables = counts.tables(against)
+            tables = counts.tables()
             rows = {kind: {r[0]: dict(zip(t['columns'], r)) for r in t['rows']} for kind, t in tables.items()}
             self.assertEqual((rows['Pokémon']['No Pokémon']['Teams'], rows['Items']['No item']['Teams'], rows['Assist Trophies']['No Assist Trophy']['Teams']), (times, times, 0))
             self.assertEqual((rows['Traits']['No main trait']['Fighters'], rows['Traits']['No extra trait']['Fighters']), (3 * times, 3 * times))
-            self.assertEqual(rows['Pokémon'][name][trait_page.trait_tips.GAINED], 0.5 if times == trait_page.SOME else None)
-        self.assertEqual(rows['Pokémon'][name][trait_page.trait_tips.GAINED_RANGE], '0.3 to 0.7')
-        self.assertIsNone(rows['Pokémon']['No Pokémon'][trait_page.trait_tips.GAINED])
+            self.assertEqual(rows['Pokémon'][name][trait_page.trait_tips.GAINED], -4.0 if times == trait_page.SOME else None)  # lost by 2, the control won by 2
+        self.assertEqual(rows['Pokémon'][name][trait_page.trait_tips.GAINED_RANGE], '-4.0 to -4.0')
+        self.assertEqual(rows['Pokémon']['No Pokémon'][trait_page.trait_tips.GAINED], 0.0)
         self.assertTrue(all(len(r) == len(t['columns']) for t in tables.values() for r in t['rows']))
 
     def test_a_trait_no_longer_dealt_has_no_row_until_it_is_again(self):
@@ -327,8 +325,8 @@ class TraitPageTest(unittest.TestCase):
             f.pop('stocks', None)
         lines = [{'damage_dealt': 10 * i, 'damage_taken': 5, 'stocks_lost': i} for i in range(6)]
         rows = trait_page.with_and_without([(match, {'winner': 0, 'stocksLeft': [3, 0], 'lines': lines})])
-        self.assertEqual(rows['A CPU level, 9 to 5'], [100, 40, 0, 30, 5, 5, 0, 3, None, None])
-        self.assertEqual(rows['CPU level 8 to 7'], [None, 100, None, 0, None, 5, None, 0, None, None])  # a level 8, and no level 7
+        self.assertEqual(rows['A CPU level, 9 to 5'], ([100, 40, 0, 30, 5, 5, 0, 3], {'results': 1, 'by': 3, 'square': 9}, {'results': 2, 'by': 0, 'square': 18}))
+        self.assertEqual(rows['CPU level 8 to 7'], ([None, 100, None, 0, None, 5, None, 0], trait_page.sums_of_teams(), {'results': 1, 'by': 3, 'square': 9}))  # a level 8, and no level 7
 
     def test_a_fighter_that_began_with_fewer_stocks_is_placed_by_what_it_lost(self):
         line = lambda left, lost: {'stocks_remaining': left, 'stocks_lost': lost, 'kos': 0, 'damage_dealt': 5 * left}  # noqa: E731
@@ -366,18 +364,32 @@ class TraitPageTest(unittest.TestCase):
         counts.add(never, {**self.result, **self.OLD})
         self.assertIn(('Main', 1), [(r[3], r[4]) for r in counts.tables()['Traits']['rows'] if r[0] == spirit_runs.trait(1106)])
 
-    def test_stocks_over_expected(self):
-        counts, games = trait_page.Counts(), [g['match'] for g in spirit_runs.make_plan(400, 1)['matches']]
-        better = 7  # this fighter is worth two stocks to its team, a CPU level half a stock
-        for m in games:
-            lead = sum((1 if f['team'] == 0 else -1) * (f['level'] / 2 + 2 * (f['character'] == better)) for f in m['fighters'])
-            lead = lead or 0.5
-            counts.add(m, {**self.result, 'winner': int(lead < 0), 'stocksLeft': [max(lead, 0), max(-lead, 0)]})
-        table = counts.tables()['Fighters']
-        at = table['columns'].index('Stocks over expected')
-        got = {row[0]: row[at] for row in table['rows'] if row[3]}
-        self.assertAlmostEqual(got.pop(trait_page.catalog.FIGHTERS[better]), 2, delta=0.8)
-        self.assertLess(abs(sum(got.values()) / len(got)), 0.3)
+    def test_stocks_gained_is_raw(self):
+        row = trait_page.sums_of_teams
+        one, base, few = row(), row(), row()
+        trait_page.won_by(one, [2, 4, 3])
+        trait_page.won_by(base, [-1, 1, -3])
+        trait_page.won_by(few, [1])
+        self.assertEqual(trait_page.gained(one, base), (4.0, '1.5 to 6.5'))  # 3 less -1, with the spread of both
+        self.assertEqual([trait_page.gained(one, base, True), trait_page.gained(few, base), trait_page.gained(one, few), trait_page.gained(row(), base)], [(0.0, None), (2.0, None), (None, None), (None, None)])
+        self.assertEqual(trait_page.against('No item', base), 'Compared with No item: lost by 1.0.')
+
+    def test_everything_is_held_against_its_base_case_or_the_lowest(self):
+        counts = trait_page.Counts()
+        for g in spirit_runs.make_plan(60, 1)['matches']:
+            red = g['id'] % 7 - 3 or 1
+            counts.add(g['match'], {**self.result, 'winner': int(red < 0), 'stocksLeft': [max(red, 0), max(-red, 0)]})
+        tables = counts.tables()
+        for kind, first in (('CPU level', 1), ('Starting percent', 0), ('Launched further', 0), ('Stocks', 4), ('Number of traits', 0), ('Trait level', '1 to 10'), ('Items', 'No item'), ('Traits', 'No main trait')):
+            rows = {r[0]: dict(zip(tables[kind]['columns'], r)) for r in tables[kind]['rows']}
+            base = rows[first]
+            self.assertEqual((base['Stocks gained'], base['Stocks gained, could be']), (0.0, None), kind)
+            for name, r in rows.items():
+                if r['Stocks gained'] is not None and r.get('Deck', 'Main') == 'Main':
+                    self.assertAlmostEqual(r['Stocks gained'], r['Stocks won by'] - base['Stocks won by'], delta=0.011, msg=(kind, name))
+        fighters = [r for r in tables['Fighters']['rows'] if r[2]]
+        self.assertTrue(all(r[1] >= 0 for r in fighters))  # nobody is below the one who did worst
+        self.assertEqual(sum(row['results'] for row in counts.rows['CPU level'].values()), sum(len({f['level'] for f in g['match']['fighters'] if f['team'] == t}) for g in spirit_runs.make_plan(60, 1)['matches'] for t in (0, 1)))  # a team counts once
 
     def test_only_its_own_button_turns_it_off(self):
         with mock.patch.object(st, 'tend'):
