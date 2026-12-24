@@ -47,8 +47,10 @@ SMASH_BALL = 104  # in every match until December 23, 2026. Since then Final Sma
 POOL = tuple(i for i in catalog.ITEMS if i not in (*ALWAYS, 7, SMASH_BALL))  # no Master Ball while teams have their own Pokémon
 SUMMON_NAMES = {int(n): s for n, s in json.loads(Path(__file__).with_name('ultimate_summons.json').read_text(encoding='utf8')).items() if n != '_'}
 SUMMONS = {kind: tuple(n for n, s in SUMMON_NAMES.items() if s['kind'] == kind) for kind in ('pokemon', 'assist')}
-# The controls (Ryan, December 23, 2026: "can we also have a control for each?"): one more entry in each of these decks, dealt like all others.
-# "No item" takes the place of one of a team's two. Only one team in a match has the same one: on both sides it would say nothing.
+# The controls (Ryan, December 23, 2026: "can we also have a control for each?"): one team in ten has each of them, whatever else it has,
+# because everything of the kind is compared with it (Ryan, the same day: "sure 1 in 10"). They are the one thing not dealt by what came up
+# least. "No item" takes the place of one of a team's two. Only one team in a match has the same one: on both sides it would say nothing.
+CONTROL_EVERY = 10  # teams
 NONE = 'none'
 CONTROLS = {'item': 'No item', 'pokemon': 'No Pokémon', 'assist': 'No Assist Trophy'}
 
@@ -187,6 +189,7 @@ class Planner:
         self.rng = random.Random(seed)
         self.plain, self.extras = round(1 / (without or WITHOUT)), EXTRAS if extras is None else extras  # one fighter in so many has no traits
         self.even = {name: Least(self.rng) for name in ('fighter', 'stage', 'song', 'spirit level', 'cpu level', 'percent', 'plain', 'extras', 'main', 'extra', 'item', 'launched', 'fewer', *SUMMONS)}
+        self.without = {kind: [] for kind in CONTROLS}  # the teams of the next matches that get none of it
         self.main = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'primary']
         self.extra = [n for n in sorted(offered()) if spirits.SPIRITS[n]['role'] == 'support'] + sorted(BUNDLES) + sorted(NEGATIVE)
         for match in history:
@@ -217,8 +220,13 @@ class Planner:
         seen['item'].update(int(i) for i in match['item_owners'])
         for kind in SUMMONS:
             seen[kind].update(n for numbers in match['summons'][kind].values() for n in numbers)
-        for kind, teams in controls(match).items():
-            seen[kind][NONE] += len(teams)
+
+    def control(self, kind):
+        """The team that gets none of it in this match, or None: in every ten matches once red and once blue, in which of them is drawn."""
+        if not self.without[kind]:
+            self.without[kind] = [0, 1] + [None] * (CONTROL_EVERY - 2)
+            self.rng.shuffle(self.without[kind])
+        return self.without[kind].pop()
 
     def traits(self, rows):
         """Deals the traits to one match's fighters. Any trait goes to any fighter, whatever its team has (Ryan, December 23, 2026: "traits
@@ -272,14 +280,13 @@ class Planner:
                 row['spirit']['level'] = self.even['spirit level'].take(range(1, 100))
         # Dealt as an Ultimate season deals them (apps/api/src/services/season.ts): two items, one Pokémon and one Assist Trophy
         # character for each team, none shared. Everyone gets Poké Balls and Assist Trophies.
-        owners = {}
+        owners, none = {}, {kind: self.control(kind) for kind in CONTROLS}
         for team in self.rng.sample((0, 1), 2):
-            for _ in range(ITEMS_EACH):
-                owners[self.even['item'].take([i for i in (*POOL, NONE) if i not in owners])] = team
-        owners.pop(NONE, None)
+            for _ in range(ITEMS_EACH - (team == none['item'])):
+                owners[self.even['item'].take([i for i in POOL if i not in owners])] = team
         items = sorted([*owners, *ALWAYS])  # a trophy that leaves items comes only when they are all on this list
         summons = {kind: [n for n in numbers if catalog.can_come(n, items)] for kind, numbers in SUMMONS.items()}
-        picks = {kind: self.even[kind].pair([*numbers, NONE]) for kind, numbers in summons.items()}
+        picks = {kind: self.even[kind].pair(numbers) if none[kind] is None else [NONE if team == none[kind] else self.even[kind].take(numbers) for team in (0, 1)] for kind, numbers in summons.items()}
         stage = self.even['stage'].take(dict(catalog.STAGES))
         return {'deck': DECK, 'fighters': rows, 'spirits': True, 'stage': stage, 'song': self.even['song'].take(song for song, _, _ in ultimate_songs.SONGS[stage]),
                 'stocks': STOCKS, 'minutes': 8, 'team_attack': True, 'final_smash_meter': True, 'items': items, 'season_items': sorted([*POOL, *ALWAYS]),
