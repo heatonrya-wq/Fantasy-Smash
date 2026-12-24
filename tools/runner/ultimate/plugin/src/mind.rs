@@ -233,7 +233,7 @@ pub unsafe fn watch(entry: usize, held: u32, aloft: bool, boma: *mut app::Battle
     let on = |flag: i32| flags & flag != 0;
     let button = |b: i32| ControlModule::check_button_on(boma, b);
     let guard = button(*CONTROL_PAD_BUTTON_GUARD);
-    // A flick of the stick alone also sets the flags of a jump and a roll.
+    // A flick of the stick alone also sets the flags of a jump and a roll, and only jumps while the stick may.
     let striking = button(*CONTROL_PAD_BUTTON_ATTACK) || button(*CONTROL_PAD_BUTTON_SPECIAL);
     let rolls = on(*FIGHTER_PAD_CMD_CAT1_FLAG_ESCAPE) || on(*FIGHTER_PAD_CMD_CAT1_FLAG_ESCAPE_F) || on(*FIGHTER_PAD_CMD_CAT1_FLAG_ESCAPE_B);
     let mut now = 0;
@@ -241,7 +241,7 @@ pub unsafe fn watch(entry: usize, held: u32, aloft: bool, boma: *mut app::Battle
         (N, on(*FIGHTER_PAD_CMD_CAT1_FLAG_SPECIAL_N)), (S, on(*FIGHTER_PAD_CMD_CAT1_FLAG_SPECIAL_S)),
         (HI, on(*FIGHTER_PAD_CMD_CAT1_FLAG_SPECIAL_HI)), (LW, on(*FIGHTER_PAD_CMD_CAT1_FLAG_SPECIAL_LW)),
         (AIR_HI, aloft && on(*FIGHTER_PAD_CMD_CAT1_FLAG_SPECIAL_HI)),
-        (JUMP, on(*FIGHTER_PAD_CMD_CAT1_FLAG_JUMP_BUTTON) || !striking && on(*FIGHTER_PAD_CMD_CAT1_FLAG_JUMP)),
+        (JUMP, on(*FIGHTER_PAD_CMD_CAT1_FLAG_JUMP_BUTTON) || !striking && button(*CONTROL_PAD_BUTTON_FLICK_JUMP) && on(*FIGHTER_PAD_CMD_CAT1_FLAG_JUMP)),
         (AIR, aloft && on(0xf80)), (SMASH, !aloft && on(0x70)), (TILT, !aloft && on(0xf)),
         (DODGE, guard && if aloft { !REELING[entry].load(Relaxed) && on(*FIGHTER_PAD_CMD_CAT1_FLAG_AIR_ESCAPE) } else { rolls }),
         (GRAB, !aloft && on(*FIGHTER_PAD_CMD_CAT1_FLAG_CATCH)),

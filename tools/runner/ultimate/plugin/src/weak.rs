@@ -1073,11 +1073,11 @@ unsafe fn stench(entry: usize, all: &[Weak; 8], s: &State, boma: *mut app::Battl
     left
 }
 
-/// A computer that can't jump stood still for up to ten seconds with everyone far away (December 23, 2026). After two seconds of
+/// A computer that can't jump stood still for up to ten seconds with everyone far away (December 23, 2026). After a second of
 /// that it goes to the nearest opponent on its level, while there is floor ahead.
 unsafe fn approach(entry: usize, s: &mut State, status: i32, boma: *mut app::BattleObjectModuleAccessor) {
     s.idle = if status == *FIGHTER_STATUS_KIND_WAIT { s.idle + 1 } else if status == *FIGHTER_STATUS_KIND_DASH && s.going { s.idle } else { 0 };
-    if s.idle < 120 {
+    if s.idle < 60 {
         s.going = false;
         return;
     }
