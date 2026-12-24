@@ -1,7 +1,7 @@
 // An owner's plan for a week: what each of their teams has (docs/manager-mode.md, A week). Only rules here, no database.
 
 import { MIN_STAGES, type Sides } from './managerRules.js';
-import { carried, CONTAGIOUS, drawSpirits, harmless, idleContagion, keeping, pickProblem, withoutOff, type Caught, type OwnedSpirits, type Pick } from './spirits.js';
+import { carried, CONTAGIOUS, harmless, idleContagion, keeping, pickProblem, settled, withoutOff, type Caught, type OwnedSpirits, type Pick } from './spirits.js';
 
 export const THINGS = ['items', 'pokemon', 'assists'] as const;
 export type Thing = (typeof THINGS)[number];
@@ -38,8 +38,8 @@ export function stillOwned(plan: Plan | null, teams: string[], owned: Owned, siz
   if (owned.spirits) {
     const copies = new Set<string>(), wrong = (p: Pick) => pickProblem(p, owned.spirits!);
     const hurting = (p: Pick): Pick => { const idle = harmless(p, owned.spirits!); return idle.length ? { ...p, extras: p.extras!.filter(x => !idle.includes(x)) } : p; };
-    const refit = (p: Pick): Pick => ((p.extras || p.pay) && wrong(p) && p.main ? { fighter: p.fighter, main: p.main } : p);
-    // Extra traits and payments that no longer fit, because a price, a limit or the fighter's level changed, are drawn again. The main one stays.
+    const refit = (p: Pick): Pick => { if (!p.main || !wrong(p)) return p; const { extras: _, pay, ...main } = p, kept = keeping(main, owned.spirits!); return wrong(kept) && pay ? { ...kept, pay } : kept; };
+    // Extra traits that no longer fit, because a price, a limit or the fighter's level changed, go. The main one stays while the fighter can pay for it, with what its owner already gave up if it takes that.
     out.traits = (plan?.traits ?? []).map(p => keeping(hurting(withoutOff(carried(p))), owned.spirits!)).map(refit).filter(p => owned.fighters.includes(p.fighter) && !wrong(p) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
     const idle = idleContagion(Object.values(out.teams).map(t => t.fighters), out.traits, owned.spirits, size);
     if (idle.length) out.traits = out.traits.map(p => (idle.includes(p.fighter) ? refit({ ...p, extras: p.extras!.filter(x => x !== CONTAGIOUS) }) : p));
@@ -62,7 +62,7 @@ export function unplaced(plan: Plan, owned: Owned): Owned {
   return Object.fromEntries((['fighters', ...THINGS] as const).map(k => [k, owned[k].filter(id => !used.has(id))])) as unknown as Owned;
 }
 
-/** Draws whatever is unset (R): empty places get free fighters, and unplaced things go to the teams with the fewest of that kind.
+/** Draws whatever is unset (R), except traits: empty places get free fighters, and unplaced things go to the teams with the fewest of that kind.
  *  `before`: last week's teams. Whoever was on one goes back to it, or takes the place that opened when somebody took theirs, so chance makes no extra swap. */
 export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => number, homes: Homes = {}, before: Sides = {}): Plan {
   const free = unplaced(plan, owned), mixed = (ids: string[]) => ids.map(id => ({ id, at: rand() })).sort((a, b) => a.at - b.at).map(x => x.id);
@@ -80,9 +80,8 @@ export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => num
     few[Math.floor(rand() * few.length)]![k].push(id);
   }
   for (const [id, t] of Object.entries(teams)) teams[id] = keepHomes(t, homes);
-  // A spirit planned for a fighter who doesn't play this week is free for the others.
   const playing = Object.values(teams).flatMap(t => t.fighters);
-  return { teams, leftOut: [...plan.leftOut], ...(owned.spirits ? { traits: drawSpirits((plan.traits ?? []).filter(p => playing.includes(p.fighter)), playing, owned.spirits, rand) } : {}) };
+  return { teams, leftOut: [...plan.leftOut], ...(owned.spirits ? { traits: settled(plan.traits ?? [], playing, owned.spirits) } : {}) };
 }
 
 export interface Problem { at: string; code: string; value?: string }

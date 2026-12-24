@@ -42,9 +42,6 @@ export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
 /** Whether a trait counts as negative: its price says so, wherever it is written down, so a new price moves it. At 0 points it stays where it was. */
 export const isNegative = (id: number, price = priceOf(id)) => price < 0 || (price === 0 && NEGATIVES.has(id));
 export const ANY_NEGATIVE = [...NEGATIVES.keys()].some(id => !isOff(id));
-/** What a main trait nobody chose costs at most, beyond what a fighter begins with. A dearer one would make a fighter give up a lot without being asked. With the 50 main traits that are tested, 5 left eight to draw from and no attack one; 8 leaves 28 of all four types. */
-const CHEAP = 8;
-export const cheapMain = (p: Points = POINTS) => p.startPoints + CHEAP;
 /** The trait tests' newest points, for the Traits page: "now" in the file, which tools/control/site_points.py writes. Above 0 costs, below 0 gives, in tenths.
  *  Older seasons charge `prices`, which are also the tests' own first guess, so never write these over those. `turned`: those surely on the other side by now. */
 export const NOW: { date: string; matches: number; pay: Record<Payment | 'levelsBelow5', number>; turned: number[]; prices: Record<string, number> } = points.now;

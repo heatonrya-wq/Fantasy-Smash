@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { conferenceOf, divisionOf, MIN_STAGES } from '../../api/src/domain/managerRules';
-import { ANY_NEGATIVE, cheapMain, GETTING_OLD, isOff, FINAL, POINTS } from '../../api/src/domain/traitPoints';
+import { ANY_NEGATIVE, GETTING_OLD, isOff, FINAL, POINTS } from '../../api/src/domain/traitPoints';
 import { HITS } from '../../api/src/domain/traitTypes';
 import { inWords } from '../lib/seeds';
 import { summonsOf } from '../lib/summons';
@@ -57,7 +57,7 @@ const PAGES: GuideSection[] = [
       </ul>
       {spirits(r) && <><h3>Traits</h3>
       <ul>
-        <li>Each fighter can have one main trait and up to {POINTS.limit} extra ones, negative ones included, none of them twice.</li>
+        <li>Each fighter can have one main trait, and with it up to {POINTS.limit} extra ones, negative ones included, none of them twice.</li>
         <li>Positive traits cost points, the stronger ones more. Negative traits give points, but hurt the fighter{!ANY_NEGATIVE && ', and aren’t in matches yet'}. A fighter {POINTS.startPoints ? `begins with ${POINTS.startPoints} points and` : ''} can’t spend more than it has.{!FINAL && ' All points are test prices.'}</li>
         <li>A fighter also gets points for playing at a lower CPU level, with fewer stocks, starting every stock at up to {POINTS.pay.percent.max}%, or being launched up to {POINTS.pay.launched.max}% further. It only counts in that week’s matches. The team that gave up more stocks can’t get Comeback points.</li>
         {ANY_NEGATIVE && <li>A negative trait can’t go with one that already includes it, or with one that cancels it. A fighter always keeps a way to attack.</li>}
@@ -67,7 +67,6 @@ const PAGES: GuideSection[] = [
         <li>Main traits have a type. Attack hits grab harder, grab hits shield harder, and shield hits attack harder, by {HITS.harder}%. The other way round, hits are {HITS.weaker}% weaker. Neutral has no part in it, and trait levels don’t change it.</li>
         <li>A team with one attack, one shield and one grab is never ahead or behind on types.</li>
         <li>It stays yours, and keeps its level when you trade it. Extra traits have no level.</li>
-        <li>A fighter without a choice gets traits at random, your own first, but no main trait that costs more than {cheapMain()} points.</li>
       </ul></>}
       <h3>Choices for each match</h3>
       <p>They stay open until that match locks.</p>

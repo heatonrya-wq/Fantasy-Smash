@@ -46,7 +46,7 @@ Two kinds of choices. Nobody else can see them, or whether you have made them, u
 
 If you send nothing, last week's plan and choices carry on. Things you no longer own drop out. Whatever is still unset is drawn at random when
 it locks: empty places get your unplaced fighters, and unplaced things go to your teams with the fewest. Put things in leftOut to keep them
-out of play. Songs and rivals are never drawn.
+out of play. Songs, rivals and traits are never drawn.
 
 The home team hosts and may have a handicap boost: see season.rules in the week.
 
@@ -77,10 +77,9 @@ A main trait you put in a plan by its number becomes your own copy when the week
 each), up to level 99. Each match uses the level it has then. "yours.traits" are your copies: put one in a plan by its id. A copy is held by
 one fighter at a time and keeps its XP when traded. Until its first match locks, nobody else sees a new copy ("unseen": true in yours) and it can't be traded. Extra traits have no level and belong to nobody.
 In the plan, "traits": [{ "fighter": id, "main": copy id, number, or null for none, "extras": [numbers], "pay": { "levels": 2, "percent": 30 } }]. They go with the fighter, whatever
-team it is on. Fighters you don't send keep theirs. { "fighter": id } alone, or no "extras", means at random: your own unused copies first, but never a main trait that costs more than 8 points beyond startPoints,
-unless every one does. A main trait costs points like the others ("price", also on every copy in "traits"), so a fighter with one usually has to give something up. If a choice carried on
-from last week no longer has the points, its extra traits and "pay" are drawn again, or its main trait too.
-Left out next to "extras", "pay" is nothing. Without either, some may be given up at random. "pay": {} without "extras" gives nothing up.
+team it is on. Fighters you don't send keep theirs. A fighter has exactly the traits you give it: { "fighter": id } alone, or "main": null, means
+none. Left out next to "main", "extras" and "pay" are none too. A main trait costs points like the others ("price", also on every copy in "traits"), so a fighter with one usually has to give something up.
+If a choice carried on from last week no longer fits, its extra traits go, and its main trait too if the fighter can't pay for it.
 
 ## Trades and claims
 

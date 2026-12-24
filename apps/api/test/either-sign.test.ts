@@ -2,8 +2,7 @@
 
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rng } from '../src/domain/odds.js';
-import { balance, bringsItem, catchable, CONTAGIOUS, drawSpirits, GETTING_OLD, isExtra, isNegative, NEGATIVES, pickProblem, POINTS, priceOf, SPIRITS, usableSpirits, type OwnedSpirits } from '../src/domain/spirits.js';
+import { balance, bringsItem, catchable, CONTAGIOUS, isNegative, NEGATIVES, pickProblem, POINTS, SPIRITS, usableSpirits, type OwnedSpirits } from '../src/domain/spirits.js';
 import { against } from '../src/domain/traitPairs.js';
 
 const real = { ...POINTS.prices }, offered = [...SPIRITS.values()].filter(s => s.offered), HOARDER = 10404, SLOWPOKE = 10002;
@@ -36,19 +35,4 @@ test('nobody is paid for an effect that can’t happen', () => {
   assert.equal(has([]), true, 'it costs points, so taking it is the owner’s own loss');
   POINTS.prices[needy] = -3;
   assert.deepEqual([has([]), has([104]), has([13])], [false, false, true]);
-});
-
-test('whatever the prices are, what is drawn is legal', () => {
-  const ids = [...offered.map(s => s.id), ...NEGATIVES.keys()];
-  let gives = 0, costs = 0;
-  for (let seed = 1; seed <= 60; seed++) {
-    const rand = rng(seed);
-    for (const id of ids) POINTS.prices[id] = isExtra(id) ? Math.floor(rand() * 21) - 10 : Math.floor(rand() * 21) - 5;
-    for (const o of [owned(), owned({ old: { a: 1 } })]) for (const got of drawSpirits([], ['a', 'b', 'c'], o, rand)) {
-      assert.equal(pickProblem(got, o), null, `seed ${seed}: ${JSON.stringify(got)}, ${got.extras?.map(x => priceOf(x))}`);
-      if (o.old && got.fighter === 'a' && got.main) assert.ok(got.extras!.includes(GETTING_OLD));
-      for (const x of got.extras ?? []) if (NEGATIVES.has(x) && priceOf(x) > 0) costs++; else if (!NEGATIVES.has(x) && priceOf(x) < 0) gives++;
-    }
-  }
-  assert.ok(gives > 5 && costs > 5, `${gives} ${costs}`);
 });
