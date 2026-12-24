@@ -2,7 +2,7 @@
 
 The program gets its own hidden desktop, so it cannot show a window or take focus. It
 runs below normal priority, inside a job that closes it if the runner dies. Only a match someone
-asked to watch gets a normal window (window=True).
+asked to watch gets a normal window (window=True), at normal priority unless `low` says otherwise.
 """
 
 import subprocess
@@ -30,7 +30,7 @@ def take_turn(seconds):
 class BackgroundProcess:
     """The parts of subprocess.Popen that libmelee and the runner use."""
 
-    def __init__(self, command, window=False, folder=None):
+    def __init__(self, command, window=False, folder=None, low=False):
         self._desktop = None if window else win32service.CreateDesktop(DESKTOP, 0, win32con.GENERIC_ALL, None)
         self._job = win32job.CreateJobObject(None, '')
         limits = win32job.QueryInformationJobObject(self._job, win32job.JobObjectExtendedLimitInformation)
@@ -39,7 +39,7 @@ class BackgroundProcess:
         startup = win32process.STARTUPINFO()
         if not window:
             startup.lpDesktop = DESKTOP
-        flags = win32con.CREATE_SUSPENDED | (win32con.NORMAL_PRIORITY_CLASS if window else win32process.BELOW_NORMAL_PRIORITY_CLASS)
+        flags = win32con.CREATE_SUSPENDED | (win32con.NORMAL_PRIORITY_CLASS if window and not low else win32process.BELOW_NORMAL_PRIORITY_CLASS)
         self._handle, thread, self.pid, _ = win32process.CreateProcess(
             None, subprocess.list2cmdline([str(part) for part in command]), None, None, False, flags, None, folder and str(folder), startup)
         try:

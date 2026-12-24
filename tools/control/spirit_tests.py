@@ -21,6 +21,7 @@ import time
 import traceback
 from pathlib import Path
 
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')  # before numpy loads, which takes every core otherwise. The page and the run start each other, and pass it on
 import jobs  # puts tools/runner on the path
 import background
 import batch
@@ -373,6 +374,7 @@ class Worker:
         any failure, when someone else needs the turn or the PC, and when matches are to be shown another way from now on."""
         show, normal = shown(), normal_speed()
         adapter = self.make_adapter(show)
+        adapter.low = True  # Ryan's own programs go first (December 24, 2026)
         self.pace = None
         try:
             while True:

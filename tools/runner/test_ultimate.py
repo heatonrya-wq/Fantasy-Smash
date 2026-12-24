@@ -592,6 +592,32 @@ class ChangeRulesTest(unittest.TestCase):
         self.assertEqual(held[rules.MENU], new)
         self.assertEqual((held[rules.BATTLE], held['t+530a9a0']), (new[:size], new[size:]))  # what lies between stays the game's
 
+    def test_a_fighter_screen_that_opened_early_is_not_waited_for(self):
+        import ultimate_setup
+        from unittest import mock
+        for opens, done, in_time in (('pause', 0, False), ('ready', 1, False), (None, 1, True)):
+            link, ready = mock.Mock(scene='StageSelectScene'), mock.Mock()
+            opened = lambda *a, **k: setattr(link, 'scene', 'CharaSelectScene')  # noqa: B023, E731
+            ready.side_effect = opened if opens == 'ready' else None
+            with mock.patch.object(ultimate_setup, 'pause', side_effect=opened if opens == 'pause' else None), mock.patch.object(ultimate_setup, 'wait_scene') as wait:
+                self.assertEqual(ultimate_setup.to_cards(link, lambda: True, 30, ready), in_time)
+            self.assertEqual((ready.call_count, wait.call_count), (done, int(in_time)))
+
+    def test_a_missed_press_on_the_back_button_is_made_again(self):
+        import ultimate_setup
+        from unittest import mock
+        missed = GameFailed('Ultimate never reached StageSelectScene')
+        quiet = {name: mock.DEFAULT for name in ('home', 'to_cards', 'find_css')}
+        for came, presses, fails in (([None], 1, False), ([missed, None], 2, False), ([missed] * 3, 3, True)):
+            link = mock.Mock()
+            with mock.patch.multiple(ultimate_setup, wait_scene=mock.Mock(side_effect=came), **quiet):
+                if fails:
+                    with self.assertRaises(GameFailed):
+                        ultimate_setup.back_and_return(link, lambda: True)
+                else:
+                    ultimate_setup.back_and_return(link, lambda: True)
+            self.assertEqual(link.press.call_count, presses)
+
     def test_moved_rules_ask_for_a_fresh_start(self):
         with self.assertRaises(rules.GameFailed):
             rules.change(self.link({rules.MENU: bytes(60)}), self.BEFORE, self.AFTER)

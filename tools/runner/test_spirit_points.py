@@ -1,7 +1,9 @@
 """Tests of the points that balance themselves: made-up matches in which every worth is known."""
+import os
 import json
 import unittest
 
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')  # numpy takes every core otherwise, and trait matches can't start beside it
 import numpy as np
 
 import spirit_points
