@@ -72,15 +72,15 @@ Four session tests (one new) and four local tests passed. The build's packaged w
 
 ## Version 0.4.0 (December 21, 2026): every game
 
-The installer now includes BizHawk 2.11.1, unpacked from `.runner-local/bizhawk/download/BizHawk-2.11.1-win-x64.zip` and checked against SHA-256 DD7CBD5E205B09C5BCE6AFABC4F8AA525ACC0BBEB9753B198A8DB3FE6A5E5717, and the Smash 64 and Smash Remix runner files (`ssb64_adapter.py`, `remix_catalog.py`, `ssb64/match.lua`). The installed app lists Melee, Smash 64 and Smash Remix, and each player points it at their own game files. The build refuses N64 and disc images (.z64, .n64, .v64, .iso, .rvz, .gcm). Inno Setup 6.4.3 is the one at `%TEMP%\fsdesk\inno`. Once 0.4.0 is installed and checked, the desktop icon moves back to the installed app.
+The installer now includes BizHawk 2.11.1, unpacked from `.runner-local/bizhawk/download/BizHawk-2.11.1-win-x64.zip` and checked against SHA-256 DD7CBD5E205B09C5BCE6AFABC4F8AA525ACC0BBEB9753B198A8DB3FE6A5E5717, and the Smash 64 and Smash Remix runner files (`ssb64_adapter.py`, `remix_catalog.py`, `ssb64/match.lua`). The installed app lists Melee, Smash 64 and Smash Remix, and each player points it at their own game files. The build refuses N64 and disc images (.z64, .n64, .v64, .iso, .rvz, .gcm). Once 0.4.0 is installed and checked, the desktop icon moves back to the installed app.
 
-The installer also includes Dolphin 2609b for Brawl, unpacked with 7-Zip from `.runner-local/dolphin-2609b/download/dolphin-2609b-x64.7z` (SHA-256 926EB7594D885B4FBA8FD9807058D90618EFAB4B3D75D1EF297022BA14925133, the copy in `D:\Fantasy Smash Games\emulators\_downloads`). Its Dolphin.exe is the build the Brawl adapter pins. It runs portable (`portable.txt`), so its settings stay in the app folder, and the adapter creates them on a fresh install. Building needs 7-Zip in Program Files. The Brawl disc image is never included.
+The installer also includes Dolphin 2609b for Brawl, unpacked with 7-Zip from `.runner-local/dolphin-2609b/download/dolphin-2609b-x64.7z` (SHA-256 926EB7594D885B4FBA8FD9807058D90618EFAB4B3D75D1EF297022BA14925133). Its Dolphin.exe is the build the Brawl adapter pins. It runs portable (`portable.txt`), so its settings stay in the app folder, and the adapter creates them on a fresh install. Building needs 7-Zip in Program Files. The Brawl disc image is never included.
 
 Project M runs in that same Dolphin from the Brawl disc image. Its release files are not included: unpack `projectm_homebrew3.6-mf.zip` once with `tools/runner/projectm_files.py`, and the app lists the game.
 
 ## Version 0.4.1 (December 21, 2026)
 
-Installed over 0.4.0 on Ryan's PC (the 0.4.0 install had waited for the overnight balance run, stopped at Ryan's request). 0.4.0's first Remix match failed because a fresh BizHawk has no `config.ini`; the adapter now creates it. League matches play Melee, Smash 64 and Smash Remix, switching emulators per match. Checks on the installed copy: `desktop.py --check` passed, the game list is Melee, Smash 64 and Smash Remix, and a visible Remix Quick match (Marth and Mewtwo against Peach and Lucas on Battlefield, Beam Sword and Poison Mushroom) finished with no setting or item problems. The desktop icon opens the installed app again. Installer: `.runner-local/releases/local-0.4.1/FantasySmashSetup.exe`.
+Installed over 0.4.0 on the match PC (the 0.4.0 install had waited for the overnight balance run, stopped at Ryan's request). 0.4.0's first Remix match failed because a fresh BizHawk has no `config.ini`; the adapter now creates it. League matches play Melee, Smash 64 and Smash Remix, switching emulators per match. Checks on the installed copy: `desktop.py --check` passed, the game list is Melee, Smash 64 and Smash Remix, and a visible Remix Quick match (Marth and Mewtwo against Peach and Lucas on Battlefield, Beam Sword and Poison Mushroom) finished with no setting or item problems. The desktop icon opens the installed app again. Installer: `.runner-local/releases/local-0.4.1/FantasySmashSetup.exe`.
 
 ## Version 0.4.3 (December 21, 2026)
 
@@ -92,15 +92,15 @@ The installer includes Eden nightly 8aeb5cdd3d for Ultimate, unpacked from `.run
 
 On a new PC, choose Ultimate and its game file. The update and DLC are found when the game is in a `base` folder beside `update` and `dlc`. The app then says what is missing and asks for the folder of an Eden there that already plays your Ultimate. It copies the keys, the firmware and the Ultimate save, and leaves that folder as it is. If the save doesn't have the league Miis, run `ultimate_pc.py save-miis <file>.miis.zip` on the first PC and drop the file in the app's window.
 
-The staged app built and passed its window and file check. A copy of it, with a fresh Eden filled by `ultimate_pc.py bring` and the Miis from a `save-miis` file, played a whole Ultimate match with no mismatches. The unsigned installer, built December 21, 2026, is `.runner-local/releases/local-0.4.4/FantasySmashSetup.exe` (582,879,329 bytes), SHA-256 22A98A01E3D35E71B2DE56A234F468D3AA1BC23CC660F1827839D7086429D6BA. The build's refusal checks found no game, key, firmware, save or Mii file. Inno Setup 6.4.3 is in `D:\Fantasy Smash Tools\inno`; pass its `ISCC.exe` as `-Compiler`. Running the installer, uninstalling, and the app's new folder and Mii prompts are unverified.
+The staged app built and passed its window and file check. A copy of it, with a fresh Eden filled by `ultimate_pc.py bring` and the Miis from a `save-miis` file, played a whole Ultimate match with no mismatches. The unsigned installer, built December 21, 2026, is `.runner-local/releases/local-0.4.4/FantasySmashSetup.exe` (582,879,329 bytes), SHA-256 22A98A01E3D35E71B2DE56A234F468D3AA1BC23CC660F1827839D7086429D6BA. The build's refusal checks found no game, key, firmware, save or Mii file. Pass Inno Setup 6.4.3's `ISCC.exe` as `-Compiler`. Running the installer, uninstalling, and the app's new folder and Mii prompts are unverified.
 
 ## Version 0.4.5 (December 21, 2026): Smash 4 for Wii U
 
 Adds Cemu 2.6, unpacked from `.runner-local/cemu-2.6/download/cemu-2.6-windows-x64.zip` (SHA-256 A6BCC2BC42A362D10213819948F3152FAE7D47F70067F25939B51D3DDCFB0896), and the Smash 4 runner files, along with everything in 0.4.4. The build also refuses Wii U images (.wua, .wud, .wux).
 
-The installer is `.runner-local/releases/local-0.4.5/FantasySmashSetup.exe` (606,431,539 bytes), SHA-256 33A790C562445090148FD2A0F0AE7736100F8E3CF7EC3F4A8726D4F2EE2469B6. Installed over 0.4.3 on Ryan's PC: `desktop.py --check` passed, all six games are listed and the saved state stayed. No Smash 4 match has been played on the installed copy yet, nor a recorded one. Ryan stopped further testing.
+The installer is `.runner-local/releases/local-0.4.5/FantasySmashSetup.exe` (606,431,539 bytes), SHA-256 33A790C562445090148FD2A0F0AE7736100F8E3CF7EC3F4A8726D4F2EE2469B6. Installed over 0.4.3 on the match PC: `desktop.py --check` passed, all six games are listed and the saved state stayed. No Smash 4 match has been played on the installed copy yet, nor a recorded one. Ryan stopped further testing.
 
-Inno Setup 6.4.3 is now at `D:\Fantasy Smash Tools\inno\ISCC.exe`, a portable copy from the maintainers' GitHub release (`innosetup-6.4.3.exe`, signed by Pyrsys B.V., SHA-256 F3C42116542C4CC57263C5BA6C4FEABFC49FE771F2F98A79D2F7628B8762723B). On Ryan's PC, `.runner-local/releases`, `season-2`, `season-soak`, `batches`, `outage` and the recordings in Videos\Fantasy Smash are links to `D:\Fantasy Smash Data`, because C: was nearly full (Ryan, December 21, 2026). Stage builds on D: too, and not during a match.
+Inno Setup 6.4.3 is a portable copy from the maintainers' GitHub release (`innosetup-6.4.3.exe`, signed by Pyrsys B.V., SHA-256 F3C42116542C4CC57263C5BA6C4FEABFC49FE771F2F98A79D2F7628B8762723B). `build.ps1` finds it through `innoSetup` in `.runner-local/control/folders.json`. On the match PC, `.runner-local/releases`, `season-2`, `season-soak`, `batches`, `outage` and the recordings in Videos\Fantasy Smash are links to folders on another drive, because the system drive was nearly full (Ryan, December 21, 2026). Builds are staged in `builds` from the same file, and not during a match.
 
 ## Version 0.5.0 (December 22, 2026): voted songs, team Pokémon and YouTube lives
 
@@ -132,16 +132,16 @@ Unverified: installing it, a match from the real website with this mod, the perc
 
 ## Which app to open (December 20, 2026)
 
-Ryan's desktop has one icon, **Fantasy Smash**. It runs this source app (`tools/desktop/desktop.py` with `.runner-venv`), which has Melee, Smash 64 and Smash Remix. The installed Fantasy Smash Local 0.3.1 is Melee only. Its two desktop icons were moved to the Recycle Bin, and its Start menu entry is kept until G.6 rebuilds the installer with every game.
+The match PC's desktop has one icon, **Fantasy Smash**. It runs this source app (`tools/desktop/desktop.py` with `.runner-venv`), which has Melee, Smash 64 and Smash Remix. The installed Fantasy Smash Local 0.3.1 is Melee only. Its two desktop icons were moved to the Recycle Bin, and its Start menu entry is kept until G.6 rebuilds the installer with every game.
 
 ## Building the installer
 
-Everything comes from main, in the project root (`$R`): only the root has `node_modules` and the emulator downloads. The stage goes on D:, because C: is nearly full. Close no running app, and install nothing without Ryan.
+Everything comes from main, in the project root: only the root has `node_modules` and the emulator downloads. Put this computer's `ISCC.exe` and a folder with room for the stage in `.runner-local/control/folders.json` (`innoSetup` and `builds`; example: tools/runner/folders.example.json). Close no running app, and install nothing without Ryan.
 
 1. Check that the root is on main with nothing uncommitted, and note the commit.
 2. Raise `AppVersion` in `setup.iss` on a branch and merge it.
 3. `python tools/desktop/test_build_list.py`: every file the app's code imports is on the lists in `build.ps1`. Add a new runner, control or desktop file to its list there.
 4. Heavy turn, about 5 minutes: `sh tools/runner/ultimate/plugin/build.sh`, in the root. Skip it when the root already has the plugin that passed its battle: a rebuild can give a different file. It needs Docker. Check that `target/aarch64-skyline-switch/release/libfantasy_smash.nro` is new.
-5. Heavy turn, about 10 minutes: `powershell -ExecutionPolicy Bypass -File tools/desktop/build.ps1 -Assets "$R" -Compiler "D:/Fantasy Smash Tools/inno/ISCC.exe" -Stage "D:/FantasyBuild-<version>"`. Use a new, empty stage folder: files already in one are kept. It runs `desktop.py --check` and refuses game files, keys and saved state.
+5. Heavy turn, about 10 minutes: `powershell -ExecutionPolicy Bypass -File tools/desktop/build.ps1 -Assets "<project root>"`. It makes a new stage folder in `builds` and prints the installer's path. With `-Stage`, name a new, empty folder: files already in one are kept. It runs `desktop.py --check` and refuses game files, keys and saved state.
 6. Copy `FantasySmashSetup.exe` to `.runner-local/releases/local-<version>/`, and record its size and SHA-256 here.
 7. Tell Ryan it is ready. After it is installed, play one practice match of each game from it.

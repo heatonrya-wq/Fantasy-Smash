@@ -1,4 +1,4 @@
-"""Everything kept from the spirit tests, on D: beside the plans (docs/spirit-testing.md, "The data").
+"""Everything kept from the spirit tests, beside the plans (docs/spirit-testing.md, "The data").
 
 round-N/results.jsonl   one line for each match: how it ended, every fighter's stats, every knockout, what the battle had
 round-N/raw/ID.jsonl.gz the plugin's own log of the match: every change of every fighter's stocks and damage, hits, items

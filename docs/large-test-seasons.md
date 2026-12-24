@@ -4,7 +4,7 @@ An automatic season plays a whole test season with up to 500 leagues (the API ta
 
 ## Use it
 
-1. On the match PC, open the Fantasy Smash app, go to **Rehearsal** and press **Open test site**, or run `npm run test-site` from the project folder. Docker has to be on, with the container `fantasy-smash-test-db`. The first start makes the database `fantasy_test_site` with one season for each game.
+1. On the match PC, open the Fantasy Smash app, go to **Rehearsal** and press **Open test site**, or run `npm run test-site` from the project folder. Docker has to be on, with the container `fantasy-smash-test-db` (made once with `docker run -d --name fantasy-smash-test-db -e POSTGRES_USER=app -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55432:5432 postgres:16`). The first start makes the database `fantasy_test_site` with one season for each game.
 2. Sign in. Only this PC can reach the test site, so whoever signs in there becomes an admin of it.
 3. In **Admin → Test mode → Automatic season**, choose the season to copy, the size, which matches to play for real and the speed. Press **Start the season**.
 4. The page shows progress and errors. **Pause**, **Continue** and **Stop and show the report** work at any time. More matches can be chosen under **Play for real** while it runs.
@@ -43,7 +43,7 @@ The owners, the API and the database share one PC, so response times show which 
 ## Results
 
 - **10 leagues, 4 weeks, Fast (December 22, 2026, automatic test):** finished in 199 s with every score matching: 85 owners, 57 matches, 3,261 votes, 34 trades and 10,714 requests, none refused or failed. Slowest to answer were making a league (2.0 s median, 6.2 s at worst, all ten at once), accepting a trade (3.2 s at worst) and a fantasy team's page (0.4 s median, 2.4 s at worst). Finishing a week took 2.0 s median and 5.6 s at worst.
-- **100 leagues, 4 weeks, Fast (December 22, 2026, on Ryan's PC beside other jobs, memory low):** passed in 15 min 21 s: 805 owners, 57 matches, 31,899 votes, 231 trades and 105,141 requests, none refused or failed. The matchup and fantasy team pages took 1.1 to 1.2 s median, 3.7 s for the slowest 5%. Closing a week took 20 s median and 89 s at worst, because each fantasy team was scored and saved with its own questions to the database. Those are now asked per league; not measured again yet.
+- **100 leagues, 4 weeks, Fast (December 22, 2026, on the match PC beside other jobs, memory low):** passed in 15 min 21 s: 805 owners, 57 matches, 31,899 votes, 231 trades and 105,141 requests, none refused or failed. The matchup and fantasy team pages took 1.1 to 1.2 s median, 3.7 s for the slowest 5%. Closing a week took 20 s median and 89 s at worst, because each fantasy team was scored and saved with its own questions to the database. Those are now asked per league; not measured again yet.
 - 500 leagues have not been run yet.
 
 Problems the runs found, all fixed:

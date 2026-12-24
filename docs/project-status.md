@@ -1,6 +1,6 @@
 # Project status, December 18, 2026
 
-The canonical root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Start at AGENTS.md. Keep the local ISO outside version control.
+Start at AGENTS.md, which says how to find the project root. Keep game files outside version control. The records below were made on the match PC unless they say otherwise.
 
 ## Levels, handicaps and chemistry for one match (December 22, 2026)
 
@@ -17,7 +17,7 @@ Season settings under Fantasy, no migration. Seasons without them work as before
 
 ## Ultimate in the league, December 21, 2026
 - Branch `ultimate-league`: Ultimate catalog (96 fighters with ten Miis, 115 stages, 75 items), `npm run seed -- --game ultimate`, Ultimate Season 1 on staging, the How to Play guide, the season switcher and a fresh Ultimate season in the admin New season form. Matches run 11:30 pm to 1:30 am ET every night after Brawl's (docs/season-options.md). Details in docs/multi-game-plan.md. The emulator adapter is branch `ultimate`.
-- Runner (branch `ultimate`, G.5): Ultimate 13.0.5 plays in the runner's Eden copy with our Skyline plugin. From the title screen it sets up a 2v2 of four CPUs at the asked levels on the right teams in about 50–90 seconds, under the saved "4 Stock - 8:00" ruleset (Team Attack on, Smash Ball only), and traces stocks, damage and KO credit live. A full match on December 21, 2026 ran from title to result at about 98% speed; the KO credit matched the game's own counts. The command center and league runner pick it up like the other games once the Ultimate base NSP is chosen in the app (done on this PC). A recorded match (OBS, as the command center records) saved a video of the match. Pyra, Mythra and all ten Mii builds play since December 21, 2026: the Miis are saved Mii fighters in the runner's save, each in its costume (tools/runner/README.md), and the plugin now also sets each CPU's level in the game's player record (P2 was playing at level 3 before).
+- Runner (branch `ultimate`, G.5): Ultimate 13.0.5 plays in the runner's Eden copy with our Skyline plugin. From the title screen it sets up a 2v2 of four CPUs at the asked levels on the right teams in about 50–90 seconds, under the saved "4 Stock - 8:00" ruleset (Team Attack on, Smash Ball only), and traces stocks, damage and KO credit live. A full match on December 21, 2026 ran from title to result at about 98% speed; the KO credit matched the game's own counts. The command center and league runner pick it up like the other games once the Ultimate base NSP is chosen in the app (done on the match PC). A recorded match (OBS, as the command center records) saved a video of the match. Pyra, Mythra and all ten Mii builds play since December 21, 2026: the Miis are saved Mii fighters in the runner's save, each in its costume (tools/runner/README.md), and the plugin now also sets each CPU's level in the game's player record (P2 was playing at level 3 before).
 - Full league rules (branch `ultimate-rules`, December 21, 2026; Ryan: "complete ALL of those, in order, except the balance match tests"): every match now plays on its own stage with its own item list, item frequency, stocks and time, the league's handicap, and Pokémon Trainer's Pokémon staying themselves after a KO. Damage is credited. The TV and stream give Ultimate a 16:9 picture with the teams under it. The installer includes Eden, Skyline and the plugin, and `ultimate_pc.py` sets up another PC, league Miis included. Ultimate's balance games are left out at Ryan's request, so G.5 stays open. Details and evidence: docs/multi-game-plan.md, G.5.
 
 ## UI before Step 0
@@ -36,7 +36,7 @@ The standalone demo is live at https://fantasy-smash.oakounce128.chatgpt.site an
 
 ## Handoff verified December 18, 2026
 
-Restored Fantasy-Smash-Project.zip from the earlier session into the canonical folder. Writes succeeded here. The existing ISO stayed in place and is ignored by Git. Its local SHA-256 is 0DE05981A34156B9CEDCEF73C73D4244AC05CF6149AB3C9CFED917698819E464.
+Restored Fantasy-Smash-Project.zip from the earlier session into the project folder. Writes succeeded there. The existing ISO stayed in place and is ignored by Git. Its local SHA-256 is 0DE05981A34156B9CEDCEF73C73D4244AC05CF6149AB3C9CFED917698819E464.
 
 The rebuilt prototype, standalone Fantasy-Smash.html and response from http://127.0.0.1:49314/ matched byte for byte. The existing server may serve a separate copy. Use prototype/index.html for future edits after rebuilding. Serve only the standalone HTML if starting a new preview. The Node UI checks passed. Backend and runner were not tested in this handoff.
 
@@ -128,7 +128,7 @@ Ryan asked for the long transform test to run alongside other work, with its gam
 - **Step 0.2:** `tools/runner/adapter.py` defines the game interface and `melee_adapter.py` implements it. The set runner and the new API runner service use only the interface. 10 runner tests pass. The emulator crash tests were done before this change and must be repeated through the service once the season test frees the emulator.
 - **Season test:** weeks 1 to 6, 78 best-of-three sets, about 195 games. Six weeks covers neutral, half and full chemistry. It uses the real season setup with seed 2027 and the Season 1 schedule, with no votes cast. The season clock moves straight from set to set.
 - **Where it runs:** results are in `.runner-local/season-soak`, and the code is a frozen Git worktree in `.runner-local/soak-src`. Stopping is safe: `bash .runner-local/season-soak/run.sh` resumes from the last accepted game.
-- **Database:** the Docker container `fantasy-smash-test-db` on port 55432. The container `fantasy-db-1` belongs to a different project and must not be used.
+- **Database:** the Docker container `fantasy-smash-test-db` on port 55432. On the match PC, the container `fantasy-db-1` belongs to a different project and must not be used.
 - **Limit:** Zelda and Sheik are on one team each, so about 60 of the 195 games test the transform block.
 - The item catalog now holds the internal item IDs.
 
@@ -310,7 +310,7 @@ Evidence: two signed-in browsers, one at phone size, went from creating a league
 
 Still without pages: waivers, trades, voting, predictions, the message board and admin actions.
 
-Ryan asked the agent to push this one, and Render deployed it from `ba7f73d` on December 19, 2026. On the live site the main pages load, Season 2 is open for leagues, and signed-out visitors are sent to sign in before creating or joining. No real account has created a league there yet. A push to the staging repository has to name its owner's GitHub account: `git -c credential.https://github.com.username=heatonrya-wq push origin main`.
+Ryan asked the agent to push this one, and Render deployed it from `ba7f73d` on December 19, 2026. On the live site the main pages load, Season 2 is open for leagues, and signed-out visitors are sent to sign in before creating or joining. No real account has created a league there yet. A push to the staging repository has to name its owner's GitHub account: `git -c credential.https://github.com.username=<owner> push origin main`.
 
 ## Admin editor added to the plan, December 19, 2026
 
@@ -513,7 +513,7 @@ On the `live-stats` branch. Not live and not merged: Ryan tries it on a test cop
 
 - **How it works:** `tools/runner/live-stats.ts` follows the recording while the game writes it, with the same parser as the official result (`trackGame` in `slp.ts`). The PC posts the whole game so far to `/runner/jobs/:id/live`. The API turns it into points with the season's own weights, keeps it in memory only, and sends it to everyone watching over `/v1/live/stream`. The official result still comes only from the finished recording.
 - **Pages:** `/live` shows points, stocks and damage for each fighter. `/live/overlay` has only the pop-ups on a clear background, for OBS or for the command center, which shows it as a see-through window over the game.
-- **Decision (Ryan):** live visuals are tested by Ryan on this PC alongside the site work, before any push.
+- **Decision (Ryan):** live visuals are tested by Ryan on the match PC alongside the site work, before any push.
 - **Bug found:** a recording that was cut off, for example by closing the game window, was accepted as a win for whoever was ahead. The API now refuses it and the game is played again. The live site still has the old behaviour until the next push.
 
 Checks so far: on five real recordings the live tracker gave the same stats and knockouts as the finished parser, and live totals equaled the recorded results through the test copy. The pop-up window stays hidden if its page is missing, if the site is down, or if it cannot be see-through. Still to check: pop-ups over a real game on a screen, and whether the game keeps its speed.
@@ -536,7 +536,7 @@ Checks so far: on five real recordings the live tracker gave the same stats and 
 
 ## Friends-only YouTube stream (B.26), December 19, 2026, waiting for Ryan's YouTube account
 
-- **Privacy (Ryan's request):** the stream shows only the game window, its sound and the site's scoreboard and pop-up pages, never the desktop. A virtual machine was ruled out: this PC had 0.7 GB of memory free, and the game and OBS would have to share the graphics card with it. Instead a private, portable OBS gets its whole setup from `tools/control/stream.py` at every start, and `stream_guard.lua` stops the stream if anything else could be shown. With a desktop capture added on purpose, OBS refused and recorded nothing. OBS opened no network port, which matters because Windows Firewall is off on this PC.
+- **Privacy (Ryan's request):** the stream shows only the game window, its sound and the site's scoreboard and pop-up pages, never the desktop. A virtual machine was ruled out: the match PC had 0.7 GB of memory free, and the game and OBS would have to share the graphics card with it. Instead a private, portable OBS gets its whole setup from `tools/control/stream.py` at every start, and `stream_guard.lua` stops the stream if anything else could be shown. With a desktop capture added on purpose, OBS refused and recorded nothing. OBS opened no network port, which matters because Windows Firewall is off on the match PC.
 - **Who can watch:** `/v1/live` says only that there is a video and how late it is. `GET /v1/live/video` gives the ID to admins and people with a team in a league of an open season. Others are asked to sign in or join.
 - **No spoilers:** the live page and the fantasy pages hold live points back by the video's delay. Someone who opens the live page mid-match sees the video at once and the scoreboard after the delay. With the delay at 15 seconds, the scoreboard measured 15 to 16 seconds behind. Signed-out visitors and the TV are not delayed. Official pages, such as a match's result or the standings, are not delayed: reloading one within seconds of the end can show the result early.
 - **The TV and OBS open `/live?tv`,** which never shows the video and never waits, even when signed in. Without it, a signed-in OBS page put the video inside the video.

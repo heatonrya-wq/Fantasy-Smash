@@ -23,6 +23,8 @@ Smash 64, Smash Remix, Melee, Brawl, Project M, Smash 4 (Wii U and 3DS) and Ulti
 
 ## Run it
 
+Setting up a new computer with an agent, or helping without knowing code: [docs/contributing.md](docs/contributing.md).
+
 You need Node 22.19 or later and Postgres 16. Run these from the repository root:
 
 ```bash

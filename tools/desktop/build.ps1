@@ -1,8 +1,14 @@
-param([Parameter(Mandatory)][string]$Assets,[Parameter(Mandatory)][string]$Compiler,[switch]$StageOnly,[string]$Stage)
+param([Parameter(Mandatory)][string]$Assets,[string]$Compiler,[switch]$StageOnly,[string]$Stage)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem  # Windows PowerShell 5.1 doesn't load it by itself
 $repo=(Resolve-Path "$PSScriptRoot\..\..").Path
-if (!$Stage) { $Stage=Join-Path $env:TEMP ("FantasyBuild-"+[guid]::NewGuid()) }
+# Without -Compiler or -Stage, this computer's own places: innoSetup and builds in .runner-local\control\folders.json (tools/runner/folders.example.json).
+$settings=$null
+if (Test-Path "$Assets\.runner-local\control\folders.json") {$settings=Get-Content "$Assets\.runner-local\control\folders.json" -Raw -Encoding UTF8|ConvertFrom-Json}
+if (!$Compiler -and $settings) {$Compiler=$settings.innoSetup}
+if (!$StageOnly -and (!$Compiler -or !(Test-Path $Compiler))) {throw 'Give the path of ISCC.exe with -Compiler, or as innoSetup in folders.json'}
+$builds=if ($settings -and $settings.builds) {$settings.builds} else {$env:TEMP}
+if (!$Stage) { $Stage=Join-Path $builds ("FantasyBuild-"+[guid]::NewGuid()) }
 $payload="$Stage\app"
 $runtime="$payload\runtime"
 $python=(py -3.10 -c 'import sys;print(sys.base_prefix)')
@@ -44,7 +50,7 @@ if (!(Test-Path $payload)) {
     New-Item -ItemType Directory -Force "$payload\.runner-local\cemu-2.6" | Out-Null
     Move-Item "$Stage\cemu-2.6\Cemu_2.6" "$payload\.runner-local\cemu-2.6\app"
     New-Item -ItemType Directory -Force "$payload\.runner-local\cemu-2.6\app\portable" | Out-Null
-    # Smash 4 for 3DS runs in Azahar 2127.1.1 (docs/multi-game-plan.md, G.4), copied from this PC's checked copy. Its portable
+    # Smash 4 for 3DS runs in Azahar 2127.1.1 (docs/multi-game-plan.md, G.4), copied from the checked copy in $Assets. Its portable
     # user folder is left out: azahar.py writes the settings on first use, and the 3DS's NAND and SD card stay in .runner-local\3ds.
     if ((Get-FileHash "$Assets\.runner-local\azahar-2127.1.1\app\azahar.exe").Hash -ne '909C77444F3D76FA47D507FE79D68D08E81B922521231512B2429928D3098255'){throw 'Unexpected build of Azahar'}
     New-Item -ItemType Directory -Force "$payload\.runner-local\azahar-2127.1.1" | Out-Null
@@ -64,7 +70,7 @@ if (!(Test-Path "$runtime\Lib\site-packages\tkinterdnd2")) {
     if($LASTEXITCODE){throw 'Tk file drop dependency failed'}
 }
 foreach($file in 'jobs.py','common.py','make_music.py','connection.py','server.py','testsite.py','highlights.py','league.py','rehearsal.py','reports.py','play.py','spirit_tests.py','trait_page.py','trait_tips.py','trait_facts.py','site_tips.json','screen.py','stream.py','youtube.py','lives.py','stream_guard.lua','icon.ico'){Copy-Item "$repo\tools\control\$file" "$payload\tools\control"}
-foreach($file in 'adapter','service','background','turn','spirit_runs','spirit_stats','spirit_data','spirit_points','spirit_weeding','spirit_finals','ultimate_groups','ultimate_attacks','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','match_trace','ssb64_adapter','remix_catalog','ultimate_catalog','brawl_adapter','brawl_codes','brawl_items','brawl_songs','n64_codes','stage_songs','ultimate_songs','ultimate_spirits','ultimate_costumes','sm4sh_codes','sm4sh_music','sm4sh_songs','sm4sh3ds_codes','sm4sh3ds_songs','projectm_adapter','projectm_files','dolphin_memory','ultimate_adapter','ultimate_setup','ultimate_rules','ultimate_trace','ultimate_link','ultimate_eden','ultimate_pc','sm4sh_adapter','sm4sh_setup','sm4sh_catalog','cemu_memory','cemu_pad','azahar','sm4sh3ds_adapter','sm4sh3ds_setup','sm4sh3ds_catalog'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
+foreach($file in 'adapter','service','background','turn','spirit_runs','spirit_stats','spirit_data','spirit_points','spirit_weeding','spirit_finals','ultimate_groups','ultimate_attacks','batch','match','match_codes','melee_adapter','nightly','game_balance','audit_ssb64','smoke','games','folders','match_trace','ssb64_adapter','remix_catalog','ultimate_catalog','brawl_adapter','brawl_codes','brawl_items','brawl_songs','n64_codes','stage_songs','ultimate_songs','ultimate_spirits','ultimate_costumes','sm4sh_codes','sm4sh_music','sm4sh_songs','sm4sh3ds_codes','sm4sh3ds_songs','projectm_adapter','projectm_files','dolphin_memory','ultimate_adapter','ultimate_setup','ultimate_rules','ultimate_trace','ultimate_link','ultimate_eden','ultimate_pc','sm4sh_adapter','sm4sh_setup','sm4sh_catalog','cemu_memory','cemu_pad','azahar','sm4sh3ds_adapter','sm4sh3ds_setup','sm4sh3ds_catalog'){Copy-Item "$repo\tools\runner\$file.py" "$payload\tools\runner"}
 Copy-Item "$repo\tools\runner\ultimate_spirits.json","$repo\tools\runner\ultimate_groups.json","$repo\tools\runner\ultimate_summons.json","$repo\tools\runner\ultimate_weaknesses.json","$repo\tools\runner\ultimate_attacks.json","$repo\tools\runner\ultimate_effect_numbers.json" "$payload\tools\runner"
 New-Item -ItemType Directory -Force "$payload\apps\api\src\domain" | Out-Null
 Copy-Item "$repo\apps\api\src\domain\traitPoints.json","$repo\apps\api\src\domain\traitsOn.json" "$payload\apps\api\src\domain"  # the prices spirit_points.py starts from, and the traits that are tested
