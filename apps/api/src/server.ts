@@ -22,7 +22,7 @@ if (CLERK_SECRET_KEY && DEV_AUTH === '1') throw new Error('DEV_AUTH lets anyone 
 const auth = CLERK_SECRET_KEY
   ? clerkAuth({ secretKey: CLERK_SECRET_KEY, jwtKey: CLERK_JWT_KEY?.replace(/\\n/g, '\n'), authorizedParties: WEB_ORIGINS.split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean) })
   : undefined;
-const app = buildApp({ pool, auth, devAuth: DEV_AUTH === '1', adminToken: process.env.ADMIN_TOKEN, webKey: CLERK_SECRET_KEY && webKey(CLERK_SECRET_KEY),
+const app = buildApp({ pool, auth, devAuth: DEV_AUTH === '1', adminToken: process.env.ADMIN_TOKEN, webKey: CLERK_SECRET_KEY && webKey(CLERK_SECRET_KEY), claude: !!process.env.ANTHROPIC_API_KEY,
   launchRun: process.env.TEST_RUNS === '1' && databaseIsLocal() ? launch : undefined }); // large test runs, on Ryan's PC only
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? '0.0.0.0' });
 console.log(`api listening on ${process.env.PORT ?? 3000}`);

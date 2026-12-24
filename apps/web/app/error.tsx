@@ -1,5 +1,12 @@
 'use client';
+import { useRouter } from 'next/navigation';
+import { startTransition, useCallback, useEffect } from 'react';
+import { NotLoading } from '../components/keep-page';
 
 export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
-  return <div className="page"><h1 className="page-head">League data isn’t loading</h1><p className="notice">The league server didn’t respond. Try again in a moment.</p><button type="button" onClick={reset}>Try again</button></div>;
+  const router = useRouter();
+  // Both are needed: `reset` alone shows the same failed answer again.
+  const again = useCallback(() => startTransition(() => { router.refresh(); reset(); }), [router, reset]);
+  useEffect(() => { const t = setInterval(again, 10_000); return () => clearInterval(t); }, [again]);
+  return <NotLoading again={again} />;
 }

@@ -7,6 +7,7 @@ import { wakeUp } from '../src/services/aiVoice.js';
 import { claudeCaller, spending } from '../src/services/claudeCall.js';
 import { tickDraftTalk } from '../src/services/draftTalk.js';
 import { beatDrafts, realTime, tickDrafts } from '../src/services/fantasy.js';
+import { readBy } from '../src/domain/readTime.js';
 import { fakeClaude, type Reply } from './fake-claude.js';
 import { league } from './league.js';
 
@@ -148,6 +149,18 @@ test('a person who tries the draft in a test season gets the real pace and the t
     assert.ok((await said()).length <= 1, JSON.stringify(await said()));
     const lines = await many(pool, `select * from ai_lines where league_id = $1 and place = 'draft'`, [l.id]);
     assert.ok(lines.length > 0 && lines.every(x => x.line), 'written lines without a key');
+    // Every line gets the time to be read before an AI owner picks.
+    const byAi = await many(pool, `select p.pick_number n, p.made_at from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id where p.league_id = $1 and t.computer`, [l.id]);
+    for (const p of byAi) {
+      const before = lines.filter(x => +x.said_at < +p.made_at).sort((a, b) => +a.said_at - +b.said_at);
+      assert.ok(readBy(before.map(x => ({ at: +x.said_at, text: x.body }))) <= +p.made_at, `pick ${p.n} came before the last line was read`);
+    }
+    // The page asks for everything that changes at once.
+    const now = await ok('GET', `/v1/leagues/${l.id}/draft?talk=1`, 'ann');
+    assert.ok(now.picks.length === 16 && now.messages.length && now.messages.every((m: any) => m.kind === 'chat') && now.messages.filter((m: any) => !m.ai).every((m: any) => m.team === 'ann'));
+    assert.deepEqual([now.queue, now.claudeReads], [[], false]);
+    assert.equal((await ok('GET', `/v1/leagues/${l.id}/draft?talk=1`, null)).queue, null);
+    assert.ok((await ok('GET', '/v1/me/notifications', 'ann')).every((x: any) => !/^Pick /.test(x.data.body ?? '')), 'picks stay out of the inbox');
     const alone = await make('Alone');
     await ok('POST', `/v1/leagues/${alone.id}/draft/start`, 'boss');
     const over = await one(pool, 'select * from drafts where league_id = $1', [alone.id]);

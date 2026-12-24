@@ -192,6 +192,9 @@ What this can't catch: a Claude owner could still hint at its own plan, or claim
 Built December 23, 2026 on branch `draft-voices` (migration 052).
 
 - **The draft never waits.** `services/draftTalk.ts` looks once a second at what has happened and lets one or two AI owners say something. An AI owner picks 5 seconds after the pick before it (admins: 0 to 15); a person's clock starts at once. **In a test season** it is the same when a person has a seat: the season's clock moves with real time while the draft is live (`beatDrafts`), and stands still again after it. Played by computers alone, in guided seasons and in automatic tests, a draft is over at once and nobody talks.
+- **Time to read** (R, December 23, 2026). An AI owner's pick waits until every line that has been said could be read: 3 seconds and one more for each 15 letters (`domain/readTime.ts`), one line after the other. It never waits for a line that is still being written. The page shows two lines about one pick in turn, each for as long. A person can always pick at once.
+- **The page asks for little.** `components/draft-live.tsx` asks `/draft-now/<league>` every two seconds: one request to the API (`GET /v1/leagues/:id/draft?talk=1` has picks, chat and the visitor's queue). When no answer comes, everything stays on screen, the clock says "Reconnecting…" and it asks again. `components/keep-page.tsx` does the same for the whole league page.
+- **The inbox stays quiet.** Picks and chat during a live draft don't go to anyone's inbox (migration 053).
 - **Who speaks.** The one who picked, more often the more it talks. One whose favourite was just taken. Reef when a pair comes together. Sometimes somebody else. When a person writes: whoever they name, or whoever spoke last if the message is rude, kind or sorry, and otherwise now and then.
 - **One call, one character.** `contextFor()` in `services/aiVoice.ts` starts empty and is the only place that adds anything: the owner's own draft view, public picks, its own reason, the league's chat, how each person talks to it, its last lines. `test/ai-draft.e2e.test.ts` plants marked secrets and reads every call for them. A new part of the game that calls Claude adds its private places to that test.
 - **What each call was told** is kept for two weeks in `ai_calls.given`, to trace a leak. No page shows it. Nobody reads it during a season they play in.
@@ -219,7 +222,7 @@ R, December 23, 2026: "i want it to properly reflect a player's attitude ... cur
 1. Admin, a season's page, **New season**: a name, a first week, start from "Ultimate: 32 teams of three", tick **Manager season**. 4 owners, 2 teams each and 2 fighters on each team make 16 picks. Press **Create test season**.
 2. Press **Show me this season**. Without it, Leagues shows the real season.
 3. **Leagues**, open its league, type a team name, **Join league**. An admin gets the seat at once; anybody else asks. Making the season gives you no seat, and a draft without a person is over at once.
-4. **Start the draft**. AI owners take the empty places and pick about 5 seconds after each other. Your own clock runs.
+4. **Start the draft**. AI owners take the empty places and pick 5 seconds after each other, or later when there is a line to read. Your own clock runs.
 5. Write in the chat and name somebody. Without the key the answer is a written line that fits the tone; with it, an answer to what you wrote.
 
 ### Turning Claude on (Ryan)

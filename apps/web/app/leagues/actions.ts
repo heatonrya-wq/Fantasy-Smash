@@ -43,6 +43,12 @@ export async function updateLeague(league: string, _: Result, form: FormData) {
 }
 export const startDraft = async (league: string) => change('POST', `/v1/leagues/${id(league)}/draft/start`);
 export const removeTeam = async (league: string, team: string) => change('DELETE', `/v1/leagues/${id(league)}/teams/${id(team)}`);
-export const pickFighter = async (league: string, fighter: string) => change('POST', `/v1/leagues/${id(league)}/draft/picks`, { fighterId: fighter });
-export const saveQueue = async (team: string, fighterIds: string[]) => change('PUT', `/v1/fantasy-teams/${id(team)}/draft-queue`, { fighterIds });
+/** Changes during a draft. The page asks for the draft again right after (components/draft-live.tsx), so nothing else has to load again. */
+async function inDraft(...args: Parameters<typeof send>): Promise<Result> {
+  const { error } = await send(...args);
+  return error ? { error } : { ok: true };
+}
+export const pickFighter = async (league: string, fighter: string) => inDraft('POST', `/v1/leagues/${id(league)}/draft/picks`, { fighterId: fighter });
+export const saveQueue = async (team: string, fighterIds: string[]) => inDraft('PUT', `/v1/fantasy-teams/${id(team)}/draft-queue`, { fighterIds });
+export const sayInDraft = async (league: string, body: string) => (await inDraft('POST', `/v1/leagues/${id(league)}/messages`, { body })).error ?? null;
 export const saveLineup = async (team: string, week: number, starters: string[]) => change('PUT', `/v1/fantasy-teams/${id(team)}/lineups/${Number(week)}`, { starters });

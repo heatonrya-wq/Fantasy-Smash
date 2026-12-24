@@ -247,7 +247,7 @@ You had this planned since your first pick, {opponent}, didn't you?`,
 Interesting. You didn't say a word about {thing} all night.
 {opponent}, what do you know about {thing} that I don't?
 There were better ones and you took {thing}. What's going on over there?
-Hm.`,
+That's the pick I'd make if I were hiding something, {opponent}.`,
     pickedForThem: `{opponent} disappears and {thing} turns up. I have questions.
 Where were you just now, {opponent}?`,
     insulted: `I'll remember that, {opponent}.

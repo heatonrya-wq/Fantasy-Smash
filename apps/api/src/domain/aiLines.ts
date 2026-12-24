@@ -26,12 +26,12 @@ export const linesFor = (character: string, on: Occasion): Line[] => (TEXTS[char
 
 export const fill = (text: string, slots: Slots) => text.replace(/\{(\w+)\}/g, (whole, k) => String(slots[k as keyof Slots] ?? whole));
 
-/** Picks a line whose slots can all be filled. None comes again before every other one that fits. `used` is what was said in the league, oldest first. */
+/** Picks a line whose slots can all be filled. None comes again before every other one that fits, and then the ones said longest ago come first. `used` is what was said in the league, oldest first. */
 export function pickLine(character: string, on: Occasion, slots: Slots, used: string[], rand: () => number, again = false, longest = Infinity): { id: string; text: string } | null {
   const fits = linesFor(character, on).filter(l => (!l.again || again) && [...l.text.matchAll(/\{(\w+)\}/g)].every(([, k]) => slots[k as keyof Slots] !== undefined) && [...fill(l.text, slots)].length <= longest);
   if (!fits.length) return null;
   const times = new Map(fits.map(l => [l.id, used.filter(u => u === l.id).length])), least = Math.min(...times.values());
-  const left = fits.filter(l => times.get(l.id) === least && (fits.length === 1 || l.id !== used.at(-1))), l = left[Math.floor(rand() * left.length)] ?? fits[0]!;
+  const left = fits.filter(l => times.get(l.id) === least && (fits.length === 1 || l.id !== used.at(-1))).sort((a, b) => used.lastIndexOf(a.id) - used.lastIndexOf(b.id)).slice(0, least ? Math.ceil(fits.length / 2) : undefined), l = left[Math.floor(rand() * left.length)] ?? fits[0]!;
   return { id: l.id, text: fill(l.text, slots) };
 }
 

@@ -36,8 +36,11 @@ export const inTrouble = (text: string) => /\b(kill myself|killing myself|suicid
 const INSULT = /\b(f+[u*@]+c*k+ (yo)?u|fuck off|screw you|stfu|shut (the fuck )?up|idiots?|morons?|stupid|dumb(ass)?|loser|trash|garbage|pathetic|worthless|useless|clown|asshole|bitch|dick(head)?|prick|hate (you|u)|you suck|u suck|piece of shit)\b/i;
 const KIND = /\b(thanks|thank you|ty|thx|nice (one|pick)|good (one|pick|game)|gg|well played|love (you|u|it|that)|great (pick|team)|you're (great|the best|funny)|respect)\b/i;
 const APOLOGY = /\b(sorry|my bad|apologi[sz]e|forgive me|didn'?t mean (it|that))\b/i;
+/** Running down their pick, their team or what they know, without a swear word. Not about the writer's own. */
+const RUN_DOWN = /\b(terrible|awful|horrible|horrendous|bad|worst|dumb(est)?|lousy|weak|lame|shit(ty)?|crap(py)?) (pick|choice|team|draft|taste|move)\b|\b(you|u) (have|got|had) no (idea|clue|business|taste)\b|\bno (idea|clue) what (you|ur|u)\b|\b(you|u) (don'?t|do not) know (what you|anything|how to)\b|\b(you're|you are|ur|u r|your (pick|team|draft)s? (is|are|was)|that pick (is|was)) (so |really |just |such |all |a |an |the )*(bad|terrible|awful|horrible|worst|clueless|hopeless|joke|embarrass\w*|disgrace|washed|crap|shit)\b/i;
+const OWN = /\b(my|i made an?|i had an?|i have an?|i got an?) (\w+ )?(terrible|awful|horrible|bad|worst|dumb|lousy|weak|lame|shit(ty)?)\b/i;
 /** The tone of a message, found by rule. It misses sarcasm; when Claude answers a message, its reading counts instead. */
 export function toneOf(text: string): Tone {
   const t = text.replace(/’/g, "'");
-  return /\b(not|never) sorry\b|sorry not sorry/i.test(t) || INSULT.test(t) ? 'rude' : APOLOGY.test(t) ? 'sorry' : KIND.test(t) ? 'nice' : 'plain';
+  return /\b(not|never) sorry\b|sorry not sorry/i.test(t) || INSULT.test(t) || (RUN_DOWN.test(t) && !OWN.test(t)) ? 'rude' : APOLOGY.test(t) ? 'sorry' : KIND.test(t) ? 'nice' : 'plain';
 }

@@ -34,9 +34,9 @@ function useFacts(seasonId: string, fighters: DraftFighter[]) {
 }
 
 /** An owner's side of the draft: their queue, the fighters, what there is to know about one, and picking when it's their turn. */
-export function DraftRoom({ leagueId, teamId, seasonId, myTurn, fighters, teams, taken, queue }: {
+export function DraftRoom({ leagueId, teamId, seasonId, myTurn, fighters, teams, taken, queue, after }: {
   leagueId: string; teamId: string; seasonId: string; myTurn: boolean; fighters: DraftFighter[]; /** CPU teams' names, by id. */ teams: Record<string, string>;
-  /** Who drafted each fighter that is gone. */ taken: Record<string, { id: string; name: string }>; queue: string[];
+  /** Who drafted each fighter that is gone. */ taken: Record<string, { id: string; name: string }>; queue: string[]; /** Runs once a pick or the queue has been saved. */ after?: () => void;
 }) {
   const [order, setOrder] = useState(queue);
   const [state, setState] = useState<Result>({});
@@ -70,7 +70,7 @@ export function DraftRoom({ leagueId, teamId, seasonId, myTurn, fighters, teams,
   // Beside the list there is always a fighter open. On a phone the panel is a sheet, up only after a tap.
   const [opened, setOpened] = useState<{ id?: string; gone: boolean }>({ id: shown[0]?.id, gone: false }), [sheet, setSheet] = useState(false), openId = opened.id;
   const open = byId.get(openId ?? ''), panel = useRef<HTMLElement>(null), from = useRef<HTMLElement | null>(null);
-  const view = (id: string) => { from.current ??= document.activeElement as HTMLElement; setOpened({ id, gone: !!taken[id] }); setSheet(true); panel.current?.scrollTo(0, 0); };
+  const view = (id: string) => { from.current ??= document.activeElement as HTMLElement; setOpened({ id, gone: !!taken[id] }); setSheet(true); };
   const close = () => { setSheet(false); from.current?.focus({ preventScroll: true }); from.current = null; };
   useEffect(() => { if (sheet && matchMedia('(max-width:899px)').matches) panel.current?.focus({ preventScroll: true }); }, [sheet, openId]);
 
@@ -82,9 +82,9 @@ export function DraftRoom({ leagueId, teamId, seasonId, myTurn, fighters, teams,
     setOrder(next);
     pending.current++;
     saving.current = saving.current.then(() => saveQueue(teamId, next))
-      .then(setState, () => setState({ error: 'Your queue couldn’t be saved. Try again.' })).finally(() => { pending.current--; });
+      .then(setState, () => setState({ error: 'Your queue couldn’t be saved. Try again.' })).finally(() => { if (!--pending.current) after?.(); });
   }
-  const pick = (f: string) => start(async () => setState(await pickFighter(leagueId, f)));
+  const pick = (f: string) => start(async () => { setState(await pickFighter(leagueId, f)); after?.(); });
   const up = (i: number) => save(waiting.map((f, j) => (j === i - 1 ? waiting[i]! : j === i ? waiting[i - 1]! : f)));
   const by = (key: Sort) => () => setSort(s => ({ key, up: s.key === key ? !s.up : key === 'name' }));
   const sorted = (key: Sort) => (sort.key === key ? (sort.up ? 'ascending' as const : 'descending' as const) : 'none' as const);
