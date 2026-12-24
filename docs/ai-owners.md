@@ -34,10 +34,31 @@ Every AI owner plays a character (R): it decides like that character, talks like
 
 Each choice has a little chance in it, so a character isn't a machine to be read. Tests can fix that chance. `docs/interface-copy.md` still applies: the site shows a character's description, not its numbers.
 
+## Taste
+
+Each character drafts by its personality (R, December 23, 2026). The tastes are data in `domain/draftTaste.ts`, used with or without the Claude API. Not joined to the real draft yet: that comes with the draft talk below.
+
+| Character | Loves | Won't touch | Builds |
+| --- | --- | --- | --- |
+| Mr. Finley | Captain Falcon, Wario, King K. Rool, Bowser, Wolf, Ridley | Kirby, Pichu, Isabelle, Villager, Wii Fit Trainer | Snatches the crewmate of a fighter somebody took within the last round |
+| Dottie Crumb | Ice Climbers, Rosalina & Luma, Banjo & Kazooie, Duck Hunt, Olimar, Villager, Steve, King Dedede | Ganondorf, Ridley, Sephiroth, Incineroar, Little Mac | One of everything: avoids a second from the same crew |
+| Professor Quill | R.O.B., Robin, Byleth, Olimar, Mewtwo, Shulk | Mr. Game & Watch, Hero, Wario, Luigi, Jigglypuff | The highest level left, with little chance in it |
+| Jinx | Mr. Game & Watch, Hero, Luigi, Jigglypuff, Little Mac, Joker, Peach | Mario, Marth, R.O.B., Dr. Mario, Byleth | The most chance of all |
+| Captain Reef | Toon Link, Inkling, Squirtle, King K. Rool, Greninja | Dark Samus, Dark Pit, Wolf, Bayonetta | Whole crews: Fox with Falco |
+| Nana Brisket | Kirby, Yoshi, Ness, Lucas, Pichu, Jigglypuff, Young Link, Toon Link, Isabelle, Villager | Bayonetta, Snake, Ridley, Incineroar, Kazuya, Sephiroth | The small and the young |
+| Inspector Moth | Snake, Sheik, Joker, Greninja, Dark Samus, Duck Hunt, Zero Suit Samus, Lucario | Kirby, Sonic, Sora, Pac-Man, Villager | Goes after the crew of whoever last took one of its favourites |
+| Vivienne Applause | Zelda, Peach, Daisy, Bayonetta, Palutena, Captain Falcon, Cloud, Rosalina & Luma | Piranha Plant, R.O.B., Olimar, Duck Hunt, Wario, Dr. Mario | The famous and the glamorous |
+
+- It goes only by what every owner sees: fighters, levels and the picks made so far.
+- A character never takes a fighter more than 2 levels below the best one left. It takes one it won't touch only when nothing else is within 2 levels.
+- Every pick comes with its real reason, which is what the character may talk about.
+- `test/draft-taste.test.ts`, 1,000 made-up drafts of eight characters with 12 fighters each and random levels: the teams' summed levels average between 98.6% and 102.2% of an even share, and the weakest single team had 88%. A character gets 56% to 82% of its favourites; with no taste it would be 12.5%. This measures levels, not matches won.
+
 ## Limits a character can't cross
 
 - The server checks every move of an AI owner like a person's: only its own things, only legal teams, only before the lock.
 - **Trades of an AI owner have a floor.** It can't give away more than 1.15 times the value it gets in one trade, or more than that over a week, whatever it was told. The value table is public. This holds for Claude owners too: `409 too_uneven`.
+- **A call to the Claude API holds only what that one character may know (R, December 23, 2026).** One call is for one character; two characters' knowledge never shares a call, and they answer only what the other said aloud. In it: who it is, its own memory and feelings, its own team and the reason for its own pick, what everybody in the draft can see, and what just happened. Never in it: another owner's queue, wishes, notes, or traits and plans that aren't public yet; another character's memory, feelings, reasons or prompt; anything only an admin sees; account data. One server function builds it, starting empty and adding only what the owner API would show that owner. A test plants a marked secret in every private place and looks for it in every call. What each call was given is kept for a short time, without the key; admins don't read it during a season.
 - Chat never makes anything happen. A trade is only a trade through the trade calls.
 - **Words don't change a computer owner's trust. Only deeds do.**
 
