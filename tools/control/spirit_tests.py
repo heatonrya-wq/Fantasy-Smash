@@ -191,7 +191,7 @@ def tend():
     now, wanted = state(), switch()
     if not wanted['on'] and wanted.get('retry') and time.time() > wanted['retry'] and wanted.get('image') and not jobs.alive(now):
         return turn_on(wanted['image'])  # it was not a person who switched it off
-    if not wanted['on'] or jobs.alive(now) or time.time() - now.get('started', 0) < 15:
+    if not wanted['on'] or jobs.alive(now) or time.time() - now.get('started', 0) < 90:  # on a full processor the program needs 40 seconds before it reports (December 24, 2026)
         return
     if now.get('pid') or now.get('crashes', 0):
         note(f'the program ended by itself at "{now.get("doing")}". An error would be above this line; without one it was closed or the PC went off')
