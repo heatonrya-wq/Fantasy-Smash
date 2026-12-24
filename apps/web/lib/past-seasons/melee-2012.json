@@ -1,0 +1,4154 @@
+{
+ "id": "melee-2012",
+ "game": "melee",
+ "name": "Melee",
+ "year": "2012",
+ "owners": [
+  "Cade",
+  "Corydon"
+ ],
+ "champion": {
+  "fighter": "luigi",
+  "note": "according to a later blog"
+ },
+ "standings": [
+  {
+   "name": "BSP",
+   "rows": [
+    {
+     "fighter": "ganondorf",
+     "won": 14,
+     "lost": 2
+    },
+    {
+     "fighter": "link",
+     "won": 11,
+     "lost": 5
+    },
+    {
+     "fighter": "bowser",
+     "won": 9,
+     "lost": 7
+    },
+    {
+     "fighter": "donkey-kong",
+     "won": 8,
+     "lost": 8
+    },
+    {
+     "fighter": "yoshi",
+     "won": 7,
+     "lost": 9
+    },
+    {
+     "fighter": "mewtwo",
+     "won": 4,
+     "lost": 12
+    }
+   ]
+  },
+  {
+   "name": "Girl Power",
+   "rows": [
+    {
+     "fighter": "samus",
+     "won": 13,
+     "lost": 3
+    },
+    {
+     "fighter": "pikachu",
+     "won": 10,
+     "lost": 6
+    },
+    {
+     "fighter": "zelda",
+     "won": 9,
+     "lost": 7
+    },
+    {
+     "fighter": "jigglypuff",
+     "won": 4,
+     "lost": 12
+    },
+    {
+     "fighter": "pichu",
+     "won": 3,
+     "lost": 13
+    },
+    {
+     "fighter": "peach",
+     "won": 3,
+     "lost": 13
+    }
+   ]
+  },
+  {
+   "name": "Tiny Tims",
+   "rows": [
+    {
+     "fighter": "dr-mario",
+     "won": 12,
+     "lost": 4
+    },
+    {
+     "fighter": "mr-game-and-watch",
+     "won": 12,
+     "lost": 4
+    },
+    {
+     "fighter": "mario",
+     "won": 8,
+     "lost": 8
+    },
+    {
+     "fighter": "fox",
+     "won": 7,
+     "lost": 9
+    },
+    {
+     "fighter": "falco",
+     "won": 6,
+     "lost": 10
+    },
+    {
+     "fighter": "kirby",
+     "won": 6,
+     "lost": 10
+    }
+   ]
+  },
+  {
+   "name": "Humans",
+   "rows": [
+    {
+     "fighter": "luigi",
+     "won": 14,
+     "lost": 2
+    },
+    {
+     "fighter": "young-link",
+     "won": 9,
+     "lost": 7
+    },
+    {
+     "fighter": "captain-falcon",
+     "won": 9,
+     "lost": 7
+    },
+    {
+     "fighter": "roy",
+     "won": 7,
+     "lost": 9
+    },
+    {
+     "fighter": "marth",
+     "won": 6,
+     "lost": 10
+    },
+    {
+     "fighter": "ness",
+     "won": 1,
+     "lost": 15
+    }
+   ]
+  }
+ ],
+ "weeks": [
+  {
+   "id": "1",
+   "name": "Week 1",
+   "games": [
+    {
+     "away": "ganondorf",
+     "home": "bowser",
+     "won": "away",
+     "neutral": true,
+     "score": [
+      18,
+      13
+     ],
+     "words": "Ganondorf wins 18-13\nGanon with first strike. They are both very good. Ganon is doing better. Ganon is creaming Bowser. Still non KOs. Bowser is knocked off but gets back on. Bowser kills Ganon! Sent him flying out of the park. Ganon should strike back. Ganon easily kill Bowser in 20 seconds. Bowser is doing great. Bowser is dodging, and Ganon is still trying. Ganon got him and Bowser goes for a star ride almost killing Ganon. Ganon is flying, no Bowser, no Ganon, no Bowser. Very close. Ganon lets out a pokemon and Bowser dies. Bowser is trying to get revenge and does. Smacks Ganon out. Ganon should very easily win this one, though. Bowser keeps and flying but getting back up. Fist fight here, and Bowser flies for the 600th time. FInally, he dies. Ganon is winning. Ganon power kicks Bowser, killing him again. Ganon clinched it. With under half a minute now, Bowser will try to kill Ganon. Ganon has already got Bowser weaker than him! Bowser kills Ganon! 5 seconds left and nothing happens. Game."
+    },
+    {
+     "away": "mewtwo",
+     "home": "donkey-kong",
+     "won": "home",
+     "neutral": true,
+     "score": [
+      17,
+      17
+     ],
+     "words": "DK wins 17-17\nThis shuffle between the two at first. Mewtwo is winning, then Dk, then Mewtwo, then Dk, etc. THey go onto the bottom right rock and go back onto the main platform. Mewtwo can’t get a grip. DK looks dominating and kills M2! Ouch. M2 will rise back punching DK a lot. At 254%, DK dies. Tie game, pretty much. M2 doing very impressive. DK is also very impressive, a little more though. DK throw M2 off, then M2 dies. DK hits M2 until he is winning by A LOT!!!!! This isn’t how it should go! M2 dies easily! WHAT? What an upset! DK finally loses his skills but not for long, he’s back up with a lightsaber, but M2 manages to kill DK. DK is winning now. DK needs to kill M2 at 164% in less than 10 seconds. M2 is doing well at not dying and KILLS DK!!!!!!! IN LESS THAN 2 SECONDS!!! Game. Oh wait!!!!! It’s a tie, 17-17!!! This one would be for SD, but M2 got 16.9, not a full 17. DK wins."
+    },
+    {
+     "away": "link",
+     "home": "yoshi",
+     "won": "away",
+     "neutral": true,
+     "score": [
+      18,
+      18
+     ],
+     "words": "Link wins 18-18\nLink is doing the 1-2 punches or should I say stabs and easily kills Yoshi. It’s Yoshi’s turn now and he kills Link. Link dies when he tries to make it to a cloud, Yoshi stupidly dies too. Even game now. But Link manages to make it in his favors and kills Yoshi. Yoshi dodges and really gets damage into Link. Link strikes back because he’s had anough. So Link is now doing the 1-2 stab and it works until Yoshi gets sick of it and kills Link. Yoshi is heavily damaged now. Link is trying to get him but Yoshi is doing well and stealthy. Yoshi chews Link a lot and link kills Yoshi off the top of the screen. Yoshi bombs Link, Link dies. This game is up for grabs now! Link with 1-2, Yoshi with egg roll. Who can do it? Link looks like he’s got it, but he falls down and dies. 5 seconds and link tries to make it to a cloud and DIESSSSS!!!!!!! WHOA!!!!! Game. 18.5-18.2. Link wins, sadly."
+    },
+    {
+     "away": "peach",
+     "home": "zelda",
+     "won": "home",
+     "neutral": true,
+     "score": [
+      10,
+      24
+     ],
+     "words": "Zelda wins 24-10.\nBoth players are doing “dress twirls,” But Zelda looks like she has this until Peach starts doing some damage with more “dress twirls,” Peach almost dies but she hits a rock. Zelda goes for a suicide strategy and dies. Zelda kicks Peach into the top of the screen. Dead. Remember, this is a level 5 versus a level 9! Zelda turns into Shiek. Shiek looks dominating as she kicks Peach one by one every time she gets back up. Shiek makes Peach go flying, but no KO. Peach hasn’t laid a finger on Shiek yet. And she’s gone. Peach is doing well now. But Shiek turned into Zelda and now Shiek immediately after. Wow. This all seems pretty close now. Peach kills Zelda and now if she holds on for 30 seconds, SD. Peach commits suicide and I don’t think she will win. 20 seconds left. Shiek is running away from her. 5 seconds and Peach dies again from a throw from Shiek. Game."
+    },
+    {
+     "away": "samus",
+     "home": "jigglypuff",
+     "won": "away",
+     "neutral": true,
+     "score": [
+      21,
+      7
+     ],
+     "words": "Samus wins 21-7.\nJigglypuff gets first hit, and she’s winning. Can this be an upset? Obviously not. Samus easily kills Jigglypuff for a star-KO. And now Jigglypuff had more damage than Samus, but yet less KOs. Samus crushes Jigglypuff again and as soon as Jigglypuff gets off of the floating platform thingy, she kills Samis. Jigglypuff sings to put Samus to sleep. Jigglypuff stands there. Samus dominates Jigglypuff for yet another star-KO. Tons of bonus points there. Samus gets a Pokeball which has Zapdos and that kills Jigglypuff. What a pathetically boring game. Samus kills Jigglypuff again. I might as well copy and paste that sentence to save time. 1 minute left, and Jigglypuff has no chance. She dies again. Samus hasn’t been touched for a solid 1:30. Jiggly dead again. Wow, what a shocker. 20 seconds left. Samus kills Jigglypuff again, game."
+    },
+    {
+     "away": "pikachu",
+     "home": "pichu",
+     "won": "away",
+     "neutral": true,
+     "score": [
+      29,
+      1
+     ],
+     "words": "Pikachu wins 29-1.\nThis is also a home-field advantage for Pikachu too. In less than 25 seconds, Pichu is dead and Pikachu is UNTOUCHED. Holy crap! Pichu gets back up and fights but soon, she had more damage. Pichu is dead again. This game is even worse than Samus & JP. Seriously!Pichu already has more damage and died to a thunder. Pikachu hasn’t died yet. And extremely easily, Pichu is dead. Pichu is dead. Pichu is dead. 1 minute left, and Pichu finally kills Pikachu. Pichu is dead with 10 seconds left. Game."
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "mario",
+     "won": "away",
+     "neutral": true,
+     "score": [
+      17,
+      9
+     ],
+     "words": "MGW wins 17-9.\nThe first equal game. Let’s see what it’s like. MGW Doing very well, then Mario getting throwing some punches. As they get of the boat, MGW gets a star KO. MGW is winning. Mario tosses MGW for a KO. Ok. Mario looks like he is going to die whenever he jumps, but he manages to get up. Very slow game. Not a lot of contact, just running. Mario air kicks MGW and MGW gets Mario. They make it back to the boat for a second lap. Mario is damaged and MGW sees that. MGW kill sMario. Mario almost kills Giant MGW, and when MGW shrinks, Mario kicks him for another KO. Very close now! 1 minute left. MGW falls off the stage by accident! Wow. MGW looks like he will kill Mario soon. 20 seconds left. Mario is struggling to survive and throws some punches here and there. Mario is invisible now. 5, 4, 3, 2, WOW!!!!!!!!! Mr. Game & Watch kicks Mario off and barely wins this game!"
+    },
+    {
+     "away": "kirby",
+     "home": "dr-mario",
+     "won": "home",
+     "neutral": true,
+     "score": [
+      15,
+      25
+     ],
+     "words": "Dr. Mario wins 25-15"
+    },
+    {
+     "away": "falco",
+     "home": "fox",
+     "won": "home",
+     "neutral": true,
+     "score": [
+      9,
+      15
+     ],
+     "words": "Fox wins 15-9 in a dominate battle!"
+    },
+    {
+     "away": "captain-falcon",
+     "home": "luigi",
+     "won": "home",
+     "neutral": true,
+     "score": [
+      7,
+      24
+     ],
+     "words": "Luigi wins 24-7.\nLuigi grabs, then kills in under 10 seconds! He attacks and releases into the pit for another KO! Luigi is looking crazy today. Captain falcon attempts to throw Luigi of the right side, but fails. Birdo hits Luigi. Luigi air kicks Falcon, hurting him, he knocks Falcon. Falcon hits Luigi with Lip’s Stick, killing him. Falcon almost instantly throws him off for another KO. Falcon gets a pokemon, Falcon kills Luigi. Luigi dies again. Luigi fights back and tosses Falcon for another KO. Luigi rolls and kills him again later. This is a close one!. Birdo hits Falcon and he falls and dies. Falcon PUNCHES Luigi. DOMINATE KO!!! Luigi gets a hold of Falcon and falls, dies. Falcon dies very shortly after, same cause. Metal Falcon uses the star ride, and hits Luigi square on! Luigi air kicks Falcon, Falcon slips and dies. FINAL 20 SECONDS! Falcon for suicide. Taunts. Can he do it? In the final 2 seconds, Falcon will hit Luigi out, but time runs out just before.Game."
+    },
+    {
+     "away": "roy",
+     "home": "marth",
+     "won": "home",
+     "neutral": true,
+     "score": [
+      14,
+      20
+     ],
+     "words": "Marth wins 20-14"
+    },
+    {
+     "away": "ness",
+     "home": "young-link",
+     "won": "home",
+     "neutral": true,
+     "score": [
+      3,
+      19
+     ],
+     "words": "Younglink wins 19-3"
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 119,
+     "starters": [
+      {
+       "fighter": "mewtwo",
+       "level": 8,
+       "points": 17
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 29
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 25
+      },
+      {
+       "fighter": "young-link",
+       "level": 7,
+       "points": 19
+      },
+      {
+       "fighter": "fox",
+       "level": 9,
+       "points": 15
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 21
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "kirby",
+       "level": 7,
+       "points": 15
+      },
+      {
+       "fighter": "yoshi",
+       "level": 8,
+       "points": 18
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 24
+      },
+      {
+       "fighter": "marth",
+       "level": 8,
+       "points": 20
+      }
+     ],
+     "sum": 126
+    },
+    {
+     "name": "Corydon",
+     "points": 85,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 9,
+       "points": 18
+      },
+      {
+       "fighter": "zelda",
+       "level": 9,
+       "points": 24
+      },
+      {
+       "fighter": "mario",
+       "level": 6,
+       "points": 9
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 7,
+       "points": 7
+      },
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 18
+      },
+      {
+       "fighter": "falco",
+       "level": 6,
+       "points": 9
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "roy",
+       "level": 7,
+       "points": 14
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 8,
+       "points": 17
+      },
+      {
+       "fighter": "bowser",
+       "level": 7,
+       "points": 13
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": 8,
+       "points": 17
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "peach",
+     "level": 4,
+     "points": 10
+    },
+    {
+     "fighter": "pichu",
+     "level": 3,
+     "points": 1
+    },
+    {
+     "fighter": "ness",
+     "level": 4,
+     "points": 3
+    },
+    {
+     "fighter": "jigglypuff",
+     "level": 3,
+     "points": 7
+    }
+   ],
+   "best": [
+    "pikachu"
+   ],
+   "worst": [
+    "pichu"
+   ]
+  },
+  {
+   "id": "2",
+   "name": "Week 2",
+   "games": [
+    {
+     "away": "mewtwo",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      6,
+      14
+     ],
+     "when": "Friday Night",
+     "words": "Samus bounty hunts Mewtwo in a domination. Score is 14-6."
+    },
+    {
+     "away": "ganondorf",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      21,
+      6
+     ],
+     "when": "Saturday Morning",
+     "words": "Ganondorf KO’s Peach like there’s no time limit. Score is 21-6."
+    },
+    {
+     "away": "jigglypuff",
+     "home": "donkey-kong",
+     "won": "home",
+     "score": [
+      2,
+      19
+     ],
+     "when": "Saturday Morning",
+     "words": "DK smashes Jigglypuff like she’s a piñata. DK, desperate for candy, wins 19-2."
+    },
+    {
+     "away": "kirby",
+     "home": "roy",
+     "won": "away",
+     "score": [
+      13,
+      8
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Kirby is solid in the gut while Roy keeps on falling off for self destructs. Kirby wins 13-8."
+    },
+    {
+     "away": "dr-mario",
+     "home": "marth",
+     "won": "away",
+     "score": [
+      14,
+      5
+     ],
+     "when": "Saturday Afternoon",
+     "words": "The doctor prescribes Marth a loss. Score is 14-5."
+    },
+    {
+     "away": "fox",
+     "home": "young-link",
+     "won": "away",
+     "score": [
+      15,
+      6
+     ],
+     "when": "Saturday Night",
+     "words": "McCloud uses new technology to crush The Hero Of Time 15-6."
+    },
+    {
+     "away": "pichu",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      11,
+      22
+     ],
+     "when": "Sunday Morning",
+     "words": "Yoshi breaks the record (6) for most SDs in a game. Dino still beats puny mouse 22-11."
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "captain-falcon",
+     "won": "away",
+     "score": [
+      32,
+      7
+     ],
+     "when": "Sunday Morning",
+     "words": "Tricotronic man humiliates Captain Falcon in the “race.” Score is a whopping 32-7."
+    },
+    {
+     "away": "zelda",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      20,
+      29
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Zelda wasn’t wise enough to stop another evil king. Bowser wins 29-20"
+    },
+    {
+     "away": "ness",
+     "home": "falco",
+     "won": "home",
+     "score": [
+      5,
+      19
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Falco swoops down on the PSI kid winning 19-5"
+    },
+    {
+     "away": "luigi",
+     "home": "mario",
+     "won": "away",
+     "score": [
+      20,
+      8
+     ],
+     "when": "Sunday Night",
+     "words": "Luigi has never been the favored brother until now. Luigi wins 20-8."
+    },
+    {
+     "away": "link",
+     "home": "pikachu",
+     "won": "away",
+     "score": [
+      13,
+      12
+     ],
+     "when": "Monday Night",
+     "words": "Link beats #025 in the lit up Pokemon stadium. Score is a close 13-12."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 81,
+     "starters": [
+      {
+       "fighter": "mewtwo",
+       "level": 8,
+       "points": 6
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 12
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 14
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 20
+      },
+      {
+       "fighter": "fox",
+       "level": 9,
+       "points": 15
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 14
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "kirby",
+       "level": 7,
+       "points": 13
+      },
+      {
+       "fighter": "yoshi",
+       "level": 8,
+       "points": 22
+      },
+      {
+       "fighter": "young-link",
+       "level": 8,
+       "points": 6
+      },
+      {
+       "fighter": "marth",
+       "level": 9,
+       "points": 5
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 84,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 9,
+       "points": 21
+      },
+      {
+       "fighter": "zelda",
+       "level": 9,
+       "points": 20
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 8,
+       "points": 32
+      },
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 13
+      },
+      {
+       "fighter": "roy",
+       "level": 7,
+       "points": 8
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "bowser",
+       "level": 7,
+       "points": 29
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 7,
+       "points": 7
+      },
+      {
+       "fighter": "mario",
+       "level": 6,
+       "points": 8
+      },
+      {
+       "fighter": "falco",
+       "level": 6,
+       "points": 19
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": 8,
+       "points": 19
+      }
+     ],
+     "sum": 94
+    }
+   ],
+   "free": [
+    {
+     "fighter": "peach",
+     "level": 4,
+     "points": 6
+    },
+    {
+     "fighter": "pichu",
+     "level": 3,
+     "points": 11
+    },
+    {
+     "fighter": "ness",
+     "level": 4,
+     "points": 5
+    },
+    {
+     "fighter": "jigglypuff",
+     "level": 3,
+     "points": 2
+    }
+   ],
+   "best": [
+    "mr-game-and-watch"
+   ],
+   "worst": [
+    "jigglypuff"
+   ]
+  },
+  {
+   "id": "3",
+   "name": "Week 3",
+   "games": [
+    {
+     "away": "zelda",
+     "home": "mr-game-and-watch",
+     "won": "home",
+     "score": [
+      20,
+      27
+     ],
+     "when": "Friday Night",
+     "words": "MGW cooks up a victory versus the tomboy! Score is 27-20."
+    },
+    {
+     "away": "peach",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      12,
+      34
+     ],
+     "when": "Saturday Morning",
+     "words": "#025 zaps peach out of the region. Score is 34-12."
+    },
+    {
+     "away": "bowser",
+     "home": "pichu",
+     "won": "away",
+     "score": [
+      20,
+      12
+     ],
+     "when": "Saturday Morning",
+     "words": "Bowser crushes 172 in an ugly battle. Sorry, little p. Score was 20-12."
+    },
+    {
+     "away": "ganondorf",
+     "home": "young-link",
+     "won": "away",
+     "score": [
+      25,
+      5
+     ],
+     "when": "Saturday Afternoon",
+     "words": "The Evil King Of Thieves KOs the deku kid more than you can count. Score is 25-5."
+    },
+    {
+     "away": "kirby",
+     "home": "falco",
+     "won": "away",
+     "score": [
+      10,
+      9
+     ],
+     "when": "Saturday Afternoon",
+     "words": "The benchwarmer game of the week is a nail-biter. Lombardi loses to Kirby 10-9"
+    },
+    {
+     "away": "yoshi",
+     "home": "mewtwo",
+     "won": "away",
+     "score": [
+      30,
+      5
+     ],
+     "when": "Saturday Night",
+     "words": "Another loss for #150, but not another upset. I think there’s a pattern here. Score is 30-5."
+    },
+    {
+     "away": "captain-falcon",
+     "home": "marth",
+     "won": "home",
+     "score": [
+      14,
+      15
+     ],
+     "when": "Sunday Morning",
+     "words": "Here’s a first! The winner was C. Falcon with 14.2, Marth 14, but our home field advantage rules would disagree! Sorry, Captain! Marth wins 15-14."
+    },
+    {
+     "away": "mario",
+     "home": "roy",
+     "won": "home",
+     "score": [
+      2,
+      22
+     ],
+     "when": "Sunday Morning",
+     "words": "Man from Japan humiliates Mario in a sword slashing melee. Score is 22-2. Almost an injury."
+    },
+    {
+     "away": "luigi",
+     "home": "ness",
+     "won": "away",
+     "score": [
+      30,
+      2
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Luigi almost breaks Ness’ bones leaving Ness with the score of 30-2 (1 really)."
+    },
+    {
+     "away": "jigglypuff",
+     "home": "fox",
+     "won": "home",
+     "score": [
+      5,
+      24
+     ],
+     "when": "Sunday Afternoon",
+     "words": "McCloud punches and shoots #039 and there was no stopping him. Score is 24-5."
+    },
+    {
+     "away": "samus",
+     "home": "dr-mario",
+     "won": "away",
+     "score": [
+      19,
+      7
+     ],
+     "when": "Sunday Night",
+     "words": "Upset of the week! Aran smacks the quack out of his career! Score is 19-7."
+    },
+    {
+     "away": "donkey-kong",
+     "home": "link",
+     "won": "home",
+     "score": [
+      13,
+      27
+     ],
+     "when": "Monday Night",
+     "words": "Sworn brother of the goron upsets the undefeated DK. Score is 27-13."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 144,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": 9,
+       "points": 30
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 34
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 7
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 30
+      },
+      {
+       "fighter": "fox",
+       "level": 9,
+       "points": 24
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 19
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "kirby",
+       "level": 8,
+       "points": 10
+      },
+      {
+       "fighter": "mewtwo",
+       "level": 9,
+       "points": 5
+      },
+      {
+       "fighter": "young-link",
+       "level": 8,
+       "points": 5
+      },
+      {
+       "fighter": "marth",
+       "level": 9,
+       "points": 15
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 153,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 9,
+       "points": 25
+      },
+      {
+       "fighter": "zelda",
+       "level": 9,
+       "points": 20
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 8,
+       "points": 27
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 8,
+       "points": 14
+      },
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 27
+      },
+      {
+       "fighter": "bowser",
+       "level": 8,
+       "points": 20
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mario",
+       "level": 7,
+       "points": 2
+      },
+      {
+       "fighter": "falco",
+       "level": 6,
+       "points": 9
+      },
+      {
+       "fighter": "roy",
+       "level": 8,
+       "points": 22
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": 9,
+       "points": 13
+      }
+     ],
+     "sum": 133
+    }
+   ],
+   "free": [
+    {
+     "fighter": "peach",
+     "level": 4,
+     "points": 12
+    },
+    {
+     "fighter": "pichu",
+     "level": 3,
+     "points": 12
+    },
+    {
+     "fighter": "ness",
+     "level": 4,
+     "points": 2
+    },
+    {
+     "fighter": "jigglypuff",
+     "level": 4,
+     "points": 5
+    }
+   ],
+   "best": [
+    "pikachu"
+   ],
+   "worst": [
+    "ness"
+   ]
+  },
+  {
+   "id": "4",
+   "name": "Week 4",
+   "games": [
+    {
+     "away": "fox",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      18,
+      21
+     ],
+     "when": "Friday Night",
+     "words": "Pikachu upsets the undefeated Fox McCloud. #025 barely wins 21-18!"
+    },
+    {
+     "away": "peach",
+     "home": "kirby",
+     "won": "home",
+     "score": [
+      8,
+      19
+     ],
+     "when": "Saturday Morning",
+     "words": "We go back in time to N64’s Dreamland, where pink beat pink (translated: Kirby beat Peach). Score was 19-8."
+    },
+    {
+     "away": "zelda",
+     "home": "mario",
+     "won": "away",
+     "score": [
+      18,
+      5
+     ],
+     "when": "Saturday Morning",
+     "words": "Zelda only turns into Shiek for 2 seconds, and still defeats Gonzales with a major score of 18-5."
+    },
+    {
+     "away": "ness",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      3,
+      23
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Ganondorf fits comfortably in a home-field advantage. Score is a whopping 23-3."
+    },
+    {
+     "away": "marth",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      28,
+      0
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Jigglypuff is the first fighter to score an injury! Marth breaks the record for most KOs with 8! With 5 self destructs, he still gets a humungous score of 28-0."
+    },
+    {
+     "away": "dr-mario",
+     "home": "link",
+     "won": "away",
+     "score": [
+      22,
+      17
+     ],
+     "when": "Saturday Night",
+     "words": "Mario is one doctor you can trust, winning 22-17 in Hyrule tonight!"
+    },
+    {
+     "away": "pichu",
+     "home": "falco",
+     "won": "home",
+     "score": [
+      7,
+      22
+     ],
+     "when": "Sunday Morning",
+     "words": "Electric will not beat flying this morning. Pichu loses once again with a score of 7-22."
+    },
+    {
+     "away": "roy",
+     "home": "mewtwo",
+     "won": "away",
+     "score": [
+      16,
+      10
+     ],
+     "when": "Sunday Morning",
+     "words": "Down goes #150 again and again and again. Strange behavior for a level 9. Score is 16-10."
+    },
+    {
+     "away": "young-link",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      14,
+      20
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Young Link needs to grow up! Bowser shows his powerful side and beats the fairy boy 20-14."
+    },
+    {
+     "away": "captain-falcon",
+     "home": "yoshi",
+     "won": "away",
+     "score": [
+      17,
+      16
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Dino is on the edge of winning, but gets upset! Surprisingly a low scoring game, too! Captian Falcon defeats Yoshi with a neck-to-neck sore of 17-16."
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "donkey-kong",
+     "won": "away",
+     "score": [
+      43,
+      5
+     ],
+     "when": "Sunday Night",
+     "words": "43 points. OH MY GOODNESS. 43 freaking points. New record for most points scored goes to the Tricotronic Man after his enormous victory against DK. Score was 43-5."
+    },
+    {
+     "away": "samus",
+     "home": "luigi",
+     "won": "away",
+     "score": [
+      18,
+      11
+     ],
+     "when": "Monday Night",
+     "words": "Samus travels to Mushroom Kingdom III to defeat the undefeated. Green Machine loses 11-18."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 113,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 21
+      },
+      {
+       "fighter": "fox",
+       "level": 9,
+       "points": 18
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 11
+      },
+      {
+       "fighter": "marth",
+       "level": 9,
+       "points": 28
+      },
+      {
+       "fighter": "kirby",
+       "level": 8,
+       "points": 19
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 22
+      },
+      {
+       "fighter": "mewtwo",
+       "level": 9,
+       "points": 10
+      },
+      {
+       "fighter": "young-link",
+       "level": 8,
+       "points": 14
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 18
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 138,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 9,
+       "points": 23
+      },
+      {
+       "fighter": "zelda",
+       "level": 9,
+       "points": 18
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 8,
+       "points": 43
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 8,
+       "points": 17
+      },
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 17
+      },
+      {
+       "fighter": "bowser",
+       "level": 9,
+       "points": 20
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mario",
+       "level": 7,
+       "points": 5
+      },
+      {
+       "fighter": "falco",
+       "level": 6,
+       "points": 22
+      },
+      {
+       "fighter": "roy",
+       "level": 8,
+       "points": 16
+      },
+      {
+       "fighter": "pichu",
+       "level": 4,
+       "points": 7
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "peach",
+     "level": 4,
+     "points": 8
+    },
+    {
+     "fighter": "ness",
+     "level": 4,
+     "points": 3
+    },
+    {
+     "fighter": "jigglypuff",
+     "level": 4,
+     "points": 0
+    },
+    {
+     "fighter": "donkey-kong",
+     "level": 9,
+     "points": 5
+    }
+   ],
+   "best": [
+    "mr-game-and-watch"
+   ],
+   "worst": [
+    "jigglypuff"
+   ]
+  },
+  {
+   "id": "5",
+   "name": "Week 5",
+   "games": [
+    {
+     "away": "fox",
+     "home": "mr-game-and-watch",
+     "won": "away",
+     "score": [
+      18,
+      14
+     ],
+     "when": "Friday Night",
+     "words": "Fox turns from 3-D to 2-D and barely beats the mighty Game & Watch. Score is 18-14."
+    },
+    {
+     "away": "donkey-kong",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      11,
+      23
+     ],
+     "when": "Saturday Dawn",
+     "words": "Rise and shine, you big slow giants! On the edge of twilight, Bowser dominates DK 23-11."
+    },
+    {
+     "away": "link",
+     "home": "captain-falcon",
+     "won": "away",
+     "score": [
+      26,
+      14
+     ],
+     "when": "Saturday Morning",
+     "words": "The Hero of Time refuses another upset. Link scares C. Falcon with a score of 26-14."
+    },
+    {
+     "away": "roy",
+     "home": "ness",
+     "won": "away",
+     "score": [
+      15,
+      8
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Oh joy for Roy! Roy slashes Ness to pieces with a score of 15-8."
+    },
+    {
+     "away": "jigglypuff",
+     "home": "zelda",
+     "won": "home",
+     "score": [
+      16,
+      22
+     ],
+     "when": "Saturday Evening",
+     "words": "Jigglypuff sure is a hero, she gets injured, but plays through it. She healed just in time to be a full 100% though, and scored a shocking 16 points, but loses to Zelda 22-16. We’re sorry, #039."
+    },
+    {
+     "away": "luigi",
+     "home": "yoshi",
+     "won": "away",
+     "score": [
+      15,
+      8
+     ],
+     "when": "Saturday Night",
+     "words": "Green machine beats the other green meanie 15-8! (Pssttt, Luigi won)"
+    },
+    {
+     "away": "kirby",
+     "home": "mario",
+     "won": "home",
+     "score": [
+      2,
+      22
+     ],
+     "when": "Sunday Morning",
+     "words": "Mario uses Kirby as a punching bag today up in the sky! Mario finally wins one, 22-2."
+    },
+    {
+     "away": "falco",
+     "home": "dr-mario",
+     "won": "home",
+     "score": [
+      8,
+      20
+     ],
+     "when": "Sunday Morning",
+     "words": "Both Marios are looking good today! Dr. Mario easily beats Falco 20-8."
+    },
+    {
+     "away": "marth",
+     "home": "young-link",
+     "won": "home",
+     "score": [
+      10,
+      19
+     ],
+     "when": "Sunday Afternoon",
+     "words": "The fairy boy scores bigger than usual and upsets Marth! Score is 19-10!"
+    },
+    {
+     "away": "samus",
+     "home": "pikachu",
+     "won": "away",
+     "score": [
+      15,
+      9
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Samus Aran trains #025 to lose! Samus wins 15-9."
+    },
+    {
+     "away": "mewtwo",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      11,
+      19
+     ],
+     "when": "Sunday Night",
+     "words": "The Triforce of power is with Ganondorf tonight as he defeats Mewtwo 19-11."
+    },
+    {
+     "away": "pichu",
+     "home": "peach",
+     "won": "home",
+     "score": [
+      3,
+      11
+     ],
+     "when": "Monday Night",
+     "words": "Only one of these fighters will come out with no wins, and duh, that’s Pichu. Peach wins 11-3."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 73,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": 8,
+       "points": 8
+      },
+      {
+       "fighter": "pikachu",
+       "level": 8,
+       "points": 9
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 20
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 15
+      },
+      {
+       "fighter": "marth",
+       "level": 8,
+       "points": 10
+      },
+      {
+       "fighter": "mewtwo",
+       "level": 8,
+       "points": 11
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "fox",
+       "level": 9,
+       "points": 18
+      },
+      {
+       "fighter": "peach",
+       "level": 6,
+       "points": 11
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 15
+      },
+      {
+       "fighter": "young-link",
+       "level": 9,
+       "points": 19
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 118,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 9,
+       "points": 19
+      },
+      {
+       "fighter": "zelda",
+       "level": 9,
+       "points": 22
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 7,
+       "points": 14
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 7,
+       "points": 14
+      },
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 26
+      },
+      {
+       "fighter": "bowser",
+       "level": 9,
+       "points": 23
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mario",
+       "level": 9,
+       "points": 22
+      },
+      {
+       "fighter": "roy",
+       "level": 9,
+       "points": 15
+      },
+      {
+       "fighter": "pichu",
+       "level": 3,
+       "points": 3
+      },
+      {
+       "fighter": "kirby",
+       "level": 7,
+       "points": 2
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "ness",
+     "level": 4,
+     "points": 8
+    },
+    {
+     "fighter": "jigglypuff",
+     "level": 4,
+     "points": 16
+    },
+    {
+     "fighter": "donkey-kong",
+     "level": 8,
+     "points": 11
+    },
+    {
+     "fighter": "falco",
+     "level": 5,
+     "points": 8
+    }
+   ],
+   "best": [
+    "link"
+   ],
+   "worst": [
+    "kirby"
+   ]
+  },
+  {
+   "id": "6",
+   "name": "Week 6",
+   "games": [
+    {
+     "away": "marth",
+     "home": "donkey-kong",
+     "won": "away",
+     "score": [
+      20,
+      9
+     ],
+     "when": "Thursday Night"
+    },
+    {
+     "away": "bowser",
+     "home": "link",
+     "won": "home",
+     "score": [
+      11,
+      21
+     ],
+     "when": "Saturday Morning",
+     "words": "The Hero of Time has won the number 2 spot for BSP. He won 21-11."
+    },
+    {
+     "away": "pikachu",
+     "home": "zelda",
+     "won": "away",
+     "score": [
+      19,
+      10
+     ],
+     "when": "Saturday Morning",
+     "words": "This morning’s second game in Hyrule is #025’s victory! Pikachu wins 19-10!"
+    },
+    {
+     "away": "pichu",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      -2,
+      21
+     ],
+     "when": "Saturday Afternoon",
+     "words": "I don’t know anyone else would get the punching bag. A little too harsh there, Aran. 21-(-2)"
+    },
+    {
+     "away": "captain-falcon",
+     "home": "ness",
+     "won": "away",
+     "score": [
+      17,
+      10
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Ninten loses to Captain Falcon, but for the first time he gets double-digits. Captian won 17-10."
+    },
+    {
+     "away": "ganondorf",
+     "home": "yoshi",
+     "won": "away",
+     "score": [
+      21,
+      17
+     ],
+     "when": "Saturday Night",
+     "words": "The King of the Gerudo folk has beaten Yoshi in a big battle. Score is 21-17."
+    },
+    {
+     "away": "young-link",
+     "home": "roy",
+     "won": "away",
+     "score": [
+      15,
+      4
+     ],
+     "when": "Sunday Morning",
+     "words": "Wow, I thought the battle of the two swordsmen would be a lot closer. Fairy boy wins 15-4."
+    },
+    {
+     "away": "kirby",
+     "home": "mewtwo",
+     "won": "home",
+     "score": [
+      4,
+      20
+     ],
+     "when": "Sunday Morning",
+     "words": "2 cheers for #150! Mew the second has finally won with a big score of 20-4!"
+    },
+    {
+     "away": "falco",
+     "home": "mr-game-and-watch",
+     "won": "home",
+     "score": [
+      12,
+      24
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Mr. Game and Watch climbs back from a loss and kills Falco 24-12."
+    },
+    {
+     "away": "peach",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      17,
+      2
+     ],
+     "when": "Sunday Night",
+     "words": "Princess Toadstool stuns everyone around with a whopping 17 points! Peach wins 17-2."
+    },
+    {
+     "away": "fox",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      1,
+      14
+     ],
+     "when": "Monday Afternoon",
+     "words": "Fox clearly forgot how to fly today with 11 self destructs, he was close to an injury. Luigi dominates in Mushroom Kingdom III, the score is 14-1."
+    },
+    {
+     "away": "dr-mario",
+     "home": "mario",
+     "won": "away",
+     "score": [
+      16,
+      2
+     ],
+     "when": "Monday Night",
+     "words": "A game of two even fighters should be closer than this. But the Mario with a doctor’s degree one this one 16-2."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 89,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": 8,
+       "points": 17
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 21
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 14
+      },
+      {
+       "fighter": "fox",
+       "level": 9,
+       "points": 1
+      },
+      {
+       "fighter": "mewtwo",
+       "level": 8,
+       "points": 20
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "peach",
+       "level": 6,
+       "points": 17
+      },
+      {
+       "fighter": "young-link",
+       "level": 9,
+       "points": 15
+      },
+      {
+       "fighter": "marth",
+       "level": 8,
+       "points": 20
+      },
+      {
+       "fighter": "pikachu",
+       "level": 8,
+       "points": 19
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 104,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 9,
+       "points": 21
+      },
+      {
+       "fighter": "zelda",
+       "level": 9,
+       "points": 10
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 7,
+       "points": 24
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 7,
+       "points": 17
+      },
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 21
+      },
+      {
+       "fighter": "bowser",
+       "level": 9,
+       "points": 11
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mario",
+       "level": 9,
+       "points": 2
+      },
+      {
+       "fighter": "roy",
+       "level": 9,
+       "points": 4
+      },
+      {
+       "fighter": "pichu",
+       "level": 3,
+       "points": -2
+      },
+      {
+       "fighter": "kirby",
+       "level": 7,
+       "points": 4
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "ness",
+     "level": 4,
+     "points": 10
+    },
+    {
+     "fighter": "jigglypuff",
+     "level": 4,
+     "points": 2
+    },
+    {
+     "fighter": "donkey-kong",
+     "level": 8,
+     "points": 9
+    },
+    {
+     "fighter": "falco",
+     "level": 5,
+     "points": 12
+    }
+   ],
+   "best": [
+    "mr-game-and-watch"
+   ],
+   "worst": [
+    "pichu"
+   ]
+  },
+  {
+   "id": "7",
+   "name": "Week 7",
+   "games": [
+    {
+     "away": "zelda",
+     "home": "pichu",
+     "won": "away",
+     "score": [
+      11,
+      3
+     ],
+     "when": "Friday Night",
+     "words": "Pichu is still not healthy but goes out and fights anyways. Princess Zelda still crushed her 11-3."
+    },
+    {
+     "away": "peach",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      5,
+      24
+     ],
+     "when": "Saturday Morning",
+     "words": "The Captain crushes Peach 24-5."
+    },
+    {
+     "away": "yoshi",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      6,
+      15
+     ],
+     "when": "Saturday Morning",
+     "words": "Yoshi is on fire! But that’s only because Bowser set him on fire. Bowser wins 15-6."
+    },
+    {
+     "away": "mewtwo",
+     "home": "link",
+     "won": "home",
+     "score": [
+      12,
+      35
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Mewtwo went back to losing all the time! #150 got crushed with a big score of 35-12."
+    },
+    {
+     "away": "ness",
+     "home": "marth",
+     "won": "home",
+     "score": [
+      12,
+      21
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Ness still has a long way to go to finally win a game! Marth wins 21-12."
+    },
+    {
+     "away": "mario",
+     "home": "fox",
+     "won": "away",
+     "score": [
+      19,
+      16
+     ],
+     "when": "Saturday Night",
+     "words": "Mario gets back up again after a loss and upsets Fox 19-16!"
+    },
+    {
+     "away": "roy",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      5,
+      26
+     ],
+     "when": "Sunday Morning",
+     "words": "There is just something magical about Mushroom Kingdom III that will make a fighter self destruct at least 5 times. This was a big help for Luigi as he wins 26-5."
+    },
+    {
+     "away": "falco",
+     "home": "jigglypuff",
+     "won": "home",
+     "score": [
+      8,
+      29
+     ],
+     "when": "Sunday Morning",
+     "words": "Look who finally got her big huge amazing high scoring break! Jigglypuff stuns everybody and beats Falco with a score that no level 5 should get. #039 wins 29-8."
+    },
+    {
+     "away": "ganondorf",
+     "home": "donkey-kong",
+     "won": "home",
+     "score": [
+      15,
+      16
+     ],
+     "when": "Sunday Afternoon",
+     "words": "This was a game that put you on the edge of your seat. Donkey Kong brutally upsets the undefeated 16-15."
+    },
+    {
+     "away": "dr-mario",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      8,
+      11
+     ],
+     "when": "Sunday Afternoon",
+     "words": "A game with 2 of the best fighters is a game with less than 20 combined points. #025 wins 11-8."
+    },
+    {
+     "away": "young-link",
+     "home": "samus",
+     "won": "away",
+     "score": [
+      17,
+      14
+     ],
+     "when": "Sunday Night",
+     "words": "Younger is better! The Deku Kid upsets Samus Aran 17-14!"
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "kirby",
+     "won": "away",
+     "score": [
+      18,
+      7
+     ],
+     "when": "Monday Night",
+     "words": "Mr. G&W was born to fight night games! He’s like a shadow in the dark, beating Kirby 18-7."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 75,
+     "starters": [
+      {
+       "fighter": "yoshi",
+       "level": 9,
+       "points": 6
+      },
+      {
+       "fighter": "young-link",
+       "level": 9,
+       "points": 17
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 8
+      },
+      {
+       "fighter": "marth",
+       "level": 9,
+       "points": 21
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 11
+      },
+      {
+       "fighter": "mewtwo",
+       "level": 9,
+       "points": 12
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "peach",
+       "level": 6,
+       "points": 5
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 14
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 26
+      },
+      {
+       "fighter": "fox",
+       "level": 9,
+       "points": 16
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 138,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 9,
+       "points": 15
+      },
+      {
+       "fighter": "zelda",
+       "level": 9,
+       "points": 11
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 9,
+       "points": 18
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 9,
+       "points": 24
+      },
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 35
+      },
+      {
+       "fighter": "bowser",
+       "level": 9,
+       "points": 15
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mario",
+       "level": 9,
+       "points": 19
+      },
+      {
+       "fighter": "roy",
+       "level": 9,
+       "points": 5
+      },
+      {
+       "fighter": "kirby",
+       "level": 8,
+       "points": 7
+      },
+      {
+       "fighter": "jigglypuff",
+       "level": 5,
+       "points": 29
+      }
+     ],
+     "sum": 118
+    }
+   ],
+   "free": [
+    {
+     "fighter": "ness",
+     "level": 5,
+     "points": 12
+    },
+    {
+     "fighter": "pichu",
+     "level": 4,
+     "points": 3
+    },
+    {
+     "fighter": "donkey-kong",
+     "level": 9,
+     "points": 16
+    },
+    {
+     "fighter": "falco",
+     "level": 6,
+     "points": 8
+    }
+   ],
+   "best": [
+    "link"
+   ],
+   "worst": [
+    "pichu"
+   ]
+  },
+  {
+   "id": "8",
+   "name": "Week 8",
+   "games": [
+    {
+     "away": "ness",
+     "home": "zelda",
+     "won": "home",
+     "score": [
+      6,
+      25
+     ],
+     "when": "Friday Night",
+     "words": "Zelda sure goes well in pink. Ness is also the first fighter to clinch a non-winning record. Shiek finishes the battle with a score of 25-6."
+    },
+    {
+     "away": "jigglypuff",
+     "home": "pichu",
+     "won": "away",
+     "score": [
+      12,
+      2
+     ],
+     "when": "Saturday Morning",
+     "words": "Jigglypuff looks like a playoff fighter next to an injured level 4! Jigglypuff wins 12-2."
+    },
+    {
+     "away": "yoshi",
+     "home": "donkey-kong",
+     "won": "home",
+     "score": [
+      7,
+      17
+     ],
+     "when": "Saturday Morning",
+     "words": "Donkey Kong crushes Yoshi and gets more than 250%! What defense! DK wins 17-7."
+    },
+    {
+     "away": "pikachu",
+     "home": "young-link",
+     "won": "away",
+     "score": [
+      22,
+      8
+     ],
+     "when": "Saturday Afternoon",
+     "words": "#025 dominates the little deku kid. Pink-a-chu wins 22-8."
+    },
+    {
+     "away": "bowser",
+     "home": "mewtwo",
+     "won": "away",
+     "score": [
+      26,
+      4
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Bowser just destroys the kitty-cat. #150 is embarrassed with a small score of 26-4."
+    },
+    {
+     "away": "mario",
+     "home": "falco",
+     "won": "away",
+     "score": [
+      31,
+      12
+     ],
+     "when": "Saturday Night",
+     "words": "This is not the Mario we know. When he’s pink, he’s a super smasher. Gonzales wins 31-12."
+    },
+    {
+     "away": "roy",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      14,
+      16
+     ],
+     "when": "Sunday Morning",
+     "words": "The captain is on a roll! The playoffs is still not out of sight for him as he wins 16-14."
+    },
+    {
+     "away": "samus",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      25,
+      3
+     ],
+     "when": "Sunday Morning",
+     "words": "Samus is back on track from an ugly upset and scores her best yet. Aran wins 25-3."
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "dr-mario",
+     "won": "away",
+     "score": [
+      28,
+      8
+     ],
+     "when": "Sunday Afternoon",
+     "words": "If Dr. Mario gets creamed by Mr. Game & Watch, then Tricotronic Man is at least 10 times better than what we thought. Mr. Game & Watch wins 28-8."
+    },
+    {
+     "away": "luigi",
+     "home": "marth",
+     "won": "away",
+     "score": [
+      23,
+      8
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Luigi looks and does amazing in pink! The green machine is no longer green but still wins 23-8."
+    },
+    {
+     "away": "fox",
+     "home": "kirby",
+     "won": "away",
+     "score": [
+      23,
+      6
+     ],
+     "when": "Sunday Night",
+     "words": "Popopo has been having some disappointing scores lately, and here’s another bad game. McCloud wins this night game with a big score of 23-6."
+    },
+    {
+     "away": "link",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      6,
+      7
+     ],
+     "when": "Monday Night",
+     "words": "What do you get when you take the two best players? A disappointing score. Evel King wins 7-6."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 120,
+     "starters": [
+      {
+       "fighter": "donkey-kong",
+       "level": 9,
+       "points": 17
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 25
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 8
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 23
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 22
+      },
+      {
+       "fighter": "fox",
+       "level": 9,
+       "points": 23
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mewtwo",
+       "level": 9,
+       "points": 4
+      },
+      {
+       "fighter": "young-link",
+       "level": 9,
+       "points": 8
+      },
+      {
+       "fighter": "marth",
+       "level": 7,
+       "points": 8
+      },
+      {
+       "fighter": "yoshi",
+       "level": 9,
+       "points": 7
+      }
+     ],
+     "sum": 118
+    },
+    {
+     "name": "Corydon",
+     "points": 108,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 7,
+       "points": 7
+      },
+      {
+       "fighter": "zelda",
+       "level": 9,
+       "points": 25
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 9,
+       "points": 28
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 6
+      },
+      {
+       "fighter": "bowser",
+       "level": 9,
+       "points": 26
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "mario",
+       "level": 9,
+       "points": 31
+      },
+      {
+       "fighter": "roy",
+       "level": 9,
+       "points": 14
+      },
+      {
+       "fighter": "jigglypuff",
+       "level": 5,
+       "points": 12
+      },
+      {
+       "fighter": "kirby",
+       "level": 8,
+       "points": 6
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "ness",
+     "level": 3,
+     "points": 6
+    },
+    {
+     "fighter": "pichu",
+     "level": 4,
+     "points": 2
+    },
+    {
+     "fighter": "peach",
+     "level": 4,
+     "points": 3
+    },
+    {
+     "fighter": "falco",
+     "level": 6,
+     "points": 12
+    }
+   ],
+   "best": [
+    "mario"
+   ],
+   "worst": [
+    "pichu"
+   ]
+  },
+  {
+   "id": "9",
+   "name": "Week 9",
+   "games": [
+    {
+     "away": "mewtwo",
+     "home": "yoshi",
+     "won": "away",
+     "score": [
+      13,
+      7
+     ],
+     "when": "Friday Night",
+     "words": "This must feel like a punch in the face for Yoshi. History meant nothing tonight, #150 wins 13-7."
+    },
+    {
+     "away": "link",
+     "home": "donkey-kong",
+     "won": "away",
+     "score": [
+      27,
+      14
+     ],
+     "when": "Saturday Morning",
+     "words": "Corydon is a fortune teller so just listen to him if you wanna gamble. Hero of Time wins 27-14."
+    },
+    {
+     "away": "pikachu",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      16,
+      4
+     ],
+     "when": "Saturday Morning",
+     "words": "Princess Toadstool did a good job at preventing Pikachu from getting huge points, but lost 16-4."
+    },
+    {
+     "away": "jigglypuff",
+     "home": "roy",
+     "won": "home",
+     "score": [
+      1,
+      31
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Oh joy for Roy! He has earned himself his best game yet and gives #039 some mercy. 31-1."
+    },
+    {
+     "away": "marth",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      12,
+      20
+     ],
+     "when": "Saturday Afternoon",
+     "words": "The captain seeks revenge from his last game against Marth and beats his rival 20-12."
+    },
+    {
+     "away": "bowser",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      0,
+      18
+     ],
+     "when": "Saturday Night",
+     "words": "Ganondorf gets only 1 KO but that’s alright because Bowser injured himself (6 SDs). 18-0."
+    },
+    {
+     "away": "zelda",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      14,
+      27
+     ],
+     "when": "Sunday Morning",
+     "words": "Sheik was not able to stop the unstoppable Aran. Samus wins 27-14."
+    },
+    {
+     "away": "falco",
+     "home": "kirby",
+     "won": "away",
+     "score": [
+      20,
+      1
+     ],
+     "when": "Sunday Morning",
+     "words": "Any more self destructs, and Popopo would’ve been injured! 7 SDs and 1 point! 20-1, Falco."
+    },
+    {
+     "away": "pichu",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      14,
+      45
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Both of these players get their best games yet! Luigi generously gives Pichu double digits. 45-14."
+    },
+    {
+     "away": "young-link",
+     "home": "ness",
+     "won": "away",
+     "score": [
+      28,
+      6
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Young Link always has to 1-up his future self! He leaves Ness healthy, with a score of 28-6."
+    },
+    {
+     "away": "mario",
+     "home": "mr-game-and-watch",
+     "won": "home",
+     "score": [
+      20,
+      37
+     ],
+     "when": "Sunday Night",
+     "words": "Put a big scorer in the same room as a big scorer, they’ll have a big score. MGW wins 37-20."
+    },
+    {
+     "away": "dr-mario",
+     "home": "fox",
+     "won": "away",
+     "score": [
+      35,
+      7
+     ],
+     "when": "Monday Night",
+     "words": "Fox would’ve won if he had stopped KOing his own self! Doc gave Fox a McCloudly day. 35-7."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 96,
+     "starters": [
+      {
+       "fighter": "bowser",
+       "level": 9,
+       "points": 0
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "kirby",
+       "level": 8,
+       "points": 1
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 45
+      },
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 27
+      },
+      {
+       "fighter": "yoshi",
+       "level": 9,
+       "points": 7
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": 7,
+       "points": 12
+      },
+      {
+       "fighter": "fox",
+       "level": 9,
+       "points": 7
+      },
+      {
+       "fighter": "peach",
+       "level": 4,
+       "points": 4
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 35
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 140,
+     "starters": [
+      {
+       "fighter": "donkey-kong",
+       "level": 9,
+       "points": 14
+      },
+      {
+       "fighter": "zelda",
+       "level": 9,
+       "points": 14
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 9,
+       "points": 37
+      },
+      {
+       "fighter": "young-link",
+       "level": 9,
+       "points": 28
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 27
+      },
+      {
+       "fighter": "mario",
+       "level": 9,
+       "points": 20
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "roy",
+       "level": 9,
+       "points": 31
+      },
+      {
+       "fighter": "jigglypuff",
+       "level": 5,
+       "points": 1
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 9,
+       "points": 20
+      },
+      {
+       "fighter": "ganondorf",
+       "level": 7,
+       "points": 18
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "ness",
+     "level": 3,
+     "points": 6
+    },
+    {
+     "fighter": "pichu",
+     "level": 4,
+     "points": 14
+    },
+    {
+     "fighter": "falco",
+     "level": 6,
+     "points": 20
+    },
+    {
+     "fighter": "mewtwo",
+     "level": 9,
+     "points": 13
+    }
+   ],
+   "best": [
+    "luigi"
+   ],
+   "worst": [
+    "bowser"
+   ]
+  },
+  {
+   "id": "10",
+   "name": "Week 10",
+   "games": [
+    {
+     "away": "mario",
+     "home": "bowser",
+     "won": "away",
+     "score": [
+      16,
+      8
+     ],
+     "when": "Friday Night",
+     "words": "Bowser did pretty good with the broken shell but come on, Mario always wins! He wins 16-8."
+    },
+    {
+     "away": "yoshi",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      2,
+      12
+     ],
+     "when": "Saturday Dawn",
+     "words": "There’s something about Brinstar Depths... The Evil King of Thieves wins 12-2."
+    },
+    {
+     "away": "dr-mario",
+     "home": "kirby",
+     "won": "away",
+     "score": [
+      17,
+      4
+     ],
+     "when": "Saturday Dawn",
+     "words": "Kirby just gets worse and worse and today Dr. Mario continues the pattern. Doc wins 17-4."
+    },
+    {
+     "away": "donkey-kong",
+     "home": "mewtwo",
+     "won": "away",
+     "score": [
+      18,
+      11
+     ],
+     "when": "Saturday Evening",
+     "words": "What is with all of this monkey business? Nobody can predict when DK’s going to win. 18-11."
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "fox",
+     "won": "away",
+     "score": [
+      16,
+      11
+     ],
+     "when": "Saturday Evening",
+     "words": "Fox must feel weird not having a winning record. Tricotronic Man barely scores but wins 16-11."
+    },
+    {
+     "away": "pichu",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      4,
+      27
+     ],
+     "when": "Saturday Night",
+     "words": "Don’t worry Pichu, you’ll evolve into an amzing Pikachu some day. #025 electrocutes #172  27-4."
+    },
+    {
+     "away": "ness",
+     "home": "link",
+     "won": "home",
+     "score": [
+      7,
+      46
+     ],
+     "when": "Sunday Morning",
+     "words": "Link just kept on going and going and going and going. He finished with only 32%! 46-7."
+    },
+    {
+     "away": "luigi",
+     "home": "roy",
+     "won": "away",
+     "score": [
+      18,
+      5
+     ],
+     "when": "Sunday Morning",
+     "words": "Roy always gets 5 points against Luigi! The Green Machine is just unstoppable. Luigi wins 18-5."
+    },
+    {
+     "away": "marth",
+     "home": "falco",
+     "won": "home",
+     "score": [
+      4,
+      24
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Way go go, Falco! Lombardi does his best yet with a big score! Falco crushes Marth 24-4."
+    },
+    {
+     "away": "jigglypuff",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      7,
+      19
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Aran tosses Purin up and while #039 just floats there, Samus shoots her with full power. 19-7."
+    },
+    {
+     "away": "peach",
+     "home": "zelda",
+     "won": "home",
+     "score": [
+      5,
+      42
+     ],
+     "when": "Sunday Night",
+     "words": "It’s hard to tell who’s who until Shiek pops up and kills Peach. Zelda dominates 42-5."
+    },
+    {
+     "away": "captain-falcon",
+     "home": "young-link",
+     "won": "home",
+     "score": [
+      7,
+      19
+     ],
+     "when": "Monday Night",
+     "words": "Poor Cinderella! Captain Falcon went from the bottom to the top just to be brought down by Young Link. The Fairy Boy wins 19-7 and now he’s #2 in Humans."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 137,
+     "starters": [
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 46
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 27
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 17
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 18
+      },
+      {
+       "fighter": "falco",
+       "level": 8,
+       "points": 24
+      },
+      {
+       "fighter": "roy",
+       "level": 9,
+       "points": 5
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "fox",
+       "level": 8,
+       "points": 11
+      },
+      {
+       "fighter": "peach",
+       "level": 3,
+       "points": 5
+      },
+      {
+       "fighter": "bowser",
+       "level": 8,
+       "points": 8
+      },
+      {
+       "fighter": "yoshi",
+       "level": 9,
+       "points": 2
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 118,
+     "starters": [
+      {
+       "fighter": "donkey-kong",
+       "level": 8,
+       "points": 18
+      },
+      {
+       "fighter": "zelda",
+       "level": 8,
+       "points": 42
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 9,
+       "points": 7
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 19
+      },
+      {
+       "fighter": "mario",
+       "level": 8,
+       "points": 16
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": 6,
+       "points": 4
+      },
+      {
+       "fighter": "jigglypuff",
+       "level": 4,
+       "points": 7
+      },
+      {
+       "fighter": "ganondorf",
+       "level": 8,
+       "points": 12
+      },
+      {
+       "fighter": "young-link",
+       "level": 9,
+       "points": 19
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "ness",
+     "level": 3,
+     "points": 7
+    },
+    {
+     "fighter": "pichu",
+     "level": 4,
+     "points": 4
+    },
+    {
+     "fighter": "mewtwo",
+     "level": 9,
+     "points": 11
+    },
+    {
+     "fighter": "kirby",
+     "level": 8,
+     "points": 4
+    }
+   ],
+   "best": [
+    "link"
+   ],
+   "worst": [
+    "yoshi"
+   ]
+  },
+  {
+   "id": "11",
+   "name": "Week 11",
+   "games": [
+    {
+     "away": "captain-falcon",
+     "home": "roy",
+     "won": "away",
+     "score": [
+      32,
+      10
+     ],
+     "when": "Friday Night",
+     "words": "The captain punches himself back into the playoff race while punching Roy out of it! 32-10."
+    },
+    {
+     "away": "yoshi",
+     "home": "link",
+     "won": "home",
+     "score": [
+      17,
+      38
+     ],
+     "when": "Saturday Morning",
+     "words": "Who didn’t see this coming? The Hero of Time dominates Yoshi in another big score, 38-17."
+    },
+    {
+     "away": "peach",
+     "home": "pichu",
+     "won": "home",
+     "score": [
+      2,
+      15
+     ],
+     "when": "Saturday Morning",
+     "words": "Now was Pichu’s chance, she is very good at home, and Peach was the same level as her. Perfect execution here. Pichu takes Peach and crushes her by surprise! Score is 15-2."
+    },
+    {
+     "away": "ganondorf",
+     "home": "mewtwo",
+     "won": "away",
+     "score": [
+      26,
+      13
+     ],
+     "when": "Sunday Afternoon",
+     "words": "#250 is just a destroyer now, trying to destroy a BSP’s chances of making the playoffs. This did not go so well for it, today. Ganondorf wins 26-13."
+    },
+    {
+     "away": "marth",
+     "home": "zelda",
+     "won": "home",
+     "score": [
+      15,
+      17
+     ],
+     "when": "Sunday Afternoon",
+     "words": "These two fighters are barely in the race, and Zelda just trips Marth is a close game of 17-15."
+    },
+    {
+     "away": "pikachu",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      31,
+      7
+     ],
+     "when": "Sunday Evening",
+     "words": "Pikachu is not one of the balloons, but she is on the balloons, beating up #039. #025 wins 31-7."
+    },
+    {
+     "away": "kirby",
+     "home": "ness",
+     "won": "away",
+     "score": [
+      14,
+      8
+     ],
+     "when": "Sunday Evening",
+     "words": "Popopo must be real excited to win again. It feels great to have that pride run through your fluff. Kirby wins 14-8 against Melee’s all new low."
+    },
+    {
+     "away": "bowser",
+     "home": "donkey-kong",
+     "won": "home",
+     "score": [
+      7,
+      23
+     ],
+     "when": "Sunday Night",
+     "words": "He’s the leader of the bunch, you know him well. He’s finally back to kick some tail. Bowser’s tail. Donkey Kong wins in what should have been Saturday Night with a big score of 23-7."
+    },
+    {
+     "away": "fox",
+     "home": "mario",
+     "won": "home",
+     "score": [
+      3,
+      12
+     ],
+     "when": "Monday Afternoon",
+     "words": "Mario can rise back from 0-4 to 5-6. Gonzales wins 12-3, because Fox had 6 SDs."
+    },
+    {
+     "away": "dr-mario",
+     "home": "falco",
+     "won": "away",
+     "score": [
+      23,
+      10
+     ],
+     "when": "Monday Afternoon",
+     "words": "Dr. Mario pops the playoff bubble, assuring that he will go in, and Falco won’t. Doc wins 23-10."
+    },
+    {
+     "away": "young-link",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      17,
+      24
+     ],
+     "when": "Monday Evening",
+     "words": "Both of these fighters are humans who wear green, but Luigi does a better job at it. 24-17."
+    },
+    {
+     "away": "samus",
+     "home": "mr-game-and-watch",
+     "won": "away",
+     "score": [
+      20,
+      16
+     ],
+     "when": "Monday Night",
+     "words": "Samus reigns supreme! She’s the best! Aran beats the stunned Tricotronic Man 20-16."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 139,
+     "starters": [
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 38
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 31
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 23
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 24
+      },
+      {
+       "fighter": "mewtwo",
+       "level": 9,
+       "points": 13
+      },
+      {
+       "fighter": "roy",
+       "level": 9,
+       "points": 10
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "fox",
+       "level": 8,
+       "points": 3
+      },
+      {
+       "fighter": "peach",
+       "level": 3,
+       "points": 2
+      },
+      {
+       "fighter": "bowser",
+       "level": 7,
+       "points": 7
+      },
+      {
+       "fighter": "falco",
+       "level": 8,
+       "points": 10
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 120,
+     "starters": [
+      {
+       "fighter": "donkey-kong",
+       "level": 8,
+       "points": 23
+      },
+      {
+       "fighter": "zelda",
+       "level": 8,
+       "points": 17
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 9,
+       "points": 32
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 20
+      },
+      {
+       "fighter": "mario",
+       "level": 8,
+       "points": 12
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "marth",
+       "level": 6,
+       "points": 15
+      },
+      {
+       "fighter": "yoshi",
+       "level": 8,
+       "points": 17
+      },
+      {
+       "fighter": "ganondorf",
+       "level": 8,
+       "points": 26
+      },
+      {
+       "fighter": "young-link",
+       "level": 9,
+       "points": 17
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "ness",
+     "level": 2,
+     "points": 8
+    },
+    {
+     "fighter": "pichu",
+     "level": 3,
+     "points": 15
+    },
+    {
+     "fighter": "kirby",
+     "level": 7,
+     "points": 14
+    },
+    {
+     "fighter": "jigglypuff",
+     "level": 3,
+     "points": 7
+    }
+   ],
+   "best": [
+    "link"
+   ],
+   "worst": [
+    "peach"
+   ]
+  },
+  {
+   "id": "12",
+   "name": "Week 12",
+   "games": [
+    {
+     "away": "ness",
+     "home": "pichu",
+     "won": "away",
+     "score": [
+      16,
+      5
+     ],
+     "when": "Friday Night",
+     "words": "Ness just really wanted to win! Pichu already had hers, so she gives Ness his first. 16-5."
+    },
+    {
+     "away": "luigi",
+     "home": "captain-falcon",
+     "won": "away",
+     "score": [
+      30,
+      16
+     ],
+     "when": "Saturday Morning",
+     "words": "Welcome to the playoffs, Luigi. You are the first one there. Luigi clinches! 30-16."
+    },
+    {
+     "away": "donkey-kong",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      7,
+      16
+     ],
+     "when": "Saturday Morning",
+     "words": "If Mewtwo can’t be the destroyer, then Yoshi can! Yoshi upsets DK! The score is 16-7."
+    },
+    {
+     "away": "mewtwo",
+     "home": "fox",
+     "won": "home",
+     "score": [
+      12,
+      16
+     ],
+     "when": "Saturday Afternoon",
+     "words": "McCloud gets back up on his paws and beats someone else with paws. 16-12."
+    },
+    {
+     "away": "young-link",
+     "home": "dr-mario",
+     "won": "away",
+     "score": [
+      19,
+      15
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Young Link defeats Doc 19-15, and once again takes a big step towards the playoffs."
+    },
+    {
+     "away": "link",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      16,
+      18
+     ],
+     "when": "Saturday Night",
+     "words": "5 seconds left, Link has 3 KOs, Bowser has 2. 5 seconds left when Bowser gets a pokeball, 4 seconds left with a Scizor comes out, 3 seconds left when it attacks Link, 2 seconds left when Link is spinning in the background, ½ a second left when he goes ding! Bowser wins 18-16!"
+    },
+    {
+     "away": "jigglypuff",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      19,
+      5
+     ],
+     "when": "Sunday Morning",
+     "words": "Jigglypuff joins the over 100 club, with a huge score today. Jigglypuff crushes Peach 19-5."
+    },
+    {
+     "away": "mr-game-and-watch",
+     "home": "falco",
+     "won": "away",
+     "score": [
+      42,
+      21
+     ],
+     "when": "Sunday Morning",
+     "words": "Falco did a ton today, but Mr. Game & Watch did twice as good. Tricrotronic Man wins 42-21."
+    },
+    {
+     "away": "roy",
+     "home": "marth",
+     "won": "away",
+     "score": [
+      22,
+      8
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Roy wins this time, now that Marth is horrible. Roy may even make the playoffs with his win 22-8."
+    },
+    {
+     "away": "mario",
+     "home": "kirby",
+     "won": "away",
+     "score": [
+      22,
+      14
+     ],
+     "when": "Sunday Afternoon",
+     "words": "The Great Gonzales is pretty great. He’s rising up to a decent second draft pick. Score is 22-14."
+    },
+    {
+     "away": "samus",
+     "home": "pikachu",
+     "won": "away",
+     "score": [
+      25,
+      19
+     ],
+     "when": "Sunday Night",
+     "words": "Pikachu just doesn’t have a shot at being the best Girl. Now that she has lost, maybe Zelda might make the playoffs. Samus hasn’t clinched the division just yet, but she wins 25-19."
+    },
+    {
+     "away": "ganondorf",
+     "home": "zelda",
+     "won": "away",
+     "score": [
+      27,
+      8
+     ],
+     "when": "Monday Night",
+     "words": "Ganondorf is now the ruler of the world. He defeats Link, taking his triforce, and Zelda, taking her’s! Now he is complete, the world is destroyed, he has a clinched playoff spot, and now he is the evil god of the universe. Not really, but he did win 27-8."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 102,
+     "starters": [
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 19
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 15
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 30
+      },
+      {
+       "fighter": "fox",
+       "level": 8,
+       "points": 16
+      },
+      {
+       "fighter": "roy",
+       "level": 9,
+       "points": 22
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "peach",
+       "level": 3,
+       "points": 5
+      },
+      {
+       "fighter": "bowser",
+       "level": 7,
+       "points": 18
+      },
+      {
+       "fighter": "falco",
+       "level": 8,
+       "points": 21
+      },
+      {
+       "fighter": "mewtwo",
+       "level": 9,
+       "points": 12
+      }
+     ],
+     "sum": 118
+    },
+    {
+     "name": "Corydon",
+     "points": 142,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 8,
+       "points": 27
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 25
+      },
+      {
+       "fighter": "mario",
+       "level": 8,
+       "points": 22
+      },
+      {
+       "fighter": "young-link",
+       "level": 9,
+       "points": 19
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 9,
+       "points": 42
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": 8,
+       "points": 7
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "yoshi",
+       "level": 8,
+       "points": 16
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "zelda",
+       "level": 8,
+       "points": 8
+      },
+      {
+       "fighter": "marth",
+       "level": 6,
+       "points": 8
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "ness",
+     "level": 2,
+     "points": 16
+    },
+    {
+     "fighter": "pichu",
+     "level": 3,
+     "points": 5
+    },
+    {
+     "fighter": "kirby",
+     "level": 7,
+     "points": 14
+    },
+    {
+     "fighter": "jigglypuff",
+     "level": 3,
+     "points": 19
+    }
+   ],
+   "best": [
+    "mr-game-and-watch"
+   ],
+   "worst": [
+    "pichu",
+    "peach"
+   ]
+  },
+  {
+   "id": "13",
+   "name": "Week 13",
+   "games": [
+    {
+     "away": "roy",
+     "home": "young-link",
+     "won": "home",
+     "score": [
+      4,
+      24
+     ],
+     "when": "Friday Night",
+     "words": "Roy’s last chance until 10 months from here, if only he can score more than 5 points in any game he plays. Young Link kicks Roy out of the playoffs tonight. Score is 24-4."
+    },
+    {
+     "away": "falco",
+     "home": "mario",
+     "won": "away",
+     "score": [
+      11,
+      7
+     ],
+     "when": "Saturday Morning",
+     "words": "Mario, this was your only hope! Who would’ve guessed it? Falco wins 11-7!"
+    },
+    {
+     "away": "zelda",
+     "home": "pikachu",
+     "won": "home",
+     "score": [
+      15,
+      15
+     ],
+     "when": "Saturday Morning",
+     "words": "“And this game’s winner is...SHEIK!” says the narrator! Pikachu gets her home-field advantage and wins 15.4-15! So Pikachu wins 15-15."
+    },
+    {
+     "away": "peach",
+     "home": "samus",
+     "won": "home",
+     "score": [
+      6,
+      36
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Alright Samus, she’s already made the playoffs, and now she just crushed Peach 36-6."
+    },
+    {
+     "away": "dr-mario",
+     "home": "mr-game-and-watch",
+     "won": "away",
+     "score": [
+      21,
+      16
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Dr. Mario prescribes himself deeper into the playoffs, but not completely yet. He wins 21-16."
+    },
+    {
+     "away": "donkey-kong",
+     "home": "ganondorf",
+     "won": "home",
+     "score": [
+      10,
+      14
+     ],
+     "when": "Saturday Night",
+     "words": "Donkey Kong throws away his season into the depths of Brinstar. Double digits, though! 14-10."
+    },
+    {
+     "away": "marth",
+     "home": "luigi",
+     "won": "home",
+     "score": [
+      2,
+      22
+     ],
+     "when": "Sunday Morning",
+     "words": "Marth is so pathetic! Captain Falcon’s pretty much the only person who is on any sort of bubble in the league now! Luigi wins 22-2."
+    },
+    {
+     "away": "link",
+     "home": "mewtwo",
+     "won": "away",
+     "score": [
+      16,
+      16
+     ],
+     "when": "Sunday Morning",
+     "words": "Link was *this* close to losing! He nails it though, and he’s been in sort of a slump lately. Link wins 16-15.6 (16-16)."
+    },
+    {
+     "away": "kirby",
+     "home": "fox",
+     "won": "home",
+     "score": [
+      4,
+      28
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Fox couldn’t be any happier, staying alive in the playoff hunt, and defeating the weak Kirby 28-4."
+    },
+    {
+     "away": "ness",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      6,
+      23
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Captain needs to win the rest of his games, and now he’s a level 9, so he could. Score is 23-6."
+    },
+    {
+     "away": "bowser",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      16,
+      17
+     ],
+     "when": "Sunday Night",
+     "words": "In Brawl scoring, Bowser wins 1. But in this scoring, Yoshi wins 17-16 in a neck-to-neck battle."
+    },
+    {
+     "away": "pichu",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      15,
+      14
+     ],
+     "when": "Monday Night",
+     "words": "Pichu wins it again, and she goes on to a level 4! She barely wins in a crappy battle, 15-14."
+    }
+   ],
+   "owners": [
+    {
+     "name": "Cade",
+     "points": 118,
+     "starters": [
+      {
+       "fighter": "link",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "pikachu",
+       "level": 9,
+       "points": 15
+      },
+      {
+       "fighter": "fox",
+       "level": 8,
+       "points": 28
+      },
+      {
+       "fighter": "luigi",
+       "level": 9,
+       "points": 22
+      },
+      {
+       "fighter": "bowser",
+       "level": 7,
+       "points": 16
+      },
+      {
+       "fighter": "dr-mario",
+       "level": 9,
+       "points": 21
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "jigglypuff",
+       "level": 3,
+       "points": 14
+      },
+      {
+       "fighter": "falco",
+       "level": 8,
+       "points": 11
+      },
+      {
+       "fighter": "mewtwo",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "roy",
+       "level": 9,
+       "points": 4
+      }
+     ]
+    },
+    {
+     "name": "Corydon",
+     "points": 120,
+     "starters": [
+      {
+       "fighter": "ganondorf",
+       "level": 8,
+       "points": 14
+      },
+      {
+       "fighter": "samus",
+       "level": 9,
+       "points": 36
+      },
+      {
+       "fighter": "mario",
+       "level": 8,
+       "points": 7
+      },
+      {
+       "fighter": "young-link",
+       "level": 9,
+       "points": 24
+      },
+      {
+       "fighter": "mr-game-and-watch",
+       "level": 9,
+       "points": 16
+      },
+      {
+       "fighter": "captain-falcon",
+       "level": 9,
+       "points": 23
+      }
+     ],
+     "bench": [
+      {
+       "fighter": "yoshi",
+       "level": 8,
+       "points": 17
+      },
+      {
+       "fighter": "zelda",
+       "level": 8,
+       "points": 15
+      },
+      {
+       "fighter": "marth",
+       "level": 6,
+       "points": 2
+      },
+      {
+       "fighter": "donkey-kong",
+       "level": 8,
+       "points": 10
+      }
+     ]
+    }
+   ],
+   "free": [
+    {
+     "fighter": "ness",
+     "level": 2,
+     "points": 6
+    },
+    {
+     "fighter": "pichu",
+     "level": 3,
+     "points": 15
+    },
+    {
+     "fighter": "kirby",
+     "level": 7,
+     "points": 4
+    },
+    {
+     "fighter": "peach",
+     "level": 3,
+     "points": 6
+    }
+   ],
+   "best": [
+    "samus"
+   ],
+   "worst": [
+    "marth"
+   ]
+  },
+  {
+   "id": "14",
+   "name": "Week 14",
+   "missing": true
+  },
+  {
+   "id": "15",
+   "name": "Week 15",
+   "games": [
+    {
+     "away": "bowser",
+     "home": "dr-mario",
+     "won": "home",
+     "score": [
+      6,
+      38
+     ],
+     "when": "Friday Night",
+     "words": "Mario beat Bowser, but Dr. Mario creamed him! Dr. Mario wins 38-6."
+    },
+    {
+     "away": "peach",
+     "home": "link",
+     "won": "away",
+     "score": [
+      13,
+      8
+     ],
+     "when": "Saturday Morning",
+     "words": "Link has manners, especially when it comes to royalty! Peach wins 13-8."
+    },
+    {
+     "away": "donkey-kong",
+     "home": "mario",
+     "won": "home",
+     "score": [
+      9,
+      17
+     ],
+     "when": "Saturday Morning",
+     "words": "First Bowser, and now Donkey Kong, because he’s the protagonist. Mario wins 17-9."
+    },
+    {
+     "away": "young-link",
+     "home": "marth",
+     "won": "away",
+     "score": [
+      27,
+      5
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Marth is even worse than Jigglypuff. Seriously. Jigglypuff never had 8 losses in a row! With a really pathetic score of 27-5, Young Link slices into the playoffs and we have our 8!"
+    },
+    {
+     "away": "yoshi",
+     "home": "samus",
+     "won": "away",
+     "score": [
+      26,
+      11
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Yoshi expands his big win streak as he takes down the best of the league, with a score of 26-11."
+    },
+    {
+     "away": "captain-falcon",
+     "home": "mr-game-and-watch",
+     "won": "home",
+     "score": [
+      14,
+      22
+     ],
+     "when": "Saturday Night",
+     "words": "Mr. Game & Watch was like the best fighter, and he wants his home-field advantage in the playoffs! It doesn’t matter if he has to beat Captain Falcon TWICE! He did. 22-14."
+    },
+    {
+     "away": "luigi",
+     "home": "mewtwo",
+     "won": "home",
+     "score": [
+      3,
+      34
+     ],
+     "when": "Sunday Morning",
+     "words": "Both Yoshi and Mewtwo are late bloomers and they are good prospects for season 2 (well, Yoshi is). Luigi doesn’t care because he’s resting but Mewtwo wins 34-3."
+    },
+    {
+     "away": "pichu",
+     "home": "zelda",
+     "won": "home",
+     "score": [
+      4,
+      17
+     ],
+     "when": "Sunday Morning",
+     "words": "Both of these fighters want to look good in season 2, but Zelda wins here. Score is 17-4."
+    },
+    {
+     "away": "ness",
+     "home": "roy",
+     "won": "home",
+     "score": [
+      0,
+      57
+     ],
+     "when": "Sunday Afternoon",
+     "words": "If anybody told you Roy would have the biggest score is season 1, you would not believe it. Well believe it. Roy wins 57-0 while injuring Ness too. How did he do it?"
+    },
+    {
+     "away": "jigglypuff",
+     "home": "pikachu",
+     "won": "away",
+     "score": [
+      27,
+      1
+     ],
+     "when": "Sunday Afternoon",
+     "words": "If Pikachu had something to fight for, we all know she would kill Jigglypuff. #025 loses 27-1."
+    },
+    {
+     "away": "ganondorf",
+     "home": "kirby",
+     "won": "home",
+     "score": [
+      1,
+      19
+     ],
+     "when": "Sunday Night",
+     "words": "Ganondorf has clinched a home-field advantage anyways, so why even bother? Kirby wins 19-1."
+    },
+    {
+     "away": "fox",
+     "home": "falco",
+     "won": "home",
+     "score": [
+      1,
+      24
+     ],
+     "when": "Monday Night",
+     "words": "Fox was not at all pumped for monday night. He gets beat by a healthy player. Falco wins 24-1."
+    }
+   ],
+   "best": [
+    "roy"
+   ],
+   "worst": [
+    "ness"
+   ]
+  },
+  {
+   "id": "16",
+   "name": "Week 16",
+   "games": [
+    {
+     "away": "samus",
+     "home": "pichu",
+     "won": "home",
+     "score": [
+      13,
+      21
+     ],
+     "when": "Friday Night",
+     "words": "Pichu wants to leave this season with a big bang, and with this level raise, what’s that? Pichu is evolving! Our beloved Pichu is now a Pikachu! But Pichu still won this battle 21-13."
+    },
+    {
+     "away": "zelda",
+     "home": "jigglypuff",
+     "won": "away",
+     "score": [
+      33,
+      13
+     ],
+     "when": "Saturday Morning",
+     "words": "Jigglypuff we won’t forget you. We will miss you for a whole season. Jigglypuff sure was horrible, but we are all forgetting Zelda, the best fighter who’s not in the playoffs. Zelda wins 33-13."
+    },
+    {
+     "away": "pikachu",
+     "home": "captain-falcon",
+     "won": "home",
+     "score": [
+      2,
+      22
+     ],
+     "when": "Saturday Morning",
+     "words": "Captain Falcon has a lot of seasons ahead of him, so it’s good to finish his first with a winning record. Pikachu cruises into the playoffs even if she lost this game 22-2."
+    },
+    {
+     "away": "luigi",
+     "home": "young-link",
+     "won": "away",
+     "score": [
+      13,
+      7
+     ],
+     "when": "Saturday Afternoon",
+     "words": "Luigi is the best in the league now that he is undefeated against his division! Great job, Luigi but Young Link doesn’t mind that he lost because both of these fighters are in the playoffs. 13-7."
+    },
+    {
+     "away": "kirby",
+     "home": "mr-game-and-watch",
+     "won": "home",
+     "score": [
+      9,
+      28
+     ],
+     "when": "Saturday Afternoon",
+     "words": "He let his guard down and then his #1 rival topped the division. There’s no way Dr. Mario will lose against an injured fighter, so Trico Tronic must embarrassed. He still wins 28-9."
+    },
+    {
+     "away": "mario",
+     "home": "peach",
+     "won": "away",
+     "score": [
+      19,
+      8
+     ],
+     "when": "Saturday Night",
+     "words": "In Super Mario 64, Mario visits Peach’s Castle to rescue her. Here’s an alternative plot: to defeat her in battle. That’s a nice way to end the season. With a level boost, and a decent 8-8 record. Mario was overrated this year, but who knows about the next one? Mario wins this game 19-8."
+    },
+    {
+     "away": "falco",
+     "home": "yoshi",
+     "won": "home",
+     "score": [
+      15,
+      26
+     ],
+     "when": "Sunday Morning",
+     "words": "Yoshi is a very strong fighter who wins a lot, but he just didn’t show it until late in the season. This is a very good fighter to draft early for season 2, and he wins again! Yoshi wins 26-15."
+    },
+    {
+     "away": "mewtwo",
+     "home": "bowser",
+     "won": "home",
+     "score": [
+      15,
+      21
+     ],
+     "when": "Sunday Morning",
+     "words": "That’s just too bad Mewtwo. We all knew you were probably the worst fighter in the league, and now when you got us to think you’re pretty decent, because of the level  and the huge scores, then you lose to somebody who is 3 levels behind you. Great job, and here’s some advice: keep Mewtwo on free agents for season 4, it is useless. Mewtwo gets killed by Bowser 21-15."
+    },
+    {
+     "away": "donkey-kong",
+     "home": "roy",
+     "won": "away",
+     "score": [
+      17,
+      15
+     ],
+     "when": "Sunday Afternoon",
+     "words": "DK upsets the record breaking underdog. Roy will have a chance to play next year, and he is a good draft pick. Donkey Kong still won 17-15 though, and he has all seasons ahead of him."
+    },
+    {
+     "away": "marth",
+     "home": "ness",
+     "won": "away",
+     "score": [
+      23,
+      2
+     ],
+     "when": "Sunday Afternoon",
+     "words": "Ness has all the seasons ahead of him...poor guy. He’s the worst fighter in the whole series, and he he’ll remain unclaimed forever and ever. Ness gets killed 23-2. Marth also sucks."
+    },
+    {
+     "away": "fox",
+     "home": "dr-mario",
+     "won": "home",
+     "score": [
+      1,
+      22
+     ],
+     "when": "Sunday Night",
+     "words": "Fox was pretty good, he was just in the wrong place at the wrong time: Brinstar Depths. He still has a chance to win some more times in the AST. Dr. Mario has clinched the division of Tiny Tims and beat Mr. Game & Watch! Amazing! Their conference is set for the playoffs now that Dr. Mario has won against the injured Fox, 22-1."
+    },
+    {
+     "away": "ganondorf",
+     "home": "link",
+     "won": "away",
+     "score": [
+      24,
+      20
+     ],
+     "when": "Monday Night",
+     "words": "'Twas the night before Christmas, when all thro' the stage\nNot a creature was stirring, not even a guay;\nThe bracket was set for the T Conference with care,\nIn hopes that the P Conference soon would be there;\nLink tried to slay Ganon before but Ganon won instead,\nThe visions of a true victory danced in Link's head,\nAnd Ganon with his magic, and Link with his sword,\nThe battle had just started and Link took one lunge forward\nWhen Ganon retaliated, he caused such a clatter,\nLink sprang from the ground to see what was the matter.\nAway to Ganon Link flew like a flash,\nTore Ganon's hopes of winning and threw up the slash.\nLink was interrupted by a very powerful gust,\nHe had to win this game, so he wouldn't fight Samus.\nAll of the Ganondorf fans started to cheer,\nFor he star KO'd Link, and Link twinkled in the air,\nLink fought back, so lively and quick,\nGanon was just as ready, throwing his kicks.\nMore rapid than a peahat, Link slashed away\nAnd he struggled, and shouted, Ganon got away:\nNow! Arrow, now! Boomerang, now! Bomb and Shield,\nOn! Slash, on! Dash, on! Fight, Link could not yield;\nTo the top of the stage! To the top of the wall!\nNow slash away! Slash away! Slash away all!\nAs dry leaves that before the wild hurricane fly,\nWhen they meet with an obstacle, mount to the sky;\nSo up to the sky, KO'd Ganondorf flew,\nWith hopes of Playoffs — and winning too:\nThe narrator exclaimed, as he drove out of sight —\n3, 2, 1, GAME!, and Ganondorf won this fight.\n\nIf you want to be exact, then here's the score\nGanondorf beats Link in Temple 20-24."
+    }
+   ],
+   "best": [
+    "zelda"
+   ],
+   "worst": [
+    "fox"
+   ]
+  },
+  {
+   "id": "playoffs",
+   "name": "Playoffs",
+   "missing": true
+  }
+ ]
+}

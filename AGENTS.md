@@ -33,6 +33,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/fighter-icon-sources.md for where the fighter icons that were not read from the games came from.
 - Read docs/ultimate-pictures.md for the large pictures of Ultimate's fighters, items, Pokémon and Assist Trophies: sources, tools and where the site picks them.
 - Read docs/stage-pages.md for the stage pages (/stages): what they show, where the pictures and sentences came from, and how another game joins.
+- Read docs/past-seasons.md for the seasons played by hand before the website (/past-seasons): the documents, how they are read, the slips in them and how to correct something.
 - Read docs/game-modifications.md for everything we change in each base game and how: what it does in a match, the technique, the code and the proof. Update it when a change is added, changed or removed.
 - Read docs/game-parity.md for what each game still lacks compared with Melee, and what the site promises that a game does not do.
 - Read docs/pokemon-assists-plan.md for the proposed Pokémon and Assist Trophies dealt to teams: rules, each game's method, decisions and steps S.1 to S.8. All steps approved December 22, 2026.
