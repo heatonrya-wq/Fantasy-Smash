@@ -11,7 +11,7 @@ import { traitTip } from '../lib/trait-tip';
 
 const real = { ...POINTS.prices }, now = { ...NOW.prices }, turn = (prices: Record<number, number>, ...ids: number[]) => { Object.assign(NOW.prices, prices); Object.assign(POINTS.prices, prices); NOW.turned.splice(0, Infinity, ...ids); }, HOARDER = 10404, by = (name: string) => [...SPIRITS.values()].find(s => s.offered && s.trait === name)!.id, jump = by('Spare Jump'), main = by('Lone Lamplighter');
 afterEach(() => { Object.assign(POINTS.prices, real); Object.assign(NOW.prices, now); NOW.turned.length = 0; });
-const tab = (t: 'positive' | 'negative') => renderToStaticMarkup(<TraitTabs all={spiritRows(SPIRITS.values())} tab={t} />).replace(/<svg.*?<\/svg>/g, '');
+const tab = (t: 'positive' | 'negative') => renderToStaticMarkup(<TraitTabs all={spiritRows(SPIRITS.values()).map(r => ({ ...r, old: undefined }))} tab={t} />).replace(/<svg.*?<\/svg>/g, '');
 
 test('a trait the tests are sure about moves to the other tab, main traits too', () => {
   turn({ [HOARDER]: 0.4, [jump]: -0.4 });

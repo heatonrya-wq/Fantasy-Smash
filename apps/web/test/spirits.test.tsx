@@ -12,7 +12,7 @@ import { TraitCard, TraitText } from '../components/trait-card';
 import { spiritRows } from '../lib/spirits';
 import { traitTip } from '../lib/trait-tip';
 
-const all = spiritRows(SPIRITS.values()), rows = all.filter(r => !r.negative), bad = all.filter(r => r.negative);
+const listed = spiritRows(SPIRITS.values()), all = listed.map(r => ({ ...r, old: undefined })), rows = all.filter(r => !r.negative), bad = all.filter(r => r.negative);
 
 test('the page has every spirit on offer as a trait, with what each does in plain words', () => {
   assert.deepEqual(rows.length, [...SPIRITS.values()].filter(s => s.offered || waits(s)).length + BUNDLES.size);
@@ -95,4 +95,17 @@ test('the menus have Stages and Traits only when the season’s game does', () =
   const both = (spirits: boolean) => renderToStaticMarkup(<PathnameContext.Provider value="/"><Menu spirits={spirits} /><MobileNav teamHref={null} live={false} showVotes={false} pending={0} unread={0} spirits={spirits} /></PathnameContext.Provider>);
   assert.equal(both(true).match(/href="\/(traits|stages)"/g)?.length, 4);
   assert.doesNotMatch(both(false), /\/(traits|stages)/);
+});
+
+test('the page lists what new seasons have, and the others when asked for or searched', () => {
+  const html = (tab: 'positive' | 'negative', find?: string) => renderToStaticMarkup(<TraitTabs all={listed} tab={tab} find={find} />), old = (negative: boolean) => listed.filter(r => r.old && r.negative === negative);
+  for (const [tab, negative] of [['positive', false], ['negative', true]] as const) {
+    assert.ok(old(negative).length > 0 && html(tab).includes(`Show the others (${old(negative).length})</button>`));
+    assert.ok(old(negative).every(r => !html(tab).includes(`>${r.name.replace(/'/g, '&#x27;')}<`)));
+  }
+  const gone = old(false)[0]!;
+  assert.match(html('positive', gone.name), /Only in older seasons/);
+  assert.doesNotMatch(html('positive', gone.name), /Show the others/);
+  assert.ok(old(false).concat(old(true)).every(r => traitTip(r.id)), 'its card still opens');
+  assert.ok(['Getting Old', 'Contagious', 'Slow Learner', 'Injury Prone'].every(name => html('negative').includes(`>${name}<`)));
 });

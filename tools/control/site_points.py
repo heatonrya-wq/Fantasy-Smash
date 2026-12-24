@@ -1,11 +1,12 @@
 """Copies what the trait tests know to the website's Traits page, in one go (Ryan, December 23, 2026: "make the current list of traits and downsides live").
 
-  .runner-venv/Scripts/python.exe tools/control/site_points.py          writes both files, then look at the change and commit it
-  .runner-venv/Scripts/python.exe tools/control/site_points.py --facts  only the facts, which needs no trait page
+  .runner-venv/Scripts/python.exe tools/control/site_points.py          writes the files, then look at the change and commit it
+  .runner-venv/Scripts/python.exe tools/control/site_points.py --facts  only the third, which needs no trait page
 
 1. "now" in apps/api/src/domain/traitPoints.json: the column "Points now" of the running trait page (http://localhost:3471). Above 0 costs, below 0 gives.
    "prices" and "pay" beside it stay: they are the trait tests' first guess (spirit_points.today). Written over, every match would count twice.
-2. apps/web/lib/trait-facts.json: what the trait page's tips say beyond the site's own sentence.
+2. apps/api/src/domain/traitsOn.json: the traits that are tested, which new seasons offer, once a switch on the trait page has made a list of its own.
+3. apps/web/lib/trait-facts.json: what the trait page's tips say beyond the site's own sentence.
 It commits and pushes nothing."""
 import datetime
 import json
@@ -16,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 POINTS, FACTS = ROOT / 'apps/api/src/domain/traitPoints.json', ROOT / 'apps/web/lib/trait-facts.json'
+ON = ROOT / 'apps/api/src/domain/traitsOn.json'
 PAGE = 'http://localhost:3471/data?-1'
 PAY = {'A CPU level, 9 to 5': 'levels', 'A CPU level below 5': 'levelsBelow5', 'Starting at 10%': 'percent', 'Launched 20% further': 'launched', 'A stock fewer': 'stocks'}
 OTHER_ROWS = re.compile(r'CPU level \d to \d$')  # the single steps: the site has one price for 9 to 5
@@ -56,6 +58,17 @@ def written(text, now):
     return f'{before},\n  "now": {{\n{head}    "prices": {{\n{lines}\n    }}\n  }}\n}}\n'
 
 
+def chosen(root=None):
+    """traitsOn.json as text: what was switched last, or None while nobody has switched anything. It keeps the tests' own numbers, which they read too."""
+    import trait_page
+    runs = trait_page.spirit_runs
+    root = Path(root or runs.ROOT)
+    if not (root / 'traits-on.json').exists():
+        return None
+    json.loads((root / 'traits-on.json').read_text(encoding='utf8'))  # a broken file must not pass for the list to begin with
+    return '{\n' + ',\n'.join(f'  "{kind}": {json.dumps(numbers)}' for kind, numbers in runs.traits_on(root).items()) + '\n}\n'
+
+
 def facts():
     """{a trait's number on the site: lines}: the trait page's tips without the site's own sentence, its type and bare notes that it was tested."""
     import trait_page as page
@@ -71,7 +84,7 @@ def facts():
         if number not in {*trait_facts.NEGATIVE, *runs.BUNDLES} and runs.spirits.SPIRITS[number]['effect'] in trait_facts.INSTEAD:
             says = says[1:]
         said = {f"{own['does']}.", 'Attack and defense only.', 'Extra trait.', 'Negative trait.'}
-        lines = [PROOF.sub('', x) for x in says if x not in said and not x.startswith('Main trait, ')]
+        lines = [PROOF.sub('', x) for x in says if x not in said and not x.startswith(('Main trait, ', 'Doesn’t go together with '))]  # the site has its own rules for pairs, and says them in the form
         if lines := [x for x in lines if x]:
             out[number] = lines
     return out
@@ -91,7 +104,10 @@ def main():
     now = points(data, json.loads(text))
     new = written(text, now)
     json.loads(new)
+    on = chosen()
     POINTS.write_text(new, encoding='utf8', newline='\n')
+    if on:
+        ON.write_text(on, encoding='utf8', newline='\n')
     print(f"{len(now['prices'])} traits and {len(now['pay'])} payments after {now['matches']} matches. Next: the small tests of spirits in apps/api and apps/web, then commit.")
 
 
