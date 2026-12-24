@@ -370,14 +370,24 @@ def same_stage(link, settings):
     return settings.get('stage') is not None and drawn == catalog.STAGE_IDS[settings['stage']]
 
 
+def to_cards(link, alive, seconds, ready):
+    """From the stage select through Random stage to the character select. ready: done in between. Returns whether there was time for
+    it: a press that came late can open the character select first, and waiting for that screen again would never end (December 24, 2026)."""
+    pause(link, 1.5)
+    if link.scene != 'CharaSelectScene':
+        ready()
+    if link.scene == 'CharaSelectScene':
+        return False
+    wait_scene(link, ('CharaSelectScene',), alive, seconds, press=ul.A, every=1.5)  # Random stage
+    return True
+
+
 def back_and_return(link, alive, ready=lambda: None):
     """Back to stage select through the Back button, then Random stage back to the character select. ready: done in between."""
     home(link)
     link.press(ul.A, 3)
     wait_scene(link, ('StageSelectScene',), alive, 30)
-    pause(link, 1.5)
-    ready()
-    wait_scene(link, ('CharaSelectScene',), alive, 30, press=ul.A, every=1.5)  # Random stage
+    to_cards(link, alive, 30, ready)
     find_css(link)
 
 
@@ -448,9 +458,7 @@ def start(link, settings, alive, seconds, frame=None, more=False):
         find_css(link)
         back_and_return(link, alive, ready)
     elif (link.scene if link.scene == 'StageSelectScene' else wait_scene(link, ('StageSelectScene', 'CharaSelectScene'), alive, left(), press=ul.A)) == 'StageSelectScene':
-        pause(link, 1.5)
-        ready()
-        wait_scene(link, ('CharaSelectScene',), alive, left(), press=ul.A, every=1.5)  # Random stage
+        primed = to_cards(link, alive, left(), ready) and primed
     find_css(link)
     if not known:
         write_cards(link, [fighter['level'] for fighter in settings['fighters']], wanted)
