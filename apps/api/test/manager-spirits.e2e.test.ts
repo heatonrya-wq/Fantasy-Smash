@@ -88,7 +88,16 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     const w2 = await view(ann), mine = w2.yours.traits.find((s: any) => s.trait === primary.id), rows = await many(pool, `select s.id, l.spirits, l.home_fighters h, l.away_fighters a from set_locked_settings l join sets s on s.id = l.set_id where s.season_id = $1 order by s.scheduled_at`, [id]);
     const played = rows.filter(r => r.spirits[f1]);
     assert.ok(played.length >= 2);
-    assert.ok(rows.length > played.length && rows.every(r => Object.keys(r.spirits).every(f => f === f1)), 'nobody has a trait their owner didn’t choose');
+    const people = new Set((await many(pool, 'select fighter_id f from roster_entries where fantasy_team_id = any($1)', [[ann, bob]])).map(r => r.f)), [bot] = await many(pool, 'select id from fantasy_teams where league_id = $1 and computer', [l.id]);
+    assert.ok(rows.every(r => Object.keys(r.spirits).every(f => f === f1 || !people.has(f))), 'nobody has a trait their owner didn’t choose');
+    // The computer owner chose for some of its fighters, legally, and keeps to it the week after, now with its own copies.
+    const bots = (await one(pool, 'select played from week_plans where fantasy_team_id = $1 and week = 1', [bot.id])).played.traits as any[], chosen = bots.filter(p => p.main);
+    assert.ok(chosen.length > 0 && rows.some(r => Object.keys(r.spirits).some(f => chosen.some(p => p.fighter === f))));
+    await assert.rejects(tx(pool, async c => {
+      await lockWeek(c, l.id, 2, await clock());
+      assert.deepEqual((await one(c, 'select played from week_plans where fantasy_team_id = $1 and week = 2', [bot.id])).played.traits.filter((p: any) => p.main).sort((a: any, b: any) => a.fighter.localeCompare(b.fighter)), chosen.sort((a, b) => a.fighter.localeCompare(b.fighter)));
+      throw undo;
+    }), (e: any) => { if (e !== undo) throw e; return true; });
     assert.deepEqual(played[0]!.spirits[f1], { copy: mine.id, id: primary.id, level: 1, supports: [support.id, ...hurt], pay });
     assert.equal(played[1]!.spirits[f1].level, levelAt(primary.id, 250), 'the next match has the new level');
     assert.equal(mine.unseen, undefined);
@@ -125,7 +134,7 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     }), (e: any) => { if (e !== undo) throw e; return true; });
     const job: any = await jobSettings(pool, played[0]!.id), port: any = Object.values(job.ports).find((p: any) => p.fighterId === f1);
     assert.deepEqual([port.startPercent, port.launched, port.stocks, port.effectiveLevel, port.spirit.supports.length, job.seasonItems.length > 0], [30, 20, job.rules.stocks - 1, own - pay.levels, 1 + hurt.length, true]);
-    assert.ok(Object.values<any>(job.ports).every(p => p.fighterId === f1 || (!('spirit' in p) && p.startPercent === undefined && p.stocks === undefined)), 'one without a trait plays as in the tests: no spirit, nothing given up');
+    assert.ok(Object.values<any>(job.ports).every(p => p.fighterId === f1 || !people.has(p.fighterId) || (!('spirit' in p) && p.startPercent === undefined && p.stocks === undefined)), 'one without a trait plays as in the tests: no spirit, nothing given up');
     assert.equal((await one(pool, 'select level from fighters where id = $1', [f1])).level, own, 'the fighter keeps its own level');
     assert.equal((await ok('GET', `/v1/sets/${played[0]!.id}`, null)).settings.traits[f1].name, SPIRITS.get(primary.id)!.trait);
     assert.deepEqual((await ok('GET', `/v1/sets/${played[0]!.id}`, null)).settings.traits[f1].pay, pay);

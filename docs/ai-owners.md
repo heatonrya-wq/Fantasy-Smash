@@ -54,6 +54,27 @@ Each character drafts by its personality (R, December 23, 2026). The tastes are 
 - Every pick comes with its real reason, which is what the character may talk about.
 - `test/draft-taste.test.ts`, 1,000 made-up drafts of eight characters with 12 fighters each and random levels: the teams' summed levels average between 98.6% and 102.2% of an even share, and the weakest single team had 88%. A character gets 56% to 82% of its favourites; with no taste it would be 12.5%. This measures levels, not matches won.
 
+## Traits
+
+A computer owner chooses traits for its own fighters by written rules, without chance and without a Claude call (December 23, 2026). `domain/computerTraits.ts` has them, `computerWeeks` saves them with its plan just before the week locks, through the same check as a person's. Claude owners choose for themselves.
+
+| Character | Likes | Pays with, first what it minds least | At most | Who gets traits |
+| --- | --- | --- | --- | --- |
+| Mr. Finley | Living off hits, wearing down shields | What hurts his own teammates, then a starting percent | 14 points | 75%, the best first |
+| Dottie Crumb | Beginning with an item, two extra ones | Easily Distracted, Bad Knees, percent | 12 | 50%, the best first |
+| Professor Quill | What helps any fighter, the dearest first | Percent, then launch distance, never a negative trait | 17 | All |
+| Jinx | Luck, and being strong when badly hurt | A stock, then Glass Jaw, Hiccups, percent | 22 | 50%, the best first |
+| Captain Reef | Standing firm, less damage | Codependent, Lost Without You, Mall Walker, then CPU levels | 9 | All |
+| Nana Brisket | Healing and food | Narcoleptic, Out of Breath, Bad Knees, percent | 13 | 75%, the weakest first |
+| Inspector Moth | Not being caught | Coward, Personal Space, Grudge, then CPU levels | 13 | 50%, the best first |
+| Vivienne Applause | Being a giant, metal, high jumps | Show-Off, Drama Queen, Public Enemy, then launch distance, a stock | 16 | 50%, the best first |
+
+- A computer without a character likes speed, jumps and standing firm, pays with percent, 9 points at most, for half of its fighters.
+- Likes go by the words people read on the Traits page, so they follow when the list of traits changes. Negative traits are named, and count only once they are switched on. Until then everyone pays with the payments alone.
+- It gives up no more than it needs, never more than one stock or three CPU levels, and leaves a fighter without traits when nothing it likes can be paid for.
+- **The same choice stays** as long as it is allowed, also for a fighter whose person left the seat. Only a fighter without traits can get new ones, when another has gone: its owner's unused main traits first, then one no teammate has. Getting Old, Contagious, Slow Learner and Injury Prone are never chosen.
+- Nobody measured which character's choices win more.
+
 ## Limits a character can't cross
 
 - The server checks every move of an AI owner like a person's: only its own things, only legal teams, only before the lock.
