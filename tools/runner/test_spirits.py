@@ -202,6 +202,7 @@ class PlanTest(unittest.TestCase):
             after, game = spirit_runs.next_match(root, 200)
             self.assertEqual((after.name, game['id'], len(spirit_runs.played(root))), ('round-2', 0, 60))
             self.assertEqual(spirit_runs.next_match(root, 200)[0], after)
+            on = spirit_runs.planned_with(after)['main']
             matches = [spirit_runs.as_played(*g) for g in spirit_runs.played(root)] + [g['match'] for g in spirit_runs.planned(after)]
         worked, dealt = Counter(), Counter()
         for m in matches:
@@ -209,7 +210,6 @@ class PlanTest(unittest.TestCase):
                 if f['spirit']:
                     dealt[f['spirit']['id']] += 1
                     worked[f['spirit']['id']] += f['spirit'].get('no_main_effect') != 'then'
-        on = spirit_runs.planned_with(after)['main']
         self.assertEqual(set(dealt) - set(on), set())
         never = [n for n in on if spirits.SPIRITS[n]['effect'] in spirit_runs.NEVER_WORKS]
         counts = [worked[n] for n in on]
