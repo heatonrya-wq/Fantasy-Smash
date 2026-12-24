@@ -208,6 +208,7 @@ class PlanTest(unittest.TestCase):
             path.write_text('\n'.join(json.dumps({'kind': 'sample', 'fighters': [{'stocks': s, 'percent': p, 'hitBy': 0}]}) for s, p in percents))
             read = spirit_data.from_trace(path)
         self.assertEqual((read['healed'], read['hurt']), ([15.0], [[110.0]]))
+        self.assertEqual(read['falls'], [[0, [90.0]], [0, [20.0]]])
 
     def test_the_independence_check(self):
         self.assertEqual(spirit_stats.check_independence(self.matches), [])

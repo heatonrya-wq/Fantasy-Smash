@@ -3,6 +3,7 @@
 round-N/results.jsonl   one line for each match: how it ended, every fighter's stats, every knockout, what the battle had
 round-N/raw/ID.jsonl.gz the plugin's own log of the match: every change of every fighter's stocks and damage, hits, items
 round-N/raw/ID.trace.gz the same as a match trace, which the runner's tools read
+round-N/raw/ID.falls.json who did the damage to each stock that was lost, where the result doesn't say (matches before December 23, 2026, 20:30)
 round-N/raw/ID.finals.json what its Final Smashes did, worked out from those two (spirit_finals.py)
 thrown-away.jsonl       matches that failed or were closed, and why
 matches.csv, fighters.csv, knockouts.csv   the results as tables for a spreadsheet
@@ -10,6 +11,7 @@ matches.csv, fighters.csv, knockouts.csv   the results as tables for a spreadshe
 import csv
 import gzip
 import json
+import os
 import shutil
 import time
 from pathlib import Path
@@ -26,32 +28,66 @@ def from_trace(path):
     path = Path(path) if path else None
     if not path or not path.is_file():
         return {}
-    read, end, before, healed, hurt, out = {}, {}, None, None, None, set()  # out: knocked out, and the percent has yet to start again
     with path.open(encoding='utf8') as file:
-        for line in filter(str.strip, file):
-            record = json.loads(line)
-            if record['kind'] == 'start':
-                read = record.get('read') or {}
-            elif record['kind'] == 'end':
-                end = record
-            else:
-                now = record['fighters']
-                healed = healed or [0.0] * len(now)
-                hurt = hurt or [[0.0] * len(now) for _ in now]
-                for i, (new, old) in enumerate(zip(now, before or now)):
-                    change = new['percent'] - old['percent']
-                    if new['stocks'] != old['stocks']:
-                        (out.discard if change < 0 else out.add)(i)
-                    else:
-                        if change < 0 and i in out:
-                            out.discard(i)
-                        elif change < 0:
-                            healed[i] -= change
-                        elif change and new.get('hitBy') is not None:
-                            hurt[new['hitBy']][i] += change
-                before = now
-    return {'read': read, 'healed': [round(h, 1) for h in healed or []], 'hurt': [[round(d, 1) for d in row] for row in hurt or []],
+        return from_lines(file)
+
+
+def from_lines(file):
+    read, end, before, healed, hurt, out = {}, {}, None, None, None, set()  # out: knocked out, and the percent has yet to start again
+    falls, stock = [], None  # stock: the damage each fighter took in the stock it has now, by who did it
+    for line in filter(str.strip, file):
+        record = json.loads(line)
+        if record['kind'] == 'start':
+            read = record.get('read') or {}
+        elif record['kind'] == 'end':
+            end = record
+        else:
+            now = record['fighters']
+            healed = healed or [0.0] * len(now)
+            hurt = hurt or [[0.0] * len(now) for _ in now]
+            stock = stock or [[0.0] * len(now) for _ in now]
+            for i, (new, old) in enumerate(zip(now, before or now)):
+                change = new['percent'] - old['percent']
+                if new['stocks'] < old['stocks']:
+                    falls.append([i, [round(d, 1) for d in stock[i]]])
+                    stock[i] = [0.0] * len(now)
+                if new['stocks'] != old['stocks']:
+                    (out.discard if change < 0 else out.add)(i)
+                else:
+                    if change < 0 and i in out:
+                        out.discard(i)
+                    elif change < 0:
+                        healed[i] -= change
+                    elif change and new.get('hitBy') is not None:
+                        hurt[new['hitBy']][i] += change
+                        stock[i][new['hitBy']] += change
+            before = now
+    return {'read': read, 'healed': [round(h, 1) for h in healed or []], 'hurt': [[round(d, 1) for d in row] for row in hurt or []], 'falls': falls,
             **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song', 'began', 'began_wrong', 'numbers', 'weak', 'meters', 'finals') if end.get(key) is not None}}
+
+
+def falls(folder, number, result):
+    """[[who fell, [the damage each fighter had done to it in that stock]], ..] in the order they fell. From the result, or for older ones
+    from the recording, kept beside it. None without either."""
+    if 'falls' in result:
+        return result['falls']
+    kept = Path(folder) / 'raw' / f'{number:04}.falls.json'
+    try:
+        return json.loads(kept.read_text(encoding='utf8'))
+    except (OSError, ValueError):
+        pass
+    try:
+        with gzip.open(kept.with_name(f'{number:04}.trace.gz'), 'rt', encoding='utf8') as file:
+            found = from_lines(file)['falls']
+    except (OSError, ValueError, EOFError, KeyError):
+        return None
+    writing = kept.with_suffix(f'.{os.getpid()}')
+    try:
+        writing.write_text(json.dumps(found), encoding='utf8')
+        os.replace(writing, kept)
+    except OSError:
+        writing.unlink(missing_ok=True)
+    return found
 
 
 def keep_raw(folder, number, sources):

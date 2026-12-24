@@ -483,7 +483,7 @@ class Page:
         for key, (match, result) in self.games.items():
             if key not in self.known and spirit_runs.fair(result):
                 played = spirit_runs.as_played(match, result)
-                self.known[key] = spirit_points.row(played, result), spirit_stats.lead(result), played, spirit_points.inside(played, result)
+                self.known[key] = spirit_points.row(played, result), spirit_stats.lead(result), played, spirit_points.inside(played, {**result, 'falls': spirit_data.falls(self.root / key[0], key[1], result)})
         if not self.known:
             return
         x, margin = (np.array([row[k] for row in self.known.values()], float) for k in (0, 1))

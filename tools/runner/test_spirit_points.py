@@ -126,11 +126,15 @@ class PointsTest(unittest.TestCase):
 
     def test_what_a_fighter_did(self):
         match = {'stocks': 4, 'fighters': [{'team': t} for t in (0, 0, 0, 1, 1, 1)]}
-        hurt = np.zeros((6, 6))
-        hurt[0, 3], hurt[1, 3], hurt[2, 1], hurt[1, 1] = 75, 25, 40, 60  # the first two on the fourth, the third on its partner, the second on itself
-        lines = [{'stocks_lost': n, 'stocks_remaining': 4 - n} for n in (0, 1, 0, 4, 0, 0)]
-        got = spirit_points.did(match, {'hurt': hurt.tolist(), 'lines': lines, 'frames': 1000, 'events': [{'victim': 3, 'frame': n} for n in (100, 200, 300, 500)] + [{'victim': 1, 'frame': 50}]}) - spirit_points.ALIVE
-        self.assertEqual(got.round(2).tolist(), [3, 0, -1, -8, 0, 0])  # the fourth lost its last stock halfway: 4 stocks and half of ALIVE
+        match['fighters'][4]['stocks'] = 3
+        lines = [{'stocks_lost': n} for n in (0, 1, 0, 2, 0, 1)]
+        event = lambda frame, victim, killer: {'frame': frame, 'victim': victim, 'killer': killer}  # noqa: E731
+        falls = [[3, [75, 25, 0, 0, 0, 0]], [1, [0, 60, 40, 0, 0, 0]], [3, [0] * 6], [5, [0, 100, 0, 0, 0, 30]]]
+        result = {'lines': lines, 'falls': falls, 'events': [event(100, 3, 1), event(200, 1, None), event(300, 3, 0), event(400, 5, None)]}
+        # the first: 3/8 of a stock and a whole one. The second: 5/8 and one that fell by itself after its damage, less its own. The third took a partner's
+        self.assertEqual(spirit_points.did(match, result).round(3).tolist(), [1.375, 0.625, -1, -2, -1, -1])
+        lasted = {**result, 'frames': 99999, 'hurt': [[500] * 6] * 6}
+        self.assertEqual(spirit_points.did(match, lasted).tolist(), spirit_points.did(match, result).tolist())  # neither time nor damage counts
 
     def test_the_file_has_the_shape_of_the_sites(self):
         site = json.loads(spirit_points.FILE.read_text(encoding='utf8'))
