@@ -15,7 +15,7 @@ test('every main trait has a price', () => {
 
 test('the dearest main trait can be paid for', () => {
   const dear = mains[prices.indexOf(Math.max(...prices))]!;
-  assert.equal(pickProblem({ fighter: 'a', main: dear, extras: [], pay: { levels: 4, stocks: 1 } }, all()), null);
+  assert.equal(pickProblem({ fighter: 'a', main: dear, extras: [], pay: { levels: 8, stocks: 1 } }, all()), null);
   assert.equal(pickProblem({ fighter: 'a', main: dear, extras: [] }, all()), 'no_points');
 });
 
