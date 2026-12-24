@@ -32,6 +32,7 @@ import numpy as np
 import spirit_finals
 import spirit_points
 import spirit_stats
+import trait_tips
 import ultimate_catalog as catalog
 import pythoncom
 import win32com.client
@@ -113,9 +114,9 @@ GONE = 'Not on offer now'
 
 
 def deck(number):
+    """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
     if number in WITHOUT:
         return 'Control'
-    """Main and extra traits are dealt apart. A few early matches had traits that are no longer on offer."""
     return 'Extra' if number in spirit_runs.BUNDLES else GONE if number not in spirit_runs.offered() else 'Main' if spirit_runs.spirits.SPIRITS[number]['role'] == 'primary' else 'Extra'
 
 
@@ -219,7 +220,7 @@ class Counts:
                      else (spirit_runs.extra_trait(n) if n in spirit_runs.BUNDLES else spirit_runs.trait(n), deck(n), EFFECTS.get(n) or spirit_runs.effect_of(n) if works(n) else 'Attack and defense only')
                      for n in rows] if kind == 'Traits' else [(n,) for n in rows]
             compared = kind == 'Traits' or kind in OF_A_TEAM
-            out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Teams' if kind in OF_A_TEAM else 'Fighters', 'Won %', 'Could be', 'Stocks over expected', *(['Against none', 'Against none, could be'] if compared else []), 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
+            out[kind] = {'columns': [ONE.get(kind, kind), *(['Deck', 'Effect'] if kind == 'Traits' else []), 'Teams' if kind in OF_A_TEAM else 'Fighters', 'Won %', 'Could be', 'Stocks over expected', *([trait_tips.GAINED, trait_tips.GAINED_RANGE] if compared else []), 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *MORE],
                          'more': [5, *range(9, 14), *MORE] if kind == 'Traits' else ['Knockouts', 'Falls', 'Place', *MORE] if compared else list(MORE),  # so it stays a table on a computer
                          'rows': [[*name, r['count'], *self.shown(r), self.unexpected(r, kind, worth), *(self.compared(kind, n, rows, against or {}) if compared else ()), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
                                    *(value(r) for value in MORE.values())]
@@ -380,6 +381,8 @@ class Page:
                 self.weigh()
                 self.costs, self.priced = downsides(list(self.games.values())), count
             self.tables = {**self.worths(), 'Downsides': self.costs, **self.counts.tables(self.against)}
+            for kind, table in self.tables.items():
+                table['tips'] = trait_tips.of(kind, table['columns'])
             if sum(spirit_runs.fair(r) for _, r in self.games.values()) >= spirit_stats.ENOUGH and count - self.reported >= 25:  # the whole model takes a moment
                 self.report, self.reported = spirit_stats.report(list(self.games.values())), count
 
@@ -455,15 +458,34 @@ button{font:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{ou
 .tall th{position:sticky;top:0;background:#10131a}.tall td:not(.text){white-space:nowrap}.tall td.text{min-width:9em}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:13px;color:var(--soft);font-weight:600;padding:4px 14px 6px 0;white-space:nowrap}th button{background:none;border:0;padding:0;color:inherit;font-weight:600}th[aria-sort] button{color:#eef1f7}
 td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}pre{white-space:pre-wrap;font-size:13px}
 .cards table,.cards tbody{display:block}.cards tr{display:flex;flex-wrap:wrap;gap:0 18px;padding:7px 0;border-top:1px solid var(--line)}.cards thead tr{border:0}.cards th{position:static;padding:4px 0}.cards thead tr::before{content:"Sort by";font-size:13px;color:var(--soft);padding:4px 0}.cards th.again{display:none}.cards td{border:0;padding:1px 0;white-space:normal!important}
-.cards td:first-child{width:100%;font-weight:600}.cards td:not(:first-child)::before{content:attr(data-name) " ";color:var(--soft);font-size:13px}.sheet.cards thead{display:none}
-</style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span>Matches <b id="count"></b></span><span>Last 24 hours <b id="today"></b></span><span>An hour <b id="rate"></b></span><span>Not counted <b id="lost"></b></span><button id="switch" hidden></button></header><p id="network" class="soft"></p>
+.cards td:first-child{width:100%;font-weight:600}.sheet.cards td:not(:first-child)::before{content:attr(data-name) " ";color:var(--soft);font-size:13px}.sheet.cards thead{display:none}
+[data-tip]{text-decoration:underline dotted #6b7690;text-underline-offset:4px}span[data-tip]{cursor:help}span[data-tip]:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#tip{position:fixed;z-index:9;width:max-content;max-width:min(320px,calc(100vw - 24px));background:#262d3d;border:1px solid #4a5468;border-radius:8px;padding:9px 12px;font-size:14px;box-shadow:0 6px 24px #0008}#tip p{margin:0;overflow-wrap:anywhere}#tip p+p{margin-top:5px}#tip button{display:block;margin-top:8px;color:#eef1f7;background:#10131a;border:1px solid #4a5468;border-radius:8px;padding:9px 12px}
+.n{display:none}.cards .n{display:inline;color:var(--soft);font-size:13px;font-weight:400}.cards td:first-child .n{display:none}
+</style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span><span data-tip="@Matches" tabindex="0">Matches</span> <b id="count"></b></span><span><span data-tip="@Last 24 hours" tabindex="0">Last 24 hours</span> <b id="today"></b></span><span><span data-tip="@An hour" tabindex="0">An hour</span> <b id="rate"></b></span><span><span data-tip="@Not counted" tabindex="0">Not counted</span> <b id="lost"></b></span><button id="switch" hidden></button></header><p id="network" class="soft"></p>
 <p id="error" class="warn"></p><p id="unpriced" class="soft"></p><p id="reversed" class="soft"></p><h2>Playing now</h2><div class="card" id="now"></div>
-<h2>Findings</h2><div id="tabs"></div><div class="pick" id="sides"></div><div class="pick"><button id="more" hidden>More columns</button></div><p id="balance" class="soft"></p><p id="even" class="soft"></p><div class="tall" id="found"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pick"><button id="all" hidden></button></div><pre id="report"></pre>
-<h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main>
+<h2>Findings</h2><div id="tabs"></div><div class="pick" id="sides"></div><div class="pick"><button id="more" data-tip="@More columns" hidden>More columns</button></div><p id="balance" class="soft"></p><p id="even" class="soft"></p><div class="tall" id="found"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pick"><button id="all" hidden></button></div><pre id="report"></pre>
+<h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main><div id="tip" role="tooltip" hidden></div>
 <script>
+const TIPS=/*TIPS*/{}
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},put=(id,rows)=>$(id).replaceChildren(...rows)
 const time=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s',tr=(...c)=>{const r=el('tr');r.append(...c);return r}
-const team=(m,t)=>{const d=el('div');for(const f of m.fighters.filter(f=>f.team==t)){const b=el('div','f');b.append(el('div',t?'blue':'red',f.name),el('small','',(f.traits.join(', ')||'No traits')+(f.level?' · trait level '+f.level:'')+' · CPU '+f.cpu+(f.start?' · starts at '+f.start+'%':'')+(f.launched?' · launched '+f.launched+'% further':'')+(f.stocks?' · '+f.stocks+(f.stocks==1?' stock':' stocks'):'')));d.append(b)}return d}
+// Tips: an element with data-tip has a dotted line and says more when pointed at, reached by keyboard or tapped. "@name" is a text of TIPS.
+const tipped=(e,text,stop)=>{e.dataset.tip=text;if(stop)e.tabIndex=0;return e},word=(w,shown,stop)=>TIPS[w]?tipped(el('span','',shown??w),'@'+w,stop):document.createTextNode(shown??w)
+let owner=null,touched=false,passing=false
+const hide=()=>{if(owner){owner.removeAttribute('aria-describedby');owner=null;$('tip').hidden=true}},has=e=>e.target.closest?.('[data-tip]')
+function place(){const box=$('tip'),b=owner.getBoundingClientRect(),h=box.offsetHeight;box.style.left=Math.max(12,Math.min(b.left,document.documentElement.clientWidth-box.offsetWidth-12))+'px';box.style.top=Math.max(8,b.bottom+8+h>innerHeight-8?b.top-h-8:b.bottom+8)+'px'}
+function tell(e,sorts){if(owner==e)return;hide();owner=e;const box=$('tip'),text=e.dataset.tip;box.replaceChildren(el('p','',text[0]=='@'?TIPS[text.slice(1)]:text));if(e.dataset.example)box.append(el('p','soft',e.dataset.example))
+ if(sorts){const go=el('button','','Sort by this');go.onclick=()=>{hide();passing=true;e.click();passing=false};box.append(go)}
+ e.setAttribute('aria-describedby','tip');box.style.left=box.style.top='0';box.hidden=false;place()}
+addEventListener('pointerover',e=>{if(e.pointerType!='mouse')return;const t=has(e);if(t)tell(t);else if(!owner?.matches(':focus-visible'))hide()})
+addEventListener('pointerdown',e=>{touched=e.pointerType!='mouse'},true)
+addEventListener('focusin',e=>{const t=has(e);if(t&&!touched&&t.matches(':focus-visible'))tell(t)});addEventListener('focusout',e=>{if(e.target==owner&&!touched)hide()})
+addEventListener('keydown',e=>{touched=false;if(e.key=='Escape')hide()});addEventListener('scroll',()=>{if(owner?.matches(':focus-visible')&&!touched)place();else hide()},{passive:true})
+// A tap on a phone shows the tip and sorts nothing: the tip has a button for that. A tab opens first, and says what it is when tapped again.
+addEventListener('click',e=>{if(!touched||passing||e.target.closest?.('#tip'))return;const t=has(e),sorts=!!t?.closest('thead');if(!t||t.id=='more'||t.matches('button')&&!sorts&&t.getAttribute('aria-pressed')!='true')return hide()
+ e.preventDefault();e.stopPropagation();if(t==owner)hide();else tell(t,sorts)},true)
+const team=(m,t)=>{const d=el('div');for(const f of m.fighters.filter(f=>f.team==t)){const b=el('div','f');const s=el('small');s.append(f.traits.join(', ')||'No traits',...(f.level?[' · ',word('trait level'),' '+f.level]:[]),' · CPU '+f.cpu+(f.start?' · starts at '+f.start+'%':'')+(f.launched?' · launched '+f.launched+'% further':'')+(f.stocks?' · '+f.stocks+(f.stocks==1?' stock':' stocks'):''));b.append(el('div',t?'blue':'red',f.name),s);d.append(b)}return d}
 const teams=m=>{const t=el('div','teams');t.append(team(m,0),team(m,1));return t}
 let on=null,seen=-1,tables={},{kind='Values',order:sorts={},y=0,side='All',first={}}=JSON.parse(sessionStorage.kept||'{}'),more=localStorage.more=='1',cards=new Map(),version=null,whole={},fresh=false
 const FEW=40,fit=w=>{w.classList.remove('cards');if(w.scrollWidth>w.clientWidth+1)w.classList.add('cards')} // no scroll bars in the page: a table that is too wide becomes a list
@@ -478,22 +500,25 @@ function layout(t,shows){const w=$('found');w.classList.remove('cards');let list
  w.style.width=w.clientWidth-ARROW+'px';list=w.scrollWidth>w.clientWidth+1;w.style.width=''}w.classList.toggle('cards',list)}
 const moves=(t,i)=>!!t.moves?.includes(t.columns[i])
 delete sessionStorage.kept
-function table(){const t=tables[kind];put('tabs',Object.keys(tables).map(k=>{const b=el('button','',k);b.setAttribute('aria-pressed',k==kind);b.onclick=()=>{kind=k;table()};return b}))
+function table(){const t=tables[kind],focused=document.activeElement?.dataset.at;put('tabs',Object.keys(tables).map(k=>{const b=tipped(el('button','',k),'@tab '+k);b.dataset.at='t'+k;b.setAttribute('aria-pressed',k==kind);b.onclick=()=>{kind=k;table()};return b}))
  const m=$('more');m.hidden=!t?.more;m.setAttribute('aria-pressed',more);const shows=i=>more||!t.more?.some(m=>m===i||m===t.columns[i])
  if(!t)return
- put('sides',t.negative?['All','Positive','Negative'].map(k=>{const b=el('button','',k);b.setAttribute('aria-pressed',k==side);b.onclick=()=>{side=k;table()};return b}):[])
+ put('sides',t.negative?['All','Positive','Negative'].map(k=>{const b=tipped(el('button','',k),'@side '+k);b.dataset.at='s'+k;b.setAttribute('aria-pressed',k==side);b.onclick=()=>{side=k;table()};return b}):[])
  const times=t.columns.findIndex(c=>c=='Fighters'||c=='Matches'||c=='Teams'),s=sorts[kind]??=t.ordered?[-1,1]:[t.sort??times,-1]
  layout(t,shows)
  if(s[0]>=0&&!shows(s[0])){s[0]=t.ordered?-1:times;s[1]=-1}
- put('head',[tr(...t.columns.map((c,i)=>{if(!shows(i))return '';const h=el('th',t.columns.indexOf(c)<i?'again':''),b=el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':''));b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:['Place','Falls'].includes(c)||!t.rows.some(r=>typeof r[i]=='number')?1:-1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
  const by=(a,b)=>a==null||b==null?0:typeof a=='number'?a-b:String(a).localeCompare(String(b),'en',{numeric:true})
  const range=(rows)=>{const c=rows.map(r=>r[times]);return Math.min(...c)+' to '+Math.max(...c)+' times'}
  $('balance').hidden=!t.columns.includes('Points now');$('even').textContent=t.negative?'':kind=='Traits'?'Each main trait came up '+range(t.rows.filter(r=>r[1]=='Main'))+', each extra one '+range(t.rows.filter(r=>r[1]=='Extra'))+'.':'Each came up '+range(t.rows)+'.'
  const mine=t.negative&&side!='All'?t.rows.filter(r=>t.negative.includes(r[0])==(side=='Negative')):t.rows,at=t.negative&&t.columns[s[0]]=='Could be'?1:s[0],size=x=>moves(t,s[0])&&x!=null?Math.abs(x):x // the biggest move first, up or down
  const sorted=s[0]<0?mine:[...mine].sort((a,b)=>(a[at]==null)-(b[at]==null)||s[1]*by(size(a[at]),size(b[at]))||by(a[0],b[0]))
+ put('head',[tr(...t.columns.map((c,i)=>{if(!shows(i))return '';const h=el('th',t.columns.indexOf(c)<i?'again':''),b=tipped(el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':'')),t.tips[i]),one=i&&sorted.find(r=>r[i]!=null);b.dataset.at='h'+i;if(one)b.dataset.example='For example, '+one[0]+': '+show(t,one,i);b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:['Place','Falls'].includes(c)||!t.rows.some(r=>typeof r[i]=='number')?1:-1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
+ const met=new Set(),once=w=>!met.has(w)&&!!met.add(w) // the keyboard stops at each word once
+ const said=(t,r,i)=>{const x=show(t,r,i),c=t.columns[i];if(r[i]!=null&&t.words?.includes(c)){const[w,n]=x.split(' ');return [word(w,w,once(w)),' '+n]}return [(i==0||c=='Deck'||c=='Price group')&&TIPS[x]?word(x,x,once(x)):x]}
  const wide=t.columns.map((_,i)=>wraps(t,i)),a=$('all');a.hidden=sorted.length<=FEW;a.textContent=whole[kind]?'Show fewer':'Show all '+sorted.length
- put('rows',(whole[kind]?sorted:sorted.slice(0,FEW)).map(r=>tr(...r.map((x,i)=>{if(!shows(i))return '';const d=el('td',(wide[i]?'text ':'')+look(t,r,i),show(t,r,i));d.dataset.name=t.columns[i];return d}))))}
-const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','sheet');h.append(tr(...keys.map(k=>el('th','',k))));b.append(...rows.map(r=>tr(...keys.map(k=>{const c=el('td','',r[k]);c.dataset.name=k;return c}))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
+ put('rows',(whole[kind]?sorted:sorted.slice(0,FEW)).map(r=>tr(...r.map((x,i)=>{if(!shows(i))return '';const d=el('td',(wide[i]?'text ':'')+look(t,r,i));d.append(tipped(el('span','n',t.columns[i]),t.tips[i]),el('span','n',' '),...said(t,r,i));return d}))))
+ if(focused&&!document.activeElement?.dataset.at)document.querySelector('[data-at="'+focused+'"]')?.focus();if(owner&&!owner.isConnected)hide()}
+const sheet=(title,rows)=>{const d=el('div');if(!rows.length)return d;const keys=Object.keys(rows[0]).filter(k=>!['round','match','date'].includes(k)&&rows.some(r=>r[k]!=null&&r[k]!=='')),t=el('table'),h=el('thead'),b=el('tbody'),w=el('div','sheet');h.append(tr(...keys.map(k=>{const c=el('th');c.append(word(k=='trait level'?k:'',k));return c})));b.append(...rows.map(r=>tr(...keys.map(k=>{const c=el('td');c.append(k=='type'&&r[k]?word(r[k]):r[k]??'');c.dataset.name=k;return c}))));t.append(h,b);w.append(t);d.append(el('h3','',title),w);return d}
 const facts=m=>{const d=el('div'),t=el('table'),b=el('tbody');for(const[k,v]of Object.entries(m))if(!['round','match','date'].includes(k)&&v!=null&&v!=='')b.append(tr(el('td','soft',k),el('td','',v)));t.append(b);d.append(el('h3','','The match'),t);return d}
 function card(m){const d=el('details'),s=el('summary'),box=el('div'),names=t=>m.fighters.filter(f=>f.team==t).map(f=>f.name).join(', ')
  s.append(el('span','red',names(0)),' against ',el('span','blue',names(1)),el('div','soft',(m.winner?'Blue':'Red')+' won, '+m.left[m.winner]+' to '+m.left[1-m.winner]+' stocks left'+(m.clock?', by the clock':'')+(m.odd?' · '+m.odd.join(', '):'')+' · '+m.stage+' · '+time(m.play)+' of play'+(m.at?' · '+new Date(m.at*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')))
@@ -505,14 +530,14 @@ async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',si
  $('reversed').textContent=d.reversed?(d.reversed==1?'1 match was':d.reversed+' matches were')+' played with type advantages the wrong way round. The report counts them the way they were played.':''
  const b=$('switch');b.hidden=!d.mine;b.disabled=false;$('network').textContent=d.network?'On your phone: '+d.network:'';b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
  if(d.now)put('now',[el('div','',d.now.stage+' · '+time(Math.max(0,(d.clock??now)-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
- if(d.newest){$('balance').textContent=d.balance;fresh=seen>=0&&seen!=d.count;const v=d.tables.Values;if(v)for(const r of v.rows){first[r[0]]??=r[1];r[5]=Math.round(10*(r[1]-first[r[0]]))/10}seen=d.count;tables=d.tables;if(!tables[kind])kind=Object.keys(tables)[0];table();fresh=false;$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
+ if(d.newest){const end='1 means the points balance.',line=d.balance.endsWith(end)?[d.balance.slice(0,-end.length),word('balance',end,true)]:[d.balance];$('balance').replaceChildren(...line);fresh=seen>=0&&seen!=d.count;const v=d.tables.Values;if(v)for(const r of v.rows){first[r[0]]??=r[1];r[5]=Math.round(10*(r[1]-first[r[0]]))/10}seen=d.count;tables=d.tables;if(!tables[kind])kind=Object.keys(tables)[0];table();fresh=false;$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
 }catch(e){const f=e&&e.failed;$('doing').textContent=f?e.doing||'':e===0?'':'This page is not running now';$('error').textContent=f||e===0?'The numbers below are standing still: this page has an error'+(f?' ('+f+')':'')+'. The trait matches go on without it.':'This page will be back when it runs again. The trait matches go on without it.'}}
 $('switch').onclick=async()=>{const b=$('switch');b.disabled=true;b.textContent=on?'Stopping':'Starting';await fetch('/switch',{method:'POST',headers:{'Content-Type':'application/json','X-Trait-Tests':'1'},body:JSON.stringify({on:!on})}).catch(()=>0);load()}
 $('all').onclick=()=>{whole[kind]=!whole[kind];table()}
 let width=innerWidth;addEventListener('resize',()=>{if(innerWidth==width)return;width=innerWidth;table();document.querySelectorAll('.sheet').forEach(fit)})
 $('more').onclick=()=>{more=!more;localStorage.more=more?'1':'0';table()}
 load();setInterval(load,4000)
-</script></html>'''.encode()
+</script></html>'''.replace('/*TIPS*/{}', json.dumps(trait_tips.ALL, ensure_ascii=False)).encode()
 
 
 VERSION = hashlib.sha256(HTML).hexdigest()[:12]  # an open page loads itself again when this changes
@@ -520,7 +545,7 @@ VERSION = hashlib.sha256(HTML).hexdigest()[:12]  # an open page loads itself aga
 
 HERE = Path(__file__).resolve()
 ROOT = HERE.parents[2]
-READS = ('tools/control/trait_page.py', 'tools/control/spirit_tests.py', 'tools/control/jobs.py', 'tools/runner/spirit_*.py', 'tools/runner/ultimate_*.py', 'tools/runner/ultimate_*.json', 'tools/runner/batch.py', 'apps/api/src/domain/traitPoints.json')
+READS = ('tools/control/trait_page.py', 'tools/control/trait_tips.py', 'tools/control/spirit_tests.py', 'tools/control/jobs.py', 'tools/runner/spirit_*.py', 'tools/runner/ultimate_*.py', 'tools/runner/ultimate_*.json', 'tools/runner/batch.py', 'apps/api/src/domain/traitPoints.json')
 
 
 def made_of(root=ROOT):

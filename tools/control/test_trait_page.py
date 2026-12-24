@@ -113,6 +113,16 @@ class TraitPageTest(unittest.TestCase):
         self.assertEqual([first[k] for k in ('alive', 'out_at', 'outs', 'top', 'side', 'first_fall', 'first_ko')], [30, 200, 3, 1, 2, True, False])
         self.assertEqual([last[k] for k in ('alive', 'takes_at', 'takes', 'items', 'first_ko', 'healed')], [100, 160, 2, 1, True, 0])
 
+    def test_every_tab_heading_and_word_has_a_tip(self):
+        tables, tips = json.loads(self.ask('/data'))['tables'], trait_page.trait_tips
+        self.assertEqual(set(tables), set(tips.TABS))
+        for kind, table in tables.items():
+            self.assertEqual(len(table['tips']), len(table['columns']), kind)
+            for tip in table['tips']:
+                self.assertTrue(10 < len(tip) <= 220 and '{' not in tip, tip)
+        named = {r[0] for r in tables['Downsides']['rows']} - set(spirit_runs.NEGATIVE.values())  # the payments
+        self.assertLessEqual(named | set(trait_page.WITHOUT) | {'Costs', 'Gives'}, set(tips.WORDS))
+
     def test_the_downsides_get_prices_of_their_own(self):
         games = [g['match'] for g in spirit_runs.make_plan(150, 2)['matches']]
         beta = spirit_stats.truth(np.random.default_rng(1))
@@ -180,9 +190,9 @@ class TraitPageTest(unittest.TestCase):
             rows = {kind: {r[0]: dict(zip(t['columns'], r)) for r in t['rows']} for kind, t in tables.items()}
             self.assertEqual((rows['Pokémon']['No Pokémon']['Teams'], rows['Items']['No item']['Teams'], rows['Assist Trophies']['No Assist Trophy']['Teams']), (times, times, 0))
             self.assertEqual((rows['Traits']['No main trait']['Fighters'], rows['Traits']['No extra trait']['Fighters']), (3 * times, 3 * times))
-            self.assertEqual(rows['Pokémon'][name]['Against none'], 0.5 if times == trait_page.SOME else None)
-        self.assertEqual(rows['Pokémon'][name]['Against none, could be'], '0.3 to 0.7')
-        self.assertIsNone(rows['Pokémon']['No Pokémon']['Against none'])
+            self.assertEqual(rows['Pokémon'][name][trait_page.trait_tips.GAINED], 0.5 if times == trait_page.SOME else None)
+        self.assertEqual(rows['Pokémon'][name][trait_page.trait_tips.GAINED_RANGE], '0.3 to 0.7')
+        self.assertIsNone(rows['Pokémon']['No Pokémon'][trait_page.trait_tips.GAINED])
         self.assertTrue(all(len(r) == len(t['columns']) for t in tables.values() for r in t['rows']))
 
     def test_a_trait_no_longer_dealt_has_no_row_until_it_is_again(self):
