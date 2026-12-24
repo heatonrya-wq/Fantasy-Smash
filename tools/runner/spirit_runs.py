@@ -412,7 +412,7 @@ def play(adapter, match, folder):
         raise batch.GameFailed(f'Wrong settings: {worse}')
     left = [sum(line['stocks_remaining'] for line in stats['lines'] if line['teamId'] == team) for team in (0, 1)]
     return {**({'unlisted': unlisted} if unlisted else {}), 'winner': stats['winnerTeam'], 'stocksLeft': left, 'reason': stats['endReason'], 'frames': stats.get('durationFrames'),
-            'lines': stats['lines'], 'events': stats.get('events', []), **spirit_data.from_trace(recording)}
+            'lines': stats['lines'], 'events': stats.get('events', []), **spirit_data.from_trace(recording, stats.get('events', []))}
 
 
 def keep(folder, row):

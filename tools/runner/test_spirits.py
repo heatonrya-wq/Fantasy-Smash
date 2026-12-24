@@ -205,10 +205,10 @@ class PlanTest(unittest.TestCase):
         percents = [(4, 0), (4, 90), (4, 80), (3, 80), (3, 80), (3, 10), (3, 30), (2, 10), (2, 5)]  # healed 10 and 5
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'x.jsonl'
-            path.write_text('\n'.join(json.dumps({'kind': 'sample', 'fighters': [{'stocks': s, 'percent': p, 'hitBy': 0}]}) for s, p in percents))
-            read = spirit_data.from_trace(path)
+            path.write_text('\n'.join(json.dumps({'kind': 'sample', 'frame': n, 'fighters': [{'stocks': s, 'percent': p, 'hitBy': 0}]}) for n, (s, p) in enumerate(percents)))
+            read = spirit_data.from_trace(path, [{'frame': 3, 'victim': 0}])
         self.assertEqual((read['healed'], read['hurt']), ([15.0], [[110.0]]))
-        self.assertEqual(read['falls'], [[0, [90.0]], [0, [20.0]]])
+        self.assertEqual(read['falls'], [[0, [90.0]]])  # the second stock went to a partner
 
     def test_the_independence_check(self):
         self.assertEqual(spirit_stats.check_independence(self.matches), [])

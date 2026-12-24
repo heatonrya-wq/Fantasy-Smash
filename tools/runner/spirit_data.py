@@ -23,18 +23,19 @@ import ultimate_spirits as spirits
 TYPES = ('neutral', 'attack', 'shield', 'grab')
 
 
-def from_trace(path):
+def from_trace(path, events=()):
     """What the stats leave out: what the battle really had, items taken, who came out of the balls, healing, and who hurt whom."""
     path = Path(path) if path else None
     if not path or not path.is_file():
         return {}
     with path.open(encoding='utf8') as file:
-        return from_lines(file)
+        return from_lines(file, events)
 
 
-def from_lines(file):
+def from_lines(file, events=()):
+    """events: the knockouts. A stock can also go to a partner who has none left, and that is no fall."""
     read, end, before, healed, hurt, out = {}, {}, None, None, None, set()  # out: knocked out, and the percent has yet to start again
-    falls, stock = [], None  # stock: the damage each fighter took in the stock it has now, by who did it
+    falls, stock, coming = [], None, sorted(events, key=lambda e: e['frame'])  # stock: the damage each fighter took in the stock it has now, by who did it
     for line in filter(str.strip, file):
         record = json.loads(line)
         if record['kind'] == 'start':
@@ -48,9 +49,6 @@ def from_lines(file):
             stock = stock or [[0.0] * len(now) for _ in now]
             for i, (new, old) in enumerate(zip(now, before or now)):
                 change = new['percent'] - old['percent']
-                if new['stocks'] < old['stocks']:
-                    falls.append([i, [round(d, 1) for d in stock[i]]])
-                    stock[i] = [0.0] * len(now)
                 if new['stocks'] != old['stocks']:
                     (out.discard if change < 0 else out.add)(i)
                 else:
@@ -61,7 +59,12 @@ def from_lines(file):
                     elif change and new.get('hitBy') is not None:
                         hurt[new['hitBy']][i] += change
                         stock[i][new['hitBy']] += change
+            while coming and coming[0]['frame'] <= record['frame']:
+                fell = coming.pop(0)['victim']
+                falls.append([fell, [round(d, 1) for d in stock[fell]]])
+                stock[fell] = [0.0] * len(now)
             before = now
+    falls += [[e['victim'], [round(d, 1) for d in stock[e['victim']]]] for e in coming if stock]  # the last one can be after the last sample
     return {'read': read, 'healed': [round(h, 1) for h in healed or []], 'hurt': [[round(d, 1) for d in row] for row in hurt or []], 'falls': falls,
             **{key: end[key] for key in ('pickups', 'refused', 'summons', 'song', 'began', 'began_wrong', 'numbers', 'weak', 'meters', 'finals') if end.get(key) is not None}}
 
@@ -78,7 +81,7 @@ def falls(folder, number, result):
         pass
     try:
         with gzip.open(kept.with_name(f'{number:04}.trace.gz'), 'rt', encoding='utf8') as file:
-            found = from_lines(file)['falls']
+            found = from_lines(file, result['events'])['falls']
     except (OSError, ValueError, EOFError, KeyError):
         return None
     writing = kept.with_suffix(f'.{os.getpid()}')
