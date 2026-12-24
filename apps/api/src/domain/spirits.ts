@@ -13,7 +13,7 @@ export const traitName = (id: number) => SPIRITS.get(id)?.trait ?? NEGATIVES.get
 export const isExtra = (id: number) => NEGATIVES.has(id) || BUNDLES.has(id) || SPIRITS.get(id)?.role === 'support';
 export const bringsItem = (id: number) => typeof SPIRITS.get(id)?.needs === 'number';
 /** The points a fighter has left. */
-export const balance = (main: number, extras: number[], p: Points = POINTS, pay?: Pay, level?: number) => tenths([main, ...extras].reduce((n, id) => n - priceOf(id, p), p.startPoints + paid(pay, p.pay, level)));
+export const balance = (main: number, extras: number[], p: Points = POINTS, pay?: Pay, level?: number) => tenths([main, ...extras].reduce((n, id) => n - priceOf(id, p), paid(pay, p.pay, level)));
 
 /** Negative traits of before December 23, 2026 that are payments now: Bruised, Battered and Short-Lived. Saved plans and locked matches can still have them. */
 const WERE: Record<number, Pay> = { 10007: { percent: 30 }, 10008: { percent: 60 }, 10009: { stocks: 1 } };

@@ -34,7 +34,7 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
     const list = await spiritList(pool, ann), primary = list.main.find(p => !p.item)!, support = list.extra.find(s => s.price > 0 && !s.item)!, /** None while they are all off. */ hurt = list.extra.filter(s => s.price < 0).slice(0, 1).map(s => s.id);
     assert.ok(list.on && list.xpPerMatch === 250);
     // The two main traits played here cost nothing: this is about levels, not prices.
-    await pool.query(`update seasons set config = jsonb_set(config, '{traitPoints}', $2::jsonb) where id = $1`, [id, JSON.stringify({ ...season, on: undefined, startPoints: 0, prices: { ...season.prices, [primary.id]: 0, 750: 0 } })]);
+    await pool.query(`update seasons set config = jsonb_set(config, '{traitPoints}', $2::jsonb) where id = $1`, [id, JSON.stringify({ ...season, on: undefined, prices: { ...season.prices, [primary.id]: 0, 750: 0 } })]);
     const w1 = await view(ann), [f1, f2, f3, f4] = w1.yours.fighters.map((f: any) => f.id), own = w1.yours.fighters[0].level as number, pay = { levels: Math.min(2, own - 1), percent: 30, launched: 20, stocks: 1 }, [A, B] = await teamsOf(pool, ann), teams = [{ team: A, fighters: [f1, f2] }, { team: B, fighters: [f3, f4] }];
     assert.deepEqual([w1.plan.traits, w1.yours.traits], [[], []]);
     await refuses(save(ann, { week: 1, version: 0, traits: [{ fighter: f1, main: primary.id, extras: [support.id] }] }), 'no_points');

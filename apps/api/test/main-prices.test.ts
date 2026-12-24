@@ -36,7 +36,7 @@ test('a CPU level gives more from 5 down, and points stay in tenths', () => {
 test('a season keeps the points it was made with, and one from before that the older ones with free main traits', () => {
   assert.equal(pointsOf({ traitPoints: season }), season);
   const old = pointsOf({});
-  assert.deepEqual([old.startPoints, old.pay, Math.max(...mains.map(id => priceOf(id, old)))], [0, POINTS.pay, 0]);
+  assert.deepEqual([old.pay, Math.max(...mains.map(id => priceOf(id, old)))], [POINTS.pay, 0]);
 });
 
 test('a new season offers only the traits that are tested and the few the tests don’t have, an older one all', () => {

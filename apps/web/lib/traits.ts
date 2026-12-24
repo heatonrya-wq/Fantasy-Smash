@@ -9,7 +9,7 @@ export interface TraitCopy { id: string; trait: number; name: string; type: Trai
 /** `main`: a copy's id, a trait's number for a new copy, null or left out for none. `pay`: what the fighter gives up for points. */
 export interface TraitPick { fighter: string; main?: string | number | null; extras?: number[]; pay?: Pay }
 export interface TraitList {
-  on: boolean; xpPerMatch: number; /** The prices aren't final. */ testPrices: boolean; startPoints: number; /** The most extra traits. An older API can send null. */ limit: number | null; itemLimit: number; /** What each step of a payment gives. `max` is left out for levels: the fighter's own set it. Missing from an older API. */ pay?: PayPrices;
+  on: boolean; xpPerMatch: number; /** The prices aren't final. */ testPrices: boolean; /** The most extra traits. An older API can send null. */ limit: number | null; itemLimit: number; /** What each step of a payment gives. `max` is left out for levels: the fighter's own set it. Missing from an older API. */ pay?: PayPrices;
   main: Array<{ id: number; name: string; /** In points. */ price: number; item: boolean; class: number; type: TraitType; attack: number; defense: number; effect: string | null; xpAt99: number }>;
   extra: Array<{ id: number; name: string; /** Below 0 when it gives points. */ price: number; item: boolean; effect: string | null;
     /** Traits it can't be with, main ones too: it covers them, they cover it, or one takes away what the other does. */ not?: Array<{ id: number; why: 'covers' | 'covered' | 'opposite' }>; /** The ways to attack it takes away. */ stops?: string[] }>;
@@ -20,7 +20,7 @@ export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
 export const priceText = (price: number) => (price < 0 ? `gives ${points(-price)}` : price ? `costs ${points(price)}` : points(0));
 type Main = TraitList['main'][number];
 /** The points left with these traits. */
-export const left = (list: TraitList, main: Main, held: number[], pay?: Pay, level?: number) => tenths(held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), list.startPoints + paid(pay, list.pay, level) - main.price));
+export const left = (list: TraitList, main: Main, held: number[], pay?: Pay, level?: number) => tenths(held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), paid(pay, list.pay, level) - main.price));
 /** The extra traits that can still be added: negative ones, and those the points buy. */
 export function fits(list: TraitList, main: Main, held: number[], pay?: Pay, level?: number) {
   if (held.length >= limitOf(list.limit)) return [];

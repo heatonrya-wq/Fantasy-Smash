@@ -13,7 +13,7 @@ for (const s of SPIRITS.values()) if (s.offered && s.role === 'primary') POINTS.
 const onOffer = usableSpirits(new Set()), usable = new Set([...onOffer, ...NEGATIVES.keys()]), all = [...usable].map(id => SPIRITS.get(id)!), mains = all.filter(s => s?.role === 'primary').map(s => s.id), good = all.filter(s => s?.role === 'support').map(s => s.id);
 const mine: OwnedSpirits = { copies: { c1: mains[0]!, c2: mains[1]! }, usable, levels: { a: 5, b: 9, c: 1, d: 2, f: 3 }, stocks: 3 };
 // Prices of our own, so the real ones can change: 1 for every extra trait, and negative ones give 2.
-const set = (more: Partial<Points> = {}): Points => ({ limit: null, itemTraits: 3, startPoints: 0, pay: { levels: { step: 1, gives: 1 }, percent: { step: 10, max: 60, gives: 1 }, launched: { step: 10, max: 50, gives: 1 }, stocks: { step: 1, gives: 3 } }, prices: Object.fromEntries([...[...SPIRITS.values()].filter(s => s.role === 'support').map(s => [s.id, 1]), ...[...NEGATIVES.keys()].map(n => [n, -2])]), ...more });
+const set = (more: Partial<Points> = {}): Points => ({ limit: null, itemTraits: 3, pay: { levels: { step: 1, gives: 1 }, percent: { step: 10, max: 60, gives: 1 }, launched: { step: 10, max: 50, gives: 1 }, stocks: { step: 1, gives: 3 } }, prices: Object.fromEntries([...[...SPIRITS.values()].filter(s => s.role === 'support').map(s => [s.id, 1]), ...[...NEGATIVES.keys()].map(n => [n, -2])]), ...more });
 const [hurt, worse] = [...NEGATIVES.keys()] as [number, number];
 
 test('levels take the XP the game asks for', () => {
@@ -109,7 +109,6 @@ test('what a fighter gives up: only what it has, in whole steps, and it buys tra
 });
 
 test('Bruised, Battered and Short-Lived became payments, and a choice that no longer fits keeps its main trait', t => {
-  const start = POINTS.startPoints; POINTS.startPoints = 0; t.after(() => { POINTS.startPoints = start; });
   assert.deepEqual(carried({ fighter: 'a', main: 'c1', extras: [good[0]!, 10007, 10008] }), { fighter: 'a', main: 'c1', extras: [good[0]], pay: { percent: 60 } });
   const plain = { fighter: 'a', extras: [good[0]!] }; assert.equal(carried(plain), plain);
   const two = good.filter(g => POINTS.prices[g] === 4 && !bringsItem(g)).slice(0, 1), owned = { fighters: ['a'], items: [], pokemon: [], assists: [], spirits: mine };

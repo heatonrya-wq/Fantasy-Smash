@@ -13,7 +13,6 @@ const everything = Array.from({ length: 200 }, (_, i) => i), owned = (more: Part
 const why = (extras: number[], main = plain) => pickProblem({ fighter: 'a', main, extras }, owned());
 
 test('a trait that helps costs points and one that hurts gives them, wherever they are written down', t => {
-  const start = POINTS.startPoints; POINTS.startPoints = 0; t.after(() => { POINTS.startPoints = start; });
   POINTS.prices[HOARDER] = 3; POINTS.prices[helper] = -3; POINTS.prices[SLOWPOKE] = 0;
   assert.deepEqual([HOARDER, helper, SLOWPOKE, plain].map(id => isNegative(id)), [false, true, true, false]);
   assert.deepEqual([why([HOARDER]), why([HOARDER, helper]), why([helper])], ['no_points', null, null]);
