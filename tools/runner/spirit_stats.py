@@ -562,8 +562,9 @@ def given_up_text(games, hidden=()):
 def report(games, on=None):
     """on: the traits that are tested (spirit_runs.traits_on). The others count, and aren't in the lists."""
     on = on or spirit_runs.all_traits()
-    effects = {effect_of(part) for kind in ('extra', 'negative') for n in on[kind] for part in GAME_HAS.get(n, (n,))}
-    listed, hidden = [e for e in PRICED if e in effects], {name for n, name in spirit_runs.NEGATIVE.items() if n not in on['negative']}
+    effects = lambda which: {effect_of(part) for numbers in which.values() for n in numbers for part in (n, *GAME_HAS.get(n, ()))}  # noqa: E731
+    gone = effects(spirit_runs.all_traits()) - effects(on)  # of the traits that are off, and of no other
+    listed, hidden = [e for e in PRICED if e not in gone], {name for n, name in spirit_runs.NEGATIVE.items() if n not in on['negative']}
     games = [(spirit_runs.as_played(match, result), result) for match, result in games if spirit_runs.fair(result)]
     if len(games) < ENOUGH:
         return f'{len(games)} matches count toward prices. The first report comes at {ENOUGH}'

@@ -477,6 +477,20 @@ class SuddenDeathTest(unittest.TestCase):
         # the last one: seen on December 23, 2026, a fighter with 58 traits got 50% back a frame after it began
         self.assertEqual([call.args[0][0][4] for call in check.call_args_list], [30, 0, 120])
 
+    def test_a_battle_that_began_during_a_read_is_followed_from_its_first_frame(self):
+        begun = UltimateAdapter._begun
+        old, loading, go, hurt = (self.line(n, on, (1, d, 0, 0), *[(1, 0, 0, 0)] * 3) for n, on, d in ((50, True, 99), (100, False, 0), (200, True, 0), (201, True, 30)))
+        scene, weak, peek = {'t': 'scene', 'to': 'MeleeScene'}, {'t': 'weak', 'n': 200, 'e': 0, 'what': 'weaker', 'on': True}, {'t': 'peek', 'id': 4, 'hex': '00'}
+        self.assertEqual(begun([old, scene, loading, peek]), [])  # not begun: it is followed as always
+        self.assertEqual(begun([old, scene, loading, weak, go, peek, hurt]), [weak, go, hurt])
+        from unittest import mock
+        hit = self.line(227, True, (1, 35.1, 0, 0), *[(1, 0, 0, 0)] * 3)
+        with mock.patch.object(UltimateAdapter, '_check_beginning') as check, mock.patch.object(UltimateAdapter, 'early', [go, hurt]), \
+                mock.patch.object(match_trace.TraceWriter, 'sample', autospec=True, side_effect=match_trace.TraceWriter.sample) as sample:
+            self.follow([hit, {'t': 'result', 'n': 4500}])
+        self.assertEqual(check.call_args.args[0][0][4], 30)
+        self.assertEqual([(call.args[1], call.args[2][0]['percent']) for call in sample.call_args_list], [(0, 0), (1, 30), (27, 35.1)])
+
     def test_a_match_that_began_wrong_is_played_to_its_end_and_told(self):
         """No live show ends for it: the runner sends what verify finds to the admin."""
         from unittest import mock
@@ -605,7 +619,7 @@ class ChangeRulesTest(unittest.TestCase):
         from unittest import mock
         for peek, strength in ((mock.Mock(return_value=b'\x2a'), {'strength': 42}), (mock.Mock(return_value=None), {}), (mock.Mock(side_effect=OSError), {})):
             adapter, read = UltimateAdapter('game.xci'), {'fighters': [{'character': 0}, {'character': 0}]}
-            adapter.ask_numbers, adapter.order, adapter.link, adapter.folder, adapter.settings = True, [1, 0], mock.Mock(peek=peek), Path('.'), {}
+            adapter.ask_numbers, adapter.order, adapter.link, adapter.folder, adapter.settings = True, [1, 0], mock.Mock(peek=peek, events=[]), Path('.'), {}
             with mock.patch('ultimate_adapter.trace.TraceWriter') as writer, mock.patch('ultimate_adapter.threading.Thread') as thread, mock.patch('builtins.print'):
                 adapter._record(read)
             self.assertEqual(read['fighters'], [{'character': 0, **strength}] * 2)
