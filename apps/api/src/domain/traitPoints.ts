@@ -36,6 +36,13 @@ export const isOff = (id: number) => (points.off as number[]).includes(id);
 export const IN_GAME = [...NEGATIVES.values()].filter(n => !n.outside).map(n => n.id);
 export const ANY_NEGATIVE = [...NEGATIVES.keys()].some(id => !isOff(id));
 export const priceOf = (id: number, p: Points = POINTS) => p.prices[id] ?? 0;
+/** The trait tests' newest points, for the Traits page: "now" in the file, which tools/control/site_points.py writes. Above 0 costs, below 0 gives, in tenths.
+ *  Seasons still charge `prices`, which are also the tests' own first guess, so never write these over those. `turned`: those surely on the other side by now. */
+export const NOW: { date: string; matches: number; pay: Record<Payment | 'levelsBelow5', number>; turned: number[]; prices: Record<string, number> } = points.now;
+/** Undefined for a trait the tests don't have. */
+export const nowOf = (id: number): number | undefined => NOW.prices[id];
+/** A trait the tests play that no season has yet: those that need the Final Smash Meter. */
+export const waits = (s: { id: number; offered?: boolean }) => !s.offered && nowOf(s.id) !== undefined;
 /** The most of each a fighter can give up. One level and one stock always stay. */
 export const mostPay = (level: number, stocks: number, p: PayPrices = POINTS.pay): Record<Payment, number> => ({ levels: Math.max(0, level - 1), percent: p.percent.max!, launched: p.launched.max!, stocks: Math.max(0, stocks - 1) });
 /** The points it gives. */
