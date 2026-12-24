@@ -9,7 +9,7 @@ Asked for by Ryan on December 23, 2026: one place for the seasons played by hand
 | Ultimate, 2020 | `ultimate-2020` | `ultimate/` | Cade's State of the League, week 8 |
 | Melee fighters in Ultimate, 2023–24 | `melee-ultimate-2023` | `melee-ultimate/` | none by people |
 
-The documents are in `D:/Fantasy Smash Games/Past seasons`, with an inventory in `notes.md`. They never go into Git. No database: the pages read `apps/web/lib/past-seasons/*.json`.
+The documents are on the match PC, in `Past seasons` in the games folder (tools/runner/folders.py), with an inventory in `notes.md`. They never go into Git. No database: the pages read `apps/web/lib/past-seasons/*.json`.
 
 ## Correcting something
 

@@ -1,7 +1,7 @@
 """Eden (the Switch emulator) and the Skyline plugin, as the Ultimate runner uses them.
 
 The runner's own Eden copy is .runner-local/eden-8aeb5cdd3d/app, in portable mode (its user folder beside eden.exe), with keys,
-firmware 22.1.0 and a save copied from Ryan's D:\\Fantasy Smash Games setup. The installer has Eden itself, Skyline and
+firmware 22.1.0 and a save copied from an Eden that already plays the game. The installer has Eden itself, Skyline and
 the plugin, but never the user folder: ultimate_pc.py fills that from the player's own files.
 Skyline (exefs) and our plugin (romfs) go in user\\load\\01006A800016E000\\fantasy-smash, Eden's layered mod folder.
 """

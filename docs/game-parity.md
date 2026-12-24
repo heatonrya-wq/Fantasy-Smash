@@ -46,7 +46,7 @@ If it is built, Brawl comes first, because a computer there loses the whole leng
 
 ## Evidence, December 22, 2026
 
-Development battles on this PC, level 9 fighters. "Owned" gave each team half of the items at the highest frequency; "free" gave them to nobody, to show the rule makes the difference. "9 v 1" set one team's handicap to 9 and the other's to 1.
+Development battles on the match PC, level 9 fighters. "Owned" gave each team half of the items at the highest frequency; "free" gave them to nobody, to show the rule makes the difference. "9 v 1" set one team's handicap to 9 and the other's to 1.
 
 | Game | Owned items | Free items | Clock | 9 v 1 | Knockouts |
 |---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 """Measures the bonus of a trait's type in the trait tests' recorded matches, which it only reads.
 
-    python tools/runner/type_check.py "D:/Fantasy Smash Games/Trait tests"
+    python tools/runner/type_check.py "<games folder>/Trait tests"
 
 One attack that hits two fighters on the same frame is the same move at the same strength. What is left once their defense is
 taken out is their type, so an opponent of an even type is the measure for the other one. Real Smash: attack beats grab, grab

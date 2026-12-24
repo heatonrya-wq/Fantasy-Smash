@@ -1,0 +1,5 @@
+{
+  "games": "C:/path/to/the games folder",
+  "innoSetup": "C:/path/to/ISCC.exe",
+  "builds": "C:/path/to/a folder on a drive with room"
+}

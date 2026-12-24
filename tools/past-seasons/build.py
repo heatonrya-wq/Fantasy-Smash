@@ -1,6 +1,8 @@
 """Reads the documents of the four seasons played before the website and writes apps/web/lib/past-seasons/<season>.json.
 
-    python tools/past-seasons/build.py ["D:/Fantasy Smash Games/Past seasons"]
+    python tools/past-seasons/build.py ["<folder of documents>"]
+
+Without a folder it reads "Past seasons" in the games folder (tools/runner/folders.py).
 
 It stops when a record, a score or a total doesn't add up, unless the slip is listed in KNOWN. docs/past-seasons.md says how to correct something.
 """
@@ -10,10 +12,11 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parents[1] / "runner")]
+import folders  # noqa: E402
 from sheets import read  # noqa: E402
 
-ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "D:/Fantasy Smash Games/Past seasons")
+ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else folders.games_folder() / "Past seasons"
 OUT = Path(__file__).parents[2] / "apps/web/lib/past-seasons"
 
 # Lines that are not shown, and last names. The first part finds the text, the second replaces it.

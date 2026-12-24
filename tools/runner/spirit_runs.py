@@ -14,13 +14,14 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import batch
+import folders
 import spirit_data
 import ultimate_catalog as catalog
 import ultimate_songs
 import ultimate_spirits as spirits
 from ultimate_groups import SWORDS
 
-ROOT = Path('D:/Fantasy Smash Games/Trait tests')  # C is nearly full
+ROOT = folders.games_folder() / 'Trait tests'  # outside the project, so every checkout shares it
 TEAM, STOCKS = 3, 4
 WITHOUT = 0.1  # share of fighters with no spirit
 EXTRAS = 5  # most extra traits (support spirits) on one fighter: what the plugin takes

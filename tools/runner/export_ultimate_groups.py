@@ -1,6 +1,6 @@
 """Write ultimate_groups.json: every league fighter's weight and top ground speed, from the game's own fighter_param.prc.
 
-    py -3.10 tools/runner/export_ultimate_groups.py "D:/Fantasy Smash Games/games/ultimate"
+    py -3.10 tools/runner/export_ultimate_groups.py "<the folder with base, update and dlc>"
 
 Reads the player's own game files as ultimate_faces.py does, and needs the same Python. Only these two numbers are kept.
 """
