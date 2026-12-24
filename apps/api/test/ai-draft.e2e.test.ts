@@ -124,7 +124,8 @@ test('a person who tries the draft in a test season gets the real pace and the t
     const make = async (name: string) => { const { id } = await edit('POST', '/seasons/new', { mode: 'manager', name, gameId: 'melee', owners: 4, squads: 2, teamSize: 2, regularWeeks: 4, startsOn: '2027-09-01', test: true }); return one(pool, 'select * from leagues where season_id = $1', [id]); };
     realTime.running = true;
     const l = await make('Try'), clock = async () => +(await one(pool, 'select test_now from seasons where id = $1', [l.season_id])).test_now, draft = () => one(pool, 'select * from drafts where league_id = $1', [l.id]);
-    await L.join(l.id, 'ann', { teamName: 'ann', inviteCode: l.invite_code });
+    assert.deepEqual((await ok('GET', `/v1/leagues?season=${l.season_id}`, 'ann')).map((x: any) => x.id), [l.id], 'its league is in the list');
+    await L.join(l.id, 'ann', { teamName: 'ann' });
     await ok('POST', `/v1/leagues/${l.id}/draft/start`, 'boss');
     const first = await draft(), began = await clock();
     assert.deepEqual([first.real_time, first.ai_seconds, first.current_pick], [true, 5, 1]);

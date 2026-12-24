@@ -746,7 +746,7 @@ async function newManager(db: Db, by: Editor, input: any, s: { gameId: string; n
   const season = await createSeason(db, { gameId, number: s.number, name: s.name, startsOn: plan.startsOn, regularWeeks: plan.regularWeeks, scoringRulesetId: config.scoringRulesetId,
     config: { ...settings, matchDays: plan.matchDays, slotTimesEt: plan.slotTimesEt, matchesPerWeek: plan.matchesPerWeek } });
   await db.query(`update seasons set mode = 'manager', phase = $3, test_now = $2 where id = $1`, [season.id, s.test ? by.now : null, s.test ? 'drafting' : 'setup']);
-  await setupManager(db, { ...season, mode: 'manager' }, { plan, characters, size, teams: names, commissioner, visibility: input.visibility ?? 'private', rand: rng(randomInt(2 ** 31)),
+  await setupManager(db, { ...season, mode: 'manager' }, { plan, characters, size, teams: names, commissioner, visibility: input.visibility ?? (s.test ? 'public' : 'private'), rand: rng(randomInt(2 ** 31)),
     divisionNames, conferenceNames });
   await edit.fitPlayoffs(db, season.id);
   await record(db, by, season.id, 'season.create', 'seasons', season.id, {}, { name: s.name });
