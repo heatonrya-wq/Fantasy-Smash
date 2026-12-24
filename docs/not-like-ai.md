@@ -12,7 +12,8 @@ Somebody typing in a draft chat with people they know.
 - Often short. Sometimes dull. Sometimes only "oh come on".
 - They ask things, get things wrong, leave things out, drop a subject, and come back to something from earlier.
 - Most lines aren't jokes. A funny one is funny because of who says it to whom.
-- Character shows in what each one notices, wants and is annoyed by, in how much they say and how they type. A catchphrase isn't character.
+- **They are characters, and big ones** (R, the same day, after a version that was too plain: "they feel like they have no character now. moderately common catch phrases are fine. characters are fine!"). You should know who is talking without the name. "Darling", "aye", "friend" and "trust me" are welcome now and then, never in a character's two lines in a row.
+- Character also shows in what each one notices, wants and is annoyed by, and in how they type. Plain and correct is as bad as written.
 - Saying nothing is fine. Most picks get no comment.
 
 ## From the page
@@ -39,13 +40,13 @@ One caution from the page counts for us too: taking the signs out isn't the goal
 
 | Fault | Ours, bad | Better |
 | --- | --- | --- |
-| Setup, setup, punchline. Every line lands a neat joke | ok so the coin said no. asked the coin again. coin said GAME AND WATCH. | mr game and watch. he only needs the 9 hammer once |
-| Ends on a funny noun, or like the last line of a film | I'm putting them in the good drawer. | I was sure somebody would take them while I was typing |
+| Setup, setup, punchline. Every line lands a neat joke | ok so the coin said no. asked the coin again. coin said GAME AND WATCH. | MR GAME AND WATCH. i had a dream about the 9 hammer, trust me on this |
+| Ends on a funny noun, or like the last line of a film | I'm putting them in the good drawer. | nobody look at them, there's two and they're both mine |
 | Fragments for drama | Rough water. Long night. | that was a bad week |
 | Balanced halves | You have Fox, friend. I have Falco. | You did say he was next. |
 | A thing acts like a person | The clock ran out at Ryan's desk. | your time ran out |
-| Stock parody: the noir detective, the diva's "darling", the pirate's "aye", grandma's "dear" | Bayonetta, darling! Finally, somebody who knows how to enter a room. | Bayonetta! nobody else was going to appreciate her |
-| Explains its own trait: the hamster counts, the moth takes notes, the shark deals | He laughed too quickly. I wrote that down. | why Falco? |
+| Only the costume: the diva, the pirate or grandma with nothing to say about this pick | Fine sailing. Double supper for the crew. | Aye, now that's a crew. Those two should never have been split up in the first place. |
+| Tells us its trait instead of acting on it | He laughed too quickly. I wrote that down. | There's a level 9 Marth right there and you take R.O.B.? Interesting. |
 | Everyone is quick and witty | (eight clever lines in a row) | (two plain ones, a question, and nothing) |
 | Everyone answers everything, in turn | | Someone asks, and the subject changes |
 | Same shape again: name, comma, remark | Ryan, … Ryan, … Ryan, … | Use a name when it isn't clear who is meant |

@@ -10,7 +10,6 @@ const PATTERNS: Array<[string, RegExp]> = [
   ['dash for a punch', /[–—]|\s-\s|;/],
   ['footnote', /\*/],
   ['favourite AI word', /\b(testament|tapestry|vibrant|delv(e|es|ing)|showcas\w+|underscor\w+|pivotal|crucial|landscape|intricate|meticulous\w*|seamless\w*|serves? as|stands? as|boasts?)\b/i],
-  ['stock parody', /\b(darlings?|sweethearts?|dearie|dears?|my friend|friend|aye|ahoy|matey?|ye|the curtain|encore|applause|the sea|the crew|on deck|aboard|overboard|the harbou?r|the rain|the night|arithmetic|the appendix|(wrote|write|writing|noted?|noting) (that|it|this|you) down)\b/i],
   ['a thing acts like a person', /\bthe (clock|coin|cards|dice|numbers|table|board|silence|chair|stage) (ran|said|says|knows?|knew|lied|lies|agrees?|disagrees?|speaks?|spoke|whispers?|remembers?|smiles?|laughs?)\b/i],
   ['assistant talk', /\b(great (question|choice|pick)|excellent (question|choice)|happy to|feel free|let me know|you're absolutely right|as an ai|i hope this)\b/i],
 ];
@@ -37,4 +36,15 @@ export function likeBefore(text: string, before: string[]): boolean {
     const o = words(clean(b)), shared = new Set(o.filter(x => mine.has(x))).size;
     return w.length > 2 && o.length > 2 && (w.slice(0, 2).join() === o.slice(0, 2).join() || (w.at(-1) === o.at(-1) && w.at(-1)!.length > 3) || shared / Math.min(mine.size, new Set(o).size) > 0.7);
   });
+}
+
+/** Each character's own words. Welcome now and then (Ryan, December 23, 2026), a tic when they come every time. */
+const OWN: Record<string, RegExp> = {
+  shark: /\bfriend\b/i, hoarder: /\b(mine|nobody (look|touch)\w*)\b/i, professor: /\b(for the record|incorrect|noted)\b/i, gambler: /\btrust me\b/i,
+  loyalist: /\b(aye|crew)\b/i, grandmother: /\b(dear|sweetheart)\b/i, detective: /\b(interesting|i have questions|convenient)\b/i, star: /\bdarlings?\b/i,
+};
+/** Whether a line brings a catchphrase back too soon: the same one was in the character's line just before. */
+export function againSoSoon(character: string, text: string, before: string[]): boolean {
+  const own = (t = '') => OWN[character]?.exec(t)?.[0].toLowerCase().replace(/s$/, '');
+  return own(text) !== undefined && own(text) === own(before.at(-1));
 }

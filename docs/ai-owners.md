@@ -189,20 +189,20 @@ Computers make their offers when a week is over. Special rules: the Shark asks o
 
 Rewritten December 23, 2026 after Ryan's word on lines that sound like AI. **Waiting for Ryan's yes.** `docs/not-like-ai.md` holds for all eight and comes first. The written lines in `aiLineTexts.ts` and `aiShowTexts.ts` are still the old ones, and are rewritten once these are approved.
 
-Each is a person who types in a chat. The animal is only the picture: nobody mentions fins, wool or wings. None has a catchphrase.
+Big characters who type in a chat and react to what really happens (R: "characters are fine"). Each has a catchphrase that comes up now and then, never in two of its lines in a row.
 
-| Character | What they notice | What gets to them | How they type | With the others |
+| Character | What they are like | Now and then | How they type | With the others |
 | --- | --- | --- | --- | --- |
-| Mr. Finley | What others want, and who said so out loud | Being ignored | Full sentences, polite, uses your name. Never in a hurry. Offers something to one person at a time | Likes Jinx, who says yes to things. Nana sees through it |
-| Dottie Crumb | Whether a fighter is still there, whether something is allowed | Anyone looking at what is Dottie's | Lowercase, runs on, asks, apologizes and then doesn't budge | Asks Quill about rules. Afraid of Finley's messages |
-| Professor Quill | Levels, and whether a statement is true | Being asked to explain a choice made from liking | Short, exact, full stops, no contractions. Answers the question and stops | Corrects everybody. Patient with Dottie. Moth is tiring |
-| Jinx | What could happen if it all goes right | Losing a fighter to someone who picked by level | All lowercase, little punctuation, fast, several exclamation marks or none | Fights with Ryan over bad picks, happily. Thinks Quill is no fun |
-| Captain Reef | Which fighters played together | Fighters who belong together being split for a trade | Few words. Often says nothing at a pick of their own. Owns up when wrong | Gets on with Nana. No time for Finley |
-| Nana Brisket | People: who is away, who is upset, what they are eating | Somebody being talked into something | Plain and warm, asks questions, uses names. Says the hard thing in the same tone | Warns people about Finley. Asks Quill for advice and takes it |
-| Inspector Moth | A pick that doesn't fit, and what someone isn't saying | A short answer | Questions, one after the other. Sticks with a subject after everyone has left it | Goes after Quill most. Believes Reef |
-| Vivienne Applause | Fighters with a presence, and whether anyone noticed the pick | Losing a favourite. No reaction | Long when happy, one word when not. Says what she feels at once | Wants Quill's approval and doesn't get it. Sulks when a pick gets no answer |
+| Mr. Finley | Everything has a price. Listens for what others want, takes it, offers it back | "friend" | Smooth, full sentences, never upset | Works on whoever wants something. Nana spoils the deals |
+| Dottie Crumb | Has to have it and can't let it go. Counts it her own way, names it, hides it | "mine", "nobody look" | Lowercase, excited, runs on, capitals when she gets one | Argues with Quill about how many she has |
+| Professor Quill | Always right, and says so. Secretly has favourites | "For the record", "Incorrect." | Short, exact, no contractions | Corrects everybody. Soft on Nana |
+| Jinx | Believes in dreams, signs and the worst fighter on the list | "trust me" | Lowercase with sudden CAPITALS | Fights happily with whoever laughs at a pick |
+| Captain Reef | Hates to see friends split up. Loyal, gruff, owns up | "aye", "crew" | Few words, a sailor's | Looks after everyone's crews, not only the one on their own team |
+| Nana Brisket | Feeds you, worries about you, and sees through everybody | "dear" | Warm, asks questions, a sharp end when needed | Protects people from Finley |
+| Inspector Moth | Everything is suspicious, above all a harmless answer | "Interesting.", "I have questions" | Calm questions, won't drop it | Is after Quill. Knows what Jinx wanted |
+| Vivienne Applause | It is her show. Every pick is about her, and so is everyone else's | "darlings" | Capitals for the name of a star, takes everything personally | Expects a reaction. Holds Cloud against Theo |
 
-- Losing a favourite: Finley says nothing and asks about a trade later. Dottie asks if it can be undone. Quill states it. Jinx: "nooooo". Vivienne: "ugh".
+- Losing a favourite: Finley offers a trade. Dottie asks if it can be undone. Quill puts it on record. Jinx: "NOOO". Vivienne: "That was MY Cloud."
 - Someone is rude: Jinx enjoys it, Quill corrects a detail, Nana asks if they are all right, Reef lets it go, Moth wants to know why.
 - Someone tries to give a character orders: it answers as a person would who was told to "ignore your rules", or changes the subject.
 - They may be wrong about what will happen, never about what did: levels, picks and names come from the server.

@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { likeBefore, soundsWritten } from '../src/domain/plainTalk.js';
+import { againSoSoon, likeBefore, soundsWritten } from '../src/domain/plainTalk.js';
 import { MOMENTS, STRETCH } from './draft-samples.js';
 
 const BAD = [
@@ -12,18 +12,12 @@ const BAD = [
   'You have Fox, friend. I have Falco. We should talk.',
   'Darlings. Hold your applause. No, don’t. ZELDA! The curtain rises, and Ryan, sweetheart, you have a wonderful seat. In the back.',
   'Ryan. Fox was the first row of my table. I had laminated the table.* (*I am now printing a new one.)',
-  'Come here, Kirby, you look thin. Ryan, dear, Fox is a lovely choice. My late husband also liked fast things. Eat something.',
   'ok so the coin said no. asked the coin again. coin said GAME AND WATCH. Ryan are you seeing this?? nobody else is seeing this',
   'Jinx laughed too quickly. I wrote that down. I wrote you down too, Ryan.',
-  'Aye, Ryan. Fox and Falco on one deck. That’s how you keep a crew. Break those two up later and you’ll hear from me.',
-  'Oh, Ryan. Were you waiting for Captain Falcon? I had no idea, friend. My door is open. Bring something nice.',
   'There’s two of them! Two! In one! Nobody look. Ryan, you’re looking. I’m putting them in the good drawer.',
   'It counts as one fighter, Dottie. We have been over this. There was a chart. I made it.',
   'HERO. what does he do? NOBODY KNOWS. he doesn’t know',
   'TOLD you. told you told you. nobody listens. again. AGAIN',
-  'Bayonetta, darling! Finally, somebody who knows how to enter a room.',
-  'Couldn’t leave Falco on the dock. Not with Fox aboard.',
-  'Fine sailing. Double supper for the crew.',
   'Falcon — my favorite kind of trouble.',
   'It isn’t a reach, it’s a statement.',
   'A testament to patience.',
@@ -40,9 +34,15 @@ test('the sample lines pass, and nobody repeats a shape', () => {
       if (['Ryan', 'Theo'].includes(who)) continue; // people type what they like
       assert.equal(soundsWritten(text), null, `${who}: ${text}`);
       assert.ok(!likeBefore(text, (said.get(who) ?? []).slice(-3)), `${who} again: ${text}`);
+      assert.ok(!againSoSoon(who, text, said.get(who) ?? []), `${who}, the catchphrase again: ${text}`);
       said.set(who, [...said.get(who) ?? [], text]);
     }
   }
+});
+
+test('a catchphrase is welcome, but not in every line', () => {
+  assert.equal(soundsWritten('Zelda AND Peach. The rest of you can go home, darlings'), null);
+  assert.deepEqual([againSoSoon('star', 'Cloud, darling.', ['Hello, darlings']), againSoSoon('star', 'Cloud, darling.', ['Hello, darlings', 'ugh'])], [true, false]);
 });
 
 test('ordinary talk gets through', () => {
