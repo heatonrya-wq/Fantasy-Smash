@@ -22,6 +22,8 @@ services:
         generateValue: true
       - key: CLERK_SECRET_KEY # typed in by hand on Render
         sync: false
+      - key: ANTHROPIC_API_KEY # typed in by hand on Render. Without it AI owners use written lines
+        sync: false
   - name: fantasy-smash-web-staging
     type: web
     runtime: docker

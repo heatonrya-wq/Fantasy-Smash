@@ -12,6 +12,11 @@ import { Level, Mark } from './ui';
 /** `points` is per game this season, null before they have played. */
 export interface DraftFighter { id: string; name: string; slug: string; game?: string; level: number; picture_url?: string | null; teamId: string | null; points: number | null }
 type Sort = 'name' | 'level' | 'points';
+type Taken = Record<string, { id: string; name: string }>;
+
+/** The fighter to open instead when the open one has just been drafted: the first in the list that is still available. Null: it stays, because it's free, or was gone when it was opened. */
+export const openNext = (open: { id?: string; gone: boolean }, taken: Taken, shown: Array<{ id: string }>, fighters: Array<{ id: string }>) =>
+  !open.id || open.gone || !taken[open.id] ? null : [...shown, ...fighters].find(f => !taken[f.id])?.id ?? null;
 
 /** Every fighter's stages, items, matches and the rest. Loaded beside the page and kept, and again only if fighters change teams or levels. */
 function useFacts(seasonId: string, fighters: DraftFighter[]) {
@@ -63,11 +68,15 @@ export function DraftRoom({ leagueId, teamId, seasonId, myTurn, fighters, teams,
     });
 
   // Beside the list there is always a fighter open. On a phone the panel is a sheet, up only after a tap.
-  const [openId, setOpenId] = useState(shown[0]?.id), [sheet, setSheet] = useState(false);
+  const [opened, setOpened] = useState<{ id?: string; gone: boolean }>({ id: shown[0]?.id, gone: false }), [sheet, setSheet] = useState(false), openId = opened.id;
   const open = byId.get(openId ?? ''), panel = useRef<HTMLElement>(null), from = useRef<HTMLElement | null>(null);
-  const view = (id: string) => { from.current ??= document.activeElement as HTMLElement; setOpenId(id); setSheet(true); panel.current?.scrollTo(0, 0); };
+  const view = (id: string) => { from.current ??= document.activeElement as HTMLElement; setOpened({ id, gone: !!taken[id] }); setSheet(true); panel.current?.scrollTo(0, 0); };
   const close = () => { setSheet(false); from.current?.focus({ preventScroll: true }); from.current = null; };
   useEffect(() => { if (sheet && matchMedia('(max-width:899px)').matches) panel.current?.focus({ preventScroll: true }); }, [sheet, openId]);
+
+  // Once the open fighter is drafted, the next one opens. A sheet closes, so nobody drafts another fighter than the one they were reading about.
+  const next = openNext(opened, taken, shown, fighters);
+  useEffect(() => { if (next) { setOpened({ id: next, gone: false }); if (sheet) close(); } }, [next]);
 
   function save(next: string[]) {
     setOrder(next);

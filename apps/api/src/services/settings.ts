@@ -3,6 +3,7 @@
 
 import { HttpError, RuleError } from '../db.js';
 import { CHEMISTRY_EFFECTS, CUT, cutFor, TIEBREAKS } from '../domain/cpuLeague.js';
+import { MODELS } from './claudeCall.js';
 import { leagueIssues, newIssues, settingsIssues, type Issue } from '../domain/seasonRules.js';
 
 export type Setting = { label: string; group: string; note?: string; value: unknown } & (
@@ -66,6 +67,13 @@ export const SETTINGS: Record<string, Setting> = {
   'aiTalk.offers': { group: 'AI owners', label: 'They say something with trade offers and answers', type: 'switch', value: true },
   'aiTalk.show': { group: 'AI owners', label: 'They say something on the show', type: 'switch', value: true },
   'aiTalk.chat': { group: 'AI owners', label: 'They write in the league’s chat', type: 'switch', value: true },
+
+  'aiTalk.draft': { group: 'AI owners', label: 'They talk during the draft', type: 'switch', value: true },
+  'aiVoice.on': { group: 'AI owners', label: 'Claude writes what they say in the draft', type: 'switch', value: true, note: 'Off, or without a key, they use written lines.' },
+  'aiVoice.model': { group: 'AI owners', label: 'Claude model', type: 'choice', options: MODELS, value: MODELS[0]![0] },
+  'aiVoice.draftDollars': { group: 'AI owners', label: 'Most Claude may cost in one draft (dollars)', type: 'number', min: 0, max: 100, step: 0.5, value: 3 },
+  'aiVoice.monthDollars': { group: 'AI owners', label: 'Most Claude may cost in a month, all seasons together (dollars)', type: 'number', min: 0, max: 1000, value: 20 },
+  'managerDraft.aiSeconds': { group: 'Draft', label: 'Seconds before an AI owner picks', type: 'number', min: 0, max: 15, value: 5 },
 
   'show.opening': { group: 'Show', label: 'Opening before the first match (seconds)', type: 'number', min: 60, max: 3600, value: 600 },
   'show.pregame': { group: 'Show', label: 'Pregame before a match (seconds)', type: 'number', min: 60, max: 1800, value: 300 },

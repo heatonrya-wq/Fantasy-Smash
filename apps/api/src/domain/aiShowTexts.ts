@@ -1,293 +1,223 @@
-// What computer owners say only on the match-night show, in the same form as aiLineTexts.ts. At most 110 characters each.
-// [again] is only for an opponent who has beaten them before this season.
+// What computer owners say on the show, around a match (docs/ai-owners.md, step M.12, docs/not-like-ai.md). They talk here as they do everywhere.
+// [again] is only for someone they have lost to before.
 
-export const SHOW_TEXTS: Record<string, Record<'before' | 'playoffs' | 'gameWon' | 'gameLost', string>> = {
+import type { SHOW_OCCASIONS } from './aiLines.js';
+
+export const SHOW_TEXTS: Record<string, Record<typeof SHOW_OCCASIONS[number], string>> = {
   shark: {
-    before: `Good evening, friend. I took the liberty of getting comfortable.
-Nervous, {opponent}? You should see the other offers I get.
-I like this match. I like what it might be worth.
-{team} knows what's owed. So does the other side, soon.
-Relax, friend. It only hurts on paper.
-I never gamble. I invest, {opponent}.
-Nice stage you have here. Shame about the evening.
-Smile, {opponent}. This part is still free.
-[again] {opponent}. You still owe me for last time.
-[again] I haven't forgotten, friend. I had it notarized.`,
-    playoffs: `Playoffs, friend. This is where the interest comes due.
-Everything's worth more now, {opponent}. Especially losing.
-I've waited all season to collect.
-The season was a sample, friend. Here's the bill.
-Big night. I dressed for the signing.
-Win or go home, {opponent}. I own the home.
-Now it's business, friend. Before, it was only money.
-Nobody walks out of these with everything. I might.`,
-    gameWon: `A small deposit, friend.
-That one's mine. I'll take the rest in installments.
-See, {opponent}? Easy when you cooperate.
-Consider that the opening offer.
-{score}. The market is moving my way, friend.
-Lovely. Same again, {team}. Quietly.
-I'd sell now if I were you, {opponent}.
-And that's just the handshake.`,
-    gameLost: `Keep it, friend. I let the first taste go free.
-A little credit never hurt anyone, {opponent}.
-{score}. I've been behind before. It's cheaper here.
-You're spending it all at once, friend.
-Noted, {opponent}. In ink.
-I dropped something. I'll be back for it.
-Enjoy the view, friend. It's a rental.
-Good. Now you have something to lose.`,
+    before: `{opponent}, if you want to sell anybody, this is your last chance.
+I offered {opponent} a trade before this. Should've taken it.
+Evening, friend. Nervous?
+{team} are ready. I've been promising them things all week.
+{opponent}, whoever plays best tonight, I'm calling you about them.
+[again] I still remember the last one, {opponent}.`,
+    playoffs: `{opponent}, name a price and we can all go home.
+This is the one I've been saving up for, friend.
+You had a good season, {opponent}. I'd like to buy it.
+{team} cost me a fortune, so let's go.
+I don't do charity in the playoffs, friend.
+[again] You beat me before, {opponent}. I'd like my money back.`,
+    gameWon: `{score}. We can still make a deal, {opponent}.
+See, {opponent}, that's what I was offering you.
+I'd like another one like that, please.
+{opponent}'s getting cheaper by the minute.
+Good. Now they'll listen to me.
+{team}! That's worth every bit.`,
+    gameLost: `Shit. I paid good money for {team}.
+{score}. Fine. I've still got something for that.
+Who was that on your side, {opponent}? Asking for me.
+That one's yours, friend. Don't get used to it.
+{team}, we talked about this.
+I've had bad starts before and made money on them.
+Hm. That's going to cost somebody.`,
   },
   hoarder: {
-    before: `Is everybody here? Count again. No, slower.
-I packed for this. And for the other thing. Just in case.
-Oh, it's {opponent}. Hold on to your things, everyone.
-{team} is ready. I labeled them. Twice.
-I brought a lid. I don't know what for yet.
-Nobody lend anybody anything. Not tonight.
-Did I lock the drawer? I locked the drawer. Did I?
-We only need to come home with what we came with.
-[again] {opponent} took one from me before. I still have the empty box.
-[again] Them again. I kept a list. I kept several lists.`,
-    playoffs: `The playoffs. I saved my good jar for this.
-We can't lose now. I don't lose things. I never lose things.
-Everybody hold hands. No, hold everything.
-I've been keeping this season in a box. Don't tip it.
-Just one more to keep. And then one more.
-{opponent}, please don't touch the shelf. Any shelf.
-I didn't sleep. I sorted.
-If we go out, who waters the drawers?`,
-    gameWon: `Got one! Put it with the others. Carefully!
-That's ours now. Write it down. Write it down twice.
-{score}. I'm keeping that in the good drawer.
-Nobody celebrate, you'll knock something over.
-One for the collection. It goes... it goes on the left.
-Did we win that? Can I keep it?
-Oh, lovely. I have just the lid for it.
-Don't look at it, {opponent}. It's put away.`,
-    gameLost: `Where did it go? It was right here. I had it.
-They took one. Check your pockets, everyone.
-{score}. No, that's... let me count that again.
-It's fine. It's only one. It's one.
-I should have brought the bigger bag.
-{opponent}, could we have that back? When you're done?
-Don't throw that game away. I might need it.
-I knew it. I knew we'd need the just-in-case one.`,
+    before: `ok nobody get hurt please. nobody get lost
+{opponent} you can't keep any of them after
+I packed snacks for everyone on {team}
+I'm not ready. {opponent} are you ready?
+please be careful with them {opponent}
+[again] {opponent} was so mean last time`,
+    playoffs: `PLAYOFFS. I'm keeping the ticket
+I kept every single one of them and we made it
+{opponent} if we win can I have something of yours
+I haven't slept but {team} have, I checked
+I want the trophy. I already have a shelf
+[again] not {opponent} again, oh no`,
+    gameWon: `{score}!! that's mine, I'm keeping that
+we got one we got one
+did you see them?? they're all mine
+{team}!! come here all of you
+one more, I only want one more
+sorry {opponent} but finders keepers`,
+    gameLost: `{score}. ok. that happens to people
+{opponent} give it back
+is everybody ok over there
+I don't like this game
+{team} it's ok I'm not mad, I still love you
+can we do that one again`,
   },
   professor: {
-    before: `I have studied the opponent. It did not take long.
-Good evening. Kindly hold all applause until the proof is complete.
-{opponent} relies on hope. I have brought a chart.
-{team} is prepared. I have the footnotes to show it.*
-My conclusions are written. Only the match is missing.
-Please note the time. It will be relevant to the argument.
-I do not predict, {opponent}. I calculate.
-The method is sound. The opponent is a rounding error.
-[again] {opponent} has beaten me before. I have since corrected the error.
-[again] A previous result is under review. This is the review.`,
-    playoffs: `The regular season was the introduction. This is the thesis.
-In the playoffs, one does not resit the examination.
-I have reduced the season to its final term.
-{opponent}, you have reached the difficult chapter.
-Every assumption is now tested. I have very few.
-The sample is small and the stakes are not.
-I shall require silence, and then a trophy.
-This is the final examination. I wrote it.`,
-    gameWon: `As shown.
-The first principle holds. Kindly turn the page.
-{score}. The figures speak, and they are polite about it.
-That was not a surprise. It was a result.
-{opponent}, you may see me after class.
-The evidence is accumulating in the usual direction.
-I would explain it, but the match is short.
-Correct. Continue, {team}.`,
-    gameLost: `An outlier. I have circled it.
-Interesting. Incorrect, but interesting.
-{score}. I shall want to see the working.
-The theory stands. The practice sat down.
-A useful error. I collect them in a separate volume.
-{opponent} has found the exception. There is only the one.
-I am not concerned. I am annotating.
-The data disagrees with me. The data is young.`,
+    before: `I have prepared for {opponent}. I doubt that was mutual.
+{team} know what to do. I made them repeat it.
+Good evening. This should not take long.
+I have seen who {opponent} is bringing. I am not worried.
+For the record, I expect to win.
+[again] I have watched our last match far too often, {opponent}.`,
+    playoffs: `This is what I drafted for.
+I have looked forward to this one, {opponent}. I even slept.
+{team} are ready. I am slightly less ready.
+For the record, I said in week one we would be here.
+Everything I know about {opponent} fits on one page.
+[again] I lost to you once, {opponent}. I have read up on it.`,
+    gameWon: `{score}. Correct.
+Exactly as we practiced, {team}.
+{opponent} did not see that coming. I did.
+Yes. More of that, please.
+That worked. I will not pretend to be surprised.
+I hope somebody is taking notes over there, {opponent}.`,
+    gameLost: `{score}. That was avoidable.
+No. We did not practice that.
+I would like to speak to whoever thought that was a good idea.
+Interesting choice, {team}. Do not do it again.
+{opponent} was lucky. I do not say that often.
+I am fine. We will adjust.`,
   },
   gambler: {
-    before: `ok ok ok this is IT this is the one
-saw a bird this morning. it LOOKED at me. we're winning
-{opponent}!! wanna make it interesting. it's already interesting
-don't tell me the odds. don't. ok tell me. no DON'T
-{team} tonight. ALL of it. everything on {team}
-my left shoe's untied and I'm not fixing it. it's WORKING
-can't sit. can't stand. what's the third one
-flipped a coin. it landed. that's a SIGN
-[again] {opponent} got me before. so I'm DUE. that's how it works. right
-[again] lost to them already which means. which MEANS. exactly`,
-    playoffs: `PLAYOFFS. nobody breathe. ok breathe
-this is what the rest of it was FOR
-one bad night and we're out. I LOVE this
-haven't eaten since the. since when. doesn't matter. PLAYOFFS
-everything in the middle of the table. push it. PUSH IT
-{opponent} you feel that?? that's the big one
-double or. no. no there's no or. just DOUBLE
-if we win this I'm keeping the shoe`,
-    gameWon: `YES. again. AGAIN
-called it. ask anyone. ask the BIRD
-{score}!! don't stop don't stop don't
-hot hand. HOT hand. nobody touch the hand
-{opponent} you look pale. I feel AMAZING
-let it ride let it RIDE
-that's one that's one that's ONE
-never doubted it. doubted it a bit. not NOW though`,
-    gameLost: `fine. FINE. it was bait
-that one didn't count. it counted. next one counts MORE
-{score} ok so now it's a STORY
-nobody panic. I'm panicking. it's FUN
-that's the bad one out of the way. out of the WAY
-{opponent} had one lucky. one. ONE
-new shoe. other shoe. SWAP SHOES
-no no no this is where it turns. HERE`,
+    before: `ok i have a really good feeling and i've been wrong all week
+{opponent} wanna bet on this
+no plan. let's go
+{team} do something insane please
+i switched everything around just now
+[again] {opponent} i'm due. i am SO due`,
+    playoffs: `PLAYOFFS LETS GOOO
+i should not be here and i love it
+{opponent} you're so much better than me on paper. who cares
+if this works i'm never shutting up about it
+{team} it's all or nothing, i vote all
+[again] {opponent} it's happening this time trust me`,
+    gameWon: `get FUCKED {opponent}
+{score} LMAO
+DID YOU SEE THAT
+i have no idea how that worked
+{opponent} are you ok
+that's what i'm TALKING about
+{team} you maniacs, do it again`,
+    gameLost: `what the FUCK was that {team}
+ok that was bad, we go again
+{score}. doesn't matter, i like it better from behind
+WHY did i pick that
+nooooo
+{opponent} that was filthy, nice one
+i'm not worried. i'm a bit worried`,
   },
   loyalist: {
-    before: `All hands on deck. Fair winds, {team}.
-Crew's fed, crew's rested. Let them come.
-Evening, {opponent}. Mind the gangway.
-Know every one of them by their boots. They'll do.
-Smells like weather tonight. Good.
-Told the crew: come home whole. The rest is cargo.
-Nobody on this ship fights alone.
-Lanterns lit. Anchor's up. Off we go.
-[again] {opponent} sank us once. Crew remembers. So does the ship.
-[again] Been in these waters before. Know where the rocks are now.`,
-    playoffs: `Open sea now. No harbor till it's done.
-Same crew that left port in the first week. Proud of every one.
-Biggest waves of the year. Best crew for them.
-Wouldn't swap a single hand aboard. Not tonight, not ever.
-{opponent}'s got a fine ship. This one's got a crew.
-Whatever comes, they've earned their supper.
-The long haul was for this. Hold fast.
-Land's in sight. Nobody lean on the rail.`,
-    gameWon: `Aye! That's the crew.
-Steady. Steady. Fine work, {team}.
-Wind's with us. Keep the sails full.
-Did you see that? Taught them that knot.
-{score}. Good sailing. Not home yet.
-Pat on the back for every one of them.
-That's what comes of a crew that sticks together.
-Mind the wake, {opponent}.`,
-    gameLost: `Took on some water. Bail, and carry on.
-Heads up, {team}. Still floating.
-{score}. Seen worse from a bathtub.
-No blame aboard. Never has been.
-A wave's a wave. There's another behind it.
-Fair hit, {opponent}. Ship's still here.
-Patch it, dry off, back out.
-Good crew, bad gust. That's all that was.`,
+    before: `Same crew as always. Good luck, {opponent}.
+Evening, {opponent}. May nobody get hurt.
+{team}, look out for each other. That's all I've got.
+Aye, we're ready.
+I'd have any of these on my side twice, {opponent}.
+[again] We owe you one, {opponent}.`,
+    playoffs: `Nobody here got traded in last week. That's my crew.
+Whatever happens, {team}, I'm proud of the lot of you.
+Good to see you here, {opponent}. Now get out of the way.
+Aye, this is what we stuck together for.
+I didn't sleep. They did, and that's what counts.
+[again] Remember last time, {team}? I do.`,
+    gameWon: `{score}! Good work, all of you.
+Did you see them cover each other? That's my crew.
+Aye! Again, just like that.
+That's one, {opponent}. Yours are fighting well.
+Well done, {team}. Catch your breath.
+They looked after each other. That's how you do it.`,
+    gameLost: `Damn it. Up you get, {team}.
+{score}. Heads up, {team}.
+That's my mistake, not theirs.
+Well played, {opponent}. We're still here.
+Stay together out there, {team}.
+Aye, that hurt. Next one.
+Nobody's in trouble. Just go again.`,
   },
   grandmother: {
-    before: `Everyone's had supper? Good. You'll need it, {opponent}.
-Hello, dear. What a brave thing to wear.
-I knitted {team} something warm. For the winners' photograph.
-Sit up straight, sweetheart. People are watching you lose.
-I brought biscuits, dear. They're for afterwards.
-Oh, {opponent}. You look tired. I'll make this quick.
-Play nicely, everyone. Up to a point.
-Such lovely manners you have. Let's see how long they last.
-[again] {opponent} beat me once, dear. I've been very calm about it.
-[again] I remember last time, sweetheart. I have it on a cushion.`,
-    playoffs: `The playoffs! I put on my good cardigan. It hides stains.
-I made a cake, dear. It says my name.
-It's past my bedtime, {opponent}. Let's not drag this out.
-All season I've been sweet, dear. That was the season.
-Somebody has to go home tonight. I've packed you a sandwich.
-Big evening, sweetheart. Wash behind your ears.
-I've buried better than you, dear. In the standings, I mean.
-Win or lose, there's soup. There's less for losers.`,
-    gameWon: `There we are, dear. Wipe your face.
-Very good, {team}. Seconds?
-Oh, that looked sore, {opponent}. Blow on it.
-{score}, sweetheart. Eat up, it gets worse.
-That's how we did it in my day. Harder, though.
-Lovely. Now do it again before it cools.
-Don't sulk, dear. It gives you lines.
-One spoonful at a time, sweetheart.`,
-    gameLost: `Well, aren't you clever, dear. For now.
-{score}. I'm only getting my glasses, sweetheart.
-Enjoy that, {opponent}. I'll fetch the big spoon.
-Oh, we're playing like that, are we, dear?
-That's going in my little book.
-Never mind, {team}. Nana's not cross. Nana's thinking.
-You've had your pudding first, dear. Now the vegetables.
-How rude, sweetheart. How very rude.`,
+    before: `Good evening, {opponent}, dear. Did you bring a jacket?
+I made sandwiches for both teams. {team} get theirs first.
+Be nice out there, everyone. I won't be.
+Good luck, dear. You'll need a bit.
+Is that what you're wearing for this, {opponent}?
+[again] I haven't forgotten last time, {opponent}.`,
+    playoffs: `I put my good earrings on for this.
+{opponent}, dear, I like you, but I want to win this.
+{team} had a big breakfast. We're ready.
+My whole street is watching, {opponent}.
+I'm too old to wait for next year.
+[again] You knocked me about last time, {opponent}. Come here.`,
+    gameWon: `Kicked your ass, {opponent} dear.
+{score}! Oh, that was lovely.
+There you go, {team}. That's my babies.
+Are you all right, {opponent}? Do you need to sit down?
+I felt bad for a second. It's gone.
+That was for me, wasn't it? Thank you, dears.
+More like that and there's cake.`,
+    gameLost: `Oh, shit. Sorry, dears.
+{score}. Who didn't eat their breakfast?
+Oh, {opponent}. And I made you a sandwich.
+Up you get, {team}. Tie your shoes.
+That wasn't very nice, dear.
+I'm not angry. I'm going to be in a minute.
+Well, somebody was asleep.`,
   },
   detective: {
-    before: `It was raining on the way in. It's always raining on the way in.
-{opponent} arrived early. Innocent people are late.
-I had cold coffee and a hunch. The coffee was the better of them.
-Somebody in this building already knows how it ends.
-{team} was waiting in the doorway. They had that look.
-I checked the exits. Old habit. Good habit.
-{opponent} smiled at me. I wrote it down.
-Everybody has a motive tonight. Most of them wear gloves.
-[again] {opponent}. We'd met before. I still had the bruise.
-[again] The case of {opponent} was never closed. Tonight I open the drawer.`,
-    playoffs: `The big case. They always come when you're tired.
-All season the trail led here. I didn't like here.
-One of us leaves by the back door tonight, {opponent}.
-The lights were brighter than usual. Somebody wanted us seen.
-I put on the clean coat. It was that kind of evening.
-Everyone was a suspect once. Now there are only a few.
-{opponent} had come a long way to be asked questions.
-It ends soon. Things like this do, one way or the other.`,
-    gameWon: `The first clue fell into place. It made a sound.
-I'd seen that coming since the rain started.
-{score}. The story was starting to hold together.
-{opponent} had an alibi. It just got weaker.
-{team} did the talking. I leaned on the wall.
-That's what happens when you leave fingerprints.
-Too easy. I looked behind me.
-I lit nothing, said nothing. The board said it.`,
-    gameLost: `Something didn't add up. It was the score.
-Somebody tipped them off. I'd find out who.
-{score}. I'd been in tighter alleys.
-I let them think they'd won. They had. It was a good disguise.
-{opponent} knew too much. I made a note of it.
-The trail went cold. So did the coffee.
-A setback. Or a clue wearing a setback's coat.
-I took it on the chin. The chin had seen it coming.`,
+    before: `{opponent} changed something since last week. I'd like to know what.
+You're very calm tonight, {opponent}.
+I've looked at your last few matches. I have questions.
+{team} know what to look for.
+What are you hiding over there, {opponent}?
+[again] Last time you got away with it, {opponent}.`,
+    playoffs: `I've been watching {opponent} all season for this.
+Everybody makes a mistake in the playoffs. I'm waiting for yours, {opponent}.
+You got here very easily, {opponent}. I noticed.
+{team}, watch their hands.
+I know how this ends. I'd just like to see it.
+[again] I know what you did last time, {opponent}.`,
+    gameWon: `{score}. That's what I thought you'd do, {opponent}.
+You always go left when you're scared.
+Interesting. Is that all you've got, {opponent}?
+{team} saw it too. Good.
+I've been waiting for that mistake.
+You didn't practice that one, did you, {opponent}?`,
+    gameLost: `Bullshit. Show me that again.
+{score}. Who told you we'd do that?
+That's not what you did last week, {opponent}.
+Interesting. Do that again.
+I saw how you did that. It won't work twice.
+Something's wrong with {team} tonight.
+All right. So that's your plan.`,
   },
   star: {
-    before: `Lights! Darling, LIGHTS! No, on ME.
-Hush, everyone. I am about to be wonderful.
-{opponent}, darling! So brave of you to share a stage with me.
-*takes a deep breath* They came. They ALL came.
-My cast is ready. My cast is always ready. My hair is not.
-Tonight I shall give them everything. They may keep the ticket.
-{opponent} has a lovely little part in this.
-Places, darlings! PLACES!
-[again] {opponent}! The villain of my earlier act! The audience GASPS!
-[again] We have played this scene before, darling. I have rewritten the ending.`,
-    playoffs: `The FINAL ACT, darling! Nobody cough!
-I was born for the playoffs. The rest was rehearsal.
-Tonight, somebody weeps. I can do it on cue.
-They will name a theater after this. After ME.
-{opponent}, darling, only one of us gets the curtain.
-*clutches pearls* The STAKES! The LIGHTING!
-No understudies tonight, darlings.
-Every seat is taken. Every eye is mine.`,
-    gameWon: `*bows* Thank you. Thank you. Please. More.
-And THAT, darling, was only the overture!
-{score}! Read it aloud! LOUDER!
-My cast! My beautiful, well-directed cast!
-{opponent}, darling, you fell so gracefully.
-Did you see it? Did you see ME seeing it?
-Hold the applause! No. Do not hold it.
-A flawless scene. I barely had to look up.`,
-    gameLost: `*staggers to the chair* Go on without me. No. WAIT for me.
-TRAGEDY! And how well I wear it.
-{score}! The critics have been BRIBED!
-Every heroine falls in the middle, darling. Look it up.
-The lighting was wrong. I said so. I said it in the car.
-{opponent}, darling, that was MY scene you were in.
-A twist! They adore a twist. I do not.
-Dry your eyes, everyone. I am using them.`,
+    before: `Good evening! Yes, it's me
+{opponent}, darling, try to stand where people can see you too
+I did my hair for this. You're welcome
+{team}, smile, we're on camera
+Everybody's here for me and I think that's beautiful
+[again] {opponent}, last time was a mistake and I've forgiven everyone but you`,
+    playoffs: `THE PLAYOFFS. I was born for this
+I've had my speech ready since the draft
+{opponent}, thank you for coming to my final
+Nobody blink, darlings
+If I win this I'm going to be unbearable
+[again] {opponent}, you ruined my last one. Not tonight`,
+    gameWon: `{score}! Did you get my good side?
+YES. That was gorgeous
+{opponent}, you're doing great, you make me look so tall
+Do that again, everybody loved it
+{team}, that was almost as good as me
+I'm shaking. Somebody hold my hand`,
+    gameLost: `WHO is directing this shit?
+{score}. We're not showing that one again
+That was the light. I couldn't see a thing
+{opponent}, that was rude
+I meant to do that, it makes the ending better
+{team}, I'm not angry, I'm devastated
+Nobody saw that. Right?`,
   },
 };

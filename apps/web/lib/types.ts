@@ -123,9 +123,11 @@ export interface Matchup {
   home_starters?: Array<{ id: string; name: string }>; away_starters?: Array<{ id: string; name: string }>;
 }
 export interface Draft {
-  status: string; current_pick: number; secondsLeft: number | null;
-  picks: Array<{ id: string; round: number; pick_number: number; fantasy_team_id: string; team_name: string; fighter_id: string | null; autopicked: boolean }>;
+  status: string; current_pick: number; secondsLeft: number | null; /** A test season's draft whose clock runs, because a person is in it. */ real_time?: boolean;
+  picks: Array<{ id: string; round: number; pick_number: number; fantasy_team_id: string; team_name: string; fighter_id: string | null; autopicked: boolean; /** Of an AI owner. */ character?: string | null }>;
 }
+/** `ai` is the name of the AI owner who wrote it; `pick` the draft's newest pick at that time. */
+export interface LeagueMessage { id: string; kind: 'announcement' | 'chat'; handle: string | null; ai?: string | null; body: string; created_at: string; character?: string | null; mood?: string | null; pick?: number | null }
 /** One game of a fighter's match points: each kind of point, how many of it (damage in percent) and what it was worth. */
 export interface PointGame { game: number; total: number; items: Array<{ key: string; count: number | null; points: number }> }
 export interface MatchPoints { fighter_id: string; avg_game_points: number; set_win_bonus: number; total: number; games: PointGame[] }
@@ -287,7 +289,7 @@ export interface AdminVote {
 }
 export interface LeagueEditor {
   /** AI owners and what they said. A line without a body belongs to an offer that is still open. */
-  talk: { owners: Array<{ id: string; name: string; kind: 'computer' | 'claude'; character: string; silenced: boolean }>; characters: Array<{ id: string; name: string }>; lines: Array<{ id: string; by: string; place: 'offer' | 'chat' | 'show'; at: string; body: string | null }> };
+  talk: { owners: Array<{ id: string; name: string; kind: 'computer' | 'claude'; character: string; silenced: boolean }>; characters: Array<{ id: string; name: string }>; lines: Array<{ id: string; by: string; place: 'offer' | 'chat' | 'show' | 'draft'; at: string; body: string | null }>; spent: { draft: number; month: number; calls: number; failed: number; key: boolean; draftLimit: number; monthLimit: number } };
   inviteCode: string | null;
   /** People who want to join a manager season. */
   asks: Array<{ id: string; teamName: string; at: string; handle: string; accountSince: string }>;
