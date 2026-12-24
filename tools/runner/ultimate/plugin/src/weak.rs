@@ -549,7 +549,9 @@ pub unsafe fn frame(entry: usize, stocks: i64, boma: *mut app::BattleObjectModul
     let out = stocks <= 0 || [*FIGHTER_STATUS_KIND_DEAD, *FIGHTER_STATUS_KIND_STANDBY, *FIGHTER_STATUS_KIND_REBIRTH].contains(&status);
     let damage = DamageModule::damage(boma, 0);
     let held = weak.cant | if weak.pony > 0 && s.only >= 0 { ATTACKS & !(1 << s.only) } else { 0 } | if weak.bare { crate::mind::SHIELD } else { 0 }
-        | if crate::SWAPPERS.contains(&app::utility::get_kind(&mut *boma)) { crate::mind::LW } else { 0 };
+        | if crate::SWAPPERS.contains(&app::utility::get_kind(&mut *boma)) { crate::mind::LW } else { 0 }
+        // No Double Jump: only the jump in the air is held back.
+        | if weak.jumps == 1 && StatusModule::situation_kind(boma) == *SITUATION_KIND_AIR { crate::mind::JUMP } else { 0 };
     crate::mind::hold(entry, held);
     waiting(entry, stocks, go && !out, boma);
     if !go || out {
