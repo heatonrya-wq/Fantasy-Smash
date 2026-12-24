@@ -36,6 +36,8 @@ class BuildList(unittest.TestCase):
         tables = {name for module in packed['runner'] for name in re.findall(r'((?:ultimate_\w+|traitPoints)\.json)', re.sub(r'#.*|"""(?:.|\n)*?"""', '', (TOOLS / 'runner' / f'{module}.py').read_text(encoding='utf8')))
                   if (TOOLS / 'runner' / name).exists() or name == 'traitPoints.json'}
         self.assertEqual({name for name in tables if name not in '\n'.join(lines)}, set())
+        self.assertIn("'site_tips.json'", line("'jobs.py'"))  # what trait_tips.py says about items and traits, and the pictures beside it
+        self.assertIn("foreach($kind in 'items','pokemon','assist','stages')", '\n'.join(lines))
 
 
 if __name__ == '__main__':

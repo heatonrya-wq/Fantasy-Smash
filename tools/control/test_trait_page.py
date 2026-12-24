@@ -64,7 +64,7 @@ class TraitPageTest(unittest.TestCase):
         spirit_runs.keep(self.root / 'round-1', {**self.result, 'id': 2})
         self.assertEqual(json.loads(self.ask('/data?1'))['count'], 2)
         self.assertEqual(len(json.loads(self.ask('/match?round-1/2'))['fighters']), 6)
-        self.assertNotIn('spirit', self.ask('/').decode().lower())
+        self.assertNotIn('spirit', self.ask('/').decode().lower().replace('spirit train', '').replace('spirit-train', ''))  # that is a stage
 
     def test_other_devices_can_only_look(self):
         page = trait_page.Page(self.root)
@@ -112,6 +112,27 @@ class TraitPageTest(unittest.TestCase):
         first, *_, last = trait_page.extras(match, result)
         self.assertEqual([first[k] for k in ('alive', 'out_at', 'outs', 'top', 'side', 'first_fall', 'first_ko')], [30, 200, 3, 1, 2, True, False])
         self.assertEqual([last[k] for k in ('alive', 'takes_at', 'takes', 'items', 'first_ko', 'healed')], [100, 160, 2, 1, True, 0])
+
+    def test_every_tab_heading_and_word_has_a_tip(self):
+        tables, tips = json.loads(self.ask('/data'))['tables'], trait_page.trait_tips
+        self.assertEqual(set(tables), set(tips.TABS))
+        for kind, table in tables.items():
+            self.assertEqual(len(table['tips']), len(table['columns']), kind)
+            for tip in table['tips']:
+                self.assertTrue(10 < len(tip) <= 220 and '{' not in tip, tip)
+        named = {r[0] for r in tables['Downsides']['rows']} - set(spirit_runs.NEGATIVE.values())  # the payments
+        self.assertLessEqual(named | set(trait_page.WITHOUT) | {'Costs', 'Gives'}, set(tips.WORDS))
+
+    def test_every_name_says_what_it_is(self):
+        tables, words = json.loads(self.ask('/data'))['tables'], trait_page.trait_tips.WORDS
+        for kind in ('Traits', 'Items', 'Pokémon', 'Assist Trophies', 'Stages', 'Downsides', *(['Values'] if 'Values' in tables else [])):
+            about = trait_page.ABOUT.get(kind) or trait_page.ABOUT['Traits']
+            self.assertEqual([r[0] for r in tables[kind]['rows'] if r[0] not in about and r[0] not in words], [], kind)
+        self.assertEqual([p for p in trait_page.PICTURES if not (trait_page.trait_tips.ART / p).is_file()], [])
+        self.assertEqual(self.ask('/art/items/hammer-s.webp')[8:12], b'WEBP')
+        for wrong in ('/art/items/hammer.webp', '/art/../../../package.json', '/art/fighters/mario-s.webp'):
+            with self.assertRaises(urllib.error.HTTPError):
+                self.ask(wrong)
 
     def test_the_downsides_get_prices_of_their_own(self):
         games = [g['match'] for g in spirit_runs.make_plan(150, 2)['matches']]
@@ -180,9 +201,9 @@ class TraitPageTest(unittest.TestCase):
             rows = {kind: {r[0]: dict(zip(t['columns'], r)) for r in t['rows']} for kind, t in tables.items()}
             self.assertEqual((rows['Pokémon']['No Pokémon']['Teams'], rows['Items']['No item']['Teams'], rows['Assist Trophies']['No Assist Trophy']['Teams']), (times, times, 0))
             self.assertEqual((rows['Traits']['No main trait']['Fighters'], rows['Traits']['No extra trait']['Fighters']), (3 * times, 3 * times))
-            self.assertEqual(rows['Pokémon'][name]['Against none'], 0.5 if times == trait_page.SOME else None)
-        self.assertEqual(rows['Pokémon'][name]['Against none, could be'], '0.3 to 0.7')
-        self.assertIsNone(rows['Pokémon']['No Pokémon']['Against none'])
+            self.assertEqual(rows['Pokémon'][name][trait_page.trait_tips.GAINED], 0.5 if times == trait_page.SOME else None)
+        self.assertEqual(rows['Pokémon'][name][trait_page.trait_tips.GAINED_RANGE], '0.3 to 0.7')
+        self.assertIsNone(rows['Pokémon']['No Pokémon'][trait_page.trait_tips.GAINED])
         self.assertTrue(all(len(r) == len(t['columns']) for t in tables.values() for r in t['rows']))
 
     def test_a_trait_no_longer_dealt_has_no_row_until_it_is_again(self):
