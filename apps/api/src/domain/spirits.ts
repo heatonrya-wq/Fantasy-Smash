@@ -61,11 +61,11 @@ export interface Matches { /** The items that appear, by the game's numbers. */ 
 const matters = ({ needs }: { needs?: Negative['needs'] }, { appear, teamAttack, meter }: Matches) => !needs || (needs === 'mates' ? teamAttack : needs === 'meter' ? !!meter : needs === 'final' ? !!meter || appear.has(SMASH_BALL) : needs === 'item' ? [...appear].some(n => n !== SMASH_BALL) : needs.some(n => appear.has(n)));
 /** The same for the game's own extra traits, which say what their effect takes in other words. */
 const needOf = (s: Spirit): Negative['needs'] => (typeof s.needs !== 'string' ? undefined : s.needs === 'smash-ball' ? 'final' : s.needs === 'final-smash-meter' ? 'meter' : 'item');
-/** Those a season has. `old`: it ran before the bundles. One that brings an item needs that item on the season's list. One written down as negative, or an extra trait that gives points, has to be able to do something: nobody is paid for nothing. */
+/** Those a season has. `old`: it ran before the bundles. One that brings an item needs that item on the season's list. One written down as negative, or an extra trait that gives points, has to be able to do something: nobody is paid for nothing. A season with a list of its own offers only those on it. */
 export const usableSpirits = (itemNumbers: Set<number>, matches: Matches = { appear: itemNumbers, teamAttack: true }, old = false, points: Points = POINTS) => new Set([
   ...(old ? [] : BUNDLES.keys()),
   ...[...SPIRITS.values()].filter(s => (s.offered || (old && BEFORE.has(s.id))) && (typeof s.needs !== 'number' || itemNumbers.has(s.needs)) && (s.role === 'primary' || !isNegative(s.id, priceOf(s.id, points)) || matters({ needs: needOf(s) }, matches))).map(s => s.id),
-  ...[...NEGATIVES.values()].filter(n => !isOff(n.id) && matters(n, matches)).map(n => n.id)]);
+  ...[...NEGATIVES.values()].filter(n => !isOff(n.id) && matters(n, matches)).map(n => n.id)].filter(id => !points.on || points.on.includes(id)));
 
 // Those the site does itself (docs/negative-traits.md).
 export const SLOW_LEARNER = 10502, INJURY_PRONE = 10504;

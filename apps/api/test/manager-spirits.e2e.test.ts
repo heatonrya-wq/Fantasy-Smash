@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
 import { levelAt, SPIRITS, xpNeeded } from '../src/domain/spirits.js';
-import { measured } from '../src/domain/traitPoints.js';
+import { measured, ON } from '../src/domain/traitPoints.js';
 import { lockSettings, scoreSet } from '../src/services/matches.js';
 import { lockWeek, secretsOf, teamsOf } from '../src/services/managerWeek.js';
 import { answerTrade, offerTrade } from '../src/services/managerTrades.js';
@@ -28,11 +28,13 @@ test('a spirit earns XP once a match, keeps it through a trade, and loses what a
 
     const season = (await one(pool, 'select config from seasons where id = $1', [id])).config.traitPoints;
     assert.deepEqual(season, JSON.parse(JSON.stringify(measured())), 'it keeps the points it was made with');
+    const offer = await spiritList(pool, ann);
+    assert.ok(offer.main.length === 50 && [...offer.main, ...offer.extra].every(x => ON.has(x.id)), 'only the traits that are tested');
     // Ann picks a new spirit with supports for one fighter, and none for another.
     const list = await spiritList(pool, ann), primary = list.main.find(p => !p.item)!, support = list.extra.find(s => s.price > 0 && !s.item)!, /** None while they are all off. */ hurt = list.extra.filter(s => s.price < 0).slice(0, 1).map(s => s.id);
     assert.ok(list.on && list.xpPerMatch === 250);
     // The two main traits played here cost nothing: this is about levels, not prices.
-    await pool.query(`update seasons set config = jsonb_set(config, '{traitPoints}', $2::jsonb) where id = $1`, [id, JSON.stringify({ ...season, startPoints: 0, prices: { ...season.prices, [primary.id]: 0, 750: 0 } })]);
+    await pool.query(`update seasons set config = jsonb_set(config, '{traitPoints}', $2::jsonb) where id = $1`, [id, JSON.stringify({ ...season, on: undefined, startPoints: 0, prices: { ...season.prices, [primary.id]: 0, 750: 0 } })]);
     const w1 = await view(ann), [f1, f2, f3, f4] = w1.yours.fighters.map((f: any) => f.id), own = w1.yours.fighters[0].level as number, pay = { levels: Math.min(2, own - 1), percent: 30, launched: 20, stocks: 1 }, [A, B] = await teamsOf(pool, ann), teams = [{ team: A, fighters: [f1, f2] }, { team: B, fighters: [f3, f4] }];
     assert.deepEqual([w1.plan.traits, w1.yours.traits], [[], []]);
     await refuses(save(ann, { week: 1, version: 0, traits: [{ fighter: f1, main: primary.id, extras: [support.id] }] }), 'no_points');
