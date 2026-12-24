@@ -150,26 +150,29 @@ TEAM_OF = np.array([[1, -1, 0], [1, 1, -2]], float) / np.sqrt([[2], [6]])  # wha
 
 
 def did(match, result):
-    """What each fighter did, in stocks: those its opponents lost, shared out by who did the damage, less the ones its partners lost to its own
-    damage, less its own (one it gave up before the match is lost too), and a little for the time it stayed in."""
-    fighters, hurt, lines = match['fighters'], np.array(result['hurt'], float), result['lines']
-    lost, out, length = np.array([line['stocks_lost'] for line in lines], float), np.zeros(len(fighters)), max(1, result['frames'])
-    for j, f in enumerate(fighters):
-        by = np.where(np.arange(len(fighters)) == j, 0, hurt[:, j])
-        if lost[j] and by.sum():
-            out += lost[j] * by / by.sum() * [1 if other['team'] != f['team'] else -1 for other in fighters]
-        falls = [e['frame'] for e in result['events'] if e['victim'] == j]
-        out[j] += ALIVE * (min(1, falls[-1] / length) if falls and not lines[j]['stocks_remaining'] else 1) - lost[j] - (match['stocks'] - f.get('stocks', match['stocks']))
+    """What each fighter did, in stocks: those it took from opponents, less its partners' that it took, less its own (one it gave up before the
+    match is lost too). Half of a stock goes to the one who knocked it out and half to all who did damage in that stock, by how much. Damage
+    that took no stock and time in the match count for nothing (Ryan, December 23, 2026: "it just means you lived longer usually")."""
+    fighters = match['fighters']
+    out = np.array([f.get('stocks', match['stocks']) - match['stocks'] - line['stocks_lost'] for f, line in zip(fighters, result['lines'])], float)
+    damage = [[by for who, by in result['falls'] if who == i] for i in range(len(fighters))]  # by whom, for each stock it lost
+    for event in sorted(result['events'], key=lambda e: e['frame']):
+        fell, killer = event['victim'], event['killer']
+        last, by = np.zeros(len(fighters)), np.array(damage[fell].pop(0) if damage[fell] else [0] * len(fighters), float)
+        by[fell] = 0
+        if killer is not None and killer != fell:
+            last[killer] = 1
+        if by.sum():
+            by /= by.sum()
+            last = (last + by) / 2 if last.any() else by
+        out += last * [1 if f['team'] != fighters[fell]['team'] else -1 for f in fighters]
     return out
-
-
-ALIVE = 8  # stocks for a whole match: staying in a tenth of it longer than the partners counts as 0.8 (tested on 104 matches)
 
 
 def inside(match, result):
     """((4, SIZE) rows, 4 numbers in stocks): what sets the three fighters of each team apart, and what they did apart from each other. A
     match's result says how the teams differ and this how partners do, so nothing is counted twice. None for a match without the numbers."""
-    if not result.get('hurt') or not result.get('lines') or not result.get('frames'):
+    if result.get('falls') is None or not result.get('lines') or 'events' not in result:
         return None
     own = np.array([alone(match, f, result) for f in match['fighters']])
     done, rows, stocks = did(match, result), [], []
@@ -297,19 +300,6 @@ def main_columns(often=None):
         w[3] = w[OWN[number]] = w[TYPE[spirits.SPIRITS[number]['type']]] = 1
         all_of[number] = w
     return all_of
-
-
-def against_none(found, often=None):
-    """{(kind, which): (stocks a team ends better with it than with none of the kind, standard error)}. kind: item, pokemon, assist or trait,
-    and a trait by its number in the matches."""
-    one, rows = np.eye(SIZE), {('trait', number): w for number, w in main_columns(often).items()}
-    for kind in spirit_runs.CONTROLS:
-        rows.update({(kind, which): one[COLUMN[kind, which]] - one[COLUMN['none', kind]] for which in spirit_stats.PARTS[kind]})
-    for number in ({*spirit_runs.offered(), *spirit_runs.BUNDLES} - {*spirit_stats.MAIN}):
-        rows['trait', number] = weights_of(number, often)
-    for number in spirit_runs.NEGATIVE:  # apart, because the spirit of one can also be a main trait
-        rows['trait', (number, 'negative')] = weights_of(number, often)
-    return {key: tuple(v / A_STOCK for v in found.worth(w)[:2]) for key, w in rows.items()}
 
 
 def points(x, margin, often=None, start=None, fine=None, found=None):
