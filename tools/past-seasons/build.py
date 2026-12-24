@@ -20,7 +20,7 @@ OUT = Path(__file__).parents[2] / "apps/web/lib/past-seasons"
 LEFT_OUT = [
     (r"^That \w+ guy beat Stupid Kong 20-9\.\s*$", ""),
     (r"^Captain Falcon has never heard the saying .*?\.\s+(?=The Captain crushes)", ""),
-    (r"\bCade Buurstra\b", "Cade"),
+    (r"\bCade B\w+", "Cade"),
 ]
 # Slips in the documents themselves, looked at by hand. docs/past-seasons.md lists them.
 KNOWN = {
@@ -320,7 +320,7 @@ def ultimate_2020():
         out.append({"id": str(n), "name": f"Week {n}", "games": games})
     same("ultimate-2020", "13", table, printed)
     blog = clean(text("ultimate/Week 8 State of the League.docx.txt"))
-    out[7]["extra"] = {"title": "Week 8 State of the League", "words": re.sub(r"^CADE BUURSTRA\s*\n", "", blog)}
+    out[7]["extra"] = {"title": "Week 8 State of the League", "words": re.sub(r"^CADE [A-Z]+\s*\n", "", blog)}
     save({"id": "ultimate-2020", "game": "ultimate", "name": "Ultimate", "year": "2020", "owners": ["Cade", "Ryan"], "champion": None, "planned": 17,
           "standings": standings(groups, table), "weeks": out})
 

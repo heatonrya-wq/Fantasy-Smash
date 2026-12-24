@@ -33,7 +33,10 @@ test('the counts the documents give themselves', () => {
 });
 
 test('no left-out line, last name or bare date slips through', () => {
-  for (const s of PAST_SEASONS) assert.doesNotMatch(words(s), /asian|hit a girl|buurstra|"\d{5}"/i, s.id);
+  for (const s of PAST_SEASONS) {
+    assert.doesNotMatch(words(s), /asian|hit a girl|"\d{5}"/i, s.id);
+    assert.doesNotMatch(words(s), /\b(Cade|CADE|Corydon|CORYDON|Ryan|RYAN|Andrew|ANDREW|Jacob|JACOB) [A-Z][A-Za-z]+/, `${s.id}: a first name with a last name`);
+  }
   assert.match(words(pastSeason('melee-2012')!), /The Captain crushes Peach 24-5/);
   assert.equal(pastSeason('melee-2012')!.weeks[5]!.games![0]!.words, undefined);
 });
