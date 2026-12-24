@@ -1,158 +1,88 @@
 # Fantasy Smash
 
-Automated, hostless stream of CPU-vs-CPU Smash Bros. doubles with a free fantasy league on top. This repo holds the backend (Postgres + TypeScript API + worker), the season schedule generator, the replay parser and the UI prototype. Design docs are in `docs/`.
+A private league where owners run teams of Super Smash Bros. fighters and the computer controls every fighter. Owners draft, build and equip their teams, trade with each other, and watch the matches live. A dedicated PC plays the matches in the real games and sends the results to the website.
+
+This repository holds the website, the API and its worker, the software that plays the matches, and the project's documents. It holds no game files.
+
+## How it works
+
+- **League:** a season is one league of 2 to 12 owners with 1 to 4 teams each. A fighter belongs to one owner. An owner's own teams never meet in the regular season.
+- **Draft:** snake order, normally 45 seconds a pick for three rounds, then 20. Items, Pokémon and Assist Trophies are dealt out evenly afterwards.
+- **Week:** each owner decides which fighters and things go to which team. There is no bench. Plans lock for everyone when the week's first match locks, and last week's plan carries on if nothing is sent.
+- **Match:** the visitor bans home stages. The home owner protects one, sets how often items appear and can turn Smash Balls off. Both choose songs and a rival. Choices stay hidden until they lock.
+- **Traits:** fighters start with 0 points and no random traits. Good traits cost points and negative ones pay for them. Prices are still being tested.
+- **Trades:** final when both owners agree. Fighters go one for one until two weeks before the playoffs.
+- **Standings:** every match win counts. An owner's wins add up over all their teams, and statistics break ties. The team that wins the playoffs is the champion.
+- **Computer owners:** they take empty seats, each as a character that drafts, trades and talks in its own way. The eight characters are being redone.
+
+The full rules are in [docs/manager-mode.md](docs/manager-mode.md), and the characters in [docs/ai-owners.md](docs/ai-owners.md).
+
+## Games
+
+Smash 64, Smash Remix, Melee, Brawl, Project M, Smash 4 (Wii U and 3DS) and Ultimate. What each one still lacks is in [docs/game-parity.md](docs/game-parity.md), and what we change in each is in [docs/game-modifications.md](docs/game-modifications.md).
 
 ## Run it
 
+You need Node 22.19 or later and Postgres 16. Run these from the repository root:
+
 ```bash
-docker compose up -d db            # or any Postgres 16 at DATABASE_URL
+docker compose up -d db            # or your own Postgres
 npm install
-cd apps/api
-npm run fixtures                   # sample .slp replays for parser tests (from slippi-js, LGPL-3.0; not committed)
-npm test                           # 21 tests: unit, parser, and full-season end-to-end
-DATABASE_URL=postgres://app@localhost:5432/smash npm run seed -- --until 2026-12-18T23:30:00Z
-DATABASE_URL=postgres://app@localhost:5432/smash DEV_AUTH=1 ADMIN_TOKEN=dev-admin npm run dev
-RUNNER_TOKEN=<printed by seed> npm run mock-runner   # plays mock games through the real Runner API
+export DATABASE_URL=postgres://app@localhost:5432/smash
+npm run db:seed                    # demo data, and prints a runner token
+DEV_AUTH=1 ADMIN_TOKEN=dev-admin npm run dev:api
 ```
 
-`npm run seed` builds the Melee catalog, season 1 from `db/seed/demo-season.json` (start date configurable with `--start`), a 6-team league ("Smash Bros Since 2003", users ryan, kenji, maya_m, dre, t_lee, og_sam), drafts it, registers a mock runner and, with `--until`, simulates play up to that time. `--reset` drops everything first. Each season is made once per database (table `seeded_seasons`), so one an admin deletes stays deleted.
+In a second terminal, start the website at http://localhost:3400:
 
-Pass `--schedule <path>` to import a new file from `tools/schedule/generate.py`. The schedule's first Wednesday supplies the default start date. If you pass a different Wednesday with `--start`, the seed shifts the scheduled set dates along with the season. Each CPU team starts with two items, and unassigned catalog items make up the item waiver pool.
+```bash
+API_URL=http://127.0.0.1:3000 npm run dev:web
+```
 
-Dev auth: send `x-user-handle: <handle>` on requests; unknown handles are created as verified users. Admin routes need `x-admin-token`. Runner routes need `authorization: Bearer <runner token>`.
+To play made-up matches without a game, run `RUNNER_TOKEN=<printed by the seed> npm run mock-runner`.
 
-### Real accounts
+`DEV_AUTH=1` lets anyone act as any user through the `x-user-handle` header, so use it only on your own computer. The API refuses to start with it when Clerk sign-in is on.
 
-Sign-in uses Clerk. The API checks Clerk's session token, sent as `authorization: Bearer <token>`, and creates the account on the first visit. Accounts need a verified email address. Settings are listed in `apps/web/.env.example`: the API needs `CLERK_SECRET_KEY` and `WEB_ORIGINS`, and refuses to start if `DEV_AUTH=1` is also set.
+### Accounts
 
-Admin routes accept either the admin token or a signed-in admin. Make someone an admin with the token, after their first sign-in:
+Sign-in uses Clerk, and accounts need a verified email address. Settings are listed in `apps/web/.env.example`. After someone's first sign-in, make them an admin with the admin token:
 
 ```bash
 curl -X POST -H "x-admin-token: $ADMIN_TOKEN" http://localhost:3000/admin/users/<handle>/admin
 ```
 
-Send `{"isAdmin": false}` as JSON to take the role away. A signed-in admin can't add other admins.
+Send `{"isAdmin": false}` as JSON to take the role away.
 
-The fake clock: `POST /admin/clock {"at": "..."}` pins the API's clock (and `/admin/tick`) for demos. The in-process worker (`WORKER=0` disables it) ticks on real time every 30 s.
+### Checks
 
-## Layout
+```bash
+npm run typecheck                  # API and website
+npm test                           # API
+npm run test:web                   # website; needs a running site and its database
+```
+
+## Where things are
 
 | Path | What |
 | --- | --- |
-| `db/migrations/` | `001_init.sql` (data model), `002_complete_schema.sql` (remaining tables, ordering, indexes, share view) |
-| `db/seed/demo-season.json` | Solver output used by the seed and tests |
-| `tools/schedule/generate.py` | OR-Tools schedule solver (12 weeks, 13 teams, rivalry weights, home/away balance, Wed-Sun slots) |
-| `apps/api/src/domain/` | Pure rules: scoring, league sizes, snake order, round robin, CPU standings and tiebreaks, playoff seeding, chemistry, tallies, blind swap derangement, rolling waivers, trade veto, odds |
-| `apps/api/src/parser/slp.ts` | Frame-based Slippi parser with doubles attribution (KO credit, assists, team-kills, partner damage, SDs, spikes, comebacks, shutouts, last standing) |
-| `apps/api/src/services/` | DB-backed services: season setup, matches (settings lock, ingest, scoring, standings, playoffs), fantasy, votes, runner, tick (time-driven state machine), queries |
+| `apps/web/` | The website (Next.js): [README](apps/web/README.md) |
+| `apps/api/src/domain/` | The rules, without a database |
+| `apps/api/src/services/` | Seasons, drafts, weeks, trades, matches, computer owners |
 | `apps/api/src/app.ts` | HTTP routes |
-| `apps/api/src/sim/` | Mock game generator and an HTTP mock runner |
-| `apps/api/test/` | Unit, parser and end-to-end tests |
-| `apps/web/` | Read-only web app: standings, schedule, playoffs, fighters, teams and set results |
-| `prototype/` | Clickable UI prototype (static) |
+| `db/migrations/` | The database, in order |
+| `tools/runner/` | Plays the matches in each game: [README](tools/runner/README.md) |
+| `tools/desktop/` | The Windows app for the match PC: [README](tools/desktop/README.md) |
+| `tools/control/` | Command center, queue page and trait test page: [README](tools/control/README.md) |
+| `tools/hosting/` | Staging |
+| `prototype/` | The first clickable design |
+| `docs/` | Rules, plans and decisions |
 
-## How a week runs (tick)
+[AGENTS.md](AGENTS.md) lists every document and the working rules for agents.
 
-`tick(now)` is idempotent and runs every 30 s. Drafts also run every 2 s through `tickDrafts`, which starts scheduled drafts and picks for owners whose 90 seconds ran out:
+## API for owners
 
-1. Season goes `drafting -> regular` at week 1.
-2. Weekly vote windows open at the start of each regular week (blind swap entry, rival), close at week end.
-3. Game-day windows open 15 min before each set (home: protect a stage + item frequency; away: ban a home stage) and close 2 min before.
-4. At close the set's settings lock (stage pools after bans/protects, home items, item frequency, effective levels and handicaps from chemistry, secret RNG delay, fighters per side) and a runner job is queued.
-5. The runner claims the job, plays, and posts each game (stat lines or the raw `.slp`); the set completes and is scored when a side reaches the needed wins.
-6. Accepted owner trades complete after the 24 h veto window.
-7. When a week has ended and all its sets are done: CPU standings snapshot, weekly fighter points, chemistry snapshots, each league's matchups and standings, rolling waivers, fantasy playoff scheduling, weekly votes applied (blind swaps execute with 2+ entries, CPU trades, rivals), fighter playoff rounds created after week 12.
-8. Stale runner jobs go back to the queue (crash recovery resumes mid-set).
+An owner can also play through the API with a key made on their own page. The calls start with `/v1/manager/`, and `GET /v1/manager/guide` explains them. See [docs/manager-mode.md](docs/manager-mode.md#api-for-owners).
 
-## Verified here (no game needed)
+## Hosting
 
-- Full season end to end through HTTP: setup, private league with invite code, 6-team snake draft with autopick, lineups, every regular week, a runner crash and resume, game-day votes, a forced blind swap (no fighter returns to its team, chemistry penalty applied), a waiver claim, an owner trade with one veto (not a majority), the 6-team fighter playoff (Bo5), and the fantasy final.
-- A real doubles `.slp` uploaded through the runner endpoint becomes stat lines, stock events and points; duplicate uploads are rejected.
-- Parser invariants on real replays (every death credited once; team-kills credited to a partner), KO credit matching slippi-js on 1v1 replays, Ice Climbers handled, no-contest detection.
-
-## Decisions made while building (review these)
-
-- **9-team leagues roster 2, not 3.** 9 x 3 = 27 exceeds the 26 fighters; the spec table was wrong.
-- **No BullMQ yet.** A DB-polling `tick` covers everything idempotently; move to a queue when load requires it.
-- **Handicap baseline** is a season config value (`baseHandicap: 5`) pending how Melee's handicap behaves for CPUs.
-- **SD rule:** a death is an SD if the victim wasn't hit in the last 10 s of that stock. **Spike rule:** bottom blast zone within 1 s of the hit. Both are constants in the parser to tune on real CPU replays.
-- **Item KOs** are not detected from replays yet (needs item ownership on hit); mock data fills them.
-- **Home pools stay with the team** when a fighter is traded or blind swapped (open question in the spec).
-- **Trades must be even** (same number of fighters each way) so rosters stay a fixed size.
-- **Auction drafts** return 501 (Tier 3).
-- **Dev auth** stands in for the managed provider; every user it creates is marked verified.
-- Weeks run Monday-Sunday in America/New_York; match days Wed-Sun, every day in Ultimate. No match is before a season's start date (docs/season-rules.md).
-
-## Not built yet
-
-Web app sign-in, drafting, lineups and voting (the read-only pages are in `apps/web`), real runner (needs the ISO), OBS/broadcast, Twitch chat polls, exhibitions scheduling, object storage for replays, simulation harness, notifications delivery, awards/perks (Tier 3).
-
-## API
-
-63 routes. Request and response shapes are in `src/app.ts` and the services.
-
-| Method | Path |
-| --- | --- |
-| GET | `/health` |
-| GET | `/v1/me` |
-| PATCH | `/v1/me` |
-| GET | `/v1/me/shares` |
-| GET | `/v1/me/notifications` |
-| GET | `/v1/games` |
-| GET | `/v1/games/:game/characters` |
-| GET | `/v1/games/:game/stages` |
-| GET | `/v1/games/:game/items` |
-| GET | `/v1/seasons` |
-| GET | `/v1/seasons/:id` |
-| GET | `/v1/seasons/:id/standings` |
-| GET | `/v1/seasons/:id/schedule` |
-| GET | `/v1/seasons/:id/bracket` |
-| GET | `/v1/seasons/:id/fighters` |
-| GET | `/v1/cpu-teams/:id` |
-| GET | `/v1/fighters/:id` |
-| GET | `/v1/sets/:id` |
-| GET | `/v1/games/:id/replay` |
-| GET | `/v1/leagues` |
-| POST | `/v1/leagues` |
-| GET | `/v1/leagues/:id` |
-| PATCH | `/v1/leagues/:id` |
-| DELETE | `/v1/leagues/:id/teams/:teamId` |
-| POST | `/v1/leagues/:id/join` |
-| POST | `/v1/leagues/join-by-code` |
-| GET | `/v1/leagues/:id/draft` |
-| POST | `/v1/leagues/:id/draft/start` |
-| POST | `/v1/leagues/:id/draft/picks` |
-| GET | `/v1/fantasy-teams/:id/draft-queue` |
-| PUT | `/v1/fantasy-teams/:id/draft-queue` |
-| GET | `/v1/fantasy-teams/:id` |
-| PUT | `/v1/fantasy-teams/:id/lineups/:week` |
-| GET | `/v1/leagues/:id/free-agents` |
-| POST | `/v1/leagues/:id/waiver-claims` |
-| DELETE | `/v1/waiver-claims/:id` |
-| POST | `/v1/leagues/:id/trades` |
-| POST | `/v1/trades/:id/accept` |
-| POST | `/v1/trades/:id/reject` |
-| POST | `/v1/trades/:id/cancel` |
-| POST | `/v1/trades/:id/veto` |
-| GET | `/v1/leagues/:id/matchups` |
-| GET | `/v1/leagues/:id/standings` |
-| GET | `/v1/leagues/:id/messages` |
-| POST | `/v1/leagues/:id/messages` |
-| GET | `/v1/vote-windows` |
-| GET | `/v1/vote-questions/:id/tally` |
-| PUT | `/v1/vote-questions/:id/ballot` |
-| POST | `/v1/cpu-teams/:id/trade-proposals` |
-| POST | `/runner/heartbeat` |
-| POST | `/runner/jobs/claim` |
-| GET | `/runner/jobs/:id/settings` |
-| POST | `/runner/jobs/:id/events` |
-| POST | `/runner/jobs/:id/games/:n/replay` |
-| POST | `/runner/jobs/:id/games/:n` |
-| POST | `/runner/jobs/:id/fail` |
-| POST | `/admin/seasons` |
-| POST | `/admin/seasons/:id/setup` |
-| POST | `/admin/runners` |
-| POST | `/admin/tick` |
-| POST | `/admin/clock` |
-| POST | `/admin/sets/:id/void` |
-| PATCH | `/admin/stat-lines/:gameId/:fighterId` |
+Staging runs on Render from a separate repository. Pushing this repository doesn't deploy it. The steps are in [apps/web/README.md](apps/web/README.md#render-staging).
