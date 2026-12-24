@@ -13,6 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 from unittest import mock
 
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')  # numpy takes every core otherwise, and trait matches can't start beside it
 import numpy as np
 import spirit_tests as st
 import spirit_points

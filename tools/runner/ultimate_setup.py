@@ -384,9 +384,15 @@ def to_cards(link, alive, seconds, ready):
 
 def back_and_return(link, alive, ready=lambda: None):
     """Back to stage select through the Back button, then Random stage back to the character select. ready: done in between."""
-    home(link)
-    link.press(ul.A, 3)
-    wait_scene(link, ('StageSelectScene',), alive, 30)
+    for tries in range(3):  # the screen can miss a press on a busy PC (December 24, 2026)
+        home(link)
+        link.press(ul.A, 3)
+        try:
+            wait_scene(link, ('StageSelectScene',), alive, 15)
+            break
+        except GameFailed:
+            if tries == 2 or not alive():
+                raise
     to_cards(link, alive, 30, ready)
     find_css(link)
 

@@ -1,4 +1,5 @@
 """The spirit test planner, its run loop and its report. No emulator."""
+import os
 import copy
 import json
 import re
@@ -8,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 from unittest import mock
 
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')  # numpy takes every core otherwise, and trait matches can't start beside it
 import numpy as np
 
 import spirit_data
