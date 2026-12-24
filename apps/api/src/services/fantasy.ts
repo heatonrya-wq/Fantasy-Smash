@@ -2,6 +2,7 @@
 
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
+import { choose, TASTES } from '../domain/draftTaste.js';
 import { HttpError, many, maybe, one, tx, type Db } from '../db.js';
 import { fantasyPlayoffWeeks, fitPlayoffs, leagueDefaults, rankFantasy, roundRobin, snakeOrder, fantasyPlayoffPlan } from '../domain/leagueRules.js';
 import { processWaivers, tradeVetoed, vetoesNeeded } from '../domain/voting.js';
@@ -130,12 +131,13 @@ export async function startDraft(db: Db, userId: string, leagueId: string, now: 
 }
 
 /** The time a pick gets: a draft can give its first rounds longer. For the pick a draft is on, so move on first. */
-export const CLOCK = `make_interval(secs => case when exists (select 1 from draft_picks p where p.league_id = drafts.league_id and p.pick_number = drafts.current_pick and p.round <= drafts.early_rounds)
+// A computer waits a moment instead, so everyone can see the pick before. 0 means it picks at once.
+export const CLOCK = `make_interval(secs => case when drafts.ai_seconds > 0 and exists (select 1 from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id where p.league_id = drafts.league_id and p.pick_number = drafts.current_pick and t.computer) then drafts.ai_seconds when exists (select 1 from draft_picks p where p.league_id = drafts.league_id and p.pick_number = drafts.current_pick and p.round <= drafts.early_rounds)
   then drafts.early_seconds else drafts.pick_seconds end)`;
 
 /** `chosen` is the order an admin set. Otherwise it is drawn. */
 export async function beginDraft(db: Db, leagueId: string, now: Date, rand = Math.random, chosen: string[] | null = null) {
-  const l = await one(db, 'select l.*, s.regular_weeks season_weeks, s.config from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
+  const l = await one(db, 'select l.*, s.regular_weeks season_weeks, s.config, s.test_now from leagues l join seasons s on s.id = l.season_id where l.id = $1 for update of l', [leagueId]);
   if (l.status !== 'forming') throw new HttpError(409, 'already_started');
   if (l.manager) await fillSeats(db, l);
   const teams = await many(db, 'select id from fantasy_teams where league_id = $1', [leagueId]);
@@ -150,7 +152,7 @@ export async function beginDraft(db: Db, leagueId: string, now: Date, rand = Mat
       [leagueId, Math.floor(i / order.length) + 1, i + 1, order[idx]]);
   }
   const [rounds, early, later] = l.manager ? ['earlyRounds', 'earlySeconds', 'laterSeconds'].map(k => setting(l.config, `managerDraft.${k}`)) : [null, null, setting(l.config, 'fantasy.pickSeconds')];
-  await db.query(`insert into drafts (league_id, status, current_pick, started_at, pick_seconds, early_rounds, early_seconds) values ($1,'live',1,$2,$3,$4,$5)`, [leagueId, now, later, rounds, early]);
+  await db.query(`insert into drafts (league_id, status, current_pick, started_at, pick_seconds, early_rounds, early_seconds, ai_seconds) values ($1,'live',1,$2,$3,$4,$5,$6)`, [leagueId, now, later, rounds, early, l.manager && !l.test_now ? setting(l.config, 'managerDraft.aiSeconds') : 0]);
   await db.query(`update drafts set pick_deadline = started_at + ${CLOCK} where league_id = $1`, [leagueId]);
   await db.query(`update leagues set status = 'drafting', max_teams = $2, roster_size = $3, starters = $4, trade_veto = $5, playoff_teams = $6, regular_weeks = $7 where id = $1`,
     [leagueId, order.length, rules.rosterSize, rules.starters, rules.tradeVeto, rules.playoffTeams, rules.regularWeeks]);
@@ -208,15 +210,15 @@ export async function setDraftQueue(db: Db, userId: string, teamId: string, figh
 }
 
 export async function freeAgents(db: Db, leagueId: string) {
-  return many(db, `select f.id, f.level, coalesce(f.nickname, c.name) name from fighters f join characters c on c.id = f.character_id join leagues l on l.season_id = f.season_id
+  return many(db, `select f.id, f.level, c.slug, coalesce(f.nickname, c.name) name from fighters f join characters c on c.id = f.character_id join leagues l on l.season_id = f.season_id
     where l.id = $1 and f.id not in (select fighter_id from roster_entries where league_id = $1 and released_at is null)
     order by f.level desc, c.name`, [leagueId]);
 }
 
-/** Computers pick at once, and so does an owner who turned on "Pick for me", until someone else is on the clock. */
+/** Computers pick at once in a draft without a wait for them, and so does an owner who turned on "Pick for me", until someone else is on the clock. */
 export async function pickForAbsent(db: Db, leagueId: string, now: Date) {
   while (await maybe(db, `select 1 from drafts d join draft_picks p on p.league_id = d.league_id and p.pick_number = d.current_pick join fantasy_teams t on t.id = p.fantasy_team_id
-    where d.league_id = $1 and d.status = 'live' and (t.computer or t.auto_pick)`, [leagueId])) await onePick(db, null, leagueId, null, now);
+    where d.league_id = $1 and d.status = 'live' and ((t.computer and d.ai_seconds = 0) or t.auto_pick)`, [leagueId])) await onePick(db, null, leagueId, null, now);
 }
 
 /** A manager season can't begin without teams. A draft that isn't over by then is picked to its end from everyone's lists. */
@@ -257,7 +259,15 @@ async function onePick(db: Db, userId: string | null, leagueId: string, fighterI
   let auto = false;
   if (!choice) {
     const q = await many(db, 'select fighter_id from draft_queues where fantasy_team_id = $1 order by rank', [pick.fantasy_team_id]);
-    choice = q.map(x => x.fighter_id).find(f => available.some(a => a.id === f)) ?? available[0]?.id ?? null;
+    choice = q.map(x => x.fighter_id).find(f => available.some(a => a.id === f)) ?? null;
+    const taste = choice ? undefined : TASTES[(await maybe(db, `select character from ai_owners where fantasy_team_id = $1 and kind = 'computer'`, [pick.fantasy_team_id]))?.character];
+    if (taste && available.length) {
+      const made = await many(db, 'select c.slug, p.fantasy_team_id owner from draft_picks p join fighters f on f.id = p.fighter_id join characters c on c.id = f.character_id where p.league_id = $1 order by p.pick_number', [leagueId]);
+      const mine = choose(taste, pick.fantasy_team_id, available as any, made as any, Math.random);
+      choice = mine.id;
+      await db.query('insert into ai_pick_reasons (pick_id, why) values ($1,$2) on conflict (pick_id) do update set why = excluded.why', [pick.id, mine.why]);
+    }
+    choice ??= available[0]?.id ?? null;
     auto = true;
   }
   if (!choice || !available.some(a => a.id === choice)) throw new HttpError(409, 'fighter_unavailable');

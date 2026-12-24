@@ -32,3 +32,16 @@ export const STRETCH: Array<{ happened: string; lines: Said[] }> = [
   { happened: 'Theo’s time runs out. Bowser is picked for them', lines: [['Theo', 'sorry I was getting food, who did I get'], ['grandmother', 'You got Bowser, dear. What are you eating?'], ['Theo', 'cold pizza'], ['grandmother', 'COLD? Theo.']] },
   { happened: 'Nana Brisket drafts Lucas', lines: [['grandmother', 'Lucas kept! Thank you, Quill'], ['professor', 'You are welcome.']] },
 ];
+/** How four of them take a person's attitude. `regard` is what the character holds when it answers. */
+export const ATTITUDE: Array<{ happened: string; lines: Said[] }> = [
+  { happened: 'Ryan takes Fox. Jinx took him last season', lines: [['Ryan', 'hey jinx fuck you I’m taking fox'], ['gambler', 'lmao take him. you had fox last year too and you still finished behind ME, that’s so fucking embarrassing']] },
+  { happened: 'Two picks later', lines: [['Ryan', 'jinx who are you going for'], ['gambler', 'ganondorf. why, you scared'], ['Ryan', 'you’re not mad?'], ['gambler', 'about what']] },
+  { happened: 'Ryan is rude to Nana Brisket', lines: [['Ryan', 'shut up grandma nobody asked you'], ['grandmother', 'Oh I heard you, dear. You’ve got a level 3 Ganondorf on your bench and you’re telling ME to shut up']] },
+  { happened: 'And again, four picks later', lines: [['Ryan', 'nana your team is garbage'], ['grandmother', 'I was going to be nice about your draft. It’s shit, Ryan. Eat your dinner.']] },
+  { happened: 'Ryan apologizes to Nana Brisket', lines: [['Ryan', 'ok I’m sorry nana that was mean'], ['grandmother', 'It was. Thank you, dear. Your draft’s still bad']] },
+  { happened: 'Theo is nice to Professor Quill', lines: [['Theo', 'R.O.B. is a great pick quill'], ['professor', 'Thank you, Theo. Finally someone in here who can read.']] },
+  { happened: 'Ryan is sarcastic with Professor Quill', lines: [['Ryan', 'wow quill another robot, you’re a genius'], ['professor', 'I am aware that was sarcasm, Ryan. Have you looked at your own team?']] },
+  { happened: 'Ryan swears at Quill for the third time tonight', lines: [['Ryan', 'quill you’re such a fucking nerd'], ['professor', 'For the record, I have been patient with you all night. Go fuck yourself.'], ['gambler', 'QUILL???'], ['hoarder', 'he said the word']] },
+  { happened: 'Ryan apologizes to Inspector Moth, who was called an idiot in round 1', lines: [['Ryan', 'moth my bad about earlier'], ['detective', 'Convenient. You need something from me this round?']] },
+  { happened: 'Ryan is rude to Moth again right after', lines: [['Ryan', 'ok forget it you’re still an idiot'], ['detective', 'There it is. That apology lasted one pick, and I gave it two.']] },
+];

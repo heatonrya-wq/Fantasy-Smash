@@ -6,6 +6,8 @@ import { createPool } from './db.js';
 import { webKey } from './limits.js';
 import { migrate } from './migrate.js';
 import { tickDrafts } from './services/fantasy.js';
+import { claudeCaller } from './services/claudeCall.js';
+import { tickDraftTalk } from './services/draftTalk.js';
 import { seedSummons } from './services/summons.js';
 import { giveThingsOnce } from './services/teamThemes.js';
 import { databaseIsLocal, launch } from './services/testRuns.js';
@@ -38,5 +40,8 @@ if (process.env.WORKER !== '0') {
   if (process.env.WORKER !== 'drafts') every(30_000, tick);
   if (process.env.WORKER !== 'drafts') every(15_000, (db, now) => flushVotePush(db, now));
   if (process.env.WORKER !== 'drafts') every(30_000, (db, now) => flushMobilePush(db, now));
-  every(2_000, tickDrafts); // pick timers are too short for the main loop
+  const claude = claudeCaller();
+  console.log(claude ? 'AI owners speak through Claude' : 'AI owners use written lines: ANTHROPIC_API_KEY is not set');
+  every(1_000, (db, now, log) => tickDraftTalk(db, now, claude, log));
+  every(1_000, tickDrafts); // pick timers are too short for the main loop
 }

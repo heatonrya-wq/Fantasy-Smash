@@ -498,7 +498,7 @@ export function buildApp(opts: AppOptions) {
     const now = await timeOf('league', p(req).id);
     return tx(pool, async c => {
       const m = await one(c, `insert into league_messages (league_id, user_id, kind, body, created_at) values ($1,$2,'chat',$3,clock_timestamp()) returning *`, [p(req).id, u.id, text]);
-      await answerNamed(c, p(req).id, u.id, text, now);
+      await answerNamed(c, p(req).id, u.id, m.id, text, now);
       return m;
     });
   });

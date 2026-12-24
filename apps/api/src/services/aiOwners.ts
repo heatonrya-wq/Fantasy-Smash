@@ -3,7 +3,7 @@
 
 import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { after, CHARACTERS, faded, MOST_UNEVEN, NEUTRAL, tooUneven, type Character, type Deed, type Feeling } from '../domain/aiCharacters.js';
+import { after, characterOf, CHARACTERS, faded, MOST_UNEVEN, NEUTRAL, tooUneven, type Character, type Deed, type Feeling } from '../domain/aiCharacters.js';
 import { WORTH, type Mind } from '../domain/computerOwner.js';
 import { rng } from '../domain/odds.js';
 import { record, type Change, type Editor } from './admin.js';
@@ -11,7 +11,7 @@ import { spiritLevels } from './spirits.js';
 import { chatFor } from './aiTalk.js';
 import { makeKey } from './managerKeys.js';
 
-export const characterOf = (slug: string | null | undefined): Character | undefined => CHARACTERS.find(c => c.slug === slug);
+export { characterOf };
 
 /** Gives computers that have none a character nobody else in the league plays, while there are any. Returns the names to use. */
 export async function castCharacters(db: Db, leagueId: string, rand: () => number = rng(randomInt(2 ** 31))) {
