@@ -32,6 +32,7 @@ import numpy as np
 import spirit_finals
 import spirit_points
 import spirit_stats
+import spirit_weeding
 import trait_tips
 import ultimate_catalog as catalog
 import pythoncom
@@ -316,6 +317,7 @@ def switches():
 
 
 SWITCHES = switches()
+NAMES = {(kind, number): name for name, (kind, number) in SWITCHES.items()}
 
 
 def balance_text(found):
@@ -522,7 +524,9 @@ class Page:
         if folders and folders[-1].name not in self.dealt:
             self.dealt[folders[-1].name] = spirit_runs.planned_with(folders[-1])
         return {'off': sorted(name for name, (kind, number) in SWITCHES.items() if number not in on[kind]), 'tested': sum(map(len, on.values())), 'traits': sum(map(len, spirit_runs.all_traits().values())),
-                'later': bool(folders) and self.dealt[folders[-1].name] != on}
+                'later': bool(folders) and self.dealt[folders[-1].name] != on,
+                'removed': [[NAMES[r['kind'], r['number']], f"{r['gained']:+.2f}", r['fighters'], r['at'][:10]] for r in reversed(spirit_weeding.record(self.root)['removed'])
+                            if (r['kind'], r['number']) in NAMES and r['number'] not in on[r['kind']]]}
 
     def choose(self, kind, number, on):
         with self.lock:
@@ -579,7 +583,7 @@ td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;fo
 .n{display:none}.cards .n{display:inline;color:var(--soft);font-size:13px;font-weight:400}.cards td:first-child .n{display:none}
 </style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span><span data-tip="@Matches" tabindex="0">Matches</span> <b id="count"></b></span><span><span data-tip="@Last 24 hours" tabindex="0">Last 24 hours</span> <b id="today"></b></span><span><span data-tip="@An hour" tabindex="0">An hour</span> <b id="rate"></b></span><span><span data-tip="@Not counted" tabindex="0">Not counted</span> <b id="lost"></b></span><button id="switch" hidden></button></header><p id="network" class="soft"></p>
 <p id="error" class="warn"></p><p id="unpriced" class="soft"></p><p id="reversed" class="soft"></p><h2>Playing now</h2><div class="card" id="now"></div>
-<h2>Findings</h2><div id="tabs"></div><div class="pick" id="sides"></div><div class="pick"><button id="more" data-tip="@More columns" hidden>More columns</button><button id="offs" data-tip="@Switched-off traits" hidden></button></div><p id="chosen" class="soft" role="status"></p><p id="balance" class="soft"></p><p id="even" class="soft"></p><div class="tall" id="found"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pick"><button id="all" hidden></button></div><pre id="report"></pre>
+<h2>Findings</h2><div id="tabs"></div><div class="pick" id="sides"></div><div class="pick"><button id="more" data-tip="@More columns" hidden>More columns</button><button id="offs" data-tip="@Switched-off traits" hidden></button></div><p id="chosen" class="soft" role="status"></p><details id="gone" hidden><summary></summary><ul></ul></details><p id="balance" class="soft"></p><p id="even" class="soft"></p><div class="tall" id="found"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pick"><button id="all" hidden></button></div><pre id="report"></pre>
 <h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main><div id="tip" role="tooltip" hidden></div>
 <script>
 const GAINED='Stocks gained',WON_BY='Stocks won by',TIPS=/*TIPS*/{},ABOUT=/*ABOUT*/{}
@@ -652,6 +656,7 @@ async function load(){try{const r=await fetch('/data?'+seen,{cache:'no-store',si
  const b=$('switch');b.hidden=!d.mine;b.disabled=false;$('network').textContent=d.network?'On your phone: '+d.network:'';b.textContent=on?'Stop the tests':'Start the tests';b.className=on?'':'start'
  if(d.now)put('now',[el('div','',d.now.stage+' · '+time(Math.max(0,(d.clock??now)-d.now.since))+' since it started loading'),teams(d.now)]);else put('now',[el('span','soft',d.doing||'Nothing')])
  const was=[...off].join()+mine;off=new Set(d.off);mine=d.mine;$('chosen').textContent=refused||(d.later?'Changes count from the next match. ':'')+d.tested+' of '+d.traits+' traits are tested.';$('chosen').className=refused?'warn':'soft'
+ const gone=$('gone');gone.hidden=!d.removed.length;gone.firstChild.textContent='Removed for losing stocks ('+d.removed.length+')';gone.lastChild.replaceChildren(...d.removed.map(r=>el('li','',r[0]+': '+r[1]+' stocks, '+r[2]+' fighters, '+new Date(r[3]+'T12:00').toLocaleDateString('en-US',{month:'long',day:'numeric'}))))
  if(d.switches)switches=d.switches;if(!d.newest&&tables[kind]&&was!=[...off].join()+mine)table()
  if(d.newest){const end='1 means the points balance.',line=d.balance.endsWith(end)?[d.balance.slice(0,-end.length),word('balance',end,true)]:[d.balance];$('balance').replaceChildren(...line);fresh=seen>=0&&seen!=d.count;const v=d.tables.Values;if(v)for(const r of v.rows){const p=v.columns.indexOf('Points now');first[r[0]]??=r[p];r[v.columns.indexOf('Since opened')]=Math.round(10*(r[p]-first[r[0]]))/10}seen=d.count;tables=d.tables;for(const k in were)if(String(were[k])!=String(tables[k]?.columns))delete sorts[k];were={};if(!tables[kind])kind=Object.keys(tables)[0];table();fresh=false;$('report').textContent=d.report||'';const old=cards;cards=new Map(d.newest.map(m=>[m.id,old.get(m.id)||card(m)]));for(const[k,v]of old)if(!cards.has(k))v.remove();let at=$('newest').firstChild;for(const c of cards.values()){if(c!==at)$('newest').insertBefore(c,at);else at=at.nextSibling}if(y){scrollTo(0,y);y=0}}
 }catch(e){const f=e&&e.failed;$('doing').textContent=f?e.doing||'':e===0?'':'This page is not running now';$('error').textContent=f||e===0?'The numbers below are standing still: this page has an error'+(f?' ('+f+')':'')+'. The trait matches go on without it.':'This page will be back when it runs again. The trait matches go on without it.'}}
