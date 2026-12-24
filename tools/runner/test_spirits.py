@@ -163,8 +163,7 @@ class PlanTest(unittest.TestCase):
 
     def test_only_the_traits_that_are_on_are_dealt(self):
         everything, on = spirit_runs.all_traits(), spirit_runs.traits_on('nowhere')
-        self.assertEqual({kind: len(numbers) for kind, numbers in on.items()}, {'main': 50, 'extra': 50, 'negative': 52})
-        self.assertEqual({kind: sorted(numbers) for kind, numbers in json.loads(spirit_runs.ON_FILE.read_text(encoding='utf8')).items()}, {kind: sorted(numbers) for kind, numbers in on.items()})  # all of them exist
+        self.assertEqual({kind: sorted(numbers) for kind, numbers in json.loads(spirit_runs.ON_FILE.read_text(encoding='utf8')).items()}, {kind: sorted(numbers) for kind, numbers in on.items()})  # all of them exist. How many are on changes: traits that lose stocks are taken off
         self.assertIsNone(spirit_runs.too_few(on))
         self.assertIn('At least 20 main', spirit_runs.too_few({**on, 'main': on['main'][:19]}))
         self.assertIn('At least 60 extra', spirit_runs.too_few({**on, 'negative': []}))
@@ -173,7 +172,8 @@ class PlanTest(unittest.TestCase):
         main, more = Counter(s['id'] for s in with_traits), Counter(n for s in with_traits for n in spirit_runs.as_dealt(s['supports']))
         self.assertEqual((set(main), set(more)), (set(on['main']), {*on['extra'], *on['negative']}))
         self.assertGreater(min(main.values()), 45)
-        self.assertLess(max(map(len, everything.values())), 3 * 52)
+        for kind, numbers in everything.items():
+            self.assertFalse((set(numbers) - set(on[kind])) & ({*main} if kind == 'main' else {*more}))  # what is off is not dealt
         self.assertEqual(spirit_stats.check_independence(plan), [])
         few = {'main': on['main'][:21], 'extra': on['extra'][:20], 'negative': on['negative'][:44]}  # hardly more than has to stay on
         self.assertIsNone(spirit_runs.too_few(few))
