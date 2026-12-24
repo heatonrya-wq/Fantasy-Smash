@@ -143,10 +143,30 @@ class TraitPageTest(unittest.TestCase):
         table, facts, spirits = defaultdict(set), trait_page.trait_tips.trait_facts, spirit_runs.spirits
         for line in doc.splitlines():
             if line.startswith('| ') and len(cells := [c.strip() for c in line.split('|')]) > 4 and cells[3][:1] in '×0123456789' and cells[3] != '1':
-                table[cells[1]].add(cells[3])
-        for key, lines in facts.FACTS.items():
-            for number in re.findall(r'(\d+)% ', ' '.join(lines)) if not key.startswith('personal') and (name := spirits.EFFECTS[key]['name']) in table else ():
-                self.assertTrue({f'×{1 + int(number) / 100:g}', f'×{1 - int(number) / 100:g}', f'{number}%'} & table[name] or number == '0', (name, number))
+                table[cells[1]].add((cells[3], 'defense' in cells[2], ',' in cells[2]))
+
+        def shown(number, defense, also=False):  # the ways a tip can say it
+            if number.endswith('%'):
+                return {number[:-1]}
+            times = float(number[1:])
+            less = {f'{100 * abs(1 - 1 / times):.0f}'} if defense else set()
+            return less if defense and not also else less | {f'{100 * abs(times - 1):.0f}', *({'twice'} if times == 2 else {'three times'} if times == 3 else {'half'} if times == 0.5 else ())}
+
+        missing = []
+        for key in {spirits.SPIRITS[n]['effect'] for n in spirit_runs.offered()}:
+            name, text = spirits.EFFECTS[key]['name'], ' '.join(facts.FACTS.get(key, ()))
+            if key.startswith('personal') or name not in table:
+                continue
+            own = set().union(*(shown(*cell) for cell in table[name]))
+            self.assertLessEqual(set(re.findall(r'(\d+)% ', text)) - {'0'}, own, name)  # nothing but the game's numbers
+            missing += [(name, number) for number, defense, also in table[name] if number not in facts.LEFT_OUT.get(key, ()) and not any(f'{way}%' in text or way in text and not way.isdigit() for way in shown(number, defense, also))]
+        self.assertEqual(missing, [])  # and none left out by mistake
+
+    def test_no_name_of_the_game_stands_alone(self):
+        names = {e['name'] for e in spirit_runs.spirits.EFFECTS.values() if e['name']}
+        for name, tip in trait_page.ABOUT['Traits'].items():
+            self.assertFalse(names & {line.strip('. ') for line in tip['says']}, name)
+        self.assertEqual(trait_page.ABOUT['Traits']['Walking Fortress (330)']['says'][1], 'Does 15% more damage and takes 44% less, but walks and runs 30% slower.')
 
     def test_how_often_a_trait_had_what_it_needs(self):
         match = spirit_runs.make_plan(1, 1)['matches'][0]['match']
@@ -356,6 +376,7 @@ class TraitPageTest(unittest.TestCase):
         row = lambda: [(r[3], r[4]) for r in counts.tables()['Traits']['rows'] if r[0] == spirit_runs.trait(number)]  # noqa: E731
         counts.add(match, {**self.result, **self.OLD})
         self.assertEqual(row(), [('Main', 0)])  # it stays on the page
+        self.assertIn('1 earlier fighter isn’t counted', counts.tables()['Traits']['needs'][spirit_runs.trait(number)])
         self.assertEqual(sum(r[3] for r in counts.tables()['Fighters']['rows']), 6)  # and the match counts for everything else
         counts.add(match, {**self.result, 'build': {'plugin': 'abcdef0123456789'}})
         self.assertEqual(row(), [('Main', 1)])

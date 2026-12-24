@@ -1,6 +1,6 @@
 """What is known about every trait beyond the site's one sentence, for its tip on the trait page (Ryan, December 23, 2026: "just give the FULL
 detail of the trait/downside to the tooltip"). Every number is from docs/ultimate-spirits.md (read from the game's own spirits.prc, one copy
-of the trait), docs/negative-traits.md or tools/runner/ultimate_weaknesses.json. Never guess one: what isn't known is left out and is in UNKNOWN."""
+of the trait; a defense of x1.8 means damage divided by 1.8, as Glass Jaw's x0.77 made a battle's hits x1.30), docs/negative-traits.md or tools/runner/ultimate_weaknesses.json. Never guess one: what isn't known is left out and is in UNKNOWN."""
 
 HARDER = '10% more damage'
 _attack = lambda what: f'{what} do {HARDER}.'  # noqa: E731
@@ -10,7 +10,7 @@ _resist = lambda what: f'{what} do 40% less damage to it.'  # noqa: E731
 FACTS = {
     'light_weight': ['Weighs 10% less. Moves 30% faster on the ground, and jumps off opponents 15% higher.'],
     'body_offense_up': [_attack('Hits with any part of the body'), 'That is head, body, hip, punch, elbow, kick, knee, spin, bite and tail. Swords, shots and magic get nothing.'],
-    'air_defense_up': ['In the air it takes hits with 30% more defense.'],
+    'air_defense_up': ['Takes 23% less damage in the air.'],
     'light_jump': ['Falls up to 35% slower.'],
     'weapon_resist': [_resist('Swords, bats, hammers, whips and other weapons')],
     'hyper_smash': ['Smash attacks do 10% more damage, and can be charged 20% longer.'],
@@ -21,20 +21,20 @@ FACTS = {
     'sacrifice_speed_up': ['Moves 40% faster, but begins each stock with 30% damage.'],
     'item_hitter': [_attack('Items it swings')],
     'energy_offense_resist_up': ['Its energy shots do 10% more damage, and those of others do 40% less to it.'],
-    'sacrifice_defense_up': ['40% more defense, but begins each stock with 30% damage.'],
+    'sacrifice_defense_up': ['Takes 29% less damage, but begins each stock with 30% damage.'],
     'item_pitcher': ['Items it throws do 10% more damage and fly 30% faster.'],
     'assist_killer': ['Does 40% more damage to Assist Trophy characters. Nothing against fighters.'],
     'easy_just_shield': ['The moment for a perfect shield is 40% longer.'],
     'no_damage_offense_speed_up': ['10% more damage and 30% faster on the ground, as long as it is at 0% damage.'],
-    'sacrifice_various_up': ['18% more damage, 20% more defense and 20% faster, but begins each stock with 30% damage.'],
+    'sacrifice_various_up': ['Does 18% more damage, takes 17% less and is 20% faster, but begins each stock with 30% damage.'],
     'mach_stamp': ['Drops three times as fast.'],
     'weapon_offense_up': [_attack('Swords, bats, hammers, whips and other weapons')],
     'change_extension': ['Metal, giant and the like last 50% longer, items it wears too.'],
-    'pinch_various_up_plus': ['Once badly hurt: 18% more damage, 38% more defense and 40% faster.'],
-    'pinch_various_up': ['Once badly hurt: 10% more damage, 30% more defense and 30% faster.'],
-    'pinch_offense_up': ['Once badly hurt: 10% more damage.'],
+    'pinch_various_up_plus': ['Once badly hurt it does 18% more damage, takes 28% less and is 40% faster.'],
+    'pinch_various_up': ['Once badly hurt it does 10% more damage, takes 23% less and is 30% faster.'],
+    'pinch_offense_up': ['Once badly hurt it does 10% more damage.'],
     'shoot_heal': ['Heals 20% for each knockout.'],
-    'armor_knight': ['15% more damage and 80% more defense, but 30% slower on the ground.'],
+    'armor_knight': ['Does 15% more damage and takes 44% less, but walks and runs 30% slower.'],
     'magic_offense_up': [_attack('Magic attacks')],
     'fire_offense_up': [_attack('Fire and explosions')],
     'item_shooter': ['Shooting items do 10% more damage and hold 20% more shots.'],
@@ -47,7 +47,7 @@ FACTS = {
     'fire_resist': [_resist('Fire and explosions')],
     'slow_super_armor': ['70% slower on the ground, and its jumps are half as high.'],
     'shield_shave_up': ['Its attacks wear shields down 30% faster.'],
-    'start_dash': ['At the start of a match: 10% more damage, 30% more defense and 30% faster.'],
+    'start_dash': ['At the start of a match it does 10% more damage, takes 23% less and is 30% faster.'],
     'pinch_heal': ['Heals 50%, once, when it is badly hurt.'],
     'pinch_heal_plus': ['Heals 100%, once, when it is badly hurt.'],
     'pinch_heal_metal': ['Heals 30% and turns to metal, once, when it is badly hurt.'],
@@ -59,7 +59,7 @@ FACTS = {
     'run_speed_up': ['20% faster on the ground.'],
     'weight_up_large': ['Weighs 20% more, but is 40% slower on the ground and jumps 20% less high.'],
     'final_offense_up': ['Its Final Smash does 50% more damage.'],
-    'eat_various_up_plus': ['After eating: 18% more damage, 38% more defense and 35% faster.'],
+    'eat_various_up_plus': ['After eating it does 18% more damage, takes 28% less and is 35% faster.'],
     'thunder_offense_up': [_attack('Electric attacks')], 'ice_offense_up': [_attack('Water and ice')], 'thunder_resist': [_resist('Electric attacks')],
     'psi_offense_up': [_attack('PSI attacks')], 'magic_resist': [_resist('Magic attacks')], 'psi_resist': [_resist('PSI attacks')],
     'wave_offense_up': [_attack('Aura attacks')], 'wave_resist': [_resist('Aura attacks')],
@@ -172,3 +172,9 @@ NEEDS = {**{name: f'its team has {what}' for name, what in {'Battering Items ↑
          'Magic Attack ↑': 'its fighter uses magic', 'PSI Attack ↑': 'its fighter uses PSI', 'Aura Attack ↑': 'its fighter uses aura',
          'Fire Weakness': 'an opponent can attack with fire', 'Water Weakness': 'an opponent can attack with water', 'Electric Weakness': 'an opponent can attack with electricity'}
 NEEDS_OF = {11003: 'its fighter uses magic, PSI or aura', 10011: 'an opponent can attack with fire, water or electricity'}  # traits with several parts
+
+# Numbers of the game that a tip leaves out on purpose: small ones beside the main one.
+LEFT_OUT = {
+    'quick_escape': ['×0.6'],  # the file has no name for what it changes
+    'light_weight': ['×1.15'], 'light_jump': ['×0.8', '×0.9'], 'jump_up': ['×1.4', '×1.1'], 'dash_attack_offense_up': [], 'slow_super_armor': ['×0.8'],
+}

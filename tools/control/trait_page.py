@@ -20,7 +20,7 @@ import time
 import traceback
 import urllib.request
 import webbrowser
-from collections import defaultdict
+from collections import Counter, defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -132,6 +132,7 @@ class Counts:
     def __init__(self):
         self.rows = {kind: {} for kind in self.KINDS}
         self.whole = {'Stages': {}}
+        self.skipped = Counter()  # main traits in matches where their effect didn't work yet: those have no row
         # Everything there is to deal is on the page from the start, at 0.
         for kind, names in {'Traits': [*sorted(spirit_runs.offered()), *spirit_runs.BUNDLES, *((n, 'negative') for n in spirit_runs.NEGATIVE)], 'Fighters': catalog.FIGHTERS.values(), 'Items': [catalog.ITEMS[i] for i in spirit_runs.POOL],
                             'CPU level': spirit_runs.CPU_LEVELS, 'Starting percent': (0, *spirit_runs.PERCENTS),
@@ -170,6 +171,7 @@ class Counts:
             traits = [(n, 'negative') if n in spirit_runs.NEGATIVE else n for n in ids[1:] if n not in out and not out & {*spirit_runs.SETS.get(n, ())}]
             low = (f['spirit']['level'] - 1) // 10 * 10 + 1 if f['spirit'] else None
             skipped = spirit_runs.main_effect_skipped(f['spirit'], result, match) == 'then'  # no row: it would not show what the trait does. The match and its report keep it
+            self.skipped.update(ids[:1] if skipped else ())
             for kind, name in [('Fighters', catalog.FIGHTERS[f['character']]), *zip(PAID, given[i]), ('Number of traits', len(ids)),
                                *(('Traits', n) for n in [*([] if skipped else ids[:1]), *traits, *(['No main trait'] if not ids else ['No extra trait'] if len(ids) == 1 else [])]), *([('Trait level', f'{low} to {min(99, low + 9)}')] if low else [])]:
                 row = self.rows[kind].setdefault(name, sums())
@@ -212,7 +214,7 @@ class Counts:
             out[kind] = {'columns': [ONE.get(kind, kind), trait_tips.GAINED, trait_tips.GAINED_RANGE, *(['Deck'] if kind == 'Traits' else []), 'Teams' if kind in OF_A_TEAM else 'Fighters', 'Won %', 'Could be', trait_tips.WON_BY, 'Damage a minute', 'Damage dealt', 'Damage taken', 'Knockouts', 'Falls', 'Place', *(name for name in MORE if name != 'Damage a minute')],
                          # Damage in all mostly says how long a fighter lived, so it is out of sight (Ryan, December 23, 2026). So are others, to stay a table on a computer.
                          'more': ['Damage dealt', 'Damage taken', *(['Knockouts', 'Falls', 'Place'] if kind == 'Traits' or kind in OF_A_TEAM else []), *(name for name in MORE if name != 'Damage a minute')],
-                         'sort': 1, 'base': [against(f'{kind} {n}' if kind in BASE else n, rows[n]) for n in dict.fromkeys(bases.values()) if n is not None], **({'needs': needs(rows)} if kind == 'Traits' else {}),
+                         'sort': 1, 'base': [against(f'{kind} {n}' if kind in BASE else n, rows[n]) for n in dict.fromkeys(bases.values()) if n is not None], **({'needs': needs(rows, self.skipped)} if kind == 'Traits' else {}),
                          'rows': [[name[0], *gained(r, rows.get(bases[n]), n == bases[n]), *name[1:], r['count'], *self.shown(r), round(r['by'] / r['results'], 2) if r['results'] else None, MORE['Damage a minute'](r), *(round(r[k] / r['count'], 1 if k in ('dealt', 'taken') else 2) if r['count'] else None for k in ('dealt', 'taken', 'kos', 'falls', 'place')),
                                    *(value(r) for name, value in MORE.items() if name != 'Damage a minute')]
                                   for name, (n, r) in zip(named, rows.items())]}
@@ -371,12 +373,15 @@ def against(name, row):
     return f"Compared with {name}: {'won' if value > 0 else 'lost' if value < 0 else 'came out even'}{f' by {abs(value)}' if value else ''}."
 
 
-def needs(rows):
-    """{a trait's name on the page: how often it had what it needs to do anything}."""
+def needs(rows, skipped=None):
+    """{a trait's name on the page: how often it had what it needs to do anything, and how many of its fighters aren't counted}."""
     out = {}
     for n, r in rows.items():
         if (n[0] if isinstance(n, tuple) else n) in NEEDED and r['count']:
             out[spirit_runs.extra_trait(n[0]) if isinstance(n, tuple) else spirit_runs.extra_trait(n) if n in spirit_runs.BUNDLES else spirit_runs.trait(n)] = f"It could work for {100 * r['could'] / r['count']:.0f}% of the {r['count']} fighters who had it."
+    for n, times in (skipped or {}).items():
+        name = spirit_runs.trait(n)
+        out[name] = ' '.join(filter(None, (out.get(name), f"{times} earlier {'fighter isn’t' if times == 1 else 'fighters aren’t'} counted here, because what it does didn’t work in our matches yet.")))
     return out
 
 
