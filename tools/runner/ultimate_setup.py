@@ -344,7 +344,7 @@ def home(link):
 
 def team_battle(link, on=True):
     """Turns team battle on or off with the banner at the top, if it isn't already. The screen ignores presses during its opening."""
-    for _ in range(3):
+    for _ in range(6):  # three were not enough on a full processor (December 24, 2026)
         flag = link.peek(link.css + CSS_TEAMS, 1)
         if flag is None:
             raise GameFailed('Could not read the character select')
