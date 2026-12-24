@@ -750,6 +750,8 @@
   "10406": {"kind":"negative","does":"Stops to taunt every 8 to 15 seconds"},
   "10502": {"kind":"negative","does":"Its main trait gets half the XP"},
   "10504": {"kind":"negative","does":"After a match without a win, starts every stock of its next match at 30%"},
+  "10505": {"kind":"negative","does":"Starts each stock 3% higher every week, for the rest of the season"},
+  "10506": {"kind":"negative","does":"Every week a teammate catches one of its other negative traits, for no points"},
   "10601": {"kind":"negative","does":"Can’t use special moves"},
   "10602": {"kind":"negative","does":"Has one special move, a random one each stock, and no other attacks"},
   "10603": {"kind":"negative","does":"Can’t use its up special in the air"},

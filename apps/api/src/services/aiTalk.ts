@@ -6,20 +6,22 @@ import { HttpError, many, maybe, one, type Db } from '../db.js';
 import { CHARACTERS } from '../domain/aiCharacters.js';
 import { fill, lineProblem, LONGEST, pickLine, type Hidden, type Occasion, type Slots } from '../domain/aiLines.js';
 import { rng } from '../domain/odds.js';
+import { inTrouble, toneOf, type Tone } from '../domain/regard.js';
 import { nowIs, SPIRITS, traitName } from '../domain/spirits.js';
 import { record, type Change, type Editor } from './admin.js';
 import { saveSay, sayOf, secretsOf } from './managerWeek.js';
 import { setting } from './settings.js';
+import { spending } from './claudeCall.js';
 
-type Place = 'offer' | 'chat' | 'show';
-const SWITCH: Record<Place, string> = { offer: 'aiTalk.offers', chat: 'aiTalk.chat', show: 'aiTalk.show' };
+export type Place = 'offer' | 'chat' | 'show' | 'draft';
+const SWITCH: Record<Place, string> = { offer: 'aiTalk.offers', chat: 'aiTalk.chat', show: 'aiTalk.show', draft: 'aiTalk.draft' };
 export const A_DAY = { computer: 1, claude: 5 };
 /** Days of the league's chat are days in New York, like the season's. */
 const DAY = `(%s at time zone 'America/New_York')::date`, dayOf = (sql: string) => DAY.replace('%s', sql);
 
-const speaker = (db: Db, ownerId: string) => maybe(db, `select a.fantasy_team_id id, a.league_id league, a.kind, a.character, a.silenced, t.name, t.user_id "userId", t.seat, s.id season, s.config from ai_owners a
+export const speaker = (db: Db, ownerId: string) => maybe(db, `select a.fantasy_team_id id, a.league_id league, a.kind, a.character, a.silenced, t.name, t.user_id "userId", t.seat, s.id season, s.config from ai_owners a
   join fantasy_teams t on t.id = a.fantasy_team_id join leagues l on l.id = a.league_id join seasons s on s.id = l.season_id where a.fantasy_team_id = $1`, [ownerId]);
-const maySpeak = (a: any, place: Place) => !a.silenced && setting(a.config, SWITCH[place]) === true;
+export const maySpeak = (a: any, place: Place) => !a.silenced && setting(a.config, SWITCH[place]) === true;
 
 async function keep(db: Db, a: any, place: Place, on: string, body: string, line: string | null, about: { trade?: string; set?: string }, now: Date) {
   const { id } = await one(db, `insert into ai_lines (league_id, fantasy_team_id, place, occasion, trade_id, set_id, line, body, said_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
@@ -69,7 +71,7 @@ export async function sayUnanswered(db: Db, leagueId: string, now: Date) {
 
 // A Claude owner's own words --------------------------------------------------------------
 
-async function hiddenOf(db: Db, a: any, now: Date): Promise<Hidden> {
+export async function hiddenOf(db: Db, a: any, now: Date): Promise<Hidden> {
   const { things, stages, fighters, spirits, paying } = await secretsOf(db, a.id, now), name = await namesOf(db, [...things, ...fighters, ...paying]);
   return { things: [...things.flatMap(x => name.get(x) ?? []), ...spirits.flatMap(x => traitName(x) ?? []), ...(await many(db, 'select name from stages where id = any($1)', [stages])).map(s => s.name)],
     fighters: fighters.flatMap(x => name.get(x) ?? []), paying: paying.flatMap(x => name.get(x) ?? []), teams: (await many(db, 'select name from cpu_teams where season_id = $1 and seat = $2', [a.season, a.seat])).map(t => t.name) };
@@ -126,12 +128,22 @@ export async function talkAfterMatches(db: Db, leagueId: string, now: Date) {
 }
 
 /** Computers notice their name in what a person wrote. They don't understand the rest. */
-export async function answerNamed(db: Db, leagueId: string, userId: string, text: string, now: Date) {
-  const words = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `, by = await maybe(db, 'select name from fantasy_teams where league_id = $1 and user_id = $2', [leagueId, userId]);
-  for (const a of await many(db, `select a.fantasy_team_id id, t.name from ai_owners a join fantasy_teams t on t.id = a.fantasy_team_id where a.league_id = $1 and a.kind = 'computer' order by t.seat`, [leagueId])) {
-    const parts = (a.name as string).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 3 && !TITLES.has(w));
-    if (by && parts.some(w => words.includes(` ${w} `))) await say(db, a.id, 'chat', 'named', { opponent: by.name }, {}, now);
-  }
+export async function answerNamed(db: Db, leagueId: string, userId: string, messageId: string, text: string, now: Date) {
+  // While the draft is on, the AI owners follow its chat themselves (draftTalk.ts).
+  const named = await namedIn(db, leagueId, text), by = await maybe(db, 'select id, name from fantasy_teams where league_id = $1 and user_id = $2', [leagueId, userId]);
+  if (!by || await maybe(db, `select 1 from drafts where league_id = $1 and status = 'live'`, [leagueId])) return;
+  await heard(db, messageId, by.id, named.map(a => a.id), toneOf(text), null, now);
+  if (inTrouble(text)) return;
+  for (const a of named) if (a.kind === 'computer') await say(db, a.id, 'chat', 'named', { opponent: by.name }, {}, now);
+}
+/** Keeps how a person spoke to these AI owners. */
+export async function heard(db: Db, messageId: string, byId: string, to: string[], tone: Tone, pick: number | null, now: Date) {
+  for (const id of to) await db.query(`insert into ai_remarks (message_id, fantasy_team_id, by_id, tone, pick, at) values ($1,$2,$3,$4,$5,$6) on conflict (message_id, fantasy_team_id) do update set tone = excluded.tone`, [messageId, id, byId, tone, pick, now]);
+}
+/** The AI owners whose name is in a message. */
+export async function namedIn(db: Db, leagueId: string, text: string): Promise<Array<{ id: string; name: string; kind: string }>> {
+  const words = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `, all = await many(db, `select a.fantasy_team_id id, t.name, a.kind from ai_owners a join fantasy_teams t on t.id = a.fantasy_team_id where a.league_id = $1 order by t.seat`, [leagueId]);
+  return all.filter(a => (a.name as string).toLowerCase().split(/[^\p{L}\p{N}]+/u).some(w => w.length > 3 && !TITLES.has(w) && words.includes(` ${w} `)));
 }
 const TITLES = new Set(['professor', 'captain', 'inspector', 'applause']);
 
@@ -199,7 +211,9 @@ export async function showLines(db: Db, setId: string, screen: string, games: nu
 
 /** A league's AI owners and what they said. An open offer is its two owners' business, so only that there is a line. */
 export async function talkView(db: Db, leagueId: string) {
+  const { config } = await one(db, 'select s.config from leagues l join seasons s on s.id = l.season_id where l.id = $1', [leagueId]);
   return {
+    spent: { ...await spending(db, leagueId), key: !!process.env.ANTHROPIC_API_KEY, draftLimit: setting(config, 'aiVoice.draftDollars'), monthLimit: setting(config, 'aiVoice.monthDollars') },
     owners: await many(db, `select a.fantasy_team_id id, t.name, a.kind, a.character, a.silenced from ai_owners a join fantasy_teams t on t.id = a.fantasy_team_id where a.league_id = $1 order by t.seat`, [leagueId]),
     characters: CHARACTERS.map(c => ({ id: c.slug, name: c.name })),
     lines: await many(db, `select x.id, t.name by, x.place, x.said_at at, case when m.status = 'offered' then null else x.body end body from ai_lines x join fantasy_teams t on t.id = x.fantasy_team_id left join manager_trades m on m.id = x.trade_id

@@ -11,7 +11,7 @@ type Trade = { id: string; proposer_id: string; counterparty_id: string; status:
   veto_deadline: string | null; completed_at: string | null; accepted_at: string | null;
   give: string[]; receive: string[]; vetoes: number; voted: boolean };
 export type Board = {
-  mine: string; now: string; week: number; order: string; priority: string[]; deadline: number; vetoHours: number; vetoesNeeded?: number; claimHour?: number | null;
+  mine: string; out?: boolean; now: string; week: number; order: string; priority: string[]; deadline: number; vetoHours: number; vetoesNeeded?: number; claimHour?: number | null;
   teams: {id: string; name: string; roster: string[]}[]; claims: Claim[]; trades: Trade[];
 };
 export type Change = {action: 'claim'; add: string; drop: string | null}
@@ -35,6 +35,7 @@ export function Roster({ board: b, fighters, size, open, submit }: {
   const team = (id: string) => teams.get(id)?.name;
   const owned = new Set(b.teams.flatMap(t => t.roster));
   const order = b.priority.indexOf(me.id) + 1;
+  const canClaim = open && !b.out;
   const canTrade = open && b.week <= b.deadline;
   const pending = b.claims.filter(c => c.status === 'pending');
   const active = b.trades.filter(t => ['accepted','proposed'].includes(t.status));
@@ -95,16 +96,17 @@ export function Roster({ board: b, fighters, size, open, submit }: {
       <Section title="Available fighters"><label>Sort by <select value={sort} onChange={e => setSort(e.target.value)}>
         <option value="points">Season points</option><option value="level">Level</option><option value="name">Name</option>
       </select></label></Section>
-      {b.claimHour != null && <p className="small muted">Claims settle every day at {etHour(b.claimHour)}.</p>}
+      {open && b.out && <p className="notice">Your team is out of the playoffs, so you can’t claim.</p>}
+      {canClaim && b.claimHour != null && <p className="small muted">Claims settle every day at {etHour(b.claimHour)}.</p>}
       {!available.length && <p className="notice">All fighters are rostered.</p>}
       {available.map(f => {
         const claimed = pending.some(c => c.add_fighter_id === f.id);
         return <article className="card" key={f.id}>
           <div className="move-row"><FighterLink f={f} /><span>{pts(f.season_points)} pts</span>
-            {open && <Why reason={!busy && claimed && `You already claimed ${f.name}.`}><button disabled={busy || claimed} aria-expanded={add === f.id} onClick={() => {
+            {canClaim && <Why reason={!busy && claimed && `You already claimed ${f.name}.`}><button disabled={busy || claimed} aria-expanded={add === f.id} onClick={() => {
               setAdd(add === f.id ? '' : f.id); setDrop(''); setNotice('');
             }}>{claimed ? 'Pending' : add === f.id ? 'Close' : 'Claim'}</button></Why>}</div>
-          {open && !claimed && selected?.id === f.id && <div className="move-row claim">
+          {canClaim && !claimed && selected?.id === f.id && <div className="move-row claim">
             <label>Drop <select value={drop} onChange={e => setDrop(e.target.value)}>
               <option value="">{full ? 'Choose a fighter' : 'Nobody'}</option>
               {me.roster.map(id => <option key={id} value={id}>{fighter(id)}</option>)}</select></label>

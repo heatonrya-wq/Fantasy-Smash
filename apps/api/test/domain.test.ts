@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { gameHandicap, hostOf } from '../src/services/matches.js';
 import assert from 'node:assert/strict';
 import { gamePoints, setPoints, type StatLine } from '../src/domain/scoring.js';
-import { leagueDefaults, snakeOrder, roundRobin, fantasyPlayoffPlan, rankFantasy } from '../src/domain/leagueRules.js';
+import { leagueDefaults, missedPlayoffs, snakeOrder, roundRobin, fantasyPlayoffPlan, rankFantasy } from '../src/domain/leagueRules.js';
 import { hasChemistry, USUAL_CHEMISTRY, bracketOrder, fixedPairs, standings, playoffSeeds, overallSeedOrder, earlyClinches, chemistry, playoffHomeIsHigherSeed } from '../src/domain/cpuLeague.js';
 import { pickWinners, tally, blindSwap, processWaivers, tradeVetoed } from '../src/domain/voting.js';
 
@@ -254,4 +254,14 @@ for (const how of [undefined, { from: 'divisions', seeding: 'record' }, { from: 
     }
   }
   for (const kind of ['bye', 'playoff', 'eliminated']) assert.ok(seen[kind]! > 5, `${kind} was seen ${seen[kind]} times`);
+});
+
+test('a fantasy team is out of the playoffs only once that is certain', () => {
+  const r = (id: string, wins: number, ties = 0, pointsFor = 0) => ({ id, wins, losses: 0, ties, pointsFor }), all = [r('a', 6), r('b', 5), r('c', 3, 1), r('d', 3)];
+  const left = (n: number) => new Map(all.map(t => [t.id, n]));
+  assert.deepEqual(missedPlayoffs(all, left(2), 2), [], 'd can still tie b, and points decide a tie');
+  assert.deepEqual(missedPlayoffs(all, left(1), 2), ['c', 'd']);
+  assert.deepEqual(missedPlayoffs(all, left(1), 3), [], 'd can still pass c');
+  assert.deepEqual(missedPlayoffs([r('a', 5), r('b', 3, 0, 10), r('c', 3, 0, 20)], left(0), 2), ['b'], 'points break the tie at the end');
+  assert.deepEqual(missedPlayoffs(all, left(0), 0), [], 'without playoffs nobody is out');
 });

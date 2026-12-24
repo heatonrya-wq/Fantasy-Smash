@@ -3,7 +3,7 @@
 
 import { randomInt } from 'node:crypto';
 import { HttpError, many, maybe, one, type Db } from '../db.js';
-import { after, CHARACTERS, faded, MOST_UNEVEN, NEUTRAL, tooUneven, type Character, type Deed, type Feeling } from '../domain/aiCharacters.js';
+import { after, characterOf, CHARACTERS, faded, MOST_UNEVEN, NEUTRAL, tooUneven, type Character, type Deed, type Feeling } from '../domain/aiCharacters.js';
 import { WORTH, type Mind } from '../domain/computerOwner.js';
 import { rng } from '../domain/odds.js';
 import { record, type Change, type Editor } from './admin.js';
@@ -11,7 +11,7 @@ import { spiritLevels } from './spirits.js';
 import { chatFor } from './aiTalk.js';
 import { makeKey } from './managerKeys.js';
 
-export const characterOf = (slug: string | null | undefined): Character | undefined => CHARACTERS.find(c => c.slug === slug);
+export { characterOf };
 
 /** Gives computers that have none a character nobody else in the league plays, while there are any. Returns the names to use. */
 export async function castCharacters(db: Db, leagueId: string, rand: () => number = rng(randomInt(2 ** 31))) {
@@ -92,7 +92,7 @@ export async function memoriesOf(db: Db, ownerId: string, now: Date): Promise<Me
       ...(!won && s.kind === 'playoff' ? { deed: 'knocked_out' as const } : first ? { deed: 'beat' as const } : {}) });
   }
   for (const c of await many(db, `select c.*, w.fantasy_team_id winner from manager_claims c left join manager_claims w on c.status <> 'won' and w.league_id = c.league_id and w.week = c.week and w.get_id = c.get_id and w.status = 'won'
-      where c.fantasy_team_id = $1 and c.status <> 'pending' and c.processed_at <= $2`, [me.id, now])) {
+      where c.fantasy_team_id = $1 and c.status not in ('pending', 'cancelled') and c.processed_at <= $2`, [me.id, now])) {
     const took = c.winner && c.winner !== me.id;
     out.push({ at: c.processed_at, kind: c.status === 'won' ? 'claimed' : 'claim_failed', about: took ? c.winner : null, data: { get: c.get_id, drop: c.drop_id }, ...(took ? { deed: 'took_claim' as const } : {}) });
   }

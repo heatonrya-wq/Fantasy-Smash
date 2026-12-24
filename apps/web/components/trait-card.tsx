@@ -7,7 +7,7 @@ import { Loaded, Tip } from './tip';
 import { TypeSign } from './trait-type';
 
 const amount = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
-/** A trait's points in the colour of what it means for the fighter: one that gives points hurts it. */
+/** A trait's points in the colour of what it means for the fighter: one that gives points hurts it. Lists of options can't have colours, there the words say it. */
 export const Price = ({ price, children }: { price: number; children: ReactNode }) => <span className={price < 0 ? 'bad' : price ? 'good' : undefined}>{children}</span>;
 /** `price` is for a reader who sees prices that aren't final. */
 export function TraitCard({ d, level, price = d.price }: { d: TraitTipData; level?: number; price?: number | null }) {

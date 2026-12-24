@@ -31,3 +31,10 @@ test('only recipients can accept and only uninvolved owners can veto during revi
   assert.match(render({trades,mine:'d'}),/>Veto</);
   assert.doesNotMatch(render({trades,mine:'d',now:'2026-12-02T00:00:00Z'}),/>Veto</);
 });
+
+test('a team that is out of the playoffs has no claim buttons and reads why once', () => {
+  assert.match(render({}), />Claim</);
+  const html = render({ out: true });
+  assert.doesNotMatch(html, />Claim</);
+  assert.equal(html.match(/out of the playoffs/g)?.length, 1);
+});

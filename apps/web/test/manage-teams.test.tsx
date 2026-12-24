@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { OUT, placedIn, planOf, planStops, type OwnerWeek } from '../lib/manager';
+import { OUT, placedIn, planOf, planStops, swapsIn, type OwnerWeek } from '../lib/manager';
 
 const none = { items: [], pokemon: [], assists: [] }, fighter = (id: string) => ({ id, name: id, slug: id, level: 5, home: { id: `s-${id}`, name: `Home of ${id}`, songs: [] } });
 const week = {
@@ -26,6 +26,14 @@ test('a plan goes back as it came, and only real mistakes stop it', () => {
   assert.deepEqual(planOf(week, { ...at, fox: 'b' }, ['fox']).teams.map(t => t.homesOut), [[], ['fox']], 'a home left out moves with its fighter');
 });
 
+test('the page counts swaps between the owner’s teams before saving', async () => {
+  const swaps = { most: 1, made: 0, before: { a: ['fox', 'marth'], b: ['samus', 'link'] } }, w = { ...week, plan: { ...week.plan!, swaps } }, at = { ...placedIn(week), link: 'b' };
+  assert.deepEqual([swapsIn(week, at), swapsIn(w, at), swapsIn(w, { ...at, fox: 'b', link: 'a' })], [null, 0, 1]);
+  assert.deepEqual(planStops(w, { ...at, fox: 'b', marth: 'b', samus: 'a', link: 'a' }, []), ['This plan makes 2 swaps between your teams. The most is 1 a week.']);
+  const { ManageTeams } = await import('../components/manage-teams');
+  assert.match(renderToStaticMarkup(<ManageTeams w={w} as={{ owner: 'me', stepIn: false }} keys={[]} />), /Team swaps left this week: <b>1<\/b> of 1/);
+});
+
 test('the owner page shows the plan first, and offers to answer', async () => {
   const { ManageTeams, PARTS } = await import('../components/manage-teams');
   const page = renderToStaticMarkup(<ManageTeams w={week} as={{ owner: 'me', stepIn: false }} keys={[]} />);
@@ -36,6 +44,8 @@ test('the owner page shows the plan first, and offers to answer', async () => {
   assert.match(matches!, /1\. Home of zelda/); assert.match(matches!, /at <b>Team C/); assert.doesNotMatch(matches!, /Protect|Items appear/);
   assert.match(trades!, /<b>Bob<\/b> offers you: zelda, level 5/); assert.match(trades!, /Bob \(AI\)/);
   assert.match(claims!, /ness, level 5/);
+  const gone = { ...week, owners: week.owners.map(o => ({ ...o, out: true })) } as OwnerWeek, form = (stepIn: boolean) => renderToStaticMarkup(<PARTS.Claims w={gone} as={{ ...as, stepIn }} />);
+  assert.match(form(false), /so you can’t claim/); assert.doesNotMatch(form(false), /<button|<select/); assert.match(form(true), /<select/, 'an admin in their place still can');
   const copy = { trait: 1, level: 1, xp: 0, nextAt: 9 }, own = { ...week, yours: { ...week.yours, traits: [{ ...copy, id: 'x', name: 'Shown' }, { ...copy, id: 'y', name: 'Brand New', unseen: true }] } } as OwnerWeek;
   const offer = renderToStaticMarkup(<PARTS.Trades w={own} as={as} />).replace(/ (?=<\/label>| \(after)/g, '');
   assert.match(offer, /<input type="checkbox"\/> Shown, level 1<\/label>/); assert.match(offer, /<input type="checkbox" disabled=""\/> Brand New, level 1 \(after its first match\)/, 'a trait no match has shown can’t be offered');
@@ -50,13 +60,13 @@ test('traits: what each fighter has, extra traits that fit, and everyone is sent
   assert.deepEqual([left(list, main, []), can([]), left(list, main, [3]), can([3]), can([3, 1]), can([3, 1], { ...list, itemLimit: 3 }), can([3, 1], { ...list, itemLimit: 3, limit: 2 })], [-1, [3], 3, [1, 2], [], [2], []]);
   const lots = { ...list, limit: null, extra: Array.from({ length: 70 }, (_, i) => ({ id: i + 1, name: `${i}`, price: 0, item: false, effect: null })) }, first = (n: number) => lots.extra.slice(0, n).map(x => x.id);
   assert.deepEqual([fits(lots, { ...main, price: 0 }, first(57)).length, fits(lots, { ...main, price: 0 }, first(58)).length], [13, 0], 'the form stops at what the game holds');
-  assert.deepEqual([priceText(-1), priceText(-4), priceText(1), priceText(2)], ['gives 1 point', 'gives 4 points', '1 point', '2 points']);
+  assert.deepEqual([priceText(-1), priceText(-4), priceText(1), priceText(2)], ['gives 1 point', 'gives 4 points', 'costs 1 point', 'costs 2 points']);
   assert.deepEqual(picksOf(week.yours.fighters, [{ fighter: 'fox', main: null }]).slice(0, 2), [{ fighter: 'fox', main: null }, { fighter: 'marth' }]);
   assert.deepEqual([left(list, main, [], { levels: 2, percent: 20 }), fits(list, main, [], { levels: 2 }).map(x => x.id)], [5, [1, 3]], 'what is given up buys traits');
   assert.deepEqual([payChoices('levels', list, 3).map(x => x.text), payChoices('percent', list, 3).map(x => x.value), payChoices('levels', list, 1).length, payChoices('stocks', list, 9).length], [['3', '2 · gives 1 point', '1 · gives 2 points'], [0, 10, 20], 1, 1]);
   assert.deepEqual([payText({ levels: 2, percent: 30, launched: 10, stocks: 1 }, 9), payText({ levels: 1 }), text({ main: 590, extras: [1], pay: { percent: 10 } })], [['plays at level 7 instead of 9', 'starts every stock at 30%', 'launched 10% further', '1 stock fewer'], ['1 CPU level lower'], 'Claus, new + Small, starts every stock at 10%']);
-  const worse = { ...list, extra: [...list.extra, { id: 4, name: 'Shoes', price: -1, item: false, effect: 'Jumps less high' }, { id: 5, name: 'Light', price: -1, item: false, effect: 'Easier to launch' }] };
-  assert.deepEqual(losses({ fighter: 'fox', extras: [1, 4, 5], pay: { levels: 2, launched: 20, stocks: 1 } }, worse, 9), ['plays at level 7 instead of 9', 'is launched 20% further', 'has 1 stock fewer', 'jumps less high', 'is easier to launch']);
+  const worse = { ...list, extra: [...list.extra, { id: 10001, name: 'Shoes', price: -1, item: false, effect: 'Jumps less high' }, { id: 10003, name: 'Light', price: -1, item: false, effect: 'Easier to launch' }] };
+  assert.deepEqual(losses({ fighter: 'fox', extras: [1, 10001, 10003], pay: { levels: 2, launched: 20, stocks: 1 } }, worse, 9), ['plays at level 7 instead of 9', 'is launched 20% further', 'has 1 stock fewer', 'jumps less high', 'is easier to launch']);
   const page = renderToStaticMarkup(<Traits fighters={week.yours.fighters} list={list} copies={copies} value={[{ fighter: 'fox', main: 'c', extras: [2] }]} closed={false} onChange={() => {}} />);
   assert.match(page, /<b>fox<\/b> <span class="type-sign attack">/);
   assert.deepEqual(typesOwned([...copies, { ...copies[0]!, type: 'grab' }, { ...copies[0]!, type: 'grab' }]), [['grab', 2], ['attack', 1]]);
@@ -65,10 +75,10 @@ test('traits: what each fighter has, extra traits that fit, and everyone is sent
 
 test('the types this week’s opponents own and have played, and cards for traits in a trade', async () => {
   const { TraitRivals } = await import('../components/trait-rivals'), { PARTS } = await import('../components/manage-teams'), copy = { level: 4, xp: 0, nextAt: 9 };
-  const w = { ...week, trades: [{ ...week.trades[0]!, gives: ['k'], said: [{ by: 'bob', text: 'My Savage Purist!' }] }], owners: week.owners.map(o => (o.owner === 'bob' ? { ...o, owns: { ...o.owns, traits: [{ ...copy, id: 'k', trait: 5, name: 'Savage Purist', type: 'attack' as const }] }, typesPlayed: [{ week: 1, types: { grab: 2 } }] } : o)) } as OwnerWeek;
+  const w = { ...week, trades: [{ ...week.trades[0]!, gives: ['k'], said: [{ by: 'bob', text: 'My Savage Purist!' }] }], owners: week.owners.map(o => (o.owner === 'bob' ? { ...o, owns: { ...o.owns, traits: [{ ...copy, id: 'k', trait: 5, name: 'Savage Purist', type: 'attack' as const, price: 12 }] }, typesPlayed: [{ week: 1, types: { grab: 2 } }] } : o)) } as OwnerWeek;
   const text = (x: string) => x.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
   assert.equal(text(renderToStaticMarkup(<TraitRivals w={w} />)), '|This week’s opponents|Bob|Owns:| |1 |Attack|Played in week 1:| |2 |Grab|');
   assert.equal(renderToStaticMarkup(<TraitRivals w={week} />), '', 'nothing to say yet');
   const trades = renderToStaticMarkup(<PARTS.Trades w={w} as={{ league: 'l', owner: 'me' } as any} />);
-  assert.match(text(trades), /offers you: \|Attack\| \|Savage Purist, level 4\|/); assert.match(trades, /“My <span class="trait-name"/); assert.match(text(trades), /\|What it does\|/);
+  assert.match(text(trades), /offers you: \|Attack\| \|Savage Purist, level 4\| \(\|costs 12 points\|\)\|/); assert.match(text(trades), /\| Savage Purist, level 4, costs 12 points \|/, 'before it is offered too'); assert.match(trades, /“My <span class="trait-name"/); assert.match(text(trades), /\|What it does\|/);
 });

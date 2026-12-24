@@ -1,13 +1,13 @@
 // An owner's plan for a week: what each of their teams has (docs/manager-mode.md, A week). Only rules here, no database.
 
-import { MIN_STAGES } from './managerRules.js';
-import { carried, drawSpirits, harmless, pickProblem, withoutOff, type OwnedSpirits, type Pick } from './spirits.js';
+import { MIN_STAGES, type Sides } from './managerRules.js';
+import { carried, CONTAGIOUS, drawSpirits, harmless, idleContagion, keeping, pickProblem, withoutOff, type Caught, type OwnedSpirits, type Pick } from './spirits.js';
 
 export const THINGS = ['items', 'pokemon', 'assists'] as const;
 export type Thing = (typeof THINGS)[number];
 export interface TeamPlan { fighters: string[]; items: string[]; pokemon: string[]; assists: string[]; homesOut: string[] }
 /** `leftOut`: things the owner keeps out of play on purpose, so they aren't dealt out. `traits` go with their fighter, whatever team that is on. */
-export interface Plan { teams: Record<string, TeamPlan>; leftOut: string[]; traits?: Pick[] }
+export interface Plan { teams: Record<string, TeamPlan>; leftOut: string[]; traits?: Pick[]; /** Only in a week that has locked. */ caught?: Caught[] }
 /** `spirits` only in a season that has them. */
 export interface Owned { fighters: string[]; items: string[]; pokemon: string[]; assists: string[]; spirits?: OwnedSpirits }
 
@@ -38,10 +38,22 @@ export function stillOwned(plan: Plan | null, teams: string[], owned: Owned, siz
   if (owned.spirits) {
     const copies = new Set<string>(), wrong = (p: Pick) => pickProblem(p, owned.spirits!);
     const hurting = (p: Pick): Pick => { const idle = harmless(p, owned.spirits!); return idle.length ? { ...p, extras: p.extras!.filter(x => !idle.includes(x)) } : p; };
+    const refit = (p: Pick): Pick => ((p.extras || p.pay) && wrong(p) && p.main ? { fighter: p.fighter, main: p.main } : p);
     // Extra traits and payments that no longer fit, because a price, a limit or the fighter's level changed, are drawn again. The main one stays.
-    out.traits = (plan?.traits ?? []).map(p => hurting(withoutOff(carried(p)))).map(p => ((p.extras || p.pay) && wrong(p) && p.main ? { fighter: p.fighter, main: p.main } : p)).filter(p => owned.fighters.includes(p.fighter) && !wrong(p) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
+    out.traits = (plan?.traits ?? []).map(p => keeping(hurting(withoutOff(carried(p))), owned.spirits!)).map(refit).filter(p => owned.fighters.includes(p.fighter) && !wrong(p) && (typeof p.main !== 'string' || (!copies.has(p.main) && !!copies.add(p.main))));
+    const idle = idleContagion(Object.values(out.teams).map(t => t.fighters), out.traits, owned.spirits, size);
+    if (idle.length) out.traits = out.traits.map(p => (idle.includes(p.fighter) ? refit({ ...p, extras: p.extras!.filter(x => x !== CONTAGIOUS) }) : p));
   }
   return out;
+}
+
+/** The plan with last week's teams, for one that swaps more fighters between them than is allowed. New fighters stay where they are if there is room. */
+export function withTeams(plan: Plan, before: Sides, owned: string[], size: number): Plan {
+  const old = new Set(Object.values(before).flat());
+  return { ...plan, teams: Object.fromEntries(Object.entries(plan.teams).map(([t, p]) => {
+    const back = (before[t] ?? []).filter(f => owned.includes(f)), fighters = [...back, ...p.fighters.filter(f => !old.has(f))].slice(0, size);
+    return [t, { ...p, fighters, homesOut: p.homesOut.filter(f => fighters.includes(f)) }];
+  })) };
 }
 
 /** What nobody placed: fighters without a team, and things that are neither on a team nor left out. */
@@ -50,11 +62,18 @@ export function unplaced(plan: Plan, owned: Owned): Owned {
   return Object.fromEntries((['fighters', ...THINGS] as const).map(k => [k, owned[k].filter(id => !used.has(id))])) as unknown as Owned;
 }
 
-/** Draws whatever is unset (R): empty places get free fighters, and unplaced things go to the teams with the fewest of that kind. */
-export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => number, homes: Homes = {}): Plan {
+/** Draws whatever is unset (R): empty places get free fighters, and unplaced things go to the teams with the fewest of that kind.
+ *  `before`: last week's teams. Whoever was on one goes back to it, or takes the place that opened when somebody took theirs, so chance makes no extra swap. */
+export function fillPlan(plan: Plan, owned: Owned, size: number, rand: () => number, homes: Homes = {}, before: Sides = {}): Plan {
   const free = unplaced(plan, owned), mixed = (ids: string[]) => ids.map(id => ({ id, at: rand() })).sort((a, b) => a.at - b.at).map(x => x.id);
   const teams = Object.fromEntries(Object.entries(plan.teams).map(([id, t]) => [id, { ...t, fighters: [...t.fighters], items: [...t.items], pokemon: [...t.pokemon], assists: [...t.assists] }]));
-  const fighters = mixed(free.fighters);
+  const was = new Map(Object.entries(before).flatMap(([t, ids]) => ids.map(f => [f, t] as const))), fighters: string[] = [];
+  for (const f of mixed(free.fighters)) {
+    const seen = new Set<string>(was.has(f) ? [was.get(f)!] : []);
+    let open: string | undefined;
+    for (const t of seen) { if (!teams[t]) continue; if (teams[t]!.fighters.length < size) { open = t; break; } for (const x of teams[t]!.fighters) if (was.has(x)) seen.add(was.get(x)!); }
+    if (open) teams[open]!.fighters.push(f); else fighters.push(f);
+  }
   for (const t of Object.values(teams)) while (t.fighters.length < size && fighters.length) t.fighters.push(fighters.pop()!);
   for (const k of THINGS) for (const id of mixed(free[k])) {
     const least = Math.min(...Object.values(teams).map(t => t[k].length)), few = Object.values(teams).filter(t => t[k].length === least);
@@ -93,6 +112,7 @@ export function planProblems(input: unknown, teams: string[], owned: Owned, size
       take('traits', `holder ${x.fighter}`);
       if (typeof x.main === 'string') take(at, x.main);
     }
+    if (!out.length) for (const f of idleContagion(Object.values(p.teams).map(t => t.fighters), p.traits, owned.spirits!, size)) out.push({ at: `traits ${f}`, code: 'nothing_to_catch' });
   }
   return out;
 }

@@ -15,7 +15,7 @@ export default async function Leagues() {
       <PageHead title="Leagues" />
       {AUTH_ON && (
         <p className="row actions">
-          {season.phase === 'drafting' && <Link className="btn" href="/leagues/new">Create a league</Link>}
+          {season.phase === 'drafting' && season.mode !== 'manager' && <Link className="btn" href="/leagues/new">Create a league</Link>}
           <Link className="btn" href="/leagues/join">Join with an invite code</Link>
         </p>
       )}

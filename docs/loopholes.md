@@ -192,7 +192,7 @@ There is a second leak. When the week locks, every owner's new traits appear in 
 | # | Question | What I'd do | Decided |
 |---|---|---|---|
 | 1 | What are trait copies worth to computer owners? | Nothing. Do this before the next season with computers and traits | Yes, built |
-| 2 | Can an owner who is out of the playoffs still trade? | No | Yes, built |
+| 2 | Can an owner who is out of the playoffs still trade? | No | Yes, built. Claims too, in both kinds of season |
 | 3 | Can an admin undo any trade, also with fighters after the deadline? | Yes | Yes, built |
 | 4 | Do you need to own an item to use the trait that brings it? | Yes | **No** |
 | 5 | Do weaknesses to fire, water and electricity give points one by one? | No, 1 point for all three together. Decide this before the limit on extra traits goes | Yes, as one trait, built |

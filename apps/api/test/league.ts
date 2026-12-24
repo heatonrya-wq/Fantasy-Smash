@@ -31,7 +31,7 @@ export async function league(launchRun?: (seasonId: string) => void) {
   const edit = (method: string, url: string, b?: any) => ok(method, `/admin${url}`, 'boss', b);
   const refuse = async (method: string, url: string, b: any, code: string) => assert.equal((await call(method, `/admin${url}`, 'boss', b)).b.error, code, `${method} ${url} ${JSON.stringify(b)}`);
   /** Joins a league as someone does on the site. In a manager season an admin lets them in. Returns their team. */
-  const join = async (leagueId: string, who: string, input: { teamName: string; inviteCode: string }) => {
+  const join = async (leagueId: string, who: string, input: { teamName: string; inviteCode?: string }) => {
     const r = await ok('POST', `/v1/leagues/${leagueId}/join`, who, input);
     if (!r.waiting) return r;
     const { asks } = await edit('GET', `/leagues/${leagueId}`);
