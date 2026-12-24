@@ -15,6 +15,7 @@ export function TraitCard({ d, level, price = d.price }: { d: TraitTipData; leve
   return <>
     <p className="tip-def"><b>{d.name}</b><TypeSign type={d.kind} />{level !== undefined && ` · level ${level}`}</p>
     {d.effect && <p>{d.effect}</p>}
+    {d.facts?.map(x => <p key={x}>{x}</p>)}
     {beats && loses && <p>Hits <TypeSign type={beats} /> {harder()}<br />Hits <TypeSign type={loses} /> {weaker()}</p>}
     {!!price && <p><Price price={price}>{price < 0 ? `Gives ${amount(-price)}` : `Costs ${amount(price)}`}</Price></p>}
   </>;

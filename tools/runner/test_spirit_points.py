@@ -51,18 +51,29 @@ class PointsTest(unittest.TestCase):
         self.assertGreater(np.mean([abs(row['exact'] - true) < 1.96 * row['error'] for row, true in extra]), 0.85)
         self.assertLess(np.mean([abs(row['exact'] - true) for row, true in extra]), 0.98 * np.mean([abs(row['start'] - true) for row, true in extra]))  # 0.77 to 0.95 over 16 draws
 
-    def test_what_a_thing_is_worth_against_none(self):
-        true, rng = self.true.copy(), np.random.default_rng(5)
-        for kind in spirit_runs.CONTROLS:
-            true[spirit_stats.GROUP[kind]] = 6 + rng.normal(0, 3, len(spirit_stats.PARTS[kind]))  # a Pokémon is worth 0.6 stocks, give or take 0.3
-        margin = self.x @ true / spirit_points.A_STOCK + rng.normal(0, 3.6, len(self.x))
-        found = spirit_points.against_none(spirit_points.Balance(self.x, margin, None, self.often), self.often)
-        for kind in spirit_runs.CONTROLS:
-            near = [abs(found[kind, n][0] - true[spirit_points.COLUMN[kind, n]] / 10) < 1.96 * found[kind, n][1] for n in spirit_stats.PARTS[kind]]
-            self.assertGreater(np.mean(near), 0.85, kind)
-        for number in spirit_stats.MAIN:
-            value, error = found['trait', number]
-            self.assertLess(abs(value - true @ spirit_points.main_columns(self.often)[number] / 10), 4 * error)
+    def test_two_main_traits_with_the_same_effect_can_come_apart(self):
+        """Careful Survivor and Crafty Survivor have the same effect and nearly the same attack and defense, and here one is much better."""
+        worse, better = 1460, 402
+        self.assertEqual(spirit_stats.effect_of(worse), spirit_stats.effect_of(better))
+        true, grab = self.true.copy(), spirit_points.TYPE[3]
+        true[spirit_points.OWN[better]], true[spirit_points.OWN[worse]], true[grab] = 8, -8, 5
+        x = np.concatenate([self.x] * 3)  # about 75 fighters with each
+        margin = x @ true / spirit_points.A_STOCK + np.random.default_rng(8).normal(0, 2.6, len(x))
+        before, found = self.points(0), spirit_points.Balance(x, margin, None, self.often)
+        after = spirit_points.points(x, margin, self.often, found=found)
+        self.assertLess(abs(before[better]['exact'] - before[worse]['exact']), 1)
+        self.assertGreater(after[better]['exact'] - after[worse]['exact'], 6)
+        self.assertGreater(found.values[spirit_points.PLACE[grab]], np.mean([found.values[spirit_points.PLACE[c]] for c in spirit_points.TYPE.values()]))
+        self.assertLess(after[better]['error'], before[better]['error'])
+        self.assertLess(self.points(300)[better]['known'], 0.4)  # about 10 fighters with it: hardly measured, however well attack and defense are
+
+    def test_a_main_trait_moves_only_by_what_it_is_worth_itself(self):
+        """Ryan, December 23, 2026: one that keeps losing must fall in price. Others getting worse must not lift it."""
+        found = spirit_points.Balance(self.x[:300], self.margin[:300], None, self.often)
+        before, after = self.points(0), spirit_points.points(self.x[:300], self.margin[:300], self.often, found=found)
+        for number, columns in spirit_points.main_columns(self.often).items():
+            moved = float(columns[spirit_points.KEEP] @ (found.values - found.guess))
+            self.assertAlmostEqual(after[number]['exact'] - before[number]['exact'], moved, places=6)
 
     def test_only_a_trait_that_is_clearly_beyond_0_turns(self):
         row = self.points(700)['A CPU level below 5']
@@ -115,11 +126,15 @@ class PointsTest(unittest.TestCase):
 
     def test_what_a_fighter_did(self):
         match = {'stocks': 4, 'fighters': [{'team': t} for t in (0, 0, 0, 1, 1, 1)]}
-        hurt = np.zeros((6, 6))
-        hurt[0, 3], hurt[1, 3], hurt[2, 1], hurt[1, 1] = 75, 25, 40, 60  # the first two on the fourth, the third on its partner, the second on itself
-        lines = [{'stocks_lost': n, 'stocks_remaining': 4 - n} for n in (0, 1, 0, 4, 0, 0)]
-        got = spirit_points.did(match, {'hurt': hurt.tolist(), 'lines': lines, 'frames': 1000, 'events': [{'victim': 3, 'frame': n} for n in (100, 200, 300, 500)] + [{'victim': 1, 'frame': 50}]}) - spirit_points.ALIVE
-        self.assertEqual(got.round(2).tolist(), [3, 0, -1, -8, 0, 0])  # the fourth lost its last stock halfway: 4 stocks and half of ALIVE
+        match['fighters'][4]['stocks'] = 3
+        lines = [{'stocks_lost': n} for n in (0, 1, 0, 2, 0, 1)]
+        event = lambda frame, victim, killer: {'frame': frame, 'victim': victim, 'killer': killer}  # noqa: E731
+        falls = [[3, [75, 25, 0, 0, 0, 0]], [1, [0, 60, 40, 0, 0, 0]], [3, [0] * 6], [5, [0, 100, 0, 0, 0, 30]]]
+        result = {'lines': lines, 'falls': falls, 'events': [event(100, 3, 1), event(200, 1, None), event(300, 3, 0), event(400, 5, None)]}
+        # the first: 3/8 of a stock and a whole one. The second: 5/8 and one that fell by itself after its damage, less its own. The third took a partner's
+        self.assertEqual(spirit_points.did(match, result).round(3).tolist(), [1.375, 0.625, -1, -2, -1, -1])
+        lasted = {**result, 'frames': 99999, 'hurt': [[500] * 6] * 6}
+        self.assertEqual(spirit_points.did(match, lasted).tolist(), spirit_points.did(match, result).tolist())  # neither time nor damage counts
 
     def test_the_file_has_the_shape_of_the_sites(self):
         site = json.loads(spirit_points.FILE.read_text(encoding='utf8'))

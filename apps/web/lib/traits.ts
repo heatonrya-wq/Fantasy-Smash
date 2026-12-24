@@ -1,7 +1,7 @@
 // Traits on an owner's page in a manager season (GET /v1/manager/traits, apps/api/src/services/spirits.ts).
 
 import type { TraitType } from '../../api/src/domain/traitTypes';
-import { isNegative, limitOf, NEGATIVES, paid, PAYMENTS, type Pay, type Payment, type PayPrices } from '../../api/src/domain/traitPoints';
+import { isNegative, limitOf, NEGATIVES, paid, PAYMENTS, tenths, type Pay, type Payment, type PayPrices } from '../../api/src/domain/traitPoints';
 
 export type { Thing } from './manager';
 export type { Pay };
@@ -20,11 +20,11 @@ export const points = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
 export const priceText = (price: number) => (price < 0 ? `gives ${points(-price)}` : price ? `costs ${points(price)}` : points(0));
 type Main = TraitList['main'][number];
 /** The points left with these traits. */
-export const left = (list: TraitList, main: Main, held: number[], pay?: Pay) => held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), list.startPoints + paid(pay, list.pay) - main.price);
+export const left = (list: TraitList, main: Main, held: number[], pay?: Pay, level?: number) => tenths(held.reduce((n, id) => n - (list.extra.find(x => x.id === id)?.price ?? 0), list.startPoints + paid(pay, list.pay, level) - main.price));
 /** The extra traits that can still be added: negative ones, and those the points buy. */
-export function fits(list: TraitList, main: Main, held: number[], pay?: Pay) {
+export function fits(list: TraitList, main: Main, held: number[], pay?: Pay, level?: number) {
   if (held.length >= limitOf(list.limit)) return [];
-  const has = left(list, main, held, pay), items = [main, ...list.extra.filter(x => held.includes(x.id))].filter(x => x.item).length;
+  const has = left(list, main, held, pay, level), items = [main, ...list.extra.filter(x => held.includes(x.id))].filter(x => x.item).length;
   return list.extra.filter(s => !held.includes(s.id) && (s.price < 0 || s.price <= has) && (!s.item || items < list.itemLimit) && !barred(list, main, held, s));
 }
 type Extra = TraitList['extra'][number];
@@ -54,9 +54,9 @@ export const losses = (p: TraitPick, list: TraitList, level?: number) => [
 /** Every amount of a payment, none first, with the words for a list. */
 export function payChoices(k: Payment, list: TraitList, level: number, stocks = list.pay?.stocks.max ?? 0) {
   if (!list.pay) return [];
-  const { step, gives } = list.pay[k], most = k === 'levels' ? level - 1 : k === 'stocks' ? stocks : list.pay[k].max!;
+  const { step } = list.pay[k], most = k === 'levels' ? level - 1 : k === 'stocks' ? stocks : list.pay[k].max!;
   const says = { levels: (n: number) => `${level - n}`, percent: (n: number) => `${n}%`, launched: (n: number) => (n ? `${n}%` : 'No'), stocks: (n: number) => (n ? `${n} fewer` : 'All') }[k];
-  return Array.from({ length: Math.floor(most / step) + 1 }, (_, i) => ({ value: i * step, text: says(i * step) + (i ? ` · ${priceText(-i * gives)}` : '') }));
+  return Array.from({ length: Math.floor(most / step) + 1 }, (_, i) => ({ value: i * step, text: says(i * step) + (i ? ` · ${priceText(-paid({ [k]: i * step }, list.pay, level))}` : '') }));
 }
 export function pickText(p: TraitPick, list: TraitList, copies: TraitCopy[]) {
   if (p.main === null) return 'no traits';

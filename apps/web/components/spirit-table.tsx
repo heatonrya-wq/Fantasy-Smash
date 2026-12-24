@@ -12,6 +12,9 @@ const TEXT: Key[] = ['name', 'type', 'effect'];
 const value = (r: SpiritRow, k: Key) => (k === 'attack' || k === 'defense' ? r[k]?.[1] ?? null : r[k]);
 const range = (r: [number, number] | null) => (r ? `${r[0].toLocaleString('en-US')}–${r[1].toLocaleString('en-US')}` : '–');
 
+/** The word is always there, the colour only repeats it. */
+export const PointsNow = ({ n }: { n: number }) => <Price price={n}>{n < 0 ? `Gives ${(-n).toFixed(1)}` : n ? `Costs ${n.toFixed(1)}` : '0.0'}</Price>;
+
 export type TraitTab = 'positive' | 'negative';
 const has = (rows: SpiritRow[], text: string) => rows.filter(r => [r.name, r.effect].some(t => t?.toLowerCase().includes(text.trim().toLowerCase())));
 
@@ -55,10 +58,10 @@ function PositiveTable({ rows }: { rows: SpiritRow[] }) {
         <span className="small muted" role="status">{list.length} {list.length === 1 ? 'trait' : 'traits'}</span>
       </div>
       <div className="table-wrap"><table>
-        <thead><tr>{th('name', 'Trait', null)}{th('type', 'Type', null)}{th('price', 'Points', 'What it costs.', 'n')}
+        <thead><tr>{th('name', 'Trait', null)}{th('type', 'Type', null)}{th('price', 'Points', 'What it costs or gives. 10 points are worth one stock.', 'n')}
           {th('attack', 'Attack', 'At level 1 and level 99.', 'n col-wide')}{th('defense', 'Defense', 'At level 1 and level 99.', 'n col-wide')}{th('effect', 'Effect', null)}</tr></thead>
         <tbody>{list.map(r => (
-          <tr key={r.id}><td><TraitName id={r.id} name={r.name} />{r.off && <> <span className="pill">Not in matches yet</span></>}{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td><TypeSign type={r.type ? r.type.toLowerCase() as TraitType : 'extra'} /></td><td className="n"><Price price={r.price}>{r.price ? `Costs ${r.price}` : 0}</Price></td>
+          <tr key={r.id}><td><TraitName id={r.id} name={r.name} />{r.off && <> <span className="pill">Not in matches yet</span></>}{r.attack && <span className="narrow small muted" style={{ whiteSpace: 'nowrap' }}><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td><TypeSign type={r.type ? r.type.toLowerCase() as TraitType : 'extra'} /></td><td className="n"><PointsNow n={r.price} /></td>
             <td className="n col-wide">{range(r.attack)}</td><td className="n col-wide">{range(r.defense)}</td>
             <td>{r.effect ?? '–'}</td></tr>
         ))}</tbody>
@@ -71,9 +74,9 @@ function PositiveTable({ rows }: { rows: SpiritRow[] }) {
 function NegativeTable({ rows }: { rows: SpiritRow[] }) {
   return (
     <div className="table-wrap"><table>
-      <thead><tr><th>Trait</th><th className="n">Points</th><th>Effect</th></tr></thead>
+      <thead><tr><th>Trait</th><th className="n"><ColHead tip="What it gives or costs. 10 points are worth one stock.">Points</ColHead></th><th>Effect</th></tr></thead>
       <tbody>{[...rows].sort((a, b) => a.price - b.price || a.name.localeCompare(b.name)).map(r => (
-        <tr key={r.id}><td>{r.primary && r.type ? <TraitName id={r.id} name={r.name} type={r.type.toLowerCase() as TraitType} /> : <TraitName id={r.id} name={r.name} type="negative" brief />}{r.attack && <span className="small muted"><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td className="n"><Price price={r.price}>{r.price ? `Gives ${-r.price}` : 0}</Price></td><td>{r.effect ?? '–'}{r.off && <> <span className="pill">Not in matches yet</span></>}</td></tr>
+        <tr key={r.id}><td>{r.primary && r.type ? <TraitName id={r.id} name={r.name} type={r.type.toLowerCase() as TraitType} /> : <TraitName id={r.id} name={r.name} type="negative" brief />}{r.attack && <span className="small muted"><br />Atk {range(r.attack)}<br />Def {range(r.defense)}</span>}</td><td className="n"><PointsNow n={r.price} /></td><td>{r.effect ?? '–'}{r.off && <> <span className="pill">Not in matches yet</span></>}</td></tr>
       ))}</tbody>
     </table></div>
   );

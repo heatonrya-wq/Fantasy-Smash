@@ -23,6 +23,7 @@ export async function seasonSummary(db: Db, seasonId: string, now: Date) {
       (select count(*) from cpu_team_memberships m where m.cpu_team_id = t.id and m.to_week is null) n, (select count(*) from home_stage_pool_entries p where p.cpu_team_id = t.id and p.from_week = 1) stages,
       (select count(*) from item_ownerships o join items i on i.id = o.item_id where o.cpu_team_id = t.id and o.from_week = 1 and i.kind = 'item') items from cpu_teams t where t.season_id = $1) x`, [seasonId]);
   const divisions = await many(db, `select d.conference_id c, (select count(*)::int from cpu_teams t where t.division_id = d.id) n from divisions d join conferences c on c.id = d.conference_id where c.season_id = $1 order by c.name, d.name`, [seasonId]);
+  delete s.config.traitPoints; // hundreds of prices, which GET /v1/manager/traits has
   if (s.config.manager) Object.assign(shape, { size: s.config.managerSize, stages: s.config.managerSize }); // nobody is on a team before the first match
   return { ...s, currentWeek: w.week_number, shape: shape.teams ? { ...shape, conferences: [...new Set(divisions.map(d => d.c))].map(c => divisions.filter(d => d.c === c).map(d => d.n)) } : null };
 }

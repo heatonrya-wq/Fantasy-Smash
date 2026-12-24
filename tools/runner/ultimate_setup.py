@@ -291,7 +291,10 @@ def summon_lists(settings):
 
 def card_teams(link, count=4):
     """Each of the first `count` ports' team in team battle (0 red, 1 blue), as the character select shows them."""
-    return [struct.unpack('<I', link.peek(card + CARD + 0x0C, 4))[0] for card in cards(link)[:count]]
+    found = [link.peek(card + CARD + 0x0C, 4) for card in cards(link)[:count]]
+    if None in found:  # no answer in time on a full PC (December 23, 2026): a fresh start, not the end of the program
+        raise GameFailed('Ultimate did not answer while its cards were read')
+    return [struct.unpack('<I', team)[0] for team in found]
 
 
 KEPT = 1  # P2's port index: the character select brings this CPU back from the game's own record, whatever its card says

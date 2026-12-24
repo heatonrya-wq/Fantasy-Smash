@@ -17,7 +17,7 @@ function Holder({ fighter, list, copies, value, closed, onChange }: Props & { fi
   const [open, setOpen] = useState(false), pick = value.find(p => p.fighter === fighter.id) ?? { fighter: fighter.id }, { main, extras, pay = {} } = pick, stays = !!fighter.age && list.extra.some(x => x.id === GETTING_OLD);
   const set = (next: TraitPick) => onChange([...value.filter(p => p.fighter !== fighter.id), next]);
   const taken = new Set(value.filter(p => p.fighter !== fighter.id).map(p => p.main)), number = typeof main === 'string' ? copies.find(c => c.id === main)?.trait : main, primary = list.main.find(x => x.id === number);
-  const has = primary ? left(list, primary, extras ?? [], pay) : 0, more = primary && extras ? fits(list, primary, extras, pay) : [];
+  const has = primary ? left(list, primary, extras ?? [], pay, fighter.level) : 0, more = primary && extras ? fits(list, primary, extras, pay, fighter.level) : [];
   const lost = losses(pick, list, fighter.level);
   const choose = (v: string) => set(v === '' ? { fighter: fighter.id } : v === 'none' ? { fighter: fighter.id, main: null } : { fighter: fighter.id, main: /^\d+$/.test(v) ? Number(v) : v });
   return <li><span><b>{fighter.name}</b> {primary && <><TypeSign type={primary.type} />{' '}</>}<span className="small muted">{pickText(pick, list, copies)}</span></span>

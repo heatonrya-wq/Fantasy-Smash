@@ -316,18 +316,19 @@ def share(won, count, teams=None):
 
 
 def worth_text(prices, seen):
-    """What a team gains from each fighter, item, Pokémon and Assist Trophy, everything else being equal."""
-    names = {'fighter': ('FIGHTERS, compared with the average fighter', catalog.FIGHTERS.get), 'item': ("A TEAM'S OWN ITEMS, compared with the average item", catalog.ITEMS.get),
+    """What a team gains from each fighter, item, Pokémon and Assist Trophy, everything else being equal: against the fighter worth least, or
+    against having none (Ryan, December 23, 2026: "ALWAYS just compare to the BASE CASE or the LOWEST VALUE IN THE SET")."""
+    names = {'fighter': ('FIGHTERS, compared with the one worth least', catalog.FIGHTERS.get), 'item': ("A TEAM'S OWN ITEMS, compared with one item fewer", catalog.ITEMS.get),
              **{kind: (title, lambda n: spirit_runs.SUMMON_NAMES[n]['name']) for kind, title in
-                (('pokemon', "A TEAM'S POKÉMON, compared with the average one"), ('assist', "A TEAM'S ASSIST TROPHY, compared with the average one"))}}
+                (('pokemon', "A TEAM'S POKÉMON, compared with none"), ('assist', "A TEAM'S ASSIST TROPHY, compared with none"))}}
     lines = []
     for part, (title, name) in names.items():
         lines += ['', title]
-        rows = []
+        rows, base = [], min((COLUMN[part, one] for one in PARTS[part]), key=lambda c: prices.beta[c]) if part == 'fighter' else COLUMN['none', part]
         for one in PARTS[part]:
             weights = np.zeros(len(COLUMN))
-            weights[GROUP[part]] = -1 / len(PARTS[part])
             weights[COLUMN[part, one]] += 1
+            weights[base] -= 1
             value = prices.value(weights)
             rows.append((value[0], f"{name(one):<34}{value[0]:+6.1f} ({value[1]:+.1f} to {value[2]:+.1f}){'  ' if value[1] * value[2] > 0 else ' ?'} {seen[COLUMN[part, one]]:.0f} {'fighters' if part == 'fighter' else 'teams'}"))
         lines += [text for _, text in sorted(rows, reverse=True)]
@@ -466,9 +467,10 @@ def level_steps(games, x, margin):
 
 
 def gives_up(effects=()):
-    """name -> whether a fighter gave that up. None: it says nothing about it, in with or without."""
-    step = lambda level: lambda f: f['level'] == level - 1 if f['level'] in (level - 1, level) else None  # noqa: E731
-    out = {'A CPU level, 9 to 5': lambda f: f['level'] < 9, **{step_name(level): step(level) for level in range(9, BELOW, -1)}, 'A CPU level below 5': lambda f: f['level'] < BELOW,
+    """name -> whether a fighter gave that up. None: it says nothing about it, in with or without. Every CPU level is held against level 9,
+    where nothing is given up (Ryan, December 23, 2026: "ALWAYS just compare to the BASE CASE")."""
+    under = lambda gave: lambda f: True if gave(f['level']) else False if f['level'] == 9 else None  # noqa: E731
+    out = {'A CPU level, 9 to 5': lambda f: f['level'] < 9, **{step_name(level): under(lambda n, own=level - 1: n == own) for level in range(9, BELOW, -1)}, 'A CPU level below 5': under(lambda n: n < BELOW),
            'Starting at 10%': lambda f: f['start_percent'] > 0, 'Launched 20% further': lambda f: f['launched'] > 0 if 'launched' in f else None,
            'A stock fewer': lambda f: 'stocks' in f if 'launched' in f else None}
     for number, name in spirit_runs.NEGATIVE.items():
