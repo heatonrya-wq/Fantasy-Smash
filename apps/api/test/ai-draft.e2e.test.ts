@@ -139,7 +139,7 @@ test('a person who tries the draft in a test season gets the real pace and the t
     // One insult gets one answer, before anybody has picked too, however often the talk is looked at and whatever is picked later.
     const jinx = await one(pool, `select t.name from ai_owners a join fantasy_teams t on t.id = a.fantasy_team_id where a.league_id = $1 limit 1`, [l.id]), said = () => many(pool, `select pick, body from ai_lines where league_id = $1 and occasion = 'insulted'`, [l.id]);
     if ((await draft()).current_pick === 1) {
-      await ok('POST', `/v1/leagues/${l.id}/messages`, 'ann', { body: `hey ${jinx.name.split(' ').pop()} fuck you, that was mine` });
+      await ok('POST', `/v1/leagues/${l.id}/messages`, 'ann', { body: `hey ${jinx.name} fuck you, that was mine` });
       for (let i = 0; i < 3; i++) await tickDraftTalk(pool, new Date(real), null);
       assert.equal((await said()).length, 1);
     }
