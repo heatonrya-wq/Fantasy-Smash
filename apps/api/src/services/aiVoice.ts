@@ -79,7 +79,7 @@ async function reserve(pool: pg.Pool, a: any, m: Moment, model: string, letters:
   const most = atMost(model, letters);
   return tx(pool, async c => {
     await c.query(`select pg_advisory_xact_lock(hashtext('ai-spend'))`);
-    const s = await one(c, `select coalesce(sum(dollars) filter (where league_id = $1 and place = $2), 0)::float here, coalesce(sum(dollars) filter (where at >= date_trunc('month', clock_timestamp())), 0)::float month from ai_calls`, [a.league, m.place]);
+    const s = await one(c, `select coalesce(sum(dollars) filter (where league_id = $1 and place = $2), 0)::float here, coalesce(sum(dollars) filter (where at >= date_trunc('month', clock_timestamp())), 0)::float as month from ai_calls`, [a.league, m.place]);
     if (s.here + most > setting(a.config, 'aiVoice.draftDollars') || s.month + most > setting(a.config, 'aiVoice.monthDollars')) return null;
     await c.query(`update ai_calls set given = null where given is not null and at < clock_timestamp() - interval '14 days'`);
     return (await one(c, 'insert into ai_calls (league_id, fantasy_team_id, place, occasion, model, dollars, given) values ($1,$2,$3,$4,$5,$6,$7) returning id', [a.league, a.id, m.place, m.occasion, model, most, JSON.stringify(given)])).id;

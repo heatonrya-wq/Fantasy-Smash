@@ -53,5 +53,5 @@ export function claudeCaller(apiKey = process.env.ANTHROPIC_API_KEY, baseURL?: s
 }
 
 /** What Claude has cost, for admins. */
-export const spending = async (db: Db, leagueId: string) => one(db, `select coalesce(sum(dollars) filter (where league_id = $1 and place = 'draft'), 0)::float draft, coalesce(sum(dollars) filter (where at >= date_trunc('month', clock_timestamp())), 0)::float month,
+export const spending = async (db: Db, leagueId: string) => one(db, `select coalesce(sum(dollars) filter (where league_id = $1 and place = 'draft'), 0)::float draft, coalesce(sum(dollars) filter (where at >= date_trunc('month', clock_timestamp())), 0)::float as month,
   count(*) filter (where league_id = $1)::int calls, count(*) filter (where league_id = $1 and outcome not in ('said','silent','open'))::int failed from ai_calls`, [leagueId]);
