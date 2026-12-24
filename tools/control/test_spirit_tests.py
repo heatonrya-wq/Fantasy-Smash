@@ -331,6 +331,17 @@ class SpiritTests(unittest.TestCase):
                 mock.patch.object(st.jobs, 'is_watching', lambda: False):
             self.assertEqual(st.match_wanted(), 'Waiting for a match')
 
+    def test_a_window_can_give_way_to_other_programs(self):
+        import win32con
+        import win32process
+        for more, wanted in (({'window': True}, win32con.NORMAL_PRIORITY_CLASS), ({'window': True, 'low': True}, win32process.BELOW_NORMAL_PRIORITY_CLASS), ({}, win32process.BELOW_NORMAL_PRIORITY_CLASS)):
+            process = background.BackgroundProcess(SLEEPER, **more)
+            try:
+                self.assertEqual(win32process.GetPriorityClass(process._handle), wanted)
+            finally:
+                process.kill_all()
+                process.wait()
+
 
 if __name__ == '__main__':
     unittest.main()

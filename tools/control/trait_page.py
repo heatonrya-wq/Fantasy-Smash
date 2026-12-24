@@ -450,6 +450,7 @@ class Page:
         self.busy = 0  # requests being answered
         self.games, self.counts, self.tables, self.places, self.plans, self.report, self.reported, self.priced, self.costs = {}, Counts(), {}, {}, {}, None, 0, -9, None
         self.keep_points = True
+        self.judged = -9  # how many matches there were when the balance was last worked out
         self.dealt = {}  # round -> the traits it was dealt from
         self.unread = set()  # matches this code can't read
         self.known, self.points, self.before, self.balance = {}, None, None, None  # each match as the model sees it: (its row, the lead, itself, what partners did apart)
@@ -504,7 +505,9 @@ class Page:
         # What the newest match changed is seen against the points without it. After a start of the page those have to be worked out.
         self.before = self.points if self.points and self.weighed == len(margin) - 1 else spirit_points.points(x[:-1], margin[:-1], often, fine=fine[:-1])
         found = spirit_points.Balance(x, margin, None, often, fine)
-        self.points, self.balance, self.weighed = spirit_points.points(x, margin, often, fine=fine, found=found), spirit_points.balance(x, margin, often, fine=fine), len(margin)
+        self.points, self.weighed = spirit_points.points(x, margin, often, fine=fine, found=found), len(margin)
+        if len(margin) - self.judged >= 10:  # two thirds of the work after a match, and one match hardly moves it (Ryan's PC was slow, December 24, 2026)
+            self.balance, self.judged = spirit_points.balance(x, margin, often, fine=fine), len(margin)
         if self.keep_points:
             tests.jobs.write_json(self.root / 'points.json', spirit_points.as_file(self.points, len(margin)))
 
@@ -893,6 +896,7 @@ def keep_running():
 
 
 def main():
+    win32process.SetPriorityClass(win32process.GetCurrentProcess(), win32process.BELOW_NORMAL_PRIORITY_CLASS)  # Ryan's own programs go first
     address = f'http://localhost:{PORT}/'
     if '--try' in sys.argv:  # new code on the real matches, without the port or the file of points
         page = Page()

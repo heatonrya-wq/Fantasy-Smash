@@ -99,7 +99,7 @@ class UltimateAdapter(GameAdapter):
             self.link = ultimate_link.Link(eden.sdmc())
             self.log_from = 0
             started = self.booted = time.time()
-            self.process = BackgroundProcess([eden.EDEN / 'eden.exe', '-g', self.image], window=self.window, folder=eden.EDEN)
+            self.process = BackgroundProcess([eden.EDEN / 'eden.exe', '-g', self.image], window=self.window, folder=eden.EDEN, low=self.low)
             if self.frame:
                 self.frame.hold(self.process.pid)
             try:
@@ -267,6 +267,7 @@ class UltimateAdapter(GameAdapter):
     # What ends the match when it is wrong as the battle begins: 'percents', 'song'. Only the trait tests set it. Any other match
     # may have people watching: it plays on, and verify tells the admin afterwards.
     ends_match, began, began_wrong, mod = (), None, (), None
+    low = False  # a window whose game gives way to everything else on the PC. Only the trait tests ask
     ask_numbers, numbers = False, {}  # each fighter's own jump, speed, weight and so on, after its traits. Only the trait tests ask
 
     def _check_beginning(self, now):
