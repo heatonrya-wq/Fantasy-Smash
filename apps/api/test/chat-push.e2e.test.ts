@@ -22,7 +22,7 @@ test('an AI owner’s line reaches the people of its league once, unless they ar
     await ok('PUT', '/v1/me/mobile-push', 'zed', device(2));
 
     const sent: Array<ChatAlert & { to: string }> = [], send = async (sub: { endpoint: string }, a: ChatAlert) => { sent.push({ ...a, to: sub.endpoint }); };
-    const name = () => ok('POST', `/v1/leagues/${l.id}/messages`, 'ann', { body: `${bot.name.split(' ').at(-1)}?` });
+    const name = () => ok('POST', `/v1/leagues/${l.id}/messages`, 'ann', { body: `${bot.name}?` });
     const chat = () => ok('GET', `/v1/leagues/${l.id}/messages`, 'ann') as Promise<any[]>, later = (s: number) => pool.query(`update chat_push set told_at = told_at - make_interval(secs => $1)`, [s]);
     const away = () => pool.query(`update chat_open set at = at - interval '10 minutes'`);
 
