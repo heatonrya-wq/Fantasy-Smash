@@ -260,6 +260,22 @@ def ahead(match):
 VALUES = ('Trait', 'Points now', 'Could be', 'Won %', 'Last match', 'Since opened', 'Began at', 'How sure', 'Fighters')
 
 
+def about():
+    """{tab: {a row's name: what the site says about it}}. The tabs Values and Downsides have the names of Traits. Controls and payments are in trait_tips.WORDS."""
+    kinds = {'Items': ('item', catalog.ITEMS.values()), 'Stages': ('stage', STAGES.values()),
+             **{TABLE[kind]: (kind, [spirit_runs.SUMMON_NAMES[n]['name'] for n in spirit_runs.SUMMONS[kind]]) for kind in spirit_runs.SUMMONS}}
+    out = {tab: {name: trait_tips.thing(kind, name) for name in names} for tab, (kind, names) in kinds.items()}
+    ours = [*((spirit_runs.trait(n), n) for n in spirit_runs.spirits.SPIRITS), *((spirit_runs.extra_trait(n), spirit_points.ON_SITE.get(n, n)) for n in (*spirit_runs.NEGATIVE, *spirit_runs.BUNDLES))]
+    out['Traits'] = {name: trait_tips.trait(number) for name, number in ours}
+    # The page's own rows name a negative trait without its number in the tab Downsides.
+    out['Traits'].update({name: trait_tips.trait(spirit_points.ON_SITE.get(n, n)) for n, name in spirit_runs.NEGATIVE.items()})
+    return {tab: {name: tip for name, tip in names.items() if tip} for tab, names in out.items()}
+
+
+ABOUT = about()
+PICTURES = {tip['art'] for names in ABOUT.values() for tip in names.values() if 'art' in tip}
+
+
 def in_words(low, high):
     """A range of points as an owner meets them: what a trait costs (above 0, it helps its fighter) or gives (below 0, it hurts)."""
     low, high = round(low, 1) + 0.0, round(high, 1) + 0.0
@@ -460,14 +476,14 @@ td{padding:7px 14px 7px 0;border-top:1px solid var(--line);vertical-align:top;fo
 .cards table,.cards tbody{display:block}.cards tr{display:flex;flex-wrap:wrap;gap:0 18px;padding:7px 0;border-top:1px solid var(--line)}.cards thead tr{border:0}.cards th{position:static;padding:4px 0}.cards thead tr::before{content:"Sort by";font-size:13px;color:var(--soft);padding:4px 0}.cards th.again{display:none}.cards td{border:0;padding:1px 0;white-space:normal!important}
 .cards td:first-child{width:100%;font-weight:600}.sheet.cards td:not(:first-child)::before{content:attr(data-name) " ";color:var(--soft);font-size:13px}.sheet.cards thead{display:none}
 [data-tip]{text-decoration:underline dotted #6b7690;text-underline-offset:4px}span[data-tip]{cursor:help}span[data-tip]:focus-visible{outline:2px solid #fff;outline-offset:2px}
-#tip{position:fixed;z-index:9;width:max-content;max-width:min(320px,calc(100vw - 24px));background:#262d3d;border:1px solid #4a5468;border-radius:8px;padding:9px 12px;font-size:14px;box-shadow:0 6px 24px #0008}#tip p{margin:0;overflow-wrap:anywhere}#tip p+p{margin-top:5px}#tip button{display:block;margin-top:8px;color:#eef1f7;background:#10131a;border:1px solid #4a5468;border-radius:8px;padding:9px 12px}
+#tip{position:fixed;z-index:9;width:max-content;max-width:min(320px,calc(100vw - 24px));background:#262d3d;border:1px solid #4a5468;border-radius:8px;padding:9px 12px;font-size:14px;box-shadow:0 6px 24px #0008}#tip p{margin:0;overflow-wrap:anywhere}#tip p+p{margin-top:5px}#tip img{float:left;height:56px;margin:0 10px 0 0;object-fit:contain}#tip button{display:block;margin-top:8px;color:#eef1f7;background:#10131a;border:1px solid #4a5468;border-radius:8px;padding:9px 12px}
 .n{display:none}.cards .n{display:inline;color:var(--soft);font-size:13px;font-weight:400}.cards td:first-child .n{display:none}
 </style><main><header><h1>Trait tests</h1><span id="doing" role="status"></span><span><span data-tip="@Matches" tabindex="0">Matches</span> <b id="count"></b></span><span><span data-tip="@Last 24 hours" tabindex="0">Last 24 hours</span> <b id="today"></b></span><span><span data-tip="@An hour" tabindex="0">An hour</span> <b id="rate"></b></span><span><span data-tip="@Not counted" tabindex="0">Not counted</span> <b id="lost"></b></span><button id="switch" hidden></button></header><p id="network" class="soft"></p>
 <p id="error" class="warn"></p><p id="unpriced" class="soft"></p><p id="reversed" class="soft"></p><h2>Playing now</h2><div class="card" id="now"></div>
 <h2>Findings</h2><div id="tabs"></div><div class="pick" id="sides"></div><div class="pick"><button id="more" data-tip="@More columns" hidden>More columns</button></div><p id="balance" class="soft"></p><p id="even" class="soft"></p><div class="tall" id="found"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pick"><button id="all" hidden></button></div><pre id="report"></pre>
 <h2>Newest matches</h2><div id="newest"></div><h2>Matches that did not count</h2><table><tbody id="reasons"></tbody></table></main><div id="tip" role="tooltip" hidden></div>
 <script>
-const TIPS=/*TIPS*/{}
+const TIPS=/*TIPS*/{},ABOUT=/*ABOUT*/{}
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},put=(id,rows)=>$(id).replaceChildren(...rows)
 const time=s=>s<60?Math.round(s)+' s':Math.floor(s/60)+' min '+Math.round(s%60)+' s',tr=(...c)=>{const r=el('tr');r.append(...c);return r}
 // Tips: an element with data-tip has a dotted line and says more when pointed at, reached by keyboard or tapped. "@name" is a text of TIPS.
@@ -475,7 +491,9 @@ const tipped=(e,text,stop)=>{e.dataset.tip=text;if(stop)e.tabIndex=0;return e},w
 let owner=null,touched=false,passing=false
 const hide=()=>{if(owner){owner.removeAttribute('aria-describedby');owner=null;$('tip').hidden=true}},has=e=>e.target.closest?.('[data-tip]')
 function place(){const box=$('tip'),b=owner.getBoundingClientRect(),h=box.offsetHeight;box.style.left=Math.max(12,Math.min(b.left,document.documentElement.clientWidth-box.offsetWidth-12))+'px';box.style.top=Math.max(8,b.bottom+8+h>innerHeight-8?b.top-h-8:b.bottom+8)+'px'}
-function tell(e,sorts){if(owner==e)return;hide();owner=e;const box=$('tip'),text=e.dataset.tip;box.replaceChildren(el('p','',text[0]=='@'?TIPS[text.slice(1)]:text));if(e.dataset.example)box.append(el('p','soft',e.dataset.example))
+function tell(e,sorts){if(owner==e)return;hide();owner=e;const box=$('tip'),text=e.dataset.tip;box.replaceChildren(el('p','',text[0]=='@'?TIPS[text.slice(1)]:text));for(const more of e.about?.says.slice(1)||[])box.append(el('p','soft',more))
+ if(e.about?.art){const i=el('img');i.alt='';i.width=e.about.art.startsWith('stages')?112:56;i.height=56;i.onerror=()=>{i.remove();if(owner==e)place()};i.src='/art/'+e.about.art;box.prepend(i)}
+ if(e.dataset.example)box.append(el('p','soft',e.dataset.example))
  if(sorts){const go=el('button','','Sort by this');go.onclick=()=>{hide();passing=true;e.click();passing=false};box.append(go)}
  e.setAttribute('aria-describedby','tip');box.style.left=box.style.top='0';box.hidden=false;place()}
 addEventListener('pointerover',e=>{if(e.pointerType!='mouse')return;const t=has(e);if(t)tell(t);else if(!owner?.matches(':focus-visible'))hide()})
@@ -513,8 +531,9 @@ function table(){const t=tables[kind],focused=document.activeElement?.dataset.at
  const mine=t.negative&&side!='All'?t.rows.filter(r=>t.negative.includes(r[0])==(side=='Negative')):t.rows,at=t.negative&&t.columns[s[0]]=='Could be'?1:s[0],size=x=>moves(t,s[0])&&x!=null?Math.abs(x):x // the biggest move first, up or down
  const sorted=s[0]<0?mine:[...mine].sort((a,b)=>(a[at]==null)-(b[at]==null)||s[1]*by(size(a[at]),size(b[at]))||by(a[0],b[0]))
  put('head',[tr(...t.columns.map((c,i)=>{if(!shows(i))return '';const h=el('th',t.columns.indexOf(c)<i?'again':''),b=tipped(el('button','',c+(s[0]==i?s[1]>0?' ▲':' ▼':'')),t.tips[i]),one=i&&sorted.find(r=>r[i]!=null);b.dataset.at='h'+i;if(one)b.dataset.example='For example, '+one[0]+': '+show(t,one,i);b.onclick=()=>{sorts[kind]=[i,s[0]==i?-s[1]:['Place','Falls'].includes(c)||!t.rows.some(r=>typeof r[i]=='number')?1:-1];table()};if(s[0]==i)h.setAttribute('aria-sort',s[1]>0?'ascending':'descending');h.append(b);return h}))])
+ const named=x=>{const a=(ABOUT[kind]||ABOUT.Traits)[x];if(!a)return x;const e=tipped(el('span','',x),a.says[0],true);e.about=a;return e}
  const met=new Set(),once=w=>!met.has(w)&&!!met.add(w) // the keyboard stops at each word once
- const said=(t,r,i)=>{const x=show(t,r,i),c=t.columns[i];if(r[i]!=null&&t.words?.includes(c)){const[w,n]=x.split(' ');return [word(w,w,once(w)),' '+n]}return [(i==0||c=='Deck'||c=='Price group')&&TIPS[x]?word(x,x,once(x)):x]}
+ const said=(t,r,i)=>{const x=show(t,r,i),c=t.columns[i];if(r[i]!=null&&t.words?.includes(c)){const[w,n]=x.split(' ');return [word(w,w,once(w)),' '+n]}return [(i==0||c=='Deck'||c=='Price group')&&TIPS[x]?word(x,x,once(x)):i==0?named(x):x]}
  const wide=t.columns.map((_,i)=>wraps(t,i)),a=$('all');a.hidden=sorted.length<=FEW;a.textContent=whole[kind]?'Show fewer':'Show all '+sorted.length
  put('rows',(whole[kind]?sorted:sorted.slice(0,FEW)).map(r=>tr(...r.map((x,i)=>{if(!shows(i))return '';const d=el('td',(wide[i]?'text ':'')+look(t,r,i));d.append(tipped(el('span','n',t.columns[i]),t.tips[i]),el('span','n',' '),...said(t,r,i));return d}))))
  if(focused&&!document.activeElement?.dataset.at)document.querySelector('[data-at="'+focused+'"]')?.focus();if(owner&&!owner.isConnected)hide()}
@@ -537,7 +556,7 @@ $('all').onclick=()=>{whole[kind]=!whole[kind];table()}
 let width=innerWidth;addEventListener('resize',()=>{if(innerWidth==width)return;width=innerWidth;table();document.querySelectorAll('.sheet').forEach(fit)})
 $('more').onclick=()=>{more=!more;localStorage.more=more?'1':'0';table()}
 load();setInterval(load,4000)
-</script></html>'''.replace('/*TIPS*/{}', json.dumps(trait_tips.ALL, ensure_ascii=False)).encode()
+</script></html>'''.replace('/*TIPS*/{}', json.dumps(trait_tips.ALL, ensure_ascii=False)).replace('/*ABOUT*/{}', json.dumps(ABOUT, ensure_ascii=False, separators=(',', ':'))).encode()
 
 
 VERSION = hashlib.sha256(HTML).hexdigest()[:12]  # an open page loads itself again when this changes
@@ -545,7 +564,7 @@ VERSION = hashlib.sha256(HTML).hexdigest()[:12]  # an open page loads itself aga
 
 HERE = Path(__file__).resolve()
 ROOT = HERE.parents[2]
-READS = ('tools/control/trait_page.py', 'tools/control/trait_tips.py', 'tools/control/spirit_tests.py', 'tools/control/jobs.py', 'tools/runner/spirit_*.py', 'tools/runner/ultimate_*.py', 'tools/runner/ultimate_*.json', 'tools/runner/batch.py', 'apps/api/src/domain/traitPoints.json')
+READS = ('tools/control/trait_page.py', 'tools/control/trait_tips.py', 'tools/control/site_tips.json', 'tools/control/spirit_tests.py', 'tools/control/jobs.py', 'tools/runner/spirit_*.py', 'tools/runner/ultimate_*.py', 'tools/runner/ultimate_*.json', 'tools/runner/batch.py', 'apps/api/src/domain/traitPoints.json')
 
 
 def made_of(root=ROOT):
@@ -645,6 +664,8 @@ def serve(page, port=PORT, home=None):
                     return self.reply(json.dumps({'failed': f'{type(error).__name__}: {error}', 'doing': tests.state().get('doing')}).encode(), 'application/json', 500)
             if path == '/match':
                 return self.reply(json.dumps(page.match(what)).encode(), 'application/json')
+            if self.path.startswith('/art/') and self.path[5:] in PICTURES and (trait_tips.ART / self.path[5:]).is_file():
+                return self.reply((trait_tips.ART / self.path[5:]).read_bytes(), 'image/webp')
             if self.path == '/icon.ico':
                 return self.reply(Path(__file__).with_name('icon.ico').read_bytes(), 'image/x-icon')
             return self.reply(HTML, 'text/html; charset=utf-8') if self.path == '/' else self.send_error(404)
