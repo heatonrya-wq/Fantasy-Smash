@@ -227,6 +227,16 @@ Tuned December 23, 2026 in 200 seasons played by computers only (`test/ai-charac
 
 Computers make their offers when a week is over. Special rules: the Shark asks only owners who lost in that week, and his offers last a day (three days for the others). Captain Reef never trades his first three picks. Everyone names the owner they have the biggest grudge against as their rival, which suits Inspector Moth most, since he hardly forgives. An offer can have an end time, which the Shark's "till midnight" needs.
 
+### Portraits
+
+Mr. Finley's look was approved by Ryan on December 23, 2026 ("looks good"); the other seven follow it. All are original and drawn as code: one file each in `apps/web/lib/characters/`, shared tools in `kit.ts`, put together in `lib/portraits.ts`.
+
+- Every character has its own outline, head, eyes, tilt and place behind it. You should know them by the outline alone.
+- Light comes from the upper right: a lit edge there, one shadow shape on the lower left, colored lines darker than the fill, never pure black.
+- Four moods (calm, pleased, annoyed, gloating) that change the whole head and the shoulders, not only the face. Some bring something out: Quill's red pencil, Nana's spoon, Moth's glass and coiled mouth.
+- Small sizes show a closer cut of the same drawing (`close`).
+- After a change, look at all four moods large and at 36 pixels.
+
 ### Voice guides
 
 Rewritten December 23, 2026 after Ryan's word on lines that sound like AI, and approved by Ryan the same day (third version). `docs/not-like-ai.md` holds for all eight and comes first. What Claude is told is in `domain/aiVoices.ts`; the written lines are in `aiLineTexts.ts`, `aiShowTexts.ts` and `aiDraftTexts.ts`.

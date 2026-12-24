@@ -5,9 +5,10 @@ import { MOODS, portrait, type Mood } from '../lib/portraits';
 import type { Draft, LeagueMessage } from '../lib/types';
 import { Composer } from './messages';
 
-export function Portrait({ character, mood = 'calm' }: { character: string; mood?: string }) {
-  const p = portrait(character, MOODS.includes(mood as Mood) ? mood as Mood : 'calm');
-  return p ? <svg className="portrait" viewBox="0 0 200 200" aria-hidden="true" style={{ background: p.back }} dangerouslySetInnerHTML={{ __html: p.svg }} /> : <span className="portrait none" aria-hidden="true">{character[0]?.toUpperCase()}</span>;
+/** `close` shows only the face, for small sizes. */
+export function Portrait({ character, mood = 'calm', close = false }: { character: string; mood?: string; close?: boolean }) {
+  const p = portrait(character, MOODS.includes(mood as Mood) ? mood as Mood : 'calm', close);
+  return p ? <svg className="portrait" viewBox={p.box} aria-hidden="true" dangerouslySetInnerHTML={{ __html: p.svg }} /> : <span className="portrait none" aria-hidden="true">{character[0]?.toUpperCase()}</span>;
 }
 
 /** Who is in the picture: whoever spoke last since the newest pick, or else the AI owner who made that pick. */
@@ -38,7 +39,7 @@ export function DraftChat({ draft, messages, post }: { draft: Draft; messages: L
     <section className="draft-chat" aria-label="Draft chat">
         {post && <><Composer post={post} short /><p className="small muted">AI owners read this chat through Claude.</p></>}
         {messages.filter(m => m.kind === 'chat' && m.id !== now?.id).slice(0, 6).map(m => <div className="said" key={m.id}>
-          {m.character ? <Portrait character={m.character} mood={m.mood ?? 'calm'} /> : <span className="portrait none" aria-hidden="true">{(m.handle ?? '?')[0]!.toUpperCase()}</span>}
+          {m.character ? <Portrait character={m.character} mood={m.mood ?? 'calm'} close /> : <span className="portrait none" aria-hidden="true">{(m.handle ?? '?')[0]!.toUpperCase()}</span>}
           <p><b>{m.ai ?? `@${m.handle}`}</b>{m.ai && <> <span className="pill">AI</span></>}<br />{m.body}</p>
         </div>)}
     </section>
