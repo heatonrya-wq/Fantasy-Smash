@@ -4,6 +4,8 @@ import { getLeague, need, send, viewer } from '../../../../lib/api';
 import { etDay, etTime } from '../../../../lib/format';
 import { PageHead } from '../../../../components/ui';
 import { Composer } from '../../../../components/messages';
+import { Alerts } from '../../../votes/alerts';
+import { saveAlerts } from '../../../notifications/actions';
 import { TraitText } from '../../../../components/trait-card';
 import { SPIRITS } from '../../../../../api/src/domain/spiritCatalog';
 import { TRAIT_TYPES } from '../../../../../api/src/domain/traitTypes';
@@ -20,6 +22,7 @@ export default async function Chat({ params }: { params: Promise<{ id: string }>
   const endpoint = `/v1${path}/messages`;
   const [messages, me] = await Promise.all([need<Message[]>(endpoint), viewer()]);
   const member = me?.teams.some(t => t.league_id === league.id);
+  const push = member ? await need<{ publicKey: string | null }>('/v1/me/votes/push').catch(() => null) : null;
   async function post(body: string) {
     'use server';
     const result = await send('POST', endpoint, { body });
@@ -29,6 +32,7 @@ export default async function Chat({ params }: { params: Promise<{ id: string }>
   return <div className="page messages">
     <Link className="back" href={path}>{league.name}</Link>
     <PageHead title="League chat">{league.visibility === 'public' && <span className="small muted">Anyone can read this chat.</span>}</PageHead>
+    {member && push?.publicKey && <div className="device-alerts"><Alerts mobile publicKey={push.publicKey} user={me!.id} save={saveAlerts} /></div>}
     {member ? <Composer post={post} /> : <p className="notice">Join this league to send messages.</p>}
     {!messages.length && <p className="notice">No messages yet.</p>}
     <div aria-live="polite" aria-relevant="additions">

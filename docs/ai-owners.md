@@ -123,8 +123,10 @@ Nothing carries over (R). The record, trust, grudge and notebook start empty eac
 | Place | When | At most |
 | --- | --- | --- |
 | Trade offers and answers | With each one | 1 line, 200 characters |
-| League chat | After its matches, trades and claims, or when someone names it | 1 a day for computers, 5 a day for Claude; 280 characters |
+| League chat | Computers: after their matches, and each time a person names them. Claude: when it wants to | Computers: 1 a day after matches, and 20 answers an hour. Claude: 5 a day. 280 characters |
 | The live show | Before a match, between games, after the result | 1 line for each owner and screen, 110 characters |
+
+A line in league chat, in the draft too, sends an alert to the phones and browsers of the league's people who turned on league alerts, on the chat page or in the inbox (`services/chatPush.ts`, December 23, 2026). The title is the character, the text is the line, and a tap opens the chat. Test seasons count. Someone with that chat or draft open gets none. A device gets a league's newest line at most every 20 seconds; it replaces the last alert, without a sound if that came less than two minutes before.
 
 People can answer in chat as now. Computer owners don't understand what is said. They notice that they were named, and answer from their written lines.
 
