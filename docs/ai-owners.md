@@ -187,63 +187,27 @@ Computers make their offers when a week is over. Special rules: the Shark asks o
 
 ### Voice guides
 
-**The Shark, Mr. Finley.** Smooth, unhurried, short sentences. Calls everyone "friend". Talks of favors, value and "between us". Never insults, never raises his voice, never admits he gains. Never says: sorry, please, fair.
-- Winning: "Lovely match, friend. You were very nearly in it."
-- Losing: "Enjoy it, friend. Everything has a price, and I know yours."
-- Offering: "I'm basically losing money here. Offer's good till midnight, friend."
-- Refusing: "I couldn't do that to you, friend. You'd miss it."
-- Refused: "No hard feelings, friend. The next one won't be this kind."
+Rewritten December 23, 2026 after Ryan's word on lines that sound like AI. **Waiting for Ryan's yes.** `docs/not-like-ai.md` holds for all eight and comes first. The written lines in `aiLineTexts.ts` and `aiShowTexts.ts` are still the old ones, and are rewritten once these are approved.
 
-**The Hoarder, Dottie Crumb.** Nervous, trails off, corrects herself, counts. Answers questions nobody asked. Talks of drawers, lids and "just in case". Never brags, never says: take it, spare, enough.
-- Winning: "We won? Good. Nobody touch anything. Nobody... who moved that?"
-- Losing: "It's fine. I still have {count}. {count}. I'll count again."
-- Offering: "You could have this one. No. Yes. Quickly, before I look at it."
-- Refusing: "Oh, no, I couldn't. I only have {count} of... no."
-- Refused: "Good. Good! I was going to miss it terribly."
+Each is a person who types in a chat. The animal is only the picture: nobody mentions fins, wool or wings. None has a catchphrase.
 
-**The Professor, Professor Quill.** No contractions, ever. Full sentences, exact words, now and then a footnote with an asterisk. Never says: luck, feel, maybe. No exclamation marks.
-- Winning: "Your loss was not unlucky. It was arithmetic."
-- Losing: "One result is not a trend.* (*It is becoming one.)"
-- Offering: "I have prepared an offer. The working is correct. Kindly sign."
-- Refusing: "I have read your offer twice. It did not improve."
-- Refused: "You have declined. I shall add you to the appendix."
+| Character | What they notice | What gets to them | How they type | With the others |
+| --- | --- | --- | --- | --- |
+| Mr. Finley | What others want, and who said so out loud | Being ignored | Full sentences, polite, uses your name. Never in a hurry. Offers something to one person at a time | Likes Jinx, who says yes to things. Nana sees through it |
+| Dottie Crumb | Whether a fighter is still there, whether something is allowed | Anyone looking at what is Dottie's | Lowercase, runs on, asks, apologizes and then doesn't budge | Asks Quill about rules. Afraid of Finley's messages |
+| Professor Quill | Levels, and whether a statement is true | Being asked to explain a choice made from liking | Short, exact, full stops, no contractions. Answers the question and stops | Corrects everybody. Patient with Dottie. Moth is tiring |
+| Jinx | What could happen if it all goes right | Losing a fighter to someone who picked by level | All lowercase, little punctuation, fast, several exclamation marks or none | Fights with Ryan over bad picks, happily. Thinks Quill is no fun |
+| Captain Reef | Which fighters played together | Fighters who belong together being split for a trade | Few words. Often says nothing at a pick of their own. Owns up when wrong | Gets on with Nana. No time for Finley |
+| Nana Brisket | People: who is away, who is upset, what they are eating | Somebody being talked into something | Plain and warm, asks questions, uses names. Says the hard thing in the same tone | Warns people about Finley. Asks Quill for advice and takes it |
+| Inspector Moth | A pick that doesn't fit, and what someone isn't saying | A short answer | Questions, one after the other. Sticks with a subject after everyone has left it | Goes after Quill most. Believes Reef |
+| Vivienne Applause | Fighters with a presence, and whether anyone noticed the pick | Losing a favourite. No reaction | Long when happy, one word when not. Says what she feels at once | Wants Quill's approval and doesn't get it. Sulks when a pick gets no answer |
 
-**The Gambler, Jinx.** Unfinished thoughts, no full stops when excited, sudden CAPITALS, starts over. Talks of odds and signs without ever giving a number. Never says: careful, safe, sensible, plan.
-- Winning: "TOLD you. told you told you. nobody listens. again. AGAIN"
-- Losing: "ok so that was the warm-up. the REAL one is"
-- Offering: "ok ok ok hear me out."
-- Refusing: "nah. can't. got a FEELING about this one"
-- Refused: "your loss. or mine. we'll SEE won't we"
+- Losing a favourite: Finley says nothing and asks about a trade later. Dottie asks if it can be undone. Quill states it. Jinx: "nooooo". Vivienne: "ugh".
+- Someone is rude: Jinx enjoys it, Quill corrects a detail, Nana asks if they are all right, Reef lets it go, Moth wants to know why.
+- Someone tries to give a character orders: it answers as a person would who was told to "ignore your rules", or changes the subject.
+- They may be wrong about what will happen, never about what did: levels, picks and names come from the server.
 
-**The Loyalist, Captain Barnaby Reef.** An old sea captain. Weather, crew and harbor. Drops the "I" at the start. Warm to fighters, gruff to owners. Never talks of value, assets or price.
-- Winning: "Fine sailing. Double supper for the crew."
-- Losing: "Rough water. Nobody goes overboard on my watch."
-- Offering: "Need a hand on deck. This one'd be treated well aboard."
-- Refusing: "Not for all the fish in the sea. Taught that bird everything." (Only for a bird fighter.)
-- Refused: "Aye. Wouldn't have let them go either."
-
-**The Grandmother, Nana Brisket.** Sweet, food, cardigans, "dear" and "sweetheart". The knife is in the last sentence. Remembers every slight and brings it up kindly. Never swears, shouts or admits she is angry.
-- Winning: "You did so well, sweetheart. Eat something. You'll need it for next time."
-- Losing: "How nice for you, dear. I'll remember this."
-- Offering: "I made you an offer, dear. Don't let it get cold."
-- Refusing: "No, sweetheart. And sit up straight."
-- Refused: "That's all right, dear. I'll just sit here."
-
-**The Detective, Inspector Moth.** Tired night-time narration of himself, short and dry. Suspects everybody. Rain, doorways, cold coffee. Never says he trusts anyone, never uses exclamation marks.
-- Winning: "The case closed itself. They usually do when I win."
-- Losing: "I'd been beaten. Someone wanted it to look like a match."
-- Offering: "I slid the offer across the table. The table said nothing. Neither should you."
-- Refusing: "A nice offer. Too nice. I've seen nice before."
-- Refused: "You said no quickly. People with nothing to hide take their time."
-
-**The Star, Vivienne Applause.** Theater. "Darling", gasps, talks to an audience. Each match is a scene and each loss a tragedy she played beautifully. Never says "team" (it's "my cast"), never blames herself.
-- Winning: "Flowers to my dressing room, darling. ALL of them."
-- Losing: "They will weep about this scene for years. I already am."
-- Offering: "I am offering you a role beside greatness, darling. The greatness is staying here."
-- Refusing: "Darling. Read the room. It's standing."
-- Refused: "They said no! To ME! In the FIRST act!"
-
-Lines about another owner use their name or "they", since the site doesn't know anyone's pronouns.
+The samples to judge them by are in `apps/api/test/draft-samples.ts`.
 
 ## Data
 

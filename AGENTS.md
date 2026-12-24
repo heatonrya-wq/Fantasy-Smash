@@ -42,6 +42,7 @@ The canonical project root is C:\Users\Ryan\Documents\ChatGPT\Fantasy Smash. Wor
 - Read docs/ultimate-spirits.md for spirits in Ultimate: the catalog, how the plugin sets them, what the game allows (more supports, more primaries) and which downsides are possible.
 - Read docs/negative-traits.md for every negative trait: what it does, its test points and why, which ones a battle has shown, and how the mod gives them.
 - Read docs/ai-owners.md for its AI owners: eight characters with voices, how computer and Claude owners decide, remember and talk, and steps M.10 to M.12.
+- Read docs/not-like-ai.md before writing any line a character says, or any prompt that makes one: the signs of AI writing, with our own bad lines beside better ones (Ryan, December 23, 2026).
 - Read docs/coordinator-guide.md if you coordinate the other sessions: handing over work, pictures, the line, merging, and talking to Ryan.
 - Read docs/loopholes.md for the ways players could game the league (December 23, 2026): the ten worst, the rest, what the trait tests should watch, and the decisions Ryan has to make.
 - Read docs/large-test-seasons.md for automatic test seasons with hundreds of leagues: the test site on the match PC, real matches by choice, the report and results.
