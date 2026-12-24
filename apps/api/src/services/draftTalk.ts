@@ -32,13 +32,13 @@ export async function tickDraftTalk(pool: pg.Pool, now: Date, call: Caller | nul
 async function follow(pool: pg.Pool, leagueId: string, now: Date, call: Caller | null) {
   // Whoever moves the marks on has these events for itself, so two servers never both talk about them.
   const news = await tx(pool, async c => {
-    const d = await maybe(c, `select d.*, s.config from drafts d join leagues l on l.id = d.league_id join seasons s on s.id = l.season_id where d.league_id = $1 for update of d skip locked`, [leagueId]);
+    const d = await maybe(c, `select d.*, d.talked_at::text heard_to, s.config from drafts d join leagues l on l.id = d.league_id join seasons s on s.id = l.season_id where d.league_id = $1 for update of d skip locked`, [leagueId]);
     if (!d) return null;
     const picks = await many(c, `select p.id, p.pick_number n, p.autopicked, p.fantasy_team_id owner, t.name, t.computer, f.level, ch.slug, coalesce(f.nickname, ch.name) fighter, r.why from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id
       join fighters f on f.id = p.fighter_id join characters ch on ch.id = f.character_id left join ai_pick_reasons r on r.pick_id = p.id where p.league_id = $1 order by p.pick_number`, [leagueId]);
     // Once the draft is over, the league's chat answers for itself (answerNamed).
-    const messages = d.status !== 'live' ? [] : await many(c, `select m.id, m.body, m.created_at, m.created_at::text stamp, t.id by_id, t.name from league_messages m join fantasy_teams t on t.league_id = m.league_id and t.user_id = m.user_id where m.league_id = $1 and m.kind = 'chat' and m.ai_line_id is null and m.created_at > $2 order by m.created_at, m.id`, [leagueId, d.talked_at]);
-    // The time is kept as the database has it: a Date would lose its last digits and find the same message again.
+    const messages = d.status !== 'live' ? [] : await many(c, `select m.id, m.body, m.created_at, m.created_at::text stamp, t.id by_id, t.name from league_messages m join fantasy_teams t on t.league_id = m.league_id and t.user_id = m.user_id where m.league_id = $1 and m.kind = 'chat' and m.ai_line_id is null and m.created_at > $2::timestamptz order by m.created_at, m.id`, [leagueId, d.heard_to]);
+    // The time is written and read as the database has it: a Date would lose its last digits and find the same message again at every pick.
     await c.query(`update drafts set talked_pick = $2, talked_at = coalesce($3::timestamptz, talked_at) where league_id = $1`, [leagueId, picks.at(-1)?.n ?? 0, messages.at(-1)?.stamp ?? null]);
     return { d, picks, messages };
   });
@@ -52,7 +52,7 @@ async function follow(pool: pg.Pool, leagueId: string, now: Date, call: Caller |
   for (const [i, m] of messages.entries()) {
     const named = (await namedIn(pool, leagueId, m.body)).filter(a => ais.some(x => x.id === a.id)), tone = toneOf(m.body);
     // An insult or a thank you without a name is for whoever spoke last.
-    const before = named.length || tone === 'plain' ? null : (await maybe(pool, `select x.fantasy_team_id id from league_messages m join ai_lines x on x.id = m.ai_line_id where m.league_id = $1 and m.created_at < $2 order by m.created_at desc limit 1`, [leagueId, m.created_at]))?.id;
+    const before = named.length || tone === 'plain' ? null : (await maybe(pool, `select x.fantasy_team_id id from league_messages m join ai_lines x on x.id = m.ai_line_id where m.league_id = $1 and m.created_at < $2::timestamptz order by m.created_at desc limit 1`, [leagueId, m.stamp]))?.id;
     const to = [...named.map(a => a.id), ...(before && ais.some(a => a.id === before) ? [before] : [])];
     await heard(pool, m.id, m.by_id, to, tone, at || null, now);
     if (messages.length - i > 3) continue;

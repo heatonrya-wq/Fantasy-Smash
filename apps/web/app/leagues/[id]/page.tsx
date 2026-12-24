@@ -47,7 +47,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
           <thead><tr><th>Fighter</th><th>Team</th><th className="n">Round</th><th className="n">Pick</th></tr></thead>
           <tbody>{draft.picks.map(p => {
             const f = p.fighter_id ? byId.get(p.fighter_id) : undefined;
-            return <tr key={p.id}><td>{f ? <FighterLink f={f} /> : 'Not picked yet'}{p.autopicked && <> <span className="pill">Auto</span></>}</td><td>{p.team_name}</td><td className="n">{p.round}</td><td className="n">{p.pick_number}</td></tr>;
+            return <tr key={p.id}><td>{f ? <FighterLink f={f} /> : 'Not picked yet'}{p.autopicked && !p.character && <> <span className="pill">Auto</span></>}</td><td>{p.team_name}</td><td className="n">{p.round}</td><td className="n">{p.pick_number}</td></tr>;
           })}</tbody>
         </table></div></>);
   // Owners can line up a queue before the draft, and pick during it.
@@ -81,7 +81,8 @@ export default async function LeaguePage({ params, searchParams }: Props) {
       </table></div>}
       {!owners && <div className={`draft-place${forming ? ' last' : ''}${drafting && onClock?.fantasy_team_id === drafting.id ? ' turn' : ''}`}>{room}{l.manager && draft && onClock ? <DraftChat draft={draft} messages={messages} post={mine ? say : null} /> : null}<div className="rest">
       {!drafted && board}
-      <div className="table-wrap"><table>
+      {/* While AI owners and people draft, the board names everybody, and there is no record yet. */}
+      {!(l.manager && l.status === 'drafting') && <><div className="table-wrap"><table>
         <thead><tr><th>Team</th><th>Owner</th><th className="n"><ColHead tip="Wins, losses and ties in head-to-head weeks.">W–L–T</ColHead></th><th className="n"><ColHead tip="Fantasy points their starters scored.">For</ColHead></th><th className="n"><ColHead tip="Fantasy points scored against them.">Against</ColHead></th>{forming && mine && <th aria-label="Actions" />}</tr></thead>
         <tbody>{l.standings.map((r, i) => (
           <tr key={r.id} className={i + 1 === l.playoff_teams ? 'cut' : ''}><td><FantasyLink t={{ id: r.id, name: teams.get(r.id)?.name ?? '' }} /></td><td>{teams.get(r.id)?.handle}</td>
@@ -89,7 +90,7 @@ export default async function LeaguePage({ params, searchParams }: Props) {
             {forming && mine && <td className="n">{r.id !== mine.id ? commissioner && <RemoveTeam leagueId={l.id} team={{ id: r.id, name: teams.get(r.id)?.name ?? '' }} /> : !commissioner && <RemoveTeam leagueId={l.id} team={mine} own />}</td>}</tr>
         ))}</tbody>
       </table></div>
-      <p className="small muted">{l.playoff_teams ? `The top ${l.playoff_teams} teams make the playoffs.` : 'No playoffs: the best record wins.'}</p>
+      <p className="small muted">{l.playoff_teams ? `The top ${l.playoff_teams} teams make the playoffs.` : 'No playoffs: the best record wins.'}</p></>}
       </div></div>}
 
       {drafted && owners && board}
