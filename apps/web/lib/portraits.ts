@@ -1,6 +1,8 @@
 // The faces of the AI owners' characters (docs/ai-owners.md, Portraits), drawn here as SVG: eight animals in one style, four moods each.
 // Nothing in them is anybody else's character. The drawing area is 200 by 200, and the square itself cuts off what sticks out.
 
+import { finley } from './finley';
+
 export const MOODS = ['calm', 'pleased', 'annoyed', 'gloating'] as const;
 export type Mood = typeof MOODS[number];
 const INK = '#221c2e';
@@ -36,16 +38,7 @@ function mouth(y: number, half: number, mood: Mood, inside = '#7d2436') {
 
 type Draw = (mood: Mood) => string;
 const DRAW: Record<string, { back: string; draw: Draw }> = {
-  // Mr. Finley, a shark in a good suit.
-  shark: { back: '#f2b84b', draw: m => {
-    const skin = '#6f8fae', pale = '#e6eef4', y = m === 'annoyed' ? 6 : 0;
-    const teeth = (x0: number, x1: number, top: number, n: number, deep: number) => shape(`M${x0} ${top}${Array.from({ length: n }, (_, i) => `L${x0 + (x1 - x0) * (i + 0.5) / n} ${top + deep}L${x0 + (x1 - x0) * (i + 1) / n} ${top}`).join('')}Z`, '#fff', 3);
-    const grin = m === 'annoyed' ? line('M66 142Q100 126 134 142', 5) : m === 'calm' ? line('M62 130Q100 146 138 130', 5) + shape('M80 137L86 147L91 139Z', '#fff', 3)
-      : shape(m === 'pleased' ? 'M58 126Q100 138 142 126Q134 164 100 164Q66 164 58 126Z' : 'M54 128Q104 140 150 114Q146 162 102 164Q66 162 54 128Z', '#7d2436') + (m === 'pleased' ? teeth(68, 132, 131, 6, 12) : teeth(66, 140, 131, 7, 13));
-    return shape('M22 206Q26 168 72 160L128 160Q174 168 178 206Z', '#26324f') + shape('M78 158L100 206L122 158Z', '#fff') + shape('M94 168L106 168L110 206L90 206Z', '#c23b4b', 4)
-      + shape('M100 2Q128 18 126 52L74 52Q88 30 100 2Z', skin) + shape('M100 30Q156 36 158 104Q158 168 100 172Q42 168 42 104Q44 36 100 30Z', skin) + shape(`M52 116Q100 98 148 116Q148 164 100 168Q52 164 52 116Z`, pale, 0)
-      + both(line('M46 112L54 116M45 124L54 127', 4)) + eyes(30, 82, 13, skin, m) + brows(30, 60 + y, 13, m) + both(oval(93, 105, 2.5, 2, INK, 0)) + grin;
-  } },
+  shark: { back: '#e8964f', draw: finley },
   // Dottie Crumb, a hamster whose cheeks are never empty.
   hoarder: { back: '#8cc7a1', draw: m => {
     const fur = '#e0a35c', pale = '#fbe9cf', full = m === 'annoyed' ? 6 : m === 'gloating' ? 4 : 0;
