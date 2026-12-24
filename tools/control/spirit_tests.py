@@ -96,6 +96,20 @@ def new_round(why):
     note(f'a new round: {why}')
 
 
+def choose(root, kind, number, on):
+    """Switches a trait on or off for the tests. The next match is already dealt from the new list. Returns why not, or None."""
+    chosen = spirit_runs.traits_on(root)
+    if type(on) is not bool or number not in spirit_runs.all_traits().get(kind, ()):
+        return 'There is no such trait.'
+    if on == (number in chosen[kind]):
+        return None
+    chosen[kind] = sorted({*chosen[kind], number}) if on else [n for n in chosen[kind] if n != number]
+    if not on and (why := spirit_runs.too_few(chosen)):
+        return why
+    jobs.write_json(Path(root) / 'traits-on.json', chosen)
+    return None
+
+
 def renew():
     """New code is in place: the worker ends itself after the match it is playing, and the command center starts it again."""
     jobs.write_json(switch_file(), {**switch(), 'renew': time.time()})

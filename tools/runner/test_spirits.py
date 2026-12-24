@@ -159,6 +159,37 @@ class PlanTest(unittest.TestCase):
             self.assertEqual((spirit_runs.effect_of(10101), spirit_stats.effect_of(10101), spirit_runs.item_of(10101), spirit_runs.extra_trait(10101)), ('Glass Jaw', 'Glass Jaw', None, 'Glass Jaw (10101)'))
             spirit_stats.row(games[0])
 
+    def test_only_the_traits_that_are_on_are_dealt(self):
+        everything, on = spirit_runs.all_traits(), spirit_runs.traits_on('nowhere')
+        self.assertEqual({kind: len(numbers) for kind, numbers in on.items()}, {'main': 50, 'extra': 50, 'negative': 52})
+        self.assertEqual({kind: sorted(numbers) for kind, numbers in json.loads(spirit_runs.ON_FILE.read_text(encoding='utf8')).items()}, {kind: sorted(numbers) for kind, numbers in on.items()})  # all of them exist
+        self.assertIsNone(spirit_runs.too_few(on))
+        self.assertIn('At least 20 main', spirit_runs.too_few({**on, 'main': on['main'][:19]}))
+        self.assertIn('At least 60 extra', spirit_runs.too_few({**on, 'negative': []}))
+        plan = [g['match'] for g in spirit_runs.make_plan(500, 7, history=self.matches[:130], on=on)['matches']]
+        with_traits = [f['spirit'] for m in plan for f in m['fighters'] if f['spirit']]
+        main, more = Counter(s['id'] for s in with_traits), Counter(n for s in with_traits for n in spirit_runs.as_dealt(s['supports']))
+        self.assertEqual((set(main), set(more)), (set(on['main']), {*on['extra'], *on['negative']}))
+        self.assertGreater(min(main.values()), 45)
+        self.assertLess(max(map(len, everything.values())), 3 * 52)
+        self.assertEqual(spirit_stats.check_independence(plan), [])
+        few = {'main': on['main'][:21], 'extra': on['extra'][:20], 'negative': on['negative'][:44]}  # hardly more than has to stay on
+        self.assertIsNone(spirit_runs.too_few(few))
+        spirit_runs.make_plan(300, 7, on=few)
+
+    def test_a_switch_begins_a_new_round(self):
+        with tempfile.TemporaryDirectory() as root:
+            first, game = spirit_runs.next_match(root, 20)
+            spirit_runs.keep(first, {'id': game['id'], 'winner': 0})
+            self.assertEqual(spirit_runs.next_match(root, 20)[0], first)
+            on = spirit_runs.traits_on(root)
+            gone = on['main'].pop(0)
+            (Path(root) / 'traits-on.json').write_text(json.dumps(on))
+            after, game = spirit_runs.next_match(root, 20)
+            self.assertEqual((after.name, game['id'], len(spirit_runs.played(root)), spirit_runs.planned_with(after)), ('round-2', 0, 1, on))
+            self.assertNotIn(gone, [f['spirit']['id'] for g in spirit_runs.planned(after) for f in g['match']['fighters'] if f['spirit']])
+            self.assertEqual(spirit_runs.next_match(root, 20)[0], after)
+
     def test_a_round_can_end_early(self):
         """The next one is planned from what was played, and traits that can never work are not dealt again and again."""
         build = {'build': {'plugin': '394b76b1e3105c4e'}}
