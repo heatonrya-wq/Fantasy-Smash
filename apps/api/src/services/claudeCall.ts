@@ -2,6 +2,7 @@
 // The key comes only from ANTHROPIC_API_KEY, is never logged, and no other sign-in on this machine is picked up.
 
 import Anthropic from '@anthropic-ai/sdk';
+import { one, type Db } from '../db.js';
 
 /** Dollars for a million tokens: in, written to the cache for an hour, read from it, out. From platform.claude.com, December 23, 2026. */
 const PRICES: Record<string, [number, number, number, number]> = {
@@ -50,3 +51,7 @@ export function claudeCaller(apiKey = process.env.ANTHROPIC_API_KEY, baseURL?: s
     }
   };
 }
+
+/** What Claude has cost, for admins. */
+export const spending = async (db: Db, leagueId: string) => one(db, `select coalesce(sum(dollars) filter (where league_id = $1 and place = 'draft'), 0)::float draft, coalesce(sum(dollars) filter (where at >= date_trunc('month', clock_timestamp())), 0)::float month,
+  count(*) filter (where league_id = $1)::int calls, count(*) filter (where league_id = $1 and outcome not in ('said','silent','open'))::int failed from ai_calls`, [leagueId]);

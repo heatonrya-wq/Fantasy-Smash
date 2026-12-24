@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 /** Who is picking and how long they have. Counts down here and re-reads the board every few seconds. */
-export function LiveDraft({ pick, total, round, team, owner, secondsLeft, stopped = false }: { pick: number; total: number; round: number; team: string; owner: string; secondsLeft: number; stopped?: boolean }) {
+export function LiveDraft({ pick, total, round, team, owner, secondsLeft, stopped = false, computer = false }: { pick: number; total: number; round: number; team: string; owner: string; secondsLeft: number; stopped?: boolean; /** An AI owner, who picks after a moment. */ computer?: boolean }) {
   const router = useRouter();
   const [left, setLeft] = useState(secondsLeft);
   useEffect(() => {
@@ -21,7 +21,7 @@ export function LiveDraft({ pick, total, round, team, owner, secondsLeft, stoppe
   return (
     <div className="card clock">
       <div><span className="small muted">On the clock · round {round}, pick {pick} of {total}</span><h3>{team}</h3><span className="small muted">{owner}</span></div>
-      <b role="timer" className={left <= 10 ? 'low' : ''}>{left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Auto-picking'}</b>
+      {computer ? <b>Picking</b> : <b role="timer" className={left <= 10 ? 'low' : ''}>{left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Auto-picking'}</b>}
     </div>
   );
 }

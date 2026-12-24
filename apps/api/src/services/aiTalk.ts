@@ -11,6 +11,7 @@ import { nowIs, SPIRITS, traitName } from '../domain/spirits.js';
 import { record, type Change, type Editor } from './admin.js';
 import { saveSay, sayOf, secretsOf } from './managerWeek.js';
 import { setting } from './settings.js';
+import { spending } from './claudeCall.js';
 
 export type Place = 'offer' | 'chat' | 'show' | 'draft';
 const SWITCH: Record<Place, string> = { offer: 'aiTalk.offers', chat: 'aiTalk.chat', show: 'aiTalk.show', draft: 'aiTalk.draft' };
@@ -210,7 +211,9 @@ export async function showLines(db: Db, setId: string, screen: string, games: nu
 
 /** A league's AI owners and what they said. An open offer is its two owners' business, so only that there is a line. */
 export async function talkView(db: Db, leagueId: string) {
+  const { config } = await one(db, 'select s.config from leagues l join seasons s on s.id = l.season_id where l.id = $1', [leagueId]);
   return {
+    spent: { ...await spending(db, leagueId), key: !!process.env.ANTHROPIC_API_KEY, draftLimit: setting(config, 'aiVoice.draftDollars'), monthLimit: setting(config, 'aiVoice.monthDollars') },
     owners: await many(db, `select a.fantasy_team_id id, t.name, a.kind, a.character, a.silenced from ai_owners a join fantasy_teams t on t.id = a.fantasy_team_id where a.league_id = $1 order by t.seat`, [leagueId]),
     characters: CHARACTERS.map(c => ({ id: c.slug, name: c.name })),
     lines: await many(db, `select x.id, t.name by, x.place, x.said_at at, case when m.status = 'offered' then null else x.body end body from ai_lines x join fantasy_teams t on t.id = x.fantasy_team_id left join manager_trades m on m.id = x.trade_id

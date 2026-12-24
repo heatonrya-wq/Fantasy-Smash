@@ -1,0 +1,18 @@
+.draft-stage{margin:14px 0;overflow-wrap:anywhere}
+.portrait{display:block;flex:none;width:44px;height:44px;border-radius:9px}
+.portrait.none{display:grid;place-items:center;background:var(--tab);font-weight:bold}
+.last-pick{margin:10px 0;font-size:18px}
+.speaker{display:flex;align-items:center;gap:22px;margin:14px 0 20px;animation:arrive .25s ease-out}
+.speaker>.portrait{width:200px;height:200px;border-radius:16px}
+.speaker>div{min-width:0}
+.speaker .who{margin:0 0 8px}
+.bubble{position:relative;margin:0;padding:16px 20px;max-width:560px;border-radius:16px;background:#fff;color:#14142b;font-size:21px;line-height:1.35}
+.bubble::before{content:"";position:absolute;left:-10px;top:24px;border:solid transparent;border-width:9px 12px 9px 0;border-right-color:#fff}
+.draft-chat{max-width:760px}
+.draft-chat .composer{margin:10px 0 4px;padding:10px;flex-wrap:nowrap}.draft-chat .composer textarea{flex:1;min-width:0;width:auto;resize:none}
+.draft-chat .composer+p{margin:0 0 10px}
+.said{display:flex;gap:11px;margin:10px 0}
+.said p{margin:0;min-width:0;white-space:pre-wrap}
+@keyframes arrive{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.speaker{animation:none}}
+@media(max-width:760px){.speaker{gap:14px;align-items:flex-start}.speaker>.portrait{width:112px;height:112px}.bubble{font-size:17px;padding:12px 14px}}

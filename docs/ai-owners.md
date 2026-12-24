@@ -166,6 +166,48 @@ What this can't catch: a Claude owner could still hint at its own plan, or claim
 - They have their own place, so they don't push out a storyline.
 - The line is chosen when the screen first appears. If there is none, the show goes on without one and waits for nothing.
 
+### In the draft, through Claude (step M.13)
+
+Built December 23, 2026 on branch `draft-voices` (migration 052).
+
+- **The draft never waits.** `services/draftTalk.ts` looks once a second at what has happened and lets one or two AI owners say something. An AI owner picks 5 seconds after the pick before it (admins: 0 to 15); a person's clock starts at once. Test seasons have no wait and no talk.
+- **Who speaks.** The one who picked, more often the more it talks. One whose favourite was just taken. Reef when a pair comes together. Sometimes somebody else. When a person writes: whoever they name, or whoever spoke last if the message is rude, kind or sorry, and otherwise now and then.
+- **One call, one character.** `contextFor()` in `services/aiVoice.ts` starts empty and is the only place that adds anything: the owner's own draft view, public picks, its own reason, the league's chat, how each person talks to it, its last lines. `test/ai-draft.e2e.test.ts` plants marked secrets and reads every call for them. A new part of the game that calls Claude adds its private places to that test.
+- **What each call was told** is kept for two weeks in `ai_calls.given`, to trace a leak. No page shows it. Nobody reads it during a season they play in.
+- **The answer** is words, a mood for the portrait, and how the message treated the character. Nothing else can come out of it.
+- **Every line is checked** (`voiceProblem`): plain text, length, links, numbers it wasn't given, what is never said, its own instructions, sounding written, repeating itself. One more try, then silence.
+- **Written lines take over** without a key, when the API is slow or down, and at the limit (`domain/aiDraftTexts.ts`).
+- **Money.** Before a call the most it can cost is put aside, and the call is not made if that would pass a limit: $3 a draft and $20 a month over all seasons, both in the season's settings under AI owners, with the model. The league's admin page shows what was spent. Estimates for one draft, not measured: Opus 5.6 $1.70 to $2, Sonnet 5.6 $0.85, Haiku 5.5 $0.05.
+- Opus 5.6 needs the organization's data kept for 30 days, which is the normal setting. Only names, chat and league facts are sent.
+
+### How they take you
+
+R, December 23, 2026: "i want it to properly reflect a player's attitude ... curisng and being mean to any extent are good", and no switch for swearing.
+
+- What a person says to a character is kept as rude, nice, sorry or plain (`ai_remarks`). Without Claude a rule decides (`toneOf`); with Claude its own reading of the message counts, so sarcasm is noticed.
+- From that follows where they stand (`domain/regard.ts`): even, annoyed, grudge or warm. One insult annoys; keeping at it makes a grudge. Being nice counts half while there is something to be angry about. Each further apology is worth half.
+- **Meanness is earned.** Swearing and trash talk about picks, teams and records is normal. Annoyed, they get personal about you as a player. With a grudge they bring it up themselves and don't take the first apology.
+- Each forgets in its own time: Jinx by the next pick, Dottie, Reef and Nana within days, Quill and Finley over weeks, Moth hardly ever.
+- **Never, whatever somebody did:** slurs, hate about who somebody is, sexual remarks about people, real threats, telling anyone to hurt themselves, or somebody's real life they didn't bring up (`neverSaid`).
+- If somebody seems to be in real trouble, the character drops the act and says so plainly. Without Claude nobody answers such a message.
+- It changes only how they talk. Picks and trades go by deeds.
+- The show is on YouTube: no swearing there. Samples: `ATTITUDE` in `apps/api/test/draft-samples.ts`.
+
+### Turning Claude on (Ryan)
+
+1. Sign in at platform.claude.com, open **API keys** and create one named "Fantasy Smash". Under **Limits**, set a monthly limit there too, as a second lock.
+2. On Render, open the API service, then **Environment**, add `ANTHROPIC_API_KEY` and paste the key. Save; the service restarts.
+3. The log then says "AI owners speak through Claude". Never put the key in a chat, a file or Git.
+
+### Next places
+
+Each needs its own private places in the planted-secret test first, and a sum of its own in the settings.
+
+1. **League chat:** the same call, with the owner's last matches added. At most a few answers a day for each character.
+2. **Trades:** words with an offer or an answer, after the server has decided. The context gets this offer and the owner's own things, never what it would have accepted.
+3. **Match days:** a line after a result, from the public result and its own plan for that match.
+4. **The show:** written ahead of the lock, clean, checked by `lineProblem` as today. Nothing live.
+
 ## The eight characters
 
 All eight stay (R).
@@ -187,7 +229,7 @@ Computers make their offers when a week is over. Special rules: the Shark asks o
 
 ### Voice guides
 
-Rewritten December 23, 2026 after Ryan's word on lines that sound like AI. **Waiting for Ryan's yes.** `docs/not-like-ai.md` holds for all eight and comes first. The written lines in `aiLineTexts.ts` and `aiShowTexts.ts` are still the old ones, and are rewritten once these are approved.
+Rewritten December 23, 2026 after Ryan's word on lines that sound like AI, and approved by Ryan the same day (third version). `docs/not-like-ai.md` holds for all eight and comes first. What Claude is told is in `domain/aiVoices.ts`; the written lines are in `aiLineTexts.ts`, `aiShowTexts.ts` and `aiDraftTexts.ts`.
 
 Big characters who type in a chat and react to what really happens (R: "characters are fine"). Each has a catchphrase that comes up now and then, never in two of its lines in a row.
 
@@ -233,3 +275,4 @@ Built: `services/aiTalk.ts`. A line for the show is kept with the match's hidden
 | ~~M.10 Characters and memory~~ | Characters, seats, numbers, record, trust and grudge, notebook | Two characters given the same season play it differently in the way their numbers say; over 200 computer-only seasons no character wins more than twice its share; every line of a record matches what happened and was visible then; the uneven trade is refused for both kinds. **Done December 22, 2026**: `ai-characters.test.ts` (plans, trades and 200 simulated seasons; the most any character won was 34), `ai-owners.e2e.test.ts` (a season of real tables to its end, memory against the facts, a Claude seat, the floor). All eight close trades since the tuning of December 23, 2026 |
 | ~~M.11 Talk in offers and chat~~ | Written lines, choosing, the check, admin controls | No line repeats while another fits; planted secrets, wrong numbers, links and instructions in chat all fail; hiding a line removes it everywhere. **Done December 23, 2026**: `ai-lines.test.ts` (repeats, secrets, numbers, links), `ai-talk.e2e.test.ts` (a season to its end: limits, refusals, who sees what, hiding, silence, no early repeats) |
 | ~~M.12 Talk on the show~~ | Lines before, between and after, in their own place | A test show has lines at the right moments and none before the lock; a match with no lines runs exactly as long as one with them. **Done December 23, 2026**: `ai-show.e2e.test.ts`, and still pictures of the pregame, break and result screens. Not seen yet in a real show |
+| M.13 Voices through Claude, in the draft | One call for one character, attitudes, budget, tastes in the real draft, draft page | The database tests pass; with a real key, ten moments from three models are compared and a draft stays under its limit |

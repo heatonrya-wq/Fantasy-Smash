@@ -483,8 +483,8 @@ export function buildApp(opts: AppOptions) {
   });
   app.get('/v1/leagues/:id/messages', async req => {
     await league(req, p(req).id);
-    return many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle, case when m.ai_line_id is not null then t.name end ai from league_messages m left join users u on u.id = m.user_id
-    left join ai_lines x on x.id = m.ai_line_id left join fantasy_teams t on t.id = x.fantasy_team_id where m.league_id = $1 order by m.created_at desc, m.id desc limit 200`, [p(req).id]);
+    return many(pool, `select m.id, m.kind, m.body, m.created_at, u.handle, case when m.ai_line_id is not null then t.name end ai, o.character, x.mood, x.pick from league_messages m left join users u on u.id = m.user_id
+    left join ai_lines x on x.id = m.ai_line_id left join fantasy_teams t on t.id = x.fantasy_team_id left join ai_owners o on o.fantasy_team_id = t.id where m.league_id = $1 order by m.created_at desc, m.id desc limit 200`, [p(req).id]);
   });
   app.post('/v1/leagues/:id/messages', async req => {
     const u = await user(req);

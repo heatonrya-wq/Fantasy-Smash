@@ -180,7 +180,7 @@ export async function tickDrafts(pool: pg.Pool, now: Date, log: (m: string) => v
 
 export async function draftState(db: Db, leagueId: string, now: Date) {
   const d = await one(db, 'select * from drafts where league_id = $1', [leagueId]);
-  const picks = await many(db, `select p.*, t.name team_name from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id where p.league_id = $1 order by pick_number`, [leagueId]);
+  const picks = await many(db, `select p.*, t.name team_name, a.character from draft_picks p join fantasy_teams t on t.id = p.fantasy_team_id left join ai_owners a on a.fantasy_team_id = t.id where p.league_id = $1 order by pick_number`, [leagueId]);
   const secondsLeft = d.status === 'live' ? Math.max(0, Math.ceil((d.pick_deadline.getTime() - now.getTime()) / 1000)) : null;
   return { ...d, secondsLeft, picks, onTheClock: picks.find(p => p.pick_number === d.current_pick) ?? null };
 }

@@ -4,10 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { many, one, tx } from '../src/db.js';
 import { wakeUp } from '../src/services/aiVoice.js';
-import { claudeCaller } from '../src/services/claudeCall.js';
+import { claudeCaller, spending } from '../src/services/claudeCall.js';
 import { tickDraftTalk } from '../src/services/draftTalk.js';
 import { tickDrafts } from '../src/services/fantasy.js';
-import { spending } from '../src/services/aiVoice.js';
 import { fakeClaude, type Reply } from './fake-claude.js';
 import { league } from './league.js';
 

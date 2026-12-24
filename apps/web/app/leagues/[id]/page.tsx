@@ -1,12 +1,17 @@
 import type { Metadata } from 'next';
 import { ColHead } from '../../../components/tip';
 import Link from 'next/link';
+import { revalidatePath } from 'next/cache';
+import type { LeagueMessage } from '../../../lib/types';
 import { DraftRoom } from '../../../components/draft-room';
 import { Invite, JoinLeagueForm, LeagueSettings, RemoveTeam, StartDraft } from '../../../components/league-forms';
+import { DraftStage } from '../../../components/draft-voices';
 import { LiveDraft } from '../../../components/live-draft';
+import '../../draft-stage.css';
+import '../../messages.css';
 import { LivePoints, LiveScores, LiveStarters } from '../../../components/live-scores';
 import { FantasyLink, FighterLink, PageHead, Section } from '../../../components/ui';
-import { currentSeason, getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getOwners, getStandings, viewer } from '../../../lib/api';
+import { currentSeason, getDraft, getDraftQueue, getFighters, getLeague, getMatchups, getOwners, getStandings, need, send, viewer } from '../../../lib/api';
 import { etDay, etTime, LEAGUE_STATUS, pts } from '../../../lib/format';
 import { perGame } from '../../../lib/stats';
 
@@ -29,6 +34,13 @@ export default async function LeaguePage({ params, searchParams }: Props) {
   const upcoming = week > l.currentWeek;
   const drafted = l.status !== 'forming' && l.status !== 'drafting';
   const onClock = draft?.status === 'live' ? draft.picks.find(p => p.pick_number === draft.current_pick) : undefined;
+  const talk = `/v1/leagues/${l.id}/messages`, messages = onClock && l.manager ? await need<LeagueMessage[]>(talk) : [];
+  async function say(body: string) {
+    'use server';
+    const r = await send('POST', talk, { body });
+    if (!r.error) revalidatePath(`/leagues/${l.id}`);
+    return r.error ?? null;
+  }
   const board = draft && (<>
         <Section title="Draft board"><span className="small muted">Snake draft</span></Section>
         <div className="table-wrap"><table>
@@ -57,10 +69,11 @@ export default async function LeaguePage({ params, searchParams }: Props) {
         <LeagueSettings league={l} />
       </>)}
       {forming && me && !mine && l.teams.length < l.max_teams && <JoinLeagueForm leagueId={l.id} ask={l.manager} />}
-      {draft && onClock && (
-        <LiveDraft pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
-          owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} stopped={!!season?.test_now && season.id === l.season_id} />
-      )}
+      {draft && onClock && (() => {
+        const clock = <LiveDraft computer={!!onClock.character} pick={draft.current_pick} total={draft.picks.length} round={onClock.round} team={onClock.team_name}
+          owner={teams.get(onClock.fantasy_team_id)?.handle ?? ''} secondsLeft={draft.secondsLeft ?? 0} stopped={!!season?.test_now && season.id === l.season_id} />;
+        return l.manager ? <DraftStage draft={draft} messages={messages} fighter={f => byId.get(f)?.name ?? ''} clock={clock} post={mine ? say : null} /> : clock;
+      })()}
       {owners && cpuNames && <div className="table-wrap"><table>
         <thead><tr><th>Owner</th><th>Teams</th><th className="n"><ColHead tip="Matches won and lost by all their teams.">W–L</ColHead></th><th className="n"><ColHead tip="Fantasy points of all their fighters. They break ties.">Points</ColHead></th></tr></thead>
         <tbody>{owners.map(o => <tr key={o.id}><td><b>{o.name}</b>{o.computer && <> <span className="pill">AI</span></>}{me?.isAdmin && o.id !== mine?.id && <> <Link className="small" href={`/leagues/${l.id}/manage?owner=${o.id}`}>Step in</Link></>}</td>
