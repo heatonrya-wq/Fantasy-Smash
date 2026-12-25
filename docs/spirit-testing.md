@@ -225,18 +225,21 @@ Ryan, December 23, 2026: "Can there be a mechanism that auto balances positive a
 - In made-up matches with known worths, the payments came within 0.4 points on average after 1,000 matches. Extra traits were off by 1.8 where the start was off by 2.5, because each comes up so rarely.
 - **Traits that need an item or a kind of fighter** (`SOMETIMES` in spirit_points.py). Until round 11 such a trait always came with its item and mostly to fighters who could use it. Dealt freely, an eating trait has food in 3 of 100 matches, a battering or shooting trait its item in 21, Weird Powers a fighter with such attacks in 13. So the matches say what the trait is worth where it works, and its value is that times how often it works. Without this, old matches would show Weird Powers at 7.8 points instead of 0.3, and Eats for Two at 0.8 instead of 0.0.
   - Before the site takes such a price over: an owner chooses freely and will give the trait to a fighter who can use it. For them it is worth the full value, not the average.
-- **How many matches it takes** (worked out on December 23, 2026 from the luck seen in 182 matches and 6,000 planned ones, with a part of its own for each main trait). The usual 95% range, in points either way:
+- **How many matches it takes** (worked out again on December 24, 2026 for today's list, 50 main, 44 extra and 52 negative traits, from the luck seen in 193 matches). The usual 95% range, in points either way:
 
-  | Matches | Extra and negative traits | Main traits |
-  |---|---|---|
-  | 110 | 5.2 | 8.0 |
-  | 1,000 | 3.4 | 4.8 |
-  | 2,000 | 2.8 | 3.8 |
-  | 3,000 | 2.5 | 3.3 |
-  | 4,000 | 2.3 | 3.0 |
-  | 6,000 | 2.0 | 2.5 |
+  | Matches | Extra and negative traits | Main traits | Between two main traits |
+  |---|---|---|---|
+  | 110 | 4.7 | 7.2 | 8.2 |
+  | 500 | 3.5 | 4.8 | 5.7 |
+  | 1,000 | 2.9 | 3.9 | 4.6 |
+  | 2,000 | 2.4 | 3.0 | 3.7 |
+  | 3,000 | 2.1 | 2.6 | 3.2 |
+  | 4,000 | 1.9 | 2.3 | 2.9 |
 
-  At 2,000 matches 86% of the negative and none of the main traits are within 3 points, but 93% of the main ones within 4. At 4,000 all and 68%, at 6,000 all. The difference between two main traits is surer than 4 points only after about 4,000. Main traits took half as many (3.1 at 2,000) while two with the same effect could not differ, which was too sure of itself. An earlier answer (2.8 and 3.1 at 3,000) planned only 1,000 matches, which leaves traits mixed up with each other and looks too slow. Plan at least 3,000 for such a question.
+  At 1,000 matches 77% of the negative and 95% of the extra traits are within 3 points, and all main traits within 4. At 2,000 all negative and extra traits are within 3, and all differences between two main traits within 4. At 3,000 all main traits are within 3 too.
+  - With every trait of the 313, 2,000 matches gave what 1,000 give now (2.8 and 3.8 points).
+  - Taking off more traits would save little: with 45 main and 30 extra traits the ranges are at most 0.2 points narrower.
+  - Plan at least 3,000 matches for such a question. An answer from 1,000 planned ones leaves traits mixed up with each other and looks too slow.
 - **More traits a fighter, or fewer stocks given up?** Not worth changing on what we know. Up to 8 extra traits instead of 5 would take 56 hours instead of 90 for the extra and negative traits and 102 instead of 115 for the main ones, but only if traits never got in each other's way. The gain is gone when each trait more adds about 50 (extra) or 10 (main) to the squared miss of a match, today about 590. The matches so far say -4, give or take 59, so they can't tell. Fewer fighters with fewer stocks makes matches longer: 104 hours instead of 90.
 - **Which traits are tested** (Ryan, December 23, 2026: "Trim the fat from both traits and downsides... The ones we select will be the only ones tested from here on out, and the rest will be hidden by default in our dashboard"). 50 main traits, 50 extra ones and 52 negative ones out of 313.
   - The list to begin with is `apps/api/src/domain/traitsOn.json`, by kind and number, for the site to read later. The first switch on the page writes the whole list to `traits-on.json` beside the rounds, in the same shape, and from then on that one counts, over restarts too.
