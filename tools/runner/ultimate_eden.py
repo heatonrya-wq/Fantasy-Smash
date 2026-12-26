@@ -83,7 +83,7 @@ def configure(eden=EDEN, fullscreen=False, resolution=2, image=None, speed=1, tu
     path = user(eden) / 'config' / 'qt-config.ini'
     values = {'airplane_mode': 'true', 'confirmStop': '0', 'pauseWhenInBackground': 'false', 'muteWhenInBackground': 'false',
               'check_for_updates': 'false', 'fullscreen': 'true' if fullscreen else 'false', 'use_speed_limit': 'true' if speed else 'false',
-              'speed_limit': '100', 'use_docked_mode': '1', 'resolution_setup': str(resolution), 'showStatusBar': 'false', **(tune or {})}
+              'speed_limit': '100', 'use_docked_mode': '1', 'resolution_setup': str(resolution), 'showStatusBar': 'false', 'audio_muted': 'false', **(tune or {})}
     if image is not None:
         values['Paths\\gamedirs\\4\\path'] = library(image).as_posix()
     if not path.exists():  # a fresh install

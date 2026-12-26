@@ -214,6 +214,11 @@ class NewPc(unittest.TestCase):
             text = (Path(folder, 'app/user/config/qt-config.ini')).read_text(encoding='utf8')
             self.assertIn(f'Paths\\gamedirs\\4\\path={game.parents[1].as_posix()}\n', text)
             self.assertIn('airplane_mode=true', text)
+            self.assertIn('audio_muted=false', text)
+            ultimate_eden.configure(Path(folder, 'app'), image=game, tune={'audio_muted': 'true'})  # the trait tests
+            self.assertIn('audio_muted\\default=false\naudio_muted=true\n', Path(folder, 'app/user/config/qt-config.ini').read_text(encoding='utf8'))
+            ultimate_eden.configure(Path(folder, 'app'), image=game)  # and a match people watch after them
+            self.assertIn('audio_muted=false', Path(folder, 'app/user/config/qt-config.ini').read_text(encoding='utf8'))
 
 
 class Crash(unittest.TestCase):
