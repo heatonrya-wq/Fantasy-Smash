@@ -397,8 +397,9 @@ def back_and_return(link, alive, ready=lambda: None):
     find_css(link)
 
 
-def find_css(link, seconds=20):
-    """The plugin reports the character select's address once per visit, when it first checks who is ready."""
+def find_css(link, seconds=60):
+    """The plugin reports the character select's address once per visit, when it first checks who is ready. The first screen after a
+    day without the game took more than 20 seconds to get there (December 26, 2026)."""
     deadline = time.monotonic() + seconds
     while link.css is None and time.monotonic() < deadline:
         link.poll()
