@@ -375,6 +375,7 @@ class Worker:
         show, normal = shown(), normal_speed()
         adapter = self.make_adapter(show)
         adapter.low = True  # Ryan's own programs go first (December 24, 2026)
+        adapter.tune = {**(getattr(adapter, 'tune', None) or {}), 'audio_muted': 'true'}  # no sound (Ryan, December 26, 2026)
         self.pace = None
         try:
             while True:
